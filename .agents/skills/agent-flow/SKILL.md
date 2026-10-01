@@ -132,8 +132,9 @@ gh pr view <number> --repo amichai-bd/nand2anything \
   `headRefOid`;
 - the PR records the author's local regression commands and results at the
   current head, the reviewer reran proportionate checks at that head, and
-  every failure is resolved (there is no hosted CI, so `gh pr checks`
-  normally reports no checks);
+  there are no new failures relative to the base commit, per
+  [regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)
+  (there is no hosted CI, so `gh pr checks` normally reports no checks);
 - every review comment and accepted finding is resolved;
 - `mergeable` is `MERGEABLE` and the PR has no conflicts;
 - `closingIssuesReferences` lists exactly the issue.

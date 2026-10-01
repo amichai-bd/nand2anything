@@ -184,7 +184,8 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
    review of the new head. Repeat until approved.
 10. The firstmate, or the approving reviewer when the firstmate delegated
     merge, confirms the approving verdict is for the current head, the author's
-    and reviewer's local regression evidence for that head passed (see
+    and reviewer's local regression evidence shows no new failures relative to
+    the base commit (see
     [regression evidence](wiki/bkm/bkm_devops.md#regression-evidence)), review
     comments are resolved, and the PR is mergeable. It marks the PR ready and
     squash-merges it. There is no hosted CI; no GitHub checks is normal.

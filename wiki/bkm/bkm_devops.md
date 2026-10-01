@@ -68,8 +68,12 @@ for documentation, configuration and tool-only changes; `level0` plus `level1`
 for the affected areas when RTL, DV or integration behavior changes; and
 `level2` or longer levels when the issue or owning DV plan requires them.
 Record the exact command, results summary path and any non-PASS entries with
-their diagnosis. A failure on the base commit is reported as a pre-existing
-failure with its tracking issue, never hidden or claimed as a pass.
+their diagnosis.
+
+The gate is no new failures relative to the base commit: every non-PASS entry
+at the head also fails on the base commit and is reported in the PR with its
+tracking issue. Such pre-existing failures are never hidden or claimed as a
+pass, and a level does not have to be fully green to merge.
 
 ## Output and evidence
 
