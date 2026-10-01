@@ -70,6 +70,10 @@ pass.
 
 On the intended review head, run the complete scoped validation once. Record
 exact commands, versions, seeds, results, evidence locations, and limitations.
+Scoped validation includes the local regression level(s) proportionate to the
+change, chosen per the
+[regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)
+guidance; this local evidence is the merge gate, not a hosted CI check.
 Generated output stays under that worktree's `workdir/`.
 
 ## 4. Commit, push, and open a draft PR
@@ -121,15 +125,15 @@ draft, verify:
 ```text
 gh pr view <number> --repo amichai-bd/nand2anything \
   --json state,isDraft,headRefName,baseRefName,headRefOid,mergeable,mergeStateStatus,closingIssuesReferences,comments
-gh pr checks <number> --repo amichai-bd/nand2anything
 ```
 
 - the issue acceptance checklist is satisfied;
 - the latest reviewer comment is `REVIEW-VERDICT: APPROVE` for the current
   `headRefOid`;
-- required local checks and GitHub checks passed (when the repository has
-  none, `gh pr checks` reports no checks and the recorded local validation is
-  the evidence);
+- the PR records the author's local regression commands and results at the
+  current head, the reviewer reran proportionate checks at that head, and
+  every failure is resolved (there is no hosted CI, so `gh pr checks`
+  normally reports no checks);
 - every review comment and accepted finding is resolved;
 - `mergeable` is `MERGEABLE` and the PR has no conflicts;
 - `closingIssuesReferences` lists exactly the issue.
@@ -154,8 +158,8 @@ test, review, or check failure.
 Do not infer success from the merge command alone. Read back the PR
 (`gh pr view <number> --repo amichai-bd/nand2anything --json state,mergeCommit`),
 the merge commit, the issue state
-(`gh issue view <issue> --repo amichai-bd/nand2anything --json state`), and
-required `main` checks. Fetch with prune and
+(`gh issue view <issue> --repo amichai-bd/nand2anything --json state`).
+Fetch with prune and
 fast-forward local `main` before cleanup; never reset or discard user changes.
 Record the `main` SHA. A squash merge does not make the reviewed head an
 ancestor of `main`, so verify the squash commit (`mergeCommit`) is an ancestor
@@ -194,5 +198,5 @@ items with reasons. Unresolved cleanup remains assigned to the firstmate;
 handoff or session closure does not complete delivery.
 
 Escalate only a product choice outside the issue/spec, unavailable access, or
-physical action lacking authorization. Test, review, CI, conflicts, ordinary
-merge failures, and cleanup are work for the firstmate and crewmates.
+physical action lacking authorization. Test, regression, review, conflicts,
+ordinary merge failures, and cleanup are work for the firstmate and crewmates.

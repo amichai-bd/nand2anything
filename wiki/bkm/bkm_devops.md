@@ -52,6 +52,25 @@ Quartus commands are separate synthesis, timing, assembly, or programming
 actions. They never silently invoke or require Questa. The default timing
 contract is 25 MHz. See the [FPGA BKM](bkm_fpga.md).
 
+## Regression evidence
+
+There is no hosted CI. The merge gate is the independent reviewer verdict plus
+local regression evidence recorded in the PR by the author and rerun
+proportionately by the reviewer at the reviewed head. `gh pr checks` normally
+reports no checks.
+
+The shared entry point is `python3 tools/build/regress.py`, whose exclusive
+levels are owned by the [build SPEC](../tools/build/SPEC.md#execution-and-bounded-calibration)
+and `cfg/regression.json`. Preview with `plan`, then run, for example
+`python3 tools/build/regress.py run --level level0 [--area <area>]`. The agent
+chooses levels proportionate to the change and its affected consumers: `level0`
+for documentation, configuration and tool-only changes; `level0` plus `level1`
+for the affected areas when RTL, DV or integration behavior changes; and
+`level2` or longer levels when the issue or owning DV plan requires them.
+Record the exact command, results summary path and any non-PASS entries with
+their diagnosis. A failure on the base commit is reported as a pre-existing
+failure with its tracking issue, never hidden or claimed as a pass.
+
 ## Output and evidence
 
 Generated content goes below the active worktree's `workdir/`, using a path

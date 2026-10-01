@@ -26,7 +26,7 @@ Adapt the following seven delivery stages to the actual task:
 4. Run required final scoped validation on the review candidate: build, test, simulation or synthesis only as applicable.
 5. Commit, push and prepare or update the draft PR with exact evidence and issue linkage.
 6. Obtain independent exact-head review; address findings and rerun only affected checks.
-7. Verify approval, CI and mergeability; merge through the required process, verify issue state and post-merge main, then clean up safely.
+7. Verify approval, recorded regression evidence and mergeability; merge through the required process, verify issue state and post-merge main, then clean up safely.
 
 Mark completed stages as done with zero remaining work. If the task is not a repository delivery, retain seven concrete stages but replace inapplicable PR operations with the actual handoff and acceptance steps; do not fabricate a PR.
 
@@ -44,6 +44,6 @@ Mark completed stages as done with zero remaining work. If the task is not a rep
 
 If the user authorized finishing the work, immediately take the next authorized step after the plan. If the request is only for an estimate or plan, do not infer execution or merge permission.
 
-Follow the repository's issue, isolated worktree, independent review, CI, merge and cleanup requirements. For nand2anything, use its agent-flow skill. Urgency means reducing avoidable waiting and finishing the smallest agreed deliverable, not skipping required checks, suppressing warnings, inventing evidence or bypassing review.
+Follow the repository's issue, isolated worktree, independent review, local regression evidence, merge and cleanup requirements. For nand2anything, use its agent-flow skill. Urgency means reducing avoidable waiting and finishing the smallest agreed deliverable, not skipping required checks, suppressing warnings, inventing evidence or bypassing review.
 
 Do not automatically repeat a timed-out or uncertain physical, file-write or other side-effecting action. Recover its result first. Report actual merge/issue outcomes, remaining limitations and measured costs rather than claiming completion from code generation alone.
