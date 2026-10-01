@@ -1,7 +1,7 @@
 """Real C guest workers through the host record transport and Files channels.
 
-N2L_MAILBOX_GUEST_ROOT selects an isolated MB-01 checkout during parallel work;
-merged trees use their own guest sources. No UART, mounts or global guest paths.
+N2L_MAILBOX_GUEST_ROOT selects another checkout's guest sources; by default
+the tests use this tree's guest sources. No UART, mounts or global guest paths.
 """
 import errno
 import hashlib
@@ -87,7 +87,7 @@ class Native:
 
 
 NATIVE_GUEST = unittest.skipUnless((GUEST/'src/nand2linux/sw/hostd/mailbox_native.c').exists(),
-                                   'MB-01 native guest dependency unavailable')
+                                   'native guest sources unavailable')
 
 
 @NATIVE_GUEST
@@ -640,7 +640,7 @@ class NativeMailboxV4Tests(NativeMailboxV3Tests):
 class SlowGuest(Memory):
     """Board-calibrated timing on a virtual clock around the real C guest.
 
-    FILES-03 board evidence (kernel dfcedcbe, SOF 1cf6b6ed): a 256 B window
+    Board evidence (kernel dfcedcbe, SOF 1cf6b6ed): a 256 B window
     WRITE_BURST commits in about 32 ms, and the 12.5 MHz guest publishes its
     response about 0.1 s + 80 us per request and response byte after SEQ, plus
     the 1000 ms hold of a waiting v3 EXCHANGE. That is the donut chunk's
@@ -684,7 +684,7 @@ class SlowGuest(Memory):
 
 @NATIVE_GUEST
 class SlowGuestV3Tests(NativeFixture):
-    """Full 65,400 B blocks with the board's guest service time (reproduces FILES-04)."""
+    """Full 65,400 B blocks with the board's guest service time."""
     OFFER_V3 = True
 
     def guest_memory(self):
@@ -701,7 +701,7 @@ class SlowGuestV3Tests(NativeFixture):
         self.assertEqual(result.read_bytes(), data)
         full = [(r, p, s) for r, p, s in self.memory.services if max(r, p) >= 64+65400]
         self.assertGreaterEqual(len(full), 4, 'two full CHUNK requests and two full NEXT responses')
-        self.assertGreater(max(s for _, _, s in full), 5, 'the model exceeds the former fixed 5 s wait')
+        self.assertGreater(max(s for _, _, s in full), 5, 'the model exceeds a fixed 5 s wait')
         self.mailbox.close()
 
     def test_a_guest_beyond_the_bound_fails_closed_without_replay(self):
@@ -718,9 +718,9 @@ class SlowGuestV3Tests(NativeFixture):
 
 
 class SlowHashFixture(NativeFixture):
-    """The board's 1 MiB copy order with the guest's board-speed identity rehash (FILES-05).
+    """The board's 1 MiB copy order with the guest's board-speed identity rehash.
 
-    FILES-04 board rerun (kernel dfcedcbe, SOF 1cf6b6ed): every CHUNK succeeded, then the
+    On the board (kernel dfcedcbe, SOF 1cf6b6ed) every CHUNK succeeded, then the
     first publish-chain event arrived 54-55 s after admission, when SEAL's fixed 55 s hash
     deadline expired. SEAL, MODE and PUBLISH each rehash the whole temporary file (PUBLISH
     twice). The spec estimates 3.7-4.0 s of worker time per 65,400 B block, so one 1 MiB
@@ -815,8 +815,7 @@ class SlowerHashV3Tests(SlowHashFixture):
         self.assertEqual(len(self.memory.writes), writes, 'nothing written after the failure')
 
 
-# v4 guest cost model from the 1 MiB board bench (local-N2L-FILES-CRC-01
-# bench/board-1mib.txt): SHA-256 38.2 us/B wall and 17.3 us/B CPU, xxHash32
+# v4 guest cost model from the 1 MiB board bench: SHA-256 38.2 us/B wall and 17.3 us/B CPU, xxHash32
 # 1.54 us/B wall and 0.69 us/B CPU. Each v3 figure above swaps its SHA-256
 # passes for xxHash32 passes in the same terms: the rehash (wall) 56 - 38.2 +
 # 1.54 = 19.3 us/B, a block (worker CPU, one pass) 56 - 17.3 + 0.69 = 39.4 us/B,
@@ -859,15 +858,15 @@ class BridgeOnlyGuest(SlowGuest):
 
 
 class OneCpuFixture(SlowHashFixture):
-    """The board's 1 MiB Copy on one emulated 12.5 MHz guest CPU (FILES-06).
+    """The board's 1 MiB Copy on one emulated 12.5 MHz guest CPU.
 
-    FILES-05 board rerun (image v3-007): the 16th and last full CHUNK came back UNKNOWN
+    On the board (image v3-007) the 16th and last full CHUNK came back UNKNOWN
     (ECANCELED, phase NONE) at its fixed 5 s worker deadline. Earlier blocks run while the
     host commits the next full record, about 8.5 s with the daemon idle. That block instead
     shares the CPU with the daemon's final short record and its holding polls. Here the
     daemon and its worker are pinned to one host CPU. A block costs the worker 56 us per
-    byte of CPU (FILES-05 estimate), a record costs the daemon 80 us per request and response
-    byte (FILES-03 measurement), and a hold competes for the CPU instead of sleeping. The
+    byte of CPU (board estimate), a record costs the daemon 80 us per request and response
+    byte (board measurement), and a hold competes for the CPU instead of sleeping. The
     host sees board bridge burst times, and every clock runs CLOCK_SCALE times faster.
     """
     BINARY = 'mailbox-native-one-cpu'

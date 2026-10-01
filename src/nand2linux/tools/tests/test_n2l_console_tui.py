@@ -196,7 +196,7 @@ class TuiTests(PrivateGuestOwnership):
 
     def test_bridge_probe_and_bridge_mode_plumbing(self):
         """/bridge-probe records presence; /bridge runs the Session's bridge mode with the live controls and
-        its grid/text/ready/exited publications drive the model like the relay's (#163)."""
+        its grid/text/ready/exited publications drive the model like the relay's."""
         from types import SimpleNamespace
         self.ctl.command('/connect'); self.finish()
         self.ctl.command('/sync'); self.finish()
@@ -233,7 +233,7 @@ class TuiTests(PrivateGuestOwnership):
         self.assertFalse(self.ctl.live_blocked)
 
     def test_dropped_frames_never_set_the_unresolved_guest_state(self):
-        """local-N2L-VGA-TOLERANT-01: readout CRC/framing loss through the real Session and Controller
+        """Readout CRC/framing loss through the real Session and Controller
         drops frames without a fault, so /bridge never latches live_blocked ('guest state unresolved')."""
         from .test_n2l_bridge_readout_loss import FAULTS, LossyLink, fast
         from src.nand2linux.tools import n2l_hostbridge_client as hb
@@ -409,7 +409,7 @@ class TuiTests(PrivateGuestOwnership):
         self.assertEqual(app_main.call_args.args[0], ['--interactive', '--port', 'COM9'])
 
 class MonitorTuiTests(PrivateGuestOwnership):
-    """`/monitor` through the Controller (#171): the plan is shown, `/confirm` runs the one loader transaction
+    """`/monitor` through the Controller: the plan is shown, `/confirm` runs the one loader transaction
     (load, G, report) in the owner worker on a fake wire with a canned report, every report line reaches the
     log as it lands, the result is kept for the app, and the session is left in mode monitor where Linux
     operations refuse without touching the wire."""
@@ -470,7 +470,7 @@ class MonitorTuiTests(PrivateGuestOwnership):
 
 class BridgeTests(PrivateGuestOwnership):
     """F2-F5 permissions shared by every UI: quarantine opens read-only first, listening never
-    clears it, an unresolved native owner blocks everything (migrated from the curses UI tests)."""
+    clears it, an unresolved native owner blocks everything ."""
     def test_quarantine_toolbar_read_only_open_then_listen_and_close(self):
         from types import SimpleNamespace
         ctl=ui.Controller();calls=[]
@@ -920,10 +920,10 @@ serial=types.SimpleNamespace(Serial=Fake)
 
     def test_ownership_record_is_shared_across_worktrees(self):
         repository = c.ROOT
-        gitdir = repository / '.git' / 'worktrees' / 'issue87'
+        gitdir = repository / '.git' / 'worktrees' / 'peer'
         gitdir.mkdir(parents=True)
         (gitdir / 'commondir').write_text('../..')
-        worktree = repository / 'worktrees' / 'issue87'
+        worktree = repository / 'worktrees' / 'peer'
         worktree.mkdir(parents=True)
         (worktree / '.git').write_text('gitdir: ' + str(gitdir))
         with patch.object(c, 'ROOT', worktree):

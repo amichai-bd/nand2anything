@@ -149,7 +149,7 @@ class ClassifyTests(Base):
     def test_vga_payload_crc_is_a_tui_restart(self):
         self.assertPlan('frame decode failed: payload CRC mismatch; no frame published', 'tui-restart', 'guest-unresolved-memory')
 
-    # The bridge VGA readout faults that remain faults after local-N2L-VGA-TOLERANT-01 (a lost or corrupt frame
+    # The bridge VGA readout faults that remain faults under the loss-tolerant readout (a lost or corrupt frame
     # is a drop). Each is raised inside the bridge operation, which latches the TUI's in-memory block.
     VGA_READOUT_FAULTS = (
         'frame auxiliary response missing; state uncertain; no replay',

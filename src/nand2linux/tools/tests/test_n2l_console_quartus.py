@@ -1,4 +1,4 @@
-"""Quartus detectors and runners with fake tools: no Quartus, no USB, no board (#159)."""
+"""Quartus detectors and runners with fake tools: no Quartus, no USB, no board."""
 import json
 import os
 import stat
@@ -142,7 +142,7 @@ class BootDirTests(unittest.TestCase):
         fresh = q.boot_dir_status(self.old, self.checkout)
         self.assertEqual((fresh['name'], fresh['stale']), ('boot166-01', [])); self.assertIn('fresh (2 recorded)', fresh['detail'])
         recorded = self.inputs['src/nand2linux/sw/include/n2l/memory_map.h']
-        self.header.write_text('#define N2L_BRIDGE_WINDOW 0x40010000\n')          # #167 moved the window
+        self.header.write_text('#define N2L_BRIDGE_WINDOW 0x40010000\n')          # a different bridge window
         stale = q.boot_dir_status(str(self.old), self.checkout)
         self.assertEqual(stale['stale'], [{'name': 'src/nand2linux/sw/include/n2l/memory_map.h', 'recorded': recorded, 'current': q.sha256(self.header)}])
         self.assertTrue(stale['detail'].startswith(f'boot inputs stale: memory_map.h ({recorded[:12]} → {q.sha256(self.header)[:12]}) — boot166-01 was built'))

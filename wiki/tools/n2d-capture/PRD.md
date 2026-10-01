@@ -36,8 +36,8 @@ pauses game execution; VGA and the hardware clock continue running.
 This tool does not discover hardware, load images, reset CPUs, program devices,
 commit palettes, inject input, access cameras, or publish media. It does not
 prove physical VGA electrical/sync correctness or native gameplay frame rate.
-Physical operation and README media acceptance remain the firstmate's phase
-of issue #68. Simulation is independent evidence, never a physical capture.
+Physical operation and README media acceptance are separate operator steps.
+Simulation is independent evidence, never a physical capture.
 
 - [Protocol and CLI](SPEC.md)
 - [Firmware contract](../../src/nand2doom/software/HAS.md#coherent-capture)

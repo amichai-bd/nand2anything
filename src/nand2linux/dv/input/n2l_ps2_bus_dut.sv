@@ -96,7 +96,7 @@ module n2l_ps2_bus_dut #(
   // Source 0 is ignored, 1 is the UART stimulus, 2 the PS/2 level, 3.. idle
   assign plic_sources = {{(PLIC_SOURCE_COUNT - 2){1'b0}}, ps2_irq_o, uart_irq_i, 1'b0};
 
-  // The #167 shared window and mailbox arms are tied off: decode sentinels only
+  // The shared window and mailbox arms are tied off: decode sentinels only
   t_mem_word_req hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused;
   logic unused_hostwin_arms;
   assign unused_hostwin_arms = ^{hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused};
@@ -193,7 +193,7 @@ module n2l_ps2_bus_dut #(
     .inject_byte_i      (8'h00),
     .inject_ready_o     (inject_ready_unused)
   );
-  logic inject_ready_unused;   // no host bridge in this fixture (#161)
+  logic inject_ready_unused;   // no host bridge in this fixture
 
   // The SoC's one-shot handshake invariants, restated at this boundary
   `N2A_ASSERT_ERROR(ps2_bus_fixture_request_accepted_when_presented, clk_i, reset_i,

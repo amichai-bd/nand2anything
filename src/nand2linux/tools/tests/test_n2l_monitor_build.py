@@ -1,7 +1,8 @@
-"""Pins and pure helpers of the bring-up monitor build tool (#171), plus one real build when the
+"""Pins and pure helpers of the bring-up monitor build tool, plus one real build when the
 pinned toolchain is present (it is on the qualified machines; the halt regression needs the same one)."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -15,8 +16,9 @@ from src.nand2linux.tools import n2l1
 from src.nand2linux.tools.n2l_console_sdk import repository_root
 
 FIRMWARE_BASE, RAM_BASE = 0x80200000, 0x80000000
-# The retained qualified Linux v2 profile of the aa76 bitstream (#160), read-only evidence in the main checkout.
-RETAINED_LINUX_PROFILE = repository_root() / 'workdir/issue160-preserved001/profile-image160.json'
+# A qualified Linux v2 profile (read-only local evidence in the main checkout); N2L_LINUX_PROFILE overrides it.
+RETAINED_LINUX_PROFILE = Path(os.environ.get('N2L_LINUX_PROFILE',
+                                             repository_root() / 'workdir/evidence/linux-profile.json'))
 
 
 def sha256(data):
@@ -114,7 +116,7 @@ class ElfTests(unittest.TestCase):
             mb.parse_elf(b'not an elf' * 8, {'base': FIRMWARE_BASE, 'size': 0x200000})
 
 
-@unittest.skipUnless(RETAINED_LINUX_PROFILE.is_file(), 'retained #160 Linux profile not present on this machine')
+@unittest.skipUnless(RETAINED_LINUX_PROFILE.is_file(), 'qualified Linux profile evidence not present on this machine')
 class ProfileForTests(unittest.TestCase):
     """`profile_for` exercises profile shape using a synthetic current-policy variant of retained
     metadata; the retained file is only read and no new hardware binding is claimed."""
@@ -149,8 +151,8 @@ class ProfileForTests(unittest.TestCase):
         self.assertEqual(mb.write_profile(derived, path), approved)                    # identical bytes: fine
         with self.assertRaises(ValueError):
             mb.write_profile(dict(derived, id='other'), path)                          # never silently replaced
-        # The retained profile pins the memory map as it was at #160; the map gained the #167 MMIO windows
-        # since, so the derived profile is refused exactly like the Linux one until a reviewed re-pin.
+        # When the retained profile pins an older memory-map edition, the derived profile is refused exactly
+        # like the Linux one until a reviewed re-pin.
         current_map = sha256(n2l1.n2l_boot.MAP.read_bytes())
         if current_map != source['layout_sha256']:
             with self.assertRaisesRegex(ValueError, 'layout_sha256 differs from the current memory map'):
@@ -201,7 +203,7 @@ class RealBuildTests(unittest.TestCase):
             self.assertEqual((third['sha256'], third['build_digest']), (first['sha256'], first['build_digest']))
             self.assertTrue((root / key / 'result.json').exists())
 
-    @unittest.skipUnless(RETAINED_LINUX_PROFILE.is_file(), 'retained #160 Linux profile not present on this machine')
+    @unittest.skipUnless(RETAINED_LINUX_PROFILE.is_file(), 'qualified Linux profile evidence not present on this machine')
     def test_cli_builds_and_derives_the_profile(self):
         import io
         from contextlib import redirect_stdout, redirect_stderr

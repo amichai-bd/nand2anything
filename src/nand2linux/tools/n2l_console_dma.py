@@ -139,7 +139,7 @@ def read_probe_plan(arguments):
 
 
 class DmaPort:
-    """Bounded DMA transport; independent of the historical N2L1 loader profile."""
+    """Bounded DMA transport; independent of the N2L1 loader profile."""
     max_write_bytes = 8192
 
     def __init__(self, session):

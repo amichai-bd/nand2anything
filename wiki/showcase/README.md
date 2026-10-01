@@ -1,13 +1,13 @@
 # Screen showcase
 
-The [root README](../../README.md#screens) reserves screen-gallery space for
-all five FPGA project destinations. The final gallery requires exactly one VGA
+This showcase reserves screen-gallery space for all five FPGA project
+destinations. The final gallery requires exactly one VGA
 screenshot (PNG) and one GIF per project, with no SVG images. Missing assets
 are labelled pending; this policy does not fabricate a fifth card's images.
 [Doom's PNG/GIF entry](doom/README.md) is reconstructed from
 coherent physical framebuffer readback. [Linux](nand2linux/README.md) uses actual
 character/font-memory samples: sequential memory-derived digital reconstruction,
-not an atomic raster or photograph. Its historical webcam/UART replay remain separately labelled.
+not an atomic raster or photograph. Its webcam still and UART replay are separately labelled.
 The nand2tetris and nand2mario cards derive from original,
 hand-authored SVG **placeholders**, visibly marked **FIXME — capture pending**.
 All SVGs remain documentation placeholders, not captured game pixels.
@@ -20,32 +20,30 @@ shows the physical monitor and board; it is not decoded framebuffer data.
 
 | Project | Current media | Real-screen replacement |
 | --- | --- | --- |
-| nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders | #77: verified still and sampled GIF |
-| nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders | #78: verified still and sampled GIF |
+| nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders | Pending: verified still and sampled GIF |
+| nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders | Pending: verified still and sampled GIF |
 | nand2doom | [Three physical framebuffer PNGs and sampled GIF](doom/README.md), plus a separately labelled [webcam photograph](doom/README.md#webcam-photograph); [SVG](nand2doom-placeholder.svg) remains a placeholder | [Framebuffer provenance](doom/README.md#provenance), [webcam provenance](doom/webcam-provenance.json) |
-| nand2linux | [Actual character/font-memory PNG and sampled GIF](nand2linux/README.md); historical webcam/UART assets retained | [#79 digital capture provenance](nand2linux/linux-vga-text-provenance.json) |
+| nand2linux | [Actual character/font-memory PNG and sampled GIF](nand2linux/README.md), plus a separately labelled webcam still and UART replay | [Digital capture provenance](nand2linux/linux-vga-text-provenance.json) |
 | nand2fabric | No screenshot or GIF; no mesh display implemented | [Mesh architecture owner](../src/nand2fabric/README.md) must define demonstration content and assign capture work before acquisition |
 
-These owning issues/specs track the missing work; gallery placement is not evidence
+Gallery placement is not evidence
 that any project's display or software is ready. No device reservation,
 programming, camera access, or publication permission follows from a placeholder.
 
 ## Media and captions
 
-Complete each project through its owning issue with a lossless PNG screenshot
+Complete each project with a lossless PNG screenshot
 and a small GIF showing that project's actual FPGA VGA output, using at least
 two distinct captured frames. Reviewed digital display-memory reconstruction
 is permitted with its explicit acquisition limits; it is not a physical raster
-measurement or photograph. The root README
+measurement or photograph. The gallery
 uses PNG/GIF only; retained SVG placeholder sources are documentation assets,
 not screen evidence. Doom's physical framebuffer
 requirement remains stricter than this general gallery rule.
-Issue #85 explicitly permits Linux's distinct webcam still and UART replay in
-place of a captured-frame animation. Its replay is typeset from retained physical
+Linux additionally publishes a distinct webcam still and UART replay. Its replay is typeset from retained physical
 UART bytes, with labelled editorial cards and time compression, not sampled VGA
-frames. The accepted text-only outcome does not require font readout or a new
-capture kernel; it is historical evidence, not completion of the final VGA-GIF
-requirement. #79 separately supplies current actual character/font-memory samples.
+frames, and does not satisfy the VGA-GIF requirement. The character/font-memory
+samples satisfy it.
 The n2f demonstration content must be specified by its architecture owner before
 capture; no synthetic mesh screen or new placeholder asset is created here.
 
@@ -70,21 +68,20 @@ ordinary local font fallback. They are not generated capture evidence.
 
 The [DevOps output policy](../bkm/bkm_devops.md#output-and-evidence) permits
 these eight curated PNG/GIF placeholder derivatives alongside their SVG
-sources, plus the four explicitly named issue #68 [Doom capture assets](doom/README.md).
-Issues #84/#86 additionally permit only the `doom/webcam-vga.png` photograph
+sources, plus the four explicitly named [Doom capture assets](doom/README.md).
+It additionally permits only the `doom/webcam-vga.png` photograph
 and its provenance, under the separate authorization and limits documented there.
-Issue #85 additionally permits only `nand2linux/linux-vga-camera-004.png` and
+For Linux it permits only `nand2linux/linux-vga-camera-004.png` and
 `nand2linux/nand2linux-uart-replay.gif`, with sanitized provenance and the DejaVu
 notice. The [Linux entry](nand2linux/README.md) binds exact bytes, captions and
 limits. No replay PNG/contact sheet/raw UART log is promoted by this exception.
-Issue #79's [capture publication contract](../tools/n2l-capture/SPEC.md#publication)
+The [capture publication contract](../tools/n2l-capture/SPEC.md#publication)
 and the owning DevOps policy permit the current Linux digital PNG/GIF, sanitized
 provenance and applicable font source/license notices.
 Raw dumps, logs and temporary renders stay under ignored `workdir/`.
 The [root layout](../project/root-layout.md) records the same narrow exception.
-Other actual captures still need their owning issue's policy reconciliation
-and asset notices. Retained Doom placeholder derivatives are decorative history,
-not the images embedded as physical evidence in the README.
+Other actual captures need a DevOps policy change and asset notices first.
+The Doom placeholder derivatives are decorative, not physical evidence.
 
 ## Reproducing placeholder formats
 
@@ -121,5 +118,5 @@ Validate dimensions, two distinct GIF frames, loop/durations and pixel equality;
 inspect every project's labels before promoting only the four `<project>.png`
 and four `<project>.gif` outputs to their same-project
 `wiki/showcase/<project>-placeholder.png` and `.gif` destinations. Retain
-source/render hashes and regeneration checks in the issue evidence. Do not
+source/render hashes and regeneration checks in the pull-request evidence. Do not
 copy the temporary short-bar SVGs/PNGs or logs into the showcase.

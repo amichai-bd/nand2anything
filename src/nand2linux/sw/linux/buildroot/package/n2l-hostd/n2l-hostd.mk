@@ -1,6 +1,6 @@
 ################################################################################
 #
-# n2l-hostd: the host drop daemon from the repository sources (issue #162).
+# n2l-hostd: the host drop daemon from the repository sources.
 # The build tool stages the exact sources into N2L_HOSTD_SOURCE
 # (linux_software.py stage_hostd_sources, list in n2l_hostd_build.py) and passes
 # that directory on the make command line; N2L_HOSTD_CFLAGS equals that module's

@@ -9,15 +9,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_atomic_boundary_lint.v'
 CONTROL_SHA = '55260c07c475334f24857e66502a91de19f622072242e10e27c9bc15486727d7'
-# CPU-PIPE-06 candidate closure: reviewed Q105 port and READ/WAIT/MODIFY
-# timing changes. These pins bind the lint input, not a behavioral PASS.
-# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
+# The closure includes the Q105 port and READ/WAIT/MODIFY timing.
+# These pins bind the lint input, not a behavioral PASS.
+# n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a',
     'src/nand2linux/rtl/ls/n2l_atomic.sv': 'f8c94213d5765596a822474254419965bdd3cd98b1dda3a3722c3396e19041b4',
     'src/nand2linux/dv/memory/n2l_atomic_boundary_fixture.sv': '9793a5afe479c84b62927b21c7de629fc454d5c93b5fa4e69bc4ba31ba8566de',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
-    'src/common/rtl/assertion_macros.vh': '66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81',
+    'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
 }
 
 

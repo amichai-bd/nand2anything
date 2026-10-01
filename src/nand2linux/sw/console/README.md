@@ -1,9 +1,9 @@
-# Persistent console input (#74)
+# Persistent console input
 
 [`console.c`](../linux/buildroot/package/n2l-console/src/console.c) owns one boot
 shell PTY and one translated Linux VT input reader.
 UART and local VT input reach that same shell. It mirrors shell output to UART
-and tty1, replacing (not accompanying) the former BusyBox script wrapper when
+and tty1, replacing (not accompanying) the BusyBox script wrapper when
 packaged. The recipe installs it as the sole `ttyS0::once` process. This recipe
 has not been built or deployed; the retained image still has the old wrapper.
 

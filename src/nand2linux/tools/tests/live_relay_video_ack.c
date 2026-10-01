@@ -53,7 +53,7 @@ int main(void)
     /* Repeated RESYNC with no current image must retain the last abandoned id. */
     initialize();old_crc=target_crc;retire_video();retire_video();
     ack(1,old_crc);assert(healthy && !have_base && !inflight);
-    /* Only one retired identity is retained, not arbitrary historical traffic. */
+    /* Only one retired identity is retained, not arbitrary earlier traffic. */
     initialize();old_crc=target_crc;replacement();replacement();
     ack(1,old_crc);assert(!healthy);
     return 0;

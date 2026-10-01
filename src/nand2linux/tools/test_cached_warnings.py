@@ -31,7 +31,7 @@ class CachedWarningsTests(unittest.TestCase):
         with self.assertRaises(gate.WarningMismatch):
             gate.match_diagnostics(self.real_contract, self.text)
 
-    def test_historical_fatal_warning_exit_is_not_pass(self):
+    def test_fatal_warning_exit_is_not_pass(self):
         self.rejected(self.text + "%Error: Exiting due to 194 warning(s)\n", returncode=1)
         self.rejected(self.text, returncode=1)
 

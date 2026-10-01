@@ -1,4 +1,4 @@
-"""Host side of the file drop through the UART host bridge (#162, hostbridge/HAS.md "Drop protocol").
+"""Host side of the file drop through the UART host bridge (hostbridge/HAS.md "Drop protocol").
 
 A file goes to Linux as chunks of at most one window (64 KiB): each chunk is written word by word into
 the shared window, described in the mailbox (SIZE, OFFSET, NAME, SHA256 of the whole file) and

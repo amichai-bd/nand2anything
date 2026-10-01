@@ -7,13 +7,13 @@ one-clock memories. It gives early CPU and storage smokes one explicit cycle
 contract without importing a project address map, image format, byte-lane
 policy, or vendor simulation model.
 
-Named consumers are nand2tetris CPU/storage integration, nand2mario migration
-#39, nand2doom cache work #30, and nand2linux migration #40. A consumer whose
+Named consumers are nand2tetris CPU/storage integration, nand2mario, the
+nand2doom caches and framebuffer, and nand2linux. A consumer whose
 latency, ports, or collision policy differs keeps a thin project wrapper or a
 project-owned memory rather than changing this common contract.
 
-The nand2linux [display RAM](../../nand2linux/history/display/MAS.md#composition)
-uses four 1024x8 instances per CPU-facing memory at 12.5 MHz. Its wrapper
+The nand2linux [display RAM](../../nand2linux/platform/MAS.md#display-and-software-baseline)
+(`n2l_vga_ram`) uses four 1024x8 instances per CPU-facing memory at 12.5 MHz. Its wrapper
 owns byte masks, reset write gating and a delayed read qualifier/held-output
 mux preserving the one-edge read and disabled-read hold contract. Separate
 project-owned pixel replicas provide the second clock; the common RAM is unchanged.

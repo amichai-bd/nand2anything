@@ -1,6 +1,6 @@
-"""Region containment and same-platform overlap rejection of cfg/memory_map.yaml (#74 map reconciliation).
+"""Region containment and same-platform overlap rejection of cfg/memory_map.yaml.
 
-Two separate assertions, as the #102 PS/2 reservation handoff requires: every region with a `parent`
+Two separate assertions: every region with a `parent`
 lies entirely inside that parent, and any two regions whose byte extents intersect are either in an
 ancestor relation or scoped to different platforms (`legacy` versus `n2l`; a region without a platform
 belongs to every platform). This is what rejects a sibling appended over the legacy `uart_ctrl`
@@ -91,7 +91,7 @@ class MemoryMapRegionTests(unittest.TestCase):
             self.assertEqual(by_name[child]['parent'], 'mmio')
 
     def test_warm_reset_reservation_and_register_containment(self):
-        """#88's reservation sits beside the PS/2 window inside the legacy aperture; both register
+        """The warm-reset reservation sits beside the PS/2 window inside the legacy aperture; both register
         blocks fit their windows; the legacy container is marked, not decoded."""
         by_name = {r['name']: r for r in self.regions}
         warm, ps2 = by_name['n2l_warm_reset'], by_name['n2l_ps2']

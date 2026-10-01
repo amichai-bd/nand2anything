@@ -1,4 +1,4 @@
-"""Compile and run the native n2l-hostd assembly test (#162): hostd.c's logic with an injected
+"""Compile and run the native n2l-hostd assembly test: hostd.c's logic with an injected
 record source over a fresh temporary directory, never /dev/n2l_hostwin or /host."""
 import os
 from pathlib import Path

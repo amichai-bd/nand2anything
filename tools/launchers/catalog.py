@@ -22,7 +22,6 @@ TOOLS = {
     'n2d_doom': ('src/nand2doom/tools/n2d_doom.py', 'Explicitly confirm selected Doom preparation/build'),
     'n2d_quartus': ('src/nand2doom/tools/quartus.py', 'Plan or explicitly confirm native Quartus compilation'),
     'n2m_cpu_sw': ('src/nand2mario/tools/cpu_sw.py', 'Select source/layout/entry and show assembly plan'),
-    'n2l_layout': ('src/nand2linux/tools/rtl_mapping.py', 'Verify historical mechanical layout mapping; read-only'),
 }
 
 # n2l_tui was the curses console; it now starts the Textual app with the same guided setup.

@@ -1,6 +1,7 @@
 # Once-only warm-reset helper
 
-`request.c` is a fixed Linux `/dev/mem` consumer for issue #88. It is not a
+`request.c` is a fixed Linux `/dev/mem` consumer of the warm-reset
+registers. It is not a
 generic register writer, Linux reboot service, or hung-core recovery mechanism.
 `--check` performs only CAPABILITY/STATUS reads; `--request` rechecks both and
 emits an arming marker, drains the tty, then performs exactly one naturally

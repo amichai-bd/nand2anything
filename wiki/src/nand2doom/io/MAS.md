@@ -18,7 +18,7 @@ Besides `clk_i`, `reset_i`, `uart_rx_i` and `uart_tx_o`, the bridge and its
 engine expose packed port groups defined in `n2d_pkg`
 (`src/nand2doom/rtl/other/n2d_pkg.sv`). Each group carries one direction; the
 only opposite-direction scalar, `input_event_ready_i`, stays a plain input.
-Field widths and meanings equal the former scalar ports.
+Field widths and meanings equal the flat scalar pins of the simulation view.
 
 | Port | Type | Fields |
 | --- | --- | --- |
@@ -37,11 +37,11 @@ bulk framer. The engine's request parser, discard-only parser and executor
 each keep their registers in one packed struct with asynchronous reset; the
 request and response payload images are packed byte vectors inside those
 structs. The response start bundle is applied last in the executor's
-next-state block, preserving its former last-assignment priority over the
+next-state block, giving it last-assignment priority over the
 serializer's index/CRC advance.
 
 The cocotb serial targets drive the simulation-only
-`src/nand2doom/dv/io/n2d_uart_debug_pins.sv`, which exposes the former scalar
+`src/nand2doom/dv/io/n2d_uart_debug_pins.sv`, which exposes flat scalar
 pin names and packs/unpacks the groups; it holds no state.
 
 ## Version-1 wire protocol

@@ -1,4 +1,4 @@
-// Data-cache transaction-queue entry (issue #50, adapted from
+// Data-cache transaction-queue entry (adapted from
 // src/rtl/mafia/d_cache/mafia_d_cache_tq_entry.sv; MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // One entry: IDLE -> LU_CORE (looked up) -> hit: IDLE, miss: MB_WAIT_FILL

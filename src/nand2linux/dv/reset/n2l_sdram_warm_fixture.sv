@@ -1,5 +1,5 @@
 // Public-port fixture for the SDRAM command engine's warm-reset handshake
-// (issue #88, reset DV "Command-engine park, commit and REINIT"). The
+// (reset DV "Command-engine park, commit and REINIT"). The
 // production n2l_sdram_ctrl alone, no memory controller and no device model:
 // the oracle decodes the command pins (CS#, RAS#, CAS#, WE#, A10, the mode
 // word, CKE) every cycle, so the REINIT chain and the commit/refresh

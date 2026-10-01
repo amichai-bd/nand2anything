@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// nand2linux UART host bridge, run-mode core (issue #161, hostbridge/HAS.md)
+// nand2linux UART host bridge, run-mode core (hostbridge/HAS.md)
 //----------------------------------------------------------
 // Executes the 16-byte host packets the mux validates from the console wire
 // while Linux keeps running, and answers each with one response block:
@@ -11,7 +11,7 @@
 //  READ              one aligned word of the run-mode window (vga_text)
 //  READ_BURST        1..16 v1 / 1..64 v2 words, payload + CRC16
 //  FRAME             ten sequential VGA text chunks plus explicit terminal
-//  everything else   DECODE_MISS (WRITE*, the loader ops: part 2, #167)
+//  everything else   DECODE_MISS (including the loader ops)
 //
 // Ownership: every op but PING needs the claimed token, else BUSY. The lease
 // is refreshed only by the owner's own packets and lapses after
@@ -271,7 +271,7 @@ module n2l_hostbridge #(
                             else if (!burst_in_window) begin status_next = HB_ST_DECODE_MISS; ex_next = EX_PREP; end
                             else begin word_count_next = req_burst[6:0]; payload_next = 1'b1; ex_next = EX_MEM_ISSUE; end
                         end
-                        HB_CMD_WRITE: begin                       // one word into the shared window or the mailbox (#167)
+                        HB_CMD_WRITE: begin                       // one word into the shared window or the mailbox
                             if (!byte_en_ok) begin status_next = HB_ST_ILLEGAL_BYTE_EN; ex_next = EX_PREP; end
                             else if (!addr_aligned) begin status_next = HB_ST_MISALIGNED_ADDR; ex_next = EX_PREP; end
                             else if (!addr_writable) begin status_next = HB_ST_READ_ONLY_WRITE; ex_next = EX_PREP; end
@@ -287,7 +287,7 @@ module n2l_hostbridge #(
                             word_count_next = req_burst[6:0]; ex_next = EX_PREP;
                         end
                         HB_CMD_HALT, HB_CMD_RESET_PC, HB_CMD_RESUME, HB_CMD_LOAD_IMAGE: begin
-                            status_next = HB_ST_DECODE_MISS; ex_next = EX_PREP;   // part 2 (#167, second change)
+                            status_next = HB_ST_DECODE_MISS; ex_next = EX_PREP;   // loader ops are not implemented
                         end
                         default: begin status_next = HB_ST_UNKNOWN_OPCODE; ex_next = EX_PREP; end
                     endcase

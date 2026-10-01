@@ -1,4 +1,4 @@
-"""Host smoke of the #109 terminal demos: compile with the host C compiler under the
+"""Host smoke of the terminal demos: compile with the host C compiler under the
 same warning contract as the RV32 build, run a tiny bounded frame count with no
 pacing, and check the exact 80x30 frame contract of sw/demos/README.md.
 

@@ -1,5 +1,5 @@
 `verilator_config
-// Exact admission for n2l_monitor_smoke (#171, monitor/DV.md): the same closure as the hostwin
+// Exact admission for n2l_monitor_smoke (monitor/DV.md): the same closure as the hostwin
 // and host-write targets under the halt fixture; a copy so each target keeps one control.
 lint_off -rule BLKSEQ -file "src/nand2linux/dv/memory/n2l_sdram_model.sv" -match "Blocking assignment '=' in sequential logic process"
 lint_off -rule BLKSEQ -file "*/src/nand2linux/dv/memory/n2l_sdram_model.sv" -match "Blocking assignment '=' in sequential logic process"

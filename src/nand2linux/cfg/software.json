@@ -1,6 +1,6 @@
 {
   "buildroot": {
-    "inputs_sha256": "51153b3fedb5da03ce9d74f95d742221b4774d0df4d45cf44d89e49c1b6da8b7"
+    "inputs_sha256": "206f9991d8bd7fc010b089d2d6659bfc1780c51b83a8b59ffe7c1f1a2b119706"
   },
   "downloads": [
     "linux/linux-6.12.109.tar.xz",
@@ -25,6 +25,6 @@
     "pkgconf/pkgconf-2.3.0.tar.xz"
   ],
   "opensbi": {
-    "inputs_sha256": "2137db5ded7189dffa31cc7016b79a69d5524223309118744b5eb15fbbdb3c66"
+    "inputs_sha256": "703c93302415af2d367255eb996b3fcfe827c75a1a2dd0c9b539608c78efa43d"
   }
 }

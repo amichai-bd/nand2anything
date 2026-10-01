@@ -14,9 +14,8 @@ Public ports of n2l_halt_fixture only. Oracle from the reset HAS/MAS:
 Every wait is bounded by the derived budget; the registry's max_cycles must
 equal the budget computed here (no tuned number).
 
-Prepared and NOT yet run under Verilator; depends on the #74 map checkpoint
-(N2L_*WARM_RESET_* constants) and on the integration commit that instantiates the
-supervisor; a PASS is not claimed anywhere.
+Not yet run under Verilator; it depends on the N2L_*WARM_RESET_* map constants
+and on the SoC instantiation of the supervisor; no PASS is claimed.
 """
 import os
 

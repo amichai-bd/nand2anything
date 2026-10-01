@@ -11,7 +11,7 @@
 // 5. Steer the data address of the slot: the effective address while
 //    translation is bypassed, the rv_mmu walker's PTE address while it walks
 //    (for the platform check), and the translated physical address once the
-//    walk is done (issue #40).
+//    walk is done.
 // 6. Sequence the multi-cycle multiply/divide unit on the forwarded operands.
 // 7. Register execute payloads for the memory/writeback side.
 //----------------------------------------------------------

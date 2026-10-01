@@ -1,11 +1,9 @@
 # UART host bridge (core)
 
-This page owns the hardware host bridge of the canonical `n2l_` platform
-(issue #161): the framed multiplex on the console UART, the packet executor
+This page owns the hardware host bridge of the canonical `n2l_` platform:
+the framed multiplex on the console UART, the packet executor
 that reads VGA text memory while Linux keeps
-running, and the ownership token. Part 2 (#167) adds the shared SDRAM window,
-the mailbox interrupt and the loader-mode operations; they are named here only
-where the wire format reserves room for them. Sources:
+running, the ownership token, the shared window and the mailbox interrupt. Sources:
 `src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv`, `n2l_uart_mux.sv`,
 `n2l_hostbridge.sv` and the composition in
 `n2l_soc.sv`. Host codec: `src/nand2linux/tools/n2l_hostbridge_client.py`.
@@ -31,14 +29,13 @@ divisor-6 policy gives
 6.25 clocks per bit and alternating 62/63-clock 8N1 characters. The mux's
 TX pacing uses those alternating periods; its bounded RX queue still drains
 faster than the wire. The selected DMA image is 2 Mbaud-only: its loader
-identifies at 2 Mbaud and hands off to a 2 Mbaud Linux console; frozen legacy
-N2L1/PMON 500 kbaud profiles
-remain independent recovery choices. A 2 Mbaud Linux session may claim the
+identifies at 2 Mbaud and hands off to a 2 Mbaud Linux console; the N2L1
+UART-loader/PMON 500 kbaud profiles
+are independent recovery choices. A 2 Mbaud Linux session may claim the
 bridge only when
 the TUI's current serial owner and status agree on that rate. PING, frame,
-and lease deadlines retain their finite bounds. The
-UART DMA umbrella (legacy #227) owns physical
-qualification and the selected profile.
+and lease deadlines keep their finite bounds. Physical qualification of the
+selected profile is separate from this contract.
 
 The two directions are:
 
@@ -54,7 +51,7 @@ The two directions are:
   bridge and the write pointer rewinds to the candidate start — the console
   never sees it. When the CRC fails, or the candidate does not complete within
   64 character times, the gate opens (`pkt_rx_flush`) and the held bytes drain
-  to the console in order. A legacy host stream — including today's relay
+  to the console in order. A legacy host stream — including the relay
   frames, which may contain `0xA5` — therefore reaches the console unchanged,
   delayed by at most 16 bytes; a corrupt packet gets no answer and the host
   retries. `con_rx_dropped` counts bytes lost to a full queue (never expected:
@@ -94,8 +91,8 @@ Requests and responses share one 16-byte layout; CRC-16/CCITT-FALSE (poly
 
 Opcodes: `READ 0x00`, `WRITE 0x01`, `READ_BURST 0x02`, `WRITE_BURST 0x03`,
 `FRAME 0x04`, `FRAME_CANCEL 0x05`, `HALT 0x10`, `RESET_PC 0x11`, `RESUME 0x12`, `LOAD_IMAGE 0x13`,
-`PING 0x7F` (the retired
-`n2l_cached_uart_ctrl_pkg` values). Statuses: `OK 00`, `MALFORMED 01`,
+`PING 0x7F` (the donor
+uart_ctrl package values). Statuses: `OK 00`, `MALFORMED 01`,
 `UNSUPPORTED_VERSION 02`, `UNKNOWN_OPCODE 03`, `MISALIGNED_ADDR 04`,
 `DECODE_MISS 05`, `READ_ONLY_WRITE 06`, `ILLEGAL_BYTE_EN 07`, `CRC_ERROR 08`,
 `BUSY 09`, `HALT_REQUIRED 0A`, `MEMORY_ERROR 0B`, `BULK_READY 0C`,
@@ -133,7 +130,7 @@ those payload bytes. Every other response is the header alone.
   word-aligned (`MISALIGNED_ADDR`); the response echoes the address and data.
   The write goes through the host port exactly like a read (`WRITE` with the
   lanes); the bus forwards it to `n2l_hostwin` in one cycle.
-- **Retired APPLICATION_INPUT (0x20).** Version-1 packets return
+- **Unsupported APPLICATION_INPUT (0x20).** Version-1 packets return
   `UNKNOWN_OPCODE` with zero data and no payload, independent of ownership,
   byte enables or frame scheduling. Unsupported versions still return
   `UNSUPPORTED_VERSION`. There is no executor state, byte counter or PS/2
@@ -141,8 +138,8 @@ those payload bytes. Every other response is the header alone.
   injection. Host keyboard input uses the independent
   [JTAG endpoint](../input/HAS.md#jtag-keyboard-wire-contract); real PS/2 remains.
 - **HALT, RESET_PC, RESUME, LOAD_IMAGE** stay reserved and
-  answer `DECODE_MISS`. Owner decision (2026-09-22, closing #167): the bridge
-  gets no SDRAM write path, no DMA loader and no loader ops — the UART is the
+  answer `DECODE_MISS`. The bridge has no SDRAM write path, no DMA loader and
+  no loader ops — the UART is the
   bandwidth ceiling, so host SDRAM access would buy nothing over the CPU boot
   ROM loader, which remains the only image loader. Unknown opcodes answer
   `UNKNOWN_OPCODE`.
@@ -150,8 +147,8 @@ those payload bytes. Every other response is the header alone.
 ## Bounded VGA text frame streaming
 
 PING capability bit 19 (`0x80000`) advertises this contract independently of
-bit 18 (legacy negotiated bulk). Clocks and baud are unchanged: the platform
-uses 12.5 MHz SoC / 25 MHz VGA and 2000000 baud (legacy N2L1/PMON images: 500000).
+bit 18 (negotiated bulk). The platform uses 12.5 MHz SoC / 25 MHz VGA and
+2000000 baud (N2L1 UART-loader/PMON images: 500000).
 The host falls back to negotiated
 READ_BURST when frame support is absent. Files continues using the bulk contract
 below; the host finishes or cancels an outstanding frame before Files handoff.
@@ -186,8 +183,7 @@ Any missing, duplicate, stale, malformed or corrupt component invalidates the
 whole frame; no partial frame is fresh output. Auxiliary responses are retained
 and demultiplexed without discarding preceding frame chunks.
 
-Owner decision (2026-09-30,
-local-N2L-VGA-TOLERANT-01 (legacy #298)):
+Owner decision:
 the readout has no integrity requirement beyond never presenting a corrupt
 frame. A board-to-host link that loses bytes (the owner's COM sessions lost
 contiguous runs of 63–357 bytes mid-chunk) therefore drops that frame
@@ -208,7 +204,7 @@ raster capture. The hardware never reads beyond the 2400-byte text frame.
 
 One 16-byte pending register admits one auxiliary CRC-valid command during a
 frame. At each chunk boundary the executor services at most one pending command
-then resumes frame progress. Retired APPLICATION_INPUT returns UNKNOWN_OPCODE
+then resumes frame progress. Unsupported APPLICATION_INPUT returns UNKNOWN_OPCODE
 without affecting keyboard input. PING retains claim/query/refresh
 semantics. Unsupported versions return `UNSUPPORTED_VERSION`; other supported
 operations, including a second FRAME and READ/WRITE/BURST, return `BUSY` with
@@ -225,7 +221,7 @@ quarantine is unchanged. A command arriving during the final chunk may be
 answered after the terminal header; the host retains both responses.
 
 A 256-byte chunk costs 274 wire bytes including header and CRC (1.37 ms at
-2000000 baud; 5.48 ms on a legacy 500000 baud image). JTAG keyboard input progresses independently of chunk scheduling
+2000000 baud; 5.48 ms on a 500000 baud UART-loader image). JTAG keyboard input progresses independently of chunk scheduling
 and UART ownership. Console RX continues independently. Console TX can drain
 between blocks while reads execute; the existing
 1024-byte FIFO and drop counter remain finite, so sustained console production
@@ -314,7 +310,7 @@ text between bursts. No clock, SDRAM writer, CPU halt or second window is added.
 The Windows native helper transports a header or admitted payload in one bounded
 write and reads up to512 bytes per IPC; short/late writes are uncertain.
 
-## Shared window (#167)
+## Shared window
 
 `n2l_hostwin` (`src/nand2linux/rtl/other/n2l_hostwin.sv`) owns 64 KiB of
 on-chip RAM on the bus device window `n2l_hostwin` (`0x2001_0000`, map region
@@ -347,7 +343,7 @@ must restore and verify the prior bytes before release, and SEQ must be
 unchanged at the end. The console [shared-window probe](../../../tools/n2l-console/SPEC.md#shared-window-probe)
 is the one such diagnostic. It is bounded to 4 KiB per run.
 
-## Mailbox (#167)
+## Mailbox
 
 Registers at `n2l_mailbox` (`0x2000_0200`, 256 B, `registers.n2l_mailbox`):
 
@@ -370,7 +366,7 @@ writes the window (`WRITE`), describes it (SIZE/OFFSET/NAME/SHA256), commits
 (pending 0) before reusing the window. A commit that lands in the same cycle
 as a stale ACK stays pending. Host writes with partial lanes merge into the
 registers like any device word. The Linux side (driver, `/host` view) is
-#162.
+owned by [Linux driver and daemon](LINUX.md).
 
 Every operation but PING requires the claimed token (`BUSY` otherwise,
 including "nobody claimed yet"). The token lapses after 2 s (
@@ -386,7 +382,7 @@ acted on (no ownership change, no memory access, no injection): a CRC
 failure is silence on the bridge (the bytes were console text), a version
 failure is answered `UNSUPPORTED_VERSION`.
 
-## Drop protocol and the Linux side (#162)
+## Drop protocol and the Linux side
 
 A file travels host → Linux as one or more **chunks** through the window and
 the mailbox ([Linux driver and daemon](LINUX.md)):
@@ -435,9 +431,8 @@ that floor from host, USB and guest latency.
 | Mailbox SEQ/ACK (drop or RPC commit) | Descriptor: 18 v1 WRITEs (SIZE, OFFSET, 8 NAME and 8 SHA256 words), 576 B. Commit: 1 WRITE (32 B). Each STATUS poll: 1 READ (32 B). | 2.88 ms descriptor; 160 µs commit; 160 µs per poll | Host ACK deadline 5 s (`ACK_DEADLINE_S` in `n2l_hostdrop.py`; Files polls every 50 ms up to 5 s). | One commit pending (`STATUS.pending`). ACK proves consumption only. |
 | Files request/response (65,400-byte block) | Upload record ≤ 65,505 B = 256 WRITE_BURSTs plus ≤ 32 control transactions. Download response ≤ 65,525 B = 257 v2 READ_BURSTs. | Upload about 0.39 s (256 × 1.53 ms) plus about 5 ms of control. Download about 0.37 s (257 × 1.45 ms). | Immutable 600 s receipt budget from admission; 1 s per bridge phase; guest response 5 s plus 200 µs per request and possible response byte ([Files limits](FILES.md#scheduling-and-limits)). Worker limits: 5 s per syscall plus, for CHUNK and NEXT, a per-block-byte term; 55 s plus a per-byte rehash term for hashing ([Files limits](FILES.md#limits)). | `credit=1`: exactly one request or event outstanding ([FILES](FILES.md)). |
 
-Measured service latency comes from the partial 2 Mbaud TUI campaign in
-child 05 (legacy #245). That campaign
-predates the current fit and is not re-measured here.
+Measured service latency comes from a partial 2 Mbaud TUI campaign on an
+earlier fit; it is not re-measured on the current fit.
 
 - **VGA mirror:** 20.67 frames/s, or 48.4 ms per frame against the 12.98 ms
   wire floor. That leaves about 35 ms of host and USB turnaround per frame.
@@ -466,7 +461,7 @@ lease exceeds the longest measured single-exchange gap by more than ten times.
   character time.
 
 Occupancy figures are the simulation peaks of `n2l_hostbridge_occupancy_2m`
-([DV](DV.md#exact-rate-runtime-queue-occupancy-local-n2l-uart-dma-05)).
+([DV](DV.md#exact-rate-runtime-queue-occupancy)).
 The same campaign supplies the physical zero-drop evidence: final UART
 frame-error and RX-drop counters were zero, and the diagnostic words read
 zero before and after the standalone mailbox exchange.
@@ -476,7 +471,7 @@ capacity: about 4 times the wire floor for a frame, and 47 to 200 times for
 Files bursts and the mailbox exchange. A larger FIFO would not shorten any
 measured operation. Injected framing and overrun faults are rejected
 without bridge side effects; see
-[DV](DV.md#injected-rx-faults-during-a-frame-stream-local-n2l-uart-dma-05g).
+[DV](DV.md#injected-rx-faults-during-a-frame-stream).
 
 ## Safety boundary
 
@@ -484,7 +479,7 @@ The hardware address filter admits reads of the VGA text window, the shared
 window and the mailbox, and writes of the latter two only; the host port's own
 decode still answers ERROR to anything else, and RAM keeps refusing every host
 write. Nothing here writes SDRAM or touches the CPU (the `debug_halt_req`
-slots stay tied off; the loader ops were withdrawn with #167). The
+slots stay tied off; there are no loader ops). The
 bridge shares the 16550's functional reset (`rst_func`): a warm reset drops
 the token and any partial packet.
 
@@ -492,13 +487,13 @@ the token and any partial packet.
 
 The bridge and `n2l_hostwin` are internal to `n2l_soc`; the
 external host port and console byte ports keep their meaning (the console
-ports now carry the muxed wire stream; the host port now also reaches the two
-new device windows, read and write). `n2l_bus` gains the two device arms;
-PLIC source 3 is the mailbox level (the external bit 3 no longer reaches the
-PLIC). The existing `n2l_ps2` injection sink now belongs exclusively to the
+ports carry the muxed wire stream; the host port also reaches the two
+device windows, read and write). `n2l_bus` has the two device arms;
+PLIC source 3 is the mailbox level (the external bit 3 does not reach the
+PLIC). The `n2l_ps2` injection sink belongs exclusively to the
 JTAG endpoint; the UART executor has no injection ports or state.
 Every registry target that compiles `n2l_soc.sv` lists its source closure
 (`src/nand2linux/cfg/targets.json`), as does the board QSF. The host-side
-codec is `n2l_hostbridge_client.py` (used by the [DV](DV.md) today and by the
-console in #163). Board clock facts stay with the [platform](../platform/HAS.md)
-(12.5 MHz SoC clock, the #85 exception).
+codec is `n2l_hostbridge_client.py` (used by the [DV](DV.md) and by the
+console). Board clock facts stay with the [platform](../platform/HAS.md)
+(12.5 MHz SoC clock, the board exception).

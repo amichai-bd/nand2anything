@@ -7,7 +7,7 @@ Only the explicitly invoked host fixture runner compiles/runs it:
 
 ```sh
 python3 -B src/nand2linux/tools/n2l_workbench_guest_test.py \
-  --output "$PWD/workdir/issue103-c-FRESH"
+  --output "$PWD/workdir/n2l-workbench-c-FRESH"
 ```
 
 The output must be fresh/canonical below this worktree's workdir. One process tree
@@ -268,14 +268,14 @@ Optional matched host campaign, same ownership/caps as ordinary HOST_TEST:
 
 ```sh
 python3 -B src/nand2linux/tools/n2l_workbench_guest_test.py \
-  --output "$PWD/workdir/issue103-wire-FRESH" \
-  --wire-oracle "$PWD/workdir/issue103-wire-oracle-3ff31d9"
+  --output "$PWD/workdir/n2l-workbench-wire-FRESH" \
+  --wire-oracle "$PWD/workdir/n2l-workbench-wire-oracle"
 ```
 
 The oracle directory contains exact git-extracted n2l_live.py and
 n2l_workbench_wire.py, empty __init__.py and binding.json. Fixture generation checks
 fixed head/hashes before importing, writes constants/golden vectors only under
-fresh output, and records all input/output hashes. No mutable87 source is copied
+fresh output, and records all input/output hashes. No mutable relay source is copied
 into product code. Tests compare all11 operation/event vectors, typed endianness,
 identity/bounds/gaps/wrap and actual worker-loss generation/ACK behavior. No target
 execution or automatic host/guest protocol negotiation is implied.

@@ -13,33 +13,33 @@ from .test_rtl_paths import (HALT_LINT, HALT_LINT_SHA256, HALT_LINT_TARGET_NAMES
 ROOT = Path(__file__).resolve().parents[4]
 NAME = 'n2l_canonical_baremetal'
 META = dict(kind='cocotb',
-    description='Canonical C6 relocated12-word RV32I exact architectural tuple and coherent signature',
+    description='Canonical relocated12-word RV32I exact architectural tuple and coherent signature',
     top='n2l_halt_fixture', clock_hz=25000000, timeout_seconds=120,
     test_module='src.nand2linux.dv.platform.test_canonical_baremetal',
     testcase='canonical_baremetal_soc', default_seed=85, max_cycles=7864, public_depth=1)
 TRAP_NAME = 'n2l_canonical_trap_vectors'
 TRAP_META = dict(META,
-    description='Canonical C6 precise traps, MRET alignment and both self-modifying FENCE.I forms',
+    description='Canonical precise traps, MRET alignment and both self-modifying FENCE.I forms',
     test_module='src.nand2linux.dv.platform.test_canonical_trap_vectors',
     testcase='canonical_trap_vectors', max_cycles=362700)
 M_NAME = 'n2l_canonical_m_vectors'
 M_META = dict(META,
-    description='Canonical C6 retained81-pair RV32M matrix and x0 suppression',
+    description='Canonical 81-pair RV32M matrix and x0 suppression',
     test_module='src.nand2linux.dv.platform.test_canonical_m_vectors',
     testcase='canonical_m_vectors', max_cycles=149110)
 ABI_NAME = 'n2l_canonical_compiled_checkpoint'
 ATOMIC_NAME = 'n2l_atomic_encoding_vectors'
 ATOMIC_META = dict(META,
-    description='Issue63 atomic x0 effects, four aq/rl encodings and signed versus unsigned MAX',
+    description='Atomic x0 effects, four aq/rl encodings and signed versus unsigned MAX',
     test_module='src.nand2linux.dv.platform.test_atomic_encoding_vectors',
     testcase='atomic_encoding_vectors', max_cycles=19741)
 ABI_META = dict(META,
-    description='Canonical C6 compiled ILP32 ABI full retirement trap resume and coherent signature',
+    description='Canonical compiled ILP32 ABI full retirement trap resume and coherent signature',
     test_module='src.nand2linux.dv.platform.test_canonical_compiled_checkpoint',
     testcase='canonical_compiled_checkpoint', max_cycles=25144)
 
 CSR_NAME = 'n2l_canonical_csr_vectors'
-CSR_META = dict(META, description='Canonical C6 retained CSR forms, counter epochs and implemented WARL',
+CSR_META = dict(META, description='Canonical CSR forms, counter epochs and implemented WARL',
     test_module='src.nand2linux.dv.platform.test_canonical_csr_vectors',
     testcase='canonical_csr_vectors', max_cycles=260480)
 
@@ -74,14 +74,14 @@ def check(targets, read):
     expected = [HALT_LINT] + hdl
     # The idle-JTAG SoC lint companion (owned and pinned by test_jtag_soc_lint) follows the endpoint.
     expected.insert(expected.index(JTAG_ENDPOINT) + 1, JTAG_SOC_LINT)
-    assert len(hdl) == 57 and sources == expected  # 50 plus the three #161 bridge sources, #167 n2l_hostwin and n2a_tdp_ram_portable
+    assert len(hdl) == 57 and sources == expected  # 50 plus the three UART host bridge sources, n2l_hostwin and n2a_tdp_ram_portable
     assert targets['n2l_halt_regression']['sources'] == sources
     assert [s for s in targets['n2l_reset_reservation']['sources'] if s.endswith('.sv')] == hdl
     for path, digest in PINS.items():
         assert hashlib.sha256(read(path)).hexdigest() == digest, path
     control = read(HALT_LINT)
     assert hashlib.sha256(control).hexdigest() == HALT_LINT_SHA256
-    assert len(check_halt_lint_control(control.decode())) == 205  # 200 plus the three #161 and two #167 waivers
+    assert len(check_halt_lint_control(control.decode())) == 205  # 200 plus three host bridge and two host window waivers
 
 
 class BaremetalAdmission(unittest.TestCase):

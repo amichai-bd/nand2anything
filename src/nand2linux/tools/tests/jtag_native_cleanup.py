@@ -51,7 +51,7 @@ for line in sys.stdin:
         original_job = jtag.WindowsJob
         class DelayedJob(original_job):
             def __init__(self, process):
-                # Widen the historical spawn-before-assignment window. The child
+                # Widen the spawn-before-assignment window. The child
                 # must remain suspended and cannot create even its PID receipt.
                 time.sleep(0.3)
                 assert not pid_file.exists(), 'child ran before job assignment'

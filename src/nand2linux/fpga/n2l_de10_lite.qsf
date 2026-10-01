@@ -1,5 +1,5 @@
-# Quartus settings for the nand2linux DE10-Lite board project (issue #52,
-# wiki/src/fpga/n2l-de10-lite.md). Device, checked-in RTL, pins, and electrical
+# Quartus settings for the nand2linux DE10-Lite board project
+# (wiki/src/fpga/n2l-de10-lite.md). Device, checked-in RTL, pins, and electrical
 # standards; generated databases and outputs stay under workdir/.
 
 # Project identity
@@ -41,7 +41,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sdp_r
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sdp_ram_intel.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_tdp_ram_intel.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_rom_intel.sv
-# Backend-neutral common blocks of the PS/2 keyboard window (#74): the
+# Backend-neutral common blocks of the PS/2 keyboard window: the
 # two-flop synchroniser and the receive-only PS/2 receiver
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
@@ -155,7 +155,7 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX
 # ---- END CONSOLE UART PINS ----
 
 # PS/2 keyboard on GPIO[0]/GPIO[1] (JP1 pins 1/2), consumed by n2l_soc's
-# receive-only PS/2 window (#74, wiki/src/nand2linux/input/HAS.md): 3.3 V
+# receive-only PS/2 window (wiki/src/nand2linux/input/HAS.md): 3.3 V
 # LVTTL inputs with the weak pull-ups keeping the idle-high level when no
 # keyboard is attached. Open-drain 5 V keyboards need the level shifting the
 # HAS states; electrical and physical keyboard evidence is separate work.
@@ -166,7 +166,7 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_DAT
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_CLK
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_DAT
 
-# VGA DAC (held at black until #74)
+# VGA DAC (driven by n2l_soc's text console)
 set_location_assignment PIN_AA1 -to VGA_R[0]
 set_location_assignment PIN_V1 -to VGA_R[1]
 set_location_assignment PIN_Y2 -to VGA_R[2]

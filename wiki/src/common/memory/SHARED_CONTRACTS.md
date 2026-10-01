@@ -1,11 +1,6 @@
 # Shared memory and SDRAM contract boundaries
 
-## Status and ownership
-
-Linux cacheless `n2l_display`/`n2l_board_memory` consumers and their named
-targets below are historical examples, retired by #102 C4. Their contract
-provenance remains useful; they are not current registry entries. Canonical
-Linux VGA/cache/ROM consumers and common memory targets remain supported.
+## Ownership
 
 This page owns the shared memory contract classes, their backend selection
 boundary, and the SDRAM sharing boundary. It owns the implemented contracts,
@@ -271,9 +266,7 @@ Rules enforced by
 
 - No Verilator target and no Quartus configuration lists both files of a pair.
   The checked Quartus configurations are `src/*/cfg/*quartus*.json` and the
-  Linux checked-in QSF `src/nand2linux/fpga/n2l_de10_lite.qsf`; the
-  former Linux `cfg/de10_lite.json` source list was retired by #102 (R0) and
-  the test checks it stays absent.
+  Linux checked-in QSF `src/nand2linux/fpga/n2l_de10_lite.qsf`.
 - Vendor simulation models never enter the Verilator flow. The only Verilator
   view of an Intel backend is the DV-only
   [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
@@ -326,7 +319,7 @@ another Intel board wrapper can select its family without changing behavior.
 | --- | --- | --- | --- | --- | --- | --- |
 | `operation_mode` | `SINGLE_PORT` (fixed) | `DUAL_PORT` (fixed) | `DUAL_PORT` (fixed) | `ROM` (fixed) | `BIDIR_DUAL_PORT` (fixed) | One read/write port; one write port A plus one read port B; the same with two clocks; one read-only port; two read/write ports. |
 | `intended_device_family` | `INTEL_DEVICE_FAMILY`, default `MAX 10` | same | same | same | same | MAX 10 belongs to the Cyclone III style M9K family whose rules allow `OLD_DATA` on both same-clock relationships. |
-| `ram_block_type` | `INTEL_RAM_BLOCK_TYPE`, default `M9K` | same | same | same | same | Explicit block request. The earlier inferred designs fitted the same geometries as M9K under `AUTO`. |
+| `ram_block_type` | `INTEL_RAM_BLOCK_TYPE`, default `M9K` | same | same | same | same | Explicit block request. Inferred arrays of the same geometries fit as M9K under `AUTO`. |
 | `width_a`, `widthad_a`, `numwords_a` | `DATA_WIDTH`, `ADDR_WIDTH`, `DEPTH` | same | same | same | same | Port A geometry. |
 | `width_b`, `widthad_b`, `numwords_b` | unused | equal to port A (fixed) | equal to port A (fixed) | unused | equal to port A (fixed) | No mixed-width ports. |
 | `width_byteena_a`, `width_byteena_b` | `1` (fixed), port B unused | `1` (fixed), port B unused | `1` (fixed), port B unused | `1` (fixed), port B unused | `1`, `1` (fixed) | Full-word writes only (no writes at all for ROM; port B writes only in `BIDIR_DUAL_PORT`). |
@@ -361,7 +354,7 @@ The parameter choices are grounded in two sources, both read-only: the
 installed Quartus 25.1std megafunction rule set, which forces
 `read_during_write_mode_port_a` away from `OLD_DATA` only outside the Cyclone
 III style families and restricts mixed-port modes to `OLD_DATA|DONT_CARE`
-there, and the earlier nand2doom fit at `b2a58ae`, whose inferred arrays
+there, and a nand2doom fit of inferred arrays, which
 Quartus itself parameterized as `SINGLE_PORT`/`OLD_DATA`/`UNREGISTERED`
 (icache, `cpu_ram`, bulk staging) and
 `DUAL_PORT`/`ADDRESS_REG_B=CLOCK0`/`OUTDATA_REG_B=UNREGISTERED`/
@@ -371,19 +364,17 @@ evidence that these shapes exist on the device at one-edge latency; it is not
 evidence for the explicit backends, which need their own fresh Quartus run.
 The dual-clock and ROM shapes are grounded the same way: the vendor rule set
 forces mixed-port `DONT_CARE` with two clocks and ROM mode takes a `.mif`,
-and the earlier inferred Linux fits were parameterized by Quartus itself as
+and inferred Linux fits were parameterized by Quartus itself as
 `DUAL_PORT`/`ADDRESS_REG_B=CLOCK1`/`OUTDATA_REG_B=UNREGISTERED` and `ROM`
 with a `.mif`. Their fitted expectation (`Simple Dual Port`, `Dual Clock`,
 `Mixed Width RDW Don't care`; `ROM`) and every M9K count are declared per
 instance in the Linux [fit acceptance contracts](../../../tools/n2l-quartus/SPEC.md#native-acceptance)
-and established only by the first fresh fit of the explicit backends, never
-copied from history. The true-dual-port shape is grounded in the same
+and established only by a fresh fit of the explicit backends. The true-dual-port shape is grounded in the same
 rule set: `altsyncram.tdf` accepts `BIDIR_DUAL_PORT` with any `OLD_DATA` /
 `DONT_CARE` mixed-port value and no constraint on the two same-port values,
 requires `wrcontrol_wraddress_reg_b`, `indata_reg_b` and `byteena_reg_b` to
 equal `address_reg_b` (all `CLOCK0` here), and the MAX 10 atom implements
-same-port `old_data` as read-before-write. No earlier fit of this shape
-exists; the first consuming board build (the nand2linux shared host window)
+same-port `old_data` as read-before-write. The consuming board build (the nand2linux shared host window)
 owns its fresh fitter evidence (`True Dual Port`, `Single Clock`, `Old data`
 on port A, port B and the mixed relationship, four 16,384 x 8 planes).
 
@@ -400,21 +391,18 @@ belong to the owning project issue; this table is the API guidance.
 | nand2doom framebuffer `cpu_ram` (x4) | 16,384 x 8 | `byte_address[15:2]` (= write address) | lane write | `n2a_sync_ram` | 16 M9Ks each, `Single Port` mode preserved. Probed by `common_sync_ram_16384x8`. |
 | nand2doom framebuffer `scan_ram` (x4) | 16,384 x 8 | `scan_address[15:2]` | same lane write | `n2a_sdp_ram` | 16 M9Ks each; mixed-port `Old data`. Probed by `common_sdp_ram_16384x8`. |
 | nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` (already) | Follows the same Quartus file selection as the other single-port arrays. |
-| nand2linux display CPU-side lanes (text and font, 4 lanes each), board memory lanes | 1024 x 8, 4096 x 8 | shared | lane write | `n2a_sync_ram` (already) | Wrappers own masks; the display wrapper owns its held read today. |
-| nand2linux display pixel replica lanes (text and font, `g_pixel[*].u_ram`, 4 lanes each) | 1024 x 8 | `pixel_address_i[11:2]` on `pixel_clk_i` | same reset-gated lane write on `clk_i` | `n2a_sdp_ram_dc` ([display MAS](../../nand2linux/history/display/MAS.md)) | Collision-undefined pixel data is the existing contract; the display RAM oracle initializes pixel words before the pixel clock starts. Probed by `common_sdp_ram_dc_1024x8`. |
-| nand2linux cached VGA bus lanes (text and font, `g_lane[*].u_bus`, 4 lanes each) | 1024 x 8 | shared, enabled by `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` ([cached MAS](../../nand2linux/platform/MAS.md)) | Hold under stall and OLD data on the bus collision; `rst` qualifies assertions only. Oracle `n2l_vga_ram_contract`. |
-| nand2linux cached VGA pixel replicas (text and font, `g_lane[*].u_pix`, 4 lanes each) | 1024 x 8 | `pix_word_idx` on `pix_clk` | same lane write on `clk` | `n2a_sdp_ram_dc` | Explicit replication replaced the inferred three-port array; cached QSF selects the Intel files. |
-| nand2linux cached cache arrays (`n2l_cache_array u_ram`: per cache one tag array and four data-way arrays) | `2**CACHE_SET_ADRS_WIDTH` x 100 (tag), x 128 (line) | `rd_address` | `!rst && (clearing_Q1H || wr_en)`, sweep priority | `n2a_sdp_ram` ([cached MAS](../../nand2linux/platform/MAS.md)) | Consumer-owned clear sweep on the write port; oracle `n2l_array_contract`. |
-| nand2linux flat boot ROM (`n2l_board_memory u_rom`, aperture `0x10000..0x14000`) | 4096 x 32 | `request_address[13:2]` | none | `n2a_rom` ([fpga MAS](../../nand2linux/fpga/MAS.md)) | Fixed image named by the top-level `BOOT_FILE` parameter; the retained staging writes the exact `.mif` and assigns that parameter. Oracle `n2l_board_memory_contract`. |
-| nand2linux shared host window byte planes (`n2l_hostwin g_lane[*].u_plane`, 4 planes) | 16,384 x 8 | port A `host_win_idx` (host), port B `core_win_idx` (core) | port A: host lane write; port B: accepted core lane write | `n2a_tdp_ram` ([hostbridge HAS](../../nand2linux/hostbridge/HAS.md#shared-window-167)) | Both sides read and write; the mailbox protocol keeps the directions in disjoint areas so no same-word double write occurs. The core's Q104H word is held by the consumer while `ready_Q103H` is low. Probed by `common_tdp_ram_16384x8`. |
-| nand2linux cached boot ROM (`n2l_boot_rom u_rom`) | 256 x 128 | `pick_idx` | none | `n2a_rom` ([cached MAS](../../nand2linux/platform/MAS.md)) | `BOOT_ROM_HEX_NAME` forwarded from the cached top; `PLUSARG_INIT` selects the `+BOOT_ROM_HEX=<file>` image through `INIT_PLUSARG_FORMAT`; the consumer keeps its data > fill > fetch arbitration around the storage. Oracles `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`. |
+| nand2linux VGA bus lanes (text and font, `g_lane[*].u_bus`, 4 lanes each) | 1024 x 8 | shared, enabled by `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` ([platform MAS](../../nand2linux/platform/MAS.md)) | Hold under stall and OLD data on the bus collision; `rst` qualifies assertions only. Oracle `n2l_vga_ram_contract`. |
+| nand2linux VGA pixel replicas (text and font, `g_lane[*].u_pix`, 4 lanes each) | 1024 x 8 | `pix_word_idx` on `pix_clk` | same lane write on `clk` | `n2a_sdp_ram_dc` | Explicit replication instead of an inferred three-port array; probed by `common_sdp_ram_dc_1024x8`; the checked-in QSF selects the Intel files. |
+| nand2linux cache arrays (`n2l_cache_array u_ram`: per cache one tag array and four data-way arrays) | `2**CACHE_SET_ADRS_WIDTH` x 100 (tag), x 128 (line) | `rd_address` | `!rst && (clearing_Q1H || wr_en)`, sweep priority | `n2a_sdp_ram` ([platform MAS](../../nand2linux/platform/MAS.md)) | Consumer-owned clear sweep on the write port; oracle `n2l_array_contract`. |
+| nand2linux shared host window byte planes (`n2l_hostwin g_lane[*].u_plane`, 4 planes) | 16,384 x 8 | port A `host_win_idx` (host), port B `core_win_idx` (core) | port A: host lane write; port B: accepted core lane write | `n2a_tdp_ram` ([hostbridge HAS](../../nand2linux/hostbridge/HAS.md#shared-window)) | Both sides read and write; the mailbox protocol keeps the directions in disjoint areas so no same-word double write occurs. The core's Q104H word is held by the consumer while `ready_Q103H` is low. Probed by `common_tdp_ram_16384x8`. |
+| nand2linux boot ROM (`n2l_boot_rom u_rom`) | 256 x 128 | `pick_idx` | none | `n2a_rom` ([platform MAS](../../nand2linux/platform/MAS.md)) | `BOOT_ROM_HEX_NAME` forwarded from the board top; `PLUSARG_INIT` selects the `+BOOT_ROM_HEX=<file>` image through `INIT_PLUSARG_FORMAT`; the consumer keeps its data > fill > fetch arbitration around the storage. Oracles `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`. |
 
-Every Linux array in the consumer inventory now composes one of these
-contracts; there is no remaining inferred array in either Linux profile.
+Every Linux array in the consumer inventory composes one of these
+contracts; the Linux design has no inferred array.
 
 Where read and write addresses coincide, the consumer uses `n2a_sync_ram`, so
-the explicit backend keeps the fitted `Single Port` topology of the earlier
-inferred design; `n2a_sdp_ram` is used only where the read address is
+the explicit backend keeps the fitted `Single Port` topology of an inferred
+design; `n2a_sdp_ram` is used only where the read address is
 independent. The Doom palette banks, debug queues and FIFOs are resettable
 register arrays, not this contract. Quartus RAM-report names of explicit
 instances take the form `<consumer>|n2a_sync_ram:<instance>|altsyncram:u_ram|...`
@@ -428,11 +416,9 @@ expect `Single Port` plus `Port A RDW Mode = Old data` for `n2a_sync_ram`
 `Port B RDW Mode = Old data` and `Mixed Width RDW Mode = Old data` for
 `n2a_tdp_ram`; `Simple Dual Port`, `Dual Clock`, `Mixed Width RDW Mode = Don't care` for
 `n2a_sdp_ram_dc`; and `ROM` for `n2a_rom`. The
-expected-current total for the Doom mapping above is 166 M9Ks over 15
-instances. The historical fitted figure of 162 belongs to the earlier 14-array
-design before the 4096x8 bulk staging array existed; it is not evidence for
-the explicit backends. A fresh fit of the explicit backends is pending and is
-the only source of the fitted count.
+expected total for the Doom mapping above is 166 M9Ks over 15
+instances. Only a fresh fit of the explicit backends establishes the fitted
+count.
 
 ## Independent-clock classes
 
@@ -441,7 +427,7 @@ are not settings of the same-clock modules.
 
 | Class | Collision definition | Suitable consumer | Status |
 | --- | --- | --- | --- |
-| Collision-undefined dual clock | A same-address overlapping access is **permitted** and the read value is unspecified for that access only; storage stays intact. | The Linux [pixel replicas](../../nand2linux/history/display/MAS.md) | Implemented as [`n2a_sdp_ram_dc`](#independent-clock-read-replica-collision-undefined): `DUAL_PORT` on `CLOCK1` with `DONT_CARE`, which the vendor forces for two clocks. |
+| Collision-undefined dual clock | A same-address overlapping access is **permitted** and the read value is unspecified for that access only; storage stays intact. | The Linux [VGA pixel replicas](../../nand2linux/platform/MAS.md#display-and-software-baseline) | Implemented as [`n2a_sdp_ram_dc`](#independent-clock-read-replica-collision-undefined): `DUAL_PORT` on `CLOCK1` with `DONT_CARE`, which the vendor forces for two clocks. |
 | Collision-excluded dual clock | A same-address access overlapping a write is **forbidden** by a specified ownership or CDC protocol and checked by assertions; no value is promised because none may occur. | Ownership-separated storage such as the [Mario dual-port RAM](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv) (one writable port A with a same-port `NEW_DATA` read, a second read port B, masks, held reads, valid/reset behavior) | Not implemented; more than an assertion layer over `n2a_sdp_ram_dc`, deferred until a product consumer exists. |
 
 Promoting the excluded class requires its own contract page section, legal
@@ -455,7 +441,7 @@ Both existing systems transfer 128-bit lines over an x16 device, but their
 command sequences and completion interfaces differ. Neither controller is
 currently a common implementation.
 
-| Property | Linux cached controller | Doom controller |
+| Property | Linux controller | Doom controller |
 | --- | --- | --- |
 | Device mode | Sequential BL8, CAS latency two | Sequential BL1, CAS latency two |
 | Line transfer | One eight-beat READ or WRITE burst | Eight separately commanded single-beat READs or WRITEs |
@@ -463,7 +449,7 @@ currently a common implementation.
 | Phase and capture | Device clock inverted relative to controller; board read capture is CL-1, distinct from the simulation package profile | Preserve its separate command/CAS capture state sequence and board adapter timing |
 | Current board profile | 12.5 MHz SoC/controller, 180-degree SDRAM phase, 25 MHz pixel clock | 25 MHz system/controller profile |
 
-Linux's [cached HAS](../../nand2linux/platform/HAS.md) and
+Linux's [platform HAS](../../nand2linux/platform/HAS.md) and
 [MAS](../../nand2linux/platform/MAS.md) own its profile, captured request channels,
 posted writes, refresh interval/deadline and read-capture selection. Preserve
 its existing power-up cycle count rather than recalculating it from a nominal
@@ -474,8 +460,8 @@ controller initializes with eight refresh commands. Doom's
 response/error behavior, two initialization refreshes, per-beat commands,
 precharge and refresh scheduling. Neither profile inherits the other's timing.
 
-A future Linux BL8 extraction may mechanically promote its controller and
-package while retaining a thin product wrapper. Doom is not a compatible
+Promoting the Linux BL8 controller and package would keep a thin product
+wrapper. Doom is not a compatible
 consumer merely because its line width matches. A common implementation must
 name a real compatible consumer and keep existing port/phase/protocol behavior;
 no controller merge or BL1-to-BL8 conversion is authorized by this boundary.
@@ -483,7 +469,7 @@ no controller merge or BL1-to-BL8 conversion is authorized by this boundary.
 Promotion evidence must preserve request capture and payload stability, write
 masks, beat ordering, initialization commands, read-capture phase, refresh
 bound/deadline and completion behavior. Use the existing
-[Linux cached DV plan](../../nand2linux/platform/DV.md) and
+[Linux platform DV plan](../../nand2linux/platform/DV.md) and
 [Doom memory DV plan](../../nand2doom/memory/DV.md) as separate behavioral
 obligations. A pin-level model checks command and data phases; a fast line
 model alone cannot prove them. Changed FPGA integration additionally needs its

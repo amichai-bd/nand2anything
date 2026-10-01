@@ -1,7 +1,7 @@
 `default_nettype none
 `include "src/common/rtl/macros.vh"
 
-// Map donor architectural capture onto the unchanged compact #41 observation.
+// Map donor architectural capture onto the compact retirement observation.
 module n2m_cpu_retire (
     input logic clk_i, reset_i,
     input n2m_cpu_pkg::cpu_retire_capture_t capture_i,

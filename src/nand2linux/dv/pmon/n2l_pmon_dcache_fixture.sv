@@ -1,6 +1,6 @@
 // Simulation memory always returns on the late-response interface.
 module n2l_pmon_dcache_fixture (
-    // Read-only CPU-PIPE-06 observations at cache/RAM boundaries.
+    // Read-only pipeline-monitor observations at cache/RAM boundaries.
     output logic obs_data_write_en,
     output logic [7:0] obs_data_write_address,
     output logic [127:0] obs_result_line, obs_data_write_line,
@@ -59,7 +59,7 @@ module n2l_pmon_dcache_fixture (
     // Memory side: the n2l_ram data line channel (host reads, bypass
     // reads), the fill line channel (cache fills, addressed from the cache
     // pipe alone), posted word and line writes
-    // The memory takes a posted word write next cycle (#51: the SDRAM
+    // The memory takes a posted word write next cycle (the SDRAM
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     input  logic                             ram_wr_ready,
@@ -77,7 +77,7 @@ module n2l_pmon_dcache_fixture (
 
     // Some line may be valid (the host-write assertion of n2l_soc)
     output logic                             any_valid,
-    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): the tag sweep is
+    // Warm reset (wiki/src/nand2linux/reset/MAS.md): the tag sweep is
     // complete; nothing admitted, issuing, filling, buffered, probing or
     // serving a host read remains (a producers_stopped term)
     output logic                             init_done,

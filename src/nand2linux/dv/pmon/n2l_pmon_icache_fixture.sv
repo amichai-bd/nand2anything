@@ -1,6 +1,6 @@
 // Simulation memory always returns on the late-response interface.
 module n2l_pmon_icache_fixture (
-    // Read-only CPU-PIPE-06 observations at cache/RAM boundaries.
+    // Read-only pipeline-monitor observations at cache/RAM boundaries.
     output logic obs_lookup_response_valid, obs_fill_response_valid, obs_far_request,
     output logic [27:0] obs_lookup_response_line, obs_fill_response_line, obs_far_line,
     output logic obs_prefetch_hit_done, obs_prefetch_fill_done,
@@ -56,7 +56,7 @@ module n2l_pmon_icache_fixture (
     output logic [n2l_pkg::RV_INSN_W-1:0]     instruction_Q101H,
     output logic                             ready_Q101H,
     output logic                             any_valid,
-    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): the tag sweep is
+    // Warm reset (wiki/src/nand2linux/reset/MAS.md): the tag sweep is
     // complete; no lookup issuing or pending, no fill outstanding/buffered,
     // no fence.i sweep running (a producers_stopped term)
     output logic                             init_done,

@@ -26,7 +26,7 @@
 //    delegated one for S, MEI > MSI > MTI > SEI > SSI > STI within a level
 //    ("Machine Interrupt (mip and mie) Registers", "Supervisor Interrupt
 //    (sip and sie) Registers"), plus the wfi wake-up.
-// 7. Hold satp (Sv32 MODE and PPN, #40) and publish the translation context
+// 7. Hold satp (Sv32 MODE and PPN) and publish the translation context
 //    of the Q102H data access to rv_mmu: the effective privilege (MPP under
 //    MPRV, "Memory Privilege in mstatus Register"), SUM, MXR, and whether
 //    translation applies (Sv32 below M).
@@ -48,7 +48,7 @@ module n2l_csr
     input  n2l_pkg::t_retire       retire_Q105H,
     input  logic          retire_valid_Q105H,
     input  n2l_pkg::t_irq_lines    irq_lines,
-    // Platform real-time counter (the CLINT mtime on n2l_soc, #46): the value
+    // Platform real-time counter (the CLINT mtime on n2l_soc): the value
     // the read-only time/timeh CSRs return ("Zicntr" counters: "The time CSR
     // ... counts wall-clock real time" and is "a read-only shadow of the
     // memory-mapped mtime register")
@@ -251,7 +251,7 @@ module n2l_csr
             n2l_pkg::CSR_SATP:       csr_rd_data_Q102H = csr_state.satp;
 
             // Unprivileged aliases: cycle/instret are read-only views of the
-            // machine counters, time/timeh of the platform's mtime (#46)
+            // machine counters, time/timeh of the platform's mtime
             n2l_pkg::CSR_CYCLE:   csr_rd_data_Q102H = csr_state.mcycle;
             n2l_pkg::CSR_CYCLEH:  csr_rd_data_Q102H = csr_state.mcycleh;
             n2l_pkg::CSR_TIME:    csr_rd_data_Q102H = mtime[31:0];

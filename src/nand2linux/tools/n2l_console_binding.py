@@ -1,4 +1,4 @@
-"""Bind a console-built bitstream into a v2 loader profile (#170, `console-synth-v1`).
+"""Bind a console-built bitstream into a v2 loader profile (`console-synth-v1`).
 
 `profile_from_console_fit` reads one retained run directory of the console's Synthesize flow
 (`n2l_console_quartus.synthesize`: `result.json`, `stage/` with its `inputs.json` snapshot, the staged
@@ -11,7 +11,7 @@ defaults to the current all-500000 contract or explicit frozen legacy; `layout_s
 current memory map only after the map edition the base profile pinned is found in git history and
 its loader regions (bootrom, n2l_data, firmware, kernel, dtb, ram) are unchanged. The source head is
 proven at build time: every staged `src/` file must be the blob of that commit. Two payload sets:
-`linux` (firmware/kernel/dtb plus rootfs provenance) and `monitor` (the monitor image, the #171
+`linux` (firmware/kernel/dtb plus rootfs provenance) and `monitor` (the monitor image, the
 shape). Nothing here touches Quartus, a device or the UART; the run directory is only read.
 """
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Promoted #85 fake peer suite (26 cases), no real port.
+"""N2L1 fake peer suite (26 cases), no real port.
 Original SHA256 07819b096ce991c05205c90af2a940d71d7e5d92b3b0d83c395d2e05c3a1d600.
 """
 import dataclasses
@@ -729,8 +729,8 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(len(peer.calls), 1)
 
 
-class HistoricalIndependent(unittest.TestCase):
-    """Adapted retained independent cases, not a fresh independent review.
+class IndependentHostCases(unittest.TestCase):
+    """Adapted independent host cases.
     Source test_host_independent.py SHA256
     68dd84b59a689fa4432d238b65f6f5c4d3db44934ed5f08f9c0fc76c747fa4a5.
     Actual artifact paths are explicitly rebound and checked by original hashes.

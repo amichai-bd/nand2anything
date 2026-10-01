@@ -1,6 +1,6 @@
-"""Wire codec for the nand2linux UART host bridge (#161, wiki/src/nand2linux/hostbridge/HAS.md).
+"""Wire codec for the nand2linux UART host bridge (wiki/src/nand2linux/hostbridge/HAS.md).
 
-Pure functions shared by the DV test and, later, the console (#163): build 16-byte requests, parse
+Pure functions shared by the DV test and the console: build 16-byte requests, parse
 16-byte responses and READ_BURST payloads, and split the board's byte stream into console text and
 packets (the board escapes a console 0xA5 or 0x5A as 0xA5 <byte> only while a host owns the bridge). Host ->
 board console text needs no escape: the mux returns any 0xA5-opened bytes that do not form a

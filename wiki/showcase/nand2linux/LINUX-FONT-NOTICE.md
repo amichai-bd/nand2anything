@@ -17,7 +17,7 @@ that independently checked mapping, SHA256
 `503e5eead5a450625cceb8d3870ab285ebd2719cb6bcf78b96ea979b0b3e4f88`.
 No font source modifications, substituted glyphs or smoothing were applied.
 This notice concerns the font contribution to `linux-vga-text.png` and
-`linux-vga-text-sampled.gif`; the historical UART replay's DejaVu notice is
+`linux-vga-text-sampled.gif`; the UART replay's DejaVu notice is
 separate and unchanged. The GPL-covered font/source contribution is conveyed
 under GPL version 2; no broader exclusive or proprietary rights are asserted
 over it or the reconstructions.

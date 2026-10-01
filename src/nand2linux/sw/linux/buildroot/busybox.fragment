@@ -1,4 +1,4 @@
-# nand2linux BusyBox configuration fragment (issue #74), applied over
+# nand2linux BusyBox configuration fragment, applied over
 # Buildroot's default busybox.config (BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES):
 # the `script` applet wraps the UART shell so its typescript is tee'd to the VGA
 # text console (rootfs_overlay/etc/inittab). Contract: wiki/src/sw/linux/buildroot.md.

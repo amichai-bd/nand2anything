@@ -9,14 +9,14 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 TARGET = 'n2l_uart_observed_overrun'
 CONTROL = 'src/nand2linux/dv/other/n2l_unit_lint.v'
-# #167 re-pins n2l_pkg.sv (hostwin/mailbox constants and address predicates).
-# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
+# The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
+# n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac',
-    'src/nand2linux/rtl/other/n2l_uart16550.sv': 'a5d4a3f2a1de9eba7edfa21c04eef6dbd91d327aee62bce37d9dce39653a49da',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a',
+    'src/nand2linux/rtl/other/n2l_uart16550.sv': 'eeb12b2d6d0fbf9e85cc634ac210731f32fcd17493ad9451b52cd22401ad1fb0',
     'src/nand2linux/dv/loader_host/n2l_uart_oe_fixture.sv': '2c4fb12d9a76862080161940df57029c50ec67b918494ccee4a396eda97cecc8',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
-    'src/common/rtl/assertion_macros.vh': '66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81',
+    'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
 }
 SOURCES = [CONTROL, *list(PINS)[:3]]
 

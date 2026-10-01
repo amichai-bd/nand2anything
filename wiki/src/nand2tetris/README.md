@@ -7,14 +7,13 @@ display. The complete stack is not delivered by existing Hack source/tests.
 ISA, compiler language, RTOS services/scheduling and self-hosting remain
 unresolved; simplicity does not implicitly select RV32I or an elaborate OS.
 
-#71
-is on hold for owner-aligned re-scoping under the
-[scope reconciliation](../../project/architecture.md#scope-reconciliation-before-further-implementation).
-Its old UART/text demo is not the destination or authority to choose an ISA.
-The [showcase](../../showcase/README.md#replacement-ownership) retains #77's
-pending actual VGA screenshot/GIF; existing cards are placeholders.
+The destination scope awaits owner-aligned definition under the
+[project architecture](../../project/architecture.md); no UART/text demo is the
+destination or authority to choose an ISA. The
+[showcase](../../showcase/README.md#replacement-ownership) keeps a pending
+actual VGA screenshot/GIF slot; existing cards are placeholders.
 
-Retained legacy implementation specifications:
+Implemented Hack specifications:
 
 - [Hack core](core/HAS.md), including the ALU, CPU, and bounded program smoke;
   these remain Hack contracts, not RV32I or the project's future ISA.

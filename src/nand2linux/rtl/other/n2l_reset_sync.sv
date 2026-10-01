@@ -1,10 +1,10 @@
 `include "src/common/rtl/macros.vh"
-// nand2linux board reset synchroniser (issue #52, MAS_fpga_wrappers.md)
+// nand2linux board reset synchroniser (MAS_fpga_wrappers.md)
 //----------------------------------------------------------
 // Assertion is asynchronous so the KEY0 button (or a lost PLL lock) takes
 // effect at once; deassertion passes through two flops in the destination
-// clock domain. Adapted from the legacy rv_button_reset_sync (that board
-// project is removed by #106); one instance per clock domain.
+// clock domain. Adapted from the donor rv_button_reset_sync; one instance
+// per clock domain.
 //----------------------------------------------------------
 
 module n2l_reset_sync (

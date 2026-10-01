@@ -9,7 +9,7 @@
 //    four-character receive timeout; drain the TX FIFO to tx_valid/tx_byte.
 // 3. Serve the core (Q103H word request, Q104H word) and the host port; a
 //    read of RBR pops, of IIR acknowledges THRE, of LSR clears OE.
-// 4. Drive the level-sensitive uart_irq (PLIC source 1, #45) from the IIR
+// 4. Drive the level-sensitive uart_irq (PLIC source 1) from the IIR
 //    priority encoder: line status > received data / timeout > THR empty.
 //----------------------------------------------------------
 // Register bytes (window-local, cfg/memory_map.yaml registers.uart16550):
@@ -35,7 +35,7 @@
 // stored and read back in both modes and times the RX character timeout.
 // uart_irq is registered from the state accepted at the edge, cutting the
 // console/MMIO-to-PLIC-to-fetch path. The bit-serial line is outside this
-// module: the board top (#52) pairs it with n2l_uart_phy, which shifts at
+// module: the board top pairs it with n2l_uart_phy, which shifts at
 // `divisor` clocks per bit (DIVISOR_PRESCALE = 1 there, so the device tree announces 16 x the SoC
 // clock as the UART clock and the standard divisor formula yields clocks per
 // bit); the simulation harness keeps the byte-level console.
@@ -51,7 +51,7 @@ module n2l_uart16550 #(
     parameter bit SIM_FAST_TX = 1'b1,
     // Clocks per bit per divisor unit: 16 is the 16550's reference-clock
     // convention (simulation, clock_hz = the SoC clock); the board uses 1 so
-    // a 25 MHz SoC clock reaches 1 Mbaud with an exact divisor (#52)
+    // a 25 MHz SoC clock reaches 1 Mbaud with an exact divisor
     parameter int DIVISOR_PRESCALE = 16,
     parameter bit EXACT_2M_DIVISOR6 = 1'b0
 )
@@ -83,7 +83,7 @@ module n2l_uart16550 #(
     output logic                         uart_irq,
 
     // The programmed divisor {DLM, DLL}: the bit-serial PHY of the board top
-    // shifts at divisor * DIVISOR_PRESCALE clocks per bit (#52)
+    // shifts at divisor * DIVISOR_PRESCALE clocks per bit
     output logic [15:0]                  divisor
 );
 

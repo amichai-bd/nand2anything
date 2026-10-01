@@ -1,4 +1,4 @@
-# nand2linux DE10-Lite timing constraints (issue #52, wiki/src/fpga/n2l-de10-lite.md).
+# nand2linux DE10-Lite timing constraints (wiki/src/fpga/n2l-de10-lite.md).
 # 50 MHz board oscillator; the PLL makes the 25 MHz SoC clock (c0) and the
 # 180-degree SDRAM device clock (c1) that leaves on DRAM_CLK.
 
@@ -6,7 +6,7 @@ create_clock -name clk_50 -period 20.000 [get_ports {MAX10_CLK1_50}]
 derive_pll_clocks
 
 # The SoC clock (c0) and the VGA pixel clock (c2) are separate domains joined
-# by two-flop synchronisers and dual-clock RAMs (n2l_vga, #74): no timed paths
+# by two-flop synchronisers and dual-clock RAMs (n2l_vga): no timed paths
 set_clock_groups -asynchronous \
     -group [get_clocks {u_n2l_de10_pll|u_altpll|auto_generated|pll1|clk[0] u_n2l_de10_pll|u_altpll|auto_generated|pll1|clk[1] sdram_clk}] \
     -group [get_clocks {u_n2l_de10_pll|u_altpll|auto_generated|pll1|clk[2]}]
@@ -27,7 +27,7 @@ set_input_delay -clock sdram_clk -max 7.0 [get_ports {DRAM_DQ[*]}]
 set_input_delay -clock sdram_clk -min 1.7 [get_ports {DRAM_DQ[*]}]
 
 # Asynchronous board inputs are synchronised by their consumers (n2l_reset_sync,
-# n2l_uart_phy, n2a_ps2_rx's n2a_cdc_bit_sync pair for PS2_CLK/PS2_DAT, #74);
+# n2l_uart_phy, n2a_ps2_rx's n2a_cdc_bit_sync pair for PS2_CLK/PS2_DAT);
 # LEDs and the console TX are not timed.
 set_false_path -from [get_ports {KEY[*] UART_RX PS2_CLK PS2_DAT}]
 set_false_path -to [get_ports {LEDR[*] UART_TX}]

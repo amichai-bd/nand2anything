@@ -22,7 +22,7 @@
 module n2l_clint #(
     // Simulation-only mtime source selector (rv_pkg::CLINT_MTIME_SOURCE_*):
     // the clock-driven counter is the platform default; the retire-indexed
-    // counter reproduces Spike's mtime for the trace compare (#36)
+    // counter reproduces Spike's mtime for the trace compare
     parameter int MTIME_SOURCE = n2l_pkg::CLINT_MTIME_SOURCE_CLOCK
 )
 (
@@ -43,7 +43,7 @@ module n2l_clint #(
     // mip.MTIP and mip.MSIP sources for rv_cpu.irq_lines
     output logic                         timer_irq,
     output logic                         sw_irq,
-    // The mtime register, the value the core's time/timeh CSRs read (#46)
+    // The mtime register, the value the core's time/timeh CSRs read
     output logic [63:0]                  mtime_value
 );
 

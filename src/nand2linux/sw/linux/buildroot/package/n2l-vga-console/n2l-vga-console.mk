@@ -1,6 +1,6 @@
 ################################################################################
 #
-# n2l-vga-console: the nand2linux VGA text-console driver sources (issue #74)
+# n2l-vga-console: the nand2linux VGA text-console driver sources
 #
 # A local-site package holding the driver (src/n2l_vga_con.c), its Kconfig
 # fragment, and the prepare-kernel-tree.sh the linux extension

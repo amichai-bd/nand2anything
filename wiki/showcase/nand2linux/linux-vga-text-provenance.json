@@ -180,7 +180,7 @@
     "Console command/status text and cursor are actual cells. Frame2 follows genuine ls /; no overlays or private-value redaction.",
     "Earlier ANSI scene host failure, helper compile marker-check FAIL and image supervisor FAIL are preserved; separate source/artifact/diagnostic and actual receipt reviews qualify these artifacts without rewriting failures.",
     "Receipt parser PASS_RETRIEVAL_ONLY fields are preserved; independent raw checked exit/prompt, timing and font reviews supply the separate capture qualification.",
-    "No #108 transfer/input benchmark, physical monitor color calibration or atomic raster acceptance is implied."
+    "No host transfer/input benchmark, physical monitor color calibration or atomic raster acceptance is implied."
   ],
   "independent_actual_review_sha256": "48a6f4a78182be818b0601d2a090c2c38e2ff42f315502c235f4c58201ce711f"
 }

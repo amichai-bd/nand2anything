@@ -54,7 +54,7 @@ def pinned_layout():
     pin = json.loads(PIN.read_text())
     manifest = json.loads(MANIFEST.read_text())
     path = MAP.relative_to(ROOT).as_posix()
-    # the transfer manifest is a historical record: it names the path the map was transferred to
+    # the transfer manifest records the path the map was transferred to
     rows = [r for r in manifest["files"] if r["destination"] == pin["historical_transfer_destination"]]
     if len(rows) != 1 or rows[0]["destination_sha256"] != pin["historical_transfer_sha256"]:
         raise ValueError("cached map transfer identity mismatch")

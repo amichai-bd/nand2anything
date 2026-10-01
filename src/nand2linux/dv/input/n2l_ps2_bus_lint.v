@@ -1,4 +1,4 @@
-// DV-only Verilator control for n2l_ps2_bus_contract (issue #74): the canonical
+// DV-only Verilator control for n2l_ps2_bus_contract: the canonical
 // n2l_bus and n2l_plic composed with n2l_ps2 under a small public-port top that
 // compiles the whole n2l_pkg. Listed FIRST only in that target
 // (src/nand2linux/cfg/targets.json). Owner: wiki/src/nand2linux/input/DV.md

@@ -1,4 +1,4 @@
-/* CPU-BENCH-01. Single-source Linux benchmark; contract: cpu-benchmark.md. */
+/* Single-source Linux CPU benchmark; contract: cpu-benchmark.md. */
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <stdint.h>

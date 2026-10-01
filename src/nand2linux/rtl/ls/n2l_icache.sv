@@ -30,7 +30,7 @@ module n2l_icache (
     output logic [n2l_pkg::RV_INSN_W-1:0]     instruction_Q101H,
     output logic                             ready_Q101H,
     output logic                             any_valid,
-    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): the tag sweep is
+    // Warm reset (wiki/src/nand2linux/reset/MAS.md): the tag sweep is
     // complete; no lookup issuing or pending, no fill outstanding/buffered,
     // no fence.i sweep running (a producers_stopped term)
     output logic                             init_done,

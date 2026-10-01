@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// UART host bridge unit fixture (issue #161, hostbridge/DV.md "Unit contract"):
+// UART host bridge unit fixture (hostbridge/DV.md "Unit contract"):
 // the product n2l_uart_mux and n2l_hostbridge composed around a model of the
 // SoC host port (a 1024-word vga_text image answering DONE the next cycle for
 // the window and ERROR elsewhere, exactly the bus's timing). The test drives the wire bytes the

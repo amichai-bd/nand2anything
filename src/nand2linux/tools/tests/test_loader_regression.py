@@ -71,7 +71,7 @@ class LoaderPreparationTests(unittest.TestCase):
                 self.assertEqual(adapter.execute(target, root/'workdir/image', root/'workdir/sim'), 3)
                 run.assert_not_called()
 
-    def test_historical_loader_is_not_silently_replaced(self):
+    def test_unsupported_loader_target_is_refused(self):
         with self.assertRaisesRegex(ValueError, 'unsupported'):
             adapter.execute('n2l_loader_smoke', Path('unused'), Path('unused'))
 

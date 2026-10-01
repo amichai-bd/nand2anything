@@ -36,7 +36,7 @@ never routed to protocol logic.
 
 Both modules require `STAGES >= 2`. `N2A_ASSERT_PARAM(g_invalid_stages, ...)`
 issues `$fatal` at simulation start with the module and parameter requirement
-in the message; the label and message equal the former generate block. The internal storage remains syntactically legal for all parameter
+in the message; the label and message are fixed by the module. The internal storage remains syntactically legal for all parameter
 values so Verilator reaches that diagnostic deterministically.
 
 ## Macro implementation

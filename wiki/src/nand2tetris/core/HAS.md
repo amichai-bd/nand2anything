@@ -1,14 +1,14 @@
 # Hack core high-level architecture
 
-This is the **legacy Hack checkpoint** contract. The
+This is the **Hack checkpoint** contract. The
 [project architecture](../../../project/architecture.md) owns the complete
-Tetris hardware/compiler/minimal-RTOS/game destination; its future ISA remains
-unresolved and #71 requires re-scoping. The behavior and tests below remain
+Tetris hardware/compiler/minimal-RTOS/game destination; its ISA remains
+unresolved. The behavior and tests below remain
 Hack-specific; they do not establish that complete destination or another ISA.
 
 ## Purpose and scope
 
-The retained nand2tetris core implements the Hack instruction architecture
+The nand2tetris core implements the Hack instruction architecture
 directly in modern SystemVerilog. The repository name describes the learning lineage; it
 does not require NAND decomposition. This slice contains the existing
 combinational ALU, a one-instruction-per-cycle CPU, and a deliberately bounded

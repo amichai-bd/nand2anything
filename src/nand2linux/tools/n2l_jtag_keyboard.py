@@ -1,7 +1,7 @@
 """Persistent product keyboard transport; explicit configuration, no discovery.
 
-The framing and persistent Tcl concept follow local-N2P-03 (repository-owned
-experiment). Product IR1/IR2 only; no experiment configuration or telemetry.
+The framing and persistent Tcl concept follow the repository-owned playground
+experiment. Product IR1/IR2 only; no experiment configuration or telemetry.
 This file also runs under native Windows Python as the bounded Quartus owner.
 """
 from __future__ import annotations

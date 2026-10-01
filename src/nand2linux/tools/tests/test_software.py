@@ -1,4 +1,4 @@
-"""Canonical recipe selection (#102): one config loader, no profile selector; compiler/network gateways stay mocked."""
+"""Canonical recipe selection: one config loader, no profile selector; compiler/network gateways stay mocked."""
 import hashlib
 import io
 import json
@@ -10,33 +10,33 @@ import unittest
 from unittest.mock import patch
 from src.nand2linux.tools import linux_software as sw
 
-PIN = "51153b3fedb5da03ce9d74f95d742221b4774d0df4d45cf44d89e49c1b6da8b7"  # n2l-hostd adds its xxHash32 and Inbox check sources
-FORMER_RECIPE_PIN = "313dca05673021f6dddbc4b6dd8e2547b603145e3f09663f62e884f0f8557b37"
-# sha256 of json.dumps(sort_keys=True) of the former `profile_config('cached')` composition at 283fefa.
-FORMER_CACHED_COMPOSITION = "d6ca131929ff3acf8ced530bbd762fea97e4ef07565d8f35b3c6f421179c5325"
+PIN = "206f9991d8bd7fc010b089d2d6659bfc1780c51b83a8b59ffe7c1f1a2b119706"  # tree digest of the canonical Buildroot external recipe
+REFERENCE_RECIPE_PIN = "313dca05673021f6dddbc4b6dd8e2547b603145e3f09663f62e884f0f8557b37"
+# sha256 of json.dumps(sort_keys=True) of the composed config with the recipe digest set to
+# REFERENCE_RECIPE_PIN: it guards every composed field other than the recipe digest.
+COMPOSITION_SHA = "d6ca131929ff3acf8ced530bbd762fea97e4ef07565d8f35b3c6f421179c5325"
 
 
 class CanonicalSoftwareTests(unittest.TestCase):
-    def test_config_equals_the_former_cached_composition_exactly(self):
+    def test_config_composition_is_pinned_exactly(self):
         cfg = sw.config()
         platform = json.loads(sw.CONFIG.read_text())
         recipe = json.loads(sw.RECIPE_CONFIG.read_text())
         # Single owners: platform.json facts (clocks, pins, tools, map); software.json recipe digest and downloads.
         for key in ("tools", "ram_base", "ram_bytes", "firmware", "kernel", "dtb", "clock_hz", "uart_clock_hz"):
             self.assertEqual(cfg[key], platform[key])
-        self.assertNotIn("inputs_sha256", platform["buildroot"], "the flat recipe digest retired with its tree")
+        self.assertNotIn("inputs_sha256", platform["buildroot"], "platform.json carries no recipe digest")
         self.assertEqual(set(recipe), {"buildroot", "opensbi", "downloads"})
         self.assertEqual(cfg["buildroot"], platform["buildroot"] | recipe["buildroot"])
         self.assertEqual(cfg["downloads"], recipe["downloads"])
         self.assertEqual((cfg["clock_hz"], cfg["uart_clock_hz"]), (12500000, 200000000))
         self.assertEqual(cfg["opensbi"], platform["opensbi"] | recipe["opensbi"])
-        former = dict(cfg, display_downloads=cfg["downloads"], profile="cached")
-        # The intentional #74 driver update changes only the current recipe.
-        # Keep the historical whole-composition proof tied to its original pin.
-        former["buildroot"] = dict(cfg["buildroot"], inputs_sha256=FORMER_RECIPE_PIN)
-        former["opensbi"] = platform["opensbi"]
-        del former["downloads"]
-        self.assertEqual(hashlib.sha256(json.dumps(former, sort_keys=True).encode()).hexdigest(), FORMER_CACHED_COMPOSITION)
+        composed = dict(cfg, display_downloads=cfg["downloads"], profile="cached")
+        # The recipe digest is pinned separately (PIN); the composition pin holds a fixed reference digest.
+        composed["buildroot"] = dict(cfg["buildroot"], inputs_sha256=REFERENCE_RECIPE_PIN)
+        composed["opensbi"] = platform["opensbi"]
+        del composed["downloads"]
+        self.assertEqual(hashlib.sha256(json.dumps(composed, sort_keys=True).encode()).hexdigest(), COMPOSITION_SHA)
         self.assertNotIn("profile", cfg)
         self.assertNotIn("inputs", cfg["buildroot"])
         self.assertEqual(cfg["buildroot"]["inputs_sha256"], PIN)
@@ -168,11 +168,11 @@ class CanonicalSoftwareTests(unittest.TestCase):
         self.assertEqual(result["pins"], sw.config())
         self.assertNotIn("profile", result["pins"])
 
-    def test_cli_refuses_every_retired_selector_and_assembly(self):
+    def test_cli_refuses_every_profile_selector_and_assembly(self):
         for value in ("cached", "flat", "display", "retained"):
             rc, out, err = self.run_cli("plan", "--profile", value)
             self.assertEqual((rc, out), (1, ""))
-            self.assertIn("retired by issue #102", err)
+            self.assertIn("not supported", err)
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             self.run_cli("assemble")   # flat image assembly is not an action of the canonical tool
 

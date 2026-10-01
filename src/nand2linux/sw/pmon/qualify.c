@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Bounded Linux perf qualification; firstmate executes on the qualified guest.
+ * Bounded Linux perf qualification; runs on the qualified guest.
  * Compile with -D_GNU_SOURCE -O2 -static; no device, UART or CSR access.
  */
 #include <stdio.h>

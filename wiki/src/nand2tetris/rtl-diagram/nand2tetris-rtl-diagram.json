@@ -320,7 +320,7 @@
      "lines": 276,
      "path": "src/common/rtl/assertion_macros.vh",
      "role": "include",
-     "sha256": "66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81"
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
      "lines": 303,
@@ -350,11 +350,11 @@
      "--top-module",
      "hack_computer_smoke",
      "--Mdir",
-     "workdir/diagram-refresh/rtl_diagram/nand2tetris/verilator/hack-smoke",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke",
      "--json-only-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.tree.json",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.tree.json",
      "--json-only-meta-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.meta.json",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.meta.json",
      "src/common/rtl/n2a_sync_ram.sv",
      "src/nand2tetris/rtl/core/hack_alu.sv",
      "src/nand2tetris/rtl/core/hack_cpu.sv",
@@ -385,7 +385,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "005471089639d8b3e5fe7d1a9dea4b5b366bdf7c",
+ "repository_head": "125f195327fd0196cb224ab5f3dea3301ac4f0a9",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],

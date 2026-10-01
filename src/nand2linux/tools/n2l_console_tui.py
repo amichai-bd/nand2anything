@@ -726,7 +726,7 @@ def connected_live(session, data, plan):
 
 
 def plan():
-    return {'mode': 'PLAN_ONLY_NO_DEVICE', 'ui': 'textual (n2l_console_app.py); the curses renderer is retired',
+    return {'mode': 'PLAN_ONLY_NO_DEVICE', 'ui': 'textual (n2l_console_app.py); there is no curses renderer',
             'connect': 'explicit /connect; never automatic',
             'tabs': ['Terminal', 'HOST', 'Build', 'Files'],
             'core': core.plan()}

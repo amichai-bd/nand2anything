@@ -32,7 +32,7 @@ The interactive UI runs in a WSL terminal, not a GUI window: the dashboard-style
 Textual app (`n2l_console_app.py`, see "Textual console app") is the only human
 UI; `n2l_console_tui.py` keeps the Model, the single-owner Controller and the
 F2-F5 bridge it drives, and `bin/n2l_tui` is an alias that starts the same app
-(the curses renderer is retired). It starts disconnected and uses the same
+(there is no curses renderer). It starts disconnected and uses the same
 `Session` as CLI/API callers; the CLI `live` operation shows its relay in the
 Textual app on the existing Session. Serial is imported only when opening a
 direct port. An explicitly selected native Windows
@@ -291,8 +291,8 @@ re-pin rule and the `n2l_console_binding.py` builder.
 [Profile](../../../src/nand2linux/cfg/console_loader.json),
 [pure codec](../../../src/nand2linux/tools/n2l1.py), and
 [fake tests](../../../src/nand2linux/tools/tests/test_n2l1.py) own the reusable
-matched N2L1 contract. The codec itself never opens a port. The legacy N2A1
-loader was retired and is not a selectable backend.
+matched N2L1 contract. The codec itself never opens a port. N2L1 is the only
+loader backend.
 
 Profile `n2l1-linux-load01-v1` declares role names, entry roles, baud policy,
 deadlines and exact retained hardware/software compatibility. Region starts,
@@ -306,8 +306,8 @@ source, ROM binary/hex/MIF, snapshot, compile record, compiled QSF and SOF hashe
 missing/mismatched linkage fails closed in `verify_binding`/`prepare_hardware_image`.
 
 The profile's clock-source path must name the canonical platform facts owner;
-`cfg/software.json` contains recipe/download pins, not duplicate clocks. This
-path migration does not qualify a different ROM or change retained hardware
+`cfg/software.json` contains recipe/download pins, not duplicate clocks. The
+clock-source path does not qualify a different ROM or change hardware
 identity. `provenance.current_protocol` binds the canonical source path/hash
 and its control baud. Frozen legacy policy validates those bytes from the exact
 git snapshot named in `cfg/console_uart.json`; current v2 policy validates the
@@ -763,7 +763,7 @@ deadline is `45 s + 40 ms per requested byte`. This keeps an 8 KiB duplex job
 bounded while allowing its measured per-burst host round trips. The host
 still faults on any mismatch.
 Physical qualification observed a first Q receive only 24 of 32 expected
-guest data bytes within its former 500 ms budget, with the data prefix exact;
+guest data bytes within a 500 ms budget, with the data prefix exact;
 Q therefore permits 1500 ms for interleaved data and 100 ms for its framed
 native receipt. Other native loader/write operations retain their 500 ms
 limit. A Q deadline still faults and forbids replay. An exact
@@ -889,16 +889,9 @@ CLI listen/status and TUI `/connect-passive` do not grant shell-write authority.
 ### Native link: the COM port
 
 The native child reaches the UART cable through the pyserial COM port only.
-The D2XX backend, the `serial_backend` setting and `--serial-backend` were
-removed (owner decision, local-N2L-HOST-D2XX-REMOVE-01 (legacy #299)),
-once the COM VGA fix was proven on the board
-(local-N2L-VGA-TOLERANT-01 (legacy #298)).
-The adapter never loads `ftd2xx.dll`. The history of the D2XX backend and
-its unresolved DMA failure is in
-local-N2L-HOST-BACKEND-01 (legacy #289),
-local-N2L-HOST-D2XX-02 (legacy #283) and
-local-N2L-HOST-D2XX-03 (legacy #296), both
-closed as won't-fix.
+There is no D2XX serial backend, `serial_backend` setting or
+`--serial-backend` option. The adapter never loads `ftd2xx.dll` as a serial
+backend.
 
 **Saved settings compatibility.** An older settings file may still carry
 `serial_backend`. The launcher still accepts the key when reading, so the
@@ -907,8 +900,8 @@ start (`bin/n2l_app`), `setup.retire_serial_backend()` removes only that key
 from the file. A saved `d2xx`, `auto` or unknown value then logs one console
 note naming it and the COM port; a saved `com` is removed silently. The
 note never repeats because the key is gone. The Doctor's TUI relaunch drops
-a legacy `--serial-backend VALUE` or `--serial-backend=VALUE` from the
-recorded argv, so a TUI started before the removal still relaunches.
+an obsolete `--serial-backend VALUE` or `--serial-backend=VALUE` from the
+recorded argv, so such a TUI still relaunches.
 
 **Host requirement: FTDI LatencyTimer at 1 ms.** The FTDI virtual COM port
 applies the registry LatencyTimer at every open, so a partial USB packet
@@ -923,8 +916,7 @@ host handoff guard: 20 ms after the hello and after `b`, the HAS host rule in
 [`n2l_dma_transfer.py`](../../../src/nand2linux/tools/n2l_dma_transfer.py).
 Without the guard, a 1 ms timer allows sub-millisecond `I`/`B`/`M` gaps,
 and those loads lost the first frame. With the guard, 1 ms is physically
-qualified for DMA loads on COM: 20/20 cold loads passed
-(local-N2L-DMA-HANDOFF-01 (legacy #294)).
+qualified for DMA loads on COM: 20/20 cold loads passed.
 
 **COM receive loss at 1 ms and the VGA mirror.** On image v3-009 at a 1 ms
 latency timer, COM bridge VGA mirrors lost board-to-host bytes: contiguous
@@ -934,7 +926,7 @@ queue (reads returned fewer bytes than requested). The cause is below the
 adapter's `read()` in the COM driver path, and not identified. The mirror
 tolerates readout loss (stream client below). On the board, a COM 1 ms
 VGA+JTAG soak ran 6553 frames with 10 dropped, 0 faults and 60/60 keys in
-order (local-N2L-VGA-TOLERANT-01 (legacy #298)).
+order.
 
 **Driver queues.** After open, the child calls kernel32
 `SetupComm(handle, 65536, 4096)` through its own ctypes binding. It does not
@@ -979,7 +971,7 @@ covers the COM link:
   the 4096-byte `R` bound;
 - the host parser refusing every non-COM form while keeping the ownership
   record;
-- saved-settings compatibility: each legacy value retired once, with the
+- saved-settings compatibility: each unsupported saved value replaced once, with the
   note for `d2xx`/`auto`/unknown only, other saved values kept, a file
   without the key untouched, the note logged once by `make()`, the Settings
   form having no serial-link radio, and COM opened from every entry point;
@@ -1113,7 +1105,7 @@ short or over-budget writes, including a full byte count with fault set.
 Startup returns actual Windows PID, `GetProcessTimes` creation timestamp, and a
 per-launch random token. The parent records that identity in a per-COM exclusive
 ownership file under the repository's shared ignored `workdir/n2l-console-owners`.
-The shared path prevents another issue worktree or output directory from bypassing
+The shared path prevents another worktree or output directory from bypassing
 the guard. All normal evidence stays in the active worktree.
 
 Close sends a private close request and requires `CLOSED` with the same identity,
@@ -1546,7 +1538,7 @@ its popup, with unchanged admission, confirmations and dispatch.
 It is presentation only: it polls the existing
 `Controller` and local `Workbench` every 50 ms on a Textual timer, never touches
 the transport, and forwards `/` lines to `Controller.command` and `:` lines to
-`Workbench.remote_command` exactly as the retired curses TUI did. `--plan` and
+`Workbench.remote_command`. `--plan` and
 `--smoke-test` work without a device; `--plan` also works without Textual. When
 Textual is missing the app re-executes itself once through
 `workdir/dashboard/venv/bin/python` (checkout or common git dir) and otherwise
@@ -1714,8 +1706,8 @@ by x2 is at most 1421629040 in magnitude, below INT32_MAX. The row scale is
 half as large. The largest Q12 input product is 70459392. Normal coordinates
 are bounded by 1, 2, 3 Q12 units through the rotations, keeping luminance and
 shade-level arithmetic within signed 32-bit range. Positive numerator 16777216
-and positive depth make unsigned 32-bit reciprocal division exactly match the
-former signed 64-bit quotient. Timing accumulators and hardware counters
+and positive depth make unsigned 32-bit reciprocal division exactly match a
+signed 64-bit quotient. Timing accumulators and hardware counters
 remain 64-bit. All 256 reachable orientations must retain the complete raw
 cell arrays from the original renderer before the HUD is applied.
 
@@ -1854,7 +1846,7 @@ Sources/Ready layouts at 110×25 and 48×24, and measured-only estimates.
 adds multi-version/collision publication, source-independent external validation,
 stale-byte Copy/Run refusal, selected-result reveal, shared measured/unknown and
 terminal progress, and newest-command activity ordering. Host build acceptance
-also runs a real configured SDK with output restricted to the issue workdir.
+also runs a real configured SDK with output restricted to the worktree `workdir/`.
 
 **Copy to FPGA Inbox** feeds only a validated, unchanged ELF to the same
 bounded Files Copy engine and exact collision review. Its one-file SHA-256
@@ -2442,7 +2434,7 @@ byte enable and count, with successful status and valid header/payload CRCs.
 Only a complete2400-byte grid is published as the same `live-grid` the relay
 uses. UART continues carrying escaped console text and the lease/release packets.
 Host keyboard input uses an independent persistent JTAG worker; no current bridge
-keyboard path constructs or sends the retired UART `APPLICATION_INPUT` opcode.
+keyboard path constructs or sends the unsupported UART `APPLICATION_INPUT` opcode.
 The physical PS/2 keyboard and Linux driver remain supported unchanged.
 
 The JTAG worker translates the bounded4096-byte host queue into Set-2 make/break
@@ -2501,8 +2493,7 @@ and matching `DONE` before publication: sequence, frame identity, address, byte
 enable, count, status and CRC. Only frame cancellation uses an auxiliary UART
 request; keyboard scans never enter the frame receiver.
 
-**Readout loss is not a fault** (owner decision 2026-09-30,
-local-N2L-VGA-TOLERANT-01 (legacy #298)).
+**Readout loss is not a fault** (owner decision).
 The mirror is read many times a second, so a corrupt readout only needs to
 be dropped, never shown. While a `FRAME` is outstanding, and only then, the
 splitter treats that frame's chunk payload CRC failure, or any header CRC
@@ -3046,7 +3037,7 @@ the Inspect reads. It reports:
   that the FTDI device is free: a D2XX `FT_OpenEx` followed at once by
   `FT_Close`, with no UART bytes. This read-only diagnostic uses the
   `ftd2xx.dll` that ships with the FTDI driver; it is not a serial backend
-  (the D2XX backend was removed, local-N2L-HOST-D2XX-REMOVE-01);
+  (there is no D2XX serial backend);
 - the TUI's **in-memory guest block** (`Controller.live_blocked`). A failed
   bridge, live, workbench or Files operation that faults the session sets
   it, and it writes no `guest-*.json`. Connect then answers `Guest state
@@ -3670,7 +3661,7 @@ Files, bridge or live), with no unresolved guest guard.
 In one Session operation it:
 
 1. Creates the durable guest guard and claims the bridge.
-2. Proves the window idle under the [HAS ownership rule](../../src/nand2linux/hostbridge/HAS.md#shared-window-167):
+2. Proves the window idle under the [HAS ownership rule](../../src/nand2linux/hostbridge/HAS.md#shared-window):
    mailbox CAPABILITY `0x4d420100` and STATUS.pending clear. Otherwise it
    releases, clears the guard and refuses. There is no window traffic, and the
    checked shell and a healthy Session remain.

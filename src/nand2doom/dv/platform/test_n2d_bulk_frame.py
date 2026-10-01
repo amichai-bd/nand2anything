@@ -21,7 +21,7 @@ async def serial_bulk_frame_and_shadow(dut):
     expected = bytearray(_expected_frame())
     expected[1], expected[5] = 0xaa, 0xbb
     # Independent C test palette formula. This fixture stages its shadow into
-    # SDRAM; only #68 firmware integration can claim matched active-bank READY.
+    # SDRAM; only the firmware integration can claim matched active-bank READY.
     palette = b"".join((((i >> 4) << 8) | ((i & 15) << 4) | ((i >> 4) ^ (i & 15))).to_bytes(4, "little")
                        for i in range(256))
     shadow_address = 0x8000

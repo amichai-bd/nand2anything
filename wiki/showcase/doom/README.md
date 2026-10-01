@@ -40,12 +40,8 @@ read or host palette swap supplies these colors.
 SOF, firmware/ELF/WAD, raw frame/palette and curated-media SHA256 values, UTC
 timestamps, sequence order and release generations. Raw dumps and private
 operation logs remain ignored evidence; they are not repository assets. The
-physical source is `211ac119874adcad99629d55bf2a09064024181f`; later documentation
-commits do not change that executed revision. Hardware inputs match exact
-issue #82 `56fc38c558c758a9173343c4ebc28ce29d158f03`.
-
-Independent delivery review is tracked by
-#68.
+recorded hardware revision in `provenance.json` identifies the executed physical
+source.
 Clock continuity is conditional on the operator's fresh-start/exclusive-history
 attestation and observed service before/after capture. These PNGs/GIF are UART
 framebuffer readbacks, not photographs or Verilator screenshots.
@@ -74,8 +70,6 @@ camera operation, unrelated images or broader sharing.
 image hash, retained successful acquisition-log and operator-wrapper hashes,
 run attribution, metadata limits and a link to the hardware/firmware provenance.
 Times are the operator's acquisition interval, not an embedded camera timestamp.
-The earlier photograph and failed attempts remain preserved in ignored evidence
-and Git history; this is a new acquisition, not a relabelled old success.
 The GUI was already closed. No UART, programming or reset operation accompanied
 this capture. Hardware/software attribution uses the sole operator's retained
 load history, not a new device query; it does not assert clock continuity after

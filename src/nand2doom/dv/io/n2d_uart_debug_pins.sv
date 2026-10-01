@@ -1,5 +1,5 @@
 // Simulation-only flat-pin view of n2d_uart_debug for the cocotb tests: the
-// public scalar pin names of the former port list are preserved exactly while
+// public scalar pin names of the flat debug port list are kept exactly while
 // the product module carries n2d_pkg port groups. Pure wiring, no state.
 module n2d_uart_debug_pins
     import n2d_pkg::*;

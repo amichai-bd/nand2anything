@@ -16,7 +16,7 @@ from .test_terminal_demos import CC_FLAGS, DEMOS, ROOT, frames_of
 
 class DonutMetricsTests(unittest.TestCase):
     def run_fixture(self, counter_body, checks, clock_failure=False):
-        work = ROOT / 'workdir/DEMO-03'
+        work = ROOT / 'workdir/donut-metrics'
         work.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=work) as temporary:
             directory = Path(temporary)

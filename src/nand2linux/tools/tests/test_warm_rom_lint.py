@@ -9,19 +9,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 NAME = 'n2l_warm_rom_handshake'
 CONTROL = 'src/nand2linux/dv/reset/n2l_warm_rom_lint.v'
-# #161 (UART host bridge): the control gains exactly the three TIMESCALEMOD waivers
-# for n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge (386 -> 392 rules).
-# #167 (shared host window): n2l_hostwin.sv joins the closure right after n2l_hostbridge.sv, one more
-# TIMESCALEMOD waiver pair in the control, and n2l_pkg (hostwin/mailbox constants and predicates),
-# n2l_bus (hostwin/mailbox arms), n2l_hostbridge(_pkg) (WRITE op) and n2l_soc (u_n2l_hostwin, PLIC
-# source 3) are re-pinned.
+# The control carries TIMESCALEMOD waivers for n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge
+# and n2l_hostwin (the shared host window, right after n2l_hostbridge.sv in the closure).
 CONTROL_SHA = 'cd7338931ca1a7a46afe1b846cd9a4e68fbfb130af22b851b3ef5b33dcdc0813'
 # Inert consumer-port bindings preserve all 220 raw subjects (193 unique).
 # Only the loader fixture's unused retirement projection moves three lines.
-# #161 adds the three bridge sources to the closure and re-pins n2l_ps2/n2l_soc.
-# JTAG-01 (84ba8942) added n2a_reset_sync.sv, n2l_jtag_keyboard.sv and n2l_jtag_soc_lint.v to the
-# closure after n2l_soc.sv and changed n2l_ps2, n2l_hostbridge(_pkg), n2l_soc and the fixtures; the
-# control and its waivers are unchanged. Values re-derived from that commit's tree (LINT-PIN-01).
+# The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard
+# sources (n2a_reset_sync.sv, n2l_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
 CLOSURE_SHA = 'ff6caaab696075fec1b7c96e39191ad94d9a648a55a8d0500aa4d739060fbcf4'
 EXPECTED = {
   "kind": "cocotb",

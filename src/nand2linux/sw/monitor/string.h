@@ -1,4 +1,4 @@
-/* Freestanding <string.h> for the bring-up monitor (issue #171): the pinned
+/* Freestanding <string.h> for the bring-up monitor: the pinned
  * riscv64-unknown-elf toolchain ships no libc headers, and the monitor links
  * with -nostdlib. Only the two routines monitor.c defines (and sha256.c
  * calls) are declared; anything else is a link error by design. */

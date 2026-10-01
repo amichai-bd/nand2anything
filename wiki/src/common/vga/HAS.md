@@ -6,9 +6,9 @@
 sync levels, and boundary events. It separates scan timing from framebuffer,
 pixel-format, palette, clock-generation, and board-pin policy.
 
-Named consumers are nand2mario display integration #49, nand2doom indexed
-framebuffer scanout #32, nand2linux display integration after its shell
-milestone, and common composition smoke #18 (not the nand2fabric mesh). Each consumer supplies pixels and
+Named consumers are nand2mario display integration, nand2doom indexed
+framebuffer scanout, nand2linux display integration, and the common
+composition smoke (not the nand2fabric mesh). Each consumer supplies pixels and
 keeps scaling, buffering, and physical output in a thin project wrapper.
 
 ## Clock and reset

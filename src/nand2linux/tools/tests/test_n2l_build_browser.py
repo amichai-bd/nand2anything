@@ -1,4 +1,4 @@
-"""MB-04: durable browser publication, external identities and shared progress."""
+"""Durable browser publication, external identities and shared progress."""
 import asyncio
 from pathlib import Path
 import threading

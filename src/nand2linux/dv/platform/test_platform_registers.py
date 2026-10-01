@@ -1,4 +1,4 @@
-"""The retained platform register-path oracle on the cached SoC over SDRAM, public ports only.
+"""The platform register-path oracle on the cached SoC over SDRAM, public ports only.
 
 Runs test_linux_platform.platform_register_checks (the unchanged retained
 non-halt checks: RV32I dependency forwarding from a cold I-cache, halt

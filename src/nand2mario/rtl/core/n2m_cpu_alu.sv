@@ -7,7 +7,7 @@ module n2m_cpu_alu (
     output logic [7:0] flags_o,
     output logic       valid_o
 );
-    // Reserve the remaining five-bit space for the complete set in issue #42.
+    // The five-bit operation space leaves room for the complete LR35902 set.
     localparam logic [4:0] ALU_ADD = 5'd0;
     localparam logic [4:0] ALU_ADC = 5'd1;
     localparam logic [4:0] ALU_SUB = 5'd2;

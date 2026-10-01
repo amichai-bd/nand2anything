@@ -1,6 +1,5 @@
 {
   "schema": "n2l.cached-source-transfer.v1",
-  "issue": 85,
   "parent_destination": "afbcf6cc3fff85b915e55e53442ba98b5b06551c",
   "donor": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
   "latest_comparison": "9b6eb19b5a45eb863988929bb55b979b7e15dca8",
@@ -551,7 +550,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Cache tag/data array (issue #50, adapted from src/rtl/mafia/memory/mafia_array.sv)"
+          "text": "// Cache tag/data array (adapted from src/rtl/mafia/memory/mafia_array.sv)"
         }
       ]
     },
@@ -575,7 +574,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Cache lookup pipe (issue #50, adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv"
+          "text": "// Cache lookup pipe (adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv"
         }
       ]
     },
@@ -599,7 +598,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Cache lookup pipe with its arrays (issue #50, adapted from"
+          "text": "// Cache lookup pipe with its arrays (adapted from"
         }
       ]
     },
@@ -623,7 +622,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Data-cache transaction-queue entry (issue #50, adapted from"
+          "text": "// Data-cache transaction-queue entry (adapted from"
         }
       ]
     },
@@ -647,7 +646,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Data-cache transaction queue (issue #50, adapted from"
+          "text": "// Data-cache transaction queue (adapted from"
         }
       ]
     },
@@ -671,7 +670,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Instruction-cache transaction queue (issue #50, adapted from"
+          "text": "// Instruction-cache transaction queue (adapted from"
         },
         {
           "line": 16,
@@ -771,7 +770,7 @@
         },
         {
           "line": 571,
-          "text": "    // admitted last cycle, a flop, review of PR #101)"
+          "text": "    // admitted last cycle, a flop)"
         },
         {
           "line": 578,
@@ -992,7 +991,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// VGA dual-clock byte-lane RAM (issue #74, adapted from"
+          "text": "// VGA dual-clock byte-lane RAM (adapted from"
         },
         {
           "line": 10,
@@ -1039,7 +1038,7 @@
       "notice_lines": [
         {
           "line": 1,
-          "text": "// VGA text glyph engine (issue #74, adapted from"
+          "text": "// VGA text glyph engine (adapted from"
         },
         {
           "line": 11,
@@ -1752,14 +1751,14 @@
       "source_blob": "96351e0c06a4c81d012c321e88eb245e8f023073",
       "source_mode": "100644",
       "source_sha256": "e623b4b585d24c2a9f90b36d737b594c317ab9e75aa2bc3a3722d010101d161d",
-      "destination_sha256": "768d4be1487d87c1eebd3aa096d06df18e470bb810d7623f430d2ea5b7a70281",
+      "destination_sha256": "ace0edca99bb4cee26ab109e7a4ca54fe42992f3f910bc6bb3e6605698745a6f",
       "bytes": 3395,
       "adaptations": [
         {
           "kind": "historical_markdown_link",
           "old": "[owning MAS](../../../wiki/src/rtl/MAS/MAS_mafia.md).",
-          "new": "the donor owning MAS at `wiki/src/rtl/MAS/MAS_mafia.md` (historical path in\nthe pinned donor tree).",
-          "reason": "Retain donor-only MAS path as historical text rather than a broken destination-local link; no license or behavior content change."
+          "new": "the donor owning MAS at `wiki/src/rtl/MAS/MAS_mafia.md` (a path in the pinned\ndonor tree).",
+          "reason": "Keep the donor-only MAS path as plain text rather than a broken destination-local link; no license or behavior content change."
         },
         {
           "kind": "owner_reference_normalization",
@@ -1815,7 +1814,7 @@
       "source_blob": "56ba9f61d2f5639ca2ae098030321d72b1106498",
       "source_mode": "100644",
       "source_sha256": "ce54f28f006dab8077dbd5863126c5aa1302d9b407d6f800a4e0a7955184401a",
-      "destination_sha256": "ce54f28f006dab8077dbd5863126c5aa1302d9b407d6f800a4e0a7955184401a",
+      "destination_sha256": "d3bd79d50a842392995b096faf11cc63cf9f3800a2b5fcb55ec3f99f6b35a5d1",
       "bytes": 1840,
       "adaptations": [],
       "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
@@ -2498,7 +2497,7 @@
         },
         {
           "line": 96,
-          "text": "| Interrupt gate, data side | `irq_take_Q102H` includes `!dmem_wait_Q102H` (raw: slot present and address final, cache not ready); a held read (`mem_hold_Q104H`) freezes the interrupt gate with everything else (`pipe_hold`) | The #91 rule: raw wait terms only. A slot waiting for admission is not interrupted; when admitted it advances (or leaves as the trap and re-executes after `xret`). A refill has no architectural side effect. |"
+          "text": "| Interrupt gate, data side | `irq_take_Q102H` includes `!dmem_wait_Q102H` (raw: slot present and address final, cache not ready); a held read (`mem_hold_Q104H`) freezes the interrupt gate with everything else (`pipe_hold`) | Raw wait terms only. A slot waiting for admission is not interrupted; when admitted it advances (or leaves as the trap and re-executes after `xret`). A refill has no architectural side effect. |"
         },
         {
           "line": 98,
@@ -2506,11 +2505,11 @@
         },
         {
           "line": 100,
-          "text": "| Caches disabled (`+CACHE_DISABLE=1`, or `n2l_soc.CACHES_ENABLE = 0`): **bypass** | Both adapters route every RAM access around the idle caches: a load or fetch is one RAM line read with its word selected (issued in the access cycle, served the cycle the line answers), a store one posted word write, a PTE read or an atomic warm-up a line read into a **two-line latch** (an invalid entry, else the one not used last) that then answers the walker's same-cycle check and `rv_atomic`'s READ (and, honestly, any other read of those lines: `bypass-same-line-latch`); a store to a latched line drops that entry; two entries because a dropped walk restarts from level 1 and its two PTE lines must survive each other (`bypass-pte-l1-survives`, `dcache_bypass_latch_duplicate`; a one-line latch made level 1 retry twice in the caches-off latency-8 Linux boot, `mmu_pte_retry_bounded`); the fetch side keeps a one-word latch (a held fetch); the caches allocate nothing (`dcache_bypass_touches_cache`, `icache_bypass_touches_cache`) | The A/B measurement: \"without caches\" at latency n means every fetch pays n cycles and every load n - 1 hold cycles (the word is due one cycle after the access); the latch is the minimum a same-cycle walker (two levels) and an unfreezable atomic need and is stated with the measurements. At latency 0 the bypass reproduces the #48 timing (Spike MATCH, `paging-basic -caches off`). A lookup is not admitted in the cycle the Q103H access issues a bypass read (`!byp_issue_core`, `!host_bypass_issue` in `ready_Q102H`): otherwise the next slot sits in Q103H through the hold with neither the latch, its own read, nor a hold to serve it in the landing cycle and returns a stale word (`dcache_bypass_read_served`; smoke `bypass-b2b-*`; found by the latency-8 caches-off Linux boot on the DTB magic bytes). The two-line latch holds only the walker's PTE lines and the atomic warm-up line: an ordinary core or host read keeps its in-flight response and hold path and never allocates, so a walk's level-1 and level-0 lines cannot be evicted by loads (smoke `bypass-load-between-pte-*`). `busy_Q102H` includes a core or host bypass read issuing this cycle (`byp_issue_core`, `host_bypass_issue`), mirroring cache-mode `core_issue`, so `rv_ctrl` never starts a walk into a read in flight whose refused first PTE check would count as a retry that is not a miss (smoke `bypass-issue-cycle-busy`; both found by the caches-off latency-8 Linux boot tripping `mmu_pte_retry_bounded`). |"
+          "text": "| Caches disabled (`+CACHE_DISABLE=1`, or `n2l_soc.CACHES_ENABLE = 0`): **bypass** | Both adapters route every RAM access around the idle caches: a load or fetch is one RAM line read with its word selected (issued in the access cycle, served the cycle the line answers), a store one posted word write, a PTE read or an atomic warm-up a line read into a **two-line latch** (an invalid entry, else the one not used last) that then answers the walker's same-cycle check and `rv_atomic`'s READ (and, honestly, any other read of those lines: `bypass-same-line-latch`); a store to a latched line drops that entry; two entries because a dropped walk restarts from level 1 and its two PTE lines must survive each other (`bypass-pte-l1-survives`, `dcache_bypass_latch_duplicate`; a one-line latch made level 1 retry twice in the caches-off latency-8 Linux boot, `mmu_pte_retry_bounded`); the fetch side keeps a one-word latch (a held fetch); the caches allocate nothing (`dcache_bypass_touches_cache`, `icache_bypass_touches_cache`) | The A/B measurement: \"without caches\" at latency n means every fetch pays n cycles and every load n - 1 hold cycles (the word is due one cycle after the access); the latch is the minimum a same-cycle walker (two levels) and an unfreezable atomic need and is stated with the measurements. At latency 0 the bypass reproduces the uncached timing (Spike MATCH, `paging-basic -caches off`). A lookup is not admitted in the cycle the Q103H access issues a bypass read (`!byp_issue_core`, `!host_bypass_issue` in `ready_Q102H`): otherwise the next slot sits in Q103H through the hold with neither the latch, its own read, nor a hold to serve it in the landing cycle and returns a stale word (`dcache_bypass_read_served`; smoke `bypass-b2b-*`; found by the latency-8 caches-off Linux boot on the DTB magic bytes). The two-line latch holds only the walker's PTE lines and the atomic warm-up line: an ordinary core or host read keeps its in-flight response and hold path and never allocates, so a walk's level-1 and level-0 lines cannot be evicted by loads (smoke `bypass-load-between-pte-*`). `busy_Q102H` includes a core or host bypass read issuing this cycle (`byp_issue_core`, `host_bypass_issue`), mirroring cache-mode `core_issue`, so `rv_ctrl` never starts a walk into a read in flight whose refused first PTE check would count as a retry that is not a miss (smoke `bypass-issue-cycle-busy`; both found by the caches-off latency-8 Linux boot tripping `mmu_pte_retry_bounded`). |"
         },
         {
           "line": 147,
-          "text": "| `ram_wr_ready` | in | `n2l_ram.wr_ready` / `n2l_mem_ctrl.wr_ready` (#51): the memory takes a posted word write; a bypass store is admitted (`ready_Q102H`) only while it is 1. Ignored with the caches enabled. |"
+          "text": "| `ram_wr_ready` | in | `n2l_ram.wr_ready` / `n2l_mem_ctrl.wr_ready`: the memory takes a posted word write; a bypass store is admitted (`ready_Q102H`) only while it is 1. Ignored with the caches enabled. |"
         },
         {
           "line": 210,
@@ -2705,7 +2704,7 @@
       "notice_lines": [
         {
           "line": 21,
-          "text": "| Tag / commit | `2025.02.18` / `d030e36bbc9669230c015be971b14b6e062cfdde` (the newest point release of the 2025.02 long-term-support series when #47 was implemented) |"
+          "text": "| Tag / commit | `2025.02.18` / `d030e36bbc9669230c015be971b14b6e062cfdde` (the newest point release of the 2025.02 long-term-support series when selected) |"
         },
         {
           "line": 22,
@@ -2721,7 +2720,7 @@
         },
         {
           "line": 112,
-          "text": "| `CONFIG_SERIAL_8250=y`, `CONFIG_SERIAL_8250_CONSOLE=y`, `CONFIG_SERIAL_OF_PLATFORM=y`, `CONFIG_SERIAL_8250_NR_UARTS=1`, `CONFIG_SERIAL_8250_RUNTIME_UARTS=1`, `SERIAL_8250_DEPRECATED_OPTIONS` and `SERIAL_8250_16550A_VARIANTS` not set | The console driver for the `ns16550a` node at 0x10000000 (`reg-shift = <0>`, `reg-io-width = <1>`, `clock-frequency = <100000000>`, PLIC source 1; `MAS_uart16550.md`): `8250_of` binds the node as a fixed-type `PORT_16550A` (`UPF_FIXED_TYPE`, so no autoconfig probing), the `serial0` alias makes it `ttyS0`, and `SERIAL_8250_CONSOLE` selects `SERIAL_EARLYCON`, so a bare `earlycon` also works through `stdout-path`. One port only. **(#48**: the driver takes the UART's receive and transmit-empty interrupts through the PLIC S context, the path `uart-echo-irq` proved) |"
+          "text": "| `CONFIG_SERIAL_8250=y`, `CONFIG_SERIAL_8250_CONSOLE=y`, `CONFIG_SERIAL_OF_PLATFORM=y`, `CONFIG_SERIAL_8250_NR_UARTS=1`, `CONFIG_SERIAL_8250_RUNTIME_UARTS=1`, `SERIAL_8250_DEPRECATED_OPTIONS` and `SERIAL_8250_16550A_VARIANTS` not set | The console driver for the `ns16550a` node at 0x10000000 (`reg-shift = <0>`, `reg-io-width = <1>`, `clock-frequency = <100000000>`, PLIC source 1; `MAS_uart16550.md`): `8250_of` binds the node as a fixed-type `PORT_16550A` (`UPF_FIXED_TYPE`, so no autoconfig probing), the `serial0` alias makes it `ttyS0`, and `SERIAL_8250_CONSOLE` selects `SERIAL_EARLYCON`, so a bare `earlycon` also works through `stdout-path`. One port only. **(Note**: the driver takes the UART's receive and transmit-empty interrupts through the PLIC S context, the path `uart-echo-irq` proved) |"
         },
         {
           "line": 163,

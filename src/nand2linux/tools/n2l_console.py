@@ -1,6 +1,6 @@
 """nand2linux UART console core: one session, one serial owner, serialized bounded operations.
 
-Owning specification: wiki/tools/n2l-console/SPEC.md (#87). Shared CLI/API/TUI backend:
+Owning specification: wiki/tools/n2l-console/SPEC.md. Shared CLI/API/TUI backend:
   Session.listen / sync_linux / exec / input / retrieve_text_file / readtext / upload_helper /
   upload_program / run_program / cancel / disconnect.
 `serial` is imported only on explicit connection; --plan, --help and tests need no device.
@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TERM_COLUMNS = 80                # observed BusyBox line-editor profile of the #85 baseline (see SPEC)
+TERM_COLUMNS = 80                # observed BusyBox line-editor profile of the baseline image (see SPEC)
 SGR = re.compile(rb'\x1b\[(?:0|00|1|01|0;0|(?:0|00|1|01);3[0-7]|3[0-7])?m')
 CHAR_DELAY = 0.020               # per typed byte, 16-byte 16550 FIFO (115200/500000 shell typing)
 WINDOWED_TYPING_BAUD = 2000000   # shell lines use echo-credit windows instead of CHAR_DELAY
@@ -61,7 +61,7 @@ UNSUPPORTED = {
     'peek': 'safe MMIO region table not yet specified',
     'poke': 'mutating; plan/confirm/bounds not yet specified',
     'reboot': 'generic reboot is unsupported; canonical warm-reset hardware does not establish the loaded image; '
-              'issue #88 requires the separate confirmed /warm-reset consumer and matched deployment, '
+              'warm restart requires the separate confirmed /warm-reset consumer and matched deployment, '
               'no guessed address, no JTAG/power/reconfiguration fallback',
 }
 
@@ -740,7 +740,7 @@ class Session:
         return self._operation(op)
 
     def retrieve_text_file(self, path: str = '/tmp/vgatext2-85ca002a/w.txt', budget: float = BUDGETS['retrieve']) -> dict:
-        """Bounded read-only retrieval of a word file written earlier on the target (e.g. by the #85
+        """Bounded read-only retrieval of a word file written earlier on the target (e.g. by the
         text002 loop). Provenance is 'collected earlier on target; retrieved now', never 'live'."""
         parts = path.split('/')
         if not re.fullmatch(r'/tmp/[A-Za-z0-9._/-]+', path) or any(p in ('', '.', '..') for p in parts[2:]):
@@ -923,7 +923,7 @@ class Session:
         from src.nand2linux.tools.n2l_workbench_session import run
         return run(self, data, digest, guest, confirmation, controls, publish, console_input=console_input)
 
-    # ---- UART host bridge (#161/#163): nothing on the guest, packets on the same wire -------------
+    # ---- UART host bridge: nothing on the guest, packets on the same wire -------------
     def _bridge_provenance(self):
         """Local Session evidence, never transferred to another serial/native owner."""
         return (id(self), id(self.t), self.status.port, self.t.baudrate,
@@ -1229,10 +1229,9 @@ def bridge_sequence(items, end):
 """
 
 READ_BINARY_MAX = 4096   # one native R request; equals the adapter's R size bound
-# The native link is the pyserial COM port only (the D2XX backend was removed,
-# local-N2L-HOST-D2XX-REMOVE-01). It needs the host FTDI LatencyTimer at 1 ms;
-# DMA loads at 1 ms depend on the n2l_dma_transfer handoff guard
-# (local-N2L-DMA-HANDOFF-01).
+# The native link is the pyserial COM port only (there is no D2XX backend).
+# It needs the host FTDI LatencyTimer at 1 ms; DMA loads at 1 ms depend on
+# the n2l_dma_transfer handoff guard.
 _WINDOWS_COM = r"""
 COM_RX_QUEUE, COM_TX_QUEUE = 65536, 4096
 class COMMPROP(ctypes.Structure):

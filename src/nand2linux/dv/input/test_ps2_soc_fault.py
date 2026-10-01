@@ -1,4 +1,4 @@
-"""PS/2 window through the whole canonical SoC: precise faults before any request (issue #74).
+"""PS/2 window through the whole canonical SoC: precise faults before any request.
 
 Runs on n2l_halt_fixture (the unchanged n2l_soc over the pin-level SDRAM model, public
 ports only, PS/2 pins idle) with a literal-word RV32IMA program, so no toolchain is

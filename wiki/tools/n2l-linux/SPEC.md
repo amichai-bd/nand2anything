@@ -1,18 +1,18 @@
 # Linux software preparation specification
 
 Project-local public sources and offline staging are owned by the
-[vendor input contract](../n2l-vendor/SPEC.md). The existing build/profile API
-and its validation remain unchanged.
+[vendor input contract](../n2l-vendor/SPEC.md). This page owns the build/profile API
+and its validation.
 
 ## Inputs and pins
 
-There is one canonical recipe and no profile selector (#102). The tool
+There is one canonical recipe and no profile selector. The tool
 selects the exact external tree `src/nand2linux/sw/linux/buildroot`, pinned by
 its generic tree digest in `cfg/software.json` together with the pinned
 20-archive download list; the platform facts (12.5 MHz SoC clock, 200 MHz
 ns16550 reference matching the canonical map/PLL, upstream source pins, tool
 versions, load addresses) come from `platform.json`. `config()` is the single
-loader; platform facts preserve the former cached composition, while recipe and
+loader; platform facts describe the board composition, while recipe and
 firmware-patch identities are independently pinned. `plan`,
 `prepare-inputs`, `import-cache` and `build` write below a repo-derived default
 output under `workdir/` (or an explicit `--output`). Before any write, an output
@@ -22,13 +22,14 @@ identical cache cannot be re-imported over itself); logs are created
 exclusively; `prepare-inputs` needs an absent output; symlinked or wrong-typed
 destinations are refused. Prepared source trees, the download cache and an
 upstream scratch directory may pre-exist because build consumes them. Nothing
-is ever reused or deleted: use a fresh output. Any `--profile` value is refused explicitly as a retired selector and
+is ever reused or deleted: use a fresh output. Any `--profile` value is refused explicitly as an unsupported selector and
 never remapped. The recipe uses the unmodified donor VGA/VT console plus the
 receive-only PS/2 keyboard package, strict offline preparation, exact-Git
 source, scratch/output validation, frozen recipe copy, job/deadline and
-artifact/config/font checks. N2L1 ROM/DTB preparation is separate; no old N2A1
+artifact/config/font checks. N2L1 ROM/DTB preparation is separate; no N2A1
 ROM or compiled software output is imported. RTL verification pins Verilator
-5.050 under its [exact warning contract](../../src/nand2linux/history/WARNINGS.md).
+5.050 under its exact warning inventory
+[`verilator_warnings.json`](../../../src/nand2linux/cfg/cached/verilator_warnings.json).
 
 `prepare-inputs --upstream-source <clean-pinned-Buildroot-checkout>
 --download-cache <upstream-download-directory>` validates the exact upstream
@@ -54,7 +55,7 @@ must match the current patch identity in addition to existing address/ISA/hash
 checks. [PMU software](../../src/nand2linux/pmon/SOFTWARE.md) owns the counting,
 coherent group, failure and guest qualification contracts.
 
-The image ships the console relay (#160). `stage_relay_sources` copies the
+The image ships the console relay. `stage_relay_sources` copies the
 exact repository sources and generated wire headers named by
 [n2l_console_relay.py](../../../src/nand2linux/tools/n2l_console_relay.py)
 (`SOURCES`, `HEADERS`, `generated_headers()`) into `<output>/relay-source/`
@@ -71,8 +72,8 @@ console launches it from, so Start screen needs no upload. The manifest records
 the `relay` artifact (`n2l-relay`, bytes and sha256) and `relay_sources`; the
 cache contract requires that artifact.
 
-The image also ships the Linux side of the UART host bridge file drop (#162,
-[hostbridge/LINUX.md](../../src/nand2linux/hostbridge/LINUX.md)): the
+The image also ships the Linux side of the UART host bridge file drop
+([hostbridge/LINUX.md](../../src/nand2linux/hostbridge/LINUX.md)): the
 `n2l-hostwin` package plus kernel extension `BR2_LINUX_KERNEL_EXT_N2L_HOSTWIN`
 drop `drivers/misc/n2l_hostwin.c` (`CONFIG_N2L_HOSTWIN=y` in `linux.config`)
 into the kernel tree before it is configured, and the `n2l-hostd` package
@@ -137,7 +138,7 @@ python3 tools/build/build.py test linux-shell --verilator <installed-verilator>
 `plan` is read-only and reports exact pins, configuration digest and output.
 `import-cache` reads an explicitly supplied cache and copies verified artifacts
 into the selected output. A cache may be delivered as an external artifact;
-there is no required source checkout. Artifact paths embedded in historical
+there is no required source checkout. Artifact paths embedded in recorded
 manifests are ignored: files are resolved by fixed basenames inside the supplied
 cache. Symlink artifacts, wrong source commits, configuration digest drift,
 wrong firmware load addresses, wrong ISA flags, missing files, size/hash
@@ -148,7 +149,7 @@ internal compiler versions and required MMU/SBI/timer/PLIC options.
 
 The Buildroot external-tree digest covers sorted relative filenames, NUL,
 content, NUL. Its pinned value is preserved with the committed upstream-derived
-recipe. Historical comments in that unmodified recipe are attribution/context;
+recipe. Comments in that upstream-derived recipe are attribution/context;
 commands on this page are the runnable local interface.
 
 `build` is the only network-capable action. It clones a pinned tag then checks
@@ -162,8 +163,8 @@ selected output. Build failures propagate; no shell simulation starts on failure
 
 Flat image assembly (reset stub, combined `memory.hex`) is not an action of the
 canonical tool; the canonical SoC boots through the N2L1 ROM/DT preparation owned
-by [`n2l_boot.py`](../n2l-boot/SPEC.md). The retained `linux-shell` target keeps
-consuming its historical image set through `N2L_SHELL_IMAGES` unchanged.
+by [`n2l_boot.py`](../n2l-boot/SPEC.md). The `n2l_linux_shell` target consumes
+its image set through `N2L_SHELL_IMAGES`.
 
 A repository-owned userspace binary (for example `n2l-hostd`) may be refreshed in
 a qualified payload by a kernel-only rebuild instead of a cold Buildroot build.
@@ -181,10 +182,8 @@ changed rootfs entries and the reproduced baseline hash. The refreshed payload
 is selected only by a reviewed `console_dma.json` rebind.
 
 This is a procedure contract, not a repository command. Each refresh's recipe
-script is retained, hash-pinned (`provenance.build_script_sha256`), with that
-issue's retained evidence under the root checkout's `workdir/evidence/<issue>/`,
-together with its logs and payload. A reviewed repository tool replaces the per-issue script only
-through its own issue. The refreshed `Image` SHA256 is bound to the absolute
+script is kept and hash-pinned (`provenance.build_script_sha256`) together
+with its logs and payload outside the repository. The refreshed `Image` SHA256 is bound to the absolute
 kernel build directory, because both GNU build-ID notes hash debug information
 that embeds it; the evidence records that directory. An independent rebuild from
 another directory must reproduce `n2l-hostd` (and any other replaced binary) and
@@ -286,9 +285,9 @@ Linux v2 profile whose `layout_sha256` predates a later map edition is refused b
 tool default; `load_profile` names a stale pin explicitly (`profile
 layout_sha256 differs from the current memory map …`). The monitor set's entry
 uses the profile console rate before G because its banner follows the jump
-immediately. Current500000 needs no switch; explicit legacy115200 retains
-`B108` and the guarded host switch before G. `test_loader_monitor.py` retains
-legacy baud-aware handoff coverage; `test_n2l_console_loader.py` checks current
+immediately. 500000 needs no switch; explicit 115200 uses
+`B108` and the guarded host switch before G. `test_loader_monitor.py` covers
+the baud-aware handoff; `test_n2l_console_loader.py` checks current
 500000 entry without a B/post-G switch. Profiles generated by
 `n2l_console_binding.py` default to `--uart-policy current`; explicit `legacy`
 is source-validated and cannot bind a newly compiled500000 ROM. Generation
@@ -297,14 +296,14 @@ The current DTB payload must equal the boot build's DTB output; kernel/rootfs
 and firmware remain bound by their exact artifact hashes.
 
 The frozen v1 N2L1 Linux profile remains readable after the DMA map's UART
-diagnostic-register addition only when its exact historical map hash, legacy
+diagnostic-register addition only when its exact recorded map hash, legacy
 UART policy, and six image/loader region extents match the pinned geometry;
 this exception does not admit a v2 profile or bind the old SOF to new RTL.
 
 ## Verification
 
 Host tests exercise recipe identity, wrong pins, content corruption,
-historical-manifest path independence, output confinement and concurrency
+recorded-manifest path independence, output confinement and concurrency
 bounds. Confinement negatives intercept mutation gateways and use only isolated
 workdir fixtures, covering directory/leaf/dangling links, wrong file types and
 nested and transitive scratch-tree escapes before the first write. Positive
@@ -316,7 +315,7 @@ dereferencing them and reject modified/untracked/ignored links, wrong pins,
 changed blobs/modes, missing entries and attempts to exempt mutable outputs.
 Valid local cache import
 and repeated assembly remain supported. Transcript unit tests reject missing, duplicate, reordered, failed and
-incorrect filesystem checkpoints. The [platform DV plan](../../src/nand2linux/history/platform/DV.md)
+incorrect filesystem checkpoints. The [platform DV plan](../../src/nand2linux/platform/DV.md)
 owns focused RTL gates and the final asserted shell test.
 
 ## Loader binding forms
@@ -338,8 +337,8 @@ or physical authorization.
 
 | Form | `binding_form` | Binding root | Proves | Does not prove |
 | --- | --- | --- | --- | --- |
-| retained replay (#102) | absent (or `retained-replay`) | the #102 evidence tree (`binding.project/snapshot/record/replay/fit`) | the snapshot input closure, the sole recorded QSF mutation, the selected MIF = ROM hex = boot binary, the N2L1 boot manifest naming the qualified protocol source, a successful `full_compile` and `timing_audit` within their bounds, the accepted offline replay and fit verdict of the original FAIL record, the SOF digest in the compile report | any live state; that the original native run passed (it did not: the replay is the reviewed adjudication) |
-| console synthesis (#170) | `console-synth-v1` | one retained run directory of the console's Synthesize flow (`binding.result` = `result.json`, `binding.stage` = `stage`) | see the admission list below: byte-identity of the whole directory with the approved profile plus the internal consistency of its contents | any replay or independent re-run; that the directory is the original run's output rather than an assembly of the same files (established at profile approval, see below); that the SOF was compiled from the staged sources; the source head (recorded provenance, proven only at build time); any live state |
+| retained replay | absent (or `retained-replay`) | the recorded evidence tree (`binding.project/snapshot/record/replay/fit`) | the snapshot input closure, the sole recorded QSF mutation, the selected MIF = ROM hex = boot binary, the N2L1 boot manifest naming the qualified protocol source, a successful `full_compile` and `timing_audit` within their bounds, the accepted offline replay and fit verdict of the original FAIL record, the SOF digest in the compile report | any live state; that the original native run passed (it did not: the replay is the reviewed adjudication) |
+| console synthesis | `console-synth-v1` | one retained run directory of the console's Synthesize flow (`binding.result` = `result.json`, `binding.stage` = `stage`) | see the admission list below: byte-identity of the whole directory with the approved profile plus the internal consistency of its contents | any replay or independent re-run; that the directory is the original run's output rather than an assembly of the same files (established at profile approval, see below); that the SOF was compiled from the staged sources; the source head (recorded provenance, proven only at build time); any live state |
 
 `console-synth-v1` binds a bitstream that
 [`n2l_console_quartus.synthesize`](../../../src/nand2linux/tools/n2l_console_quartus.py)
@@ -426,8 +425,7 @@ checkout's HEAD) by comparing every staged `src/` input with that commit's
 blobs, and self-checks the result with `verify_binding` before returning.
 `roles` selects the payload set: `linux` (firmware/kernel/dtb plus rootfs
 provenance, the default loader shape) or `monitor` (`roles ["monitor"]`,
-entry `monitor`, no dtb role, `payloads.monitor`; the #171 shape, admitted
-by the loader once that payload set lands). `write_outputs` puts
+entry `monitor`, no dtb role, `payloads.monitor`; the monitor shape). `write_outputs` puts
 `profile.json` and `binding-manifest.json` (the relied-on digests and the
 file manifest) in an output directory outside the run directory and never
 replaces an existing profile or manifest with different bytes.
@@ -446,28 +444,26 @@ takes), the bound SOF digest, the proven source head and whether
 block, each admission item refused on a mutated SOF byte, fit summary,
 missing/negative/`N/A` STA row, QSF MIF line and addition, failed result,
 wrong stage manifest, absent `result.json`, extra file and symlink; builder
-refusals; the re-pin from the #160 map edition; and, when the retained #167
-fit outputs and the boot toolchain are present, a reconstruction of the
-`q167-fit03` run directory from the retained SOF/summaries and the current
-staging, a test fixture only, never a binding root for an approved profile).
-The retained-replay tests in
-`test_loader_replay_binding.py` and `test_n2l1.py` are unchanged.
+refusals; the re-pin from an earlier map edition; and, when recorded fit
+outputs and the boot toolchain are present, a reconstruction of a run
+directory from the recorded SOF/summaries and the current staging, a test
+fixture only, never a binding root for an approved profile).
+The retained-replay form is covered by `test_loader_replay_binding.py` and
+`test_n2l1.py`.
 
 ## RTL source layout
 
-Linux product RTL, including board tops and PLL adapters, is flat under
-`src/nand2linux/rtl/`. Cached and retained profile identities remain distinct;
-[the exact path and symbol map](../../src/nand2linux/rtl-layout.md) owns the
-relocation. Commands and software contracts are unchanged. Historical source
-and warning manifests record their original executions; relocation does not
-revalidate a warning allowance.
+Linux product RTL, including board tops and PLL adapters, lives in
+`src/nand2linux/rtl/{core,ls,other}/`;
+[the layout page](../../src/nand2linux/rtl-layout.md) owns the grouping.
+Recorded source and warning manifests describe their original executions; a
+source relocation does not revalidate a warning allowance.
 
 The [exact image003 diagnostic disposition](IMAGE003_QUALIFICATION.md) records
 the source-bound exception for that completed canonical image only, preserving
-its original supervisor failure and all separate physical acceptance gates.
+its supervisor failure and all separate physical acceptance gates.
 
 A newly compiled monitor must use a profile whose console baud matches its
 source initialization. `n2l_monitor_build.profile_for` rejects pairing the
-current500000 monitor build with a frozen115200 profile; already qualified
-legacy monitor images and profiles remain loadable through the explicit
-legacy flow.
+500000 monitor build with a 115200 profile; qualified 115200 monitor images
+and profiles remain loadable through the explicit legacy flow.

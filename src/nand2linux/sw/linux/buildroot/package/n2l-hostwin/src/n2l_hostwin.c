@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * nand2linux host window mailbox (issue #162): the Linux side of the UART
+ * nand2linux host window mailbox: the Linux side of the UART
  * host bridge's file drop. The host fills a 64 KiB on-chip device window word
  * by word, describes the chunk in the mailbox and commits it by writing SEQ,
  * which raises STATUS.pending and a level interrupt (PLIC source 3) until this

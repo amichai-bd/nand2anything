@@ -116,7 +116,7 @@ class DmaPortTests(unittest.TestCase):
                     self.assertRaisesRegex(ValueError, 'profile changed'):
                 dma.execute(self.session()[0], prepared, plan,
                             confirmation=plan['confirmation'], loader_ready=True)
-            # A self-consistent plan carrying the retired 500 kbaud control rate is refused.
+            # A self-consistent plan carrying an unsupported 500 kbaud control rate is refused.
             legacy = dict(plan, control_baud=500_000)
             legacy.pop('confirmation')
             legacy['confirmation'] = hashlib.sha256(json.dumps(

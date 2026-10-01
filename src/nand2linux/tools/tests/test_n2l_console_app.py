@@ -398,7 +398,7 @@ class ConsoleAppTests(unittest.TestCase):
 
     def test_start_screen_probes_the_bridge_then_prefers_it(self):
         """Start screen on a synced prompt first asks the bridge (/bridge-probe); a present bridge means /bridge
-        (no relay build, no confirm), an absent one falls through to the relay build path (#163)."""
+        (no relay build, no confirm), an absent one falls through to the relay build path."""
         from unittest.mock import patch
         import threading
         gate = threading.Event()
@@ -821,7 +821,7 @@ class ConsoleAppTests(unittest.TestCase):
                  ('slash', '/'): b'/', ('colon', ':'): b':', ('é', 'é'): 'é'.encode()}
         for (key, ch), expected in cases.items():
             self.assertEqual(app_module.live_bytes(key, ch), expected, key)
-        # Keyboard mode forwards the F-keys the retired LIVE INPUT bar kept for the host; Ctrl-] alone stays.
+        # Keyboard mode forwards F2-F5 and F10 to the guest; Ctrl-] alone stays with the host.
         self.assertEqual([app_module.live_bytes(k) for k in ('f2', 'f3', 'f4', 'f5', 'f10')],
                          [b'\x1b[[B', b'\x1b[[C', b'\x1b[[D', b'\x1b[[E', b'\x1b[21~'])
         self.assertIsNone(app_module.live_bytes('ctrl+right_square_bracket'))
@@ -1316,7 +1316,7 @@ class ConsoleAppTests(unittest.TestCase):
         self.assertIn('Live exit requested', log)
 
     def test_masthead_health_labels_live_ok_only_while_connected_and_live(self):
-        """Migrated from the curses viewport tests: LIVE/OK is a display label for a busy live
+        """LIVE/OK is a display label for a busy live
         session; the Session health itself is never rewritten, and a fault always shows FAULTED."""
         async def scenario():
             controller, workbench, app = self.compose()
@@ -1500,7 +1500,7 @@ class ConsoleAppTests(unittest.TestCase):
                     controller.thread = SimpleNamespace(is_alive=lambda: True, join=lambda *a, **k: None)  # upload worker runs
                 return True
             controller.command = command
-            controller.bridge_present = False          # this build has no hardware bridge: the relay path (#163)
+            controller.bridge_present = False          # this build has no hardware bridge: the relay path
             controller.model.output.extend(f'old line {i}' for i in range(2000))   # transcript already at its cap
             settings_root = self.root / f'settings-{present}'; (settings_root / 'workdir').mkdir(parents=True)
             with patch.object(app_module.setup, 'ROOT', settings_root), patch.object(app_module.relay, 'build', return_value=dict(fake)), \
@@ -1599,7 +1599,7 @@ class ConsoleAppTests(unittest.TestCase):
         self.assertEqual((live['chip-screen'], live['chip-linux']), ('✔ Screen', '✔ Linux'))
 
     def test_monitor_chip_gating_build_confirm_and_history(self):
-        """Monitor chip (#171): F12 opens its dialog; disconnected or with Linux loaded it has no action; connected
+        """Monitor chip: F12 opens its dialog; disconnected or with Linux loaded it has no action; connected
         in mode unknown its one action needs the loader settings, then builds the monitor (patched), derives the
         profile, issues the exact `/monitor` plan, asks one confirmation and issues `/confirm DIGEST`; the landed
         result is remembered for the estimate and the chip; mode monitor disables Sync and tells that the boot ROM

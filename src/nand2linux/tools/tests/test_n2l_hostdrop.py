@@ -1,4 +1,4 @@
-"""Host-side file drop through the bridge (#162) against a Python model of the window, the mailbox and
+"""Host-side file drop through the bridge against a Python model of the window, the mailbox and
 the Linux daemon: chunking, descriptor, commit, ACK wait, name rules, refused writes — offline."""
 import hashlib
 import unittest

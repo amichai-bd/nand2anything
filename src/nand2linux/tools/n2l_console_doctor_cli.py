@@ -52,7 +52,7 @@ SYNC_TEXTS = ('status/prompt mismatch', 'deadline waiting for', 'echo mismatch',
 SHELLS = doctor.SHELLS
 # The TUI's own words for its in-memory guest block (Controller.live_blocked): the bridge/live failure suffix,
 # the submit refusal, the live-quarantine sample state and the Connect / Disconnect refusals (bridge_actions).
-# Bridge VGA readout faults (n2l_bridge_stream / n2l_bridge_session, local-N2L-VGA-TOLERANT-01). A lost or corrupt
+# Bridge VGA readout faults (n2l_bridge_stream / n2l_bridge_session). A lost or corrupt
 # readout frame is dropped without a fault; these remain faults, raised inside the bridge operation, so the TUI's
 # failed-operation rule latches its in-memory guest block (live_blocked): recover with a TUI restart, then Connect+Sync.
 VGA_READOUT_TEXTS = ('no frame published', 'frame auxiliary response missing', 'frame auxiliary sequence/deadline mismatch',
@@ -96,7 +96,7 @@ PLANS = {
 # Read-only; run by the configured native Windows python. Prints one JSON object: FTDIBUS serial and LatencyTimer
 # of the COM port, the recorded PID's state (argv: PORT PID|- device|none RECORDED_START), and, only when asked and
 # the PID is proven gone, whether the FTDI driver DLL (ftd2xx.dll) can open-and-close the cable (not held). This is a
-# read-only diagnostic, not a serial backend (the D2XX backend was removed, local-N2L-HOST-D2XX-REMOVE-01).
+# read-only diagnostic, not a serial backend (there is no D2XX backend).
 _WINDOWS_CHECK = r"""
 import ctypes, json, sys
 from ctypes import wintypes
@@ -981,7 +981,7 @@ def relaunch_command(process, checkout):
     if not process or not process.get('argv'):
         return shlex.join([str(checkout / 'bin/n2l_tui')])
     argv = list(process['argv'])
-    # The D2XX backend and --serial-backend were removed (local-N2L-HOST-D2XX-REMOVE-01); an older TUI's argv
+    # There is no D2XX backend or --serial-backend option; an older TUI's argv
     # must still relaunch.
     for i in range(len(argv) - 1, -1, -1):
         if argv[i] == '--serial-backend':

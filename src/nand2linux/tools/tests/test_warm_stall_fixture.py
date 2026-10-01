@@ -1,4 +1,4 @@
-"""Read-only source binding/adversaries for the #88 fixture observers."""
+"""Read-only source binding/adversaries for the warm-reset fixture observers."""
 import re
 import unittest
 from pathlib import Path

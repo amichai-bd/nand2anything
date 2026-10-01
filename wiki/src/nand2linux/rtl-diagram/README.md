@@ -47,9 +47,9 @@ regeneration and a fresh `check` before publication.
 [common summaries](../../common/rtl-diagram/summaries.json) cover shared blocks.
 
 ```sh
-python3 tools/rtl_diagram/rtl_diagram.py plan nand2linux --workdir workdir/c10-final
-python3 tools/rtl_diagram/rtl_diagram.py build nand2linux --workdir workdir/c10-final
-python3 tools/rtl_diagram/rtl_diagram.py publish nand2linux --workdir workdir/c10-final
+python3 tools/rtl_diagram/rtl_diagram.py plan nand2linux --workdir workdir/rtl-diagram
+python3 tools/rtl_diagram/rtl_diagram.py build nand2linux --workdir workdir/rtl-diagram
+python3 tools/rtl_diagram/rtl_diagram.py publish nand2linux --workdir workdir/rtl-diagram
 python3 tools/rtl_diagram/rtl_diagram.py check nand2linux
 ```
 

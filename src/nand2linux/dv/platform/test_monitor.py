@@ -1,4 +1,4 @@
-"""Bare-metal bring-up monitor on the canonical SoC (#171, wiki/src/nand2linux/monitor/DV.md).
+"""Bare-metal bring-up monitor on the canonical SoC (wiki/src/nand2linux/monitor/DV.md).
 
 The committed build tool compiles `sw/monitor` at test time with the pinned toolchain (the same bytes
 the board loader ships; digest recorded in the log and the witness), the halt fixture loads it at the

@@ -168,8 +168,7 @@ refactors still require the owning behavioral check; syntactic equivalence is
 not a substitute for read-during-write and enable/reset verification.
 
 The existing style checker does not yet enforce this operand rule. Review it
-explicitly for new or changed call sites. Existing migration and future checker
-coverage are owned by RTL-MACRO-02 (legacy #231); do not
+explicitly for new or changed call sites. Do not
 silently reclassify the current inventory as clean or rewrite unrelated RTL as
 part of a small change.
 
@@ -189,7 +188,7 @@ part of a small change.
   vendor-versus-behavioral memory or PLL selection belongs to its dedicated
   shared backend boundary, not to consumers.
 - Parameter validation uses `N2A_ASSERT_PARAM(label, condition, message)`
-  at module scope; it is always present and keeps the former generate
+  at module scope; it is always present and provides the
   `initial $fatal` label, message, and time-zero rejection. Behavioral memory
   initialization from a hex image uses `N2A_MEM_INIT_FILE(mem, file)`, which
   stays present in synthesis; it is a contract owned by the block's

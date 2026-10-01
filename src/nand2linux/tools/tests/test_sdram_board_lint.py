@@ -9,9 +9,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'c57ffad831bbc75c2c1adda563c92f3359a025020fad4551e4bfb6bb3e3d8628'
-# #167 re-pins n2l_pkg.sv (hostwin/mailbox constants and address predicates).
-# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'e3d48e5cd9d26151990725da7b29eeb94826652fe038fefaba99648e21294bd0', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '84a87e71531e133f9516e00a7b8c807eb9174530e860928963de0ca5d9ddefe1', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f49bf478fb3a7bbf69a862702f0b4a5b2d92013dfefc55f9ed37c31d47cf21be', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': '66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81'}
+# The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
+# n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f49bf478fb3a7bbf69a862702f0b4a5b2d92013dfefc55f9ed37c31d47cf21be', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
     'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': '7b712d18002c12a56df4efa96efc2f0ff63f6bb3038db9ce0b3b458b7757ef03',

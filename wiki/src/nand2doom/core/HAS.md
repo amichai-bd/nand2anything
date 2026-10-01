@@ -117,10 +117,8 @@ CSRRS/CSRRC write intent depends on the encoded source register index, even
 when a nonzero register contains zero. Immediate forms use their five-bit
 encoded operand. CSRRW/CSRRWI always write. Reads return the old value;
 counter writes replace only the selected half and take precedence over that
-counter's automatic increment on the same edge. This bounded M-only behavior
-is also consumed directly by the
-[nand2linux checkpoint](../../nand2linux/history/platform/HAS.md#rv32m-and-machine-checkpoint) (retained, historical);
-its cacheless FENCE.I adapter adds no Linux policy to this engine.
+counter's automatic increment on the same edge. This engine carries no
+Linux privilege policy.
 
 `n2d_rv32i_program_smoke` is the first flat-memory composition. It adapts two
 64-word instances of the common synchronous RAM to the instruction and data
@@ -154,8 +152,7 @@ registers or CSRs; a simultaneous resume therefore fetches from the reset PC.
 
 The [platform](../platform/HAS.md) is the first system consumer. The register
 file is the first block promoted to common after nand2doom and nand2linux
-proved identical behavior. #25 and #26 establish later nand2doom-owned
-execution slices. Complete-core or other block promotion requires separate
+proved identical behavior. Complete-core or other block promotion requires separate
 gates in the [shared boundary](../../riscv/ownership.md). Linux-only privilege
 and translation never enter this composition.
 

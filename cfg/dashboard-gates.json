@@ -166,7 +166,7 @@
             "hardware",
             "software"
         ],
-        "source": "wiki/src/nand2linux/fpga/HAS.md",
+        "source": "wiki/src/nand2linux/platform/HAS.md",
         "purpose": "Observe actual board boot and authorized UART/VGA behavior.",
         "occasion": "physical acceptance",
         "prerequisites": "Explicit authorization, device/wiring/voltage checks, qualified exact SOF/image and exclusive port ownership. Fresh FPGA synthesis/fit/programming may dominate cost; an already programmed board may boot faster than full simulation.",
@@ -593,7 +593,7 @@
             "hardware"
         ],
         "source": "wiki/tools/dashboard/SPEC.md",
-        "purpose": "Historical #114 host-only unittest run of src/nand2linux/tools/tests/test_clock_backends.py, retired by the #102 consolidation (a6e0b5e). Its PASS describes the retained module at the recorded revision, not current-main coverage; no current target exists.",
+        "purpose": "Host-only unittest run of src/nand2linux/tools/tests/test_clock_backends.py (module not present in this tree). Its PASS describes that module at the recorded revision, not current-main coverage; no current target exists.",
         "occasion": "historical host measurement",
         "prerequisites": "Retained module at the recorded revision; no dashboard execution.",
         "alternative": "Current nand2linux tool suites do not reproduce this retired module's checks."
@@ -608,7 +608,7 @@
             "software"
         ],
         "source": "wiki/tools/dashboard/SPEC.md",
-        "purpose": "Historical #114 host-only unittest run of src/nand2linux/tools/tests/test_display_arithmetic.py, retired with its tool by the #102 consolidation (a6e0b5e). Its PASS describes the retained module at the recorded revision, not current-main coverage; no current target exists.",
+        "purpose": "Host-only unittest run of src/nand2linux/tools/tests/test_display_arithmetic.py (module and tool not present in this tree). Its PASS describes that module at the recorded revision, not current-main coverage; no current target exists.",
         "occasion": "historical host measurement",
         "prerequisites": "Retained module at the recorded revision; no dashboard execution.",
         "alternative": "Current nand2linux tool suites do not reproduce this retired module's checks."

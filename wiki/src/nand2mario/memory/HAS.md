@@ -65,8 +65,8 @@ array implementation.
 Use common `n2a_sync_ram` for a one-clock, one-address, whole-word read-first
 memory. Use this project block only when the second port, byte enables, valid
 strobes, or explicit dual-clock ownership is required. Common reset release,
-scalar CDC, and assertion definitions continue to come from `src/common/`.
+scalar CDC, and assertion definitions come from `src/common/`.
 
 Source lineage and the independent-rewrite requirement are recorded in the
-[migration manifest](../migration.md). The microarchitecture and focused
+[source lineage](../source-lineage.md). The microarchitecture and focused
 verification are specified in [MAS.md](MAS.md) and [DV.md](DV.md).

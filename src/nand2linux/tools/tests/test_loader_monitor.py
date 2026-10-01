@@ -1,4 +1,4 @@
-"""Monitor payload set of the N2L1 loader (#171): profile shape admission, the argument shapes selected by
+"""Monitor payload set of the N2L1 loader: profile shape admission, the argument shapes selected by
 the profile roles, the codec's `G <monitor> 0`, and the Session transaction (load, G, UART report) against
 the fake peer with a canned monitor report. Pure Python; no port, toolchain or board. The Linux shape's
 own tests (test_n2l1, test_n2l_console_loader, test_loader_replay_binding) stay the Linux oracle."""
@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from src.nand2linux.tools import n2l1 as n, n2l_console as core, n2l_console_loader as loader
 from src.nand2linux.tools import n2l_monitor_build as mb, n2l_monitor_report as rep
-from src.nand2linux.tools.tests import test_n2l1 as legacy
+from src.nand2linux.tools.tests import test_n2l1 as linux_tests
 from src.nand2linux.tools.tests import test_loader_replay_binding as replay_tests
 from src.nand2linux.tools.tests.test_n2l_console_loader import Transport
 from src.nand2linux.tools.tests.test_n2l_console import PROMPT
@@ -59,7 +59,7 @@ def monitor_profile_value(image_sha256, **edits):
     return value
 
 
-class MonitorPeer(legacy.Peer):
+class MonitorPeer(linux_tests.Peer):
     """The fake ROM until G, then the monitor: bytes written after G are the monitor's UART input."""
     def __init__(self, clock, report=b'', **kw):
         super().__init__(clock, **kw)
@@ -204,8 +204,8 @@ class ProfileShapeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             n.prepare_image(rows)                                   # the default (Linux) profile refuses a monitor segment
         with self.assertRaises(ValueError):
-            n.prepare_image(legacy.image().segments, profile=profile)   # and the monitor profile refuses the Linux three
-        clock = legacy.Clock(); peer = MonitorPeer(clock)
+            n.prepare_image(linux_tests.image().segments, profile=profile)   # and the monitor profile refuses the Linux three
+        clock = linux_tests.Clock(); peer = MonitorPeer(clock)
         codec = n.N2L1(image, peer, clock=clock, deadline=1000, profile=profile)
         codec.ping(); codec.switch_to_500k(set_baud=clock.baud, sleep=clock.sleep)
         result = codec.load_verified()
@@ -298,7 +298,7 @@ class MonitorSessionTests(unittest.TestCase):
         self.profile = n.load_profile(path, approved_sha256=digest(path.read_bytes()))
         self.img = n.prepare_image([n.Segment('monitor', FIRMWARE, self.image, digest(self.image))], profile=self.profile)
         self.prepared = loader.Prepared(self.img, '{}', self.profile)
-        self.clock = legacy.Clock()
+        self.clock = linux_tests.Clock()
         self.t = BaudTransport(self.clock, canned_report(self.build_digest[:8]))
         self.rx, self.tx, self.events = io.BytesIO(), io.BytesIO(), io.BytesIO()
         self.s = core.Session(self.t, rx=self.rx, tx=self.tx, events=self.events, clock=self.clock,
@@ -418,7 +418,7 @@ class MonitorSessionTests(unittest.TestCase):
                     self.assertGreaterEqual(self.clock.now, 10 + loader.MONITOR_SECONDS)
 
     def test_baud_model_a_host_switch_after_G_loses_the_banner_and_B_108_before_G_keeps_it(self):
-        """The review's finding on the codec alone: the ROM ACKs G and jumps at 500 kbaud, the monitor prints
+        """The codec alone: the ROM ACKs G and jumps at 500 kbaud, the monitor prints
         its banner at 115200 within microseconds; a host that changes baud only after the ACK never receives
         those bytes (they are garbage at 500 k and gone by the time the host listens at 115200). Returning
         the ROM to 115200 with B before G delivers every byte."""
@@ -437,13 +437,13 @@ class MonitorSessionTests(unittest.TestCase):
                 got.extend(peer.read(256, deadline=1000))
             return codec, bytes(got)
         report = canned_report(self.build_digest[:8])
-        old = BaudPeer(legacy.Clock(), report)
+        old = BaudPeer(linux_tests.Clock(), report)
         codec, got = flow(old, control_before_go=False)
         self.assertEqual((codec.state, old.go_baud), ('boot-pending', 500000))
         self.assertEqual(got, b'')                                          # the whole report was garbage at 500 k
         self.assertEqual(bytes(old.dropped), report)
         self.assertNotIn(b'MONITOR', got)
-        new = BaudPeer(legacy.Clock(), report)
+        new = BaudPeer(linux_tests.Clock(), report)
         codec, got = flow(new, control_before_go=True)
         self.assertEqual((codec.state, new.go_baud), ('boot-pending', 115200))
         self.assertEqual(got, report)                                       # banner first, nothing dropped
@@ -456,7 +456,7 @@ class MonitorSessionTests(unittest.TestCase):
             codec.switch_to_control(set_baud=lambda *a, **k: None, sleep=new.clock.sleep)   # only from `verified`
 
     def test_monitor_operation_needs_a_monitor_profile_and_linux_plans_are_unchanged(self):
-        linux = loader.Prepared(legacy.image(), '{}')
+        linux = loader.Prepared(linux_tests.image(), '{}')
         payloads = {s.role: s.sha256 for s in linux.image.segments}
         with patch.object(n, 'PROFILE', dict(n.PROFILE, payloads=payloads)):
             with self.assertRaises(ValueError):

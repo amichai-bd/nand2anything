@@ -3,62 +3,11 @@
   "revision": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
   "files": [
     {
-      "source": "src/sw/linux/br2-external/package/n2l-vga-console/src/n2l_vga_con.c",
-      "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
-      "source_sha256": "e6afbe36d20e1da6452a4d00f108872f1633a5d787c1de9ab1e30820199a9a66",
-      "destination": "src/nand2linux/sw/linux/display-buildroot/package/n2l-vga-console/src/n2l_vga_con.c",
-      "retirement": "destination retired by issue #102 C4 (retirement manifest manifest-ba7ea26.json, software slice); historical adaptation record kept",
-      "authority": "Owner-authorized issue85 adaptation; preserve GPL-2.0-only SPDX and COPYING",
-      "adaptation": "Retain VT rendering/font semantics; remove unlocked sysfs capture, account every writer generation, integrate destination immutable bounded snapshot misc device and ready gate. No PS2."
-    },
-    {
-      "source": "src/sw/linux/br2-external/package/n2l-vga-console/src/Kconfig.n2l",
-      "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
-      "source_sha256": "2a121d20d098924fb20559aa127ad4d29b84eecd61196e691e2c17a8200d395c",
-      "destination": "src/nand2linux/sw/linux/display-buildroot/package/n2l-vga-console/src/Kconfig.n2l",
-      "retirement": "destination retired by issue #102 C4 (retirement manifest manifest-ba7ea26.json, software slice); historical adaptation record kept",
-      "authority": "Owner-authorized issue85 adaptation; GPL-2.0-only",
-      "adaptation": "Retain built-in console prerequisites; select CRC32 for immutable snapshot ABI."
-    },
-    {
-      "source": "src/sw/linux/br2-external/board/nand2linux/linux.config",
-      "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
-      "source_sha256": "981c06fa3ab28875c94342d534f422ccbf372e68602996ec211101a41842c47f",
-      "destination": "src/nand2linux/sw/linux/display-buildroot/linux.config",
-      "retirement": "destination retired by issue #102 C4 (retirement manifest manifest-ba7ea26.json, software slice); historical adaptation record kept",
-      "authority": "Owner-authorized issue85 platform configuration; upstream licenses retained",
-      "adaptation": "Separate trimmed RV32IMA VT/PTTY profile; disable DEVMEM so capture has one software writer; preserve original flat recipe separately."
-    },
-    {
-      "source": "src/rtl/rv_cpu/n2l_vga_ram.sv",
-      "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
-      "source_sha256": "f67ff8349015a61e64cc22ebd98b7b429e0b04f7185ef84f10fd7fc6b399ee1c",
-      "destination": "src/nand2linux/rtl/other/n2l_display_ram.sv",
-      "authority": "Owner-authorized issue #85 adaptation; owner-authored predecessor implementation ancestry, no blanket MIT or third-party relicensing",
-      "adaptation": "Retain four-byte-lane layout and pixel collision limits; destination common single-port OLD_DATA CPU lanes plus explicit pixel-facing dual-clock replicas, delayed read qualifier and held-output mux preserve one-edge reads and write/reset hold. Local ports/constants and common assertions; reset suppresses writes to both copies; no hierarchical DV memory hook. Source has no SPDX/license header."
-    },
-    {
-      "source": "src/rtl/rv_cpu/n2l_vga.sv",
-      "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
-      "source_sha256": "8bd11631864ef3d3d3a6cfca4e58eedafb28e485009d7ec2b34c1258642b7a61",
-      "destination": "src/nand2linux/rtl/other/n2l_display.sv",
-      "authority": "Owner-authorized issue #85 adaptation; owner-authored predecessor implementation ancestry, no blanket MIT or third-party relicensing",
-      "adaptation": "Device layout and held bus arbitration reference; destination common raster/scalar CDC, caller-owned pixel reset, acknowledged settings mailbox and active epoch/frame witness. Source has no SPDX/license header."
-    },
-    {
-      "source": "src/rtl/rv_cpu/n2l_vga_engine.sv",
-      "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
-      "source_sha256": "e0d6ff22ef704c5d8ebb50f472aebbfeef399c59e07403515b420989ad1eca1a",
-      "destination": "src/nand2linux/rtl/other/n2l_display.sv",
-      "authority": "Owner-authorized issue #85 adaptation; owner-authored predecessor implementation ancestry, no blanket MIT or third-party relicensing",
-      "adaptation": "Two-read glyph addressing and palette semantics; carry frame-selected settings through both pipeline stages, replace unacknowledged bundle synchronizer. Source has no SPDX/license header."
-    },
-    {
       "source": "src/rtl/rv_cpu/rv_pkg.sv",
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "ad01edc2d240a8ba146287a0b4dced4a0b9ae4f013f7f8b2395487288b07d197",
       "destination": "src/nand2linux/rtl/core/n2l_pkg.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Retain only declarations reachable from the selected Linux composition; project package name."
     },
     {
@@ -66,7 +15,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "5677ce2f1c402bfa4d40eacf86aa418d06398bff01975f9c04a37ddc33ad6677",
       "destination": "src/nand2linux/rtl/core/n2l_cpu.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -74,7 +23,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "d758adf21204899e39d9d489881b206d3a0431734dfc80af1247f81d801ae6b3",
       "destination": "src/nand2linux/rtl/core/n2l_ctrl.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Qualify branch redirects with pipeline advancement/hold and assert redirect consumption during debug drain."
     },
     {
@@ -82,7 +31,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "9c7cabccadf9991795e35db2ece1d3de9dc0da1ee0ce5552e7ad0657e9e87550",
       "destination": "src/nand2linux/rtl/core/n2l_if.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Accept advancing execute redirects independently of new-fetch readiness during debug drain; retain PC stability absent an accepted redirect."
     },
     {
@@ -90,7 +39,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "dc761ddb97505cba4f0283c1c93e02701dee1a243d6cb54578169557c8684c8d",
       "destination": "src/nand2linux/rtl/core/n2l_dec.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -98,7 +47,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "524c28173af7bbc84e3ac98e1ed2b7a461e556adbf69a6ab94b03eb5e90f4618",
       "destination": "src/nand2linux/rtl/core/n2l_exe.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -106,7 +55,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "870d5e3c6a54a0c5be23cc86503d84ab6bfed476164a538cc3ee0b437c8c8cb0",
       "destination": "src/nand2linux/rtl/ls/n2l_ma.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -114,7 +63,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "089ce7489068f52c2b7a8c830c7ccb84313c01bbb7ed355c6a77ef9d51afdad3",
       "destination": "src/nand2linux/rtl/core/n2l_wb.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -122,7 +71,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "0bc409bd4ac51ff12af7ad14f172de5b6fc301c1e1b8d6ca9acb21fa137b4e6d",
       "destination": "src/nand2linux/rtl/core/n2l_muldiv.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -130,7 +79,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "f17c2e19b7cfbbbe043510c4cf05f8e49a4601404d24415f46dbd8070ad56a84",
       "destination": "src/nand2linux/rtl/ls/n2l_atomic.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -138,7 +87,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "f7aebfd6165e03d765d8caa48edf115910b3510bcdad55547a1a288f903079e7",
       "destination": "src/nand2linux/rtl/core/n2l_csr.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -146,7 +95,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "23919d13b9d433f4a00ff31034799ff2fef9fd9150da61ece67ca26c2d91a319",
       "destination": "src/nand2linux/rtl/ls/n2l_mmu.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -154,7 +103,7 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "c19daad76844eabcaf2ea166cb0070916d03e134823afadec6f6ee0c5e751078",
       "destination": "src/nand2linux/rtl/ls/n2l_tlb.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -162,15 +111,15 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "88fc082fe79102952fecf60164db099b667f0db3d4d1c2a50940f46940ddc04f",
       "destination": "src/nand2linux/rtl/other/n2l_bus.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
-      "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Issue85 destination-authored opt-in display decode, retained response/lane routing, host access and early device-atomic fault qualification; default flat aperture unchanged."
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
+      "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Destination-authored opt-in display decode, retained response/lane routing, host access and early device-atomic fault qualification; default flat aperture unchanged."
     },
     {
       "source": "src/rtl/rv_cpu/rv_clint.sv",
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "b95dba412f71d970f564ff90199bfb2c33ad5912540bfbd66e863fcb651e992e",
       "destination": "src/nand2linux/rtl/other/n2l_clint.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
       "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition."
     },
     {
@@ -178,16 +127,16 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "bd5442e8a551476410943e60a602196a6455efcd59febd5ee7bea05e821cb07d",
       "destination": "src/nand2linux/rtl/other/n2l_plic.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
-      "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Issue73 removes three redundant constant-true array-register else-if conditions for warning-clean Quartus synthesis; reset/update behavior and source pin unchanged."
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
+      "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Removes three redundant constant-true array-register else-if conditions for warning-clean Quartus synthesis; reset/update behavior and source pin unchanged."
     },
     {
       "source": "src/rtl/rv_cpu/rv_uart16550.sv",
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "cfae980440e225b1c01166004a1869e503180f200bb784030a107d8674744112",
       "destination": "src/nand2linux/rtl/other/n2l_uart16550.sv",
-      "authority": "Owner directive issue #60 note70096978; owner-authored, no third-party relicensing",
-      "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Issue73 removes two redundant constant-true FIFO-register else-if conditions for warning-clean Quartus synthesis; reset/update behavior and source pin unchanged."
+      "authority": "Owner directive; owner-authored, no third-party relicensing",
+      "adaptation": "Project names, common sequential/assertion vocabulary; Linux-only composition. Removes two redundant constant-true FIFO-register else-if conditions for warning-clean Quartus synthesis; reset/update behavior and source pin unchanged."
     },
     {
       "source": "src/sw/linux/buildroot/Config.in",
@@ -242,7 +191,6 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "00a06d8788d59063025ac1988f21062989bfd34b6fcecc3b6af7badcce6042ab",
       "destination": "src/nand2linux/sw/firmware/boot_stub.S",
-      "retirement": "destination retired by issue #102 C4 (retirement manifest manifest-ba7ea26.json, software slice); historical adaptation record kept",
       "authority": "Owner-authorized platform configuration; upstream dependencies retain their own licenses",
       "adaptation": "Local generated map header and N2L symbols; retain hart/DTB/OpenSBI handoff."
     },
@@ -251,48 +199,39 @@
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "cd3d251360228f88874298ad6320af0a59f88fc669e3434897c55b9d74ba81f2",
       "destination": "src/nand2linux/rtl/other/n2l_soc.sv",
-      "authority": "Owner directive #60",
-      "adaptation": "Selected core/bus/device wiring; omit caches, SDRAM, board boot ROM and packet UART. External cacheless memory interface. Issue85 destination-authored opt-in text display and caller-owned pixel clock/reset wiring; flat profile remains display-disabled."
-    },
-    {
-      "source": "src/sw/platform/nand2linux.dts",
-      "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
-      "source_sha256": "f1849a018eea1a059e250b8c27d783af44984f9fb2552c9a6a0ec10479c2ddf9",
-      "destination": "src/nand2linux/sw/platform/nand2linux.dts.in",
-      "retirement": "destination retired by issue #102 C4 (retirement manifest manifest-ba7ea26.json, software slice); historical adaptation record kept",
-      "authority": "Owner-authorized platform description #60",
-      "adaptation": "25 MHz timer and 16x UART clock template; memory capacity from project configuration."
+      "authority": "Owner directive",
+      "adaptation": "Selected core/bus/device wiring; omit caches, SDRAM, board boot ROM and packet UART. External cacheless memory interface. Destination-authored opt-in text display and caller-owned pixel clock/reset wiring."
     },
     {
       "source": "tools/opensbi/fetch_opensbi.py",
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "a918d340429abd7c0ce0e7dcf8ecc3bf5bd5c65557db469435d4e943850a19d4",
       "destination": "src/nand2linux/tools/linux_software.py",
-      "authority": "Owner directive #60; selected owner-authored behavior",
-      "adaptation": "Pinned RV32 fw_jump flags, cache/load-address and artifact identity contract; implement small local CLI without legacy builder imports."
+      "authority": "Owner directive; selected owner-authored behavior",
+      "adaptation": "Pinned RV32 fw_jump flags, cache/load-address and artifact identity contract; implement small local CLI without donor builder imports."
     },
     {
       "source": "tools/buildroot/fetch_buildroot.py",
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "fbe0603236a3dfb51b5ac2d6344e7280f4bedd3a0126a9cce912f7f1d993aa96",
       "destination": "src/nand2linux/tools/linux_software.py",
-      "authority": "Owner directive #60; selected owner-authored behavior",
-      "adaptation": "Pinned upstream recipe, external-tree digest and cache artifact contract; implement small local CLI without legacy builder imports."
+      "authority": "Owner directive; selected owner-authored behavior",
+      "adaptation": "Pinned upstream recipe, external-tree digest and cache artifact contract; implement small local CLI without donor builder imports."
     },
     {
       "source": "tools/build/linux_boot.py",
       "source_commit": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
       "source_sha256": "f0827781e02d23043a1a5a5718010b5dde1a7bf8798becbce9529d61f3a38725",
       "destination": "src/nand2linux/tools/linux_software.py",
-      "authority": "Owner directive #60; selected owner-authored behavior",
-      "adaptation": "Image-header, component fit and image/console evidence contract; implement small local CLI without legacy builder imports."
+      "authority": "Owner directive; selected owner-authored behavior",
+      "adaptation": "Image-header, component fit and image/console evidence contract; implement small local CLI without donor builder imports."
     },
     {
       "source": "src/rtl/rv_cpu/n2l_sdram_ctrl.sv",
       "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
       "source_sha256": "d9c92b968cd8763c39cd2460cbe67aef0be07c7705d4c61a8dcf12b78db0c0af",
       "destination": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-      "authority": "Owner-authorized adaptation issue #73; transitive FPGA-MAFIA MIT copyright 2022 Amichai Ben-David; LICENSE-MAFIA retained",
+      "authority": "Owner-authorized adaptation; transitive FPGA-MAFIA MIT copyright 2022 Amichai Ben-David; LICENSE-MAFIA retained",
       "adaptation": "Remove cache-only package records; common macro vocabulary, split public DQ boundary, board CL-1 default and exactly-once read/write completion."
     },
     {
@@ -300,7 +239,7 @@
       "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
       "source_sha256": "6a178067e5073ff364b7fc6ceb56bc2685339100f0cea141a6a8639a419df712",
       "destination": "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
-      "authority": "Owner-authorized adaptation issue #73; transitive FPGA-MAFIA MIT copyright 2022 Amichai Ben-David; LICENSE-MAFIA retained",
+      "authority": "Owner-authorized adaptation; transitive FPGA-MAFIA MIT copyright 2022 Amichai Ben-David; LICENSE-MAFIA retained",
       "adaptation": "Remove cache-only package records; common macro vocabulary, split public DQ boundary, board CL-1 default and exactly-once read/write completion."
     },
     {
@@ -308,11 +247,11 @@
       "source_commit": "bbc0bfbd83093fdb63f22290c207e64297057056",
       "source_sha256": "2f348f02b5ef2f02352af7c2394f42d71e5b4102c7d8a3e5d2a5e2eabeda7081",
       "destination": "src/nand2linux/rtl/other/n2l_uart_phy.sv",
-      "authority": "Owner-authored adaptation explicitly authorized by #73; no Mafia source in this PHY",
-      "adaptation": "Common macros/CDC reset; zero-bubble consecutive TX frames and asserted no-overflow; no legacy framework."
+      "authority": "Owner-authored adaptation explicitly authorized by the owner; no Mafia source in this PHY",
+      "adaptation": "Common macros/CDC reset; zero-bubble consecutive TX frames and asserted no-overflow; no donor framework."
     }
   ],
-  "issue73_audit": {
+  "mafia_license_audit": {
     "old_revision": "5254b07f38651d1b61283fe31924c7e6ba97cc52",
     "selected_revision": "bbc0bfbd83093fdb63f22290c207e64297057056",
     "repository": "owner-archive:nand2linux",

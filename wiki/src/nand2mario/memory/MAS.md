@@ -43,7 +43,7 @@ Assertions affect simulation only and do not change synthesis behavior.
 
 ## Provenance boundary
 
-The [migration manifest](../migration.md#pinned-source-and-reproducibility) is
+The [source lineage](../source-lineage.md#pinned-source-and-reproducibility) is
 the sole owner of the pinned revision and exact hashes for the interface
 package, Intel RAM wrapper, and simulation RAM evidence. It classifies all
 three as unlicensed behavior evidence requiring an independent rewrite.

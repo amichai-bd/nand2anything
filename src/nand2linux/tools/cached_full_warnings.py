@@ -24,7 +24,7 @@ def match_inventory(contract, log, *, returncode, stage_prefix):
             actual.append((int(match[1]),match[2].replace(stage_prefix,'')))
     expected=[(r['code'],r['message']) for r in contract['subjects']]
     # The population is the inventory's own: the sum of its per-code counts must
-    # equal its subject list (91 for the historical fullcompile001, 109 for native02).
+    # equal its subject list (91 for fullcompile001, 109 for native02).
     total=sum(int(v) for v in contract['counts'].values())
     if len(expected)!=total or actual!=expected:
         raise WarningMismatch('new/missing/changed/duplicate/reordered warning')

@@ -1,4 +1,4 @@
-"""Reproducible 4 KiB boot-DMA release witness firmware (N2L-UART-DMA-03)."""
+"""Reproducible 4 KiB boot-DMA release witness firmware."""
 import hashlib
 from pathlib import Path
 import shutil

@@ -43,7 +43,7 @@ from src.nand2linux.tools.n2l_workbench_remote import StatAbsent
 SCRIPT_ROOT = Path(__file__).resolve().parents[3]
 TICK_SECONDS = 0.05
 PASTE_LIMIT = 2048  # LIVE.md: bounded paste; one submission never exceeds the queue's remaining room
-# TERM=linux sequences of the live contract (LIVE.md); the retired curses TUI sent the same bytes.
+# TERM=linux sequences of the live contract (LIVE.md).
 LIVE_SEQUENCES = {'up': b'\x1b[A', 'down': b'\x1b[B', 'right': b'\x1b[C', 'left': b'\x1b[D',
                   'home': b'\x1b[1~', 'end': b'\x1b[4~', 'pageup': b'\x1b[5~', 'pagedown': b'\x1b[6~',
                   'insert': b'\x1b[2~', 'delete': b'\x1b[3~', 'backspace': b'\x7f', 'enter': b'\r',
@@ -901,7 +901,7 @@ def build_app(controller, workbench, show_setup=False):
             self._sof, self._sof_checked, self._cable = None, 0.0, ''   # SOF scan cache (5 s) and the detected JTAG cable
             self._boot = None             # configured boot ROM directory vs the checkout (rescanned with the SOF)
             self.history = pipeline.History()
-            self.step = None              # the one background StepRun (verify-sdk now; Quartus steps with #159)
+            self.step = None              # the one background StepRun (verify-sdk or a Quartus step)
             self.chips = []
             self._group_offset = 0
             self._timing = {}             # step name -> monotonic start, for remembered durations
@@ -1027,7 +1027,7 @@ def build_app(controller, workbench, show_setup=False):
                         yield Button('Cancel copy', id='files-cancel', variant='warning')
                     yield Static('', id='copy-results', classes='card', markup=False)
                     yield ProgressBar(id='progress', show_eta=False)
-                    # Retained command controls keep the old finite CLI vocabulary during migration;
+                    # Retained command controls keep the finite CLI vocabulary;
                     # the human Files workspace never exposes the mailbox or child-run plumbing.
                     with Vertical(id='legacy-files'):
                         with Collapsible(title='legacy filesystem', id='sect-fs'):
@@ -1323,7 +1323,7 @@ def build_app(controller, workbench, show_setup=False):
             return last.get('cable', '') if last and last['ok'] else ''
 
         def quartus_action(self, action):
-            """FPGA / SOF / Programmed actions (#159): jtagconfig detection, the staged Quartus compile and
+            """FPGA / SOF / Programmed actions: jtagconfig detection, the staged Quartus compile and
             one confirmed quartus_pgm SRAM load. Programming resets the CPU, so it is refused while the
             UART is connected and always confirmed first."""
             qbin, distro, boot = self.quartus_settings()
@@ -3105,7 +3105,7 @@ def build_app(controller, workbench, show_setup=False):
                     self.push_screen(ConfirmScreen(
                         'The guest has no relay — upload it now?',
                         f"No matching relay at {r['guest']} ({r['bytes']} B; a different build there is replaced). Uploading it through the shell takes "
-                        f"historically about {minutes} minutes at 115200 baud (current-rate timing unmeasured) and must not be interrupted; afterwards press Start screen again. "
+                        f"about {minutes} minutes at 115200 baud (current-rate timing unmeasured) and must not be interrupted; afterwards press Start screen again. "
                         'Cancel keeps everything as it is.', lambda state=st: self.upload_relay(state)))
                 else:
                     self._screen = None; self.note_error('Start screen: no answer from the guest presence check')
@@ -3377,7 +3377,7 @@ def build_app(controller, workbench, show_setup=False):
             self._focus_pending = (SECTIONS[name], 0)
 
         def action_tab(self, pane):
-            if pane in OLD_TABS:          # former HOST / Build / Files tabs are sections of the Linux tab now
+            if pane in OLD_TABS:          # HOST / Build / Files are sections of the Linux tab
                 self.action_section(OLD_TABS[pane]); return
             if pane not in TAB_IDS:
                 raise ValueError('unknown tab')

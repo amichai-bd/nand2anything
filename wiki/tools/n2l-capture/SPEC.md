@@ -81,7 +81,7 @@ artifact/font decoding. A byte count, hash or complete stream alone cannot repla
 the independently observed helper exit0. Retain the same producer/source/font and
 actually loaded SOF/kernel/DTB/rootfs identities, quiet-writer limitations, privacy,
 media and independent-publication review as for Files retrieval. This alternative
-does not satisfy or replace #108 Files throughput or concurrent-input acceptance.
+does not satisfy or replace Files throughput or concurrent-input acceptance.
 
 ## Format version1 (13120 bytes exactly, little endian)
 
@@ -148,8 +148,8 @@ RGB equality, privacy and applicable source/license notices. Sanitized
 artifact identities, sample times, durations, media hashes and the sequential
 read/quiet-writer limitations without private machine paths or raw logs.
 Captions explicitly say memory-derived digital reconstruction. The Linux README
-gallery changes only after these gates; historical webcam and UART-replay
-assets and their evidence are neither rewritten nor relabelled as these captures.
+gallery changes only after these gates; webcam and UART-replay
+assets and their evidence are not relabelled as these captures.
 
 ## Verification
 
@@ -166,6 +166,5 @@ pages, register offsets and geometry; host compile adversaries mutate each bound
 constant. The independent tile-based pixel oracle covers all 256 glyph IDs,
 all rows/bits, the bottom-right cell and all 16 IRGB foreground/background colors;
 high-bit masking, first-cell reuse and first-row reuse mutants are rejected.
-No target ELF is executed. The existing cells-only helper/API and RTL are
-unchanged. Physical raster qualification and real final-image capture remain
-separate #79 acceptance, not inferred from these synthetic tests.
+No target ELF is executed. Physical raster qualification and real
+final-image capture are separate acceptance gates, not inferred from these synthetic tests.

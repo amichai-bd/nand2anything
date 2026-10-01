@@ -32,9 +32,9 @@ The manifest records this option. Without it the existing loader/flat-compatible
 projection has no display node. The option changes generated DTS/DTB, not loader
 instructions or protocol. Source-only projection tests do not replace a scheduled
 DTC compile/roundtrip or driver probe on the real board.
-The [FPGA MAS](../../src/nand2linux/fpga/MAS.md) owns memory and loader behavior.
+The [platform MAS](../../src/nand2linux/platform/MAS.md#n2l1-boundary) owns memory and loader behavior.
 
-## Build (`n2l_boot_build.py`, #166)
+## Build (`n2l_boot_build.py`)
 
 [`n2l_boot_build.py --output workdir/<fresh>`](../../../src/nand2linux/tools/n2l_boot_build.py)
 produces the N2L1 boot ROM directory the Quartus staging owner consumes:
@@ -53,14 +53,14 @@ RISC-V EXEC, entry at the ROM base, allocated sections exactly `.text` filling
 the ROM window from its base and `.bss` inside the loader data window) and
 `.text` must equal the extracted binary; the input closure is re-hashed after
 the build. Tools: `riscv64-unknown-elf-gcc`/`objcopy` from PATH and the pinned
-DTC copy (`workdir/issue60-author-evidence/dependencies/dtc-1.7.2/bin/dtc` in
-the main checkout, overridable with `--gcc/--objcopy/--dtc`); each must report
+DTC copy below the main checkout's `workdir/` (all overridable with
+`--gcc/--objcopy/--dtc`); each must report
 the version pinned in `cfg/platform.json` (GCC 13.2.0, binutils 2.42, DTC
 1.7.2). Every child has a 60 s deadline and must exit 0 with empty stderr; the
 output directory must be fresh and below `workdir/`; `build.log` and
-`tools.json` (tool paths and hashes) are written next to the artifacts. On
-2026-09-22 the build from `main` reproduced the programmed aa76 ROM byte for
-byte (hex `bcaa1b7f…`, binary `6d68fb67…`, DTB `14a7b9dd…`). The console's
+`tools.json` (tool paths and hashes) are written next to the artifacts. The
+build reproduces the programmed aa76 ROM byte for byte (hex `bcaa1b7f…`,
+binary `6d68fb67…`, DTB `14a7b9dd…`). The console's
 Synthesize step runs this build first whenever its boot directory setting is
 blank, and its **Rebuild boot dir and synthesize** action runs the same build
 into a fresh stamped sibling when a configured directory's recorded inputs no

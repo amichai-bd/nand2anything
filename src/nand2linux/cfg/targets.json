@@ -3,7 +3,7 @@
   "targets": {
     "n2l_atomic_encoding_vectors": {
       "kind": "cocotb",
-      "description": "Issue63 atomic x0 effects, four aq/rl encodings and signed versus unsigned MAX",
+      "description": "Atomic x0 effects, four aq/rl encodings and signed versus unsigned MAX",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -166,7 +166,7 @@
     },
     "n2l_canonical_compiled_checkpoint": {
       "kind": "cocotb",
-      "description": "Canonical C6 compiled ILP32 ABI full retirement trap resume and coherent signature",
+      "description": "Canonical compiled ILP32 ABI full retirement trap resume and coherent signature",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -387,7 +387,7 @@
     },
     "n2l_canonical_m_vectors": {
       "kind": "cocotb",
-      "description": "Canonical C6 retained81-pair RV32M matrix and x0 suppression",
+      "description": "Canonical 81-pair RV32M matrix and x0 suppression",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -460,7 +460,7 @@
     },
     "n2l_canonical_baremetal": {
       "kind": "cocotb",
-      "description": "Canonical C6 relocated12-word RV32I exact architectural tuple and coherent signature",
+      "description": "Canonical relocated12-word RV32I exact architectural tuple and coherent signature",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -831,7 +831,7 @@
     },
     "n2l_vga_bus_contract": {
       "kind": "cocotb",
-      "description": "C6 canonical bus/VGA decode, positioned lanes, read extension, held response and reset; scanout disabled",
+      "description": "Canonical bus/VGA decode, positioned lanes, read extension, held response and reset; scanout disabled",
       "top": "n2l_vga_bus_fixture",
       "sources": [
         "src/nand2linux/dv/display/n2l_vga_bus_lint.v",
@@ -2551,7 +2551,7 @@
     },
     "n2l_platform_registers": {
       "kind": "cocotb",
-      "description": "Retained platform register-path oracle (RV32I forwarding from a cold I-cache, halt acknowledgement within 800 ns, unmapped-bus host error, CLINT msip and free-running mtime, 16550 SCR byte lane, PLIC per-source priority; every expected value unchanged; the halt/resume portion is n2l_halt_regression) on the cached SoC over the pin-level SDRAM model, public ports only; same closure and target-local control file as n2l_halt_regression; max_cycles = (SDRAM_POWERUP_CYCLES + 1500) + 100 + 20 + 10 + 10 x 3 + 8",
+      "description": "Platform register-path oracle (RV32I forwarding from a cold I-cache, halt acknowledgement within 800 ns, unmapped-bus host error, CLINT msip and free-running mtime, 16550 SCR byte lane, PLIC per-source priority; the halt/resume portion is n2l_halt_regression) on the cached SoC over the pin-level SDRAM model, public ports only; same closure and target-local control file as n2l_halt_regression; max_cycles = (SDRAM_POWERUP_CYCLES + 1500) + 100 + 20 + 10 + 10 x 3 + 8",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -2624,7 +2624,7 @@
     },
     "n2l_linux_shell": {
       "kind": "cocotb",
-      "description": "Canonical 25 MHz SDRAM-preloaded Linux filesystem shell; explicit pinned N2L_SHELL_IMAGES; ROM-to-Linux handoff remains a separate required C8 gate",
+      "description": "Canonical 25 MHz SDRAM-preloaded Linux filesystem shell; explicit pinned N2L_SHELL_IMAGES; ROM-to-Linux handoff is covered by a separate target",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -2904,7 +2904,7 @@
     },
     "n2l_warm_reset_contract": {
       "kind": "cocotb",
-      "description": "Warm-reset supervisor block (#88) on its public ports against the Python block model in lockstep: register reads on both arms, every single-field request deviation, held request under a Q103H stall, one nominal staged sequence with a stubbed engine, hung-drain fault sticky under every input, cold-reset recovery, late offer never commits; standalone unit (no SoC, bus decode or SDRAM engine integration); prepared, not yet run",
+      "description": "Warm-reset supervisor block on its public ports against the Python block model in lockstep: register reads on both arms, every single-field request deviation, held request under a Q103H stall, one nominal staged sequence with a stubbed engine, hung-drain fault sticky under every input, cold-reset recovery, late offer never commits; standalone unit (no SoC, bus decode or SDRAM engine integration)",
       "top": "n2l_warm_reset_fixture",
       "sources": [
         "src/nand2linux/dv/other/n2l_unit_lint.v",
@@ -2922,7 +2922,7 @@
     },
     "n2l_warm_reset_soc": {
       "kind": "cocotb",
-      "description": "Composed warm reset (#88) on the canonical SoC over the pin-level SDRAM model, public ports only: cold readiness and the sysctl capability/status words on the host arm, invalid keyed writes never change STATUS, two accepted requests each observed as warm_busy, rst_func held for the pulse, CKE never lowered, no fault, readiness and STATUS accepting again, retirement from the reset vector in the new epoch; depends on the #74 map constants; STATUS polls refused while quiescing; max_cycles = startup + 2 x (derived warm bounds + startup) + 23 x 3 + 8; prepared, not yet run",
+      "description": "Composed warm reset on the canonical SoC over the pin-level SDRAM model, public ports only: cold readiness and the sysctl capability/status words on the host arm, invalid keyed writes never change STATUS, two accepted requests each observed as warm_busy, rst_func held for the pulse, CKE never lowered, no fault, readiness and STATUS accepting again, retirement from the reset vector in the new epoch; depends on the canonical map constants; STATUS polls refused while quiescing; max_cycles = startup + 2 x (derived warm bounds + startup) + 23 x 3 + 8",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -2996,7 +2996,7 @@
     },
     "n2l_sdram_warm_engine": {
       "kind": "cocotb",
-      "description": "SDRAM command engine warm-reset handshake at the pins (#88, 25 MHz profile 160/195): park from IDLE, pending-qualified safe offer within the derived SAFE bound, one-cycle commit never coinciding with a REFRESH or a mandatory-refresh age, REINIT chain PRECHARGE ALL / 8 x REFRESH / MODE with CKE high and initialized low until MODE entry, reinit_done and engine_ready after tMRD, refresh_count excludes initialization refreshes, mandatory refresh followed by commit with pending held below INTERVAL on return, optional refresh deferred, park release without commit; max_cycles = POWERUP + 64 + (DEADLINE + 8) + 3 x (3 x DEADLINE + 88 + DEADLINE + 8) with DEADLINE 195; prepared, not yet run",
+      "description": "SDRAM command engine warm-reset handshake at the pins (25 MHz profile 160/195): park from IDLE, pending-qualified safe offer within the derived SAFE bound, one-cycle commit never coinciding with a REFRESH or a mandatory-refresh age, REINIT chain PRECHARGE ALL / 8 x REFRESH / MODE with CKE high and initialized low until MODE entry, reinit_done and engine_ready after tMRD, refresh_count excludes initialization refreshes, mandatory refresh followed by commit with pending held below INTERVAL on return, optional refresh deferred, park release without commit; max_cycles = POWERUP + 64 + (DEADLINE + 8) + 3 x (3 x DEADLINE + 88 + DEADLINE + 8) with DEADLINE 195",
       "top": "n2l_sdram_warm_fixture",
       "sources": [
         "src/nand2linux/dv/other/n2l_unit_lint.v",
@@ -3035,7 +3035,7 @@
     },
     "n2l_warm_reset_soc_stalls": {
       "kind": "cocotb",
-      "description": "Composed warm reset requested while memory-side activity is live (#88): a dirty-eviction store stream, an lr.w/sc.w loop, 16550 byte-interface TX (actual PHY reset remains a separate pending gate), S-mode loads with sfence.vma page-table walks; each on the canonical SoC over the pin-level SDRAM model, host-arm REQUEST, no fault, rst_func pulse, CKE never low, readiness and the captured first post-reset retirement at the exact reset vector; acceptance-edge live-phase and model-write snapshots; bounded phase search fails if absent; max_cycles = sum over programs of (startup + settle + warm bounds + startup + 512 + 3 x 3 + 8); depends on map commit 8a547bb; prepared, not yet run",
+      "description": "Composed warm reset requested while memory-side activity is live: a dirty-eviction store stream, an lr.w/sc.w loop, 16550 byte-interface TX (actual PHY reset is outside this target), S-mode loads with sfence.vma page-table walks; each on the canonical SoC over the pin-level SDRAM model, host-arm REQUEST, no fault, rst_func pulse, CKE never low, readiness and the captured first post-reset retirement at the exact reset vector; acceptance-edge live-phase and model-write snapshots; bounded phase search fails if absent; max_cycles = sum over programs of (startup + settle + warm bounds + startup + 512 + 3 x 3 + 8)",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -3257,7 +3257,7 @@
     },
     "n2l_canonical_csr_vectors": {
       "kind": "cocotb",
-      "description": "Canonical C6 retained CSR forms, counter epochs and implemented WARL",
+      "description": "Canonical CSR forms, counter epochs and implemented WARL",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -3330,7 +3330,7 @@
     },
     "n2l_canonical_trap_vectors": {
       "kind": "cocotb",
-      "description": "Canonical C6 precise traps, MRET alignment and both self-modifying FENCE.I forms",
+      "description": "Canonical precise traps, MRET alignment and both self-modifying FENCE.I forms",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -3422,7 +3422,7 @@
       "default_seed": 161,
       "max_cycles": 200000,
       "public_depth": 1,
-      "description": "UART host bridge core (#161) through the product mux and bridge around a bus-timed host port model at the board 12.5 MHz (80 ns, 1ns/1ps): console/packet interleave, legacy 0xA5 stream returned to the console, owned-side 0xA5/0x5A escape, ownership token claim/refuse/release/lapse, READ and READ_BURST of vga_text with payload CRC, run-mode filter, CRC/version/opcode/byte-enable errors, explicit retired-keyboard rejection, aborted packet; target-local control file first (hostbridge/DV.md); shared window + mailbox WRITE/READ through the product n2l_hostwin (#167)"
+      "description": "UART host bridge core through the product mux and bridge around a bus-timed host port model at the board 12.5 MHz (80 ns, 1ns/1ps): console/packet interleave, legacy 0xA5 stream returned to the console, owned-side 0xA5/0x5A escape, ownership token claim/refuse/release/lapse, READ and READ_BURST of vga_text with payload CRC, run-mode filter, CRC/version/opcode/byte-enable errors, explicit rejection of keyboard packets (UNKNOWN_OPCODE), aborted packet; target-local control file first (hostbridge/DV.md); shared window + mailbox WRITE/READ through the product n2l_hostwin"
     },
     "n2l_hostbridge_contract_paced": {
       "kind": "cocotb",
@@ -3446,7 +3446,7 @@
       "default_seed": 162,
       "max_cycles": 800000,
       "public_depth": 1,
-      "description": "The same UART host bridge unit contract with the board character pacing (mux FAST=0, bit_clks=2, 20 clocks per byte): PHY pacing, queue drain pacing and candidate timeouts exercised; target-local control file first (hostbridge/DV.md); shared window + mailbox WRITE/READ through the product n2l_hostwin (#167)"
+      "description": "The same UART host bridge unit contract with the board character pacing (mux FAST=0, bit_clks=2, 20 clocks per byte): PHY pacing, queue drain pacing and candidate timeouts exercised; target-local control file first (hostbridge/DV.md); shared window + mailbox WRITE/READ through the product n2l_hostwin"
     },
     "n2l_hostbridge_window_probe": {
       "kind": "cocotb",
@@ -3469,7 +3469,7 @@
       "default_seed": 208,
       "max_cycles": 400000,
       "public_depth": 1,
-      "description": "Unmodified console /window-probe host code (Session, BridgeMemory, Exchange) in a cocotb bridge thread drives its exact packet sequence through the product mux, bridge and n2l_hostwin: 4 KiB idle save, seeded WRITE_BURST pattern, READ_BURST readback, verified restore and release; independent-token background preload and post-release reread; mailbox-pending refusal with no window traffic (local N2L-UART-DMA-08)"
+      "description": "Unmodified console /window-probe host code (Session, BridgeMemory, Exchange) in a cocotb bridge thread drives its exact packet sequence through the product mux, bridge and n2l_hostwin: 4 KiB idle save, seeded WRITE_BURST pattern, READ_BURST readback, verified restore and release; independent-token background preload and post-release reread; mailbox-pending refusal with no window traffic"
     },
     "n2l_hostbridge_occupancy_2m": {
       "kind": "cocotb",
@@ -3524,7 +3524,7 @@
     },
     "n2l_hostwin_soc": {
       "kind": "cocotb",
-      "description": "Shared host window and mailbox at SoC level (#167): host WRITE into the 64 KiB on-chip window lands and reads back with byte lanes, past-the-end and RAM writes stay ERROR, a mailbox commit raises PLIC source 3 (read back through the PLIC pending word); target-local control file first (hostbridge/DV.md)",
+      "description": "Shared host window and mailbox at SoC level: host WRITE into the 64 KiB on-chip window lands and reads back with byte lanes, past-the-end and RAM writes stay ERROR, a mailbox commit raises PLIC source 3 (read back through the PLIC pending word); target-local control file first (hostbridge/DV.md)",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_hostwin_soc_lint.v",
@@ -3597,7 +3597,7 @@
     },
     "n2l_monitor_smoke": {
       "kind": "cocotb",
-      "description": "Bare-metal bring-up monitor (#171, monitor/DV.md): the committed build tool compiles sw/monitor at test time (digest recorded), the halt fixture loads it at the firmware base behind a four-word reset trampoline, the test collects the UART report (exact check list, fail=0, REPORT digest recomputed), feeds one UART byte, and lands two host drops through the shared window and mailbox; target-local control file first",
+      "description": "Bare-metal bring-up monitor (monitor/DV.md): the committed build tool compiles sw/monitor at test time (digest recorded), the halt fixture loads it at the firmware base behind a four-word reset trampoline, the test collects the UART report (exact check list, fail=0, REPORT digest recomputed), feeds one UART byte, and lands two host drops through the shared window and mailbox; target-local control file first",
       "top": "n2l_halt_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_monitor_lint.v",

@@ -2,7 +2,7 @@
 """Pinned canonical Linux software preparation. See wiki/tools/n2l-linux/SPEC.md.
 
 One canonical recipe (`sw/linux/buildroot`, pinned in `cfg/software.json`) is
-selected by the tool itself; there is no profile selector (#102). No network or
+selected by the tool itself; there is no profile selector. No network or
 large build is implicit. `plan`, `prepare-inputs`, `import-cache` and `build`
 are separate actions. Every output belongs to this repo's workdir.
 """
@@ -26,7 +26,7 @@ RECIPE_CONFIG = PROJECT / 'cfg/software.json'    # canonical recipe pin and pinn
 FIRMWARE_PATCHES = PROJECT / 'sw/firmware/patches'
 RECIPE = PROJECT / 'sw/linux/buildroot'          # the one canonical Buildroot external tree (generic tree digest)
 DEFAULT_OUTPUT = ROOT / 'workdir/nand2linux/software'
-RETIRED_PROFILE = ('software profiles were retired by issue #102 (one canonical recipe); '
+RETIRED_PROFILE = ('software profiles are not supported (one canonical recipe); '
                    'the tool selects the canonical recipe itself and refuses any selector')
 
 
@@ -404,7 +404,7 @@ def import_cache(kind, source, output, cfg):
     record, files = validate_cache(kind, source, cfg)
     destination = output/kind
     destination.mkdir(parents=True, exist_ok=True)
-    # Source manifest paths are historical metadata, never executable inputs.
+    # Source manifest paths are recorded metadata, never executable inputs.
     for name in files.values():
         if source/name != destination/name:
             shutil.copyfile(source/name, destination/name)
@@ -414,7 +414,7 @@ def import_cache(kind, source, output, cfg):
 
 def stage_relay_sources(output):
     """Copy the console relay's exact repository sources and generated headers for the
-    n2l-relay Buildroot package (issue #160). The package compiles them with the console's
+    n2l-relay Buildroot package. The package compiles them with the console's
     fixed argv, so the shipped /usr/bin/n2l-relay equals the host-side relay build byte for
     byte. Returns the hash record written to relay-source/relay-sources.json."""
     if str(ROOT) not in sys.path:
@@ -442,7 +442,7 @@ def stage_relay_sources(output):
 
 def stage_hostd_sources(output):
     """Copy the host drop daemon's exact repository sources for the n2l-hostd Buildroot
-    package (issue #162; list and argv in n2l_hostd_build.py). Returns the hash record
+    package (list and argv in n2l_hostd_build.py). Returns the hash record
     written to hostd-source/hostd-sources.json."""
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
@@ -592,7 +592,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('action',choices=['plan','prepare-inputs','import-cache','build'])
     p.add_argument('--kind',choices=['opensbi','buildroot'])
-    # Retired selector (#102): any value is refused explicitly, never remapped onto the canonical recipe.
+    # Unsupported selector: any value is refused explicitly, never remapped onto the canonical recipe.
     p.add_argument('--profile', help=argparse.SUPPRESS)
     p.add_argument('--offline', action='store_true')
     p.add_argument('--upstream-source', type=Path)

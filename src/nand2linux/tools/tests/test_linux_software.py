@@ -41,7 +41,7 @@ class SoftwareTests(unittest.TestCase):
 
     def test_cache_checks_content_not_manifest_paths(self):
         record=self.firmware_cache()
-        for entry in record['artifacts'].values():entry['path']='/unused/historical/path'
+        for entry in record['artifacts'].values():entry['path']='/unused/recorded/path'
         (self.path/'build.json').write_text(json.dumps(record))
         sw.validate_cache('opensbi',self.path,self.cfg)
         (self.path/'fw_jump.bin').write_bytes(b'corrupt')
@@ -148,7 +148,7 @@ class SoftwareTests(unittest.TestCase):
             sw.import_cache('opensbi',out/'opensbi',out,self.cfg)
 
     def test_transitive_alias_escapes_rejected_before_mutation(self):
-        # Both reviewer escapes: another ignored subtree and outside workdir.
+        # Both alias escapes: another ignored subtree and outside workdir.
         # Neither target is ever written; the tracked-source path is only a
         # symlink destination. All created links/fixtures belong to this test.
         victim=self.path/'victim';victim.mkdir()
@@ -203,7 +203,7 @@ class SoftwareTests(unittest.TestCase):
 
 
 class RelayPackageTests(unittest.TestCase):
-    """The image ships the console relay (#160): the Buildroot package compiles the staged sources
+    """The image ships the console relay: the Buildroot package compiles the staged sources
     with the console's exact argv, so its bytes equal the host-side relay build."""
     MK = sw.RECIPE/'package/n2l-relay/n2l-relay.mk'
 
@@ -252,7 +252,7 @@ class RelayPackageTests(unittest.TestCase):
 
 
 class HostdPackageTests(unittest.TestCase):
-    """The image ships the host drop daemon (#162): the Buildroot package compiles the staged
+    """The image ships the host drop daemon: the Buildroot package compiles the staged
     sources with the argv n2l_hostd_build.py names; the kernel gets the n2l-hostwin driver;
     inittab mounts /host and respawns the daemon."""
     MK = sw.RECIPE/'package/n2l-hostd/n2l-hostd.mk'

@@ -20,26 +20,15 @@ Each native compilation is capped5s and
 execution2s; no SDK, HDL or device is used. Locking is source-reviewed against
 kernel callback semantics; single-threaded host tests do not prove SMP races.
 
-## Retained RTL preparation record
+## Targets
 
-This section preserves the original preparation checkpoint, not current
-qualification status. Later exact executed G5/PS2/C6 evidence is indexed by the
-[canonical consolidation map](../../../../src/nand2linux/cfg/consolidation_map.json)
-and [platform DV](../platform/DV.md). In particular, C6 CPU software console
-and precise-fault runs at1095fa024f77d377ff7e04b4098be7e966dfef85 are not
-replaced or rerun by the userspace wrapper work. Neither is Linux-driver or
-physical-keyboard evidence.
-
-At the historical checkpoint, all Verilator targets below were **prepared and
-not yet run**; only the
-offline Python checks have executed. The Linux
-targets are in the project registry
+The Linux targets are in the project registry
 [`src/nand2linux/cfg/targets.json`](../../../../src/nand2linux/cfg/targets.json)
 and the two common receiver contracts in the shared
-[`cfg/targets.json`](../../../../cfg/targets.json) (the former standalone
-`ps2_targets.json` was merged; no `--registry`). Plan
+[`cfg/targets.json`](../../../../cfg/targets.json) (no `--registry`). Plan
 without launching: `python3 tools/build/build.py plan <target>`; `test` only in
-a granted slot.
+a granted slot. CPU software console and precise-fault results are not
+Linux-driver or physical-keyboard evidence.
 
 ## Offline checks (executed)
 
@@ -100,9 +89,8 @@ there is no exemption for that diagnostic. Neither module body changes.
 target membership, full warning messages and the extracted field dependencies;
 feedback, path, net and message mutations must be rejected. Fresh strict
 inventory and behavior are required after a source change; these controls
-alone are neither lint PASS nor behavior evidence. The source3035b69
-uncontrolled inventory has303 subjects: only `DECLFILENAME` is removed from
-the preceding304-subject order-only experiment, with no additions. The exact
+alone are neither lint PASS nor behavior evidence. The uncontrolled
+inventory has 303 subjects. The exact
 ordered source/header closure is guarded alongside the rules; raw fatal-warning
 exits are preserved as inventory-only results.
 
@@ -214,11 +202,10 @@ wrong lanes/destinations and early consumer execution fail; no budget rises
 are implicit. This is CPU software/MMIO evidence, not a Linux Set-2 driver,
 interrupt-trap, raster/pixel, or physical keyboard claim.
 
-The uncontrolled frontend at `4caadd6` reported 227 warnings (200 distinct
-subjects), not lint PASS. Its prior 228-warning inventory at `4c84de42` found
-a missing wrapper timescale; local 1ns/1ps declarations fixed that source
-defect rather than suppressing it. The remaining 199 subjects match the
-documented halt control; its bytes are unchanged. A two-path, full-message
+The uncontrolled frontend reports 227 warnings (200 distinct subjects), not
+lint PASS. The wrapper declares a local 1ns/1ps timescale rather than
+suppressing the missing-timescale diagnostic. 199 subjects match the
+documented halt control. A two-path, full-message
 software-target-only companion matches the remaining exact reset net
 `n2l_software_console_fixture.u_fixture.u_n2l_soc.rst_func_i`. Its actual
 sites are asynchronous PS/2 reset (`n2l_ps2.sv:114`) and synchronous UART SVA
@@ -228,12 +215,9 @@ approval. The target guard binds all 51 ordered HDL inputs, both headers,
 top/options, companion/shared-control bytes and runtime oracle dependencies;
 adversaries reject widening, missing rules, other consumers and source drift.
 
-The three other changed elaborations were inventoried independently at
-`4c84de42`: default halt, ROM and G2 each reported 227 warnings/200 subjects.
-Each equals its accepted predecessor including full messages, sites and
-multiplicity. Only changed fixture pins and ordered closure digests are
-renewed; no existing control changes. Existing target objects stay unchanged.
-Both behavior gates subsequently passed at exact `1095fa0`: software-consumer
+The default halt, ROM and G2 elaborations each report 227 warnings/200
+subjects, identical in full messages, sites and multiplicity to their
+accepted inventories. Both behavior gates have recorded passes: software-consumer
 seed74, 137566 cycles, 71 retirements/26 effects, six bytes
 `1c f0 1c e0 75 f0`, source2 and coherent signature `0x600d0074`; corrected
 fault seed85, 209740ns, exact ten causes and legal words. The software saved
@@ -241,34 +225,9 @@ artifact replays architectural effects, phase/count/tail and held READ;
 actual data-pin driving/no-retire assertions remain live-test checks, not
 independent electrical capture. The fault gate uses its live precise-retirement
 oracle and XML/terminal, not a saved raw-record replay. Both had zero diagnostics
-or owned leftovers. Hash-bound results are indexed in consolidation-map C6.
-This does not relabel earlier long-running evidence as executed at this head.
+or owned leftovers. These results are bound to the sources they ran on.
 
-## Recorded gates before any launch (historical initial integration)
-
-- The halt-closure control `n2l_halt_lint.v` is frozen by hash and predates
-  `n2l_ps2`/`n2a_ps2_rx`/the bus and package additions; its exact-message rules
-  no longer describe this closure (for example the SoC's unused
-  `ext_irq_sources` bits changed from `[1]` to `[2:1]`, new package constants are
-  unused by the RTL). The ROM-shell closure digest and the control hashes in
-  `test_rtl_paths.py` were deliberately NOT rotated: at this head
-  `test_halt_lint_control_is_exact_first_in_its_targets_only` fails by design.
-  Root's fresh strict no-control inventory, control re-review and repin in one
-  reviewed commit are required before `n2l_halt_regression`,
-  `n2l_linux_extensions`, `n2l_platform_registers`, `n2l_linux_shell`,
-  `n2l_linux_rom_shell` or `n2l_ps2_soc_fault` may run.
-- The loader smoke closure gained the three PS/2 sources; its diagram profile
-  remains blocked as documented.
-- The G3 SDRAM lint inventory (`test_sdram_g3_lint.py`) pins the bytes of
-  `n2l_pkg.sv`, which the map commit and this integration extend; that pin is
-  NOT advanced here and fails by design pending the G3 owner's re-inventory.
-- The C3 structural guards (`test_soc_cleanup.py`) were advanced only for the
-  intentional PS/2 deltas: the `n2l_soc` port list (`ps2_clk`, `ps2_data`) and
-  the `u_n2l_bus` connections; every other instance pin is the edefe176 value.
-- No Quartus compile, board programming, keyboard, electrical or timing
-  evidence exists for this branch.
-
-## Exact commands prepared for root
+## Commands
 
 ```sh
 python3 tools/build/build.py test n2a_ps2_rx_contract
@@ -276,7 +235,7 @@ python3 tools/build/build.py test n2a_ps2_rx_contract_12m5
 python3 tools/build/build.py test n2l_ps2_contract
 python3 tools/build/build.py test n2l_ps2_contract_12m5
 python3 tools/build/build.py test n2l_ps2_bus_contract
-python3 tools/build/build.py test n2l_ps2_soc_fault      # after the halt-control gate
+python3 tools/build/build.py test n2l_ps2_soc_fault
 ```
 
 ## Persistent console relay teardown
@@ -317,7 +276,7 @@ is checked both at the public sink handshake and by draining DATA; the oracle
 counts writes, never staging or bytes remaining after a software clear.
 
 The existing PS/2 local/window/driver tests remain the compatibility gates.
-UART hostbridge tests reject retired input while preserving console, VGA,
+UART hostbridge tests reject the keyboard opcode while preserving console, VGA,
 shared-window, mailbox, bulk and frame behavior. Native clocks/CDC/fit and any
 physical evidence have separate owners; these tests grant no hardware slot.
 

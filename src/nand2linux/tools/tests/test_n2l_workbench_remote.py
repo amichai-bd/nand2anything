@@ -39,7 +39,7 @@ class RemoteTests(unittest.TestCase):
         host.WORKDIR.mkdir(exist_ok=True)
         cls.generated=tempfile.TemporaryDirectory(dir=host.WORKDIR,prefix='test103-remote-codec-')
         cls.addClassCleanup(cls.generated.cleanup)
-        oracle=Path(os.environ.get('N2L_CHILD_ORACLE',host.WORKDIR/'issue103-child-oracle-a56aa1c'))
+        oracle=Path(os.environ.get('N2L_CHILD_ORACLE',host.WORKDIR/'child-oracle'))
         prepare(oracle,Path(cls.generated.name))
         cls.f=importlib.import_module('n2l103_frozen_child.n2l_workbench_wire')
         cls.c=importlib.import_module('n2l103_frozen_child.n2l_workbench_child_wire')
@@ -166,7 +166,7 @@ class RemoteTests(unittest.TestCase):
             self.assertEqual([r.offset for r in fragments],[i*size for i in range(len(fragments))])
             if op==O.CHUNK and kind=='file':
                 self.assertEqual([r.sequence for r in fragments],list(range(len(fragments))))
-            # Full FILE fragments encode to exactly the Pump's 128-byte paced-write cap (#108).
+            # Full FILE fragments encode to exactly the Pump's 128-byte paced-write cap.
             full=[len(r.frame(42,1,1).encode()) for r in fragments[:-1]]
             self.assertEqual(set(full),{128} if kind=='file' else {124})
         for kind,identity,request in self.mail.calls:

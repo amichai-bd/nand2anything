@@ -57,16 +57,16 @@ later documentation is not a rebuild or a new physical run.
 
 | Project | Available checkpoint/evidence | Remaining destination boundary |
 | --- | --- | --- |
-| nand2tetris | [Legacy Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md). | Complete compiler/minimal-RTOS/Tetris/FPGA stack not delivered; ISA/software choices and #71 scope need reconciliation. [Showcase pending](../showcase/README.md#replacement-ownership). |
-| nand2mario | [LR35902 core](../src/nand2mario/core/HAS.md), [local tools](../tools/n2m-sw/PRD.md), [dual-port RAM](../src/nand2mario/memory/HAS.md), scoped Python/Verilator evidence. | Subsystem checks do not establish composed gameplay/board/media acceptance; [migration sequence](../src/nand2mario/migration.md), #54 and #78 retain that work. [Showcase pending](../showcase/README.md#replacement-ownership). |
+| nand2tetris | [Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md). | Complete compiler/minimal-RTOS/Tetris/FPGA stack not implemented; ISA/software choices are unresolved. [Showcase pending](../showcase/README.md#replacement-ownership). |
+| nand2mario | [LR35902 core](../src/nand2mario/core/HAS.md), [local tools](../tools/n2m-sw/PRD.md), [dual-port RAM](../src/nand2mario/memory/HAS.md), scoped Python/Verilator evidence. | Subsystem checks do not establish composed gameplay/board/media acceptance; the system smoke, board top and captures are not implemented ([source lineage](../src/nand2mario/source-lineage.md)). [Showcase pending](../showcase/README.md#replacement-ownership). |
 | nand2doom | Integrated cached platform, real Doom simulation, qualified native board work and [actual physical framebuffer samples/webcam evidence](../showcase/doom/README.md). | Capture-specific evidence does not prove arbitrary current-head hardware, exhaustive timing or real-time FPS. |
-| nand2linux | Canonical implementation/scoped architectural evidence (#102/#63); [qualified image003](../tools/n2l-linux/IMAGE003_QUALIFICATION.md), actual destination OpenSBI/Linux boot and [two actual character/font-memory captures](../showcase/nand2linux/README.md) with loaded-image provenance. | Physical keyboard→VT delivery unproven; driver build/registration is not input proof. Host TUI/Files/concurrent-input acceptance (#108) and physical reset acceptance (#88) remain separate, not inferred from boot/media. |
+| nand2linux | Canonical implementation and scoped architectural evidence; [qualified image003](../tools/n2l-linux/IMAGE003_QUALIFICATION.md), actual destination OpenSBI/Linux boot and [two actual character/font-memory captures](../showcase/nand2linux/README.md) with loaded-image provenance. | Physical keyboard→VT delivery unproven; driver build/registration is not input proof. Host TUI/Files/concurrent-input acceptance and physical reset acceptance are separate gates, not inferred from boot/media. |
 | nand2fabric | Common components exist, but no project CPU/router mesh or distributed-computation result is claimed. | Mesh choices, simulation/native/physical demonstration and [both showcase assets](../showcase/README.md#replacement-ownership) pending. |
 
 Linux's raw image supervisor FAIL remains alongside its exact source/artifact
 adjudication; original native/replay FAIL records likewise are not replaced by
 separate fit qualification. Boot proves neither all peripherals nor backing-SDRAM
-persistence. Retired cacheless pages are history, not a current platform choice.
+persistence.
 
 ## Software, tools and source closure
 
@@ -93,24 +93,17 @@ The [root layout](root-layout.md) separates shared tooling from project policy.
 Generated output stays under ignored `workdir/` except the explicit
 [showcase](../showcase/README.md)/DevOps publication allowances.
 
-## Scope reconciliation before further implementation
+## Open scope choices
 
-The owner's #89 clarification supersedes conflicting destination guidance from
-closed #70; historical source and acceptance are not rewritten.
-
-- #71
-  is on hold for owner-aligned re-scoping: its minimal RV32I/text-demo proposal
-  is **not** the approved full-stack Tetris destination or an ISA selection.
-  Resolve ISA/software scope and revise acceptance before implementation;
-  preserve the Hack checkpoint and historical issue text.
-- #18
-  is a bounded **common infrastructure** reset/UART/VGA smoke, retaining
-  #7/#8/#9/#16 dependencies and interface checks. It does not deliver a mesh or
-  own nand2fabric architecture. Reconcile its project wording before implementation;
-  proposed common/fabric pages must not become product mesh owners.
-- #77/#78 own n2t/n2m capture follow-ups; #79 supplies current Linux digital
-  media. #89 specifies five-project presentation without creating captures,
-  authorizing physical operations or closing unrelated issues.
+- **nand2tetris:** the ISA and software stack of the full compiler/minimal-RTOS/
+  Tetris destination are not selected. The Hack ALU/CPU checkpoint is the
+  implemented baseline; a minimal RV32I/text demo is not that destination.
+- **Common infrastructure smoke:** the reset/UART/VGA common smoke exercises
+  shared components and their interface checks. It does not deliver a mesh or
+  own nand2fabric architecture; common pages must not become product mesh owners.
+- **Showcase:** nand2tetris and nand2mario captures are pending; nand2linux
+  supplies digital character/font-memory media. Presentation of the five
+  projects does not create captures or authorize physical operations.
 
 ## Reuse without identical architectures
 

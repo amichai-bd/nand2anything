@@ -1,4 +1,4 @@
-// Sv32 translation cache, one side (issue #91)
+// Sv32 translation cache, one side
 //----------------------------------------------------------
 // 1. ENTRIES fully associative entries, each a leaf translation the walker
 //    found: virtual page number, physical page number, leaf level (4 KiB

@@ -1,4 +1,4 @@
-"""UART host bridge unit contract (issue #161, hostbridge/DV.md).
+"""UART host bridge unit contract (hostbridge/DV.md).
 
 Offline unit tests pin the codec (CRC, layouts, splitter); the cocotb test drives the public ports of
 n2l_hostbridge_fixture (product mux + bridge around a bus-timed host port model):
@@ -194,7 +194,7 @@ if cocotb is not None:
         r = await drv.transact(hb.request(0x55, 12))
         assert r.status_name == 'UNKNOWN_OPCODE', r
 
-        # 4b. Shared window and mailbox (#167): WRITE lands (lanes honoured), READ/READ_BURST return it, the
+        # 4b. Shared window and mailbox: WRITE lands (lanes honoured), READ/READ_BURST return it, the
         #     VGA text memory and RAM refuse writes, the mailbox commit raises the interrupt
         HOSTWIN, MAILBOX = 0x2001_0000, 0x2000_0200
         r = await drv.transact(hb.request(hb.CMD['WRITE'], 40, address=HOSTWIN + 8, data=0xCAFEBABE, byte_en=0xF))

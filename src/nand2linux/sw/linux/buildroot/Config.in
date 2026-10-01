@@ -1,7 +1,7 @@
-# nand2linux BR2_EXTERNAL tree: the out-of-tree packages (issue #74 adds the
-# VGA text-console driver package and the receive-only PS/2 keyboard driver
-# package; #162 the host window mailbox driver and the host drop daemon).
-# Layout contract: wiki/src/sw/linux/br2-external.md (#107).
+# nand2linux BR2_EXTERNAL tree: the out-of-tree packages (the VGA
+# text-console driver, the receive-only PS/2 keyboard driver, the host
+# window mailbox driver and the host drop daemon).
+# Layout contract: wiki/src/sw/linux/br2-external.md.
 menu "nand2linux platform drivers"
 source "$BR2_EXTERNAL_NAND2LINUX_PATH/package/n2l-vga-console/Config.in"
 source "$BR2_EXTERNAL_NAND2LINUX_PATH/package/n2l-ps2-kbd/Config.in"

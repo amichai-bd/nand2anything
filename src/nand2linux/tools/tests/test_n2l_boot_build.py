@@ -1,4 +1,4 @@
-"""Boot ROM directory builder (#166): real pinned toolchain on this machine, offline, ~1 s."""
+"""Boot ROM directory builder: real pinned toolchain on this machine, offline, ~1 s."""
 import json
 import tempfile
 import threading

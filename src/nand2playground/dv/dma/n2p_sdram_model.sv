@@ -1,6 +1,6 @@
 /* verilator lint_off BLKSEQ */
 // nand2playground pin-level SDR SDRAM baseline device model. Adapted from
-// src/nand2linux/dv/memory/n2l_sdram_model.sv at local-N2P-01's base revision.
+// src/nand2linux/dv/memory/n2l_sdram_model.sv.
 // MAFIA ancestry and MIT notice: src/nand2playground/LICENSE-MAFIA.
 //----------------------------------------------------------
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
@@ -30,7 +30,7 @@ module n2p_sdram_model #(
     // 0: it is a fatal protocol error (the smoke's strict instance)
     parameter bit          ALLOW_UNWRITTEN = 1'b1,
     parameter logic [15:0] UNWRITTEN_HALF  = 16'ha5a5,
-    // Board device presents beat 0 after edge n+CL-1; legacy model after n+CL.
+    // Board device presents beat 0 after edge n+CL-1; original MAFIA model after n+CL.
     parameter int          READ_EDGE_DELAY = 2
 )
 (

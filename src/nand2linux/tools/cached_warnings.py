@@ -51,7 +51,7 @@ def verify_inputs(contract, root, tool_paths):
 def match_diagnostics(contract, stderr, *, stdout="", returncode=0):
     """Require success and the complete exact warning stream, never an error.
 
-    Historical fatal-warning exits are intentionally rejected. Tests may form
+    Fatal-warning exits are intentionally rejected. Tests may form
     a synthetic successful collection stream; that does not relabel its run.
     Full rendering equality also catches altered continuations/unknown output.
     """

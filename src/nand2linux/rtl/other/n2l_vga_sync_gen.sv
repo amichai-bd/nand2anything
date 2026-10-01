@@ -1,4 +1,4 @@
-// 640x480 VGA timing generator (issue #74, adapted unchanged from
+// 640x480 VGA timing generator (adapted unchanged from
 // src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv)
 //----------------------------------------------------------
 // Own the pixel-domain horizontal/vertical counters and active-low sync pulses.

@@ -1,7 +1,7 @@
 """Independent board-pin BL8 device; no controller state or storage backdoor.
 
 Mode remains CL2. Delay1 means first beat after device edge n+CL-1;
-delay2 is the historical delayed-device counterexample, not board timing.
+delay2 is the delayed-device counterexample, not board timing.
 """
 NOP, READ, WRITE, ACT, PRE, REF, MRS = 7, 5, 4, 3, 2, 1, 0
 POISON = 0xdead

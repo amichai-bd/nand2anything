@@ -43,7 +43,7 @@ numbers.
 
 | Rule | Detects | Not flagged |
 | --- | --- | --- |
-| `legacy-name` | any `FROG_` identifier | historical JSON manifests (not scanned) |
+| `legacy-name` | any `FROG_` identifier | JSON manifests (not scanned) |
 | `clocked-process` | `always`, `always_ff`, `always_latch` | `always_comb` |
 | `nonblocking-assignment` | `<=` at parenthesis/brace depth zero whose text since the last statement boundary (`;`, `,`, case-label `:`, `begin`, `end`, `else`, `)`) is an lvalue or a concatenation of lvalues | `if (a <= b)`, `for (...; i <= n; ...)`, `assign x = a <= b`, ternaries, property arguments, `<==` |
 | `net-declaration` | `wire`, `reg`, `tri`, `tri0`, `tri1`, `inout` declarations or ports | a `tri`/`inout` net named in `RESOLVED_NET_INVENTORY` for that file |
@@ -55,7 +55,7 @@ numbers.
 | `pragma-prose` (all classes, raw comments) | a comment whose first word is `synthesis`, `synopsys`, `pragma`, `altera`, or `verilator` and whose second word is not a known directive (Quartus reads it as a malformed pragma; Verilator reports BADVLTPRAGMA) | `// synthesis translate_off`, `// synopsys full_case`, `/* verilator lint_off X */`, `// verilator public_flat_rw`, prose that does not start with the keyword |
 
 The resolved-net inventory is a Python mapping from file path to net names in
-`rtl_style.py`. Today it lists only the DE10-Lite SDRAM data bus (`DRAM_DQ`
+`rtl_style.py`. It lists only the DE10-Lite SDRAM data bus (`DRAM_DQ`
 and its pin-level DV model nets) in the Linux and Doom board tops, SoC, SDRAM
 controller, and board fixtures. Adding an entry is a reviewed change owned by
 the project that owns the bus; ordinary `wire` is never inventoried. Every
@@ -67,9 +67,7 @@ The [RTL BKM named-operand rule](../../bkm/bkm_rtl.md#named-macro-operands)
 is normative, but this checker does not currently parse or reject expressions,
 slices, fields or indexed values in macro arguments. A zero-violation result is
 not evidence of compliance with that rule. Assertion macros remain exempt.
-Call-site migration and prospective checker work are tracked in
-RTL-MACRO-02 (legacy #231); neither is claimed by the
-existing lexical rules.
+Existing call sites are not converted and the lexical rules do not check them.
 
 ## Failure behavior
 

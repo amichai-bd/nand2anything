@@ -11,7 +11,7 @@ The integrated RTL sequencer and MMIO decoder implement the candidate below.
 The independent model treats safe/reset-released/memory-ready as observable
 inputs; these remain obligations to prove on the composed controller. Source
 integration does not establish RTL execution, finite drain bounds or physical
-acceptance; those gates remain tracked in #88/#102.
+acceptance; those are separate gates.
 
 ## Registered refresh-boundary model contract
 
@@ -133,7 +133,7 @@ BOUND-th SAFE_WAIT cycle faults and is never committed.
 ### Integration
 
 `n2l_soc` composes the block as follows (every line is additive to the
-canonical modules; the map constants come from the #74 map checkpoint).
+canonical modules; the map constants come from the shared memory map).
 
 | Block port | Binding |
 | --- | --- |

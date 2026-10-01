@@ -1,6 +1,6 @@
 """Source-only guard for `__file__`-anchored resource paths in the nand2linux Python trees.
 
-Relocating a test module (#102 C5/E1) changes what `Path(__file__).resolve().parents[N]` names; a wrong
+Relocating a test module changes what `Path(__file__).resolve().parents[N]` names; a wrong
 N reads a resource that does not exist and the cocotb test fails before any stimulus. These tests
 evaluate the real expressions (not their spelling) against the checked-in tree.
 """
@@ -90,7 +90,7 @@ class AnchoredResourcePathTests(unittest.TestCase):
             path = ROOT / rel
             tree = ast.parse(path.read_text(errors='replace'), rel)
             namespace = _module_namespace(path, tree)
-            # explicit existence probes (`(...).exists()`, assertFalse(...) of a retired file) are not resource reads
+            # explicit existence probes (`(...).exists()`, assertFalse(...) of an absent file) are not resource reads
             probed = {id(call.func.value) for call in ast.walk(tree) if isinstance(call, ast.Call)
                       and isinstance(call.func, ast.Attribute) and call.func.attr in ('exists', 'is_file', 'is_dir')}
             # A literal path used as assertNotIn(str(path), argv) is an explicit

@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// Cache tag/data array (issue #50, adapted from src/rtl/mafia/memory/mafia_array.sv)
+// Cache tag/data array (adapted from src/rtl/mafia/memory/mafia_array.sv)
 //----------------------------------------------------------
 // 1. One synchronous read port and one write port: the common same-clock
 //    enabled simple-dual-port contract (n2a_sdp_ram_enabled, read-first on a same-edge

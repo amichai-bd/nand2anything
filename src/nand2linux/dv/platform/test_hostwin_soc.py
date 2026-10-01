@@ -1,4 +1,4 @@
-"""Shared host window and mailbox at SoC level (#167, hostbridge/HAS.md "Shared window", "Mailbox").
+"""Shared host window and mailbox at SoC level (hostbridge/HAS.md "Shared window", "Mailbox").
 
 The whole n2l_soc under the halt fixture, the CPU held in halt on a one-instruction loop, the external
 host port driven directly: a host WRITE into the window lands and reads back through the same port

@@ -1,4 +1,4 @@
-/* nand2linux boot stub (issue #46): the four instructions at the reset vector
+/* nand2linux boot stub: the four instructions at the reset vector
  * of the firmware image. The core resets with every register zero and starts
  * at the RAM base (N2L_RESET_PC); OpenSBI fw_jump reads a0 = boot hart id and
  * a1 = device-tree address at its _start (firmware/fw_base.S of the pinned

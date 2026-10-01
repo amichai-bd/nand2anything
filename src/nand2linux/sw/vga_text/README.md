@@ -1,6 +1,6 @@
 # VGA text reader build
 
-The separate [#79 fixed digital-state capture](../../../../wiki/tools/n2l-capture/SPEC.md)
+The separate [fixed digital-state capture](../../../../wiki/tools/n2l-capture/SPEC.md)
 adds control/font sampling without changing this cells-only API. Its output is
 sequential memory-derived reconstruction, not an atomic raster or photograph;
 target build/capture/publication require separate authorization.
@@ -49,8 +49,8 @@ and read-only acquisition behavior.
 
 ## Pinned local toolchain and bounded command
 
-Use the already-installed **Clang 18.1.8 / LLD 18.1.8**, not a download or a
-claim that the historical Buildroot compiler remains available. Set `N2L_CLANG`
+Use the already-installed **Clang 18.1.8 / LLD 18.1.8**, not a download or the
+Buildroot cross compiler. Set `N2L_CLANG`
 and `N2L_LLD` to the reviewed absolute executable paths. Require SHA256:
 
 | File | SHA256 |
@@ -58,23 +58,23 @@ and `N2L_LLD` to the reviewed absolute executable paths. Require SHA256:
 | clang (resolved clang-18) | `7cb5d097969e46eb669a3f834825e426e3661974dfa0749a3928923476891837` |
 | ld.lld (resolved lld) | `3001bd7d2f884a8bf590b4c39e20ba5c2210301ea53a6cec7c4dcfccbbfecc21` |
 
-From the issue worktree, after build scheduling and hash verification:
+From the worktree, after build scheduling and hash verification:
 
 ```sh
-mkdir -p workdir/issue87-vga-helper
-TMPDIR="$PWD/workdir/issue87-vga-helper" timeout 30 "$N2L_CLANG" \
+mkdir -p workdir/n2l-vga-helper
+TMPDIR="$PWD/workdir/n2l-vga-helper" timeout 30 "$N2L_CLANG" \
   --target=riscv32-linux-gnu -march=rv32ima_zicsr_zifencei -mabi=ilp32 \
   -DN2L_VGA_FREESTANDING -std=c11 -Os -ffreestanding -fno-builtin \
   -fno-stack-protector -fno-pic -fno-pie -mno-relax -msmall-data-limit=0 \
   -nostdlib -static --ld-path="$N2L_LLD" \
   -Wl,--no-relax,-e,_start,--build-id=none,-z,noexecstack \
   -Wall -Wextra -Werror src/nand2linux/sw/vga_text/vga_text_read.c \
-  -o workdir/issue87-vga-helper/vga_text_read
-N2L_VGA_ELF=workdir/issue87-vga-helper/vga_text_read \
+  -o workdir/n2l-vga-helper/vga_text_read
+N2L_VGA_ELF=workdir/n2l-vga-helper/vga_text_read \
   timeout 30 python3 -B -m unittest src.nand2linux.tools.tests.test_vga_text_read -v
-readelf -h -l -A workdir/issue87-vga-helper/vga_text_read
+readelf -h -l -A workdir/n2l-vga-helper/vga_text_read
 sha256sum src/nand2linux/sw/vga_text/vga_text_read.c \
-  workdir/issue87-vga-helper/vga_text_read
+  workdir/n2l-vga-helper/vga_text_read
 ```
 
 Export `N2L_CLANG` for the test's host compiler too. Tests compile/run only fake

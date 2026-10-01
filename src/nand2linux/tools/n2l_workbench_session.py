@@ -208,7 +208,7 @@ class WorkbenchPump(Pump):
     def charge_file(self, count, started=None):
         # No accumulated idle credit: one record burst, then actual wire cost. Debt
         # for a host record runs from the start of its native write, so a paced
-        # write that already took longer than the debt adds no second hold (#108).
+        # write that already took longer than the debt adds no second hold.
         # Incoming records are charged from receipt; their start is not observable.
         origin = self.s.clock() if started is None else started
         self.next_file_at = max(self.next_file_at, origin) + max(

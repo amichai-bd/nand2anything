@@ -1,4 +1,4 @@
-// nand2linux warm-reset supervisor (issue #88, wiki/src/nand2linux/reset/)
+// nand2linux warm-reset supervisor (wiki/src/nand2linux/reset/)
 //----------------------------------------------------------
 // 1. Present the reserved warm-reset register block on the n2l_bus device
 //    window contract (window-local word index, positioned byte lanes, one

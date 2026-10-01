@@ -1,4 +1,4 @@
-// Cache lookup pipe (issue #50, adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv
+// Cache lookup pipe (adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv
 // and src/rtl/mafia/i_cache/mafia_i_cache_pipe.sv; MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // Q1 presents an accepted tag read. Q2 compares tags, selects a hit or dirty

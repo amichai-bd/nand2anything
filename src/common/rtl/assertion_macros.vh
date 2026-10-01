@@ -212,7 +212,7 @@
 // ---------------------------------------------------------------------------
 // Elaboration check: module scope only (it owns its generate region). A false
 // CONDITION terminates simulation at time zero with MESSAGE, in every
-// configuration, exactly like the former generate `initial $fatal` blocks.
+// configuration, like a generate `initial $fatal` block.
 `define N2A_ASSERT_PARAM(LABEL, CONDITION, MESSAGE) \
   generate \
     if (!(CONDITION)) begin : LABEL \

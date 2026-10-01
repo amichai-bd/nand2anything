@@ -3,7 +3,7 @@
 The [HAS](HAS.md) is the oracle for counter semantics and producer acceptance.
 The [software contract](SOFTWARE.md) owns coherent SBI/Linux group boundaries,
 RV32 reads, error handling and perf measurement APIs.
-All generated logs and result XML live beneath the issue worktree workdir.
+All generated logs and result XML live beneath the worktree `workdir/`.
 Focused tests use Verilator assertions, Python/cocotb, seed 101 (MMU seed 102),
 25 MHz simulation clock and explicit cycle/wall bounds. This clock is not the
 current physical 12.5 MHz profile. No simulation result proves physical timing.
@@ -18,14 +18,14 @@ current physical 12.5 MHz profile. No simulation result proves physical timing.
 | Memory controller | Per-owner accepted requests, refusal cycles, in-flight read service and pending writes through public handshakes |
 
 Bank target `n2l_pmon_csr` and MMU target `n2l_pmon_mmu` use the shared builder,
-with `--workdir workdir/CPU-PMON-01/build` before `test <target>` and explicit
+with `--workdir workdir/pmon/build` before `test <target>` and explicit
 `--verilator` for the installed executable. Producer tests exercise actual RTL
 observation outputs. A synthetic event-bank test alone does not prove wiring or
 cache/TLB event meaning. Existing canonical CSR/trap, MMU epoch, G2 cache,
 memory-controller, ideal-memory performance and SoC consumer regressions remain
 required at the final exact source. Record exact commands, seed, source SHA,
-warning applicability, duration and result in the handoff; do not replace these
-checks with historical source hashes.
+warning applicability, duration and result; do not replace these checks with
+recorded source hashes of other sources.
 
 CSR-only compilation omits CPU/cache/peripheral consumers of package constants;
 its exact file/message UNUSEDPARAM dispositions are safe because those constants
@@ -79,5 +79,4 @@ ledger independently limits live owners to two and original speculation to one.
 A separate required witness records an unrelated public demand waiting while
 two pre-edge owners remain reserved, with no new cache acceptance; this is
 owner-credit pressure, not event 27. Full traces retain terminal-edge ownership
-and channel transitions. Historical positive event-27 results belong to the
-pinned earlier policy and are not relabeled as current coverage.
+and channel transitions.

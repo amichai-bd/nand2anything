@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// VGA text glyph engine (issue #74, adapted from
+// VGA text glyph engine (adapted from
 // src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv)
 //----------------------------------------------------------
 // 1. Two-read pipeline: cell = (y >> 4) * 80 + (x >> 3) selects the character
@@ -13,7 +13,7 @@
 //    frame never mixes two settings (the documented multi-bit CDC exception
 //    of MAS_vga.md); enable low blanks RGB and keeps the sync running.
 //----------------------------------------------------------
-// Changes against the legacy engine: the enable bit rides along the color
+// Changes against the donor engine: the enable bit rides along the color
 // through the CDC, blanking is applied after the palette lookup, and the
 // outputs are plain lanes rather than the t_vga_outputs record.
 //----------------------------------------------------------

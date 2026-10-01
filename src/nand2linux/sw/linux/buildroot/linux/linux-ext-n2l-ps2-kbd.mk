@@ -1,6 +1,6 @@
 ################################################################################
 #
-# Linux kernel extension: the nand2linux receive-only PS/2 keyboard (issue #74)
+# Linux kernel extension: the nand2linux receive-only PS/2 keyboard
 #
 ################################################################################
 

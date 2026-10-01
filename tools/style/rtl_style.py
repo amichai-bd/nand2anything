@@ -32,14 +32,14 @@ MACRO_FILES = ('src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh')
 # a (path, net name) pair owned by the project that documents it. Ordinary
 # `wire` is never permitted; only the listed tri/inout nets pass.
 RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
-    # nand2linux (#96): the DE10-Lite SDRAM data bus is the only resolved
+    # nand2linux: the DE10-Lite SDRAM data bus is the only resolved
     # bidirectional net; it is driven by the board pad logic and the SDRAM
     # device (or its pin-level DV model) and must stay a tri net.
     'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': ('DRAM_DQ',),
     'src/nand2linux/rtl/other/n2l_soc.sv': ('DRAM_DQ',),
     'src/nand2linux/rtl/other/n2l_de10_lite.sv': ('DRAM_DQ',),
     'src/nand2linux/dv/memory/n2l_sdram_model.sv': ('dq',),
-    # #102 G3 controller/model composition: the same real resolved DQ bus.
+    # Controller/model compositions: the same real resolved DQ bus.
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': ('dram_dq',),
     'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': ('dram_dq',),
     'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv': ('dram_dq',),
@@ -50,10 +50,10 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     'src/nand2playground/dv/dma/n2p_sdram_model.sv': ('dq',),
     'src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv': ('DRAM_DQ',),
     'src/nand2linux/dv/platform/n2l_halt_fixture.sv': ('dram_dq',),
-    # #88: the SDRAM command-engine warm-reset fixture leaves the data bus
+    # The SDRAM command-engine warm-reset fixture leaves the data bus
     # undriven (no burst is issued); the pin keeps its resolved type.
     'src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv': ('dram_dq',),
-    # nand2doom (#95): the same SDRAM data pins on the Doom board top and its
+    # nand2doom: the same SDRAM data pins on the Doom board top and its
     # pin-level board fixture.
     'src/nand2doom/rtl/other/n2d_de10_lite.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_de10_lite_fixture.sv': ('DRAM_DQ',),

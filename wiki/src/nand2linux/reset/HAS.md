@@ -1,11 +1,11 @@
 # Whole-SoC warm reset requirements
 
-Issue #88 owns this capability. The canonical platform implements the supervisor;
-scoped composed execution is indexed in the owning consolidation map and
-[DV evidence](DV.md#executed-evidence-and-qualification-boundary). Its exact
-qualified deployment has completed one physical Linux-to-ROM request and a
-separate controlled load/readback/GO with checked Linux boot. Neither observation reattributes earlier
-simulation/native results to a new head or qualifies arbitrary loaded images.
+The canonical platform implements the supervisor; scoped composed execution is
+recorded in the [DV evidence](DV.md#executed-evidence-and-qualification-boundary).
+Its exact qualified deployment has completed one physical Linux-to-ROM request
+and a separate controlled load/readback/GO with checked Linux boot. Neither
+observation attributes recorded simulation/native results to other sources or
+qualifies arbitrary loaded images.
 Warm reset MUST restart at the boot ROM with a new execution epoch, leaving FPGA
 configuration, CFM and PLL running. In the DMA-enabled profile the CPU instead
 remains held until a fresh image is loaded, verified and released; its next
@@ -19,8 +19,8 @@ key, aligned address and full-word lane mask. Reads, malformed/partial/reserved
 writes and unavailable capability must have no reset side effect. An accepted
 request triggers once; holding a stalled request does not duplicate acceptance.
 The implemented window is capability/status/request at relative offsets
-0/4/8 within 0x20000100 size0x100. REQUEST requires full-word strobe0xf and the
-exact key0x5741524d (WARM). This supersedes the initial two-register0/4 sketch.
+0/4/8 within 0x20000100 size 0x100. REQUEST requires full-word strobe 0xf and the
+exact key 0x5741524d (WARM).
 The tracked map, decoder and capability encoding are the integrated contract;
 live use requires exact deployment/consumer qualification, not just matching
 register addresses. Counters and reset reasons are not
@@ -51,7 +51,7 @@ quiescence cannot be established. Do not silently release a partial reset.
 Assertion must cover every functional domain; release must synchronize separately
 to each running clock. Do not gate or reset PLL as a shortcut. Boot ROM must remain
 available while external memory initializes. Exact domain state/reset values are
-owned by canonical #102 modules; integration must enumerate and prove them.
+owned by the canonical modules; integration must enumerate and prove them.
 
 The source-level [host/software consumer](../../../tools/n2l-console/SPEC.md#once-only-warm-reset-consumer)
 requires explicit confirmation, a separately reviewed loaded deployment and helper,
@@ -72,9 +72,8 @@ constants and the `n2l_warm_reset` region/register entries of
 `src/nand2linux/cfg/memory_map.yaml` are supplied by the integrated shared map.
 The composition (split reset tree, engine park/REINIT,
 epoch quarantine, readiness) is described in the [MAS](MAS.md#integration).
-Actual scoped Verilator execution is recorded by exact head in
-`src/nand2linux/cfg/consolidation_map.json`; this interface description does not
-substitute for those records or establish a loaded image.
+Scoped Verilator execution is recorded in the [DV plan](DV.md); this interface
+description does not substitute for those records or establish a loaded image.
 
 The SoC exports `rst_func` (the functional reset the board console PHY takes),
 `warm_busy`, `warm_failed` and `platform_ready`. In the non-DMA profile,

@@ -1,6 +1,5 @@
 """Matched N2L1 pure codec: no serial/entrypoint or device ownership.
 
-Promoted from the retained #85 adapter ea94e1e08fd97b9d1cb679fa289dc4ee574ceccad1d2a4e82a2c408059dbac5e.
 The caller owns admission, one lock, bounded transport, raw logs and joint poison.
 Profile and retained build provenance do not establish live identity or authorization.
 """
@@ -28,7 +27,7 @@ def current_uart():
 
 
 def _legacy_source(relative):
-    # A pinned git snapshot, never the changed current file or unverified historical prose.
+    # A pinned git snapshot, never the changed current file or unverified prose.
     head = json.loads(_read(UART_CONFIG, cap=65536))['legacy_source_head']
     return _git_source(head, relative)
 
@@ -58,7 +57,7 @@ PAYLOAD_SETS = MappingProxyType({
 ROLE_REGION = MappingProxyType({'firmware': 'firmware', 'kernel': 'kernel', 'dtb': 'dtb', 'monitor': 'firmware'})
 
 # Hardware binding forms (wiki/tools/n2l-linux/SPEC.md "Loader binding forms"). A profile without
-# `hardware.binding_form` is the retained-replay form of #102 (snapshot + acceptance record, v2 adds
+# `hardware.binding_form` is the retained-replay form (snapshot + acceptance record, v2 adds
 # the accepted offline replay). `console-synth-v1` binds a bitstream the console's own Synthesize
 # flow produced (n2l_console_quartus.synthesize): the whole retained run directory by file digest,
 # the console result, the staged snapshot, the boot ROM and the fitter/timing summaries. No replay.
@@ -254,7 +253,7 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
         raise ValueError('current protocol must name canonical firmware')
     _digest(qualified['source_head'], 40)
     _digest(qualified['sha256'])
-    _under(ROOT, qualified['path'])  # historical manifest key, not a live file
+    _under(ROOT, qualified['path'])  # recorded manifest key, not a live file
     if qualified['source_head'] != hardware['source_head']:
         raise ValueError('qualified protocol/hardware source head mismatch')
     if legacy_wire:
@@ -270,7 +269,7 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     if initial != [str(uart['control_baud'])]:
         raise ValueError('control baud does not match protocol source')
     # Binding a manifest hash is insufficient: the ROM it names must actually
-    # initialize the declared rate. Distinct historical source hashes are valid
+    # initialize the declared rate. Distinct recorded source hashes are valid
     # only when their exact source bytes can be authenticated too.
     if qualified['sha256'] == _sha(raw_protocol):
         qualified_bytes = raw_protocol
@@ -375,7 +374,7 @@ def verify_replay(root, paths, hw, original):
         raise ValueError('offline replay/original provenance mismatch')
     for key, length in (('acceptance_commit',40),('acceptance_verifier_sha256',64),('acceptance_config_sha256',64)):
         _digest(provenance.get(key), length)
-    # The recorded historical correction changed only the decoded version text.
+    # The recorded correction changed only the decoded version text.
     expected = dict(original, quartus_version=replay.get('quartus_version'),
                     offline_replay_provenance=provenance)
     if replay != expected or not isinstance(replay.get('quartus_version'), str) or not replay['quartus_version']:

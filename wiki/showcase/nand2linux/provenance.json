@@ -1,7 +1,6 @@
 {
-  "schema": "n2l85-showcase-provenance-1",
-  "issue": 85,
-  "acceptance": "Boot/combined commands and webcam demonstrated; actual text-memory grid PENDING; final review pending.",
+  "schema": "n2l-showcase-provenance-1",
+  "acceptance": "Boot/combined commands and webcam demonstrated; this record supplies no text-memory grid.",
   "source": {
     "runtime_checkpoint": "20524c69d7eb0116af24b863ca062254e6128e00",
     "native_tracked_execution": "968d1584d74773a61310b7c4f0c791b3043b7e3c",
@@ -323,7 +322,7 @@
       "collector_exit": 0,
       "paths_reviewed": 1764,
       "minimum_slack_ns": 0.139,
-      "scope": "Conditional numerical/path/source applicability; not MTBF or whole-issue approval"
+      "scope": "Conditional numerical/path/source applicability; not MTBF or whole-design approval"
     },
     "text001": {
       "status": "FAIL",

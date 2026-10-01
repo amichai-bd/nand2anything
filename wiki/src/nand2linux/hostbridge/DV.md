@@ -1,6 +1,6 @@
 # UART host bridge — verification
 
-Owner of the verification contract for [the bridge core](HAS.md) (#161).
+Owner of the verification contract for [the bridge core](HAS.md).
 Verilator is the only simulator; tests are cocotb 2.1.0 through the shared
 builder (`python3 tools/build/build.py --registry src/nand2linux/cfg/targets.json
 --workdir workdir/<slot> test <target> --verilator <pinned Verilator 5.052>`).
@@ -34,7 +34,7 @@ order:
    `MISALIGNED_ADDR`; window end and RAM → `DECODE_MISS`; `byte_en 0x3` →
    `ILLEGAL_BYTE_EN`; WRITE into VGA text → `READ_ONLY_WRITE`; HALT →
    `DECODE_MISS`; opcode `0x55` → `UNKNOWN_OPCODE`.
-   Shared window and mailbox (#167; the fixture's host model forwards both
+   Shared window and mailbox (the fixture's host model forwards both
    windows to the product `n2l_hostwin`): a full-word WRITE lands and echoes,
    READ returns it, a `byte_en 0x3` WRITE merges its lanes, four words at
    the window end READ_BURST back exactly, a burst running past the window
@@ -50,7 +50,7 @@ order:
    payload equals the image and its CRC verifies; the console text arrives
    intact after the block; a burst crossing the window end → `DECODE_MISS`;
    17 words → `MALFORMED`.
-7. Retired opcode 0x20 with byte enables 1/3/7/F and malformed 5 returns
+7. Unsupported opcode 0x20 with byte enables 1/3/7/F and malformed 5 returns
    UNKNOWN_OPCODE with zero data. No UART injection interface exists.
 8. A 9-byte candidate is flushed to the console after the timeout; the next
    console byte passes. Console text back to back with a valid PING (`ab`,
@@ -81,7 +81,7 @@ src.nand2linux.dv.hostbridge.test_hostbridge`).
 - The bridge compiles into every `n2l_soc` target; `n2l_host_write_rejection`
   (full SoC, halt fixture) and `n2l_ps2_bus_contract` (PS/2 window with the
   inject port tied off) pass unchanged.
-- `n2l_hostwin_soc` (#167; full SoC under the halt fixture, hart spinning in
+- `n2l_hostwin_soc` (full SoC under the halt fixture, hart spinning in
   halt, the external host port as the actor, `test_hostwin_soc.py`, seed 167):
   a host WRITE into the window lands and reads back with byte lanes, the last
   word is reachable and the byte past the window is ERROR, RAM writes stay
@@ -97,10 +97,9 @@ src.nand2linux.dv.hostbridge.test_hostbridge`).
   ignored core write in one pass.
 - `python3 tools/style/rtl_style.py check --project nand2linux` reports zero
   violations (macro-only state, no module-local functions).
-- Quartus fit of the whole SoC with the bridge: successful, timing met at the
-  board clocks, +2,532 LEs / +973 registers / +2,048 memory bits
-  ([warning contract](../fpga/QUARTUS_WARNINGS.md), "UART host bridge fit").
-- Board acceptance (recorded on the issue when run): `PING` answered from a
+- Quartus fit of the whole SoC with the bridge: timing met at the board clocks
+  ([warning contract](../fpga/QUARTUS_WARNINGS.md)).
+- Board acceptance: `PING` answered from a
   running Linux with the console still usable; a full VGA frame read equals
   the screen; an injected `ls\n` executes in the Linux shell.
 - For the selected exact 2 Mbaud runtime session, repeat bridge
@@ -278,10 +277,11 @@ drives the real guest C service through an independent Python record oracle,
 not the production host client. It covers:
 
 - v3 HELLO/OPEN; v2 HELLO on the same daemon; unknown-version and wrong-session
-  version refusal; and the shipped v2-only daemon (compiled from the pre-v3
-  sources, whose RV32 build equals the hw02 `n2l-hostd`), which must answer a v3
-  HELLO with a bare version-2 MALFORMED and then accept one v2 HELLO, OPEN, a
-  full v2 copy and a clean CLOSE;
+  version refusal; and a v2-only daemon (the current sources compiled with
+  `-DN2L_MAILBOX_MAX_VERSION=2`, default 4, so the daemon refuses newer record
+  versions exactly like an older daemon), which must answer a v3 HELLO with a
+  bare version-2 MALFORMED and then accept one v2 HELLO, OPEN, a full v2 copy
+  and a clean CLOSE;
 - credit-2 CHUNK and NEXT pipelining, with wait 0 answering while credit
   remains and wait 1 answering at the first ready event;
 - whole-batch refusal before dispatch (`applied` = 0, no worker write, then
@@ -309,7 +309,7 @@ runs the production v3 host client against the real C guest on a virtual clock.
 A deterministic model delays status clear and response visibility as the
 board does. It uses 32 ms per 256-byte window burst, and 0.1 s plus 80 µs
 per request and response byte after SEQ. A waiting EXCHANGE adds the 1000 ms
-hold. These values reproduce the FILES-03 board's donut and full-block timings.
+hold. These values reproduce the board's measured donut and full-block timings.
 A two-and-a-bit-block file (two full CHUNKs and two full NEXT events, each
 needing more than 5 s of guest time) must go up and back byte-exact. A guest
 four times slower than the host's per-byte allowance must fail closed with
@@ -436,10 +436,12 @@ drives the real guest C service through the record oracle of the v3 tests.
   no response (exit 9).
 - **Host mutant.** A host xxHash32 off by one bit gets a MALFORMED OPEN from
   the guest, after its SHA-256 HELLO succeeded, and the host is left unresolved.
-- **Older daemons.** The production host client negotiates against daemons
-  built from legacy integration history: v3 `d34af5d1` and v2 `fcc0fe44`, each with
-  its own source list. It must send exactly the HELLOs 4, 3 (then 2) and one
-  OPEN, and reach capability v3 or v2. The v3 daemon also serves a v3 upload
+- **Older daemons.** The production host client negotiates against a v3-only
+  and a v2-only daemon, each built from the current sources with the
+  compile-time cap `-DN2L_MAILBOX_MAX_VERSION=3` or `=2` (default 4); a capped
+  daemon refuses newer record versions exactly like an older daemon (MALFORMED
+  in a version-2 bare response). It must send exactly the HELLOs 4, 3 (then 2)
+  and one OPEN, and reach capability v3 or v2. The v3 daemon also serves a v3 upload
   after refusing the v4 HELLO.
 
 ### Scripted host daemons
@@ -569,11 +571,11 @@ Directed coverage includes:
 - Capability bit 19 and all fixed FRAME admission fields, no read on rejection.
 - Exactly 600 words / 2400 bytes, nine 64-word chunks plus one 24-word chunk,
   stable identity and sequence, ordered addresses and an explicit DONE header.
-- Retired input during a chunk header, explicit UNKNOWN_OPCODE, one-slot
-  overflow, overflowing version-2 WRITE_BURST followed by a retired command,
+- Unsupported input during a chunk header, explicit UNKNOWN_OPCODE, one-slot
+  overflow, overflowing version-2 WRITE_BURST followed by an unsupported command,
   unsupported version, BUSY bulk write and subsequent mux recovery,
   wrong-identity cancellation, and no command bytes in console.
-- Repeated retired input with one outstanding request cannot starve a frame.
+- Repeated unsupported input with one outstanding request cannot starve a frame.
   All nine nonfinal chunks alternate with rejection replies; the final chunk
   and single DONE precede the tenth pending rejection. The frame finishes
   within 7000 FAST or 70000 PACED clocks. A second case cancels after three
@@ -593,8 +595,7 @@ Assertions bound staging word indices and frame offset and forbid memory writes
 while a frame is active. Tests use fixed data and finite cycle deadlines.
 These RTL tests use the splitter without a readout predicate, so every header
 and payload CRC stays strict. Host tolerance of readout link loss (owner
-decision, local-N2L-VGA-TOLERANT-01 (legacy #298))
-is verified offline by `src/nand2linux/tools/tests/test_n2l_bridge_readout_loss.py`
+decision) is verified offline by `src/nand2linux/tools/tests/test_n2l_bridge_readout_loss.py`
 against a lossy fake link; see the console SPEC for its checks.
 These tests establish simulated byte-interface behavior, not USB latency,
 Quartus fit/timing, atomic snapshots or physical display fidelity. The firstmate
@@ -602,7 +603,7 @@ qualifies exact source/image bindings, synthesis and the physical 100-frame
 latency/input/Files campaign separately.
 
 
-## Exact-rate runtime queue occupancy (local N2L-UART-DMA-05)
+## Exact-rate runtime queue occupancy
 
 `n2l_hostbridge_occupancy_2m` composes the product mux, bridge, host-window
 model and 16550 at the board's 12.5 MHz clock with divisor 6 and alternating
@@ -631,7 +632,7 @@ overrun under arbitrary traffic. Physical diagnostics currently expose drops
 and framing errors, not queue occupancy; the final-source physical protocol
 matrix remains a separate acceptance requirement.
 
-## Injected RX faults during a frame stream (local N2L-UART-DMA-05G)
+## Injected RX faults during a frame stream
 
 `n2l_hostbridge_rx_faults_2m` (fixture `n2l_hostbridge_rx_fault_fixture.sv`,
 test `test_hostbridge_rx_faults.py`, seed 206, 300,000 cycles) runs at

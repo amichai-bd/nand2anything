@@ -1,4 +1,4 @@
-/* nand2linux bring-up monitor placement (issue #171): one image in the
+/* nand2linux bring-up monitor placement: one image in the
  * machine-mode firmware window (memory_map.yaml regions.firmware, base
  * 0x80200000). The loadable image (.text and .rodata) lives in the first
  * 64 KiB (the size budget, enforced by the region length); .bss and the

@@ -1,4 +1,4 @@
-"""Canonical PS/2 window contract through the real n2l_bus and n2l_plic (issue #74).
+"""Canonical PS/2 window contract through the real n2l_bus and n2l_plic.
 
 Offline unit tests enumerate the legality oracle; the cocotb test drives only the
 public ports of n2l_ps2_bus_fixture (a core-protocol player around the unchanged
@@ -22,8 +22,8 @@ CMD_READ, CMD_WRITE = 1, 2
 HOST_DONE, HOST_ERROR = 1, 2
 # reset/HAS.md owns the adjacent decoded window; outside PS2 is not synonymous
 # with outside the platform map. The fixture's warm read data is tied to zero.
-# 0x2000_0200 is the #167 mailbox (hostbridge/HAS.md), so the first unmapped
-# word of the legacy aperture is now 0x2000_0300.
+# 0x2000_0200 is the mailbox (hostbridge/HAS.md), so the first unmapped
+# word above the PS/2, warm-reset and mailbox windows is 0x2000_0300.
 WARM_BASE = 0x2000_0100
 UNMAPPED_BOUNDARIES = (BASE - 4, 0x2000_0300, 0x2000_1000)
 

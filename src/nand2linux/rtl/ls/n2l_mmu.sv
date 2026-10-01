@@ -1,4 +1,4 @@
-// Sv32 page-table walker behind an I-TLB and a D-TLB (issues #40, #41, #91)
+// Sv32 page-table walker behind an I-TLB and a D-TLB
 //----------------------------------------------------------
 // 1. Data side: the Q102H load/store/lr/sc/amo slot rv_ctrl holds is looked
 //    up in the D-TLB (u_rv_tlb_data) in its first cycle; a hit answers the
@@ -191,7 +191,7 @@ module n2l_mmu
     // PTE loads have no side effect and their responses are ignored
     assign fetch_kill_Q102H = fetch_walk_Q102H && fetch_redirect_Q100H;
     // A PTE the data cache cannot answer next cycle drops the walk the same
-    // way (mmu_pte_retry_Q102H, #50): the held request walks again once
+    // way (mmu_pte_retry_Q102H): the held request walks again once
     // rv_ctrl sees the cache idle, and its PTE reads then hit
     assign walk_drop_Q102H  = fetch_kill_Q102H ||
                               ((mmu_state_Q102H != n2l_pkg::MMU_IDLE) &&
@@ -201,7 +201,7 @@ module n2l_mmu
     // may still issue its PTE read this cycle (harmless, its response is
     // ignored, the bus slot is the walker's own), so the bus request never
     // depends on the redirect and the request record stays out of the
-    // interrupt loop (Verilator UNOPTFLAT, review of PR #101)
+    // interrupt loop (Verilator UNOPTFLAT)
     assign issue_withdraw_Q102H = (mmu_state_Q102H != n2l_pkg::MMU_IDLE) &&
                                   (mmu_ctrl.flush_Q102H || mmu_pte_retry_Q102H);
     // DONE presents its answer except in a flush cycle, which drops it with
@@ -546,7 +546,7 @@ module n2l_mmu
 
     `N2A_DFF_RST_VAL(mmu_state_Q102H, next_mmu_state_Q102H, clk, rst, n2l_pkg::MMU_IDLE)
 
-    // PTE retries of the request being served (#50, DV bookkeeping for the
+    // PTE retries of the request being served (DV bookkeeping for the
     // bound assertions): counted per retry, cleared when a walk ends or is
     // dropped for any other reason
     assign next_pte_retry_count_Q102H =
@@ -597,7 +597,7 @@ module n2l_mmu
                  $past(mmu_start_Q102H && data_walk_start_Q102H) |-> !captured_fetch_Q102H)
     `N2A_ASSERT_ERROR(mmu_fetch_kill_returns_idle, clk, rst,
                  $past(fetch_kill_Q102H) |-> (mmu_state_Q102H == n2l_pkg::MMU_IDLE))
-    // A PTE retry (#50) is raised only while a PTE is being checked, returns
+    // A PTE retry is raised only while a PTE is being checked, returns
     // the walker to idle, and is bounded: the restarted walk finds every PTE
     // it already retried for in the cache, so one held request retries at
     // most once per level (twice per Sv32 walk) and never for the same line
@@ -619,7 +619,7 @@ module n2l_mmu
     // A data walk ends with exactly one outcome and holds it until the slot
     // leaves (a flush drops it instead). The promise holds while the slot is
     // presented: rv_ctrl withdraws data_slot_Q102H while a read held in
-    // Q105H freezes the pipeline (#50, the slot's forwarded operand is not
+    // Q105H freezes the pipeline (the slot's forwarded operand is not
     // there yet), and the D-TLB answers again, possibly for another
     // address, once the hold ends.
     `N2A_ASSERT_ERROR_NEVER(mmu_both_faults, clk, rst,

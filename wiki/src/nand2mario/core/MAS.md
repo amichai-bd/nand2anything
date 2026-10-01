@@ -1,20 +1,21 @@
 # nand2mario core microarchitecture
 
-## Initial decomposition
+## Decomposition
 
-The core is staged as explicit, independently testable blocks rather than a
-monolithic migrated top:
+The core is built from explicit, independently testable blocks rather than a
+monolithic top:
 
-1. #13 provides the fractional core clock-enable/timebase. Common #7 provides
-   reset synchronization; project PLL, lock, delay, and board-reset policy stay
-   in the #56 FPGA wrapper.
-2. #41 provides project interface records and the project-owned dual-port RAM
-   substrate; it reuses #7/#20 where their narrower contracts apply.
-3. #23 provides the ALU slice. #42 owns CPU package, registers, bus, control,
-   execute, retire, HALT/STOP policy, and composed CPU top.
-4. #43 owns address decode, CPU-port service, and internal stores.
-5. #44 owns timer and interrupt state. #45 owns joypad and serial registers.
-6. #46 adds DMA/OAM access rules without embedding them in CPU decode.
+1. `n2m_timebase` provides the fractional core clock-enable. Common
+   `n2a_reset_sync` provides reset synchronization; project PLL, lock, delay,
+   and board-reset policy belong to the FPGA wrapper.
+2. `n2m_interfaces_pkg` provides project interface records and
+   `n2m_dual_port_ram` the project-owned dual-port RAM substrate; common
+   contracts are reused where their narrower contracts apply.
+3. The CPU package, ALU, bus, control, execute, retire, HALT/STOP policy, and
+   composed `n2m_cpu` top form the CPU.
+4. Address decode, CPU-port service, and internal stores; timer and interrupt
+   state; joypad and serial registers; and DMA/OAM access rules are separate
+   system blocks (not yet implemented) and never embed in CPU decode.
 
 One module owns each sequential field. Combinational decode and next-state
 logic use explicit widths, signedness, and defaults. Clock enables guard state
@@ -23,7 +24,7 @@ without forking common behavior.
 
 ## Observable interfaces
 
-The implementation issues must specify exact widths and cycle timing for:
+Each block's specification states exact widths and cycle timing for:
 
 - CPU request/response and interrupt request/acknowledge;
 - core and machine-cycle enables;
@@ -31,9 +32,8 @@ The implementation issues must specify exact widths and cycle timing for:
 - DMA ownership and CPU restriction indications.
 
 Package types may group these signals but may not hide direction, clock-domain
-ownership, or latency. The [migration manifest](../migration.md) owns the
-source dependency evidence; this page is updated as each stage freezes its
-microarchitecture.
+ownership, or latency. The [source lineage](../source-lineage.md) owns the
+reference dependency evidence.
 
 ## Machine-cycle timebase
 
@@ -82,8 +82,8 @@ exists in this slice. The CPU control and writeback logic owns when the
 result is sampled on the repository-default 25 MHz clock.
 
 The operation encodings match the first ten ALU definitions in the
-owner-authorized nand2mario source pinned by issue #23, leaving the remaining
-five-bit values available for #42. Port names, explicit validity, total invalid
+owner-authorized pinned nand2mario source; the CPU execute block implements the
+remaining operations. Port names, explicit validity, total invalid
 behavior, repository flag naming, and Python DV are nand2anything adaptations.
 
 ## Interface package structure
@@ -93,8 +93,8 @@ source dependency, address decode, timing state, or simulator-specific code.
 The native `n2m_interfaces` target elaborates the package and rejects changes
 to every published width and `access_kind_t` encoding.
 
-The migration manifest records the unlicensed pinned interface-package blob as
-behavior evidence with action `rewrite #41`. The implementation here is an
+The [source lineage](../source-lineage.md) records the unlicensed pinned
+interface-package blob as behavior evidence with action `rewrite`. The implementation here is an
 independent, deliberately small contract: it does not copy the generated host,
 memory-map, packet, asset, or system constants present in that source blob.
 

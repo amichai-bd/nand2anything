@@ -1,4 +1,4 @@
-"""COM-only native serial link (local-N2L-HOST-D2XX-REMOVE-01): the embedded adapter, OPEN parsing, the removed
+"""COM-only native serial link: the embedded adapter, OPEN parsing, the absent
 D2XX paths and saved-settings compatibility. No hardware, no Windows."""
 import contextlib
 import ctypes
@@ -220,7 +220,7 @@ def opened_backend(opener):
 
 
 class SettingsCompatibilityTests(unittest.TestCase):
-    """A saved serial_backend from before the removal loads, opens COM and is retired once with a note."""
+    """A saved settings file with a serial_backend key loads, opens COM and drops the key once with a note."""
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=c.ROOT / 'workdir'); self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)

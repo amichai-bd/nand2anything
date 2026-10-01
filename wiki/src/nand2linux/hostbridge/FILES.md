@@ -429,7 +429,7 @@ version.
 | Digest | v2, v3 | v4 |
 | --- | --- | --- |
 | Record digest, bytes 32..63, of OPEN, EXCHANGE and CLOSE in both directions | SHA-256 | xxHash32 |
-| Descriptor digest ([HAS](HAS.md#mailbox-167)) of those requests: the whole record | SHA-256 | xxHash32 |
+| Descriptor digest ([HAS](HAS.md#mailbox)) of those requests: the whole record | SHA-256 | xxHash32 |
 | Upload BEGIN digest: the complete file | SHA-256 | xxHash32 |
 | Worker running digest, updated as each CHUNK is received and compared at SEAL | SHA-256 | xxHash32 |
 | SEAL, MODE, PUBLISH and CANCEL identity rehash | SHA-256 | xxHash32 |

@@ -1,7 +1,8 @@
 """Mailbox Files v4 against the real guest C service, driven by the record-level
 oracle of the v3 tests: xxHash32 record, descriptor and file digests, the
 per-session digest choice, corruption detection, and the version fallback from
-real v3-only and v2-only daemons built from legacy integration history."""
+real v3-only and v2-only daemons built from the same sources with the record
+version capped at 3 and 2."""
 import errno
 import hashlib
 import os
@@ -17,14 +18,12 @@ from src.nand2linux.tools import n2l_mailbox_transport as transport
 from src.nand2linux.tools import n2l_workbench_wire as wire
 from src.nand2linux.tools.tests.test_n2l_mailbox_v3 import (
     HEADER, OP, HELLO, OPEN, EXCHANGE, OK, MALFORMED, V2, V3, BLOCK, LIMIT,
-    pattern, batch, compile_guest, historical, Guest, Files)
+    pattern, batch, compile_guest, older_daemon, Guest, Files)
 from src.nand2linux.tools.tests.test_n2l_mailbox_host import Memory
 
 ROOT = Path(__file__).resolve().parents[4]
 V4 = (b'n2l-mailbox-files-v4;block=65400;credit=2;frames=4;chain=3;limit=1048576;hold=1000ms;'
       b'receipt=600s;digest=xxh32')
-V3_SOURCE = 'd34af5d1'  # legacy integration history before v4: the shipped v3 daemon (image v3-008)
-V2_SOURCE = 'fcc0fe44'  # legacy integration history before v3: the v2-only daemon
 
 
 REFERENCE = digests.xxh32  # bound once: host mutants below never reach the oracle
@@ -279,7 +278,7 @@ class Guard:
 
 
 class OlderDaemonFallbackTests(unittest.TestCase):
-    """The production host client against daemons built from legacy integration history."""
+    """The production host client against v3-only and v2-only daemons (version-capped builds)."""
     @classmethod
     def setUpClass(cls):
         (ROOT/'workdir').mkdir(exist_ok=True)
@@ -291,7 +290,7 @@ class OlderDaemonFallbackTests(unittest.TestCase):
         cls.temp.cleanup()
 
     def test_v3_daemon_refuses_v4_hello_then_serves_v3(self):
-        executable = historical(V3_SOURCE, self.path, 'mailbox-v3-only')
+        executable = older_daemon(3, self.path, 'mailbox-v3-only')
         guest = Guest4(executable, epoch=99)
         try:
             guest.tx += 1
@@ -303,10 +302,9 @@ class OlderDaemonFallbackTests(unittest.TestCase):
             self.assertEqual(Files(guest).upload(Path(self.temp.name)/'after-v4', data)[-1].state, 7)
         finally:
             guest.close()
-        for revision, name, version, capability in ((V3_SOURCE, 'mailbox-v3-only', 3, V3),
-                                                    (V2_SOURCE, 'mailbox-v2-only', 2, V2)):
+        for name, version, capability in (('mailbox-v3-only', 3, V3), ('mailbox-v2-only', 2, V2)):
             with self.subTest(daemon=name):
-                g = Guest4(historical(revision, self.path, name), epoch=99)
+                g = Guest4(older_daemon(version, self.path, name), epoch=99)
                 self.addCleanup(g.close)
                 memory = Memory()
                 versions = []

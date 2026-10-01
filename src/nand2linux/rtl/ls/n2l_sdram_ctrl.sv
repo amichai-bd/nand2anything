@@ -1,4 +1,4 @@
-// nand2linux SDR SDRAM controller (issue #51, MAS_memory_controller.md)
+// nand2linux SDR SDRAM controller (MAS_memory_controller.md)
 //----------------------------------------------------------
 // 1. Power-up initialisation: the 200 us wait, PRECHARGE ALL, eight
 //    REFRESHes, the mode register (CL2, sequential, BL8).
@@ -10,7 +10,7 @@
 // 4. Commands change on the controller's rising edge and the device samples
 //    them half a cycle later on DRAM_CLK = ~clk; read data driven by the
 //    device at its edge is captured at the controller's next rising edge.
-// 5. Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): from IDLE, mem_quiesce
+// 5. Warm reset (wiki/src/nand2linux/reset/MAS.md): from IDLE, mem_quiesce
 //    parks the engine in SAFE_HOLD (banks closed, refresh still serviced,
 //    mandatory at age R = REFRESH_DEADLINE - (tRC + 2), optional deferred
 //    while commit_pending). The registered offer memory_safe(t+1) =
@@ -25,16 +25,16 @@
 // Adapted from src/rtl/mafia/sdram/mafia_sdram_ctrl.sv: the same phases,
 // constants, and pins; adds the byte mask, `initialized`, `refresh_count`,
 // and takes the read-capture offset from the package
-// (MAS_memory_controller.md "MAFIA Adaptation"). Fixed cycle counts; #52
-// runs them at 25 MHz on the board.
+// (MAS_memory_controller.md "MAFIA Adaptation"). Fixed cycle counts, run
+// at 25 MHz on the board.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"
 
 module n2l_sdram_ctrl #(
     // Refresh scheduling in clocks: the package holds the 25 MHz simulation
-    // profile; the board derives both from its SoC clock (#52,
-    // n2l-de10-lite.md "Clocks": 8192 rows in 64 ms = clock / 128000 cycles
+    // profile; the board derives both from its SoC clock
+    // (n2l-de10-lite.md "Clocks": 8192 rows in 64 ms = clock / 128000 cycles
     // between refreshes at most)
     parameter int REFRESH_INTERVAL = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
     parameter int REFRESH_DEADLINE = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
@@ -42,7 +42,7 @@ module n2l_sdram_ctrl #(
     // The package value (CL = 2) matches n2l_sdram_model; the DE10-Lite part
     // returns the first beat one device cycle earlier (JEDEC: data is valid
     // *by* edge n + CL, driven after edge n + CL - 1), so the board passes
-    // CL - 1 (#52 bench finding, n2l-de10-lite.md "SDRAM PHY And Timing").
+    // CL - 1 (bench finding, n2l-de10-lite.md "SDRAM PHY And Timing").
     parameter int READ_CAPTURE     = n2l_sdram_pkg::SDRAM_READ_CAPTURE
 )
 (
@@ -61,10 +61,10 @@ module n2l_sdram_ctrl #(
     output logic                                      idle,
     output logic                                      initialized,
     // REFRESH commands issued after initialisation (DV counter; a port
-    // because Quartus does not resolve hierarchical references, #52)
+    // because Quartus does not resolve hierarchical references)
     output logic [31:0]                               refresh_count,
 
-    // Warm-reset handshake (#88): park request, refresh deferral, the
+    // Warm-reset handshake: park request, refresh deferral, the
     // one-cycle commit, the registered safe offer, REINIT completion and
     // the readiness level the supervisor's cold_ready ANDs
     input  logic                                      mem_quiesce,
@@ -272,7 +272,7 @@ module n2l_sdram_ctrl #(
                 if (state_Q1H.count == '0) next_state.phase = n2l_sdram_pkg::SDRAM_PRECHARGE;
                 else                       next_state.count = state_Q1H.count - 1'b1;
             end
-            // Parked (#88): commit first, then a mandatory refresh, then an
+            // Parked: commit first, then a mandatory refresh, then an
             // optional refresh only without pending intent, else hold; the
             // offer margin makes commit and mandatory refresh exclusive
             n2l_sdram_pkg::SDRAM_SAFE_HOLD: begin
@@ -322,7 +322,7 @@ module n2l_sdram_ctrl #(
     `N2A_ASSERT_ERROR(sdram_write_beat_known, clk, rst,
                  drive_data |-> (!$isunknown(write_beat[7:0]) || mask_low) &&
                                 (!$isunknown(write_beat[15:8]) || mask_high))
-    // Warm reset (#88): the commit is consumed only while parked, after a
+    // Warm reset: the commit is consumed only while parked, after a
     // sampled pending-qualified offer, never on a refresh edge or at an age
     // where a mandatory refresh is due; the offer describes the previous
     // cycle's parked state; REINIT never answers an old read

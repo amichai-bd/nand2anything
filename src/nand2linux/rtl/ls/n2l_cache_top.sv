@@ -1,5 +1,5 @@
-// Cache (transaction queue + lookup pipe + arrays), one side (issue #50,
-// adapted from src/rtl/mafia/i_cache/mafia_i_cache.sv and
+// Cache (transaction queue + lookup pipe + arrays), one side
+// (adapted from src/rtl/mafia/i_cache/mafia_i_cache.sv and
 // src/rtl/mafia/d_cache/mafia_d_cache.sv; MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // 1. ready = out of reset, tag sweep done, transaction queue admits.
@@ -24,7 +24,7 @@ module n2l_cache_top #(
     output logic                              write_complete,
     output n2l_cache_pkg::t_cache_rd_rsp       cache2core_rsp, // Q3H: fills, probe results, hits
     output logic                              tq_idle,        // no transaction in flight
-    output logic                              tags_ready,     // the reset/clear tag sweep is complete (#88 readiness)
+    output logic                              tags_ready,     // the reset/clear tag sweep is complete (warm-reset readiness)
     output logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count,
     output logic                              req_merged,     // the accepted request joins an entry in flight
     output n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H,

@@ -1,6 +1,6 @@
 ################################################################################
 #
-# Linux kernel extension: the nand2linux host window mailbox (issue #162)
+# Linux kernel extension: the nand2linux host window mailbox
 #
 ################################################################################
 

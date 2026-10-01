@@ -1,6 +1,6 @@
 # UART host bridge — Linux driver and daemon
 
-This page owns the Linux side of the [host bridge](HAS.md) file drop (#162):
+This page owns the Linux side of the [host bridge](HAS.md) file drop:
 the `n2l_hostwin` kernel driver, the `/dev/n2l_hostwin` record format, the
 `n2l-hostd` daemon, the `/host` view and how the image is rebuilt. The
 hardware facts (shared window, mailbox registers, PLIC source 3) and the drop
@@ -168,7 +168,7 @@ Legacy protocol (`hostd_apply`, the HAS "Drop protocol"):
    0444, syncs the file, and publishes by no-replace hard link to
    `/.host-rw/NAME`, visible as `/host/NAME`. An existing file or symlink is a
    conflict, including a re-drop of the same name; its bytes remain unchanged.
-   This intentionally replaces the former rename-over-existing behavior.
+   There is no rename-over-existing behavior.
    Successful publication removes only the daemon's exclusive temporary.
 4. Every consumed record is ACKed, including rejected chunks, conflicts and
    write failures. **ACK proves consumption, not publication.** A host must

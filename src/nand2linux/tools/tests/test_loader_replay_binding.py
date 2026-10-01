@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from src.nand2linux.tools import n2l1 as n, n2l_console_loader as loader
-from src.nand2linux.tools.tests import test_n2l1 as legacy_tests
+from src.nand2linux.tools.tests import test_n2l1 as linux_tests
 
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -19,7 +19,7 @@ class ReplayBindingTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         source = n.PROFILE['provenance']['current_protocol']['path']
         qualified_hash = n.PROFILE['provenance']['qualified_protocol']['sha256']
-        fixture = legacy_tests.ProfileTests().binding_fixture(
+        fixture = linux_tests.ProfileTests().binding_fixture(
             self.root, {'protocol':'N2L1', 'inputs':{source:qualified_hash}})
         self.value = json.loads(n.CONFIG.read_text())
         self.value['layout_sha256'] = digest(n.n2l_boot.MAP)
@@ -174,7 +174,7 @@ class ReplayBindingTests(unittest.TestCase):
         self.assertEqual(plan['provenance']['binding']['profile_sha256'],digest(self.profile_path))
         from src.nand2linux.tools import n2l_console as core
         from src.nand2linux.tools.tests.test_n2l_console_loader import Transport
-        clock=legacy_tests.Clock(); transport=Transport(clock)
+        clock=linux_tests.Clock(); transport=Transport(clock)
         session=core.Session(transport,rx=io.BytesIO(),tx=io.BytesIO(),events=io.BytesIO(),
                              clock=clock,sleep=lambda seconds:setattr(clock,'now',clock.now+seconds))
         with self.assertRaises(ValueError):

@@ -1,4 +1,4 @@
-# nand2linux /etc/inittab (issue #47): busybox init, no getty, no rcS.
+# nand2linux /etc/inittab: busybox init, no getty, no rcS.
 # Contract: wiki/src/sw/linux/buildroot.md "Userspace". Replaces the Buildroot
 # default so the simulated boot runs no network/urandom/syslog scripts and
 # reaches a root shell on the 16550 console without a login exchange.
@@ -16,8 +16,8 @@
 # state refuses startup. Never add a UART fallback or independent tty1 shell.
 # Once avoids respawn loops after an explicitly failed ownership session.
 ::sysinit:/bin/mkdir -p /run
-# The shipped console relay at the exact path the host console launches it from
-# (issue #160): a fresh copy per boot, so Start screen needs no upload.
+# The shipped console relay at the exact path the host console launches it from:
+# a fresh copy per boot, so Start screen needs no upload.
 ::sysinit:/bin/mkdir -p /tmp/n2lwb06
 ::sysinit:/bin/cp /usr/bin/n2l-relay /tmp/n2lwb06/relay
 # Host-owned files: fresh boot only, shared no-replace publishers behind a

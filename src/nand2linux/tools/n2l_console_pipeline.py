@@ -249,7 +249,7 @@ def evaluate(controller, workbench, history, *, sdk_manifest='', screen_running=
         chips.append(chip('linux', 'unknown', f'mode {s.mode}: sync to verify the prompt', action='sync', action_label='Sync', estimate=history.estimate('sync')))
     else:
         chips.append(chip('linux', 'unknown', 'connect first', source='?'))
-    # Bridge: the hardware host bridge (#161) — probed once per connection with PING (#163)
+    # Bridge: the hardware host bridge — probed once per connection with PING
     info = getattr(controller, 'bridge_info', None) or {}
     present = getattr(controller, 'bridge_present', None)
     if not connected:

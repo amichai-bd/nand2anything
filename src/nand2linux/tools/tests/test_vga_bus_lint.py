@@ -1,4 +1,4 @@
-"""C6 exact-subject admission: never a whole-project or class waiver."""
+"""Exact-subject admission: never a whole-project or class waiver."""
 import copy
 import hashlib
 import json
@@ -8,30 +8,29 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/display/n2l_vga_bus_lint.v'
-# #167 (shared host window): the control gains UNUSEDPARAM pairs for the ten N2L_MAILBOX_* package
-# parameters the fixture never decodes and UNOPTFLAT pairs for the four hostwin/mailbox decode
-# sentinels (580 -> 608 rows); the fixture ties off the eight new n2l_bus arms.
-CONTROL_SHA = '89518e8382710cd9524c38cc16585ff3ca176130925e3003e33cf06cc8cc8136'
-# VGA-01 re-pins bus admission arbitration and the VGA ownership comment;
-# control rules and the memory primitive sources are unchanged.
-# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
+# The control has UNUSEDPARAM pairs for the ten N2L_MAILBOX_* package parameters the fixture never
+# decodes and UNOPTFLAT pairs for the four hostwin/mailbox decode sentinels (608 rows); the fixture
+# ties off the eight hostwin/mailbox n2l_bus arms.
+CONTROL_SHA = '17bb6e40568f8389631c2a7e0054e8bde2aec9331c808ef63f7e53506e01878b'
+# PINS bind the bus admission arbitration, the VGA sources and the memory primitives.
+# n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    "src/nand2linux/rtl/core/n2l_pkg.sv": "15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac",
+    "src/nand2linux/rtl/core/n2l_pkg.sv": "2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a",
     "src/common/rtl/n2a_sync_ram.sv": "0691c3987a461375028ed3b4286c5929b6042dfa92567a1d85d2eb8535a0628c",
     "src/common/rtl/n2a_sync_ram_held.sv": "8ba716b909452fbd65307471dd1e6593080d47ef5ce3e9a357ceb68215c4142b",
     "src/common/rtl/n2a_sdp_ram_dc_portable.sv": "3708c9a17f0f9766b1ce7ed8ffaa943d1e76a10ffde0c5e63f61572258043dca",
-    "src/nand2linux/rtl/other/n2l_vga_ram.sv": "96dde715591726a22f8412c47277b1c671bd645bfea4b4f082dc3f2086c97c74",
-    "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv": "6b5eda0073b3011b346ccb308898a3d81394c33a7b49f93d2576ee82b4a53b65",
-    "src/nand2linux/rtl/other/n2l_vga_engine.sv": "d6888b59ce3d3662b41e41ad7fcbe5bdbb778018c225d45877f91ac7a0481e44",
-    "src/nand2linux/rtl/other/n2l_vga.sv": "a6a76b69baaafb867ddd244380be7af12ce4618483f0aed43288588fd4d75220",
-    "src/nand2linux/rtl/other/n2l_bus.sv": "a3213559167f80de5fb73766d5cea86d9a3fd5326dc4b4b02de930bdf22b84b4",
-    "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "bf10f5c3d812784b593db534dfd0ca6c8b605a1b64ffa318ea85a3d3dafeff9a",
+    "src/nand2linux/rtl/other/n2l_vga_ram.sv": "b30c042a3cd7cc31269d5ac65e5fc2b110e256eb99b890d5ad2717fd176b34a2",
+    "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv": "557eacf250f7b3ada4441c5292d8d347adbb602dc881377cf54effe2b589bfbd",
+    "src/nand2linux/rtl/other/n2l_vga_engine.sv": "257f14d025e456fb3b3d5fe150f6c65ff9694bf99666fba1f226b8da549c70eb",
+    "src/nand2linux/rtl/other/n2l_vga.sv": "5a60ee9daf3a69794e581674f4ee1baf42f94ee441aa9dc988fa1cc1dd95f779",
+    "src/nand2linux/rtl/other/n2l_bus.sv": "2027635f2fad3a9f4b0f707716cf73c78ed62e0d7d9a330ad96d2f56b44de474",
+    "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "0c5aa2ea46d5cc48834b56baaec77ef74b74dee8dc9afadeb3f41a6d15946e9a",
     "src/common/rtl/macros.vh": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105",
-    "src/common/rtl/assertion_macros.vh": "66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81"
+    "src/common/rtl/assertion_macros.vh": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
 }
 ALIASES = ('vga_req','warm_req','plic_req','clint_req','host_warm',
            'host_plic','host_clint','host_vga',
-           # #167 hostwin/mailbox decode sentinels (same struct-witness false loop)
+           # hostwin/mailbox decode sentinels (same struct-witness false loop)
            'hostwin_req','mailbox_req','host_hostwin','host_mailbox')
 FIXTURE = 'src/nand2linux/dv/display/n2l_vga_bus_fixture.sv'
 

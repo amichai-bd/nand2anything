@@ -22,22 +22,21 @@ Start with the canonical indexes:
   content belongs.
 - [Best Known Methodologies](bkm) define repository-wide RTL, DV, DevOps,
   FPGA, and wiki practice.
-- [nand2tetris specifications](src/nand2tetris) preserve the legacy Hack
+- [nand2tetris specifications](src/nand2tetris) define the Hack ALU/CPU
   checkpoint; the complete Tetris/compiler/minimal-RTOS destination remains
   unimplemented with ISA/software choices unresolved.
-- [nand2mario specifications](src/nand2mario) define its staged RTL migration,
+- [nand2mario specifications](src/nand2mario) define its source lineage,
   core boundary, system composition, provenance, and verification tiers.
 - [nand2doom architecture](src/nand2doom) defines the 25 MHz RV32IM Doom
   platform, its memory and display systems, I/O, software boundary, and
   verification milestones.
 - [nand2linux architecture](src/nand2linux) defines the single `n2l_`
   RV32IMA Linux implementation (12.5 MHz DE10-Lite board profile), its
-  composition and verification; the retained cacheless pages are historical
-  records under its `history/` directory.
+  composition and verification.
 - [nand2fabric architecture](src/nand2fabric/README.md) owns the RISC-V
   processor/router mesh destination and unresolved distributed-demo choices;
   shared common composition is infrastructure, not mesh delivery.
 
-Product specifications are added with the implementation issue that first
-needs them. Do not create speculative inventories or empty specification
+Product specifications are added with the implementation that first needs
+them. Do not create speculative inventories or empty specification
 trees.

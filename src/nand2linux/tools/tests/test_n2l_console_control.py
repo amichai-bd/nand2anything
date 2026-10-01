@@ -30,7 +30,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory(dir=ui.SCRIPT_ROOT / 'workdir', prefix='attached-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        # Short socket path regardless of issue-worktree path length.
+        # Short socket path regardless of worktree path length.
         self.runtime = tempfile.TemporaryDirectory(prefix='n2l-control-')
         self.addCleanup(self.runtime.cleanup)
         self.environment = patch.dict(os.environ, {'N2L_CONSOLE_RUNTIME': self.runtime.name})
@@ -546,7 +546,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         self.controller.disconnect()
 
     async def test_discovery_tolerates_delayed_live_loop_response(self):
-        # Deterministic scheduling delay beyond the former 200 ms probe:
+        # Deterministic scheduling delay beyond a 200 ms probe:
         # the actual mounted server and actual CLI must still find this run.
         connection = self.app.control.connection
         async def delayed_connection(reader, writer):

@@ -1,19 +1,19 @@
 # Linux receive-only PS/2 keyboard input
 
 This page owns the receive-only PS/2 keyboard window of the canonical `n2l_`
-SoC (#74): the peripheral [`n2l_ps2`](../../../../src/nand2linux/rtl/other/n2l_ps2.sv),
+SoC: the peripheral [`n2l_ps2`](../../../../src/nand2linux/rtl/other/n2l_ps2.sv),
 its window on [`n2l_bus`](../../../../src/nand2linux/rtl/other/n2l_bus.sv), its
 PLIC source, its board pins and the receive-only Linux driver. The physical
 receiver is the common [`n2a_ps2_rx`](../../common/ps2/HAS.md); the raw-byte
 register facts are owned by
 [`cfg/memory_map.yaml`](../../../../src/nand2linux/cfg/memory_map.yaml)
 (`registers.board` ps2 offsets/masks/fields, bound to the canonical window by
-`regions.n2l_ps2` and `registers.n2l_ps2`). RTL evidence for the integration is **not yet run**;
-see [DV](DV.md).
+`regions.n2l_ps2` and `registers.n2l_ps2`). RTL evidence is owned by the
+[DV plan](DV.md).
 
 ## Peripheral
 
-### Linux interactive destination (#74)
+### Linux interactive destination
 
 The current source recipe installs a single persistent `n2l-console` owner
 instead of BusyBox script plus a fallback shell. UART and Linux VT translated
@@ -198,5 +198,5 @@ an admitted command completes and holds its response until TCK resumes.
 The native board stays at 12.5 MHz; simulation defaults to 25 MHz, TCK <=10 MHz.
 The endpoint uses held-bus request/ack CDC and registers byte/valid before FIFO
 arbitration and the acceptance result afterward. No acceptance is reported for
-a merely staged byte. The UART opcode 0x20 is retired and explicitly rejected;
+a merely staged byte. The UART opcode 0x20 is unsupported and explicitly rejected;
 UART console, VGA, loading and Files retain their own transport.

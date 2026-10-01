@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// nand2linux UART host-bridge multiplexer (issue #161, hostbridge/HAS.md "Wire")
+// nand2linux UART host-bridge multiplexer (hostbridge/HAS.md "Wire")
 //----------------------------------------------------------
 // Sits between the 16550's byte side (con_*) and the bit-serial PHY's byte
 // side (phy_*). One wire carries two streams:
@@ -11,7 +11,7 @@
 //    and the 16 bytes leave the queue unseen by the console; when the CRC
 //    fails, or the candidate does not complete within RX_TIMEOUT_CHARS
 //    character times, the gate opens and the bytes reach the 16550 in order.
-//    A legacy host stream (today's relay frames included) is therefore only
+//    A plain host stream (relay frames included) is therefore only
 //    delayed by at most 16 bytes; a corrupt packet gets no answer. The queue
 //    drains at the wire's own pace (one byte per character time; FAST=1 one
 //    per clock), so the 16550 receiver never sees a burst faster than the
@@ -21,7 +21,7 @@
 //    block while pkt_tx_busy is high; console bytes wait in a 128-entry FIFO
 //    meanwhile (worst backlog: an 82-byte block plus escapes). While a host
 //    owns the bridge (escape_i) a console 0xA5 or 0x5A leaves as 0xA5 <byte>,
-//    so the host can tell text from packet framing; a legacy host that never
+//    so the host can tell text from packet framing; a plain host that never
 //    claims the bridge sees the plain 16550 stream.
 // Pacing: at most one PHY byte per character time (10 bits at bit_clks clocks
 //    per bit) so the PHY's 16-entry FIFO cannot overflow; FAST=1 emits one

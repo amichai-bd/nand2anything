@@ -1,4 +1,4 @@
-/* Falling-glyph "rain" for the nand2linux 80x30 VGA console (issue #109).
+/* Falling-glyph "rain" for the nand2linux 80x30 VGA console.
  *
  * Original implementation for this repository (no third-party rain code):
  * every column owns at most one drop with a head row, a trail length and a

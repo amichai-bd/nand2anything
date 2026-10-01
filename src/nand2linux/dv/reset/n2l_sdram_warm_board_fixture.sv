@@ -1,5 +1,5 @@
 // The command-engine warm-reset fixture with the DE10-Lite 12.5 MHz refresh
-// profile (62/97, capture CL-1), as n2l_de10_lite passes it (issue #88).
+// profile (62/97, capture CL-1), as n2l_de10_lite passes it.
 module n2l_sdram_warm_board_fixture (
     input  logic        clk,
     input  logic        rst,

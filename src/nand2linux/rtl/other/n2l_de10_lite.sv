@@ -1,5 +1,5 @@
-// nand2linux board top for the Terasic DE10-Lite (issue #52,
-// MAS_fpga_wrappers.md, wiki/src/fpga/n2l-de10-lite.md)
+// nand2linux board top for the Terasic DE10-Lite
+// (MAS_fpga_wrappers.md, wiki/src/fpga/n2l-de10-lite.md)
 //----------------------------------------------------------
 // 1. The canonical n2l_soc (SDRAM backend, boot ROM overlay
 //    with the UART loader, no flat RAM, no plusargs, no packet host) on the
@@ -11,7 +11,7 @@
 // 3. The 16550 console through n2l_uart_phy on the Arduino header's D0/D1
 //    (AB5 = RX from the adapter, AB6 = TX to it; 3.3 V only), the owner's
 //    bench wiring; GPIO[2]/GPIO[3] are the documented alternative.
-// 4. PS/2 on GPIO[0]/GPIO[1] (#74): the keyboard's clock and data pins go
+// 4. PS/2 on GPIO[0]/GPIO[1]: the keyboard's clock and data pins go
 //    straight into n2l_soc, whose receiver synchronises them and times its
 //    frame timeout at SOC_CLK_HZ; the VGA lanes are n2l_soc's text console.
 // 5. LEDs: boot status and activity.
@@ -31,13 +31,13 @@ module n2l_de10_lite #(
     output logic [9:0]  LEDR,
 
     // Console UART (Arduino D0/D1 by default, qsf "CONSOLE UART PINS") and
-    // the PS/2 keyboard pair on the GPIO header (#74, receive-only inputs)
+    // the PS/2 keyboard pair on the GPIO header (receive-only inputs)
     input  logic        UART_RX,
     output logic        UART_TX,
     input  logic        PS2_CLK,
     input  logic        PS2_DAT,
 
-    // VGA DAC (#74, driven by n2l_soc's text console)
+    // VGA DAC (driven by n2l_soc's text console)
     output logic [3:0]  VGA_R,
     output logic [3:0]  VGA_G,
     output logic [3:0]  VGA_B,
@@ -73,7 +73,7 @@ module n2l_de10_lite #(
     // The IS42S16320D drives the first read beat after device edge n + CL - 1
     // (valid by edge n + CL, JEDEC), so with the 180-degree device clock the
     // controller samples it CL - 1 beats after the READ command; the
-    // simulation model is one device cycle later (bench finding, #52)
+    // simulation model is one device cycle later (bench finding)
     localparam int READ_CAPTURE_CYCLES = n2l_sdram_pkg::SDRAM_CAS_LATENCY - 1;
 
     logic        clk;
@@ -82,7 +82,7 @@ module n2l_de10_lite #(
     logic        pll_locked;
     logic        rst_ref;
     logic        rst;
-    // Warm reset (#88): the SoC's functional reset (cold or warm) for the
+    // Warm reset: the SoC's functional reset (cold or warm) for the
     // console PHY; the supervisor levels have no board consumer yet
     logic        rst_func;
     logic        warm_busy_unused;
@@ -182,7 +182,7 @@ module n2l_de10_lite #(
         .SDRAM_REFRESH_INTERVAL_CYCLES (REFRESH_INTERVAL_CYCLES),
         .SDRAM_REFRESH_DEADLINE_CYCLES (REFRESH_DEADLINE_CYCLES),
         .SDRAM_READ_CAPTURE_CYCLES     (READ_CAPTURE_CYCLES),
-        // The PS/2 receiver's timeout domain is this SoC clock (#74):
+        // The PS/2 receiver's timeout domain is this SoC clock:
         // 12.5 MHz, 2500 clocks for 200 us, never the 25 MHz default
         .SOC_CLK_HZ                 (SOC_CLK_HZ)
     ) u_n2l_soc (
@@ -365,11 +365,11 @@ module n2l_de10_lite #(
     endgenerate
 
     //----------------------------------------------------------
-    // Display and keyboard pins (#74)
+    // Display and keyboard pins
     //----------------------------------------------------------
 
     // VGA lanes driven by n2l_soc's text console; PS2_CLK/PS2_DAT consumed by
-    // n2l_soc's receive-only PS/2 window (both #74)
+    // n2l_soc's receive-only PS/2 window
 
     //----------------------------------------------------------
     // Status LEDs

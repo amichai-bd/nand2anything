@@ -47,8 +47,8 @@ def read_settings(root=ROOT):
     if not path.is_file() or path.stat().st_size > 16384:
         raise ValueError('Invalid launcher settings file; remove or repair workdir/launchers/n2l_tui.json')
     data = json.loads(path.read_text())
-    # serial_backend is legacy (D2XX removed, local-N2L-HOST-D2XX-REMOVE-01): read so an older file still
-    # loads; the console app drops it once on start.
+    # serial_backend is an obsolete key (the D2XX backend does not exist): read so an older
+    # file still loads; the console app drops it once on start.
     keys = {'jtag_clock_mode', 'jtag_cable_index', 'jtag_cable', 'jtag_device', 'jtag_tck_hz', 'jtag_instance', 'port', 'transport', 'windows_python', 'host_directory', 'sdk_manifest', 'prompt', 'helper', 'console_input', 'files_backend',
             'serial_backend', 'quartus_bin', 'wsl_distro', 'boot_dir', 'loader_profile', 'loader_profile_sha256', 'loader_binding', 'doctor_harness'}
     if not isinstance(data, dict) or set(data) - keys or any(not isinstance(v, str) for v in data.values()):

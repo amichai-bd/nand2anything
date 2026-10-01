@@ -52,13 +52,13 @@ module n2l_ctrl
     input  logic                 fetch_miss_Q100H,
     // The walker checks (and will read) a PTE this cycle (t_mmu_status.check_valid)
     input  logic                 mmu_check_valid_Q102H,
-    // The data cache (#50): the access at dmem_addr_Q102H issued next cycle
+    // The data cache: the access at dmem_addr_Q102H issued next cycle
     // is answered the cycle after, and a refill is in flight
     input  logic                 dmem_ready_Q102H,
     input  logic                 dmem_busy_Q102H,
     // The data cache holds the Q105H answer of a read (a miss being filled):
     // the pipeline freezes like a debug hold; the walker's PTE read of last
-    // cycle missed: the walk is dropped (#50, MAS_cache.md)
+    // cycle missed: the walk is dropped (MAS_cache.md)
     input  logic                 mem_hold_Q105H,
     input  logic                 dmem_pte_retry_Q105H,
 
@@ -71,14 +71,14 @@ module n2l_ctrl
     output n2l_pkg::t_ma_ctrl_q102h       ma_ctrl_Q102H,
     output n2l_pkg::t_wb_ctrl             wb_ctrl_Q105H,
     output n2l_pkg::t_mmu_ctrl            mmu_ctrl,
-    // Walker controls that depend on the data cache's handshake (#50): kept
+    // Walker controls that depend on the data cache's handshake: kept
     // out of the record so Verilator sees no struct-level cycle
     output logic                 mmu_data_req_valid_Q102H,
     output logic                 mmu_fetch_req_valid_Q100H,
     output logic                 mmu_pte_retry_Q102H,
     // The Q102H slot takes the interrupt trap this cycle (to rv_csr)
     output logic                 irq_take_Q102H,
-    // The data-cache lookup (#50): the core accesses dmem_addr_Q102H next
+    // The data-cache lookup: the core accesses dmem_addr_Q102H next
     // cycle unless the cache holds it, and that access is a plain store
     output logic                 dmem_lookup_Q102H,
     output logic                 dmem_lookup_write_Q102H,
@@ -389,7 +389,7 @@ module n2l_ctrl
     // (or none could ever be), then retires as a NOP
     assign is_wfi_Q101H    = instruction_Q101H == n2l_pkg::RV_INSN_WFI;
     // sfence.vma (rs1/rs2 are operands, rd must be zero) flushes the cached
-    // fetch translation and refetches its successor (#41); rv_csr checks TVM
+    // fetch translation and refetches its successor; rv_csr checks TVM
     // and the privilege
     assign is_sfence_vma_Q101H =
         (instruction_Q101H & n2l_pkg::RV_INSN_SFENCE_VMA_MASK) == n2l_pkg::RV_INSN_SFENCE_VMA_MATCH;
@@ -672,12 +672,12 @@ module n2l_ctrl
     // walk. mmu_wait_Q102H is the raw "translation not answered" term (free
     // of csr_resp_Q102H): the interrupt gate uses it, because
     // csr_resp_Q102H.redirect itself depends on irq_take_Q102H and on the
-    // page-fault trap the D-TLB answer feeds (#91), so gating irq_take with
+    // page-fault trap the D-TLB answer feeds, so gating irq_take with
     // mmu_stall_Q102H would close a combinational loop
     assign mmu_wait_Q102H  = mmu_slot_Q102H && !mmu_result_valid_Q102H;
     assign mmu_stall_Q102H = mmu_wait_Q102H && !csr_resp_Q102H.redirect;
 
-    // Data-cache hold (#50): a data-access slot whose address is final (its
+    // Data-cache hold: a data-access slot whose address is final (its
     // operands settled, its translation answered) is held in Q102H while the
     // cache cannot answer next cycle's access (a line refill), exactly like
     // the walk hold above: dmem_wait_Q102H is the raw term for the interrupt
@@ -776,7 +776,7 @@ module n2l_ctrl
                                    !wfi_stall_Q102H;
 
     // fence.i executes (its successor is refetched): the instruction cache
-    // drops every line at this edge (#50)
+    // drops every line at this edge
     assign fence_i_Q102H = refetch_redirect_Q102H && dec_ctrl_Q102H.is_fence_i;
 
     //----------------------------------------------------------
@@ -942,15 +942,15 @@ module n2l_ctrl
 
     // The D-TLB may answer the translated data slot once its operands are
     // final (no redirect term: the answer feeds the trap decision that
-    // produces the redirect). While a read is held in Q105H (#50,
-    // mem_hold_Q105H) the value it forwards is not there yet, so the slot's
+    // produces the redirect). While a read is held in Q105H
+    // (mem_hold_Q105H) the value it forwards is not there yet, so the slot's
     // address is not final either: no answer, no walk, until the hold ends
     // (the whole pipeline is frozen meanwhile). The walker serves the slot
     // under the same acceptance terms as the atomic unit and returns to idle
     // when the slot leaves Q102H
     assign mmu_ctrl.data_slot_Q102H = mmu_slot_Q102H && !replay_stall_Q102H && !mem_hold_Q105H;
     // Neither walk starts while the data cache refills (a PTE read could not
-    // be answered and the walk would only be dropped again, #50)
+    // be answered and the walk would only be dropped again)
     assign mmu_data_req_valid_Q102H =
         mmu_ctrl.data_slot_Q102H && !pipe_hold && !csr_resp_Q102H.redirect && !dmem_busy_Q102H;
     assign mmu_ctrl.data_write_Q102H = data_access_writes_Q102H;
@@ -1084,7 +1084,7 @@ module n2l_ctrl
                              atomic_stall_Q102H, dec_ctrl_Q102H)
     `N2A_ASSERT_ERROR_STABLE_WHEN(n2l_ctrl_ctrl_stable_while_mmu_stalled, clk, rst,
                              mmu_stall_Q102H, dec_ctrl_Q102H)
-    // The data-cache hold (#50) behaves like the walk hold: the slot keeps
+    // The data-cache hold behaves like the walk hold: the slot keeps
     // its control, Q103H is a bubble from the next cycle, no interrupt is
     // taken while the slot waits, a lookup that may refill is never that of
     // a trapping or interrupted slot, and no walk starts into a refill
@@ -1145,10 +1145,10 @@ module n2l_ctrl
     // slot; in the DONE cycle the walk has answered through the D-TLB
     // (busy, result valid) and the slot may be interrupted like a hit, the
     // walk is dropped and the retry after xret hits the filled entry (first
-    // seen on the Linux boot, #48: a timer interrupt landing on the DONE
+    // seen on the Linux boot: a timer interrupt landing on the DONE
     // cycle of a kernel load). A synchronous trap redirect on a slot still
     // waiting for its translation releases the slot (it leaves as the trap)
-    // instead of holding it (#91: the loop-free interrupt gate keeps both)
+    // instead of holding it (the loop-free interrupt gate keeps both)
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_during_data_walk, clk, rst,
                        irq_take_Q102H && mmu_data_walk_Q102H && !mmu_result_valid_Q102H)
     `N2A_ASSERT_ERROR(n2l_ctrl_redirect_releases_waiting_slot, clk, rst,

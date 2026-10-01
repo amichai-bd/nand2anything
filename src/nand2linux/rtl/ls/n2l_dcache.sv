@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// Data-side cache adapter (issue #50, MAS_cache.md "MAFIA Adaptation Plan")
+// Data-side cache adapter (MAS_cache.md "MAFIA Adaptation Plan")
 //----------------------------------------------------------
 // Wraps the MAFIA-derived data cache (rv_cache_top, DATA_SIDE) behind the
 // core's memory ports, the pattern of src/rtl/mafia/memory/mafia_cache_memory.sv
@@ -68,7 +68,7 @@ module n2l_dcache (
     // reads), the fill line channel (cache fills, addressed from the cache
     // pipe alone), posted word and line writes
     input  logic                             ram_resp_same_cycle,
-    // The memory takes a posted word write next cycle (#51: the SDRAM
+    // The memory takes a posted word write next cycle (the SDRAM
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     input  logic                             ram_wr_ready,
@@ -86,7 +86,7 @@ module n2l_dcache (
 
     // Some line may be valid (the host-write assertion of n2l_soc)
     output logic                             any_valid,
-    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): the tag sweep is
+    // Warm reset (wiki/src/nand2linux/reset/MAS.md): the tag sweep is
     // complete; nothing admitted, issuing, filling, buffered, probing or
     // serving a host read remains (a producers_stopped term)
     output logic                             init_done,
@@ -376,7 +376,7 @@ module n2l_dcache (
                           !fill_outstanding_Q1H && !fm_buf_valid_Q1H && !fill_request && !miss_now_Q3H && !mem_hold_Q105H;
     // (never while a fill is outstanding, buffered, or pending: a store's
     // bytes may wait in a merge buffer for that fill and a probe of the same
-    // line would report the pre-store RAM line; review of PR #101)
+    // line would report the pre-store RAM line)
     assign iprobe_issue = !ordinary_ram_pending && !bypass && iprobe_req.valid && !iprobe_pending_Q1H && !core_issue && !warm_issue &&
                           cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
                           !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == 3'd0);
@@ -385,7 +385,7 @@ module n2l_dcache (
     // and read the memory's stale line while the store's bytes wait in the
     // merge buffer; serialized behind every pending fill, so a host read
     // after a retired store observes it at any latency; found by the
-    // riscv-tests signature read-back on the SDRAM backend, #51; only flops
+    // riscv-tests signature read-back on the SDRAM backend; only flops
     // and pipe state in the term, like iprobe_issue)
     assign host_issue   = !ordinary_ram_pending && !bypass && host_rd_req.rd_en && !host_pending_Q1H && !core_issue && !warm_issue &&
                           !iprobe_issue && cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
@@ -664,13 +664,13 @@ module n2l_dcache (
     // from the lookup's kind qualifiers alone, never from lookup_valid_Q102H:
     // lookup_valid carries the CSR redirect, and ready/busy feed the
     // interrupt gate that produces it, so the valid would close a loop; the
-    // final-head UNOPTFLAT count showed exactly that loop, review of PR #101)
+    // UNOPTFLAT lint check reports exactly that loop)
     assign host_bypass_issue = bypass && host_rd_req.rd_en && !host_pending_Q1H && !byp_pending_Q1H &&
                                !byp_core_read_expected_Q1H && !byp_core_write_expected_Q1H &&
                                !lookup_pte_Q102H && !lookup_atomic_Q102H;
     // (a host line read never shares a cycle with a posted word write:
     // n2l_ram does not merge them; the store in Q103H now was a write lookup
-    // admitted last cycle, a flop, review of PR #101)
+    // admitted last cycle, a flop)
     logic next_byp_core_write_expected_Q1H;
     assign next_byp_core_write_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && lookup_write_Q102H && lookup_is_ram;
     `N2A_DFF_RST(byp_core_write_expected_Q1H,
@@ -678,7 +678,7 @@ module n2l_dcache (
     // The registered expectation replaces the Q103H request record in the
     // ready/busy terms: that record also carries the walker's PTE read, whose
     // valid depends on ready through pte_retry, so any use of it in ready
-    // closes a combinational loop (Verilator UNOPTFLAT, review of PR #101).
+    // closes a combinational loop (Verilator UNOPTFLAT).
     // A core read admitted with its line not latched issues in the next cycle
     logic next_byp_core_read_expected_Q1H;
     assign next_byp_core_read_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && !lookup_write_Q102H && !lookup_pte_Q102H &&

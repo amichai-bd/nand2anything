@@ -72,7 +72,7 @@ class LinuxPathsTests(unittest.TestCase):
         qsf = self._cached_qsf_sources()
         for entry in qsf:
             self.assertRegex(entry, r'^(src/nand2linux/rtl/(core|ls|other)/n2l_\w+|src/common/rtl/n2a_\w+)\.sv$')
-            self.assertNotIn('n2l_cached_', entry, 'the qualifier is retired (C5a)')
+            self.assertNotIn('n2l_cached_', entry, 'product sources carry no cached qualifier')
         targets = build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT)
         registry = [s for s in targets['n2l_loader_smoke'].sources if s.startswith('src/nand2linux/rtl/')]
         board_only = set(CACHED_QSF_ONLY)
@@ -133,14 +133,14 @@ class LinuxPathsTests(unittest.TestCase):
                     else:
                         self.assertNotIn(HALT_LINT, target.sources)
         self.assertTrue(set(HALT_LINT_TARGET_NAMES) <= set(cached))
-        # A retained oracle that shared a canonical target name is a different closure and carries the
-        # explicit DV-only name since E2 (retained_n2l_linux_extensions); it must never list the control.
+        # A DV-only 'retained_' twin of a canonical target would be a different closure; none may list
+        # the control, and no retained_n2l_linux_extensions target exists.
         for name in HALT_LINT_TARGET_NAMES:
             twin = 'retained_' + name
             if twin in cached:
                 self.assertNotIn(HALT_LINT, cached[twin].sources, twin)
         self.assertNotIn('retained_n2l_linux_extensions', cached)
-        # Original consumers keep one identical closure. ROM has its own strict
+        # The halt consumers share one identical closure. ROM has its own strict
         # inventory, exact source/header digest and explicit top, not inheritance.
         halt = cached[HALT_LINT_TARGET_NAMES[0]]
         for name in HALT_LINT_TARGET_NAMES:
@@ -397,7 +397,7 @@ COMMON_MEMORY_PAIRS = (
     ('src/common/rtl/n2a_sync_ram.sv', 'src/common/rtl/n2a_sync_ram_intel.sv'),
     ('src/common/rtl/n2a_sdp_ram_portable.sv', 'src/common/rtl/n2a_sdp_ram_intel.sv'),
     ('src/common/rtl/n2a_sdp_ram_dc_portable.sv', 'src/common/rtl/n2a_sdp_ram_dc_intel.sv'),
-    ('src/common/rtl/n2a_tdp_ram_portable.sv', 'src/common/rtl/n2a_tdp_ram_intel.sv'),  # #167 n2l_hostwin byte planes
+    ('src/common/rtl/n2a_tdp_ram_portable.sv', 'src/common/rtl/n2a_tdp_ram_intel.sv'),  # n2l_hostwin byte planes
     ('src/common/rtl/n2a_rom_portable.sv', 'src/common/rtl/n2a_rom_intel.sv'),
 )
 PORTABLE_TO_INTEL = dict(COMMON_MEMORY_PAIRS)
@@ -429,12 +429,10 @@ CACHED_QSF_ONLY = (
 # two package-scoped exceptions (cached/DV.md "Cached VGA RAM contract").
 CACHED_UNIT_LINT = 'src/nand2linux/dv/other/n2l_unit_lint.v'
 HALT_LINT = 'src/nand2linux/dv/platform/n2l_halt_lint.v'
-# Membership is bound to (registry, target), never to a bare target name. E2 merged the cached
-# registry into targets.json: the canonical n2l_linux_extensions keeps its name and the retained
-# oracle of the same name became retained_n2l_linux_extensions (recorded collision); they are
-# different closures and only the canonical one lists the control.
+# Membership is bound to (registry, target), never to a bare target name; only the canonical
+# n2l_linux_extensions target in targets.json lists the control.
 HALT_LINT_REGISTRY = 'targets.json'
-# #74: n2l_ps2_soc_fault is one more oracle over the identical halt closure (same sources, top, clock,
+# n2l_ps2_soc_fault is one more oracle over the identical halt closure (same sources, top, clock,
 # seed, visibility), so it lists the same control first; the control body itself is frozen (see below).
 HALT_LINT_TARGETS = tuple((HALT_LINT_REGISTRY, t) for t in ('n2l_halt_regression', 'n2l_linux_extensions', 'n2l_platform_registers', 'n2l_linux_shell', 'n2l_linux_rom_shell', 'n2l_g2_cache_events', 'n2l_ps2_soc_fault', 'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls'))
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_canonical_baremetal'),
@@ -450,11 +448,8 @@ HALT_LINT_TARGET_NAMES = tuple(t for _, t in HALT_LINT_TARGETS)
 WARM_HALT_TARGET_NAMES = ('n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls')
 WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = '46fabd7ea38174ebb898008e8e1afb5852079773e9e1ec7666041fa28ecd2870'
-# 4c84de42 raw halt227 matches accepted host-adoption group04 exactly;
-# only the default-disabled public PS2 fixture pins changed. No control change.
-# #161 (UART host bridge): the closure gains n2l_hostbridge_pkg, n2l_uart_mux and
-# n2l_hostbridge and re-pins n2l_ps2 (inject port) and n2l_soc (mux/bridge
-# instances, bridge-first host port select). The warm companion is unchanged.
+# The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
+# port) and n2l_soc (mux/bridge instances, bridge-first host port select).
 WARM_SOC_CLOSURE_SHA256 = '39e117dd4074642901b04ce535a9462081880026db19b7dfa81b19d48d8e5cff'
 CACHED_QSF_ONLY += ('src/nand2linux/rtl/other/n2l_jtag_virtual.sv',)
 
@@ -495,20 +490,12 @@ def check_warm_soc_admission(targets, read_bytes):
     assert set(WARM_HALT_TARGET_NAMES) <= set(targets)
 
 
-# Actual4c84de42 ROM227/200 exactly matches accepted49c7 ROM inventory,
-# including line/column/multiplicity; explicit idle PS2 bindings only.
-# Shared halt forms cover199 identities; companion matches exact ROM reset net.
-# #161 (UART host bridge): the halt control gains exactly three TIMESCALEMOD
-# waivers (n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge; 200 -> 203 rules,
-# 400 -> 406 lint_off lines) and the ROM closure carries the three bridge
-# sources plus the re-pinned n2l_ps2/n2l_soc. The ROM companion is unchanged.
-# #167 (shared host window): n2l_hostwin.sv joins the closure right after n2l_hostbridge.sv, one more
-# TIMESCALEMOD waiver pair in the control, and n2l_pkg (hostwin/mailbox constants and predicates),
-# n2l_bus (hostwin/mailbox arms), n2l_hostbridge(_pkg) (WRITE op) and n2l_soc (u_n2l_hostwin, PLIC
-# source 3) are re-pinned.
-# #167 round 3: the shared window is four n2a_tdp_ram byte planes, so n2a_tdp_ram_portable.sv joins the
-# closure after n2a_sdp_ram_portable.sv with one more TIMESCALEMOD waiver pair; core writes reach the
-# window through n2l_bus; n2l_pkg carries the description-only map revision on line 18.
+# The ROM inventory (227 raw / 200 unique subjects) is matched exactly, including line, column and
+# multiplicity, with explicit idle PS2 bindings only. Shared halt forms cover 199 identities; the
+# companion matches the exact ROM reset net. The halt control carries TIMESCALEMOD waivers for the
+# UART host bridge sources (n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge), n2l_hostwin and the
+# n2a_tdp_ram byte planes (205 rules, 410 lint_off lines); n2l_pkg line 18 records the memory-map
+# description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
 ROM_LINT_CLOSURE_SHA256 = '4e0e85c21564a1143a4b5a617e693104cd4004adae5902eb884bc9322c0d03b4'

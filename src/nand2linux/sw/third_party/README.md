@@ -33,7 +33,7 @@ python3 src/nand2linux/tools/linux_software.py plan --output workdir/linux-local
 Staging uses only local inputs, imports no compiled output, and refuses an
 existing destination. Build separately using the owning
 [Linux tool contract](../../../../wiki/tools/n2l-linux/SPEC.md) and `--offline`.
-There is one canonical recipe; `--profile` selectors are refused as retired (#102).
+There is one canonical recipe; `--profile` selectors are refused.
 Installed host tools (Python, make, cpio, compiler prerequisites, DTC, bare-metal
 GCC, Verilator, Quartus) are not bundled installations.
 
