@@ -217,6 +217,8 @@ waves, and reports below the issue worktree's `workdir/`; summarize durable
 evidence in the PR instead of committing generated output.
 
 Before board programming, verify the device, wiring, voltage, and target image.
+Agents can see the FPGA board: the USB webcam `DV20 USB` shows its LEDs,
+7-segment displays and VGA monitor; capture and report through `board-webcam`.
 Do not claim physical evidence from simulation or synthesis. Never commit
 credentials, private machine details, proprietary ROMs, commercial assets, or
 unredistributable tool output.
@@ -251,6 +253,7 @@ Read the matching skill before changing its area:
 | `.agents/skills/test-audit/SKILL.md` | Test reduction and reviewing whether coverage adds independent value. |
 | `.agents/skills/build-maintainer/SKILL.md` | Shared and project `tools/` and `cfg/`. |
 | `.agents/skills/fpga-de10-lite/SKILL.md` | FPGA integration and physical DE10-Lite work. |
+| `.agents/skills/board-webcam/SKILL.md` | Seeing the board through the USB webcam: LEDs, 7-segment, LCD, VGA monitor; physical evidence. |
 | `.agents/skills/wiki-spec-writer/SKILL.md` | `wiki/` specifications and decisions. |
 | `.agents/skills/console-doctor/SKILL.md` | The Doctor crewmate the Linux console TUI starts: bundle reading, known failure modes, software-only authority, board questions. |
 

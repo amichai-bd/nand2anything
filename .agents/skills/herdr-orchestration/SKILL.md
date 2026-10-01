@@ -109,7 +109,9 @@ must not share the implementer's pane or branch.
 
 Send a bounded task containing the issue/PR, exact SHA when reviewing, worktree
 path, acceptance checks, applicable skills, allowed mutations, and required
-handoff. Never send credentials or private tokens through pane text or prompts.
+handoff. When physical evidence is involved, tell the crewmate it can see the
+board through the [board webcam](../board-webcam/SKILL.md). Never send
+credentials or private tokens through pane text or prompts.
 
 ```text
 herdr agent prompt <crewmate-name> '<task>'
