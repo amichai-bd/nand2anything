@@ -50,6 +50,8 @@ full Linux image for Linux-specific behaviour and the real end-to-end flow.
 - [Reset HAS](reset/HAS.md) and [DV](reset/DV.md) own integrated reset behavior
   and its scoped simulations; physical reset acceptance is not
   established. A specified or simulated restart is not physical completion.
+- The [DE2-115 port](fpga/DE2-115.md) owns the second board's pins, clocks
+  and deltas from the DE10-Lite composition.
 - Tool owners: [boot ROM](../../tools/n2l-boot/SPEC.md),
   [Quartus](../../tools/n2l-quartus/SPEC.md),
   [Linux software](../../tools/n2l-linux/SPEC.md).

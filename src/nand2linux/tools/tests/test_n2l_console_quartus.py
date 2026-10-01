@@ -79,6 +79,21 @@ class FakeToolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'detect the cable'):
             q.program(step(), sof=sof, cable='', quartus_bin=self.bin, output=Path(self.temp.name) / 'run3')
 
+    def test_native_linux_tools_take_the_linux_sof_path(self):
+        """Without `.exe` files the runners use the native binaries and pass the Linux path."""
+        native = Path(self.temp.name) / 'native'; native.mkdir()
+        for name in ('jtagconfig', 'quartus_sh', 'quartus_pgm'):
+            path = fake_tool(native, name, 'echo "Info (209011): Successfully performed operation(s)"\n')
+            path.rename(native / name)
+        self.assertEqual({k: v.name for k, v in q.tools(native).items()},
+                         {'jtagconfig': 'jtagconfig', 'quartus_sh': 'quartus_sh', 'quartus_pgm': 'quartus_pgm'})
+        self.assertEqual(q.tools(self.bin)['quartus_pgm'].name, 'quartus_pgm.exe')
+        sof = Path(self.temp.name) / q.SOF_NAME; sof.write_bytes(b'sof')
+        s = step()
+        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=native, output=Path(self.temp.name) / 'nrun')
+        self.assertEqual(result['status'], 'ok')
+        self.assertTrue(any(f'-o p;{sof.resolve()}@1' in line for line in s.log))
+
     def test_run_deadline_kills_a_silent_tool(self):
         fake_tool(self.bin, 'quartus_pgm', 'sleep 30\n')
         sof = Path(self.temp.name) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')

@@ -13,7 +13,8 @@ The product RTL is the single `n2l_` implementation
 under `src/nand2linux/rtl/{core,ls,other}/` (CPU, MMU/TLB, I/D caches,
 `n2l_mem_ctrl`/`n2l_sdram_ctrl`, boot ROM, UART, CLINT/PLIC, VGA, `n2l_soc`,
 board top `n2l_de10_lite`), with board constraints under `src/nand2linux/fpga/`
-and software under `src/nand2linux/sw/`. The [layout map](../rtl-layout.md)
+and software under `src/nand2linux/sw/`. The [DE2-115 port](../fpga/DE2-115.md)
+wraps the same composition in board top `n2l_de2_115` with the same clocks. The [layout map](../rtl-layout.md)
 records the groups and exact source identities.
 
 The board uses a 12.5 MHz CPU/CLINT/controller clock, a 12.5 MHz SDRAM clock

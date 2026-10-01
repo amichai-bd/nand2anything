@@ -337,6 +337,34 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(plan['scheduled_commands'][-2:], [['quartus_sh', '--flow', 'compile', 'n2l_de10_lite'], ['quartus_sta', '-t', 'audit.tcl']])
         self.assertFalse((self.root/'plan').exists(), 'plan must not write')
 
+    def test_board_selection_stages_the_de2_115_project(self):
+        """`--board de2_115` stages the DE2-115 QSF and top through its own owner; both
+        owners declare the same boot contract and ROM chain, and the default stays DE10-Lite."""
+        import contextlib, io
+        de10 = json.loads(quartus.CACHED_STAGING.read_text())
+        de2 = json.loads(quartus.BOARD_STAGING['de2_115'].read_text())
+        self.assertEqual((de2['project'], de2['top'], de2['qsf']),
+                         ('n2l_de2_115', 'n2l_de2_115', 'src/nand2linux/fpga/n2l_de2_115.qsf'))
+        self.assertEqual((de2['boot_manifest'], de2['rom_images']), (de10['boot_manifest'], de10['rom_images']))
+        cboot, _ = _cached_boot(self.root)
+        with contextlib.redirect_stdout(io.StringIO()) as stream:
+            self.assertEqual(quartus.main(['--stage', '--board', 'de2_115', '--boot', str(cboot),
+                                           '--output', str(self.root/'de2')]), 0)
+        result = json.loads(stream.getvalue())
+        self.assertEqual(result['qsf'], de2['qsf'])
+        self.assertIn(['quartus_sh', '--flow', 'compile', 'n2l_de2_115'], result['scheduled_commands'])
+        staged = self.root/'de2'
+        self.assertEqual(json.loads((staged/quartus.MANIFEST).read_text())['project'], 'n2l_de2_115')
+        self.assertEqual((staged/'cached-staging.json').read_bytes(), quartus.BOARD_STAGING['de2_115'].read_bytes())
+        self.assertIn('set_parameter -name BOOT_ROM_HEX_NAME "n2l_boot_rom.mif"',
+                      (staged/'src/nand2linux/fpga/n2l_de2_115.qsf').read_text())
+        self.assertEqual(quartus.verify_snapshot(staged, result['staged']['manifest_sha256'])['profile'], 'cached')
+        with contextlib.redirect_stdout(io.StringIO()) as stream:
+            self.assertEqual(quartus.main(['--plan', '--boot', str(cboot), '--output', str(self.root/'p')]), 0)
+        self.assertEqual(json.loads(stream.getvalue())['qsf'], de10['qsf'])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            quartus.main(['--plan', '--board', 'de1_soc', '--boot', str(cboot)])
+
     def test_cli_stage_verify_and_unsupported_selector(self):
         """The default (and `--profile cached`) is the single profile; `retained` is refused
         as unsupported and stages nothing."""

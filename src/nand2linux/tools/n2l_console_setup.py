@@ -41,7 +41,7 @@ HINTS = {
     'helper': 'Optional already deployed /tmp/NAME/vga_text_read; blank means /readtext is unavailable.',
     'files_backend': 'Mailbox: bridge and Files daemon. Relay: explicit older-image compatibility. No automatic fallback.',
     'console_input': 'Relay keyboard contract on the guest: legacy (default, always works) or persistent-v1 (console daemon).',
-    'quartus_bin': 'Quartus bin64 with jtagconfig.exe, quartus_sh.exe, quartus_pgm.exe. Existence checked only.',
+    'quartus_bin': 'Quartus bin directory with jtagconfig, quartus_sh, quartus_pgm (.exe under WSL); blank = machine default. Existence checked only.',
     'wsl_distro': 'WSL distribution name for the Windows tools\' \\\\wsl.localhost paths (Ubuntu).',
     'boot_dir': 'Boot ROM directory that Synthesize stages; blank = build it from the current sources (n2l_boot_build).',
     'loader_profile': 'Qualified Linux v2 loader profile JSON of the programmed bitstream; Monitor derives its profile from it.',
@@ -60,7 +60,7 @@ KEYS = (*JTAG_KEYS, 'port', 'transport', 'windows_python', 'host_directory', 'sd
         'doctor_harness')   # the launcher's settings schema (tools/launchers/launch.py)
 DEFAULTS = {'jtag_cable': '', 'jtag_device': '', 'jtag_tck_hz': '6000000', 'jtag_clock_mode': 'fixed-original-6mhz', 'jtag_cable_index': '', 'jtag_instance': '0', 'transport': 'Native Windows Python (COM port)', 'port': 'COM7', 'windows_python': '',
             'host_directory': '', 'sdk_manifest': '', 'prompt': '# ', 'helper': '', 'console_input': 'legacy', 'files_backend': 'mailbox',
-            'quartus_bin': '/mnt/c/altera_lite/25.1std/quartus/bin64', 'wsl_distro': 'Ubuntu', 'boot_dir': '',   # '' = the checkout root / machine default
+            'quartus_bin': '', 'wsl_distro': 'Ubuntu', 'boot_dir': '',   # '' = the checkout root / machine default
             'loader_profile': '', 'loader_profile_sha256': '', 'loader_binding': '',   # '' = the Monitor action asks for them
             'doctor_harness': 'codex'}
 LOADER_KEYS = ('loader_profile', 'loader_profile_sha256', 'loader_binding')
