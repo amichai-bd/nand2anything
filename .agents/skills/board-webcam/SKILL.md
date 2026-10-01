@@ -12,10 +12,23 @@ the board drives. Use it whenever physical behavior is the question, for
 example "did the image come up", "what do the LEDs show", or "what is on the
 VGA screen".
 
-No UART is connected to this host. The only channels to the board are JTAG
-(USB-Blaster) and this webcam, so the webcam is the primary way to observe
-board behavior. Design physical checks around visible outputs (LED and
-7-segment patterns, LCD text, VGA content) or JTAG, not a serial console.
+The host has three channels to the board: JTAG (USB-Blaster), this webcam,
+and a 3.3 V UART. The UART is an FTDI TTL-232R-3V3 cable on the DE2-115 JP5
+GPIO header, opened on the host as
+`/dev/serial/by-id/usb-FTDI_TTL232R-3V3_FTATQ14W-if00-port0` (the user needs
+`uucp` group membership):
+
+| Cable wire | JP5 pin | FPGA signal |
+| --- | --- | --- |
+| Black, GND | 12 | GND |
+| Orange, cable TXD (host to FPGA) | 1, `GPIO[0]` | FPGA RX |
+| Yellow, cable RXD (FPGA to host) | 2, `GPIO[1]` | FPGA TX |
+
+The JP5 I/O voltage jumper must select 3.3 V. Take the FPGA pin locations
+from the DE2-115 pin table, not from this page. The on-board RS-232 DB9
+connector is not wired to the host. Use the webcam for visible behavior (LED
+and 7-segment patterns, LCD text, VGA content) and the UART for text or
+program transfer.
 
 This skill only observes the board. Programming the board and any other board
 action still require the authorization and checks in
