@@ -756,11 +756,11 @@ TUI `/connect-passive` may open under the unchanged exclusive native ownership
 rules. This connection permits only passive observation and close, not sync,
 input, execution, takeover or clearing the record from observed bytes. TUI HOST
 operations remain local. There is no generic force/clear/recovery command.
-Firstmate-directed recovery is a separate explicitly authorized exact-owner
-operation whose release evidence must be reviewed before the specific guard can
-be retired. This patch does not automate that recovery or retroactively invent
-guards for older sessions. Arbitrary ordinary shell input outside live/receiver
-operations is not newly given a durable transaction journal.
+Recovery is a separate, explicitly authorized exact-owner operation whose
+release evidence must be reviewed before the specific guard is released; the
+console does not automate it and adds no guards to sessions that lack them.
+Ordinary shell input outside live/receiver operations has no durable
+transaction journal.
 
 Verification covers durable-before-write ordering, restart after native close,
 fault/cancel/short-write retention, exclusive creation, malformed records,

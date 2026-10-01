@@ -112,8 +112,8 @@ Escape/text behavior, required-input recipes, confirmation cancellation,
 non-TTY refusal, explicit argument forwarding, checkout/space/CWD resolution,
 missing implementations/dependencies and stale/invalid preference paths.
 `n2l_app` has no recipe: its no-argument launch dispatches `--interactive` and
-the app's own form takes over; `n2l_tui` is an alias of `n2l_app` (the curses
-console is retired) and keeps its settings file name. Tests exercise that
+the app's own form takes over; `n2l_tui` is an alias of `n2l_app` and keeps
+its settings file name. Tests exercise that
 dispatch directly and through the tools menu, validate the generated arguments against
 both real parsers before any tool action, and verify cancellation never
 dispatches or saves preferences.

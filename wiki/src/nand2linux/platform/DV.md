@@ -7,8 +7,8 @@ Linux-specific behaviour stays with the Linux image targets below.
 
 ## Canonical compiled ILP32 ABI checkpoint
 
-`n2l_canonical_compiled_checkpoint` preserves the owned `machine_checkpoint.c`
-and `csr.h`, the retained compiler options and the old target. Its separate
+`n2l_canonical_compiled_checkpoint` builds the owned `machine_checkpoint.c`
+and `csr.h` with their own compiler options and checkpoint target. Its separate
 linker/startup relocate the existing 1 KiB map to SDRAM `0x80000000`: signature
 at `+0x300`, initial stack at `+0x400`. Trap scratch registers remain saved on
 the real stack; the handler materializes the relocated signature pointer only
@@ -1345,15 +1345,14 @@ the controller. The full SoC closures do not list the control file.
 
 ### Current composed loader diagnostic and new-ROM admission
 
-The source3e0e976a current composed strict inventory contains218 occurrences:
-212 match the original loader controls; six new identities replace six older
-unused identities. Equal totals do not imply identical diagnostics. The old
-`n2l_loader_lint.v` remains byte-identical (382 directives). A separate
+The current composed strict inventory contains 218 occurrences: 212 match the
+loader controls in `n2l_loader_lint.v` (382 directives) and six are distinct
+identities. Equal totals do not imply identical diagnostics. A separate
 `n2l_loader_current_lint.v` admits exactly six full-message/file identities in
 two path forms (12 directives), selected only by `n2l_loader_smoke`,
-`n2l_loader_new_rom_smoke` and the pending `n2l_loader_r_observed_oe`, after the
-original control and before50 HDL sources. The OE fixture change below is
-bound to a fresh strict inventory; membership alone is not behavior admission.
+`n2l_loader_new_rom_smoke` and `n2l_loader_r_observed_oe`, after
+`n2l_loader_lint.v` and before the 50 HDL sources. The OE fixture below is bound
+to its own strict inventory; membership alone is not behavior admission.
 
 Four module TIMESCALEMOD subjects are confined to common CDC-bit/PS2 receiver,
 n2l PS2 and warm-reset supervisor. These modules have no time delays or queries;

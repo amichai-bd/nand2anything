@@ -108,7 +108,7 @@ missing, modified and unrecorded files, checks that the staged QSF holds each
 recorded parameter line exactly once and no conflicting assignment, re-derives
 each `.mif` from its hex, and refuses a snapshot whose root or ancestors are
 symlinks, whose manifest hash differs from the caller's pin, or whose manifest
-records a retired profile. The caller's hash is required: a snapshot cannot
+records any profile other than the single supported one. The caller's hash is required: a snapshot cannot
 vouch for itself.
 
 Run `quartus_map n2l_de10_lite --analysis_and_elaboration` as the first

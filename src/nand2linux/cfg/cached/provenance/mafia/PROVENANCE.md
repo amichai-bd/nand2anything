@@ -53,5 +53,5 @@ These mechanical changes are not functional qualification.
 - Serial-UART board verification and remaining project peripheral integration.
 
 The existing FROG target is not replaced. See
-the donor owning MAS at `wiki/src/rtl/MAS/MAS_mafia.md` (historical path in
-the pinned donor tree).
+the donor owning MAS at `wiki/src/rtl/MAS/MAS_mafia.md` (a path in the pinned
+donor tree).

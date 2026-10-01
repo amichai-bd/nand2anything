@@ -198,5 +198,5 @@ an admitted command completes and holds its response until TCK resumes.
 The native board stays at 12.5 MHz; simulation defaults to 25 MHz, TCK <=10 MHz.
 The endpoint uses held-bus request/ack CDC and registers byte/valid before FIFO
 arbitration and the acceptance result afterward. No acceptance is reported for
-a merely staged byte. The UART opcode 0x20 is retired and explicitly rejected;
+a merely staged byte. The UART opcode 0x20 is unsupported and explicitly rejected;
 UART console, VGA, loading and Files retain their own transport.

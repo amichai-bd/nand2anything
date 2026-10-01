@@ -32,7 +32,7 @@ The interactive UI runs in a WSL terminal, not a GUI window: the dashboard-style
 Textual app (`n2l_console_app.py`, see "Textual console app") is the only human
 UI; `n2l_console_tui.py` keeps the Model, the single-owner Controller and the
 F2-F5 bridge it drives, and `bin/n2l_tui` is an alias that starts the same app
-(the curses renderer is retired). It starts disconnected and uses the same
+(there is no curses renderer). It starts disconnected and uses the same
 `Session` as CLI/API callers; the CLI `live` operation shows its relay in the
 Textual app on the existing Session. Serial is imported only when opening a
 direct port. An explicitly selected native Windows
@@ -291,8 +291,8 @@ re-pin rule and the `n2l_console_binding.py` builder.
 [Profile](../../../src/nand2linux/cfg/console_loader.json),
 [pure codec](../../../src/nand2linux/tools/n2l1.py), and
 [fake tests](../../../src/nand2linux/tools/tests/test_n2l1.py) own the reusable
-matched N2L1 contract. The codec itself never opens a port. The legacy N2A1
-loader was retired and is not a selectable backend.
+matched N2L1 contract. The codec itself never opens a port. N2L1 is the only
+loader backend.
 
 Profile `n2l1-linux-load01-v1` declares role names, entry roles, baud policy,
 deadlines and exact retained hardware/software compatibility. Region starts,
@@ -971,7 +971,7 @@ covers the COM link:
   the 4096-byte `R` bound;
 - the host parser refusing every non-COM form while keeping the ownership
   record;
-- saved-settings compatibility: each legacy value retired once, with the
+- saved-settings compatibility: each unsupported saved value replaced once, with the
   note for `d2xx`/`auto`/unknown only, other saved values kept, a file
   without the key untouched, the note logged once by `make()`, the Settings
   form having no serial-link radio, and COM opened from every entry point;
@@ -1538,7 +1538,7 @@ its popup, with unchanged admission, confirmations and dispatch.
 It is presentation only: it polls the existing
 `Controller` and local `Workbench` every 50 ms on a Textual timer, never touches
 the transport, and forwards `/` lines to `Controller.command` and `:` lines to
-`Workbench.remote_command` exactly as the retired curses TUI did. `--plan` and
+`Workbench.remote_command`. `--plan` and
 `--smoke-test` work without a device; `--plan` also works without Textual. When
 Textual is missing the app re-executes itself once through
 `workdir/dashboard/venv/bin/python` (checkout or common git dir) and otherwise
@@ -2434,7 +2434,7 @@ byte enable and count, with successful status and valid header/payload CRCs.
 Only a complete2400-byte grid is published as the same `live-grid` the relay
 uses. UART continues carrying escaped console text and the lease/release packets.
 Host keyboard input uses an independent persistent JTAG worker; no current bridge
-keyboard path constructs or sends the retired UART `APPLICATION_INPUT` opcode.
+keyboard path constructs or sends the unsupported UART `APPLICATION_INPUT` opcode.
 The physical PS/2 keyboard and Linux driver remain supported unchanged.
 
 The JTAG worker translates the bounded4096-byte host queue into Set-2 make/break

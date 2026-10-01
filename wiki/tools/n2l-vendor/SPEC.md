@@ -2,7 +2,7 @@
 
 `python3 src/nand2linux/tools/vendor_inputs.py verify` checks the manifest,
 source revisions, complete download set, hashes, sizes and confinement.
-`stage --output workdir/<fresh-name>` (canonical recipe; a `--profile` selector is refused as retired) verifies
+`stage --output workdir/<fresh-name>` (canonical recipe; a `--profile` selector is refused) verifies
 inputs before creating output, clones local public bundles at their pins,
 removes their temporary origin, verifies source, copies original download bytes
 and writes the existing input-manifest shape. It invokes no network, compiler,

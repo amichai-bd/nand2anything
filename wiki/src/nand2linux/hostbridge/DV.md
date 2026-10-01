@@ -50,7 +50,7 @@ order:
    payload equals the image and its CRC verifies; the console text arrives
    intact after the block; a burst crossing the window end → `DECODE_MISS`;
    17 words → `MALFORMED`.
-7. Retired opcode 0x20 with byte enables 1/3/7/F and malformed 5 returns
+7. Unsupported opcode 0x20 with byte enables 1/3/7/F and malformed 5 returns
    UNKNOWN_OPCODE with zero data. No UART injection interface exists.
 8. A 9-byte candidate is flushed to the console after the timeout; the next
    console byte passes. Console text back to back with a valid PING (`ab`,
@@ -571,11 +571,11 @@ Directed coverage includes:
 - Capability bit 19 and all fixed FRAME admission fields, no read on rejection.
 - Exactly 600 words / 2400 bytes, nine 64-word chunks plus one 24-word chunk,
   stable identity and sequence, ordered addresses and an explicit DONE header.
-- Retired input during a chunk header, explicit UNKNOWN_OPCODE, one-slot
-  overflow, overflowing version-2 WRITE_BURST followed by a retired command,
+- Unsupported input during a chunk header, explicit UNKNOWN_OPCODE, one-slot
+  overflow, overflowing version-2 WRITE_BURST followed by an unsupported command,
   unsupported version, BUSY bulk write and subsequent mux recovery,
   wrong-identity cancellation, and no command bytes in console.
-- Repeated retired input with one outstanding request cannot starve a frame.
+- Repeated unsupported input with one outstanding request cannot starve a frame.
   All nine nonfinal chunks alternate with rejection replies; the final chunk
   and single DONE precede the tenth pending rejection. The frame finishes
   within 7000 FAST or 70000 PACED clocks. A second case cancels after three

@@ -163,9 +163,9 @@ the reviewed consumer-port fixture and passive wrapper have no new diagnostic
 subjects. Clocked RTL without simulation delays accounts for timescale messages;
 bounded projection/package/constant-comparison subjects retain their existing
 owning rationale. Blocking assignments belong only to the simulation SDRAM
-model. The two unused cache-occupancy outputs lost only the old conditional
-host-write assertion consumer when unsupported writes became unconditionally
-rejected; no functional cache consumer was removed.
+model. The two cache-occupancy outputs have no consumer because unsupported host
+writes are rejected unconditionally; every functional cache consumer is
+connected.
 
 Host adversaries reject altered sources/headers, target scope or budgets,
 missing/duplicate/broadened directives and changed reset hierarchy. No runtime

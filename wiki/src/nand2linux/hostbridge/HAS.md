@@ -91,8 +91,8 @@ Requests and responses share one 16-byte layout; CRC-16/CCITT-FALSE (poly
 
 Opcodes: `READ 0x00`, `WRITE 0x01`, `READ_BURST 0x02`, `WRITE_BURST 0x03`,
 `FRAME 0x04`, `FRAME_CANCEL 0x05`, `HALT 0x10`, `RESET_PC 0x11`, `RESUME 0x12`, `LOAD_IMAGE 0x13`,
-`PING 0x7F` (the retired
-`n2l_cached_uart_ctrl_pkg` values). Statuses: `OK 00`, `MALFORMED 01`,
+`PING 0x7F` (the donor
+uart_ctrl package values). Statuses: `OK 00`, `MALFORMED 01`,
 `UNSUPPORTED_VERSION 02`, `UNKNOWN_OPCODE 03`, `MISALIGNED_ADDR 04`,
 `DECODE_MISS 05`, `READ_ONLY_WRITE 06`, `ILLEGAL_BYTE_EN 07`, `CRC_ERROR 08`,
 `BUSY 09`, `HALT_REQUIRED 0A`, `MEMORY_ERROR 0B`, `BULK_READY 0C`,
@@ -130,7 +130,7 @@ those payload bytes. Every other response is the header alone.
   word-aligned (`MISALIGNED_ADDR`); the response echoes the address and data.
   The write goes through the host port exactly like a read (`WRITE` with the
   lanes); the bus forwards it to `n2l_hostwin` in one cycle.
-- **Retired APPLICATION_INPUT (0x20).** Version-1 packets return
+- **Unsupported APPLICATION_INPUT (0x20).** Version-1 packets return
   `UNKNOWN_OPCODE` with zero data and no payload, independent of ownership,
   byte enables or frame scheduling. Unsupported versions still return
   `UNSUPPORTED_VERSION`. There is no executor state, byte counter or PS/2
@@ -204,7 +204,7 @@ raster capture. The hardware never reads beyond the 2400-byte text frame.
 
 One 16-byte pending register admits one auxiliary CRC-valid command during a
 frame. At each chunk boundary the executor services at most one pending command
-then resumes frame progress. Retired APPLICATION_INPUT returns UNKNOWN_OPCODE
+then resumes frame progress. Unsupported APPLICATION_INPUT returns UNKNOWN_OPCODE
 without affecting keyboard input. PING retains claim/query/refresh
 semantics. Unsupported versions return `UNSUPPORTED_VERSION`; other supported
 operations, including a second FRAME and READ/WRITE/BURST, return `BUSY` with
