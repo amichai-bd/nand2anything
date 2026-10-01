@@ -9,7 +9,7 @@ links to source, configuration, and tests rather than copying them.
 
 Choose one owning page for each fact. Current requirements use normative,
 present-tense language. Historical rationale belongs in a decision record;
-delivery history belongs in issues and merge requests. Deferred work belongs
+delivery history belongs in issues and pull requests. Deferred work belongs
 in an assigned issue, not an ownerless TODO.
 
 ## Required specification shapes
@@ -47,7 +47,7 @@ tools; do not scaffold empty specifications.
   choices. Link the issue that owns each deferred decision.
 - Use repository-relative Markdown links and stable headings. Prefer tables for
   exact mappings and prose for rationale.
-- Update an owning specification and its affected cross-links in the same MR as
+- Update an owning specification and its affected cross-links in the same PR as
   a behavior change. Name affected consumers and compatibility status.
 - Validate local links, path examples, terminology, and front matter before
   review.

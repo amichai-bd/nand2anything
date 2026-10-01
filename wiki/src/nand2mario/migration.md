@@ -49,7 +49,7 @@ git -C <nand2mario-checkout> show \
 | `N` | No applicable reuse grant was found for the original project file. Use it only as behavior/interface evidence and independently **rewrite** the destination. Common authorship or local access is not permission to copy. |
 | `S` | The SDRAM controller/package declares SPDX `MIT` and is covered by adjacent `src/rtl/storage/LICENSE-sdram-controller.txt`, SHA-256 `16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a`. Issue #51 may adapt only these named blobs while retaining the notice, hashes, and modification history. |
 | `G` | The nine PPU files declare `GPL-3.0-or-later` and carry upstream/local-modification records. Issue #47 may adapt them only after confirming distribution compatibility and retaining SPDX, notices, provenance, and source obligations. |
-| `O` | The owner explicitly authorized a private intra-owner transfer in the named issue. This is not a public reuse grant or third-party relicensing; adapt only the pinned files and behavior named by that issue, and record the changes and fresh verification in its MR. |
+| `O` | The owner explicitly authorized a private intra-owner transfer in the named issue. This is not a public reuse grant or third-party relicensing; adapt only the pinned files and behavior named by that issue, and record the changes and fresh verification in its PR. |
 
 `common-replace` means consume the independently rewritten common contract and
 do not retain the legacy product source. `replace-proof` means retire the
@@ -187,7 +187,7 @@ not copy or commit vendor IP.
 ## Ordered implementation graph
 
 The stage number is ordering, not permission to merge a large change. Each
-issue delivers one reviewed MR with the smallest focused regression that can
+issue delivers one reviewed PR with the smallest focused regression that can
 disprove it. Existing #13 supplies the 25 MHz-domain Game Boy clock enable;
 #23 supplies the first ALU slice; #24 supplies the first generated CPU-program
 smoke.

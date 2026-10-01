@@ -7,13 +7,11 @@ generated output, and delivery principles. The executable issue-to-merge
 procedure is the [agent-flow skill](../../.agents/skills/agent-flow/SKILL.md);
 this page does not duplicate it.
 
-All tracked changes use a GitLab issue, isolated branch and worktree, focused
-implementation/test loop, draft merge request, independent crewmate review,
-firstmate approval and squash merge, and verified cleanup. Tests or reviews
-that fail return to implementation and are rerun at the new commit.
-Only an explicitly owner-authorized offline flow may substitute local records
-and a local integration target, under `agent-flow`; it does not establish GitLab
-merge or issue closure.
+All tracked changes use a GitHub issue, isolated branch and worktree, focused
+implementation/test loop, draft pull request, independent crewmate review,
+independent `REVIEW-VERDICT` approval, firstmate squash merge, and verified
+cleanup. Tests or reviews that fail return to implementation and are rerun at
+the new commit.
 
 ## Tools and configuration
 
@@ -88,7 +86,7 @@ device access or publication authority for additional material.
 
 Owner-authorized public software inputs may be committed under each project's
 `sw/third_party/`, with exact manifests and required notices. Large original
-source/data archives use this project's GitLab LFS, not an external private
+source/data archives use this project's Git LFS, not an external private
 checkout. This exception permits the licensed Freedoom distribution, not
 commercial Doom assets or generated firmware/build databases.
 Verbatim upstream notices retain their original whitespace and line endings;
@@ -117,13 +115,13 @@ memory-derived digital reconstructions, not photographs or atomic raster
 captures. Raw captures and build/run logs remain ignored. The existing issue
 #85 webcam and UART-replay records retain their original evidence attribution.
 
-Durable evidence in an MR records the exact command, version,
+Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not
 commit logs or build databases.
 After verified integration, remove obsolete generated builds/logs and completed
 worktrees under [agent-flow cleanup](../../.agents/skills/agent-flow/SKILL.md#7-verify-and-clean-up-after-merge).
-Keep needed evidence outside removed worktrees, in the MR or authorized local
-issue record, and preserve unfinished work and the run-history store.
+Keep needed evidence outside removed worktrees, in the PR or issue, and
+preserve unfinished work and the run-history store.
 
 Issue #98 permits the owner-requested interactive RTL documentation at exactly
 `wiki/src/<project>/rtl-diagram/<project>-rtl-diagram.{html,json}`, for
@@ -136,7 +134,7 @@ definitions and failed elaborations; it is not lint, timing or physical proof.
 Raw compiler ASTs, logs, machine paths and build databases remain ignored.
 
 Credentials, private machine details, proprietary ROMs, commercial assets, and
-unredistributable tool output must not enter source, issues, MRs, prompts, or
+unredistributable tool output must not enter source, issues, PRs, prompts, or
 terminal panes.
 
 Owner-authorized HW inspection snapshots are retained in the main checkout's

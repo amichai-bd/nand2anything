@@ -13,29 +13,29 @@ crewmate whose only job is to observe the author and relay routine answers.
 
 `../herdr-orchestration/SKILL.md` owns the launch contract, flag verification,
 naming rules, and communication commands. `../agent-flow/SKILL.md` still owns
-issue, branch, worktree, MR, review, merge, and cleanup. This skill adds only
+issue, branch, worktree, PR, review, merge, and cleanup. This skill adds only
 the pairing, the monitoring loop, the babysitter's decision boundary, and the
 handoff.
 
 ## Roles and boundaries
 
 - **Author** (`issue-<n>-author`): the only agent that edits the issue
-  worktree, runs validation, commits, pushes, and opens the draft MR. It is a
+  worktree, runs validation, commits, pushes, and opens the draft PR. It is a
   Claude Code session launched with `--model claude-fable-5-1
   --permission-mode auto`.
 - **Babysitter** (`issue-<n>-babysitter`): a Codex session launched with
   `--yolo` in an adjacent pane of the same tab. It reads the author's terminal,
   answers routine questions, approves routine already-authorized commands, and
-  reports. It never edits files, never runs `git` or `glab` mutations, never
+  reports. It never edits files, never runs `git` or `gh` mutations, never
   writes into the author worktree, and is never a co-author.
 - **Firstmate**: launches both, receives escalations, verifies the author's
   evidence directly, and assigns a different crewmate as the independent
   reviewer.
 
-The babysitter cannot be the independent reviewer of the MR it supervised. It
+The babysitter cannot be the independent reviewer of the PR it supervised. It
 watched the change form, answered the author's questions, and approved its
 commands; that is participation, not independence. Assign review through
-`../mr-reviewer/SKILL.md` to a crewmate that took no part in the pair.
+`../pr-reviewer/SKILL.md` to a crewmate that took no part in the pair.
 
 ## Lay out the pair
 
@@ -71,11 +71,11 @@ required handoff.
 Prompt the babysitter with a task that names the author, the issue, the
 worktree, and the boundary. It must state all of the following:
 
-- monitor-only: no file edits, no `git`/`glab` mutations, no co-authoring, no
+- monitor-only: no file edits, no `git`/`gh` mutations, no co-authoring, no
   review verdict;
 - which routine actions are already authorized by the issue and the author
   prompt (reads, edits inside the assigned worktree, validation, commit, push,
-  draft MR creation);
+  draft PR creation);
 - the escalation categories below, verbatim or by reference to this skill;
 - the finish condition: author `done`, or a genuine escalation, then a concise
   intervention log to the firstmate.
@@ -164,7 +164,7 @@ prompt already authorize. Typical routine items:
 - edits confined to the assigned issue worktree;
 - focused checks, lint, validators, and scoped regression;
 - `git add`, `git commit`, `git push` of the issue branch;
-- `glab mr create` as a draft that closes the assigned issue;
+- `gh pr create` as a draft that closes the assigned issue;
 - clarifying questions whose answer is stated in the issue, `AGENTS.md`, a
   skill, or the author prompt. Quote the source in the reply.
 
@@ -183,13 +183,13 @@ author output, when the author asks for or is about to perform any of:
   `main` or the root checkout, or clearing another agent's work.
 - **Physical actions**: board programming, wiring, power, or any DE10-Lite
   step.
-- **External actions**: anything outside the repository and its GitLab
+- **External actions**: anything outside the repository and its GitHub
   project, including network services, installs, or messages to people.
 - **Product decisions**: behavior, interface, clock, architecture, or
   acceptance choices not settled by the issue and specifications.
 - **Scope expansion**: touching another issue, widening the diff beyond the
   issue, splitting acceptance, or weakening a test or check to pass.
-- **Delivery gates**: marking the MR ready, approving, merging, or acting as
+- **Delivery gates**: marking the PR ready, approving, merging, or acting as
   reviewer. These stay with the firstmate and an independent reviewer.
 
 Escalation is a report, not a decision. The firstmate answers the author
@@ -201,14 +201,14 @@ outside existing authorization.
 When the author reaches `done`, or reports its own handoff, the babysitter
 reads the final output and returns to the firstmate:
 
-- the author's reported branch, head SHA, validation commands, and MR;
+- the author's reported branch, head SHA, validation commands, and PR;
 - every prompt it sent, each with the observed question and the source that
   authorized the answer;
 - every escalation raised and its outcome;
 - anything it saw that the firstmate should verify (failed checks, warnings,
   unexplained retries).
 
-The firstmate verifies `git log`, `git status`, the MR, and the validation
+The firstmate verifies `git log`, `git status`, the PR, and the validation
 claims directly; babysitter notes are scheduling evidence, not delivery
 evidence. Close the two panes only after `agent-flow` cleanup confirms the
 work is merged or safely parked, and only the exact panes of this issue.

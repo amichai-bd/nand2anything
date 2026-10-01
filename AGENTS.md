@@ -14,7 +14,7 @@ verification; reuse foundations without forcing identical architectures.
 
 This file is normative for agent work. `README.md` is the human overview. The
 wiki owns architecture and specifications. Skills own repeatable procedures.
-Issues own one bounded outcome. Merge requests own delivery evidence.
+Issues own one bounded outcome. Pull requests own delivery evidence.
 
 ## Non-negotiable technical choices
 
@@ -76,7 +76,7 @@ logic must name its consumers and preserve their compatibility.
 
 ## Firstmate and crewmates
 
-Use this vocabulary consistently in issues, MRs, skills, and handoffs. The
+Use this vocabulary consistently in issues, PRs, skills, and handoffs. The
 nautical model is intentional: a first mate runs shipboard operations beneath
 the person who owns the mission and directs the crew. In this repository:
 
@@ -91,7 +91,7 @@ the person who owns the mission and directs the crew. In this repository:
   the owner, and never broadens its assignment.
 - **Implementer crewmate:** changes one issue branch, updates specs, tests,
   commits, pushes, and owns fixes through approval.
-- **Reviewer crewmate:** did not author the change. It reviews the exact MR
+- **Reviewer crewmate:** did not author the change. It reviews the exact PR
   commit, reruns proportionate checks, and returns
   `REVIEW-VERDICT: APPROVE` or `REVIEW-VERDICT: REQUEST-CHANGES`. It never
   edits the implementation branch.
@@ -102,7 +102,7 @@ the person who owns the mission and directs the crew. In this repository:
 The firstmate may implement an issue directly, but a different crewmate must
 review it. One crewmate may hold different roles on different issues, but no
 crewmate reviews its own work. Keep at most ten active crewmates, excluding the
-firstmate, and three open MRs in one orchestration tree. These are ceilings,
+firstmate, and three open PRs in one orchestration tree. These are ceilings,
 not targets; finish and merge ready work before opening more.
 
 The owner communicates with the firstmate. Crewmates communicate inside the
@@ -124,10 +124,10 @@ handoffs. Read `.agents/skills/herdr-orchestration/SKILL.md` before creating,
 prompting, waiting on, or closing Herdr-managed agent sessions.
 
 Herdr is an orchestration surface, not a source-of-truth replacement. Issues,
-git branches/worktrees, commits, GitLab MRs, tests, and review verdicts remain
+git branches/worktrees, commits, GitHub PRs, tests, and review verdicts remain
 authoritative. Each independently writing crewmate gets its own git worktree.
 Herdr-reported state helps schedule work, but the firstmate verifies files,
-SHAs, tests, and GitLab state directly. Never send credentials through agent
+SHAs, tests, and GitHub state directly. Never send credentials through agent
 prompts or terminal panes.
 
 Every newly launched Herdr crewmate runs in its harness's autonomous permission
@@ -148,7 +148,7 @@ The exact verified launch syntax lives in
 paired with an adjacent monitor-only Codex babysitter, follow
 `.agents/skills/herdr-babysit/SKILL.md`; the babysitter relays routine
 in-scope answers, never edits the author worktree, and never serves as that
-MR's independent reviewer.
+PR's independent reviewer.
 
 ## Autonomous issue-to-merge flow
 
@@ -158,11 +158,11 @@ configuration, skills, tests, tooling, and generated-source updates. There are
 no direct-to-`main`, issue-free, shared-worktree, review-free, or cleanup-free
 exceptions for "small" changes.
 
-Read that skill before mutating issues, branches, worktrees, or MRs. The
+Read that skill before mutating issues, branches, worktrees, or PRs. The
 firstmate owns the flow end to end and the normal path needs no human checkpoint:
 
 1. Align owner intent with current specs, then select or create one scoped
-   GitLab issue with explicit acceptance criteria.
+   GitHub issue with explicit acceptance criteria.
 2. Create branch `<issue>-<short-slug>` from current `origin/main` and worktree
    `worktrees/<issue>-<short-slug>/`. Never implement on the root checkout.
 3. Identify affected consumers, specs, and verification before editing.
@@ -171,16 +171,16 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
    implementation or test, and repeat; never suppress failures.
 6. Run final scoped validation at the commit intended for review. Record exact
    commands and results.
-7. Commit, push, and open a **draft** GitLab MR that closes the issue.
+7. Commit, push, and open a **draft** GitHub PR that closes the issue.
 8. The firstmate assigns an independent reviewer crewmate. It reviews the exact
    head and posts one structured verdict without editing the implementation
    branch.
 9. For `REQUEST-CHANGES`, fix every accepted finding, retest, push, and request
    review of the new head. Repeat until approved.
-10. The firstmate confirms approval is for the current head, required CI is
-    green, discussions are resolved, and the MR is mergeable. It marks the MR
-    ready, approves where GitLab permits, and squash-merges it.
-11. Verify the MR merged and issue closed, and prove the reviewed content is
+10. The firstmate confirms the approving verdict is for the current head,
+    required checks are green, review comments are resolved, and the PR is
+    mergeable. It marks the PR ready and squash-merges it.
+11. Verify the PR merged and issue closed, and prove the reviewed content is
     integrated in actual `main` before cleanup. Follow `agent-flow` to preserve
     needed evidence outside the worktrees, delete obsolete generated builds/logs,
     and remove clean inactive author/reviewer worktrees and merged branches.
@@ -188,14 +188,11 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
     anything retained with its reason before declaring delivery complete or
     starting another dependent issue. Preserve unfinished and unrelated work.
 
-Only explicit owner authorization permits offline local issues and integration
-into `temp-main`; record that authorization and follow `agent-flow`'s same
-review and cleanup gates. Local integration is not a GitLab merge or issue closure.
-
-Use `git` for repository content and `glab` for GitLab state. Pass the full
-repository with `--repo` for mutations; do not rely on ambiguous CWD. The
-structured reviewer verdict is required even when agents share one GitLab
-service identity and native self-approval is unavailable.
+Use `git` for repository content and `gh` for GitHub state. Pass
+`--repo amichai-bd/nand2anything` to every `gh` call; do not rely on ambiguous
+CWD. GitHub does not let a PR author approve its own PR, and agents usually
+share one GitHub identity, so the structured `REVIEW-VERDICT` PR comment from
+an independent reviewer is the review gate, not a native GitHub approval.
 
 Stop for the owner only when progress requires a product decision outside the
 issue/spec, unavailable credentials, or physical action without standing
@@ -217,7 +214,7 @@ Evidence demonstrates behavior, not merely command success.
 Treat warnings as failures unless the owning spec documents why they are safe.
 Use bounded tests and explicit timeouts. Record randomized seeds. Keep logs,
 waves, and reports below the issue worktree's `workdir/`; summarize durable
-evidence in the MR instead of committing generated output.
+evidence in the PR instead of committing generated output.
 
 Before board programming, verify the device, wiring, voltage, and target image.
 Do not claim physical evidence from simulation or synthesis. Never commit
@@ -231,7 +228,7 @@ unredistributable tool output.
   timing, or non-obvious constraints.
 - Python is deterministic by default, exposes seeds when randomized, and
   returns a nonzero status on failure.
-- A behavior change updates the owning wiki spec and DV plan in the same MR.
+- A behavior change updates the owning wiki spec and DV plan in the same PR.
 - Architecture belongs in the wiki; implementation in `src/`; commands with
   the tool. Avoid historical delivery notes in current specifications.
 - Keep HTML presentations in `wiki/presentations/` and list them in its `README.md`.
@@ -243,12 +240,12 @@ Read the matching skill before changing its area:
 
 | Skill | Applies to |
 | --- | --- |
-| `.agents/skills/agent-flow/SKILL.md` | Issues, worktrees, branches, MRs, review, merge, cleanup. |
-| `.agents/skills/issue-creation/SKILL.md` | Drafting, duplicate-checking, creating, assigning, and verifying GitLab issues. |
-| `.agents/skills/mr-creation/SKILL.md` | Composing, opening, and reading back a draft GitLab MR for a pushed issue branch. |
+| `.agents/skills/agent-flow/SKILL.md` | Issues, worktrees, branches, PRs, review, merge, cleanup. |
+| `.agents/skills/issue-creation/SKILL.md` | Drafting, duplicate-checking, creating, assigning, and verifying GitHub issues. |
+| `.agents/skills/pr-creation/SKILL.md` | Composing, opening, and reading back a draft GitHub PR for a pushed issue branch. |
 | `.agents/skills/herdr-orchestration/SKILL.md` | Herdr tabs/panes, Codex and Claude Code crewmate launch modes, communication, monitoring. |
 | `.agents/skills/herdr-babysit/SKILL.md` | Paired Claude Code author plus monitor-only Codex babysitter in one issue tab. |
-| `.agents/skills/mr-reviewer/SKILL.md` | Independent review of a draft MR. |
+| `.agents/skills/pr-reviewer/SKILL.md` | Independent review of a draft PR. |
 | `.agents/skills/rtl-coder/SKILL.md` | RTL below `src/common/` or a project. |
 | `.agents/skills/dv-python/SKILL.md` | Python verification and DV plans. |
 | `.agents/skills/test-audit/SKILL.md` | Test reduction and reviewing whether coverage adds independent value. |

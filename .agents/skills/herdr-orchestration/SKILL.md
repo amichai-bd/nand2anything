@@ -7,7 +7,7 @@ description: Operate nand2anything as a Herdr-first development environment by c
 
 Herdr is the preferred interactive environment for the nand2anything
 firstmate and crewmates. It provides persistent workspaces, tabs, panes, agent
-launching, state, and communication. Git, GitLab, `AGENTS.md`, and
+launching, state, and communication. Git, GitHub, `AGENTS.md`, and
 `agent-flow` remain authoritative for source ownership and delivery.
 
 Use the installed CLI contract (`herdr --version` and subcommand `--help`)
@@ -47,7 +47,7 @@ Do not place two independently writing crewmates in the same git worktree.
 Use the active-crewmate ceiling in `AGENTS.md` (ten, excluding the firstmate).
 Count authors, reviewers and babysitters across the orchestration tree; a
 different harness does not create an additional crew allowance. Keep the
-three-open-MR limit unchanged. Crew capacity is not a compute budget: schedule
+three-open-PR limit unchanged. Crew capacity is not a compute budget: schedule
 compiler, simulator and native-tool slots separately. Respect each harness's
 runtime limits; the repository ceiling does not override them.
 
@@ -100,14 +100,14 @@ with the correct arguments rather than prompting through approvals.
 herdr agent read <crewmate-name> --source visible
 ```
 
-Use a short role/issue name such as `issue-12-author` or `mr-12-reviewer`.
+Use a short role/issue name such as `issue-12-author` or `pr-12-reviewer`.
 Confirm detection with `herdr agent get <name>` or `herdr agent list` before
 sending work. A reviewer crewmate uses a separate detached review worktree and
 must not share the implementer's pane or branch.
 
 ## Communicate and monitor
 
-Send a bounded task containing the issue/MR, exact SHA when reviewing, worktree
+Send a bounded task containing the issue/PR, exact SHA when reviewing, worktree
 path, acceptance checks, applicable skills, allowed mutations, and required
 handoff. Never send credentials or private tokens through pane text or prompts.
 
@@ -119,7 +119,7 @@ herdr agent read <crewmate-name> --source recent-unwrapped --lines <n>
 
 Use finite wait timeouts so the firstmate remains responsive. A Herdr state is
 a scheduling signal, not delivery evidence: read the handoff and independently
-verify git status, commit SHA, tests, MR state, and review verdict. If an agent
+verify git status, commit SHA, tests, PR state, and review verdict. If an agent
 is blocked, read its output, resolve what is within scope, and prompt it with
 the answer. Only the firstmate communicates decisions to the owner.
 

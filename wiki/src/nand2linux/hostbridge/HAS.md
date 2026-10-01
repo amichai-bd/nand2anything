@@ -37,7 +37,7 @@ remain independent recovery choices. A 2 Mbaud Linux session may claim the
 bridge only when
 the TUI's current serial owner and status agree on that rate. PING, frame,
 and lease deadlines retain their finite bounds. The
-[UART DMA umbrella](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/227) owns physical
+UART DMA umbrella (legacy #227) owns physical
 qualification and the selected profile.
 
 The two directions are:
@@ -187,7 +187,7 @@ whole frame; no partial frame is fresh output. Auxiliary responses are retained
 and demultiplexed without discarding preceding frame chunks.
 
 Owner decision (2026-09-30,
-[local-N2L-VGA-TOLERANT-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/298)):
+local-N2L-VGA-TOLERANT-01 (legacy #298)):
 the readout has no integrity requirement beyond never presenting a corrupt
 frame. A board-to-host link that loses bytes (the owner's COM sessions lost
 contiguous runs of 63–357 bytes mid-chunk) therefore drops that frame
@@ -436,7 +436,7 @@ that floor from host, USB and guest latency.
 | Files request/response (65,400-byte block) | Upload record ≤ 65,505 B = 256 WRITE_BURSTs plus ≤ 32 control transactions. Download response ≤ 65,525 B = 257 v2 READ_BURSTs. | Upload about 0.39 s (256 × 1.53 ms) plus about 5 ms of control. Download about 0.37 s (257 × 1.45 ms). | Immutable 600 s receipt budget from admission; 1 s per bridge phase; guest response 5 s plus 200 µs per request and possible response byte ([Files limits](FILES.md#scheduling-and-limits)). Worker limits: 5 s per syscall plus, for CHUNK and NEXT, a per-block-byte term; 55 s plus a per-byte rehash term for hashing ([Files limits](FILES.md#limits)). | `credit=1`: exactly one request or event outstanding ([FILES](FILES.md)). |
 
 Measured service latency comes from the partial 2 Mbaud TUI campaign in
-[child 05](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/245). That campaign
+child 05 (legacy #245). That campaign
 predates the current fit and is not re-measured here.
 
 - **VGA mirror:** 20.67 frames/s, or 48.4 ms per frame against the 12.98 ms

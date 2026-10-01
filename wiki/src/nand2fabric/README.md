@@ -17,7 +17,7 @@ infer a network size, cache-coherent system or multi-board requirement from the
 word mesh. The default25MHz and Python/Verilator methodology apply; any clock
 exception needs its own explicit interface need and validation.
 
-[#89](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/89)
+#89
 records this unresolved scope: the firstmate must open and assign a bounded
 mesh architecture/demonstration issue before product work, obtaining owner
 direction for choices outside that issue's authorization. This page is not
@@ -32,7 +32,7 @@ output is claimed here. Reuse only common contracts with real compatible consume
 
 No processor mesh or distributed-computation result is delivered. Existing
 common reset/UART/VGA/memory work is not mesh evidence.
-[#18](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/18)
+#18
 retains a bounded common-composition smoke, not this product's acceptance;
 its wording must follow the [scope reconciliation](../../project/architecture.md#scope-reconciliation-before-further-implementation).
 The [five-project showcase](../../showcase/README.md#replacement-ownership)

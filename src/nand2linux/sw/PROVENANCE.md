@@ -33,7 +33,7 @@ The owned startup, linker layout, and machine checkpoint are local code.
   generator are likewise original code over textbook techniques.
 - Verification: `src.nand2linux.tools.tests.test_terminal_demos` (host compiler,
   frame contract, determinism). The RV32 build and the physical run are separate
-  root-scheduled gates recorded in the issue's MR.
+  root-scheduled gates recorded in the issue's PR.
 
 # Playable terminal demos and Aquarium catalog source
 

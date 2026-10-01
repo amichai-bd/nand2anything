@@ -124,7 +124,7 @@ control-flow sensitivity, not physical UART event reachability.
 Retain #60 fixed-memory privileged, atomic and halt regressions. Reuse evidence
 only for unchanged inputs; required shell rerun is 200M clocks/1800 seconds
 and must be scheduled. Record exact-head commands, versions, seeds and logs
-in the MR. No simulation result is a Quartus or physical PASS.
+in the PR. No simulation result is a Quartus or physical PASS.
 
 Focused atomic/MMU unit fixtures include `n2l_pkg` through
 `n2l_unit_package.sv`. Only UNUSEDPARAM on that package's unused CPU/device

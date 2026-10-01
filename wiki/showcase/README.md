@@ -20,8 +20,8 @@ shows the physical monitor and board; it is not decoded framebuffer data.
 
 | Project | Current media | Real-screen replacement |
 | --- | --- | --- |
-| nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders | [#77: verified still and sampled GIF](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/77) |
-| nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders | [#78: verified still and sampled GIF](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/78) |
+| nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders | #77: verified still and sampled GIF |
+| nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders | #78: verified still and sampled GIF |
 | nand2doom | [Three physical framebuffer PNGs and sampled GIF](doom/README.md), plus a separately labelled [webcam photograph](doom/README.md#webcam-photograph); [SVG](nand2doom-placeholder.svg) remains a placeholder | [Framebuffer provenance](doom/README.md#provenance), [webcam provenance](doom/webcam-provenance.json) |
 | nand2linux | [Actual character/font-memory PNG and sampled GIF](nand2linux/README.md); historical webcam/UART assets retained | [#79 digital capture provenance](nand2linux/linux-vga-text-provenance.json) |
 | nand2fabric | No screenshot or GIF; no mesh display implemented | [Mesh architecture owner](../src/nand2fabric/README.md) must define demonstration content and assign capture work before acquisition |

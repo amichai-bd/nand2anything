@@ -68,7 +68,7 @@ is normative, but this checker does not currently parse or reject expressions,
 slices, fields or indexed values in macro arguments. A zero-violation result is
 not evidence of compliance with that rule. Assertion macros remain exempt.
 Call-site migration and prospective checker work are tracked in
-[RTL-MACRO-02](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/231); neither is claimed by the
+RTL-MACRO-02 (legacy #231); neither is claimed by the
 existing lexical rules.
 
 ## Failure behavior

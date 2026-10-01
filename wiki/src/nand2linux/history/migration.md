@@ -26,9 +26,9 @@ do not claim those gates are complete.
 
 ## Authority and selected source
 
-[Issue #60](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/60)
+Issue #60
 owns the real interactive filesystem-shell outcome. Owner directive
-[note70096978](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/60#note_70096978)
+note70096978 (legacy #60)
 explicitly authorizes copying/adapting owner-authored Linux baseline Linux RTL,
 software, tools and build flows into this repository. The firstmate approved
 bounded prerequisite integration within that same issue, including replacement
@@ -116,7 +116,7 @@ own source/license boundary, consumers, acceptance and resource scheduling.
 
 ## Issue #73 source integration
 
-The [source integration contract](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/73)
+The source integration contract (legacy #73)
 selects donor `bbc0bfbd83093fdb63f22290c207e64297057056` for a per-file delta
 audit against the #60 pin above. It does not repin unchanged #60 files.
 The `issue73_audit` and transferred-file entries in

@@ -12,7 +12,7 @@ not and why, repair it, and leave a stable console — Linux at its prompt, the
 VGA mirror live — so the owner can run commands, drop files through the
 window/mailbox and read files out of the Linux filesystem.
 
-You report in your pane. You never widen the job (no commits, no MRs, no other
+You report in your pane. You never widen the job (no commits, no PRs, no other
 worktrees), never delete evidence or guard records, and never open a second
 UART owner while the console app holds the port.
 

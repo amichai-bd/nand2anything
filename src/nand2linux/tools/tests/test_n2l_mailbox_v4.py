@@ -1,7 +1,7 @@
 """Mailbox Files v4 against the real guest C service, driven by the record-level
 oracle of the v3 tests: xxHash32 record, descriptor and file digests, the
 per-session digest choice, corruption detection, and the version fallback from
-real v3-only and v2-only daemons built from temp-main history."""
+real v3-only and v2-only daemons built from legacy integration history."""
 import errno
 import hashlib
 import os
@@ -23,8 +23,8 @@ from src.nand2linux.tools.tests.test_n2l_mailbox_host import Memory
 ROOT = Path(__file__).resolve().parents[4]
 V4 = (b'n2l-mailbox-files-v4;block=65400;credit=2;frames=4;chain=3;limit=1048576;hold=1000ms;'
       b'receipt=600s;digest=xxh32')
-V3_SOURCE = 'd34af5d1'  # temp-main before v4: the shipped v3 daemon (image v3-008)
-V2_SOURCE = 'fcc0fe44'  # temp-main before v3: the v2-only daemon
+V3_SOURCE = 'd34af5d1'  # legacy integration history before v4: the shipped v3 daemon (image v3-008)
+V2_SOURCE = 'fcc0fe44'  # legacy integration history before v3: the v2-only daemon
 
 
 REFERENCE = digests.xxh32  # bound once: host mutants below never reach the oracle
@@ -279,7 +279,7 @@ class Guard:
 
 
 class OlderDaemonFallbackTests(unittest.TestCase):
-    """The production host client against daemons built from temp-main history."""
+    """The production host client against daemons built from legacy integration history."""
     @classmethod
     def setUpClass(cls):
         (ROOT/'workdir').mkdir(exist_ok=True)

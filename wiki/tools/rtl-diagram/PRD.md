@@ -72,5 +72,5 @@ The user can:
 - No RTL redesign, waveform or live hardware view.
 - No claim about vendor megafunction internals, timing or utilization.
 - No automatic regeneration in CI; freshness is checked, regeneration is an
-  explicit reviewed action recorded in the owning issue/MR.
+  explicit reviewed action recorded in the owning issue/PR.
 - No web framework, bundler, CDN or build step for the viewer.

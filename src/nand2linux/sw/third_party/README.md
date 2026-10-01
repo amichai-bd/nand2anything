@@ -1,7 +1,7 @@
 # Pinned public Linux software
 
 These are source inputs, not a prebuilt OS or new board evidence. Development,
-adaptations and recipes belong to this GitLab repository. Upstream copyright and
+adaptations and recipes belong to this GitHub repository. Upstream copyright and
 license notices remain intact. No adjacent private checkout is required.
 
 | Input | Identity | License location |
@@ -18,7 +18,7 @@ contain the pinned public source commit and its complete tree, without importing
 upstream history into this project's development history. Archive hashes match
 the pinned Buildroot package records. Original public source URLs remain in them.
 
-Large inputs use Git LFS **on this GitLab project**, retaining the 5 MiB regular
+Large inputs use Git LFS **on this GitHub repository**, retaining the 5 MiB regular
 Git-file limit. Install Git LFS, then run `git lfs pull`. Pointer text is not
 usable source and is rejected by the verifier.
 

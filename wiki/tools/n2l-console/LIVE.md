@@ -892,7 +892,7 @@ scancodes, packets, released, timeouts) in `events.jsonl`; every packet in
 `tx.raw`, every received byte in `rx.raw`.
 
 **The VGA readout tolerates link loss** (owner decision 2026-09-30,
-[local-N2L-VGA-TOLERANT-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/298)). The
+local-N2L-VGA-TOLERANT-01 (legacy #298)). The
 mirror is read many times a second, so a frame whose bytes arrive corrupt
 or lost is dropped, never shown, and the session continues. The last good
 frame stays on screen and the VGA status row appends `N dropped`. Each drop

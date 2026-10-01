@@ -21,7 +21,7 @@ path/hash pair is `src/nand2linux/rtl/core/n2l_pkg.sv`; all other pairs remain
 identical. The loader guard retains its already qualified assertion-history
 projection unchanged. Shared canonical-baremetal consumers inherit the renewed
 reset-reservation pins; the disabled-VGA branch pins have no changed member.
-Full old/new reproduction evidence lives in the issue workdir/MR handoff.
+Full old/new reproduction evidence lives in the issue workdir/PR handoff.
 
 | Guard | Historical digest | Current digest | Bound pairs |
 | --- | --- | --- | --- |

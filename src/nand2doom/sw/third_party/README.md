@@ -12,7 +12,7 @@ The [manifest](manifest.json) binds these exact original distribution files:
   This is a pinned prebuilt dependency, not a claim that the compiler or library
   was rebuilt locally from source.
 
-Original archives, including embedded notices, use this GitLab project's Git LFS.
+Original archives, including embedded notices, use this GitHub repository's Git LFS.
 Run `git lfs pull` after cloning. The build tool prefers local hash-checked files;
 an invalid file or unmaterialized LFS pointer fails closed. Explicit upstream
 fetching remains available only when the vendored file is absent. A complete

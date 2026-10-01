@@ -7,7 +7,7 @@ display. The complete stack is not delivered by existing Hack source/tests.
 ISA, compiler language, RTOS services/scheduling and self-hosting remain
 unresolved; simplicity does not implicitly select RV32I or an elaborate OS.
 
-[#71](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/71)
+#71
 is on hold for owner-aligned re-scoping under the
 [scope reconciliation](../../project/architecture.md#scope-reconciliation-before-further-implementation).
 Its old UART/text demo is not the destination or authority to choose an ISA.

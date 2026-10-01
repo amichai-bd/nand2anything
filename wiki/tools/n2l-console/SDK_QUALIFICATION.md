@@ -27,8 +27,8 @@ records, not distinct defects.
 Original logs/inventories and generated artifacts remain unmodified under
 issue103's workdir; qualification must retain their identities, not replace
 them with a warning-free summary. Delivery evidence belongs in
-[issue #103](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/103)
-and [MR !10](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/merge_requests/10).
+issue #103
+and legacy review !10.
 
 ## Accepted exact subjects
 

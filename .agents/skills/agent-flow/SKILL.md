@@ -1,6 +1,6 @@
 ---
 name: agent-flow
-description: Run every nand2anything repository change through intent alignment, a GitLab issue, isolated branch/worktree, implementation and test loops, draft MR, independent crewmate review, firstmate approval and merge, and verified post-merge cleanup.
+description: Run every nand2anything repository change through intent alignment, a GitHub issue, isolated branch/worktree, implementation and test loops, draft pull request, independent crewmate review, firstmate merge, and verified post-merge cleanup.
 ---
 
 # Agent flow
@@ -16,26 +16,22 @@ steps because a change appears small.
 
 When the firstmate manages Codex or Claude Code crewmates through Herdr, also
 read `../herdr-orchestration/SKILL.md`. Herdr owns the interactive panes and
-communication; this skill still owns git and GitLab delivery.
+communication; this skill still owns git and GitHub delivery.
 
 Canonical loop:
 
 ```text
 align intent -> issue -> branch + worktree -> code + spec -> test loop
--> commit -> push -> draft MR -> reviewer-crewmate loop
--> firstmate approval + merge -> post-merge verification + cleanup
+-> commit -> push -> draft PR -> reviewer-crewmate loop
+-> firstmate merge -> post-merge verification + cleanup
 ```
 
-GitLab unavailability alone does not authorize a bypass. Only with explicit
-owner authorization, record a local issue and the approved integration target
-(such as existing `temp-main`), branch from that target into an isolated
-worktree, and keep the issue contract (`issue.md`) and review/validation
-evidence in the root checkout's `workdir/local-issues/<id>/`. Never commit a
-local issue record; mirror it to a GitLab issue before remote delivery and
-link that issue, not a local file. Independent review of the exact head still applies.
-Report local integration separately; remote issue/MR/CI/closure remain pending
-until verified in GitLab. Apply the cleanup procedure below to that authorized
-target; never infer authorization from a branch named `temp-main`.
+The repository is `amichai-bd/nand2anything` on GitHub. Use `git` for
+repository content and `gh` for issues and pull requests (PRs). Every `gh`
+call that reads or mutates GitHub state passes `--repo amichai-bd/nand2anything`;
+never let `gh` infer the repository from the current directory or a worktree
+remote. GitHub unavailability does not authorize a bypass: wait, diagnose the
+access problem, or escalate it to the owner.
 
 ## 1. Align intent and issue
 
@@ -76,25 +72,27 @@ On the intended review head, run the complete scoped validation once. Record
 exact commands, versions, seeds, results, evidence locations, and limitations.
 Generated output stays under that worktree's `workdir/`.
 
-## 4. Commit, push, and open a draft MR
+## 4. Commit, push, and open a draft PR
 
 Review the diff and confirm only issue-owned changes are present. Commit with
-the GitLab user's verified name and email and push the issue branch. Then read
-and follow `../mr-creation/SKILL.md`, the canonical procedure for composing,
-opening, and reading back the **draft** MR that closes exactly the issue. It
-records the head SHA, owning specs, consumers, exact validation evidence,
-risks, and follow-ups from the canonical MR template, sets squash and
-source-branch removal, and verifies the MR metadata from GitLab. Return here
-with the verified MR IID, URL, and head SHA. A push or MR-creation failure is
+the git identity verified for the GitHub account and push the issue branch
+with `git push -u origin <issue>-<short-slug>`. Then read and follow
+`../pr-creation/SKILL.md`, the canonical procedure for composing, opening, and
+reading back the **draft** PR that closes exactly the issue. It records the
+head SHA, owning specs, consumers, exact validation evidence, risks, and
+follow-ups, and verifies the PR metadata from GitHub. Return here with the
+verified PR number, URL, and head SHA. A push or PR-creation failure is
 diagnosed and retried only after its cause is known.
 
 ## 5. Independent reviewer-crewmate loop
 
 The firstmate assigns a reviewer crewmate that did not author the change. Give
-it the [mr-reviewer procedure](../mr-reviewer/SKILL.md), issue, MR, exact head
+it the [pr-reviewer procedure](../pr-reviewer/SKILL.md), issue, PR, exact head
 SHA, acceptance checklist, and validation commands.
 The reviewer uses a detached review worktree when commands may write files,
-does not edit the author branch, and posts findings plus exactly one verdict:
+does not edit the author branch, and posts findings plus exactly one verdict
+as a PR comment (`gh pr comment <number> --repo amichai-bd/nand2anything
+--body-file <file>`) that names the reviewed head SHA:
 
 ```text
 REVIEW-VERDICT: APPROVE
@@ -111,38 +109,60 @@ finding, reruns affected checks, commits, and pushes. The firstmate requests a
 fresh review of the new SHA. Every push makes all earlier approvals stale.
 Repeat until the exact current head is approved.
 
-## 6. Approve and merge
+## 6. Merge
 
-The firstmate reads GitLab state directly. Before leaving draft, verify:
+The firstmate reads GitHub state directly. Before leaving draft, verify:
+
+```text
+gh pr view <number> --repo amichai-bd/nand2anything \
+  --json state,isDraft,headRefName,baseRefName,headRefOid,mergeable,mergeStateStatus,closingIssuesReferences,comments
+gh pr checks <number> --repo amichai-bd/nand2anything
+```
 
 - the issue acceptance checklist is satisfied;
-- the reviewer verdict is `APPROVE` for the current head SHA;
-- required local checks and GitLab CI passed;
-- every discussion and accepted finding is resolved;
-- the MR has no conflicts and GitLab reports it mergeable;
-- the MR closes its issue and is configured to squash.
+- the latest reviewer comment is `REVIEW-VERDICT: APPROVE` for the current
+  `headRefOid`;
+- required local checks and GitHub checks passed (when the repository has
+  none, `gh pr checks` reports no checks and the recorded local validation is
+  the evidence);
+- every review comment and accepted finding is resolved;
+- `mergeable` is `MERGEABLE` and the PR has no conflicts;
+- `closingIssuesReferences` lists exactly the issue.
 
-Then mark the MR ready, record native approval where GitLab permits, and
-squash-merge with source-branch removal. If shared credentials prevent native
-self-approval, the independent current-SHA verdict is the approval record; do
-not fabricate a native approval. Never merge an unreviewed SHA or waive a real
-test, review, or CI failure.
+Then mark the PR ready and squash-merge it, pinning the reviewed head and
+deleting the issue branch:
+
+```text
+gh pr ready <number> --repo amichai-bd/nand2anything
+gh pr merge <number> --repo amichai-bd/nand2anything --squash --delete-branch \
+  --match-head-commit <reviewed-head-sha>
+```
+
+GitHub does not let a PR author approve its own PR, and crewmates usually
+share the owner's GitHub identity. The independent current-SHA
+`REVIEW-VERDICT: APPROVE` comment is therefore the approval record; do not
+fabricate a native approval. Never merge an unreviewed SHA or waive a real
+test, review, or check failure.
 
 ## 7. Verify and clean up after merge
 
-Do not infer success from the merge command alone. Read back the MR, merge
-commit, issue state, and required `main` checks. Fetch with prune and
+Do not infer success from the merge command alone. Read back the PR
+(`gh pr view <number> --repo amichai-bd/nand2anything --json state,mergeCommit`),
+the merge commit, the issue state
+(`gh issue view <issue> --repo amichai-bd/nand2anything --json state`), and
+required `main` checks. Fetch with prune and
 fast-forward local `main` before cleanup; never reset or discard user changes.
-For explicitly authorized offline integration, inspect the actual authorized
-target instead. Record its name and SHA and prove the reviewed head is included
-with `git merge-base --is-ancestor <reviewed-head> <target>`. For a squash, verify
-the squash commit is an ancestor of the target and prove equivalent content by
-comparing the reviewed change with the squash diff at its integration base;
-resolve any discrepancy before deletion. A branch name, MR status, or matching
+Record the `main` SHA. A squash merge does not make the reviewed head an
+ancestor of `main`, so verify the squash commit (`mergeCommit`) is an ancestor
+with `git merge-base --is-ancestor <squash-sha> origin/main` and prove
+equivalent content by comparing the reviewed change
+(`git diff <reviewed-head-base>...<reviewed-head>`) with the squash diff at its
+integration base (`git diff <squash-sha>^ <squash-sha>`); resolve any
+discrepancy before deletion. A branch name, PR status, or matching
 commit message alone is not content proof.
 
 Summarize needed commands/results, review verdict, integration proof, and
-limitations in the MR or authorized local issue outside every worktree being
+limitations in the PR or issue outside every worktree being
 removed. Preserve any artifacts still needed for review, recovery, or unfinished
 work at an identified retained location. A pointer to a log about to be deleted
 is not retained evidence.
@@ -156,14 +176,15 @@ tip must match the proven integrated head or have separate integration proof.
 Preserve paths with unclear ownership or active consumers. After integration
 and evidence verification, delete only obsolete generated output, remove
 completed worktrees with
-`git worktree remove <exact-path>`, and delete verified merged branches (remote
-only when applicable). Do not force-remove a dirty worktree or broadly delete
-`workdir/`; local issue records and retained evidence must survive.
+`git worktree remove <exact-path>`, and delete verified merged local branches
+(`gh pr merge --delete-branch` normally removes the remote branch; confirm it
+is gone with `git ls-remote --heads origin <branch>`). Do not force-remove a dirty worktree or broadly delete
+`workdir/`; retained evidence must survive.
 
 Verify paths are absent from disk and `git worktree list`, merged branches are
 gone, and the integration checkout is clean apart from known unrelated work.
-Before declaring delivery complete or starting dependent work, report the target
-SHA, GitLab or offline local state, exact removed paths/branches, and retained
+Before declaring delivery complete or starting dependent work, report the `main`
+SHA, GitHub PR and issue state, exact removed paths/branches, and retained
 items with reasons. Unresolved cleanup remains assigned to the firstmate;
 handoff or session closure does not complete delivery.
 

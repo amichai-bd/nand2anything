@@ -69,7 +69,7 @@ reset/disable/abort at every partial-frame phase, the completed-stop/CONTROL
 matrix and the held-valid case (zero pops while ready low, two distinct pops
 for two ready/valid cycles). These four targets have not run in this
 registry; earlier standalone passes are attributed to the standalone tree
-(see the MR for provenance).
+(see the PR for provenance).
 
 ## Canonical bus contract (`n2l_ps2_bus_contract`)
 

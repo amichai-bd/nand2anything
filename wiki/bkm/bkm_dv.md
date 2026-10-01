@@ -53,7 +53,7 @@ and architecture checks; unchanged line coverage alone does not justify removal.
 Generated executables, object files, logs, traces, and waves stay below the
 issue worktree's `workdir/`. Waves are opt-in debug evidence, not the default
 test output. Record exact commands, tool versions, seeds, results, and known
-coverage limits in the merge request.
+coverage limits in the pull request.
 
 ## Python/cocotb boundary
 

@@ -3,7 +3,7 @@
 ## Executed evidence and qualification boundary
 
 The following retained results establish scoped execution, not new runs at the
-consumer MR head. The [consolidation map](../../../../src/nand2linux/cfg/consolidation_map.json)
+consumer PR head. The [consolidation map](../../../../src/nand2linux/cfg/consolidation_map.json)
 and issue88/MR29 retain source closures, raw records and independent review.
 Result hashes below identify immutable records; original failures are not erased.
 
@@ -70,7 +70,7 @@ LOAD verified21,764,668bytes in709.775111946s; GO separately verified the same
 21,764,668bytes in527.564852167s without writes before its one G. The subsequent
 OpenSBI1.3.1/Linux6.12.109 boot reached a fresh prompt and exact post-G Linux
 sync in28.528251063s, within120s. This is actual hoste12b execution with its
-separately reviewed loader binding, not execution of MR consumer heada4be35
+separately reviewed loader binding, not execution of PR consumer heada4be35
 or a documentation descendant.
 
 | Immutable post-boot prefix | Bytes | SHA256 |
