@@ -12,6 +12,11 @@ the board drives. Use it whenever physical behavior is the question, for
 example "did the image come up", "what do the LEDs show", or "what is on the
 VGA screen".
 
+No UART is connected to this host. The only channels to the board are JTAG
+(USB-Blaster) and this webcam, so the webcam is the primary way to observe
+board behavior. Design physical checks around visible outputs (LED and
+7-segment patterns, LCD text, VGA content) or JTAG, not a serial console.
+
 This skill only observes the board. Programming the board and any other board
 action still require the authorization and checks in
 [fpga-de10-lite](../fpga-de10-lite/SKILL.md) and the
