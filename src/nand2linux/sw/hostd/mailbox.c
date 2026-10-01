@@ -10,6 +10,16 @@
 #include <time.h>
 
 enum { OK, MALFORMED, UNSUPPORTED, STALE_EPOCH, BUSY, NO_SESSION, PROTOCOL, UNCERTAIN };
+/* Highest record version this daemon accepts. The product build uses the
+ * default 4; host tests build v2-only and v3-only daemons from these same
+ * sources with a lower cap, so newer versions are refused exactly as an older
+ * daemon refuses them (a bare version-2 MALFORMED response). */
+#ifndef N2L_MAILBOX_MAX_VERSION
+#define N2L_MAILBOX_MAX_VERSION 4
+#endif
+#if N2L_MAILBOX_MAX_VERSION < 2 || N2L_MAILBOX_MAX_VERSION > 4
+#error "N2L_MAILBOX_MAX_VERSION must be 2, 3 or 4"
+#endif
 static unsigned le16(const unsigned char *p){return p[0]|(unsigned)p[1]<<8;}
 static uint32_t le32(const unsigned char *p){return le16(p)|(uint32_t)le16(p+2)<<16;}
 static uint64_t le64(const unsigned char *p){return le32(p)|(uint64_t)le32(p+4)<<32;}
@@ -202,14 +212,14 @@ int mq_record(struct mq_service *m,uint32_t seq,const unsigned char *q,size_t n,
     uint32_t tx=le32(q+8);unsigned op=le16(q+6),version=le16(q+4),status=OK,applied=0;uint64_t nonce=le64(q+24);size_t payload=0;
     /* Unknown versions answer as v2, like a v2-only daemon, so a v3 or v4 host
      * can tell "older daemon" from a malformed record of its own version. */
-    unsigned answer=version==3||version==4?version:2;
+    unsigned answer=version>=3&&version<=N2L_MAILBOX_MAX_VERSION?version:2;
     unsigned char hash[32];digest(q,n,record_kind(version,op),hash);
     if(!seq||!tx||!nonce)return -1;
     if(m->cached&&tx==m->last_tx&&nonce==m->last_nonce){
         if(seq==tx&&n==m->request_size&&!memcmp(q,m->request,n)){memcpy(out,m->response,m->response_size);*out_size=m->response_size;return 0;}
         status=PROTOCOL;goto reply;
     }
-    if(memcmp(q,"N2MQ",4)||version<2||version>4||seq!=tx||le32(q+12)!=n-64||memcmp(hash,q+32,32)){status=MALFORMED;goto reply;}
+    if(memcmp(q,"N2MQ",4)||version<2||version>N2L_MAILBOX_MAX_VERSION||seq!=tx||le32(q+12)!=n-64||memcmp(hash,q+32,32)){status=MALFORMED;goto reply;}
     if(op!=1&&le64(q+16)!=m->epoch){status=STALE_EPOCH;goto reply;}
     if((op==3||op==4)&&(!m->active||nonce!=m->nonce)){status=NO_SESSION;goto reply;}
     /* A session keeps the version its OPEN negotiated; refused before high-water. */

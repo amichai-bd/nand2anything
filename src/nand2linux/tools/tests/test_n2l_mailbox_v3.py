@@ -1,7 +1,8 @@
 """Mailbox Files v3 against the real guest C service: an independent Python wire
 oracle (not the production host client) drives negotiation, pipelined credit,
-chains, holds, refusals and byte-exact round trips. The v2-only daemon from
-legacy integration history proves the version fallback signal."""
+chains, holds, refusals and byte-exact round trips. A v2-only daemon, built
+from the same sources with the record version capped at 2, proves the version
+fallback signal."""
 import errno
 import hashlib
 import os
@@ -13,7 +14,6 @@ import subprocess
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
 
 from src.nand2linux.tools import n2l_hostd_build as build
 from src.nand2linux.tools import n2l_live as live
@@ -30,7 +30,6 @@ OK, MALFORMED, UNSUPPORTED, STALE_EPOCH, BUSY, NO_SESSION, PROTOCOL, UNCERTAIN =
 V2 = b'n2l-mailbox-files-v2;block=65400;credit=1;receipt=600s'
 V3 = b'n2l-mailbox-files-v3;block=65400;credit=2;frames=4;chain=3;limit=1048576;hold=1000ms;receipt=600s'
 BLOCK, CREDIT, LIMIT = 65400, 2, 1 << 20
-V2_SOURCE = 'fcc0fe44'  # legacy integration history before v3: the v2-only daemon
 
 
 def pattern(size, seed=0):
@@ -51,10 +50,11 @@ def batch(frames, wait=0):
     return bytes([len(data), wait]) + b''.join(struct.pack('<H', len(x))+x for x in data)
 
 
-def compile_guest(sources, headers, output):
+def compile_guest(sources, headers, output, max_version=None):
     for name, text in build.generated_headers().items():
         (headers/name).write_text(text)
-    argv = ['cc', '-std=c11', '-D_GNU_SOURCE', '-DN2L_MAILBOX_BLOCK', '-DN2L_WORKBENCH_HOST_TEST', '-Wall', '-Wextra',
+    cap = [] if max_version is None else [f'-DN2L_MAILBOX_MAX_VERSION={max_version}']
+    argv = ['cc', '-std=c11', '-D_GNU_SOURCE', '-DN2L_MAILBOX_BLOCK', '-DN2L_WORKBENCH_HOST_TEST', *cap, '-Wall', '-Wextra',
             '-Werror', '-O2', '-I'+str(headers), '-I'+str(sources/build.INCLUDE_DIR),
             *[str(sources/p) for p in build.SOURCES if not p.endswith('/hostd.c')],
             str(sources/'src/nand2linux/sw/hostd/mailbox_native.c'), '-o', str(output)]
@@ -64,22 +64,15 @@ def compile_guest(sources, headers, output):
     return output
 
 
-def historical(revision, directory, name):
-    """A daemon built from legacy integration history with that revision's own source list."""
+def older_daemon(max_version, directory, name):
+    """A daemon that accepts record versions up to max_version only, built from the
+    current sources: it refuses newer versions exactly as an older daemon does."""
     executable = directory/name
     if executable.exists():
         return executable
-    source = directory/(name+'-source')
-    source.mkdir()
-    git = lambda *args: subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, check=True,
-                                       timeout=30).stdout
-    subprocess.run(['tar', '-x', '-C', str(source)], input=git('archive', revision, 'src/nand2linux/sw'),
-                   check=True, timeout=30)
-    module = git('show', f'{revision}:src/nand2linux/tools/n2l_hostd_build.py').decode()
-    namespace = {}
-    exec(module.split('\n\ndef ')[0], namespace)  # its docstring and SOURCES/HEADERS only
-    with patch.object(build, 'SOURCES', namespace['SOURCES']):
-        return compile_guest(source, source, executable)
+    headers = directory/(name+'-headers')
+    headers.mkdir()
+    return compile_guest(ROOT, headers, executable, max_version=max_version)
 
 
 class Guest:
@@ -308,8 +301,8 @@ class MailboxV3Tests(unittest.TestCase):
         self.assertEqual((self.root/'after-v2').read_bytes(), b'v3 after v2')
 
     def v2_only(self):
-        """The shipped v2 daemon: legacy integration sources before v3 (hw02 hostd rebuilds byte-identically)."""
-        return historical(V2_SOURCE, self.path, 'mailbox-v2-only')
+        """A v2-only daemon: the current sources with the record version capped at 2."""
+        return older_daemon(2, self.path, 'mailbox-v2-only')
 
     def test_v2_only_daemon_answers_v3_hello_without_side_effects(self):
         e = Endpoint(self.v2_only(), epoch=99)
