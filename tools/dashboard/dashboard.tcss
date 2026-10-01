@@ -1,0 +1,64 @@
+Screen { background: #080f20; color: #dce6fa; }
+#masthead { height: 3; padding: 1 2 0 2; background: #101b32; }
+#refresh-bar { height: 3; background: #101b32; }
+#tab-refresh { width: 11; min-width: 11; height: 3; }
+#status { width: 1fr; height: 3; color: #6ee7b7; }
+.narrow #masthead { height: 2; padding-top: 0; }
+TabbedContent { height: 1fr; }
+TabPane { padding: 1 2; }
+Tabs { background: #101b32; }
+Tab.-active { color: #67e8f9; }
+#window { height: auto; margin-bottom: 1; }
+#cards { grid-size: 3; grid-gutter: 1 2; height: 11; grid-rows: 5; }
+.card { border: round #34456b; background: #111d35; padding: 0 2; height: 5; }
+#card-delivery, #card-loc { border: round #8b5cf6; }
+#card-mrs, #card-files { border: round #239b86; }
+#charts { grid-size: 3; grid-gutter: 1 2; height: 15; grid-rows: 7; margin-top: 1; }
+.chart { height: 7; border: round #283957; padding: 0 1; background: #0e182d; }
+.chart Static { height: auto; }
+Sparkline { height: 2; color: #67e8f9; }
+Sparkline > .sparkline--min-color { color: #7654b5; }
+Sparkline > .sparkline--max-color { color: #67e8f9; }
+.muted { color: #9daecb; }
+#provenance { height: auto; color: #9daecb; margin-top: 1; padding: 1; border-left: tall #8b5cf6; }
+DataTable { height: 1fr; margin-top: 1; background: #0e182d; }
+DataTable > .datatable--header { background: #213451; color: #67e8f9; text-style: bold; }
+DataTable > .datatable--cursor { background: #403c79; color: #ffffff; }
+Input { background: #111d35; border: round #34456b; }
+Footer { background: #17243d; }
+.narrow #cards { grid-size: 2; height: 17; }
+.narrow #charts { grid-size: 1; height: 47; }
+.narrow TabPane { padding: 0 1; }
+Details { align: center middle; background: #080f20 85%; }
+#detail { width: 90%; height: 85%; border: round #8b5cf6; background: #111d35; padding: 1 2; }
+#detail-title { height: auto; color: #67e8f9; text-style: bold; margin-bottom: 1; }
+#histogram { height: auto; border: round #34456b; padding: 1 2; color: #6ee7b7; }
+Select { height: 3; }
+#table-files { height: 10; }
+#file-tree { height: 1fr; background: #0e182d; }
+FileDetails { align: center middle; background: #080f20 85%; }
+#table-sessions { height: 15; }
+#table-skills { height: 18; }
+#telemetry, #token-range, #session-range { height: auto; padding: 1; }
+SessionDetails { align: center middle; background: #080f20 85%; }
+
+#worktree-status { height: auto; max-height: 6; }
+WorktreeDetails { align: center middle; background: #080f20 85%; }
+GateDetails { align: center middle; background: #080f20 85%; }
+#gates-status { height: auto; max-height: 3; }
+#gate-controls { height: 3; }
+#gate-controls Select { width: 1fr; }
+#gate-regression-controls { height: 3; }
+#gate-regression-controls Select { width: 1fr; }
+#gate-command { height: 1; }
+#gate-notice { height: auto; max-height: 2; }
+#gate-notice.warning { color: #fbbf24; }
+#gate-run-controls { height: 3; }
+#gate-run-controls Button { min-width: 8; width: 1fr; padding: 0; }
+.narrow #gate-controls, .short #gate-controls { display: none; }
+.narrow #gates-status, .short #gates-status { height: 1; }
+.narrow #table-gates, .short #table-gates { margin-top: 0; }
+.short #gates { padding: 0 1; }
+#gates-view { height: 1fr; }
+.controls { height: 3; }
+.controls Select { width: 1fr; }

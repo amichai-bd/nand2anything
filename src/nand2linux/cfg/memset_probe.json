@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "purpose": "Sparse diagnostic only; does not change shell acceptance",
+  "vmlinux_sha256": "a82348faf90e295d005a74fcbb3189f495fc0593d07b8ffcb0b2f8c32876ae31",
+  "kernel_image_sha256": "d2150900a7ca25ecdaddf942d92b7fc6c5259113e47c53c5980ed923c0c7be10",
+  "symbol": "__memset / __pi___memset",
+  "source": "Linux 6.12.109 arch/riscv/lib/memset.S:66-99; ELF .text VMA 0xc0001000, file offset 0x2000",
+  "entry_pc": 3223228064,
+  "code_file_offset": 2006688,
+  "code_bytes": 272,
+  "code_sha256": "9a55abe57313bab91928b49c7867844af247d9da193e910a556705a8c48107dd",
+  "probe_period_cycles": 1000000,
+  "window_cycles": 256,
+  "retained_windows": 16,
+  "retained_probes": 64
+}

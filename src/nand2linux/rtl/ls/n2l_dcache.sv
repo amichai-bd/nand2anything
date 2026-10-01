@@ -1,0 +1,937 @@
+`include "src/common/rtl/macros.vh"
+// Data-side cache adapter (issue #50, MAS_cache.md "MAFIA Adaptation Plan")
+//----------------------------------------------------------
+// Wraps the MAFIA-derived data cache (rv_cache_top, DATA_SIDE) behind the
+// core's memory ports, the pattern of src/rtl/mafia/memory/mafia_cache_memory.sv
+// mapped onto rv_ctrl's hold layer instead of a whole-core freeze:
+// 1. A Q103 request reads tags at its accepting edge. Q104 compares them
+//    and enables one selected 128-bit line read, available in Q105.
+// 2. The Q105 miss response freezes the pipeline until its owning fill
+//    arrives. Admission credits prevent a younger RAM response being lost.
+// 3. The walker's PTE read that misses raises pte_retry_Q105H in the same
+//    cycle (the walker drops the walk and restarts when busy_Q102H clears).
+// 4. An lr/sc/amo slot is warmed up before its sequence starts (its READ
+//    and MODIFY then hit): ready_Q102H for an atomic lookup means "the line
+//    is present" (rv_atomic cannot be frozen).
+// 5. Stores are posted: a write hit updates the line in pipe Q3H, a write
+//    miss allocates through the TQ merge buffer (write-back, write-allocate).
+// 6. Dirty evictions leave through the posted line-write channel; fills come
+//    back through the line-read channel (one outstanding: ready_Q102H waits).
+// 7. The I-cache refill and host reads look through the D-cache with a
+//    non-allocating probe (write-back coherence for code and for DV).
+// 8. +rv_cache_pkg::CACHE_DISABLE (enable = 0): a bypass around the idle cache (a load or
+//    PTE read is one RAM line read, a store one posted word write; a one-line
+//    latch serves the walker's same-cycle retry and the atomic warm-up).
+//----------------------------------------------------------
+// Loop rule: ready_Q102H, busy_Q102H, mem_hold_Q105H, and pte_retry_Q105H
+// depend on flops and on the lookup address only, never on the lookup
+// qualifiers or on the memory's response valid path through them.
+//----------------------------------------------------------
+
+
+module n2l_dcache (
+    output n2l_pkg::t_pmon_events pmon_events,
+    input  logic                             clk,
+    input  logic                             rst,
+    input  logic                             enable,
+
+    // Lookup side (rv_cpu, Q102H): the address of next cycle's access and
+    // what it is (a store, the walker's PTE, an lr/sc/amo about to start)
+    input  logic [n2l_pkg::RV_ADDR_W-1:0]     lookup_addr_Q102H,
+    input  logic                             lookup_valid_Q102H,
+    input  logic                             lookup_write_Q102H,
+    input  logic                             lookup_pte_Q102H,
+    input  logic                             lookup_atomic_Q102H,
+    output logic                             ready_Q102H,
+    output logic                             busy_Q102H,
+
+    // Access side (n2l_bus, Q103H) and the Q105H answer
+    input  logic                             ready_Q103H,
+    input  n2l_pkg::t_mem_word_req            req_Q103H,
+    output logic [n2l_pkg::RV_XLEN-1:0]       rd_word_Q105H,
+    output logic                             mem_hold_Q105H,
+    output logic                             pte_retry_Q105H,
+
+    // I-cache refill probe (rv_icache): a line looked up without allocation
+    input  n2l_pkg::t_mem_line_req            iprobe_req,
+    output logic                             iprobe_accepted,
+    output logic                             iprobe_rsp_valid,
+    output logic                             iprobe_rsp_hit,
+    output logic [n2l_pkg::CACHE_LINE_W-1:0]  iprobe_rsp_line,
+
+    // Host-port RAM reads (n2l_bus): coherent through the cache
+    input  n2l_pkg::t_mem_word_req            host_rd_req,
+    output logic [n2l_pkg::RV_XLEN-1:0]       host_rd_word,
+    output logic                             host_rd_done,
+
+    // Memory side: the n2l_ram data line channel (host reads, bypass
+    // reads), the fill line channel (cache fills, addressed from the cache
+    // pipe alone), posted word and line writes
+    input  logic                             ram_resp_same_cycle,
+    // The memory takes a posted word write next cycle (#51: the SDRAM
+    // backend's write buffer; constant 1 on the flat RAM); the bypass
+    // store's admission honours it
+    input  logic                             ram_wr_ready,
+    output n2l_pkg::t_mem_line_req            line_req,
+    input  n2l_pkg::t_mem_line_resp           line_resp,
+    // The registered response of a latency > 0 read (no request path)
+    input  logic                             line_late,
+    input  logic [n2l_pkg::CACHE_LINE_W-1:0]  line_late_line,
+    output n2l_pkg::t_mem_line_req            fill_req,
+    input  n2l_pkg::t_mem_line_resp           fill_resp,
+    input  logic                             fill_late,
+    input  logic [n2l_pkg::CACHE_LINE_W-1:0]  fill_late_line,
+    output n2l_pkg::t_mem_word_req            wr_req_Q103H,
+    output n2l_pkg::t_mem_line_wr             wr_line_req,
+
+    // Some line may be valid (the host-write assertion of n2l_soc)
+    output logic                             any_valid,
+    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): the tag sweep is
+    // complete; nothing admitted, issuing, filling, buffered, probing or
+    // serving a host read remains (a producers_stopped term)
+    output logic                             init_done,
+    output logic                             drained
+);
+
+    //----------------------------------------------------------
+    // Internal signals
+    //----------------------------------------------------------
+
+    // The cache proper
+    n2l_cache_pkg::t_cache_req        core2cache_req;
+    logic              cache_ready;
+    logic              write_complete;
+    n2l_cache_pkg::t_cache_rd_rsp     cache2core_rsp;
+    logic              tq_idle;
+    logic              pipe_hit_Q3H;
+    logic              pipe_miss_Q3H;
+    n2l_cache_pkg::t_cache_word       pipe_rd_word_Q3H;
+    n2l_cache_pkg::t_cache_cl         pipe_rd_line_Q3H;
+    n2l_cache_pkg::t_cache_req_tag    pipe_tag_Q3H;
+    n2l_cache_pkg::t_cache_lu_opcode  pipe_lu_op_Q3H;
+    logic              pipe_probe_Q3H;
+    n2l_cache_pkg::t_cache_fm_req     cache2fm_req_Q3H;
+    n2l_cache_pkg::t_cache_fm_rd_rsp  fm2cache_rd_rsp;
+    logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count;
+
+    // Access decode
+    logic [n2l_pkg::RV_ADDR_W-1:0]         acc_addr;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] acc_line;
+    logic [1:0]                           acc_word;
+    logic                                 acc_valid;
+    logic                                 acc_read;
+    logic                                 acc_pte;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] lookup_line;
+    logic                                 lookup_is_ram;
+    logic [1:0]                           host_word;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] host_line;
+
+    // Issue arbiter (one lookup per cycle into the cache)
+    logic core_issue;
+    logic warm_issue;
+    logic iprobe_issue;
+    logic host_issue;
+    logic bypass;
+
+    // Metadata crosses tag Q2 and selected-data Q3 with its request.
+    logic                                 iss_valid_Q2H;
+    logic iss_valid_Q3H;
+    n2l_cache_pkg::t_cache_req_tag                       iss_tag_Q2H;
+    n2l_cache_pkg::t_cache_req_tag iss_tag_Q3H;
+    logic                                 iss_read_Q2H;
+    logic iss_read_Q3H;
+    logic                                 iss_write_Q2H;
+    logic iss_write_Q3H;
+    logic [1:0]                           iss_word_Q2H;
+    logic [1:0] iss_word_Q3H;
+    logic                                 iss_merged_Q2H;
+    logic iss_merged_Q3H;
+    logic                                 req_merged;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] iss_line_Q2H;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] iss_line_Q3H;
+    logic                                 answered_Q3H;
+    logic                                 miss_now_Q3H;    // a miss requests its fill in this response cycle
+    logic                                 core_rd_miss_Q3H;
+    logic                                 pte_rd_miss_Q3H;
+
+    // A core read miss holds the core until its line lands
+    logic              hold_wait_Q1H;
+    logic              next_hold_wait_Q1H;
+    logic              hold_rsp_now;
+    logic              hold_early;
+    logic              hold_from_tq;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] hold_line_Q1H;
+    logic [1:0]                           hold_word_Q1H;
+    logic                                 hold_merged_Q1H;
+    n2l_cache_pkg::t_cache_word       hold_word;
+
+    logic ordinary_ram_Q103H, ordinary_ram_Q104H, ordinary_ram_Q105H;
+    logic ordinary_ram_pending;
+    logic ordinary_tag_hit_Q104H;
+    logic ordinary_ram_admission_blocked;
+    n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H;
+    logic next_ordinary_ram_Q103H;
+    assign next_ordinary_ram_Q103H = lookup_valid_Q102H && ready_Q102H && lookup_is_ram && !lookup_pte_Q102H && !lookup_atomic_Q102H;
+    `N2A_DFF_RST_EN(ordinary_ram_Q103H,
+        next_ordinary_ram_Q103H,
+        clk, ready_Q103H, rst, 1'b0)
+    `N2A_DFF_RST_EN(ordinary_ram_Q104H, ordinary_ram_Q103H, clk, ready_Q103H, rst, 1'b0)
+    `N2A_DFF_RST_EN(ordinary_ram_Q105H, ordinary_ram_Q104H, clk, ready_Q103H, rst, 1'b0)
+    assign ordinary_ram_pending = ordinary_ram_Q103H || ordinary_ram_Q104H || ordinary_ram_Q105H;
+    // A proved ordinary hit returns its admission credit before retirement.
+    // With II2, that hit retires on the edge the next owner reads its tags,
+    // before any later selected-data read can replace the old RAM output.
+    // A merged request belongs to the outstanding TQ fill, not this tag hit.
+    assign ordinary_tag_hit_Q104H = !bypass && ordinary_ram_Q104H && !iss_merged_Q2H &&
+        pipe_tag_rsp_Q2H.valid && pipe_tag_rsp_Q2H.hit && !pipe_tag_rsp_Q2H.probe &&
+        (pipe_tag_rsp_Q2H.tag == n2l_cache_pkg::CACHE_REQ_CORE) &&
+        ((pipe_tag_rsp_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU) ||
+         (pipe_tag_rsp_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU));
+    assign ordinary_ram_admission_blocked = ordinary_ram_Q103H ||
+        (ordinary_ram_Q104H && !ordinary_tag_hit_Q104H);
+
+
+    // Atomic warm-up
+    logic                                 warm_valid_Q1H;
+    logic                                 next_warm_valid_Q1H;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] warm_line_Q1H;
+    logic                                 warm_pending_Q1H;
+    logic                                 next_warm_pending_Q1H;
+    logic                                 warm_match;
+    logic                                 warm_hit_Q3H;
+    logic                                 warm_fill_rsp;
+
+    // Probe and host bookkeeping
+    logic iprobe_pending_Q1H;
+    logic host_pending_Q1H;
+    logic host_ram_read_Q1H;      // probe miss: the host word comes from RAM
+    logic host_ram_wait_Q1H;      // that RAM line read is outstanding (latency > 0)
+    logic host_bypass_issue;
+    logic byp_core_read_expected_Q1H;   // a core read lookup admitted last cycle, not latched: it issues now
+    logic byp_core_write_expected_Q1H;  // a store lookup admitted last cycle: its posted write is on the bus now
+    logic [1:0] host_word_Q1H;
+
+    // Far memory: one fill outstanding, its line address; fills requested
+    // and not yet installed by their FILL lookup
+    logic                                 fill_outstanding_Q1H;
+    logic [2:0]                           fill_pending_count_Q1H;
+    logic [2:0]                           next_fill_pending_count_Q1H;
+    logic                                 fill_installing_Q3H;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_line_Q1H;
+    logic                                 fill_request;
+    logic                                 evict_request;
+    // A second fill request while one is outstanding (the access promised
+    // before the first one's miss was known) waits in a one-entry buffer
+    logic                                 fm_buf_valid_Q1H;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fm_buf_line_Q1H;
+    logic                                 fill_start;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_start_line;
+    n2l_cache_pkg::t_cache_fm_rd_rsp                     next_fm2cache_rd_rsp;
+
+    // Bypass: one RAM read outstanding and the one-line latch
+    logic                                 byp_pending_Q1H;
+    logic [2:0]                           byp_kind_Q1H;   // 0 core, 1 pte, 2 warm, 3 host
+    logic [1:0]                           byp_word_Q1H;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] byp_line_Q1H;
+    logic                                 byp_rsp_now;
+    logic                                 byp_core_rd_Q104H;
+    logic                                 byp_core_rd_same_cycle_Q104H;
+    logic [n2l_pkg::RV_XLEN-1:0]           byp_word_Q104H;
+    // Two-line latch: the two PTE lines of one walk survive each other, as
+    // they do in a 4-way set with the caches on (the walk restarts from
+    // level 1 after a dropped PTE read; found by the caches-off latency-8
+    // Linux boot, where a one-line latch made level 1 retry twice)
+    logic [1:0]                           byp_latch_valid_Q1H;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] byp_latch_line_Q1H [0:1];
+    n2l_cache_pkg::t_cache_cl              byp_latch_data_Q1H [0:1];
+    logic                                 byp_latch_mru_Q1H;   // the entry used last
+    logic [1:0]                           next_byp_latch_valid;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_byp_latch_line [0:1];
+    n2l_cache_pkg::t_cache_cl              next_byp_latch_data [0:1];
+    logic                                 next_byp_latch_mru;
+    logic [1:0]                           byp_latch_hit_acc;
+    logic [1:0]                           byp_latch_hit_lookup;
+    logic                                 byp_latch_match_acc;
+    logic                                 byp_latch_match_lookup;
+    logic                                 byp_latch_acc_sel;
+    logic                                 byp_latch_victim;
+    logic [1:0]                           byp_latch_store_drop;
+    logic                                 byp_issue_core;
+    logic                                 byp_issue_pte;
+    logic                                 byp_issue_warm;
+    logic                                 byp_issue_host;
+    logic                                 byp_read_word_Q104H_valid;
+
+    logic has_lines_Q1H;
+    logic byp_latch_load;
+    logic acc_pte_Q104H;
+    logic warm_line_read_Q2H;
+    logic warm_line_read_Q3H;
+    logic [n2l_pkg::RV_XLEN-1:0] byp_word_reg_Q104H;
+
+    // DV-visible counters (MAS_cache.md "DV Hooks")
+    logic [n2l_pkg::RV_XLEN-1:0] hit_count;
+    logic [n2l_pkg::RV_XLEN-1:0] miss_count;
+    logic [n2l_pkg::RV_XLEN-1:0] fill_count;
+    logic [n2l_pkg::RV_XLEN-1:0] read_count;
+    logic [n2l_pkg::RV_XLEN-1:0] write_hit_count;
+    logic [n2l_pkg::RV_XLEN-1:0] write_miss_count;
+    logic [n2l_pkg::RV_XLEN-1:0] evict_count;
+    logic [n2l_pkg::RV_XLEN-1:0] iprobe_hit_count;
+    logic [n2l_pkg::RV_XLEN-1:0] iprobe_miss_count;
+    logic [n2l_pkg::RV_XLEN-1:0] host_read_count;
+    logic [n2l_pkg::RV_XLEN-1:0] hold_cycle_count;
+
+    //----------------------------------------------------------
+    // Decode
+    //----------------------------------------------------------
+
+    assign bypass    = !enable;
+    assign acc_addr  = {req_Q103H.word_idx[n2l_pkg::RV_ADDR_W-3:0], 2'b00};
+    assign acc_line  = acc_addr[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    assign acc_word  = acc_addr[3:2];
+    assign acc_valid = req_Q103H.rd_en || req_Q103H.wr_en;
+    assign acc_read  = req_Q103H.rd_en;
+    // The walker checks and reads its PTE in one cycle (rv_mmu.sv
+    // mmu_Q102H.check_valid with mmu_mem_req_valid_Q103H): the access is
+    // the walker's when the check is up now
+    assign acc_pte = lookup_pte_Q102H;
+    assign lookup_line   = lookup_addr_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    assign lookup_is_ram = n2l_pkg::mem_addr_in_region(lookup_addr_Q102H, n2l_pkg::N2L_RAM_BASE_ADDR,
+                                                      n2l_pkg::RV_ADDR_W'(n2l_pkg::N2L_RAM_SIZE_BYTES));
+    assign host_word = host_rd_req.word_idx[1:0];
+    assign host_line = host_rd_req.word_idx[n2l_pkg::RV_ADDR_W-3:2];
+
+    //----------------------------------------------------------
+    // Ready and busy (Q102H)
+    //----------------------------------------------------------
+
+    assign warm_match             = warm_valid_Q1H && (warm_line_Q1H == lookup_line);
+    assign byp_latch_hit_lookup[0] = byp_latch_valid_Q1H[0] && (byp_latch_line_Q1H[0] == lookup_line);
+    assign byp_latch_hit_lookup[1] = byp_latch_valid_Q1H[1] && (byp_latch_line_Q1H[1] == lookup_line);
+    assign byp_latch_match_lookup  = |byp_latch_hit_lookup;
+
+    // Cache mode: the cache admits (two free entries: the previous cycle's
+    // access may still be allocating), no fill outstanding or about to be
+    // (a miss answered now, a request raised now), no read held, and an
+    // atomic's line warmed. Bypass: no RAM read outstanding; an atomic or
+    // the walker's PTE at latency > 0 needs the latch
+    always_comb begin
+        if (!lookup_is_ram)
+            ready_Q102H = 1'b1;
+        else if (!bypass)
+            ready_Q102H = !(lookup_pte_Q102H || lookup_atomic_Q102H ? ordinary_ram_pending :
+                            ordinary_ram_admission_blocked) && cache_ready && (tq_free_count >= 2) && !fill_outstanding_Q1H && !fm_buf_valid_Q1H &&
+                          !fill_request && !miss_now_Q3H && !hold_wait_Q1H && (!lookup_atomic_Q102H || warm_match);
+        else
+            // (and no bypass core read issuing this cycle, known from last cycle's admitted lookup:
+            // a slot admitted now would sit in Q103H through that read's
+            // hold with neither the latch, its own read, nor a hold to
+            // serve it in the landing cycle; found by the latency-8
+            // caches-off Linux boot: two back-to-back loads of one line,
+            // the second returned a stale word. Only flops feed this term)
+            ready_Q102H = !ordinary_ram_pending && !byp_pending_Q1H && !byp_core_read_expected_Q1H && !host_bypass_issue &&
+                          (!lookup_write_Q102H || ram_wr_ready) &&
+                          (lookup_write_Q102H || ram_resp_same_cycle || !lookup_atomic_Q102H || byp_latch_match_lookup) &&
+                          (!lookup_pte_Q102H || ram_resp_same_cycle || byp_latch_match_lookup);
+    end
+    // Busy until every requested fill is installed (a lookup in the FILL
+    // lookup's Q2H reads the tags before their write; from its Q3H it hits):
+    // the walker's dropped PTE read restarts once and then hits
+    // (a core access issued now is answered after two read edges and may miss:
+    // busy from the issue, so a
+    // walk never starts into a cycle whose admission a miss could refuse)
+    // (in bypass, a core or host read issuing this cycle counts as busy like
+    // core_issue does in cache mode: a walk that started into it had its
+    // first PTE check refused and paid a retry that was not a miss, breaking
+    // the per-level bound; found by the caches-off latency-8 Linux boot)
+    assign busy_Q102H = ordinary_ram_pending || iss_valid_Q2H || core_issue || miss_now_Q3H || fill_request || fm_buf_valid_Q1H ||
+                        fill_outstanding_Q1H || (fill_pending_count_Q1H != 3'd0) ||
+                        byp_pending_Q1H || (bypass && (byp_core_read_expected_Q1H || host_bypass_issue)) ||
+                        warm_pending_Q1H || hold_wait_Q1H;
+    // TQ entries free when a fill is selected, and the pending count ends
+    // at its Q2 tag install. Its Q3 response/data write (including a dirty
+    // victim posted to memory) must still finish before reset may stop us.
+    // This completion predicate does not change lookup busy/ready or gate
+    // admitted requests: the MC must capture the final eviction normally.
+    assign drained = !busy_Q102H && (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)) &&
+                     !iprobe_pending_Q1H && !host_pending_Q1H && !fill_outstanding_Q1H &&
+                     !iss_valid_Q2H && !iss_valid_Q3H && !fill_installing_Q3H && !evict_request &&
+                     !cache2core_rsp.valid && !write_complete;
+
+    //----------------------------------------------------------
+    // Issue arbiter (cache mode)
+    //----------------------------------------------------------
+
+    // The core's access first (it was promised by ready_Q102H), then an
+    // atomic warm-up, then the I-cache probe, then a host read; the latter
+    // three leave an entry for the core (three free) and one probe at a time
+    assign core_issue   = !bypass && acc_valid && !mem_hold_Q105H;
+    // (nothing issues while a core read misses or is held: the TQ would
+    // cancel a lookup behind a read miss)
+    // (a warm-up may miss and fill: never while a fill is outstanding or
+    // about to be requested, like ready_Q102H)
+    assign warm_issue   = !ordinary_ram_pending && !bypass && lookup_valid_Q102H && lookup_atomic_Q102H && lookup_is_ram && !warm_match &&
+                          !warm_pending_Q1H && !core_issue && cache_ready && (tq_free_count >= 3) &&
+                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && !fill_request && !miss_now_Q3H && !mem_hold_Q105H;
+    // (never while a fill is outstanding, buffered, or pending: a store's
+    // bytes may wait in a merge buffer for that fill and a probe of the same
+    // line would report the pre-store RAM line; review of PR #101)
+    assign iprobe_issue = !ordinary_ram_pending && !bypass && iprobe_req.valid && !iprobe_pending_Q1H && !core_issue && !warm_issue &&
+                          cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
+                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == 3'd0);
+    // (a host probe is non-allocating: issued while a store miss's fill is
+    // outstanding, buffered, pending, or about to be requested it would miss
+    // and read the memory's stale line while the store's bytes wait in the
+    // merge buffer; serialized behind every pending fill, so a host read
+    // after a retired store observes it at any latency; found by the
+    // riscv-tests signature read-back on the SDRAM backend, #51; only flops
+    // and pipe state in the term, like iprobe_issue)
+    assign host_issue   = !ordinary_ram_pending && !bypass && host_rd_req.rd_en && !host_pending_Q1H && !core_issue && !warm_issue &&
+                          !iprobe_issue && cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
+                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == 3'd0) &&
+                          !fill_request && !miss_now_Q3H;
+
+    always_comb begin
+        core2cache_req         = '0;
+        core2cache_req.byte_en = 4'hf;
+        if (core_issue) begin
+            core2cache_req.valid   = 1'b1;
+            core2cache_req.tag     = acc_pte ? n2l_cache_pkg::CACHE_REQ_PTE : n2l_cache_pkg::CACHE_REQ_CORE;
+            core2cache_req.opcode  = req_Q103H.wr_en ? n2l_cache_pkg::CACHE_WR_OP : n2l_cache_pkg::CACHE_RD_OP;
+            core2cache_req.address = acc_addr;
+            core2cache_req.data    = req_Q103H.wr_word;
+            core2cache_req.byte_en = req_Q103H.wr_en ? req_Q103H.lane_wr_en : 4'hf;
+        end else if (warm_issue) begin
+            core2cache_req.valid   = 1'b1;
+            core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_WARM;
+            core2cache_req.opcode  = n2l_cache_pkg::CACHE_RD_OP;
+            core2cache_req.address = {lookup_line, 4'b0000};
+        end else if (iprobe_issue) begin
+            core2cache_req.valid   = 1'b1;
+            core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_IPROBE;
+            core2cache_req.opcode  = n2l_cache_pkg::CACHE_RD_OP;
+            core2cache_req.address = {iprobe_req.line_addr, 4'b0000};
+            core2cache_req.probe   = 1'b1;
+        end else if (host_issue) begin
+            core2cache_req.valid   = 1'b1;
+            core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_HOST;
+            core2cache_req.opcode  = n2l_cache_pkg::CACHE_RD_OP;
+            core2cache_req.address = {host_line, host_word, 2'b00};
+            core2cache_req.probe   = 1'b1;
+        end
+    end
+
+    // What was issued (the pipe answers it now)
+    logic next_iss_valid_Q2H;
+    assign next_iss_valid_Q2H = core2cache_req.valid;
+    `N2A_DFF_RST(iss_valid_Q2H, next_iss_valid_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_valid_Q3H, iss_valid_Q2H, clk, rst)
+    n2l_cache_pkg::t_cache_req_tag next_iss_tag_Q2H;
+    assign next_iss_tag_Q2H = core2cache_req.tag;
+    `N2A_DFF_RST(iss_tag_Q2H, next_iss_tag_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_tag_Q3H, iss_tag_Q2H, clk, rst)
+    logic next_iss_read_Q2H;
+    assign next_iss_read_Q2H = core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_RD_OP);
+    `N2A_DFF_RST(iss_read_Q2H, next_iss_read_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_read_Q3H, iss_read_Q2H, clk, rst)
+    logic next_iss_write_Q2H;
+    assign next_iss_write_Q2H = core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP);
+    `N2A_DFF_RST(iss_write_Q2H, next_iss_write_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_write_Q3H, iss_write_Q2H, clk, rst)
+    logic [1:0] next_iss_word_Q2H;
+    assign next_iss_word_Q2H = core2cache_req.address[3:2];
+    `N2A_DFF_RST(iss_word_Q2H, next_iss_word_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_word_Q3H, iss_word_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_merged_Q2H, req_merged, clk, rst)
+    `N2A_DFF_RST(iss_merged_Q3H, iss_merged_Q2H, clk, rst)
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_iss_line_Q2H;
+    assign next_iss_line_Q2H = core2cache_req.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    `N2A_DFF_RST(iss_line_Q2H, next_iss_line_Q2H, clk, rst)
+    `N2A_DFF_RST(iss_line_Q3H, iss_line_Q2H, clk, rst)
+
+    //----------------------------------------------------------
+    // Q3H answers (the core's Q105H)
+    //----------------------------------------------------------
+
+    assign answered_Q3H     = iss_valid_Q3H && (pipe_hit_Q3H || pipe_miss_Q3H) && (pipe_lu_op_Q3H != n2l_cache_pkg::CACHE_FILL_LU);
+    assign miss_now_Q3H     = answered_Q3H && pipe_miss_Q3H && !pipe_probe_Q3H;
+    assign core_rd_miss_Q3H = answered_Q3H && iss_read_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) && pipe_miss_Q3H;
+    assign pte_rd_miss_Q3H  = answered_Q3H && iss_read_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_PTE) && pipe_miss_Q3H;
+    assign warm_hit_Q3H     = answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_WARM) && pipe_hit_Q3H;
+    assign warm_fill_rsp    = cache2core_rsp.valid && (cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_WARM) && !cache2core_rsp.probe_miss;
+
+    // The held core read (its line and word, and whether it joined an
+    // older entry's fill). A read with its own entry is served the cycle its
+    // line lands (no merged bytes can exist: the core is frozen); a read
+    // that joined an older entry (a store's) is served by that entry's fill
+    // response, which carries the merged bytes and the read's word offset
+    `N2A_DFF_RST_EN(hold_line_Q1H, iss_line_Q3H, clk, core_rd_miss_Q3H, rst, '0)
+    `N2A_DFF_RST_EN(hold_word_Q1H, iss_word_Q3H, clk, core_rd_miss_Q3H, rst, '0)
+    `N2A_DFF_RST_EN(hold_merged_Q1H, iss_merged_Q3H, clk, core_rd_miss_Q3H, rst, '0)
+    assign hold_early   = hold_wait_Q1H && !hold_merged_Q1H && next_fm2cache_rd_rsp.valid &&
+                          (next_fm2cache_rd_rsp.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W] == hold_line_Q1H);
+    assign hold_from_tq = hold_wait_Q1H && cache2core_rsp.valid && (cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_CORE) &&
+                          !cache2core_rsp.probe_miss &&
+                          (cache2core_rsp.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W] == hold_line_Q1H);
+    assign hold_rsp_now = hold_early || hold_from_tq;
+    assign next_hold_wait_Q1H = core_rd_miss_Q3H ? 1'b1 : (hold_rsp_now ? 1'b0 : hold_wait_Q1H);
+    `N2A_DFF_RST(hold_wait_Q1H, next_hold_wait_Q1H, clk, rst)
+    assign hold_word = hold_early ? n2l_cache_pkg::cache_word_of_line(next_fm2cache_rd_rsp.data, hold_word_Q1H)
+                                  : cache2core_rsp.data;
+
+    logic byp_core_rd_Q105H, acc_pte_Q105H, byp_valid_Q105H;
+    logic [n2l_pkg::RV_XLEN-1:0] byp_word_Q105H;
+    logic byp_complete_Q105H;
+    `N2A_DFF_RST_EN(byp_core_rd_Q105H, byp_core_rd_Q104H, clk, ready_Q103H, rst, 1'b0)
+    `N2A_DFF_RST_EN(acc_pte_Q105H, acc_pte_Q104H, clk, ready_Q103H, rst, 1'b0)
+    `N2A_DFF_RST_EN(byp_valid_Q105H, byp_read_word_Q104H_valid, clk, ready_Q103H, rst, 1'b0)
+    `N2A_DFF_RST_EN(byp_word_Q105H, byp_word_Q104H, clk, ready_Q103H, rst, '0)
+    assign byp_complete_Q105H = byp_valid_Q105H || (byp_rsp_now && (byp_kind_Q1H == 3'd0));
+
+    // Bypass answers
+    assign byp_rsp_now = byp_pending_Q1H && line_late;
+
+    // The pipeline freezes while a core read has no data yet (cache miss,
+    // or a bypass read still in flight); the walker's missing PTE is retried
+    assign mem_hold_Q105H  = core_rd_miss_Q3H || (hold_wait_Q1H && !hold_rsp_now) ||
+                             (bypass && byp_core_rd_Q105H && !acc_pte_Q105H && !byp_complete_Q105H);
+    assign pte_retry_Q105H = pte_rd_miss_Q3H ||
+                             (byp_core_rd_Q105H && bypass && !byp_complete_Q105H && acc_pte_Q105H);
+    // (in bypass a read without its word yet also freezes the core unless it
+    // is the walker's, which drops the walk instead)
+
+    // The Q105H word: a hit's word, the served fill's word, or the bypass word
+    always_comb begin
+        if (bypass)
+            rd_word_Q105H = byp_valid_Q105H ? byp_word_Q105H :
+                n2l_cache_pkg::cache_word_of_line(line_late_line, byp_word_Q1H);
+        else if (hold_rsp_now)
+            rd_word_Q105H = hold_word;
+        else
+            rd_word_Q105H = pipe_rd_word_Q3H;
+    end
+
+    // Atomic warm-up bookkeeping: a hit or a fill for the WARM tag makes the
+    // line present; the atomic's READ (a core read of that line) or a fill
+    // landing anywhere (a possible eviction) drops it
+    assign next_warm_pending_Q1H = warm_issue ? 1'b1 : ((warm_hit_Q3H || warm_fill_rsp) ? 1'b0 : warm_pending_Q1H);
+    `N2A_DFF_RST(warm_pending_Q1H, next_warm_pending_Q1H, clk, rst)
+    always_comb begin
+        next_warm_valid_Q1H = warm_valid_Q1H;
+        if (warm_hit_Q3H || warm_fill_rsp || (bypass && byp_rsp_now && (byp_kind_Q1H == 3'd2)))
+            next_warm_valid_Q1H = 1'b1;
+        else if ((core_issue && (acc_line == warm_line_Q1H)) || (bypass && byp_issue_core) ||
+                 (!bypass && fill_installing_Q3H && (pipe_tag_Q3H != n2l_cache_pkg::CACHE_REQ_WARM)))
+            next_warm_valid_Q1H = 1'b0;
+    end
+    `N2A_DFF_RST(warm_valid_Q1H, next_warm_valid_Q1H, clk, rst)
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_warm_line_Q1H;
+    assign next_warm_line_Q1H = bypass ? byp_line_Q1H : iss_line_Q3H;
+    logic warm_line_capture;
+    assign warm_line_capture = warm_hit_Q3H || warm_fill_rsp || (bypass && byp_rsp_now && (byp_kind_Q1H == 3'd2));
+    `N2A_DFF_RST_EN(warm_line_Q1H, next_warm_line_Q1H, clk,
+                warm_line_capture, rst, '0)
+
+    //----------------------------------------------------------
+    // I-cache probe and host reads
+    //----------------------------------------------------------
+
+    logic next_iprobe_pending_Q1H;
+    assign next_iprobe_pending_Q1H = iprobe_issue ? 1'b1 : (iprobe_rsp_valid ? 1'b0 : iprobe_pending_Q1H);
+    `N2A_DFF_RST(iprobe_pending_Q1H, next_iprobe_pending_Q1H, clk, rst)
+    // The probe is answered in the pipe's Q2H: a hit with the line, or a miss
+    // (nothing allocated); in bypass nothing is ever cached
+    assign iprobe_accepted = iprobe_issue || (bypass && iprobe_req.valid);
+    assign iprobe_rsp_valid = (answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_IPROBE)) || (bypass && iprobe_req.valid);
+    assign iprobe_rsp_hit   = !bypass && answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_IPROBE) && pipe_hit_Q3H;
+    assign iprobe_rsp_line  = pipe_rd_line_Q3H;
+
+    // Host read: a probe hit answers at once; a miss (or bypass) reads RAM,
+    // answered in the same cycle at latency 0, else by the late line
+    logic next_host_pending_Q1H;
+    assign next_host_pending_Q1H = (host_issue || host_bypass_issue) ? 1'b1 : (host_rd_done ? 1'b0 : host_pending_Q1H);
+    `N2A_DFF_RST(host_pending_Q1H, next_host_pending_Q1H, clk, rst)
+    logic host_capture;
+    assign host_capture = host_issue || host_bypass_issue;
+    `N2A_DFF_RST_EN(host_word_Q1H, host_word, clk, host_capture, rst, '0)
+    always_comb begin
+        host_rd_done = 1'b0;
+        host_rd_word = '0;
+        if (!bypass && answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_HOST) && pipe_hit_Q3H) begin
+            host_rd_done = 1'b1;
+            host_rd_word = pipe_rd_word_Q3H;
+        end else if (host_ram_read_Q1H && ram_resp_same_cycle) begin
+            host_rd_done = 1'b1;
+            host_rd_word = n2l_cache_pkg::cache_word_of_line(line_resp.line, host_word_Q1H);
+        end else if ((host_ram_wait_Q1H || (byp_pending_Q1H && (byp_kind_Q1H == 3'd3))) && line_late) begin
+            host_rd_done = 1'b1;
+            host_rd_word = n2l_cache_pkg::cache_word_of_line(line_late_line, host_word_Q1H);
+        end
+    end
+    // A host probe that missed continues as a RAM line read
+    assign host_ram_read_Q1H = !bypass && answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_HOST) && pipe_miss_Q3H;
+    logic next_host_ram_wait_Q1H;
+    assign next_host_ram_wait_Q1H = (host_ram_read_Q1H && !ram_resp_same_cycle) ? 1'b1 : (line_late ? 1'b0 : host_ram_wait_Q1H);
+    `N2A_DFF_RST(host_ram_wait_Q1H, next_host_ram_wait_Q1H, clk, rst)
+
+    //----------------------------------------------------------
+    // Far memory (cache mode): fills and dirty evictions
+    //----------------------------------------------------------
+
+    assign fill_request  = !bypass && cache2fm_req_Q3H.valid && (cache2fm_req_Q3H.opcode == n2l_cache_pkg::CACHE_FILL_REQ_OP);
+    assign evict_request = !bypass && cache2fm_req_Q3H.valid && (cache2fm_req_Q3H.opcode == n2l_cache_pkg::CACHE_DIRTY_EVICT_OP);
+
+    // The dirty eviction is posted to RAM in its cycle
+    assign wr_line_req.valid     = evict_request;
+    assign wr_line_req.line_addr = cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    assign wr_line_req.line      = cache2fm_req_Q3H.data;
+
+    // One fill outstanding on the fill channel, addressed from the pipe's
+    // Q3H request alone. ready_Q102H keeps further misses away until it
+    // lands, but the access promised in the cycle before the first miss was
+    // known may miss too: its request waits in the one-entry buffer and
+    // starts when the first lands (at latency 0 nothing is ever outstanding).
+    // The host's RAM read and the bypass share the data channel
+    assign fill_start      = !fill_outstanding_Q1H && (fm_buf_valid_Q1H || fill_request);
+    assign fill_start_line = fm_buf_valid_Q1H ? fm_buf_line_Q1H
+                                              : cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    logic next_fm_buf_valid_Q1H;
+    assign next_fm_buf_valid_Q1H = (fill_request && (fill_outstanding_Q1H || fm_buf_valid_Q1H)) ? 1'b1 :
+                               ((fill_start && fm_buf_valid_Q1H) ? 1'b0 : fm_buf_valid_Q1H);
+    `N2A_DFF_RST(fm_buf_valid_Q1H, next_fm_buf_valid_Q1H, clk, rst)
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_fm_buf_line_Q1H;
+    assign next_fm_buf_line_Q1H = cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    logic fill_buffer_capture;
+    assign fill_buffer_capture = fill_request && (fill_outstanding_Q1H || fm_buf_valid_Q1H);
+    `N2A_DFF_RST_EN(fm_buf_line_Q1H, next_fm_buf_line_Q1H, clk,
+                fill_buffer_capture, rst, '0)
+    assign fill_req.valid     = fill_start;
+    assign fill_req.line_addr = fill_start_line;
+    assign line_req.valid     = host_ram_read_Q1H || byp_issue_core || byp_issue_pte || byp_issue_warm || byp_issue_host;
+    assign line_req.line_addr = host_ram_read_Q1H ? iss_line_Q3H :
+                                byp_issue_core    ? acc_line :
+                                (byp_issue_pte || byp_issue_warm) ? lookup_line : host_line;
+
+    // At latency 0 the line answers in the request cycle (nothing outstanding)
+    logic next_fill_outstanding_Q1H;
+    assign next_fill_outstanding_Q1H = (fill_start && !ram_resp_same_cycle) ? 1'b1 :
+                                   (next_fm2cache_rd_rsp.valid ? 1'b0 : fill_outstanding_Q1H);
+    `N2A_DFF_RST(fill_outstanding_Q1H, next_fill_outstanding_Q1H, clk, rst)
+    `N2A_DFF_RST_EN(fill_line_Q1H, fill_start_line, clk, fill_start, rst, '0)
+
+    // Requested fills not yet installed (the FILL lookup at Q2H installs)
+    assign fill_installing_Q3H = pipe_lu_op_Q3H == n2l_cache_pkg::CACHE_FILL_LU;
+    assign next_fill_pending_count_Q1H = fill_pending_count_Q1H + {2'b00, fill_request} - {2'b00, fill_installing_Q3H};
+    `N2A_DFF_RST(fill_pending_count_Q1H, next_fill_pending_count_Q1H, clk, rst)
+
+    // The fill response is presented to the TQ the cycle the memory answers
+    // (the requesting entry takes it while reporting its miss, or in
+    // MB_WAIT_FILL); MAFIA registered it for its far memory
+    always_comb begin
+        next_fm2cache_rd_rsp         = '0;
+        next_fm2cache_rd_rsp.valid   = !bypass && ((fill_start && ram_resp_same_cycle) || (fill_outstanding_Q1H && fill_late));
+        next_fm2cache_rd_rsp.address = fill_start ? {fill_start_line, 4'b0000} : {fill_line_Q1H, 4'b0000};
+        next_fm2cache_rd_rsp.data    = ram_resp_same_cycle ? fill_resp.line : fill_late_line;
+    end
+    assign fm2cache_rd_rsp = next_fm2cache_rd_rsp;
+
+    // Has anything ever been filled (host-write assertion)
+    logic next_has_lines_Q1H;
+    assign next_has_lines_Q1H = has_lines_Q1H || (!bypass && fill_installing_Q3H) ||
+                            (!bypass && cache2core_rsp.valid && !cache2core_rsp.probe_miss);
+    `N2A_DFF_RST(has_lines_Q1H, next_has_lines_Q1H, clk, rst)
+    assign any_valid = has_lines_Q1H && !bypass;
+
+    //----------------------------------------------------------
+    // Bypass (enable = 0): RAM directly, with the one-line latch
+    //----------------------------------------------------------
+
+    assign byp_latch_hit_acc[0] = byp_latch_valid_Q1H[0] && (byp_latch_line_Q1H[0] == acc_line);
+    assign byp_latch_hit_acc[1] = byp_latch_valid_Q1H[1] && (byp_latch_line_Q1H[1] == acc_line);
+    assign byp_latch_match_acc  = |byp_latch_hit_acc;
+    assign byp_latch_acc_sel    = byp_latch_hit_acc[1];
+    // A core read not in the latch reads RAM (one outstanding); a store is
+    // posted; the walker's PTE line (its check drops until the latch holds
+    // it, latency > 0), a warm-up, or a host read reads RAM when the port
+    // is free
+    assign byp_issue_core = bypass && acc_read && !byp_latch_match_acc && !byp_pending_Q1H;
+    assign byp_issue_pte  = bypass && lookup_valid_Q102H && lookup_pte_Q102H && lookup_is_ram && !ram_resp_same_cycle &&
+                            !byp_latch_match_lookup && !byp_pending_Q1H && !acc_valid;
+    assign byp_issue_warm = bypass && lookup_valid_Q102H && lookup_atomic_Q102H && lookup_is_ram &&
+                            !byp_latch_match_lookup && !byp_pending_Q1H && !acc_valid && !byp_issue_pte;
+    // (a presented PTE check or atomic warm-up keeps the host out, judged
+    // from the lookup's kind qualifiers alone, never from lookup_valid_Q102H:
+    // lookup_valid carries the CSR redirect, and ready/busy feed the
+    // interrupt gate that produces it, so the valid would close a loop; the
+    // final-head UNOPTFLAT count showed exactly that loop, review of PR #101)
+    assign host_bypass_issue = bypass && host_rd_req.rd_en && !host_pending_Q1H && !byp_pending_Q1H &&
+                               !byp_core_read_expected_Q1H && !byp_core_write_expected_Q1H &&
+                               !lookup_pte_Q102H && !lookup_atomic_Q102H;
+    // (a host line read never shares a cycle with a posted word write:
+    // n2l_ram does not merge them; the store in Q103H now was a write lookup
+    // admitted last cycle, a flop, review of PR #101)
+    logic next_byp_core_write_expected_Q1H;
+    assign next_byp_core_write_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && lookup_write_Q102H && lookup_is_ram;
+    `N2A_DFF_RST(byp_core_write_expected_Q1H,
+             next_byp_core_write_expected_Q1H, clk, rst)
+    // The registered expectation replaces the Q103H request record in the
+    // ready/busy terms: that record also carries the walker's PTE read, whose
+    // valid depends on ready through pte_retry, so any use of it in ready
+    // closes a combinational loop (Verilator UNOPTFLAT, review of PR #101).
+    // A core read admitted with its line not latched issues in the next cycle
+    logic next_byp_core_read_expected_Q1H;
+    assign next_byp_core_read_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && !lookup_write_Q102H && !lookup_pte_Q102H &&
+             !lookup_atomic_Q102H && lookup_is_ram && !byp_latch_match_lookup;
+    `N2A_DFF_RST(byp_core_read_expected_Q1H,
+             next_byp_core_read_expected_Q1H, clk, rst)
+    assign byp_issue_host = host_bypass_issue;
+
+    logic next_byp_pending_Q1H;
+    assign next_byp_pending_Q1H = (line_req.valid && bypass && !ram_resp_same_cycle) ? 1'b1 :
+                              (byp_rsp_now ? 1'b0 : byp_pending_Q1H);
+    `N2A_DFF_RST(byp_pending_Q1H, next_byp_pending_Q1H, clk, rst)
+    logic [2:0] next_byp_kind_Q1H;
+    assign next_byp_kind_Q1H = byp_issue_core ? 3'd0 : byp_issue_pte ? 3'd1 : byp_issue_warm ? 3'd2 : 3'd3;
+    logic byp_capture;
+    assign byp_capture = line_req.valid && bypass;
+    `N2A_DFF_RST_EN(byp_kind_Q1H, next_byp_kind_Q1H, clk,
+                byp_capture, rst, '0)
+    logic [1:0] next_byp_word_Q1H;
+    assign next_byp_word_Q1H = byp_issue_core ? acc_word : host_word;
+    `N2A_DFF_RST_EN(byp_word_Q1H, next_byp_word_Q1H, clk, byp_capture, rst, '0)
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_byp_line_Q1H;
+    assign next_byp_line_Q1H = line_req.line_addr;
+    `N2A_DFF_RST_EN(byp_line_Q1H, next_byp_line_Q1H, clk, byp_capture, rst, '0)
+
+    // The latch: the walker's PTE lines and the atomic warm-up line only (a
+    // store to a latched line drops it); an ordinary core or host read keeps
+    // its own in-flight response and hold path and never allocates here, so
+    // the two entries always hold a walk's level-1 and level-0 lines and
+    // ordinary loads cannot evict them. A line lands in an invalid entry,
+    // else in the one not used last
+    assign byp_latch_load   = bypass && (((line_req.valid && ram_resp_same_cycle) && (byp_issue_pte || byp_issue_warm)) ||
+                                         (byp_rsp_now && ((byp_kind_Q1H == 3'd1) || (byp_kind_Q1H == 3'd2))));
+    assign byp_latch_victim = !byp_latch_valid_Q1H[0] ? 1'b0 :
+                              !byp_latch_valid_Q1H[1] ? 1'b1 : !byp_latch_mru_Q1H;
+    assign byp_latch_store_drop[0] = bypass && req_Q103H.wr_en && byp_latch_valid_Q1H[0] && (acc_line == byp_latch_line_Q1H[0]);
+    assign byp_latch_store_drop[1] = bypass && req_Q103H.wr_en && byp_latch_valid_Q1H[1] && (acc_line == byp_latch_line_Q1H[1]);
+    // Two-line bypass latch, one indexed entry written per load.
+    // Next state: a store drop clears an entry, a load then (re)fills the
+    // victim, so a load of a dropped entry leaves it valid, as before.
+    always_comb begin
+        next_byp_latch_valid = byp_latch_valid_Q1H;
+        next_byp_latch_mru   = byp_latch_mru_Q1H;
+        for (int i = 0; i < 2; i++) begin
+            next_byp_latch_line[i] = byp_latch_line_Q1H[i];
+            next_byp_latch_data[i] = byp_latch_data_Q1H[i];
+        end
+        if (byp_latch_store_drop[0]) next_byp_latch_valid[0] = 1'b0;
+        if (byp_latch_store_drop[1]) next_byp_latch_valid[1] = 1'b0;
+        if (byp_latch_load) begin
+            next_byp_latch_valid[byp_latch_victim] = 1'b1;
+            next_byp_latch_line[byp_latch_victim]  = ram_resp_same_cycle ? line_req.line_addr : byp_line_Q1H;
+            next_byp_latch_data[byp_latch_victim]  = ram_resp_same_cycle ? line_resp.line : line_late_line;
+            next_byp_latch_mru = byp_latch_victim;
+        end else if (bypass && acc_read && byp_latch_match_acc) begin
+            next_byp_latch_mru = byp_latch_acc_sel;
+        end
+    end
+    `N2A_DFF_RST(byp_latch_valid_Q1H, next_byp_latch_valid, clk, rst)
+    `N2A_DFF_RST(byp_latch_mru_Q1H, next_byp_latch_mru, clk, rst)
+    // Line and data entries are not reset; they change only on a load
+    logic byp_latch_write;
+    assign byp_latch_write = !rst && byp_latch_load;
+    `N2A_DFF_ARRAY_EN(byp_latch_line_Q1H, next_byp_latch_line, clk, byp_latch_write)
+    `N2A_DFF_ARRAY_EN(byp_latch_data_Q1H, next_byp_latch_data, clk, byp_latch_write)
+
+    // The bypass Q104H word: registered from the same-cycle response or the
+    // latch at Q103H, or the response landing now for a read in flight
+    logic next_byp_core_rd_Q104H;
+    assign next_byp_core_rd_Q104H = bypass && acc_read;
+    `N2A_DFF_RST(byp_core_rd_Q104H, next_byp_core_rd_Q104H, clk, rst)
+    `N2A_DFF_RST(acc_pte_Q104H, acc_pte, clk, rst)
+    logic next_byp_core_rd_same_cycle_Q104H;
+    assign next_byp_core_rd_same_cycle_Q104H = bypass && acc_read && (byp_latch_match_acc || ram_resp_same_cycle);
+    `N2A_DFF_RST(byp_core_rd_same_cycle_Q104H, next_byp_core_rd_same_cycle_Q104H, clk, rst)
+    logic [n2l_pkg::RV_XLEN-1:0] next_byp_word_reg_Q104H;
+    assign next_byp_word_reg_Q104H = byp_latch_match_acc ? n2l_cache_pkg::cache_word_of_line(byp_latch_data_Q1H[byp_latch_acc_sel], acc_word)
+                                    : n2l_cache_pkg::cache_word_of_line(line_resp.line, acc_word);
+    `N2A_DFF_RST_EN(byp_word_reg_Q104H,
+                next_byp_word_reg_Q104H,
+                clk, next_byp_core_rd_Q104H, rst, '0)
+    assign byp_read_word_Q104H_valid = byp_core_rd_same_cycle_Q104H || (byp_rsp_now && (byp_kind_Q1H == 3'd0));
+    assign byp_word_Q104H = byp_core_rd_same_cycle_Q104H ? byp_word_reg_Q104H
+                                                         : n2l_cache_pkg::cache_word_of_line(line_late_line, byp_word_Q1H);
+
+    // Bypass stores are posted word writes; cache-mode stores never reach RAM
+    assign wr_req_Q103H.rd_en      = 1'b0;
+    assign wr_req_Q103H.wr_en      = bypass && req_Q103H.wr_en;
+    assign wr_req_Q103H.word_idx   = req_Q103H.word_idx;
+    assign wr_req_Q103H.lane_wr_en = req_Q103H.lane_wr_en;
+    assign wr_req_Q103H.wr_word    = req_Q103H.wr_word;
+
+    //----------------------------------------------------------
+    // The cache
+    //----------------------------------------------------------
+
+    n2l_cache_top #(.DATA_SIDE (1'b1)) u_rv_cache_top (
+        .clk              (clk),
+        .rst              (rst),
+        .clear            (1'b0),
+        .core2cache_req   (core2cache_req),
+        .ready            (cache_ready),
+        .tags_ready       (init_done),
+        .write_complete   (write_complete),
+        .cache2core_rsp   (cache2core_rsp),
+        .tq_idle          (tq_idle),
+        .tq_free_count    (tq_free_count),
+        .req_merged       (req_merged),
+        .pipe_tag_rsp_Q2H (pipe_tag_rsp_Q2H),
+        .pipe_hit_Q3H     (pipe_hit_Q3H),
+        .pipe_miss_Q3H    (pipe_miss_Q3H),
+        .pipe_rd_word_Q3H (pipe_rd_word_Q3H),
+        .pipe_rd_line_Q3H (pipe_rd_line_Q3H),
+        .pipe_tag_Q3H     (pipe_tag_Q3H),
+        .pipe_lu_op_Q3H   (pipe_lu_op_Q3H),
+        .pipe_probe_Q3H   (pipe_probe_Q3H),
+        .cache2fm_req_Q3H (cache2fm_req_Q3H),
+        .fm2cache_rd_rsp  (fm2cache_rd_rsp)
+    );
+
+    //----------------------------------------------------------
+    // Counters
+    //----------------------------------------------------------
+
+    logic [n2l_pkg::RV_XLEN-1:0] next_hit_count;
+    assign next_hit_count = hit_count + 1'b1;
+    logic count_hit;
+    assign count_hit = answered_Q3H && iss_read_Q3H && pipe_hit_Q3H && ((iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) || (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_PTE));
+    `N2A_DFF_RST_EN(hit_count, next_hit_count, clk,
+                count_hit, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_miss_count;
+    assign next_miss_count = miss_count + 1'b1;
+    logic count_miss;
+    assign count_miss = core_rd_miss_Q3H || pte_rd_miss_Q3H;
+    `N2A_DFF_RST_EN(miss_count, next_miss_count, clk, count_miss, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_fill_count;
+    assign next_fill_count = fill_count + 1'b1;
+    logic count_fill;
+    assign count_fill = fm2cache_rd_rsp.valid;
+    `N2A_DFF_RST_EN(fill_count, next_fill_count, clk, count_fill, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_read_count;
+    assign next_read_count = read_count + 1'b1;
+    logic count_read;
+    assign count_read = acc_read && ready_Q103H && !mem_hold_Q105H;
+    `N2A_DFF_RST_EN(read_count, next_read_count, clk, count_read, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_write_hit_count;
+    assign next_write_hit_count = write_hit_count + 1'b1;
+    logic count_write_hit;
+    assign count_write_hit = answered_Q3H && iss_write_Q3H && pipe_hit_Q3H;
+    `N2A_DFF_RST_EN(write_hit_count, next_write_hit_count, clk, count_write_hit, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_write_miss_count;
+    assign next_write_miss_count = write_miss_count + 1'b1;
+    logic count_write_miss;
+    assign count_write_miss = answered_Q3H && iss_write_Q3H && pipe_miss_Q3H;
+    `N2A_DFF_RST_EN(write_miss_count, next_write_miss_count, clk, count_write_miss, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_evict_count;
+    assign next_evict_count = evict_count + 1'b1;
+    `N2A_DFF_RST_EN(evict_count, next_evict_count, clk, evict_request, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_iprobe_hit_count;
+    assign next_iprobe_hit_count = iprobe_hit_count + 1'b1;
+    logic count_iprobe_hit;
+    assign count_iprobe_hit = iprobe_rsp_valid && iprobe_rsp_hit;
+    `N2A_DFF_RST_EN(iprobe_hit_count, next_iprobe_hit_count, clk, count_iprobe_hit, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_iprobe_miss_count;
+    assign next_iprobe_miss_count = iprobe_miss_count + 1'b1;
+    logic count_iprobe_miss;
+    assign count_iprobe_miss = iprobe_rsp_valid && !iprobe_rsp_hit;
+    `N2A_DFF_RST_EN(iprobe_miss_count, next_iprobe_miss_count, clk, count_iprobe_miss, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_host_read_count;
+    assign next_host_read_count = host_read_count + 1'b1;
+    `N2A_DFF_RST_EN(host_read_count, next_host_read_count, clk, host_rd_done, rst, '0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_hold_cycle_count;
+    assign next_hold_cycle_count = hold_cycle_count + 1'b1;
+    `N2A_DFF_RST_EN(hold_cycle_count, next_hold_cycle_count, clk, mem_hold_Q105H, rst, '0)
+
+    //----------------------------------------------------------
+    // Assertions
+    //----------------------------------------------------------
+
+    // An already promised younger request may follow only a proved hit.
+    `N2A_ASSERT_ERROR_NEVER(dcache_no_younger_ram_during_older_miss, clk, rst,
+        ordinary_ram_Q103H && (core_rd_miss_Q3H || hold_wait_Q1H))
+    `N2A_ASSERT_ERROR(dcache_early_credit_has_owner, clk, rst,
+        ordinary_tag_hit_Q104H |-> (ordinary_ram_Q104H && !bypass))
+    `N2A_ASSERT_ERROR_KNOWN(dcache_ready_known, clk, rst, {ready_Q102H, busy_Q102H, mem_hold_Q105H, pte_retry_Q105H})
+    `N2A_ASSERT_ERROR(dcache_drained_no_admission, clk, rst,
+                 drained |-> !(line_req.valid || fill_req.valid || wr_req_Q103H.wr_en || wr_line_req.valid))
+    // The walker's check is neither a store nor an atomic (rv_ctrl)
+    `N2A_ASSERT_ERROR_NEVER(dcache_pte_lookup_qualified, clk, rst,
+                       lookup_pte_Q102H && (lookup_write_Q102H || lookup_atomic_Q102H))
+    `N2A_ASSERT_ERROR_KNOWN(dcache_req_known, clk, rst, req_Q103H)
+    // The promise of ready_Q102H: a core access issued into the cache is
+    // accepted (never dropped by a busy queue)
+    `N2A_ASSERT_ERROR(dcache_core_access_accepted, clk, rst,
+                 (acc_valid && !bypass && !mem_hold_Q105H) |-> cache_ready)
+    // The issued lookup is answered after two read edges or was cancelled
+    // (never with the blocking adapters: asserted in the TQ)
+    `N2A_ASSERT_ERROR(dcache_issue_answered, clk, rst,
+                 iss_valid_Q3H |-> (pipe_hit_Q3H || pipe_miss_Q3H))
+    // One fill outstanding and at most one waiting behind it
+    `N2A_ASSERT_ERROR_NEVER(dcache_fill_overflow, clk, rst, fill_request && fill_outstanding_Q1H && fm_buf_valid_Q1H)
+    `N2A_ASSERT_ERROR_NEVER(dcache_fill_start_while_outstanding, clk, rst, fill_start && fill_outstanding_Q1H)
+    // Every installed fill was requested; at most the queue's depth pend
+    `N2A_ASSERT_ERROR_NEVER(dcache_fill_pending_underflow, clk, rst,
+                       fill_installing_Q3H && !fill_request && (fill_pending_count_Q1H == 3'd0))
+    `N2A_ASSERT_ERROR(dcache_fill_pending_bounded, clk, rst, fill_pending_count_Q1H <= 3'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY))
+    `N2A_ASSERT_ERROR_NEVER(dcache_line_channel_double_request, clk, rst,
+                       (host_ram_read_Q1H + byp_issue_core + byp_issue_pte + byp_issue_warm + byp_issue_host) > 1)
+    // The fill channel answers only the fill it was asked for
+    `N2A_ASSERT_ERROR(dcache_fill_resp_expected, clk, rst,
+                 fill_resp.valid |-> (fill_start || fill_outstanding_Q1H))
+    // A dirty eviction never coincides with a fill request of the same line
+    // (the victim's write-back precedes any later refill through RAM order)
+    `N2A_ASSERT_ERROR_NEVER(dcache_evict_precedes_refill, clk, rst,
+                       evict_request && fill_outstanding_Q1H && (wr_line_req.line_addr == fill_line_Q1H))
+    // A PTE read is never bypassed while the caches are enabled, and the
+    // walker's read is retried exactly when it missed
+    `N2A_ASSERT_ERROR(dcache_pte_retry_is_miss, clk, rst,
+                 (!bypass && pte_retry_Q105H) |-> pte_rd_miss_Q3H)
+    // An atomic's READ hits: the warm-up made its line present
+    `N2A_ASSERT_ERROR_NEVER(dcache_atomic_read_misses, clk, rst,
+                       core_rd_miss_Q3H && warm_line_read_Q3H)
+    `N2A_DFF_RST(warm_line_read_Q3H, warm_line_read_Q2H, clk, rst)
+    logic next_warm_line_read_Q2H;
+    assign next_warm_line_read_Q2H = core_issue && acc_read && warm_valid_Q1H && (acc_line == warm_line_Q1H);
+    `N2A_DFF_RST(warm_line_read_Q2H, next_warm_line_read_Q2H, clk, rst)
+    // The hold ends with the held read's word, from exactly one source
+    `N2A_ASSERT_ERROR(dcache_hold_ends_with_word, clk, rst, hold_rsp_now |-> !mem_hold_Q105H)
+    `N2A_ASSERT_ERROR_NEVER(dcache_hold_two_sources, clk, rst, hold_early && hold_from_tq)
+    // Bypass touches no line
+    `N2A_ASSERT_ERROR_NEVER(dcache_bypass_touches_cache, clk, rst, bypass && core2cache_req.valid)
+    // A bypass core read that reaches Q104H always has a word source: it was
+    // served in its Q103H cycle (latch or same-cycle RAM) or its own RAM read
+    // is pending (the hold then waits for the landing line); never neither
+    `N2A_ASSERT_ERROR(dcache_bypass_read_served, clk, rst,
+                 (bypass && byp_core_rd_Q104H && !acc_pte_Q104H) |-> (byp_core_rd_same_cycle_Q104H || byp_pending_Q1H))
+    `N2A_ASSERT_ERROR_NEVER(dcache_bypass_latch_duplicate, clk, rst,
+                       (&byp_latch_valid_Q1H) && (byp_latch_line_Q1H[0] == byp_latch_line_Q1H[1]))
+    // The cache never receives a probe while a core access issues
+    `N2A_ASSERT_ERROR(dcache_one_lookup_per_cycle, clk, rst,
+                 $onehot0({core_issue, warm_issue, iprobe_issue, host_issue}))
+
+    // Passive PMON observations; no event feeds functional control.
+    always_comb begin
+        pmon_events = '0;
+        pmon_events.data_hold = mem_hold_Q105H;
+        pmon_events.dcache_read_access = acc_read && ready_Q103H && !mem_hold_Q105H;
+        pmon_events.dcache_read_miss = core_rd_miss_Q3H || pte_rd_miss_Q3H;
+        pmon_events.dcache_write_miss = answered_Q3H && iss_write_Q3H && pipe_miss_Q3H;
+        pmon_events.dcache_refill = fm2cache_rd_rsp.valid;
+        pmon_events.dcache_writeback = evict_request;
+        pmon_events.dcache_fill_blocked = !bypass && lookup_valid_Q102H && lookup_is_ram && init_done &&
+            !ready_Q102H && (fill_outstanding_Q1H || fm_buf_valid_Q1H || fill_request || miss_now_Q3H);
+    end
+
+endmodule

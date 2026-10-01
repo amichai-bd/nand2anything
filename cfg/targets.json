@@ -1,0 +1,992 @@
+{
+  "schema_version": 2,
+  "targets": {
+    "build_fixture": {
+      "kind": "native",
+      "description": "Non-product smoke fixture for the Verilator build path",
+      "top": "build_fixture",
+      "sources": [
+        "tools/build/fixtures/build_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "cocotb_fixture": {
+      "kind": "cocotb",
+      "description": "Non-product public-port cocotb smoke fixture",
+      "top": "cocotb_fixture",
+      "sources": [
+        "tools/build/fixtures/cocotb/cocotb_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "tools.build.fixtures.cocotb.test_cocotb_fixture",
+      "testcase": "fixture_pass",
+      "default_seed": 20260916,
+      "max_cycles": 12
+    },
+    "cocotb_fixture_fail": {
+      "kind": "cocotb",
+      "description": "Deliberately failing cocotb mismatch fixture",
+      "top": "cocotb_fixture",
+      "sources": [
+        "tools/build/fixtures/cocotb/cocotb_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "tools.build.fixtures.cocotb.test_cocotb_fixture",
+      "testcase": "fixture_deliberate_mismatch",
+      "default_seed": 20260916,
+      "max_cycles": 12
+    },
+    "common_assertion_fail": {
+      "kind": "cocotb",
+      "description": "Deliberate common assertion failure proof",
+      "top": "n2a_macros_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_macros_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_macros",
+      "testcase": "assertion_deliberate_failure",
+      "default_seed": 7,
+      "max_cycles": 8
+    },
+    "common_cdc_bit_sync": {
+      "kind": "cocotb",
+      "description": "Common scalar CDC synchronizer contract",
+      "top": "n2a_cdc_bit_sync",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_cdc_bit_sync",
+      "testcase": "cdc_bit_sync_contract",
+      "default_seed": 7,
+      "max_cycles": 16
+    },
+    "common_cdc_bit_sync_invalid": {
+      "kind": "native",
+      "description": "Common scalar CDC illegal stage-count rejection",
+      "top": "n2a_cdc_bit_sync_invalid_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/dv/clock_reset/n2a_cdc_bit_sync_invalid_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_clocked_assertion_fail": {
+      "kind": "cocotb",
+      "description": "Deliberate clocked fatal assertion failure proof",
+      "top": "n2a_register_forms_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_register_forms_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_register_forms",
+      "testcase": "clocked_assertion_deliberate_failure",
+      "default_seed": 7,
+      "max_cycles": 8
+    },
+    "common_clock_reset_parameters": {
+      "kind": "cocotb",
+      "description": "Common reset and CDC non-default parameter contract",
+      "top": "n2a_clock_reset_parameter_fixture",
+      "sources": [
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/dv/clock_reset/n2a_clock_reset_parameter_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_clock_reset_parameters",
+      "testcase": "nondefault_parameter_contract",
+      "default_seed": 7,
+      "max_cycles": 8
+    },
+    "common_macros": {
+      "kind": "cocotb",
+      "description": "Common assertion and register macro contract",
+      "top": "n2a_macros_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_macros_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_macros",
+      "testcase": "macro_contract",
+      "default_seed": 7,
+      "max_cycles": 16
+    },
+    "common_register_forms": {
+      "kind": "cocotb",
+      "description": "Common register-array, memory-port, and assertion form contract",
+      "top": "n2a_register_forms_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_register_forms_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_register_forms",
+      "testcase": "register_forms_contract",
+      "default_seed": 7,
+      "max_cycles": 24
+    },
+    "common_reset_sync": {
+      "kind": "cocotb",
+      "description": "Common reset synchronizer contract",
+      "top": "n2a_reset_sync",
+      "sources": [
+        "src/common/rtl/n2a_reset_sync.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_reset_sync",
+      "testcase": "reset_sync_contract",
+      "default_seed": 7,
+      "max_cycles": 16
+    },
+    "common_reset_sync_invalid": {
+      "kind": "native",
+      "description": "Common reset synchronizer illegal stage-count rejection",
+      "top": "n2a_reset_sync_invalid_fixture",
+      "sources": [
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/dv/clock_reset/n2a_reset_sync_invalid_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sim_init": {
+      "kind": "native",
+      "description": "Simulation-initialization forms fixture; without +ROM_HEX the missing-image fatal makes the plain run nonzero",
+      "top": "n2a_sim_init_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_sim_init_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_rv32_regfile": {
+      "kind": "cocotb",
+      "description": "Common RV32 integer register-file contract",
+      "top": "n2a_rv32_regfile",
+      "sources": [
+        "src/common/rtl/n2a_rv32_regfile.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.riscv.test_rv32_regfile",
+      "testcase": "register_file_contract",
+      "default_seed": 20260917,
+      "max_cycles": 192
+    },
+    "common_sync_ram": {
+      "kind": "cocotb",
+      "description": "Common portable synchronous RAM contract",
+      "top": "n2a_sync_ram",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram",
+      "testcase": "sync_ram_contract",
+      "default_seed": 20,
+      "max_cycles": 16
+    },
+    "common_sync_ram_invalid_addr_width": {
+      "kind": "native",
+      "description": "Common synchronous RAM address-width rejection",
+      "top": "n2a_sync_ram_invalid_addr_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/dv/memory/n2a_sync_ram_invalid_addr_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sync_ram_invalid_data_width": {
+      "kind": "native",
+      "description": "Common synchronous RAM zero data-width rejection",
+      "top": "n2a_sync_ram_invalid_data_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/dv/memory/n2a_sync_ram_invalid_data_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sync_ram_invalid_depth": {
+      "kind": "native",
+      "description": "Common synchronous RAM illegal depth rejection",
+      "top": "n2a_sync_ram_invalid_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/dv/memory/n2a_sync_ram_invalid_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sync_ram_invalid_min_depth": {
+      "kind": "native",
+      "description": "Common synchronous RAM minimum depth rejection",
+      "top": "n2a_sync_ram_invalid_min_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/dv/memory/n2a_sync_ram_invalid_min_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_uart_byte_phy": {
+      "kind": "cocotb",
+      "description": "Common 8-N-1 UART byte transmitter and synchronized receiver contract",
+      "top": "n2a_uart_loopback_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/dv/uart/n2a_uart_loopback_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.uart.test_uart_byte_phy",
+      "testcase": "uart_byte_loopback_smoke",
+      "default_seed": 8,
+      "max_cycles": 2304
+    },
+    "common_vga_timing": {
+      "kind": "cocotb",
+      "description": "Common VGA raster timing exact shortened-frame contract",
+      "top": "n2a_vga_timing_short_fixture",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/dv/vga/n2a_vga_timing_short_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.vga.test_vga_timing",
+      "testcase": "vga_timing_full_frame_contract",
+      "default_seed": 9,
+      "max_cycles": 49
+    },
+    "common_vga_timing_640x480": {
+      "regression_action": "compile",
+      "kind": "native",
+      "description": "Common VGA timing default 640x480 elaboration",
+      "top": "n2a_vga_timing",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_vga_timing_invalid_h_width": {
+      "kind": "native",
+      "description": "Common VGA timing horizontal coordinate-width rejection",
+      "top": "n2a_vga_timing_invalid_h_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/dv/vga/n2a_vga_timing_invalid_h_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_vga_timing_invalid_horizontal": {
+      "kind": "native",
+      "description": "Common VGA timing zero horizontal-segment rejection",
+      "top": "n2a_vga_timing_invalid_horizontal_fixture",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/dv/vga/n2a_vga_timing_invalid_horizontal_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_vga_timing_invalid_v_width": {
+      "kind": "native",
+      "description": "Common VGA timing vertical coordinate-width rejection",
+      "top": "n2a_vga_timing_invalid_v_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/dv/vga/n2a_vga_timing_invalid_v_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_vga_timing_invalid_vertical": {
+      "kind": "native",
+      "description": "Common VGA timing zero vertical-segment rejection",
+      "top": "n2a_vga_timing_invalid_vertical_fixture",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/dv/vga/n2a_vga_timing_invalid_vertical_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_mem_write_arst_gated": {
+      "kind": "cocotb",
+      "description": "Async-reset-gated memory write port: no write at reset edge or reset-held clock, storage retained, post-release write lands",
+      "top": "n2a_mem_write_arst_gated_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_mem_write_arst_gated_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_mem_write_arst_gated",
+      "testcase": "gated_write_contract",
+      "default_seed": 7,
+      "max_cycles": 12
+    },
+    "common_nba": {
+      "kind": "cocotb",
+      "description": "Assignment macro old-value and array ordering",
+      "top": "n2a_nba_fixture",
+      "sources": [
+        "src/common/dv/clock_reset/n2a_nba_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.clock_reset.test_nba",
+      "testcase": "assignment_contract",
+      "default_seed": 65,
+      "max_cycles": 6
+    },
+    "common_sdp_ram": {
+      "kind": "cocotb",
+      "description": "Common same-clock simple-dual-port RAM contract, portable backend",
+      "top": "n2a_sdp_ram",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram",
+      "testcase": "sdp_ram_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    },
+    "common_sdp_ram_16384x8": {
+      "kind": "cocotb",
+      "description": "Common simple-dual-port RAM at the nand2doom framebuffer bank geometry",
+      "top": "n2a_sdp_ram_16384x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_16384x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram",
+      "testcase": "sdp_ram_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    },
+    "common_sdp_ram_512x141": {
+      "kind": "cocotb",
+      "description": "Common simple-dual-port RAM at the nand2doom packed I-cache way geometry",
+      "top": "n2a_sdp_ram_512x141_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_512x141_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram",
+      "testcase": "sdp_ram_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    },
+    "common_sdp_ram_intel_stub": {
+      "kind": "cocotb",
+      "description": "Intel simple-dual-port backend wiring through the DV altsyncram port stub",
+      "top": "n2a_sdp_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_sdp_ram_intel.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram",
+      "testcase": "sdp_ram_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    },
+    "common_sync_ram_intel_stub": {
+      "kind": "cocotb",
+      "description": "Intel single-port backend wiring through the DV altsyncram port stub",
+      "top": "n2a_sync_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_sync_ram_intel.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram",
+      "testcase": "sync_ram_contract",
+      "default_seed": 20,
+      "max_cycles": 16
+    },
+    "common_sdp_ram_invalid_addr_width": {
+      "kind": "native",
+      "description": "Common simple-dual-port RAM address-width rejection",
+      "top": "n2a_sdp_ram_invalid_addr_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_invalid_addr_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sdp_ram_invalid_data_width": {
+      "kind": "native",
+      "description": "Common simple-dual-port RAM zero data-width rejection",
+      "top": "n2a_sdp_ram_invalid_data_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_invalid_data_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sdp_ram_invalid_depth": {
+      "kind": "native",
+      "description": "Common simple-dual-port RAM illegal depth rejection",
+      "top": "n2a_sdp_ram_invalid_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_invalid_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_tdp_ram": {
+      "kind": "cocotb",
+      "description": "Common same-clock true-dual-port RAM contract, portable backend",
+      "top": "n2a_tdp_ram",
+      "sources": [
+        "src/common/rtl/n2a_tdp_ram_portable.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_tdp_ram",
+      "testcase": "tdp_ram_contract",
+      "default_seed": 22,
+      "max_cycles": 26
+    },
+    "common_tdp_ram_16384x8": {
+      "kind": "cocotb",
+      "description": "Common true-dual-port RAM at the nand2linux shared host window byte-plane geometry",
+      "top": "n2a_tdp_ram_16384x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_tdp_ram_16384x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_tdp_ram",
+      "testcase": "tdp_ram_contract",
+      "default_seed": 22,
+      "max_cycles": 26
+    },
+    "common_tdp_ram_intel_stub": {
+      "kind": "cocotb",
+      "description": "Intel true-dual-port backend wiring through the DV altsyncram port stub",
+      "top": "n2a_tdp_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_tdp_ram_intel.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_tdp_ram",
+      "testcase": "tdp_ram_contract",
+      "default_seed": 22,
+      "max_cycles": 26
+    },
+    "common_tdp_ram_invalid_addr_width": {
+      "kind": "native",
+      "description": "Common true-dual-port RAM address-width rejection",
+      "top": "n2a_tdp_ram_invalid_addr_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_tdp_ram_invalid_addr_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_tdp_ram_invalid_data_width": {
+      "kind": "native",
+      "description": "Common true-dual-port RAM zero data-width rejection",
+      "top": "n2a_tdp_ram_invalid_data_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_tdp_ram_invalid_data_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_tdp_ram_invalid_depth": {
+      "kind": "native",
+      "description": "Common true-dual-port RAM illegal depth rejection",
+      "top": "n2a_tdp_ram_invalid_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_tdp_ram_invalid_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sync_ram_512x141": {
+      "kind": "cocotb",
+      "description": "Common single-port RAM at the nand2doom packed I-cache way geometry",
+      "top": "n2a_sync_ram_512x141_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/dv/memory/n2a_sync_ram_512x141_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram",
+      "testcase": "sync_ram_contract",
+      "default_seed": 20,
+      "max_cycles": 16
+    },
+    "common_sync_ram_16384x8": {
+      "kind": "cocotb",
+      "description": "Common single-port RAM at the nand2doom framebuffer CPU bank geometry",
+      "top": "n2a_sync_ram_16384x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/dv/memory/n2a_sync_ram_16384x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram",
+      "testcase": "sync_ram_contract",
+      "default_seed": 20,
+      "max_cycles": 16
+    },
+    "common_sdp_ram_dc_aligned": {
+      "kind": "cocotb",
+      "description": "Common independent-clock simple-dual-port RAM contract, portable backend, aligned read clock relationship",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_aligned",
+      "default_seed": 22,
+      "max_cycles": 64
+    },
+    "common_sdp_ram_dc_half": {
+      "kind": "cocotb",
+      "description": "Common independent-clock simple-dual-port RAM contract, portable backend, half read clock relationship",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_half",
+      "default_seed": 22,
+      "max_cycles": 64
+    },
+    "common_sdp_ram_dc_fast": {
+      "kind": "cocotb",
+      "description": "Common independent-clock simple-dual-port RAM contract, portable backend, fast read clock relationship",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_fast",
+      "default_seed": 22,
+      "max_cycles": 64
+    },
+    "common_sdp_ram_dc_offset": {
+      "kind": "cocotb",
+      "description": "Common independent-clock simple-dual-port RAM contract, portable backend, offset read clock relationship",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_offset",
+      "default_seed": 22,
+      "max_cycles": 64
+    },
+    "common_sdp_ram_dc_1024x8": {
+      "kind": "cocotb",
+      "description": "Common independent-clock simple-dual-port RAM at the nand2linux pixel replica lane geometry, fast relationship",
+      "top": "n2a_sdp_ram_dc_1024x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_dc_1024x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_fast",
+      "default_seed": 22,
+      "max_cycles": 64
+    },
+    "common_sdp_ram_dc_intel_stub": {
+      "kind": "cocotb",
+      "description": "Intel dual-clock simple-dual-port backend wiring through the DV altsyncram port stub",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_aligned",
+      "default_seed": 22,
+      "max_cycles": 64
+    },
+    "common_sdp_ram_dc_invalid_depth": {
+      "kind": "native",
+      "description": "Common independent-clock simple-dual-port RAM illegal depth rejection",
+      "top": "n2a_sdp_ram_dc_invalid_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_dc_invalid_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sdp_ram_dc_invalid_data_width": {
+      "kind": "native",
+      "description": "Common independent-clock simple-dual-port RAM zero data-width rejection",
+      "top": "n2a_sdp_ram_dc_invalid_data_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_dc_invalid_data_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sdp_ram_dc_invalid_addr_width": {
+      "kind": "native",
+      "description": "Common independent-clock simple-dual-port RAM address-width rejection",
+      "top": "n2a_sdp_ram_dc_invalid_addr_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_dc_invalid_addr_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_sync_ram_held": {
+      "kind": "cocotb",
+      "description": "Common held-read RAM composition contract over the portable single-port backend",
+      "top": "n2a_sync_ram_held",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram_held",
+      "testcase": "sync_ram_held_contract",
+      "default_seed": 23,
+      "max_cycles": 40
+    },
+    "common_sync_ram_held_1024x8": {
+      "kind": "cocotb",
+      "description": "Common held-read RAM composition at the nand2linux CPU-side byte-lane geometry",
+      "top": "n2a_sync_ram_held_1024x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_sync_ram_held_1024x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram_held",
+      "testcase": "sync_ram_held_contract",
+      "default_seed": 23,
+      "max_cycles": 40
+    },
+    "common_sync_ram_held_intel_stub": {
+      "kind": "cocotb",
+      "description": "Held-read composition wired over the Intel single-port backend through the DV altsyncram port stub",
+      "top": "n2a_sync_ram_held",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_sync_ram_intel.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram_held",
+      "testcase": "sync_ram_held_contract",
+      "default_seed": 23,
+      "max_cycles": 40
+    },
+    "common_sync_ram_held_invalid_depth": {
+      "kind": "native",
+      "description": "Common held-read RAM composition illegal depth rejection",
+      "top": "n2a_sync_ram_held_invalid_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_sync_ram_held_invalid_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_rom_16x8": {
+      "kind": "cocotb",
+      "description": "Common synchronous ROM contract, portable backend, committed 16 x 8 image",
+      "top": "n2a_rom_16x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/dv/memory/n2a_rom_16x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_rom",
+      "testcase": "rom_contract",
+      "default_seed": 24,
+      "max_cycles": 48,
+      "runtime_inputs": [
+        "src/common/dv/memory/rom_images/rom_16x8.hex"
+      ]
+    },
+    "common_rom_4096x32": {
+      "kind": "cocotb",
+      "description": "Common synchronous ROM at the nand2linux flat boot ROM geometry, committed 4096 x 32 image",
+      "top": "n2a_rom_4096x32_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/dv/memory/n2a_rom_4096x32_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_rom",
+      "testcase": "rom_contract",
+      "default_seed": 24,
+      "max_cycles": 48,
+      "runtime_inputs": [
+        "src/common/dv/memory/rom_images/rom_4096x32.hex"
+      ]
+    },
+    "common_rom_intel_stub": {
+      "kind": "cocotb",
+      "description": "Intel ROM backend wiring through the DV altsyncram port stub, fed the committed 16 x 8 hex image",
+      "top": "n2a_rom_16x8_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_rom_intel.sv",
+        "src/common/dv/memory/n2a_rom_16x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_rom",
+      "testcase": "rom_contract",
+      "default_seed": 24,
+      "max_cycles": 48,
+      "runtime_inputs": [
+        "src/common/dv/memory/rom_images/rom_16x8.hex"
+      ]
+    },
+    "common_rom_invalid_depth": {
+      "kind": "native",
+      "description": "Common synchronous ROM illegal depth rejection",
+      "top": "n2a_rom_invalid_depth_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/dv/memory/n2a_rom_invalid_depth_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_rom_invalid_data_width": {
+      "kind": "native",
+      "description": "Common synchronous ROM zero data-width rejection",
+      "top": "n2a_rom_invalid_data_width_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/dv/memory/n2a_rom_invalid_data_width_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_rom_missing_plusarg": {
+      "kind": "native",
+      "description": "Common synchronous ROM rejects a plusarg-selected image when the plusarg is absent",
+      "top": "n2a_rom_missing_plusarg_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/dv/memory/n2a_rom_missing_plusarg_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_dc_old_data": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects mixed-port OLD_DATA with two clocks",
+      "top": "n2a_altsyncram_stub_reject_dc_old_data_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_dc_old_data_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_dc_rdcontrol_clock0": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects dual-clock port B with rdcontrol on CLOCK0",
+      "top": "n2a_altsyncram_stub_reject_dc_rdcontrol_clock0_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_dc_rdcontrol_clock0_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_single_clock_dont_care": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects mixed-port DONT_CARE on one clock",
+      "top": "n2a_altsyncram_stub_reject_single_clock_dont_care_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_single_clock_dont_care_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_rom_no_image": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects a ROM without an image",
+      "top": "n2a_altsyncram_stub_reject_rom_no_image_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_rom_no_image_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_ram_init_file": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects an initialized RAM",
+      "top": "n2a_altsyncram_stub_reject_ram_init_file_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_ram_init_file_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_clock_enable": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects a port-A clock enable",
+      "top": "n2a_altsyncram_stub_reject_clock_enable_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_clock_enable_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "common_altsyncram_stub_reject_power_up": {
+      "kind": "native",
+      "description": "DV altsyncram port stub rejects power_up_uninitialized TRUE",
+      "top": "n2a_altsyncram_stub_reject_power_up_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/dv/memory/n2a_altsyncram_stub_reject_power_up_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30
+    },
+    "n2a_ps2_rx_contract": {
+      "kind": "cocotb",
+      "description": "Common receive-only PS2 public-pin boundary contract (ported from the #74 standalone registry at f984fbf; 25 MHz)",
+      "top": "n2a_ps2_rx_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/common/dv/ps2/n2a_ps2_rx_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "timescale": "1ns/1ps",
+      "test_module": "src.common.dv.ps2.test_ps2_rx",
+      "testcase": "raw_frames",
+      "default_seed": 74,
+      "max_cycles": 250000
+    },
+    "n2a_ps2_rx_contract_12m5": {
+      "kind": "cocotb",
+      "description": "Common PS2 receiver full contract at the board 12.5 MHz (2500-clock timeout)",
+      "top": "n2a_ps2_rx_12m5_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/common/dv/ps2/n2a_ps2_rx_fixture.sv",
+        "src/common/dv/ps2/n2a_ps2_rx_12m5_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timeout_seconds": 120,
+      "timescale": "1ns/1ps",
+      "test_module": "src.common.dv.ps2.test_ps2_rx",
+      "testcase": "raw_frames",
+      "default_seed": 74,
+      "max_cycles": 250000
+    },
+    "common_sdp_ram_enabled": {
+      "kind": "cocotb",
+      "description": "CPU-PIPE-06 enabled SDP contract",
+      "top": "n2a_sdp_ram_enabled_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/dv/memory/n2a_sdp_ram_enabled_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 45,
+      "test_module": "src.common.dv.memory.test_sdp_ram_enabled",
+      "testcase": "enabled_sdp_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    },
+    "common_sdp_ram_enabled_intel_stub": {
+      "kind": "cocotb",
+      "description": "CPU-PIPE-06 enabled SDP contract",
+      "top": "n2a_sdp_ram_enabled_fixture",
+      "sources": [
+        "src/common/dv/memory/n2a_altsyncram_port_stub.sv",
+        "src/common/rtl/n2a_sdp_ram_intel.sv",
+        "src/common/dv/memory/n2a_sdp_ram_enabled_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 45,
+      "test_module": "src.common.dv.memory.test_sdp_ram_enabled",
+      "testcase": "enabled_sdp_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    }
+  },
+  "project_registries": [
+    "src/nand2tetris/cfg/targets.json",
+    "src/nand2mario/cfg/targets.json",
+    "src/nand2doom/cfg/targets.json",
+    "src/nand2linux/cfg/targets.json",
+    "src/nand2playground/cfg/targets.json"
+  ]
+}

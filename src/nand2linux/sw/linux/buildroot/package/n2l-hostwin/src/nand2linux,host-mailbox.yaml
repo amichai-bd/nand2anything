@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/misc/nand2linux,host-mailbox.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: nand2linux UART host bridge mailbox
+
+description: |
+  The mailbox of the nand2linux SoC's UART host bridge (issue 162,
+  wiki/src/nand2linux/hostbridge/HAS.md "Mailbox"). One 256-byte window of
+  32-bit registers: CAPABILITY +0x00 (0x4d420100), STATUS +0x04 (bit 0
+  pending), SEQ +0x08 (the host's commit), ACK +0x0c (the core writes the
+  consumed SEQ; equal clears pending), SIZE +0x10, OFFSET +0x14, NAME
+  +0x20..+0x3c (32 bytes NUL-padded) and SHA256 +0x40..+0x5c (the digest of
+  the complete file, byte 0 in the low byte of the first word). Only
+  naturally aligned 32-bit accesses are legal. One level interrupt while
+  pending. The chunk bytes live in the 64 KiB shared window the
+  nand2linux,window phandle names (nand2linux,hostwin.yaml).
+
+properties:
+  compatible:
+    const: nand2linux,host-mailbox
+  reg:
+    maxItems: 1
+  interrupts:
+    maxItems: 1
+  nand2linux,window:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: The nand2linux,hostwin node holding the chunk bytes.
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - nand2linux,window
+
+additionalProperties: false
+
+examples:
+  - |
+    hostwin: hostwin@20010000 {
+        compatible = "nand2linux,hostwin";
+        reg = <0x20010000 0x10000>;
+    };
+
+    mailbox@20000200 {
+        compatible = "nand2linux,host-mailbox";
+        reg = <0x20000200 0x100>;
+        nand2linux,window = <&hostwin>;
+        interrupt-parent = <&plic0>;
+        interrupts = <3>;
+    };

@@ -1,0 +1,73 @@
+{
+  "hardware_source": "56fc38c558c758a9173343c4ebc28ce29d158f03",
+  "consumer_source": "211ac119874adcad99629d55bf2a09064024181f",
+  "hardware_sha256": "15a0c34f612c2e91cb8613c1d8c851181687cae3e6ad7f657b4932745fcb3362",
+  "schema_version": 1,
+  "acquisition": "physical DE10-Lite coherent framebuffer readback",
+  "width": 320,
+  "height": 200,
+  "playback": "three samples, 1000ms each, loop=0; not measured FPS or physical VGA sync",
+  "manifest_sha256": "e63f05aeb87574c44116e4c5e0fded91503cd7c6ef22c32b000f6ffddb88f5e8",
+  "elf_sha256": "85bfd5ae29e5b11ccf6fe44586bbb10fe00d3034d0b28b840b56baa28320a94e",
+  "build_identity": "a2ce30c949e8b98f2d28a750ae0bc3c8e001a46a8ce9064aa38ae2a6577e3f1c",
+  "segments": [
+    {
+      "address": 0,
+      "byte_length": 377144,
+      "path": "n2d_doom.bin",
+      "sha256": "d103c4728f726383c00674af2ed767bcb6a81bb25c5ea1f60de2a46449a622d9"
+    },
+    {
+      "address": 33554432,
+      "byte_length": 28795076,
+      "path": "freedoom1.wad",
+      "sha256": "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d"
+    }
+  ],
+  "frames": [
+    {
+      "frame": 5,
+      "sequence": 1,
+      "timestamp_utc": "2026-09-18T12:02:05Z",
+      "indices_sha256": "e8e1c9fe37477a35e799562329f5d3083b5e83f08f4201da205ded82959a6ca8",
+      "palette_sha256": "d2ceef9a2b269fa4b0610e4abdd4c6e3d6a7fba32a692f1e2797f2ce9ac69778",
+      "generation_before": 3,
+      "generation_ready": 2019,
+      "generation_after": 2020,
+      "capture_seconds": 4.406,
+      "duration_ms": 1000,
+      "png": "frame-005.png",
+      "png_sha256": "9675e9dd8a98b9ce3218b15fb85dff882b8eab3bc0ccdf0dbfd0d4d9c36a955f"
+    },
+    {
+      "frame": 9,
+      "sequence": 2,
+      "timestamp_utc": "2026-09-18T12:02:10Z",
+      "indices_sha256": "ba61f3fc7f3cebbcf1f398dd9ddf003e837c3f1faf312c2de541c4386447197e",
+      "palette_sha256": "d2ceef9a2b269fa4b0610e4abdd4c6e3d6a7fba32a692f1e2797f2ce9ac69778",
+      "generation_before": 2023,
+      "generation_ready": 5934,
+      "generation_after": 5936,
+      "capture_seconds": 3.5,
+      "duration_ms": 1000,
+      "png": "frame-009.png",
+      "png_sha256": "e277e2c20aa1a754e312c535f3cf7f7bc8f365ed108a445c5006f829c85bcee5"
+    },
+    {
+      "frame": 13,
+      "sequence": 3,
+      "timestamp_utc": "2026-09-18T12:02:14Z",
+      "indices_sha256": "392169f62435c0958e66b87382e3779286746ba1a0eedb5c70d4109f6d48b27c",
+      "palette_sha256": "d2ceef9a2b269fa4b0610e4abdd4c6e3d6a7fba32a692f1e2797f2ce9ac69778",
+      "generation_before": 5939,
+      "generation_ready": 8898,
+      "generation_after": 8900,
+      "capture_seconds": 3.266,
+      "duration_ms": 1000,
+      "png": "frame-013.png",
+      "png_sha256": "57d63200259cb741e97a41cde4d375498e044780defa4ea11326e9396ca9648b"
+    }
+  ],
+  "gif": "sampled.gif",
+  "gif_sha256": "db1110a4a9b93c44aa68e717fa268bfc915a8adac03e3cbcfb36c0793519e9f3"
+}

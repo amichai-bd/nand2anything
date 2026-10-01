@@ -1,0 +1,625 @@
+#!/usr/bin/env python3
+"""Fetch licensed inputs and build the nand2doom RV32IM Doom image."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+import urllib.request
+import zipfile
+
+
+ENGINE_REVISION = "dcb7a8dbc7a16ce3dda29382ac9aae9d77d21284"
+ENGINE_URL = f"https://github.com/ozkl/doomgeneric/archive/{ENGINE_REVISION}.tar.gz"
+ENGINE_SHA256 = "1bd3f7f26220494159a38d71f2847ec81b58d6bbd7c7c8d81b08993018001148"
+ENGINE_LICENSE = "GPL-2.0-or-later"
+FREEDOOM_VERSION = "0.13.0"
+FREEDOOM_URL = (
+    "https://github.com/freedoom/freedoom/releases/download/v0.13.0/"
+    "freedoom-0.13.0.zip"
+)
+FREEDOOM_SHA256 = "3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59"
+WAD_SHA256 = "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d"
+WAD_ADDRESS = 0x02000000
+WAD_BYTE_LENGTH = 28_795_076
+WAD_END_ADDRESS = WAD_ADDRESS + WAD_BYTE_LENGTH
+MEMORY_MAP_REVISION = "n2d-platform-v1"
+PICOLIBC_VERSION = "1.8.6-2"
+VENDORED_DOWNLOADS = Path(__file__).resolve().parents[1] / "sw/third_party/downloads"
+PICOLIBC_URL = (
+    "http://archive.ubuntu.com/ubuntu/pool/universe/p/picolibc/"
+    "picolibc-riscv64-unknown-elf_1.8.6-2_all.deb"
+)
+PICOLIBC_SHA256 = "9563bbe39bbdf4eda1970ced8c54e5df47a112d91427fc4fc38100428fd23a9b"
+PICOLIBC_ARTIFACT_SHA256 = {
+    "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a":
+        "91a855bfce24342c2dce4bf5ad3f6a4f7bd573b4e29686bdb8fc84d54d491f53",
+    "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libm.a":
+        "8448849dbd49b2d6da85f2ead81e06b07de7a230e48fea4804f80fe498a6a673",
+    "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libdummyhost.a":
+        "49e93f26a014367e3b57b6ac0c78aa257e04777e4b26c2df6cd1f22ec5a5c914",
+    "share/doc/picolibc-riscv64-unknown-elf/copyright":
+        "73879138376be7ab8ccdb4eb116f11d215ff70210ca2ab5183b2b6a7276e52a5",
+}
+PICOLIBC_INCLUDE_ROOT = "lib/picolibc/riscv64-unknown-elf/include"
+PICOLIBC_COPYRIGHT_PATH = "share/doc/picolibc-riscv64-unknown-elf/copyright"
+PICOLIBC_INCLUDE_TREE_SHA256 = (
+    "cd4d0ba9175675b6cf8c62f527502304cd0bc0c58a89e685360877c17f96ee1d"
+)
+UPSTREAM_WARNING_EXCEPTIONS = (
+    "-Wno-missing-field-initializers", "-Wno-sign-compare",
+    "-Wno-implicit-fallthrough", "-Wno-unused-parameter",
+    "-Wno-unused-but-set-parameter", "-Wno-unused-but-set-variable",
+    "-Wno-unused-variable", "-Wno-unused-const-variable",
+    "-Wno-enum-conversion", "-Wno-type-limits", "-Wno-format",
+    "-Wno-dangling-pointer",
+)
+
+ENGINE_OBJECTS = """
+dummy am_map doomdef doomstat dstrings d_event d_items d_iwad d_loop d_main
+d_mode d_net f_finale f_wipe g_game hu_lib hu_stuff info i_cdmus i_endoom
+i_joystick i_scale i_sound i_system i_timer memio m_argv m_bbox m_cheat
+m_config m_controls m_fixed m_menu m_misc m_random p_ceilng p_doors p_enemy
+p_floor p_inter p_lights p_map p_maputl p_mobj p_plats p_pspr p_saveg p_setup
+p_sight p_spec p_switch p_telept p_tick p_user r_bsp r_data r_draw r_main
+r_plane r_segs r_sky r_things sha1 sounds statdump st_lib st_stuff s_sound
+tables v_video wi_stuff w_checksum w_file w_main w_wad z_zone i_input i_video
+doomgeneric
+""".split()
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _confined_output(repository: Path, requested: Path) -> Path:
+    repository = repository.resolve()
+    root = (repository / "workdir").resolve()
+    candidate = requested if requested.is_absolute() else repository / requested
+    candidate = Path(os.path.abspath(candidate))
+    try:
+        relative = candidate.relative_to(root)
+    except ValueError as error:
+        raise ValueError(f"output must be below {root}") from error
+    current = root
+    for component in relative.parts:
+        current = current / component
+        if current.is_symlink():
+            raise ValueError(f"output contains symbolic-link component: {current}")
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as error:
+        raise ValueError(f"output resolves outside {root}") from error
+    return resolved
+
+
+def _validate_output_tree(output: Path) -> None:
+    if output.exists() and not output.is_dir():
+        raise ValueError(f"output is not a directory: {output}")
+    if not output.exists():
+        return
+    for child in output.rglob("*"):
+        if child.is_symlink():
+            raise ValueError(f"output contains symbolic-link child: {child}")
+        try:
+            child.resolve().relative_to(output)
+        except ValueError as error:
+            raise ValueError(f"output child resolves outside {output}: {child}") from error
+
+
+def _download(url: str, destination: Path, expected: str) -> None:
+    if destination.is_symlink():
+        raise ValueError(f"download destination is a symbolic link: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if not destination.exists() or _sha256(destination) != expected:
+        temporary = destination.with_suffix(destination.suffix + ".part")
+        if temporary.is_symlink():
+            raise ValueError(f"download temporary is a symbolic link: {temporary}")
+        local = VENDORED_DOWNLOADS / destination.name
+        if local.exists():
+            if local.is_symlink() or _sha256(local) != expected:
+                raise ValueError(f"vendored input changed or LFS object absent: {local.name}")
+            shutil.copyfile(local, temporary)
+        else:
+            with urllib.request.urlopen(url, timeout=60) as response, temporary.open("wb") as out:
+                shutil.copyfileobj(response, out)
+        if _sha256(temporary) != expected:
+            temporary.unlink(missing_ok=True)
+            raise RuntimeError(f"digest mismatch for {url}")
+        temporary.replace(destination)
+
+
+def _adapt_scene(text: str) -> str:
+    # Upgrade exactly the previously maintained seam, then verify one occurrence.
+    old_declaration = "extern void N2D_RecordSceneReady(void);\n"
+    if old_declaration in text:
+        if text.count(old_declaration) != 1 or text.count("N2D_RecordSceneReady();") != 2:
+            raise RuntimeError("ambiguous prior completed-scene hooks")
+        text = text.replace(old_declaration, "extern void N2D_RecordSceneReady(int gameplay);\n")
+        text = text.replace("N2D_RecordSceneReady();", "N2D_RecordSceneReady(gamestate == GS_LEVEL);")
+    scene_declaration = "extern void N2D_RecordSceneReady(int gameplay);\n"
+    if scene_declaration not in text:
+        seam = '#include "doomstat.h"\n'
+        if text.count(seam) != 1:
+            raise RuntimeError("pinned d_main.c declaration seam changed")
+        text = text.replace(seam, seam + scene_declaration, 1)
+    normal_finish = "\tI_FinishUpdate ();              // page flip or blit buffer\n\treturn;"
+    normal_hook = ("\tI_FinishUpdate ();              // page flip or blit buffer\n"
+                   "\tN2D_RecordSceneReady(gamestate == GS_LEVEL);\n\treturn;")
+    if normal_hook not in text:
+        if text.count(normal_finish) != 1:
+            raise RuntimeError("pinned d_main.c normal-finish seam changed")
+        text = text.replace(normal_finish, normal_hook, 1)
+    wipe_finish = "    } while (!done);\n}"
+    wipe_hook = "    } while (!done);\n    N2D_RecordSceneReady(gamestate == GS_LEVEL);\n}"
+    if wipe_hook not in text:
+        if text.count(wipe_finish) != 1:
+            raise RuntimeError("pinned d_main.c completed-wipe seam changed")
+        text = text.replace(wipe_finish, wipe_hook, 1)
+    if (text.count(scene_declaration) != 1 or text.count(normal_hook) != 1
+            or text.count(wipe_hook) != 1
+            or text.count("N2D_RecordSceneReady(gamestate == GS_LEVEL);") != 2):
+        raise RuntimeError("ambiguous completed-scene hooks")
+    return text
+
+
+def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
+    repository = (Path(__file__).resolve().parents[3]
+                  if repository is None else repository)
+    output = _confined_output(repository, output)
+    _validate_output_tree(output)
+    downloads = output / "downloads"
+    engine_archive = downloads / f"doomgeneric-{ENGINE_REVISION}.tar.gz"
+    freedoom_archive = downloads / f"freedoom-{FREEDOOM_VERSION}.zip"
+    _download(ENGINE_URL, engine_archive, ENGINE_SHA256)
+    _download(FREEDOOM_URL, freedoom_archive, FREEDOOM_SHA256)
+
+    source_root = output / "source"
+    engine_root = source_root / f"doomgeneric-{ENGINE_REVISION}"
+    if not engine_root.exists():
+        source_root.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(engine_archive, "r:gz") as archive:
+            archive.extractall(source_root, filter="data")
+    _validate_output_tree(output)
+    engine_dir = engine_root / "doomgeneric"
+
+    wad = output / "freedoom1.wad"
+    if not wad.exists() or _sha256(wad) != WAD_SHA256:
+        with zipfile.ZipFile(freedoom_archive) as archive:
+            wad.write_bytes(archive.read("freedoom-0.13.0/freedoom1.wad"))
+    with zipfile.ZipFile(freedoom_archive) as archive:
+        for source, destination in (
+            ("COPYING.txt", "FREEDOOM-COPYING.txt"),
+            ("CREDITS.txt", "FREEDOOM-CREDITS.txt"),
+            ("CREDITS-MUSIC.txt", "FREEDOOM-CREDITS-MUSIC.txt"),
+        ):
+            (output / destination).write_bytes(
+                archive.read(f"freedoom-0.13.0/{source}")
+            )
+    if _sha256(wad) != WAD_SHA256:
+        raise RuntimeError("Freedoom WAD digest mismatch after extraction")
+    if wad.stat().st_size != WAD_BYTE_LENGTH:
+        raise RuntimeError("Freedoom WAD length mismatch after extraction")
+
+    # Apply the small platform adaptation in the disposable source tree.
+    video = engine_dir / "i_video.c"
+    text = video.read_text(encoding="utf-8")
+    declaration = "extern void N2D_SetPalette(const uint32_t *colors);\n"
+    text = text.replace(
+        "extern void N2D_SetPalette(const unsigned char *colors);\n", declaration
+    )
+    if declaration not in text:
+        text = text.replace('#include "doomgeneric.h"\n',
+                            '#include "doomgeneric.h"\n' + declaration)
+    needle = "#ifdef CMAP256\n\n    palette_changed = true;"
+    replacement = "#ifdef CMAP256\n\n    N2D_SetPalette((const uint32_t *)colors);\n    palette_changed = true;"
+    text = text.replace(
+        "#ifdef CMAP256\n\n    N2D_SetPalette((const unsigned char *)colors);\n"
+        "    palette_changed = true;",
+        replacement,
+    )
+    if replacement not in text:
+        if needle not in text:
+            raise RuntimeError("pinned i_video.c palette seam changed")
+        text = text.replace(needle, replacement)
+    video.write_text(text, encoding="utf-8")
+
+    generic = engine_dir / "doomgeneric.c"
+    text = generic.read_text(encoding="utf-8")
+    old = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4)"
+    new = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * sizeof(pixel_t))"
+    if new not in text:
+        if old not in text:
+            raise RuntimeError("pinned doomgeneric.c allocation seam changed")
+        generic.write_text(text.replace(old, new), encoding="utf-8")
+
+    game = engine_dir / "g_game.c"
+    text = game.read_text(encoding="utf-8")
+    declaration = ("extern void N2D_RecordTiccmd(int angleturn, int forwardmove, "
+                   "int sidemove, unsigned int buttons);\n")
+    player_declaration = ("extern void N2D_RecordPlayerState(unsigned int angle, "
+                          "int x, int y);\n")
+    if declaration not in text:
+        seam = '#include "doomstat.h"\n'
+        if seam not in text:
+            raise RuntimeError("pinned g_game.c declaration seam changed")
+        text = text.replace(seam, seam + declaration, 1)
+    if player_declaration not in text:
+        text = text.replace(declaration, declaration + player_declaration, 1)
+    call = ("    N2D_RecordTiccmd(cmd->angleturn, cmd->forwardmove, "
+            "cmd->sidemove, cmd->buttons);\n")
+    if call not in text:
+        text, count = re.subn(
+            r"(        carry = desired_angleturn - cmd->angleturn;\n    \}\n)\} *\n",
+            r"\1" + call + "}\n", text, count=1,
+        )
+        if count != 1:
+            raise RuntimeError("pinned g_game.c ticcmd seam changed")
+    player_call = ("\tif (players[consoleplayer].mo != NULL)\n"
+                   "\t    N2D_RecordPlayerState(players[consoleplayer].mo->angle,\n"
+                   "\t                          players[consoleplayer].mo->x,\n"
+                   "\t                          players[consoleplayer].mo->y);\n")
+    if player_call not in text:
+        seam = "\tP_Ticker (); \n\tST_Ticker ();"
+        if seam not in text:
+            raise RuntimeError("pinned g_game.c player-state seam changed")
+        text = text.replace(seam, "\tP_Ticker (); \n" + player_call + "\tST_Ticker ();", 1)
+    game.write_text(text, encoding="utf-8")
+
+    display = engine_dir / "d_main.c"
+    text = display.read_text(encoding="utf-8")
+    text = _adapt_scene(text)
+    display.write_text(text, encoding="utf-8")
+
+    misc = engine_dir / "m_misc.c"
+    text = misc.read_text(encoding="utf-8")
+    marker = "boolean M_FileExists(char *filename)\n{\n"
+    injected = marker + '    if (!strcmp(filename, "freedoom1.wad")) return true;\n'
+    if injected not in text:
+        if marker not in text:
+            raise RuntimeError("pinned m_misc.c file seam changed")
+        misc.write_text(text.replace(marker, injected), encoding="utf-8")
+
+    system = engine_dir / "i_system.c"
+    text = system.read_text(encoding="utf-8")
+    text = re.sub(
+        r"static byte \*AutoAllocMemory\(int \*size, int default_ram, int min_ram\)\n"
+        r"\{.*?\n\}\n\n",
+        "", text, count=1, flags=re.DOTALL,
+    )
+    zone_replacement = """byte *I_ZoneBase (int *size)
+{
+    extern byte __zone_start[];
+    extern byte __zone_end[];
+    *size = (int)(__zone_end - __zone_start);
+    return __zone_start;
+}
+
+void I_PrintBanner"""
+    if "extern byte __zone_start[];" not in text:
+        text, count = re.subn(
+            r"byte \*I_ZoneBase \(int \*size\)\n\{.*?\n\}\n\nvoid I_PrintBanner",
+            zone_replacement, text, count=1, flags=re.DOTALL,
+        )
+        if count != 1:
+            raise RuntimeError("pinned i_system.c zone seam changed")
+    system.write_text(text, encoding="utf-8")
+
+    checksum = engine_dir / "w_checksum.c"
+    text = checksum.read_text(encoding="utf-8")
+    # Network compatibility is deliberately absent on this single-player
+    # platform.  Drop the directory-walking helpers as well as their caller so
+    # the warning-clean build does not retain dead SHA-1 bookkeeping.
+    text, count = re.subn(
+        r"static wad_file_t \*\*open_wadfiles = NULL;.*?\n(?=void W_Checksum)",
+        "", text, count=1, flags=re.DOTALL,
+    )
+    if count != 1 and "static void ChecksumAddLump" in text:
+        raise RuntimeError("pinned w_checksum.c helper seam changed")
+    checksum_replacement = """void W_Checksum(sha1_digest_t digest)
+{
+    memset(digest, 0, sizeof(sha1_digest_t));
+}
+"""
+    if "memset(digest, 0, sizeof(sha1_digest_t));" not in text:
+        text, count = re.subn(
+            r"void W_Checksum\(sha1_digest_t digest\)\n\{.*?\n\}\n",
+            checksum_replacement, text, count=1, flags=re.DOTALL,
+        )
+        if count != 1:
+            raise RuntimeError("pinned w_checksum.c single-player seam changed")
+    checksum.write_text(text, encoding="utf-8")
+
+    manifest = {
+        "engine": {
+            "name": "doomgeneric", "revision": ENGINE_REVISION,
+            "archive_sha256": ENGINE_SHA256, "license": ENGINE_LICENSE,
+            "url": ENGINE_URL,
+        },
+        "game_data": {
+            "name": "Freedoom Phase 1", "version": FREEDOOM_VERSION,
+            "archive_sha256": FREEDOOM_SHA256, "wad_sha256": WAD_SHA256,
+            "license": "BSD-3-Clause", "url": FREEDOOM_URL,
+            "byte_length": wad.stat().st_size, "address": WAD_ADDRESS,
+        },
+    }
+    (output / "inputs.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
+def _run(command: list[str], cwd: Path | None = None) -> None:
+    subprocess.run(command, cwd=cwd, check=True)
+
+
+def _version(tool: str) -> str:
+    result = subprocess.run(
+        [tool, "--version"], check=True, capture_output=True, text=True
+    )
+    lines = (result.stdout or result.stderr).splitlines()
+    if not lines:
+        raise RuntimeError(f"tool did not report a version: {tool}")
+    return lines[0]
+
+
+def _picolibc(output: Path, override: Path | None) -> Path:
+    if override is not None:
+        return override
+    package = output / "downloads" / f"picolibc-{PICOLIBC_VERSION}.deb"
+    _download(PICOLIBC_URL, package, PICOLIBC_SHA256)
+    root = output / "toolchain"
+    libc = root / "usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a"
+    if not libc.is_file():
+        root.mkdir(parents=True, exist_ok=True)
+        _run(["dpkg-deb", "-x", str(package), str(root)])
+    return root / "usr"
+
+
+def _verify_picolibc(prefix: Path) -> dict[str, str]:
+    hashes: dict[str, str] = {}
+    for relative, expected in PICOLIBC_ARTIFACT_SHA256.items():
+        artifact = prefix / relative
+        if not artifact.is_file():
+            raise RuntimeError(f"pinned Picolibc artifact missing: {artifact}")
+        observed = _sha256(artifact)
+        if observed != expected:
+            raise RuntimeError(
+                f"pinned Picolibc artifact digest mismatch: {artifact}"
+            )
+        hashes[relative] = observed
+    include_root = prefix / PICOLIBC_INCLUDE_ROOT
+    include_digest = _tree_sha256(include_root)
+    if include_digest != PICOLIBC_INCLUDE_TREE_SHA256:
+        raise RuntimeError(
+            f"pinned Picolibc include tree digest mismatch: {include_root}"
+        )
+    hashes[f"{PICOLIBC_INCLUDE_ROOT}/"] = include_digest
+    return hashes
+
+
+def _tree_sha256(root: Path) -> str:
+    if not root.is_dir() or root.is_symlink():
+        raise RuntimeError(f"pinned include tree missing: {root}")
+    digest = hashlib.sha256()
+    files = sorted(root.rglob("*"), key=lambda path: path.relative_to(root).as_posix())
+    for path in files:
+        if path.is_symlink():
+            raise RuntimeError(f"pinned include tree contains symbolic link: {path}")
+        if not path.is_file():
+            continue
+        relative = path.relative_to(root).as_posix().encode("utf-8")
+        digest.update(len(relative).to_bytes(4, "big"))
+        digest.update(relative)
+        digest.update(bytes.fromhex(_sha256(path)))
+    return digest.hexdigest()
+
+
+def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
+                    repository: Path, upstream: bool) -> list[str]:
+    flags = [
+        gcc, "-march=rv32im", "-mabi=ilp32", "-Os", "-ffreestanding",
+        "-fno-builtin", "-fno-pic", "-fno-pie", "-mno-relax",
+        "-msmall-data-limit=0",
+        # Upstream diagnostics use __FILE__.  Keep the firmware byte-identical
+        # across issue worktrees and disposable output locations.
+        f"-ffile-prefix-map={repository.resolve()}=/nand2anything",
+        f"-ffile-prefix-map={output.resolve()}=/n2d-doom-build",
+        f"-fmacro-prefix-map={repository.resolve()}=/nand2anything",
+        f"-fmacro-prefix-map={output.resolve()}=/n2d-doom-build",
+        "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra", "-Werror",
+        "-DNORMALUNIX", "-DLINUX", "-D_DEFAULT_SOURCE", "-DCMAP256",
+        "-DDOOMGENERIC_RESX=320", "-DDOOMGENERIC_RESY=200",
+        "-I", str(engine), "-isystem", str(include),
+    ]
+    if upstream:
+        flags.extend(UPSTREAM_WARNING_EXCEPTIONS)
+    return flags
+
+
+def build(output: Path, repository: Path,
+          picolibc_override: Path | None) -> dict[str, object]:
+    output = _confined_output(repository, output)
+    _validate_output_tree(output)
+    inputs = prepare(output, repository)
+    _validate_output_tree(output)
+    picolibc_prefix = _picolibc(output, picolibc_override)
+    picolibc_hashes = _verify_picolibc(picolibc_prefix)
+    picolibc_notice = output / "PICOLIBC-COPYRIGHT.txt"
+    picolibc_notice.write_bytes(
+        (picolibc_prefix / PICOLIBC_COPYRIGHT_PATH).read_bytes()
+    )
+    engine = output / "source" / f"doomgeneric-{ENGINE_REVISION}" / "doomgeneric"
+    include = picolibc_prefix / "lib/picolibc/riscv64-unknown-elf/include"
+    library = picolibc_prefix / "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32"
+    if not (include / "stdio.h").is_file() or not (library / "libc.a").is_file():
+        raise RuntimeError(
+            "picolibc RV32IM/ILP32 not found; install picolibc-riscv64-unknown-elf "
+            "or pass --picolibc-prefix"
+        )
+    build_dir = output / "build"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    gcc = shutil.which("riscv64-unknown-elf-gcc")
+    objcopy = shutil.which("riscv64-unknown-elf-objcopy")
+    if gcc is None or objcopy is None:
+        raise RuntimeError("riscv64-unknown-elf GCC/binutils are required")
+    common = _compiler_flags(
+        gcc, engine, include, output, repository, upstream=False
+    )
+    upstream = _compiler_flags(
+        gcc, engine, include, output, repository, upstream=True
+    )
+    # Input identity is computed BEFORE linking, so there is no self-hash cycle.
+    # The final manifest binds this recipe identity to full ELF and binary hashes.
+    source_hashes = {
+        str(path.relative_to(repository)): _sha256(path)
+        for path in sorted((repository / "src/nand2doom/sw/doom").iterdir())
+        if path.is_file()
+    }
+    source_hashes["src/nand2doom/tools/n2d_doom.py"] = _sha256(
+        repository / "src/nand2doom/tools/n2d_doom.py")
+    identity_inputs = {
+        "sources": source_hashes, "engine_tree": _tree_sha256(engine),
+        "libc": picolibc_hashes, "compiler": _version(gcc),
+        "engine_archive": ENGINE_SHA256, "wad": WAD_SHA256,
+    }
+    identity = hashlib.sha256(json.dumps(
+        identity_inputs, sort_keys=True, separators=(",", ":")
+    ).encode()).hexdigest()
+    identity_source = build_dir / "capture_identity.c"
+    identity_source.write_text(
+        '#include <stdint.h>\nconst uint32_t n2d_capture_identity[8] = {'
+        + ','.join(f'0x{int.from_bytes(bytes.fromhex(identity)[i:i+4], "little"):08x}u'
+                   for i in range(0, 32, 4)) + '};\n')
+    objects: list[Path] = []
+    identity_object = build_dir / "capture_identity.o"
+    _run(common + ["-c", str(identity_source), "-o", str(identity_object)])
+    objects.append(identity_object)
+    for name in ENGINE_OBJECTS:
+        source = engine / f"{name}.c"
+        obj = build_dir / f"{name}.o"
+        _run(upstream + ["-c", str(source), "-o", str(obj)])
+        objects.append(obj)
+    for source in ("w_file_stdc.c", "crt0.S", "fast_memory.c", "platform.c",
+                   "syscalls.c", "clock.c", "capture.c"):
+        path = repository / "src/nand2doom/sw/doom" / source
+        obj = build_dir / (Path(source).stem + ".o")
+        _run(common + ["-c", str(path), "-o", str(obj)])
+        objects.append(obj)
+
+    elf = output / "n2d_doom.elf"
+    link_map = output / "n2d_doom.map"
+    linker = repository / "src/nand2doom/sw/doom/n2d_doom.ld"
+    _run([
+        gcc, "-march=rv32im", "-mabi=ilp32", "-nostdlib", "-nostartfiles",
+        "-fno-pic", "-fno-pie", "-mno-relax", f"-Wl,-T,{linker}",
+        "-Wl,--gc-sections", "-Wl,--no-warn-rwx-segments",
+        f"-Wl,-Map,{link_map}", *map(str, objects),
+        f"-L{library}", "-Wl,--start-group", "-lc", "-lm", "-ldummyhost", "-lgcc",
+        "-Wl,--end-group", "-o", str(elf),
+    ])
+    image = output / "n2d_doom.bin"
+    _run([objcopy, "-O", "binary", str(elf), str(image)])
+    symbols = subprocess.run(
+        [str(Path(objcopy).with_name("riscv64-unknown-elf-nm")),
+         "-S", "--defined-only", str(elf)],
+        check=True, capture_output=True, text=True, timeout=30).stdout
+    capture_symbols = {}
+    for line in symbols.splitlines():
+        fields = line.split()
+        if len(fields) == 4 and fields[3] in ("n2d_capture", "n2d_capture_identity"):
+            address, size, kind, name = fields
+            if name in capture_symbols:
+                raise RuntimeError(f"duplicate capture symbol: {name}")
+            capture_symbols[name] = (int(address, 16), int(size, 16), kind.lower())
+    if set(capture_symbols) != {"n2d_capture", "n2d_capture_identity"}:
+        raise RuntimeError("missing capture symbols")
+    mailbox, size, kind = capture_symbols["n2d_capture"]
+    identity_address, identity_size, identity_kind = capture_symbols["n2d_capture_identity"]
+    if size != 1120 or kind != "b" or mailbox % 32 or not 0 <= mailbox < 0x700000 - size:
+        raise RuntimeError("invalid capture BSS symbol")
+    if identity_size != 32 or identity_kind != "r" or identity_address % 4:
+        raise RuntimeError("invalid capture identity symbol")
+    if image.read_bytes()[identity_address:identity_address + 32] != bytes.fromhex(identity):
+        raise RuntimeError("capture identity differs from linked binary")
+    wad = output / "freedoom1.wad"
+    manifest = {
+        **inputs, "schema_version": 1, "architecture": "rv32im",
+        "capture": {
+            "abi": 1, "words": 280, "address": mailbox,
+            "identity_address": identity_address, "identity": identity,
+            "identity_inputs": identity_inputs,
+            "elf": {"path": elf.name, "sha256": _sha256(elf)},
+        },
+        "abi": "ilp32", "endianness": "little", "entry": 0,
+        "memory_map_revision": MEMORY_MAP_REVISION,
+        "toolchain": {
+            "compiler": _version(gcc),
+            "objcopy": _version(objcopy),
+        },
+        "libc": {
+            "name": "picolibc-riscv64-unknown-elf",
+            "version": PICOLIBC_VERSION,
+            "package_sha256": PICOLIBC_SHA256,
+            "url": PICOLIBC_URL,
+            "source": ("verified_override" if picolibc_override is not None
+                       else "pinned_package"),
+            "licenses": "BSD-family",
+            "license_notice": {
+                "path": picolibc_notice.name,
+                "sha256": _sha256(picolibc_notice),
+            },
+            "artifact_sha256": picolibc_hashes,
+        },
+        "segments": [
+            {"address": 0, "path": image.name, "byte_length": image.stat().st_size,
+             "sha256": _sha256(image)},
+            {"address": WAD_ADDRESS, "path": wad.name, "byte_length": wad.stat().st_size,
+             "sha256": _sha256(wad)},
+        ],
+        "markers": {
+            "boot": "0xd00d3701",
+            "frame": "0xd00d3702",
+            "scene": "0xd00d3703",
+        },
+    }
+    (output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("prepare", "build"))
+    parser.add_argument("--output", default="workdir/software/n2d_doom")
+    parser.add_argument("--picolibc-prefix")
+    args = parser.parse_args()
+    repository = Path(__file__).resolve().parents[3]
+    try:
+        output = _confined_output(repository, Path(args.output))
+    except ValueError as error:
+        parser.error(str(error))
+    if args.command == "prepare":
+        manifest = prepare(output, repository)
+    else:
+        prefix = Path(args.picolibc_prefix).resolve() if args.picolibc_prefix else None
+        manifest = build(output, repository, prefix)
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

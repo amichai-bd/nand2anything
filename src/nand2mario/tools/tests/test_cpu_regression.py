@@ -1,0 +1,59 @@
+"""Preparation contract only; no real software builder or simulator."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from src.nand2mario.tools import cpu_regression as adapter
+
+
+class PreparationTests(unittest.TestCase):
+    def test_fresh_image_precedes_unchanged_cpu_test(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
+                patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()):
+            output, build = Path(name)/'workdir/artifacts', Path(name)/'workdir/build'
+            def run(argv, **kwargs):
+                if 'src/nand2mario/tools/cpu_sw.py' in argv:
+                    image = Path(argv[-1])/'program.gb'
+                    image.parent.mkdir()
+                    image.write_bytes(bytes(32768))
+                return subprocess.CompletedProcess(argv, 0)
+            with patch.object(adapter.subprocess, 'run', side_effect=run) as command:
+                self.assertEqual(adapter.execute(output, build), 0)
+                self.assertEqual(command.call_count, 2)
+                self.assertEqual(command.call_args.args[0][-2:], ['test', 'n2m_cpu'])
+                self.assertEqual(command.call_args.kwargs['env']['N2M_CPU_IMAGE'], str(output/'software/program.gb'))
+                with self.assertRaises(ValueError):
+                    adapter.execute(output, build)
+
+    def test_prepare_failure_stops_simulator(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
+                patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()), \
+                patch.object(adapter.subprocess, 'run', return_value=subprocess.CompletedProcess([], 7)) as run:
+            self.assertEqual(adapter.execute(Path(name)/'workdir/a', Path(name)/'workdir/b'), 7)
+            self.assertEqual(run.call_count, 1)
+
+    def test_missing_image_stops_simulator(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
+                patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()), \
+                patch.object(adapter.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
+            with self.assertRaisesRegex(ValueError, 'complete smoke image'):
+                adapter.execute(Path(name)/'workdir/a', Path(name)/'workdir/b')
+            self.assertEqual(run.call_count, 1)
+
+    def test_confinement_and_overlap(self):
+        for path in ('/tmp/unowned', adapter.ROOT/'workdir', adapter.ROOT/'workdir/../escape'):
+            with self.assertRaises(ValueError):
+                adapter.fresh_path(path)
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)):
+            base = Path(name)/'workdir'
+            with self.assertRaisesRegex(ValueError, 'separate'):
+                adapter.execute(base/'a', base/'a/b')
+            base.symlink_to('/tmp', target_is_directory=True)
+            with self.assertRaises(ValueError):
+                adapter.fresh_path(base/'a')
+
+
+if __name__ == '__main__':
+    unittest.main()

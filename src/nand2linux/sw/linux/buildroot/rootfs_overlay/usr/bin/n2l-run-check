@@ -1,0 +1,20 @@
+#!/bin/sh
+# n2l-run-check NAME SHA256: the console's Run check for /tmp/n2l-inbox/NAME,
+# the guest copy of n2l_build_run.preparation's inline line
+# (wiki/tools/n2l-console/SPEC.md). Stops at the first failed condition:
+# inbox, link, file, sha (prints the stdin digest first), then chmod 0700.
+# Prints one N2LRUN:<reason> line and always exits 0 so the host reads the
+# reason instead of a shell status. Arguments other than one Inbox component
+# and 64 lowercase hex digits report N2LRUN:usage and touch nothing.
+r=
+case $1 in ""|.|..|*/*) r=usage;; esac
+case $2 in *[!0-9a-f]*) r=usage;; esac
+test $# = 2 && test ${#2} = 64 || r=usage
+if test -n "$r"; then echo N2LRUN:$r; exit 0; fi
+d=/tmp/n2l-inbox;p="$d"/"$1"
+if test ! -d "$d"||test -L "$d";then r=inbox
+elif test -L "$p";then r=link
+elif test ! -f "$p";then r=file
+elif h=$(sha256sum<"$p");echo "$h";test "$h" != "$2  -";then r=sha
+elif ! chmod 0700 "$p";then r=chmod
+else r=ok;fi;echo N2LRUN:$r

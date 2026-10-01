@@ -1,0 +1,186 @@
+{
+  "schema": "nand2linux.digital-capture.v1",
+  "label": "Sequential memory-derived digital reconstruction; not an atomic raster or photograph",
+  "date": "2026-09-21",
+  "source": {
+    "capture_source_head": "7078eb714f276b64151a21a3c9fe7df18f13c3e8",
+    "publication_contract_head": "47a8887b25cf5ae3509c76e30a9f9099163c8c64",
+    "helper_source_sha256": "15e01a8ad6c1721c293cc07b22b60df9ec047ba01e9221ddd371ff34136a6c1d",
+    "helper_elf_sha256": "44ba2eb1429ba72289123024801ceec6b6de2fb01170960d6f898fab772ec201",
+    "decoder_sha256": "8146a20e2f2c65d2b23ed8c3ceb9d2b2bff00d1e3beac6f8bd0b37ce6b32520c",
+    "console_head": "e12b5eea43cce19b485343f1901d90d170243889"
+  },
+  "deployment": {
+    "native_source_head": "45db3e25fd8832f1ee7298950d61c556662b8824",
+    "kernel_source_head": "65c6bf038618a73e1fd6e164fc45b22d374cc073",
+    "sof_sha256": "aa76a7370da44b73b276d4be9dd639783b3dd74950fab0d14a479f83e5e4325d",
+    "profile_sha256": "ff9b1baf845bc16dcf6abfefa4d80fa3d3270f34b7c2673f0c87d5eb382c91a1",
+    "artifacts": {
+      "dtb": {
+        "bytes": 2050,
+        "sha256": "14a7b9ddeb055078bbd62ca355fa33a1f4c702b54029d0fb4beffee0e78b2866"
+      },
+      "firmware": {
+        "bytes": 264680,
+        "sha256": "e0a88a99c74e51b10b19be1f06790d3e4a4a53a1727247702e6741bfc77861f0"
+      },
+      "kernel": {
+        "bytes": 21497936,
+        "sha256": "9ec122a95a8e6805f65e909cb3afefb4d49cc53e36ae848e2c42b42abf2cf80e"
+      },
+      "rootfs_provenance_only": {
+        "bytes": 1281024,
+        "sha256": "50a0b40d2b77931a128b5f5f74dc343e35a5e4e617edf847d5bc2713853fb760"
+      }
+    },
+    "program_receipt_sha256": "8564ffbddba3a71b0b114784cee9ecf6fdf3c724f5df49bd8869e354a16b267b",
+    "meaning": "Actual SRAM programming, CPU/cache-visible full load/go readback and post-G Linux sync were independently reviewed; not backing-SDRAM persistence proof."
+  },
+  "font": {
+    "bytes": 4096,
+    "sha256": "503e5eead5a450625cceb8d3870ab285ebd2719cb6bcf78b96ea979b0b3e4f88",
+    "source": "linux-font-8x16.c",
+    "source_sha256": "786c901bd04e74ad7c81627146df2384622e874cea4b3bb76c2e4b35be4af2e6",
+    "license": "GPL-2.0-only",
+    "notice": "LINUX-FONT-NOTICE.md",
+    "mapping": "Actual image driver bitrev8 per source row; both captured font memories match."
+  },
+  "frames": [
+    {
+      "ticks": [
+        3724272984560,
+        3724278003200,
+        3724333519840,
+        3724336994800
+      ],
+      "ctrl": 1,
+      "color": 112,
+      "statuses": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "rgb_sha256": "5d1934ab3844282927b3233cbeda2d9713a559dce43ccf14b1c93968391f78b7",
+      "capture_sha256": "0a8b8362de2d0e1437fcd72f8a7c5bc76567ff7d4f6c9818e58ae840220e1670",
+      "capture_bytes": 13120,
+      "helper_exit_status": 0,
+      "metadata_exit_status": 0,
+      "retrieval_exit_status": 0,
+      "raw_transport_validation": "Exact raw body before lossy normalization; canonical base64, LF/CRLF only, strict decode/reencode, guest SHA equality; independent checked echo/status/prompt.",
+      "caller_monotonic_seconds": {
+        "capture": {
+          "start": 368136.642496274,
+          "end": 368146.934282442,
+          "elapsed": 10.291786167945247,
+          "strict_bound_seconds": 30
+        },
+        "metadata": {
+          "start": 368153.945991056,
+          "end": 368160.199072778,
+          "elapsed": 6.253081722010393,
+          "strict_bound_seconds": 30
+        },
+        "retrieval": {
+          "start": 368168.815183146,
+          "end": 368175.63714448,
+          "elapsed": 6.8219613340334035,
+          "strict_bound_seconds": 30
+        }
+      },
+      "evidence_sha256": {
+        "capture.bin": "0a8b8362de2d0e1437fcd72f8a7c5bc76567ff7d4f6c9818e58ae840220e1670",
+        "receipt.json": "b29904c717082832002cae803e49beb6f851016d6352c0790ed9b16803b04eb2",
+        "OPERATION_TIMING.md": "57fbe734dd0231120721ec8e0c95486198668701dcbf04a991045485462448b9",
+        "raw-body.bin": "663bb4cf083e3562a5e7fe31f1ed1a16aa18e21e639e9282bf9c66dbfb390879",
+        "rx.raw": "4bdcf5554cf0ab09d010c7f81b3f30d828b4eb3be04e8016889e597c4b82b74f",
+        "tx.raw": "3b1d9d42fccfb9338398404bb85659868affb741619737cd566311811965fd45",
+        "events.jsonl": "1abbde7dce4f3305e67d37c4c03cc7525134c534e8c8fea2cc400a40f92b03fd"
+      }
+    },
+    {
+      "ticks": [
+        3840499096000,
+        3840506513040,
+        3840563530800,
+        3840568600160
+      ],
+      "ctrl": 1,
+      "color": 112,
+      "statuses": [
+        4,
+        2,
+        4,
+        4
+      ],
+      "rgb_sha256": "489ce1783d1c811ee612ded23a87a1f17beba44f6574ab5d8973573729e425cf",
+      "capture_sha256": "525bdbfd4f6d889e56b8ea49e685e9dbfad670b0669bc4d02f8dbaf49ac2808c",
+      "capture_bytes": 13120,
+      "helper_exit_status": 0,
+      "metadata_exit_status": 0,
+      "retrieval_exit_status": 0,
+      "raw_transport_validation": "Exact raw body before lossy normalization; canonical base64, LF/CRLF only, strict decode/reencode, guest SHA equality; independent checked echo/status/prompt.",
+      "caller_monotonic_seconds": {
+        "capture": {
+          "start": 368252.877996927,
+          "end": 368260.331579285,
+          "elapsed": 7.453582357964478,
+          "strict_bound_seconds": 30
+        },
+        "metadata": {
+          "start": 368268.787709209,
+          "end": 368276.773678447,
+          "elapsed": 7.985969237983227,
+          "strict_bound_seconds": 30
+        },
+        "retrieval": {
+          "start": 368285.815262521,
+          "end": 368301.52040195,
+          "elapsed": 15.705139429017436,
+          "strict_bound_seconds": 30
+        }
+      },
+      "evidence_sha256": {
+        "capture.bin": "525bdbfd4f6d889e56b8ea49e685e9dbfad670b0669bc4d02f8dbaf49ac2808c",
+        "receipt.json": "39d3f806bc46f771d56bcbca9b831b94d4f639e6a815f09d77d116cfd46981ce",
+        "OPERATION_TIMING.md": "47b4802f7f67290b319fae80a7f5cca48d30a685bc039239a9404a0fe1b5bea0",
+        "raw-body.bin": "1dfd653e9d065ec69e071af76f5c0423889fa1244e40d47c8964bd457b9ccb41",
+        "rx.raw": "505e4b64c5d768fdfae7571bc4a5d7d5b94c845d5b050bc946afebdc03c4b109",
+        "tx.raw": "9156e094e16f0d0d87f453ca457a346b76cb98b07ebdd402cab142b710974524",
+        "events.jsonl": "63bb5b7e99ca49ceb38c807cf5149ff2f477bf2b3f059d1aa207dad42961af78"
+      }
+    }
+  ],
+  "media": {
+    "linux-vga-text-sampled.gif": {
+      "bytes": 13643,
+      "sha256": "1f6d5c5f5f7b7700ae4ed2cb9b4d0c3485d05f42cf95633161b3fff0366a6f73"
+    },
+    "linux-vga-text.png": {
+      "bytes": 4113,
+      "sha256": "95d1f832e46b5d5ba93c3aef4147197c64cc7d34e5a3e91d858ed78307d0d918"
+    }
+  },
+  "encoding": {
+    "width": 640,
+    "height": 480,
+    "gif_frames": 2,
+    "gif_durations_ms": [
+      1000,
+      1000
+    ],
+    "gif_loop": 0,
+    "durations_meaning": "Editorial sampled timing, not physical refresh rate",
+    "different_cells": 890
+  },
+  "limitations": [
+    "Sequential memory-derived digital reconstruction; not an atomic raster or photograph.",
+    "Quiet-writer assumption: two matching samples cannot exclude ABA changes, tearing, clock-crossing collisions or intervening settings. STATUS is not a frame identifier.",
+    "2400 character bytes, 4096 font bytes and controls per pass are measured; RGB is deterministically reconstructed, not physically sampled pixels.",
+    "Console command/status text and cursor are actual cells. Frame2 follows genuine ls /; no overlays or private-value redaction.",
+    "Earlier ANSI scene host failure, helper compile marker-check FAIL and image supervisor FAIL are preserved; separate source/artifact/diagnostic and actual receipt reviews qualify these artifacts without rewriting failures.",
+    "Receipt parser PASS_RETRIEVAL_ONLY fields are preserved; independent raw checked exit/prompt, timing and font reviews supply the separate capture qualification.",
+    "No #108 transfer/input benchmark, physical monitor color calibration or atomic raster acceptance is implied."
+  ],
+  "independent_actual_review_sha256": "48a6f4a78182be818b0601d2a090c2c38e2ff42f315502c235f4c58201ce711f"
+}

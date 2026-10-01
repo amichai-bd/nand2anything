@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# nand2linux receive-only PS/2 keyboard (issue #74); inserted into
+# drivers/input/keyboard/Kconfig by the Buildroot linux extension.
+
+config KEYBOARD_N2L_PS2
+	tristate "nand2linux receive-only PS/2 keyboard"
+	depends on OF && HAS_IOMEM
+	help
+	  Input driver for the nand2linux SoC's receive-only PS/2 keyboard
+	  window (compatible "nand2linux,ps2-rx"): an eight-entry FIFO of raw
+	  scan code Set 2 bytes with per-byte parity/frame tags and a level
+	  interrupt while the FIFO is nonempty. The driver decodes the default
+	  Set 2 stream (E0 extended prefix, F0 break prefix) into key press
+	  and release events. The hardware cannot transmit, so no keyboard
+	  command (reset, LEDs, typematic, scan-set selection) is sent and
+	  the keyboard is used in its power-on default Set 2 state.

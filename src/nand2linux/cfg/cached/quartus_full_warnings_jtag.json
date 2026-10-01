@@ -1,0 +1,971 @@
+{
+ "schema": "n2l.cached-native-full-warning-inventory.v1",
+ "status": "EXACT_DISPOSITION_FIT_ONLY_NOT_PHYSICAL_APPROVAL",
+ "scope": "exact local-N2L-UART-DMA-07 fit08 full compile (JTAG-01 keyboard plus 2 Mbaud-only boot handoff); every occurrence has its own reviewed disposition",
+ "origin": {
+  "head": "c199e33cc81d0575f0f3c6f378e5d7b4d96a1ae8",
+  "snapshot_manifest_sha256": "66d59db9894ac9d0f74acc00ab167f64c1f8f0b6ab9438196f58618218382d54",
+  "compile_log_sha256": "4d816614cb33ee859c54c6395583106e7132ca645ef6eab52655720c2efd037c",
+  "sof_sha256": "1cf6b6edbbdf11805d35afa2205c1e79fffd63908d9d15e7e23e691249eaff96",
+  "quartus_versions": [
+   "25.1std.0 Build 1129 10/21/2025 SC Lite Edition"
+  ],
+  "stage_prefix": "//wsl.localhost/Ubuntu/home/abendavid/github/nand2anything/worktrees/local-N2L-UART-DMA-07-2m-only/workdir/fit/fit08/project/",
+  "fit_acceptance": "strict n2l_fit_accept verdict PASS, 0 failures, 0 blocked, 194 reports (fit08 verdict-1.json)"
+ },
+ "source_log_sha256": "4d816614cb33ee859c54c6395583106e7132ca645ef6eab52655720c2efd037c",
+ "review": {
+  "delta_vs_fit06": "none: all 109 subjects are identical to fit06 in order, code, message, source binding and disposition; fit08 differs from fit06 only in n2l_boot_uart_handoff.sv (2 Mbaud-only handoff) and the audit.tcl per-group reset report"
+ },
+ "counts": {
+  "10036": 15,
+  "10037": 9,
+  "10230": 1,
+  "10335": 10,
+  "10762": 5,
+  "12090": 1,
+  "12125": 11,
+  "12241": 1,
+  "13039": 1,
+  "13040": 32,
+  "14284": 2,
+  "14285": 2,
+  "14320": 6,
+  "15064": 1,
+  "15714": 1,
+  "169177": 1,
+  "276020": 7,
+  "292013": 1,
+  "332174": 2
+ },
+ "subjects": [
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_reset_sync.sv(13) File: src/nand2linux/rtl/other/n2l_reset_sync.sv Line: 13",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_reset_sync.sv",
+   "line": 13,
+   "source_sha256": "8ea9571820dd7347b6140a03146a2164caea98f849390310cc08c5565646167e",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) output logic rst",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_reset_sync.sv(16) File: src/nand2linux/rtl/other/n2l_reset_sync.sv Line: 16",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_reset_sync.sv",
+   "line": 16,
+   "source_sha256": "8ea9571820dd7347b6140a03146a2164caea98f849390310cc08c5565646167e",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic reset_meta;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_uart_phy.sv(78) File: src/nand2linux/rtl/other/n2l_uart_phy.sv Line: 78",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+   "line": 78,
+   "source_sha256": "9fa921d6611e630bacfc06f3c06bfb2eb9e00fc586d89f1ca36a9e156fe1b7e6",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic rx_meta_Q1H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_uart_phy.sv(79) File: src/nand2linux/rtl/other/n2l_uart_phy.sv Line: 79",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+   "line": 79,
+   "source_sha256": "9fa921d6611e630bacfc06f3c06bfb2eb9e00fc586d89f1ca36a9e156fe1b7e6",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic rx_sync_Q2H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_vga_engine.sv(53) File: src/nand2linux/rtl/other/n2l_vga_engine.sv Line: 53",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_vga_engine.sv",
+   "line": 53,
+   "source_sha256": "d6888b59ce3d3662b41e41ad7fcbe5bdbb778018c225d45877f91ac7a0481e44",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic [8:0] settings_meta_Q1H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_vga_engine.sv(54) File: src/nand2linux/rtl/other/n2l_vga_engine.sv Line: 54",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_vga_engine.sv",
+   "line": 54,
+   "source_sha256": "d6888b59ce3d3662b41e41ad7fcbe5bdbb778018c225d45877f91ac7a0481e44",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic [8:0] settings_sync_Q2H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_vga.sv(118) File: src/nand2linux/rtl/other/n2l_vga.sv Line: 118",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_vga.sv",
+   "line": 118,
+   "source_sha256": "a6a76b69baaafb867ddd244380be7af12ce4618483f0aed43288588fd4d75220",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) n2l_pkg::t_vga_status status_meta_Q1H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_vga.sv(119) File: src/nand2linux/rtl/other/n2l_vga.sv Line: 119",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_vga.sv",
+   "line": 119,
+   "source_sha256": "a6a76b69baaafb867ddd244380be7af12ce4618483f0aed43288588fd4d75220",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) n2l_pkg::t_vga_status status_sync_Q2H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_vga.sv(201) File: src/nand2linux/rtl/other/n2l_vga.sv Line: 201",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_vga.sv",
+   "line": 201,
+   "source_sha256": "a6a76b69baaafb867ddd244380be7af12ce4618483f0aed43288588fd4d75220",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic pix_rst_meta_Q1H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 10335,
+   "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/other/n2l_vga.sv(202) File: src/nand2linux/rtl/other/n2l_vga.sv Line: 202",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_vga.sv",
+   "line": 202,
+   "source_sha256": "a6a76b69baaafb867ddd244380be7af12ce4618483f0aed43288588fd4d75220",
+   "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic pix_rst_sync_Q2H;",
+   "status": "EXACT_SUBJECT_ASYNC_REG_UNRECOGNISED",
+   "reason": "ASYNC_REG is ignored by Quartus; the attributed register is a declared cdc_chains stage whose stage-to-stage path the audit times at every corner (no MTBF claim)"
+  },
+  {
+   "code": 12090,
+   "message": "Entity \"sld_hub\" obtained from \"vendor/megafunctions/sld_hub.vhd\" instead of from Quartus Prime megafunction library File: src/nand2linux/fpga/vendor/megafunctions/sld_hub.vhd Line: 330",
+   "count": 1,
+   "status": "EXACT_STAGED_VENDOR_LIBRARY",
+   "reason": "sld_hub comes from the snapshot copy of the installed Intel sld_hub.vhd, byte-identical and hash-bound in the manifest (vendor_libraries); the declared staging, not a different entity"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_regfile.sv(89): conditional expression evaluates to a constant File: src/nand2linux/rtl/core/n2l_regfile.sv Line: 89",
+   "count": 1,
+   "path": "src/nand2linux/rtl/core/n2l_regfile.sv",
+   "line": 89,
+   "source_sha256": "b540776d20a061051414ac55366c16eebdd6a74beb2007d9f387c3757897d3d6",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(rf, next_rf_Q105H, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_icache.sv(328): conditional expression evaluates to a constant File: src/nand2linux/rtl/ls/n2l_icache.sv Line: 328",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_icache.sv",
+   "line": 328,
+   "source_sha256": "540aa6d144d208f6af5257855a496564f7a6c16f6c9b298432b620a35e504831",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(owner_Q1H, next_owner, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_icache.sv(412): conditional expression evaluates to a constant File: src/nand2linux/rtl/ls/n2l_icache.sv Line: 412",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_icache.sv",
+   "line": 412,
+   "source_sha256": "540aa6d144d208f6af5257855a496564f7a6c16f6c9b298432b620a35e504831",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(buf_rank_Q1H, next_buf_rank, clk, 1'b1, buffer_reset)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_plic.sv(211): conditional expression evaluates to a constant File: src/nand2linux/rtl/other/n2l_plic.sv Line: 211",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_plic.sv",
+   "line": 211,
+   "source_sha256": "bbb1249298d2aa78bc69982009a9fc30c1871aef0deb8cc0aac5af58d3465f01",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(priority_q, next_priority, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_plic.sv(212): conditional expression evaluates to a constant File: src/nand2linux/rtl/other/n2l_plic.sv Line: 212",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_plic.sv",
+   "line": 212,
+   "source_sha256": "bbb1249298d2aa78bc69982009a9fc30c1871aef0deb8cc0aac5af58d3465f01",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(enable_q, next_enable, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_plic.sv(213): conditional expression evaluates to a constant File: src/nand2linux/rtl/other/n2l_plic.sv Line: 213",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_plic.sv",
+   "line": 213,
+   "source_sha256": "bbb1249298d2aa78bc69982009a9fc30c1871aef0deb8cc0aac5af58d3465f01",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(threshold_q, next_threshold, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_uart16550.sv(439): conditional expression evaluates to a constant File: src/nand2linux/rtl/other/n2l_uart16550.sv Line: 439",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
+   "line": 439,
+   "source_sha256": "a5d4a3f2a1de9eba7edfa21c04eef6dbd91d327aee62bce37d9dce39653a49da",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(rx_mem_q, next_rx_mem, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_uart16550.sv(445): conditional expression evaluates to a constant File: src/nand2linux/rtl/other/n2l_uart16550.sv Line: 445",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
+   "line": 445,
+   "source_sha256": "a5d4a3f2a1de9eba7edfa21c04eef6dbd91d327aee62bce37d9dce39653a49da",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(tx_mem_q, next_tx_mem, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10037,
+   "message": "Verilog HDL or VHDL warning at n2l_uart_phy.sv(121): conditional expression evaluates to a constant File: src/nand2linux/rtl/other/n2l_uart_phy.sv Line: 121",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+   "line": 121,
+   "source_sha256": "9fa921d6611e630bacfc06f3c06bfb2eb9e00fc586d89f1ca36a9e156fe1b7e6",
+   "source_line": "    `N2A_DFF_ARRAY_RST_EN(tx_mem_Q1H, next_tx_mem, clk, 1'b1, rst)",
+   "status": "EXACT_CONSTANT_ARRAY_ENABLE",
+   "reason": "N2A_DFF_ARRAY_RST_EN with a constant 1'b1 enable: the array updates every cycle by design; not a mode branch"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_de10_lite.sv(415): object \"unused_warm_levels\" assigned a value but never read File: src/nand2linux/rtl/other/n2l_de10_lite.sv Line: 415",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_de10_lite.sv",
+   "line": 415,
+   "source_sha256": "6a6f1d0f5533433e4b846c376459ea05490202bc5ad313def0450b2b08ed6509",
+   "source_line": "    logic unused_warm_levels;",
+   "status": "EXACT_UNUSED_SINK",
+   "reason": "explicit XOR reduction that consumes otherwise-unused signals for lint; it has no fitted consumer, so removing it changes no output"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altpll_p9s1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altpll_p9s1.tdf implementing the board PLL megafunction (clk_50 -> SoC, SDRAM and pixel clocks); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_soc.sv(417): object \"unused_ext_irq_source3\" assigned a value but never read File: src/nand2linux/rtl/other/n2l_soc.sv Line: 417",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_soc.sv",
+   "line": 417,
+   "source_sha256": "87921e8f1b4eb4f26db19c2ab03803b5c06e9650171c03215f8f250573f5de84",
+   "source_line": "    logic unused_ext_irq_source3;",
+   "status": "EXACT_UNUSED_SINK",
+   "reason": "explicit XOR reduction that consumes otherwise-unused signals for lint; it has no fitted consumer, so removing it changes no output"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_ctrl.sv(179): object \"mmu_data_walk_Q102H\" assigned a value but never read File: src/nand2linux/rtl/core/n2l_ctrl.sv Line: 179",
+   "count": 1,
+   "path": "src/nand2linux/rtl/core/n2l_ctrl.sv",
+   "line": 179,
+   "source_sha256": "873a11f8927649dadd28644871d0c41f03cf74a3351238094f77594d4bdf6618",
+   "source_line": "    logic mmu_data_walk_Q102H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 1141; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10230,
+   "message": "Verilog HDL assignment warning at n2l_regfile.sv(50): truncated value with size 32 to match size of target (5) File: src/nand2linux/rtl/core/n2l_regfile.sv Line: 50",
+   "count": 1,
+   "path": "src/nand2linux/rtl/core/n2l_regfile.sv",
+   "line": 50,
+   "source_sha256": "b540776d20a061051414ac55366c16eebdd6a74beb2007d9f387c3757897d3d6",
+   "source_line": "            localparam logic [n2l_pkg::RV_REG_IDX_W-1:0] REG_ADDR = reg_idx;",
+   "status": "EXACT_INDEX_NARROWING",
+   "reason": "the 32-bit generate index narrows to the five-bit register address localparam; the index is below 32 by construction"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_exe.sv(89): object \"translated_Q102H\" assigned a value but never read File: src/nand2linux/rtl/core/n2l_exe.sv Line: 89",
+   "count": 1,
+   "path": "src/nand2linux/rtl/core/n2l_exe.sv",
+   "line": 89,
+   "source_sha256": "764962e4f691718505368b7459bc82246a713e43ff82449e368f6c4fdbf97508",
+   "source_line": "    logic                         translated_Q102H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 446; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_mmu.sv(132): object \"next_paddr_Q102H\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_mmu.sv Line: 132",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_mmu.sv",
+   "line": 132,
+   "source_sha256": "ecb598f678a9863ca6402a2da9fddea9f7f030acff83880d40b02eaa9b14ffac",
+   "source_line": "    logic [n2l_pkg::RV_ADDR_W-1:0]        next_paddr_Q102H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 648; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_tlb.sv(66): object \"any_invalid\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_tlb.sv Line: 66",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_tlb.sv",
+   "line": 66,
+   "source_sha256": "54e2df618301bb954e84a32242c4d27e7e00b5c2f2d11ec739c369edf9511521",
+   "source_line": "    logic                                    any_invalid;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 224; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_ma.sv(68): object \"dmem_addr_aligned_Q103H\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_ma.sv Line: 68",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_ma.sv",
+   "line": 68,
+   "source_sha256": "f4bcadbc6160d34bda8175aa13ca2934a3239431df970d423f2b534895c95469",
+   "source_line": "    logic       dmem_addr_aligned_Q103H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 221; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_icache.sv(64): object \"prefetch_pending_Q1H\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_icache.sv Line: 64",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_icache.sv",
+   "line": 64,
+   "source_sha256": "540aa6d144d208f6af5257855a496564f7a6c16f6c9b298432b620a35e504831",
+   "source_line": "    logic prefetch_pending_Q1H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 573; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_bvt1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_bvt1.tdf implementing the instruction/data cache tag arrays (n2a_sdp_ram_intel); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_93u1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_93u1.tdf implementing the instruction/data cache data arrays (n2a_sdp_ram_intel); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_dcache.sv(269): object \"warm_line_read_Q3H\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_dcache.sv Line: 269",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_dcache.sv",
+   "line": 269,
+   "source_sha256": "f8d788b1cb518bef65a67e4c803c4c0360e187743c588cacdb0b38a728fa7df8",
+   "source_line": "    logic warm_line_read_Q3H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 903; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_v1b1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_v1b1.tdf implementing the boot ROM (n2a_rom_intel, staged MIF); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_mem_ctrl.sv(376): object \"unused_record_fields\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_mem_ctrl.sv Line: 376",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+   "line": 376,
+   "source_sha256": "57085cb081ecf902f4d64c88726e68431485e8ce78f6d223d11ef1365d443476",
+   "source_line": "    logic unused_record_fields;",
+   "status": "EXACT_UNUSED_SINK",
+   "reason": "explicit XOR reduction that consumes otherwise-unused signals for lint; it has no fitted consumer, so removing it changes no output"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_mem_ctrl.sv(417): object \"wb_valid_alias_Q1H\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_mem_ctrl.sv Line: 417",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+   "line": 417,
+   "source_sha256": "57085cb081ecf902f4d64c88726e68431485e8ce78f6d223d11ef1365d443476",
+   "source_line": "    logic [n2l_sdram_pkg::MC_WB_DEPTH-1:0]                  wb_valid_alias_Q1H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 433; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_mem_ctrl.sv(418): object \"wb_line_addr_alias_Q1H\" assigned a value but never read File: src/nand2linux/rtl/ls/n2l_mem_ctrl.sv Line: 418",
+   "count": 1,
+   "path": "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+   "line": 418,
+   "source_sha256": "57085cb081ecf902f4d64c88726e68431485e8ce78f6d223d11ef1365d443476",
+   "source_line": "    logic [n2l_sdram_pkg::MC_WB_DEPTH-1:0][LINE_ADDR_W-1:0] wb_line_addr_alias_Q1H;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 433; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10762,
+   "message": "Verilog HDL Case Statement warning at n2l_clint.sv(114): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/other/n2l_clint.sv Line: 114",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_clint.sv",
+   "line": 114,
+   "source_sha256": "e88ea1e572ad69cc9a4cd1bc94b1dc98c587b11ed3860d514bd23d6a3754162d",
+   "source_line": "                case (write_reqs[i].word_idx)",
+   "status": "EXACT_WIDE_CASE",
+   "reason": "CLINT write word index case is too wide for Quartus completeness checking; it has a default arm and focused Verilator tests own its behaviour"
+  },
+  {
+   "code": 10762,
+   "message": "Verilog HDL Case Statement warning at n2l_pkg.sv(1880): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/core/n2l_pkg.sv Line: 1880",
+   "count": 1,
+   "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
+   "line": 1880,
+   "source_sha256": "15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac",
+   "source_line": "        case (word_idx)",
+   "status": "EXACT_WIDE_CASE",
+   "reason": "package read word index case is too wide for Quartus completeness checking; it has a default arm and focused Verilator tests own its behaviour"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_uart16550.sv(179): object \"irq_now\" assigned a value but never read File: src/nand2linux/rtl/other/n2l_uart16550.sv Line: 179",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
+   "line": 179,
+   "source_sha256": "a5d4a3f2a1de9eba7edfa21c04eef6dbd91d327aee62bce37d9dce39653a49da",
+   "source_line": "    logic        irq_now;",
+   "status": "EXACT_ASSERTION_WITNESS",
+   "reason": "read only by the synthesis-excluded assertion at line 495; Verilator DV evaluates it, synthesis correctly drops it"
+  },
+  {
+   "code": 10762,
+   "message": "Verilog HDL Case Statement warning at n2l_pkg.sv(2063): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/core/n2l_pkg.sv Line: 2063",
+   "count": 1,
+   "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
+   "line": 2063,
+   "source_sha256": "15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac",
+   "source_line": "        case (word_idx)",
+   "status": "EXACT_WIDE_CASE",
+   "reason": "package write word index case is too wide for Quartus completeness checking; it has a default arm and focused Verilator tests own its behaviour"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_hostwin.sv(176): object \"unused_request_fields\" assigned a value but never read File: src/nand2linux/rtl/other/n2l_hostwin.sv Line: 176",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_hostwin.sv",
+   "line": 176,
+   "source_sha256": "301e13dbb50c00ee261b419c2df2a08f0d3f6232998c6e926109e157ac6c12eb",
+   "source_line": "    logic unused_request_fields;",
+   "status": "EXACT_UNUSED_SINK",
+   "reason": "explicit XOR reduction that consumes otherwise-unused signals for lint; it has no fitted consumer, so removing it changes no output"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_ekg2.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_ekg2.tdf implementing the four host-window TDP lanes (n2a_tdp_ram_intel); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/decode_97a.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/decode_97a.tdf implementing the block-select decoder Quartus generates for a multi-M9K RAM; its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/mux_p1b.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/mux_p1b.tdf implementing the output multiplexer Quartus generates for a multi-M9K RAM; its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_hostbridge:u_n2l_hostbridge|altsyncram:g_burst[0].burst_bytes_Q1H[0][7]__1\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the host-bridge burst bank is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_hostbridge:u_n2l_hostbridge|altsyncram:g_burst[1].burst_bytes_Q1H[0][7]__2\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the host-bridge burst bank is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_hostbridge:u_n2l_hostbridge|altsyncram:g_burst[2].burst_bytes_Q1H[0][7]__3\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the host-bridge burst bank is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_hostbridge:u_n2l_hostbridge|altsyncram:g_burst[3].burst_bytes_Q1H[0][7]__4\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the host-bridge burst bank is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_m4g1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_m4g1.tdf implementing the four inferred host-bridge burst banks; its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_c0c1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_c0c1.tdf implementing the eight VGA text/font bus lanes (n2a_sync_ram_intel); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_l4u1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_l4u1.tdf implementing the eight dual-clock VGA pixel lanes (n2a_sdp_ram_dc_intel); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 10036,
+   "message": "Verilog HDL or VHDL warning at n2l_warm_reset.sv(357): object \"unused_record_fields\" assigned a value but never read File: src/nand2linux/rtl/other/n2l_warm_reset.sv Line: 357",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_warm_reset.sv",
+   "line": 357,
+   "source_sha256": "0c5327b8d5925dac6adc25ed6db93c636f8da0f654dd113dce08d06423d7fbe4",
+   "source_line": "    logic unused_record_fields;",
+   "status": "EXACT_UNUSED_SINK",
+   "reason": "explicit XOR reduction that consumes otherwise-unused signals for lint; it has no fitted consumer, so removing it changes no output"
+  },
+  {
+   "code": 10762,
+   "message": "Verilog HDL Case Statement warning at n2l_warm_reset.sv(337): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/other/n2l_warm_reset.sv Line: 337",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_warm_reset.sv",
+   "line": 337,
+   "source_sha256": "0c5327b8d5925dac6adc25ed6db93c636f8da0f654dd113dce08d06423d7fbe4",
+   "source_line": "        case (req_Q103H.word_idx)",
+   "status": "EXACT_WIDE_CASE",
+   "reason": "warm-reset CPU request word index case is too wide for Quartus completeness checking; it has a default arm and focused Verilator tests own its behaviour"
+  },
+  {
+   "code": 10762,
+   "message": "Verilog HDL Case Statement warning at n2l_warm_reset.sv(342): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/other/n2l_warm_reset.sv Line: 342",
+   "count": 1,
+   "path": "src/nand2linux/rtl/other/n2l_warm_reset.sv",
+   "line": 342,
+   "source_sha256": "0c5327b8d5925dac6adc25ed6db93c636f8da0f654dd113dce08d06423d7fbe4",
+   "source_line": "        case (host_req.word_idx)",
+   "status": "EXACT_WIDE_CASE",
+   "reason": "warm-reset host request word index case is too wide for Quartus completeness checking; it has a default arm and focused Verilator tests own its behaviour"
+  },
+  {
+   "code": 12125,
+   "message": "Using design file db/altsyncram_a3u1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+   "count": 1,
+   "status": "EXACT_GENERATED_DESIGN_FILE",
+   "reason": "Quartus-generated db/altsyncram_a3u1.tdf implementing the 8192 x 8 DMA payload RAM (n2a_sdp_ram_intel); its bytes are hashed in the run record and RAM variants are bound by the fit verdict"
+  },
+  {
+   "code": 14284,
+   "message": "Synthesized away the following node(s):",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_HEADER",
+   "reason": "header of the removed-node list whose entries are the 14320 subjects: unused cache tag RAM output bits and multiplier product bits"
+  },
+  {
+   "code": 14285,
+   "message": "Synthesized away the following RAM node(s):",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_HEADER",
+   "reason": "header of the removed-node list whose entries are the 14320 subjects: unused cache tag RAM output bits and multiplier product bits"
+  },
+  {
+   "code": 14320,
+   "message": "Synthesized away node \"n2l_soc:u_n2l_soc|n2l_icache:u_rv_icache|n2l_cache_top:u_rv_cache_top|n2l_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cache_array:u_rv_cache_array_tag|n2a_sdp_ram_enabled:u_ram|altsyncram:u_ram|altsyncram_bvt1:auto_generated|q_b[4]\" File: src/nand2linux/fpga/db/altsyncram_bvt1.tdf Line: 155",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_NODE",
+   "reason": "an unused output bit (q_b[4..7]) of the cache tag RAM; the fitted RAM inventory and focused tests cover the surviving logic"
+  },
+  {
+   "code": 14320,
+   "message": "Synthesized away node \"n2l_soc:u_n2l_soc|n2l_icache:u_rv_icache|n2l_cache_top:u_rv_cache_top|n2l_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cache_array:u_rv_cache_array_tag|n2a_sdp_ram_enabled:u_ram|altsyncram:u_ram|altsyncram_bvt1:auto_generated|q_b[5]\" File: src/nand2linux/fpga/db/altsyncram_bvt1.tdf Line: 184",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_NODE",
+   "reason": "an unused output bit (q_b[4..7]) of the cache tag RAM; the fitted RAM inventory and focused tests cover the surviving logic"
+  },
+  {
+   "code": 14320,
+   "message": "Synthesized away node \"n2l_soc:u_n2l_soc|n2l_icache:u_rv_icache|n2l_cache_top:u_rv_cache_top|n2l_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cache_array:u_rv_cache_array_tag|n2a_sdp_ram_enabled:u_ram|altsyncram:u_ram|altsyncram_bvt1:auto_generated|q_b[6]\" File: src/nand2linux/fpga/db/altsyncram_bvt1.tdf Line: 213",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_NODE",
+   "reason": "an unused output bit (q_b[4..7]) of the cache tag RAM; the fitted RAM inventory and focused tests cover the surviving logic"
+  },
+  {
+   "code": 14320,
+   "message": "Synthesized away node \"n2l_soc:u_n2l_soc|n2l_icache:u_rv_icache|n2l_cache_top:u_rv_cache_top|n2l_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cache_array:u_rv_cache_array_tag|n2a_sdp_ram_enabled:u_ram|altsyncram:u_ram|altsyncram_bvt1:auto_generated|q_b[7]\" File: src/nand2linux/fpga/db/altsyncram_bvt1.tdf Line: 242",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_NODE",
+   "reason": "an unused output bit (q_b[4..7]) of the cache tag RAM; the fitted RAM inventory and focused tests cover the surviving logic"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_uart_mux:u_n2l_uart_mux|fifo_Q1H_rtl_0\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the UART mux TX queue is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_hostbridge:u_n2l_hostbridge|words_Q1H_rtl_0\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the host-bridge response buffer is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 276020,
+   "message": "Inferred RAM node \"n2l_soc:u_n2l_soc|n2l_uart_mux:u_n2l_uart_mux|rx_queue_Q1H_rtl_0\" from synchronous design logic.  Pass-through logic has been added to match the read-during-write behavior of the original design.",
+   "count": 1,
+   "status": "EXACT_RDW_PASS_THROUGH",
+   "reason": "the UART mux RX queue is a single-clock inferred RAM; the added pass-through matches the RTL read-during-write contract"
+  },
+  {
+   "code": 14284,
+   "message": "Synthesized away the following node(s):",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_HEADER",
+   "reason": "header of the removed-node list whose entries are the 14320 subjects: unused cache tag RAM output bits and multiplier product bits"
+  },
+  {
+   "code": 14285,
+   "message": "Synthesized away the following LCELL buffer node(s):",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_HEADER",
+   "reason": "header of the removed-node list whose entries are the 14320 subjects: unused cache tag RAM output bits and multiplier product bits"
+  },
+  {
+   "code": 14320,
+   "message": "Synthesized away node \"n2l_soc:u_n2l_soc|n2l_uart16550:u_rv_uart16550|lpm_mult:Mult0|mult_7ms:auto_generated|le5a[16]\" File: src/nand2linux/fpga/db/mult_7ms.tdf Line: 43",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_NODE",
+   "reason": "an unused product bit of a 16550 character/timeout period multiplier (n2l_pkg::uart16550_*_of of the divisor); the fitted RAM inventory and focused tests cover the surviving logic"
+  },
+  {
+   "code": 14320,
+   "message": "Synthesized away node \"n2l_soc:u_n2l_soc|n2l_uart16550:u_rv_uart16550|lpm_mult:Mult1|mult_7ms:auto_generated|le5a[16]\" File: src/nand2linux/fpga/db/mult_7ms.tdf Line: 43",
+   "count": 1,
+   "status": "EXACT_SYNTHESIZED_AWAY_NODE",
+   "reason": "an unused product bit of a 16550 character/timeout period multiplier (n2l_pkg::uart16550_*_of of the divisor); the fitted RAM inventory and focused tests cover the surviving logic"
+  },
+  {
+   "code": 12241,
+   "message": "1 hierarchies have connectivity warnings - see the Connectivity Checks report folder",
+   "count": 1,
+   "status": "EXACT_UNUSED_VJTAG_OUTPUTS",
+   "reason": "the only hierarchy with port warnings is n2l_jtag_virtual|sld_virtual_jtag:u_vjtag: its 21 optional TAP and virtual state-decode outputs are unconnected by the endpoint"
+  },
+  {
+   "code": 13039,
+   "message": "The following bidirectional pins have no drivers",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "header listing exactly the 32 synthetic plic_read_word loop-variable cells of the 13040 subjects; no real board pin is undriven"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_31_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_30_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_29_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_28_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_27_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_26_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_25_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_24_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_23_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_22_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_21_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_20_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_19_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_18_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_17_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_16_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_15_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_14_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_13_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_12_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_11_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_10_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_9_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_8_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_7_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_6_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_5_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_4_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_3_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_2_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_1_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 13040,
+   "message": "bidirectional pin \"global.bp.work.n2l_pkg.plic_read_word.c_0_\" has no driver",
+   "count": 1,
+   "status": "EXACT_PLIC_LOOP_VARIABLE",
+   "reason": "the n2l_pkg plic_read_word loop variable is lowered to a synthetic bidirectional cell and removed; 70 real pins equal the QSF; read-mux equivalence is owned by PLIC simulation, not this review"
+  },
+  {
+   "code": 292013,
+   "message": "Feature LogicLock is only available with a valid subscription license. You can purchase a software subscription to gain full access to this feature.",
+   "count": 1,
+   "status": "EXACT_LICENCE_NOTE",
+   "reason": "LogicLock licence note; the feature is unused"
+  },
+  {
+   "code": 15714,
+   "message": "Some pins have incomplete I/O assignments. Refer to the I/O Assignment Warnings report for details",
+   "count": 1,
+   "status": "EXACT_IO_ASSIGNMENT_ADVISORY",
+   "reason": "incomplete drive-strength assignments keep the reviewed board I/O assumption; not a physical voltage measurement"
+  },
+  {
+   "code": 332174,
+   "message": "Ignored filter at n2l_de10_lite.sdc(11): sdram_clk could not be matched with a clock File: src/nand2linux/fpga/n2l_de10_lite.sdc Line: 11",
+   "count": 1,
+   "status": "EXACT_SDRAM_CLK_ORDERING",
+   "reason": "sdram_clk is named before it is created; the final applied constraints include it and every corner's ignored-constraint report is empty (checked by the fit verdict)"
+  },
+  {
+   "code": 15064,
+   "message": "PLL \"n2l_de10_pll:u_n2l_de10_pll|altpll:u_altpll|altpll_p9s1:auto_generated|pll1\" output port clk[1] feeds output pin \"DRAM_CLK~output\" via non-dedicated routing -- jitter performance depends on switching rate of other design elements. Use PLL dedicated clock outputs to ensure jitter performance File: src/nand2linux/fpga/db/altpll_p9s1.tdf Line: 31",
+   "count": 1,
+   "status": "EXACT_PLL_NON_DEDICATED_ROUTING",
+   "reason": "the SDRAM clock output uses non-dedicated routing; SDRAM pad setup and hold close at all audited corners"
+  },
+  {
+   "code": 169177,
+   "message": "22 pins must meet Intel FPGA requirements for 3.3-, 3.0-, and 2.5-V interfaces. For more information, refer to AN 447: Interfacing MAX 10 Devices with 3.3/3.0/2.5-V LVTTL/LVCMOS I/O Systems.",
+   "count": 1,
+   "status": "EXACT_AN447_ADVISORY",
+   "reason": "AN 447 advisory for 22 3.3-V LVTTL pins; board voltage and wiring are separate physical prerequisites"
+  },
+  {
+   "code": 332174,
+   "message": "Ignored filter at n2l_de10_lite.sdc(11): sdram_clk could not be matched with a clock File: src/nand2linux/fpga/n2l_de10_lite.sdc Line: 11",
+   "count": 1,
+   "status": "EXACT_SDRAM_CLK_ORDERING",
+   "reason": "sdram_clk is named before it is created; the final applied constraints include it and every corner's ignored-constraint report is empty (checked by the fit verdict)"
+  }
+ ],
+ "unresolved_acceptance": [
+  "no programming, boot or physical evidence for this image",
+  "10335: ASYNC_REG not honoured; CDC support is stage-path timing only, no MTBF claim",
+  "13040: PLIC read-mux equivalence after loop-variable lowering unproven by synthesis evidence"
+ ]
+}

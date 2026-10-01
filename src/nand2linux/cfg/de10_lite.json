@@ -1,0 +1,35 @@
+{
+  "_comment": "Canonical DE10-Lite staging owner for n2l_quartus.py; --profile cached remains a historical-command compatibility alias, not another profile. The checked-in QSF is the source/constraint authority (sources, pins, clocks, defines, SDC); this file binds the project and top it declares, the exact ROM image geometry and top-level parameter of the one ROM consumer, and the producer contract of a fresh current-source boot build (inputs must match exactly; every output is hash-checked; the hex must be the producer packing of boot_loader.bin). No historical image reuse path exists here.",
+  "project": "n2l_de10_lite",
+  "qsf": "src/nand2linux/fpga/n2l_de10_lite.qsf",
+  "top": "n2l_de10_lite",
+  "rom_images": {
+    "u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom": {
+      "parameter": "BOOT_ROM_HEX_NAME",
+      "hex": "n2l_boot_rom.hex",
+      "mif": "n2l_boot_rom.mif",
+      "data_width": 128,
+      "depth": 256
+    }
+  },
+  "boot_manifest": {
+    "protocol": "N2L1",
+    "inputs": [
+      "src/nand2linux/sw/firmware/boot_loader.c",
+      "src/nand2linux/sw/firmware/boot_loader_start.S",
+      "src/nand2linux/sw/include/n2l/memory_map.h",
+      "src/nand2linux/sw/include/n2l/uart16550.h",
+      "src/nand2linux/sw/platform/nand2linux.dts",
+      "src/nand2linux/cfg/memory_map.yaml",
+      "src/nand2linux/cfg/memory_map_pin.json",
+      "src/nand2linux/cfg/cached/source_manifest.json",
+      "src/nand2linux/tools/n2l_boot.py"
+    ],
+    "outputs": [
+      "n2l_boot_rom.hex",
+      "boot_loader.bin",
+      "boot_loader.elf",
+      "nand2linux.dtb"
+    ]
+  }
+}

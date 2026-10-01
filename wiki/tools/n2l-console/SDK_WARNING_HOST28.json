@@ -1,0 +1,70 @@
+{
+  "review_input_sha256": "3995c2f1d5c5c6966b3d494d36a06bc3f35f10322f95391e3b16b0598d04dbc4",
+  "accepted_records": 28,
+  "common_source_pins": "SDK_WARNING_HOST181.json",
+  "groups": {
+    "libtool-paths": {
+      "build_log_lines": [
+        2648,
+        2776,
+        11271,
+        20351
+      ]
+    },
+    "gori-prefix": {
+      "build_log_lines": [
+        12511,
+        21700
+      ]
+    },
+    "analyzer-dot-printer": {
+      "build_log_lines": [
+        12880,
+        12883,
+        22069,
+        22072
+      ]
+    },
+    "genhooks-documentation": {
+      "build_log_lines": [
+        11990,
+        11993,
+        11996,
+        11999,
+        21128,
+        21131,
+        21134,
+        21137
+      ]
+    },
+    "driver-compare-debug-entropy": {
+      "build_log_lines": [
+        13036,
+        22225
+      ]
+    },
+    "driver-ice-report": {
+      "build_log_lines": [
+        13040,
+        13043,
+        13046,
+        13049,
+        22229,
+        22232,
+        22235,
+        22238
+      ]
+    }
+  },
+  "source_sha256": {
+    "output/build/gcc-final-13.4.0/gcc/genhooks.cc": "df048351767fa0b54752c9b507857e7aa0a9a432888085e15c8746941a3be68c",
+    "output/build/gcc-final-13.4.0/gcc/Makefile.in": "5e1960414590eb7a4ef350066d5c85483fdb221dd4f3cbfef63beceb7f0d8a8d",
+    "output/build/gcc-final-13.4.0/gcc/gcc.cc": "83ba5dd5759f23c61a17c99edc9976973668ef6332574ce5acf4df688e67f790",
+    "output/build/gcc-final-13.4.0/gcc/digraph.h": "5e6c941c7cfd22065c77c2d1f17af5c2658544e28805c7c3aabeb3f7da0d6d94",
+    "output/build/gcc-final-13.4.0/gcc/graphviz.h": "3a42edc31d2b1c4ac08ba1b3dca541ca909a964efa7646f7010e2ba21a3e30cd",
+    "output/build/host-binutils-2.43.1/ld/Makefile.am": "0c0656925323c21f2c4c05f7174997758d41278557c4c31bfab3000f0f186579",
+    "output/build/host-binutils-2.43.1/ld/libdep.la": "6a8e3a9a7be0fef6d5096aca2ddcdb7e682b64bbc32adb300ffc651306eb58e6",
+    "output/host/libexec/gcc/riscv32-buildroot-linux-musl/13.4.0/liblto_plugin.so": "2aa1a3181649c906bbe5512f5c29d785f793f106eec2134a43f8cc18fea3b454",
+    "output/host/libexec/gcc/riscv32-buildroot-linux-musl/13.4.0/liblto_plugin.la": "fcb9703576053751ead9f41f07ef46ebb9216619fa671515f112b1cf28f88d5f"
+  }
+}

@@ -1,0 +1,170 @@
+# nand2doom DE10-Lite microarchitecture
+
+## Composition
+
+`n2d_de10_lite_clock` is one module contract with two source-list-selected
+backend files, never compiled together: `n2d_de10_lite_clock_intel.sv`
+(Quartus list only) instantiates `altpll` `u_pll` with a 20,000 ps reference
+period, multiply 1, divide 2, 50 percent duty cycle, and zero phase; dynamic
+phase/scan controls are explicitly unused because tying those optional ports
+low would unnecessarily instantiate vendor phase-control logic.
+`n2d_de10_lite_clock_portable.sv` (Verilator targets) divides the reference by
+two and reports lock three reference edges after reset release without a
+vendor model. Neither file carries a synthesis conditional; the project tool
+tests reject a list with both or neither backend.
+`n2a_reset_sync` synchronizes release after KEY0 release and PLL lock.
+`n2d_memory_controller` gets that reset; `n2d_system` additionally remains reset
+until initialization completes. Memory ports retain instruction/data/debug
+owner order. The instruction write payload is unused because that port is
+read-only. Architectural observation outputs intentionally have no board pins;
+the local Verilator empty-port waiver covers only those connections.
+
+The board top `n2d_de10_lite` binds the SDRAM pins itself with continuous
+assignments: command, address, bank and DQM pins come straight from the
+controller, `DRAM_CLK` is the inverted 25 MHz system clock (commands and write
+data get half a cycle to settle), and `DRAM_DQ` is the single resolved `tri`
+bus, driven from the controller's data only while its output enable is high
+and sampled back into the controller otherwise. There is no pin adapter
+module. Controller states and address mapping retain the
+[memory contract](../memory/MAS.md#sdram-controller).
+
+## Memory implementation
+
+Each I-cache way is one synchronous-read 512x141 RAM holding the packed
+tag and line; each D-cache way has separate 512x128 data and 512x13 tag RAMs
+because its maintenance walk reads a different set than it writes. Request
+capture precedes a RAM-read state and lookup. Full-line store merging occurs
+outside the D-cache RAM write port. Maintenance prefetches the next set while
+retiring way one, preserving one clean entry per scan cycle.
+
+Valid/dirty/replacement bits remain resettable registers. The common RV32
+register file uses registers for its two asynchronous reads and architectural
+reset. Small debug transaction queues and the reset-black palette also use
+registers. No capacity or interface is reduced to obtain fit.
+
+Each cache metadata bank has one decoded write address and enable per cycle;
+hit, refill, writeback and maintenance events select that port before the
+array. This preserves reset and maintenance semantics while avoiding multiple
+independent indexed write networks. The core uses the
+[shared iterative RV32 divider](../core/MAS.md#rv32im-product-core) for DIV/REM.
+
+The logical framebuffer has four 16,384x8 banks interleaved by byte address
+modulo four. Each bank has two synchronized physical copies, one for software
+read-first access and one for scanout: a single-port `n2a_sync_ram` and a
+simple-dual-port `n2a_sdp_ram` from the
+[common memory contracts](../../common/memory/SHARED_CONTRACTS.md), each
+realized by the explicit Intel `altsyncram` backend in the Quartus source list
+and by the portable backend under Verilator. Both copies
+receive identical writes; this is not software-visible double buffering.
+Every software request accesses each bank once. Address rotation and a
+registered lane-valid mask preserve unaligned read-first accesses, partial
+writes, reserved-tail zeros, and one-cycle responses. Scanout reads one row
+from all banks, selects the registered byte lane, and retains the two-cycle
+VGA pipeline without external-memory traffic.
+
+Fitter RAM accounting must include all 15 physical arrays: two combined
+512x141 I-cache data/tag banks (eight M9Ks each), two 512x128 D-cache data
+banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
+16,384x8 framebuffer CPU/scan banks (16 each), and the bulk UART's 4096x8
+synchronous single-port staging array (four M9Ks). Required allocation is
+166/182 M9Ks, leaving 16; actual new-image fit must establish these counts.
+The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
+for the explicit backends); the positive fitted M9K allocation establishes
+the implementation. Rows are matched by the explicit instance paths named in
+`ram_requirements` (`<consumer>|n2a_sync_ram:<instance>|altsyncram:u_ram`
+or the `n2a_sdp_ram` form) and each requirement states `single_port`
+explicitly. Logical
+capacity and byte-write/read-first semantics remain unchanged.
+
+## Timing assumptions
+
+[`de10_lite.sdc`](../../../../src/nand2doom/fpga/de10_lite.sdc) declares the
+50 MHz input, derives PLL clocks/uncertainty, and declares the inverted SDRAM
+clock at the output pin. The
+[ISSI IS42S16320D data sheet](https://www.issi.com/WW/pdf/42-45R-S_86400D-16320D-32160D.pdf)
+CAS-two profile uses tAC 6 ns,
+tOH 2.5 ns, tIS 1.8 ns, tIH 0.8 ns, with a 1 ns board allowance. DQ input
+delays are max 7/min 1.5 ns; command/data output delays are max 2.8/min -1.8 ns.
+These are external device/board assumptions, not measured board delays.
+The 1 ns allowance includes board skew and variation on the forwarded clock.
+The board fixes `DRAM_CLK` to L14. The Intel
+[10M50DA F484 pin table](https://cdrdv2-public.intel.com/748245/10m50da.pdf)
+identifies this as bank 6 I/O/DPCLK3, not a dedicated PLL clock output.
+Consequently the inverted clock reaches the pin through fabric. A second
+PLL output cannot make that fixed pin a dedicated output. Report the worst
+SDRAM read/write setup and hold margins from the actual routed design;
+static timing under the stated allowance does not measure switching-induced
+jitter or establish physical board operation.
+
+After deriving the PLL clocks, resolve its target with `get_clock_info -targets`
+and require exactly one clock, one target and one DRAM clock port. Generated
+clock creation and all SDRAM delays must bind before fitting. An STA-only
+probe diagnoses constraints; acceptance requires fitting with those constraints.
+
+UART RX, PS/2, and KEY0 are asynchronous inputs terminating in synchronizers.
+Their input false paths do not cut synchronizer stage-to-stage paths. VGA,
+UART TX, and LEDs have no external synchronous receiver: output budget is
+10 ns against the system clock with zero external hold. Internal setup and
+hold are never waived.
+
+## Tool compatibility and warnings
+
+Quartus Standard requires explicit generate blocks and separate genvars in
+this closure. Enum membership uses equivalent equality/OR expressions.
+Simulation assertions remain enabled. Intel `SYNCHRONIZER_IDENTIFICATION
+FORCED` is the supported synchronizer attribute; unrecognized `ASYNC_REG`
+is omitted.
+
+The generated QSF explicitly defines `SYNTHESIS=1` so the common assertion
+headers select their synthesis configuration; the build structure test checks
+that definition and excludes simulation models. No Doom product file carries
+a synthesis conditional. The Quartus source list selects the Intel backends
+(`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2d_de10_lite_clock_intel.sv`)
+in place of the portable files; never both of a pair.
+The build retains all diagnostics. Generated `db/altsyncram_*.tdf` discovery
+warnings identify Quartus-created implementation files of the explicit
+`altsyncram` instances; these remain generated output and must not become
+checked-in sources.
+The following additional diagnostics have narrow ownership:
+
+| Diagnostic | Required interpretation |
+| --- | --- |
+| 12125, `altpll_*.tdf` | Quartus-generated implementation of the board PLL, staged only in workdir. |
+| 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
+| 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
+| 169177, 21 pins | MAX 10 AN447 electrical advisory for the specified 3.3 V interfaces; compilation does not establish electrical/physical acceptance. |
+| 15064 | Only this board PLL `clk[0]` to `DRAM_CLK` through the fixed L14 fabric route described above. Other PLL/pin routing warnings fail. |
+
+Timing acceptance requires setup/hold/recovery/removal and minimum pulse width
+for the system clock, setup/hold for the forwarded SDRAM clock, and reference
+minimum pulse width, at Slow 1200 mV 85 C, Slow 1200 mV 0 C and Fast 1200 mV
+0 C. Missing, negative or truncated results fail. No SDC constraint may be
+ignored. `check_timing` permits only the specific `DRAM_CLK` output-with-clock
+entry, absence of virtual clocks (every interface references a real clock),
+and the single vendor `u_clock|u_pll|auto_generated|pll_lock_sync` no-clock
+entry. Quartus implements the last as D=1 clocked by the PLL's lock assertion,
+asynchronously cleared by PLL reset; it is a lock-event qualifier, not a
+periodically clocked product register. Its output only qualifies the common
+asynchronous-assert/synchronous-release reset circuit, which times release
+on the actual 25 MHz clock. The gate checks this exact hierarchy/object and
+reason; a second or different unclocked register fails. All other categories
+must be zero. Unconstrained-path setup/hold counts
+must all be zero. Unsupported attributes, incomplete pin assignments and
+unused dynamic-phase constraints are fixed, not classified as safe warnings.
+
+The fitted RAM table must account for all 166 M9Ks: I-cache 16, D-cache 18,
+framebuffer CPU/scan copies 64 each, and bulk staging four, leaving 16 of 182 blocks. Validate
+each array's count, both used port geometries, mode and Single Clock setting.
+I-cache, framebuffer CPU, and bulk staging arrays require Single Port with Port A RDW
+`Old data`; D-cache and framebuffer scan arrays require Simple Dual Port with
+Mixed Width RDW `Old data`. Unused RDW fields may report `Don't care` or
+`New data with NBE Read`; they do not describe the used read/write relationship.
+
+Every corner must also have nonempty SDRAM read/write setup/hold path reports
+(twelve reports). Require zero violations, nonnegative and consistent summary/
+path margins, controller/DRAM endpoints and the expected launch/latch clocks.
+Record each path and the worst of each of the four direction/check margins.
+The fitted Clocks table must identify the 20 ns board reference, divide-two
+40 ns PLL clock and generated SDRAM clock with that PLL as master and source,
+DRAM_CLK as its sole target, inversion true and rise/fall at 20/40 ns.
+Matching periods alone do not establish the required phase or pin binding.

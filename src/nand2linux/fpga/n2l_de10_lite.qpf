@@ -1,0 +1,4 @@
+# Quartus project descriptor for the nand2linux DE10-Lite board (issue #52).
+# Sources, pins, and timing live in n2l_de10_lite.qsf and n2l_de10_lite.sdc.
+QUARTUS_VERSION = "25.1"
+PROJECT_REVISION = "n2l_de10_lite"

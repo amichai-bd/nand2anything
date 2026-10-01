@@ -1,0 +1,354 @@
+{
+  "schema": "n2l85-showcase-provenance-1",
+  "issue": 85,
+  "acceptance": "Boot/combined commands and webcam demonstrated; actual text-memory grid PENDING; final review pending.",
+  "source": {
+    "runtime_checkpoint": "20524c69d7eb0116af24b863ca062254e6128e00",
+    "native_tracked_execution": "968d1584d74773a61310b7c4f0c791b3043b7e3c",
+    "text_only_docs_checkpoint": "921ae917b55eb39c4ea3692b567c50575ab099f4",
+    "donor_reference": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+    "native_inputs_manifest_sha256": "42cfb76f45f949e64e2eb887bc9f9966499b14116029b25c8e5599fb3056b772",
+    "native_generated_rom_sha256": "7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77"
+  },
+  "artifacts": {
+    "sof": "d7a67c2ef15c4f0408e39c02cf5f271bb5f372195d0312a68c175fdb8a0fe115",
+    "image": "3cd7b81dcd45d106048c1f333d273767a450341f45439b0ade6d62a31584c202",
+    "fw_jump": "e0a88a99c74e51b10b19be1f06790d3e4a4a53a1727247702e6741bfc77861f0",
+    "dtb": "5e8bef0c0780d8e7bca84aa57d26cf529f50395c0bf086e2695ea070f9b4a50e",
+    "nonce": "85ca002a"
+  },
+  "webcam": {
+    "file": "linux-vga-camera-004.png",
+    "sha256": "0eacf1a284f16863b5389c1812a08872e08c1b38918b8b01b860c9aff37d2996",
+    "bytes": 194439,
+    "size": [
+      640,
+      360
+    ],
+    "frames": 1,
+    "audio": false,
+    "native_exit": 0,
+    "unchanged_original": true,
+    "kind": "Actual physical-monitor photograph, not framebuffer readback",
+    "source_sha256": "252b9d7f4bd3181ea25337c1382283a168c49d2a383ac5a7e2dc5020c223a1f0"
+  },
+  "replay": {
+    "file": "nand2linux-uart-replay.gif",
+    "sha256": "6cf264c1f1213a0889251ba876346bb63e8dd2a9f57c9c112fa2d0903052a832",
+    "bytes": 106473,
+    "kind": "UART transcript replay, time compressed; not VGA recording/framebuffer/photo",
+    "size": [
+      640,
+      360
+    ],
+    "loop": 0,
+    "total_duration_ms": 37500,
+    "frames": [
+      {
+        "index": 1,
+        "kind": "editorial",
+        "duration_ms": 3500,
+        "note": "title card",
+        "source": null,
+        "png_sha256": "2d6b1be4b065fbcb292b89a2f50b1293c2fd93e030090cde4a2471981f6b049b"
+      },
+      {
+        "index": 2,
+        "kind": "terminal",
+        "duration_ms": 2500,
+        "note": "OpenSBI banner; contains one NUL byte as received",
+        "source": {
+          "session": "load002",
+          "rx_ranges": [
+            21811025,
+            21811341
+          ]
+        },
+        "png_sha256": "20d1e4629fd3ceeab257ba93c15757bcb56cd32663224b2a94230bbcaa9095c3"
+      },
+      {
+        "index": 3,
+        "kind": "terminal",
+        "duration_ms": 2500,
+        "note": "OpenSBI platform lines (12.5 MHz timer, uart8250 console)",
+        "source": {
+          "session": "load002",
+          "rx_ranges": [
+            21811341,
+            21811982
+          ]
+        },
+        "png_sha256": "3942524f660c7b557c1661efda159fd8aa01b4ec8e275ff409f73a148e3cb155"
+      },
+      {
+        "index": 4,
+        "kind": "terminal",
+        "duration_ms": 3000,
+        "note": "Linux version line, then n2l-vga 80x30 switch, Run /init, first prompt (kernel log between omitted, marked)",
+        "source": {
+          "session": "load002",
+          "rx_ranges": [
+            [
+              21813129,
+              21813322
+            ],
+            [
+              21816549,
+              21817373
+            ]
+          ]
+        },
+        "png_sha256": "6c175cec4cc3216445adcc46a1f95ff93ece916c52d1234f7a00aed428f7b0de"
+      },
+      {
+        "index": 5,
+        "kind": "terminal",
+        "duration_ms": 3000,
+        "note": "PS1/COLUMNS bootstrap, colon check, commands 01 pwd and 02 ls (status 0)",
+        "source": {
+          "session": "load002",
+          "rx_ranges": [
+            21817373,
+            21817976
+          ]
+        },
+        "png_sha256": "a5605144465031c0b4dff5194df57f29350dc0cddd3407c79badbd0672b36097"
+      },
+      {
+        "index": 6,
+        "kind": "terminal",
+        "duration_ms": 2500,
+        "note": "commands 03..05 (status 0)",
+        "source": {
+          "session": "load002",
+          "rx_ranges": [
+            21817976,
+            21818230
+          ]
+        },
+        "png_sha256": "1b1850719dc29514a50706f74736fff4d38223103311e20d3052cc98ce70c8d1"
+      },
+      {
+        "index": 7,
+        "kind": "terminal",
+        "duration_ms": 3500,
+        "note": "command 06: status 0 received; strict echo check FAIL (80-column tty wrap). load002 run = FAIL",
+        "source": {
+          "session": "load002",
+          "rx_ranges": [
+            21818230,
+            21818357
+          ]
+        },
+        "png_sha256": "132627ada459a990139080722e16fc2e61890d43d83a681c87ff62590bd9b55f"
+      },
+      {
+        "index": 8,
+        "kind": "editorial",
+        "duration_ms": 3000,
+        "note": "session transition card",
+        "source": null,
+        "png_sha256": "860fd67897dc0413a003a365d5a557d02ee9dd1c7bfc3c9f2fb43251160adc1c"
+      },
+      {
+        "index": 9,
+        "kind": "terminal",
+        "duration_ms": 3000,
+        "note": "colon confirm and command 07 cat (25-byte payload, status 0)",
+        "source": {
+          "session": "console003",
+          "rx_ranges": [
+            0,
+            165
+          ]
+        },
+        "png_sha256": "5eba3d682785e773fb175edd7d6da71c8ef2f7ea235e998cb90979f3f9de5623"
+      },
+      {
+        "index": 10,
+        "kind": "terminal",
+        "duration_ms": 3500,
+        "note": "command 08 ls -la: status 0 received; strict normalizer rejected ESC[0;0m. console003 run = FAIL",
+        "source": {
+          "session": "console003",
+          "rx_ranges": [
+            165,
+            475
+          ]
+        },
+        "png_sha256": "64906c8410aa92def6cc2d710b3eab2021f54f0b9ee8e3d37c60a008a9a3a11d"
+      },
+      {
+        "index": 11,
+        "kind": "terminal",
+        "duration_ms": 3500,
+        "note": "colon confirm and command 09 pwd = /tmp/n2a-proof (PASS)",
+        "source": {
+          "session": "console004",
+          "rx_ranges": [
+            0,
+            156
+          ]
+        },
+        "png_sha256": "99a4409e40173c3189df9846004f6a1e9fcc22cb0d29388ddb593d23fe7581a1"
+      },
+      {
+        "index": 12,
+        "kind": "editorial",
+        "duration_ms": 4000,
+        "note": "summary card",
+        "source": null,
+        "png_sha256": "84136e8dead482d93072a4c39d786959920265f7c82d5d87a9382367c376a237"
+      }
+    ],
+    "input_pins": {
+      "load002/rx.raw": {
+        "sha256": "cd31fbca65b04245ff9d7e409a0b72e20a2258c12f9cc1a04cba03c80155112d"
+      },
+      "load002/result.json": {
+        "sha256": "50e13b41f35579c9a91c1c33c866adc04c53751b8da78dd9d70a8d3d0999f1eb"
+      },
+      "console003/rx.raw": {
+        "sha256": "f211694568286dd184d913ca1c36a37fdc1292ee48fa019b896a322a996fdab6"
+      },
+      "console003/result.json": {
+        "sha256": "035796d3fdc02a63918eec1edca81ba4881598fa3ea73a84084d9e45cbec872a"
+      },
+      "console004/rx.raw": {
+        "sha256": "95aeac18cb2304f44ff87559f3f786994157d98b8d9239810f8466664864bd47"
+      },
+      "console004/result.json": {
+        "sha256": "068c959dbfc8b30677e10d5cca97458c9c9874551a5c6e97449148953f2a24d5"
+      }
+    },
+    "generator_sha256": "5163795777c9df346bac3efd186e21ebc18df4fd77f49de629362f4ddc66d747",
+    "original_manifest_sha256": "e1d3e3be40129166ce44de948aff1e7bef8f761ccb8eb0ae629e2af14b80ef7f",
+    "palette": [
+      [
+        12,
+        14,
+        18
+      ],
+      [
+        220,
+        220,
+        220
+      ],
+      [
+        60,
+        30,
+        90
+      ],
+      [
+        255,
+        230,
+        120
+      ],
+      [
+        28,
+        34,
+        44
+      ],
+      [
+        255,
+        170,
+        80
+      ],
+      [
+        90,
+        150,
+        255
+      ],
+      [
+        110,
+        220,
+        110
+      ],
+      [
+        90,
+        220,
+        220
+      ],
+      [
+        140,
+        140,
+        140
+      ],
+      [
+        255,
+        90,
+        90
+      ],
+      [
+        255,
+        255,
+        255
+      ]
+    ],
+    "pillow": "10.2.0",
+    "dither": "none",
+    "font": "DejaVuSansMono.ttf, DejaVu2.37,12px",
+    "font_sha256": "c805f9436dbc268644c1d9584f01a601a653e028e08fd74b9b949f6cf8304d88",
+    "font_license_source_sha256": "63d3ba759d12804c5b31a9d5940d855c1820d1f5999e6b0872eb1c7ff045fbc9",
+    "notice_file": "DEJAVU-NOTICE.txt",
+    "notice_sha256": "378fb2a9141e17d33f12db404cd7a18f23cf83ca7e368084ff3c4267424fa475",
+    "notice_normalization": "One trailing space removed; copyright and license wording unchanged."
+  },
+  "runs": {
+    "load002": {
+      "status": "FAIL",
+      "elapsed_seconds": 728.8529952999961,
+      "verified_load_bytes": 21750432,
+      "reason": "Strict echo check rejected command06 terminal wrap; raw command effect independently audited"
+    },
+    "console003": {
+      "status": "FAIL",
+      "reason": "Strict normalizer rejected redundant BusyBox SGR on08; raw command effects independently audited"
+    },
+    "console004": {
+      "status": "PASS",
+      "elapsed_seconds": 5.3696157000085805,
+      "tx_bytes": 78,
+      "rx_bytes": 156,
+      "scope": "Final fresh pwd09 only"
+    },
+    "native_compile": {
+      "quartus_errors": 0,
+      "quartus_warnings": 91,
+      "wrapper_exit": 1,
+      "wrapper_status": "INPUT_CHANGE_REQUIRES_REVIEW",
+      "disposition": "Exact QSF metadata suffix independently reviewed; original failure preserved"
+    },
+    "native_timing": {
+      "collector_exit": 0,
+      "paths_reviewed": 1764,
+      "minimum_slack_ns": 0.139,
+      "scope": "Conditional numerical/path/source applicability; not MTBF or whole-issue approval"
+    },
+    "text001": {
+      "status": "FAIL",
+      "received_text_data": false
+    },
+    "text002": {
+      "status": "FAIL",
+      "deadline_seconds": 60,
+      "target_state": "UNKNOWN"
+    }
+  },
+  "retained_review_sha256": {
+    "camera004_source_review": "2daaadbcc737f120b0989c4ecbced42643f86a1335a3f2ff3d0dc3370459178f",
+    "camera004_terminal": "b47ea01b23c542f7c038d6603fcd997373622ac8106440869fe0db791b227763",
+    "combined_shell_review": "8fb055908a0a70427c506af63ce0f7c91655cc2ed18a60a976ba38ac2f52d90f",
+    "combined_shell_result": "2372594cb0e4ca2aa00071eaef3696db033de400caa806d7c315f7a1d4ae8d71",
+    "uart_replay_review": "12234a5634295dd42b934b0e21db7ec4d6712756f9d34ba9dcaf4eb62a916f26",
+    "native_full_review": "50c06a70431cd89f19fea829bf2e8bb73108d92de11c3141c88fe29105883ef4",
+    "native_timing_review": "d88fe90ec8c57b95961aab84701a2ff7a03e9b3bf94c15fad57935609f35b649"
+  },
+  "limits": [
+    "Same boot continuity is root-attested, not sensed by offline replay.",
+    "Raw UART and local paths remain ignored.",
+    "No font/text-memory proof inferred from either image.",
+    "Editorial cards and omitted ranges are labelled; replay is not real time.",
+    "Old failures and optional capture-kernel evidence retain separate identities."
+  ]
+}

@@ -1,0 +1,32 @@
+# nand2linux /etc/inittab (issue #47): busybox init, no getty, no rcS.
+# Contract: wiki/src/sw/linux/buildroot.md "Userspace". Replaces the Buildroot
+# default so the simulated boot runs no network/urandom/syslog scripts and
+# reaches a root shell on the 16550 console without a login exchange.
+#
+# Format: <id>:<runlevels>:<action>:<process>   (id = tty below /dev, empty = console)
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mount -t sysfs sysfs /sys
+::sysinit:/bin/mount -t devtmpfs devtmpfs /dev
+# The console wrapper PTY (CONFIG_UNIX98_PTYS): devpts under the
+# freshly mounted (or, on the kernel-mounted devtmpfs, already present) /dev
+::sysinit:/bin/mkdir -p /dev/pts
+::sysinit:/bin/mount -t devpts devpts /dev/pts
+::sysinit:/bin/hostname -F /etc/hostname
+# One persistent boot PTY, one translated VT reader, one shell. Stale owner
+# state refuses startup. Never add a UART fallback or independent tty1 shell.
+# Once avoids respawn loops after an explicitly failed ownership session.
+::sysinit:/bin/mkdir -p /run
+# The shipped console relay at the exact path the host console launches it from
+# (issue #160): a fresh copy per boot, so Start screen needs no upload.
+::sysinit:/bin/mkdir -p /tmp/n2lwb06
+::sysinit:/bin/cp /usr/bin/n2l-relay /tmp/n2lwb06/relay
+# Host-owned files: fresh boot only, shared no-replace publishers behind a
+# readonly,noexec Linux view. Activation checks both mounts and real writes.
+::sysinit:/bin/mkdir -p /host /.host-rw
+::sysinit:/bin/mount -t tmpfs -o size=4m,mode=0755 tmpfs /.host-rw
+::sysinit:/bin/mount -o bind /.host-rw /host
+::sysinit:/bin/mount -o remount,bind,ro,noexec /host
+# Keep asynchronous diagnostics off the framed UART; overwrite the retained log on restart.
+::respawn:/bin/sh -c "/usr/bin/n2l-hostd </dev/null >/run/n2l-hostd.log 2>&1"
+ttyS0::once:/usr/bin/n2l-console
+::shutdown:/bin/umount -a -r

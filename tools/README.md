@@ -1,0 +1,90 @@
+# Tools
+
+Start with executable [`bin/tools`](../bin/tools), [`bin/n2l_tui`](../bin/n2l_tui)
+or [`bin/dashbord`](../bin/dashbord) (also `bin/dashboard`), without flags in a
+terminal. The [launcher contract](../wiki/tools/launchers/SPEC.md) inventories
+guided actions, required choices and safety boundaries. Existing CLI arguments
+are forwarded for scripts; setup never automatically connects to hardware.
+
+Linux public-source verification and offline preparation:
+`python3 src/nand2linux/tools/vendor_inputs.py verify`; see the
+[contract](../wiki/tools/n2l-vendor/SPEC.md).
+
+General/shared Python build, test, generation, and developer tools belong here.
+Project-specific helpers and their tests belong in `src/<project>/tools/`.
+Keep the
+public command surface compact, support a non-mutating plan or dry-run for
+costly actions, and write every generated artifact below `workdir/`.
+
+Every tool at `tools/<tool>/` has an owning PRD and SPEC under
+`wiki/tools/<tool>/`; see the
+[DevOps BKM](../wiki/bkm/bkm_devops.md) for the canonical shape.
+
+Available entry points:
+
+- [`RTL style checker`](style/rtl_style.py) is the seconds-long
+  lexical gate for the register-macro RTL style (`check --project ...` fails on
+  violations; `inventory` reports every project); its
+  [PRD](../wiki/tools/style/PRD.md) and [SPEC](../wiki/tools/style/SPEC.md)
+  own the file classes, rules, and resolved-net inventory.
+
+- [`nand2doom local controls`](../src/nand2doom/tools/n2d_control.py) provides
+  explicit-connect Tkinter buttons and keyboard holds for a running game; its
+  [PRD](../wiki/tools/n2d-control/PRD.md) and [SPEC](../wiki/tools/n2d-control/SPEC.md)
+  own input mapping, healthy release, bounded queues and fail-closed behavior.
+
+- [`nand2doom coherent capture`](../src/nand2doom/tools/n2d_capture.py) acquires
+  a completed framebuffer and matching palette through the existing UART Client;
+  its [PRD](../wiki/tools/n2d-capture/PRD.md) and
+  [SPEC](../wiki/tools/n2d-capture/SPEC.md) own bounds and clock-history requirements.
+  The separate [offline decoder](../src/nand2doom/tools/n2d_frame_decode.py)
+  reconstructs lossless PNGs and explicitly timed sampled GIFs.
+
+- [`nand2mario CPU software`](../src/nand2mario/tools/cpu_sw.py) assembles and
+  links original LR35902 programs with a local direct-image packager; its
+  [PRD](../wiki/tools/n2m-sw/PRD.md) and [SPEC](../wiki/tools/n2m-sw/SPEC.md)
+  own inputs, dry-run, diagnostics and the bounded CPU smoke commands.
+
+- [`nand2doom host UART`](../src/nand2doom/tools/n2d_uart.py) provides bounded
+  debug commands and validated manifest loading; its
+  [PRD](../wiki/tools/n2d-uart/PRD.md) and [SPEC](../wiki/tools/n2d-uart/SPEC.md)
+  own hardware-free planning and the optional native Windows serial transport.
+
+- [`build/build.py`](build/build.py) provides deterministic list, plan,
+  compile, native Verilator smoke, and pinned Python/cocotb test actions. Its
+  [PRD](../wiki/tools/build/PRD.md) and
+  [SPEC](../wiki/tools/build/SPEC.md) own the contract.
+- [`nand2doom Quartus launcher`](../src/nand2doom/tools/quartus.py) runs the configured DE10-Lite hardware
+  compile with an explicit Quartus executable and all output under `workdir/`.
+  The [hardware build contract](../wiki/tools/build/SPEC.md#quartus-hardware-build)
+  owns planning, reports, and validation.
+- [`rtl_diagram/rtl_diagram.py`](rtl_diagram/rtl_diagram.py) elaborates each
+  project's documented profiles through the Verilator front end and writes an
+  offline interactive instance-hierarchy diagram plus its provenance model. Its
+  [PRD](../wiki/tools/rtl-diagram/PRD.md) and
+  [SPEC](../wiki/tools/rtl-diagram/SPEC.md) own the profile configuration,
+  metrics, viewer behavior and freshness check.
+- [`dashboard/observations.py`](dashboard/observations.py) validates and explicitly
+  imports sanitized measured gate history; dry-run by default, no test execution
+  or automatic git commit. See the dashboard SPEC for metadata and bounds.
+- [`dashboard/runrecord.py`](dashboard/runrecord.py) records local test-run
+  results (`unittest` for one Python module, `campaign` for several) that the
+  dashboard shows as unpublished local runs; the build tool records its own
+  compile/test actions through it. See the dashboard SPEC "Local run records".
+- [`dashboard/dashboard.py`](dashboard/dashboard.py) opens the read-only GitLab,
+  repository and local agent observatory. Its
+  [PRD](../wiki/tools/dashboard/PRD.md) and
+  [SPEC](../wiki/tools/dashboard/SPEC.md) own setup, metrics and keyboard controls.
+
+- [`nand2linux software preparation`](../src/nand2linux/tools/linux_software.py)
+  plans, validates/imports pinned caches and explicitly builds the pinned
+  upstream software for the one canonical recipe. Its
+  [PRD](../wiki/tools/n2l-linux/PRD.md) and [SPEC](../wiki/tools/n2l-linux/SPEC.md)
+  own the self-contained interface; `linux-shell` runs through the shared builder.
+
+- [`nand2linux boot ROM`](../src/nand2linux/tools/n2l_boot.py) and
+  [`Quartus preparation`](../src/nand2linux/tools/n2l_quartus.py) provide the
+  DE10-Lite boot ROM/DT and synthesis preparation. Their owning specifications are
+  [boot](../wiki/tools/n2l-boot/SPEC.md) and
+  [synthesis preparation](../wiki/tools/n2l-quartus/SPEC.md). Preparation
+  launches neither Quartus nor a physical device.

@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""Build the configured FPGA in workdir, using native or WSL-hosted Quartus."""
+import argparse
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import shlex
+import signal
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+@contextmanager
+def build_lock(root: Path, output: Path):
+    """Keep concurrent invocations from deleting a live project's database."""
+    lock = confined(root, output.with_suffix(".lock"))
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("x") as stream:
+        stream.write(f"{os.getpid()}\n")
+    try:
+        yield
+    finally:
+        lock.unlink()
+
+
+def confined(root: Path, path: Path) -> Path:
+    if not path.resolve().is_relative_to(root / "workdir"):
+        raise ValueError("output must remain below workdir")
+    for component in (path, *path.parents):
+        if component == root:
+            break
+        if component.is_symlink():
+            raise ValueError(f"output symlink is not allowed: {component}")
+    return path
+
+
+def load_config(root: Path, filename: str) -> dict:
+    config = json.loads((root / filename).read_text())
+    for key in ("project", "top", "device"):
+        if not re.fullmatch(r"[A-Za-z0-9_]+", config[key]):
+            raise ValueError(f"invalid {key}")
+    if config["clock_hz"] != 25_000_000:
+        raise ValueError("this board contract requires 25 MHz")
+    for name in config["sources"] + config["headers"] + [config["settings"], config["constraints"]]:
+        if Path(name).is_absolute() or ".." in Path(name).parts or not re.fullmatch(r"[\w./-]+", name):
+            raise ValueError(f"invalid source path: {name}")
+        path = (root / name).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError(f"missing or out-of-tree source: {name}")
+    pins = config["pins"]
+    if len(set(pins.values())) != len(pins):
+        raise ValueError("duplicate physical pin")
+    for port, pin in pins.items():
+        if not re.fullmatch(r"\w+(?:\[\d+\])?", port) or not re.fullmatch(r"[A-Z]+\d+", pin):
+            raise ValueError("invalid pin assignment")
+    return config
+
+
+def stage(root: Path, output: Path, config: dict) -> None:
+    confined(root, output)
+    output.mkdir(parents=True, exist_ok=True)
+    hashes = {}
+    for name in config["sources"] + config["headers"] + [config["settings"], config["constraints"]]:
+        data = (root / name).read_bytes()
+        destination = output / name
+        confined(root, destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+        hashes[name] = hashlib.sha256(data).hexdigest()
+    qsf = [f'set_global_assignment -name FAMILY "{config["family"]}"',
+           f'set_global_assignment -name DEVICE {config["device"]}',
+           f'set_global_assignment -name TOP_LEVEL_ENTITY {config["top"]}',
+           'set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"',
+           f'source "{config["settings"]}"',
+           f'set_global_assignment -name SDC_FILE "{config["constraints"]}"']
+    qsf += [f'set_global_assignment -name SYSTEMVERILOG_FILE "{name}"'
+            for name in config["sources"]]
+    for port, pin in config["pins"].items():
+        qsf.append(f'set_location_assignment PIN_{pin} -to {port}')
+        if port != "RESET_N":
+            qsf.append(f'set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to {port}')
+    project = config["project"]
+    (output / f"{project}.qsf").write_text("\n".join(qsf) + "\n")
+    (output / f"{project}.qpf").write_text(f'PROJECT_REVISION = "{project}"\n')
+    (output / "inputs.json").write_text(json.dumps({"config": config, "sha256": hashes}, indent=2) + "\n")
+    (output / "audit.tcl").write_text(f"""project_open {project}
+create_timing_netlist
+read_sdc
+update_timing_netlist
+report_ucp -file output_files/unconstrained.rpt
+check_timing -file output_files/check_timing.rpt
+report_sdc -ignored -file output_files/ignored.rpt
+report_timing -setup -npaths 10 -detail full_path -file output_files/setup.rpt
+report_timing -hold -npaths 10 -detail full_path -file output_files/hold.rpt
+set clocks_file [open output_files/clocks.tsv w]
+foreach_in_collection clock [get_clocks *] {{
+    puts $clocks_file "[get_clock_info -name $clock]\t[get_clock_info -period $clock]"
+}}
+close $clocks_file
+foreach_in_collection corner [get_available_operating_conditions] {{
+    set_operating_conditions $corner
+    update_timing_netlist
+    set label "[get_operating_conditions_info -model $corner]_[get_operating_conditions_info -temperature $corner]"
+    foreach check {{setup hold}} {{
+        report_timing -$check -from [get_ports {{DRAM_DQ[*]}}] -npaths 1 -detail full_path -file output_files/sdram_read_${{label}}_${{check}}.rpt
+        report_timing -$check -to_clock [get_clocks sdram_clock] -npaths 1 -detail full_path -file output_files/sdram_write_${{label}}_${{check}}.rpt
+    }}
+}}
+project_close
+""")
+
+
+def fitted_resources(report: str, config: dict) -> dict:
+    resources = {}
+    for label in ("Total logic elements", "M9Ks", "Total PLLs"):
+        match = re.search(r";\s*" + label + r"\s*;\s*([\d,]+)\s*/\s*([\d,]+)", report)
+        if not match:
+            raise RuntimeError(f"missing fitted resource: {label}")
+        used, available = (int(value.replace(",", "")) for value in match.groups())
+        if used > available or (label == "Total PLLs" and used != 1):
+            raise RuntimeError(f"invalid fitted resource: {label}={used}/{available}")
+        resources[label] = {"used": used, "available": available, "remaining": available - used}
+    header, memories = None, []
+    for line in report.splitlines():
+        cells = [value.strip() for value in line.split(";")[1:-1]]
+        if cells[:3] == ["Name", "Type", "Mode"] and "M9Ks" in cells:
+            header = cells
+        elif header and len(cells) == len(header):
+            row = dict(zip(header, cells))
+            # Type is the requested implementation (normally AUTO). The fitted
+            # M9Ks column, not that request, proves physical block allocation.
+            if row["M9Ks"].isdigit() and int(row["M9Ks"]) > 0:
+                memories.append(row)
+    for requirement in config["ram_requirements"]:
+        for index in range(requirement["count"]):
+            name = (requirement["name"] if "name" in requirement else
+                    f'{requirement["prefix"]}[{index}].{requirement["array"]}')
+            matches = [row for row in memories if name in row["Name"]]
+            if len(matches) != 1:
+                raise RuntimeError(f"missing or ambiguous fitted RAM: {name}")
+            ram = matches[0]
+            for column, key in (("Port A Depth", "depth"), ("Port A Width", "width"),
+                                ("M9Ks", "m9ks_each")):
+                if int(ram[column]) != requirement[key]:
+                    raise RuntimeError(f"fitted RAM geometry mismatch: {name} {column}")
+            # Quartus reports unused RDW fields as Don't care/New data. Only
+            # the port relationship actually used by this array is contractual.
+            # Every requirement states its port relationship explicitly; the
+            # shared n2a_sync_ram/n2a_sdp_ram contracts fix the expected mode.
+            single = requirement["single_port"]
+            mode = "Single Port" if single else "Simple Dual Port"
+            rdw = "Port A RDW Mode" if single else "Mixed Width RDW Mode"
+            if (ram.get("Mode") != mode or ram.get("Clock Mode") != "Single Clock" or
+                    ram.get(rdw) != "Old data"):
+                raise RuntimeError(f"fitted RAM timing/mode mismatch: {name}")
+            for column, key in (("Port B Depth", "depth"), ("Port B Width", "width")):
+                expected = "--" if single else str(requirement[key])
+                if ram.get(column) != expected:
+                    raise RuntimeError(f"fitted RAM geometry mismatch: {name} {column}")
+    if sum(int(row["M9Ks"]) for row in memories) != resources["M9Ks"]["used"]:
+        raise RuntimeError("fitted RAM table does not account for every M9K")
+    resources["ram_summary"] = [{key: row[key] for key in (
+        "Name", "Type", "Mode", "Clock Mode", "Port A Depth", "Port A Width", "M9Ks",
+        "Port B Depth", "Port B Width", "Port A RDW Mode", "Mixed Width RDW Mode")}
+        for row in memories]
+    return resources
+
+
+def sdram_timing(reports: Path, config: dict, system_clock: str) -> dict:
+    """Require actual external read/write paths at every configured corner."""
+    paths = []
+    for corner in config["timing_corners"]:
+        label = corner.split()[0].lower() + "_" + corner.split()[-1].removesuffix("C")
+        for direction in ("read", "write"):
+            for kind in ("setup", "hold"):
+                name = f"sdram_{direction}_{label}_{kind}.rpt"
+                file = reports / name
+                if not file.is_file() or file.is_symlink():
+                    raise RuntimeError(f"missing SDRAM timing report: {name}")
+                report = file.read_text(encoding="latin-1")
+                summary = re.search(r"Report Timing: Found 1 " + kind +
+                                    r" paths \(0 violated\)\.\s+Worst case slack is (-?\d+(?:\.\d+)?)", report)
+                detail = re.findall(r"^Path #1: " + kind.title() +
+                                    r" slack is (-?\d+(?:\.\d+)?)\s*$", report, re.M)
+                rows = re.findall(r"^;\s*(From Node|To Node|Launch Clock|Latch Clock|Slack)\s*;"
+                                  r"\s*([^;\n]+?)\s*;\s*$", report, re.M)
+                values = dict(rows)
+                if (not summary or len(detail) != 1 or len(rows) != 5 or len(values) != 5 or
+                        not re.search(r"Delay Model:\s*" + re.escape(corner) + r" Model", report)):
+                    raise RuntimeError(f"missing or malformed SDRAM timing path: {name}")
+                try:
+                    slack = float(values["Slack"])
+                except ValueError as error:
+                    raise RuntimeError(f"invalid SDRAM timing margin: {name}") from error
+                if slack < 0 or slack != float(summary[1]) or slack != float(detail[0]):
+                    raise RuntimeError(f"failing or inconsistent SDRAM timing margin: {name}")
+                if direction == "read":
+                    # The capture register is the read_data field of the SDRAM
+                    # controller's state struct; exactly one of its 128 bits.
+                    target = re.fullmatch(r"n2d_memory_controller:u_memory\|n2d_sdram_controller:u_sdram\|"
+                                          r"regs_q\.read_data\[(\d+)\]", values["To Node"])
+                    valid = (values["From Node"] in {f"DRAM_DQ[{i}]" for i in range(16)} and
+                             target is not None and int(target[1]) < 128 and
+                             values["Launch Clock"] == "sdram_clock" and values["Latch Clock"] == system_clock)
+                else:
+                    valid = (values["From Node"].startswith("n2d_memory_controller:u_memory|") and
+                             values["To Node"] in {pin for pin in config["pins"]
+                                                   if pin.startswith("DRAM_") and pin != "DRAM_CLK"} and
+                             values["Launch Clock"] == system_clock and values["Latch Clock"] == "sdram_clock")
+                if not valid:
+                    raise RuntimeError(f"unexpected SDRAM timing endpoints/clocks: {name}")
+                paths.append({"report": name, "corner": corner, "direction": direction,
+                              "check": kind, "slack_ns": slack, **values})
+    worst = {f"{direction}_{kind}": min(path["slack_ns"] for path in paths
+                                      if path["direction"] == direction and path["check"] == kind)
+             for direction in ("read", "write") for kind in ("setup", "hold")}
+    return {"paths": paths, "worst_margin_ns": worst}
+
+
+def fitted_clocks(report: str, system_clock: str) -> dict:
+    clocks, header = {}, None
+    for line in report.splitlines():
+        cells = [value.strip() for value in line.split(";")[1:-1]]
+        if cells[:2] == ["Clock Name", "Type"] and "Targets" in cells:
+            header = cells
+        elif header and len(cells) == len(header) and cells[1] in ("Base", "Generated", "Virtual"):
+            row = dict(zip(header, cells))
+            if row["Clock Name"] in clocks:
+                raise RuntimeError("duplicate fitted clock")
+            clocks[row["Clock Name"]] = row
+    if set(clocks) != {"reference", system_clock, "sdram_clock"}:
+        raise RuntimeError("missing or unexpected fitted clocks")
+    expected = {
+        "reference": {"Type": "Base", "Period": 20, "Rise": 0, "Fall": 10,
+                      "Targets": "MAX10_CLK1_50", "Master": "", "Source": ""},
+        system_clock: {"Type": "Generated", "Period": 40, "Rise": 0, "Fall": 20,
+                       "Divide by": 2, "Multiply by": 1, "Inverted": "false", "Master": "reference",
+                       "Source": system_clock.rsplit("|", 1)[0] + "|inclk[0]", "Targets": system_clock},
+        "sdram_clock": {"Type": "Generated", "Period": 40, "Rise": 20, "Fall": 40,
+                        "Divide by": 1, "Multiply by": 1, "Inverted": "true", "Master": system_clock,
+                        "Source": system_clock, "Targets": "DRAM_CLK"},
+    }
+    for name, fields in expected.items():
+        for key, value in fields.items():
+            actual = clocks[name].get(key, "")
+            if key == "Targets":
+                actual = actual.strip("{} ")
+            if isinstance(value, int):
+                try:
+                    actual = float(actual)
+                except ValueError:
+                    actual = None
+            if actual != value:
+                raise RuntimeError(f"fitted clock relationship mismatch: {name} {key}")
+    return clocks
+
+
+def verify_reports(output: Path, config: dict) -> dict:
+    reports = output / "output_files"
+    project = config["project"]
+    for name in ("map.rpt", "fit.rpt", "sta.rpt", "sta.summary", "asm.rpt", "sof"):
+        artifact = reports / f"{project}.{name}"
+        if not artifact.is_file() or artifact.is_symlink() or artifact.stat().st_size == 0:
+            raise RuntimeError(f"missing Quartus artifact: {name}")
+    for name in ("unconstrained.rpt", "check_timing.rpt", "ignored.rpt", "setup.rpt", "hold.rpt", "clocks.tsv"):
+        if not (reports / name).is_file():
+            raise RuntimeError(f"missing timing audit: {name}")
+    # Windows Quartus reports use the local ANSI encoding (e.g. degree signs).
+    # The report fields parsed here are ASCII; preserve remaining bytes losslessly.
+    timing = (reports / f"{project}.sta.summary").read_text(encoding="latin-1")
+    entries = re.findall(r"^Type\s*:\s*(.+?) Model (.+?) '([^']+)'\s*"
+                         r"Slack\s*:\s*(-?\d+(?:\.\d+)?)\s*"
+                         r"TNS\s*:\s*(-?\d+(?:\.\d+)?)", timing, re.M)
+    if (not entries or len(entries) != len(re.findall(r"^Type\s*:", timing, re.M)) or
+            any(float(slack) < 0 or float(tns) != 0 for _, _, _, slack, tns in entries)):
+        raise RuntimeError("missing or failing all-corner timing slack")
+    keys = {(corner, kind, clock) for corner, kind, clock, _, _ in entries}
+    system_clocks = {clock for _, _, clock, _, _ in entries
+                     if re.fullmatch(r"u_clock\|u_pll\|.+\|clk\[0\]", clock)}
+    if len(keys) != len(entries) or len(system_clocks) != 1:
+        raise RuntimeError("ambiguous timing summary")
+    system_clock = next(iter(system_clocks))
+    clock_relationships = fitted_clocks((reports / f"{project}.sta.rpt").read_text(encoding="latin-1"), system_clock)
+    required = {(corner, kind, system_clock) for corner in config["timing_corners"]
+                for kind in ("Setup", "Hold", "Recovery", "Removal", "Minimum Pulse Width")}
+    required |= {(corner, kind, "sdram_clock") for corner in config["timing_corners"]
+                 for kind in ("Setup", "Hold")}
+    required |= {(corner, "Minimum Pulse Width", "reference") for corner in config["timing_corners"]}
+    if not required <= keys:
+        raise RuntimeError(f"incomplete timing summary: {sorted(required - keys)}")
+    sdram = sdram_timing(reports, config, system_clock)
+    check = (reports / "check_timing.rpt").read_text(encoding="latin-1")
+    counts = dict(re.findall(r";\s*([a-z_]+)\s*;\s*(\d+)\s*;", check))
+    expected_checks = set("no_clock multiple_clock pos_neg_clock_domain generated_clock "
+                          "virtual_clock no_input_delay no_output_delay partial_input_delay "
+                          "partial_output_delay io_min_max_delay_consistency reference_pin "
+                          "generated_io_delay latency_override partial_multicycle multicycle_consistency "
+                          "loops latches pll_cross_check uncertainty partial_min_max_delay "
+                          "clock_assignments_on_output_ports input_delay_assigned_to_clock".split())
+    # All I/O is related to real clocks. DRAM_CLK is the generated clock's
+    # target, not a data output requiring set_output_delay (FPGA MAS).
+    if (set(counts) != expected_checks or any(int(count) !=
+            (1 if name in ("no_clock", "virtual_clock", "no_output_delay") else 0)
+            for name, count in counts.items()) or
+            not re.search(r";\s*DRAM_CLK\s*;\s*No output delay was set on output port\. "
+                          r"This port has clock assignments\.\s*;", check) or
+            not re.search(r";\s*n2d_de10_lite_clock:u_clock\|altpll:u_pll\|altpll_[A-Za-z0-9]+:"
+                          r"auto_generated\|pll_lock_sync\s*;\s*No clock feeds this register's clock port\.\s*;", check) or
+            not re.search(r";\s*;\s*No virtual clock was found\.\s*;", check)):
+        raise RuntimeError("unreviewed check_timing findings")
+    ignored = (reports / "ignored.rpt").read_text(encoding="latin-1")
+    if not re.fullmatch(r"\s*-+\s*;\s*SDC Assignments\s*;\s*-+\s*"
+                        r"No constraints were ignored\.\s*", ignored):
+        raise RuntimeError("ignored or incomplete SDC constraints report")
+    resources = fitted_resources((reports / f"{project}.fit.rpt").read_text(encoding="latin-1"), config)
+    ucp = (reports / "unconstrained.rpt").read_text(encoding="latin-1")
+    categories = ("Illegal Clocks", "Unconstrained Clocks", "Unconstrained Input Ports",
+                  "Unconstrained Input Port Paths", "Unconstrained Output Ports",
+                  "Unconstrained Output Port Paths")
+    for category in categories:
+        values = re.search(r";\s*" + category + r"\s*;\s*(\d+)\s*;\s*(\d+)\s*;", ucp)
+        if not values or values.groups() != ("0", "0"):
+            raise RuntimeError(f"timing audit failed: {category}")
+    clocks = dict(line.split("\t") for line in (reports / "clocks.tsv").read_text().splitlines())
+    if (set(clocks) != set(clock_relationships) or
+            any(float(clocks[name]) != float(row["Period"]) for name, row in clock_relationships.items())):
+        raise RuntimeError("missing required 50/25 MHz clocks")
+    warnings = []
+    for log in ("compile.log", "audit.log"):
+        for line in (output / log).read_text(encoding="latin-1").splitlines():
+            line = line.strip()
+            if re.match(r"(?:Critical )?Warning \(", line):
+                warnings.append(line)
+    unreviewed = [line for line in warnings if not any(
+        re.fullmatch(pattern, line) for pattern in config.get("reviewed_warnings", []))]
+    if unreviewed:
+        raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
+    result = {"minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
+              "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack)}
+                         for corner, kind, clock, slack, _ in entries],
+              "check_timing": counts,
+              "clock_relationships": clock_relationships,
+              "sdram_timing": sdram,
+              "resources": resources,
+              "reviewed_warnings": sorted(set(warnings))}
+    (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def windows_wrapper_script(executable: str, arguments: str, timeout: int) -> str:
+    """PowerShell wrapper that owns the actual Windows tool process.
+
+    WSL's subprocess PID identifies an interop shim, not the Windows tool. The
+    wrapper starts the tool and, once Start-Process has returned a process,
+    immediately writes one flushed machine-readable ownership record (PID and
+    start time) on the normal path so an outer watchdog does not depend on the
+    timeout branch to learn the real child; it then waits with the tool's
+    timeout, kills only that owned process tree on timeout (exit 124), and
+    otherwise exits with the tool's exit code. If Start-Process itself fails
+    no record exists; the launcher's sidecar still identifies the wrapper.
+    """
+    quote = lambda value: "'" + value.replace("'", "''") + "'"
+    return (
+        f"$ErrorActionPreference = 'Stop'; $p = Start-Process -FilePath {quote(executable)} "
+        f"-ArgumentList {quote(arguments)} -NoNewWindow -PassThru; "
+        # Retain the handle before waiting: Start-Process can otherwise
+        # lose ExitCode when a short-lived child is reaped.
+        "$handle = $p.Handle; "
+        "$start = 'unknown'; try { $start = $p.StartTime.ToUniversalTime().ToString('o') } catch {}; "
+        "Write-Output ('OWNED_WINDOWS_PROCESS {\"pid\": ' + $p.Id + ', \"start_time_utc\": \"' + $start + '\"}'); "
+        "[Console]::Out.Flush(); "
+        f"if (-not $p.WaitForExit({timeout * 1000})) {{ "
+        "Write-Output ('Tool timeout; stopping owned Windows PID ' + $p.Id); "
+        "& taskkill.exe /PID $p.Id /T /F; exit 124 }; "
+        "$p.WaitForExit(); exit $p.ExitCode"
+    )
+
+
+def record_launcher_child(sidecar: Path, process, windows_wrapper: bool, timeout: int) -> None:
+    """Write the launcher-side identity of the owned child to its own file.
+
+    This is the WSL/host view (the shim or PowerShell wrapper it started); the
+    wrapper's OWNED_WINDOWS_PROCESS line in the log is the Windows view and
+    only appears once Start-Process itself succeeded.
+    """
+    sidecar.write_text(json.dumps({"launcher_child": {
+        "pid": process.pid,
+        "pgid": os.getpgid(process.pid) if os.name != "nt" else None,
+        "windows_wrapper": windows_wrapper,
+        "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "timeout_seconds": timeout}}, indent=1) + "\n")
+
+
+def run(command: list[str], output: Path, log: str, timeout: int) -> None:
+    print("$ " + shlex.join(command), flush=True)
+    environment = os.environ.copy()
+    # Quartus 25.1 Windows allocator interposition can fail before compilation.
+    environment["TBB_MALLOC_DISABLE_REPLACEMENT"] = "1"
+    windows_tool = command[0].endswith(".exe")
+    if os.name != "nt" and windows_tool:
+        environment["WSLENV"] = environment.get("WSLENV", "") + ":TBB_MALLOC_DISABLE_REPLACEMENT"
+    if windows_tool:
+        # A Windows parent owns the actual PID and kills only its process tree
+        # on timeout, including fitter children of quartus_sh.
+        executable = command[0] if os.name == "nt" else subprocess.check_output(
+            ["wslpath", "-w", command[0]], text=True).strip()
+        script = windows_wrapper_script(executable, subprocess.list2cmdline(command[1:]), timeout)
+        command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
+    with (output / log).open("w") as stream:
+        process = subprocess.Popen(command, cwd=output, env=environment,
+                                   stdout=stream, stderr=subprocess.STDOUT,
+                                   start_new_session=os.name != "nt")
+        # The child may already be writing to the log, so the launcher's own
+        # identity record goes to a separate sidecar it alone owns. Recording
+        # failures never skip the wait/cleanup of the launched child.
+        try:
+            record_launcher_child(output / f"{log}.owner.json", process, windows_tool, timeout)
+        except OSError as error:  # pragma: no cover - environment specific
+            print(f"warning: could not record launcher child identity: {error}",
+                  file=sys.stderr, flush=True)
+        try:
+            status = process.wait(timeout=timeout + 30 if windows_tool else timeout)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                               stdout=stream, stderr=subprocess.STDOUT, check=False)
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            raise
+    if status:
+        raise RuntimeError(f"Quartus exited {status}; see {output / log}")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="src/nand2doom/cfg/n2d_quartus.json")
+    parser.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
+    parser.add_argument("--plan", action="store_true", help="validate and show inputs without writing")
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(ROOT, args.config)
+        output = ROOT / "workdir" / "quartus" / config["project"]
+        print(f'{config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, '
+              f'{len(config["sources"])} sources; output {output.relative_to(ROOT)}')
+        if args.plan:
+            return 0
+        executable = shutil.which(args.quartus or os.environ.get("QUARTUS_SH", "quartus_sh"))
+        if not executable:
+            raise ValueError("Quartus not found; pass --quartus or set QUARTUS_SH")
+        with build_lock(ROOT, output):
+            # No artifact from an earlier invocation can satisfy this run.
+            confined(ROOT, output)
+            if output.exists():
+                shutil.rmtree(output)
+            stage(ROOT, output, config)
+            run([executable, "--flow", "compile", config["project"]], output,
+                "compile.log", config["timeout_seconds"])
+            suffix = ".exe" if executable.endswith(".exe") else ""
+            sta = str(Path(executable).with_name("quartus_sta" + suffix))
+            run([sta, "-t", "audit.tcl"], output, "audit.log", config["timeout_seconds"])
+            result = verify_reports(output, config)
+        print(f"Full hardware gate passed; minimum slack {result['minimum_slack_ns']} ns; "
+              f"evidence {output.relative_to(ROOT)}")
+        return 0
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

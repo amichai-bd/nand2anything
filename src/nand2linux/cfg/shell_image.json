@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "purpose": "25 MHz canonical SoC preloaded shell DV only; not the N2L1 ROM/board image",
+  "provenance": "Existing #60 software assembly: Buildroot d030e36bbc9669230c015be971b14b6e062cfdde and OpenSBI 057eb10b6d523540012e6947d5c9f63e95244e94; cfg/platform.json owns their pins",
+  "clock_hz": 25000000,
+  "max_cycles": 300000000,
+  "timeout_seconds": 2100,
+  "manifest_sha256": "7fced4a6a6048c1f17a4228c98f55a041a679d241529a04359b3d36e68f39a4a",
+  "memory_sha256": "06ada55caafd3bf396a1fce889f2b88384ab0013df54fae7ee05f80ff63aadf6",
+  "dtb_sha256": "19928801e5be1de76208ffd4d2b90feb7f9b2904e4b257c295375b5493d82920",
+  "dtb_properties": {
+    "/#address-cells": [1],
+    "/#size-cells": [1],
+    "/cpus/timebase-frequency": [25000000],
+    "/cpus/cpu@0/riscv,isa": "rv32ima_zicsr_zifencei",
+    "/cpus/cpu@0/mmu-type": "riscv,sv32",
+    "/memory@80000000/reg": [2147483648, 67108864],
+    "/soc/clint@2000000/reg": [33554432, 65536],
+    "/soc/interrupt-controller@c000000/reg": [201326592, 4194304],
+    "/soc/interrupt-controller@c000000/riscv,ndev": [7],
+    "/soc/serial@10000000/reg": [268435456, 256],
+    "/soc/serial@10000000/clock-frequency": [25000000],
+    "/soc/serial@10000000/reg-shift": [0],
+    "/soc/serial@10000000/reg-io-width": [1],
+    "/soc/serial@10000000/interrupts": [1],
+    "/chosen/stdout-path": "serial0:115200n8",
+    "/chosen/bootargs": "console=ttyS0,115200 earlycon=sbi"
+  }
+}

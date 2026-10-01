@@ -1,0 +1,5 @@
+{
+  "hack_alu": "Combinational Hack ALU: zero/negate controls on both 16-bit inputs, add-or-and function select, output negate, plus zero and negative flags.",
+  "hack_cpu": "Hack CPU: A and D registers, program counter, instruction decode of A- and C-instructions, ALU operand steering, memory address/write control and jump evaluation.",
+  "hack_computer_smoke": "Simulation-only composition for the bounded program smoke: Hack CPU plus a common synchronous RAM standing in for data memory, with instruction memory driven by the test."
+}

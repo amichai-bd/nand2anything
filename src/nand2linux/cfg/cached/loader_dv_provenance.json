@@ -1,0 +1,24 @@
+{
+ "donor_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+ "authority": "Issue85 owner-directed project-specific transfer; no repository-wide MIT grant",
+ "donor_files": [
+  {
+   "path": "src/dv/rv_cpu/smoke/tb_boot_loader_smoke.sv",
+   "sha256": "3b64b95615e8d5b3f3ac3183e62055806078235bd733c784899137fa2235516f",
+   "adaptation": "wiring to public fixture; Python port of stimulus, CRC and retirement oracle; explicit BOARD1 instead of default0; actual80ns SoC clock and40ns pixel clock instead of donor10ns/undriven pixel input; model CL2 and refresh160/195 retained"
+  },
+  {
+   "path": "src/rtl/rv_cpu/n2l_sdram_model.sv",
+   "sha256": "fa437dd2f6424d38c94607819191ee8fcade070254041d68315a06b1bde1196e",
+   "destination": "src/nand2linux/dv/cached/n2l_sdram_model.sv",
+   "destination_sha256": "36a50706aebaf65a123e8466984bd0631c7486c73329b3766be81a85a5ac624d",
+   "adaptation": "sole include path ../common/macros.svh to src/nand2linux/rtl/cached/common/macros.svh; issue #102 C2a: the time-0 protocol-state initial block became the DV-only function reinitialize() (called by initial and by n2l_cached_halt_fixture under SoC reset before each image load); protocol checks, timing bounds, storage and backdoor unchanged; public command record event_count/event_write/event_offset for the halt placement witness",
+   "destination_sha256_history": [
+    "d789f54276d41d7d7a48cbd82ef3d1341bdeede52a1252ea388be3325ff2d21a",
+    "1ef135f03cac500d6ae7ab229d252dd7826edb0e5705e6d75d023ecd6828df59"
+   ]
+  }
+ ],
+ "notice": "src/nand2linux/cfg/cached/provenance/mafia/LICENSE",
+ "limitations": "Issue #85 transfer scope (historical): model includes original MAFIA lineage; no per-file blanket license assertion for donor fixture; at that transfer CPU/cache/MC/MMU/TLB/firmware bytes were unchanged. This manifest extends DV provenance only, not product source_manifest. Later issues change product bytes under their own provenance (issue #102: n2l_cached_if.sv/n2l_cached_ctrl.sv halt-drain redirect port, n2l_cached_mem_ctrl.sv assertion aliases); the model row above records its own DV adaptations with destination hash history."
+}

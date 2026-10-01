@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nand2linux — simple hardware overview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#162b40;font:17px/1.5 Arial,Helvetica,sans-serif}main{max-width:1120px;margin:auto;padding:32px 28px}h1{font-size:38px;line-height:1.1;margin:8px 0 16px}h2{font-size:25px;margin:30px 0 14px}h3{font-size:19px;margin:0 0 8px}p{margin:8px 0 14px}.eyebrow{font-size:13px;font-weight:bold;letter-spacing:.13em;color:#136477;text-transform:uppercase}.lead{font-size:20px;color:#425b70}.note{color:#52677a;font-size:14px}.frame{background:white;border:2px solid #99aec1;border-radius:14px;padding:20px;margin:18px 0}.label{font-weight:bold;color:#136477;margin:0 0 14px}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.box{border:2px solid #568095;border-radius:10px;background:#edf7fa;padding:17px}.box.warm{border-color:#b4832c;background:#fff7e8}.box.support{border-color:#a3b1bd;background:#f4f6f9}.center{text-align:center}.arrow{color:#136477;text-align:center;font-size:24px;font-weight:bold;padding:5px}.small{font-size:15px}.tag{font-size:13px;text-transform:uppercase;font-weight:bold;color:#53687b}.step{padding:12px 0;border-bottom:1px solid #d5dfe8}.step:last-child{border:0}.step strong{color:#136477}footer{border-top:1px solid #bccbd8;margin-top:28px;padding-top:16px;color:#52677a;font-size:13px}code{font:0.9em Consolas,monospace;overflow-wrap:anywhere}@media(max-width:650px){main{padding:22px 16px}h1{font-size:30px}.row,.three{grid-template-columns:1fr}.frame{padding:14px}.box{padding:14px}}@media print{body{background:white}main{max-width:none;padding:0}.frame,.box{break-inside:avoid}h2{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">nand2linux / DE10-Lite</p>
+<h1>The hardware, at a glance</h1>
+<p class="lead">A RISC-V CPU runs Linux. Caches and SDRAM hold its code and data. One UART connects the host to both Linux software and a hardware control bridge.</p>
+<p class="note">One standalone HTML file. No JavaScript, external assets, network connection or repository checkout required. Save the attachment and open it in a browser.</p>
+
+<h2>1. CPU, memory and devices</h2>
+<div class="frame" role="figure" aria-label="CPU connects through address translation to cached RAM or memory-mapped devices. The SDRAM chip is outside the FPGA.">
+<p class="label">Inside the FPGA</p>
+<div class="box center"><h3>RISC-V CPU · RV32IMA</h3><p>Executes the boot loader, OpenSBI, Linux and applications.</p><p class="small">Pipeline, register file, integer arithmetic, atomics and privileged control.</p></div>
+<div class="arrow" aria-hidden="true">↕</div>
+<div class="box center"><h3>Address translation · Sv32 MMU + instruction/data TLBs</h3><p class="small">Translates virtual addresses and checks access permissions.</p></div>
+<div class="arrow small">Memory requests ↙ &nbsp; ↘ Device requests</div>
+<div class="row">
+<div class="box"><h3>Cached memory path</h3><p>Instruction cache + data cache</p><div class="arrow" aria-hidden="true">↕</div><p>Memory controller → SDRAM controller</p><p class="small">Moves program instructions and data between the CPU caches and external RAM.</p></div>
+<div class="box warm"><h3>Device bus · memory-mapped I/O</h3><p>Boot ROM · 16550 UART · VGA text/font memory · PS/2 input · shared host window/mailbox</p><p class="small">CPU accesses device registers and on-chip storage through their mapped addresses.</p></div>
+</div>
+<div class="box support small" style="margin-top:18px"><strong>Platform support:</strong> CLINT supplies timer/software interrupts; PLIC collects device interrupts. PLL and reset logic supply clocks and reset control, including the warm-reset supervisor.</div>
+</div>
+<div class="box center"><span class="tag">Outside the FPGA</span><h3>SDRAM chip on the DE10-Lite board</h3><p>Linux working memory, connected to the FPGA's SDRAM controller.</p></div>
+
+<h2>2. One UART, two hardware routes</h2>
+<div class="box center"><h3>Host computer</h3><p>TUI / attached CLI → shared controller → serial connection</p></div>
+<div class="arrow" aria-hidden="true">↕</div>
+<div class="frame" role="figure" aria-label="Host UART reaches a byte mux. Console bytes reach CPU software through the 16550; hardware packets reach a restricted host bridge.">
+<p class="label">Inside the FPGA</p>
+<div class="box center"><h3>UART PHY ↔ UART mux</h3><p>The PHY converts serial bits to bytes. The mux separates console traffic from valid hardware-bridge packets and routes replies back.</p></div>
+<div class="arrow" aria-hidden="true">↙ &nbsp; ↘</div>
+<div class="row">
+<div class="box"><span class="tag">Console route</span><h3>16550 UART ↔ CPU software</h3><p>Boot loader, diagnostic monitor, Linux shell or Linux file relay—depending on what is running.</p><p class="small">The current Files service uses this route to reach a Linux worker.</p></div>
+<div class="box warm"><span class="tag">Hardware bridge route</span><h3>Restricted hardware operations</h3><p>Read VGA text cells; inject keyboard scancodes; read/write the shared host window and mailbox.</p><p class="small">Access is controlled by an ownership lease. This route does not provide arbitrary writes to Linux RAM.</p></div>
+</div>
+</div>
+
+<h2>3. What the visible features use</h2>
+<div class="row three">
+<div class="box"><h3>Screen</h3><p>CPU writes text/font memory → VGA scanout → monitor.</p><p class="small">Host mirroring reads actual text cells through the hardware bridge.</p></div>
+<div class="box"><h3>Keyboard</h3><p>Physical PS/2 input or bridge-injected scancodes → PS/2 FIFO → Linux input/terminal path.</p><p class="small">Both feed the same peripheral input queue.</p></div>
+<div class="box warm"><h3>Shared window + mailbox</h3><p>A 64 KiB on-chip RAM window is accessible by host and CPU.</p><p class="small">Mailbox metadata and sequence/acknowledgment registers coordinate handoff; pending work interrupts the CPU through PLIC.</p></div>
+</div>
+<div class="frame">
+<div class="step"><strong>Boot:</strong> host → UART console route → boot-ROM loader → verified memory image → explicit execution.</div>
+<div class="step"><strong>Files today:</strong> pause/release the VGA bridge → checked Linux shell → file relay → Linux filesystem → checked return to shell, then restore the bridge when requested.</div>
+<div class="step"><strong>Separate host-drop path:</strong> hardware bridge → shared window/mailbox → Linux driver/daemon → read-only <code>/host</code> files. This is separate from the current Files copy service.</div>
+</div>
+<footer>Explanatory hardware overview, simplified from the nand2linux platform and host-bridge specifications. It groups blocks for readability and is not a cycle-level wiring diagram, timing result or new physical qualification. The full RTL viewer provides individual module instances.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,249 @@
+"""Finite public-interface MC+SDRAM composition; no backdoor or CPU program."""
+import json
+import os
+from pathlib import Path
+
+import cocotb
+from cocotb.triggers import Timer
+
+from .mc_g3_oracle import BASE, CHANNELS, Contract
+from .sdram_g3_oracle import INTERVAL, MAX_CYCLES, REFRESH, Operation, Oracle, pattern
+
+
+class Driver:
+    def __init__(self, dut):
+        self.d = dut
+        self.contract, self.pins = Contract(), Oracle()
+        self.cycle = 0
+        self.loaded_refreshes = 0
+        self.previous_ready = True
+
+    def value(self, name):
+        return int(getattr(self.d, name).value)
+
+    async def step(self, reads=None, post=None, *, word=False, reset=False, mc_reset=False):
+        d = self.d
+        d.mc_reset.value = int(mc_reset)
+        reads = reads or {}
+        for channel in CHANNELS:
+            address = reads.get(channel)
+            getattr(d, channel + '_req').value = 0 if address is None else (1 << 28) | ((BASE + address) >> 4)
+        d.line_req.value = 0
+        d.word_req.value = 0
+        if post is not None:
+            assert self.previous_ready, 'previous-edge wr_ready headroom violated'
+            if word:
+                # One positioned32-bit word per post; caller supplies a line mask.
+                chunks = [i for i in range(4) if post.mask >> (4*i) & 15]
+                assert len(chunks) == 1
+                i = chunks[0]
+                d.word_req.value = (1 << 68) | (((BASE + post.address + 4*i) >> 2) << 36) | ((post.mask >> (4*i) & 15) << 32) | (post.data >> (32*i) & 0xffffffff)
+            else:
+                assert post.mask == 0xffff
+                d.line_req.value = (1 << 156) | (((BASE + post.address) >> 4) << 128) | post.data
+        await Timer(19, unit='ns')
+        # Observe old public values BEFORE the accepting controller edge.
+        ready, idle = self.value('request_ready'), self.value('idle')
+        valid = self.value('request_valid')
+        op = Operation(self.value('request_address'), bool(self.value('request_write')),
+                       self.value('request_data'), self.value('request_mask')) if valid else None
+        raw = self.value('response_data') if self.value('response_valid') else None
+        replies = {}
+        for channel in CHANNELS:
+            late = self.value(channel + '_late')
+            line = self.value(channel + '_line')
+            assert self.value(channel + '_resp') == (late << 128) | line
+            if late:
+                replies[channel] = line
+        # PMON oracle uses the transaction model's old pending/owner state,
+        # independently of the controller's internal arbitration signals.
+        if not reset and not mc_reset:
+            choice = self.contract.choice()
+            selected = choice[0] if choice and valid and ready else None
+            expected = {29: selected == 'fetch', 30: selected == 'data',
+                        31: selected == 'fill', 32: selected == 'write',
+                        33: bool(valid and not ready),
+                        34: self.contract.busy is not None and self.contract.busy[0] != 'write',
+                        35: bool(self.contract.buffer) or (self.contract.busy is not None and self.contract.busy[0] == 'write')}
+            observed = self.value('pmon_events')
+            wanted = sum(int(v) << (35-k) for k, v in expected.items())
+            assert observed == wanted, ('PMON owner/service edges', self.cycle, observed, expected)
+        due_idle = (not reset and self.value('initialized') and idle and not ready)
+        if not reset:
+            self.cycle += 1
+            assert self.cycle <= MAX_CYCLES
+            assert not self.value('resp_same_cycle')
+            if self.value('initialized') and idle:
+                ref = max(self.pins.mode_cycle or 0, self.pins.last_refresh or 0)
+                if self.cycle - 1 - ref >= INTERVAL + 1:
+                    assert not ready, 'ready when independent refresh age is due'
+            if raw is not None:
+                self.pins.response(raw)
+            if mc_reset:
+                assert not reads and post is None and not ready and raw is None and not replies
+                assert not self.pins.pin_queue and self.pins.active is None
+            else:
+                self.contract.edge(self.cycle, reads=reads, post=post, op=op,
+                                   ready=ready, raw=raw, replies=replies, idle=idle,
+                                   wr_ready=self.value('wr_ready'))
+            if valid and ready:
+                self.pins.accept(op)
+        self.previous_ready = bool(self.value('wr_ready'))
+        d.clk.value = 1
+        await Timer(1, unit='ns')
+        await Timer(19, unit='ns')
+        d.clk.value = 0
+        await Timer(1, unit='ns')
+        if not reset:
+            assert self.value('dram_cke') and not self.value('dram_cs_n')
+            command = self.value('dram_ras_n') * 4 + self.value('dram_cas_n') * 2 + self.value('dram_we_n')
+            self.pins.pins(self.cycle, command, self.value('dram_addr'), self.value('dram_bank'),
+                           self.value('dram_data'), self.value('dram_dqml'), self.value('dram_dqmh'))
+            if due_idle:
+                assert not (valid and ready) and command == REFRESH
+            if command == REFRESH and self.pins.mode_cycle is not None and self.contract.pending:
+                self.loaded_refreshes += 1
+
+    async def until(self, predicate, limit=400):
+        deadline = self.cycle + limit
+        while not predicate():
+            assert self.cycle < deadline, ('bounded wait exhausted', self.cycle)
+            await self.step()
+
+    async def drain(self):
+        await self.until(lambda: not self.contract.pending and not self.contract.buffer
+                         and self.contract.busy is None and self.contract.held is None
+                         and self.contract.reply_due is None)
+        assert not self.value('writes_pending')
+
+
+@cocotb.test(timeout_time=800, timeout_unit='us')
+async def canonical_mc_composed(dut):
+    assert (int(os.environ['DV_SEED']), int(os.environ['DV_CLOCK_HZ']),
+            int(os.environ['DV_MAX_CYCLES'])) == (102, 25_000_000, MAX_CYCLES)
+    dut.clk.value = 0
+    dut.rst.value = 1
+    d = Driver(dut)
+    for _ in range(4):
+        await d.step(reset=True)
+    dut.rst.value = 0
+
+    # A held full write is older than every pending pre-initialization read.
+    # Its physical burst initializes ALL bytes before those reads can reach pins.
+    await d.step(post=Operation(0, True, pattern(1)))
+    await d.step()
+    assert d.contract.held == ('write', 0) and not d.value('initialized')
+    await d.step(dict.fromkeys(CHANNELS, 0))
+    await d.until(lambda: d.value('initialized'), 5100)
+    await d.drain()
+    assert [x[1] for x in d.contract.accepts[:4]] == ['write', 'fill', 'data', 'fetch']
+    preinit = list(d.contract.accepts[:4])
+
+    # Establish independent known device contents by real complete writes.
+    for i in range(1, 9):
+        await d.step(post=Operation(16*i, True, pattern(i+1)))
+        await d.drain()
+
+    # One nonurgent write cannot outrank simultaneously captured read demand.
+    start = len(d.contract.accepts)
+    await d.step({'fill': 16, 'data': 32, 'fetch': 48}, Operation(64, True, pattern(20)))
+    await d.drain()
+    assert [x[1] for x in d.contract.accepts[start:]] == ['fill', 'data', 'fetch', 'write']
+
+    # Two distinct posts queued while an older read owns the physical operation
+    # reach the actual urgent threshold2. Younger reads remain pending.
+    await d.step({'fetch': 0})
+    await d.until(lambda: d.contract.busy == ('fetch', 0))
+    await d.step({'fill': 16, 'data': 32}, Operation(80, True, pattern(21)))
+    await d.step(post=Operation(96, True, pattern(22)))
+    start = len(d.contract.accepts)
+    await d.drain()
+    assert [x[1] for x in d.contract.accepts[start:]] == ['write', 'fill', 'data', 'write']
+
+    # Buffered updates are younger than the accepted raw read but older than
+    # its response. Overlapping byte1 must use the most recent value; bytes
+    # outside mask remain the initialized device bytes.
+    await d.step({'data': 112})
+    await d.until(lambda: d.contract.busy == ('data', 112))
+    await d.step(post=Operation(112, True, 0x0000bbaa, 3), word=True)
+    await d.step(post=Operation(112, True, 0x00ddcc00, 6), word=True)
+    await d.drain()
+    assert d.contract.forwarded >= 1 and d.contract.overlaps >= 1
+    await d.step({'fill': 112})
+    await d.drain()
+    assert d.contract.responses[-1][3] == d.contract.responses[-1][4]
+
+    # Observe (do not force) a real refresh stall. Fetch is presented before
+    # the younger higher-priority fill. Hold the chosen owner across not-ready.
+    held = []
+    for _ in range(3):
+        await d.until(lambda: d.value('initialized') and d.value('idle') and not d.value('request_ready'))
+        await d.step({'fetch': 0})
+        await d.step()
+        assert d.contract.held == ('fetch', 0), 'refresh did not produce held request'
+        start = len(d.contract.accepts)
+        await d.step({'fill': 16})
+        await d.drain()
+        order = [x[1] for x in d.contract.accepts[start:]]
+        assert order == ['fetch', 'fill'], order
+        held.append(d.contract.accepts[start:])
+    # Exact public acceptance edge: replace the popped head with a younger
+    # full-line post to that SAME line, then repeat with a distinct line.
+    # No private buffer pointer or forced backend ready is used.
+    concurrent = []
+    for head_address, new_address in ((128, 128), (128, 144)):
+        await d.step(post=Operation(head_address, True, pattern(40)))
+        await d.until(lambda: d.value('request_valid') and d.value('request_write')
+                      and d.value('request_ready'))
+        before = d.contract.concurrent
+        await d.step(post=Operation(new_address, True, pattern(41)))
+        assert d.contract.concurrent == before + 1
+        event = d.contract.concurrent_events[-1]
+        assert event[1:3] == (head_address, new_address)
+        concurrent.append(event)
+        await d.drain()
+        await d.step({'data': new_address})
+        await d.drain()
+        assert d.contract.responses[-1][3:] == (pattern(41), pattern(41))
+    assert len(concurrent) == 2 and concurrent[0][1] == concurrent[0][2]
+    # Reset only MC ownership while the real SDRAM refresh withholds acceptance.
+    # Controller/device keep running; no model restart or RAM retention claim.
+    await d.until(lambda: d.value('initialized') and d.value('idle') and not d.value('request_ready'))
+    await d.step({'fetch': 160}, Operation(160, True, pattern(50)))
+    await d.step()
+    assert d.contract.held == ('fetch', 160) and d.contract.busy is None
+    assert d.value('request_valid') and not d.value('request_ready')
+    assert d.value('writes_pending') and len(d.contract.buffer) == 1
+    before = len(d.contract.accepts)
+    await d.step(mc_reset=True)
+    cancellation = d.contract.cancel_held_epoch()
+    assert not d.value('request_valid') and not d.value('writes_pending')
+    for channel in CHANNELS:
+        assert not d.value(channel + '_late')
+    await d.step()
+    assert len(d.contract.accepts) == before
+    # Initialize every byte by a new public write before any new-epoch read.
+    await d.step(post=Operation(160, True, pattern(51)))
+    await d.drain()
+    await d.step({'data': 160})  # different owner, same address, different data
+    await d.drain()
+    assert d.contract.responses[-1][1:3] == ('data', 160)
+    assert d.contract.responses[-1][3:] == (pattern(51), pattern(51))
+    assert d.contract.cancelled == {'fetch': 1}
+    for _ in range(400):
+        await d.step()  # extra/duplicated responses and spurious pin activity still fail
+    d.contract.finish()
+    d.pins.finish()
+    assert d.loaded_refreshes >= 3
+    assert d.value('model_unwritten') == 0
+    assert d.value('model_reads') == d.pins.accepted_reads
+    assert d.value('model_writes') == d.pins.accepted_writes
+    Path('mc-g3.json').write_text(json.dumps(dict(cycles=d.cycle, preinit=preinit,
+        accepted=d.contract.accepts, responses=d.contract.responses,
+        admitted=dict(d.contract.admitted), completed=dict(d.contract.completed),
+        forwarded=d.contract.forwarded, overlaps=d.contract.overlaps,
+        refresh_held=held, loaded_refreshes=d.loaded_refreshes,
+        concurrent=concurrent, cancellation=cancellation,
+        cancelled=dict(d.contract.cancelled), reallocated=d.contract.responses[-1]), indent=2) + '\n')
+    dut._log.info('MC-G3 PASS cycles=%d accepted=%d forwarded=%d loaded_refreshes=%d',
+                  d.cycle, d.pins.accepted, d.contract.forwarded, d.loaded_refreshes)

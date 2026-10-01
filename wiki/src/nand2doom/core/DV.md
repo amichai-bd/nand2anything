@@ -1,0 +1,197 @@
+# nand2doom RV32 core-slice design-verification plan
+
+The RV32IM regression also requests halt and reset during each of DIV, DIVU,
+REM, and REMU after variable-latency, backpressured operand setup. It requires
+exactly one correct retirement before halt acknowledgement, no duplicate
+retirement while halted, and no delayed retirement after reset cancellation.
+Arithmetic boundary vectors retain divide-by-zero and signed-overflow cases;
+the bounded per-vector watchdog includes the 32 iterative divide cycles.
+
+## Register-file oracle and boundary
+
+The common cocotb test drives only the wrapper ports in the [MAS](MAS.md). Its independent
+Python model is a 32-element integer list masked to 32 bits. Model reads force
+index zero to zero; model writes update only an enabled nonzero index. The
+test never reads RTL arrays or generated Verilator internals. The same oracle
+also runs directly against the common module, so this target specifically
+proves transparent nand2doom consumer compatibility.
+
+## Directed coverage
+
+After two synchronous reset edges, the test crosses all 32 indices on read A
+with all 32 indices on read B. It then attempts five writes to `x0`, including
+zero, one, the sign boundary, all ones, and a mixed-bit value. Every register
+from `x1` through `x31` receives a distinct deterministic value, followed by a
+second complete 32-by-32 read-port cross.
+
+For same-cycle behavior, both ports select an enabled destination before its
+rising write edge and must observe the old value; immediately after that edge
+both must observe the new value. A reset edge with an enabled write proves
+reset priority; an immediate third complete 32-by-32 read-port cross proves
+clearing of `x1` through `x31` while `x0` remains zero.
+
+## Deterministic sequence and bounds
+
+The final 128 operations use a local Python generator seeded from `DV_SEED`.
+Each operation selects write enable, all write/read indices, and a 32-bit
+payload. Reads are compared before the edge, the oracle applies the write, and
+reads are compared again after the edge. Failure messages retain the operation
+and seed where relevant; the selected seed is printed on success.
+
+The declarative `n2d_rv32_regfile` target runs the common register-file
+oracle directly on `n2a_rv32_regfile` (the module the Doom cores instantiate)
+through the standard cocotb/Verilator path with assertions and `--Wall`, a
+25 MHz clock, a 192-edge logical bound, and a 30-second wall timeout. The cocotb test also has a 25-microsecond
+simulation timeout. Waves are opt-in.
+
+Run:
+
+```text
+python3 tools/build/build.py plan n2d_rv32_regfile --action test
+python3 tools/build/build.py test n2d_rv32_regfile --verilator /path/to/verilator
+```
+
+The supported flow is two-state. Common known-value assertions preserve the
+four-state interface intent but are not treated as X/Z verification evidence.
+
+## Decode/ALU oracle and boundary
+
+The `n2d_rv32i_decode_alu` cocotb test drives only public ports. Its Python
+model independently extracts instruction fields, maps legal encodings to
+named operations, sign-extends immediates, applies explicit 32-bit masking and
+signed conversion, and returns the expected controls/result. The model does
+not inspect RTL hierarchy or generated Verilator state.
+
+The directed space contains 4,174 transactions:
+
+- all ten `OP` functions across 64 ordered boundary-operand pairs;
+- all six non-shift `OP-IMM` functions across eight first operands and seven
+  immediate boundaries from -2048 through 2047;
+- all 32 shift amounts for three register and three immediate shifts across
+  eight source patterns;
+- 256 seeded legal instructions with randomized fields and operands;
+- all 126 unsupported seven-bit opcodes;
+- all 1,024 `OP` `funct3`/`funct7` pairs, including the RV32M space; and
+- all 256 shift-immediate `funct3`/high-bit pairs.
+
+Every transaction checks raw indices, both operand-use controls,
+x0-suppressed destination-write intent, immediate, result, and illegal status.
+Mismatch diagnostics include transaction, seed, label, instruction, operands,
+expected tuple, and observed tuple.
+
+The declarative `n2d_rv32i_decode_alu` target records the 25 MHz integration
+fact, seed 25, a 4,608-transaction bound, a 30-second process timeout, and a
+20-microsecond simulation timeout. The block is combinational, so the test
+allows one nanosecond to settle per vector and introduces no artificial clock.
+Waves remain opt-in.
+
+Run:
+
+```text
+python3 tools/build/build.py plan n2d_rv32i_decode_alu --action test
+python3 tools/build/build.py test n2d_rv32i_decode_alu --verilator /path/to/verilator
+```
+
+## Core-step and program-smoke oracle
+
+`rv32i_smoke_model.py` owns instruction encoders, architectural registers,
+PC, flat word memory, and retirement-record generation independently of the
+RTL controller. Its generated eleven-word program exercises ADDI, ADD, SUB,
+SW, LW, a taken BEQ that skips a poison instruction, and a not-taken BNE. Ten
+instructions retire and the final store writes decimal 36 to word address one.
+
+The `n2d_rv32i_core_step` test supplies independent one-cycle-later
+instruction and data responders. It compares every field of all ten expected
+retirements, then returns an all-zero illegal instruction at PC 44 and requires
+one cause-2 trap observation followed by the halted state. It also checks the
+independent memory model contains only word zero equal to 12 and word one equal
+to 36. The target has a 96-cycle logical bound, seed 26, and 30-second wall
+timeout.
+
+The `n2d_rv32i_program_smoke` test writes the Python-generated program through
+the wrapper preload port, releases reset, and compares the same complete
+retirement sequence. After the signature store retires it stops the core,
+reads data RAM through the public debug port, and requires `0x0000_0024`.
+Unexpected traps, extra retirements, retirement mismatches, signature
+mismatches, and the 80-cycle bound each fail with the cycle and observed
+context. Both tests run only through cocotb 2.1.0 and Verilator with waves off
+by default.
+
+Run:
+
+```text
+python3 tools/build/build.py plan n2d_rv32i_core_step --action test
+python3 tools/build/build.py test n2d_rv32i_core_step --verilator /path/to/verilator
+python3 tools/build/build.py plan n2d_rv32i_program_smoke --action test
+python3 tools/build/build.py test n2d_rv32i_program_smoke --verilator /path/to/verilator
+```
+
+## Complete RV32IM architectural regression
+
+The `n2d_rv32im_core` target drives only the cache/debug-facing public ports.
+Its independent Python encoder and arithmetic model generate instruction bits
+and RV32M expected values. The cocotb responder supports independently stalled
+requests and one-, three-, or five-cycle responses over a separate
+byte-addressed little-endian memory; it does not inspect RTL hierarchy.
+
+Directed execution covers every RV32I operation class: LUI/AUIPC, JAL/JALR,
+all six taken branches plus a not-taken branch, every OP and OP-IMM operation,
+all signed/unsigned byte/halfword/word loads, all three stores, FENCE, all six
+CSR encodings, ECALL, EBREAK, and MRET. Boundary cases cover shift amounts zero
+and 31, signed compare limits, x0 suppression, byte lanes, load sign extension,
+misaligned jump/load/store traps, illegal encodings, and instruction/load/store
+access faults.
+
+CSR checks compare old and resulting values for all six operations, zero-source
+read-without-write behavior, read-only and unsupported CSR traps, cycle and
+retirement-counter progress, and the complete ECALL trap-handler/MRET sequence.
+It also distinguishes encoded x0 from a zero-valued x1 on read-only MISA and
+checks write precedence for both MINSTRET halves with CSRRW/CSRRS/CSRRC.
+The handler proves `mepc`, `mcause`, `mtval`, MIE/MPIE, and M-only MPP WARL
+behavior while observation order remains gap-free and trap effects remain zero.
+Every observed step also passes common field-shape checks: unused register and
+memory fields are zero, masks match direction, non-traps carry no cause/value,
+and the observed instruction matches the independent program image.
+
+All eight M operations run over twelve operand pairs. The fixed set includes
+zero divisors, signed-overflow division, both signed extrema, all ones, and a
+mixed-bit product. Four additional pairs come from deterministic seed 29.
+The independent model uses explicit 32-bit masking and truncation-toward-zero
+signed division/remainder.
+
+The fast Python-generated signature program models:
+
+```c
+uint32_t product = 1;
+for (uint32_t n = 5; n != 0; --n) product *= n;
+signature = product + 7;
+```
+
+It must execute five MUL retirements, store and reload decimal 127, and reach
+an EBREAK observation.
+
+The acceptance gate also compiles the owned
+`programs/rv32im_signature.c` plus `rv32im_signature_start.S` with
+`riscv64-unknown-elf-gcc -march=rv32im -mabi=ilp32 -O1 -ffreestanding
+-fno-builtin -fno-pic -mno-relax -nostdlib -nostartfiles`, links it at address
+zero with the owned linker script, converts the ELF to a little-endian binary,
+loads those words, and requires the compiled program to write decimal 127 at
+byte address `0x80` before EBREAK. GCC and objcopy paths can be selected with
+`N2D_RISCV_GCC` and `N2D_RISCV_OBJCOPY`; missing tools fail explicitly.
+Compiler outputs remain below the target `workdir`.
+
+Protocol checks hold both request types under backpressure, apply three-cycle
+instruction and five-cycle data response latency, assert that halt is not
+acknowledged before an in-flight store response, then require bounded resume
+and post-resume retirement. Reset cancels an accepted fetch. A halt requested
+after fetch acceptance retires precisely, and reset-PC while halted restarts at
+zero without a full reset. The target records 25 MHz, seed 29, a 4,096-cycle
+logical budget, and a 30-second process timeout. The cocotb test has a
+400-microsecond bound.
+
+Run:
+
+```text
+python3 tools/build/build.py plan n2d_rv32im_core --action test
+python3 tools/build/build.py test n2d_rv32im_core --verilator /path/to/verilator
+```

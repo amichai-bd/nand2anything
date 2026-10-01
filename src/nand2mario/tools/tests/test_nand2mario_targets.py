@@ -1,0 +1,61 @@
+"""Project target compatibility and product source-closure checks."""
+from pathlib import Path
+import sys
+import unittest
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(REPO_ROOT / "tools/build"))
+import build
+
+
+class ProjectTargetTests(unittest.TestCase):
+    def test_project_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        self.temp_path = REPO_ROOT / "workdir/unit-tests"
+        self.assertEqual("cocotb", targets["n2m_timebase"].kind)
+        self.assertEqual(390_649, targets["n2m_timebase"].max_cycles)
+        self.assertEqual(
+            "src.nand2mario.dv.core.test_timebase",
+            targets["n2m_timebase"].test_module,
+        )
+        self.assertEqual("cocotb", targets["n2m_cpu_alu"].kind)
+        self.assertEqual(23, targets["n2m_cpu_alu"].default_seed)
+        self.assertEqual(5_338, targets["n2m_cpu_alu"].max_cycles)
+        self.assertEqual(
+            "src.nand2mario.dv.core.test_cpu_alu",
+            targets["n2m_cpu_alu"].test_module,
+        )
+
+    def test_interfaces_and_ram_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        self.assertEqual("native", targets["n2m_interfaces"].kind)
+        self.assertEqual("n2m_interfaces_fixture", targets["n2m_interfaces"].top)
+        self.assertEqual(
+            ("src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+             "src/nand2mario/dv/core/n2m_interfaces_fixture.sv"),
+            targets["n2m_interfaces"].sources,
+        )
+        self.assertEqual("cocotb", targets["n2m_dual_port_ram_single"].kind)
+        self.assertEqual(41, targets["n2m_dual_port_ram_single"].default_seed)
+        self.assertEqual(20, targets["n2m_dual_port_ram_dual"].max_cycles)
+        self.assertEqual(
+            "dual_clock_collision_is_rejected",
+            targets["n2m_dual_port_ram_dual_collision_fail"].testcase,
+        )
+        self.assertEqual(
+            "partial_same_port_collision_is_rejected",
+            targets["n2m_partial_read_write_fail"].testcase,
+        )
+        for name in (
+            "n2m_dual_port_ram_single", "n2m_dual_port_ram_dual",
+            "n2m_dual_port_ram_dual_collision_fail", "n2m_partial_read_write_fail",
+            "n2m_dual_port_ram_reset",
+        ):
+            with self.subTest(target=name):
+                target = targets[name]
+                self.assertEqual("src.nand2mario.dv.memory.test_dual_port_ram",
+                                 target.test_module)
+                self.assertEqual("src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+                                 target.sources[0])
+                self.assertTrue(Path(target.sources[1]).is_relative_to(
+                    Path("src/nand2mario/dv/memory")))

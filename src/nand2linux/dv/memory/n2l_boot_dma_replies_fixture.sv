@@ -1,0 +1,57 @@
+module n2l_boot_dma_replies_fixture (
+    input  logic        clk,
+    input  logic        rst,
+    input  logic        manifest_result_valid,
+    input  logic        manifest_result_accepted,
+    input  logic [31:0] manifest_result_generation,
+    input  logic        write_start,
+    input  logic [31:0] write_generation,
+    input  logic        write_frame_done,
+    input  logic        write_frame_accepted,
+    input  logic [15:0] write_frame_sequence,
+    input  logic        reject_valid,
+    input  logic [15:0] reject_sequence,
+    output logic        reject_ready,
+    input  logic        commit_valid,
+    input  logic [31:0] commit_generation,
+    input  logic [15:0] commit_sequence,
+    output logic        commit_ready,
+    input  logic [15:0] rx_errors,
+    input  logic        link_fault,
+    output logic [1:0]  credits,
+    output logic        queue_empty,
+    output logic        idle,
+    output logic        manifest_reply_done,
+    output logic        tx_valid,
+    output logic [7:0]  tx_byte,
+    input  logic        tx_ready,
+    input  logic        tx_drained,
+    output logic        fault,
+    output logic [31:0] chunk_bytes,
+    output logic [31:0] line_bytes,
+    output logic [31:0] sdram_bytes
+);
+    assign chunk_bytes = 32'(n2l_boot_dma_pkg::CHUNK_BYTES);
+    assign line_bytes = 32'(n2l_boot_dma_pkg::LINE_BYTES);
+    assign sdram_bytes = 32'(n2l_boot_dma_pkg::SDRAM_BYTES);
+    n2l_boot_dma_replies #(.TX_STALL_CYCLES(20)) u_replies (
+        .clk(clk), .rst(rst),
+        .manifest_result_valid(manifest_result_valid),
+        .manifest_result_accepted(manifest_result_accepted),
+        .manifest_result_generation(manifest_result_generation),
+        .write_start(write_start), .write_generation(write_generation),
+        .write_frame_done(write_frame_done),
+        .write_frame_accepted(write_frame_accepted),
+        .write_frame_sequence(write_frame_sequence),
+        .reject_valid(reject_valid), .reject_sequence(reject_sequence),
+        .reject_ready(reject_ready),
+        .commit_valid(commit_valid),
+        .commit_generation(commit_generation),
+        .commit_sequence(commit_sequence), .commit_ready(commit_ready),
+        .rx_errors(rx_errors), .link_fault(link_fault),
+        .credits(credits), .queue_empty(queue_empty), .idle(idle),
+        .manifest_reply_done(manifest_reply_done),
+        .tx_valid(tx_valid), .tx_byte(tx_byte),
+        .tx_ready(tx_ready), .tx_drained(tx_drained), .fault(fault)
+    );
+endmodule

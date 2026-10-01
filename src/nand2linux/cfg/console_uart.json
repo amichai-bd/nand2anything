@@ -1,0 +1,10 @@
+{
+  "legacy_source_head": "4c09751c9d3a75027a24a8bd1e2c1ded0eb89ff7",
+  "uart": {
+    "clock_source": "src/nand2linux/cfg/platform.json",
+    "control_baud": 500000,
+    "fast_baud": 500000,
+    "console_baud": 500000,
+    "guard_seconds": 0.05
+  }
+}

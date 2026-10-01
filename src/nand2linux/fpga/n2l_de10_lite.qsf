@@ -1,0 +1,249 @@
+# Quartus settings for the nand2linux DE10-Lite board project (issue #52,
+# wiki/src/fpga/n2l-de10-lite.md). Device, checked-in RTL, pins, and electrical
+# standards; generated databases and outputs stay under workdir/.
+
+# Project identity
+set_global_assignment -name FAMILY "MAX 10"
+set_global_assignment -name DEVICE 10M50DAF484C7G
+set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"
+set_global_assignment -name TOP_LEVEL_ENTITY n2l_de10_lite
+set_parameter -name BOOT_DMA_ENABLE 1
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name SDC_FILE n2l_de10_lite.sdc
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name ENABLE_OCT_DONE OFF
+set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
+set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
+# Imported HDL includes are repository-root relative; preserve one source tree.
+set_global_assignment -name SEARCH_PATH ../../..
+# The N2A_ASSERT_ERROR properties are simulation-only; Quartus compiles the RTL without them
+set_global_assignment -name VERILOG_MACRO N2A_DISABLE_ASSERTIONS
+
+# Board wrapper and clock/reset
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_de10_pll.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_de10_lite.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_reset_sync.sv
+
+# Packages used by the canonical SDRAM composition
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostbridge_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_cache_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_pkg.sv
+
+# Common memory backends: the Intel MAX 10 files replace the portable files the
+# simulation registry lists (one file per contract, never both); the held-read
+# composition is backend-neutral and appears in both closures.
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sync_ram_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sync_ram_held.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sdp_ram_dc_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sdp_ram_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_tdp_ram_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_rom_intel.sv
+# Backend-neutral common blocks of the PS/2 keyboard window (#74): the
+# two-flop synchroniser and the receive-only PS/2 receiver
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
+
+# The core
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_regfile.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_if.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_dec.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_exe.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_muldiv.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_atomic.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_tlb.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mmu.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_csr.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_ma.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_wb.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/n2l_cpu.sv
+
+# Caches
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_cache_array.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_cache_pipe.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_cache_pipe_wrap.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache_tq_entry.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache_tq.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_icache_tq.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_cache_top.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_icache.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
+
+# Memory controller, SDRAM controller, boot ROM (the flat RAM and the SDRAM
+# device model are simulation-only and not listed)
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mem_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_manifest_check.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_epoch.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_manifest_rx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_dispatch.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_status.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_replies.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_verify.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_readback.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_release.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_write_check.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_rx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_writer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_scan.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_sdram_mux.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_engine.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_boot_dma_board.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_boot_uart_handoff.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_boot_rom.sv
+
+# Bus, devices, the SoC, the console PHY
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_bus.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_clint.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_plic.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart16550.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_phy.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga_ram.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga_sync_gen.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga_engine.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_ps2.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_warm_reset.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mux.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostbridge.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostwin.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_soc.sv
+
+# 50 MHz oscillator and the debounced active-low buttons
+set_location_assignment PIN_P11 -to MAX10_CLK1_50
+set_location_assignment PIN_B8 -to KEY[0]
+set_location_assignment PIN_A7 -to KEY[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to MAX10_CLK1_50
+set_instance_assignment -name IO_STANDARD "3.3 V SCHMITT TRIGGER" -to KEY[0]
+set_instance_assignment -name IO_STANDARD "3.3 V SCHMITT TRIGGER" -to KEY[1]
+
+# Red LEDs
+set_location_assignment PIN_A8 -to LEDR[0]
+set_location_assignment PIN_A9 -to LEDR[1]
+set_location_assignment PIN_A10 -to LEDR[2]
+set_location_assignment PIN_B10 -to LEDR[3]
+set_location_assignment PIN_D13 -to LEDR[4]
+set_location_assignment PIN_C13 -to LEDR[5]
+set_location_assignment PIN_E14 -to LEDR[6]
+set_location_assignment PIN_D14 -to LEDR[7]
+set_location_assignment PIN_A11 -to LEDR[8]
+set_location_assignment PIN_B11 -to LEDR[9]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[*]
+
+# 2x20 GPIO header JP1 (DE10-Lite User Manual, table "Pin Assignment of Expansion
+# Headers"; GND on JP1 pins 12/30, 3.3 V on pin 29).
+#
+# ---- CONSOLE UART PINS (the one block to edit if the adapter is wired elsewhere) ----
+# UART_RX: the adapter's TX -> board.  UART_TX: board -> the adapter's RX.
+# Default (owner's bench, 2026-09-17): the Arduino Uno R3 digital header, D0/RX =
+# PIN_AB5 (UART_RX) and D1/TX = PIN_AB6 (UART_TX), the pins the owner's earlier board project and
+# the nand2mario bring-up already used with this FT232R adapter (GND on the header).
+# Alternative on the 2x20 GPIO header JP1: pin 3 = GPIO[2] = PIN_V9 (RX), pin 4 =
+# GPIO[3] = PIN_W9 (TX). JP1 pin -> GPIO -> FPGA pin: 1 GPIO[0] V10, 2 GPIO[1] W10,
+# 3 GPIO[2] V9, 4 GPIO[3] W9, 5 GPIO[4] V8, 6 GPIO[5] W8, 7 GPIO[6] V7, 8 GPIO[7] W7,
+# 9 GPIO[8] W6, 10 GPIO[9] V5, 13 GPIO[10] W5, 14 GPIO[11] AA15, 15 GPIO[12] AA14,
+# 16 GPIO[13] W13, 17 GPIO[14] W12, 18 GPIO[15] AB13 (n2l-de10-lite.md "Pins" has the
+# whole header). Swap the two PIN_ names to swap RX/TX; keep the page's table in step.
+set_location_assignment PIN_AB5 -to UART_RX
+set_location_assignment PIN_AB6 -to UART_TX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TX
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX
+# ---- END CONSOLE UART PINS ----
+
+# PS/2 keyboard on GPIO[0]/GPIO[1] (JP1 pins 1/2), consumed by n2l_soc's
+# receive-only PS/2 window (#74, wiki/src/nand2linux/input/HAS.md): 3.3 V
+# LVTTL inputs with the weak pull-ups keeping the idle-high level when no
+# keyboard is attached. Open-drain 5 V keyboards need the level shifting the
+# HAS states; electrical and physical keyboard evidence is separate work.
+set_location_assignment PIN_V10 -to PS2_CLK
+set_location_assignment PIN_W10 -to PS2_DAT
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_CLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_DAT
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_CLK
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_DAT
+
+# VGA DAC (held at black until #74)
+set_location_assignment PIN_AA1 -to VGA_R[0]
+set_location_assignment PIN_V1 -to VGA_R[1]
+set_location_assignment PIN_Y2 -to VGA_R[2]
+set_location_assignment PIN_Y1 -to VGA_R[3]
+set_location_assignment PIN_W1 -to VGA_G[0]
+set_location_assignment PIN_T2 -to VGA_G[1]
+set_location_assignment PIN_R2 -to VGA_G[2]
+set_location_assignment PIN_R1 -to VGA_G[3]
+set_location_assignment PIN_P1 -to VGA_B[0]
+set_location_assignment PIN_T1 -to VGA_B[1]
+set_location_assignment PIN_P4 -to VGA_B[2]
+set_location_assignment PIN_N2 -to VGA_B[3]
+set_location_assignment PIN_N3 -to VGA_HS
+set_location_assignment PIN_N1 -to VGA_VS
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_R[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_G[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_B[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_HS
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_VS
+
+# SDR SDRAM IS42S16320D (pins from the Terasic System CD DE10_LITE_SDRAM_RTL_Test.qsf,
+# as transcribed for the MAFIA board target)
+set_location_assignment PIN_U17 -to DRAM_ADDR[0]
+set_location_assignment PIN_W19 -to DRAM_ADDR[1]
+set_location_assignment PIN_V18 -to DRAM_ADDR[2]
+set_location_assignment PIN_U18 -to DRAM_ADDR[3]
+set_location_assignment PIN_U19 -to DRAM_ADDR[4]
+set_location_assignment PIN_T18 -to DRAM_ADDR[5]
+set_location_assignment PIN_T19 -to DRAM_ADDR[6]
+set_location_assignment PIN_R18 -to DRAM_ADDR[7]
+set_location_assignment PIN_P18 -to DRAM_ADDR[8]
+set_location_assignment PIN_P19 -to DRAM_ADDR[9]
+set_location_assignment PIN_T20 -to DRAM_ADDR[10]
+set_location_assignment PIN_P20 -to DRAM_ADDR[11]
+set_location_assignment PIN_R20 -to DRAM_ADDR[12]
+set_location_assignment PIN_T21 -to DRAM_BA[0]
+set_location_assignment PIN_T22 -to DRAM_BA[1]
+set_location_assignment PIN_Y21 -to DRAM_DQ[0]
+set_location_assignment PIN_Y20 -to DRAM_DQ[1]
+set_location_assignment PIN_AA22 -to DRAM_DQ[2]
+set_location_assignment PIN_AA21 -to DRAM_DQ[3]
+set_location_assignment PIN_Y22 -to DRAM_DQ[4]
+set_location_assignment PIN_W22 -to DRAM_DQ[5]
+set_location_assignment PIN_W20 -to DRAM_DQ[6]
+set_location_assignment PIN_V21 -to DRAM_DQ[7]
+set_location_assignment PIN_P21 -to DRAM_DQ[8]
+set_location_assignment PIN_J22 -to DRAM_DQ[9]
+set_location_assignment PIN_H21 -to DRAM_DQ[10]
+set_location_assignment PIN_H22 -to DRAM_DQ[11]
+set_location_assignment PIN_G22 -to DRAM_DQ[12]
+set_location_assignment PIN_G20 -to DRAM_DQ[13]
+set_location_assignment PIN_G19 -to DRAM_DQ[14]
+set_location_assignment PIN_F22 -to DRAM_DQ[15]
+set_location_assignment PIN_U21 -to DRAM_CAS_N
+set_location_assignment PIN_N22 -to DRAM_CKE
+set_location_assignment PIN_L14 -to DRAM_CLK
+set_location_assignment PIN_U20 -to DRAM_CS_N
+set_location_assignment PIN_V22 -to DRAM_DQML
+set_location_assignment PIN_U22 -to DRAM_RAS_N
+set_location_assignment PIN_J21 -to DRAM_DQMH
+set_location_assignment PIN_V20 -to DRAM_WE_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_ADDR[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_BA[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_DQ[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CAS_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CKE
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CS_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_DQML
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_RAS_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_DQMH
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_WE_N
+
+# JTAG keyboard endpoint (vendor wrapper is deliberately absent from simulation).
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_reset_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_jtag_keyboard.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_jtag_virtual.sv
+# Native staging resolves these portable paths and records vendor provenance.
+set_global_assignment -name SEARCH_PATH @QUARTUS_MEGAFUNCTIONS@
+set_global_assignment -name VHDL_FILE @QUARTUS_MEGAFUNCTIONS@/sld_hub.vhd -library altera_sld

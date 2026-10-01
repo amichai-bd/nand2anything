@@ -1,0 +1,147 @@
+# Development and Delivery Best Known Methodology
+
+## Scope
+
+This page owns repository-wide build-tool shape, configuration boundaries,
+generated output, and delivery principles. The executable issue-to-merge
+procedure is the [agent-flow skill](../../.agents/skills/agent-flow/SKILL.md);
+this page does not duplicate it.
+
+All tracked changes use a GitLab issue, isolated branch and worktree, focused
+implementation/test loop, draft merge request, independent crewmate review,
+firstmate approval and squash merge, and verified cleanup. Tests or reviews
+that fail return to implementation and are rerun at the new commit.
+Only an explicitly owner-authorized offline flow may substitute local records
+and a local integration target, under `agent-flow`; it does not establish GitLab
+merge or issue closure.
+
+## Tools and configuration
+
+Each developer tool has this shape:
+
+```text
+tools/<tool>/                 shared Python source and user entry point
+src/<project>/tools/          project-specific helpers and their unit tests
+wiki/tools/<tool>/PRD.md      user problem, use cases, requirements, exclusions
+wiki/tools/<tool>/SPEC.md     CLI/API contract, design, failure behavior, tests
+cfg/                         shared facts and project registry composition
+src/<project>/cfg/           declarative project, target, and regression facts
+workdir/                      disposable generated output
+```
+
+The PRD answers why and what; the SPEC answers how the tool behaves. Both are
+mandatory in the issue that first creates a tool. `tools/README.md` indexes
+public entry points but does not repeat their specifications.
+
+Tools are small Python programs with a small composable command surface. They
+accept explicit inputs, validate configuration before expensive work, print
+useful plans, propagate failures, and produce deterministic paths and exit
+codes. Project names, source lists, top modules, clocks, and regression
+membership belong in the owning shared or project `cfg/`, not hidden in Python
+conditionals. The shared builder consumes explicit project registry paths;
+it does not duplicate project facts. Avoid wrapper
+layers until two real consumers demonstrate a shared need.
+
+## Simulation and synthesis actions
+
+Verilator is the sole simulator and Python is the default orchestration and DV
+language. Prefer one focused compile/test command per block and a bounded
+end-to-end smoke command per project. Cacheable compilation may be introduced
+only without weakening dependency correctness or reproducibility.
+
+Quartus commands are separate synthesis, timing, assembly, or programming
+actions. They never silently invoke or require Questa. The default timing
+contract is 25 MHz. See the [FPGA BKM](bkm_fpga.md).
+
+## Output and evidence
+
+Generated content goes below the active worktree's `workdir/`, using a path
+that identifies project, target, and action. Generated output is disposable and
+not committed except for these narrowly scoped documentation assets:
+the eight reviewed `wiki/showcase/nand2{tetris,mario,doom,linux}-placeholder.{png,gif}`
+derivatives of the four hand-authored SVG placeholders may be checked in.
+
+Issue #19's owner-approved run metadata is a separate local-state exception:
+the [run-history database](../tools/build/SPEC.md#local-run-history-storage)
+lives outside the repository and disposable workdirs, under the main checkout's
+sibling `sql-db/`. It is never committed. Retain detailed records for 90 days
+and daily summaries thereafter; worktree cleanup must not delete that store.
+Raw logs, executables and recovery receipts remain disposable `workdir/`
+artifacts, not database blobs or new publication exceptions.
+The [showcase recipe](../showcase/README.md#reproducing-placeholder-formats)
+owns their source, rendering, frame and size constraints. Render under
+`workdir/` first and promote only those reviewed files.
+
+Issue #68 additionally permits exactly `wiki/showcase/doom/frame-{005,009,013}.png`
+and `wiki/showcase/doom/sampled.gif`: three lossless physical-framebuffer stills
+and their sampled animation, accompanied by sanitized provenance and the
+Freedoom redistribution notice. The [Doom capture entry](../showcase/doom/README.md)
+owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
+Issues #84/#86 additionally permit exactly `wiki/showcase/doom/webcam-vga.png`, the
+owner-authorized 640x360, single-frame photograph, unchanged and below
+256 KiB, with `webcam-provenance.json` and the separate qualitative caption in
+the [Doom webcam entry](../showcase/doom/README.md#webcam-photograph).
+Raw framebuffer/palette dumps, proprietary WADs, logs, other camera images and build databases
+remain ignored output. Other real captures or generated assets require their
+own issue's explicit policy reconciliation; none of these exceptions grants
+device access or publication authority for additional material.
+
+Owner-authorized public software inputs may be committed under each project's
+`sw/third_party/`, with exact manifests and required notices. Large original
+source/data archives use this project's GitLab LFS, not an external private
+checkout. This exception permits the licensed Freedoom distribution, not
+commercial Doom assets or generated firmware/build databases.
+Verbatim upstream notices retain their original whitespace and line endings;
+only those notice paths are exempt from Git whitespace diagnostics. Project
+source, specifications and manifest files retain normal whitespace checks.
+
+Issue #85 permits exactly `wiki/showcase/nand2linux/linux-vga-camera-004.png`
+(unchanged 640x360 webcam still,194439 bytes) and
+`wiki/showcase/nand2linux/nand2linux-uart-replay.gif` (640x360,12 frames,
+37500ms loop,106473 bytes), with sanitized provenance and the applicable DejaVu
+notice. The [Linux showcase](../showcase/nand2linux/README.md) distinguishes the
+physical photograph, time-compressed UART rendering and pending actual ASCII
+text-memory evidence. This exception permits no font-memory reconstruction,
+additional captures, raw logs or local machine paths in tracked publication.
+
+Issue #79 additionally permits exactly
+`wiki/showcase/nand2linux/linux-vga-text.png` and
+`wiki/showcase/nand2linux/linux-vga-text-sampled.gif`, with sanitized
+`linux-vga-text-provenance.json` and the applicable font source/license notices.
+This is a publication boundary, not evidence that captures already exist.
+The [capture specification](../tools/n2l-capture/SPEC.md#publication) requires
+actual final-image control, text and font reads, successful target exit,
+independent exact-pixel checks, two distinct sampled frames, and privacy and
+redistribution review before promotion. These images are sequential
+memory-derived digital reconstructions, not photographs or atomic raster
+captures. Raw captures and build/run logs remain ignored. The existing issue
+#85 webcam and UART-replay records retain their original evidence attribution.
+
+Durable evidence in an MR records the exact command, version,
+seed where relevant, pass/fail result, and concise limitation; it does not
+commit logs or build databases.
+After verified integration, remove obsolete generated builds/logs and completed
+worktrees under [agent-flow cleanup](../../.agents/skills/agent-flow/SKILL.md#7-verify-and-clean-up-after-merge).
+Keep needed evidence outside removed worktrees, in the MR or authorized local
+issue record, and preserve unfinished work and the run-history store.
+
+Issue #98 permits the owner-requested interactive RTL documentation at exactly
+`wiki/src/<project>/rtl-diagram/<project>-rtl-diagram.{html,json}`, for
+`nand2tetris`, `nand2mario`, `nand2doom`, and `nand2linux`. Generate under
+`workdir/` first; publish only reviewed, reproducible, source-hash-bound
+models and their offline viewers. The [diagram specification](../tools/rtl-diagram/SPEC.md)
+owns profiles, metrics and freshness checks. Publication must identify its
+actual source/profile/tool and distinguish opaque vendor instances, unreachable
+definitions and failed elaborations; it is not lint, timing or physical proof.
+Raw compiler ASTs, logs, machine paths and build databases remain ignored.
+
+Credentials, private machine details, proprietary ROMs, commercial assets, and
+unredistributable tool output must not enter source, issues, MRs, prompts, or
+terminal panes.
+
+Owner-authorized HW inspection snapshots are retained in the main checkout's
+`workdir/dashboard/hw/`, shared by linked worktrees. The
+[dashboard HW storage contract](../tools/dashboard/SPEC.md#persistent-hw-outputs)
+owns normalized reports, extraction provenance, exports and persistence. Issue
+worktree cleanup must preserve these user snapshots; temporary extraction copies
+remain disposable after evidence retention.

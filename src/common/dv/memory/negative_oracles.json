@@ -1,0 +1,248 @@
+{
+  "_comment": "Exact fatal identity per common memory native negative target. A negative run passes only when: the compile exited 0 and produced the executable; the simulator exited nonzero; its output holds exactly ONE %Fatal line, and that line parses to the listed RTL basename, exact hierarchical scope (<fixture>.dut.<generate label>, as Verilator 5 prints a native $fatal hierarchy, without a TOP. prefix) and message; the only permitted %Error line is Verilator's single companion `%Error: <file>:<line>: Verilog $stop` whose basename and line equal the matched fatal's; any other or additional error, any warning, the fixture fallback `forbid` message, or a runtime timeout fails. `any_of` lists the identities a target may legitimately report (normally one; the held wrapper and its inner RAM both reject the same geometry and whichever initial runs first ends the simulation). Pinned by test_memory_backends.py.",
+  "common_sync_ram_invalid_data_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_sync_ram.sv",
+        "scope": "n2a_sync_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_sync_ram DATA_WIDTH must be at least 1"
+      }
+    ],
+    "forbid": "invalid RAM data width was accepted"
+  },
+  "common_sync_ram_invalid_min_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_sync_ram.sv",
+        "scope": "n2a_sync_ram_invalid_min_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sync_ram DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "RAM depth smaller than two was accepted"
+  },
+  "common_sync_ram_invalid_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_sync_ram.sv",
+        "scope": "n2a_sync_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sync_ram DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "invalid RAM depth was accepted"
+  },
+  "common_sync_ram_invalid_addr_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_sync_ram.sv",
+        "scope": "n2a_sync_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_sync_ram ADDR_WIDTH must equal $clog2(DEPTH)"
+      }
+    ],
+    "forbid": "invalid RAM address width was accepted"
+  },
+  "common_sdp_ram_invalid_data_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_sdp_ram_portable.sv",
+        "scope": "n2a_sdp_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_sdp_ram DATA_WIDTH must be at least 1"
+      }
+    ],
+    "forbid": "invalid RAM data width was accepted"
+  },
+  "common_sdp_ram_invalid_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_sdp_ram_portable.sv",
+        "scope": "n2a_sdp_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sdp_ram DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "invalid RAM depth was accepted"
+  },
+  "common_sdp_ram_invalid_addr_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_sdp_ram_portable.sv",
+        "scope": "n2a_sdp_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_sdp_ram ADDR_WIDTH must equal $clog2(DEPTH)"
+      }
+    ],
+    "forbid": "invalid RAM address width was accepted"
+  },
+  "common_tdp_ram_invalid_data_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_tdp_ram_portable.sv",
+        "scope": "n2a_tdp_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_tdp_ram DATA_WIDTH must be at least 1"
+      }
+    ],
+    "forbid": "invalid true-dual-port RAM data width was accepted"
+  },
+  "common_tdp_ram_invalid_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_tdp_ram_portable.sv",
+        "scope": "n2a_tdp_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_tdp_ram DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "invalid true-dual-port RAM depth was accepted"
+  },
+  "common_tdp_ram_invalid_addr_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_tdp_ram_portable.sv",
+        "scope": "n2a_tdp_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_tdp_ram ADDR_WIDTH must equal $clog2(DEPTH)"
+      }
+    ],
+    "forbid": "invalid true-dual-port RAM address width was accepted"
+  },
+  "common_sdp_ram_dc_invalid_data_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_sdp_ram_dc_portable.sv",
+        "scope": "n2a_sdp_ram_dc_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_sdp_ram_dc DATA_WIDTH must be at least 1"
+      }
+    ],
+    "forbid": "invalid dual-clock RAM data width was accepted"
+  },
+  "common_sdp_ram_dc_invalid_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_sdp_ram_dc_portable.sv",
+        "scope": "n2a_sdp_ram_dc_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sdp_ram_dc DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "invalid dual-clock RAM depth was accepted"
+  },
+  "common_sdp_ram_dc_invalid_addr_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_sdp_ram_dc_portable.sv",
+        "scope": "n2a_sdp_ram_dc_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_sdp_ram_dc ADDR_WIDTH must equal $clog2(DEPTH)"
+      }
+    ],
+    "forbid": "invalid dual-clock RAM address width was accepted"
+  },
+  "common_sync_ram_held_invalid_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_sync_ram_held.sv",
+        "scope": "n2a_sync_ram_held_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sync_ram_held DEPTH must be a power of two and at least 2"
+      },
+      {
+        "rtl": "n2a_sync_ram.sv",
+        "scope": "n2a_sync_ram_held_invalid_depth_fixture.dut.u_ram.g_invalid_depth",
+        "message": "n2a_sync_ram DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "invalid held RAM depth was accepted"
+  },
+  "common_rom_invalid_depth": {
+    "any_of": [
+      {
+        "rtl": "n2a_rom_portable.sv",
+        "scope": "n2a_rom_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_rom DEPTH must be a power of two and at least 2"
+      }
+    ],
+    "forbid": "invalid ROM depth was accepted"
+  },
+  "common_rom_invalid_data_width": {
+    "any_of": [
+      {
+        "rtl": "n2a_rom_portable.sv",
+        "scope": "n2a_rom_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_rom DATA_WIDTH must be at least 1"
+      }
+    ],
+    "forbid": "invalid ROM data width was accepted"
+  },
+  "common_rom_missing_plusarg": {
+    "any_of": [
+      {
+        "rtl": "n2a_rom_portable.sv",
+        "scope": "n2a_rom_missing_plusarg_fixture.dut.g_init_plusarg",
+        "message": "n2a_rom: the image plusarg named by INIT_PLUSARG_FORMAT is required"
+      }
+    ],
+    "forbid": "a missing ROM image plusarg was accepted"
+  },
+  "common_altsyncram_stub_reject_dc_old_data": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_dc_old_data_fixture.dut.g_dual_clock_rdw",
+        "message": "altsyncram stub requires mixed-port DONT_CARE in dual-clock DUAL_PORT mode (collision-undefined)"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  },
+  "common_altsyncram_stub_reject_dc_rdcontrol_clock0": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_dc_rdcontrol_clock0_fixture.dut.g_dual_clock_rdcontrol",
+        "message": "altsyncram stub requires rdcontrol_reg_b CLOCK1 in dual-clock DUAL_PORT mode"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  },
+  "common_altsyncram_stub_reject_single_clock_dont_care": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_single_clock_dont_care_fixture.dut.g_mixed_rdw",
+        "message": "altsyncram stub requires mixed-port OLD_DATA in single-clock DUAL_PORT mode"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  },
+  "common_altsyncram_stub_reject_rom_no_image": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_rom_no_image_fixture.dut.g_rom_without_image",
+        "message": "altsyncram stub requires a non-empty init_file in ROM mode"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  },
+  "common_altsyncram_stub_reject_ram_init_file": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_ram_init_file_fixture.dut.g_init_file",
+        "message": "altsyncram stub forbids init_file outside ROM mode"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  },
+  "common_altsyncram_stub_reject_clock_enable": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_clock_enable_fixture.dut.g_clock_enable_a",
+        "message": "altsyncram stub requires port-A clock enables BYPASS (clocken pins are tied)"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  },
+  "common_altsyncram_stub_reject_power_up": {
+    "any_of": [
+      {
+        "rtl": "n2a_altsyncram_port_stub.sv",
+        "scope": "n2a_altsyncram_stub_reject_power_up_fixture.dut.g_power_up",
+        "message": "altsyncram stub requires power_up_uninitialized FALSE"
+      }
+    ],
+    "forbid": "altsyncram stub accepted"
+  }
+}

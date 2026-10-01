@@ -1,0 +1,205 @@
+"""Concurrent public cache transactions checked against byte-addressed memory."""
+
+import json
+from collections import deque
+from pathlib import Path
+
+import cocotb
+from cocotb.triggers import Timer
+
+from .pipeline_cache_oracle import ByteMemory
+
+BASE = 0x80010000
+
+
+class Transactions:
+    def __init__(self, dut):
+        self.d = dut
+        self.cycle = 0
+        self.oracle = ByteMemory()
+        self.far_memory = {}
+        self.pending = []
+        self.trace = []
+        self.accepted = []
+        self.responses = []
+        self.writes = []
+        self.evictions = []
+        self.latency = 12
+        self.strict_writes = False
+        self.expected_writes = deque()
+
+    async def tick(self, request=None):
+        d = self.d
+        d.clk.value = 0
+        d.request_valid.value = request is not None
+        if request is not None:
+            address, data, mask, write, probe = request
+            for name, value in dict(request_address=address, request_data=data,
+                                    request_mask=mask, request_write=write,
+                                    request_probe=probe).items():
+                getattr(d, name).value = value
+        d.fill_valid.value = 0
+        if self.pending and self.pending[0][0] <= self.cycle:
+            _, address, line = self.pending.pop(0)
+            d.fill_valid.value = 1
+            d.fill_address.value = address
+            d.fill_data.value = line
+        await Timer(20, unit='ns')
+        ready = int(d.ready.value)
+        row = dict(cycle=self.cycle, request=request, ready=ready,
+                   merged=int(d.merged.value), data_write=int(d.data_write.value),
+                   data_address=int(d.data_write_address.value),
+                   data_line=int(d.data_write_line.value), fill_valid=int(d.fill_valid.value),
+                   fill_address=int(d.fill_address.value))
+        self.trace.append(row)
+        if not int(d.rst.value):
+            if request is not None and ready:
+                self.accepted.append((self.cycle, request))
+                if write:
+                    self.oracle.store(address, data, mask)
+                    if self.strict_writes:
+                        self.expected_writes.append((self.cycle,address,self.oracle.line(address)))
+            if row['data_write']:
+                self.writes.append(row)
+                if self.strict_writes:
+                    assert self.expected_writes, ('unowned/duplicate RAM write',row)
+                    accepted_cycle,address,expected_line = self.expected_writes.popleft()
+                    assert row['data_line'] == expected_line, (row,accepted_cycle,hex(address),expected_line)
+                    assert row['data_address'] >> 2 == ((address >> 4) & 63), (row,address)
+            mem = int(d.memory_request.value)
+            # t_cache_fm_req: valid, tq_id2, address32, data128, opcode2.
+            if mem >> 164:
+                op, address = mem & 3, (mem >> 130) & 0xffffffff
+                line = (mem >> 2) & ((1 << 128)-1)
+                if op == 3:
+                    default = ByteMemory().line(address)
+                    self.pending.append((self.cycle+self.latency, address,
+                                         self.far_memory.get(address & ~15, default)))
+                elif op == 1:
+                    assert line == self.oracle.line(address), (self.cycle,hex(address),line,self.oracle.line(address))
+                    self.far_memory[address & ~15] = line
+                    self.evictions.append((self.cycle,address,line))
+                else:
+                    raise AssertionError(('unexpected memory opcode',op))
+            rsp = int(d.response.value)
+            # t_cache_rd_rsp: valid,address32,data32,line128,tag3,probe_miss.
+            if rsp >> 196:
+                self.responses.append(dict(cycle=self.cycle,
+                    address=(rsp >> 164) & 0xffffffff,
+                    data=(rsp >> 132) & 0xffffffff,
+                    line=(rsp >> 4) & ((1 << 128)-1), miss=rsp & 1))
+        d.clk.value = 1
+        await Timer(20, unit='ns')
+        self.cycle += 1
+        assert self.cycle < 10000, 'transaction cycle bound'
+        return ready
+
+    async def send(self, address, data=0, mask=15, write=False, probe=False):
+        request = (address,data,mask,int(write),int(probe))
+        for _ in range(256):
+            if await self.tick(request):
+                return
+        raise AssertionError(('admission timeout',request))
+
+    async def drain(self):
+        quiet = 0
+        for _ in range(256):
+            await self.tick()
+            # TQ can release an entry when fill enters Q1, before Q3 consumes
+            # its write/eviction. Require quiet through all three pipe stages.
+            active = (not int(self.d.idle.value) or self.pending or
+                      int(self.d.data_read.value) or int(self.d.data_write.value) or
+                      int(self.d.memory_request.value) >> 164 or int(self.d.response.value) >> 196)
+            quiet = 0 if active else quiet+1
+            if quiet >= 3:
+                assert not self.expected_writes, ('accepted store never wrote',list(self.expected_writes))
+                return
+        raise AssertionError('TQ drain timeout')
+
+    async def read(self, address, probe=False):
+        start = len(self.responses)
+        await self.send(address, probe=probe)
+        await self.drain()
+        responses = self.responses[start:]
+        assert len(responses) == 1, (hex(address),responses)
+        rsp = responses[0]
+        assert not rsp['miss'] and rsp['address'] == address, rsp
+        assert rsp['data'] == self.oracle.read(address), (rsp,self.oracle.read(address))
+        assert rsp['line'] == self.oracle.line(address), (rsp,self.oracle.line(address))
+
+
+@cocotb.test()
+async def pipeline_tq(dut):
+    b = Transactions(dut)
+    for name in ('request_valid','request_write','request_probe','request_address',
+                 'request_data','request_mask','fill_valid','fill_address','fill_data'):
+        getattr(dut,name).value = 0
+    dut.rst.value = 1
+    try:
+        await b.tick()
+        dut.rst.value = 0
+        for _ in range(128):
+            await b.tick()
+            if int(dut.tags_ready.value):
+                break
+        else:
+            raise AssertionError('tag initialization timeout')
+        # Cold store plus overlapping/disjoint masks while its fill is pending.
+        for lane, mask in enumerate((1, 2, 5, 10, 3, 12, 15)):
+            await b.send(BASE, 0x12345678 ^ (lane*0x11111111), mask, write=True)
+        # Land a younger masked store on the response edge of the pending
+        # fill. The bytes from the later accepted store must win the merge.
+        assert b.pending, 'fill completed before coincidence stimulus'
+        while b.cycle < b.pending[0][0]:
+            await b.tick()
+        coincidence_cycle = b.cycle
+        await b.send(BASE, 0xa1b2c3d4, 6, write=True)
+        assert b.accepted[-1][0] == coincidence_cycle, 'coincident store was deferred'
+        assert b.trace[-1]['fill_valid'] and b.trace[-1]['fill_address'] == BASE
+        await b.drain()
+        assert any(row['merged'] for row in b.trace), 'no pending-fill merge exercised'
+        await b.read(BASE)
+        await b.read(BASE, probe=True)
+        # No CPU token: consecutive warm stores exercise real RMW forwarding.
+        start = len(b.writes)
+        accepted_start = len(b.accepted)
+        b.strict_writes = True
+        for mask in range(16):
+            await b.send(BASE+4, 0x98765432 ^ (mask*0x01010101), mask, write=True)
+        await b.drain()
+        assert len(b.writes)-start == 16, ('duplicate/lost warm store',len(b.writes)-start)
+        arrivals = [cycle for cycle,_ in b.accepted[accepted_start:]]
+        assert all(right-left == 1 for left,right in zip(arrivals,arrivals[1:])), arrivals
+        b.strict_writes = False
+        await b.read(BASE+4)
+        await b.read(BASE, probe=True)
+        # Two identical transactions are two stores, not payload deduplication.
+        start = len(b.writes)
+        for _ in range(2):
+            await b.send(BASE+8,0x55aa55aa,15,write=True)
+        await b.drain()
+        assert len(b.writes)-start == 2
+        # Each mask also survives a cold pending-fill merge: the second store
+        # touches only its complement, so neither store erases the other's
+        # selected bytes. This detects mask bugs hidden by later full writes.
+        for mask in range(16):
+            address = BASE+0x200+16*mask
+            start = len(b.accepted)
+            await b.send(address,0x01234567,mask,write=True)
+            await b.send(address,0x89abcdef,15^mask,write=True)
+            assert b.accepted[-1][0]-b.accepted[start][0] == 1
+            assert b.trace[-1]['merged'], ('complementary store did not merge',mask)
+            await b.drain()
+            await b.read(address)
+        # Fill four more conflicting lines: dirty oldest must reach far memory.
+        for index in range(1,5):
+            await b.send(BASE+4096*index,0x10203040+index,15,write=True)
+            await b.drain()
+        assert b.evictions
+        await b.read(BASE)
+        await b.read(BASE+4)
+        await b.read(BASE+8)
+    finally:
+        Path('pipeline-tq.json').write_text(json.dumps(dict(cycles=b.cycle,
+            accepted=b.accepted, writes=b.writes, responses=b.responses,
+            evictions=b.evictions, trace=b.trace),indent=2)+'\n')

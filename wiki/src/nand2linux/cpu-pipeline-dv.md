@@ -1,0 +1,239 @@
+# CPU pipeline comparison verification
+
+The [platform architecture](platform/MAS.md) owns pipeline/cache timing and
+the [common RAM contract](../common/memory/SHARED_CONTRACTS.md) owns memory
+latency and collision behavior. Comparison tests distinguish the ideal-memory
+core, actual cache composition, and full platform; none establishes physical
+timing, RAM packing, power savings or Linux performance.
+
+## Equal-work core reference
+
+The [CPU profile reference](cpu-profile-dv.md) checks every retired instruction
+using an independent architectural decoder. Its JSONL evidence records each
+retirement cycle, order, PC, instruction, register write and memory transaction.
+The baseline/A/B experiment preserves emitted binaries, memory contents,
+response latency, reset, clock convention, compiler and complete measurement
+boundaries. The existing Donut target preserves its two authoritative renderer
+variants, fixed pose and sample count; those software variants are distinct
+from the pipeline checkpoints.
+
+The [comparison helper](../../../src/nand2linux/dv/performance/pipeline_compare.py)
+rejects differing program identity, instruction/address traces and work counts
+before reporting cycles, retirement and IPC. Register/store data influenced by
+cycle CSR reads can differ between implementations; each run's architectural
+and temporal CSR oracle remains mandatory. Trace comparison alone does not
+verify numerical data or establish an external side-effect count.
+
+```sh
+python3 -m src.nand2linux.dv.performance.pipeline_compare \
+  workdir/baseline/cocotb/n2l_cpu_profile/test \
+  workdir/phase-a/cocotb/n2l_cpu_profile/test
+```
+
+## Cache observation and boundaries
+
+Targets `n2l_pipeline_dcache` and `n2l_pipeline_icache` reuse the public
+[cache driver](../../../src/nand2linux/dv/pmon/test_pmon_cache.py). They compose
+real adapters, queues and RAM arrays with test-owned addressed line memory
+responding after five cycles. They do not contain a CPU, MMU or SDRAM model.
+Expected words derive from addresses and explicit stores, independently of
+cache tags, selected ways, internal response data and PMON events.
+
+The [directed vectors](../../../src/nand2linux/dv/performance/test_pipeline_cache.py)
+cover distinct-address cold/warm reads, five conflicting dirty lines and reloads,
+loops touching one/two/four/five nonadjacent lines, and explicit page transitions.
+The page-boundary case rejects unrequested next-page prefetch.
+Each edge records admitted request identity separately from actual array lookup
+and RAM address/enable. Queue admission wait is not array read latency.
+
+The pinned baseline reads one tag bank and four data banks continuously;
+its fixture enable constants express the original always-enabled RAM interface.
+They must not be reused as candidate evidence. The sequential candidate must
+observe the actual single 128-bit data RAM read-enable and 8-bit `{set,way}`
+address. Its tag/read response boundaries must follow the owning architecture.
+Two selected read edges, buffer installation, and architectural commit are
+separate events and must not be conflated.
+
+Both targets use seed 101, a 10000-cycle driver bound and a 90-second adapter
+timeout. JSON reports and complete pre/post-edge JSONL traces stay under the
+selected workdir, including the trace prefix on an assertion failure.
+No new warning disposition is introduced by the observation fixtures.
+
+## Overlap, partial stores and composed CPU boundaries
+
+The D-cache comparison driver models accepted Q102 requests through Q103, MA2
+and WB, advancing only on the public hold/release contract. Independent warm
+loads require a two-cycle initiation interval; hit/miss/hit and miss/hit runs
+check response identities while requests remain offered under backpressure.
+This admission interval is distinct from the two physical array read edges.
+
+`n2l_pipeline_tq` drives the cache/TQ directly, bypassing the CPU's admission
+restriction. All sixteen warm byte masks execute consecutively; each physical
+full-line write is checked against the byte oracle snapshot for its accepted
+store. Sixteen cold complementary-mask pairs preserve both stores' selected
+bytes through a pending refill, and the public full-line response checks them.
+An accepted store must coincide with a returned fill, not merely be offered
+then retried. Two identical requests must produce two warm writes. Drain waits
+through the final Q3 write and eviction after the TQ releases its entry.
+
+`n2l_pipeline_composed` uses the real CPU, caches, SDRAM model and simulated
+console. It checks the full instruction order and every accepted memory request,
+warm independent load/store admission, Fetch-to-Decode edge correspondence,
+and a destructive UART read held in MA2 behind an older WB RAM miss. The first
+UART read must return `0x5a`; a second distinct byte `0xa6` must actually
+enter the receiver and remain resident during the hold, then be returned by
+the second read. Exactly two actual nonempty receiver pops are required. This is simulation,
+not a physical UART action. `n2l_pipeline_trap` checks a younger Execute ECALL
+while the older cold load is in MA2, requiring the older result to retire before
+the trap and its handler, without repeated memory effects.
+
+
+## Fetch comparison measurements
+
+The unchanged instruction-cache vector is three passes over 1, 2, 4 and 5
+nonadjacent lines, followed by the two explicit page-edge demands. Memory
+latency, addressed bytes, reset and continuous warmup are identical between
+checkpoints. New D-cache overlap cases are separate from the original baseline
+serial cases; their cycle counts must not be compared as identical work.
+
+The fetch observer records public fetch readiness, cache acceptance identities,
+probe/line request and response events, and passive buffer-install events. An
+external slot ledger counts buffer misses at each requested fetch's start and
+prefetch use on successful fetches. Duplicate landing/fill refreshes preserve a
+residency's use history. Same-edge install and public consumption marks the
+arriving residency used. Public selected-hit and TQ fill responses terminate
+prefetch transactions even when insertion loses arbitration; installation is
+not transaction completion. Invalidation and reset clear the ledger epoch. A prefetched residency is used on its first successful
+fetch; replacement without use is an unused eviction. Unused residents at the
+measurement cutoff are reported separately, since later work could use them.
+Fetch-wait counts asserted fetch edges without readiness. Wait edges overlapping
+a prefetch admitted before that fetch began are reported separately from new
+prefetch admissions while fetch waits; overlap alone does not prove causal
+stall cost. Full edge traces retain queue/probe/line boundaries for the focused
+Phase B demand-priority proof. No new PMON IDs are introduced.
+
+The original baseline traces lack buffer-install and public fetch event fields.
+A passive-observer replay supplies those fields with unchanged baseline product,
+workload and memory timing; original fields must remain identical. The same
+ledger measures baseline, Phase A and Phase B. A terminal visible only in the
+last after-edge sample is reported as a measurement cutoff, not stuck hardware.
+The nonadjacent comparison loop does not demonstrate useful sequential prefetch.
+
+
+## Affected fixed-response consumers
+
+PS/2 and VGA bus fixtures use the canonical Q105 response. Their request side
+still accepts at Q103; peripheral Q104 data aligns at the next advancing edge.
+The VGA scoreboard queues independent byte-memory responses and retains both
+stages on hold. Its two explicit held-response setup edges account for the
+219-cycle schedule; the 101 reads, 90 writes and seven hold edges are unchanged.
+PS/2 keeps distinct back-to-back destructive reads, compares both returned bytes
+at Q105, and does not present an extra peripheral request to create the delay.
+The separate VGA host arbitration test holds the peripheral Q104 latch before
+alignment and checks that release delivers its correct word at Q105.
+
+Atomic and MMU local response players include the fixed alignment edge. The
+atomic response model supplies data only after that edge and requires no early
+request/completion. MMU epoch vectors retain every cancellation and fresh-leaf
+expectation, with no request or architectural result on intervening wait edges.
+The same 28-case matrix requires 504 cycles within its existing 512-cycle bound.
+PMON walker-active is a cycle count: the root-retry, leaf-retry and successful
+walk schedule requires 3 + 5 + 5 active cycles, including response waits.
+
+
+## Directed four-line policy checks
+
+`n2l_pipeline_fetch_policy` uses the same real I-cache/array fixture and addressed
+bytes as the comparison target, with separate directed workloads and artifacts.
+It retains the strict selected-read edge, address, full-line and word oracle.
+No CPU, translation permission or dirty D-cache coherence is inferred here.
+The deterministic seed is 101, cycle ceiling 10000 and adapter timeout 90 seconds.
+
+- `sequential` fetches eight consecutive lines, draining between demands. It
+  requires seven one-cycle prefetched deliveries, seven used prefetch residencies
+  and exactly nine unique line reads, rejecting a completion-driven fetch chain.
+- `capacity` reuses four retained lines across redirects, then inserts a fifth.
+  Explicit access order makes FD0 the expected LRU victim; the other three old
+  lines must still deliver in one cycle. Invalidation must force a new line read.
+- `held-line` holds the oldest resident line with lookup qualified and read
+  enable low while an already admitted fifth line inserts. The held line must
+  remain a one-cycle hit; the oldest eligible other line must be evicted.
+- `probe` withholds speculative probe acceptance, admits a distinct demand, then
+  releases the channel. The first actual accepted probe must belong to demand.
+- `ram` admits the speculative probe but delays its response while demand enters.
+  Demand must receive the first subsequent RAM grant.
+- `invalidate` asserts invalidation after a real speculative RAM admission,
+  waits for all owed terminal responses and drain, then requires a cold refetch.
+- `committed-17` and `committed-35` reset and perform identical demand work. Only
+  the already committed next-line prefetch's backend latency differs. Demand
+  enters on the edge after that commitment; its own probe must finish before
+  the older RAM return in both runs. Equal demand-ready edges and an exact
+  18-cycle increase in demand RAM admission and fetch completion establish
+  causal delay. Mere wait/prefetch overlap is insufficient.
+
+An external identity ledger spans accepted cache lookup, probe handshake, RAM
+request and terminal response. It rejects duplicate owners, unowned responses
+and speculative probe/RAM grants while any demand owner is reserved. Owners
+are limited to two lifetime records and one original speculative identity.
+Each miss requires lookup → probe-ready → accepted probe → probe response →
+RAM admission → RAM response → terminal completion; selected hits take the
+lookup-to-terminal shortcut. Owners remain reserved through their terminal consuming edge; same-edge promotions
+and admissions participate in priority checks before terminal ledger removal.
+Full edge traces and separate
+admission/return records are saved even if an assertion fails. These directed
+workloads are not included in equal-work baseline/A/B cycle comparisons.
+
+
+## Retained line and execute-permission boundary
+
+`n2l_pipeline_warm_permission` composes the actual CPU, caches, MMU and SDRAM
+model using the canonical G2 fixture. Its literal program executes a line
+through an Sv32 megapage mapping in S-mode, traps to a short M-mode handler,
+clears only X in the PTE, executes `sfence.vma`, and revisits the original
+virtual address. V/R and the aligned physical mapping remain valid. No fence.i
+or instruction-cache invalidation is issued.
+
+The oracle requires the exact previously executed physical line to remain in a
+valid buffer slot during the denied translation, independently binding virtual
+PC and known physical line. Cache lookup/read qualifiers must be low. The
+original instruction retires successfully exactly once; the denied revisit
+retires an instruction-page-fault record at the exact PC, then architectural
+CSR reads must return cause 12, that PC in mepc and that address in mtval.
+Every nonfault instruction word and the full retirement PC sequence are checked,
+as are both PTE stores and the final signature. Raw cache readiness/data is
+not evidence of architectural acceptance.
+
+This separate case preserves all 25 existing `n2l_linux_extensions` programs
+and their bounds. It uses seed 101 and the composed 60000-cycle/120-second
+limits. Complete samples, retirement records and the literal image are retained
+even on failure. It establishes simulation behavior, not physical MMU timing.
+
+
+## Dirty probe and outstanding fence boundary
+
+`n2l_pipeline_dirty_fence` uses the same composed CPU/cache/SDRAM target and
+60000-cycle/120-second bounds. Its public CPU store replaces one instruction
+in a dirty D-cache line; the independent byte image defines the entire expected
+128-bit line, including untouched instruction words. A real accepted I-to-D
+probe must return that line before its replacement instruction executes. No
+D eviction or I-cache far-memory read may supply the newer target contents.
+Retirement and accepted memory effects each require exactly the program's two
+stores with their expected addresses, masks and data.
+
+The cold fence instruction must execute while an accepted speculative I-cache
+owner remains outstanding. An external lookup/terminal identity ledger retains
+that owner through the consuming edge. Its owed terminal response and actual
+128-bit array write must complete before drain; fetch-buffer insertion must
+stay disabled only while invalidation is active. Sweep may start only after
+all owed identities terminate. Each owed fill terminal must coincide with its
+own physical write, matching the independently expected full line and set;
+selected-hit terminals need no fill write. Legal post-sweep work is separate
+from the later idle/drained observation. Both owner drain and public cache drain are
+observed separately, with neither permitted to hide a pending final array
+write. The test continues the side-effect monitor through the terminal loop
+until cache drain, avoiding a premature program-end cutoff.
+
+This adds the outstanding-response and dirty-probe boundary to the existing
+canonical self-modifying fence programs; it does not replace their broader trap
+campaign. Full probe acceptance/response identities, array effects, accepted
+CPU stores, retirement records and original image are retained on failure.

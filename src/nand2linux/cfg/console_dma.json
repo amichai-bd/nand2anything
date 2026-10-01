@@ -1,0 +1,28 @@
+{
+  "schema": "n2l.dma-production.v1",
+  "id": "n2l-dma-2m-only-20260928",
+  "protocol": "N2DMA-v1",
+  "clock_hz": 12500000,
+  "uart": {
+    "control_baud": 2000000,
+    "image_baud": 2000000,
+    "console_baud": 2000000
+  },
+  "hardware": {
+    "fitted_source_head": "c199e33cc81d0575f0f3c6f378e5d7b4d96a1ae8",
+    "snapshot_manifest_sha256": "66d59db9894ac9d0f74acc00ab167f64c1f8f0b6ab9438196f58618218382d54",
+    "sof_sha256": "1cf6b6edbbdf11805d35afa2205c1e79fffd63908d9d15e7e23e691249eaff96",
+    "rom_bin_sha256": "74124649b6e1a5cd5d02f98ff1adced960e0dd7a0a11b0698b7039acf4462c64",
+    "rom_hex_sha256": "c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c"
+  },
+  "payloads": {
+    "firmware": {"bytes": 264680, "sha256": "eac2c96b739e8d032789a759a316d3c3104359be5f50a8f23b1c825d944219d6"},
+    "kernel": {"bytes": 21501772, "sha256": "0d688c2cc8d25d25ae4bae762d292a0248257e18af183b90796f8ef108655be9"},
+    "dtb": {"bytes": 3180, "sha256": "9527278e610c6cacdb414b16e7d3af6363b717add64baf875c3a7d18cc317a3a"}
+  },
+  "rootfs_provenance_sha256": "1129e8f95ffa2affd0aa5ba5f1c53fbbf4b1d072080677ac62711c9dd4e869b5",
+  "rollback": {
+    "qualified_500k_sof_sha256": "c6cc67472832f56ea0bcf3418aa93dec0c00fe64be303b697f792c2b723ba9f6",
+    "qualified_500k_profile_sha256": "f88e08a5e106eb1f7309aae9fc77051761322d7bcf70a3debbad056f4f822b96"
+  }
+}

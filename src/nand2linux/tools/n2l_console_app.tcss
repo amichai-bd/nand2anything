@@ -1,0 +1,252 @@
+/* Palette, borders and status look copied from the repository dashboard (tools/dashboard/dashboard.tcss
+   and the markup colours in tools/dashboard/app.py); the dashboard exposes no Python palette module,
+   so the values are repeated here verbatim:
+     background #080f20   panel #101b32 / #111d35 / #0e182d   raised #17243d / #1c2a45
+     text #dce6fa   muted #9daecb   cyan accent #67e8f9   violet accent #8b5cf6 / #a78bfa
+     ok #6ee7b7 (border #239b86)   warning #fbbf24 (border #b45309)   error #f87171   neutral border #34456b / #283957
+   Cards are `border: round` panels; a status pill is such a card holding one line of text; the
+   dashboard's provenance note uses a `border-left: tall` accent, reused for the VGA status block. */
+Screen { background: #080f20; color: #dce6fa; }
+#masthead { height: 3; padding: 1 2 0 2; background: #101b32; }
+/* Status row: one box per fact (RX, TX, SCREEN, FAULT, ERROR) so a fault is read at a glance on every tab;
+   the FAULT/ERROR boxes appear only while there is text and take the remaining width, wrapping long text. */
+#status { height: auto; padding: 0 1; background: #101b32; }
+#status-facts, #status-alerts { height: auto; }
+#status .pill { width: auto; height: auto; min-height: 3; margin: 0 1 0 0; padding: 0 1; color: #9daecb; }
+#status .pill.wide { width: 1fr; }          /* alerts share their own row, so 1fr is the full width */
+#status .pill.error { border: round #f87171; color: #f87171; text-style: bold; }
+#status.live #st-sample { border: round #239b86; color: #6ee7b7; }
+#status.stale #st-sample { border: round #b45309; color: #fbbf24; }
+#status.faulted #st-sample { border: round #f87171; color: #f87171; }
+TabbedContent { height: 1fr; }
+TabPane { padding: 1 2; }
+Tabs { background: #101b32; }
+Tab.-active { color: #67e8f9; }
+.card { border: round #34456b; background: #111d35; padding: 0 2; height: auto; margin-bottom: 1; }
+.card.accent { border: round #8b5cf6; }
+.card.ok { border: round #239b86; }
+.muted { color: #9daecb; }
+/* Status pills: one line of text inside a dashboard card; colour follows the state. */
+.pill { border: round #34456b; background: #111d35; padding: 0 2; height: 3; color: #9daecb; }
+.pill.live { border: round #239b86; color: #6ee7b7; }
+.pill.stale { border: round #b45309; color: #fbbf24; }
+.pill.off { border: round #34456b; color: #9daecb; }
+/* Terminal tab: the operator console. The log takes every row the mirror used to occupy. */
+#vga-row { height: 3; margin-bottom: 1; }
+#vga-pill { width: 1fr; }
+#transcript { border: round #283957; background: #0e182d; height: 1fr; }
+/* VGA tab: status block (dashboard provenance style) beside Start / Return / Terminal, the keyboard
+   banner and the 80x30 mirror at 1:1 cell size (82x32 with its border) inside a scrolling pane. */
+TabPane#vga { padding: 0 1; }
+#vga-head { height: 3; }
+#vga-status { width: 1fr; height: 3; padding: 0 1; border-left: tall #34456b; color: #9daecb; }
+#vga-status.live { border-left: tall #239b86; color: #6ee7b7; }
+#vga-status.stale { border-left: tall #b45309; color: #fbbf24; }
+#vga-status.off { border-left: tall #8b5cf6; color: #9daecb; }
+#vga-status.error { border-left: tall #f87171; color: #f87171; }
+#vga-head Button { margin-left: 1; min-width: 8; }
+#vga-banner { height: 1; padding: 0 1; background: #0b2a2e; color: #67e8f9; text-style: bold; }
+#vga-scroll { height: 1fr; }
+#mirror { border: round #283957; background: #0e182d; padding: 0; width: 82; height: 32; }
+#mirror.stale { border: round #b45309; }
+#mirror.keyboard { border: round #67e8f9; background: #0b1a2e; }
+/* Focus alone is not keyboard mode: the mirror keeps its plain border when merely focused (owner decision
+   2026-09-23); only the .keyboard class (banner, title, tint) marks the mode. */
+#mirror:focus { border: round #283957; }
+#mirror.stale:focus { border: round #b45309; }      /* stale stays amber while focused (SPEC: LAST VGA / STALE) */
+#mirror.keyboard:focus { border: round #67e8f9; }
+/* On the VGA tab the action row and command box are hidden and the masthead compact; the chip strip,
+   the status row and the tab bar stay (owner decision 2026-09-23: status and tab navigation always visible;
+   the mirror does not need the full screen — the pane scrolls with a size hint). Original note:
+   the whole mirror with its status and controls (1 + 2 + 3 + 32 + 1 rows). */
+.vga-shown #masthead { height: 1; padding: 0 2; }
+.vga-shown #actions, .vga-shown #command { display: none; }
+DataTable { height: 1fr; background: #0e182d; }
+DataTable > .datatable--header { background: #213451; color: #67e8f9; text-style: bold; }
+DataTable > .datatable--cursor { background: #403c79; color: #ffffff; }
+Input { background: #111d35; border: round #34456b; }
+#command { margin: 0 2 0 2; height: 3; }
+#actions { height: 3; padding: 0 2; background: #17243d; }
+#actions Button { margin-right: 0; min-width: 8; }   /* eleven buttons (with Doctor) end at column 98: the whole row is clickable at 100 columns */
+.buttons { height: 3; margin-bottom: 1; }
+.buttons Button { margin-right: 1; min-width: 12; }
+ProgressBar { margin: 0 0 1 0; }
+Bar > .bar--bar { color: #67e8f9; }
+Bar > .bar--complete { color: #6ee7b7; }
+/* Nothing docks: docked bottom widgets overlap each other, which hid the action row under the
+   command box and the footer. The screen is one vertical flow; the tabs take the remaining rows. */
+ConfirmScreen, ConflictScreen, ManifestConfirmScreen { align: center middle; }
+#confirm { width: 70; max-width: 95%; height: 85%; border: round #8b5cf6; background: #111d35; padding: 0 1; }
+#confirm Horizontal { height: 3; margin-top: 1; }
+#confirm Button { margin-right: 2; }
+#conflicts-scroll, #confirm-scroll { height: 1fr; }
+#conflicts-scroll RadioSet { height: 4; margin-bottom: 1; }
+#conflicts-scroll Input { margin-bottom: 1; }
+#conflict-error { height: 2; }
+.buttons Input { width: 1fr; margin-right: 1; }
+#files-table { margin-top: 1; }
+PreviewScreen { align: center middle; }
+#preview { width: 90%; height: 90%; border: round #67e8f9; background: #0e182d; padding: 1 2; }
+#preview-body { height: 1fr; }
+HelpScreen { align: center middle; }
+ActivityScreen { align: center middle; }
+#activity-window { width: 90; max-width: 95%; height: 85%; border: round #67e8f9; background: #111d35; padding: 0 1; }
+#activity-title { height: 1; color: #67e8f9; text-style: bold; }
+#activity-scroll { height: 1fr; }
+#activity-body { height: auto; color: #dce6fa; }
+#activity-hint { height: 1; color: #9daecb; }
+#activity-close { height: 3; min-height: 3; width: 1fr; border: round #67e8f9; margin: 0; }
+#help { width: 100; max-width: 95%; height: 85%; border: round #67e8f9; background: #111d35; padding: 0 1; }
+#help-scroll, #setup-scroll, #stage-scroll { height: 1fr; }
+#help-body { height: auto; color: #dce6fa; }
+#help Button { margin: 0; height: 3; }
+SetupScreen { align: center middle; }
+#setup { width: 104; max-width: 95%; height: 90%; border: round #67e8f9; background: #111d35; padding: 0 1; }
+#setup .setup-title { text-style: bold; color: #67e8f9; }
+#setup .label { margin-top: 1; color: #dce6fa; text-style: bold; }
+#setup .hint { color: #9daecb; }
+#setup .error { color: #f87171; text-style: bold; margin-top: 1; }
+#setup Input { margin: 0; }
+#setup RadioSet { background: #0e182d; border: round #34456b; }
+#setup Horizontal { height: 3; margin-top: 1; }
+#setup Button { margin-right: 2; }
+/* Pipeline chips: dashboard cards (round border, panel background) whose border and text colour carry
+   the state — ok green, bad red, running amber, unknown neutral. */
+#strip { height: 3; padding: 0 1; background: #0e182d; }
+#strip Button { min-width: 8; margin: 0; padding: 0; height: 3; border: round #34456b; background: #111d35; color: #9daecb; }
+#strip Button.ok { border: round #239b86; color: #6ee7b7; }
+#strip Button.bad { border: round #f87171; color: #f87171; }
+#strip Button.running { border: round #b45309; color: #fbbf24; }
+#strip Button:hover { background: #1c2a45; }
+StageScreen { align: center middle; }
+#stage { width: 96; max-width: 95%; height: 85%; border: round #67e8f9; background: #111d35; padding: 0 1; }
+#stage-progress { margin: 1 0; }
+#stage Horizontal { height: 3; margin-top: 1; }
+#stage Button { margin-right: 2; }
+.modal-exit-hint { height: 1; color: #9daecb; }
+#setup Horizontal Button, #confirm Horizontal Button, #stage Horizontal Button { width: 1fr; min-width: 0; margin: 0; }
+#preview-close { height: 3; min-height: 3; width: 1fr; margin: 0; border: round #67e8f9; }
+#linux-scroll { height: 1fr; }
+#linux-scroll Collapsible { margin-bottom: 1; }
+#linux-scroll DataTable { height: 12; }
+#fs-path { width: 40; }
+
+/* Files is one visible workspace: two browsable sources above persistent results. */
+TabPane#linux { padding: 0 1; }
+#files-panes { height: 1fr; min-height: 10; }
+#host-pane, #fpga-pane { width: 1fr; border: round #34456b; padding: 0 1; margin: 0 1 0 0; }
+#host-pane { border: round #239b86; }
+#fpga-pane { border: round #8b5cf6; }
+.files-heading { height: 1; text-style: bold; color: #67e8f9; }
+#host-pane .card, #fpga-pane .card { min-height: 3; max-height: 5; }
+#host-pane .buttons, #fpga-pane .buttons { height: 3; }
+#host-pane .buttons Button, #fpga-pane .buttons Button { min-width: 7; margin-right: 0; }
+#host-pane DataTable, #fpga-pane DataTable { height: 1fr; }
+#files-copy-actions { height: 3; }
+#files-copy-actions Button { min-width: 10; }
+#copy-results { min-height: 3; max-height: 5; }
+#legacy-files { display: none; }
+/* Files keeps its lists and results visible in a short split terminal. The
+   generic shell controls remain on Terminal; global keys still work here. */
+.files-shown #actions, .files-shown #command { display: none; }
+.files-shown.files-command #command { display: block; }
+#host-pane .buttons, #fpga-pane .buttons, #files-copy-actions { height: 3; margin: 0; }
+#host-pane .buttons Button, #fpga-pane .buttons Button, #files-copy-actions Button {
+    height: 3; border: none; padding: 0 1;
+}
+#fpga-pane #fs-path { width: 1fr; height: 1; border: none; padding: 0 1; }
+#files-table { margin-top: 0; }
+#copy-results { margin-bottom: 0; }
+#linux ProgressBar { margin: 0; height: 1; }
+
+/* Attached clients share this running application; ownership is always visible. */
+#control-row { height: 3; background: #101b32; }
+#control-row Button { min-width: 12; margin: 0 1 0 0; }
+#control-status { width: 1fr; height: 3; padding: 1 0; color: #67e8f9; }
+#masthead { height: 1; padding: 0 1; }
+#control-row { height: 2; }
+#control-row Button { height: 1; border: none; padding: 0 1; }
+#control-status { height: 1; padding: 0; }
+.vga-shown #control-row { height: 1; }
+
+/* One three-line button row, one status row and the native tab row. */
+#groups { height: 3; background: #101b32; overflow: hidden; }
+#groups Button { height: 3; border: round #34456b; padding: 0; margin: 0; text-align: center; background: #17243d; color: #d4deef; }
+#group-window { width: 1fr; height: 3; overflow: hidden; }
+#group-window Button { width: 12; min-width: 12; }
+#group-left, #group-right { width: 5; min-width: 5; background: #223454; color: #67e8f9; }
+#group-left:disabled, #group-right:disabled { color: #64748b; background: #101b32; }
+#group-control { width: 15; min-width: 15; background: #123447; color: #67e8f9; }
+#groups Button.ok { border: round #239b86; background: #133c35; color: #6ee7b7; }
+#groups Button.bad { border: round #f87171; background: #4b202a; color: #fca5a5; text-style: bold; }
+#groups Button.running { border: round #b45309; background: #45361d; color: #fbbf24; }
+#groups Button.unknown { background: #202f49; color: #c0cee4; }
+#status-line { height: 1; padding: 0 1; background: #101b32; color: #9daecb; overflow: hidden; }
+#status-line.error { color: #f87171; }
+#compat-header, #actions, #vga-row, #vga-compat { display: none; }
+Tabs { height: 3; }
+Tabs Underline { display: none; }
+Tab { height: 3; padding: 0 1; border: round #34456b; background: #17243d; color: #9daecb; }
+Tab.-active { border: round #67e8f9; background: #123447; color: #e2faff; text-style: bold; }
+Tabs:focus Tab.-active { background: #235269; color: #ffffff; }
+TabPane#terminal, TabPane#build { padding: 0 1; }
+#command { height: 1; margin: 0; border: none; padding: 0 1; }
+#context-footer { height: 1; padding: 0 1; background: #17243d; color: #9daecb; overflow: hidden; }
+.vga-shown #context-footer { display: block; }
+.vga-shown #command, .files-shown #command { display: none; }
+.files-shown.files-command #command { display: block; }
+#vga-head { height: 3; overflow: hidden; }
+#vga-summary { width: 1fr; height: 1; padding: 0 1; color: #9daecb; overflow: hidden; }
+#vga-head Button { width: auto; min-width: 5; height: 3; border: none; padding: 0 1; margin: 0 0 0 1; }
+#vga-scroll { height: 1fr; }
+GroupScreen { align: center middle; }
+#group-menu { width: 80; max-width: 95%; height: 85%; border: round #67e8f9; background: #111d35; padding: 0 1; }
+#group-title { height: 1; text-style: bold; color: #67e8f9; }
+#group-scroll { height: 1fr; }
+.group-stage-row { height: 3; }
+.group-stage-row Button { width: 1fr; height: 3; border: none; padding: 0 1; margin: 0; }
+.group-extra, #group-close { width: 1fr; height: 3; border: none; padding: 0 1; margin: 0; }
+#group-vga-detail { height: auto; max-height: 6; color: #9daecb; }
+#group-error { height: auto; color: #f87171; }
+/* Every human-visible action Button has a three-cell target; input and telemetry stay one line. */
+#confirm Button, #help Button, #setup Button, #stage Button,
+#host-pane Button, #fpga-pane Button, #files-copy-actions Button,
+#build Button, #vga-head Button, #group-menu Button { height: 3; min-height: 3; }
+/* Conventional bordered three-row buttons expose one centered label. */
+#host-pane .buttons Button, #fpga-pane .buttons Button,
+#files-copy-actions Button, #vga-head Button, #group-menu Button {
+    border: round #34456b;
+}
+#groups Button:focus, #host-pane .buttons Button:focus, #fpga-pane .buttons Button:focus,
+#files-copy-actions Button:focus, #vga-head Button:focus, #group-menu Button:focus {
+    border: round #67e8f9; text-style: bold;
+}
+#groups Button:disabled { color: #64748b; }
+/* On short screens the two file lists retain usable rows; the pane scrolls to the copy controls. */
+TabPane#linux { height: 1fr; overflow-y: auto; }
+#files-panes { min-height: 18; }
+/* One full-width source browser; details and natural-width actions flow below it.
+   The minimum preserves a usable list on short terminals; the whole pane scrolls. */
+TabPane#build { height: 1fr; overflow-y: auto; }
+#build-directory { height: auto; color: #67e8f9; }
+#build-browser { height: 1fr; min-height: 10; }
+#build-browser-status { height: auto; }
+#build-path { display: none; height: 3; margin: 0; }
+#build .build-buttons { height: 3; min-height: 3; margin: 0; }
+#build .build-buttons Button {
+    width: auto; min-width: 4; margin: 0 1 0 0; padding: 0 1; border: round #34456b;
+}
+#build .build-buttons Button:focus { border: round #67e8f9; }
+#build-card, #build-progress, #build-diagnostics { height: auto; margin: 0; }
+#build-progress { color: #67e8f9; }
+#build-arguments { width: 1fr; height: 3; margin: 0 1 0 0; }
+#build.build-narrow .build-buttons Button { padding: 0; }
+#build.build-narrow #build-run-controls { layout: vertical; height: 6; min-height: 6; }
+#build.build-narrow #build-run-controls > Input { width: 100%; }
+#build-legacy { display: none; }
+
+/* Honest shared job progress occupies one row only during an active action. */
+#action-progress-row { display: none; height: 1; }
+#action-progress-bar { width: 18; height: 1; margin: 0 1 0 0; }
+#action-progress-label { width: 1fr; height: 1; }
+#build-action-progress { height: 1; margin: 0; }

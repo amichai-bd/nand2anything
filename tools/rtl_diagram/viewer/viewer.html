@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+__CSS__
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">__TITLE__</h1>
+  <label>Profile <select id="profile" aria-label="Elaboration profile"></select></label>
+  <label>Search <input id="search" type="search" placeholder="instance path or module (/ to focus)" aria-label="Search instances"></label>
+  <button id="fit" type="button" title="Fit diagram (f)">Fit</button>
+  <button id="links" type="button" aria-pressed="false" title="Toggle sibling net links (l)">Sibling links</button>
+  <span id="summary" class="legend"></span>
+</header>
+<div id="canvas-wrap">
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Elaborated RTL instance hierarchy" tabindex="0"></svg>
+  <div id="hint">Drag to pan, wheel to zoom. <span class="kbd">↑</span> parent <span class="kbd">↓</span> child <span class="kbd">←</span><span class="kbd">→</span> siblings <span class="kbd">Enter</span> details <span class="kbd">z</span> zoom subtree <span class="kbd">f</span> fit <span class="kbd">l</span> links <span class="kbd">/</span> search <span class="kbd">Esc</span> clear</div>
+</div>
+<aside>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="details" aria-selected="true">Details</button>
+    <button role="tab" data-tab="modules" aria-selected="false">Modules</button>
+    <button role="tab" data-tab="packages" aria-selected="false">Packages</button>
+    <button role="tab" data-tab="unreached" aria-selected="false">Unreached</button>
+    <button role="tab" data-tab="provenance" aria-selected="false">Provenance</button>
+    <button role="tab" data-tab="legend" aria-selected="false">Legend</button>
+  </nav>
+  <section class="tab active" id="tab-details" role="tabpanel"><p class="note">Select an instance box to see its path, module, source, LOC, children and summary.</p></section>
+  <section class="tab" id="tab-modules" role="tabpanel"></section>
+  <section class="tab" id="tab-packages" role="tabpanel"></section>
+  <section class="tab" id="tab-unreached" role="tabpanel"></section>
+  <section class="tab" id="tab-provenance" role="tabpanel"></section>
+  <section class="tab" id="tab-legend" role="tabpanel"></section>
+</aside>
+<script id="diagram-data" type="application/json">__DATA__</script>
+<script>
+__JS__
+</script>
+</body>
+</html>

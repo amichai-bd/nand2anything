@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/misc/nand2linux,hostwin.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: nand2linux shared host window
+
+description: |
+  The 64 KiB on-chip device window of the nand2linux SoC's UART host bridge
+  (issue 167, wiki/src/nand2linux/hostbridge/HAS.md "Shared window"). The host
+  and the core both read and write it word by word with byte lanes; it is
+  never cached. No driver binds to it directly: the nand2linux,host-mailbox
+  node names it through nand2linux,window.
+
+properties:
+  compatible:
+    const: nand2linux,hostwin
+  reg:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    hostwin@20010000 {
+        compatible = "nand2linux,hostwin";
+        reg = <0x20010000 0x10000>;
+    };

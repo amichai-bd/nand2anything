@@ -1,0 +1,197 @@
+# nand2doom memory microarchitecture
+
+## Fixed organization
+
+`n2d_icache` and `n2d_dcache` are separate, blocking, physically addressed
+caches. Each owns 512 sets and two ways. A way entry contains a 13-bit tag and
+a 128-bit line; valid and one deterministic replacement bit are kept per set.
+The D-cache adds one dirty bit per way. This fixed geometry is 1,024 lines, or
+16 KiB of data, in each cache. Byte address bits `[3:0]` select within a line,
+bits `[12:4]` select a set, and bits `[25:13]` are the SDRAM tag.
+
+Data arrays are not reset. Synchronous active-high reset clears valid, dirty,
+replacement, protocol, and response state. Storage uses the
+[common memory contracts](../../common/memory/SHARED_CONTRACTS.md): each
+I-cache way is one single-port `n2a_sync_ram` instance `g_way[w].u_way_ram`
+holding the packed `{tag[12:0], line[127:0]}` word (its read and write
+addresses are the same set); each D-cache way has simple-dual-port
+`n2a_sdp_ram` instances `g_way[w].u_data_ram` (512x128) and
+`g_way[w].u_tag_ram` (512x13) because the maintenance walk reads a set other
+than the one being written. Write enables, addresses, one-edge read latency
+and old-data collision behavior are those of the former inferred arrays.
+Request capture precedes a RAM-read state and lookup;
+an uncontended hit responds on the second edge after acceptance. The added
+read stage preserves ready/valid semantics and geometry. Actual M9K mapping
+and timing are [FPGA acceptance](../fpga/HAS.md), not simulation claims.
+
+## Instruction-cache controller
+
+The I-cache sequences idle, RAM read, lookup, line request, line response, and
+invalidation states. A hit returns the selected 32-bit little-endian word. A
+miss chooses the first invalid way, otherwise the set's replacement way, and
+requests one aligned line. A successful response installs the line and returns
+the requested word in the same completion. A failed refill does not modify
+cache state. Selecting a way makes the other way the next victim.
+
+The invalidation walk clears both ways of one set per cycle. It does not touch
+data RAM and completes after set 511.
+
+## Data-cache controller
+
+The D-cache hit path returns one word or merges enabled bytes into that word
+and marks the line dirty. A miss uses the same invalid-first, otherwise
+replacement-bit selection as the I-cache. A valid dirty victim is captured and
+written back with all sixteen byte enables before refill. Clean and invalid
+victims proceed directly to refill. A successful refill installs the line;
+a pending store is merged before installation and marks it dirty. A writeback
+or refill error completes the CPU operation with error and never installs the
+new tag.
+
+Maintenance begins with one RAM-read cycle, then visits way zero and way one
+in ascending set order. The next set is prefetched as way one retires, keeping
+the clean scan at one entry per cycle. Clean entries
+are invalidated immediately. Dirty entries issue one full-line write and are
+invalidated only after its successful response. An error terminates the walk,
+pulses both done and error, and preserves the failing entry. A retry therefore
+resumes a new complete scan without data loss.
+
+## Maintained Halt bound
+
+The fixed 25 MHz platform budgets **65,536 clocks (2.62144 ms)** for core
+drain plus cache maintenance. This is separate from short debug-memory
+transaction watchdogs. The bound assumes an initialized, progressing SDRAM
+controller, no injected response errors, and a completing local MMIO request.
+A peripheral blocked indefinitely or repeated memory errors must instead
+produce a bounded Halt failure; a deadline never discards dirty data.
+
+The conservative healthy-path calculation is:
+
+| Contribution | Maximum budget, clocks | Reason |
+| --- | ---: | --- |
+| CPU drain | 256 | At most one outstanding instruction; allow an instruction refill, dirty data victim and data refill, plus core/cache response stages. An iterative divide needs only 32 iterations plus dispatch/retirement. |
+| D-cache walk | 1024 x 40 = 40,960 | One slot for each way/set, including scan, request, writeback response, and refresh. |
+| I-cache walk | 514 | 512 invalidation steps plus acceptance/completion; conservatively added although concurrent with the D-cache walk. |
+| Coordination | 16 | Request-edge detection, synchronous RAM startup and completion propagation. |
+| **Total** | **41,746** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
+
+For a write, the controller takes 25 clocks from line acceptance to registered
+response: ACTIVE 1, RCD wait 2, eight WRITE/NEXT pairs 16, write recovery 2,
+PRECHARGE 1, precharge wait 2, RESPOND 1. A read takes 31 clocks (eight
+READ/WAIT/CAPTURE triples and no write recovery). Allow four clocks for a
+refresh before acceptance and five for request/response/cache sequencing;
+40 clocks covers either line service and the dirty-entry walk. Refresh runs
+immediately when due, rather than withholding a request until age 195.
+After core acknowledgement there are no CPU requests competing for the
+arbiter, and debug requests remain closed until maintenance succeeds.
+Before acknowledgement the single-instruction core cannot issue concurrent
+instruction and data transactions; the 256-clock drain budget covers the
+possible sequential line services, not arbitrary external backpressure.
+
+Even without these overheads, 1,024 dirty writes require at least 25,600
+controller clocks. A 4,096-clock Halt allowance cannot cover this case.
+Ping reports core acknowledgement only, not completion of this walk. An
+executor timeout leaves Halt requested and maintenance active; late internal
+completion emits no unsolicited success response. Host recovery is explicit
+and cannot reconstruct unknown firmware clock history.
+
+## RV32IM composition boundary
+
+`n2d_cached_rv32im` wires the product RV32IM core's instruction and data word
+ports to these caches. It deliberately exposes independent line ports; the
+starvation-free shared memory-controller arbitration belongs to the memory
+controller issue. It also exposes both maintenance handshakes and hit/miss
+events so the later debug controller and performance counters do not depend on
+RTL hierarchy. Framebuffer and peripheral bypass policy remains outside this
+cache-only composition.
+
+Source:
+
+- `src/nand2doom/rtl/ls/n2d_icache.sv`
+- `src/nand2doom/rtl/ls/n2d_dcache.sv`
+- `src/nand2doom/rtl/ls/n2d_cached_rv32im.sv`
+
+## Arbitration and debug adaptation
+
+`n2d_memory_arbiter` presents three packed instances of the stable line
+contract in fixed owner order: instruction, data, then debug/loader. A
+round-robin pointer names the first candidate after the last completed owner.
+The chosen request handshakes directly with the downstream controller; its
+owner index is captured and all new requests are backpressured until the one
+response is routed. The bounded-progress proof assumes the SDRAM controller
+eventually completes every accepted legal request.
+
+`n2d_debug_memory_adapter` converts aligned UART-debug words to line traffic.
+Reads fetch one line and select a word. Writes are stored in an eight-entry
+register staging queue between begin and commit. Commit first reads each target
+line into a parallel original-image queue, then issues the partial-line write.
+After a later publication error or abort, the adapter writes saved full lines
+back in reverse order. A rollback error retries the same line because reporting
+completion with a partial image is forbidden. The adapter pulses done/error
+only after rollback. The UART remains in commit/abort-wait and retains its
+exclusive grant through that pulse.
+
+## SDRAM controller
+
+`n2d_sdram_controller` is a closed-row, one-transaction controller clocked at
+25 MHz. Its byte-address mapping is:
+
+| SDRAM field | Byte-address bits |
+| --- | --- |
+| bank | `[25:24]` |
+| row | `[23:11]` |
+| x16 column | `[10:1]` |
+| byte lane | `[0]`, represented by DQM |
+
+Initialization holds NOP for 5,000 cycles, then issues precharge-all, two
+auto-refresh commands, and mode-register set with sequential burst length one
+and CAS latency two. Two idle clocks separate initialization commands.
+
+The initialization-done output is registered and remains high through all
+normal transactions until reset. The board uses it to release the platform;
+therefore it must not be a combinational decode of changing controller state.
+
+The refresh-age counter reserves 64 clocks for the bounded in-flight line path. It
+blocks new requests and schedules refresh once age reaches 131 clocks, then
+resets age on the refresh command. The line path is shorter than the reserve;
+a simulation assertion enforces the hard 195-clock maximum even under
+continuous traffic.
+
+Every line opens its bank/row, waits two clocks, and emits eight x16 READ or
+WRITE commands. Reads sample each beat after CAS-two delay. The controller
+enforces at least two clocks for tRCD, tRP, tRFC, tWR, tMRD, and same-bank tRC
+in this conservative 40 ns profile. Writes drive DQ
+only with the WRITE command and derive lower/upper DQM from the corresponding
+two byte enables. The controller then observes two write-recovery clocks when
+needed, precharges all banks, waits two clocks, and pulses one response. This
+deliberately simple closed-row policy trades peak bandwidth for deterministic
+behavior and comfortable 25 MHz timing.
+
+Every controller in this block keeps its registers in one packed struct
+(`regs_q`), computes the next value in a blocking `always_comb` block and
+registers it through one common `N2A_DFF_RST_VAL`; per-set valid, dirty and
+replacement bits use `N2A_DFF_RST_EN`; the debug adapter's staged words and
+saved lines use the reset-clearing indexed array write. Pulse outputs are
+struct fields defaulted low each clock, so timing and reset values match the
+former clocked processes exactly.
+
+`n2d_memory_controller` connects the explicit I-cache, D-cache, and debug line
+ports to the arbiter and controller. The board top `n2d_de10_lite` binds the
+controller's command signals, DQ output-enable and inverted 25 MHz clock
+directly to the DRAM pins with continuous assignments; `DRAM_DQ` is the only
+resolved (`tri`) net. `n2d_sdram_fast_model` replaces the controller in fast
+Verilator system tests; it models architectural line data, byte masks, and
+deterministic latency, not pin timing.
+Its optional reset-time preload writes up to 256 byte-enabled bytes per
+accepted clock into the same byte locations used by normal 128-bit lines. Only
+the simulation platform wrapper connects that port; all ordinary fast-model
+consumers tie it inactive.
+
+Additional sources:
+
+- `src/nand2doom/rtl/ls/n2d_memory_arbiter.sv`
+- `src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv`
+- `src/nand2doom/rtl/ls/n2d_memory_controller.sv`
+- `src/nand2doom/rtl/ls/n2d_sdram_controller.sv`
+- `src/nand2doom/dv/memory/n2d_sdram_fast_model.sv`
+
+Verification is owned by [DV.md](DV.md).

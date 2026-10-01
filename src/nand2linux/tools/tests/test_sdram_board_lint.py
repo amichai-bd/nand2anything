@@ -1,0 +1,180 @@
+"""Exact inventoried board-capture package controls; fail closed on changed source or wider scope."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import shlex
+import unittest
+
+ROOT = Path(__file__).resolve().parents[4]
+CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
+CONTROL_SHA = 'c57ffad831bbc75c2c1adda563c92f3359a025020fad4551e4bfb6bb3e3d8628'
+# #167 re-pins n2l_pkg.sv (hostwin/mailbox constants and address predicates).
+# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'e3d48e5cd9d26151990725da7b29eeb94826652fe038fefaba99648e21294bd0', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '84a87e71531e133f9516e00a7b8c807eb9174530e860928963de0ca5d9ddefe1', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f49bf478fb3a7bbf69a862702f0b4a5b2d92013dfefc55f9ed37c31d47cf21be', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': '66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81'}
+
+BOOT_PINS = {
+    'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': '7b712d18002c12a56df4efa96efc2f0ff63f6bb3038db9ce0b3b458b7757ef03',
+    'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv': '8ab80a31ea895fd2321892e90d28f332ecf98d2b1de91fb4630a5b7c87f800f1',
+}
+
+def check_control(text):
+    assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA
+    rules = []
+    for line in text.splitlines():
+        if line.startswith('//') or not line.strip() or line == '`verilator_config': continue
+        tokens = shlex.split(line)
+        assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
+        assert tokens[1::2] == ['-rule', '-file', '-match']
+        rules.append((tokens[2], tokens[4], tokens[6]))
+    assert len(rules) == 634 and len(set(rules)) == 634
+    for first, second in zip(rules[::2], rules[1::2]):
+        assert second == (first[0], '*/' + first[1], first[2])
+        assert first[1] in PINS
+        assert first[2].startswith('*') and first[2].endswith('*')
+        assert '*' not in first[2][1:-1] and '?' not in first[2]
+    return rules
+
+def covers(rule, category, path, message):
+    wild = lambda pattern, value: re.fullmatch(re.escape(pattern).replace(r'\*', '.*'), value) is not None
+    return rule[0] == category and wild(rule[1], path) and wild(rule[2], message)
+
+def check_source_pins(reader):
+    for path, digest in (PINS | BOOT_PINS).items():
+        assert hashlib.sha256(reader(path)).hexdigest() == digest, path
+
+class BoardLintTests(unittest.TestCase):
+    def test_exact_control_and_source_pins(self):
+        check_control((ROOT / CONTROL).read_text())
+        check_source_pins(lambda path: (ROOT/path).read_bytes())
+
+    def test_every_source_and_header_drift_rejected(self):
+        for changed in PINS | BOOT_PINS:
+            with self.subTest(path=changed), self.assertRaises(AssertionError):
+                check_source_pins(lambda path: (ROOT/path).read_bytes() + (b' ' if path == changed else b''))
+
+    def test_exact_target_membership(self):
+        targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
+        names = ['n2l_boot_sdram_board', 'n2l_boot_sdram_board_abort',
+                 'n2l_boot_sdram_board_read_abort',
+                 'n2l_sdram_board_capture', 'n2l_sdram_board_wrong_capture',
+                 'n2l_boot_dma_board', 'n2l_boot_dma_scan_board',
+                 'n2l_boot_dma_epoch_board', 'n2l_boot_dma_reply_board',
+                 'n2l_boot_dma_handoff_board', 'n2l_boot_dma_pin',
+                 'n2l_boot_dma_pin_full', 'n2l_boot_dma_pin_fault',
+                 'n2l_boot_dma_pin_host', 'n2l_boot_dma_pin_bad_digest',
+                 'n2l_boot_dma_pin_mutation', 'n2l_boot_dma_pin_scan_abort',
+                 'n2l_boot_dma_pin_cold_500k']
+        warm_names = ['n2l_boot_dma_warm_rearm', 'n2l_boot_dma_warm_incomplete']
+        terminal = 'n2l_boot_dma_pin_terminal'
+        self.assertEqual([name for name, t in targets.items() if CONTROL in t.get('sources', [])],
+                         names[:10] + [terminal] + names[10:11] + warm_names + names[11:])
+        for name, count in zip(names[3:], (4, 5)):
+            self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:count])
+        self.assertEqual(targets[names[0]]['sources'], [CONTROL, *list(PINS)[:2],
+            'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv', *list(PINS)[2:4],
+            'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv'])
+        abort = dict(targets[names[0]],
+                     description='Cold reset during accepted boot DMA SDRAM write; no stale response across epochs',
+                     testcase='boot_sdram_pin_cold_abort', default_seed=224)
+        self.assertEqual(targets[names[1]], abort)
+        abort = dict(targets[names[0]],
+                     description='Cold reset during accepted boot DMA SDRAM read; no stale response across epochs',
+                     testcase='boot_sdram_pin_read_abort', default_seed=225)
+        self.assertEqual(targets[names[2]], abort)
+        self.assertEqual(targets[names[5]]['sources'], [CONTROL, *list(PINS)[:2],
+            'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
+            'src/common/rtl/n2a_sdp_ram_portable.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_check.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_epoch.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_rx.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_dispatch.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_status.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_replies.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_verify.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_readback.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_release.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_write_check.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_rx.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_writer.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_dma_scan.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv',
+            *list(PINS)[2:4],
+            'src/nand2linux/rtl/ls/n2l_boot_dma_engine.sv',
+            'src/nand2linux/dv/memory/n2l_boot_dma_board_fixture.sv'])
+        self.assertEqual(targets[names[6]]['sources'], targets[names[5]]['sources'])
+        self.assertEqual(targets[names[7]]['sources'], targets[names[5]]['sources'])
+        self.assertEqual(targets[names[8]]['sources'], targets[names[5]]['sources'])
+        self.assertEqual(targets[names[9]]['sources'], targets[names[5]]['sources'])
+        self.assertEqual(targets[names[10]]['sources'], targets[names[5]]['sources'][:-1] + [
+            'src/nand2linux/rtl/other/n2l_uart_phy.sv',
+            'src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv',
+            'src/nand2linux/rtl/other/n2l_boot_dma_board.sv',
+            'src/nand2linux/dv/memory/n2l_boot_dma_pin_fixture.sv'])
+        self.assertEqual(targets[names[11]]['sources'], targets[names[10]]['sources'])
+        self.assertEqual(targets[terminal]['sources'], targets[names[10]]['sources'])
+        self.assertEqual((targets[terminal]['top'], targets[terminal]['test_module'],
+                          targets[terminal]['testcase'], targets[terminal]['default_seed'],
+                          targets[terminal]['max_cycles'], targets[terminal]['public_depth']),
+                         ('n2l_boot_dma_pin_fixture',
+                          'src.nand2linux.dv.memory.test_boot_dma_pin',
+                          'boot_dma_pin_terminal_sequence', 270, 360000, 5))
+        self.assertEqual(targets[names[12]]['sources'], targets[names[10]]['sources'])
+        self.assertEqual(targets[names[13]]['sources'], targets[names[10]]['sources'])
+        self.assertEqual(targets[names[14]]['sources'], targets[names[10]]['sources'])
+        self.assertEqual(targets[names[15]]['sources'], targets[names[10]]['sources'])
+        self.assertEqual(targets[names[16]]['sources'], targets[names[10]]['sources'])
+        self.assertEqual(targets[names[17]]['sources'], targets[names[10]]['sources'])
+        for warm in warm_names:
+            self.assertEqual(targets[warm]['sources'], targets[names[10]]['sources'])
+            self.assertEqual(targets[warm]['top'], 'n2l_boot_dma_pin_fixture')
+            self.assertEqual(targets[warm]['test_module'],
+                             'src.nand2linux.dv.memory.test_boot_dma_warm_rearm')
+        self.assertEqual(targets[warm_names[0]]['testcase'],
+                         'warm_rearm_requires_second_verified_image')
+        self.assertEqual(targets[warm_names[1]]['testcase'],
+                         'warm_rearm_rejects_incomplete_second_image')
+
+    def test_only_prior_package_rules_plus_exact_halfword_width(self):
+        old = ROOT / 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
+        self.assertEqual(hashlib.sha256(old.read_bytes()).hexdigest(),
+                         'b7cb49a4d9b66ac9ab2c1588d56672741f26fc4549123bbb2f4c81c18adefa3a')
+        retained = [line for line in old.read_text().splitlines()
+                    if line.startswith('lint_off') and '/dv/memory/' not in line]
+        current = [line for line in (ROOT / CONTROL).read_text().splitlines() if line.startswith('lint_off')]
+        # The direct control and this board control share only the four new
+        # UART diagnostic package rules; the board's halfword pair remains
+        # immediately before them and the prior package inventory is exact.
+        self.assertEqual(current[:-6], retained[:-4])
+        self.assertEqual(current[-4:], retained[-4:])
+        for line in current[-6:-4]:
+            self.assertIn("Parameter is not used: 'SDRAM_HALF_ADDR_W'", line)
+            self.assertIn('UNUSEDPARAM', line)
+        rules = check_control((ROOT / CONTROL).read_text())
+        self.assertEqual({r[1].removeprefix('*/') for r in rules},
+                         {'src/nand2linux/rtl/core/n2l_pkg.sv', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv'})
+
+    def test_wider_missing_reordered_controls_rejected(self):
+        text = (ROOT / CONTROL).read_text()
+        lines = text.splitlines(keepends=True)
+        for changed in (text.replace('*/src/', '*src/', 1),
+                        text.replace('UNUSEDPARAM', 'UNUSEDSIGNAL', 1),
+                        text.replace("'RV_REG_ZERO'", "'*'", 1),
+                        ''.join(lines[:-1]), text + lines[-1],
+                        ''.join(lines[:9] + list(reversed(lines[9:])))):
+            with self.assertRaises(AssertionError): check_control(changed)
+
+    def test_file_category_message_leakage_rejected(self):
+        rules = check_control((ROOT / CONTROL).read_text())
+        rule = next(r for r in rules if r[0] == 'UNUSEDSIGNAL' and 'access' in r[2] and r[1].startswith('*/'))
+        file = 'src/nand2linux/rtl/core/n2l_pkg.sv'
+        msg = "Bits of function variable are not used: 'access'[67:36,31:0]"
+        self.assertTrue(covers(rule, 'UNUSEDSIGNAL', '/tree/' + file, msg))
+        for category, path, message in [('WIDTH', '/tree/' + file, msg),
+                ('UNUSEDSIGNAL', '/tree/not' + file, msg),
+                ('UNUSEDSIGNAL', '/tree/src/nand2linux/rtl/other/n2l_soc.sv', msg),
+                ('UNUSEDSIGNAL', '/tree/' + file, msg.replace('67:36', '68:36'))]:
+            self.assertFalse(covers(rule, category, path, message))
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,46 @@
+# nand2mario RTL instance diagram
+
+Open [`nand2mario-rtl-diagram.html`](nand2mario-rtl-diagram.html) in a
+browser (offline; no network asset). It draws every module instance that the
+Verilator front end elaborates below each documented top, with box area
+following definition LOC, click/keyboard details, search and an explicit
+inventory of unreached project modules. The
+[shared specification](../../../tools/rtl-diagram/SPEC.md) owns the mechanics,
+metrics and viewer behavior; this page owns only the nand2mario entry.
+
+## Profiles
+
+Profiles are declared under `projects.nand2mario` in
+[`cfg/rtl_diagram.json`](../../../../cfg/rtl_diagram.json) and take their
+source lists from the project [registry](../../../../src/nand2mario/cfg/targets.json).
+
+| Profile | Kind | Top | Source owner | View |
+| --- | --- | --- | --- | --- |
+| `cpu` | simulation | `n2m_cpu` | target `n2m_cpu` | Complete LR35902 CPU composition: control, execute, ALU, bus, retire and stop policy, plus the interface and CPU packages. |
+| `memory` | simulation | `n2m_dual_port_ram` | target `n2m_dual_port_ram_single` | The project dual-port RAM elaborated alone (the fixture in that target is not the top). |
+| `timebase` | simulation | `n2m_timebase` | target `n2m_timebase` | The machine-cycle enable timebase elaborated alone. |
+
+The [core](../core/HAS.md), [memory](../memory/HAS.md) and
+[system](../system/HAS.md) specifications own behavior; the diagram shows
+only elaborated composition. There is no system-level top yet, so the three
+profiles together account for every project RTL module.
+
+## Files and regeneration
+
+- [`nand2mario-rtl-diagram.html`](nand2mario-rtl-diagram.html): the viewer.
+- [`nand2mario-rtl-diagram.json`](nand2mario-rtl-diagram.json): the model
+  and provenance (repository head, Verilator version and command, per-source
+  SHA-256, LOC metric and area constants).
+- [`summaries.json`](summaries.json): reviewed summaries for modules whose
+  source has no header comment; common modules use the
+  [common summaries](../../common/rtl-diagram/summaries.json).
+
+```sh
+python3 tools/rtl_diagram/rtl_diagram.py build nand2mario
+python3 tools/rtl_diagram/rtl_diagram.py publish nand2mario
+python3 tools/rtl_diagram/rtl_diagram.py check nand2mario
+```
+
+`check` returns status `3` when any recorded source hash or the profile set
+no longer matches the repository; regenerate and republish in the issue that
+changed the RTL.

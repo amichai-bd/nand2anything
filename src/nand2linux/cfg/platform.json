@@ -1,0 +1,31 @@
+{
+  "clock_hz": 12500000,
+  "uart_clock_hz": 200000000,
+  "ram_base": 2147483648,
+  "ram_bytes": 67108864,
+  "firmware": 2149580800,
+  "kernel": 2151677952,
+  "dtb": 2214526976,
+  "opensbi": {
+    "url": "https://github.com/riscv-software-src/opensbi.git",
+    "tag": "v1.3.1",
+    "commit": "057eb10b6d523540012e6947d5c9f63e95244e94",
+    "license": "BSD-2-Clause"
+  },
+  "buildroot": {
+    "url": "https://gitlab.com/buildroot.org/buildroot.git",
+    "tag": "2025.02.18",
+    "commit": "d030e36bbc9669230c015be971b14b6e062cfdde",
+    "license": "GPL-2.0-or-later",
+    "kernel": "6.12.109",
+    "busybox": "1.37.0",
+    "musl": "1.2.6"
+  },
+  "tools": {
+    "gcc": "13.2.0",
+    "binutils": "2.42",
+    "dtc": "1.7.2",
+    "verilator": "5.052",
+    "cocotb": "2.1.0"
+  }
+}

@@ -1,0 +1,128 @@
+From: nand2linux project
+Subject: [PATCH] PMU: coherent counting-only masks and stopped initialization
+
+Base: opensbi
+License: BSD-2-Clause, OpenSBI v1.3.1 057eb10b6d523540012e6947d5c9f63e95244e94; upstream file notices retained.
+Project adaptation for CPU-PMON-01; no change to upstream source pins.
+
+--- a/lib/sbi/sbi_pmu.c
++++ b/lib/sbi/sbi_pmu.c
+@@ -371,7 +371,10 @@
+ 		pmu_ctr_enable_irq_hw(cidx);
+ 	if (pmu_dev && pmu_dev->hw_counter_enable_irq)
+ 		pmu_dev->hw_counter_enable_irq(cidx);
++	if (ival_update)
++		pmu_ctr_write_hw(cidx, ival);
+ 	csr_write(CSR_MCOUNTINHIBIT, mctr_inhbt);
++	return 0;
+ 
+ skip_inhibit_update:
+ 	if (ival_update)
+@@ -424,6 +427,35 @@
+ 
+ 	phs->fw_counters_started |= BIT(cidx - num_hw_ctrs);
+ 
++	return 0;
++}
++
++/* Counting-only hardware masks: validate before any CSR mutation. Mixed
++ * firmware masks and interrupt-capable implementations retain their own path.
++ */
++static unsigned long pmu_batch_mask(unsigned long base, unsigned long mask)
++{
++	struct sbi_scratch *scratch = sbi_scratch_thishart_ptr();
++
++	if (!mask || base >= num_hw_ctrs ||
++	    base + sbi_fls(mask) >= num_hw_ctrs || pmu_dev ||
++	    sbi_hart_priv_version(scratch) < SBI_HART_PRIV_VER_1_11 ||
++	    sbi_hart_has_extension(scratch, SBI_HART_EXT_SSCOFPMF))
++		return 0;
++	return mask << base;
++}
++
++static int pmu_batch_validate(struct sbi_pmu_hart_state *phs,
++			      unsigned long mask)
++{
++	uint32_t code;
++	int i, type;
++
++	for_each_set_bit(i, &mask, SBI_PMU_HW_CTR_MAX) {
++		type = pmu_ctr_validate(phs, i, &code);
++		if (type < 0 || type == SBI_PMU_EVENT_TYPE_FW)
++			return SBI_EINVAL;
++	}
+ 	return 0;
+ }
+ 
+@@ -443,6 +475,23 @@
+ 
+ 	if (flags & SBI_PMU_START_FLAG_SET_INIT_VALUE)
+ 		bUpdate = true;
++
++	/* Every selected half is initialized while inhibited. One resume edge. */
++	unsigned long batch = pmu_batch_mask(cbase, cmask);
++	if (batch) {
++		unsigned long inhibited = csr_read(CSR_MCOUNTINHIBIT);
++		ret = pmu_batch_validate(phs, batch);
++		if (ret)
++			return ret;
++		if ((inhibited & batch) != batch)
++			return SBI_EALREADY_STARTED;
++		if (bUpdate)
++			for_each_set_bit(i, &batch, SBI_PMU_HW_CTR_MAX)
++				pmu_ctr_write_hw(i, ival);
++		csr_write(CSR_MCOUNTINHIBIT, inhibited & ~batch);
++		return 0;
++	}
++
+ 
+ 	for_each_set_bit(i, &cmask, total_ctrs) {
+ 		cidx = i + cbase;
+@@ -535,6 +584,24 @@
+ 
+ 	if ((cbase + sbi_fls(cmask)) >= total_ctrs)
+ 		return SBI_EINVAL;
++
++	unsigned long batch = pmu_batch_mask(cbase, cmask);
++	if (batch) {
++		unsigned long inhibited = csr_read(CSR_MCOUNTINHIBIT);
++		ret = pmu_batch_validate(phs, batch);
++		if (ret)
++			return ret;
++		/* Stop the complete group before reading or clearing selectors. */
++		csr_write(CSR_MCOUNTINHIBIT, inhibited | batch);
++		if (flag & SBI_PMU_STOP_FLAG_RESET)
++			for_each_set_bit(i, &batch, SBI_PMU_HW_CTR_MAX) {
++				if (i < 3)
++					continue;
++				phs->active_events[i] = SBI_PMU_EVENT_IDX_INVALID;
++				pmu_reset_hw_mhpmevent(i);
++			}
++		return (inhibited & batch) == batch ? SBI_EALREADY_STOPPED : 0;
++	}
+ 
+ 	for_each_set_bit(i, &cmask, total_ctrs) {
+ 		cidx = i + cbase;
+@@ -783,7 +850,7 @@
+ 
+ 	phs->active_events[ctr_idx] = event_idx;
+ skip_match:
+-	if (event_type == SBI_PMU_EVENT_TYPE_HW) {
++	if (event_type != SBI_PMU_EVENT_TYPE_FW) {
+ 		if (flags & SBI_PMU_CFG_FLAG_CLEAR_VALUE)
+ 			pmu_ctr_write_hw(ctr_idx, 0);
+ 		if (flags & SBI_PMU_CFG_FLAG_AUTO_START)
+--- a/lib/utils/fdt/fdt_pmu.c
++++ b/lib/utils/fdt/fdt_pmu.c
+@@ -57,6 +57,11 @@
+ 	if (!sbi_hart_has_extension(scratch, SBI_HART_EXT_SSCOFPMF))
+ 		fdt_delprop(fdt, pmu_offset, "interrupts-extended");
+ 
++	/* Publish only after the patched firmware has installed coherent masks.
++	 * The original input DTS intentionally does not contain this marker.
++	 */
++	if (!fdt_node_check_compatible(fdt, 0, "nand2linux,n2l-soc"))
++		return fdt_setprop(fdt, pmu_offset, "nand2linux,coherent-counting", NULL, 0);
+ 	return 0;
+ }
+ 

@@ -1,0 +1,13 @@
+{
+  "n2m_cpu": "Canonical LR35902 CPU composition in the 25 MHz domain: control, execute, bus owner, retirement recorder and stop policy, exchanging the package-typed bus request/response and retirement records with the system.",
+  "n2m_cpu_alu": "Combinational LR35902 8-bit ALU: add/adc/sub/sbc/and/xor/or/cp and the rotate, shift and bit operations, producing the result byte, the Z/N/H/C flag byte and a validity flag for the encoded operation.",
+  "n2m_cpu_bus": "Bus owner adapted from the donor: issues the planned memory access, acknowledges at the system edge, advances on the machine-cycle enable and reports read data, cycle end and bus faults.",
+  "n2m_cpu_control": "Single owner of architectural steering: instruction fetch and decode sequencing, register state, interrupt dispatch, HALT/STOP entry and wake, and the per-M-cycle execute request; bus and recorder state live in sibling modules.",
+  "n2m_cpu_execute": "Stateless execution of one M-cycle: takes the execute request, drives the ALU and 16-bit pair arithmetic, and returns the result record without changing any state itself.",
+  "n2m_cpu_retire": "Retirement recorder: maps the donor's architectural capture onto the compact retirement observation record consumed by tests and the system.",
+  "n2m_cpu_stop_policy": "DMG STOP-entry policy: decides continue, halt or oscillator-stop from selected-active input and pending enables, and requests the divider reset; oscillator restart timing is out of scope.",
+  "n2m_dual_port_ram": "Project dual-port byte-enabled RAM with independent read/write ports, optional dual clocks and collision diagnostics; sized by DATA_WIDTH, DEPTH and BYTE_LANES.",
+  "n2m_timebase": "Phase accumulator that derives the ~1.05 MHz LR35902 machine-cycle enable from the 25 MHz system clock with an exact rational ratio.",
+  "n2m_cpu_pkg": "CPU-internal record types: execute request/result, bus plan, retire capture and stop action encodings shared by the CPU submodules.",
+  "n2m_interfaces_pkg": "System-facing interface package: bus request/response and retirement record types and their encodings."
+}

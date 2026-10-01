@@ -1,0 +1,289 @@
+{"type":"NETLIST","name":"$root","addr":"(B)","loc":"a,0:0,0:0","timeunit":"1ps","timeprecision":"1ps","typeTablep":"(C)","constPoolp":"(D)","dollarUnitPkgp":"UNLINKED","stdPackagep":"UNLINKED","stdPackageProcessp":"UNLINKED","dpiExportTriggerp":"UNLINKED","delaySchedulerp":"UNLINKED","nbaEventp":"UNLINKED","nbaEventTriggerp":"UNLINKED","topScopep":"UNLINKED","stlFirstIterationp":"UNLINKED",
+ "modulesp": [
+  {"type":"MODULE","name":"top","addr":"(E)","loc":"e,19:8,19:11","origName":"top","verilogName":"top","level":1,"depth":2,"timeunit":"1ps","inlinesp": [],
+   "stmtsp": [
+    {"type":"VAR","name":"USE_ALT","addr":"(F)","loc":"e,19:28,19:35","dtypep":"(G)","origName":"USE_ALT","verilogName":"USE_ALT","direction":"NONE","isConst":true,"lifetime":"VSTATICI","varType":"GPARAM","dtypeName":"bit","isGParam":true,"isParam":true,"hasUserInit":true,"sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],
+     "valuep": [
+      {"type":"CONST","name":"1'h0","addr":"(H)","loc":"e,19:38,19:39","dtypep":"(G)"}
+    ],"attrsp": []},
+    {"type":"VAR","name":"clk","addr":"(I)","loc":"e,19:54,19:57","dtypep":"(J)","origName":"clk","verilogName":"clk","isPrimaryIO":true,"direction":"INPUT","isSigPublic":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"d","addr":"(K)","loc":"e,19:77,19:78","dtypep":"(L)","origName":"d","verilogName":"d","isPrimaryIO":true,"direction":"INPUT","isSigPublic":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"q","addr":"(M)","loc":"e,19:99,19:100","dtypep":"(L)","origName":"q","verilogName":"q","isPrimaryIO":true,"direction":"OUTPUT","isSigPublic":true,"icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"w","addr":"(N)","loc":"e,19:121,19:122","dtypep":"(O)","origName":"w","verilogName":"w","isPrimaryIO":true,"direction":"OUTPUT","isSigPublic":true,"icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"CELL","name":"u_mid0","addr":"(P)","loc":"e,21:7,21:13","modName":"mid","origName":"u_mid0","verilogName":"u_mid0","modp":"(Q)",
+     "pinsp": [
+      {"type":"PIN","name":"clk","addr":"(R)","loc":"e,21:16,21:19","svDotName":true,"svImplicit":true,"modVarp":"(S)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"clk","addr":"(T)","loc":"e,21:16,21:19","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"d","addr":"(U)","loc":"e,21:22,21:23","svDotName":true,"svImplicit":true,"modVarp":"(V)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"d","addr":"(W)","loc":"e,21:22,21:23","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"q","addr":"(X)","loc":"e,21:26,21:27","svDotName":true,"svImplicit":true,"modVarp":"(Y)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"q","addr":"(Z)","loc":"e,21:26,21:27","dtypep":"(L)","access":"WR","varp":"(M)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]}
+    ],"paramsp": [],"rangep": [],"intfRefsp": []},
+    {"type":"CELL","name":"u_mid1","addr":"(AB)","loc":"e,22:7,22:13","modName":"mid","origName":"u_mid1","verilogName":"u_mid1","modp":"(Q)",
+     "pinsp": [
+      {"type":"PIN","name":"clk","addr":"(BB)","loc":"e,22:16,22:19","svDotName":true,"svImplicit":true,"modVarp":"(S)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"clk","addr":"(CB)","loc":"e,22:16,22:19","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"d","addr":"(DB)","loc":"e,22:22,22:23","svDotName":true,"svImplicit":true,"modVarp":"(V)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"d","addr":"(EB)","loc":"e,22:22,22:23","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"q","addr":"(FB)","loc":"e,22:26,22:27","svDotName":true,"modVarp":"(Y)","modPTypep":"UNLINKED","exprp": []}
+    ],"paramsp": [],"rangep": [],"intfRefsp": []},
+    {"type":"CELL","name":"u_wide","addr":"(GB)","loc":"e,23:21,23:27","modName":"leaf__W8","origName":"u_wide","verilogName":"u_wide","modp":"(HB)",
+     "pinsp": [
+      {"type":"PIN","name":"clk","addr":"(IB)","loc":"e,23:30,23:33","svDotName":true,"svImplicit":true,"modVarp":"(JB)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"clk","addr":"(KB)","loc":"e,23:30,23:33","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"d","addr":"(LB)","loc":"e,23:36,23:37","svDotName":true,"modVarp":"(MB)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"REPLICATE","name":"","addr":"(NB)","loc":"e,23:40,23:41","dtypep":"(O)",
+         "srcp": [
+          {"type":"VARREF","name":"d","addr":"(OB)","loc":"e,23:39,23:40","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ],
+         "countp": [
+          {"type":"CONST","name":"32'h2","addr":"(PB)","loc":"e,23:40,23:41","dtypep":"(QB)"}
+        ]}
+      ]},
+      {"type":"PIN","name":"q","addr":"(RB)","loc":"e,23:47,23:48","svDotName":true,"modVarp":"(SB)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"w","addr":"(TB)","loc":"e,23:49,23:50","dtypep":"(O)","access":"WR","varp":"(N)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]}
+    ],"paramsp": [],"rangep": [],"intfRefsp": []},
+    {"type":"GENBLOCK","name":"g_rep","addr":"(UB)","loc":"e,24:3,24:6","implied":true,"genforp": [],
+     "itemsp": [
+      {"type":"VAR","name":"i","addr":"(VB)","loc":"e,24:15,24:16","dtypep":"(WB)","origName":"i","verilogName":"i","direction":"NONE","isUsedLoopIdx":true,"icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"GENVAR","dtypeName":"integer","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []}
+    ]},
+    {"type":"GENBLOCK","name":"g_rep[0]","addr":"(XB)","loc":"e,25:23,25:26","genforp": [],
+     "itemsp": [
+      {"type":"CELL","name":"u_l","addr":"(YB)","loc":"e,25:23,25:26","modName":"leaf","origName":"u_l","verilogName":"u_l","modp":"(ZB)",
+       "pinsp": [
+        {"type":"PIN","name":"clk","addr":"(AC)","loc":"e,25:29,25:32","svDotName":true,"svImplicit":true,"modVarp":"(BC)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"clk","addr":"(CC)","loc":"e,25:29,25:32","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"d","addr":"(DC)","loc":"e,25:35,25:36","svDotName":true,"svImplicit":true,"modVarp":"(EC)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"d","addr":"(FC)","loc":"e,25:35,25:36","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"q","addr":"(GC)","loc":"e,25:39,25:40","svDotName":true,"modVarp":"(HC)","modPTypep":"UNLINKED","exprp": []}
+      ],"paramsp": [],"rangep": [],"intfRefsp": []}
+    ]},
+    {"type":"GENBLOCK","name":"g_rep[1]","addr":"(IC)","loc":"e,25:23,25:26","genforp": [],
+     "itemsp": [
+      {"type":"CELL","name":"u_l","addr":"(JC)","loc":"e,25:23,25:26","modName":"leaf","origName":"u_l","verilogName":"u_l","modp":"(ZB)",
+       "pinsp": [
+        {"type":"PIN","name":"clk","addr":"(KC)","loc":"e,25:29,25:32","svDotName":true,"svImplicit":true,"modVarp":"(BC)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"clk","addr":"(LC)","loc":"e,25:29,25:32","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"d","addr":"(MC)","loc":"e,25:35,25:36","svDotName":true,"svImplicit":true,"modVarp":"(EC)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"d","addr":"(NC)","loc":"e,25:35,25:36","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"q","addr":"(OC)","loc":"e,25:39,25:40","svDotName":true,"modVarp":"(HC)","modPTypep":"UNLINKED","exprp": []}
+      ],"paramsp": [],"rangep": [],"intfRefsp": []}
+    ]},
+    {"type":"GENBLOCK","name":"g_rep[2]","addr":"(PC)","loc":"e,25:23,25:26","genforp": [],
+     "itemsp": [
+      {"type":"CELL","name":"u_l","addr":"(QC)","loc":"e,25:23,25:26","modName":"leaf","origName":"u_l","verilogName":"u_l","modp":"(ZB)",
+       "pinsp": [
+        {"type":"PIN","name":"clk","addr":"(RC)","loc":"e,25:29,25:32","svDotName":true,"svImplicit":true,"modVarp":"(BC)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"clk","addr":"(SC)","loc":"e,25:29,25:32","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"d","addr":"(TC)","loc":"e,25:35,25:36","svDotName":true,"svImplicit":true,"modVarp":"(EC)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"d","addr":"(UC)","loc":"e,25:35,25:36","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"q","addr":"(VC)","loc":"e,25:39,25:40","svDotName":true,"modVarp":"(HC)","modPTypep":"UNLINKED","exprp": []}
+      ],"paramsp": [],"rangep": [],"intfRefsp": []}
+    ]},
+    {"type":"GENBLOCK","name":"g_std","addr":"(WC)","loc":"e,29:20,29:25","genforp": [],
+     "itemsp": [
+      {"type":"CELL","name":"u_std","addr":"(XC)","loc":"e,30:9,30:14","modName":"mid","origName":"u_std","verilogName":"u_std","modp":"(Q)",
+       "pinsp": [
+        {"type":"PIN","name":"clk","addr":"(YC)","loc":"e,30:17,30:20","svDotName":true,"svImplicit":true,"modVarp":"(S)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"clk","addr":"(ZC)","loc":"e,30:17,30:20","dtypep":"(J)","access":"RD","varp":"(I)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"d","addr":"(AD)","loc":"e,30:23,30:24","svDotName":true,"svImplicit":true,"modVarp":"(V)","modPTypep":"UNLINKED",
+         "exprp": [
+          {"type":"VARREF","name":"d","addr":"(BD)","loc":"e,30:23,30:24","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ]},
+        {"type":"PIN","name":"q","addr":"(CD)","loc":"e,30:27,30:28","svDotName":true,"modVarp":"(Y)","modPTypep":"UNLINKED","exprp": []}
+      ],"paramsp": [],"rangep": [],"intfRefsp": []}
+    ]},
+    {"type":"CELL","name":"u_arr","addr":"(DD)","loc":"e,32:17,32:22","modName":"opaque_vendor","origName":"u_arr","verilogName":"u_arr","modp":"(ED)",
+     "pinsp": [
+      {"type":"PIN","name":"a","addr":"(FD)","loc":"e,32:31,32:32","svDotName":true,"modVarp":"(GD)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"SEL","name":"","addr":"(HD)","loc":"e,32:34,32:35","dtypep":"(ID)","widthConst":2,"declRange":"[3:0]","declElWidth":1,
+         "fromp": [
+          {"type":"VARREF","name":"d","addr":"(JD)","loc":"e,32:33,32:34","dtypep":"(L)","access":"RD","varp":"(K)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ],
+         "lsbp": [
+          {"type":"CONST","name":"2'h0","addr":"(KD)","loc":"e,32:37,32:38","dtypep":"(LD)"}
+        ]}
+      ]},
+      {"type":"PIN","name":"y","addr":"(MD)","loc":"e,32:43,32:44","svDotName":true,"modVarp":"(ND)","modPTypep":"UNLINKED","exprp": []}
+    ],"paramsp": [],
+     "rangep": [
+      {"type":"RANGE","name":"","addr":"(OD)","loc":"e,32:23,32:24",
+       "leftp": [
+        {"type":"CONST","name":"32'sh1","addr":"(PD)","loc":"e,32:24,32:25","dtypep":"(QD)"}
+      ],
+       "rightp": [
+        {"type":"CONST","name":"32'sh0","addr":"(RD)","loc":"e,32:26,32:27","dtypep":"(QD)"}
+      ]}
+    ],"intfRefsp": []}
+  ]},
+  {"type":"PACKAGE","name":"hp_pkg","addr":"(SD)","loc":"e,1:9,1:15","origName":"hp_pkg","verilogName":"hp_pkg","level":2,"depth":3,"inLibrary":true,"timeunit":"1ps","inlinesp": [],
+   "stmtsp": [
+    {"type":"VAR","name":"W","addr":"(TD)","loc":"e,2:18,2:19","dtypep":"(UD)","origName":"W","verilogName":"W","direction":"NONE","isConst":true,"lifetime":"VSTATICI","varType":"LPARAM","dtypeName":"int","isParam":true,"hasUserInit":true,"sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],
+     "valuep": [
+      {"type":"CONST","name":"32'sh4","addr":"(VD)","loc":"e,2:22,2:23","dtypep":"(QD)"}
+    ],"attrsp": []}
+  ]},
+  {"type":"MODULE","name":"mid","addr":"(Q)","loc":"e,9:8,9:11","origName":"mid","verilogName":"mid","level":2,"depth":2,"timeunit":"1ps","inlinesp": [],
+   "stmtsp": [
+    {"type":"VAR","name":"clk","addr":"(S)","loc":"e,9:25,9:28","dtypep":"(J)","origName":"clk","verilogName":"clk","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"d","addr":"(V)","loc":"e,9:48,9:49","dtypep":"(L)","origName":"d","verilogName":"d","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"q","addr":"(Y)","loc":"e,9:70,9:71","dtypep":"(L)","origName":"q","verilogName":"q","direction":"OUTPUT","icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"t","addr":"(WD)","loc":"e,10:15,10:16","dtypep":"(L)","origName":"t","verilogName":"t","direction":"NONE","icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"VAR","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"CELL","name":"u_a","addr":"(XD)","loc":"e,11:21,11:24","modName":"leaf","origName":"u_a","verilogName":"u_a","modp":"(ZB)",
+     "pinsp": [
+      {"type":"PIN","name":"clk","addr":"(YD)","loc":"e,11:27,11:30","svDotName":true,"svImplicit":true,"modVarp":"(BC)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"clk","addr":"(ZD)","loc":"e,11:27,11:30","dtypep":"(J)","access":"RD","varp":"(S)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"d","addr":"(AE)","loc":"e,11:33,11:34","svDotName":true,"svImplicit":true,"modVarp":"(EC)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"d","addr":"(BE)","loc":"e,11:33,11:34","dtypep":"(L)","access":"RD","varp":"(V)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"q","addr":"(CE)","loc":"e,11:37,11:38","svDotName":true,"modVarp":"(HC)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"t","addr":"(DE)","loc":"e,11:39,11:40","dtypep":"(L)","access":"WR","varp":"(WD)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]}
+    ],"paramsp": [],"rangep": [],"intfRefsp": []},
+    {"type":"CELL","name":"u_b","addr":"(EE)","loc":"e,12:21,12:24","modName":"leaf","origName":"u_b","verilogName":"u_b","modp":"(ZB)",
+     "pinsp": [
+      {"type":"PIN","name":"clk","addr":"(FE)","loc":"e,12:27,12:30","svDotName":true,"svImplicit":true,"modVarp":"(BC)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"clk","addr":"(GE)","loc":"e,12:27,12:30","dtypep":"(J)","access":"RD","varp":"(S)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"d","addr":"(HE)","loc":"e,12:33,12:34","svDotName":true,"modVarp":"(EC)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"t","addr":"(IE)","loc":"e,12:35,12:36","dtypep":"(L)","access":"RD","varp":"(WD)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]},
+      {"type":"PIN","name":"q","addr":"(JE)","loc":"e,12:40,12:41","svDotName":true,"svImplicit":true,"modVarp":"(HC)","modPTypep":"UNLINKED",
+       "exprp": [
+        {"type":"VARREF","name":"q","addr":"(KE)","loc":"e,12:40,12:41","dtypep":"(L)","access":"WR","varp":"(Y)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ]}
+    ],"paramsp": [],"rangep": [],"intfRefsp": []}
+  ]},
+  {"type":"MODULE","name":"opaque_vendor","addr":"(ED)","loc":"e,15:8,15:21","origName":"opaque_vendor","verilogName":"opaque_vendor","level":2,"depth":2,"timeunit":"1ps","inlinesp": [],
+   "stmtsp": [
+    {"type":"VAR","name":"a","addr":"(GD)","loc":"e,15:35,15:36","dtypep":"(J)","origName":"a","verilogName":"a","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"y","addr":"(ND)","loc":"e,15:51,15:52","dtypep":"(J)","origName":"y","verilogName":"y","direction":"OUTPUT","icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"ALWAYS","name":"","addr":"(LE)","loc":"e,16:12,16:13","keyword":"cont_assign","sentreep": [],
+     "stmtsp": [
+      {"type":"ASSIGNW","name":"","addr":"(ME)","loc":"e,16:12,16:13","dtypep":"(J)",
+       "rhsp": [
+        {"type":"VARREF","name":"a","addr":"(NE)","loc":"e,16:14,16:15","dtypep":"(J)","access":"RD","varp":"(GD)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ],
+       "lhsp": [
+        {"type":"VARREF","name":"y","addr":"(OE)","loc":"e,16:10,16:11","dtypep":"(J)","access":"WR","varp":"(ND)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ],"timingControlp": [],"strengthSpecp": []}
+    ]}
+  ]},
+  {"type":"MODULE","name":"leaf","addr":"(ZB)","loc":"e,5:8,5:12","origName":"leaf","verilogName":"leaf","level":3,"depth":3,"timeunit":"1ps","inlinesp": [],
+   "stmtsp": [
+    {"type":"VAR","name":"WIDTH","addr":"(PE)","loc":"e,5:29,5:34","dtypep":"(UD)","origName":"WIDTH","verilogName":"WIDTH","direction":"NONE","isConst":true,"lifetime":"VSTATICI","varType":"GPARAM","dtypeName":"int","isGParam":true,"isParam":true,"hasUserInit":true,"sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],
+     "valuep": [
+      {"type":"CONST","name":"32'sh4","addr":"(QE)","loc":"e,5:37,5:38","dtypep":"(QD)"}
+    ],"attrsp": []},
+    {"type":"VAR","name":"clk","addr":"(BC)","loc":"e,5:53,5:56","dtypep":"(J)","origName":"clk","verilogName":"clk","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"d","addr":"(EC)","loc":"e,5:82,5:83","dtypep":"(L)","origName":"d","verilogName":"d","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"q","addr":"(HC)","loc":"e,5:110,5:111","dtypep":"(L)","origName":"q","verilogName":"q","direction":"OUTPUT","icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"ALWAYS","name":"","addr":"(RE)","loc":"e,6:3,6:12","keyword":"always_ff",
+     "sentreep": [
+      {"type":"SENTREE","name":"","addr":"(SE)","loc":"e,6:13,6:14",
+       "sensesp": [
+        {"type":"SENITEM","name":"","addr":"(TE)","loc":"e,6:15,6:22","edgeType":"POS",
+         "sensp": [
+          {"type":"VARREF","name":"clk","addr":"(UE)","loc":"e,6:23,6:26","dtypep":"(J)","access":"RD","varp":"(BC)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ],"condp": []}
+      ]}
+    ],
+     "stmtsp": [
+      {"type":"ASSIGNDLY","name":"","addr":"(VE)","loc":"e,6:30,6:32","dtypep":"(L)",
+       "rhsp": [
+        {"type":"VARREF","name":"d","addr":"(WE)","loc":"e,6:33,6:34","dtypep":"(L)","access":"RD","varp":"(EC)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ],
+       "lhsp": [
+        {"type":"VARREF","name":"q","addr":"(XE)","loc":"e,6:28,6:29","dtypep":"(L)","access":"WR","varp":"(HC)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ],"timingControlp": []}
+    ]}
+  ]},
+  {"type":"MODULE","name":"leaf__W8","addr":"(HB)","loc":"e,5:8,5:12","origName":"leaf","verilogName":"leaf","level":3,"depth":3,"timeunit":"1ps","inlinesp": [],
+   "stmtsp": [
+    {"type":"VAR","name":"WIDTH","addr":"(YE)","loc":"e,5:29,5:34","dtypep":"(UD)","origName":"WIDTH","verilogName":"WIDTH","direction":"NONE","isConst":true,"lifetime":"VSTATICI","varType":"GPARAM","dtypeName":"int","isGParam":true,"isParam":true,"hasUserInit":true,"sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],
+     "valuep": [
+      {"type":"CONST","name":"32'sh8","addr":"(ZE)","loc":"e,23:17,23:18","dtypep":"(QD)"}
+    ],"attrsp": []},
+    {"type":"VAR","name":"clk","addr":"(JB)","loc":"e,5:53,5:56","dtypep":"(J)","origName":"clk","verilogName":"clk","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"d","addr":"(MB)","loc":"e,5:82,5:83","dtypep":"(O)","origName":"d","verilogName":"d","direction":"INPUT","lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"VAR","name":"q","addr":"(SB)","loc":"e,5:110,5:111","dtypep":"(O)","origName":"q","verilogName":"q","direction":"OUTPUT","icoMaybeWritten":true,"lifetime":"VSTATICI","varType":"PORT","dtypeName":"logic","sensIfacep":"UNLINKED","childDTypep": [],"delayp": [],"valuep": [],"attrsp": []},
+    {"type":"ALWAYS","name":"","addr":"(AF)","loc":"e,6:3,6:12","keyword":"always_ff",
+     "sentreep": [
+      {"type":"SENTREE","name":"","addr":"(BF)","loc":"e,6:13,6:14",
+       "sensesp": [
+        {"type":"SENITEM","name":"","addr":"(CF)","loc":"e,6:15,6:22","edgeType":"POS",
+         "sensp": [
+          {"type":"VARREF","name":"clk","addr":"(DF)","loc":"e,6:23,6:26","dtypep":"(J)","access":"RD","varp":"(JB)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+        ],"condp": []}
+      ]}
+    ],
+     "stmtsp": [
+      {"type":"ASSIGNDLY","name":"","addr":"(EF)","loc":"e,6:30,6:32","dtypep":"(O)",
+       "rhsp": [
+        {"type":"VARREF","name":"d","addr":"(FF)","loc":"e,6:33,6:34","dtypep":"(O)","access":"RD","varp":"(MB)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ],
+       "lhsp": [
+        {"type":"VARREF","name":"q","addr":"(GF)","loc":"e,6:28,6:29","dtypep":"(O)","access":"WR","varp":"(SB)","varScopep":"UNLINKED","classOrPackagep":"UNLINKED"}
+      ],"timingControlp": []}
+    ]}
+  ]}
+],"filesp": [],
+ "miscsp": [
+  {"type":"TYPETABLE","name":"","addr":"(C)","loc":"a,0:0,0:0","constraintRefp":"UNLINKED","emptyQueuep":"UNLINKED","queueIndexp":"UNLINKED","streamp":"UNLINKED","voidp":"(HF)",
+   "typesp": [
+    {"type":"VOIDDTYPE","name":"","addr":"(HF)","loc":"d,55:15,55:24","dtypep":"(HF)"},
+    {"type":"BASICDTYPE","name":"bit","addr":"(QB)","loc":"e,23:38,23:39","dtypep":"(QB)","keyword":"bit","range":"31:0","generic":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"bit","addr":"(G)","loc":"e,19:24,19:27","dtypep":"(G)","keyword":"bit","generic":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"integer","addr":"(WB)","loc":"e,24:15,24:16","dtypep":"(WB)","keyword":"integer","range":"31:0","generic":true,"signed":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"int","addr":"(UD)","loc":"e,2:14,2:17","dtypep":"(UD)","keyword":"int","range":"31:0","generic":true,"signed":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"logic","addr":"(J)","loc":"e,19:48,19:53","dtypep":"(J)","keyword":"logic","generic":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"logic","addr":"(L)","loc":"e,19:65,19:70","dtypep":"(L)","keyword":"logic","range":"3:0","generic":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"logic","addr":"(O)","loc":"e,19:109,19:114","dtypep":"(O)","keyword":"logic","range":"7:0","generic":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"logic","addr":"(ID)","loc":"e,32:34,32:35","dtypep":"(ID)","keyword":"logic","range":"1:0","generic":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"logic","addr":"(LD)","loc":"e,32:34,32:35","dtypep":"(LD)","keyword":"logic","range":"1:0","generic":true,"signed":true,"rangep": []},
+    {"type":"BASICDTYPE","name":"bit","addr":"(QD)","loc":"e,32:24,32:25","dtypep":"(QD)","keyword":"bit","range":"31:0","generic":true,"signed":true,"rangep": []}
+  ]},
+  {"type":"CONSTPOOL","name":"","addr":"(D)","loc":"a,0:0,0:0",
+   "modulep": [
+    {"type":"MODULE","name":"@CONST-POOL@","addr":"(IF)","loc":"a,0:0,0:0","origName":"@CONST-POOL@","verilogName":"@CONST-POOL@","level":0,"depth":0,"timeunit":"NONE","inlinesp": [],
+     "stmtsp": [
+      {"type":"SCOPE","name":"@CONST-POOL@","addr":"(JF)","loc":"a,0:0,0:0","aboveScopep":"UNLINKED","aboveCellp":"UNLINKED","modp":"(IF)","varsp": [],"blocksp": [],"inlinesp": []}
+    ]}
+  ]}
+]}

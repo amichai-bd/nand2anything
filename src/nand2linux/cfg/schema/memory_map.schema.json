@@ -1,0 +1,625 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "n2l.memory_map.v1",
+  "x-n2l-version": 1,
+  "title": "nand2linux cached-profile canonical cross-layer memory map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "version", "status", "ownership", "compatibility",
+    "address_width", "data_width", "endianness", "regions", "registers"
+  ],
+  "properties": {
+    "schema": {"const": "n2l.memory_map.v1"},
+    "version": {"const": 1},
+    "status": {"const": "canonical"},
+    "ownership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "check_action", "generate_action", "schema_file", "generated_consumers"],
+      "properties": {
+        "owner": {"const": "python-builder"},
+        "check_action": {"const": "-memory_map_check"},
+        "generate_action": {"const": "-memory_map_generate"},
+        "schema_file": {"const": "cfg/schema/memory_map.schema.json"},
+        "generated_consumers": {
+          "const": [
+            "src/nand2linux/rtl/core/n2l_pkg.sv",
+            "src/nand2linux/sw/include/n2l/memory_map.h",
+            "src/nand2linux/sw/platform/nand2linux.dts"
+          ]
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["additive_change", "breaking_change"],
+      "properties": {
+        "additive_change": {"type": "string", "minLength": 1},
+        "breaking_change": {"const": "bump schema and version"}
+      }
+    },
+    "address_width": {"const": 32},
+    "data_width": {"const": 32},
+    "endianness": {"const": "little"},
+    "regions": {
+      "type": "array",
+      "minItems": 6,
+      "items": {"$ref": "#/$defs/region"}
+    },
+    "registers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uart_ctrl", "board", "n2l_ps2", "n2l_warm_reset", "clint", "plic", "uart16550", "n2l_vga", "vga"],
+      "properties": {
+        "uart_ctrl": {"$ref": "#/$defs/uartBlock"},
+        "board": {"$ref": "#/$defs/boardBlock"},
+        "n2l_ps2": {"$ref": "#/$defs/n2lPs2Block"},
+        "n2l_warm_reset": {"$ref": "#/$defs/n2lWarmResetBlock"},
+        "clint": {"$ref": "#/$defs/clintBlock"},
+        "plic": {"$ref": "#/$defs/plicBlock"},
+        "uart16550": {"$ref": "#/$defs/uart16550Block"},
+        "n2l_vga": {"$ref": "#/$defs/n2lVgaBlock"},
+        "vga": {"$ref": "#/$defs/vgaBlock"}
+      }
+    }
+  },
+  "$defs": {
+    "unsigned": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+    "positive": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "field": {
+      "oneOf": [
+        {"type": "integer", "minimum": 0, "maximum": 31},
+        {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}
+      ]
+    },
+    "linker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "attributes", "section"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "attributes": {"type": "string", "pattern": "^[rwx]+$"},
+        "section": {"type": "string", "pattern": "^\\.[A-Za-z0-9_.]+$"}
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "order", "base", "size", "access", "image", "description"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "order": {"type": "integer", "minimum": 0},
+        "base": {"$ref": "#/$defs/unsigned"},
+        "size": {"$ref": "#/$defs/positive"},
+        "parent": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "platform": {"enum": ["legacy", "n2l"]},
+        "access": {"enum": ["rx", "rw", "ro", "mmio"]},
+        "image": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "linker": {"$ref": "#/$defs/linker"},
+        "description": {"type": "string", "minLength": 1}
+      }
+    },
+    "uartOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "control", "rx_data", "tx_data", "debug_addr", "debug_data"],
+      "properties": {
+        "status": {"$ref": "#/$defs/unsigned"},
+        "control": {"$ref": "#/$defs/unsigned"},
+        "rx_data": {"$ref": "#/$defs/unsigned"},
+        "tx_data": {"$ref": "#/$defs/unsigned"},
+        "debug_addr": {"$ref": "#/$defs/unsigned"},
+        "debug_data": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "uartAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "control", "rx_data", "tx_data", "debug_addr", "debug_data"],
+      "properties": {
+        "status": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "control": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "rx_data": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "tx_data": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "debug_addr": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "debug_data": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]}
+      }
+    },
+    "uartReadMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "rx_data"],
+      "properties": {
+        "status": {"$ref": "#/$defs/unsigned"},
+        "rx_data": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "uartWriteMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control"],
+      "properties": {
+        "control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "uartApplicationInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fifo_depth", "data_fields", "status_fields", "control_fields"],
+      "properties": {
+        "fifo_depth": {"$ref": "#/$defs/positive"},
+        "data_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["data"],
+          "properties": {"data": {"$ref": "#/$defs/field"}}
+        },
+        "status_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["ready", "full", "count", "overflow_seen"],
+          "properties": {
+            "ready": {"$ref": "#/$defs/field"},
+            "full": {"$ref": "#/$defs/field"},
+            "count": {"$ref": "#/$defs/field"},
+            "overflow_seen": {"$ref": "#/$defs/field"}
+          }
+        },
+        "control_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["clear_rx", "clear_errors"],
+          "properties": {
+            "clear_rx": {"$ref": "#/$defs/field"},
+            "clear_errors": {"$ref": "#/$defs/field"}
+          }
+        }
+      }
+    },
+    "boardOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hex0", "hex1", "hex2", "hex3", "hex4", "hex5", "ledr", "switches",
+        "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y", "joystick_status"
+      ],
+      "properties": {
+        "hex0": {"$ref": "#/$defs/unsigned"},
+        "hex1": {"$ref": "#/$defs/unsigned"},
+        "hex2": {"$ref": "#/$defs/unsigned"},
+        "hex3": {"$ref": "#/$defs/unsigned"},
+        "hex4": {"$ref": "#/$defs/unsigned"},
+        "hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "switches": {"$ref": "#/$defs/unsigned"},
+        "keys": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "vga_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_data": {"$ref": "#/$defs/unsigned"},
+        "ps2_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"},
+        "joystick_x": {"$ref": "#/$defs/unsigned"},
+        "joystick_y": {"$ref": "#/$defs/unsigned"},
+        "joystick_status": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "boardAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y", "joystick_status"],
+      "properties": {
+        "hex0_hex5": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ledr": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "switches": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "keys": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "vga_text_color": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "vga_status": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ps2_data": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ps2_status": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ps2_control": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "joystick_x": {"enum": ["ro"]},
+        "joystick_y": {"enum": ["ro"]},
+        "joystick_status": {"enum": ["ro"]}
+      }
+    },
+    "readMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y", "joystick_status"],
+      "properties": {
+        "hex0_hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "switches": {"$ref": "#/$defs/unsigned"},
+        "keys": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "vga_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_data": {"$ref": "#/$defs/unsigned"},
+        "ps2_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"},
+        "joystick_x": {"$ref": "#/$defs/unsigned"},
+        "joystick_y": {"$ref": "#/$defs/unsigned"},
+        "joystick_status": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "writeMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "vga_text_color", "ps2_control"],
+      "properties": {
+        "hex0_hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "resetValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "vga_text_color", "ps2_control"],
+      "properties": {
+        "hex0_hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "controlField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bit", "access", "readback"],
+      "properties": {
+        "bit": {"type": "integer", "minimum": 0, "maximum": 31},
+        "access": {"enum": ["rw", "w1p"]},
+        "readback": {"enum": ["persistent", "zero"]}
+      }
+    },
+    "ps2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fifo_depth", "data_fields", "status_fields", "control_fields"],
+      "properties": {
+        "fifo_depth": {"$ref": "#/$defs/positive"},
+        "data_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["scan_code", "parity_error", "frame_error"],
+          "properties": {
+            "scan_code": {"$ref": "#/$defs/field"},
+            "parity_error": {"$ref": "#/$defs/field"},
+            "frame_error": {"$ref": "#/$defs/field"}
+          }
+        },
+        "status_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["valid", "empty", "full", "fifo_count", "overflow_seen", "parity_error_seen", "frame_error_seen", "error_seen"],
+          "properties": {
+            "valid": {"$ref": "#/$defs/field"},
+            "empty": {"$ref": "#/$defs/field"},
+            "full": {"$ref": "#/$defs/field"},
+            "fifo_count": {"$ref": "#/$defs/field"},
+            "overflow_seen": {"$ref": "#/$defs/field"},
+            "parity_error_seen": {"$ref": "#/$defs/field"},
+            "frame_error_seen": {"$ref": "#/$defs/field"},
+            "error_seen": {"$ref": "#/$defs/field"}
+          }
+        },
+        "control_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["enable", "clear_fifo", "clear_errors"],
+          "properties": {
+            "enable": {"$ref": "#/$defs/controlField"},
+            "clear_fifo": {"$ref": "#/$defs/controlField"},
+            "clear_errors": {"$ref": "#/$defs/controlField"}
+          }
+        }
+      }
+    },
+    "uartBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "behavior", "offsets", "access", "read_masks", "write_masks", "application_input"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [8, 16, 32]},
+        "behavior": {"type": "string", "minLength": 1},
+        "offsets": {"$ref": "#/$defs/uartOffsets"},
+        "access": {"$ref": "#/$defs/uartAccess"},
+        "read_masks": {"$ref": "#/$defs/uartReadMasks"},
+        "write_masks": {"$ref": "#/$defs/uartWriteMasks"},
+        "application_input": {"$ref": "#/$defs/uartApplicationInput"}
+      }
+    },
+    "boardBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "offsets", "access", "read_masks", "write_masks", "reset_values", "ps2"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [8, 16, 32]},
+        "offsets": {"$ref": "#/$defs/boardOffsets"},
+        "access": {"$ref": "#/$defs/boardAccess"},
+        "read_masks": {"$ref": "#/$defs/readMasks"},
+        "write_masks": {"$ref": "#/$defs/writeMasks"},
+        "reset_values": {"$ref": "#/$defs/resetValues"},
+        "ps2": {"$ref": "#/$defs/ps2"}
+      }
+    },
+    "n2lPs2Block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "register_facts", "data_register", "status_register", "control_register", "plic_source", "receive_only", "legal_access"],
+      "properties": {
+        "base_region": {"const": "n2l_ps2"},
+        "access_width": {"const": 32},
+        "register_facts": {"const": "board"},
+        "data_register": {"const": "ps2_data"},
+        "status_register": {"const": "ps2_status"},
+        "control_register": {"const": "ps2_control"},
+        "plic_source": {"type": "integer", "minimum": 1, "maximum": 7},
+        "receive_only": {"const": true},
+        "legal_access": {"const": "aligned_word_only"}
+      }
+    },
+    "n2lWarmResetBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "offsets", "access", "write_masks", "request_key", "status"],
+      "properties": {
+        "base_region": {"const": "n2l_warm_reset"},
+        "access_width": {"const": 32},
+        "offsets": {
+          "type": "object", "additionalProperties": false,
+          "required": ["capability", "status", "request"],
+          "properties": {
+            "capability": {"$ref": "#/$defs/unsigned"},
+            "status": {"$ref": "#/$defs/unsigned"},
+            "request": {"$ref": "#/$defs/unsigned"}
+          }
+        },
+        "access": {
+          "type": "object", "additionalProperties": false,
+          "required": ["capability", "status", "request"],
+          "properties": {
+            "capability": {"const": "ro"},
+            "status": {"const": "ro"},
+            "request": {"const": "wo"}
+          }
+        },
+        "write_masks": {
+          "type": "object", "additionalProperties": false,
+          "required": ["request"],
+          "properties": {"request": {"$ref": "#/$defs/unsigned"}}
+        },
+        "request_key": {"$ref": "#/$defs/unsigned"},
+        "status": {"const": "reserved"}
+      }
+    },
+    "vgaTiming": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pixel_clock_hz", "h_visible", "h_front_porch", "h_sync", "h_back_porch", "h_total", "v_visible", "v_front_porch", "v_sync", "v_back_porch", "v_total", "hsync_active_low", "vsync_active_low"],
+      "properties": {
+        "pixel_clock_hz": {"$ref": "#/$defs/positive"},
+        "h_visible": {"$ref": "#/$defs/positive"},
+        "h_front_porch": {"$ref": "#/$defs/positive"},
+        "h_sync": {"$ref": "#/$defs/positive"},
+        "h_back_porch": {"$ref": "#/$defs/positive"},
+        "h_total": {"$ref": "#/$defs/positive"},
+        "v_visible": {"$ref": "#/$defs/positive"},
+        "v_front_porch": {"$ref": "#/$defs/positive"},
+        "v_sync": {"$ref": "#/$defs/positive"},
+        "v_back_porch": {"$ref": "#/$defs/positive"},
+        "v_total": {"$ref": "#/$defs/positive"},
+        "hsync_active_low": {"type": "boolean"},
+        "vsync_active_low": {"type": "boolean"}
+      }
+    },
+    "clintOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["msip", "mtimecmp_lo", "mtimecmp_hi", "mtime_lo", "mtime_hi"],
+      "properties": {
+        "msip": {"$ref": "#/$defs/unsigned"},
+        "mtimecmp_lo": {"$ref": "#/$defs/unsigned"},
+        "mtimecmp_hi": {"$ref": "#/$defs/unsigned"},
+        "mtime_lo": {"$ref": "#/$defs/unsigned"},
+        "mtime_hi": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "clintAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["msip", "mtimecmp_lo", "mtimecmp_hi", "mtime_lo", "mtime_hi"],
+      "properties": {
+        "msip": {"enum": ["rw"]},
+        "mtimecmp_lo": {"enum": ["rw"]},
+        "mtimecmp_hi": {"enum": ["rw"]},
+        "mtime_lo": {"enum": ["rw"]},
+        "mtime_hi": {"enum": ["rw"]}
+      }
+    },
+    "clintBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "timebase_hz", "offsets", "access", "write_masks", "reset_values"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [32]},
+        "timebase_hz": {"$ref": "#/$defs/positive"},
+        "offsets": {"$ref": "#/$defs/clintOffsets"},
+        "access": {"$ref": "#/$defs/clintAccess"},
+        "write_masks": {"$ref": "#/$defs/clintOffsets"},
+        "reset_values": {"$ref": "#/$defs/clintOffsets"}
+      }
+    },
+    "plicOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["priority_base", "pending", "enable_base", "threshold_base", "claim_complete_base"],
+      "properties": {
+        "priority_base": {"$ref": "#/$defs/unsigned"},
+        "pending": {"$ref": "#/$defs/unsigned"},
+        "enable_base": {"$ref": "#/$defs/unsigned"},
+        "threshold_base": {"$ref": "#/$defs/unsigned"},
+        "claim_complete_base": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "plicAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["priority_base", "pending", "enable_base", "threshold_base", "claim_complete_base"],
+      "properties": {
+        "priority_base": {"enum": ["rw"]},
+        "pending": {"enum": ["ro"]},
+        "enable_base": {"enum": ["rw"]},
+        "threshold_base": {"enum": ["rw"]},
+        "claim_complete_base": {"enum": ["rw_claim_complete"]}
+      }
+    },
+    "plicBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "source_count", "context_count", "priority_max", "enable_context_stride", "context_stride", "offsets", "access"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [32]},
+        "source_count": {"$ref": "#/$defs/positive"},
+        "context_count": {"$ref": "#/$defs/positive"},
+        "priority_max": {"$ref": "#/$defs/positive"},
+        "enable_context_stride": {"$ref": "#/$defs/positive"},
+        "context_stride": {"$ref": "#/$defs/positive"},
+        "offsets": {"$ref": "#/$defs/plicOffsets"},
+        "access": {"$ref": "#/$defs/plicAccess"}
+      }
+    },
+    "uart16550Offsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rbr_thr_dll", "ier_dlm", "iir_fcr", "lcr", "mcr", "lsr", "msr", "scr"],
+      "properties": {
+        "rbr_thr_dll": {"$ref": "#/$defs/unsigned"},
+        "ier_dlm": {"$ref": "#/$defs/unsigned"},
+        "iir_fcr": {"$ref": "#/$defs/unsigned"},
+        "lcr": {"$ref": "#/$defs/unsigned"},
+        "mcr": {"$ref": "#/$defs/unsigned"},
+        "lsr": {"$ref": "#/$defs/unsigned"},
+        "msr": {"$ref": "#/$defs/unsigned"},
+        "scr": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "uart16550Access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rbr_thr_dll", "ier_dlm", "iir_fcr", "lcr", "mcr", "lsr", "msr", "scr"],
+      "properties": {
+        "rbr_thr_dll": {"enum": ["rw_fifo_or_divisor"]},
+        "ier_dlm": {"enum": ["rw"]},
+        "iir_fcr": {"enum": ["ro_iir_wo_fcr"]},
+        "lcr": {"enum": ["rw"]},
+        "mcr": {"enum": ["rw"]},
+        "lsr": {"enum": ["ro"]},
+        "msr": {"enum": ["ro"]},
+        "scr": {"enum": ["rw"]}
+      }
+    },
+    "uart16550Block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "reg_shift", "fifo_depth", "clock_hz", "offsets", "access"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [8]},
+        "reg_shift": {"enum": [0]},
+        "fifo_depth": {"$ref": "#/$defs/positive"},
+        "clock_hz": {"$ref": "#/$defs/positive"},
+        "offsets": {"$ref": "#/$defs/uart16550Offsets"},
+        "access": {"$ref": "#/$defs/uart16550Access"}
+      }
+    },
+    "n2lVgaOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n2l_vga_ctrl", "n2l_vga_color", "n2l_vga_status", "n2l_vga_geometry"],
+      "properties": {
+        "n2l_vga_ctrl": {"$ref": "#/$defs/unsigned"},
+        "n2l_vga_color": {"$ref": "#/$defs/unsigned"},
+        "n2l_vga_status": {"$ref": "#/$defs/unsigned"},
+        "n2l_vga_geometry": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "n2lVgaWritable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n2l_vga_ctrl", "n2l_vga_color"],
+      "properties": {
+        "n2l_vga_ctrl": {"$ref": "#/$defs/unsigned"},
+        "n2l_vga_color": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "n2lVgaBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "text_region", "font_region", "offsets", "access", "read_masks", "write_masks", "reset_values", "ctrl_fields", "color_fields", "status_fields", "geometry_fields"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [32]},
+        "text_region": {"type": "string"},
+        "font_region": {"type": "string"},
+        "offsets": {"$ref": "#/$defs/n2lVgaOffsets"},
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["n2l_vga_ctrl", "n2l_vga_color", "n2l_vga_status", "n2l_vga_geometry"],
+          "properties": {
+            "n2l_vga_ctrl": {"const": "rw"},
+            "n2l_vga_color": {"const": "rw"},
+            "n2l_vga_status": {"const": "ro"},
+            "n2l_vga_geometry": {"const": "ro"}
+          }
+        },
+        "read_masks": {"$ref": "#/$defs/n2lVgaOffsets"},
+        "write_masks": {"$ref": "#/$defs/n2lVgaWritable"},
+        "reset_values": {"$ref": "#/$defs/n2lVgaWritable"},
+        "ctrl_fields": {
+          "type": "object", "additionalProperties": false, "required": ["enable"],
+          "properties": {"enable": {"$ref": "#/$defs/field"}}
+        },
+        "color_fields": {
+          "type": "object", "additionalProperties": false, "required": ["background", "foreground"],
+          "properties": {"background": {"$ref": "#/$defs/field"}, "foreground": {"$ref": "#/$defs/field"}}
+        },
+        "status_fields": {
+          "type": "object", "additionalProperties": false, "required": ["visible", "hblank", "vblank"],
+          "properties": {"visible": {"$ref": "#/$defs/field"}, "hblank": {"$ref": "#/$defs/field"}, "vblank": {"$ref": "#/$defs/field"}}
+        },
+        "geometry_fields": {
+          "type": "object", "additionalProperties": false, "required": ["columns", "rows", "glyph_width", "glyph_height"],
+          "properties": {"columns": {"$ref": "#/$defs/field"}, "rows": {"$ref": "#/$defs/field"}, "glyph_width": {"$ref": "#/$defs/field"}, "glyph_height": {"$ref": "#/$defs/field"}}
+        }
+      }
+    },
+    "vgaBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text_base_region", "font_base_region", "text_columns", "text_rows", "text_cell_bytes", "glyph_width", "glyph_height", "glyph_count", "timing", "status_bits"],
+      "properties": {
+        "text_base_region": {"type": "string"},
+        "font_base_region": {"type": "string"},
+        "text_columns": {"$ref": "#/$defs/positive"},
+        "text_rows": {"$ref": "#/$defs/positive"},
+        "text_cell_bytes": {"$ref": "#/$defs/positive"},
+        "glyph_width": {"$ref": "#/$defs/positive"},
+        "glyph_height": {"$ref": "#/$defs/positive"},
+        "glyph_count": {"$ref": "#/$defs/positive"},
+        "timing": {"$ref": "#/$defs/vgaTiming"},
+        "status_bits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["visible", "hblank", "vblank"],
+          "properties": {
+            "visible": {"$ref": "#/$defs/field"},
+            "hblank": {"$ref": "#/$defs/field"},
+            "vblank": {"$ref": "#/$defs/field"}
+          }
+        }
+      }
+    }
+  }
+}

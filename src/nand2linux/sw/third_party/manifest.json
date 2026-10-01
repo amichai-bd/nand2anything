@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "scope": "Pinned public source inputs, not compiled images or a fresh build",
+  "files": [
+    {
+      "kind": "download",
+      "file": "downloads/linux/linux-6.12.109.tar.xz",
+      "output": "downloads/linux/linux-6.12.109.tar.xz",
+      "sha256": "5484e552a334e15019f4aeba89e5b58f04651cf2f4e24e04de9f152f1c38e3fa",
+      "bytes": 148461400,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "5484e552a334e15019f4aeba89e5b58f04651cf2f4e24e04de9f152f1c38e3fa"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/busybox/busybox-1.37.0.tar.bz2",
+      "output": "downloads/busybox/busybox-1.37.0.tar.bz2",
+      "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4",
+      "bytes": 2565764,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/gcc/gcc-13.4.0.tar.xz",
+      "output": "downloads/gcc/gcc-13.4.0.tar.xz",
+      "sha256": "9c4ce6dbb040568fdc545588ac03c5cbc95a8dbf0c7aa490170843afb59ca8f5",
+      "bytes": 88530720,
+      "upstream_hashes": [
+        [
+          "sha512",
+          "9b4b83ecf51ef355b868608b8d257b2fa435c06d2719cb86657a7c2c2a0828ff4ce04e9bac1055bbcad8ed5b4da524cafaef654785e23a50233d95d89201e35f"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/binutils/binutils-2.43.1.tar.xz",
+      "output": "downloads/binutils/binutils-2.43.1.tar.xz",
+      "sha256": "13f74202a3c4c51118b797a39ea4200d3f6cfbe224da6d1d95bb938480132dfd",
+      "bytes": 28174300,
+      "upstream_hashes": [
+        [
+          "sha512",
+          "20977ad17729141a2c26d358628f44a0944b84dcfefdec2ba029c2d02f40dfc41cc91c0631044560d2bd6f9a51e1f15846b4b311befbe14f1239f14ff7d57824"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/musl/musl-1.2.6.tar.gz",
+      "output": "downloads/musl/musl-1.2.6.tar.gz",
+      "sha256": "d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a",
+      "bytes": 1082499,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/gmp/gmp-6.3.0.tar.xz",
+      "output": "downloads/gmp/gmp-6.3.0.tar.xz",
+      "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "bytes": 2094196,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/mpc/mpc-1.3.1.tar.gz",
+      "output": "downloads/mpc/mpc-1.3.1.tar.gz",
+      "sha256": "ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8",
+      "bytes": 773573,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/mpfr/mpfr-4.1.1.tar.xz",
+      "output": "downloads/mpfr/mpfr-4.1.1.tar.xz",
+      "sha256": "ffd195bd567dbaffc3b98b23fd00aad0537680c9896171e44fe3ff79e28ac33d",
+      "bytes": 1429836,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "ffd195bd567dbaffc3b98b23fd00aad0537680c9896171e44fe3ff79e28ac33d"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/acl/acl-2.3.2.tar.xz",
+      "output": "downloads/acl/acl-2.3.2.tar.xz",
+      "sha256": "97203a72cae99ab89a067fe2210c1cbf052bc492b479eca7d226d9830883b0bd",
+      "bytes": 371680,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "97203a72cae99ab89a067fe2210c1cbf052bc492b479eca7d226d9830883b0bd"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/attr/attr-2.5.2.tar.xz",
+      "output": "downloads/attr/attr-2.5.2.tar.xz",
+      "sha256": "f2e97b0ab7ce293681ab701915766190d607a1dba7fae8a718138150b700a70b",
+      "bytes": 334180,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "f2e97b0ab7ce293681ab701915766190d607a1dba7fae8a718138150b700a70b"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/autoconf/autoconf-2.72.tar.xz",
+      "output": "downloads/autoconf/autoconf-2.72.tar.xz",
+      "sha256": "ba885c1319578d6c94d46e9b0dceb4014caafe2490e437a0dbca3f270a223f5a",
+      "bytes": 1389680,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "ba885c1319578d6c94d46e9b0dceb4014caafe2490e437a0dbca3f270a223f5a"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/automake/automake-1.16.5.tar.xz",
+      "output": "downloads/automake/automake-1.16.5.tar.xz",
+      "sha256": "f01d58cd6d9d77fbdca9eb4bbd5ead1988228fdb73d6f7a201f5f8d6b118b469",
+      "bytes": 1601740,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "f01d58cd6d9d77fbdca9eb4bbd5ead1988228fdb73d6f7a201f5f8d6b118b469"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/cpio/cpio-2.15.tar.bz2",
+      "output": "downloads/cpio/cpio-2.15.tar.bz2",
+      "sha256": "937610b97c329a1ec9268553fb780037bcfff0dcffe9725ebc4fd9c1aa9075db",
+      "bytes": 1651320,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "937610b97c329a1ec9268553fb780037bcfff0dcffe9725ebc4fd9c1aa9075db"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/fakeroot/fakeroot_1.36.orig.tar.gz",
+      "output": "downloads/fakeroot/fakeroot_1.36.orig.tar.gz",
+      "sha256": "7fe3cf3daf95ee93b47e568e85f4d341a1f9ae91766b4f9a9cdc29737dea4988",
+      "bytes": 573364,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "7fe3cf3daf95ee93b47e568e85f4d341a1f9ae91766b4f9a9cdc29737dea4988"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/kmod/kmod-33.tar.xz",
+      "output": "downloads/kmod/kmod-33.tar.xz",
+      "sha256": "dc768b3155172091f56dc69430b5481f2d76ecd9ccb54ead8c2540dbcf5ea9bc",
+      "bytes": 514428,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "dc768b3155172091f56dc69430b5481f2d76ecd9ccb54ead8c2540dbcf5ea9bc"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/libtool/libtool-2.4.6.tar.xz",
+      "output": "downloads/libtool/libtool-2.4.6.tar.xz",
+      "sha256": "7c87a8c2c8c0fc9cd5019e402bed4292462d00a718a7cd5f11218153bf28b26f",
+      "bytes": 973080,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "7c87a8c2c8c0fc9cd5019e402bed4292462d00a718a7cd5f11218153bf28b26f"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/m4/m4-1.4.21.tar.xz",
+      "output": "downloads/m4/m4-1.4.21.tar.xz",
+      "sha256": "f25c6ab51548a73a75558742fb031e0625d6485fe5f9155949d6486a2408ab66",
+      "bytes": 2080016,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "f25c6ab51548a73a75558742fb031e0625d6485fe5f9155949d6486a2408ab66"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/musl-compat-headers/queue.h",
+      "output": "downloads/musl-compat-headers/queue.h",
+      "sha256": "c13407edd0e33be73cae72514cb234f8612e1c0e54401c9448daffd3a240158b",
+      "bytes": 30075,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "c13407edd0e33be73cae72514cb234f8612e1c0e54401c9448daffd3a240158b"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/patchelf/patchelf-0.13.tar.bz2",
+      "output": "downloads/patchelf/patchelf-0.13.tar.bz2",
+      "sha256": "4c7ed4bcfc1a114d6286e4a0d3c1a90db147a4c3adda1814ee0eee0f9ee917ed",
+      "bytes": 172499,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "4c7ed4bcfc1a114d6286e4a0d3c1a90db147a4c3adda1814ee0eee0f9ee917ed"
+        ]
+      ]
+    },
+    {
+      "kind": "download",
+      "file": "downloads/pkgconf/pkgconf-2.3.0.tar.xz",
+      "output": "downloads/pkgconf/pkgconf-2.3.0.tar.xz",
+      "sha256": "3a9080ac51d03615e7c1910a0a2a8df08424892b5f13b0628a204d3fcce0ea8b",
+      "bytes": 316160,
+      "upstream_hashes": [
+        [
+          "sha256",
+          "3a9080ac51d03615e7c1910a0a2a8df08424892b5f13b0628a204d3fcce0ea8b"
+        ]
+      ]
+    },
+    {
+      "kind": "git-bundle",
+      "file": "buildroot.bundle",
+      "output": "buildroot-source",
+      "commit": "d030e36bbc9669230c015be971b14b6e062cfdde",
+      "sha256": "287267d35b643f867f1c6fc1cf53b3ae25ea4341aa212ec90ac28e98511943d4",
+      "bytes": 9502922
+    },
+    {
+      "kind": "git-bundle",
+      "file": "opensbi.bundle",
+      "output": "opensbi-source",
+      "commit": "057eb10b6d523540012e6947d5c9f63e95244e94",
+      "sha256": "3ba294564e65806187f7be79044b4db0c160a962a0ada09ee306eedfc3f36394",
+      "bytes": 491964
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+# nand2doom freestanding runtime microarchitecture
+
+## Owned source
+
+| Path | Responsibility |
+| --- | --- |
+| [`crt0.S`](../../../../src/nand2doom/sw/crt0.S) | Reset stack, initialized-data copy, BSS clear, and `main` entry. |
+| [`n2d_runtime.ld`](../../../../src/nand2doom/sw/n2d_runtime.ld) | SDRAM load/run addresses, heap, stack, and overlap assertions. |
+| [`runtime.c`](../../../../src/nand2doom/sw/runtime.c) | Byte-exact memory primitives and a 16-byte-aligned bounded bump allocator. |
+| [`validation.c`](../../../../src/nand2doom/sw/validation.c) | Owned ABI, RV32M, memory, and indexed-framebuffer acceptance workload. |
+| [`doom/`](../../../../src/nand2doom/sw/doom/) | Actual-Doom startup/link layout, fixed-memory WAD, platform callbacks, and fail-closed host calls. |
+
+The runtime has no syscall surface, file descriptors, hosted libc, dynamic
+linker, MMU, TLB, or implicit firmware dependency. Allocation is monotonic and
+returns null on overflow or heap exhaustion; freeing is intentionally absent.
+Memory helpers have ordinary freestanding C semantics and introduce no hidden
+alignment requirement.
+
+The selectable Doom image links pinned Picolibc 1.8.6 for standard C behavior,
+but its host calls fail closed: no writable filesystem or operating-system
+service exists. `_sbrk` exposes only the linker-bounded SDRAM heap. The engine
+receives a dedicated non-cleared 16 MiB zone independently of a stack larger than 1 MiB
+and the fixed WAD. `-msmall-data-limit=0`, explicit RV32IM libgcc, non-PIC code,
+and disabled relaxation keep output inside the implemented ISA/address model.
+The linker reserves `.tdata`/`.tbss` before BSS, startup initializes `tp` and
+zeros the TLS/BSS span, and a pre-engine errno/allocator self-check publishes a
+distinct failure marker rather than silently corrupting address zero.
+
+Networking is out of scope. The platform adaptation therefore returns the
+deterministic zero WAD-directory checksum instead of performing network peer
+compatibility hashing; it does not bypass WAD parsing, texture initialization,
+level setup, rendering, or gameplay.
+
+Startup copies and clears one byte at a time, so linker symbols need not hide
+padding or impose word-sized section ends. The validation link deliberately
+ends initialized data and BSS at odd addresses. One-byte guard sections follow
+each boundary; startup seeds the guards before copying/clearing, and the C
+signature proves the exact three-byte objects and both adjacent guards survive.
+
+## Doom clock accumulator
+
+[`doom/clock.h`](../../../../src/nand2doom/sw/doom/clock.h) owns the production
+arithmetic: last sampled uint32 tick, uint32 elapsed milliseconds, and a cycle
+remainder in 0..24,999. Initialization clears elapsed time and remainder.
+Each sample subtracts the previous tick modulo 2^32, adds the delta quotient
+to milliseconds, and combines only the delta remainder with the saved fraction.
+This bounds the fractional addition at 49,998 even for a `UINT32_MAX` delta;
+at most one additional millisecond carries out. Millisecond overflow is
+intentional unsigned wrap. For any elapsed age below a full hardware period,
+the result equals the original fixed-origin subtraction/division exactly.
+
+[`doom/clock.c`](../../../../src/nand2doom/sw/doom/clock.c) owns initialization,
+`DG_GetTicksMs`, and `DG_SleepMs`; `DG_Init` calls its initializer. The production
+timestamp source always reads existing MMIO `0x20000008`. Sleep chunks are at
+most 85,899 ms (2,147,475,000 cycles), retaining signed cycle-deadline comparison
+and servicing the accumulator at the initial read and every polling read.
+The sampling and wrap contracts belong to [HAS](HAS.md#doom-time-contract).
+
+Only the focused verification build defines `N2D_CLOCK_TRACE` to link a
+software timestamp source instead of the MMIO read. It changes neither
+production RTL nor its counter. Both callbacks and the exact production helper
+are compiled into that probe; the normal Doom builder never sets this define.
+
+## Validation image behavior
+
+The validation program makes non-inlined calls with stack locals, reads copied
+initialized data, observes zeroed BSS, allocates and moves heap data, and uses
+volatile operands so GCC emits RV32M multiply, divide, and remainder
+instructions. It writes all 64,000 8bpp framebuffer bytes as aligned words in
+the deterministic pattern `(3*x + 5*y) & 0xff`.
+
+It writes nine result words plus completion value `0xd00d0035` at
+`0x0000_4000`. Completion is written last. Software then spins without issuing
+another device request so the host can request a precise halt and cache drain.
+The exact expected words and framebuffer CRC are owned by the
+[software DV plan](DV.md).
+
+The integrated workload also programs all 256 RGB444 palette entries, requests
+a frame-boundary commit, and polls unified-input status. One translator strips
+the DATA valid flag and consumes a physical PS/2 make/release pair followed by
+the identical UART-injected pair. A deterministic four-event digest is stored
+as the ninth signature word; the first physical make scan code retains the
+existing framebuffer-pixel-zero effect. A tenth word proves the system
+identity and advancing tick reads.
+Software finally writes the same completion marker to system MMIO
+`0x2000_0004`; its one-instruction terminal loop stays in the resident cache
+line so injected backing-memory maintenance faults cannot create a fetch fault.
+
+## System integration
+
+The milestone integration top decodes SDRAM and framebuffer accesses before
+the D-cache. SDRAM uses the existing write-back cache and three-owner memory
+arbiter; framebuffer word writes bypass the cache and use the existing embedded
+framebuffer CPU port. Instruction, data, and halted-debug line traffic share
+the fast SDRAM model contract.
+
+On a UART halt transition the core first reaches its architectural halt point.
+The integration controller then independently starts I-cache invalidation and
+D-cache writeback/invalidation, remembers each completion, and acknowledges
+maintenance to the UART only after both finish. Debug peek/load traffic thus
+observes durable memory. Resume is allowed after maintenance and starts with
+invalid caches.
+
+## Capture mailbox
+
+[`doom/capture.c`](../../../../src/nand2doom/sw/doom/capture.c) owns the
+production handshake. [`capture.h`](../../../../src/nand2doom/sw/doom/capture.h)
+defines one 32-byte-aligned, 1,120-byte BSS object. Startup clears it; DG_Init
+explicitly initializes every word and publishes magic last after clock init.
+All words are naturally aligned little-endian u32, ABI version 1:
+
+| Word | Owner | Meaning |
+| --- | --- | --- |
+| 0..2 | firmware | Magic `0x4332444e`, ABI=1, object words=280. |
+| 3 | host | Request sequence; zero releases/cancels. |
+| 4 | firmware | IDLE=0, PREPARING=1, READY=2, ERROR=3. |
+| 5 | firmware | Ready sequence; zero invalid; published last. |
+| 6 | firmware | Last accepted nonzero sequence, never decreased in a boot. |
+| 7 | firmware | Completed DrawFrame count, modulo 2^32. |
+| 8 | firmware | Captured video status after two-frame guard. |
+| 9 | firmware | Generation advanced after an actual clock sample. |
+| 10 | firmware | Error: none=0, unknown palette=1, bank=2, timeout=3, sequence=4. |
+| 11 | firmware | Fully uploaded palette known flag. |
+| 12..19 | firmware | 32-byte input build identity, byte-preserving u32 storage. |
+| 20..23 | firmware | Reserved zero. |
+| 24..279 | firmware | Last fully uploaded 256-entry RGB444 shadow. |
+
+The ELF symbol and linker assertions own its location. No address is guessed
+from a map revision, heap gap or prior build. Identity generation and final
+ELF/binary hash correspondence are defined in the
+[host SPEC](../../../tools/n2d-capture/SPEC.md#identity-and-exact-addresses).
+
+### Palette serialization
+
+Before every upload, firmware waits at most 100 sampled milliseconds for prior
+pending=0, servicing the clock. If a submitted shadow is known, the active bank
+must also equal its expected bank. Then it uploads all 256 masked RGB444 values,
+copies exactly those values into the submitted shadow, records the opposite
+bank, and issues one commit. No observation of pending=1 is required: a commit
+may complete immediately at vblank. A clean frame retains the shadow and, when
+requested, settles that same expected bank. A palette wait timeout or unexpected
+settled bank latches a fatal palette error; releasing a request cannot repair
+unknown physical palette state.
+
+Cancellation during an upload does not abort the palette halfway: the bounded
+256-entry upload and its single commit finish, and the next eligible seam sees
+the current request. The shadow is mutable only outside READY. Only a completed
+full upload establishes known contents; reset-PC is not proof of video reset.
+
+### State and ordering
+
+A nonzero request greater than `last` is accepted only at an eligible seam.
+Accepted IDs cannot be reused or wrap; `UINT32_MAX` exhausts future captures.
+An unobserved request cancelled before that seam has no accepted ID or READY
+publication. A subsequent request is compared against firmware's accepted-ID
+high-water mark; it cannot adopt a stale READY. The host never replaces an
+outstanding request with a new nonzero ID and never writes firmware-owned words.
+
+PREPARING settles the submitted palette, then samples the 30-bit video sequence
+and waits for two advances modulo 2^30 within 100 sampled milliseconds. The
+bank must remain expected and pending clear throughout. Request cancellation
+is checked while preparing and before publication; replacement enters ERROR.
+Metadata/state stores precede a compiler barrier and `fence iorw,iorw`, then
+ready sequence is stored last. A host halt between state and sequence is not
+READY. A cancellation between the final request load and publication cannot
+qualify at the host because success requires request==ready==owned sequence.
+
+The park loop reloads volatile request and samples the real clock frequently.
+Release samples again, invalidates ready sequence, orders that invalidation,
+then publishes IDLE (or retained fatal ERROR). Only after this acknowledgement
+can drawing continue. Protocol/unknown-palette errors have no valid READY;
+request=0 at a later seam clears nonfatal error. Generation increments only
+after `DG_GetTicksMs`, not on a host command or a test-only clock reset.
+
+The existing platform completion markers remain for normal compatibility DV;
+they are not host READY evidence. The gameplay seam adaptation validates exact
+pinned source needles and their unique count, and is idempotent. It also upgrades
+the prior maintained scene hook explicitly; ambiguous seams fail the build.

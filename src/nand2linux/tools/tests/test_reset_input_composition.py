@@ -1,0 +1,68 @@
+"""Source guards for the PS/2 + warm-reset merge; not HDL acceptance."""
+import json
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[4]
+
+
+def compact(path):
+    text = (ROOT / path).read_text()
+    return re.sub(r'\s+', '', re.sub(r'//[^\n]*|/\*.*?\*/', '', text, flags=re.S))
+
+
+class ResetInputComposition(unittest.TestCase):
+    def test_fault_history_does_not_cross_cold_reset(self):
+        text = compact('src/nand2linux/rtl/other/n2l_warm_reset.sv')
+        self.assertIn('`N2A_ASSERT_ERROR(warm_reset_fault_sticky,clk,rst_cold,'
+                      '($past(phase_q==PHASE_FAULT)&&$past(!rst_cold))|->', text)
+
+    def test_uart_history_does_not_cross_functional_reset(self):
+        text = compact('src/nand2linux/rtl/other/n2l_soc.sv')
+        self.assertIn('`N2A_ASSERT_ERROR(n2l_soc_ext_source1_masked,clk,rst_func_i,'
+                      '$past(!rst_func_i)|->', text)
+
+    def test_ps2_follows_functional_reset_supervisor_stays_cold(self):
+        text = compact('src/nand2linux/rtl/other/n2l_soc.sv')
+        ps2 = text.split('u_n2l_ps2(', 1)[1].split(');', 1)[0]
+        supervisor = text.split('u_n2l_warm_reset(', 1)[1].split(');', 1)[0]
+        self.assertIn('.reset_i(rst_func_i)', ps2)
+        self.assertIn('.rst_cold(rst)', supervisor)
+        self.assertIn('assignrst_func_i=rst||warm_rst;', text)
+
+    def test_bus_keeps_both_windows_and_ps2_validation(self):
+        text = compact('src/nand2linux/rtl/other/n2l_bus.sv')
+        fault = text.split('assigndata_access_fault_Q102H=', 1)[1].split(';', 1)[0]
+        self.assertIn('N2L_N2L_WARM_RESET_BASE_ADDR', fault)
+        self.assertTrue(fault.endswith('||(data_ps2_Q102H&&!data_ps2_legal_Q102H)'))
+        for stage in ('Q103H', 'Q104H'):
+            mapped = text.split('assigncore_mapped_' + stage + '=', 1)[1].split(';', 1)[0]
+            self.assertIn('core_ps2_' + stage, mapped)
+            self.assertIn('core_warm_reset_' + stage, mapped)
+        read = text.split('assigncore_rd_word_Q104H=', 1)[1].split(';', 1)[0]
+        self.assertIn('core_ps2_Q104H?ps2_rd_word_Q104H:', read)
+        self.assertIn('core_warm_reset_Q104H?warm_reset_rd_word_Q104H:', read)
+
+    def test_composed_targets_share_complete_source_order(self):
+        targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
+        halt = targets['n2l_halt_regression']['sources']
+        for name in ('n2l_ps2_soc_fault', 'n2l_warm_reset_soc',
+                     'n2l_warm_reset_soc_stalls', 'n2l_g2_cache_events'):
+            # Warm targets alone own this exact reviewed diagnostic companion;
+            # their HDL ordering is identical, not arbitrary *.v stripping.
+            companion = ['src/nand2linux/dv/reset/n2l_warm_soc_lint.v'] if name.startswith('n2l_warm_reset_soc') else []
+            self.assertEqual(targets[name]['sources'], halt[:1]+companion+halt[1:], name)
+        from . import test_rtl_paths as paths
+        paths.check_warm_soc_admission(
+            paths.build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT),
+            lambda name: (ROOT/name).read_bytes())
+        for path in ('src/common/rtl/n2a_cdc_bit_sync.sv',
+                     'src/common/rtl/n2a_ps2_rx.sv',
+                     'src/nand2linux/rtl/other/n2l_ps2.sv',
+                     'src/nand2linux/rtl/other/n2l_warm_reset.sv'):
+            self.assertEqual(halt.count(path), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

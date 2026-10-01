@@ -1,0 +1,8 @@
+# Pinned upstream archives and bundles; retain materialized bytes via Git LFS.
+/src/nand2doom/sw/third_party/downloads/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+/src/nand2doom/sw/third_party/downloads/*.zip filter=lfs diff=lfs merge=lfs -text
+/src/nand2doom/sw/third_party/downloads/*.deb filter=lfs diff=lfs merge=lfs -text
+/src/nand2linux/sw/third_party/*.bundle filter=lfs diff=lfs merge=lfs -text
+/src/nand2linux/sw/third_party/downloads/**/*.tar.xz filter=lfs diff=lfs merge=lfs -text
+/src/nand2linux/sw/third_party/downloads/**/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+/src/nand2linux/sw/third_party/downloads/**/*.tar.bz2 filter=lfs diff=lfs merge=lfs -text

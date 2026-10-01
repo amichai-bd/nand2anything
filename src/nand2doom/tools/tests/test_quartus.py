@@ -1,0 +1,477 @@
+"""Hardware planner failures and board manifest coverage, without Quartus."""
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[4]
+spec = importlib.util.spec_from_file_location("quartus", ROOT / "src/nand2doom/tools/quartus.py")
+quartus = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(quartus)
+SYSTEM_CLOCK = "u_clock|u_pll|auto_generated|pll1|clk[0]"
+
+# Sanitized Quartus 25.1 Clocks table, retaining its actual field ordering.
+CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle ; Divide by ; Multiply by ; Phase ; Offset ; Edge List ; Edge Shift ; Inverted ; Master ; Source ; Targets ;
+; reference ; Base ; 20.000 ; 50.0 MHz ; 0.000 ; 10.000 ; ; ; ; ; ; ; ; ; ; ; { MAX10_CLK1_50 } ;
+; sdram_clock ; Generated ; 40.000 ; 25.0 MHz ; 20.000 ; 40.000 ; ; 1 ; 1 ; ; ; ; ; true ; SYSTEM ; SYSTEM ; { DRAM_CLK } ;
+; SYSTEM ; Generated ; 40.000 ; 25.0 MHz ; 0.000 ; 20.000 ; 50.00 ; 2 ; 1 ; ; ; ; ; false ; reference ; u_clock|u_pll|auto_generated|pll1|inclk[0] ; { SYSTEM } ;
+""".replace("SYSTEM", SYSTEM_CLOCK)
+
+
+class QuartusTests(unittest.TestCase):
+    def setUp(self):
+        (ROOT / "workdir").mkdir(exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=ROOT / "workdir")
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.output = self.root / "workdir" / "quartus" / "test"
+        self.config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json")
+
+    def test_board_pins_cover_every_bit_once(self):
+        source = (ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv").read_text()
+        ports = source.split("(", 1)[1].split(");", 1)[0]
+        expected = set()
+        width = 1
+        for declaration in ports.split(","):
+            declaration = declaration.strip()
+            if re.match(r"(?:input|output|inout)\b", declaration):
+                match = re.search(r"\[(\d+):0\]", declaration)
+                width = int(match[1]) + 1 if match else 1
+            name = declaration.split()[-1]
+            expected.update([name] if width == 1 else [f"{name}[{i}]" for i in range(width)])
+        self.assertEqual(set(self.config["pins"]), expected)
+        self.assertEqual(len(set(self.config["pins"].values())), len(expected))
+        self.assertEqual(self.config["device"], "10M50DAF484C7G")
+        self.assertFalse(any("fast" in s or "preload" in s or "/dv/" in s for s in self.config["sources"]))
+        simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de10_lite"]["sources"]
+        # The hardware list equals the board simulation list minus its fixture,
+        # with each common memory contract's Intel backend in place of the
+        # portable backend (never both files of a pair).
+        intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
+                     "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
+                     "src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv":
+                         "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"}
+        expected_sources = {intel_for.get(source, source) for source in simulation[:-1]}
+        self.assertEqual(set(self.config["sources"]), expected_sources)
+        for portable, intel in intel_for.items():
+            self.assertIn(intel, self.config["sources"])
+            self.assertNotIn(portable, self.config["sources"])
+            self.assertIn(portable, simulation)
+            self.assertNotIn(intel, simulation)
+        for requirement in self.config["ram_requirements"]:
+            self.assertIn(requirement["single_port"], (True, False))
+
+    def test_plan_writes_nothing_and_needs_no_tool(self):
+        with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(quartus.main(["--plan"]), 0)
+            stage.assert_not_called()
+            which.assert_not_called()
+
+    def test_generated_project_selects_hardware_clock(self):
+        output = ROOT / "workdir" / Path(self.temporary.name).name / "workdir" / "project"
+        quartus.stage(ROOT, output, self.config)
+        qsf = (output / f'{self.config["project"]}.qsf').read_text()
+        self.assertIn('set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"', qsf)
+        # The PLL backend is selected by the source list, not a conditional.
+        hardware = (output / "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv").read_text()
+        self.assertIn("altpll #(", hardware)
+        self.assertIn(") u_pll (", hardware)
+        self.assertNotIn("clock_q", hardware)
+        self.assertNotIn("SYNTHESIS", hardware)
+        self.assertFalse((output / "src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv").exists())
+        settings = (output / self.config["settings"]).read_text()
+        for pattern, strength in (("DRAM*", "8MA"), ("VGA_*", "8MA"),
+                                  ("LEDR*", "4MA"), ("UART_TXD", "4MA")):
+            self.assertIn(f'CURRENT_STRENGTH_NEW "{strength}" -to {pattern}', settings)
+        self.assertFalse(any("model" in name or "preload" in name for name in self.config["sources"]))
+
+    def test_output_escape_and_symlink_rejected(self):
+        with self.assertRaises(ValueError):
+            quartus.confined(self.root, self.root / "outside")
+        self.output.parent.mkdir(parents=True)
+        outside = self.root / "outside"
+        outside.mkdir()
+        self.output.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            quartus.confined(self.root, self.output)
+
+    def test_missing_source_and_duplicate_pin_rejected(self):
+        for change in ("missing", "pins"):
+            config = dict(self.config)
+            if change == "missing":
+                config["sources"] = ["missing.sv"]
+            else:
+                config["pins"] = {"a": "P11", "b": "P11"}
+            path = self.root / "config.json"
+            # Use absolute config only as an input; sources stay ROOT-relative.
+            path.write_text(json.dumps(config))
+            with self.assertRaises(ValueError):
+                quartus.load_config(ROOT, str(path))
+
+    def test_nonzero_tool_status_fails(self):
+        self.output.mkdir(parents=True)
+        with self.assertRaises(RuntimeError):
+            quartus.run(["/bin/false"], self.output, "failure.log", 2)
+
+    def test_concurrent_build_rejected_before_touching_output(self):
+        with quartus.build_lock(self.root, self.output):
+            with self.assertRaises(FileExistsError):
+                with quartus.build_lock(self.root, self.output):
+                    self.fail("concurrent entry")
+        self.assertFalse(self.output.with_suffix(".lock").exists())
+
+    def test_native_tool_timeout_fails(self):
+        self.output.mkdir(parents=True)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            quartus.run([sys.executable, "-c", "import time; time.sleep(10)"],
+                        self.output, "timeout.log", 1)
+
+    def test_windows_wrapper_records_owned_pid_before_waiting(self):
+        script = quartus.windows_wrapper_script("C:\\q\\quartus_sh.exe", "-t compile.tcl", 1800)
+        start = script.index("Start-Process -FilePath 'C:\\q\\quartus_sh.exe'")
+        record = script.index("OWNED_WINDOWS_PROCESS {\"pid\": ' + $p.Id")
+        flush = script.index("[Console]::Out.Flush()")
+        wait = script.index("WaitForExit(1800000)")
+        # Ownership is recorded and flushed on the normal path, right after the
+        # start and before any wait, so an outer watchdog never depends on the
+        # timeout branch to learn the real Windows PID.
+        self.assertLess(start, record)
+        self.assertLess(record, flush)
+        self.assertLess(flush, wait)
+        self.assertIn("start_time_utc", script)
+        self.assertIn("-ArgumentList '-t compile.tcl' -NoNewWindow -PassThru", script)
+        # Timeout and exit semantics are unchanged.
+        self.assertIn("Tool timeout; stopping owned Windows PID ' + $p.Id", script)
+        self.assertIn("& taskkill.exe /PID $p.Id /T /F; exit 124", script)
+        self.assertTrue(script.endswith("$p.WaitForExit(); exit $p.ExitCode"))
+        self.assertIn("$handle = $p.Handle;", script)
+        self.assertEqual(1, script.count("Start-Process"))
+        # Single quotes in paths are escaped for PowerShell.
+        self.assertIn("'C:\\it''s\\q.exe'", quartus.windows_wrapper_script("C:\\it's\\q.exe", "", 1))
+
+    def test_run_records_launcher_child_identity_in_sidecar(self):
+        self.output.mkdir(parents=True)
+        # The child writes immediately and heavily, so any launcher write to
+        # the same stream could interleave; identity must live in its own file
+        # and the log must hold tool output only.
+        quartus.run([sys.executable, "-c",
+                     "import sys; sys.stdout.write('tool output\\n' * 2000); sys.stdout.flush()"],
+                    self.output, "normal.log", 10)
+        log = (self.output / "normal.log").read_text()
+        self.assertEqual(log, "tool output\n" * 2000)
+        record = json.loads((self.output / "normal.log.owner.json").read_text())["launcher_child"]
+        self.assertGreater(record["pid"], 0)
+        self.assertEqual(record["pgid"], record["pid"])  # own session group
+        self.assertFalse(record["windows_wrapper"])
+        self.assertEqual(record["timeout_seconds"], 10)
+        self.assertRegex(record["started_utc"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$")
+
+    def test_run_failed_identity_record_still_waits_and_reports_status(self):
+        self.output.mkdir(parents=True)
+        with patch.object(quartus, "record_launcher_child", side_effect=OSError("sidecar denied")):
+            with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                with self.assertRaisesRegex(RuntimeError, "exited 3"):
+                    quartus.run([sys.executable, "-c", "print('ran'); raise SystemExit(3)"],
+                                self.output, "guarded.log", 10)
+        self.assertIn("could not record launcher child identity", stderr.getvalue())
+        self.assertIn("ran", (self.output / "guarded.log").read_text())
+        self.assertFalse((self.output / "guarded.log.owner.json").exists())
+
+    def test_run_timeout_after_identity_record_still_kills_child(self):
+        self.output.mkdir(parents=True)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            quartus.run([sys.executable, "-c", "import time; time.sleep(10)"],
+                        self.output, "timeout-sidecar.log", 1)
+        record = json.loads((self.output / "timeout-sidecar.log.owner.json").read_text())["launcher_child"]
+        with self.assertRaises(ProcessLookupError):
+            import os
+            os.killpg(record["pgid"], 0)
+
+    @unittest.skipUnless(shutil.which("cmd.exe") and shutil.which("powershell.exe"),
+                         "Windows interop is not installed")
+    def test_windows_child_status_propagates(self):
+        self.output.mkdir(parents=True)
+        with self.assertRaisesRegex(RuntimeError, "exited 7"):
+            quartus.run([shutil.which("cmd.exe"), "/d", "/c", "exit 7"],
+                        self.output, "windows-failure.log", 10)
+
+    def reports(self):
+        reports = self.output / "output_files"
+        reports.mkdir(parents=True)
+        for name in ("map.rpt", "fit.rpt", "sta.rpt", "sta.summary", "asm.rpt", "sof"):
+            (reports / f'{self.config["project"]}.{name}').write_text("fixture\n")
+        timing = []
+        for corner in self.config["timing_corners"]:
+            for clock, kinds in (("u_clock|u_pll|auto_generated|pll1|clk[0]",
+                                   ("Setup", "Hold", "Recovery", "Removal", "Minimum Pulse Width")),
+                                  ("sdram_clock", ("Setup", "Hold")),
+                                  ("reference", ("Minimum Pulse Width",))):
+                for kind in kinds:
+                    timing.append(f"Type : {corner} Model {kind} '{clock}'\nSlack : 0.125\nTNS : 0.000\n")
+        (reports / f'{self.config["project"]}.sta.summary').write_text("\n".join(timing))
+        (reports / f'{self.config["project"]}.sta.rpt').write_text(CLOCKS)
+        for corner, label in (("Slow 1200mV 85C", "slow_85"),
+                              ("Slow 1200mV 0C", "slow_0"), ("Fast 1200mV 0C", "fast_0")):
+            for direction in ("read", "write"):
+                for kind in ("setup", "hold"):
+                    controller = "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|"
+                    source, target, launch, latch = (
+                        ("DRAM_DQ[14]", controller + "regs_q.read_data[78]", "sdram_clock", SYSTEM_CLOCK)
+                        if direction == "read" else
+                        (controller + "beat_q[2]", "DRAM_LDQM", SYSTEM_CLOCK, "sdram_clock"))
+                    # Actual report sections/rows with irrelevant path-delay rows omitted.
+                    (reports / f"sdram_{direction}_{label}_{kind}.rpt").write_text(
+                        f"Report Timing: Found 1 {kind} paths (0 violated). Worst case slack is 3.870\n"
+                        f"Delay Model:\n {corner} Model\n"
+                        f"Path #1: {kind.title()} slack is 3.870\n"
+                        f"; Path Summary ;\n; Property ; Value ;\n"
+                        f"; From Node ; {source} ;\n; To Node ; {target} ;\n"
+                        f"; Launch Clock ; {launch} ;\n; Latch Clock ; {latch} ;\n"
+                        "; Slack ; 3.870 ;\n")
+        fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 166 / 182 ;",
+               "; Total PLLs ; 1 / 4 ;",
+               "; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; M9Ks ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ;"]
+        for requirement in self.config["ram_requirements"]:
+            for index in range(requirement["count"]):
+                name = (requirement["name"] if "name" in requirement else
+                        f'{requirement["prefix"]}[{index}].{requirement["array"]}')
+                single = requirement["single_port"]
+                mode = "Single Port" if single else "Simple Dual Port"
+                port_b = "-- ; --" if single else f'{requirement["depth"]} ; {requirement["width"]}'
+                rdw = "Don't care ; Old data" if single else "Old data ; New data with NBE Read"
+                fit.append(f'; {name} ; AUTO ; {mode} ; Single Clock ; '
+                           f'{requirement["depth"]} ; {requirement["width"]} ; {port_b} ; '
+                           f'{requirement["m9ks_each"]} ; {rdw} ; New data with NBE Read ;')
+        (reports / f'{self.config["project"]}.fit.rpt').write_text("\n".join(fit))
+        categories = ("Illegal Clocks", "Unconstrained Clocks", "Unconstrained Input Ports",
+                      "Unconstrained Input Port Paths", "Unconstrained Output Ports",
+                      "Unconstrained Output Port Paths")
+        (reports / "unconstrained.rpt").write_text("\n".join(f"; {c} ; 0 ; 0 ;" for c in categories))
+        (reports / "clocks.tsv").write_text(f"reference\t20\nsdram_clock\t40\n{SYSTEM_CLOCK}\t40\n")
+        for name in ("setup.rpt", "hold.rpt"):
+            (reports / name).write_text("fixture\n")
+        checks = """no_clock multiple_clock pos_neg_clock_domain generated_clock virtual_clock
+            no_input_delay no_output_delay partial_input_delay partial_output_delay
+            io_min_max_delay_consistency reference_pin generated_io_delay latency_override
+            partial_multicycle multicycle_consistency loops latches pll_cross_check uncertainty
+            partial_min_max_delay clock_assignments_on_output_ports input_delay_assigned_to_clock""".split()
+        (reports / "check_timing.rpt").write_text("\n".join(
+            f'; {name} ; {int(name in ("no_clock", "virtual_clock", "no_output_delay"))} ;' for name in checks) +
+            '\n; DRAM_CLK ; No output delay was set on output port. This port has clock assignments. ;\n'
+            "; n2d_de10_lite_clock:u_clock|altpll:u_pll|altpll_example:auto_generated|pll_lock_sync ; No clock feeds this register's clock port. ;\n"
+            '; ; No virtual clock was found. ;\n')
+        (reports / "ignored.rpt").write_text("-------------------\n; SDC Assignments ;\n"
+                                             "-------------------\nNo constraints were ignored.\n")
+        (self.output / "compile.log").write_text("")
+        (self.output / "audit.log").write_text("")
+        return reports
+
+    def test_fitter_gate_requires_every_bank_and_real_pll(self):
+        reports = self.reports()
+        report = (reports / f'{self.config["project"]}.fit.rpt').read_text()
+        result = quartus.fitted_resources(report, self.config)
+        self.assertEqual(result["M9Ks"]["remaining"], 16)
+        self.assertEqual(len(result["ram_summary"]), 15)
+        for bad in (report.replace("g_framebuffer[3].u_scan_ram", "missing_bank"),
+                    report.replace("Total PLLs ; 1 / 4", "Total PLLs ; 0 / 4"),
+                    report.replace("166 / 182", "183 / 182"),
+                    report.replace("; 16384 ; 8 ;", "; 8192 ; 8 ;")):
+            with self.assertRaises(RuntimeError):
+                quartus.fitted_resources(bad, self.config)
+
+    def test_fitter_auto_type_real_row_shape(self):
+        # Sanitized Quartus 25.1 fitted row schema/data, not a generated artifact.
+        # Type=AUTO is the inference request; the positive M9Ks is the result.
+        report = """; Total logic elements ; 34960 / 49760 ;
+; M9Ks ; 8 / 182 ;
+; Total PLLs ; 1 / 4 ;
+; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; Port A Input Registers ; Port A Output Registers ; Port B Input Registers ; Port B Output Registers ; Size ; Implementation Port A Depth ; Implementation Port A Width ; Implementation Port B Depth ; Implementation Port B Width ; Implementation Bits ; M9Ks ; MIF ; Location ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ; ECC Mode ; ECC Pipeline Registers ; Fits in MLABs ;
+; n2d_system:u_system|n2d_dcache:u_dcache|altsyncram:g_way[0].data_ram[0][127]__3|altsyncram_example:auto_generated|ALTSYNCRAM ; AUTO ; Simple Dual Port ; Single Clock ; 512 ; 128 ; 512 ; 128 ; yes ; no ; yes ; no ; 65536 ; 512 ; 128 ; 512 ; 128 ; 65536 ; 8 ; None ; M9K_X53_Y17_N0 ; Old data ; New data with NBE Read ; New data with NBE Read ; Off ; No ; No - Unknown ;
+"""
+        # The sanitized row predates the explicit shared RAM instances; match
+        # it by its historical inferred name so the schema check stays honest.
+        config = {"ram_requirements": [{"name": "u_dcache|altsyncram:g_way[0].data_ram",
+                                        "single_port": False, "count": 1, "depth": 512,
+                                        "width": 128, "m9ks_each": 8}]}
+        result = quartus.fitted_resources(report, config)
+        self.assertEqual(result["M9Ks"]["used"], 8)
+        self.assertEqual(result["ram_summary"][0]["Type"], "AUTO")
+        for bad in (report.replace('; 8 ; None ;', '; 0 ; None ;'),
+                    report.replace('; 512 ; 128 ;', '; 256 ; 128 ;'),
+                    report.replace('g_way[0]', 'g_way[1]')):
+            with self.assertRaises(RuntimeError):
+                quartus.fitted_resources(bad, config)
+
+    def test_every_ram_role_requires_its_used_old_data_port_and_single_clock(self):
+        reports = self.reports()
+        original = (reports / f'{self.config["project"]}.fit.rpt').read_text()
+        for requirement in self.config["ram_requirements"]:
+            name = (requirement["name"] if "name" in requirement else
+                    f'{requirement["prefix"]}[0].{requirement["array"]}')
+            row = next(line for line in original.splitlines() if name in line)
+            for bad_row in (row.replace("Old data", "New data"),
+                            row.replace("Old data", "Don't care"),
+                            row.replace("Single Clock", "Dual Clock"),
+                            row.replace("Single Port", "ROM").replace("Simple Dual Port", "True Dual Port")):
+                with self.subTest(name=name, row=bad_row), self.assertRaisesRegex(RuntimeError, "RAM timing/mode"):
+                    quartus.fitted_resources(original.replace(row, bad_row), self.config)
+            cells = row.split(";")
+            cells[7] = " 256 "  # Port B depth, including formerly unused single-port B.
+            with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "RAM geometry"):
+                quartus.fitted_resources(original.replace(row, ";".join(cells)), self.config)
+
+    def test_all_twelve_sdram_reports_are_required_and_have_valid_paths(self):
+        reports = self.reports()
+        result = quartus.verify_reports(self.output, self.config)
+        self.assertEqual(len(result["sdram_timing"]["paths"]), 12)
+        self.assertEqual(result["sdram_timing"]["worst_margin_ns"],
+                         dict.fromkeys(("read_setup", "read_hold", "write_setup", "write_hold"), 3.870))
+        for file in sorted(reports.glob("sdram_*.rpt")):
+            original = file.read_text()
+            file.unlink()
+            with self.subTest(file=file.name, case="missing"), self.assertRaisesRegex(RuntimeError, "SDRAM"):
+                quartus.verify_reports(self.output, self.config)
+            for bad in ("", original.replace("Found 1", "Found 0"),
+                        original.replace("(0 violated)", "(1 violated)"),
+                        original.replace("3.870", "-0.001"),
+                        original.replace("; Slack ; 3.870", "; Slack ; 0.001"),
+                        original.replace("Delay Model:", "Missing model:"),
+                        original.replace("1200mV", "1100mV"),
+                        original.replace("; From Node ;", "; Missing Node ;"),
+                        re.sub(r"; To Node ; [^\n]+", "; To Node ; UART_TXD ;", original),
+                        re.sub(r"; Launch Clock ; [^\n]+", "; Launch Clock ; reference ;", original),
+                        re.sub(r"; Latch Clock ; [^\n]+", "; Latch Clock ; reference ;", original),
+                        original.replace("Path #1:", "Path #2:")):
+                file.write_text(bad)
+                with self.subTest(file=file.name, content=bad), self.assertRaisesRegex(RuntimeError, "SDRAM"):
+                    quartus.verify_reports(self.output, self.config)
+            file.write_text(original)
+
+    def test_generated_clock_requires_phase_source_master_and_pin(self):
+        reports = self.reports()
+        file = reports / f'{self.config["project"]}.sta.rpt'
+        row = next(line for line in CLOCKS.splitlines() if line.startswith("; sdram_clock ;"))
+        # Field positions follow the sanitized real table above, not a clock-name regex.
+        for index, value in ((2, "Base"), (3, "20.000"), (5, "0.000"), (6, "20.000"),
+                             (8, "2"), (9, "2"), (14, "false"), (15, "reference"),
+                             (16, "reference"), (17, "{ UART_TXD }")):
+            cells = row.split(";")
+            cells[index] = f" {value} "
+            file.write_text(CLOCKS.replace(row, ";".join(cells)))
+            with self.subTest(field=index), self.assertRaisesRegex(RuntimeError, "fitted clock"):
+                quartus.verify_reports(self.output, self.config)
+        for bad in (CLOCKS.replace(row, ""), CLOCKS + row + "\n",
+                    CLOCKS.replace("|inclk[0]", "|inclk[1]"),
+                    CLOCKS.replace("MAX10_CLK1_50", "UART_RXD")):
+            file.write_text(bad)
+            with self.assertRaisesRegex(RuntimeError, "fitted clock"):
+                quartus.verify_reports(self.output, self.config)
+
+    def test_sdram_read_endpoint_requires_exact_struct_field_and_bit_range(self):
+        reports = self.reports()
+        name = "sdram_read_slow_85_setup.rpt"
+        original = (reports / name).read_text()
+        good = "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|regs_q.read_data[78]"
+        self.assertIn(good, original)
+        for bad in ("n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|read_data_q[78]",  # pre-struct name
+                    "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|regs_q.write_data[78]",  # wrong field
+                    "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdramx|regs_q.read_data[78]",  # wrong hierarchy
+                    "n2d_memory_controller:u_memory|regs_q.read_data[78]",  # missing level
+                    "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|regs_q.read_data[128]",  # out of range
+                    "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|regs_q.read_data[7a]"):
+            with self.subTest(bad=bad):
+                (reports / name).write_text(original.replace(good, bad))
+                with self.assertRaisesRegex(RuntimeError, "unexpected SDRAM timing endpoints/clocks"):
+                    quartus.sdram_timing(reports, self.config, SYSTEM_CLOCK)
+        (reports / name).write_text(original)
+        result = quartus.sdram_timing(reports, self.config, SYSTEM_CLOCK)
+        self.assertEqual(12, len(result["paths"]))
+
+    def test_timing_gate_rejects_missing_corners_checks_and_ignored_constraints(self):
+        reports = self.reports()
+        timing = reports / f'{self.config["project"]}.sta.summary'
+        original = timing.read_text()
+        for bad in (original.replace('Fast 1200mV 0C', 'Fast 1200mV 85C'),
+                    re.sub(r"Type : [^\n]+ Model Hold [\s\S]*?TNS : 0.000\n", '', original),
+                    original.rsplit('TNS', 1)[0], 'Slack : 1.0\nSlack : 2.0\n'):
+            timing.write_text(bad)
+            with self.assertRaises(RuntimeError):
+                quartus.verify_reports(self.output, self.config)
+        timing.write_text(original)
+        checks = reports / 'check_timing.rpt'
+        original_check = checks.read_text()
+        for bad in (original_check.replace('; no_clock ; 1 ;', '; no_clock ; 2 ;'),
+                    original_check.replace('pll_lock_sync', 'product_state'),
+                    original_check.replace('DRAM_CLK', 'DRAM_DQ[0]'), ''):
+            checks.write_text(bad)
+            with self.assertRaisesRegex(RuntimeError, 'check_timing'):
+                quartus.verify_reports(self.output, self.config)
+        checks.write_text(original_check)
+        for bad in ('', '; set_false_path ; Ignored ;\n',
+                    'No constraints were ignored.\n; set_output_delay ; Ignored ;\n'):
+            (reports / 'ignored.rpt').write_text(bad)
+            with self.assertRaisesRegex(RuntimeError, 'SDC constraints'):
+                quartus.verify_reports(self.output, self.config)
+
+    def test_hardware_gate_requires_artifacts_timing_and_reviewed_warnings(self):
+        reports = self.reports()
+        self.assertEqual(quartus.verify_reports(self.output, self.config)["minimum_slack_ns"], 0.125)
+        timing = reports / f'{self.config["project"]}.sta.summary'
+        original = timing.read_text()
+        timing.write_text(original.replace('Slack : 0.125', 'Slack : -0.001', 1))
+        with self.assertRaisesRegex(RuntimeError, "timing slack"):
+            quartus.verify_reports(self.output, self.config)
+        timing.write_text(original)
+        (self.output / "compile.log").write_text("    Critical Warning (123): an unreviewed problem\n")
+        with self.assertRaisesRegex(RuntimeError, "unreviewed"):
+            quartus.verify_reports(self.output, self.config)
+        (self.output / "compile.log").write_text("")
+        (reports / "unconstrained.rpt").write_text("; Unconstrained Clocks ; 1 ; 1 ;")
+        with self.assertRaisesRegex(RuntimeError, "timing audit"):
+            quartus.verify_reports(self.output, self.config)
+        (reports / f'{self.config["project"]}.sof').unlink()
+        with self.assertRaisesRegex(RuntimeError, "missing Quartus artifact"):
+            quartus.verify_reports(self.output, self.config)
+
+    def test_stale_image_cannot_satisfy_successful_tool_exit(self):
+        output = self.root / "workdir" / "quartus" / self.config["project"]
+        output.mkdir(parents=True)
+        old = output / "stale.sof"
+        old.write_text("old")
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "load_config", return_value=self.config), \
+                patch.object(quartus, "stage"), patch.object(quartus, "run"), \
+                patch.object(quartus.shutil, "which", return_value="quartus_sh"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(quartus.main([]), 1)
+        self.assertFalse(old.exists())
+
+    def test_backend_pairs_select_exactly_one_file(self):
+        # Finite backend selection: every portable/Intel pair contributes exactly
+        # one file to the hardware list, and a list with both or neither fails.
+        pairs = (("src/common/rtl/n2a_sync_ram.sv", "src/common/rtl/n2a_sync_ram_intel.sv"),
+                 ("src/common/rtl/n2a_sdp_ram_portable.sv", "src/common/rtl/n2a_sdp_ram_intel.sv"),
+                 ("src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv",
+                  "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"))
+        sources = self.config["sources"]
+        for portable, intel in pairs:
+            with self.subTest(pair=intel):
+                self.assertEqual(1, sum(source in sources for source in (portable, intel)))
+                self.assertIn(intel, sources)
+                self.assertEqual(1, sum(1 for path in (ROOT / portable, ROOT / intel) if path.is_file()) - 1)
+        for bad in (sources + ["src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv"],
+                    [source for source in sources if "n2d_de10_lite_clock" not in source]):
+            with self.subTest(bad=len(bad)):
+                self.assertNotEqual(1, sum(source in bad for source in pairs[2]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,109 @@
+// Simulation memory always returns on the late-response interface.
+module n2l_pmon_icache_fixture (
+    // Read-only CPU-PIPE-06 observations at cache/RAM boundaries.
+    output logic obs_lookup_response_valid, obs_fill_response_valid, obs_far_request,
+    output logic [27:0] obs_lookup_response_line, obs_fill_response_line, obs_far_line,
+    output logic obs_prefetch_hit_done, obs_prefetch_fill_done,
+    output logic [27:0] obs_prefetch_hit_line, obs_prefetch_fill_line,
+    output logic obs_buffer_write, obs_buffer_prefetched,
+    output logic [1:0] obs_buffer_slot,
+    output logic [27:0] obs_buffer_line,
+    output logic obs_data_write_en,
+    output logic [7:0] obs_data_write_address,
+    output logic [127:0] obs_result_line, obs_data_write_line,
+    output logic obs_tag_read_en,
+    output logic [5:0] obs_tag_address,
+    output logic obs_data_read_en,
+    output logic [7:0] obs_data_address,
+    output logic [127:0] obs_data_line,
+    output logic [99:0] obs_tag_data,
+    output logic obs_tag_write_en,
+    output logic [5:0] obs_tag_write_address,
+    output logic [99:0] obs_tag_write_data,
+    output logic obs_lookup_valid, obs_lookup_probe,
+    output logic [1:0] obs_lookup_op,
+    output logic [2:0] obs_lookup_tag,
+    output logic [31:0] obs_lookup_address,
+    output logic obs_accept_valid,
+    output logic [31:0] obs_accept_address,
+    output logic [2:0] obs_accept_tag,
+    output logic obs_hit, obs_miss,
+    output logic [31:0] obs_word,
+    output n2l_pkg::t_pmon_events pmon_events,
+    output logic [2:0] queue_free,
+    input  logic                             clk,
+    input  logic                             rst,
+    input  logic                             enable,
+
+    // Fetch side (rv_cpu)
+    input  logic [n2l_pkg::RV_ADDR_W-1:0]     fetch_word_addr_Q100H,
+    input  logic                             fetch_lookup_Q100H,
+    input  logic                             fetch_rd_en_Q100H,
+    input  logic                             invalidate,
+
+    // Memory side (n2l_ram fetch line channel) and the D-cache probe
+    output n2l_pkg::t_mem_line_req            line_req,
+    input  n2l_pkg::t_mem_line_resp           line_resp,
+    // The registered response of a latency > 0 read (no request path)
+    input  logic                             line_late,
+    input  logic [n2l_pkg::CACHE_LINE_W-1:0]  line_late_line,
+    output n2l_pkg::t_mem_line_req            iprobe_req,
+    input  logic                             iprobe_accepted,
+    input  logic                             iprobe_rsp_valid,
+    input  logic                             iprobe_rsp_hit,
+    input  logic [n2l_pkg::CACHE_LINE_W-1:0]  iprobe_rsp_line,
+
+    output logic [n2l_pkg::RV_INSN_W-1:0]     instruction_Q101H,
+    output logic                             ready_Q101H,
+    output logic                             any_valid,
+    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): the tag sweep is
+    // complete; no lookup issuing or pending, no fill outstanding/buffered,
+    // no fence.i sweep running (a producers_stopped term)
+    output logic                             init_done,
+    output logic                             drained
+);
+    n2l_icache dut (.ram_resp_same_cycle(1'b0), .*);
+    // Public cache-composition port: witness of legal queue occupancy.
+    assign obs_lookup_response_valid = dut.iss_valid_Q3H && (dut.pipe_hit_Q3H || dut.pipe_miss_Q3H);
+    assign obs_lookup_response_line = dut.iss_line_Q3H;
+    assign obs_fill_response_valid = dut.cache2core_rsp.valid;
+    assign obs_fill_response_line = dut.cache2core_rsp.address[31:4];
+    assign obs_far_request = dut.cache2fm_req_Q3H.valid && dut.cache2fm_req_Q3H.opcode == n2l_cache_pkg::CACHE_FILL_REQ_OP;
+    assign obs_far_line = dut.cache2fm_req_Q3H.address[31:4];
+    assign obs_prefetch_hit_done = dut.iss_valid_Q3H && dut.pipe_hit_Q3H &&
+                                  dut.iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_PREFETCH;
+    assign obs_prefetch_hit_line = dut.iss_line_Q3H;
+    assign obs_prefetch_fill_done = dut.cache2core_rsp.valid &&
+                                   dut.cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_PREFETCH;
+    assign obs_prefetch_fill_line = dut.cache2core_rsp.address[31:4];
+    assign obs_buffer_write = dut.buf_write;
+    assign obs_buffer_prefetched = dut.buf_write_prefetched;
+    assign obs_buffer_slot = 2'(dut.buf_write_slot);
+    assign obs_buffer_line = dut.buf_write_line;
+    assign queue_free = dut.u_rv_cache_top.tq_free_count;
+    // Observe the actual enabled RAM ports, not a downstream mux/hold.
+    assign obs_tag_read_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_enable_i;
+    assign obs_tag_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_address_i;
+    assign obs_tag_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_data_o;
+    assign obs_tag_write_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_enable_i;
+    assign obs_tag_write_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_address_i;
+    assign obs_tag_write_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_data_i;
+    assign obs_data_write_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
+    assign obs_data_write_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
+    assign obs_data_write_line = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;
+    assign obs_result_line = dut.u_rv_cache_top.pipe_rd_line_Q3H;
+    assign obs_data_read_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_enable_i;
+    assign obs_data_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_address_i;
+    assign obs_data_line = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_data_o;
+    assign obs_lookup_valid = dut.u_rv_cache_top.pipe_lu_req_Q1H.valid;
+    assign obs_lookup_address = dut.u_rv_cache_top.pipe_lu_req_Q1H.address;
+    assign obs_lookup_op = dut.u_rv_cache_top.pipe_lu_req_Q1H.lu_op;
+    assign obs_lookup_tag = dut.u_rv_cache_top.pipe_lu_req_Q1H.tag;
+    assign obs_lookup_probe = dut.u_rv_cache_top.pipe_lu_req_Q1H.probe;
+    assign obs_accept_valid = dut.u_rv_cache_top.accepted_request.valid;
+    assign obs_accept_address = dut.u_rv_cache_top.accepted_request.address;
+    assign obs_accept_tag = dut.u_rv_cache_top.accepted_request.tag;
+    assign obs_hit = dut.u_rv_cache_top.pipe_hit_Q3H;
+    assign obs_miss = dut.u_rv_cache_top.pipe_miss_Q3H;
+    assign obs_word = dut.u_rv_cache_top.pipe_rd_word_Q3H;
+endmodule

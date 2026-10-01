@@ -1,0 +1,56 @@
+// Cache/TQ composition without the CPU admission token; simulation only.
+module n2l_pipeline_tq_fixture (
+    input logic clk, rst,
+    input logic request_valid, request_write, request_probe,
+    input logic [31:0] request_address, request_data,
+    input logic [3:0] request_mask,
+    output logic ready, write_complete, idle, tags_ready,
+    output logic [2:0] queue_free,
+    output logic merged,
+    output n2l_cache_pkg::t_cache_rd_rsp response,
+    output n2l_cache_pkg::t_cache_fm_req memory_request,
+    output n2l_cache_pkg::t_cache_tag_rsp tag_response,
+    input logic fill_valid,
+    input logic [31:0] fill_address,
+    input logic [127:0] fill_data,
+    output logic hit, miss, probe,
+    output logic [31:0] word_data,
+    output logic [127:0] line_data,
+    output logic [2:0] response_tag,
+    output logic [1:0] response_op,
+    output logic data_read, data_write,
+    output logic [7:0] data_read_address, data_write_address,
+    output logic [127:0] data_write_line
+);
+    n2l_cache_pkg::t_cache_req request;
+    n2l_cache_pkg::t_cache_fm_rd_rsp fill;
+    always_comb begin
+        request = '0;
+        request.valid = request_valid;
+        request.tag = n2l_cache_pkg::CACHE_REQ_CORE;
+        request.opcode = request_write ? n2l_cache_pkg::CACHE_WR_OP : n2l_cache_pkg::CACHE_RD_OP;
+        request.address = request_address;
+        request.data = request_data;
+        request.byte_en = request_mask;
+        request.probe = request_probe;
+        fill.valid = fill_valid;
+        fill.address = fill_address;
+        fill.data = fill_data;
+    end
+    n2l_cache_top #(.DATA_SIDE(1'b1)) dut (
+        .clk(clk), .rst(rst), .clear(1'b0),
+        .core2cache_req(request), .ready(ready), .write_complete(write_complete),
+        .cache2core_rsp(response), .tq_idle(idle), .tags_ready(tags_ready),
+        .tq_free_count(queue_free), .req_merged(merged),
+        .pipe_tag_rsp_Q2H(tag_response),
+        .pipe_hit_Q3H(hit), .pipe_miss_Q3H(miss), .pipe_rd_word_Q3H(word_data),
+        .pipe_rd_line_Q3H(line_data), .pipe_tag_Q3H(response_tag),
+        .pipe_lu_op_Q3H(response_op), .pipe_probe_Q3H(probe),
+        .cache2fm_req_Q3H(memory_request), .fm2cache_rd_rsp(fill)
+    );
+    assign data_read = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_enable_i;
+    assign data_read_address = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_address_i;
+    assign data_write = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
+    assign data_write_address = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
+    assign data_write_line = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;
+endmodule

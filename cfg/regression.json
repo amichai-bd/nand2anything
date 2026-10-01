@@ -1,0 +1,4034 @@
+{
+  "schema_version": 1,
+  "python_timeout_seconds": 300,
+  "aliases": {
+    "registry:n2d_rv32_regfile:test": "registry:common_rv32_regfile:test"
+  },
+  "entries": {
+    "registry:n2l_loader_new_rom_smoke:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_loader_new_rom_smoke",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 385,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_loader_new_rom_smoke:test",
+        "run_id": "60553869c6904fc2a984ce6a8619c507",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 28.739823003008496,
+        "result": "PASS",
+        "recipe_sha256": "2579e088c2cb39409ff4b23200ca4881d0d4785d4222c76771c230cf0ca06810",
+        "revision": "807817e2f0567def8056bc115b00c4c4fc863a2b"
+      }
+    },
+    "registry:n2l_loader_r_observed_oe:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_loader_r_observed_oe",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 385,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_loader_r_observed_oe:test",
+        "run_id": "854feb58f46a44269a1fe2cce7a1fafa",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 40.992245562025346,
+        "result": "PASS",
+        "recipe_sha256": "f7af8467653d5cbb8967876f7350e14544d29a28ed3b57ea25a9ac8a8b47f740",
+        "revision": "807817e2f0567def8056bc115b00c4c4fc863a2b"
+      }
+    },
+    "registry:n2l_loader_w_observed_oe:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_loader_w_observed_oe",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 385,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_loader_w_observed_oe:test",
+        "run_id": "9428cf6045f94696802315d4bbab198f",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 49.39591502799885,
+        "result": "PASS",
+        "recipe_sha256": "2e2ebbaffdbb2961be984a15aa437dc13df8225a54286175206bd0ec502a8b81",
+        "revision": "807817e2f0567def8056bc115b00c4c4fc863a2b"
+      }
+    },
+    "registry:n2l_loader_late_r_observed_oe:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_loader_late_r_observed_oe",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 385,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_loader_late_r_observed_oe:test",
+        "run_id": "6e93e26d748146eb922bb048ba243ae7",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 67.07735780597432,
+        "result": "PASS",
+        "recipe_sha256": "15c59c28dfd04fc4942f9bb95bbceb6037c81e88bbb23e813f4e92d0cd0de5f9",
+        "revision": "807817e2f0567def8056bc115b00c4c4fc863a2b"
+      }
+    },
+    "registry:n2l_warm_consumers_refresh:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_warm_consumers_refresh",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 205,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      }
+    },
+    "registry:n2l_warm_consumers_response:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_warm_consumers_response",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 205,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      }
+    },
+    "registry:n2l_warm_rom_handshake:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_warm_rom_handshake",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 385,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_warm_rom_handshake:test",
+        "run_id": "8eb9b3db58a54bbda59fa7f6ad2608e1",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 123.71970094897551,
+        "result": "PASS",
+        "recipe_sha256": "dd5dea0e8cab16b7dfda9a38a320dd9574fb0c881ae82cb338607aad2936c3ee",
+        "revision": "807817e2f0567def8056bc115b00c4c4fc863a2b"
+      }
+    },
+    "python:tools/build/tests/test_regression.py": {
+      "workers": 8,
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_regression.py",
+        "run_id": "48737e3fb89a49fa93bbac0b945e8d6a",
+        "profile": "build-host-python312-git243-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.393321476993151,
+        "result": "PASS",
+        "recipe_sha256": "863715849b57d627279510d69960e658e729d835f4f84891c2102f0b6fd959dd",
+        "revision": "83d5c1814a459c0590832c3d376d9207715558ff"
+      }
+    },
+    "registry:n2l_atomic_encoding_vectors:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.abi_regression",
+        "--kind",
+        "atomic",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 180,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/dv/platform/atomic_encoding_vectors.py"
+      ],
+      "artifacts": [
+        "atomic/checkpoint.S",
+        "atomic/checkpoint.ld",
+        "atomic/checkpoint.elf",
+        "atomic/checkpoint.bin",
+        "image-check.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_atomic_encoding_vectors:test",
+        "run_id": "b539c1b7344c4279b2e1af7f822371f2",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 20.424118576047476,
+        "result": "PASS",
+        "recipe_sha256": "115b9356523ec9944bc96ab5684301147f6e2d5961bee5fd02af029d8450e547",
+        "revision": "aa86f4dc105e5678be3ba49d820bf7f8e2e195f4"
+      }
+    },
+    "python:tools/dashboard/test_dashboard.py": {
+      "workers": 8,
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_dashboard.py",
+        "run_id": "179d3d7efaa94256841d4646b606b622",
+        "profile": "dashboard-textual0891-python312-git243-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 21.163786938996054,
+        "result": "PASS",
+        "recipe_sha256": "27af7a9f2cc935ce0b5c843d7c45f5786c885bf9c154cba79e1fdbdc35c1240d",
+        "revision": "b64eb2a70c1eb5214486a062e11670776f93cdd2"
+      }
+    },
+    "python:tools/dashboard/test_worktrees.py": {
+      "workers": 8,
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_worktrees.py",
+        "run_id": "80f025edd8484d16bd76e585bfe13d50",
+        "profile": "dashboard-textual0891-python312-git243-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 4.7017133550252765,
+        "result": "PASS",
+        "recipe_sha256": "81c50736a1fcba457d5f25a28d744953dcd9355fcd1861fb4105852987e4aa47",
+        "revision": "b64eb2a70c1eb5214486a062e11670776f93cdd2"
+      }
+    },
+    "python:tools/dashboard/test_catalog.py": {
+      "workers": 8,
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_catalog.py",
+        "run_id": "1c58bf42a85d431a92d5d950e64ac091",
+        "profile": "dashboard-textual0891-python312-git243-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 15.544339646003209,
+        "result": "PASS",
+        "recipe_sha256": "176b69c44d21de1e745c93b3c988a500818765f87e67facc1be44d3aa2924999",
+        "revision": "83d5c1814a459c0590832c3d376d9207715558ff"
+      }
+    },
+    "registry:n2d_rv32im_core:test": {
+      "tools": {
+        "N2D_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2D_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy"
+      },
+      "inputs": [
+        "src/nand2doom/dv/core/programs/rv32im_signature.c",
+        "src/nand2doom/dv/core/programs/rv32im_signature_start.S",
+        "src/nand2doom/dv/core/programs/rv32im_signature.ld"
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_rv32im_core:test",
+        "run_id": "9b76fde7863644c29ca2ebfdc594832c",
+        "profile": "cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.9556982049834915,
+        "result": "PASS",
+        "recipe_sha256": "00487f4e9018c65448788f9e09613b8ff35225f0c020a5f32a788e47fd3144da",
+        "revision": "b64eb2a70c1eb5214486a062e11670776f93cdd2"
+      }
+    },
+    "registry:n2l_canonical_compiled_checkpoint:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.abi_regression",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 180,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/canonical_machine_checkpoint.S",
+        "src/nand2linux/sw/canonical_machine_checkpoint.ld",
+        "src/nand2linux/sw/machine_checkpoint.c"
+      ],
+      "artifacts": [
+        "canonical_machine_checkpoint/checkpoint.elf",
+        "canonical_machine_checkpoint/checkpoint.bin",
+        "canonical_machine_checkpoint/manifest.json",
+        "image-check.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_canonical_compiled_checkpoint:test",
+        "run_id": "06a91f79ffa1433dbba2ed3d9c606bc9",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-riscvgcc132-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 20.295677084999625,
+        "result": "PASS",
+        "recipe_sha256": "0e1fcf3bdf25885686f0db915dbc19d8f118872d8211c7253313eb1655a5d7b7",
+        "revision": "b828d6dfca933e531b969aa4c6bba285c0385c59"
+      }
+    },
+    "python:tools/build/tests/test_run_history.py": {
+      "workers": 8,
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_run_history.py",
+        "run_id": "ec37df13f2ca4b4d898cc0ab3f7cbb2a",
+        "profile": "build-host-python312-git243-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.870522691984661,
+        "result": "PASS",
+        "recipe_sha256": "7c52e76f7baa3215bd10e532a84aa22150dc4cd3c709c84f7a009e1997cd39d1",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_process_worker.py": {
+      "workers": 8,
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_process_worker.py",
+        "run_id": "4b691b1628704aeea0a23365ea9307cc",
+        "profile": "build-host-python312-git243-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.3937037189607508,
+        "result": "PASS",
+        "recipe_sha256": "3c47e16d8b2a8cc9d5bac04a9ff54a4942b9ba84c37b7cea01137e3592fc7546",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2l_boot_rom_plusarg:test": {
+      "inputs": [
+        "src/nand2linux/dv/other/rom_images/n2l_boot_rom_fixture.hex"
+      ]
+    },
+    "registry:n2m_cpu:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.cpu_regression",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 155,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/cpu/smoke.asm",
+        "src/nand2mario/sw/cpu/layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ]
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_relay.py": {
+      "workers": 8,
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "src.nand2linux.tools.host_relay_regression",
+        "--kind",
+        "live",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 155,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/live/relay.c"
+      ],
+      "artifacts": [
+        "relay-host",
+        "wire.h"
+      ],
+      "tools": {
+        "N2L_CLANG": "clang-18"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_live_relay.py",
+        "run_id": "b41edab2efd84e8f8a96ea28e8f7f5da",
+        "profile": "host-relay-clang18-asan-ubsan-python312-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 4.795400831964798,
+        "result": "PASS",
+        "recipe_sha256": "a6da4644295bc6308399775522677e6a20be94e0dbd5047b5a4e90a4d854d0f1",
+        "revision": "3cd8da15a5c15dd68a7ba46ac0495fd0fb4ec4c8"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_relay.py": {
+      "workers": 8,
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "src.nand2linux.tools.host_relay_regression",
+        "--kind",
+        "workbench",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 155,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/live/relay.c",
+        "src/nand2linux/sw/workbench/service.c",
+        "src/nand2linux/sw/workbench/child_reaper.c",
+        "src/nand2linux/sw/workbench/worker_files.c",
+        "src/nand2linux/sw/workbench/sha256.c",
+        "src/nand2linux/sw/workbench/wire_adapter.c",
+        "src/nand2linux/sw/workbench/child_adapter.c"
+      ],
+      "artifacts": [
+        "relay-host",
+        "wire.h",
+        "workbench_wire_generated.h",
+        "workbench_child_generated.h"
+      ],
+      "tools": {
+        "N2L_CLANG": "clang-18"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_relay.py",
+        "run_id": "36a589c6a24140d189ee8e8441ca96b5",
+        "profile": "host-relay-clang18-asan-ubsan-python312-exclusive8-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 4.586782650032546,
+        "result": "PASS",
+        "recipe_sha256": "65007d79de6ebd1208e37ea646a4568abd8568ab43ce8689960954091deac93c",
+        "revision": "3cd8da15a5c15dd68a7ba46ac0495fd0fb4ec4c8"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_browser_gate.py": {
+      "tools": {
+        "RTL_DIAGRAM_BROWSER": "google-chrome"
+      },
+      "workers": 8
+    },
+    "python:src/nand2linux/tools/tests/test_vga_text_read.py": {
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "src.nand2linux.tools.vga_helper_regression",
+        "--module",
+        "src.nand2linux.tools.tests.test_vga_text_read",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 65,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/vga_text/vga_text_read.c"
+      ],
+      "artifacts": [
+        "vga_text_read"
+      ],
+      "tools": {
+        "N2L_CLANG": "clang-18",
+        "N2L_LLD": "ld.lld-18",
+        "READELF": "readelf"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_vga_text_read.py",
+        "run_id": "c038ee1a50d14633bcfb2be795d3b96d",
+        "profile": "vga-helper-clang18-lld18-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4927808580105193,
+        "result": "PASS",
+        "recipe_sha256": "6a5cbaecd16db1d2500fb2e4380e2ec6d7feda64d62e26a85c6b5ee31d335893",
+        "revision": "7e410452955beeeb48cceed0283993c9e519d099"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_console_upload.py": {
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "src.nand2linux.tools.vga_helper_regression",
+        "--module",
+        "src.nand2linux.tools.tests.test_n2l_console_upload",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 65,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/vga_text/vga_text_read.c"
+      ],
+      "artifacts": [
+        "vga_text_read"
+      ],
+      "tools": {
+        "N2L_CLANG": "clang-18",
+        "N2L_LLD": "ld.lld-18"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_console_upload.py",
+        "run_id": "d1df42db54de4d8ebdbea80d9a4e1ec4",
+        "profile": "vga-helper-clang18-lld18-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.3914810550049879,
+        "result": "PASS",
+        "recipe_sha256": "dc495e6acee9f3398593dfa35e0159cf721f11cfd51a87f430b6dd347642d7d3",
+        "revision": "7e410452955beeeb48cceed0283993c9e519d099"
+      }
+    },
+    "registry:n2m_dual_port_ram_dual_collision_fail:test": {
+      "expected_fatal": {
+        "any_of": [
+          {
+            "file": "n2m_dual_port_ram.sv",
+            "hierarchy": "n2m_dual_port_ram_dual_fixture.dut.g_dual_clock_b.dual_clock_collision_a",
+            "message": "N2A assertion failed"
+          },
+          {
+            "file": "n2m_dual_port_ram.sv",
+            "hierarchy": "n2m_dual_port_ram_dual_fixture.dut.g_dual_clock_b.dual_clock_collision_b",
+            "message": "N2A assertion failed"
+          }
+        ]
+      }
+    },
+    "registry:n2m_partial_read_write_fail:test": {
+      "expected_fatal": {
+        "file": "n2m_dual_port_ram.sv",
+        "hierarchy": "n2m_dual_port_ram_single_fixture.dut.a_read_write_all_lanes",
+        "message": "N2A assertion failed"
+      }
+    },
+    "registry:common_assertion_fail:test": {
+      "expected_fatal": {
+        "file": "n2a_macros_fixture.sv",
+        "hierarchy": "n2a_macros_fixture.p_forbidden",
+        "message": "N2A assertion failed"
+      }
+    },
+    "registry:common_clocked_assertion_fail:test": {
+      "expected_fatal": {
+        "file": "n2a_register_forms_fixture.sv",
+        "hierarchy": "n2a_register_forms_fixture",
+        "message": "register forms fixture clocked fatal"
+      }
+    },
+    "registry:common_rom_missing_plusarg:test": {
+      "expected_fatal": {
+        "file": "n2a_rom_portable.sv",
+        "hierarchy": "n2a_rom_missing_plusarg_fixture.dut.g_init_plusarg",
+        "message": "n2a_rom: the image plusarg named by INIT_PLUSARG_FORMAT is required"
+      }
+    },
+    "registry:common_sim_init:test": {
+      "expected_fatal": {
+        "file": "n2a_sim_init_fixture.sv",
+        "hierarchy": "n2a_sim_init_fixture",
+        "message": "n2a_sim_init_fixture: +ROM_HEX=<path> is required in simulation"
+      }
+    },
+    "registry:common_sync_ram_held_invalid_depth:test": {
+      "expected_fatal": {
+        "any_of": [
+          {
+            "file": "n2a_sync_ram_held.sv",
+            "hierarchy": "n2a_sync_ram_held_invalid_depth_fixture.dut.g_invalid_depth",
+            "message": "n2a_sync_ram_held DEPTH must be a power of two and at least 2"
+          },
+          {
+            "file": "n2a_sync_ram.sv",
+            "hierarchy": "n2a_sync_ram_held_invalid_depth_fixture.dut.u_ram.g_invalid_depth",
+            "message": "n2a_sync_ram DEPTH must be a power of two and at least 2"
+          }
+        ]
+      }
+    },
+    "registry:common_altsyncram_stub_reject_clock_enable:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_clock_enable_fixture.dut.g_clock_enable_a",
+        "message": "altsyncram stub requires port-A clock enables BYPASS (clocken pins are tied)"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_clock_enable:test",
+        "run_id": "3c108c0efaea4772876f22a8e90ee870",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.400691588001791,
+        "result": "PASS",
+        "recipe_sha256": "8a4965f72c2890f961ffb384e8ff70ced241e4798bb6a98d103ca5e15605f5c9",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_altsyncram_stub_reject_power_up:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_power_up_fixture.dut.g_power_up",
+        "message": "altsyncram stub requires power_up_uninitialized FALSE"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_power_up:test",
+        "run_id": "49953b6544a640ad83bc711222ca266c",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.04738908901345,
+        "result": "PASS",
+        "recipe_sha256": "51d9f28c405800619fe802cd8a185f9532b14d6965d68d53be7684edf6454231",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_altsyncram_stub_reject_ram_init_file:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_ram_init_file_fixture.dut.g_init_file",
+        "message": "altsyncram stub forbids init_file outside ROM mode"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_ram_init_file:test",
+        "run_id": "1437d0478e8a4245847373289de90152",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.585032303992193,
+        "result": "PASS",
+        "recipe_sha256": "f54d7951daceb1754fe956e9a4e27bf198504d38d39d7d8d1fc079810174f8d0",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_altsyncram_stub_reject_rom_no_image:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_rom_no_image_fixture.dut.g_rom_without_image",
+        "message": "altsyncram stub requires a non-empty init_file in ROM mode"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_rom_no_image:test",
+        "run_id": "93ef40ca1edc464a842c0be89fead4b3",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.197617796016857,
+        "result": "PASS",
+        "recipe_sha256": "37b0fed656cf0c67faa3e81504a42cefedef27ea02ae7cb586b6706f46238b74",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_altsyncram_stub_reject_dc_old_data:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_dc_old_data_fixture.dut.g_dual_clock_rdw",
+        "message": "altsyncram stub requires mixed-port DONT_CARE in dual-clock DUAL_PORT mode (collision-undefined)"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_dc_old_data:test",
+        "run_id": "eb73b75947bd476c878ada43e6640c75",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.663138980977237,
+        "result": "PASS",
+        "recipe_sha256": "fbbe6f6aaf2fef90e167c23fa0baaff8c8983b6641170b49df9cbadf23fdcedb",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_altsyncram_stub_reject_dc_rdcontrol_clock0:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_dc_rdcontrol_clock0_fixture.dut.g_dual_clock_rdcontrol",
+        "message": "altsyncram stub requires rdcontrol_reg_b CLOCK1 in dual-clock DUAL_PORT mode"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_dc_rdcontrol_clock0:test",
+        "run_id": "3d92adcfc2c4422fb709e8ba58fcc04a",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.026925431971904,
+        "result": "PASS",
+        "recipe_sha256": "9e6c1618b8033004ae7218799c0ccdcea014eb6491ff9e8b5c49d93b61f1beb7",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_altsyncram_stub_reject_single_clock_dont_care:test": {
+      "expected_fatal": {
+        "file": "n2a_altsyncram_port_stub.sv",
+        "hierarchy": "n2a_altsyncram_stub_reject_single_clock_dont_care_fixture.dut.g_mixed_rdw",
+        "message": "altsyncram stub requires mixed-port OLD_DATA in single-clock DUAL_PORT mode"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_altsyncram_stub_reject_single_clock_dont_care:test",
+        "run_id": "2612e9b263a0472bb0f6fccca4e11c08",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.280878576973919,
+        "result": "PASS",
+        "recipe_sha256": "fb23e098e9a9f5e71601150ec23b74158cbdada81b5b019fdf368eb7d23c4fc5",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sync_ram_invalid_depth:test": {
+      "expected_fatal": {
+        "file": "n2a_sync_ram.sv",
+        "hierarchy": "n2a_sync_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sync_ram DEPTH must be a power of two and at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_invalid_depth:test",
+        "run_id": "82eaf35c25484e8aac64645a34bfe0cf",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.6331299260491505,
+        "result": "PASS",
+        "recipe_sha256": "6bcd3def69cae1f22a8e1f8b0f681f488daa4c2ccebbdc9f4287bae521fa2eba",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sync_ram_invalid_min_depth:test": {
+      "expected_fatal": {
+        "file": "n2a_sync_ram.sv",
+        "hierarchy": "n2a_sync_ram_invalid_min_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sync_ram DEPTH must be a power of two and at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_invalid_min_depth:test",
+        "run_id": "f9af792dcaa043249076fa905e73b587",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.849402185995132,
+        "result": "PASS",
+        "recipe_sha256": "25fd1e75a688b24f139624ff70c903e2eb263aeb218df2986223643dd989ef39",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sync_ram_invalid_addr_width:test": {
+      "expected_fatal": {
+        "file": "n2a_sync_ram.sv",
+        "hierarchy": "n2a_sync_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_sync_ram ADDR_WIDTH must equal $clog2(DEPTH)"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_invalid_addr_width:test",
+        "run_id": "6b2832a07d6b41d99072d773da9e9e04",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.532328607980162,
+        "result": "PASS",
+        "recipe_sha256": "549a75d2519867a8acecea0f9f78bb3e088a3559fee4e590991c9d0264eba59f",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sync_ram_invalid_data_width:test": {
+      "expected_fatal": {
+        "file": "n2a_sync_ram.sv",
+        "hierarchy": "n2a_sync_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_sync_ram DATA_WIDTH must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_invalid_data_width:test",
+        "run_id": "ae7876152fd24e79899007361d7271c1",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.3380799609585665,
+        "result": "PASS",
+        "recipe_sha256": "b6a3f3fa54497008bdfb46f07860139b8bbcbdff53e8d108d8807768560a0e74",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sdp_ram_invalid_depth:test": {
+      "expected_fatal": {
+        "file": "n2a_sdp_ram_portable.sv",
+        "hierarchy": "n2a_sdp_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sdp_ram DEPTH must be a power of two and at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_invalid_depth:test",
+        "run_id": "408f2ba17f5a46889efa570a4f8de3f1",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.3822763249627315,
+        "result": "PASS",
+        "recipe_sha256": "c06898b088caf85a840d963a341dd151678a55b09d7437379c89e9a8ecd4ac11",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sdp_ram_invalid_addr_width:test": {
+      "expected_fatal": {
+        "file": "n2a_sdp_ram_portable.sv",
+        "hierarchy": "n2a_sdp_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_sdp_ram ADDR_WIDTH must equal $clog2(DEPTH)"
+      },
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_invalid_addr_width:test",
+        "run_id": "6f1e63aa3ad74f5d831f0e92effe79fe",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.71467718295753,
+        "result": "PASS",
+        "recipe_sha256": "7db4e0a7360fbfd91a3ecd1c007093642b166de75b8b5a5488cf4f5742f07f38",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sdp_ram_invalid_data_width:test": {
+      "expected_fatal": {
+        "file": "n2a_sdp_ram_portable.sv",
+        "hierarchy": "n2a_sdp_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_sdp_ram DATA_WIDTH must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_invalid_data_width:test",
+        "run_id": "40f4d33764104fc1b0d624807366641a",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.7327684159972705,
+        "result": "PASS",
+        "recipe_sha256": "9ac91e66d326e2b21e9fdfae97df87b607ebf737cf949cad48093b5c1fe0da65",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sdp_ram_dc_invalid_depth:test": {
+      "expected_fatal": {
+        "file": "n2a_sdp_ram_dc_portable.sv",
+        "hierarchy": "n2a_sdp_ram_dc_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_sdp_ram_dc DEPTH must be a power of two and at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_invalid_depth:test",
+        "run_id": "ff7b070447b0424e84d8a45b1f76cb2a",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.754155802016612,
+        "result": "PASS",
+        "recipe_sha256": "7bc7e3b31ae4c5f09f60e95eea9ea9f93e3c14ecb02d9dcc0055eef658409c2f",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sdp_ram_dc_invalid_addr_width:test": {
+      "expected_fatal": {
+        "file": "n2a_sdp_ram_dc_portable.sv",
+        "hierarchy": "n2a_sdp_ram_dc_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "message": "n2a_sdp_ram_dc ADDR_WIDTH must equal $clog2(DEPTH)"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_invalid_addr_width:test",
+        "run_id": "902f66a6aa6c4a95ad7644d7e347cc51",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.215621038980316,
+        "result": "PASS",
+        "recipe_sha256": "f258413c57b836d90c7a48aec3e2fb9bf5a864186a879e11acc87c4e0c575ca1",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_sdp_ram_dc_invalid_data_width:test": {
+      "expected_fatal": {
+        "file": "n2a_sdp_ram_dc_portable.sv",
+        "hierarchy": "n2a_sdp_ram_dc_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_sdp_ram_dc DATA_WIDTH must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_invalid_data_width:test",
+        "run_id": "14f7480e7a544ad1b0e869acf1f709e4",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.7176195049542,
+        "result": "PASS",
+        "recipe_sha256": "cf63c5c2f184114e099e27749146cc9f46ac72312b2f3e03f4849201a41ac687",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_rom_invalid_depth:test": {
+      "expected_fatal": {
+        "file": "n2a_rom_portable.sv",
+        "hierarchy": "n2a_rom_invalid_depth_fixture.dut.g_invalid_depth",
+        "message": "n2a_rom DEPTH must be a power of two and at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_rom_invalid_depth:test",
+        "run_id": "28ff41e19315483dbf435001558c75f6",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.043027608015109,
+        "result": "PASS",
+        "recipe_sha256": "e7b9476061e44e8771d0cd075e9efb6037cba6e9b9b5701b8627e5c47a778327",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_rom_invalid_data_width:test": {
+      "expected_fatal": {
+        "file": "n2a_rom_portable.sv",
+        "hierarchy": "n2a_rom_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "message": "n2a_rom DATA_WIDTH must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_rom_invalid_data_width:test",
+        "run_id": "071afb852b5a4f82a96537377f834043",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.13002741499804,
+        "result": "PASS",
+        "recipe_sha256": "ef95dba430ab233831c53c99bca70c46b889c992d7e3550f7e01b7be6030f3af",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_reset_sync_invalid:test": {
+      "expected_fatal": {
+        "file": "n2a_reset_sync.sv",
+        "hierarchy": "n2a_reset_sync_invalid_fixture.dut.g_invalid_stages",
+        "message": "n2a_reset_sync STAGES must be at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_reset_sync_invalid:test",
+        "run_id": "ffdb696ffcdf430a86e0b6a83f247598",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.057309655996505,
+        "result": "PASS",
+        "recipe_sha256": "d1bc2c9bc7370670d277979fc7b7e3909038228d45214aa95fe469c57c1b8458",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_cdc_bit_sync_invalid:test": {
+      "expected_fatal": {
+        "file": "n2a_cdc_bit_sync.sv",
+        "hierarchy": "n2a_cdc_bit_sync_invalid_fixture.dut.g_invalid_stages",
+        "message": "n2a_cdc_bit_sync STAGES must be at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_cdc_bit_sync_invalid:test",
+        "run_id": "a7d7326b4db641728b9445df22fc0e56",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.315758907992858,
+        "result": "PASS",
+        "recipe_sha256": "edbabacae14c6a913d0c5f361f208424569a5a5febb074fc8188ac60384e6c99",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_vga_timing_invalid_horizontal:test": {
+      "expected_fatal": {
+        "file": "n2a_vga_timing.sv",
+        "hierarchy": "n2a_vga_timing_invalid_horizontal_fixture.dut.g_invalid_horizontal_timing",
+        "message": "n2a_vga_timing horizontal segments must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_vga_timing_invalid_horizontal:test",
+        "run_id": "69f120eec105484f9a13151fd8d2c083",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.067772409005556,
+        "result": "PASS",
+        "recipe_sha256": "0e4dd3ae76e50caad828e32acc5be6fd780aa7e760ccf2f20e95b8932216ff88",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_vga_timing_invalid_vertical:test": {
+      "expected_fatal": {
+        "file": "n2a_vga_timing.sv",
+        "hierarchy": "n2a_vga_timing_invalid_vertical_fixture.dut.g_invalid_vertical_timing",
+        "message": "n2a_vga_timing vertical segments must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_vga_timing_invalid_vertical:test",
+        "run_id": "ba5e0b7ce2834a7e8fb3ef98438bcc5b",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.25411213497864,
+        "result": "PASS",
+        "recipe_sha256": "f090c8ae5e40a8560befb1b007b411b4f598d9b1558e9bca58d09bca35e4fe95",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_vga_timing_invalid_h_width:test": {
+      "expected_fatal": {
+        "file": "n2a_vga_timing.sv",
+        "hierarchy": "n2a_vga_timing_invalid_h_width_fixture.dut.g_invalid_horizontal_width",
+        "message": "n2a_vga_timing H_COORD_WIDTH must equal $clog2(H_TOTAL)"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_vga_timing_invalid_h_width:test",
+        "run_id": "ead724dd57f04dac9968dcf3686959a3",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.99690929701319,
+        "result": "PASS",
+        "recipe_sha256": "b60374508d6116c52e91f19541c5472ae7b1d203887e691e640dd1f062f590ab",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_vga_timing_invalid_v_width:test": {
+      "expected_fatal": {
+        "file": "n2a_vga_timing.sv",
+        "hierarchy": "n2a_vga_timing_invalid_v_width_fixture.dut.g_invalid_vertical_width",
+        "message": "n2a_vga_timing V_COORD_WIDTH must equal $clog2(V_TOTAL)"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_vga_timing_invalid_v_width:test",
+        "run_id": "ac4c71b0980946b89266c2e8484201f8",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.8374304820317775,
+        "result": "PASS",
+        "recipe_sha256": "00b0501370a9adebd588e8213f4a060407097ee16ec4ac84221faae1a819e073",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:rtl-style:common": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:rtl-style:common",
+        "run_id": "b899debdff424a799aa56c3204c0be72",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4419738790020347,
+        "result": "PASS",
+        "recipe_sha256": "34309b76e4122ec3ed8b7dd9b70b31d3ac5b52ed542ecb430c0ea20be1690903",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:common_vga_timing_640x480:compile": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:common_vga_timing_640x480:compile",
+        "run_id": "9505714912f247a08f9b99a1f78115a8",
+        "profile": "native-compile-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 5.835844071989413,
+        "result": "PASS",
+        "recipe_sha256": "54a63779231813c2a5f3b702b81cb988cee1d09254f502ccc289273a4165c660",
+        "revision": "e83cee5ab68baae518492e1006e8f655dc981c45"
+      }
+    },
+    "registry:common_vga_timing:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_vga_timing:test",
+        "run_id": "b5f8eace535945fa8ee72f17e1f9d4dc",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.8747573149739765,
+        "result": "PASS",
+        "recipe_sha256": "f75c7b2e9b4888eeedfd7d434a2c165b7f91d5bcbd05cbc530a92b3759f359c2",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_uart_byte_phy:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_uart_byte_phy:test",
+        "run_id": "2c0415d56dcf49f5a498d58074ae10e3",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.010258150985464,
+        "result": "PASS",
+        "recipe_sha256": "b334dc299ea22ffd0927ed5f8ab32b2a848aae2ca17a35cd2b972e28f1f0e914",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_reset_sync:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_reset_sync:test",
+        "run_id": "42462dc78d074df981efe9a86048b246",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.238701433991082,
+        "result": "PASS",
+        "recipe_sha256": "b58a965ab170b8076d4cd50b0cc0b09c6bf8d918cd0f9ad2bfc787396b1d54d2",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram:test",
+        "run_id": "d206e00a2ce6448abff1652e284420e5",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.395010377978906,
+        "result": "PASS",
+        "recipe_sha256": "905ad05b522198089761433e96bf836d739ec256b00e24e8ab13da62eb657355",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_rom_16x8:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_rom_16x8:test",
+        "run_id": "5a770c491fd0481ba0e652dba8f9c6b6",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.396015312988311,
+        "result": "PASS",
+        "recipe_sha256": "63f007eef36ee129646f29d98adf04f82b95541f563cdb8a6653ed2b102be3e4",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_rom_4096x32:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_rom_4096x32:test",
+        "run_id": "7b20300920134da48142900e9c921439",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.470082561019808,
+        "result": "PASS",
+        "recipe_sha256": "f6d9c02bcc774f4ef3a8e70cda1dbc7c3d8582c0112cb7f95c96920a483aca8e",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_nba:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_nba:test",
+        "run_id": "fb62c38539f54c1a85fa3f3b981b741e",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.498956949042622,
+        "result": "PASS",
+        "recipe_sha256": "b245ddd3b50f236eec1ee03c244f7e016769cb48f8ee81ddd6bd71f2946e264d",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_rom_intel_stub:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_rom_intel_stub:test",
+        "run_id": "2c7975cae6004f5c89dab1422c0a884a",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.518606543017086,
+        "result": "PASS",
+        "recipe_sha256": "cdf9170002a68ed5acb15bccc5422688f3082444508e81e91a59886d5e259388",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_16384x8:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_16384x8:test",
+        "run_id": "5d4bf35e70e0444fba56c4b4ed02c28e",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.623823689005803,
+        "result": "PASS",
+        "recipe_sha256": "b536dc3d78daf96ace10d9efc5466fa8c307555e24d0df08e0e3a3e04d1431ca",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_rv32_regfile:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_rv32_regfile:test",
+        "run_id": "028a94c1f65b430598892634621d4833",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.665468049002811,
+        "result": "PASS",
+        "recipe_sha256": "f52c9dbdf3fc2d192734b6eb762acebede5f7da011551bddcd7632120817618f",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram_held:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_held:test",
+        "run_id": "3e47c2cf998d467195758223615c3333",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.669815941015258,
+        "result": "PASS",
+        "recipe_sha256": "6732c927553d89a780d80aba751535f5dfa2ed7c47fdabce1adc771d6c389b95",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram:test",
+        "run_id": "486996c41da84eaf9173d7c2ffcecd26",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.685548376000952,
+        "result": "PASS",
+        "recipe_sha256": "0f73254a8d73d1fa394ebbf4158a7350aea5f872e4ff9573b95c12bd8de35056",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram_held_1024x8:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_held_1024x8:test",
+        "run_id": "27ea9d25cf8c4dd5b29cc2c1b5a17e27",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.711835635011084,
+        "result": "PASS",
+        "recipe_sha256": "8deacf18f6029c12306b33f432bfb619f16439a6b34c8a3b050516c347da77b9",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_dc_aligned:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_aligned:test",
+        "run_id": "83dc9bb544f8435b9830b11cf551d42f",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.714070733985864,
+        "result": "PASS",
+        "recipe_sha256": "ea0dd3e97fb4b838df115c43a8088fe540ee786c1b0a91cfff4093585b06baab",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram_16384x8:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_16384x8:test",
+        "run_id": "97b46117e2a24d0a84ded6366e12aab3",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.7341170120053,
+        "result": "PASS",
+        "recipe_sha256": "344faf0e3d28d49e85325ae0267d56ccadc08c8b00f0079be670eee3ab420d3f",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_512x141:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_512x141:test",
+        "run_id": "cd10e8919d3a47a3b770f749691e1066",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.740876662021037,
+        "result": "PASS",
+        "recipe_sha256": "d85b9cd82fd2b84a483802e10ab72e3aae2a9a13be68aafdf6f9d0fc85b3f009",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_dc_fast:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_fast:test",
+        "run_id": "1811a4dcc653450c82345d83ba9fc72f",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.804812333954033,
+        "result": "PASS",
+        "recipe_sha256": "9ddcc0854d75e612e04de2c23ab4f808efdf2e2045530a70d3a3d0392ccd585a",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram_512x141:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_512x141:test",
+        "run_id": "11e14dcc8d6340fdbf7564ae2d770946",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.807906122005079,
+        "result": "PASS",
+        "recipe_sha256": "dd4ae0e4776083cde7e4102db0a92aad0677c006af0f1241167f4cef3351c2f3",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram_intel_stub:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_intel_stub:test",
+        "run_id": "892ec662c94847bf87ae8f0fe9c3cf88",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.90662991796853,
+        "result": "PASS",
+        "recipe_sha256": "56fc5dbd0724c5aae9852779872a60a52825a8ff86b63c171888d5ec64878ed4",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_intel_stub:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_intel_stub:test",
+        "run_id": "0e0369732d784970898b0a07933fd17e",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.90787617303431,
+        "result": "PASS",
+        "recipe_sha256": "78f237755370b1b29fb32c4ba00c28b2d5e907c4f37bd4609c32cb5c2cc9721e",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_register_forms:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_register_forms:test",
+        "run_id": "531f37f22a7c42a5a70ded618dc9cac4",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.925310050020926,
+        "result": "PASS",
+        "recipe_sha256": "fb94241e91fb47e72cd062ee77edbde962f0c2e6284b7152c182a43ef3ff6ef2",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sync_ram_held_intel_stub:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sync_ram_held_intel_stub:test",
+        "run_id": "eb3a57236acf4b178b58f721a36a445b",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.968894773977809,
+        "result": "PASS",
+        "recipe_sha256": "5eb30968d50240e9374c8b6f59ab39d1d4f730ee74bdc4052ac9c2bc43fdfe69",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_dc_offset:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_offset:test",
+        "run_id": "f861bfc59fc349d9b85c2f65affe2178",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.969280721968971,
+        "result": "PASS",
+        "recipe_sha256": "1931ebc36dd660f8f2610300f787a2b76351e4a0b7c76a49a92aa11178ed628a",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_dc_1024x8:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_1024x8:test",
+        "run_id": "9d96dd790d0648a689e5bfd35eb98641",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.034523381968029,
+        "result": "PASS",
+        "recipe_sha256": "39f8c9719d09ec634763001369d26276f693c92dd5eaae7f385cf04b68740ebf",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_dc_half:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_half:test",
+        "run_id": "a14bcc1db19f4549beb12ed12681f7c7",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.146486629964784,
+        "result": "PASS",
+        "recipe_sha256": "83b880924d732cd86a8a714c08ecf84137b32b2010347e04b06bd0f343930f25",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_mem_write_arst_gated:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_mem_write_arst_gated:test",
+        "run_id": "9611f7ef5b6e46149c398fd7a7a6b4d0",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.202186692971736,
+        "result": "PASS",
+        "recipe_sha256": "f89e7fdca75fd8f5ddfc7e50fcf96f903f2dfca03a283996e0b44027012e1413",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_sdp_ram_dc_intel_stub:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_dc_intel_stub:test",
+        "run_id": "93ce77a639eb4ca1ab20484307ab664e",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.351472447975539,
+        "result": "PASS",
+        "recipe_sha256": "58b36669be8fa8d676dbdc62d2b3b5ad087ac74b2efa624637968f82692881fe",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_cdc_bit_sync:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_cdc_bit_sync:test",
+        "run_id": "458df6a26b0c45fe886550194d717f8b",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.54427037097048,
+        "result": "PASS",
+        "recipe_sha256": "aaf99a9ea73c663d1205109e527be17d4a3620b8b11a8fb79517dea58bd8416e",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_clock_reset_parameters:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_clock_reset_parameters:test",
+        "run_id": "cf6c5d79fe7f4e05ab490cceddb7714c",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.664073987980373,
+        "result": "PASS",
+        "recipe_sha256": "e6dd2658ab1e4f992ed8764656e0af5da3c19f72cec902f0ddc19399384a7cf4",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:common_macros:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_macros:test",
+        "run_id": "3d0ba5db6d184907a3a8f6f49547c50d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.896169338957407,
+        "result": "PASS",
+        "recipe_sha256": "dc2368ffabf8c9dc95acb1a83aca2176750b3c8f4eefe64196bde3a4c7d76abd",
+        "revision": "1db5bf9a734e4b4b8e21bd5d2688f16fb6213014"
+      }
+    },
+    "registry:n2a_ps2_rx_contract_12m5:test": {
+      "level": "level2",
+      "measurement": {
+        "entry": "registry:n2a_ps2_rx_contract_12m5:test",
+        "run_id": "c08bde1a005b4910b86ab15b164688c6",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 12.63429144199472,
+        "result": "PASS",
+        "recipe_sha256": "7ff6e561be573c99d57a38c2944b21feac1637ed0548fca4d4617d8b91afc8d1",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2a_ps2_rx_contract:test": {
+      "level": "level2",
+      "measurement": {
+        "entry": "registry:n2a_ps2_rx_contract:test",
+        "run_id": "dede11ea8b124f4194d70567b913613d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 15.694951167039108,
+        "result": "PASS",
+        "recipe_sha256": "ef07347665b2f8a8aa9e412d4a1ae336a7d1b7814e39bd629849dcf5a4126ec4",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_doom_gameplay.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_doom_gameplay.py",
+        "run_id": "42a00afb53f54878b2182d59669102bf",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3096928820014,
+        "result": "PASS",
+        "recipe_sha256": "e174ac51c666ee5e98e4a08d7ffc3e4b4cc6355fa910776c3d01bef664e82949",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_uart_bulk.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_n2d_uart_bulk.py",
+        "run_id": "2f87865c345c4606815e7ed4fa0cf5a6",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.42687321302946657,
+        "result": "PASS",
+        "recipe_sha256": "54aff03f081d9433fe68e51cfe5536ff31c31e85722314b66702aeb566dd776a",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_c_signature.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_c_signature.py",
+        "run_id": "4a972cfcf2604fbdae5bb26038e3656b",
+        "profile": "host-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.44060005503706634,
+        "result": "PASS",
+        "recipe_sha256": "392ee668181da1ee7eeec4d9f459b8f7f6bd9db22c7c7be8dffd6e9a03bbb225",
+        "revision": "b64eb2a70c1eb5214486a062e11670776f93cdd2"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_doom.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_n2d_doom.py",
+        "run_id": "ba4e4bbbaab940d6a362961df92454a3",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.449683923041448,
+        "result": "PASS",
+        "recipe_sha256": "63ec345cc5293c7cc4cc7c2b3a0080db1db93203609551a73bb822ffd82c6afa",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_control.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_n2d_control.py",
+        "run_id": "e792eeb8bbd14510be719d1c35ff3e3f",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5331133739673533,
+        "result": "PASS",
+        "recipe_sha256": "cb35011299b077a2ed975f25c245551070d7d24d5fbc88b2598730ea37b6745c",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-freshness:doom": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-freshness:doom",
+        "run_id": "27a193f4a7364f9483d9ee19979968bf",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6474348369520158,
+        "result": "PASS",
+        "recipe_sha256": "0bb55e588d23bc1430facb25c8f1b9e4284538e688115f38b66bc00edd73d04c",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_nand2doom_targets.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_nand2doom_targets.py",
+        "run_id": "cf30f90b04384d66895ed8ac949c49ff",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9391009680111893,
+        "result": "PASS",
+        "recipe_sha256": "be8206cfa939f98c025025a4a09b069d6931962df1c2c83035af4be18c93d57d",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_uart_bulk_router:test": {
+      "level": "levelfail",
+      "measurement": {
+        "entry": "registry:n2d_uart_bulk_router:test",
+        "run_id": "99c29b0ce89842719eb005a40110a527",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9513962430064566,
+        "result": "FAIL",
+        "recipe_sha256": "f22644b6af6927c9206227a08b753eaf0dc3870236b6c7be8818e68bc211a6f4",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      },
+      "failure_issue": "#144",
+      "owner": "abendavid"
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py",
+        "run_id": "357ad301d5744de89928333bbcb9eb01",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9969019470154308,
+        "result": "PASS",
+        "recipe_sha256": "1dd11744b91df34591782e45e0ccf4ae3a08bd4e0e51750dba28e01b33b78cf0",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_uart.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_n2d_uart.py",
+        "run_id": "6a7b7b9ad7264f37ba527fb92b99f8f1",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9983769269892946,
+        "result": "PASS",
+        "recipe_sha256": "2143883caad131c8810adadcc71050e99a1baaf06f81cc170c56051454353543",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-build:doom:rv32i-step-simulation": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:doom:rv32i-step-simulation",
+        "run_id": "ea6cc954c64141b293dbb56de16c22f6",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.0291875880211592,
+        "result": "PASS",
+        "recipe_sha256": "965b787c9131eee0c433de6aa4c04367378f60a76cfcb6b86fa1197a16572bdb",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:diagram-build:doom:cached-core-simulation": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:doom:cached-core-simulation",
+        "run_id": "6fd69b696bff417ea891feaa280e2d70",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.051571005024016,
+        "result": "PASS",
+        "recipe_sha256": "2a5fb2a1c33c5348d2cb5855b325c472229182d1076f58ee944220b3bc301659",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:diagram-build:doom:system-simulation": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:doom:system-simulation",
+        "run_id": "6b81ec8866224194acf0831354e44b1b",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.0573376480024308,
+        "result": "PASS",
+        "recipe_sha256": "ceb0088f36eb17dc5fad2a6ea1b28b51f366c93268876b5bff85bc81baaccded",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:doom:validation-image": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:doom:validation-image",
+        "run_id": "bdfc6e9d9841429791dc26e2a2f4b0fc",
+        "profile": "rv32-image-gcc132-binutils242-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.2186315199942328,
+        "result": "PASS",
+        "recipe_sha256": "01603e92a2d6135df1d2803271ff8cd34c85a33704fe96c7c231c3e2a8ba0cc7",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-build:doom:de10-lite-synthesis": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:doom:de10-lite-synthesis",
+        "run_id": "b68f0943fd5042fd8f24ebe2a8fb940c",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.2753142560250126,
+        "result": "PASS",
+        "recipe_sha256": "dadffed3dcfbcd9c840bbb6b0a5c2cad21a4d11f879db9d0d40061dc494450d0",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:rtl-style:doom": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:rtl-style:doom",
+        "run_id": "ce217f93efce4302a8bfca05be70689a",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4485664279782213,
+        "result": "PASS",
+        "recipe_sha256": "b7d07c1d70527aed5639e55f7e071a814c89ef58aa945e78a9e6c49cea5adefe",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-build:doom:integrated-simulation": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:doom:integrated-simulation",
+        "run_id": "4fe28094214e4a56bd23e27dc7f9a1fe",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4807099550380372,
+        "result": "PASS",
+        "recipe_sha256": "8169e6b7adf6d31ddd586783a59a40860f655edb55c9b4296bc835175b75db3e",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:diagram-build:doom:system-synthesis-guards": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:doom:system-synthesis-guards",
+        "run_id": "84e25ab9c4764148afa1ecfc9e1c62f3",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.5374924900243059,
+        "result": "PASS",
+        "recipe_sha256": "a73433bd47ed1b224f530660fb5a39a67e984968c575e1ea77a83347cb36ce51",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_capture.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2doom/tools/tests/test_n2d_capture.py",
+        "run_id": "da76751a0de347e8a2e8849f9b27ef3d",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.6660424020374194,
+        "result": "PASS",
+        "recipe_sha256": "2ec1882095db06b4e9b452123fa907c3aa3fc190791eccb6158e60ad7780fd97",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_sdram_controller:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_sdram_controller:test",
+        "run_id": "d8159a16a88b40fc852f7a8920589616",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.862358275975566,
+        "result": "PASS",
+        "recipe_sha256": "7d6159e6346a9376b66ebe7cc95e24b1c67231fde5cf95ab359757f7453a3124",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_rv32i_decode_alu:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_rv32i_decode_alu:test",
+        "run_id": "72852418d2b146f3bff3859a1f736301",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.37957541301148,
+        "result": "PASS",
+        "recipe_sha256": "05b5db91c05be088e82be64631b9c199dd520202303fcdd5f78a7de577ea301b",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_memory_fast:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_memory_fast:test",
+        "run_id": "569aaed11b8f49918acb6dca4b6408b2",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.467571198008955,
+        "result": "PASS",
+        "recipe_sha256": "b9272cd80a941c20aa864735bfa127878ba45a1b4e44fac8daade8f98917a1b4",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_framebuffer_vga:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_framebuffer_vga:test",
+        "run_id": "71c0e9a335a141b2aecf669f33cfa821",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.560121446964331,
+        "result": "PASS",
+        "recipe_sha256": "fc61a7388897e901d0c7426b45050a23362662ea6363e8d5d306b9c0ae6a489c",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_doom_observer:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_doom_observer:test",
+        "run_id": "0d642a16ea424a5aad2172b14b453ac1",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.632402802992146,
+        "result": "PASS",
+        "recipe_sha256": "1df6a0a1a7278ec1553cc12c7d2fa367bc97c1cf8d19be31fdc5d149c6c4778a",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_icache:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_icache:test",
+        "run_id": "1a99d4fa3f194e36936c0869fc349c26",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.78867015504511,
+        "result": "PASS",
+        "recipe_sha256": "a4ed7fb96856666a7c067c49be0c28d29b645b625d4cd80527e3910340d22584",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_ps2_keyboard:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_ps2_keyboard:test",
+        "run_id": "7a4401f0246041c2811c681138e271af",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.802587838028558,
+        "result": "PASS",
+        "recipe_sha256": "3055d68a72aff6e3fe43512f0c5860963f88446e5ed67685ffc705cedc55fb29",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2d_dcache:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_dcache:test",
+        "run_id": "8eb58b7fe84542f6aac4e2f547027ab9",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.884080474963412,
+        "result": "PASS",
+        "recipe_sha256": "9d61dfb41969c409a8b2f3660d37cd39961d1cbf70512f8b4f18cd774212c59f",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_rv32i_core_step:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_rv32i_core_step:test",
+        "run_id": "472f75354e24424bb723d233106d2bfa",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.904301905015018,
+        "result": "PASS",
+        "recipe_sha256": "ee12d6b05c10d59db5d0df65546f960081fabd54cd2b2c7fa9169df513cc5d8b",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_rv32i_program_smoke:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_rv32i_program_smoke:test",
+        "run_id": "88a4bab67ddf43cda28972c99e4575af",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.907539976993576,
+        "result": "PASS",
+        "recipe_sha256": "c407c28ca5f1e1ca4fb5348e599935707f102503a499e6d7ca3c23fd714acf9a",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_debug_memory:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_debug_memory:test",
+        "run_id": "d97e7cc2eaa34d2e890a44efed4f26c3",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.975384610006586,
+        "result": "PASS",
+        "recipe_sha256": "f5260bf80a77826784f511eccc1de64714be6ae65c07db47b6afecde5ba03970",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2d_system_product_synthesis:compile": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_system_product_synthesis:compile",
+        "run_id": "354b1e7146364c7291438d317c09fecc",
+        "profile": "native-compile-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 12.685948812984861,
+        "result": "PASS",
+        "recipe_sha256": "dd4f089cb6f30d119bdeda711d179965643b502b1bd3eaabc2d5c7add8241308",
+        "revision": "e83cee5ab68baae518492e1006e8f655dc981c45"
+      }
+    },
+    "registry:n2d_system_product:compile": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_system_product:compile",
+        "run_id": "09d11f84d6154981bf9a0de49f91bcd8",
+        "profile": "native-compile-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 12.787775610981043,
+        "result": "PASS",
+        "recipe_sha256": "4bcc4017fe7dc4966af52423c129ee841beba3d6b6fa8ff1e859c90a9c5fdfa8",
+        "revision": "e83cee5ab68baae518492e1006e8f655dc981c45"
+      }
+    },
+    "registry:n2d_cached_rv32im:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_cached_rv32im:test",
+        "run_id": "a8c6bd0a5d4146348e68fe6149ebe273",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 13.091280709952116,
+        "result": "PASS",
+        "recipe_sha256": "6b9454c8a45230d4018679b39d79cc00f59934990a5ed117c7bfc54b8c746f43",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/dashboard/test_durations.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_durations.py",
+        "run_id": "94b09fac1c1441b08a536fa93f847f15",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.22230548597872257,
+        "result": "PASS",
+        "recipe_sha256": "184cda56fb663791c611ba8dc843d031fa4ad463699e5ad921e4eb7968a50b81",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/dashboard/test_regression_view.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_regression_view.py",
+        "run_id": "68601db3b0cd4665aa2a1e5503e774b0",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.26819571101805195,
+        "result": "PASS",
+        "recipe_sha256": "88be3c27a6a49e89ca35bb37fe1c44729abb4fe3ddb9cf81c607a13aabb502c2",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/dashboard/test_launcher.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_launcher.py",
+        "run_id": "458c54cd6a284a8f9469aa77d653b038",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.28706444695126265,
+        "result": "PASS",
+        "recipe_sha256": "15a9b4eaf9ca26898ff94dafaf9bf2fa937889ad0dea61a6d7250f1067f6915e",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_rom_image.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_rom_image.py",
+        "run_id": "236861040b834df6b1403d34be983821",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.35401337599614635,
+        "result": "PASS",
+        "recipe_sha256": "456f1e88b598b1b5db834df420a564adadf440a66c1ff6260c3fe073613761c7",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_sources.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/rtl_diagram/tests/test_sources.py",
+        "run_id": "11ba3195a77e4ad18da23476648a7824",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3888572430005297,
+        "result": "PASS",
+        "recipe_sha256": "7abcd43dfe4c654c7a15a4ff183fafe4495d7f6a2ddcba6739800cfb1e690c41",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/dashboard/test_telemetry.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_telemetry.py",
+        "run_id": "35646524611244f981693a2bdf508323",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.40472669299924746,
+        "result": "PASS",
+        "recipe_sha256": "de635139f147caa08f50d2b0b40460eb715ddf8ce7a8ff245221bc8008000dee",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_render.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/rtl_diagram/tests/test_render.py",
+        "run_id": "8d4ab885a79e43f79c32ebfe96098631",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4170235500205308,
+        "result": "PASS",
+        "recipe_sha256": "89c3185f0870457457a19459e16c1f6f1ed9ccd36cf8d77120f49354712788a1",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_layout.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/rtl_diagram/tests/test_layout.py",
+        "run_id": "34674dbf444a47349e21815eab0e2519",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.42680159996962175,
+        "result": "PASS",
+        "recipe_sha256": "2806cafb72955e9091d1f82e455834abb9ab989ea83b75a2bbfb9cae6d65afcc",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/dashboard/test_local_history.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_local_history.py",
+        "run_id": "6140b4f7accd47ada995f56f4cab56eb",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4617408480262384,
+        "result": "PASS",
+        "recipe_sha256": "67b0de4fba3492f6435a5ea31e385865adc7de140e7a3c1a6c860601ceb255e0",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_config.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/rtl_diagram/tests/test_config.py",
+        "run_id": "c57d0500f7cb4684b8019dcf15228f58",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5225048389984295,
+        "result": "PASS",
+        "recipe_sha256": "75a118d0af618001add3ec86de56dd3b4b6c2d7864135116720e7384c8df5ad1",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_negative_oracle.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_negative_oracle.py",
+        "run_id": "b5c02381c0ee4a018631f3afa32057e0",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5876906649791636,
+        "result": "PASS",
+        "recipe_sha256": "8251b3d3cd6d171a456fdd2d1210be8b547a392f92277ef047177e59a27f577e",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_runtime_inputs.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_runtime_inputs.py",
+        "run_id": "b4d3d01a73594a49a825674eb856c7ff",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9000613639946096,
+        "result": "PASS",
+        "recipe_sha256": "0454a0bc4e4a5a5108ac1286bbca11025482f53a19f3920e97a1eb27036ea0b3",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_execution_identity.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_execution_identity.py",
+        "run_id": "f6b342f27ef5485ba249bb0bf77508c3",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9033337699947879,
+        "result": "PASS",
+        "recipe_sha256": "c54253f8677dd257c0643949866f12721c33a46d2654ba4627beb473b724a7cd",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_cocotb_results.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_cocotb_results.py",
+        "run_id": "ccea6c7cbdcc45efb13450b068fdb541",
+        "profile": "build-host-python312-cocotb210-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.0287681950139813,
+        "result": "PASS",
+        "recipe_sha256": "a1b58424c723cb379251b089fe455d6e718d6de744f9efc42d44cff98fed1fbb",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/style/tests/test_rtl_style.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/style/tests/test_rtl_style.py",
+        "run_id": "eb57dafc2f0e44a78e7029168c32f50a",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.1941558889811859,
+        "result": "PASS",
+        "recipe_sha256": "38906798405fc50988f9881f10be3bae6312103c4557297738b2df2c980e3aef",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_cli.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/rtl_diagram/tests/test_cli.py",
+        "run_id": "a418ddcc9a544314bc4fa1f61e7be358",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.266199704958126,
+        "result": "PASS",
+        "recipe_sha256": "9e2439501ffa3875a7ca5193fe75c37638fae5003ff9ec76f1a29acbe8ed1573",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_timescale_driver.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_timescale_driver.py",
+        "run_id": "4016d00a15924d269289a435011bef9f",
+        "profile": "build-host-python312-cocotb210-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.2933410039986484,
+        "result": "PASS",
+        "recipe_sha256": "e3aed4ceb9d937b049e20a5dfbdf97e5c8fd3ce4040a1f13f6709bcb957200ea",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/dashboard/test_runrecord.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_runrecord.py",
+        "run_id": "4b9fb17d6746494aa741ddb195d76514",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.7426201810012572,
+        "result": "PASS",
+        "recipe_sha256": "c949b978a7ca46cc2d7df8ac8dd18543f9093bf73aacd65cb4c5c86983f3a2e3",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/rtl_diagram/tests/test_elaborate_model.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/rtl_diagram/tests/test_elaborate_model.py",
+        "run_id": "14e8c9acd1c8431297c22be5e73e22ae",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.2274801019812003,
+        "result": "PASS",
+        "recipe_sha256": "824c93f7ffe2e2d6f9b06bf54e1d4f6a1b3c0b5acea31073aebb44fa7eaed4e5",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_inventory.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_inventory.py",
+        "run_id": "0e194f06b1e84d2ab4fe5477f619a573",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.6457632350502536,
+        "result": "PASS",
+        "recipe_sha256": "a509c388193d5f2f50a7b35559cdaea9757e815bfa3d1e98f2cf91ed6f962a95",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_build.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_build.py",
+        "run_id": "eec6cab7b9ea451d8f34a270c1dd3dbe",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 5.653412303014193,
+        "result": "PASS",
+        "recipe_sha256": "0ae0493aa6593418b1794cdd0224ebe1f93209b9c99390f73cf92d0c380be8a3",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_regress_cli.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_regress_cli.py",
+        "run_id": "7b74d1265d1a4a60bf041e18df0cf8b8",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.91437254997436,
+        "result": "PASS",
+        "recipe_sha256": "3d494b22b5e45dc19f0d5cb5a58eb23c655ae64091af80e38b7c68b7f4e01b74",
+        "revision": "83d5c1814a459c0590832c3d376d9207715558ff"
+      }
+    },
+    "python:tools/dashboard/test_observations.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/dashboard/test_observations.py",
+        "run_id": "cdcc98d61528489298eb31ab31528803",
+        "profile": "dashboard-textual0891-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 11.71227675897535,
+        "result": "PASS",
+        "recipe_sha256": "bb5b6360a28aa4f71e41e8824eb6dbb81b457bca248eaed88e13ceb8537599e3",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:tools/build/tests/test_layout.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:tools/build/tests/test_layout.py",
+        "run_id": "1f4de7a538934da89c1e4d45a14ee13f",
+        "profile": "build-host-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 29.55880638101371,
+        "result": "PASS",
+        "recipe_sha256": "8e32efc9004126aae9c81f3dc9c6da5cd89fa087d265fa0bedf5ab21c07bf031",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_warm_stall_fixture.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_warm_stall_fixture.py",
+        "run_id": "b31698961f124fff9909296dfeeac10c",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.33150907198432833,
+        "result": "PASS",
+        "recipe_sha256": "df384acd000107bdd929e0a08df955072345fe77cff53d245e7af609896fe95b",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_version.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_live_version.py",
+        "run_id": "4ef5c50f080246b693473a6e8e05f0ec",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.33648730302229524,
+        "result": "PASS",
+        "recipe_sha256": "e6ea7bee45943ed078d2a7620e38106e0af78172e22ad6a49f156077b688f2d5",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_loader_regression.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_loader_regression.py",
+        "run_id": "5310e4816ed24d149dbb3497a070aa54",
+        "profile": "host-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3558376270229928,
+        "result": "PASS",
+        "recipe_sha256": "796b02d35d0741f262e20e1fe187de43ac5e5aecb792fb49230b64ace8abfb7d",
+        "revision": "5603664e8a6758734d4e138ec185345cb113b2c4"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_soc_cleanup.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_soc_cleanup.py",
+        "run_id": "041424252df446b5a803fd5a1a514fc2",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3687806450179778,
+        "result": "PASS",
+        "recipe_sha256": "9f7726dbf12259f19510a4fe3bfabdaa80ddfea79d82315a905d88e97b3e2b22",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_wire.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_wire.py",
+        "run_id": "32e60421a78c4638bbf52b31388245c1",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.38838965503964573,
+        "result": "PASS",
+        "recipe_sha256": "b5068c38c96b268ada107ef94aac9985aa20103104757fedafbba3cc344d7a88",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/dv/display/test_vga_scanout_oracle.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/display/test_vga_scanout_oracle.py",
+        "run_id": "69b0960336ab4f47b6686907c6609d5d",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3965972759760916,
+        "result": "PASS",
+        "recipe_sha256": "c4571b34723b8044bc51ed8554f7897f86c77e3bcfe165163e19723fa11c1f73",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_boot.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_boot.py",
+        "run_id": "04f44eeba5114b1aa91e6aa7af8bff16",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.401156332984101,
+        "result": "PASS",
+        "recipe_sha256": "334a646707f4c432072705aaac97a0c4240d9880a8384a3ec4f30dabf2e3c157",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_session.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_live_session.py",
+        "run_id": "aa54dc84efaa4b079f170c016658a5b5",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.40258919197367504,
+        "result": "PASS",
+        "recipe_sha256": "53ff2dc01cabef269eae6de324d01c1a2b52680a23e655b7e4ebff7594ef2fb9",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_shell_image.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_shell_image.py",
+        "run_id": "23afa37654164c14b65c2d12eea36668",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.40968654002062976,
+        "result": "PASS",
+        "recipe_sha256": "573073cd96115dec5d09a79efa5270bc6a11876a979c3767d0725a456a9db111",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_vendor_inputs.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_vendor_inputs.py",
+        "run_id": "700ccf311eaa4a078ee2c6c88b46b772",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4251579190022312,
+        "result": "PASS",
+        "recipe_sha256": "7b441cc9686fdfd5fd9ce19321ae347b931b1aef820c4a8acc34cdc05b586fe0",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_child_wire.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_child_wire.py",
+        "run_id": "4d7496920692464c8cad6a8a0548b7cf",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.430220497015398,
+        "result": "PASS",
+        "recipe_sha256": "f2e52ff2d91e084d21b108a0774d175ea7eab2e2c4ef00c35e69e583f4ab4f18",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_vga_width.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_vga_width.py",
+        "run_id": "4400949838894547b412524f0e3a5fdc",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4312714989646338,
+        "result": "PASS",
+        "recipe_sha256": "93fe0bccf04a2f9c3c7bb5e4bc443e333f92806069048b4bd6ef4c9c9233fe45",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_dead_locals.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_dead_locals.py",
+        "run_id": "552d8d809f9648f2a58f95f81eeebe6c",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.43406941305147484,
+        "result": "PASS",
+        "recipe_sha256": "2a02245cff15e4194ddb5f7f639a71c7c4095687a6b4f3c26418fe2470ff7af9",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_reset_map_provenance.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_reset_map_provenance.py",
+        "run_id": "64076b1f1aca4930b153cade2e58f844",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.43443239701446146,
+        "result": "PASS",
+        "recipe_sha256": "bd50843c94085aa227b985c41e0f37bccba283dbfbe3f4825b27c0dfca4de540",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_child_channel.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_child_channel.py",
+        "run_id": "2b4dabdf297a487dac778b5fe59e2a94",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4361768870148808,
+        "result": "PASS",
+        "recipe_sha256": "b82542de0d9cd7d7381a543ba073dcdc55c1e1f6820d0bd46bc1b761a7afe4a5",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_mmu_reset_history.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_mmu_reset_history.py",
+        "run_id": "6f1aab19ac7a493c94f3511916b442a7",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.44288406299892813,
+        "result": "PASS",
+        "recipe_sha256": "ddf97792284854f2550e0fa11bf7b8f4680189682c96002a1396ddffb3a9fa5b",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_pacing.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_live_pacing.py",
+        "run_id": "fc50d6b7003c4ae7aa47b1875891dcb4",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.44891900301445276,
+        "result": "PASS",
+        "recipe_sha256": "34d175c738b87dd66d5986f70edf7c4234978c8228052e9e5c4c273e835f78c4",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_abi_regression.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_abi_regression.py",
+        "run_id": "243cf6bf56c847aabfaf5a708e3b1ec5",
+        "profile": "host-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4626019569695927,
+        "result": "PASS",
+        "recipe_sha256": "e9db1b3951adb503427c6ec362d2a88414b3621405df858f2ae7131f57a5fde9",
+        "revision": "aa86f4dc105e5678be3ba49d820bf7f8e2e195f4"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_fixture_image.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_halt_fixture_image.py",
+        "run_id": "18d79fcb0553473aa523e935547c2960",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.46495635202154517,
+        "result": "PASS",
+        "recipe_sha256": "56fa250ef337c27cc6f148203dc584a1aaa5e8a22af3679854b9faedf2af8482",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_dcache_drain.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_dcache_drain.py",
+        "run_id": "d924b29b192142a4aa65bd6f5097928a",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.46604104101425037,
+        "result": "PASS",
+        "recipe_sha256": "63c7d1cca6fc09a8dad6fdc5476d47832853b1a3f32ad6f0a9aee81569e57d12",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_file_service.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_file_service.py",
+        "run_id": "1503790c046f436695f16f3e1c53d349",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.46642186597455293,
+        "result": "PASS",
+        "recipe_sha256": "0c2f35f9b7f4f18f16919ba2fc0776919afb836622a9e596145a0aa1610e1dfb",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_fixture_reset_retire.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_halt_fixture_reset_retire.py",
+        "run_id": "ce8aa2560bf3424d9b2f0af44f0f6e1d",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.4722935209865682,
+        "result": "PASS",
+        "recipe_sha256": "4e87329573ce873810fa7e00dd478fd5b9d927d3964dc6297b51559734330164",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_consolidation_map.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_consolidation_map.py",
+        "run_id": "799b33b34a1c4840a12ee502b9fde903",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.47476320195710286,
+        "result": "PASS",
+        "recipe_sha256": "d7cb2c56af65982bfb629c4ab112c08fbf7e86e35f088fbd2b8a81d31ca395fa",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-freshness:linux": {
+      "level": "levelfail",
+      "measurement": {
+        "entry": "check:diagram-freshness:linux",
+        "run_id": "fc6d421c55014c6fa565a09d1bb7d5b3",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.48014804802369326,
+        "result": "FAIL",
+        "recipe_sha256": "e0b32d2c4a5cc0fc5e2ffedf02657674286f21dad853ef33f2a89efa0ffcce88",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      },
+      "failure_issue": "#150",
+      "owner": "abendavid"
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_console_text_output.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_console_text_output.py",
+        "run_id": "b1538ec238f74fee9a1109d97a019440",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5006781420088373,
+        "result": "PASS",
+        "recipe_sha256": "4ec6d12a57e10ec9e92af9f63d59ab732b85e34cf5ba6eb15ae13cda5b5406f3",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_console_input_contract.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_console_input_contract.py",
+        "run_id": "0830d5a2ecaf4d90889905702899f45f",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5070059399586171,
+        "result": "PASS",
+        "recipe_sha256": "18c49aeced5d7ba6d05a5bb692c12de7a2ff0bb9b3cc93bb7598962cc4596b77",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l1_clock_owner.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l1_clock_owner.py",
+        "run_id": "6be24bcc7c0441f88b1e90d9459d3a10",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5354526690207422,
+        "result": "PASS",
+        "recipe_sha256": "75602decec6ebcc35384a995b67061343d01aaba324056243003d2daeee77eb0",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_session.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_session.py",
+        "run_id": "68fc7be9e014453cab3e6c51e8e6088f",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5397973110084422,
+        "result": "PASS",
+        "recipe_sha256": "e21a66170fb8d12c61337f41cd75d5b56995e1ce7ebf5180f5741c3b97aff8dc",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_reset_input_composition.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_reset_input_composition.py",
+        "run_id": "d67bc59310794869a13039955ebc5a32",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5431217259611003,
+        "result": "PASS",
+        "recipe_sha256": "a4c235c2444dd428d0b6a072cfff22bc101d56a662b1e6dae6a03551eb59b0ab",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_warm_reset.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/reset/test_warm_reset.py",
+        "run_id": "1cd19bd150c946a78bb7da0cda2364e5",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5458063950063661,
+        "result": "PASS",
+        "recipe_sha256": "8fec761578e77c97ffd52dbdbfd53f6f0bf93fce44219f8e15bc0ae7f2f54518",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_fixture_warm_request.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_halt_fixture_warm_request.py",
+        "run_id": "aefc4c2acecb4a23aa574f5e5366bd17",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5739625719725154,
+        "result": "PASS",
+        "recipe_sha256": "a725ae8c5401d3caed716dc3c3f1222f936384d7dffa39abe79c9b319f1ef774",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_placement.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_halt_placement.py",
+        "run_id": "81b613de8144481aaefae36960f26a69",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5814546380424872,
+        "result": "PASS",
+        "recipe_sha256": "6be2fa66ed855970f439aeee07d0d9bd555fe0b961df7f8315719f89ca3cd861",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_software.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_software.py",
+        "run_id": "41d813f8c01c475e8a4818d599b65fd6",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5831217930535786,
+        "result": "PASS",
+        "recipe_sha256": "be56555da19f7af911a82852bdff59f6ff24078cfb0af8a08831fbf098c13082",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_engine_sample_timing.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/reset/test_engine_sample_timing.py",
+        "run_id": "acf11a2174b8400d8935410a6bd6db33",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6174039090401493,
+        "result": "PASS",
+        "recipe_sha256": "29fb4453cd5f1a845e54eb16ef8f57f5d8a2b9af866c03bc2fd7a2b7e839bdfe",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_memory_map_consumers.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_memory_map_consumers.py",
+        "run_id": "5a1dae5af9124f029b6b3377c53687e4",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6453021080233157,
+        "result": "PASS",
+        "recipe_sha256": "a337857dd325f424f2ef4ebee0e511e95b4940eddb166d7a6bcecde4bf758dd6",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_sdram_g3_lint.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_sdram_g3_lint.py",
+        "run_id": "a04d809151b746ba99acff5d5907de75",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6472355840378441,
+        "result": "PASS",
+        "recipe_sha256": "9ce8d8139f330bd55fd2d85e012c772cd8fdf1dff09c04fe4484c6c7675d3eae",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_memory_map_regions.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_memory_map_regions.py",
+        "run_id": "56a601962dca4914aa452ea0c4bfbfbb",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.651086223020684,
+        "result": "PASS",
+        "recipe_sha256": "e58aac36185e99ca3593263dd80abcc617dc84488d8084fc47e9d16802bcfc0b",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_console_loader.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_console_loader.py",
+        "run_id": "ec33259bfa9744128a3988b4259b6991",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6767300880164839,
+        "result": "PASS",
+        "recipe_sha256": "a95a918e3aa8426184d6d13f56ed413530b790c889fff0bea5c2e963676fa0ec",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_rom_handoff.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_rom_handoff.py",
+        "run_id": "8046e43ae2044ce5b7317ce53df33b24",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7187031040084548,
+        "result": "PASS",
+        "recipe_sha256": "d9c55c12d45eada6e5c455a590d612f6a82962e707e828d8487db212bd796da2",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_preview.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_preview.py",
+        "run_id": "56f0dea2cd38419fb8309fa576a84a23",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7317858150345273,
+        "result": "PASS",
+        "recipe_sha256": "8d86eee22c835bcb37f677daf8cb4351a8c1274ca3050e614e5f8d21e5194446",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_warm_consumers_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_warm_consumers_lint.py",
+        "run_id": "7db97842723b45e583af2083255caff8",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7493337700143456,
+        "result": "PASS",
+        "recipe_sha256": "44d97139bdedfeb7e1233e57f9cb16e096da0eeb1ed47ce1e23b0cf85879277d",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_linux_extensions_vectors.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_linux_extensions_vectors.py",
+        "run_id": "ee4bac256cab417980cbe54efbadbfb2",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7604638150078245,
+        "result": "PASS",
+        "recipe_sha256": "6ad968efd71d56011a28d350c527b4ae975fbd9a1ba46a43ac38b37dd9d49e28",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_software_console_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_software_console_lint.py",
+        "run_id": "583667519726429189188207f3cddb0b",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7686498159891926,
+        "result": "PASS",
+        "recipe_sha256": "a60a9b489ffb09267330b27d11e0e013ea424039b15e69cd55e367cc88f8d844",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_vga_disabled_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_vga_disabled_lint.py",
+        "run_id": "a023fea6b5b643c89af9e4c87c41ad79",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7867213179706596,
+        "result": "PASS",
+        "recipe_sha256": "845516268fbd7a054079b05e7a3f95c01267d6fc28e3c82edef86471f74290b7",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_reset_sync_contract.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/reset/test_reset_sync_contract.py",
+        "run_id": "2c551a12676a402592fac975bc6ee6a9",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7912991400226019,
+        "result": "PASS",
+        "recipe_sha256": "a19c42aa5482faa7bf3e3d461459f05a39680fe54131eae05b5df92bdc003b1d",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_warm_rom_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_warm_rom_lint.py",
+        "run_id": "a9bbb0bfea364e869034b9cf20e57180",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.812260574020911,
+        "result": "PASS",
+        "recipe_sha256": "606c3adb50e747f742e1fcde8d2b4083dc59bb71e29f067bdbe5dccefcc63132",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_warm_reset_block.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/reset/test_warm_reset_block.py",
+        "run_id": "831e2e9292b7450397ab1c3da6e19038",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8315655550104566,
+        "result": "PASS",
+        "recipe_sha256": "6b3cb0e0118f05c666051f3b5f41c14a7a4f285e65d197a3e4bef54cae2abbee",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/input/test_ps2_bus.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/input/test_ps2_bus.py",
+        "run_id": "9ee8ad24dbba49db97342d2ce5165474",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8587112000095658,
+        "result": "PASS",
+        "recipe_sha256": "439eb4b542a86d5f1c5425915966d0df012ecefccb3add069cc866c3d910a04f",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_ps2_bus_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_ps2_bus_lint.py",
+        "run_id": "da5370ea59fa49a7ab74c16699c37c17",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8650742919999175,
+        "result": "PASS",
+        "recipe_sha256": "64a831782de5108fcef2c3ce25fa80552f560da32d55655011a173ef5a418935",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_cached_full_warnings_native02.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_cached_full_warnings_native02.py",
+        "run_id": "dd95946f258a4af9997b2bd7845a3e0e",
+        "profile": "linux-source-history-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8658527220250107,
+        "result": "PASS",
+        "recipe_sha256": "c98ebe1e49cc5c634080942585069654531bf77b570279656995f66fe1136b88",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/loader_host/test_loader_host.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/loader_host/test_loader_host.py",
+        "run_id": "3cdb0827eb0b4cc9a122ee0347e0ba7a",
+        "profile": "linux-loader-host-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8727857229532674,
+        "result": "PASS",
+        "recipe_sha256": "d3053aab51051c8ea1f77c95d7f7be17e0a477446a057e997a590107ba5f3d16",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_loader_replay_binding.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_loader_replay_binding.py",
+        "run_id": "b1782fe44ac74f08a15df2c0768b3cbe",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.878325826022774,
+        "result": "PASS",
+        "recipe_sha256": "c810b8d70326a6ad14a4e25ba1b5c96c54eda96761d5b01454fbe3a28eeed47b",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_sdram_board_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_sdram_board_lint.py",
+        "run_id": "25f5da3aee114c90a31a784dcb1f0bfd",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.879834755032789,
+        "result": "PASS",
+        "recipe_sha256": "cfc6e0a273ddc3c36fe2dd59969252f4310ba8e3f8cf3566e51e433f24d539e3",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_mc_g3_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_mc_g3_lint.py",
+        "run_id": "f8008bb4f7114ede89c98916e885d22f",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8825050300220028,
+        "result": "PASS",
+        "recipe_sha256": "c93ee1a6eb07d10525262824442c9a931b45ad5d954d324c26f6f18046609d30",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_rv32_words.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/reset/test_rv32_words.py",
+        "run_id": "507f455b3139405fb42ee37aabcea9b2",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8980774210067466,
+        "result": "PASS",
+        "recipe_sha256": "3739eaa9713d9a3ce3b7253b26fb1fe2f164a542d7bf9a029a5c78da6bac6691",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/fpga/test_uart_b6_oracle.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/fpga/test_uart_b6_oracle.py",
+        "run_id": "ed426b9c7f814cbd9475f9754ab42853",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9240828530164436,
+        "result": "PASS",
+        "recipe_sha256": "d8382a08956167e324093fb9dd6044d064c608e2ec4b7164d112650e28cb7c63",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_rtl_mapping.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_rtl_mapping.py",
+        "run_id": "26f453835ae84d3b84aafd98ef560027",
+        "profile": "linux-source-history-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9396220110356808,
+        "result": "PASS",
+        "recipe_sha256": "d3847e0177a382a8a65f56cd965f1fdb71106249f3795ec87f8ba89bd1cb147c",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/platform/test_canonical_compiled_sources.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/platform/test_canonical_compiled_sources.py",
+        "run_id": "84d18be969984289ba92e2a3447e7a94",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9717902360134758,
+        "result": "PASS",
+        "recipe_sha256": "c1289cfc547c8f948cd127c3e3b398fef59d6b2e36d54736d69eb6b83e3c3534",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_linux_software.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_linux_software.py",
+        "run_id": "9f82a5e17a574d7fa6bb8f6c00e3890e",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9724628379917704,
+        "result": "PASS",
+        "recipe_sha256": "00563844748742c68ea87c2e91284bb933f7c313d5defa8eea4d02101432de1a",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:linux:vendor-inputs": {
+      "level": "level1",
+      "measurement": {
+        "entry": "check:linux:vendor-inputs",
+        "run_id": "3e942ec3c5e44f09af32df43369451b3",
+        "profile": "host-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9736145560164005,
+        "result": "PASS",
+        "recipe_sha256": "382fa6970ed9594825bdc5d017a3136c0137e887fee753c71339d67f2c04c723",
+        "revision": "807817e2f0567def8056bc115b00c4c4fc863a2b"
+      }
+    },
+    "python:src/nand2linux/dv/input/test_ps2_soc_fault.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/input/test_ps2_soc_fault.py",
+        "run_id": "c12f9f3c4e4b4e67a2a46735e81064cd",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9762241839780472,
+        "result": "PASS",
+        "recipe_sha256": "aa493fa55441a9949ada1a699de72adad4d5736bfa05ff2db486e370c403cfd3",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/test_cached_warnings.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/test_cached_warnings.py",
+        "run_id": "f9b4278229d6481d87c290a9dd4f4f56",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9823919310001656,
+        "result": "PASS",
+        "recipe_sha256": "4f5e0610c7c513dd9b93e165bc255dd51d8502da88362235c3728ae43c4a81a6",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_refresh_boundary.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/reset/test_refresh_boundary.py",
+        "run_id": "8996b3b2627c420eaca8caa834bdde1d",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9930930209811777,
+        "result": "PASS",
+        "recipe_sha256": "03a96ff2a3bc26e8853c78aa2a70f741f942e28d2642bec645e9d5041f4187b5",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_canonical_baremetal_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_canonical_baremetal_lint.py",
+        "run_id": "ada3e6afaca84d1d87252d16c230224a",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.003040172974579,
+        "result": "PASS",
+        "recipe_sha256": "438a39587b62235e039886d8d2fb38c0a92504ebb1508413b27afe25d308be91",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_mmu_epoch_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_mmu_epoch_lint.py",
+        "run_id": "7af44e6209c849628991211b0f53ed6f",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.058052132022567,
+        "result": "PASS",
+        "recipe_sha256": "1f2e42d0eff237326d6b2d00f2bbbfc8b1896b4a96a989cc269bdf96d8941463",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/input/test_ps2.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/input/test_ps2.py",
+        "run_id": "cd4f6947ae184680ac795473bf3e2e93",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.0610795369721018,
+        "result": "PASS",
+        "recipe_sha256": "a9d16ee4086b1d9132f1de889024a0cec03b6477b756f5101f1c6f9e68090624",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_loader_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_loader_lint.py",
+        "run_id": "e1ba4c2a3ae147b28a33072df10f3508",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.0852155460161157,
+        "result": "PASS",
+        "recipe_sha256": "28458100fe68c9cc186a77a9a8f5ff2d02617faadcbca184d52e7ad93bb70de2",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_vga_bus_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_vga_bus_lint.py",
+        "run_id": "768b47cc6fe945519f883cd5ff1a4b80",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.1730082459980622,
+        "result": "PASS",
+        "recipe_sha256": "a5116d7a4373e3804975e41805d884797a892021f1724e9eb28487f02b727189",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_atomic_boundary_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_atomic_boundary_lint.py",
+        "run_id": "935a5fbd7e464727880c52707bfa3ca6",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.2335699850227684,
+        "result": "PASS",
+        "recipe_sha256": "c1ffaf2535f676e2d4ad0140fe311b23ae55e87769580bbe5fd916e58f231d09",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "check:diagram-build:linux:de10-lite-synthesis": {
+      "level": "level1",
+      "measurement": {
+        "entry": "check:diagram-build:linux:de10-lite-synthesis",
+        "run_id": "4d3665d79fe54cf9856f8f9af476d187",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.2530083039891906,
+        "result": "PASS",
+        "recipe_sha256": "c743eb461791ce2d9bc2b8054728ac2ad79e45755233cee03f4830140f5d1da7",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "python:src/nand2linux/tools/test_cached_full_warnings.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/test_cached_full_warnings.py",
+        "run_id": "ac62f5812161436f969e286702ee5f8e",
+        "profile": "linux-source-history-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.313159835000988,
+        "result": "PASS",
+        "recipe_sha256": "bb4d1cd6e59427dc5c0973e922b0088737a26407ddafdfec2b07a8d1d007f875",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_timing.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_timing.py",
+        "run_id": "8eebe5ba1a9942d787f86bfc8c5e1916",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.3313409719849005,
+        "result": "PASS",
+        "recipe_sha256": "a3c9f643a4a26e340d3fa25d2ea4ebf7c8e9dd1289b99242d9b3a573fd0beaa0",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-build:linux:loader-simulation": {
+      "level": "level1",
+      "measurement": {
+        "entry": "check:diagram-build:linux:loader-simulation",
+        "run_id": "302eaf86115245bbbb33311a9c804a56",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.3681832530419342,
+        "result": "PASS",
+        "recipe_sha256": "13b7969bd15b372338126130db89c07c03faa4d804c360a47e5c39d386278579",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "python:src/nand2linux/dv/display/test_vga_bus_oracle.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/display/test_vga_bus_oracle.py",
+        "run_id": "0a2f6eff10684353993f5b03de84803c",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.419840787013527,
+        "result": "PASS",
+        "recipe_sha256": "de30680767bd0706d9d04f0118dcecc0f87f4512ce643d87ec4902773ead80ee",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/fpga/test_loader_oe_oracle.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/fpga/test_loader_oe_oracle.py",
+        "run_id": "9f9c3c9284494ec69d80db5692cca2c1",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4424737260560505,
+        "result": "PASS",
+        "recipe_sha256": "1a843a11d03e93f314f018794e23c42cb5e6f14eb342df5546535b0fcb040d45",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_reset_reservation_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_reset_reservation_lint.py",
+        "run_id": "7a76e053f50a4048a2efeab79bc2dbae",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.455653116980102,
+        "result": "PASS",
+        "recipe_sha256": "91c927243c8ffd193c6489afcdf39a6e73c2b98718c9c34c89341943fbac4ef5",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/fpga/test_loader_observer.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/fpga/test_loader_observer.py",
+        "run_id": "bd68a7fb7d9d4671987a82905261f26e",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4595547930221073,
+        "result": "PASS",
+        "recipe_sha256": "638e692eb93cfc6b1245ad230ec73ea1c31039a74e36b37d273d51f555ce6b36",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/input/test_software_console_model.py": {
+      "level": "levelfail",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/input/test_software_console_model.py",
+        "run_id": "8d2117aa4ef3415db28f7becfe18e9dd",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.4856687239953317,
+        "result": "FAIL",
+        "recipe_sha256": "07c26d319e557c4d8e61aef16f5052d2660c8557c56b4811bc16787c6f365260",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      },
+      "failure_issue": "#149",
+      "owner": "abendavid"
+    },
+    "python:src/nand2linux/tools/test_cached_profile_warnings.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/test_cached_profile_warnings.py",
+        "run_id": "4a3b63e532f94f58b94cc639dbeec41c",
+        "profile": "linux-source-history-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.485917320009321,
+        "result": "PASS",
+        "recipe_sha256": "d2d5fb8e2986965755bf606e9cdf14a5451a15fc318b3ed68970272073d21599",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_g2_composed_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_g2_composed_lint.py",
+        "run_id": "4453ca9c4ef8470283115e1a2e6669c6",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.6225657389732078,
+        "result": "PASS",
+        "recipe_sha256": "8752341325d7fa9de0c3b406a18ef4050cc9b871ef5affc2ba076073dd2705c5",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/dv/platform/test_g2_events.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/dv/platform/test_g2_events.py",
+        "run_id": "cc7511066bb341359621048d3fa2bdcd",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.6824663049774244,
+        "result": "PASS",
+        "recipe_sha256": "ad5f0bab7ee233c36266ae4d343401c0e79105fd0a7b4522b60ec2c96e0934c0",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "check:rtl-style:linux": {
+      "level": "level1",
+      "measurement": {
+        "entry": "check:rtl-style:linux",
+        "run_id": "08eed88c6e6048b1bdeee29d90a2e934",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.7577420810121112,
+        "result": "PASS",
+        "recipe_sha256": "fc11d0bbf82b13841798ef43408fcc334dec7a0d8d9ae5eed58daeee97e0779f",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_throughput.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_workbench_throughput.py",
+        "run_id": "7444c7f6f4b541b3ba641a8fb7976b84",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.9191030170186423,
+        "result": "PASS",
+        "recipe_sha256": "919480e0849c09febfa1d87cb4a32937cfece56788837955169dc4b49aa3f0ea",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_host_write_rejection_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_host_write_rejection_lint.py",
+        "run_id": "0fe1df98a6ce4862a152c5ba172b8ddb",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.028617240022868,
+        "result": "PASS",
+        "recipe_sha256": "4bfffb22ffb60d3d272ef84089668e9b874d5ae5bf8950960175a2a8c439c0a9",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_memset_probe.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_memset_probe.py",
+        "run_id": "3884b247c8b5413994119ce17dae33c1",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.036034254997503,
+        "result": "PASS",
+        "recipe_sha256": "9a03736f6a0a996659759f1454d9715279b6ae2bc9a80758a9c7c03da5a47b97",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_rtl_paths.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_rtl_paths.py",
+        "run_id": "bc57438c3ebf4b3db97353918ab1ad92",
+        "elapsed": 2.9260580310365185,
+        "result": "PASS",
+        "recipe_sha256": "442f732183d30de9eb403978bef5ff9329bf05f9f3c61f4a85b345eb228fc05a",
+        "revision": "f1692f04017f3d6cfad2c946192307670483877a",
+        "profile": "host-python312-git243-wsl2-source-checks-v1",
+        "cache": "clean"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_capture_media.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_capture_media.py",
+        "run_id": "254427e1dfcd4ea0b2cdc4be4ec53de7",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.56249616201967,
+        "result": "PASS",
+        "recipe_sha256": "6ab4184eeca46949562e3d2049c59383f870e30598747aadfdd3aee234bc0c5a",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:linux:workbench-host-c": {
+      "level": "level1",
+      "measurement": {
+        "entry": "check:linux:workbench-host-c",
+        "run_id": "9849622c736a43c3b92e5042fc1ade0a",
+        "profile": "host-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.814950375002809,
+        "result": "PASS",
+        "recipe_sha256": "a779f0fe6b2338b15547a97de794adfc7d4950edb3aae7a71516f1416a70a4a7",
+        "revision": "f16dffc6615a2352483392e23e774cfd27fddd50"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_quartus_staging.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_quartus_staging.py",
+        "run_id": "33d364ab9b5c4022a3689f07b921b00c",
+        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 4.805455193971284,
+        "result": "PASS",
+        "recipe_sha256": "3c3981820e08d743cacceff93d2551300e48713e7c4a1694abcbf97cc85827d3",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_console.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_console.py",
+        "run_id": "2206dd38c59f48a7ad1e6c20aab8ef9f",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 5.249687338015065,
+        "result": "PASS",
+        "recipe_sha256": "64b8199df52829429acdb8b906bacacf52902eaa5b29e7f89be2132403827464",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2l_vga_ram_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_vga_ram_contract:test",
+        "run_id": "76671b6e1e914f9687b77e20e4cee847",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.957639662956353,
+        "result": "PASS",
+        "recipe_sha256": "7b2e8a97cf5ebe28de0e9331741dadeacd8ef0e4646aba582ca82dff061e79b9",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_vga_bus_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_vga_bus_contract:test",
+        "run_id": "4e41ebb90cec4bd495f9c3eb91a61cd7",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.725254903023597,
+        "result": "PASS",
+        "recipe_sha256": "33b5ad48763ef8011d18dacaa07cdbb5f369f0761a8727fddb83cfdee72e6f19",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_sdram_g3_directed:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_sdram_g3_directed:test",
+        "run_id": "cdd6131443e44495b9cced68d5ce167a",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.104950255015865,
+        "result": "PASS",
+        "recipe_sha256": "70019dbed6a31fc3fb38a9873763dae46c1a5f322192703a34a16f022f741de6",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_reset_sync_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_reset_sync_contract:test",
+        "run_id": "c406e901274d4ca182240f83fd674a78",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.219940440962091,
+        "result": "PASS",
+        "recipe_sha256": "72cea92a6e840d527f9c6268468f2f25759d8c20fe4a72eee0e8def313065f76",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_shared_regfile_consumer:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_shared_regfile_consumer:test",
+        "run_id": "7e00b26b62d744e7b135234bb26c293d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.248770051985048,
+        "result": "PASS",
+        "recipe_sha256": "5244f1d0f8ece9387fb8af201db7f6889b504298841083057536cade14e27080",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_cache_array_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_cache_array_contract:test",
+        "run_id": "d3291d9648f741e890a82c049e64e6b1",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.590640602982603,
+        "result": "PASS",
+        "recipe_sha256": "88d9c70b412b758ea92b936fee8400cdc9bf4a12da635a401f9a92ac867960fe",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_uart_observed_overrun:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_uart_observed_overrun:test",
+        "run_id": "04198a7ed96e4c4cb67fb7ba0e23f497",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.614359950006474,
+        "result": "PASS",
+        "recipe_sha256": "811cfa11a44a1cb4d97fcd65ffc1dd61d1cc68a3ff18b236c4bcebdec8c1976c",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_ps2_contract_12m5:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_ps2_contract_12m5:test",
+        "run_id": "e6dff67c8ba74a6cac75dee2f897835d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.632870073022787,
+        "result": "PASS",
+        "recipe_sha256": "e1bad2bc4392b546420766f04862c1455528c2cf946f5db2be1dec5c55b51070",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_memset_shadow:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_memset_shadow:test",
+        "run_id": "78c79ba05cbf4c948e033d9f660578fd",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.826711845991667,
+        "result": "PASS",
+        "recipe_sha256": "eb3c862099fe9fb2a37afce2dd903f068ddb0780d67cbcbcd9865a273eec6fd1",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_boot_rom_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_boot_rom_contract:test",
+        "run_id": "271bb4ef852c4dd5b80c7a4e3bb1b1ac",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.937368865997996,
+        "result": "PASS",
+        "recipe_sha256": "b9488878f87fe4ed1f37981fbcffd5920e840673ab37ddaaca8743fda015cf1f",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_atomic_boundary:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_atomic_boundary:test",
+        "run_id": "86cad9009bd24349b78df1de2a7f5ebb",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.20241809898289,
+        "result": "PASS",
+        "recipe_sha256": "7afd7aa80303629a29faed54cbc784c17630643d638fb4219ecde347949465cf",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_mmu_epoch:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_mmu_epoch:test",
+        "run_id": "b8586a8d1208442a9003f8cb691c2cbd",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.954911263019312,
+        "result": "PASS",
+        "recipe_sha256": "0b57891deee163fb52f34779446f275175b6bd70f9dd1f3e6970d42685b18a3a",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_sdram_board_capture:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_sdram_board_capture:test",
+        "run_id": "ce2e8f77830145f2bf5a71370225e997",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 11.484105757961515,
+        "result": "PASS",
+        "recipe_sha256": "89074de831c133043be4e8acc55a42006231ec60cd3ef6b6ba852a465fd38e08",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_ps2_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_ps2_contract:test",
+        "run_id": "d17f8628073d419a8465f242de753e9f",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 11.576654529955704,
+        "result": "PASS",
+        "recipe_sha256": "1618e3f8a2bba23c0e091a268fd492bd36fffd3291dfbcdc840b0ea657e2f4c7",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_ps2_bus_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_ps2_bus_contract:test",
+        "run_id": "300ad2230dd2446c9921c559a4045b86",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 11.674545533023775,
+        "result": "PASS",
+        "recipe_sha256": "5b118ceeb5eeaa36db244a22631a51cd040a82a1f714127fc4d191a21a24dd08",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_mc_g3_directed:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_mc_g3_directed:test",
+        "run_id": "f8e3e8a4a402456fbb40c6386bbe79e4",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 14.023374715005048,
+        "result": "PASS",
+        "recipe_sha256": "1f18151bd6fc2a14e502f35bfc49d14af17cb484e6c18090b858b4800a496152",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_fit_accept.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_fit_accept.py",
+        "run_id": "143a0ac4a866449aa0e64f44c67575ed",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 14.830219533992931,
+        "result": "PASS",
+        "recipe_sha256": "30f255054fddebcb60534b684f203ec37606380ea68231b8a9ce9a9608de7e82",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:n2l_mem_ctrl_witness:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_mem_ctrl_witness:test",
+        "run_id": "712e2c6a49824361bc368a7c3aef0947",
+        "profile": "native-test-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 15.415904655004852,
+        "result": "PASS",
+        "recipe_sha256": "ab8678eee3ccdfbfc25476ddcf977c7dd2df496c6e95fff23e23481b1487a9b3",
+        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+      }
+    },
+    "registry:n2l_warm_reset_soc:test": {
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_warm_reset_soc:test",
+        "run_id": "0b04bcb0da574496a10b3d1d1186f724",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 22.525769427011255,
+        "result": "PASS",
+        "recipe_sha256": "667a6869692dd079d17626c07cd9fffaf634617612a88dd6fb70d0ce2cfcd3d1",
+        "revision": "aa86f4dc105e5678be3ba49d820bf7f8e2e195f4"
+      }
+    },
+    "registry:n2l_warm_reset_soc_stalls:test": {
+      "level": null,
+      "measurement": {
+        "entry": "registry:n2l_warm_reset_soc_stalls:test",
+        "run_id": "c0b0baf6edc54bad96d8a5d55757db33",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 23.223704996984452,
+        "result": "PASS",
+        "recipe_sha256": "b3dd224ff6d8c0b212bc4c96b568133a7502abb6e146b5bc6c3c89fab251b8c1",
+        "revision": "aa86f4dc105e5678be3ba49d820bf7f8e2e195f4"
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cpu_sw.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_cpu_sw.py",
+        "run_id": "3b5d31b6482e40c2a3ef90d2eca7d234",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5283941450179555,
+        "result": "PASS",
+        "recipe_sha256": "9319c0c95e61e7413d06473882a880496fe4e74d6c3a0ad9bc1e76d64cdd443a",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:mario:smoke-assembly": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:mario:smoke-assembly",
+        "run_id": "eb079312528846d4911ce5fab7a09d2f",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.7496444029966369,
+        "result": "PASS",
+        "recipe_sha256": "e3e7a3491bf14c01df477a11f881cd68a3a05d667306197426ed240a2dc6772c",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-freshness:mario": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-freshness:mario",
+        "run_id": "1b7fd405110c4a419a6460ad1fe5c94d",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8874684399925172,
+        "result": "PASS",
+        "recipe_sha256": "cefcb057232ba8eade9ba2389d076cdb51f0093a300318eb40291a961c8eb6f9",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_nand2mario_targets.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_nand2mario_targets.py",
+        "run_id": "6b411b35afd643febf569c691431f6d5",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.8906793829519302,
+        "result": "PASS",
+        "recipe_sha256": "d1cf075f51a192e59167c8ce8554621e2be0cc194bc1e30b7cd340c32f544cee",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:rtl-style:mario": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:rtl-style:mario",
+        "run_id": "5ee84311b363448d843b426f77f4c45d",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.962580983992666,
+        "result": "PASS",
+        "recipe_sha256": "e7d5c6fbb4aada06ab4167f660d74a3a1df699e3ab6e6fd2324033b3ca0bf1e7",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-build:mario:timebase": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:timebase",
+        "run_id": "b216fb96542e41169d0e8a5adad92d14",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.3514994430006482,
+        "result": "PASS",
+        "recipe_sha256": "bdf1341dd69b71c576c1abcfb140aeb4b73fb3e1c1116425733a8152aafead9d",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:diagram-build:mario:cpu": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:cpu",
+        "run_id": "7a066b903bac4991a27e4bf29b35c671",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.6328305050265044,
+        "result": "PASS",
+        "recipe_sha256": "faf0d39d676549e76e8bf99e0a73ec24d9aad296acd2c8f5001548a259076df4",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "check:diagram-build:mario:memory": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:memory",
+        "run_id": "b2586fa95a2b47b7adbd565399e9caa0",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.672292198985815,
+        "result": "PASS",
+        "recipe_sha256": "83b7ab4319fc8d09c45183964f429326afb920a51d4f9b2ae240e399d8606cb2",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_nand2tetris_targets.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_nand2tetris_targets.py",
+        "run_id": "5ea541aaefab4b7bacf44e1c49422b13",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5520418490050361,
+        "result": "PASS",
+        "recipe_sha256": "b686142137fb451d3efa7e8b05c79efcbbdb0b678d3f23e482e528d842377921",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-freshness:tetris": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-freshness:tetris",
+        "run_id": "9135c5d2e6c244ea85d64f9e377df250",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.9360591979930177,
+        "result": "PASS",
+        "recipe_sha256": "141a4a8c274d8a8a81811d1267a842263fdf4c3ef1bc813ec8572958134cf86c",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:rtl-style:tetris": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:rtl-style:tetris",
+        "run_id": "f23ef34833f74d739994a80fdf386694",
+        "profile": "source-actions-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.3051959740114398,
+        "result": "PASS",
+        "recipe_sha256": "15a7162c7b1cbfc84b12619fff978db077907d08f1ab71bc7461378457a5b93e",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "check:diagram-build:tetris:hack-smoke": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:tetris:hack-smoke",
+        "run_id": "b9b4a34158a34070aa98a33efd1cd462",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.6264284899807535,
+        "result": "PASS",
+        "recipe_sha256": "53a1b610533ce516982fd69fd0a412d981b792e9bb0879b409134166c7058c38",
+        "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
+      }
+    },
+    "registry:hack_program_smoke:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:hack_program_smoke:test",
+        "run_id": "4ff80ea409dc41aeb2e85c545172369d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 8.989622992987279,
+        "result": "PASS",
+        "recipe_sha256": "406cfc338f5e420744a445120ec5efd48359e6214804c83137ec9e1a9c7c0edd",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:hack_alu:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:hack_alu:test",
+        "run_id": "14873b8394e14b54b69fca4836b68b29",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.185182975023054,
+        "result": "PASS",
+        "recipe_sha256": "edc2072d5df4cfa276c2691588d13a2556df833542d0cd72d326f671f41bceaf",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "registry:hack_cpu_step:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:hack_cpu_step:test",
+        "run_id": "a86f98e1748c409ea36740a699cd5080",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.20977232902078,
+        "result": "PASS",
+        "recipe_sha256": "92e1ebc512aa260c7b9b8e5ac91c9ebf6bd958dff3e59b8700c58958b32258d2",
+        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_jtag_fit_accept.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_jtag_fit_accept.py",
+        "run_id": "68bbae222b7e4ed493415613e0aa7d8e",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3969155050581321,
+        "result": "PASS",
+        "recipe_sha256": "61cef571697516cdf1496eed1275c9dcb1f8a4fb12f679902add090dd5087ff9",
+        "revision": "25ff98c496eabd6e5adbc3e49dc868311e74ce4b"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_cached_full_warnings_jtag.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_cached_full_warnings_jtag.py",
+        "run_id": "dc912a837679452f8f853ecf491936ee",
+        "profile": "linux-source-history-python312-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3602485549636185,
+        "result": "PASS",
+        "recipe_sha256": "53204573c6c2160f196722a70544d47ee6d9fec9f85b8b1a2ffc331417079ea7",
+        "revision": "25ff98c496eabd6e5adbc3e49dc868311e74ce4b"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_jtag_soc_lint.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_jtag_soc_lint.py",
+        "run_id": "859f652267db41d1a424c850687a05c3",
+        "profile": "source-policy-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3191153659718111,
+        "result": "PASS",
+        "recipe_sha256": "749206c22083c39f8e90e7bb7660a89a09222c166fafd6272b551b6198c54ea3",
+        "revision": "25ff98c496eabd6e5adbc3e49dc868311e74ce4b"
+      }
+    },
+    "registry:n2l_hostbridge_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_hostbridge_contract:test",
+        "run_id": "23561b53d90c4308bf9d5f663a4841c3",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 10.037000070908107,
+        "result": "PASS",
+        "recipe_sha256": "dbd41b5787ba0d7d00317097101da5841a90b75fba78e9b5157d7810c9e5c777",
+        "revision": "25ff98c496eabd6e5adbc3e49dc868311e74ce4b"
+      }
+    },
+    "registry:n2l_hostbridge_contract_paced:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_hostbridge_contract_paced:test",
+        "run_id": "b9b8eea24eb240169e5e490b0b07c509",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 20.072289115050808,
+        "result": "PASS",
+        "recipe_sha256": "5d91eb82720ae64fd329d58d2b3c42c1671514ee061231772b064db3bff0f4be",
+        "revision": "25ff98c496eabd6e5adbc3e49dc868311e74ce4b"
+      }
+    }
+  }
+}

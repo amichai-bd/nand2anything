@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# nand2linux VGA text console (issue #74); inserted into
+# drivers/video/console/Kconfig by the Buildroot linux extension.
+
+config N2L_VGA_CONSOLE
+	bool "nand2linux VGA text console"
+	depends on VT && OF && HAS_IOMEM
+	select FONT_SUPPORT
+	select FONT_8x16
+	help
+	  VT console driver for the nand2linux SoC's VGA text display
+	  (compatible "nand2linux,vga-text"): an 80x30 character RAM with a
+	  writable 8x16 font RAM behind the hardware glyph scan-out. Uploads
+	  the kernel's VGA 8x16 font at probe and takes over the virtual
+	  consoles; with console=tty0 the kernel messages appear on the screen.

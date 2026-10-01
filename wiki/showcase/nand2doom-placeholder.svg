@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title description">
+  <title id="title">nand2doom — FIXME: capture pending</title>
+  <desc id="description">Documentation placeholder, not a screenshot. A verified screen still and sampled GIF will replace this card.</desc>
+  <rect width="640" height="360" rx="18" fill="#101827"/>
+  <rect x="24" y="24" width="5" height="38" rx="2" fill="#fbbf24"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="44" y="52" font-size="27" font-weight="bold" fill="#f3f4f6">nand2doom</text>
+    <rect x="28" y="86" width="584" height="172" rx="10" fill="#172237" stroke="#64748b" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="320" y="150" text-anchor="middle" font-size="32" font-weight="bold" fill="#fbbf24">FIXME</text>
+    <text x="320" y="191" text-anchor="middle" font-size="24" fill="#f3f4f6">Capture pending</text>
+    <text x="320" y="230" text-anchor="middle" font-size="17" fill="#cbd5e1">Placeholder only · not a screenshot</text>
+    <text x="32" y="303" font-size="19" fill="#fbbf24">Screen still + sampled GIF</text>
+    <text x="32" y="334" font-size="16" fill="#cbd5e1">Real output and provenance to follow</text>
+  </g>
+</svg>

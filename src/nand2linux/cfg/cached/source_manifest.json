@@ -1,0 +1,2792 @@
+{
+  "schema": "n2l.cached-source-transfer.v1",
+  "issue": 85,
+  "parent_destination": "afbcf6cc3fff85b915e55e53442ba98b5b06551c",
+  "donor": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+  "latest_comparison": "9b6eb19b5a45eb863988929bb55b979b7e15dca8",
+  "selected_later_fixes": [],
+  "module_renames": [],
+  "policy": "exclusive profile; only HDL include/QSF source/search paths and two-worker cap adapted; other bytes and executable modes unchanged; owner-reference documentation normalized, with original source hashes retained",
+  "files": [
+    {
+      "source": "src/fpga/n2l/de10_lite/n2l_de10_pll.sv",
+      "destination": "src/nand2linux/fpga/cached/n2l_de10_pll.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "030fe14622dc21f1d4fd495e6ee0702bc37baed3",
+      "source_mode": "100644",
+      "source_sha256": "243ca09685ff1dbacc385f624e855da6015c2bdf0c0a0fcf0bf9dde140d796fc",
+      "destination_sha256": "243ca09685ff1dbacc385f624e855da6015c2bdf0c0a0fcf0bf9dde140d796fc",
+      "bytes": 3269,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 19,
+          "text": "// Vendor primitive: this file is board-only (src/fpga), never simulated."
+        }
+      ]
+    },
+    {
+      "source": "src/fpga/n2l/de10_lite/n2l_de10_lite_top.sv",
+      "destination": "src/nand2linux/fpga/cached/n2l_de10_lite_top.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "5dc801ee4a76db252357057a617ea826f94ffad7",
+      "source_mode": "100644",
+      "source_sha256": "f5690f42303ea004164e4c1bfc1db0f871f793f9f17d125880de54beaba9882b",
+      "destination_sha256": "26b3a482cde383b945d474ac45bf864eb4ffcf461f0d28550ea92e42e05dd76c",
+      "bytes": 9653,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../../../rtl/common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_reset_sync.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "68961c08691fa4d99fc14ed3836a7b616037072a",
+      "source_mode": "100644",
+      "source_sha256": "622e0823e9fd4daefaaecb79a9e89ed537a587fb04a0c528dcffabacf574bcb9",
+      "destination_sha256": "622e0823e9fd4daefaaecb79a9e89ed537a587fb04a0c528dcffabacf574bcb9",
+      "bytes": 1022,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 5,
+          "text": "// clock domain. Adapted from the FROG rv_button_reset_sync (the FROG board"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_pkg.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_pkg.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "a07fcf62c70c109ff9b03a9235a3c15bfbb31af8",
+      "source_mode": "100644",
+      "source_sha256": "fef6bdf886eba5e029c6a31f874b3333a1c02910f397fd4ebc0bc7f28615dae5",
+      "destination_sha256": "fef6bdf886eba5e029c6a31f874b3333a1c02910f397fd4ebc0bc7f28615dae5",
+      "bytes": 84228,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 428,
+          "text": "    // by every TLB hit so a cached translation is permitted exactly when a"
+        },
+        {
+          "line": 434,
+          "text": "    function automatic logic sv32_leaf_permitted("
+        },
+        {
+          "line": 1207,
+          "text": "    // Control owns commit qualification; `rv_wb` consumes `retire_valid_Q104H`"
+        },
+        {
+          "line": 1552,
+          "text": "        logic [RV_ADDR_W:0] region_limit;"
+        },
+        {
+          "line": 1554,
+          "text": "        region_limit = {1'b0, base_addr} + {1'b0, size_bytes};"
+        },
+        {
+          "line": 1556,
+          "text": "        return (address >= base_addr) && ({1'b0, address} < region_limit);"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/uart_ctrl/uart_ctrl_pkg.sv",
+      "destination": "src/nand2linux/rtl/cached/uart_ctrl/uart_ctrl_pkg.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "0218ba2d19bae898957e073706e213f3c8dbfbf8",
+      "source_mode": "100644",
+      "source_sha256": "411b68266e5170c8a2c267aee97a1637f97a083047d1d26f8186b45afc144695",
+      "destination_sha256": "411b68266e5170c8a2c267aee97a1637f97a083047d1d26f8186b45afc144695",
+      "bytes": 7837,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_cache_pkg.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pkg.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "3f9886075fc6520257918bdb22de127dff76a89b",
+      "source_mode": "100644",
+      "source_sha256": "bb08202923ccc5203a68a20908d18fbc4f2125ab81578b4c9df3c01b0ca9d98e",
+      "destination_sha256": "bb08202923ccc5203a68a20908d18fbc4f2125ab81578b4c9df3c01b0ca9d98e",
+      "bytes": 13176,
+      "adaptations": [],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 3,
+          "text": "// Adapted from the MAFIA big-core caches (src/rtl/mafia/i_cache/"
+        },
+        {
+          "line": 5,
+          "text": "// FPGA-MAFIA/fpga_mafia revision 0939fe75, MIT; src/rtl/mafia/PROVENANCE.md)."
+        },
+        {
+          "line": 51,
+          "text": "    // Transaction queue: the blocking data-side adapter admits one core"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_sdram_pkg.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_sdram_pkg.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "e48f2f5304ecae51444c1b07eddffb0f8ff5a444",
+      "source_mode": "100644",
+      "source_sha256": "6a178067e5073ff364b7fc6ceb56bc2685339100f0cea141a6a8639a419df712",
+      "destination_sha256": "6a178067e5073ff364b7fc6ceb56bc2685339100f0cea141a6a8639a419df712",
+      "bytes": 5073,
+      "adaptations": [],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 10,
+          "text": "// Adapted from src/rtl/mafia/sdram/mafia_sdram_pkg.sv (MSDRAM_ -> SDRAM_,"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_regfile.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "a6e723465b940bb14dec0188d781c7981564fbf6",
+      "source_mode": "100644",
+      "source_sha256": "7e3e6e27b2715d5dcd1d899287d889180cd35789a990ba7d414b01caa8d8d26a",
+      "destination_sha256": "50f3638cb81f518e2831b29ddf0b5dcde67809b7d6301a25c6292305b1b40840",
+      "bytes": 4536,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_ctrl.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_ctrl.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "5cf22f4fd66b177d8e2554dec41de7564b8bc8e5",
+      "source_mode": "100644",
+      "source_sha256": "d758adf21204899e39d9d489881b206d3a0431734dfc80af1247f81d801ae6b3",
+      "destination_sha256": "0f30ebdc243af770e56d33a05720ab52ce1f45e0ddc221e14284275232c17076",
+      "bytes": 66082,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 10,
+          "text": "//    walk, atomic read-modify-write, wfi wait), debug hold, and commit"
+        },
+        {
+          "line": 19,
+          "text": "// Control owns whether a value is valid, stalled, flushed, or committed."
+        },
+        {
+          "line": 632,
+          "text": "    // Q104H commits and counter-file writes land when the writer retires), so"
+        },
+        {
+          "line": 791,
+          "text": "    // Commit qualification"
+        },
+        {
+          "line": 898,
+          "text": "    // A committed lr/sc/amo in Q103H publishes the effect rv_atomic recorded"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_if.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_if.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "7fbd0a6ba087ffb2b599949cf4ea843cee9f3c31",
+      "source_mode": "100644",
+      "source_sha256": "9c7cabccadf9991795e35db2ece1d3de9dc0da1ee0ce5552e7ad0657e9e87550",
+      "destination_sha256": "663a3a32037e986e28e0d2a834d1c8f230c732d6a4c30509f7df3ba6b6f4ea1c",
+      "bytes": 9813,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_dec.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_dec.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "db105d790184e5c8f0a479d86fd06dc6e47ecb94",
+      "source_mode": "100644",
+      "source_sha256": "dc761ddb97505cba4f0283c1c93e02701dee1a243d6cb54578169557c8684c8d",
+      "destination_sha256": "854541a8ef245e0cb1e0e5ff2e952df29c431d7ea8d3316d5803c54f46330319",
+      "bytes": 4007,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_exe.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_exe.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "7047b04fdbd52f1c648443bda66d045123e615ab",
+      "source_mode": "100644",
+      "source_sha256": "524c28173af7bbc84e3ac98e1ed2b7a461e556adbf69a6ab94b03eb5e90f4618",
+      "destination_sha256": "872448f7b5742506a11b5133ec14ca578f7e09337d3bb7249564829880313b84",
+      "bytes": 27359,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 328,
+          "text": "    // ebreak address itself (spec permits zero or the address; Spike records"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_muldiv.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_muldiv.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "fecbb6797acb7a60a0d750f81aae1f537e90776d",
+      "source_mode": "100644",
+      "source_sha256": "0bc409bd4ac51ff12af7ad14f172de5b6fc301c1e1b8d6ca9acb21fa137b4e6d",
+      "destination_sha256": "fe8802e24a57c9e24c9e76bce50f75e2a6f25bbfbe5f83ff12258cce3f2e8a5b",
+      "bytes": 13427,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_atomic.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_atomic.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "b6d13f54200c29839f17e02d0db2e23b108b1db3",
+      "source_mode": "100644",
+      "source_sha256": "f17c2e19b7cfbbbe043510c4cf05f8e49a4601404d24415f46dbd8070ad56a84",
+      "destination_sha256": "ba79bb24ce14a9b4d7b44a3ec0e85c0e084f34123ec1c21afdedd427bb00624a",
+      "bytes": 15616,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_tlb.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_tlb.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "0f0c10fcb1d18015fcafe7e8058438794cced056",
+      "source_mode": "100644",
+      "source_sha256": "c19daad76844eabcaf2ea166cb0070916d03e134823afadec6f6ee0c5e751078",
+      "destination_sha256": "7d7e95e6ff17bb8d793ff9986265237ea2b837d2eecc338129d349d18144c666",
+      "bytes": 10695,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_mmu.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_mmu.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "e0a4525cfc20f85cb904ac9401bdcd6de1cb8486",
+      "source_mode": "100644",
+      "source_sha256": "23919d13b9d433f4a00ff31034799ff2fef9fd9150da61ece67ca26c2d91a319",
+      "destination_sha256": "76ef7f4e8f2cd884f553a0fc0fa33454682be574b215210f12b0da7b34e731d8",
+      "bytes": 40837,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 35,
+          "text": "// rv_pkg::sv32_leaf_permitted decides a hit exactly as it decides a walk."
+        },
+        {
+          "line": 156,
+          "text": "    logic                                itlb_permitted_Q100H;"
+        },
+        {
+          "line": 157,
+          "text": "    logic                                dtlb_permitted_Q102H;"
+        },
+        {
+          "line": 294,
+          "text": "    // Zicfiss): the shared leaf check of rv_pkg, so a TLB hit is permitted"
+        },
+        {
+          "line": 295,
+          "text": "    // exactly when this walk would permit it"
+        },
+        {
+          "line": 297,
+          "text": "        !rv_pkg::sv32_leaf_permitted(pte_Q104H[7:0], captured_fetch_Q102H, captured_write_Q102H,"
+        },
+        {
+          "line": 398,
+          "text": "    // answered by a TLB entry it did not just fill is a hit (a permitted or"
+        },
+        {
+          "line": 447,
+          "text": "    assign itlb_permitted_Q100H = rv_pkg::sv32_leaf_permitted(itlb_Q100H.pte_flags, 1'b1, 1'b0,"
+        },
+        {
+          "line": 460,
+          "text": "    assign dtlb_permitted_Q102H = rv_pkg::sv32_leaf_permitted(dtlb_Q102H.pte_flags, 1'b0,"
+        },
+        {
+          "line": 487,
+          "text": "                                                                 : (itlb_Q100H.match && !itlb_permitted_Q100H));"
+        },
+        {
+          "line": 523,
+          "text": "                                                     : (data_hit_Q102H && !dtlb_permitted_Q102H);"
+        },
+        {
+          "line": 625,
+          "text": "    // slot hits the entry the walk filled, permitted, at the address the"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_csr.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_csr.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "393b6ed00e640ddd039a13efe03a6bbcda73f2d0",
+      "source_mode": "100644",
+      "source_sha256": "f7aebfd6165e03d765d8caa48edf115910b3510bcdad55547a1a288f903079e7",
+      "destination_sha256": "b23168e96523bc15f307a19ceae6b4cb8af6a857022d5fd2db5d3a6c9de5d31e",
+      "bytes": 46247,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 384,
+          "text": "    // (the bounded time limit is zero), never in U while S is implemented;"
+        },
+        {
+          "line": 531,
+          "text": "        // instruction counting advances only for non-trap commit events. A"
+        },
+        {
+          "line": 579,
+          "text": "        // Counter-file writes land with the committed (already legalized)"
+        },
+        {
+          "line": 673,
+          "text": "    `FROG_ASSERT(csr_counter_write_is_committed, clk, rst,"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_ma.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_ma.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "153075d20e91288b1e6713edca87e5db44a2677e",
+      "source_mode": "100644",
+      "source_sha256": "870d5e3c6a54a0c5be23cc86503d84ab6bfed476164a538cc3ee0b437c8c8cb0",
+      "destination_sha256": "6401cecf73449375123f17c634f1297e415dadb61bc06b963ed786373d8a7a11",
+      "bytes": 12629,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_wb.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_wb.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "dd88bfd52d68aae0c2489243807c0aaa919449a6",
+      "source_mode": "100644",
+      "source_sha256": "089ce7489068f52c2b7a8c830c7ccb84313c01bbb7ed355c6a77ef9d51afdad3",
+      "destination_sha256": "cc5db2fe1a18313748126ec80a8547d557d0e83183b4d7d03acae681bf2204c3",
+      "bytes": 7322,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 4,
+          "text": "// 2. Suppress writes to x0 and writes from non-committed payloads."
+        },
+        {
+          "line": 5,
+          "text": "// 3. Build the committed retire record for DV observation; an lr/sc/amo"
+        },
+        {
+          "line": 8,
+          "text": "// Control qualifies commit through `t_wb_ctrl`; this module only shapes the"
+        },
+        {
+          "line": 9,
+          "text": "// values that a qualified commit publishes."
+        },
+        {
+          "line": 68,
+          "text": "    // Control already qualified commit, this module just publishes the record"
+        },
+        {
+          "line": 129,
+          "text": "    // A committed instruction ran in a supported privilege level"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_cpu.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_cpu.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "467de52b7e0b4ccda7a32f54cd90eb55306375b2",
+      "source_mode": "100644",
+      "source_sha256": "5677ce2f1c402bfa4d40eacf86aa418d06398bff01975f9c04a37ddc33ad6677",
+      "destination_sha256": "92f163dfe4a7a38778c42675b2e2c2453d8d651bc294b278ad16f5f7bac5d9ab",
+      "bytes": 20380,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 7,
+          "text": "// 4. Publish the committed Q104H retire record for DV observation."
+        },
+        {
+          "line": 9,
+          "text": "// `rv_ctrl` owns every valid/stall/flush/redirect/commit decision and `rv_ma`"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_cache_array.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_array.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "5d93701e03602f4104ba2adc013e16865dcf9083",
+      "source_mode": "100644",
+      "source_sha256": "27503775258e358380a3075905d458208b8031f38cbdf12757eb69a6bfb61ab9",
+      "destination_sha256": "d87823f6a848ae2c6a0eacd384ccb98f6fe44757015d0384ac773fe7756b102d",
+      "bytes": 3132,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// Cache tag/data array (issue #50, adapted from src/rtl/mafia/memory/mafia_array.sv)"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_cache_pipe.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pipe.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "d6c8ac81be09d05f9049198710a5d38b1f467e48",
+      "source_mode": "100644",
+      "source_sha256": "6141882ccbbd33a5f816410a79ed4dedc9c3a1c2e309a318626da8618b743acf",
+      "destination_sha256": "8d234d69a199febaba1fe1b38f7a4695d3cbfebcde66190824e45cec959b52ba",
+      "bytes": 25337,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// Cache lookup pipe (issue #50, adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_cache_pipe_wrap.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pipe_wrap.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "9879e9732ed1b80bfe5be47b4f15b8dac28db41e",
+      "source_mode": "100644",
+      "source_sha256": "1e09e70da7d327f2a97adc7d8548256d7f1d5120be9bfb75e3384726bf5e4042",
+      "destination_sha256": "29bfcf821e4269fc46fc1ac53c21e73bcb31630ce3c142d109821e2dc820c524",
+      "bytes": 5513,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// Cache lookup pipe with its arrays (issue #50, adapted from"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_dcache_tq_entry.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache_tq_entry.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "3637bca165f4b1782c91d449dd69bac2ea4a5e87",
+      "source_mode": "100644",
+      "source_sha256": "df77a188196cb7bf83e5168ad5ea62a13ee7afc25e37b7857f7d8a545dcae884",
+      "destination_sha256": "6d233a6b6676e25eff5e4fa9f08e99038fce606a9d6ddd1457efb26033393151",
+      "bytes": 12978,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// Data-cache transaction-queue entry (issue #50, adapted from"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_dcache_tq.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache_tq.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "2d677c2643ceebb0dfb6f142572bfcb0c4667ed2",
+      "source_mode": "100644",
+      "source_sha256": "39a21fe9db813327fcc713b7ea04413b65815d2d7edaf031313d2dc619714c1d",
+      "destination_sha256": "92fc7869760edaf98153f78ae95e96f58952fa4dce613bcee302eb41d70f02ed",
+      "bytes": 12332,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// Data-cache transaction queue (issue #50, adapted from"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_icache_tq.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_icache_tq.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "7df42256c1c1c2361c0e722a631b510e954e7d52",
+      "source_mode": "100644",
+      "source_sha256": "a9dc682465261f2f6a53e37123d41bfb498fb47fbe2a3dec9785fc6bd6a8b075",
+      "destination_sha256": "3a319c2693b549ec20bcd0a20d082c1bd0cc7d77694bd5c2d01a3719f73c5e88",
+      "bytes": 14505,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// Instruction-cache transaction queue (issue #50, adapted from"
+        },
+        {
+          "line": 16,
+          "text": "// merge, without its one-read limit): the entry's response then carries"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_cache_top.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_top.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "21597b20d8f6a69476e4def2691d9eb7df72ca77",
+      "source_mode": "100644",
+      "source_sha256": "aba27e0abfbdfb70ff487a9c0545bcda77a2f163cdba92e45ab3bdf4a014b664",
+      "destination_sha256": "a5365c536d9ea539b61aaf78b1daa5275783a811c1a6ca269f6d8c6133cfaa2d",
+      "bytes": 5921,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 2,
+          "text": "// adapted from src/rtl/mafia/i_cache/mafia_i_cache.sv and"
+        },
+        {
+          "line": 5,
+          "text": "// 1. ready = out of reset, tag sweep done, transaction queue admits."
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_icache.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_icache.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "cd38dcdddc0d3958bf51daa8728bcf1f73da4f98",
+      "source_mode": "100644",
+      "source_sha256": "da90de16fc6aecdac2a3478a724c779f64c5c419ae5848c66813c01572d6c007",
+      "destination_sha256": "3c3ef015cf376df78810f6684174f961f9b876b4c7d5fd53f0dbba9e2cc6b0cb",
+      "bytes": 32554,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 537,
+          "text": "    // One lookup per cycle; the cache admits what is issued"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_dcache.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "5a94216fb562a70afaea5548417e3d475cd799ca",
+      "source_mode": "100644",
+      "source_sha256": "dddfea4aa82a559030884de2d1ad647f8dde29465d6600513980cdc3c68d9b80",
+      "destination_sha256": "539d870a0fcd68d40dffa83493b27fd7276339bd56b699085b8c0dd788e11faf",
+      "bytes": 45710,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 174,
+          "text": "    logic byp_core_read_expected_Q1H;   // a core read lookup admitted last cycle, not latched: it issues now"
+        },
+        {
+          "line": 175,
+          "text": "    logic byp_core_write_expected_Q1H;  // a store lookup admitted last cycle: its posted write is on the bus now"
+        },
+        {
+          "line": 273,
+          "text": "    // Cache mode: the cache admits (two free entries: the previous cycle's"
+        },
+        {
+          "line": 285,
+          "text": "            // (and no bypass core read issuing this cycle, known from last cycle's admitted lookup:"
+        },
+        {
+          "line": 286,
+          "text": "            // a slot admitted now would sit in Q103H through that read's"
+        },
+        {
+          "line": 571,
+          "text": "    // admitted last cycle, a flop, review of PR #101)"
+        },
+        {
+          "line": 578,
+          "text": "    // A core read admitted with its line not latched issues in the next cycle"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_sdram_ctrl.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_sdram_ctrl.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "8573ef37181fba73c28d927a1870e71e60d4db4b",
+      "source_mode": "100644",
+      "source_sha256": "d9c92b968cd8763c39cd2460cbe67aef0be07c7705d4c61a8dcf12b78db0c0af",
+      "destination_sha256": "40d195a5d77abf46fedc68c21220ac40069f1ffffe315b460fe1254da0ef7494",
+      "bytes": 13377,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 14,
+          "text": "// Adapted from src/rtl/mafia/sdram/mafia_sdram_ctrl.sv: the same phases,"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_mem_ctrl.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_mem_ctrl.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "605193ea1175cfa15754e85bc6b6fa973917365f",
+      "source_mode": "100644",
+      "source_sha256": "ae5af86999b6ee2daac79f85a0df10ea2fd36db7dffc30a232f5f55128335a95",
+      "destination_sha256": "9a16721c916839a4257d081f47554956f3cbc42e848bfd269fdf0d4380038d3a",
+      "bytes": 21620,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 19,
+          "text": "// Adapted from src/rtl/mafia/memory/mafia_mc.sv (capture-and-hold, owner"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_boot_rom.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "c5088167efe946dee91460d661eff58ffa8ac36f",
+      "source_mode": "100644",
+      "source_sha256": "993ff08dd76a827166c2fe2c89b12cc2dba8b302a0f084d1e25e0c2c399e2f3a",
+      "destination_sha256": "f05fab6829970fa491ddcc410c21edd0eeb4cbe97adb72de64afc5d649d70ac6",
+      "bytes": 7912,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_bus.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_bus.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "0fa45ffbc61b407b0a76b9aa4bcd4a2707eeb5a0",
+      "source_mode": "100644",
+      "source_sha256": "bc5e141c3fce4e825868b1a247c40102d9946ee122916b90f3a5d0c1071d4d07",
+      "destination_sha256": "bcd225c4741ec96d45331e383c7c7034743d8010b696cb063d18a1882e11fa64",
+      "bytes": 21356,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_clint.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "eefe1ce85852a752b02470debfc8d9e9954ab6f1",
+      "source_mode": "100644",
+      "source_sha256": "b95dba412f71d970f564ff90199bfb2c33ad5912540bfbd66e863fcb651e992e",
+      "destination_sha256": "9a976437bb884414cba4cb7ea1c79375869bdf8d38cfe2b931ba16cdd61f860d",
+      "bytes": 11818,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 32,
+          "text": "    // Committed retire strobe from rv_cpu: the retire-indexed mtime steps on it"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_plic.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "c98a62bbe743afb5b90699454013237e4b6952a4",
+      "source_mode": "100644",
+      "source_sha256": "bd5442e8a551476410943e60a602196a6455efcd59febd5ee7bea05e821cb07d",
+      "destination_sha256": "ec90a3111aa6d72153e87bfcb8f133ed696521507dffe62054d5dded3e453c60",
+      "bytes": 17416,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/rv_uart16550.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "5738c7ff176034b0acdab612b0266e113af0cd75",
+      "source_mode": "100644",
+      "source_sha256": "cfae980440e225b1c01166004a1869e503180f200bb784030a107d8674744112",
+      "destination_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "bytes": 24621,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 68,
+          "text": "    // transmitter, a byte arriving at the receiver (dropped with LSR.OE when"
+        },
+        {
+          "line": 337,
+          "text": "                    // transmitter empty raises the THRE condition at once"
+        },
+        {
+          "line": 402,
+          "text": "    // TX: fast mode emits the written byte at once; baud mode queues it and"
+        },
+        {
+          "line": 451,
+          "text": "    // THRE event: the transmitter holding register becomes empty (fast mode:"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_uart_phy.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "4ded98661789063ac557f52563eaf9c9df51df83",
+      "source_mode": "100644",
+      "source_sha256": "c7ad0398c8fb19c041e3d29491188cf7bf858849a7399e3f7d3c665d32e382b3",
+      "destination_sha256": "029b99c74e9fd66943f2d2b0141fe951695b32c80f0e9f2ab926a6365faea2fb",
+      "bytes": 8076,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 3,
+          "text": "// 1. Serialise the bytes the 16550 transmits (tx_valid/tx_byte, one per"
+        },
+        {
+          "line": 92,
+          "text": "    // Transmitter"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_vga/n2l_vga_ram.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_ram.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "7c179fc40718e71b1b0d4beb692948a3aadade4f",
+      "source_mode": "100644",
+      "source_sha256": "37b78ed7f207f45333fa4ddc111de91968bf266d0c89c505aa40275214671789",
+      "destination_sha256": "acc60ba77bc47c48bc72c5b10d8214e1d796da303b73d81e4702ea7f4e008ca2",
+      "bytes": 6063,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// VGA dual-clock byte-lane RAM (issue #74, adapted from"
+        },
+        {
+          "line": 10,
+          "text": "//    infers as a dual-clock true dual-port M9K (no vendor primitive, no MIF,"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_vga/n2l_vga_sync_gen.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_sync_gen.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "1fabd30d141e8816ea0c270c0cf7cec260908b1e",
+      "source_mode": "100644",
+      "source_sha256": "e124a12ad6498cff9e45bb3d4eea90fe7ad1f5f2f7d2641277f601e9198018f6",
+      "destination_sha256": "55b01a5e2c029772d83282720d6aefa75e69b6b9d89f8fb95b34ae5eae33cadb",
+      "bytes": 2267,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "f62480891f3dfbefef2ba3a1c61ad700339d147d",
+      "source_mode": "100644",
+      "source_sha256": "e8ac5b5a309247c0878196e7ee6b24f3a21edf1458607584282b1dfe88aa398e",
+      "destination_sha256": "fffdff5751c8802ea563fa26aeb4b555fa1ce968536c6c2aef12719d4ad39dee",
+      "bytes": 6295,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// VGA text glyph engine (issue #74, adapted from"
+        },
+        {
+          "line": 11,
+          "text": "//    synchronizer and committed at the frame start (pixel (0,0)) so one"
+        },
+        {
+          "line": 74,
+          "text": "    // Frame-start commit of the synchronized {enable, color} pair"
+        },
+        {
+          "line": 102,
+          "text": "    // setting stable; the direct two-stage sample is committed only at the"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_vga/n2l_vga.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "0ebc3e9e71dada697179e8c16431cbe28f9c0bbc",
+      "source_mode": "100644",
+      "source_sha256": "2d86917dd3b4986248b97f056b27738fb974b82b9d00b0d108dee9ce45076f65",
+      "destination_sha256": "f260e77fc776b8506bad208697f1e6fa28fd6409b40bea9c44fda93408b7b42c",
+      "bytes": 14100,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_soc.sv",
+      "destination": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "e676c0a3f2aeb97861679efdcf959a89c1a75648",
+      "source_mode": "100644",
+      "source_sha256": "1863b3aefa48c5ff6615fc9b1ddef3b2cfc315f6f8a7105cc99c41285efc3b12",
+      "destination_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "bytes": 47177,
+      "adaptations": [
+        {
+          "kind": "include_path",
+          "old": "../common/macros.svh",
+          "new": "src/nand2linux/rtl/cached/common/macros.svh"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 89,
+          "text": "    // 16550 console (MAS_uart16550.md): a byte leaving the transmitter, a byte"
+        }
+      ]
+    },
+    {
+      "source": "src/fpga/n2l/de10_lite/n2l_de10_lite.qsf",
+      "destination": "src/nand2linux/fpga/cached/n2l_de10_lite.qsf",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "f30a391f8392fe64a45e558deba069f9671e22b1",
+      "source_mode": "100644",
+      "source_sha256": "869563dc476b2cccfe493e6a04ac34d2a2f6f1162bf1ba1ed2e018792e215008",
+      "destination_sha256": "20f10532fe06229dcea45b16c8c22f62db259db1de07c403bbac4c091f9ec98e",
+      "bytes": 11571,
+      "adaptations": [
+        {
+          "kind": "qsf_source_path",
+          "old": "n2l_de10_pll.sv",
+          "new": "n2l_de10_pll.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "n2l_de10_lite_top.sv",
+          "new": "n2l_de10_lite_top.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_reset_sync.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_reset_sync.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_pkg.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_pkg.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/uart_ctrl/uart_ctrl_pkg.sv",
+          "new": "../../rtl/cached/uart_ctrl/uart_ctrl_pkg.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_cache_pkg.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_cache_pkg.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_sdram_pkg.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_sdram_pkg.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_regfile.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_regfile.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_ctrl.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_ctrl.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_if.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_if.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_dec.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_dec.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_exe.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_exe.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_muldiv.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_muldiv.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_atomic.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_atomic.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_tlb.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_tlb.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_mmu.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_mmu.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_csr.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_csr.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_ma.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_ma.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_wb.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_wb.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_cpu.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_cpu.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_cache_array.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_cache_array.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_cache_pipe.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_cache_pipe.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_cache_pipe_wrap.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_cache_pipe_wrap.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_dcache_tq_entry.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_dcache_tq_entry.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_dcache_tq.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_dcache_tq.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_icache_tq.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_icache_tq.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_cache_top.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_cache_top.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_icache.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_icache.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_dcache.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_dcache.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_sdram_ctrl.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_sdram_ctrl.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_mem_ctrl.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_mem_ctrl.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_boot_rom.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_boot_rom.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_bus.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_bus.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_clint.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_clint.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_plic.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_plic.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/rv_uart16550.sv",
+          "new": "../../rtl/cached/rv_cpu/rv_uart16550.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_uart_phy.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_uart_phy.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_vga/n2l_vga_ram.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_vga/n2l_vga_ram.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_vga/n2l_vga_sync_gen.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_vga/n2l_vga_sync_gen.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_vga/n2l_vga.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv"
+        },
+        {
+          "kind": "qsf_source_path",
+          "old": "../../../rtl/rv_cpu/n2l_soc.sv",
+          "new": "../../rtl/cached/rv_cpu/n2l_soc.sv"
+        },
+        {
+          "kind": "compile_cap",
+          "old": "ALL",
+          "new": "2"
+        },
+        {
+          "kind": "include_search_root",
+          "old": null,
+          "new": "SEARCH_PATH ../../../..",
+          "reason": "resolve repository-root-relative imported includes"
+        }
+      ],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 80,
+          "text": "set_instance_assignment -name IO_STANDARD \"3.3 V SCHMITT TRIGGER\" -to KEY[0]"
+        },
+        {
+          "line": 81,
+          "text": "set_instance_assignment -name IO_STANDARD \"3.3 V SCHMITT TRIGGER\" -to KEY[1]"
+        }
+      ]
+    },
+    {
+      "source": "src/fpga/n2l/de10_lite/n2l_de10_lite.sdc",
+      "destination": "src/nand2linux/fpga/cached/n2l_de10_lite.sdc",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "dae8476ced0d9c205e3e176cabc661fbab6be32d",
+      "source_mode": "100644",
+      "source_sha256": "dfa5370e0ba402be65bde5721f6c199683cbb89fc6df2ba8e7c854b4d03672cd",
+      "destination_sha256": "dfa5370e0ba402be65bde5721f6c199683cbb89fc6df2ba8e7c854b4d03672cd",
+      "bytes": 2226,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/rtl/common/macros.svh",
+      "destination": "src/nand2linux/rtl/cached/common/macros.svh",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "562307090dee78006ded2762c950ebc6faa1e4e6",
+      "source_mode": "100644",
+      "source_sha256": "df33ed4a05abe62ee36ec3c915aebc982bbeb98cfc5e3d91fe22ad056a2b4b8a",
+      "destination_sha256": "df33ed4a05abe62ee36ec3c915aebc982bbeb98cfc5e3d91fe22ad056a2b4b8a",
+      "bytes": 3243,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/Config.in",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/Config.in",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "c88521c68c95fba17513245e7c92f25d8dd56e7d",
+      "source_mode": "100644",
+      "source_sha256": "7c67c1971316aac377fbb6d321371d33c2ccfea11f3c57012ba1b6ae1eb03d6b",
+      "destination_sha256": "7c67c1971316aac377fbb6d321371d33c2ccfea11f3c57012ba1b6ae1eb03d6b",
+      "bytes": 320,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/busybox.fragment",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/busybox.fragment",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "d229e8621ee2794610d98bb3e0cf819e93b1dfbf",
+      "source_mode": "100644",
+      "source_sha256": "62ad9b18974b78aedacfdcfdfc57d6a0506d3ca9d76ed1604c0f6ed24aa5c22a",
+      "destination_sha256": "62ad9b18974b78aedacfdcfdfc57d6a0506d3ca9d76ed1604c0f6ed24aa5c22a",
+      "bytes": 336,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/configs/nand2linux_defconfig",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/configs/nand2linux_defconfig",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "627667d9595d8d17c2d3ae1681d3cb6c428e7d39",
+      "source_mode": "100644",
+      "source_sha256": "db029e0358a7787605f5f16456aa0ff8a88fadd660fbd8ab7d4865c5c4b78fd2",
+      "destination_sha256": "db029e0358a7787605f5f16456aa0ff8a88fadd660fbd8ab7d4865c5c4b78fd2",
+      "bytes": 2186,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/external.desc",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/external.desc",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "b5d21a5e17c37a8fdaa876f87705302629db2f83",
+      "source_mode": "100644",
+      "source_sha256": "b4653d404b35e177a528e63e4d981ab7a334e9e45d28051d21ecb520ad96d801",
+      "destination_sha256": "b4653d404b35e177a528e63e4d981ab7a334e9e45d28051d21ecb520ad96d801",
+      "bytes": 89,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/external.mk",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/external.mk",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "2c7f0facf82102d1d7f1874403b67a1667fada1a",
+      "source_mode": "100644",
+      "source_sha256": "ea9bc9cd21027970d79a28581e655f674d0527a7f6837cc5731d4c1bd3497f35",
+      "destination_sha256": "ea9bc9cd21027970d79a28581e655f674d0527a7f6837cc5731d4c1bd3497f35",
+      "bytes": 383,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/linux.config",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/linux.config",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "b2fdc5d2308f8ebc814b6111c5243f0c37cda55d",
+      "source_mode": "100644",
+      "source_sha256": "ff977c025cc018bac21a0f992db6f965fd355bdab1cfd1f38119a516ce1f0fc0",
+      "destination_sha256": "ff977c025cc018bac21a0f992db6f965fd355bdab1cfd1f38119a516ce1f0fc0",
+      "bytes": 4037,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/linux/Config.ext.in",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/linux/Config.ext.in",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "368a0f9d5d0db64ace11ff0c48567d241d3fc1e6",
+      "source_mode": "100644",
+      "source_sha256": "11ce8fce9ac448db6afa2671c4d1529b347619766b2e3e9d3e5cdf3abb6ae626",
+      "destination_sha256": "11ce8fce9ac448db6afa2671c4d1529b347619766b2e3e9d3e5cdf3abb6ae626",
+      "bytes": 481,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/linux/linux-ext-n2l-vga-console.mk",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/linux/linux-ext-n2l-vga-console.mk",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "3b5e7b14124beba7030fb63d3f161188ac0d598b",
+      "source_mode": "100644",
+      "source_sha256": "ab6d26e32322ae5de2c9ac32e457644079f98b7cc910700b0f777d7f539ffd82",
+      "destination_sha256": "ab6d26e32322ae5de2c9ac32e457644079f98b7cc910700b0f777d7f539ffd82",
+      "bytes": 390,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/package/n2l-vga-console/Config.in",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/package/n2l-vga-console/Config.in",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "e625d52151f6e9fbc9a00a191cea10829e68d7bf",
+      "source_mode": "100644",
+      "source_sha256": "3b858fe8cd01a79e2647a035bc6e21d6eb16a9bbe45c154a4a8db612e25f88d3",
+      "destination_sha256": "3b858fe8cd01a79e2647a035bc6e21d6eb16a9bbe45c154a4a8db612e25f88d3",
+      "bytes": 384,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/package/n2l-vga-console/n2l-vga-console.mk",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/package/n2l-vga-console/n2l-vga-console.mk",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "1215aac5acd9a1bda52edfb750ae3295026bd097",
+      "source_mode": "100644",
+      "source_sha256": "903bc3ee8a561787c995de07cfa27408fdd770cf4a9c4370e6da0224de1f2693",
+      "destination_sha256": "903bc3ee8a561787c995de07cfa27408fdd770cf4a9c4370e6da0224de1f2693",
+      "bytes": 859,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 16,
+          "text": "N2L_VGA_CONSOLE_LICENSE = GPL-2.0"
+        }
+      ]
+    },
+    {
+      "source": "src/sw/linux/buildroot/package/n2l-vga-console/src/Kconfig.n2l",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/package/n2l-vga-console/src/Kconfig.n2l",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "8f9795a9ce75b1b3ccefe2e6a9536eccea88516f",
+      "source_mode": "100644",
+      "source_sha256": "2a121d20d098924fb20559aa127ad4d29b84eecd61196e691e2c17a8200d395c",
+      "destination_sha256": "2a121d20d098924fb20559aa127ad4d29b84eecd61196e691e2c17a8200d395c",
+      "bytes": 643,
+      "adaptations": [],
+      "license_fact": "explicit GPL notice",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "# SPDX-License-Identifier: GPL-2.0-only"
+        }
+      ]
+    },
+    {
+      "source": "src/sw/linux/buildroot/package/n2l-vga-console/src/n2l_vga_con.c",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/package/n2l-vga-console/src/n2l_vga_con.c",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "106a0e409cc11b65fc27e9edac7bcb6506a4654d",
+      "source_mode": "100644",
+      "source_sha256": "ccc90d7e7afce09a71a69f5205fbc4ff3669991b11000d15fba751c546b0e9c0",
+      "destination_sha256": "ccc90d7e7afce09a71a69f5205fbc4ff3669991b11000d15fba751c546b0e9c0",
+      "bytes": 9403,
+      "adaptations": [],
+      "license_fact": "explicit GPL notice",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "// SPDX-License-Identifier: GPL-2.0-only"
+        },
+        {
+          "line": 299,
+          "text": "MODULE_LICENSE(\"GPL\");"
+        }
+      ]
+    },
+    {
+      "source": "src/sw/linux/buildroot/package/n2l-vga-console/src/prepare-kernel-tree.sh",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/package/n2l-vga-console/src/prepare-kernel-tree.sh",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "03e0e592cb16fe500808131f3a58819a61043fe4",
+      "source_mode": "100755",
+      "source_sha256": "268bfb17977fdde68e6240de916f3dd091d9980a5d87ae6da72701bfb7d45532",
+      "destination_sha256": "268bfb17977fdde68e6240de916f3dd091d9980a5d87ae6da72701bfb7d45532",
+      "bytes": 1231,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/rootfs_overlay/etc/inittab",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/rootfs_overlay/etc/inittab",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "0ad229e91e2527a44d7edcb1eefe8b71c9bb77ae",
+      "source_mode": "100644",
+      "source_sha256": "c2bf2ebb82f047824f26c7e68ece8b1a61955a5c0bd8a359d5579c356bda4f6a",
+      "destination_sha256": "c2bf2ebb82f047824f26c7e68ece8b1a61955a5c0bd8a359d5579c356bda4f6a",
+      "bytes": 1467,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/linux/buildroot/rootfs_overlay/usr/bin/vga-dump",
+      "destination": "src/nand2linux/sw/cached/linux/buildroot/rootfs_overlay/usr/bin/vga-dump",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "0b39256bb697188b1ec3042ed173ab42a864fa86",
+      "source_mode": "100755",
+      "source_sha256": "02246b48feb41622d3e4d20bcc2fb44f5546a38d1745ef8a169cb6931e46d3da",
+      "destination_sha256": "02246b48feb41622d3e4d20bcc2fb44f5546a38d1745ef8a169cb6931e46d3da",
+      "bytes": 1287,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "cfg/memory_map.yaml",
+      "destination": "src/nand2linux/cfg/cached/memory_map.yaml",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "90b7c80394b808b3be86549635eb17fd0ac48cb8",
+      "source_mode": "100644",
+      "source_sha256": "82acb7aff8e3fef2739a1959b9091f4a5a3b4554abab93e4cc43c01ce696d405",
+      "destination_sha256": "82acb7aff8e3fef2739a1959b9091f4a5a3b4554abab93e4cc43c01ce696d405",
+      "bytes": 15385,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "cfg/schema/memory_map.schema.json",
+      "destination": "src/nand2linux/cfg/cached/schema/memory_map.schema.json",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "a64acec1f54b183febeb44b102f9c3d3c77b59e8",
+      "source_mode": "100644",
+      "source_sha256": "b98087bc77be3bfb4ceec4d85eb919e283a3bc809dd8c91379003695de2fd5e3",
+      "destination_sha256": "b98087bc77be3bfb4ceec4d85eb919e283a3bc809dd8c91379003695de2fd5e3",
+      "bytes": 23702,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/platform/nand2linux.dts",
+      "destination": "src/nand2linux/sw/cached/platform/nand2linux.dts",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "a36b685c4a7572e89b9e5a97463ae7a642be450a",
+      "source_mode": "100644",
+      "source_sha256": "12bad30f3fae27fffd8847eb284a96ce546b6752063a126acaa9e388500f30dc",
+      "destination_sha256": "12bad30f3fae27fffd8847eb284a96ce546b6752063a126acaa9e388500f30dc",
+      "bytes": 3824,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/firmware/boot_loader.c",
+      "destination": "src/nand2linux/sw/cached/firmware/boot_loader.c",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "1daa99dad21e26e20eb3e38896502bf43e49ba39",
+      "source_mode": "100644",
+      "source_sha256": "5f2853ab2762f364242ad007ce2f1789a93554bf20b3e9ac9fbf045cb9a6c70a",
+      "destination_sha256": "5f2853ab2762f364242ad007ce2f1789a93554bf20b3e9ac9fbf045cb9a6c70a",
+      "bytes": 6906,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/firmware/boot_loader_start.S",
+      "destination": "src/nand2linux/sw/cached/firmware/boot_loader_start.S",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "70ded1cafda3c1d4206109552b884c4b111f2658",
+      "source_mode": "100644",
+      "source_sha256": "6170e9d915ff5b898bc7bdd7b416cbbd7787aadc86241afa53d42923c3caafb4",
+      "destination_sha256": "6170e9d915ff5b898bc7bdd7b416cbbd7787aadc86241afa53d42923c3caafb4",
+      "bytes": 1656,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/firmware/boot_stub.S",
+      "destination": "src/nand2linux/sw/cached/firmware/boot_stub.S",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "cb3c3d2dc6ccbb21d293eda31dbad236d548060b",
+      "source_mode": "100644",
+      "source_sha256": "00a06d8788d59063025ac1988f21062989bfd34b6fcecc3b6af7badcce6042ab",
+      "destination_sha256": "00a06d8788d59063025ac1988f21062989bfd34b6fcecc3b6af7badcce6042ab",
+      "bytes": 1110,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/include/frog/memory_map.h",
+      "destination": "src/nand2linux/sw/cached/include/frog/memory_map.h",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "90e24030f324b2953d11c4e545124bcf52e4a1ab",
+      "source_mode": "100644",
+      "source_sha256": "7ed59d3f5eafb024657f9d6c17d939f5ea7f646bcc036a97f278a3fcac44feb8",
+      "destination_sha256": "7ed59d3f5eafb024657f9d6c17d939f5ea7f646bcc036a97f278a3fcac44feb8",
+      "bytes": 14201,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    },
+    {
+      "source": "src/sw/include/frog/uart16550.h",
+      "destination": "src/nand2linux/sw/cached/include/frog/uart16550.h",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "a4abc023111256e93794e02c854eb14b61e7670c",
+      "source_mode": "100644",
+      "source_sha256": "a485c08d4e289e64d1f014d8377b30abdc15bb3d81222e5500b300de1085597b",
+      "destination_sha256": "a485c08d4e289e64d1f014d8377b30abdc15bb3d81222e5500b300de1085597b",
+      "bytes": 5970,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 6,
+          "text": " * simulation the transmitter is immediate (SIM_FAST_TX), so the THRE polls"
+        },
+        {
+          "line": 36,
+          "text": "#define FROG_UART16550_IER_THRE 0x02u /* transmitter holding register empty */"
+        },
+        {
+          "line": 124,
+          "text": "/* Blocking transmit: wait for THRE, then hand the byte to the transmitter. */"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/mafia/LICENSE",
+      "destination": "src/nand2linux/cfg/cached/provenance/mafia/LICENSE",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "9f843f50a7b7dad3323bcb4bf0164d56888eb214",
+      "source_mode": "100644",
+      "source_sha256": "16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a",
+      "destination_sha256": "16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a",
+      "bytes": 1074,
+      "adaptations": [],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 1,
+          "text": "MIT License"
+        },
+        {
+          "line": 3,
+          "text": "Copyright (c) 2022 Amichai Ben-David"
+        },
+        {
+          "line": 7,
+          "text": "in the Software without restriction, including without limitation the rights"
+        },
+        {
+          "line": 8,
+          "text": "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell"
+        },
+        {
+          "line": 9,
+          "text": "copies of the Software, and to permit persons to whom the Software is"
+        },
+        {
+          "line": 12,
+          "text": "The above copyright notice and this permission notice shall be included in all"
+        },
+        {
+          "line": 16,
+          "text": "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,"
+        },
+        {
+          "line": 18,
+          "text": "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/mafia/PROVENANCE.md",
+      "destination": "src/nand2linux/cfg/cached/provenance/mafia/PROVENANCE.md",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "96351e0c06a4c81d012c321e88eb245e8f023073",
+      "source_mode": "100644",
+      "source_sha256": "e623b4b585d24c2a9f90b36d737b594c317ab9e75aa2bc3a3722d010101d161d",
+      "destination_sha256": "768d4be1487d87c1eebd3aa096d06df18e470bb810d7623f430d2ea5b7a70281",
+      "bytes": 3395,
+      "adaptations": [
+        {
+          "kind": "historical_markdown_link",
+          "old": "[owning MAS](../../../wiki/src/rtl/MAS/MAS_mafia.md).",
+          "new": "the donor owning MAS at `wiki/src/rtl/MAS/MAS_mafia.md` (historical path in\nthe pinned donor tree).",
+          "reason": "Retain donor-only MAS path as historical text rather than a broken destination-local link; no license or behavior content change."
+        },
+        {
+          "kind": "owner_reference_normalization",
+          "detail": "Documentation-only owner labels; original source hash remains an archived identity."
+        }
+      ],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 5,
+          "text": "Original MIT notice is retained in [LICENSE](LICENSE)."
+        },
+        {
+          "line": 22,
+          "text": "  backing-memory stalls. The cache adapter permits one outstanding CPU request."
+        },
+        {
+          "line": 41,
+          "text": "  unsigned-load enum rejected LHU and admitted reserved funct3 011; a native"
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/mafia/import-manifest.json",
+      "destination": "src/nand2linux/cfg/cached/provenance/mafia/import-manifest.json",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "3ce6fde7a4e3013d99b4b5e77158f76c71971ed0",
+      "source_mode": "100644",
+      "source_sha256": "c6e2b0a9fdb55b7c464ef5febecebe775e766e164be1acbf3eb64165fd9d589a",
+      "destination_sha256": "c6e2b0a9fdb55b7c464ef5febecebe775e766e164be1acbf3eb64165fd9d589a",
+      "bytes": 6684,
+      "adaptations": [],
+      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "notice_lines": [
+        {
+          "line": 5,
+          "text": "  \"license\": \"MIT\","
+        },
+        {
+          "line": 168,
+          "text": "      \"path\": \"LICENSE\","
+        },
+        {
+          "line": 170,
+          "text": "      \"destination\": \"LICENSE\""
+        }
+      ]
+    },
+    {
+      "source": "src/rtl/rv_cpu/n2l_vga/PROVENANCE.md",
+      "destination": "src/nand2linux/cfg/cached/provenance/vga/PROVENANCE.md",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "56ba9f61d2f5639ca2ae098030321d72b1106498",
+      "source_mode": "100644",
+      "source_sha256": "ce54f28f006dab8077dbd5863126c5aa1302d9b407d6f800a4e0a7955184401a",
+      "destination_sha256": "ce54f28f006dab8077dbd5863126c5aa1302d9b407d6f800a4e0a7955184401a",
+      "bytes": 1840,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 21,
+          "text": "the frame-start commit of the CDC-sampled settings are the FROG architecture"
+        }
+      ]
+    },
+    {
+      "source": "src/fpga/n2l/de10_lite/n2l_de10_lite.qpf",
+      "destination": "src/nand2linux/fpga/cached/n2l_de10_lite.qpf",
+      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
+      "source_blob": "dfc676f9c95d143058827c6411c10366464a09e8",
+      "source_mode": "100644",
+      "source_sha256": "279e4cebe0f9b265524fa0c266225b1ff6343496f512c7a6c946949be0a80028",
+      "destination_sha256": "279e4cebe0f9b265524fa0c266225b1ff6343496f512c7a6c946949be0a80028",
+      "bytes": 214,
+      "adaptations": [],
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": []
+    }
+  ],
+  "native_sources": [
+    "src/nand2linux/fpga/cached/n2l_de10_pll.sv",
+    "src/nand2linux/fpga/cached/n2l_de10_lite_top.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_pkg.sv",
+    "src/nand2linux/rtl/cached/uart_ctrl/uart_ctrl_pkg.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pkg.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_sdram_pkg.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_ctrl.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_if.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_dec.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_exe.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_muldiv.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_atomic.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_tlb.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_mmu.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_csr.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_ma.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_wb.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_cpu.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_cache_array.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pipe.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pipe_wrap.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_dcache_tq_entry.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_dcache_tq.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_icache_tq.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_cache_top.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_icache.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_sdram_ctrl.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_mem_ctrl.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_bus.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_ram.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_sync_gen.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+    "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv"
+  ],
+  "reference_only": [
+    {
+      "path": "tools/buildroot/README.md",
+      "role": "software recipe/tool reference",
+      "git_mode": "100644",
+      "git_blob": "6318d666a6f2e21103883d4b147883a40aa77a5c",
+      "bytes": 4422,
+      "sha256": "670b5f720c1ac73a7a5aba7374b4b4412f50b186778818f3ca0ed9a41a2224df",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 21,
+          "text": "| Tag / commit | `2025.02.18` / `d030e36bbc9669230c015be971b14b6e062cfdde` (2025.02 LTS series) |"
+        },
+        {
+          "line": 22,
+          "text": "| License | Buildroot GPL-2.0-or-later (`COPYING` in the clone); it builds Linux 6.12.109 (GPL-2.0-only + syscall exception), busybox 1.37.0 (GPL-2.0-only), musl 1.2.6 (MIT) |"
+        },
+        {
+          "line": 26,
+          "text": "| Cache | `workdir/tools/buildroot/dl/` (downloads, shared by every tag); the install is reused when the pinned commit and the hash of the BR2_EXTERNAL tree match and the artifacts are intact; other inputs or `--force` rebuild from a clean `output/` |"
+        },
+        {
+          "line": 36,
+          "text": "operational failure (missing prerequisite, clone/make failure, pinned-commit"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/buildroot/README.md",
+        "present": true,
+        "sha256": "e81e6cbbbb1df8e5868384aff4ecf683a94588ab1b2a8ec3796a299a71eee662",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/buildroot/fetch_buildroot.py",
+      "role": "software recipe/tool reference",
+      "git_mode": "100644",
+      "git_blob": "0e75da19c01cd650b1f54c7981a022aa019ddfa8",
+      "bytes": 33898,
+      "sha256": "18b315e411f86fee1460ef217b5dace35abab7570a6412881586eca69cabecfe",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 24,
+          "text": "key: a present install built from the pinned commit with the same inputs is"
+        },
+        {
+          "line": 36,
+          "text": "clone/build failure, pinned-commit mismatch, missing artifact), 2 usage error."
+        },
+        {
+          "line": 69,
+          "text": "BUILDROOT_COMMIT = \"d030e36bbc9669230c015be971b14b6e062cfdde\""
+        },
+        {
+          "line": 70,
+          "text": "BUILDROOT_LICENSE = \"GPL-2.0-or-later\""
+        },
+        {
+          "line": 308,
+          "text": "            \"name\": \"verify_commit\","
+        },
+        {
+          "line": 390,
+          "text": "def install_matches(paths: dict, commit: str, inputs: str) -> bool:"
+        },
+        {
+          "line": 392,
+          "text": "    commit with the current configuration inputs and its artifacts are intact.\"\"\""
+        },
+        {
+          "line": 394,
+          "text": "    if record is None or record.get(\"commit\") != commit or record.get(\"inputs_sha256\") != inputs:"
+        },
+        {
+          "line": 438,
+          "text": "def _write_manifest(paths: dict, tag: str, commit: str, inputs: str, jobs: int,"
+        },
+        {
+          "line": 481,
+          "text": "        \"commit\": commit,"
+        },
+        {
+          "line": 483,
+          "text": "        \"license\": BUILDROOT_LICENSE,"
+        },
+        {
+          "line": 522,
+          "text": "def build(paths: dict, tag: str, commit: str, jobs: int, force: bool,"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/buildroot/fetch_buildroot.py",
+        "present": true,
+        "sha256": "ffac139d3e35e0b8fb2a5ba13ee9fa52af588995cdff0c546e4237e4e852120e",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/buildroot/test_fetch_buildroot.py",
+      "role": "software recipe/tool reference",
+      "git_mode": "100644",
+      "git_blob": "0557fe038a3fdca49ea1b466e264ac6b3e26b194",
+      "bytes": 25503,
+      "sha256": "37669ab7217c13a9a4f7c85755f26a3978e48e576d7c7c6fd2e12b38b700d181",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 70,
+          "text": "    def _fake_run(self, head_sha=fetch_buildroot.BUILDROOT_COMMIT, fail_step=None,"
+        },
+        {
+          "line": 81,
+          "text": "            def emit(text, code=0):"
+        },
+        {
+          "line": 88,
+          "text": "                return emit(\"Cloning into ...\\n\")"
+        },
+        {
+          "line": 90,
+          "text": "                return emit(head_sha + \"\\n\")"
+        },
+        {
+          "line": 93,
+          "text": "                    return emit(\"*** Configuration nand2linux_defconfig not found\\n\", 1)"
+        },
+        {
+          "line": 99,
+          "text": "                return emit(\"configuration written\\n\")"
+        },
+        {
+          "line": 102,
+          "text": "                    return emit(\"make[2]: *** [package/pkg-generic.mk:283: .stamp_built] Error 2\\n\", 2)"
+        },
+        {
+          "line": 124,
+          "text": "                return emit(\">>>   Finalizing host directory\\n\")"
+        },
+        {
+          "line": 131,
+          "text": "        self.assertEqual(fetch_buildroot.BUILDROOT_COMMIT, \"d030e36bbc9669230c015be971b14b6e062cfdde\")"
+        },
+        {
+          "line": 132,
+          "text": "        self.assertEqual(fetch_buildroot.BUILDROOT_LICENSE, \"GPL-2.0-or-later\")"
+        },
+        {
+          "line": 137,
+          "text": "            self.assertIn(fetch_buildroot.BUILDROOT_COMMIT, text)"
+        },
+        {
+          "line": 138,
+          "text": "            self.assertIn(\"GPL-2.0-or-later\", text)"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/buildroot/test_fetch_buildroot.py",
+        "present": true,
+        "sha256": "02e2894f8643aaac57b1627ffa56c95d3005d0f43c9a5ae2165bd6ffc46cb30a",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/opensbi/README.md",
+      "role": "software recipe/tool reference",
+      "git_mode": "100644",
+      "git_blob": "fdead5975f63922797c141972428ff9391416351",
+      "bytes": 4533,
+      "sha256": "8f540b24538dc399ba17163022c75c9beb394a8b2315a7e936f14ace96baae86",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 21,
+          "text": "| Tag / commit | `v1.3.1` / `057eb10b6d523540012e6947d5c9f63e95244e94` |"
+        },
+        {
+          "line": 22,
+          "text": "| License | BSD-2-Clause (`COPYING.BSD` in the clone) |"
+        },
+        {
+          "line": 26,
+          "text": "| Install | `workdir/tools/opensbi/v1.3.1/fw_jump.bin` (264680 bytes), `fw_jump.elf`, `build.json` (tag, commit, flags, make variables, artifact hashes) |"
+        },
+        {
+          "line": 28,
+          "text": "| Measured build | about 6 s (`make -j22`) on a 22-core host; CI caches the install by tag, commit, and flags |"
+        },
+        {
+          "line": 34,
+          "text": "prerequisite, clone/make failure, pinned-commit mismatch), `2` usage."
+        },
+        {
+          "line": 52,
+          "text": "`wiki/src/sw/firmware/opensbi.md` with the new tag and commit."
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/opensbi/README.md",
+        "present": true,
+        "sha256": "8f540b24538dc399ba17163022c75c9beb394a8b2315a7e936f14ace96baae86",
+        "equal": true
+      }
+    },
+    {
+      "path": "tools/opensbi/fetch_opensbi.py",
+      "role": "software recipe/tool reference",
+      "git_mode": "100644",
+      "git_blob": "888164108ed8bc559c749389d13687b0c13327ad",
+      "bytes": 17911,
+      "sha256": "a918d340429abd7c0ce0e7dcf8ecc3bf5bd5c65557db469435d4e943850a19d4",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 14,
+          "text": "                                           build.json (flags, hashes, commit)"
+        },
+        {
+          "line": 26,
+          "text": "clone/build failure, pinned-commit mismatch), 2 usage error."
+        },
+        {
+          "line": 58,
+          "text": "OPENSBI_COMMIT = \"057eb10b6d523540012e6947d5c9f63e95244e94\""
+        },
+        {
+          "line": 59,
+          "text": "OPENSBI_LICENSE = \"BSD-2-Clause\""
+        },
+        {
+          "line": 155,
+          "text": "            \"name\": \"verify_commit\","
+        },
+        {
+          "line": 221,
+          "text": "def install_matches(paths: dict, commit: str, flags: dict) -> bool:"
+        },
+        {
+          "line": 223,
+          "text": "    commit with the current address flags.\"\"\""
+        },
+        {
+          "line": 227,
+          "text": "    return (record is not None and record.get(\"commit\") == commit"
+        },
+        {
+          "line": 231,
+          "text": "def _write_record(paths: dict, tag: str, commit: str, flags: dict,"
+        },
+        {
+          "line": 236,
+          "text": "        \"commit\": commit,"
+        },
+        {
+          "line": 238,
+          "text": "        \"license\": OPENSBI_LICENSE,"
+        },
+        {
+          "line": 256,
+          "text": "def build(paths: dict, tag: str, commit: str, jobs: int, force: bool,"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/opensbi/fetch_opensbi.py",
+        "present": true,
+        "sha256": "a918d340429abd7c0ce0e7dcf8ecc3bf5bd5c65557db469435d4e943850a19d4",
+        "equal": true
+      }
+    },
+    {
+      "path": "tools/opensbi/test_fetch_opensbi.py",
+      "role": "software recipe/tool reference",
+      "git_mode": "100644",
+      "git_blob": "061b1a2f9d1211557fe9545935aa40609ff0fa24",
+      "bytes": 10196,
+      "sha256": "83b677388bf55eceb30848af16cfe5b598f1b6231c0fdcc23bc84eb3570bc6dc",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 53,
+          "text": "    def _fake_run(self, head_sha=fetch_opensbi.OPENSBI_COMMIT, fail_step=None):"
+        },
+        {
+          "line": 82,
+          "text": "    def test_plan_pins_tag_commit_and_fixed_address_flags(self):"
+        },
+        {
+          "line": 85,
+          "text": "        self.assertEqual([step[\"name\"] for step in steps], [\"clone\", \"verify_commit\", \"make\", \"install\"])"
+        },
+        {
+          "line": 89,
+          "text": "        self.assertEqual(fetch_opensbi.OPENSBI_COMMIT, \"057eb10b6d523540012e6947d5c9f63e95244e94\")"
+        },
+        {
+          "line": 90,
+          "text": "        self.assertEqual(fetch_opensbi.OPENSBI_LICENSE, \"BSD-2-Clause\")"
+        },
+        {
+          "line": 119,
+          "text": "                         [\"clone\", \"verify_commit\", \"make\", \"install\"])"
+        },
+        {
+          "line": 146,
+          "text": "                             [\"clone\", \"verify_commit\", \"make\", \"install\"])"
+        },
+        {
+          "line": 151,
+          "text": "            self.assertEqual(record[\"commit\"], fetch_opensbi.OPENSBI_COMMIT)"
+        },
+        {
+          "line": 153,
+          "text": "            self.assertEqual(record[\"license\"], \"BSD-2-Clause\")"
+        },
+        {
+          "line": 174,
+          "text": "                self.paths, fetch_opensbi.OPENSBI_COMMIT, EXPECTED_FLAGS))"
+        },
+        {
+          "line": 181,
+          "text": "    def test_commit_mismatch_fails(self):"
+        },
+        {
+          "line": 188,
+          "text": "        self.assertIn(\"pinned commit mismatch\", report[\"error\"])"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/opensbi/test_fetch_opensbi.py",
+        "present": true,
+        "sha256": "83b677388bf55eceb30848af16cfe5b598f1b6231c0fdcc23bc84eb3570bc6dc",
+        "equal": true
+      }
+    },
+    {
+      "path": "tools/build/boot_rom.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "ea9e22faf1566fbbc6f1db021e01e629662c4a92",
+      "bytes": 7924,
+      "sha256": "f1b07b850d941c59c4d2a3d39bb692ebbd4e17108e7a110bb7199eb81b8ef02c",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 174,
+          "text": "            \"stack_top\": f\"0x{model.region('n2l_data').limit:08x}\","
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/boot_rom.py",
+        "present": true,
+        "sha256": "44c1497ce1e7a5cb281c73bb8694950b80d1e0d9500b364ffc2605415254e6af",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/build/memory_map.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "043d6ac6176c188457bb600d3e5df89f83b588c0",
+      "bytes": 100021,
+      "sha256": "2538f4a95858a83f29a3c5383d1501c6d2c77bee81f1c7b298693bdc76c2653c",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 234,
+          "text": "    def limit(self) -> int:"
+        },
+        {
+          "line": 326,
+          "text": "        address_limit = 1 << self.address_width"
+        },
+        {
+          "line": 359,
+          "text": "            if base + size > address_limit:"
+        },
+        {
+          "line": 407,
+          "text": "                if current.base < parent.base or current.limit > parent.limit:"
+        },
+        {
+          "line": 429,
+          "text": "            ordered = sorted(siblings, key=lambda item: (item.base, item.limit, item.name))"
+        },
+        {
+          "line": 432,
+          "text": "                    if right.base >= left.limit:"
+        },
+        {
+          "line": 644,
+          "text": "            mask_limit = (1 << width) - 1"
+        },
+        {
+          "line": 676,
+          "text": "                    if value > mask_limit:"
+        },
+        {
+          "line": 1618,
+          "text": "def _emit(report: dict[str, Any], as_json: bool) -> None:"
+        },
+        {
+          "line": 1645,
+          "text": "    _emit(report, args.json)"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/memory_map.py",
+        "present": true,
+        "sha256": "29b4d8147b8d7ee3ce8fdcd72153235ffd565124406757637d546dd9ec378d71",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/build/memory_map_yaml.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "28358d4c3fb10ae7337eb9c75b9e8961779c9a20",
+      "bytes": 8373,
+      "sha256": "4c449af19ca1f30ba67ba1a19daff125c4d42bc1247e5e82217cc5ca9c8e76b9",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/memory_map_yaml.py",
+        "present": true,
+        "sha256": "4c449af19ca1f30ba67ba1a19daff125c4d42bc1247e5e82217cc5ca9c8e76b9",
+        "equal": true
+      }
+    },
+    {
+      "path": "tools/build/software_image.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "518ff569f4591107e43494859273633a8a865b34",
+      "bytes": 32816,
+      "sha256": "c70df6ecdba2b2d2ef2e9dbd7928aa23cbd81685736d8f968e38aff56b2b5460",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 20,
+          "text": "# built for that ISA at -O2 and the compiler is free to emit mul/div/rem,"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/software_image.py",
+        "present": true,
+        "sha256": "c70df6ecdba2b2d2ef2e9dbd7928aa23cbd81685736d8f968e38aff56b2b5460",
+        "equal": true
+      }
+    },
+    {
+      "path": "tools/build/dts.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "1f7ee805d236437f3fa5ce8f0f439e588b614241",
+      "bytes": 20740,
+      "sha256": "c830ec2049e366f4a7f0ec921295967370783f2589cba8b593c3d575e28a1240",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/dts.py",
+        "present": true,
+        "sha256": "350438a2bdef30b004f831955c999cb9a10b734c4aa94f8369995a99658adaf3",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/build/linux_boot.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "0fb16aec11db11aeefbb361948e91195179f1f40",
+      "bytes": 18731,
+      "sha256": "89ede053c3fb18b15b7ca058d8009d7f4955a32cba9d1381a4a70476662bcf23",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 352,
+          "text": "    if dtb_region.base < kernel_region.limit:"
+        },
+        {
+          "line": 406,
+          "text": "            for key in (\"tag\", \"commit\", \"repo\", \"license\", \"platform\", \"firmware\", \"flags\")"
+        },
+        {
+          "line": 410,
+          "text": "            \"buildroot_commit\": kernel_record.get(\"commit\"),"
+        },
+        {
+          "line": 411,
+          "text": "            \"license\": kernel_record.get(\"license\"),"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/linux_boot.py",
+        "present": true,
+        "sha256": "e4435fefcb97fc1f88375afdfe3b4a5435b58544493808034e7b10e121a55f67",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/build/n2l_fpga.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "d73a45de666e5757b6033253145d8b89935cb381",
+      "bytes": 31397,
+      "sha256": "14002995e410c67e285684c22c93b19d090b1a92fc63f2e1efef6d9e296da30a",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 235,
+          "text": "    \"\"\"Rows of the ';'-delimited table whose header line is at `start`.\"\"\""
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/build/n2l_fpga.py",
+        "present": true,
+        "sha256": "8d7502840385b57e530b69b1185cec84daad20abb16197bd9f8f428ad981a2ce",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/fpga/n2l_uart_load.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "9a081edb295b5764212ab5258cbc572c5469113a",
+      "bytes": 30322,
+      "sha256": "586a409bd7ff0697b7b0793a4ec3064f3d843effbbea68e01789b93b51f30a41",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 158,
+          "text": "    # -- primitives ----------------------------------------------------------"
+        }
+      ],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/fpga/n2l_uart_load.py",
+        "present": true,
+        "sha256": "5b337c0b94cd576fd52fdb77b333c51ca0d8194c0f17045024aab380d815faca",
+        "equal": false
+      }
+    },
+    {
+      "path": "tools/fpga/test_n2l_uart_load.py",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "be9cf28e3fa0536e867a592e701023fd41ba923e",
+      "bytes": 5152,
+      "sha256": "e91e7aa6c5fc2134f7f28a08b1040c4a0834a3c5b27a292f25dd26a152f0a95a",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [],
+      "destination": "src/nand2linux/tools/ (requirements reference, not wholesale donor framework import)",
+      "current_destination": null,
+      "latest": {
+        "path": "tools/fpga/test_n2l_uart_load.py",
+        "present": true,
+        "sha256": "b608580935524cc1f16092809d4157eea2a966830bb46aecbc87dc07224b9996",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/rtl/MAS/MAS_cache.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "5987e58eff761fabadfe7732aae3c777a031463e",
+      "bytes": 67923,
+      "sha256": "580d3bb5e9223680c7abede86793c686512d9c83789186587176a9458fe0c4e1",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 21,
+          "text": "upstream `FPGA-MAFIA/fpga_mafia` revision `0939fe75`, MIT, hashes in"
+        },
+        {
+          "line": 85,
+          "text": "| Stall model: admission before issue, hold after a read miss | `ready_Q102H` admits the next access (the queue has two free entries, no fill outstanding or being requested, no read held, an atomic's line warm); `rv_ctrl` holds the slot in Q102H while `!dmem_ready_Q102H` (`dmem_stall_Q102H`). A **read miss** is known in Q104H and raises `mem_hold_Q104H`, which `rv_ctrl` folds into `pipe_hold` (the debug-halt hold: retire, writeback, and the interrupt gate already respect it) until the line lands; the held read's word is served the cycle the memory answers (`hold_early`), so a miss costs 1 + latency cycles. A **write** never holds (posted into the queue). A **PTE read** miss raises `pte_retry_Q104H` instead (below) | Unlike the first design the D-cache cannot answer hit/miss in the lookup cycle (synchronous arrays), so a miss must be served after issue; the hold is the existing whole-pipeline freeze rather than a new one, and every requester of the Q103H slot (`rv_ma`, `rv_atomic`, `rv_mmu`) keeps \"request in Q103H, response in Q104H\": `rv_atomic` is unchanged because its line is warmed up before its READ. |"
+        },
+        {
+          "line": 89,
+          "text": "| D-cache write policy: **write-back, write-allocate** (MAFIA) | A store that hits updates its line's byte lanes in Q3H and marks the way `modified`; a store that misses allocates through the queue's merge buffer (its bytes are kept, the fill merges under them, the line lands `modified`); a `FILL_LU` whose victim is `modified` emits `DIRTY_EVICT_OP` with the victim's line in its Q3H, which the adapter posts to `n2l_ram.wr_line_req` in that cycle; nothing reaches RAM otherwise | MAFIA's policy, kept by the owner's decision; its six consequences are defined below (\"Write-back consequences\"). RAM is therefore **not** the truth while a line is dirty: every other reader of RAM data (the I-refill, the walker, the host port) reads through the D-cache. |"
+        },
+        {
+          "line": 95,
+          "text": "| Walker PTE reads: check and read in one cycle, drop and restart on a miss | The walker checks its PTE address and issues the read **in the same cycle** (`mmu_Q102H.check_valid`, `dmem_addr_Q102H = check_addr`, `mmu_mem_req_valid_Q103H`; the D-cache tags that access `PTE` from `lookup_pte_Q102H`, never as a store or an atomic: `dcache_pte_lookup_qualified`). If the check is not admitted (`!dmem_ready_Q102H`) or the read misses (`pte_retry_Q104H`), `rv_ctrl` raises `mmu_pte_retry_Q102H`, the walker drops the walk (`walk_drop_Q102H`, `MAS_mmu.md`), the cache fills the PTE line, and the still-held request walks again once `busy_Q102H` is low (`rv_ctrl` gates `data_req_valid_Q102H` and `fetch_req_valid_Q100H` with `!dmem_busy_Q102H`); `busy_Q102H` stays up from the miss until the fill's `FILL_LU` reaches Q2H (`fill_pending_count_Q1H`), so the restarted read hits | The walker cannot wait after it decided to issue (its next state consumes the Q104H word), and PTE0's address is only known from the PTE1 word. A dropped walk has no side effect. The restart is now the rule at **every** latency (at latency 0 too), bounded per level (`mmu_pte_retry_bounded`); `paging-basic` reports the restarts (3 fetch, 2 data at both latencies) and its walk pins accept them (fills exact, walks ≥ pins). |"
+        },
+        {
+          "line": 96,
+          "text": "| Interrupt gate, data side | `irq_take_Q102H` includes `!dmem_wait_Q102H` (raw: slot present and address final, cache not ready); a held read (`mem_hold_Q104H`) freezes the interrupt gate with everything else (`pipe_hold`) | The #91 rule: raw wait terms only. A slot waiting for admission is not interrupted; when admitted it advances (or leaves as the trap and re-executes after `xret`). A refill has no architectural side effect. |"
+        },
+        {
+          "line": 98,
+          "text": "| Next-line prefetch (checkpoint-3 guardrails) | When a demand line enters the fetch buffer, the next line is wanted; it issues as a `PREFETCH` lookup when the cache admits it (a wanted line the cache cannot take waits in a one-entry request latch, replaced by a newer want, dropped by `fence.i`) if it is inside the RAM window, not the first line of a 4 KiB page (`icache_prefetch_same_page`: physical addresses, so the next page is not the next virtual page), not in the buffer, and not in flight; one prefetch at a time; a prefetched line is not itself a prefetch trigger (no chain); prefetches never fault (physical, inside RAM) and count separately (`prefetch_fill_count`, `prefetch_hit_count`) | Straight-line code then never waits for the I-cache pipe; the guardrails are asserted (`icache_prefetch_in_ram`, `icache_prefetch_same_page`, `icache_prefetch_while_invalidating`, `icache_prefetch_double`, `icache_prefetch_from_demand_line`, `icache_prefetch_of_line_in_flight`) and checked in the smoke (`prefetch-page-boundary-stop`, `prefetch-never-in-mmio`). |"
+        },
+        {
+          "line": 100,
+          "text": "| Caches disabled (`+CACHE_DISABLE=1`, or `n2l_soc.CACHES_ENABLE = 0`): **bypass** | Both adapters route every RAM access around the idle caches: a load or fetch is one RAM line read with its word selected (issued in the access cycle, served the cycle the line answers), a store one posted word write, a PTE read or an atomic warm-up a line read into a **two-line latch** (an invalid entry, else the one not used last) that then answers the walker's same-cycle check and `rv_atomic`'s READ (and, honestly, any other read of those lines: `bypass-same-line-latch`); a store to a latched line drops that entry; two entries because a dropped walk restarts from level 1 and its two PTE lines must survive each other (`bypass-pte-l1-survives`, `dcache_bypass_latch_duplicate`; a one-line latch made level 1 retry twice in the caches-off latency-8 Linux boot, `mmu_pte_retry_bounded`); the fetch side keeps a one-word latch (a held fetch); the caches allocate nothing (`dcache_bypass_touches_cache`, `icache_bypass_touches_cache`) | The A/B measurement: \"without caches\" at latency n means every fetch pays n cycles and every load n - 1 hold cycles (the word is due one cycle after the access); the latch is the minimum a same-cycle walker (two levels) and an unfreezable atomic need and is stated with the measurements. At latency 0 the bypass reproduces the #48 timing (Spike MATCH, `paging-basic -caches off`). A lookup is not admitted in the cycle the Q103H access issues a bypass read (`!byp_issue_core`, `!host_bypass_issue` in `ready_Q102H`): otherwise the next slot sits in Q103H through the hold with neither the latch, its own read, nor a hold to serve it in the landing cycle and returns a stale word (`dcache_bypass_read_served`; smoke `bypass-b2b-*`; found by the latency-8 caches-off Linux boot on the DTB magic bytes). The two-line latch holds only the walker's PTE lines and the atomic warm-up line: an ordinary core or host read keeps its in-flight response and hold path and never allocates, so a walk's level-1 and level-0 lines cannot be evicted by loads (smoke `bypass-load-between-pte-*`). `busy_Q102H` includes a core or host bypass read issuing this cycle (`byp_issue_core`, `host_bypass_issue`), mirroring cache-mode `core_issue`, so `rv_ctrl` never starts a walk into a read in flight whose refused first PTE check would count as a retry that is not a miss (smoke `bypass-issue-cycle-busy`; both found by the caches-off latency-8 Linux boot tripping `mmu_pte_retry_bounded`). |"
+        },
+        {
+          "line": 147,
+          "text": "| `ram_wr_ready` | in | `n2l_ram.wr_ready` / `n2l_mem_ctrl.wr_ready` (#51): the memory takes a posted word write; a bypass store is admitted (`ready_Q102H`) only while it is 1. Ignored with the caches enabled. |"
+        },
+        {
+          "line": 210,
+          "text": "D-cache     admit     lookup     mem_hold=1   fill_req @N+3,      hold_early:"
+        },
+        {
+          "line": 221,
+          "text": "next lookup is admitted once the hold ends and nothing is outstanding."
+        },
+        {
+          "line": 263,
+          "text": "  D side admits with two free (the previous cycle's access may still be"
+        },
+        {
+          "line": 287,
+          "text": "  line, no demand pending, the cache admits, and the line is not the pending"
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/rtl/MAS/MAS_cache.md",
+        "present": true,
+        "sha256": "86b6265f19870491e0ca2881a6962843f80a702c929e6f279f5d91264a912d19",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/rtl/MAS/MAS_memory_controller.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "e109f63bf70a5682b9a40463c5352b6a05e1412b",
+      "bytes": 47641,
+      "sha256": "b775cca88bcb69b49ea5d080985e3153095ef3f37059d31859fb938b34359c8d",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 24,
+          "text": "and the device model are copied and adapted from the MAFIA legacy area"
+        },
+        {
+          "line": 29,
+          "text": "`FPGA-MAFIA/fpga_mafia` revision `0939fe75`, MIT, the SDRAM controller and the"
+        },
+        {
+          "line": 109,
+          "text": "stores instead (`ready_Q102H` of a store is `wr_ready`; a store admitted at"
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/rtl/MAS/MAS_memory_controller.md",
+        "present": true,
+        "sha256": "50ab9360a39033f6256f8d0f6650f2366035cbeda18fb2aa76a0e24937d96c7c",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/rtl/MAS/MAS_mmu.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "f01120853157d0cf0c24956605005338cedf4d8e",
+      "bytes": 40290,
+      "sha256": "8b2334b13f9bb71a3c2781ecd5beefcf30ee6cd2d8ae2c1e8e3fe6b20d487047",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 46,
+          "text": "  `rv_pkg::sv32_leaf_permitted` (the page fault of a denied hit is raised"
+        },
+        {
+          "line": 66,
+          "text": "| TLB contents | Each entry caches the leaf PTE a walk found (VPN, PPN, level, D/A/G/U/X/W/R/V), never a permission verdict; a faulting walk never fills | The privilege check is redone on every hit against the current `fetch_user` or `eff_priv`/`SUM`/`MXR` through the same `rv_pkg::sv32_leaf_permitted` the walker applies, so an `sret` to U never executes an S-only page through the cache, an S handler never runs a `U` page, a store to a `D = 0` page faults, and a hit is always what a walk of the same PTE would produce; a denied hit is that walk's page fault (12/13/15, the virtual address) delivered in the lookup cycle with no walk and no refill (\"the cache holds only translations software must fence before invalidating\" is the model of \"Supervisor Memory-Management Fence Instruction\"). Spike flushes its TLB on privilege and `mstatus` changes and re-walks; the DUT re-checks, with the same observable result. |"
+        },
+        {
+          "line": 106,
+          "text": "(permitted) or with `page_fault` (denied), so a translated access that hits"
+        },
+        {
+          "line": 129,
+          "text": "admits it in that same cycle (`dmem_ready_Q102H`) and answers it one cycle"
+        },
+        {
+          "line": 132,
+          "text": "read's Q104H cycle (or the check is not admitted while the cache is"
+        },
+        {
+          "line": 157,
+          "text": "same cycle when the entry's `X`, `A`, and `U` bits permit the fetch at the"
+        },
+        {
+          "line": 304,
+          "text": "walk's DONE cycle is a permitted D-TLB hit for the held address),"
+        },
+        {
+          "line": 344,
+          "text": "`sv32_leaf_permitted`, `t_core2mem_req`, `t_priv`, `MEM_CMD_READ`,"
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/rtl/MAS/MAS_mmu.md",
+        "present": true,
+        "sha256": "8db35312981b0a92ae7ab6cdcaca5014e950d0db9a10ed558cfd0d662c0fa701",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/rtl/MAS/MAS_n2l_soc.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "6fd729eebe045a14076b225b3a6ffafc04ae8a81",
+      "bytes": 31974,
+      "sha256": "154fd052b7d76b7388b29816e3964df8fb0021a9712517c64602110aecedd92e",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 83,
+          "text": "| `console_tx_valid`, `console_tx_byte` | logic, `[7:0]` | out | A byte leaving the 16550 transmitter (`rv_uart16550.tx_valid`/`tx_byte`); the DV harness writes it to stdout and the `+UART_LOG` file (`MAS_uart16550.md` \"Simulation Console\"). |"
+        },
+        {
+          "line": 91,
+          "text": "| `retire_Q104H`, `retire_valid_Q104H` | `t_retire`, logic | out | Committed retire stream from `rv_cpu`, unchanged. |"
+        },
+        {
+          "line": 337,
+          "text": "`rv_cpu_trace_line` per committed retire, off without the plusarg;"
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/rtl/MAS/MAS_n2l_soc.md",
+        "present": true,
+        "sha256": "2045be53c72cf532a9ffeb6f3321c56b8bea0e398a6715affd76befa01d1b1c7",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/fpga/n2l-de10-lite.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "0c28985a60cd04665cea4e84e6a60ebcb5c010aa",
+      "bytes": 32365,
+      "sha256": "7a9fd51e0e2aeb468287210f101ad2fa592a66298c9811cb23e0693d49bbc820",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 72,
+          "text": "  slack -21.3 ns, \"Resource Fit And Fmax\", the committed report"
+        },
+        {
+          "line": 184,
+          "text": "limit; the closed-page policy and the one-operation-at-a-time controller"
+        },
+        {
+          "line": 318,
+          "text": "final head; the committed copies are"
+        },
+        {
+          "line": 342,
+          "text": "is the limit: the D-cache path from the tag array through the Q2H hit and"
+        },
+        {
+          "line": 393,
+          "text": "`workdir/logs/board-console-*.txt`; the committed captures are under"
+        },
+        {
+          "line": 421,
+          "text": "deep and the interrupt is raised at the trigger; the limit is CPU speed and"
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/fpga/n2l-de10-lite.md",
+        "present": true,
+        "sha256": "224e52097692751d9376435d47442dc9e4691529ef3d95123cc7191b28017013",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/sw/linux/buildroot.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "cff197c45c61e105080573950c816440cdddf5b5",
+      "bytes": 25389,
+      "sha256": "7d31f6f79e04e8133c5aeee287d60f09cf6e4a4c22216300608e18d4d9767b23",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 21,
+          "text": "| Tag / commit | `2025.02.18` / `d030e36bbc9669230c015be971b14b6e062cfdde` (the newest point release of the 2025.02 long-term-support series when #47 was implemented) |"
+        },
+        {
+          "line": 22,
+          "text": "| License | Buildroot itself GPL-2.0-or-later (`COPYING` in the clone); it downloads upstream tarballs and builds Linux (GPL-2.0-only with the syscall exception), busybox (GPL-2.0-only), musl (MIT), GCC and binutils (GPL-3.0-or-later, host side only). Sources, downloads, and images live under ignored `workdir/tools/buildroot/`, never in the tree |"
+        },
+        {
+          "line": 28,
+          "text": "| Cache key | pinned commit + `inputs_sha256` (one hash over every file of the BR2_EXTERNAL tree) + intact artifacts; a manifest with another hash rebuilds from a clean `output/` (Buildroot does not track configuration changes per package) and keeps `dl/`; a partial `output/` without a manifest is resumed |"
+        },
+        {
+          "line": 102,
+          "text": "| `# CONFIG_FPU is not set`, `# CONFIG_RISCV_ISA_V is not set` | No F/D/V state to save or emulate; the kernel would otherwise emit `fs*`/`fl*`/`csrr fcsr` in its context switch paths guarded only by the ISA string |"
+        },
+        {
+          "line": 112,
+          "text": "| `CONFIG_SERIAL_8250=y`, `CONFIG_SERIAL_8250_CONSOLE=y`, `CONFIG_SERIAL_OF_PLATFORM=y`, `CONFIG_SERIAL_8250_NR_UARTS=1`, `CONFIG_SERIAL_8250_RUNTIME_UARTS=1`, `SERIAL_8250_DEPRECATED_OPTIONS` and `SERIAL_8250_16550A_VARIANTS` not set | The console driver for the `ns16550a` node at 0x10000000 (`reg-shift = <0>`, `reg-io-width = <1>`, `clock-frequency = <100000000>`, PLIC source 1; `MAS_uart16550.md`): `8250_of` binds the node as a fixed-type `PORT_16550A` (`UPF_FIXED_TYPE`, so no autoconfig probing), the `serial0` alias makes it `ttyS0`, and `SERIAL_8250_CONSOLE` selects `SERIAL_EARLYCON`, so a bare `earlycon` also works through `stdout-path`. One port only. **(#48**: the driver takes the UART's receive and transmit-empty interrupts through the PLIC S context, the path `uart-echo-irq` proved) |"
+        },
+        {
+          "line": 163,
+          "text": "operational failure (missing prerequisite, clone/make failure, pinned-commit"
+        },
+        {
+          "line": 166,
+          "text": "`manifest.json` (`nand2linux.buildroot_build.v1`): `tag`, `commit`, `repo`,"
+        },
+        {
+          "line": 167,
+          "text": "`license`, `external`, `defconfig`, `kernel_config`, `inputs_sha256`,"
+        },
+        {
+          "line": 185,
+          "text": "| Build wall time | 1043.3 s (17.4 min: `verify_commit` 0.0 s, `defconfig` 0.3 s, `build` 1043.0 s, `install` 0.1 s; 16:07:28Z to 16:24:51Z); the shallow clone (about 1 min) was made beforehand and skipped by the script; the first run also downloads the upstream tarballs (266 MiB in `dl/`) |"
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/sw/linux/buildroot.md",
+        "present": true,
+        "sha256": "586bd54c8be32a7181aed431dfa9389e83e13df7d40677851118423dddcc1b1a",
+        "equal": false
+      }
+    },
+    {
+      "path": "wiki/src/sw/firmware/opensbi.md",
+      "role": "dependency/provenance/spec reference",
+      "git_mode": "100644",
+      "git_blob": "481e7631a3c3ead48b1fc42eb084e7fade545f84",
+      "bytes": 13913,
+      "sha256": "ad0562cc6d42729dad6a6dc545d0e35d9c4a47d58c9ff88a20e5f6116ecfb873",
+      "license_fact": "no per-file SPDX grant inferred; owner-authorized adaptation, preserve notices",
+      "notice_lines": [
+        {
+          "line": 18,
+          "text": "| Tag / commit | `v1.3.1` / `057eb10b6d523540012e6947d5c9f63e95244e94` |"
+        },
+        {
+          "line": 19,
+          "text": "| License | BSD-2-Clause (`COPYING.BSD`); sources and binaries live under ignored `workdir/tools/opensbi/`, never in the tree |"
+        },
+        {
+          "line": 24,
+          "text": "| Install | `workdir/tools/opensbi/v1.3.1/fw_jump.bin` (264680 bytes), `fw_jump.elf`, `build.json` (tag, commit, flags, make variables, artifact hashes) |"
+        },
+        {
+          "line": 25,
+          "text": "| Cache key | tag + commit + the three address flags; a present install with a different `build.json` is rebuilt (`fetch_opensbi.install_matches`); hosted CI caches the install directory under that key |"
+        },
+        {
+          "line": 48,
+          "text": "on the hosted runner; record that decision here with the new tag and commit."
+        }
+      ],
+      "destination": "reference/include/config/provenance; owning destination mapping in handoff",
+      "current_destination": null,
+      "latest": {
+        "path": "wiki/src/sw/firmware/opensbi.md",
+        "present": true,
+        "sha256": "ad0562cc6d42729dad6a6dc545d0e35d9c4a47d58c9ff88a20e5f6116ecfb873",
+        "equal": true
+      }
+    }
+  ]
+}

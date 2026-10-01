@@ -1,0 +1,88 @@
+"""Independent board-pin BL8 device; no controller state or storage backdoor.
+
+Mode remains CL2. Delay1 means first beat after device edge n+CL-1;
+delay2 is the historical delayed-device counterexample, not board timing.
+"""
+NOP, READ, WRITE, ACT, PRE, REF, MRS = 7, 5, 4, 3, 2, 1, 0
+POISON = 0xdead
+
+
+class Device:
+    def __init__(self, delay):
+        assert delay in (1, 2)
+        self.delay = delay
+        self.memory = {}
+        self.row = None
+        self.reads = {}
+        self.write = None
+        self.init = []
+        self.refresh = []
+        self.mode = None
+        self.last_pre = self.last_ref = self.last_write = -100
+        self.act = None
+        self.read_commands = self.write_commands = self.write_beats = 0
+
+    def pins(self, cycle, command, address, bank, data, mask):
+        driven = self.reads.pop(cycle, POISON)
+        assert command in (NOP, READ, WRITE, ACT, PRE, REF, MRS)
+        if self.mode is None and command != NOP:
+            sequence = [PRE] + [REF] * 8 + [MRS]
+            assert command == sequence[len(self.init)], ('init', self.init, command)
+            if not self.init:
+                assert cycle == 5000, ('powerup cycles', cycle)
+            self.init.append(command)
+        if self.mode is not None:
+            assert cycle - self.last_ref <= 97, ('refresh deadline', cycle, self.last_ref)
+        if self.write is not None:
+            assert command == NOP, 'interrupted write burst'
+        if command == ACT:
+            assert self.mode is not None and self.row is None
+            assert cycle - self.last_pre >= 2 and cycle - self.last_ref >= 3
+            self.row = (bank, address)
+            self.act = cycle
+        elif command in (READ, WRITE):
+            assert self.row is not None and self.row[0] == bank
+            assert cycle - self.act >= 2 and address % 8 == 0 and address < 1024
+            keys = [(bank, self.row[1], address + i) for i in range(8)]
+            if command == READ:
+                assert not self.reads
+                for i, key in enumerate(keys):
+                    assert key in self.memory, ('unwritten read', key)
+                    self.reads[cycle + self.delay + i] = self.memory[key]
+                self.read_commands += 1
+            else:
+                self.write = (keys, 0)
+                self.write_commands += 1
+        elif command == PRE:
+            assert address & 0x400 and self.write is None and not self.reads
+            assert cycle - self.last_write >= 2
+            self.row = None
+            self.last_pre = cycle
+        elif command == REF:
+            assert self.row is None and cycle - self.last_pre >= 2
+            assert cycle - self.last_ref >= 3
+            if self.mode is not None:
+                assert cycle - self.last_ref >= 62, 'early periodic refresh'
+                self.refresh.append(cycle)
+            self.last_ref = cycle
+        elif command == MRS:
+            assert address == 0x23 and bank == 0 and self.row is None
+            self.mode = cycle
+        if self.write is not None:
+            keys, i = self.write
+            value = self.memory.get(keys[i], 0)
+            for lane in range(2):
+                if not (mask >> lane & 1):
+                    value = (value & ~(255 << (lane * 8))) | (data & (255 << (lane * 8)))
+            self.memory[keys[i]] = value
+            self.write_beats += 1
+            self.last_write = cycle
+            self.write = None if i == 7 else (keys, i + 1)
+        return driven
+
+
+def captured(pattern, delay, capture):
+    """Host-only discriminating schedule check, not RTL behavior proof."""
+    beats = [(pattern >> (16 * i)) & 0xffff for i in range(8)]
+    return sum((beats[n - delay] if 0 <= n - delay < 8 else POISON) << (16 * i)
+               for i, n in enumerate(range(capture, capture + 8)))

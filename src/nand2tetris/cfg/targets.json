@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "targets": {
+    "hack_alu": {
+      "kind": "cocotb",
+      "description": "nand2tetris Hack ALU exhaustive-control directed test",
+      "top": "hack_alu",
+      "sources": [
+        "src/nand2tetris/rtl/core/hack_alu.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2tetris.dv.core.test_hack_alu",
+      "testcase": "test_all_controls",
+      "default_seed": 12,
+      "max_cycles": 4096
+    },
+    "hack_cpu_step": {
+      "kind": "cocotb",
+      "description": "nand2tetris Hack CPU architectural step contract",
+      "top": "hack_cpu",
+      "sources": [
+        "src/nand2tetris/rtl/core/hack_alu.sv",
+        "src/nand2tetris/rtl/core/hack_cpu.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2tetris.dv.core.test_hack_cpu",
+      "testcase": "cpu_step_contract",
+      "default_seed": 22,
+      "max_cycles": 16
+    },
+    "hack_program_smoke": {
+      "kind": "cocotb",
+      "description": "nand2tetris bounded Hack program and RAM signature smoke",
+      "top": "hack_computer_smoke",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2tetris/rtl/core/hack_alu.sv",
+        "src/nand2tetris/rtl/core/hack_cpu.sv",
+        "src/nand2tetris/dv/core/hack_computer_smoke.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2tetris.dv.core.test_hack_program",
+      "testcase": "program_smoke",
+      "default_seed": 22,
+      "max_cycles": 12
+    }
+  }
+}

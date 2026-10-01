@@ -1,0 +1,67 @@
+# nand2linux Buildroot defconfig (issue #47).
+# Contract and the reason for every line: wiki/src/sw/linux/buildroot.md.
+# Applied by tools/buildroot/fetch_buildroot.py as
+#   make O=<out> BR2_EXTERNAL=<repo>/src/sw/linux/buildroot nand2linux_defconfig
+# Target: the nand2linux SoC (RV32IMA_Zicsr_Zifencei, no C/F/D, Sv32, one hart).
+
+# Architecture: rv32ima, ilp32 (cfg/memory_map.yaml, HAS.md misa 0x40141101)
+BR2_riscv=y
+BR2_riscv_custom=y
+BR2_RISCV_ISA_RVM=y
+BR2_RISCV_ISA_RVA=y
+# BR2_RISCV_ISA_RVF is not set
+# BR2_RISCV_ISA_RVD is not set
+# BR2_RISCV_ISA_RVC is not set
+# BR2_RISCV_ISA_RVV is not set
+BR2_RISCV_32=y
+BR2_RISCV_ABI_ILP32=y
+
+# Build: reproducible timestamps and paths; static userspace (no ld.so work per exec)
+BR2_REPRODUCIBLE=y
+BR2_STATIC_LIBS=y
+
+# Toolchain: Buildroot internal, musl (smallest static busybox), kernel headers = kernel
+BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+
+# System: busybox init, immediate root shell on ttyS0 from rootfs_overlay/etc/inittab,
+# wrapped in n2l-console so UART and translated VT keyboard share one PTY
+# and its output is mirrored to the VGA text console (issue #74).
+BR2_PACKAGE_N2L_CONSOLE=y
+# The console relay ships in the image (issue #160) with the host build's exact
+# bytes: Buildroot must not strip it beyond the package's --strip-debug.
+BR2_PACKAGE_N2L_RELAY=y
+BR2_STRIP_EXCLUDE_FILES="n2l-relay"
+# The host drop daemon (issue #162): assembles /dev/n2l_hostwin chunks into the
+# /host tmpfs; no host-side build to match, so it is stripped like everything else.
+BR2_PACKAGE_N2L_HOSTD=y
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_NAND2LINUX_PATH)/busybox.fragment"
+BR2_TARGET_GENERIC_HOSTNAME="nand2linux"
+BR2_TARGET_GENERIC_ISSUE="nand2linux rv32ima Linux (Buildroot 2025.02.18)"
+# BR2_TARGET_GENERIC_GETTY is not set
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_NAND2LINUX_PATH)/rootfs_overlay"
+# BR2_PACKAGE_IFUPDOWN_SCRIPTS is not set
+# BR2_PACKAGE_URANDOM_SCRIPTS is not set
+
+# Kernel: the Buildroot-pinned LTS series, our minimal configuration, plain Image
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
+BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_NAND2LINUX_PATH)/linux.config"
+BR2_LINUX_KERNEL_IMAGE=y
+# VGA text console (issue #74): the driver package and the kernel extension that
+# drops it into drivers/video/console before the kernel is configured
+BR2_PACKAGE_N2L_VGA_CONSOLE=y
+BR2_LINUX_KERNEL_EXT_N2L_VGA_CONSOLE=y
+BR2_PACKAGE_N2L_PS2_KBD=y
+BR2_LINUX_KERNEL_EXT_N2L_PS2_KBD=y
+# Host window mailbox (issue #162): /dev/n2l_hostwin over the UART host bridge
+BR2_PACKAGE_N2L_HOSTWIN=y
+BR2_LINUX_KERNEL_EXT_N2L_HOSTWIN=y
+
+# Filesystem: initramfs embedded in the Image plus the standalone uncompressed rootfs.cpio
+BR2_TARGET_ROOTFS_CPIO=y
+BR2_TARGET_ROOTFS_CPIO_NONE=y
+BR2_TARGET_ROOTFS_INITRAMFS=y
+# BR2_TARGET_ROOTFS_TAR is not set
+
+# Narrow pinned Linux PMU fixes; hashed with the frozen recipe.
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_NAND2LINUX_PATH)/patches"

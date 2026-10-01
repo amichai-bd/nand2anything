@@ -1,0 +1,59 @@
+{
+ "files": {
+  "a": {
+   "filename": "<built-in>",
+   "language": "1800-2023",
+   "realpath": "<built-in>"
+  },
+  "b": {
+   "filename": "<command-line>",
+   "language": "1800-2023",
+   "realpath": "<command-line>"
+  },
+  "c": {
+   "filename": "<verilated_std_waiver>",
+   "language": "1800-2023",
+   "realpath": "<verilated_std_waiver>"
+  },
+  "d": {
+   "filename": "<verilated_std>",
+   "language": "1800-2023",
+   "realpath": "<verilated_std>"
+  },
+  "e": {
+   "filename": "hier.sv",
+   "language": "1800-2023",
+   "realpath": "hier.sv"
+  }
+ },
+ "pointers": {},
+ "ptrFieldNames": [
+  "aboveScopep",
+  "voidp",
+  "queueIndexp",
+  "emptyQueuep",
+  "varScopep",
+  "varp",
+  "aboveCellp",
+  "modPTypep",
+  "modVarp",
+  "sensIfacep",
+  "addr",
+  "streamp",
+  "dollarUnitPkgp",
+  "delaySchedulerp",
+  "stlFirstIterationp",
+  "typeTablep",
+  "classOrPackagep",
+  "constPoolp",
+  "stdPackagep",
+  "nbaEventTriggerp",
+  "modp",
+  "stdPackageProcessp",
+  "dpiExportTriggerp",
+  "nbaEventp",
+  "constraintRefp",
+  "topScopep",
+  "dtypep"
+ ]
+}

@@ -1,0 +1,253 @@
+From: nand2linux project
+Subject: [PATCH] perf/riscv: RV32 counts and nand2linux coherent counting groups
+
+Base: linux-6.12.109
+License: GPL-2.0, Linux6.12.109 archive5484e552a334e15019f4aeba89e5b58f04651cf2f4e24e04de9f152f1c38e3fa; upstream file notices retained.
+Project adaptation for CPU-PMON-01; no change to upstream source pins.
+
+--- a/drivers/perf/riscv_pmu.c
++++ b/drivers/perf/riscv_pmu.c
+@@ -162,7 +162,7 @@
+ 	struct riscv_pmu *rvpmu = to_riscv_pmu(event->pmu);
+ 	struct hw_perf_event *hwc = &event->hw;
+ 	u64 prev_raw_count, new_raw_count;
+-	unsigned long cmask;
++	u64 cmask;
+ 	u64 oldval, delta;
+ 
+ 	if (!rvpmu->ctr_read || (hwc->state & PERF_HES_UPTODATE))
+--- a/drivers/perf/riscv_pmu_sbi.c
++++ b/drivers/perf/riscv_pmu_sbi.c
+@@ -78,8 +78,35 @@
+ 	.attrs = riscv_arch_formats_attr,
+ };
+ 
++/* nand2linux has one hart and no overflow sampling. A sticky fault prevents
++ * measurements being accepted after a void PMU callback fails an SBI request.
++ */
++static bool n2l_coherent;
++static bool n2l_pmu_fault;
++struct n2l_pmu_batch {
++	unsigned long desired;
++	bool disabled;
++};
++static DEFINE_PER_CPU(struct n2l_pmu_batch, n2l_batch);
++
++static ssize_t n2l_coherent_show(struct device *dev,
++			       struct device_attribute *attr, char *buf)
++{
++	if (READ_ONCE(n2l_pmu_fault))
++		return -EIO;
++	return sysfs_emit(buf, "%u\n", n2l_coherent ? 1 : 0);
++}
++static DEVICE_ATTR_RO(n2l_coherent);
++static struct attribute *n2l_pmu_attrs[] = {
++	&dev_attr_n2l_coherent.attr, NULL,
++};
++static const struct attribute_group n2l_pmu_group = {
++	.attrs = n2l_pmu_attrs,
++};
++
+ static const struct attribute_group *riscv_pmu_attr_groups[] = {
+ 	&riscv_pmu_format_group,
++	&n2l_pmu_group,
+ 	NULL,
+ };
+ 
+@@ -399,6 +426,95 @@
+ 	return cflags;
+ }
+ 
++static void n2l_batch_fail(struct n2l_pmu_batch *batch)
++{
++	WRITE_ONCE(n2l_pmu_fault, true);
++	/* Best effort fail closed; never resume a partially prepared group. */
++	if (batch->desired)
++		sbi_ecall(SBI_EXT_PMU, SBI_EXT_PMU_COUNTER_STOP,
++			  0, batch->desired, 0, 0, 0, 0);
++	batch->desired = 0;
++	pr_err("nand2linux PMU SBI failure; counts invalid until reboot\n");
++}
++
++static void n2l_pmu_disable(struct pmu *pmu)
++{
++	struct n2l_pmu_batch *batch = this_cpu_ptr(&n2l_batch);
++	struct sbiret ret;
++
++	(void)pmu;
++	batch->disabled = true;
++	if (!batch->desired || READ_ONCE(n2l_pmu_fault))
++		return;
++	ret = sbi_ecall(SBI_EXT_PMU, SBI_EXT_PMU_COUNTER_STOP,
++			0, batch->desired, 0, 0, 0, 0);
++	if (ret.error && ret.error != SBI_ERR_ALREADY_STOPPED)
++		n2l_batch_fail(batch);
++}
++
++static void n2l_pmu_enable(struct pmu *pmu)
++{
++	struct n2l_pmu_batch *batch = this_cpu_ptr(&n2l_batch);
++	struct sbiret ret;
++
++	(void)pmu;
++	if (batch->desired && !READ_ONCE(n2l_pmu_fault)) {
++		ret = sbi_ecall(SBI_EXT_PMU, SBI_EXT_PMU_COUNTER_START,
++				0, batch->desired, 0, 0, 0, 0);
++		if (ret.error)
++			n2l_batch_fail(batch);
++	}
++	batch->disabled = false;
++}
++
++/* Counters remain stopped throughout preparation; one outer enable resumes
++ * them together. Counting-only events use zero rather than overflow reloads.
++ */
++static void n2l_ctr_start(struct perf_event *event)
++{
++	struct n2l_pmu_batch *batch = this_cpu_ptr(&n2l_batch);
++	struct hw_perf_event *hwc = &event->hw;
++	bool outer = !batch->disabled;
++	struct sbiret ret;
++
++	if (outer)
++		n2l_pmu_disable(event->pmu);
++	if (!READ_ONCE(n2l_pmu_fault)) {
++		ret = sbi_ecall(SBI_EXT_PMU, SBI_EXT_PMU_COUNTER_CFG_MATCH,
++				hwc->idx, 1,
++				SBI_PMU_CFG_FLAG_SKIP_MATCH | SBI_PMU_CFG_FLAG_CLEAR_VALUE,
++				hwc->event_base, hwc->config,
++				IS_ENABLED(CONFIG_32BIT) ? hwc->config >> 32 : 0);
++		if (ret.error || ret.value != hwc->idx) {
++			n2l_batch_fail(batch);
++		} else {
++			local64_set(&hwc->prev_count, 0);
++			batch->desired |= BIT(hwc->idx);
++		}
++	}
++	if (outer)
++		n2l_pmu_enable(event->pmu);
++}
++
++static void n2l_ctr_stop(struct perf_event *event, unsigned long flag)
++{
++	struct n2l_pmu_batch *batch = this_cpu_ptr(&n2l_batch);
++	bool outer = !batch->disabled;
++	struct sbiret ret;
++
++	if (outer)
++		n2l_pmu_disable(event->pmu);
++	batch->desired &= ~BIT(event->hw.idx);
++	if (flag & SBI_PMU_STOP_FLAG_RESET) {
++		ret = sbi_ecall(SBI_EXT_PMU, SBI_EXT_PMU_COUNTER_STOP,
++				event->hw.idx, 1, flag, 0, 0, 0);
++		if (ret.error && ret.error != SBI_ERR_ALREADY_STOPPED)
++			n2l_batch_fail(batch);
++	}
++	if (outer)
++		n2l_pmu_enable(event->pmu);
++}
++
+ static int pmu_sbi_ctr_get_idx(struct perf_event *event)
+ {
+ 	struct hw_perf_event *hwc = &event->hw;
+@@ -508,6 +624,14 @@
+ 	u32 type = event->attr.type;
+ 	u64 config = event->attr.config;
+ 	int ret = -ENOENT;
++
++	if (n2l_coherent) {
++		if (READ_ONCE(n2l_pmu_fault))
++			return -EIO;
++		if (event->attr.config1 || event->attr.config2 ||
++		    (type == PERF_TYPE_RAW && (config < 1 || config > 35)))
++			return -EINVAL;
++	}
+ 
+ 	/*
+ 	 * Ensure we are finished checking standard hardware events for
+@@ -679,9 +803,17 @@
+ 					  ret.error);
+ 		}
+ 	} else {
+-		val = riscv_pmu_ctr_read_csr(info.csr);
+-		if (IS_ENABLED(CONFIG_32BIT))
+-			val |= ((u64)riscv_pmu_ctr_read_csr(info.csr + 0x80)) << 32;
++		if (IS_ENABLED(CONFIG_32BIT)) {
++			unsigned long high, again;
++			do {
++				high = riscv_pmu_ctr_read_csr(info.csr + 0x80);
++				val = riscv_pmu_ctr_read_csr(info.csr);
++				again = riscv_pmu_ctr_read_csr(info.csr + 0x80);
++			} while (high != again);
++			val |= (u64)high << 32;
++		} else {
++			val = riscv_pmu_ctr_read_csr(info.csr);
++		}
+ 	}
+ 
+ 	return val;
+@@ -710,6 +842,11 @@
+ 	struct sbiret ret;
+ 	struct hw_perf_event *hwc = &event->hw;
+ 	unsigned long flag = SBI_PMU_START_FLAG_SET_INIT_VALUE;
++
++	if (n2l_coherent) {
++		n2l_ctr_start(event);
++		return;
++	}
+ 
+ 	/* There is no benefit setting SNAPSHOT FLAG for a single counter */
+ #if defined(CONFIG_32BIT)
+@@ -735,6 +872,11 @@
+ 	struct riscv_pmu *pmu = to_riscv_pmu(event->pmu);
+ 	struct cpu_hw_events *cpu_hw_evt = this_cpu_ptr(pmu->hw_events);
+ 	struct riscv_pmu_snapshot_data *sdata = cpu_hw_evt->snapshot_addr;
++
++	if (n2l_coherent) {
++		n2l_ctr_stop(event, flag);
++		return;
++	}
+ 
+ 	if ((hwc->flags & PERF_EVENT_FLAG_USER_ACCESS) &&
+ 	    (hwc->flags & PERF_EVENT_FLAG_USER_READ_CNT))
+@@ -1218,7 +1360,7 @@
+ 	 * The permissions are set at event_init so that we do not depend
+ 	 * on the sysctl value that can change.
+ 	 */
+-	if (sysctl_perf_user_access == SYSCTL_NO_USER_ACCESS)
++	if (n2l_coherent || sysctl_perf_user_access == SYSCTL_NO_USER_ACCESS)
+ 		event->hw.flags |= PERF_EVENT_FLAG_NO_USER_ACCESS;
+ 	else if (sysctl_perf_user_access == SYSCTL_USER_ACCESS)
+ 		event->hw.flags |= PERF_EVENT_FLAG_USER_ACCESS;
+@@ -1326,6 +1468,19 @@
+ 	},
+ };
+ 
++static bool n2l_firmware_coherent(void)
++{
++	struct device_node *node;
++	bool supported;
++
++	if (!of_machine_is_compatible("nand2linux,n2l-soc"))
++		return false;
++	node = of_find_compatible_node(NULL, NULL, "riscv,pmu");
++	supported = node && of_property_read_bool(node, "nand2linux,coherent-counting");
++	of_node_put(node);
++	return supported;
++}
++
+ static int pmu_sbi_device_probe(struct platform_device *pdev)
+ {
+ 	struct riscv_pmu *pmu = NULL;
+@@ -1360,6 +1515,11 @@
+ 		pmu->pmu.capabilities |= PERF_PMU_CAP_NO_EXCLUDE;
+ 	}
+ 
++	n2l_coherent = n2l_firmware_coherent() && !riscv_pmu_use_irq;
++	if (n2l_coherent) {
++		pmu->pmu.pmu_disable = n2l_pmu_disable;
++		pmu->pmu.pmu_enable = n2l_pmu_enable;
++	}
+ 	pmu->pmu.attr_groups = riscv_pmu_attr_groups;
+ 	pmu->pmu.parent = &pdev->dev;
+ 	pmu->cmask = cmask;

@@ -1,0 +1,229 @@
+# nand2doom software verification plan
+
+## Image-build contract
+
+Builder unit tests verify explicit RV32IM/ILP32 freestanding flags,
+non-mutating planning, and output confinement. The integration test invokes the
+installed GNU cross-toolchain, records its version, and consumes the manifest
+and binary it produced. Generated ELF, binary, map, objects, and manifests
+remain under `workdir/`.
+
+## Compiled-C integration contract
+
+Target `n2d_c_runtime_system`, deterministic seed 35, runs at 25 MHz with a
+1,600,000-cycle execution bound. It must:
+
+1. serialize every image word in groups of at most eight through real UART
+   `LOAD` packets and require an acknowledged response for every group;
+2. issue reset-PC and resume through the same wire protocol, with no backdoor
+   memory preload;
+3. observe trap-free retirement and hit and miss activity in both caches;
+4. observe accepted writes to every byte of the real framebuffer port and
+   compare CRC-32 with the independent `(3*x + 5*y) & 0xff` model;
+5. see the completion store, request UART halt, and wait for precise cache
+   maintenance; and
+6. peek the first eight signature words through UART and compare call/stack, multiply,
+   divide, remainder, byte-exact odd-sized copied data, odd-sized cleared BSS,
+   adjacent guards, and heap results;
+7. inject a no-side-effect D-cache writeback error, require Halt timeout and a
+   rejected Peek with no debug memory request, then clear the fault and prove
+   automatic maintenance retry, successful Halt, and coherent Peek recovery; and
+8. consume identical serialized make/release pairs from physical PS/2 and UART
+   injection through one translator, reflect their digest in the ninth
+   signature word while retaining the first-make framebuffer effect, validate
+   identity and tick in word ten, and prove UART Poke plus Peek readback.
+
+The faster `n2d_integrated_system` target uses the exact same manifest and
+execution path but preloads SDRAM only while reset is asserted. It additionally
+checks one complete displayed VGA-frame CRC. The
+[platform DV plan](../platform/DV.md) owns those integrated checks.
+
+The test fails on a UART status error, trap, timeout, missing framebuffer byte,
+CRC difference, incomplete cache activity, or signature difference. The log
+records image size and digest, compiler version, retirement count, CRC, cache
+events, simulator version, seed, and bound.
+
+The fast SDRAM model is used because this is a software/platform behavioral
+test. Pin-level SDRAM timing remains independently covered by the memory DV
+plan; the DE10-Lite Quartus issue owns FPGA fitting and timing evidence.
+
+## Focused Doom firmware clock
+
+`n2d_doom_clock`, seed 67, compiles the production helper and callbacks as
+RV32IM/ILP32 at `-Os` and executes them on the product `n2d_rv32im_core` using
+the existing public instruction/data-port runner. Its bound is 300,000 cycles
+and 90 seconds wall time, with assertions and warnings fatal. Timestamp input
+is a verification-only C function selected by `N2D_CLOCK_TRACE`, not a forced
+RTL counter or billions of simulated clocks. The probe's memory starts from
+the compiled image; software publishes actual results at `0x8000`. Terminal
+ebreak is the only allowed trap. The generated image, digest/compiler manifest,
+and `observed.json` remain under the target's `workdir/` tree.
+
+[`clock_vectors.py`](../../../../src/nand2doom/dv/software/clock_vectors.py)
+owns absolute-cycle traces and an independent Python integer-division oracle.
+Coverage includes nonzero initialization, zero elapsed queries, 24,999/25,000
+cycles, repeated fractional samples, hardware-zero crossing, >172 seconds,
+repeated legal wraps, `UINT32_MAX` deltas with saved fraction, and intentional
+millisecond rollover. The latter seeds a valid accumulator state with a known
+absolute age near 2^32 milliseconds, avoiding 25,000 counter periods on RTL.
+The old fixed-origin formula must agree before a full period and fail at that
+period. Runtime vectors execute real initialization/query/sleep callbacks,
+including zero sleep, fractional start, hardware wrap, and a 172-second sleep
+split into chunks; both elapsed results and exact timestamp-read counts are
+checked against absolute durations rounded up to the supplied sampling step.
+
+The project host unit test compiles the identical C probe as a shared library
+and checks every result against that oracle. Target configuration tests prove
+reuse of the existing product core source closure and deterministic limits.
+These tests prove arithmetic under legal sampling gaps, not recovery of
+unobservable missed periods. Compatibility gates remain the UART-loaded C
+runtime, manifest-preloaded integrated system, loader/build unit tests, and
+the complete opt-in Doom gate below.
+
+## Actual Doom selectable gate
+
+`n2d_doom_system`, seed 37, stays outside the normal fast regression. It
+rebuilds the pinned engine/WAD manifest, preloads its two sparse segments only
+while reset is asserted, and runs the product CPU/cache/device path. Acceptance
+requires trap-free boot, the runtime/TLS self-check, an engine boot marker, all
+64,000 framebuffer bytes, an explicit `D_Display` completed-scene marker after
+the final normal update or the completed melt wipe, a pinned recognizable-scene
+CRC and artifact, committed-palette VGA RGB evidence, and cache activity. An
+intermediate wipe frame is not acceptance. With unified input #62,
+the final gate sends one real PS/2 make/release pair and the equivalent UART
+`CMD_INPUT` pair. Each make must produce a non-zero Doom gameplay ticcmd; the
+test then sends release before waiting for the player update, requires break
+consumption, and checks the resulting player angle. Waiting for a player update
+before releasing is invalid: the slow renderer can let additional turn commands
+queue, and those earlier turns must not satisfy the following transport's check.
+The physical-input frame must complete with exactly one turn before UART
+baselines are established. The later UART frame must complete with exactly two
+turns and differ from that settled physical frame. No extra angle updates are
+accepted. The pinned Freedoom E1M1 player starts at angle zero; Doom's initial
+slow right-turn command is -320, applied at 16-bit angle scale. Thus the upper
+12-bit angle observations must be exactly `fec`, then `fd8` (20 units per turn
+modulo 4096). Both transports still require make, nonzero command, consumed
+release, and independently attributable player change.
+The passive retirement observer starts before initial CPU resume and resolves
+the exact ELF's unique aligned four-byte BSS symbols `gametic`, `maketic`, and
+`ticdup`. It reconstructs startup byte stores using their already shifted lane
+masks and values; unknown bytes never count as zero. Only successful valid
+architectural memory-store retirements count, in strictly increasing retirement
+order, including repeated equal stores and contiguous valid cycles. Once each
+word is initialized, counter stores must be aligned/full-width, nonnegative,
+and advance by zero or one; `gametic <= maketic` and `ticdup == 1` are required.
+
+At each consumed break, the same observer snapshots `maketic = m`. The pinned
+single-player `BuildNewTic` processes key release before constructing slot m;
+without further input this slot is neutral. The phase barrier requires both
+`maketic >= m+1` (slot published) and `gametic >= m+1` (slot applied). Thus all
+earlier turn commands and a post-break neutral command have run before UART
+stimulus or final frame acceptance. Comparisons are non-modular in this short
+bounded run; counter wrap is a failure. Each accepted frame must START after
+its phase's angle, consumed break, and neutral barrier. The cumulative angle
+sequence is never cleared and remains checked through final halt/VGA capture.
+
+Target `n2d_doom_observer`, seed 67, tests the actual public-port monitor with
+byte initialization, contiguous valid stores, repeated equal values, and
+invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Host
+unit tests reject unknown initialization, malformed symbols/masks, counter
+resets/jumps, stale player witnesses, pre-barrier frame starts, and extra turns.
+Logs record timestamped marker/angle and completed-frame CRC sequences alongside
+load/execution cycles, retirements, hashes,
+CRCs, seed, and Verilator version. Boot through the first completed scene has a
+200-million-cycle bound and the complete test has a 7200-second wall bound.
+Each later input/state/frame observation has its own 50-million-cycle bound.
+The scene bound is based on measured full initialization reaching the renderer
+after 90 million cycles; the separate bounds preserve finite failures while
+covering a complete software-rendered frame and post-input frame on the
+cycle-accurate CPU.
+The first completed-scene VGA raster is also written as a disposable binary PPM
+below `workdir/cocotb/n2d_doom_system/` for recognizable-frame inspection;
+the artifact is evidence, never checked-in source.
+The post-input raster is captured and its spatial checks and observed CRCs are
+reported before strict expected-CRC assertions, so a failing timing-sensitive
+run retains inspectable image evidence without relaxing acceptance.
+The deterministic seed-37 completed scene is pinned to indexed-frame CRC
+`9da80229` and VGA-raster CRC `516470a8`; the spatial gates additionally require
+at least 102,400 nonblack visible pixels across at least 320 rows. After both
+input transports turn the actual player, the pinned indexed-frame CRC is
+`d0ac473a` and the turned VGA-raster CRC is `ffd8f329`. These pins describe
+the exact two-turn, phase-separated scenario above; the initial scene pins
+are independent of the input sequence.
+Cache acceptance latches the presence of at least one instruction hit, one
+instruction miss, one data hit, and one data miss; it does not count every
+per-access pulse in Python during this long simulation.
+
+## Coherent capture
+
+The production C helper is shared by the real Doom adapter, host-compiled probe,
+RV32IM core probe and real-MMIO UART/cache fixture. Tests do not substitute a
+second handshake algorithm. Host vectors use independent fake video/time devices
+and expected state/error/ready observations: ordinary empty/title paths, unknown
+initial palette, delayed and immediate commits, serialized uploads, clean repeated
+captures, duplicate/exhausted IDs, pending-wait cancellation, preparing/parked
+request replacement, mandatory zero release after error, bank mismatch, commit/raster
+failure bounds and wrapping counters. The compiler treats local warnings as errors.
+
+`n2d_capture`, seed 68, executes that exact C probe on the existing public-port
+RV32IM core runner, checking 117 result words and allowing only terminal ebreak.
+Its bounds are 1,500,000 cycles/200 seconds; the probe compiles `-Os` RV32IM/ILP32.
+The host variant and exact scene-adaptation checks live in
+[`test_capture_helper.py`](../../../../src/nand2doom/tools/tests/test_capture_helper.py).
+
+`n2d_capture_system`, seed 68, uses the existing integrated product core/caches,
+UART endpoint and real-geometry video, with fast simulation SDRAM. Its small
+renderer links production `capture.c` and `clock.c`, loads the executable via
+physical UART pins, warms the cached mailbox, requests/cancels during partial
+frame writes, and performs two subsequent captures through production
+`n2d_capture.Capture` and the same production `n2d_uart.Client`. Each capture
+negotiates the bulk capability before Halt (cached on a reused Client), then
+reads sixteen framebuffer blocks (15x4096+2560) and one 1024-byte SDRAM shadow
+block through maintained Halt, compares every byte
+to independent `(3*x+5*y+frame)&255` / `(13*index+frame)&4095` models, rechecks the
+header, compares every public RGB and sync sample over 800x525 clocks including
+borders and scaling, and verifies release plus a new clock generation. Bounds
+are 62,500,000 cycles/1200 seconds. No product RTL or internal-array observation
+is introduced. Existing UART-loaded C runtime coverage continues to own failed
+Halt/no-debug-access and dirty-cache writeback error/retry behavior.
+
+The fixture uses cocotb 2.1 `bridge`/`resume` to run the synchronous host: all
+pin access, raw byte reception, simulated clock and sleeps stay on the scheduler
+thread. The adapter neither decodes responses nor implements a second capture
+algorithm. At the production host's release-write boundary, an observer compares
+its captured bytes and the full public raster while Halt remains asserted. The
+observer does not issue mailbox commands. The production host owns header
+validation, request, READY polling, payload validation and release acknowledgement.
+Handwritten setup traffic owns only fixture load and partial-frame cancellation.
+
+[`test_n2d_capture.py`](../../../../src/nand2doom/tools/tests/test_n2d_capture.py)
+uses a fragmenting byte transport around the unchanged production Client. It
+checks snapshot ordering/counts, request-only writes, initialization/identity,
+foreign and exhausted IDs, sample-generation progress, partial/mismatched READY,
+header/palette corruption, poisoned transport with no cleanup, and healthy
+budget abort with verified release. CLI planning must remain standard-library
+only and nonmutating on Linux and native Windows. Raw artifacts/provenance are
+separate from the already delivered offline decoder.
+
+Host release negatives inject a same-image reset both before the release write
+and after release Resume, including a later acknowledgement poll. They require
+no subsequent command after the complete invalid header, no successful raw
+files/provenance, and unknown continuity. Controls cover u32 generation wrap,
+pre-acceptance deadline cancellation and poisoned responses throughout release.
+CLI negatives cover non-directory workdir/nested ancestors, existing outputs,
+valid/broken symlinks and a symlink workdir root in both dry-run and live entry;
+they assert no mkdir, write, serial opener or ancestor replacement. A missing
+directory hierarchy remains a valid nonmutating plan.
+
+Bulk host negatives retain these original controls and inject bad CRC, sequence,
+address, length, checked error status, truncation, missing response and short
+write at each of the 17 blocks. No command follows poison; no failed block prefix
+is accepted. Old/incompatible endpoints must fail after Ping/capability only.
+Deadline cases reserve the whole fixed timeout, discard a validated but late
+block, and preserve healthy cleanup between 105 and 120 seconds. A 16ms response
+latency plus 1Mbaud byte model and sequence-wrap controls are host evidence only.
+
+After focused tests, run the exact-head complete opt-in Doom gate described
+above once, preserving scene/two-turn pins, neutral barriers, both transports,
+cache acceptance and public raster checks. Physical capture and curated media
+are separately owned by the firstmate and are not inferred from these tests.

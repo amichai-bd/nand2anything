@@ -1,0 +1,193 @@
+# nand2doom memory architecture
+
+## Purpose and ownership
+
+The memory system joins the core's independent instruction and data ports to
+external SDRAM while keeping framebuffer traffic outside the caches. It owns
+the I-cache, D-cache, line-memory controller, SDRAM controller boundary, cache
+maintenance, and the portable simulation memory behind that boundary.
+
+The [platform address map](../platform/HAS.md#address-map) owns region values.
+This page owns their cacheability and transaction behavior. The framebuffer
+storage itself is owned by the [video architecture](../video/HAS.md).
+
+The [bulk UART extension](../io/MAS.md#bulk-wire-extension) composes these
+unchanged eight-word atomic debug transactions. A larger write is deliberately
+not globally atomic: its checked completed-prefix count excludes a failing
+subtransaction only after that transaction's rollback completes. The adapter
+and arbiter never release accepted ownership to meet a host deadline.
+
+## Cache and line contracts
+
+The first implementation uses separate 16 KiB, two-way set-associative
+instruction and data caches. Both use 16-byte lines, giving 512 sets and four
+32-bit words per line. Geometry is fixed for the first implementation rather
+than exposed as a broad parameter surface.
+
+- The I-cache is read-only, blocking, and physically addressed. A miss obtains
+  one complete 128-bit line. Host image writes invalidate it before resume.
+- The D-cache is blocking, write-back, and write-allocate. It merges byte and
+  halfword stores using byte enables, writes back a dirty victim before fill,
+  and returns one completion for every accepted load or store.
+- SDRAM is cached and executable. Framebuffer, palette, and peripheral windows
+  are uncached and bypass the D-cache.
+- Cache state resets invalid. Data RAM contents need not reset. The debug halt
+  sequence drains the core, writes back every dirty D-cache line, then
+  invalidates both caches before returning a successful debug Halt response.
+  The core's separate halt acknowledgement may assert earlier and is not a
+  cache-maintenance completion indication. Resume starts
+  with both caches invalid, so host peek/poke and image load are coherent
+  without live cache snooping.
+
+Core-side requests are 32-bit word transactions with byte addresses and byte
+enables. Cache misses and writebacks use a project-local 128-bit line
+ready/valid interface carrying operation, aligned 26-bit SDRAM byte address,
+write data, sixteen byte-write enables, response data, and error. Cache
+writeback uses all byte enables; halted-host word writes select only their four
+lanes so image segments need no read-modify-write. A requester holds its
+complete payload until acceptance; a response names its captured owner.
+
+The implemented cache ports use one request-ready/request-valid handshake and
+one later response-valid pulse. A cache accepts a CPU request only when both
+request signals are high on a rising edge, captures the complete payload, and
+deasserts ready until the response. The CPU holds a request payload while
+valid is high and ready is low. The cache similarly holds every line request
+payload while line-valid is high and line-ready is low. A line response is
+accepted only after the matching request handshake; the first implementation
+allows exactly one outstanding transaction per cache. Response errors complete
+the captured CPU request with error and do not install a refill. Physical
+addresses outside the 26-bit SDRAM space complete locally with error.
+Instruction requests must be word-aligned. Data requests retain their byte
+address low bits so legal byte and halfword accesses select the proper lanes
+of the returned aligned word.
+
+Each cache exposes a maintenance valid/ready handshake and a completion pulse.
+I-cache maintenance invalidates all sets. D-cache maintenance scans set zero
+through 511 and way zero before way one, writes back every valid dirty line,
+then invalidates it. A writeback failure ends maintenance with an error and
+leaves that dirty entry valid, so software may retry rather than silently lose
+data. Maintenance is accepted only after the active CPU transaction drains;
+the cache accepts no CPU request until maintenance completes. The system debug
+controller must complete both cache operations before reporting precise halt.
+The [maintained Halt bound](MAS.md#maintained-halt-bound) reserves a separate
+65,536-cycle platform deadline for core drain and a full dirty-cache walk.
+Short debug-memory transaction watchdogs remain 4,096 cycles. Expiry does not
+discard dirty entries or cancel the requested halt; maintenance may finish
+later, but no unsolicited success response or automatic Resume follows.
+
+Hit and miss event pulses are observability signals for performance counters
+and verification. They do not affect replacement or completion semantics.
+One event is emitted per valid lookup: a hit on either way, otherwise a miss.
+
+## Memory controller and SDRAM
+
+The memory controller arbitrates I-cache, D-cache, and halted-host line
+requests. It accepts only complete 16-byte operations and initially allows one
+outstanding SDRAM transaction. Arbitration is retained-owner round robin: the
+accepted owner remains selected through its response or error, and selection
+starts after that owner for the next transaction. Under continuously asserted
+requests, each of the three masters is therefore accepted at least once every
+three completed transactions. Debug traffic enters only while the CPU is
+halted, so it needs no live cache-coherence path.
+
+The shared line contract is the cache line contract above: `valid` and the
+entire request payload remain stable until `ready`; exactly one later response
+pulse returns 128 data bits and an error bit to the captured owner. Reads use
+zero byte enables. Writes apply each asserted lane independently. Addresses
+must be 16-byte aligned and span `0x0000_0000..0x03ff_ffff`; violations return
+an error without an SDRAM command. Reset discards an unaccepted request, and
+software holds all masters quiescent while reset is asserted.
+
+The debug word adapter stages up to eight accepted writes between transaction
+begin and commit. Staging acknowledges no external write. Before publishing
+each word, commit reads and retains that line's prior image. It publishes in
+order; on a later error or abort it restores successful publications in reverse
+order, retrying restoration until the eventually-completing line service
+accepts it. Only then does the completion handshake report error. The line
+contract defines an error response as having no write side effect. This gives
+the UART bridge an all-or-original-image result, including failures after an
+earlier word was published.
+
+External memory is the DE10-Lite 64 MiB, x16 SDRAM. The SDRAM controller runs
+at the 25 MHz system rate, performs initialization and refresh, and converts one
+128-bit line into eight 16-bit beats. It uses 13 row bits, two bank bits, and
+ten x16 column bits. The vendor-independent fast model implements the same
+accepted-request and completed-response contract without pin timing or vendor
+libraries. Pin-level command/DQ behavior has a separate bounded Python test and
+is never required to run ordinary core or C-program tests.
+
+The fast model has an explicit integration-test fault input. A request accepted
+while it is asserted completes with error and has no write side effect. Normal
+targets tie it low; the compiled-C platform test uses it to prove failed cache
+writeback isolation and retry without changing the production line protocol.
+For large optional software images, the model also has a simulation-only
+256-byte preload write. The platform wrapper exposes it only while product
+reset is asserted and rejects use after release. It changes no ordinary-line
+latency or arbitration and is absent from every product source closure. The
+serial C target independently retains end-to-end proof of the real load path.
+
+The first controller profile uses a 26-bit byte address. At 25 MHz it waits
+5,000 clocks (200 us) at power-up, precharges all banks, emits two auto-refresh
+commands, programs sequential burst-length-one/CAS-two mode, and keeps every
+refresh-command gap at or below 195 clocks (7.8 us), including continuous
+worst-case traffic. Exact state timing and address
+mapping are in the MAS. Board pin constraints and clock-generation proof remain
+owned by the DE10-Lite Quartus delivery issue.
+
+## DE10-Lite embedded-memory budget
+
+The board provides 1,638 Kbit of M9K memory and 64 MiB of external SDRAM. The
+following logical-bit budget must be considered before Quartus packing and
+parity/width overhead:
+
+| Consumer | Logical storage | Bits |
+| --- | ---: | ---: |
+| 320x200 framebuffer, rounded to 64 KiB | 65,536 x 8 | 524,288 |
+| I-cache data | 16 KiB | 131,072 |
+| D-cache data | 16 KiB | 131,072 |
+| Approximate I/D tags, valid/dirty, and replacement state | two 512-set, two-way caches | under 48,000 |
+| Two 256-entry RGB444 palette banks | 512 x 12 | 6,144 |
+| **Planned subtotal** | | **under 841,000 bits** |
+
+The subtotal is about 51 percent of the advertised embedded-memory bits before
+packing overhead and leaves roughly 797 Kbit for register files, FIFOs, and
+other inferred memories. A second full framebuffer would add another 524,288
+bits and leave too little margin before synthesis evidence, so double buffering
+is excluded from the first implementation.
+
+The MAX 10 implementation physically replicates the single framebuffer's
+read ports to retain software read-first semantics and independent scanout.
+This adds 524,288 bits without creating a second software-visible frame.
+The implemented packing is 128 framebuffer M9Ks, 16 I-cache M9Ks with tags
+packed alongside data, and 18 D-cache M9Ks (16 data plus two tags): 162 of
+182 blocks (89.0 percent), leaving 20 M9Ks (11.0 percent). Replication uses
+1,048,576 physical framebuffer bits for one logical 320x200x8 frame plus its
+reserved tail. Resettable palette/control state remains
+registers. The [FPGA specification](../fpga/MAS.md) owns the implementation
+and actual fitter evidence; the logical budget above is not a packing claim.
+
+This calculation selects one on-chip framebuffer instead of an SDRAM scanout
+DMA and line buffers. It removes display traffic and framebuffer coherency from
+the SDRAM controller while retaining external SDRAM for executable code, static
+data, heap, stack, and authorized game data. Quartus reports, not this estimate,
+must prove actual M9K use and timing before FPGA acceptance. If packing fails,
+a later decision may move the framebuffer to SDRAM; it must then specify line
+buffers, display priority, cache coherence, and underrun behavior.
+
+Board capacity facts come from the
+[Terasic DE10-Lite board specification](https://www.terasic.com.tw/cgi-bin/page/archive.pl?CategoryNo=218&Language=English&No=1021&PartNo=2).
+
+## Verification obligations
+
+- I-cache tests cover cold fill, all word offsets, same-line hits, conflicts,
+  invalidation, delayed response, and held requests.
+- D-cache tests use an independent Python byte-array oracle for byte lanes,
+  write allocation, dirty eviction, conflicting lines, flush/invalidate, delay,
+  and errors.
+- Controller tests issue simultaneous I/D demand, vary readiness and response
+  delay, check response ownership and payload stability, and bound starvation.
+- The fast SDRAM model checks architectural data only. The pin-level Python BFM
+  separately checks initialization, command ordering, bank/row boundaries,
+  eight-beat reads/writes, masks, refresh, and watchdog limits.
+- The compiled-C and system tests require observed cache hits and misses so a
+  bypassed or inert cache cannot pass only by producing the final signature.

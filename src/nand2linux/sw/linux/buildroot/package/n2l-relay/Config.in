@@ -1,0 +1,8 @@
+config BR2_PACKAGE_N2L_RELAY
+	bool "nand2linux console relay shipped in the image"
+	help
+	  The host console's guest relay (live VGA mirror, typed input and the
+	  /host workbench file service), compiled from the staged repository
+	  sources with the console's exact fixed argv so its bytes equal the
+	  host-side build. Installed as /usr/bin/n2l-relay; /etc/inittab copies
+	  it to /tmp/n2lwb06/relay at boot so Start screen finds it at once.

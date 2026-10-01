@@ -1,0 +1,616 @@
+[
+    {
+        "id": "source",
+        "name": "Python and source checks",
+        "project": "shared",
+        "stage": "test",
+        "medium": "host",
+        "subjects": [
+            "software",
+            "hardware"
+        ],
+        "source": "wiki/bkm/bkm_dv.md",
+        "purpose": "Cheapest focused parser/model/source contract checks before costly tools.",
+        "occasion": "focused edits",
+        "prerequisites": "Owning Python dependencies; select the changed consumer suite.",
+        "alternative": "One directed unit case is cheaper but omits the rest of the suite."
+    },
+    {
+        "id": "lint",
+        "name": "RTL strict lint inventory",
+        "project": "shared",
+        "stage": "lint",
+        "medium": "host",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/build/SPEC.md",
+        "purpose": "Check exact source closure and tool diagnostics; owning specs must justify warnings.",
+        "occasion": "RTL edits before simulation",
+        "prerequisites": "Reviewed target source/control closure and bounded Verilator command; not a generic standalone registry action.",
+        "alternative": "Source checks cannot establish elaboration or diagnostic cleanliness."
+    },
+    {
+        "id": "integration",
+        "name": "Composed RTL integration simulation",
+        "project": "shared",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/bkm/bkm_dv.md",
+        "purpose": "Exercise materially affected links beyond focused sub-IP behavior.",
+        "occasion": "integration changes",
+        "prerequisites": "Select owning registered target, image inputs, clock and seed.",
+        "alternative": "Directed sub-IP tests are cheaper but do not establish composed behavior."
+    },
+    {
+        "id": "linux-boot",
+        "name": "Full Linux ROM-to-shell simulation",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/src/nand2linux/platform/DV.md",
+        "purpose": "Real ROM handoff plus Linux filesystem/shell checkpoints. Historical candidate observations are not proof of current main.",
+        "occasion": "full boot / platform acceptance",
+        "prerequisites": "Pinned ROM/Linux image, DTB/platform match, reviewed finite supervisor and selected source revision. Not a universal standalone command.",
+        "alternative": "Unit or preload-only shell checks are cheaper; neither proves the actual ROM handoff. Simulation does not prove physical UART/bulk loader transfer."
+    },
+    {
+        "id": "linux-image",
+        "name": "Linux image and boot software build",
+        "project": "nand2linux",
+        "stage": "image",
+        "medium": "host",
+        "subjects": [
+            "software"
+        ],
+        "source": "src/nand2linux/sw/README.md",
+        "purpose": "Prepare the owning pinned Linux/Buildroot/boot artifacts and manifest.",
+        "occasion": "software or platform image changes",
+        "prerequisites": "Owning source revisions, SDK/toolchain, image configuration and licenses. Follow owning recipe, not an invented one-command build.",
+        "alternative": "Offline manifest/hash checks are cheaper but do not reproduce binaries or establish boot."
+    },
+    {
+        "id": "host-build",
+        "name": "HOST static RV32 program build",
+        "project": "nand2linux",
+        "stage": "image",
+        "medium": "host",
+        "subjects": [
+            "software"
+        ],
+        "source": "wiki/tools/n2l-console/SPEC.md",
+        "purpose": "Normal HOST/TUI Build creates a validated static RV32 ELF using the fixed compiler profile.",
+        "occasion": "guest C source changes",
+        "prerequisites": "Pinned SDK, readable C source, normal HOST Build workflow. No execution implied.",
+        "alternative": "ELF structure validation is cheaper but does not compile source or prove guest execution."
+    },
+    {
+        "id": "quartus-elaborate",
+        "name": "Quartus analysis and elaboration",
+        "project": "nand2linux",
+        "stage": "compile",
+        "medium": "host",
+        "subjects": [
+            "FPGA",
+            "hardware"
+        ],
+        "source": "src/nand2linux/tools/n2l_quartus.py",
+        "purpose": "Elaborate the staged board source and boot-ROM closure using the owning board clock/constraint profile, not a generic frequency assumption.",
+        "occasion": "FPGA source/constraint changes",
+        "prerequisites": "Authorized staged Quartus project, pinned boot ROM and warning contract. Scheduled quartus_map analysis/elaboration stage, not automatic dashboard action.",
+        "alternative": "Verilator elaboration is cheaper but cannot establish Quartus compatibility or board constraints."
+    },
+    {
+        "id": "quartus-map",
+        "name": "Quartus synthesis / map",
+        "project": "shared",
+        "stage": "synthesis/map",
+        "medium": "host",
+        "subjects": [
+            "FPGA",
+            "hardware"
+        ],
+        "source": "wiki/tools/build/SPEC.md",
+        "purpose": "Synthesize logic and infer device resources as part of the owning full compile flow.",
+        "occasion": "FPGA implementation acceptance",
+        "prerequisites": "Staged project, Quartus and target device; owning flow compile command.",
+        "alternative": "Analysis/elaboration is cheaper but does not establish synthesized resource mapping."
+    },
+    {
+        "id": "quartus-fit",
+        "name": "Quartus fitter",
+        "project": "shared",
+        "stage": "fit",
+        "medium": "host",
+        "subjects": [
+            "FPGA",
+            "hardware"
+        ],
+        "source": "wiki/tools/build/SPEC.md",
+        "purpose": "Place and route the synthesized design for the selected device and pin constraints.",
+        "occasion": "FPGA implementation acceptance",
+        "prerequisites": "Successful map, exact pins/clocks and complete owning compile flow. Not a standalone dashboard command.",
+        "alternative": "Synthesis is cheaper but cannot prove fit, routing or post-fit timing."
+    },
+    {
+        "id": "quartus-timing",
+        "name": "Quartus timing audit",
+        "project": "shared",
+        "stage": "timing",
+        "medium": "host",
+        "subjects": [
+            "FPGA",
+            "hardware"
+        ],
+        "source": "wiki/tools/build/SPEC.md",
+        "purpose": "Audit constrained setup/hold paths and clocks after the fit.",
+        "occasion": "post-fit acceptance",
+        "prerequisites": "Exact fitted project plus owning quartus_sta audit/SDC; do not reuse unrelated fit results.",
+        "alternative": "Constraint review is cheaper but does not establish achieved timing. Timing is not physical behavior."
+    },
+    {
+        "id": "physical-boot",
+        "name": "Physical FPGA boot acceptance",
+        "project": "nand2linux",
+        "stage": "physical",
+        "medium": "FPGA",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/src/nand2linux/fpga/HAS.md",
+        "purpose": "Observe actual board boot and authorized UART/VGA behavior.",
+        "occasion": "physical acceptance",
+        "prerequisites": "Explicit authorization, device/wiring/voltage checks, qualified exact SOF/image and exclusive port ownership. Fresh FPGA synthesis/fit/programming may dominate cost; an already programmed board may boot faster than full simulation.",
+        "alternative": "ROM/Linux simulation avoids device access but may cost more wall time than an already programmed FPGA. It cannot prove electrical behavior, physical baud or board boot."
+    },
+    {
+        "id": "physical-tui",
+        "name": "Physical TUI build-upload-run-download",
+        "project": "nand2linux",
+        "stage": "physical",
+        "medium": "FPGA",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/tools/n2l-console/LIVE.md",
+        "purpose": "Build, exact-byte upload, reserve/run, actual VGA, child exit/rearm, download equality and healthy STOP/handoff.",
+        "occasion": "physical application workflow acceptance",
+        "prerequisites": "Explicit authorization, exclusive owner, pinned runtime/image, normal TUI and complete retained raw evidence.",
+        "alternative": "Host fake/PTY protocol tests are cheaper but cannot prove target execution, physical transport or real VGA."
+    },
+    {
+        "id": "mmu-epoch",
+        "name": "MMU epoch cancellation (historical candidate)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Exact candidate n2l_mmu_epoch, 28 cancellation/reset matrix cases. Historical unmerged target, not an invocable current-main registry target.",
+        "occasion": "candidate qualification",
+        "prerequisites": "Exact historical source/tool/profile and retained manifest; no dashboard execution.",
+        "alternative": "Source review is cheaper but does not establish executed behavior or timing."
+    },
+    {
+        "id": "mc-reset",
+        "name": "MC reset ownership (historical candidate)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Exact candidate n2l_mc_g3_directed: MC-only cancellation, reallocation and allocation/pop witnesses. Not whole-SoC reset or RAM retention proof.",
+        "occasion": "candidate qualification",
+        "prerequisites": "Exact historical source/tool/profile and retained manifest; no dashboard execution.",
+        "alternative": "Source review is cheaper but does not establish executed behavior or timing."
+    },
+    {
+        "id": "quartus-compile",
+        "name": "Quartus full compile tool stage",
+        "project": "nand2linux",
+        "stage": "compile",
+        "medium": "host",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole quartus_sh --flow compile stage, not individual map/fit/assembly timings or acceptance verdict.",
+        "occasion": "candidate qualification",
+        "prerequisites": "Exact historical source/tool/profile and retained manifest; no dashboard execution.",
+        "alternative": "Source review is cheaper but does not establish executed behavior or timing."
+    },
+    {
+        "id": "native-acceptance",
+        "name": "Native FPGA acceptance / offline replay",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "host",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Original supervisor acceptance and explicitly separate offline report replay; never a native rerun or substituted compile duration.",
+        "occasion": "candidate qualification",
+        "prerequisites": "Exact historical source/tool/profile and retained manifest; no dashboard execution.",
+        "alternative": "Source review is cheaper but does not establish executed behavior or timing."
+    },
+    {
+        "id": "loader-w-historical",
+        "name": "Loader W observed-OE (historical failure)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Actual composed W reception experiment failed: queued G executed. Not a timeout, successful OE witness, rollback guarantee, or current-main acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/artifact profile. Target absent current-main registry; no dashboard execution.",
+        "alternative": "Source checks do not replace executed diagnostics or public-interface behavior."
+    },
+    {
+        "id": "loader-late-r-historical",
+        "name": "Loader late-R observed-OE (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Observed OE during late R readback with mandatory sticky park. Not final-G last-poll interlock, rollback, or current-main acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/artifact profile. Target absent current-main registry; no dashboard execution.",
+        "alternative": "Source checks do not replace executed diagnostics or public-interface behavior."
+    },
+    {
+        "id": "atomic-inventory-historical",
+        "name": "Atomic boundary strict inventory (historical non-PASS)",
+        "project": "nand2linux",
+        "stage": "lint",
+        "medium": "host",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "INVENTORY_ONLY_NOT_LINT_PASS: rc1 from297 warnings, not timeout. FAIL denotes the original unqualified strict command, not an executed behavior failure; later disposition does not relabel this inventory.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/artifact profile. Target absent current-main registry; no dashboard execution.",
+        "alternative": "Source checks do not replace executed diagnostics or public-interface behavior."
+    },
+    {
+        "id": "ps2-bus-historical",
+        "name": "PS2 bus contract (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware",
+            "software"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Actual public PS2 bus contract at exact candidate source. Not a physical keyboard or current-main acceptance claim.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/artifact profile. Target absent current-main registry; no dashboard execution.",
+        "alternative": "Source checks do not replace executed diagnostics or public-interface behavior."
+    },
+    {
+        "id": "c6-vga-bus-historical",
+        "name": "C6 VGA bus contract (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. No component breakdown recorded. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g2-compiler-historical",
+        "name": "G2 two-program compiler preparation (historical)",
+        "project": "nand2linux",
+        "stage": "build",
+        "medium": "host",
+        "subjects": [
+            "software"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. No component breakdown recorded. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-raster-historical",
+        "name": "G5 canonical raster (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. No component breakdown recorded. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-palette-historical",
+        "name": "G5 canonical_palette (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. First case in fresh shared build directory. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-runtime-disabled-historical",
+        "name": "G5 canonical_runtime_disabled (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. Existing shared build binary before/after hashes identical. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-color-before7-historical",
+        "name": "G5 canonical_color_before_7 (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. Existing shared build binary before/after hashes identical. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-color-after19-historical",
+        "name": "G5 canonical_color_after_19 (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. Existing shared build binary before/after hashes identical. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-disable-before19-historical",
+        "name": "G5 canonical_disable_before_19 (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. Existing shared build binary before/after hashes identical. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-enable-after7-historical",
+        "name": "G5 canonical_enable_after_7 (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. Existing shared build binary before/after hashes identical. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-reset-reacquire-historical",
+        "name": "G5 canonical_reset_reacquire (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. Existing shared build binary before/after hashes identical. Different cases are not a same-test speedup comparison. Historical source only; not current-main or physical acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; historical target not registered on current main. No dashboard execution.",
+        "alternative": "Source checks cannot establish actual build/simulation cost."
+    },
+    {
+        "id": "g5-structural-disabled-historical",
+        "name": "G5 structural-disabled scanout (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes build/test and ownership settling. Run UTC, OS cache and component breakdowns unknown. Historical candidate only, not current-main or physical board acceptance. Structural scanout-disabled elaboration, distinct from runtime-disabled enabled-engine case.",
+        "occasion": "historical profile qualification",
+        "prerequisites": "Exact retained source/tool/manifest; target absent main registry. No dashboard execution.",
+        "alternative": "Source checks cannot establish measured simulation cost or mismatch discrimination."
+    },
+    {
+        "id": "g3-capture1-historical",
+        "name": "G3 capture1 profile discrimination (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes build/test and ownership settling. Run UTC, OS cache and component breakdowns unknown. Historical candidate only, not current-main or physical board acceptance. EXPECTED_MISMATCH_DETECTED: each test exercises both device delays, one matching data result and one deliberately unequal result. PASS means the oracle correctly discriminated; not wrong-timing DUT success, hardware rejection, or error response.",
+        "occasion": "historical profile qualification",
+        "prerequisites": "Exact retained source/tool/manifest; target absent main registry. No dashboard execution.",
+        "alternative": "Source checks cannot establish measured simulation cost or mismatch discrimination."
+    },
+    {
+        "id": "g3-capture2-negative-historical",
+        "name": "G3 capture2 expected mismatch detection (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Whole-supervisor elapsed includes build/test and ownership settling. Run UTC, OS cache and component breakdowns unknown. Historical candidate only, not current-main or physical board acceptance. EXPECTED_MISMATCH_DETECTED: each test exercises both device delays, one matching data result and one deliberately unequal result. PASS means the oracle correctly discriminated; not wrong-timing DUT success, hardware rejection, or error response.",
+        "occasion": "historical profile qualification",
+        "prerequisites": "Exact retained source/tool/manifest; target absent main registry. No dashboard execution.",
+        "alternative": "Source checks cannot establish measured simulation cost or mismatch discrimination."
+    },
+    {
+        "id": "c6-literal-historical",
+        "name": "Canonical C6 literal (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. Full literal architectural tuple and coherent signature; not M-vector or whole-C6 acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; no dashboard execution.",
+        "alternative": "Source checks cannot establish measured behavior or its wall time."
+    },
+    {
+        "id": "warm-consumers-combined-historical",
+        "name": "Combined warm consumers (historical failure)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. Original FAIL, not TIMEOUT: response scenario completed, refresh failed at cold cycle4; pixel assertion and cancellation RuntimeError. Not relabelled by later split scenarios.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; no dashboard execution.",
+        "alternative": "Source checks cannot establish measured behavior or its wall time."
+    },
+    {
+        "id": "warm-consumers-response-historical",
+        "name": "Warm response consumers (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. One full response/offset1 scenario. Separate build/output; no overlapping campaign-total record or refresh-scenario inference.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; no dashboard execution.",
+        "alternative": "Source checks cannot establish measured behavior or its wall time."
+    },
+    {
+        "id": "warm-consumers-refresh-historical",
+        "name": "Warm refresh consumers (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. One full refresh/offset21 scenario. Separate build/output; no overlapping campaign-total record or response-scenario inference.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; no dashboard execution.",
+        "alternative": "Source checks cannot establish measured behavior or its wall time."
+    },
+    {
+        "id": "c6-m-vectors-historical",
+        "name": "Canonical C6 M vectors (historical)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "simulator",
+        "subjects": [
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. Nine batches,81 operand pairs,729 M operations; not CSR/trap/MRET/FENCE/compiled-ABI or whole-C6 acceptance.",
+        "occasion": "historical candidate qualification",
+        "prerequisites": "Exact retained source/tool/manifest; no dashboard execution.",
+        "alternative": "Source checks cannot establish measured behavior or its wall time."
+    },
+    {
+        "id": "host-clock-backends-historical",
+        "name": "Clock backend boundary host suite (historical, module retired)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "host",
+        "subjects": [
+            "software",
+            "hardware"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical #114 host-only unittest run of src/nand2linux/tools/tests/test_clock_backends.py, retired by the #102 consolidation (a6e0b5e). Its PASS describes the retained module at the recorded revision, not current-main coverage; no current target exists.",
+        "occasion": "historical host measurement",
+        "prerequisites": "Retained module at the recorded revision; no dashboard execution.",
+        "alternative": "Current nand2linux tool suites do not reproduce this retired module's checks."
+    },
+    {
+        "id": "host-display-arithmetic-historical",
+        "name": "Display arithmetic source guards host suite (historical, module retired)",
+        "project": "nand2linux",
+        "stage": "test",
+        "medium": "host",
+        "subjects": [
+            "software"
+        ],
+        "source": "wiki/tools/dashboard/SPEC.md",
+        "purpose": "Historical #114 host-only unittest run of src/nand2linux/tools/tests/test_display_arithmetic.py, retired with its tool by the #102 consolidation (a6e0b5e). Its PASS describes the retained module at the recorded revision, not current-main coverage; no current target exists.",
+        "occasion": "historical host measurement",
+        "prerequisites": "Retained module at the recorded revision; no dashboard execution.",
+        "alternative": "Current nand2linux tool suites do not reproduce this retired module's checks."
+    }
+]

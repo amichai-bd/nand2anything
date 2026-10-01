@@ -1,0 +1,374 @@
+"""Public UART Halt against actual CPU/caches/arbiter/SDRAM, no internal force."""
+import json
+import os
+from pathlib import Path
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
+from cocotb.utils import get_sim_time
+
+from src.nand2doom.dv.core.rv32i_smoke_model import encode_i, encode_s, encode_b
+from src.nand2doom.tools.n2d_uart_debug_host import (
+    CMD_PING, CMD_LOAD, CMD_PEEK, CMD_RESUME, CMD_HALT,
+    request, decode_response,
+)
+
+BASE = 0x10000
+NOP, ACTIVE, READ, WRITE = (1, 1, 1), (0, 1, 1), (1, 0, 1), (1, 0, 0)
+PRE, REFRESH, MRS = (0, 1, 0), (0, 0, 1), (0, 0, 0)
+
+
+def cycle():
+    return int(get_sim_time(unit="ns")) // 40
+
+
+def fill_program(lines, outstanding=False):
+    # Contiguous sixteen-byte lines use both ways of every set without eviction.
+    prefix = (0x000100b7, encode_i(lines, 0, 0, 2),
+            encode_s(0, 1, 1), encode_i(16, 1, 0, 1),
+            encode_i(-1, 2, 0, 2), encode_b(-12, 0, 2, 1),
+            0x100001b7, encode_i(1, 0, 0, 4), encode_s(0, 4, 3))
+    if not lines:
+        prefix = prefix[6:]
+    if outstanding:
+        # Repeated cold reads in a distinct tag, after the dirty stores finish.
+        return prefix + (0x00040337, encode_i(0, 6, 2, 7, 0x03),
+                         encode_i(16, 6, 0, 6), encode_b(-8, 0, 0, 0))
+    return prefix + (encode_i(1, 5, 0, 5), 0xffdff06f)
+
+
+class PinMemory:
+    """CL2 halfword model with independent command/timing/storage checks."""
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.words = {}
+        self.writes = []
+        self.refresh = []
+        self.retired_stores = []
+        self.counter = []
+        self.marker = False
+        self.errors = 0
+        self.retired = 0
+        self.tx_starts = 0
+        self.tx_previous = 1
+
+    def word(self, address):
+        return self.words.get(address, 0) | self.words.get(address + 2, 0) << 16
+
+    async def run(self):
+        d = self.dut
+        rows, due = {}, {}
+        active, pre, ref, wr, mrs = {}, -100, -100, -100, -100
+        while True:
+            await FallingEdge(d.clk_i)
+            d.sdram_dq_i.value = due.pop(cycle() + 1, 0xdead)
+            await RisingEdge(d.clk_i)
+            now = cycle()
+            if int(d.reset_i.value):
+                continue
+            tx = int(d.uart_tx_o.value)
+            self.tx_starts += self.tx_previous == 1 and tx == 0
+            self.tx_previous = tx
+            cmd = tuple(int(x.value) for x in
+                        (d.sdram_ras_n_o, d.sdram_cas_n_o, d.sdram_we_n_o))
+            bank, addr = int(d.sdram_bank_o.value), int(d.sdram_address_o.value)
+            assert int(d.sdram_cke_o.value) and not int(d.sdram_cs_n_o.value)
+            if cmd == ACTIVE:
+                assert not rows and now - pre >= 2 and now - ref >= 2
+                assert now - mrs >= 2 and now - active.get(bank, -100) >= 2
+                rows[bank], active[bank] = addr, now
+            elif cmd in (READ, WRITE):
+                assert bank in rows and now - active[bank] >= 2
+                address = (bank << 24) | (rows[bank] << 11) | ((addr & 1023) << 1)
+                if cmd == READ:
+                    due[now + 2] = self.words.get(address, 0)
+                else:
+                    assert int(d.sdram_dq_oe_o.value)
+                    value, mask = int(d.sdram_dq_o.value), int(d.sdram_dqm_o.value)
+                    old = self.words.get(address, 0)
+                    if not mask & 1:
+                        old = (old & 0xff00) | (value & 255)
+                    if not mask & 2:
+                        old = (old & 255) | (value & 0xff00)
+                    self.words[address] = old
+                    self.writes.append((now, address, old))
+                    wr = now
+            elif cmd == PRE:
+                assert addr & 1024 and now - wr >= 2
+                rows.clear()
+                pre = now
+            elif cmd == REFRESH:
+                assert not rows and now - pre >= 2 and now - ref >= 2
+                self.refresh.append(now)
+                if len(self.refresh) > 2:
+                    assert now - ref <= 195
+                ref = now
+            elif cmd == MRS:
+                assert addr == 0x20 and bank == 0
+                mrs = now
+            else:
+                assert cmd == NOP
+            if int(d.observation_valid_o.value):
+                self.retired += 1
+                assert not int(d.observation_trap_o.value)
+                if int(d.observation_memory_write_o.value):
+                    address = int(d.observation_memory_address_o.value)
+                    if BASE <= address < BASE + 16384:
+                        self.retired_stores.append((address, int(d.observation_memory_write_data_o.value)))
+                if int(d.observation_rd_write_o.value) and int(d.observation_rd_address_o.value) == 5:
+                    value = int(d.observation_rd_write_data_o.value)
+                    assert value == (self.counter[-1] + 1 if self.counter else 1)
+                    self.counter.append(value)
+            if int(d.framebuffer_write_valid_o.value):
+                assert int(d.framebuffer_write_data_o.value) == 1
+                self.marker = True
+            if int(d.line_response_o.value) and int(d.line_error_o.value):
+                self.errors += 1
+
+
+class SerialHost:
+    def __init__(self, dut):
+        self.dut, self.sequence = dut, 0
+        self.first_response = None
+        self.on_response_start = None
+        self.request_start = None
+        self.request_end = None
+
+    async def receive(self):
+        packet, length = bytearray(), 7
+        while len(packet) < length:
+            await FallingEdge(self.dut.uart_tx_o)
+            if not packet:
+                self.first_response = cycle()
+                if self.on_response_start is not None:
+                    self.on_response_start()
+            await Timer(1500, unit="ns")
+            value = 0
+            for bit in range(8):
+                value |= int(self.dut.uart_tx_o.value) << bit
+                await Timer(1000, unit="ns")
+            assert int(self.dut.uart_tx_o.value), "UART stop bit"
+            packet.append(value)
+            if len(packet) == 6:
+                length += packet[5] * 4
+        return decode_response(bytes(packet))
+
+    async def exchange(self, command, *, before_crc=None, after_send=None, **kwargs):
+        sequence = self.sequence
+        self.sequence = (sequence + 1) & 255
+        receiver = cocotb.start_soon(self.receive())
+        self.request_start = cycle()
+        packet = request(command, sequence, **kwargs)
+        for index, value in enumerate(packet):
+            if index == len(packet) - 1 and before_crc is not None:
+                await before_crc()
+            for bit in (0, *((value >> i) & 1 for i in range(8)), 1):
+                self.dut.uart_rx_i.value = bit
+                await Timer(1000, unit="ns")
+        self.request_end = cycle()
+        if after_send is not None:
+            await after_send()
+        response = await with_timeout(receiver, 4, "ms")
+        assert response.sequence == sequence and response.command == command | 0x80
+        return response, self.first_response - self.request_end
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def full_dirty_halt_contract(dut):
+    cocotb.log.info("seed=%s maximum_cycles=%s", os.environ.get("SEED", "82"),
+                    os.environ.get("DV_MAX_CYCLES", "500000"))
+    dut.reset_i.value = 1
+    dut.stall_i.value = 0
+    dut.reject_write_i.value = 0
+    dut.uart_rx_i.value = 1
+    dut.ps2_clk_i.value = 1
+    dut.ps2_data_i.value = 1
+    dut.sdram_dq_i.value = 0
+    cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
+    memory = PinMemory(dut)
+    monitor = cocotb.start_soon(memory.run())
+    await Timer(200, unit="ns")
+    dut.reset_i.value = 0
+    await Timer(210, unit="us")
+    assert int(dut.init_done_o.value) and int(dut.halt_ack_o.value)
+    host = SerialHost(dut)
+    response, _ = await host.exchange(CMD_PING)
+    assert response.status == 0 and response.words == (0x3144324e, 1)
+    program = fill_program(1024)
+    for offset in range(0, len(program), 8):
+        response, _ = await host.exchange(CMD_LOAD, address=offset * 4,
+                                         words=program[offset:offset + 8], byte_enable=15)
+        assert response.status == 0
+    response, _ = await host.exchange(CMD_RESUME)
+    assert response.status == 0
+    for _ in range(2000):
+        if memory.marker:
+            break
+        await Timer(2, unit="us")
+    assert memory.marker, "CPU did not retire complete dirty-line program"
+    assert memory.retired_stores == [(BASE + 16 * i, BASE + 16 * i) for i in range(1024)]
+    assert not [x for x in memory.writes if BASE <= x[1] < BASE + 16384], \
+        "all1024 lines must still be dirty, not already evicted to SDRAM"
+    before = cycle()
+    at_start = {}
+    host.on_response_start = lambda: at_start.update(
+        halfwords=sum(BASE <= a < BASE + 16384 for _, a, _ in memory.writes))
+    response, wait = await host.exchange(CMD_HALT)
+    host.on_response_start = None
+    writes_at_reply = sum(BASE <= a < BASE + 16384 for _, a, _ in memory.writes)
+    assert int(dut.halt_ack_o.value)
+    count = len(memory.counter)
+    tx_edges = memory.tx_starts
+    # Preserve diagnostics even for old4096: no second Halt, Resume or reset.
+    await Timer(2, unit="ms")
+    assert len(memory.counter) == count, "timeout must retain CPU Halt"
+    assert memory.tx_starts == tx_edges, "no unsolicited late response"
+    flushed = [(t, a, v) for t, a, v in memory.writes if BASE <= a < BASE + 16384]
+    assert len(flushed) == 8192, "each dirty line must publish exactly eight halfwords"
+    assert sorted(a for _, a, _ in flushed) == list(range(BASE, BASE + 16384, 2))
+    for offset in range(0, 16384, 4):
+        expected = BASE + offset if offset % 16 == 0 else 0
+        assert memory.word(BASE + offset) == expected, (hex(BASE + offset), expected)
+    result = {"halt_status": response.status, "response_wait_cycles": wait,
+              "command_start": host.request_start, "request_end": host.request_end,
+              "response_start": host.first_response,
+              "writes_at_response_start": at_start["halfwords"],
+              "writes_at_reply": writes_at_reply, "final_halfwords": len(flushed),
+              "last_write_since_command_start": flushed[-1][0] - before,
+              "refresh_during_halt": sum(before <= t <= flushed[-1][0] for t in memory.refresh),
+              "retired_stores": len(memory.retired_stores), "held_halt_no_replay": True}
+    Path("halt-result.json").write_text(json.dumps(result, indent=2) + "\n")
+    cocotb.log.info("HALT_DIAGNOSTIC %s", result)
+    monitor.cancel()
+    assert response.status == 0, f"maintained Halt deadline failure: {result}"
+    assert writes_at_reply == 8192, "success before complete backing-store publication"
+    assert at_start["halfwords"] == 8192, "ACK started before complete publication"
+    assert wait < 65536
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+async def halt_boundaries_contract(dut):
+    """Finite negative diagnostics are explicit test actions, not host retries."""
+    cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
+    results = []
+    for label, lines, outstanding, fault in (
+        ("clean", 0, False, None),
+        ("partial", 17, False, None),
+        ("outstanding_data", 64, True, None),
+        ("core_no_progress_fetch", 64, True, "stall"),
+        ("no_progress", 8, False, "stall"),
+        ("write_errors", 8, False, "error"),
+    ):
+        dut.reset_i.value = 1
+        dut.stall_i.value = 0
+        dut.reject_write_i.value = 0
+        dut.uart_rx_i.value = 1
+        dut.ps2_clk_i.value = 1
+        dut.ps2_data_i.value = 1
+        dut.sdram_dq_i.value = 0
+        memory = PinMemory(dut)
+        monitor = cocotb.start_soon(memory.run())
+        await Timer(200, unit="ns")
+        dut.reset_i.value = 0
+        await Timer(210, unit="us")
+        host = SerialHost(dut)
+        program = fill_program(lines, outstanding)
+        for offset in range(0, len(program), 8):
+            reply, _ = await host.exchange(CMD_LOAD, address=offset * 4,
+                                           words=program[offset:offset + 8], byte_enable=15)
+            assert reply.status == 0
+        reply, _ = await host.exchange(CMD_RESUME)
+        assert reply.status == 0
+        for _ in range(2000):
+            if memory.marker:
+                break
+            await Timer(2, unit="us")
+        assert memory.marker, label
+        assert memory.retired_stores == [(BASE + 16 * i, BASE + 16 * i) for i in range(lines)]
+        assert not [x for x in memory.writes if BASE <= x[1] < BASE + 16384]
+        if fault == "stall":
+            dut.stall_i.value = 1
+        elif fault == "error":
+            dut.reject_write_i.value = 1
+
+        async def block_cpu():
+            dut.stall_i.value = 1
+            await Timer(4, unit="us")
+            # Early permanent stall catches the first instruction refill;
+            # the later bounded stall catches an outstanding data request.
+            expected_master = 1 if fault else 2
+            assert int(dut.memory_request_valid_o.value) == expected_master
+            assert not int(dut.halt_ack_o.value)
+            assert int(dut.line_valid_o.value) and not int(dut.line_ready_o.value)
+
+        async def finish_cpu():
+            assert not int(dut.halt_ack_o.value)
+            await Timer(4, unit="us")
+            assert not int(dut.halt_ack_o.value)
+            dut.stall_i.value = 0
+
+        first = {}
+        host.on_response_start = lambda: first.update(
+            halfwords=sum(BASE <= a < BASE + 16384 for _, a, _ in memory.writes))
+        reply, wait = await host.exchange(
+            CMD_HALT, before_crc=block_cpu if outstanding else None,
+            after_send=finish_cpu if outstanding and not fault else None)
+        host.on_response_start = None
+        halt_times = {"command_start": host.request_start,
+                      "request_end": host.request_end, "response_start": host.first_response}
+        if fault:
+            assert reply.status == 8 and 65520 <= wait <= 65536, (label, reply, wait)
+            assert first["halfwords"] == 0
+            assert int(dut.halt_ack_o.value) == (0 if outstanding else 1)
+            frozen = memory.retired
+            # Diagnostics deliberately prove device rejection; production Client
+            # must poison on the original failure (covered by host unit tests).
+            denied, _ = await host.exchange(CMD_PEEK, address=BASE, count=1)
+            assert denied.status == 7 and denied.words == ()
+            denied, _ = await host.exchange(CMD_RESUME)
+            assert denied.status == 7 and memory.retired == frozen
+            if fault == "error":
+                assert memory.errors > 1, "failed maintenance must retry without publication"
+            else:
+                assert not memory.errors
+            dut.stall_i.value = 0
+            dut.reject_write_i.value = 0
+            tx_edges = memory.tx_starts
+            # Removing the simulated fault is not another Halt command.
+            await Timer(100, unit="us")
+            assert memory.retired == frozen + int(outstanding)
+            assert int(dut.halt_ack_o.value)
+            assert memory.tx_starts == tx_edges, "late completion must not emit an unsolicited reply"
+        else:
+            assert reply.status == 0 and wait < 41746, (label, reply, wait)
+            assert first["halfwords"] == lines * 8, "premature success at first ACK byte"
+        writes = [x for x in memory.writes if BASE <= x[1] < BASE + 16384]
+        assert len(writes) == lines * 8
+        assert sorted(a for _, a, _ in writes) == list(range(BASE, BASE + lines * 16, 2))
+        for offset in range(0, 16384, 4):
+            expected = BASE + offset if offset < lines * 16 and offset % 16 == 0 else 0
+            assert memory.word(BASE + offset) == expected, (label, offset, expected)
+        for address in sorted({BASE, BASE + max(0, lines - 1) * 16, BASE + 16380}):
+            readback, _ = await host.exchange(CMD_PEEK, address=address, count=1)
+            assert readback.status == 0 and readback.words == (memory.word(address),)
+        # No retirement during maintained Halt; resume from saved PC/registers,
+        # without replaying any original store or resetting the live counter.
+        retired_before = memory.retired
+        counter_before = memory.counter[-1] if memory.counter else 0
+        resume, _ = await host.exchange(CMD_RESUME)
+        assert resume.status == 0
+        await Timer(4, unit="us")
+        assert memory.retired > retired_before and not int(dut.halt_ack_o.value)
+        assert len(memory.retired_stores) == lines
+        if not outstanding:
+            assert memory.counter[-1] > counter_before
+        results.append({"case": label, "dirty_lines": lines, "status": reply.status,
+                        "wait_after_request_end_cycles": wait, **halt_times,
+                        "halfwords_at_response_start": first["halfwords"],
+                        "errors": memory.errors, "final_halfwords": len(writes),
+                        "resume_without_store_replay": True})
+        cocotb.log.info("HALT_BOUNDARY %s", results[-1])
+        monitor.cancel()
+    Path("halt-boundaries.json").write_text(json.dumps(results, indent=2) + "\n")

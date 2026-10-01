@@ -1,0 +1,217 @@
+"""Addressed-memory/cache-boundary baseline; no CPU/SDRAM timing claim."""
+
+import json
+from collections import Counter
+from pathlib import Path
+
+import cocotb
+
+from src.nand2linux.dv.pmon.test_pmon_cache import BASE, Cache
+from .pipeline_cache_oracle import ByteMemory, selected_data_address
+from .pipeline_fetch_metrics import FetchMetrics
+
+
+class ObservedCache(Cache):
+    def __init__(self, dut, instruction=False):
+        super().__init__(dut, instruction)
+        self.edges = []
+        self.cases = []
+        self.oracle = ByteMemory()
+        self.pending_array = None
+        self.fetch_metrics = FetchMetrics() if instruction else None
+
+    def observe_edge(self, phase):
+        if int(self.d.rst.value):
+            if self.fetch_metrics:
+                self.fetch_metrics.reset_epoch()
+            return
+        names = ('tag_read_en', 'tag_address', 'data_read_en', 'data_address',
+                 'lookup_valid', 'lookup_address', 'lookup_op', 'lookup_tag',
+                 'lookup_probe', 'accept_valid', 'accept_address', 'accept_tag',
+                 'hit', 'miss', 'word', 'tag_data', 'data_line',
+                 'tag_write_en', 'tag_write_address', 'tag_write_data',
+                 'data_write_en', 'data_write_address', 'data_write_line', 'result_line')
+        row = dict(cycle=self.n, phase=phase,
+                   **{name: int(getattr(self.d, 'obs_'+name).value) for name in names})
+        if self.i:
+            row.update({name: int(getattr(self.d, 'obs_'+name).value) for name in
+                        ('buffer_write','buffer_prefetched','buffer_slot','buffer_line',
+                         'prefetch_hit_done','prefetch_hit_line','prefetch_fill_done','prefetch_fill_line')})
+            row.update(invalidate=int(self.d.invalidate.value), fetch_address=int(self.d.fetch_word_addr_Q100H.value) << 2,
+                       fetch_enable=int(self.d.fetch_rd_en_Q100H.value),
+                       fetch_ready=int(self.d.ready_Q101H.value),
+                       iprobe_request=int(self.d.iprobe_req.value),
+                       iprobe_response=int(self.d.iprobe_rsp_valid.value),
+                       line_request=int(self.d.line_req.value),
+                       line_response=int(self.d.line_late.value))
+            if phase == 'before':
+                self.fetch_metrics.edge(row)
+        self.edges.append(row)
+        if phase == 'before' and int(self.d.init_done.value):
+            assert row['tag_read_en'] == row['lookup_valid'], row
+            expected = self.pending_array
+            assert row['data_read_en'] == int(expected is not None and expected['address'] is not None), (row, expected)
+            if row['data_read_en']:
+                assert row['data_address'] == expected['address'], (row, expected)
+        if phase == 'after':
+            before = self.edges[-2]
+            previous = self.pending_array
+            if previous and previous['op'] == 1 and previous['address'] is not None:
+                assert row['hit'] and not row['miss'], (previous, row)
+                assert row['word'] == previous['expected_word'], (previous, row)
+                assert row['result_line'] == previous['expected_line'], (previous, row)
+                # OLD_DATA on a simultaneous write/read is not the forwarded
+                # architectural response. The full public line above must
+                # still match the independent addressed-memory oracle.
+                collision = before['data_write_en'] and before['data_write_address'] == before['data_address']
+                if collision:
+                    assert before['data_write_line'] == previous['expected_line'], (before,previous,row)
+                else:
+                    assert row['data_line'] == previous['expected_line'], (previous, row)
+            self.pending_array = None
+            if before['lookup_valid']:
+                expected_set = (before['lookup_address'] >> 4) & 63
+                assert before['tag_address'] == expected_set, before
+                tags = row['tag_data']
+                # The RAM itself is OLD_DATA. The specified tag forwarding
+                # makes a simultaneous write to this set visible to lookup.
+                if before['tag_write_en'] and before['tag_write_address'] == expected_set:
+                    tags = before['tag_write_data']
+                address = before['lookup_address']
+                self.pending_array = dict(address=selected_data_address(address, before['lookup_op'], tags),
+                    op=before['lookup_op'], expected_word=self.oracle.read(address & ~3),
+                    expected_line=self.oracle.line(address), cycle=self.n)
+
+    def save(self, name):
+        counts = Counter()
+        for row in self.edges:
+            if row['phase'] != 'before':
+                continue
+            counts['tag_read_edges'] += row['tag_read_en']
+            counts['data_bank_read_edges'] += row['data_read_en'].bit_count()
+            if row['lookup_valid']:
+                counts[f"lookup_tag_{row['lookup_tag']}_op_{row['lookup_op']}"] += 1
+        Path(name+'.json').write_text(json.dumps(dict(
+            environment='real cache/TQ/arrays; addressed delayed line memory; no CPU/MMU/SDRAM',
+            checkpoint='sequential single-line RAM candidate', line_latency=self.delay,
+            cycles=self.n, counts=dict(counts), cases=self.cases,
+            memory_reads=self.reads, memory_writes=self.writes,
+            fetch_metrics=self.fetch_metrics.result() if self.i else None), indent=2)+'\n')
+        Path(name+'-edges.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in self.edges))
+
+    async def stream_reads(self, addresses, name):
+        """Model Q103/MA2/WB identities, advancing only on public release.
+
+        Keep lookups offered while refused; never issue a Q103 request that
+        was not admitted in Q102. Response checks are against addressed bytes,
+        not the cache's hit/valid signals. No drain between the requests.
+        """
+        q103 = q104 = q105 = None
+        admitted, completed, blocked = [], [], 0
+        index = 0
+        for _ in range(512):
+            address = addresses[index] if index < len(addresses) else BASE
+            hold = int(self.d.mem_hold_Q105H.value)
+            request = 0 if q103 is None else (1 << 69) | ((q103 >> 2) << 36)
+            cycle = self.n
+            out = await self.tick(lookup_valid_Q102H=index < len(addresses),
+                lookup_addr_Q102H=address, lookup_write_Q102H=0,
+                lookup_pte_Q102H=0, lookup_atomic_Q102H=0,
+                req_Q103H=request, ready_Q103H=not hold)
+            if index < len(addresses) and not out['ready_Q102H']:
+                blocked += 1
+            if not out['mem_hold_Q105H']:
+                if q105 is not None:
+                    expected = self.oracle.read(q105)
+                    assert out['rd_word_Q105H'] == expected, (cycle,q105,out,expected)
+                    completed.append((cycle,q105))
+                q105, q104 = q104, q103
+                if index < len(addresses) and out['ready_Q102H']:
+                    q103 = address
+                    admitted.append((cycle,address))
+                    index += 1
+                else:
+                    q103 = None
+            if len(completed) == len(addresses):
+                break
+        else:
+            raise AssertionError(('stream completion bound',name,admitted,completed))
+        assert [address for _,address in completed] == addresses, (admitted,completed)
+        intervals = [b[0]-a[0] for a,b in zip(admitted,admitted[1:])]
+        self.cases.append(dict(name=name, admitted=admitted, completed=completed,
+                               initiation_intervals=intervals, admission_blocked_cycles=blocked))
+        await self.tick(lookup_valid_Q102H=0,req_Q103H=0,ready_Q103H=1)
+        await self.drain()
+        return intervals
+
+
+@cocotb.test()
+async def pipeline_dcache(dut):
+    b = ObservedCache(dut)
+    try:
+        await b.init()
+        # Distinct set and word values prevent stale response/address agreement.
+        for address in (BASE, BASE+16, BASE+4, BASE+20, BASE, BASE+16):
+            start = b.n
+            await b.data(address)
+            b.cases.append(dict(name='cold_then_warm', address=address, cycles=b.n-start))
+        intervals = await b.stream_reads([BASE,BASE+16,BASE+4,BASE+20], 'independent_warm_hits')
+        assert intervals == [2,2,2], ('ordinary warm-hit admission interval',intervals)
+        await b.stream_reads([BASE,BASE+0x8000,BASE+16], 'hit_miss_hit')
+        await b.stream_reads([BASE+0x9000,BASE+4], 'miss_hit_release')
+        # Five lines of one four-way set force a dirty victim, then revisit each.
+        expected = {}
+        for index in range(5):
+            address = BASE + index*4096
+            expected[address] = 0x10203040 + index
+            await b.data(address, write=expected[address])
+            b.oracle.store(address, expected[address], 15)
+        for address, value in expected.items():
+            await b.data(address, expected_word=value)
+        assert b.writes, 'five conflicting dirty lines must evict'
+        for _ in range(8):
+            await b.tick()
+    finally:
+        b.save('pipeline-dcache')
+
+
+@cocotb.test()
+async def pipeline_icache(dut):
+    b = ObservedCache(dut, True)
+
+    async def fetch(address):
+        start = b.n
+        b.fetch_metrics.begin(start, address)
+        for _ in range(256):
+            response = await b.tick(fetch_word_addr_Q100H=address >> 2,
+                                   fetch_lookup_Q100H=1, fetch_rd_en_Q100H=1)
+            if response['ready_Q101H']:
+                assert response['instruction_Q101H'] == (address ^ 0x13579bdf), (address, response)
+                return b.n-start
+        raise AssertionError(f'fetch timeout at {address:08x}')
+
+    try:
+        await b.init()
+        # Same vectors for baseline two-line and candidate four-line buffers.
+        # Nonadjacent targets avoid counting sequential prefetched lines as demand.
+        for capacity in (1, 2, 4, 5):
+            start = b.n
+            waits = []
+            for _ in range(3):
+                for index in range(capacity):
+                    waits.append(await fetch(BASE + index*64))
+            b.cases.append(dict(name='buffer_loop', lines=capacity,
+                                cycles=b.n-start, fetch_latencies=waits))
+        # Last line before page edge: no unvalidated next-page prefetch.
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
+        await b.drain()
+        before = len(b.reads)
+        await fetch(BASE+0xff0)
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
+        await b.drain()
+        assert all(line != (BASE+0x1000) >> 4 for _, line in b.reads[before:])
+        await fetch(BASE+0x1000)  # Explicit demand can enter the next page.
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
+        await b.drain()
+    finally:
+        b.save('pipeline-icache')

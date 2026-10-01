@@ -1,0 +1,50 @@
+{
+  "schema": "n2l.console-loader.v1",
+  "id": "n2l1-linux-load01-v1",
+  "layout": "src/nand2linux/cfg/memory_map.yaml",
+  "layout_sha256": "7d225ac94f624fe44bbe8aa66b8305bb56a6d45ef87acb64db8465d013c18c01",
+  "roles": ["firmware", "kernel", "dtb"],
+  "entry_role": "firmware",
+  "dtb_role": "dtb",
+  "uart": {
+    "clock_source": "src/nand2linux/cfg/platform.json",
+    "control_baud": 115200,
+    "fast_baud": 500000,
+    "console_baud": 115200,
+    "guard_seconds": 0.05
+  },
+  "limits": {
+    "chunk_bytes": 4096,
+    "whole_seconds": 3600,
+    "command_seconds": {"P": 2, "B": 3, "W": 5, "Z": 3, "R": 5, "G": 2}
+  },
+  "hardware": {
+    "source_head": "053f9c504287e6c647ad9d8e5efb9dcc103b7c82",
+    "snapshot_sha256": "5ba878d6c6fa8785a3307472f7ebb7031c9053e4315051318294ec1e0cf5b761",
+    "record_sha256": "6c2d2942da8ed00609194704be0b7bb75b471c09351f5fb5fbc1634c85fb6ba9",
+    "sof_sha256": "330f9ba2e71d6ee9fc932fce5967fdf98d9f071f13f89295137a5cc3792e6de3",
+    "rom_hex_sha256": "7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77",
+    "rom_mif_sha256": "559a0e114e37bd370621237f31db6768e907339c67ff015dddc3594a4a522d89",
+    "rom_bin_sha256": "fcf5f94458a591a2bdae021e256a105a82196a3fe74b7fbf7a9b6faecdc564eb",
+    "boot_manifest_sha256": "9528d0b7ef5f06ff67e1ef52dcd75a9b9e9ac0f557bf5c180ec92c404cf175c1",
+    "compiled_qsf_sha256": "f222d0fef50ec3a9e5e061499360a0a3f9410538cd87ff0363f0f95ba006898c"
+  },
+  "payloads": {
+    "firmware": "e0a88a99c74e51b10b19be1f06790d3e4a4a53a1727247702e6741bfc77861f0",
+    "kernel": "3cd7b81dcd45d106048c1f333d273767a450341f45439b0ade6d62a31584c202",
+    "dtb": "5e8bef0c0780d8e7bca84aa57d26cf529f50395c0bf086e2695ea070f9b4a50e",
+    "rootfs_provenance_only": "cffd240ebd742c3e6a962104eb8c4723b4e6e8bcc01bd225c60aeb3d7eece1ac"
+  },
+  "provenance": {
+    "codec_prototype_sha256": "ea94e1e08fd97b9d1cb679fa289dc4ee574ceccad1d2a4e82a2c408059dbac5e",
+    "current_protocol": {
+      "path": "src/nand2linux/sw/firmware/boot_loader.c",
+      "sha256": "e7297a5b2f8827d3c260720e0c5ed24dafe8712bf1e3173c808d9be50405f2dc"
+    },
+    "qualified_protocol": {
+      "source_head": "053f9c504287e6c647ad9d8e5efb9dcc103b7c82",
+      "path": "src/nand2linux/sw/cached/firmware/boot_loader.c",
+      "sha256": "387e85486eafc7686ceca7c0bb18a0128374875c32bad25ff55d6ccfe24770ab"
+    }
+  }
+}

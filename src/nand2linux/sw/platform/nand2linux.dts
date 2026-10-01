@@ -1,0 +1,180 @@
+/dts-v1/;
+
+/*
+ * nand2linux platform device tree (issue #45).
+ *
+ * Transferred upstream-generated values (originally generated from the map at sha256 690a80c0268db13ec95c3506f1f248dbffd2b1dc4131479994d8dca11bf49630), verified against cfg/memory_map.yaml (sha256 6149e3b6c99f66da9920a0b5285a0b3cc6060ea3e8f1aee10272a95ccefa184c) by src/nand2linux/tools/tests/test_memory_map_consumers.py (validation, not generation: no generator exists in this repository); preserve these mapped values. The PMU node is project-authored and independently validated.
+ * Validate with: python3 -m unittest src.nand2linux.tools.tests.test_memory_map_consumers (validation only; the upstream dts generator is not present here).
+ * Contract: wiki/src/sw/platform-stack/device-tree.md. The builder action
+ * -dts compiles this file into workdir/dts/nand2linux.dtb; a software image
+ * that names it places the blob at the dtb window 0x83ff0000
+ * (regions.dtb, 64 KiB at the top of RAM), the address M7 firmware
+ * receives in a1.
+ */
+
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+    compatible = "nand2linux,n2l-soc";
+    model = "nand2linux simulation SoC";
+
+    aliases {
+        serial0 = &uart0;
+    };
+
+    chosen {
+        stdout-path = "serial0:500000n8";
+        /* Linux command line (issues #48, #74): ttyS0 is the ns16550a at 0x10000000 and stays /dev/console; tty0 is the VGA text console; earlycon=sbi uses OpenSBI's console */
+        bootargs = "console=tty0 console=ttyS0,500000 earlycon=sbi";
+    };
+
+    cpus {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        timebase-frequency = <12500000>; /* registers.clint.timebase_hz */
+
+        cpu0: cpu@0 {
+            device_type = "cpu";
+            compatible = "riscv";
+            reg = <0>;
+            riscv,isa = "rv32ima_zicsr_zifencei";
+            riscv,isa-base = "rv32i";
+            riscv,isa-extensions = "i", "m", "a", "zicsr", "zifencei";
+            mmu-type = "riscv,sv32";
+            status = "okay";
+
+            cpu0_intc: interrupt-controller {
+                #interrupt-cells = <1>;
+                interrupt-controller;
+                compatible = "riscv,cpu-intc";
+            };
+        };
+    };
+
+    /* Standard SBI PMU binding; finite exact raw selectors, no IRQ/filter ISA. */
+    pmu {
+        compatible = "riscv,pmu";
+        riscv,event-to-mhpmcounters = <1 1 0x1>, <2 2 0x4>;
+        riscv,raw-event-to-mhpmcounters =
+            <0 1 0xffffffff 0xffffffff 0x78>,
+            <0 2 0xffffffff 0xffffffff 0x78>,
+            <0 3 0xffffffff 0xffffffff 0x78>,
+            <0 4 0xffffffff 0xffffffff 0x78>,
+            <0 5 0xffffffff 0xffffffff 0x78>,
+            <0 6 0xffffffff 0xffffffff 0x78>,
+            <0 7 0xffffffff 0xffffffff 0x78>,
+            <0 8 0xffffffff 0xffffffff 0x78>,
+            <0 9 0xffffffff 0xffffffff 0x78>,
+            <0 10 0xffffffff 0xffffffff 0x78>,
+            <0 11 0xffffffff 0xffffffff 0x78>,
+            <0 12 0xffffffff 0xffffffff 0x78>,
+            <0 13 0xffffffff 0xffffffff 0x78>,
+            <0 14 0xffffffff 0xffffffff 0x78>,
+            <0 15 0xffffffff 0xffffffff 0x78>,
+            <0 16 0xffffffff 0xffffffff 0x78>,
+            <0 17 0xffffffff 0xffffffff 0x78>,
+            <0 18 0xffffffff 0xffffffff 0x78>,
+            <0 19 0xffffffff 0xffffffff 0x78>,
+            <0 20 0xffffffff 0xffffffff 0x78>,
+            <0 21 0xffffffff 0xffffffff 0x78>,
+            <0 22 0xffffffff 0xffffffff 0x78>,
+            <0 23 0xffffffff 0xffffffff 0x78>,
+            <0 24 0xffffffff 0xffffffff 0x78>,
+            <0 25 0xffffffff 0xffffffff 0x78>,
+            <0 26 0xffffffff 0xffffffff 0x78>,
+            <0 27 0xffffffff 0xffffffff 0x78>,
+            <0 28 0xffffffff 0xffffffff 0x78>,
+            <0 29 0xffffffff 0xffffffff 0x78>,
+            <0 30 0xffffffff 0xffffffff 0x78>,
+            <0 31 0xffffffff 0xffffffff 0x78>,
+            <0 32 0xffffffff 0xffffffff 0x78>,
+            <0 33 0xffffffff 0xffffffff 0x78>,
+            <0 34 0xffffffff 0xffffffff 0x78>,
+            <0 35 0xffffffff 0xffffffff 0x78>;
+    };
+
+    memory@80000000 {
+        device_type = "memory";
+        reg = <0x80000000 0x04000000>; /* regions.ram: 64 MiB */
+    };
+
+    reserved-memory {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges;
+
+        /* The boot ROM overlay at the reset vector (issue #52): the DE10-Lite's
+         * UART loader stub answers every read of this window, so Linux must
+         * never allocate it */
+        bootrom@80000000 {
+            reg = <0x80000000 0x00001000>; /* regions.bootrom */
+            no-map;
+        };
+    };
+
+    soc {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        compatible = "simple-bus";
+        ranges;
+
+        clint0: clint@2000000 {
+            compatible = "sifive,clint0", "riscv,clint0";
+            reg = <0x02000000 0x00010000>; /* regions.clint */
+            interrupts-extended = <&cpu0_intc 3>, <&cpu0_intc 7>;
+        };
+
+        plic0: interrupt-controller@c000000 {
+            compatible = "sifive,plic-1.0.0", "riscv,plic0";
+            reg = <0x0c000000 0x00400000>; /* regions.plic */
+            #address-cells = <0>;
+            #interrupt-cells = <1>;
+            interrupt-controller;
+            interrupts-extended = <&cpu0_intc 11>, <&cpu0_intc 9>;
+            riscv,ndev = <7>; /* registers.plic.source_count */
+        };
+
+        uart0: serial@10000000 {
+            compatible = "ns16550a";
+            reg = <0x10000000 0x00000100>; /* regions.uart16550 */
+            reg-shift = <0>; /* registers.uart16550.reg_shift */
+            reg-io-width = <1>; /* registers.uart16550.access_width */
+            clock-frequency = <200000000>; /* registers.uart16550.clock_hz */
+            current-speed = <500000>;
+            interrupt-parent = <&plic0>;
+            interrupts = <1>; /* PLIC source 1 (n2l_soc uart_irq) */
+            status = "okay";
+        };
+
+        vga0: vga@30000000 {
+            compatible = "nand2linux,vga-text";
+            reg = <0x30000000 0x00004000>; /* regions.n2l_vga: control +0x0000, character RAM +0x1000, font RAM +0x2000 */
+            status = "okay";
+        };
+
+        /* The 64 KiB on-chip host window the UART host bridge fills (issue
+         * #167): a device window both sides read and write, never cached */
+        hostwin: hostwin@20010000 {
+            compatible = "nand2linux,hostwin";
+            reg = <0x20010000 0x00010000>; /* regions.n2l_hostwin */
+            status = "okay";
+        };
+
+        mailbox_0: mailbox@20000200 {
+            compatible = "nand2linux,host-mailbox";
+            reg = <0x20000200 0x00000100>; /* regions.n2l_mailbox: CAPABILITY +0x0, STATUS +0x4, SEQ +0x8, ACK +0xc, SIZE +0x10, OFFSET +0x14, NAME +0x20, SHA256 +0x40 */
+            nand2linux,window = <&hostwin>;
+            interrupt-parent = <&plic0>;
+            interrupts = <3>; /* PLIC source 3 (registers.n2l_mailbox.plic_source, n2l_hostwin mailbox pending) */
+            status = "okay";
+        };
+
+        ps2_0: ps2@20000000 {
+            compatible = "nand2linux,ps2-rx";
+            reg = <0x20000000 0x00000100>; /* regions.n2l_ps2: DATA +0x4c, STATUS +0x50, CONTROL +0x54, word accesses only */
+            interrupt-parent = <&plic0>;
+            interrupts = <2>; /* PLIC source 2 (registers.n2l_ps2.plic_source, n2l_soc ps2 data_pending) */
+            status = "okay";
+        };
+    };
+};

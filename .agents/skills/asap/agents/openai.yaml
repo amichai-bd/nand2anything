@@ -1,0 +1,4 @@
+interface:
+  display_name: "ASAP"
+  short_description: "Seven-step merge plan with LOC and runtime costs"
+  default_prompt: "Use $asap to give a seven-step completion plan with remaining LOC, realistic tool runtimes, and any human unblock needed."

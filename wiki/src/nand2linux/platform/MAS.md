@@ -1,0 +1,752 @@
+# nand2linux platform contracts
+
+> **Single implementation (#102 E3).** This page moved from `wiki/src/nand2linux/cached/MAS.md` and owns the one canonical `n2l_` implementation. The retained page it displaced is kept verbatim at [`history/platform/MAS.md`](../history/platform/MAS.md); its obligations remain visible there and in `src/nand2linux/cfg/consolidation_map.json` (`obligations`) until canonical tests prove each retirement. "Cached" in the text below names this implementation's origin (#85), not a second profile.
+
+This page owns the #85 cached reference profile described in [HAS](HAS.md).
+The retained N2A1 profile is a different protocol; none of its target-enforced
+poison, certificate or timeout claims transfer to N2L1.
+
+## CPU, caches and memory
+
+### Boot-only SDRAM ownership
+
+The optional `BOOT_DMA_ENABLE` composition places `n2l_boot_sdram_mux`
+between `n2l_mem_ctrl` and the existing SDRAM controller. The production
+default remains pending full integration qualification. The DMA qualification
+QSF explicitly sets `BOOT_DMA_ENABLE=1`; a fit with the parameter at zero is
+a legacy loader fit and cannot qualify this path.
+In enabled mode a cold reset grants DMA ownership and holds
+the CPU, caches, bus devices and `n2l_mem_ctrl` in functional reset while the
+SDRAM sequencer initializes and refreshes. The DMA port has the controller's
+one 16-byte line request and one read response; it does not own SDRAM pins or
+refresh. Requests must be 16-byte aligned, and an accepted write must have a
+nonzero byte mask. The mux passes `ready` and read response only to the owner.
+
+`verified_release` is supplied by the boot DMA engine only after its
+stored-SDRAM verification and UART handoff; the mux does not compute it.
+A release concurrent with an
+outstanding or offered DMA request, an invalid request, or an unexpected DMA
+response latches a boot fault and keeps the CPU reset until cold reset. A clean
+release stops DMA admission, waits for SDRAM initialization and idle, then
+grants CPU ownership once. A request offered after this transfer is refused
+and recorded as a protocol fault without taking SDRAM away from the running
+CPU. In DMA-enabled mode the warm-reset supervisor first halts producers,
+drains CPU/cache traffic and commits the controller's safe reset boundary.
+Only its subsequent functional reset resets the mux to DMA ownership, clears
+the boot record and image epoch, and keeps the CPU held until a second verified
+release. The supervisor's release wait requires SDRAM readiness while caches
+remain held; a verified release is admitted only when the supervisor is idle
+and has no sticky fault. Cache tag sweeps occur after the next CPU release. Failed
+quiescence or reinitialization cannot silently change ownership. The non-DMA
+profile retains its CPU-restart behavior. There is no runtime DMA or cache
+coherence protocol. The optional `R` path reads one stored
+16-byte line at a time after previous writes drain, then emits a bounded
+CRC-protected response. It has no separate SDRAM owner or runtime access.
+The final release checks that earlier reply queues are empty before `G` and
+that the shared PHY is drained at admission and again after transmitting `g`.
+The queue-empty condition remains true during `g`; the PHY-drained signal
+naturally falls while that reply is on the wire and cannot itself be the
+release module's continuous epoch-stability condition.
+
+The RV32IMA/Sv32 CPU has six stages: Q100 Fetch, Q101 Decode, Q102 Execute,
+Q103 MA1/tag, Q104 MA2/data and Q105 Writeback/retirement. MMU/TLB,
+reservations, exceptions and fences retain their architectural contracts.
+Each cache is 4 KiB, four-way, 64 sets, with 16-byte lines. Preserve miss queues,
+byte-mask merging, dirty writeback, instruction refill probing of data-cache
+lines, fetch buffering and fence.i invalidation/drain. The data-cache miss hold
+and page-table retry interfaces belong to this pipeline; the older destination
+blocking-word adapter is not a substitute.
+
+### Retained instruction lines and refill ownership
+
+The fetch adapter retains four 16-byte physical lines across branches. A qualified
+buffer hit supplies Q100 for capture in Decode at the next edge. A cache hit
+still uses exactly the tag/data read edges; its Q3 full line can directly supply
+the current fetch and enter the buffer on its consuming edge. Buffer lookup does
+not bypass translation, execute permission or redirect qualification.
+
+Four unique 2-bit ranks give exact LRU among valid entries. Only accepted
+instruction consumption promotes an entry; a held PC is not repeated use.
+Refresh a matching line in place without changing its rank, else use the first
+invalid slot, else replace the oldest slot other than the current qualified
+fetch line. Protect that line during downstream hold. Every unconsumed insertion
+enters cold, including a demand whose fetch has redirected. Close the victim's
+rank gap, insert, then apply the same-edge consumption touch last. Invalidate
+wins over insertion/touch. The unused-prefetch marker clears on first consumption;
+a duplicate refresh preserves it.
+
+Only consumption requests the immediately following physical line. Completion
+alone cannot create a speculative chain. A wanted line waits until admission,
+a newer consumed line replaces it, and fence.i clears it. Prefetch stays within
+the same 4 KiB page and RAM window; resident and already-owned lines are excluded.
+No new speculation is admitted while the current qualified demand waits.
+
+Two fixed owner records reserve capacity at lookup admission, before hit/miss
+classification. Each retains line, original speculative identity, effective
+demand class and returned full-line data. LOOKUP transfers the same credit on
+miss to WAIT_PROBE; it never allocates another credit. A hit returns credit only
+on consumption of its selected response. A miss advances through PROBE,
+WAIT_RAM, RAM, RESPONSE and INSTALL; INSTALL holds credit until the final TQ
+fill response and corresponding array-write edge are consumed. TQ entry release
+alone does not release ownership. At most one originally speculative owner
+exists over that entire lifetime, even after it is promoted to demand.
+
+A qualified current fetch matching either record promotes its effective demand
+class before the same edge's arbitration. Deduplication therefore includes the
+initial tag/data lookup interval, before any miss has become a far-fill request.
+Original cache response identity never changes. Separate probe and RAM owner
+indices retain accepted identities; physical record reordering is unnecessary.
+An unreserved third demand cannot prevent older owed owners from progressing.
+
+The D-cache exports `iprobe_accepted`, exactly its actual probe issue (or the
+immediate bypass response). Before that edge the I-cache may select a different
+pending owner; after it the accepted line remains associated with that probe
+through `iprobe_rsp_valid`. At most one probe is outstanding. Probe hit captures
+a full line; probe miss waits independently for RAM admission so a demand can
+use the probe while older speculation waits. New speculative probe/RAM work is
+deferred while any reserved demand remains unresolved. In particular a RAM-ready
+prefetch waits for a demand whose probe result is not known yet. A cache hit has
+priority over retained fill delivery to the single buffer insertion port; the
+fill response remains owned until it can be delivered once.
+
+`line_req.valid` is the existing unconditional RAM-channel capture pulse, not a
+ready/valid request. Once captured, the line is irrevocable until its response.
+The controller retains urgent-write and D-fill/D-read priority and its stable
+held SDRAM transaction. A demand arriving after speculative RAM capture may wait
+for that transaction; this committed delay is distinct from new admission
+priority. No controller timing, cache capacity or clock changes follow from the
+fetch-buffer policy.
+
+Fence.i immediately suppresses delivery/insertion and stops new lookups/wanted
+prefetches. All owed probes, RAM reads, retained returns and TQ installations
+continue during drain. Only after both owners and all cache response effects
+have completed does the existing tag sweep start. Old responses cannot repopulate
+the buffer. Warm-reset drained likewise includes final installation and pending
+bypass service. CPU/SoC, the D-cache probe port and passive cache fixtures are
+consumers of this ownership contract.
+
+### Integer multiply and divide
+
+`n2l_cpu` connects the Q102H execution slot through `n2l_exe` to
+`n2l_muldiv`. Admission captures the operation, operand magnitudes and signs.
+MUL, MULH, MULHSU and MULHU capture one full-width unsigned 32×32 inferred
+product in a 64-bit register. Existing sign correction selects the signed or
+unsigned high half; MUL selects the low half. The inferred multiplication is
+compatible with the DE10-Lite embedded multipliers; actual resource mapping
+and timing are synthesis acceptance evidence, not a simulation claim.
+
+Multiplication spends one RUN cycle after admission and then presents DONE:
+two Q102H wait cycles including admission. DIV, DIVU, REM and REMU retain
+32 restoring-division iterations and 33 wait cycles including admission.
+Divide-by-zero, signed overflow and remainder sign follow RV32M. No divider
+algorithm, CPU clock or pipeline forwarding/control contract changes.
+
+DONE holds busy, valid and the captured result until `ready_Q102H` consumes
+it; changing live operands cannot affect the result. Synchronous reset cancels
+both RUN and held DONE without producing a later stale result. Control admits
+no operation during replay or pipeline hold, and architectural retirement
+is owned by the Q105H boundary. Consumers are the canonical
+CPU in `n2l_soc` and the direct arithmetic/CPU verification fixture described
+in [DV](DV.md#bounded-cpu-arithmetic-verification).
+
+### Canonical atomic completion and reservation boundary (#63/#102)
+
+The #102 single cached implementation supersedes #63's original flat-RAM
+implementation choice, not its no-duplicate-effect, precise-result or reset
+ownership obligations. Cache-miss latency is resolved before atomic admission;
+the local atomic unit has no blocking-adapter `backend_wait` input. An admitted
+LR/AMO issues one word READ, consumes its two-edge response after a WAIT state, in MODIFY,
+and issues at most one word WRITE. SC omits READ. Physical address, virtual
+retirement address, operation and operand are captured at admission; later
+changes to live inputs do not change the admitted operation.
+
+DONE holds the completed result and effect until stage advance is permitted;
+holding DONE never reissues a memory operation. LR/AMO returns the old word;
+SC success returns zero and failure returns nonzero without a store. A failed
+SC consumes the reservation just as a successful SC does. The reservation is
+one physical word: LR replaces it, SC/AMO and an issued same-hart store or
+trap/mret redirect invalidate it. When an older store's clear coincides with
+the younger LR completion, LR creation wins. Synchronous reset cancels local
+ownership and reservation; it cannot roll back a memory write already accepted.
+An external coherent maintenance writer is not introduced by this local
+contract. Host/cache maintenance policy and integrated invalidation witnesses
+remain separate #63/#102 obligations; local clear-input testing is not their
+substitute. The retained blocking adapter's variable-latency tests remain
+retained evidence until the corresponding canonical cache/CPU witnesses exist.
+
+Canonical atomic sequences warm their cache line before the fixed-latency
+READ/MODIFY sequence starts; a cold lookup cannot start that sequence until
+data readiness is established. The held Q102H owner and its captured request
+remain distinct from the ordinary Q103H store owner. Two identical stores
+from different advancing instructions are two accepted effects, not duplicate
+requests to suppress by comparing payload bits.
+
+The preserved canonical reservation policy clears on any issued same-hart
+ordinary store or trap/mret redirect. It is not qualified by store address;
+software must accept a nonzero SC failure after such a store even to another
+line. This is not coherent external-agent maintenance: host RAM writes while
+caches are live are prohibited by the existing SoC contract. The local atomic
+gate covers explicit clear/reset input semantics; composed verification must
+separately prove real invalidation wiring and CPU/cache ownership. No retained
+different-line-survival or external-coherence claim is inferred from this
+canonical policy. The [canonical atomic DV contract](DV.md#issue63-residual-atomic-instruction-encodings)
+owns the instruction-level evidence and its composed-evidence boundaries for
+the reconciled issue63 acceptance; those results do not broaden this single-hart
+reservation policy.
+
+New-fetch readiness and redirect acceptance are separate. While a debug halt
+is requested but an older memory operation is still draining through Q105H, an
+advancing Q102H redirect (taken branch or jump, trap, mret/sret, refetch)
+updates the fetch PC and kills the younger word even though no new fetch is
+admitted. Branch, trap and refetch redirects are suppressed during a pipeline
+hold (acknowledged halt or data-cache miss hold), so a frozen slot redirects
+exactly once, when it advances after the hold. Fetch holds its PC whenever
+neither an accepted redirect, a debug PC reset nor an ordinary fetch advance
+occurs, and an assertion requires every redirect to belong to a valid
+advancing slot. This is the retained platform's contract
+([platform MAS](../history/platform/MAS.md#stage-and-memory-boundary)), carried into
+the selected control and fetch stages; a taken branch consumed during the
+drain without its redirect would retire and lose its target across the halt.
+
+Each cache has one 64-row tag RAM containing four tags/valid/modified/MRU
+records and **one 256x128 data RAM**, addressed by `{set[5:0], way[1:0]}`.
+Each is an `n2l_cache_array` backed by the common
+[`n2a_sdp_ram_enabled`](../../common/memory/SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram).
+An ordinary lookup first enables the tag read; comparison then selects the
+sole line address. Only a hit enables the data read. Store/probe hits select
+the matching line; a dirty refill reads its victim before overwriting it;
+clean fills and demand misses perform no data read. Writes have an independent
+port. Same-edge read/write returns OLD_DATA; the cache forwards the preceding
+Q3 write from its Q4 record into the selected Q3 line to preserve adjacent
+store byte merges and load/probe visibility.
+
+The tag reset/clear sweep has write-port priority and suppresses admission
+until complete. Data storage is not reset. Backend selection remains in the
+source registry/QSF; Intel read enable reaches primitive `rden_b`. A 128-bit
+logical port is not a claim of one physical M9K or any power/area improvement.
+The changed geometry requires a future fit before hardware qualification.
+
+### Pipeline and selected-array edges
+
+E denotes the rising edge accepting a ready Q103 request, distinct from any
+Q102 admission wait. Signals in a row are the values after the indicated edge.
+
+| Edge | Cache | CPU owner and result |
+| --- | --- | --- |
+| E-1 | Request enters Q103 | Execute result/control enters MA1 |
+| E | Tag RAM reads accepted set; Q2 compares tags and selects line | Control/payload enters Q104 MA2; load cannot forward |
+| E+1 | Selected data RAM reads once; Q3 response is immediately available | Control/payload enters Q105; load result forwards without another output register |
+| E+2 | Cache may process the next owner | Q105 RF write/retire/instret sampled once if not held |
+
+Thus a ready hit uses exactly two read edges E/E+1. Admission wait and miss
+service are separate. A valid buffer hit at Q100 is captured with virtual PC,
+instruction and ranked fault bits into Q101 on one edge. Decode holds that
+complete record during stall; redirect discards both Decode and incoming fetch.
+The fetch walker starts only when buffered Decode and older data owners cannot
+issue conflicting accesses.
+
+Forwarding prioritizes Q103 nonload, Q104 nonload, then Q105 final result.
+A dependent Execute instruction replays while its producer load is in Q103
+or Q104. Q105 held loads do not permit Execute advance. Counter-file CSR
+accesses wait for Q103/Q104/Q105 to drain; counter writes and instret use
+actual retirement. Other CSR/trap effects retain the irrevocable Execute
+acceptance contract; their trace follows advancing registers through Q105.
+Holds suppress Execute side effects, redirects and retirement. Branch/fault
+resolution kills younger instructions before any memory request is admitted.
+
+Ordinary RAM admission reserves the promised Q103 owner and its Q104/Q105
+payload. A Q104 tag result returns early credit only when valid, unmerged, a nonprobe
+CORE read/write, a hit, and associated with that ordinary Q104 owner. A Q103
+owner always blocks another admission. A Q104 miss blocks admission before it
+moves to Q105; the Q105 miss then holds the pipeline. This permits independent
+ready hit promises every two cycles: A selected-data read/B promise, then A
+retirement/B tag read, then B selected-data read/next promise. The earlier
+response is consumed before the next data read can replace the sole output.
+No response queue is assumed. Admission/refill waits and this scheduling interval
+are separate from the two-edge array latency.
+
+All existing queue-space/refill/hold constraints still apply at admission.
+PTE/atomic lookup and bypass paths use full ordinary-owner occupancy; early
+credit never admits those special owners. Busy, halt/reset drain and probe/host/
+warm-up exclusion include all Q103/Q104/Q105 owners, even a hit whose admission
+credit was returned. A request promised in Q102 still issues from advancing
+Q103 without rechecking Q102 ready. TQ byte masks, pending write merges and
+full-line read-modify-write remain independent of this CPU admission policy.
+
+MMIO still accepts its one-shot Q103 access. The bus captures its one-edge
+Q104 response and shaping context into Q105; cache RAM data enters Q105
+directly. Both response-context stages hold with the pipeline. Atomics and
+each MMU PTE read insert an explicit response WAIT before consuming data.
+An interrupted/dropped walk ignores its obsolete response. Halt/reset drain
+includes both memory stages, WB105 and all cache/TQ/posted-write owners.
+
+Preserve the memory controller's independent captured line channels, posted
+write buffer, forwarding/ordering and SDRAM initialization arbitration. The
+controller registers each forwarded 16-byte read line and its owner when SDRAM
+responds, then presents the cache's `late` response on the following cycle.
+Its drain indication stays low until that registered response is delivered.
+This bounds the combinational path from SDRAM and write-buffer forwarding into
+the CPU/cache response path; it adds one read-response cycle. The board sets
+refresh interval 62, deadline 97, and read capture CL-1. Other
+reference minimum cycle counts remain unchanged, including power-up 5000
+cycles (400 us at 12.5 MHz); the package's 25 MHz defaults are not the board
+refresh configuration. No clock-pressure or cache optimization is included.
+
+The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
+[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the board)
+is the receiver's timeout domain and is the only new SoC parameter.
+
+RAM spans `0x80000000..0x83ffffff`; the boot ROM overlays the first 4 KiB for
+reads. `n2l_boot_rom` composes the common `n2a_rom` contract
+(256 rows x `CACHE_LINE_W`) for its storage and keeps its data > fill > fetch
+arbitration and two-edge response around it. The image is named by the
+`BOOT_ROM_HEX_NAME` parameter, forwarded unchanged from
+`n2l_de10_lite` through `n2l_soc` (default
+`n2l_boot_rom.hex`). The canonical SoC fixes `PLUSARG_INIT=0`; only the
+standalone ROM contract fixture exercises the optional `+BOOT_ROM_HEX=<file>`
+initialization branch. The board build assigns the
+staged `.mif` to that top parameter (see the
+[Quartus contract](../../../tools/n2l-quartus/SPEC.md#profiles-and-explicit-rom-staging)).
+There is no second array or initialization path. Loader BSS/stack use the reference `n2l_data` window
+`0x80100000..0x8010ffff`. OpenSBI starts at `0x80200000`, Linux at `0x80400000`,
+and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
+[memory-map](../../../../src/nand2linux/cfg/memory_map.yaml) `firmware`,
+`kernel` and `dtb` regions, mirrored in `n2l_pkg`. The old destination local ROM/workspace addresses do
+not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
+is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
+
+## UART pin transmitter
+
+`n2l_uart_phy` serializes 8N1 at `max(bit_clks, 1)` clocks per bit.
+It captures the divisor when loading each frame; a live divisor change does
+not shorten a frame in flight. A queued next frame starts at the end of the
+complete stop bit, so sustained throughput is one byte per ten bit periods.
+`tx_ready` reports FIFO space before the accepting edge; a producer using
+ready/valid must present a byte only when it is high. `tx_drained` is high
+only when both the TX FIFO and wire shifter are empty. The boot-DMA handoff
+and engine use these outputs to withhold link ownership, credits and the
+release guard until the last stop bit has left the pin. The existing paced console producer is unchanged.
+The board consumer is the paced `n2l_uart_mux`, which merges console and
+hostbridge bytes; its contract is in [hostbridge HAS](../hostbridge/HAS.md).
+
+The board's explicit `EXACT_2M_DIVISOR6` policy maps a programmed divisor
+of 6 to **6.25 SoC clocks per bit**, with a repeating 6, 6, 6, 7 clock
+sequence. The 12.5 MHz SoC clock therefore gives exact-average 2 Mbaud;
+divisor 25 remains 500 kbaud with integer 25-clock bits. A divider change
+must wait until TX and RX frames and the byte queues drain. The PHY keeps
+fractional phase across contiguous frames, giving alternating 62 and 63
+clock 8N1 frames. The 16550 byte scheduler and host mux use the same
+alternating character periods when the divisor is 6 and the 16550 is in
+8N1 mode. The RX sampler uses a three-clock start half-bit and a bounded
+6/7-clock interval sequence; it restarts its phase at each detected start.
+The 16550 external interrupt line is registered from the accepted next
+state. After each clock edge it matches the committed IIR/receive-FIFO state;
+an incoming byte or register access cannot change the PLIC input before its
+acceptance edge. This register separates the UART MMIO response path from
+the PLIC-to-fetch path without changing the IIR priority or FIFO behavior.
+Only the legacy N2L1 path changes rate at run time, through its ROM `B`
+divisor command below. The boot-DMA path has no rate handoff.
+Legacy N2L1 only: the CPU ROM loader resets at 500 kbaud. Its ROM `B`
+command ACKs at the old rate, drains the UART and writes the requested
+divisor (`B6` for exact 2 Mbaud). The frozen 115200 reset profile belongs
+only to its matching legacy bitstream. The DMA production image does not use
+this route: its hardware handoff below runs at exact 2 Mbaud from reset and
+never changes rate.
+
+The byte input has no ready signal. At the default depth, the FIFO holds
+16 queued bytes in addition to the active frame. Input is accepted only when
+the FIFO is not full before the edge; a full-FIFO input is dropped even if
+that edge also loads the next frame. Producers must not exceed the sustained
+wire rate or overflow this bounded burst capacity. If the FIFO is empty at
+stop completion, a byte arriving on that edge is queued and starts one clock
+later. Synchronous reset cancels active and queued bytes and returns TX high.
+
+## Reservation and host boundary
+
+The atomic unit stores a valid bit and physical address bits31:2. An accepted
+LR at MODIFY replaces the word and sets valid; this set wins over an older
+store's concurrent clear. Otherwise reservation clear or any atomic MODIFY
+clears valid, and reset has highest priority. MA supplies clear for ordinary
+hart store issue or trap/mret redirect; functional reset includes cold and
+warm reset. Debug halt and host reads are not clear sources.
+
+The bus excludes host RAM WRITE from its supported mapping, so the existing
+registered host error path answers ERROR one cycle after admission. RAM
+write enable, byte write lanes and write data are tied to zero. Host RAM READ
+retains the cache-adapter completion/data path. Quiesce and every other host
+MMIO decode are unchanged. The SoC asserts that host RAM write enable is never
+raised, regardless of cache occupancy. No cache invalidation, external write
+channel or reservation snoop is introduced. Consumers are the canonical SoC,
+its board composition (host tied off), and public host-equipped DV fixtures.
+
+VGA uses one shared held bus-read latch. Host admission is blocked for a
+current core VGA request, including a stalled request, and for a previous
+core VGA response held by `!ready_Q103H`. Other host windows retain their
+existing admission behavior. On an admitted VGA request the bus returns the
+selected address's raw word next cycle. An unadmitted request produces neither
+DONE nor ERROR; quiesce still accepts and returns ERROR without forwarding.
+The UART bridge holds its request until ready, with a bounded admission wait.
+This protects both host data and a stalled core response without additional RAM.
+
+## Canonical composition simplification (#102 C3)
+
+The product has one SDRAM composition, not selectable flat-RAM or packet-UART
+backends. `BOARD`, `MEM_BACKEND_SDRAM`, `UART_CLKS_PER_BIT` and
+`RAM_UNWRITTEN_WORD` are removed from the SoC and its three canonical callers.
+`CACHES_ENABLE` remains a static parameter for the existing bypass contract;
+there are no runtime cache/backend plusargs. The console remains the 16550
+and board UART PHY. All external host, debug, image-fixture, retirement, clock,
+reset and display interfaces remain; the legacy `uart_tx` stays idle high.
+The host port still does not supply an SDRAM preload write path.
+
+Constant propagation is against the former `BOARD=1` elaboration: host request
+selection and packed SDRAM channel muxes select their complete live operands,
+including unknown payload bits; ROM initialization selects the fixed image.
+Debug halt/reset and SDRAM reset retain logical `|| 1'b0`, since replacing
+these expressions with wires would change a four-state Z input from X to Z.
+The old backend-exclusion assertion was constant true with disabled flat
+requests. Its replacement checks complete direct request aliases using case
+equality, without rejecting identically unknown payloads. Other assertions and
+live CPU/cache/memory/peripheral instances retain their contracts.
+
+The unused packet types were archived byte-for-byte under
+`src/nand2linux/dv/retained/other/`, then retired at C4; their original hashes
+and recoverable git baseline remain in the consolidation map. No active
+registry or QSF selects them. The original C3 change was a
+source cleanup, not fresh simulation, fit or physical evidence; the current
+source requires new strict diagnostic inventory and scoped behavior review.
+
+## N2L1 boundary
+
+The boot-only DMA protocol has two distinct bytewise error checks in
+`n2l_boot_dma_pkg`. Frame CRC32 is IEEE reflected CRC-32 (polynomial
+`0xEDB88320`), initialized to `0xffffffff` and complemented after the final
+byte. Stored-image CRC128-N2P uses `x^128+x^7+x^2+x+1`, initial value zero,
+non-reflected input/output and no final xor. Its 16 result bytes travel least
+significant byte first. The package fixes a 4 KiB retry-unit maximum and a
+16-byte SDRAM line; it does not itself frame UART traffic, scan SDRAM or authorize
+CPU release. The independent Python polynomial-division test owns these
+byte-update semantics. Both checks detect accidental errors and have collision
+risk; neither authenticates an image.
+
+`n2l_boot_dma_manifest_check` is the combinational Linux manifest admission
+primitive. It accepts only nonempty firmware, kernel and DTB lengths within
+their canonical fixed windows, with exact canonical bases and pinned firmware
+entry/DTB pointer. Thus declared ranges cannot overlap, leave RAM or wrap.
+It does not hold a manifest, issue a write, scan SDRAM or release the CPU;
+those behaviors require the later composed engine.
+
+`n2l_boot_dma_write_check` is the combinational prewrite guard for the
+first-version 16-byte `W` header defined in the
+[platform HAS](HAS.md#manifest-write-and-recovery-frames). It checks the admitted role extent,
+nonzero matching generation, expected role/sequence/offset, zero reserved
+bits, 4 KiB chunk alignment, full-size intermediate chunks, exact short tail,
+and 64 MiB RAM end without 32-bit wrap. It returns the SDRAM address only
+for a valid header. The receiver must also verify the CRC of the complete
+header and payload before issuing any store; this module alone grants no
+write authority.
+
+`n2l_boot_dma_rx` receives `W` bytes into two separate 4096-byte
+`n2a_sdp_ram` slots. A slot is consumed at the command byte and remains
+occupied until the downstream writer explicitly completes it; its two free
+bits are the credit count. The frame becomes visible only after the whole
+header and payload pass the header guard and IEEE CRC32. The writer reads
+buffered bytes through the RAM's one-edge read port. A bounded-length bad
+header or CRC frees its slot and holds one rejection until acknowledged;
+a second rejection while that reply is pending faults instead of dropping a
+reply. A malformed length, excess credit, receive error or one-second
+interbyte gap faults the epoch and suppresses frame visibility/credits.
+The caller must hold the expected role, sequence, generation and offset
+stable while a header is checked. This receiver has no SDRAM request leg,
+transmit serializer, manifest latch or verified-release authority yet.
+
+`n2l_boot_dma_writer` reads only a CRC-validated occupied slot. It assembles
+the bytes into 16-byte little-endian SDRAM lines, drives the boot mux's 26-bit
+byte address relative to `N2L_RAM_BASE_ADDR`, and masks absent bytes in the
+last short line. Each request is held until ready; after admission it must
+observe controller busy and then idle before starting the next line. The
+commit record is held until its consumer accepts it, and only then is the
+receive slot released. A missing ready/idle transition, unexpected read
+response, receiver fault or SDRAM loss faults closed. `partial_unknown` marks
+a current frame whose store was admitted before the fault; the caller must
+invalidate the whole manifest epoch and require reset/restart. This writer
+does not scan stored SDRAM or authorize CPU release.
+
+The `n2l_boot_dma_board_fixture` composes the receiver and writer with the
+existing board-profile `n2l_sdram_ctrl` through `n2l_boot_sdram_mux`, its
+public 16-byte request port and SDRAM pins. Its read-only diagnostic leg is
+test-only and is admitted after both receive slots are free and the scan is
+idle. Presenting a writer request invalidates a prior verified digest before
+the mux ready path is evaluated. CPU release is not exercised by this fixture.
+
+`n2l_boot_dma_epoch` latches one pinned three-role manifest and allocates a
+nonzero generation. It owns separate 17-bit admission and commit cursors so
+the second 4 KiB receive slot can fill before the first SDRAM commit. A
+CRC-accepted frame advances admission only when role, generation, sequence,
+address and exact chunk length match. A drained commit advances storage only
+when those fields match the storage cursor. At most two accepted chunks may
+remain uncommitted. A link fault, wrong commit or premature manifest attempt
+faults the epoch; even a rejected replacement manifest revokes the old image.
+The receiver also checks the admission cursor's seventeenth bit before it
+admits a framed write, so wire sequence zero cannot wrap onto sequence 65536
+and reach the SDRAM writer. This check precedes the payload slot becoming
+visible to the writer; the 17-bit commit cursor remains wire-visible through
+`Q` as a 32-bit next-sequence value.
+`all_committed` requires all three declared extents stored and all slots
+drained. It is a prerequisite for the stored-SDRAM scan, not permission to
+release the CPU. The composed fixture selects this block in its
+autonomous-epoch test, and the board generate contains the same product
+engine.
+
+`n2l_boot_dma_dispatch` routes one UART byte stream by opcode: `M` enters
+the fixed-length manifest decoder, `W` enters the two-slot receiver, and
+`Q`, `V`, `R`, `G`, `C` enter bounded control parsers. Each
+parser reports its final byte to return the dispatcher to opcode state;
+unknown commands and UART/parser faults stop admission until reset. The
+86-byte `M` decoder checks version and CRC32 before passing fields to the
+epoch tracker. Its first opcode byte revokes the prior epoch immediately, so
+a bad-CRC replacement cannot leave an old verified image authorized. On the
+board and in the pin-level fixtures it receives bytes from the boot UART PHY
+through `n2l_boot_uart_handoff`.
+
+The `Q` query is accepted between complete frames. It waits for all
+accepted writes, receive slots and older replies to drain, then snapshots the
+epoch tracker's committed sequence, role and offset. A healthy response is a
+cumulative proof about which ordered chunks reached idle SDRAM; the RX
+admission cursor alone cannot answer a lost ACK. The host codec validates
+this response against its own manifest lengths. The engine serializes `m`,
+`a`, `q`, `v`, `r` and `g` over one shared ready/valid byte stream to the boot
+UART PHY.
+
+`n2l_boot_dma_status` is the bounded `Q` parser and `q` serializer. It checks
+the complete nine-byte command, waits for explicit writer, earlier-reply,
+SDRAM and UART-RX drain inputs plus both logical credits, and snapshots the
+committed cursor once. TX ready/valid stalls leave the current byte stable;
+timeouts, UART errors, a generation change or stray RX bytes fault the block.
+The engine connects the epoch's **committed** cursor and dispatcher to `Q`;
+`q` waits for older `m`/`a` replies and the boot PHY's `tx_drained`. Its
+UART-RX-idle input is the absence of a presented received byte
+(`!rx_valid`), not the PHY shifter's idle state. This is safe because a byte
+that arrives later is still presented to the parser and faults it.
+
+`n2l_boot_dma_replies` is the `m` and `a` serializer with two ordered write-result slots. It reserves one logical
+credit at each `W` opcode, captures that frame's accept or prewrite reject
+result, waits for an accepted frame's SDRAM commit, and transmits results in
+wire order. A reply's credit returns only after the UART TX drain indication;
+a later ready NAK cannot pass an earlier pending ACK. The manifest reply
+grants two credits only after its own drain. TX stalls, unmatched commit or
+reject signals, duplicate in-flight sequences and excess `W` starts fault
+the block. The engine connects it to the manifest, write, epoch and `Q`
+paths, with reply priority over `q`; its TX ready and drain inputs come from
+the boot UART PHY through the handoff.
+
+`n2l_boot_dma_verify` is the standalone `V` parser and `v` serializer.
+After a valid generation and frame CRC, it waits for both credits, prior
+replies, writes, SDRAM and UART RX to drain before pulsing the scan start.
+It snapshots the scan's three actual digests, match result, the writer and
+scanner SDRAM wait counters, and its own scan elapsed cycles. It sends the
+70-byte CRC32-protected response and acknowledges the scan only after the
+last reply byte drains from TX. The wait, scan, TX-byte and TX-drain phases
+have finite timeouts. A failed scan or link fault suppresses the response.
+As for `Q`, its UART-RX-drained input is `!rx_valid` rather than PHY shifter
+idle; a later byte still faults the parser, so no scan result survives it.
+The engine connects it to the dispatcher, SDRAM scan and the shared TX byte
+stream to the boot UART PHY.
+
+`n2l_boot_dma_release` accepts the CRC32-protected `G` request only for the
+unchanged verified generation. It sends one `g` reply through ready/valid TX,
+waits for its drain indication, then accepts one CRC32-protected `C` token.
+The gate counts at least 80 quiet 12.5 MHz cycles after `C` and checks the
+receive shifter, TX drain, writer/reply queues and SDRAM owner drain before
+pulsing `verified_release`. A normal SDRAM refresh may make the controller
+temporarily non-idle during the exchange; that delays handoff instead of
+faulting the epoch. Bad CRC, stale generation, missing token, unexpected RX
+or a changed verified epoch faults until cold reset. The latched boot record
+provides generation, manifest-pinned entry and DTB after release. The board
+simulation composes the gate with the actual SDRAM controller and boot-only
+mux. `n2l_boot_dma_engine` is the shared product composition;
+`n2l_boot_dma_board` fixes the simulation-only selectors for the board. The
+`BOOT_DMA_ENABLE` board generate connects it to the SoC's DMA leg and the
+ROM record. The RTL parameter default is legacy mode (`0`); the production
+board QSF sets `BOOT_DMA_ENABLE 1`.
+
+DMA mode has a separate boot UART PHY (`EXACT_2M_DIVISOR6`).
+`n2l_boot_uart_handoff` drives it at exact-average 2000000 baud (bit_clks 6)
+in every state, from reset: `I`/`B` identification and acknowledgment and
+all image frames share that one rate. After `b` drains and 250 quiet clocks
+it grants the link to the DMA engine (`high_rate`, the `FAST` state); it holds
+the engine in reset until then. A byte at any other rate arrives as a wrong
+byte or framing error and leaves the handoff in sticky `FAILED` until cold
+reset. The legacy `BOOT_DMA_ENABLE=0` tie-off keeps divisor 25. After CPU
+release it resets the boot PHY and keeps the
+engine's boot record alive for the running CPU epoch; the SoC's runtime PHY is
+held reset before that release. The board UART output selects exactly one PHY
+by `boot_cpu_run`, which returns low only on cold reset or a supervisor-safe
+warm re-arm. The ROM overlays its first four lines with the
+assembled checked jump stub and its final line with the hardware record only
+in DMA mode. An invalid status or zero generation parks the CPU in ROM.
+
+`n2l_boot_dma_scan` starts only when the current manifest epoch has committed
+every declared chunk, receive/write work is drained, and the controller is
+idle and initialized. Its `image_complete` input must come from the epoch
+tracker; old SDRAM bytes cannot substitute for current-generation commits.
+It latches all three role lengths,
+expected CRC128 values and one nonzero generation, then reads backing SDRAM
+through the same 16-byte controller port. It feeds exactly the declared bytes
+to the CRC, ignoring masked tail padding, and exposes all three actual
+digests. Verification becomes true only if all three digests match in that
+single scan and `image_complete` remains true. A missing response, manifest
+change during scanning, unexpected
+response or concurrent write faults the scan. A new receive slot, admitted
+store, manifest change, reset or protocol fault suppresses and clears prior
+verification. The scan result stays valid until acknowledged; mismatch is a
+completed unverified result, not an authenticated certificate. The scanner
+does not itself release the CPU or serialize results onto UART.
+
+`src/nand2linux/tools/n2l_boot.py` renders the ROM linker and128-bit rows
+from the exact pinned map, with no compiler/device action in its plan command.
+ROM text is at80000000/4096; BSS starts80100000 and the4KiB stack ends80110000.
+Link assertions require reset entry, no initialized data and BSS below stack.
+Packing rejects empty, unaligned or oversized binaries and pads only to4096.
+The DTS input remains the unchanged cached DTS, including both consoles.
+
+Preserve the reference firmware and startup together. P returns ACK plus
+`N2L1`. B receives a little-endian 16-bit divisor, acknowledges at the old rate,
+drains transmit, then changes divisor. W receives address/length/data/CRC;
+nonzero aligned lengths are at most 65536. R returns ACK, requested bytes and
+CRC, with nonzero length at most 65536. Z zeroes an aligned range. G acknowledges,
+drains transmit and hands off with the reference fence/fence.i sequence and
+hart/DTB arguments. Writes go through the data cache.
+
+There are no N2A1 V certificates, equivalent certificate/range enforcement,
+or bounded firmware receive/transmit waits. Ordinary CRC/length/command errors
+may return to command dispatch. Observed RX overflow is different: every
+loader-owned LSR read (including TX and drain polling) accumulates OE in a
+boot-epoch software latch and immediately parks on observing it. No subsequent
+RBR read, response byte, divisor change or command dispatch is permitted; queued
+P does not clear this state and queued G must not execute after observation.
+There is no in-stream recovery. This is not a security boundary against arbitrary peers. N2A1 Session
+and its 256-byte pacing, certificates, load budgets and negative-test results
+must not be presented as N2L1 evidence.
+
+The UART's new full-FIFO RX event is set-dominant over simultaneous core or host
+LSR-read acknowledgement. The read returns pre-edge status; the new OE remains
+for the next read. Reset retains priority over both. No FIFO capacity/admission,
+byte-lane, interrupt priority or baud contract changes. This preserves ordinary
+clear-on-read compatibility: Linux8250 saves clear-on-read LSR flags and reports
+OE; it must not lose a new event merely because it acknowledged an older one.
+
+Overflow may truncate any response. No NAK2 delivery, payload integrity, atomic
+rollback, or firmware receive-time bound is promised after loss. Stores or a
+jump already admitted before observation cannot be undone; an event after the
+last LSR observation is not an atomic jump interlock. A missing byte without an
+observed OE may still leave the firmware waiting indefinitely. The host must
+treat missing/truncated/invalid replies as UNKNOWN, not infer an overflow code.
+This is a deliberate loader safety change, requiring fresh ROM qualification;
+prior ROM hashes and non-overflow smoke results do not qualify it.
+
+Before any physical use, a separately verified host must validate artifact
+hashes and all address/length/overlap bounds before access. Every operation and
+the entire session have finite deadlines and an external watchdog. It must
+check CRC and independently read back every written or zero-filled byte before
+an explicit G. After any uncertain transfer, error or deadline it must not G,
+retry, guess a baud rate or reset automatically; close and report target state
+unknown. These host requirements do not imply firmware-enforced guarantees.
+
+## Display and software baseline
+
+Reference VGA is at `0x30000000`, size `0x4000`: control/color/status/geometry
+at offsets 0/4/8/12, text at `+0x1000`, font at `+0x2000`; the final page is
+reserved. Text has 80x30 visible byte cells; font is 256x16 bytes, bit 0 leftmost.
+The 25 MHz raster is 800x525 total, 640x480 visible. Preserve its CPU/pixel RAM
+and control crossing behavior for the first baseline; native inference and
+crossing analysis are fresh gates, not inherited capture guarantees.
+The fixed IRGB byte selects foreground in bits7:4 and background in bits3:0;
+control enable resets to1 and color to0x70. Pixel text/font reads and raster
+sync/status describe the same output coordinate after the two-read pipeline.
+Runtime enable0 blanks RGB while sync continues; structural SCANOUT_ENABLE0
+ties RGB black and both syncs high without removing the MMIO memories.
+Software holds the multi-bit enable/color pair stable; two pixel-domain samples
+feed a frame-start commit. This is not the retained display's queued mailbox,
+epoch or arbitrary-boundary atomic update interface. G5 verifies held settings
+well outside the sampling aperture and fresh reset alignment; it cannot prove
+metastability behavior or a coherent software snapshot.
+The retained implementation's programmable palette table, frame counter,
+frame-event and age registers are retired interfaces, not alternate modes of
+this platform. Software uses the fixed IRGB foreground/background indices and
+the control/status/geometry registers above; no equivalent counter, age or
+queued-event guarantee is exposed. Verification preserves the surviving raster,
+text/font, enable and bus/RAM obligations rather than claiming those retired
+interfaces were exercised on this implementation.
+The raster counters and the text/font byte addresses are unsigned; where they
+meet the package's 32-bit constants they are zero-extended explicitly to 32
+bits and the constants are never narrowed
+([diagnostic contract](../history/WARNINGS.md#source-repairs-after-the-c1-closure-issue-102)).
+
+The text and font RAMs (`n2l_vga_ram`, one instance each) are four
+byte lanes of 1024 words, each lane built from two common memory contracts
+(`g_lane[*]`): a bus-side
+[`n2a_sync_ram_held`](../../common/memory/SHARED_CONTRACTS.md#enabled-read-hold-composition)
+(`u_bus`: write `wr_en && lane_wr_en[lane]`, read enabled by `rd_en`, held
+word while `rd_en` is low, OLD byte on a same-address read/write edge) and a
+scan-out replica
+[`n2a_sdp_ram_dc`](../../common/memory/SHARED_CONTRACTS.md#independent-clock-read-replica-collision-undefined)
+(`u_pix`: the same lane write on `clk`, one byte read per `pix_clk` at the
+word index, lane selected by the registered low two address bits). `rst`
+qualifies the module's assertions only; storage, enabled reads and the held
+word behave identically with `rst` high, and no storage is reset or
+initialized. A same-word cross-clock collision yields unspecified pixel data
+for that read only. The simulation registry lists the portable backends; the
+cached QSF lists the Intel backends and the shared wrapper. The fitted
+expectation (`Single Port` / `Port A RDW Old data` for the bus lanes,
+`Simple Dual Port` / `Dual Clock` / `Mixed Width RDW Don't care` for the
+replicas, eight M9K instances per RAM) is declared per instance in
+[`cfg/fit_acceptance.json`](../../../../src/nand2linux/cfg/fit_acceptance.json)
+(33 rows, 113 M9Ks in total with the boot ROM, caches, host window and DMA
+payload RAM) and verified by the
+[native acceptance](../../../tools/n2l-quartus/SPEC.md#native-acceptance) of a
+fresh fit. The #102 native run and corrected-report replay have separately
+attributed evidence in its MR; neither implies a new fit at a later source head.
+
+Preserve the reference Buildroot external recipe and GPL VT driver, RV32IMA
+ilp32 musl/static userspace, embedded initramfs, VT/font/PTY/script support,
+UART shell mirrored to tty1, and bootargs with tty0 then ttyS0 last. Buildroot
+pin is `d030e36bbc9669230c015be971b14b6e062cfdde`; OpenSBI pin is
+`057eb10b6d523540012e6947d5c9f63e95244e94`. Lost reference binaries are not build
+inputs. The baseline dump interface is not an immutable coherent snapshot.
+
+## Text-memory measurement
+
+The issue85 text-only outcome uses the actual 2400 visible byte cells at
+`0x30001000..0x3000195f`, arranged row-major as 30 rows of 80 cells. If collected
+as 600 aligned 32-bit words, expand each word little-endian into four cells.
+Retain all numeric byte values, including spaces and non-printable/non-ASCII
+values; an ASCII presentation must escape or annotate unsupported values rather
+than invent glyphs. Preserve exact address/count/order and the complete raw
+UART transcript with extraction offsets and bounded command/result disposition.
+
+Bind the measurement to the loaded destination source, SOF, Image, firmware,
+DTB and uninterrupted operator-reported boot epoch. A timeout, status failure,
+missing/duplicate/out-of-order data or truncated record cannot be accepted as
+a complete grid. Shell/photo evidence is separate and does not supply missing
+memory values. This sequential observation does not claim atomicity across
+concurrent VT updates, font/palette identity or a single complete stable raster.
+Font readout and an immutable full-capture kernel are not required for this
+accepted text-only scope. No reset, retry or new physical action is implicit.
+
+## Retained obligations
+
+The retained MAS page is preserved at [`history/platform/MAS.md`](../history/platform/MAS.md). Every retained target, oracle and test it names is a row in the consolidation map `obligations` table with a status; a retained file is deleted (C4) only when its row reaches a deletable status with recorded canonical evidence. Nothing in this page implies a closed retirement.
+
+## Performance counters
+
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+[verification plan](../pmon/DV.md) own standard programmable counter behavior.
+
+The SoC exposes vendor-neutral JTAG scan ports (`jtag_tck`, `jtag_ir`,
+`jtag_capture`, `jtag_shift`, `jtag_update`, `jtag_update_ir`, `jtag_tdi`,
+`jtag_tdo`). `u_jtag_keyboard` drives `u_n2l_ps2` injection on the functional
+reset epoch; UART hostbridge has no keyboard ports. Board binding is the
+manual instance0 `n2l_jtag_virtual`; unrelated simulation fixtures tie scan
+inputs idle and leave TDO open. [Input MAS](../input/MAS.md#jtag-endpoint)
+owns handshake, pipeline and reset behavior.

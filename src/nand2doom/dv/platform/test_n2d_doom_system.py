@@ -1,0 +1,443 @@
+"""Optional long-running real Doom system test for nand2doom."""
+
+from __future__ import annotations
+
+import json
+import hashlib
+import os
+from pathlib import Path
+import time
+import zlib
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
+
+from src.nand2doom.tools.n2d_uart_debug_host import (
+    CMD_HALT, CMD_RESET_PC, CMD_RESUME, ST_OK, input_request, request,
+)
+from src.nand2doom.dv.io.test_n2d_ps2_keyboard import send_frame
+from src.nand2doom.dv.io.test_n2d_uart_debug import _exchange
+from src.nand2doom.dv.platform.event_monitors import (
+    observe_completion_events, observe_framebuffer_events, observe_trap_events,
+    observe_retired_stores,
+)
+from src.nand2doom.dv.software.doom_gameplay import GameplayTrace, elf_symbols
+
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+from src.nand2doom.tools.n2d_doom import build as build_doom
+
+CLOCK_PERIOD_NS = 40
+FRAME_BYTES = 320 * 200
+BOOT_MARKER = 0xD00D3701
+FRAME_MARKER = 0xD00D3702
+SCENE_MARKER = 0xD00D3703
+RUNTIME_FAILURE_MARKER = 0xD00D37EE
+RASTER_CYCLES = 800 * 525
+POST_INPUT_MAX_CYCLES = 50_000_000
+EXPECTED_SCENE_CRC = 0x9DA80229
+EXPECTED_SCENE_VGA_CRC = 0x516470A8
+EXPECTED_GAMEPLAY_CRC = 0xD0AC473A
+EXPECTED_GAMEPLAY_VGA_CRC = 0xFFD8F329
+
+
+async def _preload_segment(dut, address: int, payload: bytes) -> None:
+    started = time.monotonic()
+    next_report = 4 * 1024 * 1024
+    for offset in range(0, len(payload), 256):
+        chunk = payload[offset:offset + 256]
+        dut.preload_valid_i.value = 1
+        dut.preload_address_i.value = address + offset
+        dut.preload_data_i.value = int.from_bytes(chunk.ljust(256, b"\0"), "little")
+        dut.preload_byte_enable_i.value = (1 << len(chunk)) - 1
+        await RisingEdge(dut.clk_i)
+        assert int(dut.preload_ready_o.value)
+        assert int(dut.preload_response_valid_o.value)
+        assert not int(dut.preload_response_error_o.value)
+        dut.preload_valid_i.value = 0
+        if offset + len(chunk) >= next_report:
+            cocotb.log.info("preload progress bytes=%d elapsed=%.1fs",
+                            offset + len(chunk), time.monotonic() - started)
+            next_report += 4 * 1024 * 1024
+    cocotb.log.info("preload segment address=0x%08x bytes=%d elapsed=%.1fs",
+                    address, len(payload), time.monotonic() - started)
+
+
+async def _capture_vga_crc(dut, artifact_name: str) -> tuple[int, int, int, int]:
+    while True:
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        if int(dut.frame_start_o.value):
+            break
+    crc = 0
+    colors: set[int] = set()
+    pixels = bytearray()
+    nonblack_pixels = 0
+    nonblack_rows: set[int] = set()
+    for cycle in range(RASTER_CYCLES):
+        if cycle:
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+        rgb = ((int(dut.vga_red_o.value) << 8)
+               | (int(dut.vga_green_o.value) << 4)
+               | int(dut.vga_blue_o.value))
+        crc = zlib.crc32(rgb.to_bytes(2, "big"), crc)
+        if int(dut.visible_o.value):
+            colors.add(rgb)
+            if rgb != 0:
+                visible_index = len(pixels) // 3
+                nonblack_pixels += 1
+                nonblack_rows.add(visible_index // 640)
+            pixels.extend((((rgb >> 8) & 0xf) * 17,
+                           ((rgb >> 4) & 0xf) * 17,
+                           (rgb & 0xf) * 17))
+    assert len(pixels) == 640 * 480 * 3
+    artifact = REPO_ROOT / f"workdir/cocotb/n2d_doom_system/{artifact_name}"
+    artifact.write_bytes(b"P6\n640 480\n255\n" + pixels)
+    return crc & 0xffffffff, len(colors), nonblack_pixels, len(nonblack_rows)
+
+
+async def _observe_activity(signal, state: dict[str, int], key: str) -> None:
+    await RisingEdge(signal)
+    state[key] = 1
+
+
+async def _observe_gameplay_frames(dut, trace: GameplayTrace) -> None:
+    try:
+        await _gameplay_frame_loop(dut, trace)
+    except Exception as error:
+        trace.failure = repr(error)
+        trace.save(REPO_ROOT / "workdir/cocotb/n2d_doom_system/gameplay-trace.json")
+        raise
+
+
+async def _gameplay_frame_loop(dut, trace: GameplayTrace) -> None:
+    framebuffer = bytearray(FRAME_BYTES)
+    written = bytearray(FRAME_BYTES)
+    start = None
+    while True:
+        await RisingEdge(dut.framebuffer_write_valid_o)
+        while True:
+            await ReadOnly()
+            if not int(dut.framebuffer_write_valid_o.value):
+                break
+            address = int(dut.framebuffer_write_address_o.value)
+            if address == 0:
+                assert start is None, "new frame started before previous completion"
+                start = int(dut.system_tick_o.value)
+                written[:] = bytes(FRAME_BYTES)
+            data = int(dut.framebuffer_write_data_o.value)
+            strobes = int(dut.framebuffer_write_strobe_o.value)
+            for lane in range(4):
+                if strobes & (1 << lane) and address + lane < FRAME_BYTES:
+                    framebuffer[address + lane] = (data >> (lane * 8)) & 0xff
+                    written[address + lane] = 1
+            if address == FRAME_BYTES - 4:
+                assert start is not None and all(written), "incomplete gameplay frame"
+                crc = zlib.crc32(framebuffer) & 0xffffffff
+                trace.frame(start, int(dut.system_tick_o.value), crc)
+                artifact = REPO_ROOT / "workdir/cocotb/n2d_doom_system"
+                (artifact / f"gameplay-frame-{len(trace.frames):03d}.bin").write_bytes(framebuffer)
+                cocotb.log.info("gameplay frame=%s angles=%s barriers=%s",
+                                trace.frames[-1], trace.angles, trace.barriers)
+                start = None
+            await RisingEdge(dut.clk_i)
+
+
+async def _wait_gameplay(dut, trace: GameplayTrace, key: str, phase: int,
+                        health: dict[str, object],
+                        limit: int = POST_INPUT_MAX_CYCLES) -> None:
+    start = int(dut.system_tick_o.value)
+    while ((int(dut.system_tick_o.value) - start) & 0xffffffff) < limit:
+        await Timer(100_000, unit="ns")
+        await ReadOnly()
+        assert not health["traps"], f"Doom trapped pc/cause={health['traps']}"
+        assert not any(
+            marker == RUNTIME_FAILURE_MARKER
+            or marker & 0xfffff000 == 0xd00de000
+            for marker in health["markers"]
+        )
+        complete = (trace.settled_frame(phase) is not None if key == "frame"
+                    else len(trace.events[key]) > phase)
+        if complete:
+            cocotb.log.info("gameplay phase=%d reached=%s counters=%s angles=%s barriers=%s",
+                            phase, key, trace.counters, trace.angles, trace.barriers)
+            return
+    raise AssertionError(f"timeout waiting for Doom phase={phase} {key}: {trace.evidence()}")
+
+
+async def _shadow_cycle_monitor(dut, state: dict[str, object],
+                                framebuffer: bytearray,
+                                written: bytearray) -> None:
+    previous_marker = int(dut.system_completion_o.value)
+    state["baseline_retirements"] = int(dut.observation_order_o.value) + 1
+    while True:
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        if int(dut.observation_valid_o.value):
+            state["retirements"] = int(state["retirements"]) + 1
+        if int(dut.observation_trap_o.value):
+            state["trap"] = (
+                int(dut.observation_pc_o.value), int(dut.observation_cause_o.value)
+            )
+        marker = int(dut.system_completion_o.value)
+        if marker != previous_marker:
+            state["markers"].add(marker)
+        previous_marker = marker
+        if int(dut.framebuffer_write_valid_o.value):
+            state["framebuffer_transactions"] = (
+                int(state["framebuffer_transactions"]) + 1
+            )
+            address = int(dut.framebuffer_write_address_o.value)
+            data = int(dut.framebuffer_write_data_o.value)
+            strobes = int(dut.framebuffer_write_strobe_o.value)
+            for lane in range(4):
+                if strobes & (1 << lane) and address + lane < FRAME_BYTES:
+                    framebuffer[address + lane] = (data >> (lane * 8)) & 0xff
+                    written[address + lane] = 1
+
+
+@cocotb.test(timeout_time=3_600_000, timeout_unit="ms")
+async def doom_boot_render_contract(dut) -> None:
+    evidence = {}
+    artifact = REPO_ROOT / "workdir/cocotb/n2d_doom_system/gameplay-trace.json"
+    artifact.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        await _run_doom_contract(dut, evidence, artifact)
+    except BaseException as error:
+        if "gameplay" in evidence and evidence["gameplay"].failure is None:
+            evidence["gameplay"].failure = repr(error)
+        raise
+    finally:
+        if "gameplay" in evidence:
+            evidence["gameplay"].save(artifact)
+
+
+async def _run_doom_contract(dut, evidence, artifact) -> None:
+    seed = int(os.environ["DV_SEED"])
+    maximum = int(os.environ["DV_MAX_CYCLES"])
+    output = REPO_ROOT / "workdir/software/n2d_doom"
+    manifest = build_doom(output, REPO_ROOT, None)
+    assert json.loads((output / "manifest.json").read_text()) == manifest
+    gameplay = GameplayTrace(elf_symbols(output / "n2d_doom.elf"))
+    evidence["gameplay"] = gameplay
+    cocotb.log.info("Doom seed=%d max_cycles=%d", seed, maximum)
+
+    dut.reset_i.value = 1
+    dut.uart_rx_i.value = 1
+    dut.sdram_force_error_i.value = 0
+    dut.ps2_clk_i.value = 1
+    dut.ps2_data_i.value = 1
+    dut.preload_mode_i.value = 1
+    dut.preload_valid_i.value = 0
+    dut.preload_address_i.value = 0
+    dut.preload_data_i.value = 0
+    dut.preload_byte_enable_i.value = 0
+    cocotb.start_soon(
+        Clock(dut.clk_i, CLOCK_PERIOD_NS, unit="ns", impl="gpi").start()
+    )
+    await ClockCycles(dut.clk_i, 4)
+    for segment in manifest["segments"]:
+        payload = (output / segment["path"]).read_bytes()
+        assert len(payload) == int(segment["byte_length"])
+        assert hashlib.sha256(payload).hexdigest() == segment["sha256"]
+        await _preload_segment(dut, int(segment["address"]), payload)
+    dut.preload_valid_i.value = 0
+    dut.preload_byte_enable_i.value = 0
+    dut.preload_mode_i.value = 0
+    await RisingEdge(dut.clk_i)
+
+    dut.reset_i.value = 0
+    await ClockCycles(dut.clk_i, 4)
+    sequence = 1
+    response = await _exchange(dut, request(CMD_RESET_PC, sequence, address=0))
+    assert response.status == ST_OK
+    sequence += 1
+
+    framebuffer = bytearray(FRAME_BYTES)
+    written = bytearray(FRAME_BYTES)
+    health = {"traps": [], "markers": set(), "framebuffer_transactions": 0}
+    trap_monitor = cocotb.start_soon(observe_trap_events(dut, health))
+    # Attach before the first CPU resume: startup clears these BSS words using
+    # byte stores, and no counter value may be guessed at scene completion.
+    retirement_monitor = cocotb.start_soon(observe_retired_stores(dut, gameplay, artifact))
+    completion_monitor = cocotb.start_soon(observe_completion_events(dut, health))
+    framebuffer_monitor = cocotb.start_soon(
+        observe_framebuffer_events(dut, framebuffer, written, health)
+    )
+    cache_activity = {"instruction_hits": 0, "instruction_misses": 0,
+                      "data_hits": 0, "data_misses": 0}
+    cache_monitors = [
+        cocotb.start_soon(_observe_activity(signal, cache_activity, key))
+        for signal, key in (
+            (dut.instruction_hit_event_o, "instruction_hits"),
+            (dut.instruction_miss_event_o, "instruction_misses"),
+            (dut.data_hit_event_o, "data_hits"),
+            (dut.data_miss_event_o, "data_misses"),
+        )
+    ]
+    assert not any(cache_activity.values()), "cache activity latched before CPU resume"
+    shadow = None
+    shadow_state: dict[str, object] | None = None
+    shadow_framebuffer = bytearray(FRAME_BYTES)
+    shadow_written = bytearray(FRAME_BYTES)
+    if os.environ.get("N2D_DOOM_SHADOW_MONITOR") == "1":
+        shadow_state = {"trap": None, "retirements": 0, "markers": set(),
+                        "framebuffer_transactions": 0,
+                        "baseline_retirements": None}
+        shadow = cocotb.start_soon(
+            _shadow_cycle_monitor(dut, shadow_state, shadow_framebuffer,
+                                  shadow_written)
+        )
+    start_cycle = int(dut.system_tick_o.value)
+    response = await _exchange(dut, request(CMD_RESUME, sequence))
+    assert response.status == ST_OK
+    sequence = (sequence + 1) & 0xff
+    cocotb.log.info("Doom CPU resumed after sparse preload")
+    last_report = 0
+    while True:
+        await Timer(1_000_000, unit="ns")
+        await ReadOnly()
+        cycle = (int(dut.system_tick_o.value) - start_cycle) & 0xffffffff
+        assert not health["traps"], f"Doom trapped pc/cause={health['traps']}"
+        failures = [
+            marker for marker in health["markers"]
+            if marker == RUNTIME_FAILURE_MARKER
+            or marker & 0xfffff000 == 0xd00de000
+        ]
+        assert not failures, f"Doom runtime failure/exit markers={failures}"
+        if SCENE_MARKER in health["markers"] and all(written):
+            break
+        if cycle >= maximum:
+            if shadow_state is not None:
+                assert not health["traps"] and shadow_state["trap"] is None
+                assert health["markers"] == shadow_state["markers"]
+                assert (health["framebuffer_transactions"]
+                        == shadow_state["framebuffer_transactions"])
+                assert framebuffer == shadow_framebuffer
+                assert written == shadow_written
+                assert ((int(dut.observation_order_o.value) + 1
+                         - int(shadow_state["baseline_retirements"]))
+                        == shadow_state["retirements"])
+                cocotb.log.info(
+                    "monitor equivalence PASS retirements=%d transactions=%d",
+                    shadow_state["retirements"], health["framebuffer_transactions"],
+                )
+            raise AssertionError(
+                f"Doom frame timeout retirements={int(dut.observation_order_o.value) + 1} "
+                f"boot_seen={BOOT_MARKER in health['markers']} "
+                f"framebuffer_bytes={sum(written)}"
+            )
+        if cycle - last_report >= 5_000_000:
+            last_report = cycle
+            cocotb.log.info(
+                "execution progress cycles=%d retirements=%d pc=0x%08x "
+                "marker=0x%08x framebuffer_bytes=%d",
+                cycle, int(dut.observation_order_o.value) + 1,
+                int(dut.observation_pc_o.value), int(dut.system_completion_o.value),
+                sum(written),
+            )
+    retirements = int(dut.observation_order_o.value) + 1
+    framebuffer_monitor.cancel()
+    if shadow is not None:
+        shadow.cancel()
+
+    crc = zlib.crc32(framebuffer) & 0xffffffff
+    assert BOOT_MARKER in health["markers"]
+    assert all(cache_activity.values()), f"missing cache activity: {cache_activity}"
+    assert len(set(framebuffer)) >= 8, "Doom frame is blank or palette-index trivial"
+    assert crc == EXPECTED_SCENE_CRC, f"unexpected Doom scene CRC {crc:08x}"
+    await FallingEdge(dut.clk_i)
+    response = await _exchange(dut, request(CMD_HALT, sequence))
+    assert response.status == ST_OK
+    sequence = (sequence + 1) & 0xff
+    vga_crc, vga_colors, nonblack_pixels, nonblack_rows = await _capture_vga_crc(
+        dut, "doom-scene-vga.ppm"
+    )
+    assert vga_colors >= 8, "committed Doom palette did not reach VGA RGB"
+    assert vga_crc == EXPECTED_SCENE_VGA_CRC, f"unexpected VGA scene CRC {vga_crc:08x}"
+    assert nonblack_pixels >= 640 * 160, "completed Doom scene is mostly black"
+    assert nonblack_rows >= 320, "completed Doom scene lacks recognizable height"
+    await FallingEdge(dut.clk_i)
+    response = await _exchange(dut, request(CMD_RESUME, sequence))
+    assert response.status == ST_OK
+    sequence = (sequence + 1) & 0xff
+    cocotb.log.info(
+        "DOOM FIRST FRAME crc=%08x vga_crc=%08x vga_colors=%d "
+        "nonblack_pixels=%d nonblack_rows=%d retirements=%d image=%s wad=%s",
+        crc, vga_crc, vga_colors, nonblack_pixels, nonblack_rows,
+        retirements, manifest["segments"][0]["sha256"], manifest["segments"][1]["sha256"],
+    )
+
+    frame_observer = cocotb.start_soon(_observe_gameplay_frames(dut, gameplay))
+
+    await FallingEdge(dut.clk_i)
+    gameplay.begin_phase(0, int(dut.system_tick_o.value))
+    await send_frame(dut, 0xE0)
+    await send_frame(dut, 0x74)
+    await _wait_gameplay(dut, gameplay, "make", 0, health)
+    await _wait_gameplay(dut, gameplay, "turn", 0, health)
+    # Release after command construction, before waiting for the slow renderer
+    # and player update. Otherwise held input accumulates timing-dependent tics.
+    await FallingEdge(dut.clk_i)
+    await send_frame(dut, 0xE0)
+    await send_frame(dut, 0xF0)
+    await send_frame(dut, 0x74)
+    await _wait_gameplay(dut, gameplay, "break", 0, health)
+    await _wait_gameplay(dut, gameplay, "angle", 0, health)
+    await _wait_gameplay(dut, gameplay, "frame", 0, health)
+    before_uart_crc = gameplay.settled_frame(0)["crc"]
+    await FallingEdge(dut.clk_i)
+    gameplay.begin_phase(1, int(dut.system_tick_o.value))
+    response = await _exchange(dut, input_request(sequence, 0x274))
+    assert response.status == ST_OK
+    sequence = (sequence + 1) & 0xff
+    await _wait_gameplay(dut, gameplay, "make", 1, health)
+    await _wait_gameplay(dut, gameplay, "turn", 1, health)
+    await FallingEdge(dut.clk_i)
+    response = await _exchange(dut, input_request(sequence, 0x374))
+    assert response.status == ST_OK
+    sequence = (sequence + 1) & 0xff
+    await _wait_gameplay(dut, gameplay, "break", 1, health)
+    await _wait_gameplay(dut, gameplay, "angle", 1, health)
+    await _wait_gameplay(dut, gameplay, "frame", 1, health)
+    gameplay.check_final()
+    later_crc = gameplay.settled_frame(1)["crc"]
+    assert later_crc != before_uart_crc, "UART gameplay turn did not change the rendered state"
+    await FallingEdge(dut.clk_i)
+    response = await _exchange(dut, request(CMD_HALT, sequence))
+    assert response.status == ST_OK
+    gameplay_vga_crc, gameplay_colors, gameplay_nonblack, gameplay_rows = (
+        await _capture_vga_crc(dut, "doom-gameplay-vga.ppm")
+    )
+    assert gameplay_colors >= 8
+    assert gameplay_nonblack >= 640 * 160
+    assert gameplay_rows >= 320
+    assert gameplay_vga_crc != vga_crc, "input did not change the committed VGA scene"
+    gameplay.check_final()
+    gameplay.save(artifact)
+    # Capture and report the actual image before strict CRC assertions, so a
+    # timing-driven mismatch has inspectable evidence rather than only a hash.
+    cocotb.log.info(
+        "DOOM GAMEPLAY OBSERVED indexed=%08x vga=%08x colors=%d pixels=%d rows=%d "
+        "angles=%s barriers=%s", later_crc, gameplay_vga_crc, gameplay_colors,
+        gameplay_nonblack, gameplay_rows, gameplay.angles, gameplay.barriers,
+    )
+    assert later_crc == EXPECTED_GAMEPLAY_CRC, f"unexpected gameplay CRC {later_crc:08x}"
+    assert gameplay_vga_crc == EXPECTED_GAMEPLAY_VGA_CRC, (
+        f"unexpected gameplay VGA CRC {gameplay_vga_crc:08x}"
+    )
+    retirement_monitor.cancel()
+    frame_observer.cancel()
+    trap_monitor.cancel()
+    completion_monitor.cancel()
+    for monitor in cache_monitors:
+        monitor.cancel()
+    cocotb.log.info(
+        "DOOM GAMEPLAY PASS first_crc=%08x later_crc=%08x "
+        "physical_and_uart_turns=%d vga_crc=%08x gameplay_vga_crc=%08x "
+        "cache_activity=%s",
+        crc, later_crc, len(gameplay.events["turn"]), vga_crc, gameplay_vga_crc,
+        cache_activity,
+    )

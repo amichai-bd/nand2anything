@@ -1,0 +1,2965 @@
+# nand2linux platform verification
+
+The SoC-level smoke is the [bring-up monitor](../monitor/DV.md)
+(`n2l_monitor_smoke`, #171): the same bare-metal image the boot ROM loads on
+the board runs its check table on the canonical SoC in Verilator first;
+Linux-specific behaviour stays with the Linux image targets below.
+
+## Canonical compiled ILP32 ABI checkpoint
+
+`n2l_canonical_compiled_checkpoint` preserves the owned `machine_checkpoint.c`
+and `csr.h`, the retained compiler options and the old target. Its separate
+linker/startup relocate the existing 1 KiB map to SDRAM `0x80000000`: signature
+at `+0x300`, initial stack at `+0x400`. Trap scratch registers remain saved on
+the real stack; the handler materializes the relocated signature pointer only
+after saving it. No precomputed C result replaces execution.
+
+Compilation is a separate qualified, source/tool-pinned, bounded operation,
+not part of this simulation. The linked ELF entry, load bytes, symbols, code
+limit, empty data/BSS and independent ISA completion are checked before staging.
+The simulation accepts only the separately hashed binary. It compares every
+retired PC/instruction, RF destination/value, memory address/lane/data, CSR
+old/new value and trap against the retained ISA model with an explicit bounded
+address map. Exactly one cause-11 ECALL, MRET to trapping PC+4, and FENCE.I are
+required. All eight final signature words, including actual trapping PC, are
+read through the coherent held host READ after acknowledged halt.
+
+Pre-edge retirement offers must agree with post-edge committed count and rolling
+tail; no post-edge offer is substituted. The unchanged C requires old CSR values
+and signed multiply/divide/remainder results. Signature-only acceptance is not
+allowed. Startup6500 + retained execution4000 +64 possible cold cache-line
+transactions at200 each +halt220 +eight bounded200-edge reads and release edges
++16 setup yields25144 cycles, 25MHz/seed85, 120 seconds maximum. Host synthetic
+programs test the checker only; compiled execution remains pending until the
+separate compiler and behavior gates pass. No Linux boot or physical claim.
+
+The target reuses the exact ordered50-HDL/two-header halt closure and existing
+200-subject control; no new diagnostic rule or product RTL change is introduced.
+
+## Host-refusal diagnostic consumer boundaries
+
+The bus host-RAM write outputs are constants, so the PS2 and C6 public packed
+RAM-output scheduling subjects no longer exist; their exact exemptions are
+removed, not retained for convenience. Other public bundles keep their own
+field-dependency checks. G2, halt/reset, loader and warm-ROM compositions expose
+two now-unused SoC cache occupancy observations (`icache_any_valid` and
+`dcache_any_valid`): their sole consumer was the replaced conditional assertion.
+No functional consumer is removed; the stronger unconditional host-write refusal
+assertion remains. Only exact file/message pairs admit these observations.
+Source/header hashes and target membership bind each separate composition.
+
+Halt and loader controls remove consumed legacy package parameters, the old IRQ
+projection and the now-used dirty-write completion exemption. Halt additionally
+uses the already-owned PS2/warm timescale, IRQ projection and assertion-history
+reset-domain rationale for its own exact hierarchy. Loader's companion keeps
+the loader reset hierarchy; normalized comparison to halt changes only this
+literal hierarchy and still requires exactly nine VGA-only unused differences
+and the one loader PHY timescale difference. No native or physical acceptance
+follows from these simulation-only controls.
+
+The ROM-shell wrapper terminates all passive halt-fixture outputs in typed
+unused sinks. Five scalar reset/platform/CKE observations are not part of the
+ROM oracle; they must be connected, not waived as missing pins. Its own fresh
+uncontrolled inventory removes exactly those five missing-pin identities,
+leaving227 occurrences/200 identities with no added subject. Shared halt forms
+cover199 identities; a two-form ROM-only companion names the exact remaining
+`n2l_rom_shell_fixture.u_fixture.u_n2l_soc.rst_func_i` reset-history subject.
+The reported asynchronous PS2 storage and synchronous UART epoch-history SVA
+retain their functional-reset bindings; no assertion is disabled. The companion
+never matches another hierarchy or other target. Complete ordered HDL/header
+hashes and exact ROM metadata guard this admission and reject source, budget,
+scope, hierarchy, duplicate or missing-control changes. Original uncontrolled
+warning exits remain failures/inventory evidence, not lint or behavior PASS.
+Other targets' successful inventories cannot admit the ROM wrapper.
+
+## Simulation-only B6 PHY prerequisite
+
+The separate `n2l_uart_b5_framing` target applies the identical512-byte/two-phase
+public oracle to five clocks/bit, with its own exact testcase and artifact.
+B5 is a simulation-only candidate, never a production baud or overflow proof.
+W stress selection of B5 requires actual independently reviewed B5 qualification
+and a separate stimulus change. There is no baud sweep or automatic fallback.
+For B5, half-period2 gives START atN+4, data bits atN+9..44 in steps of5,
+STOP atN+49; physical sample times are99/119ns into each200ns bit for the
+same phase pair, with101/81ns remaining margin. STOP completes before the
+next start detection atN+52.512 frames require25600 clocks; the common40000
+cycle/60second/seed85 bound and12 idle clocks per phase remain unchanged.
+Shared host tests reject cross-divisor traces, unsupported periods, duplicate,
+missing, reordered/corrupt bytes and early/late results. W's positive OE,
+terminal park and no-G requirements are not relaxed by this prerequisite.
+
+`n2l_uart_b6_framing` tests the actual canonical `n2l_uart_phy` public ports
+without a fixture, FIFO forcing, private-state reads, CPU or firmware changes.
+It qualifies only a possible **simulation stress** divisor of six clocks/bit;
+it does not extend the deployed108/25 board profile, host baud admission or
+physical timing guarantees. W-overrun stress selection requires this prerequisite
+to pass under an independently reviewed grant; framing alone does not prove OE.
+
+At25MHz, seed85, the target sends every byte0..255 as contiguous valid8N1 at
+each of two phases, falling-edge+1ns and rising-edge+1ns (20ns apart).
+The independent oracle requires exactly512 received bytes in order, no extra
+or missing byte, zero public frame-error count on every edge, no unsolicited
+TX, and a completion timestamp after the stop-bit begins but no later than
+two clocks after frame end. Each phase has12 idle clocks after the final frame
+to detect duplicates and require RX idle. No reset separates the two streams.
+The bound is40000cycles/60s;512 frames require30720 clocks, plus finite setup
+and idle checks. Source registration and host checks are not RTL PASS.
+
+For the static feasibility calculation, N is the first rising edge sampling
+the changed physical pin. Meta samples atN, sync atN+1, and the FSM recognizes
+the start atN+2. With half-period3, START qualifies atN+5, data bits0..7 at
+N+11,17,23,29,35,41,47,53, and STOP/output atN+59. Each decision uses the
+old synchronized value, which represents the physical pin sampled two edges
+earlier. For falling-edge+1ns and rising-edge+1ns launches, these physical
+samples are139ns and159ns into each240ns bit, leaving101ns and81ns before
+the next transition. STOP returns to idle before the next frame's falling-edge
+detection; the high stop bit followed by the next low start remains observable
+through both synchronizer stages. The test's byte/timestamp oracle does not
+copy that internal state schedule.
+
+Missing/duplicate/reordered/corrupt receive records, early/late completion,
+wrong phase, altered duration and interframe gaps must fail host adversaries.
+An eventual composed W experiment must still prove actual positive W-phase OE
+and no queued G execution. Faster arrivals alone never establish overflow or
+authorize a weaker terminal oracle. No controls are inherited: the exact
+one-source closure and two consumed macro headers need uncontrolled inventory
+and separately justified diagnostics before behavior qualification.
+
+## Exact 2 Mbaud UART timing prerequisite
+
+### Composed DMA, ROM, OpenSBI and runtime UART boundary
+
+`n2l_boot_dma_rom_uart` is a bounded 12.5 MHz Verilator target for the
+production-shaped boot path. Its boot DMA port writes the pinned OpenSBI
+`fw_jump.bin` at `0x80200000`, a 2 Mbaud DTB at `0x83ff0000`, and a one-word
+kernel loop at `0x80400000` into the actual SDRAM protocol model. The
+verified-record release starts the actual DMA boot ROM, then OpenSBI; the
+test arms its wire observer while the runtime PHY is drained and idle before
+CPU release. The first CPU-owned OpenSBI bytes must decode as CR, LF, `O` at
+the pin. The first CR start must see divisor six, and its known edge pattern
+must match 500 ns bits rather than the 480 ns divisor-six integer rate. The
+test then waits for the kernel entry before directed host MMIO traffic. It
+samples the board-rate PHY pin with an independent 500 ns/bit 8N1 decoder
+and drives RX from that host timebase.
+It requires exact ordered TX and RX bytes, concurrent TX/RX, the 16-entry RX
+FIFO boundary and one-byte overflow indication, receive-timeout IIR/IRQ and
+clear-on-read, and a separate cold-epoch bad-control-byte handoff that keeps
+the CPU held. No production RTL is modified by this target.
+
+The tracked `dv/other/rom_images/n2l_boot_dma_rom_uart.hex` must equal SHA256
+`c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c`.
+It is reproducible from the repository's boot-loader sources with
+`python3 src/nand2linux/tools/n2l_boot_build.py --output workdir/rom-uart-produced`;
+the generated `n2l_boot_rom.hex` must match byte for byte. The two larger
+runtime inputs are supplied under `N2L_DMA_UART_IMAGES`: `fw_jump.bin`,
+264680 bytes/SHA256 `eac2c96b739e8d032789a759a316d3c3104359be5f50a8f23b1c825d944219d6`,
+and `nand2linux.dtb`, 3180 bytes/SHA256
+`9527278e610c6cacdb414b16e7d3af6363b717add64baf875c3a7d18cc317a3a`.
+The test rejects other bytes before simulation. Seed 246, 12 million cycles
+and 900 seconds bound the composition. The tiny kernel loop proves handoff
+and isolates UART stimulus; this target makes no Linux or physical claim.
+The loader lint guard pins this target's exact registry fields, ordered RTL
+source closure, boot and loader controls, fixture, companion waiver and ROM
+bytes; directed mutations must fail those guards.
+
+The direct Linux tty diagnostic has two native checks before board use:
+`test_n2l_uart_qual_guest.py` compiles the RV32 helper source for an inherited
+foreground PTY, matching the console daemon's sole ownership of `ttyS0`,
+and verifies exact eight-byte credited RX traffic, its final short burst,
+32-byte TX and duplex traffic, plus a corrupt input.
+Duplex PTY traffic sends four bytes before expecting each matching four-byte
+guest response. Its guest-to-host stream maps the seeded bytes to printable
+ASCII because the console daemon also mirrors guest output to Linux VT; an
+`ESC Z` sequence in arbitrary output causes VT to synthesize keyboard input.
+A directed test rejects any guest output before the next host piece,
+preventing prequeued 32-byte output from masquerading as receive credit.
+Tests check PTY termios restoration.
+The guest PTY cannot expose physical UART TX status. The native adapter's
+host-unsent count is a scheduling diagnostic, not electrical proof.
+`test_n2l_uart_qual.py` drives the real Session shell framing and one-owner
+TUI command with independent seeded byte expectations. It checks exact byte
+counts, the native adapter's interleaved TX/RX data response and host scheduling count,
+short/late faults, a separately read bad ACK stopping the next burst, corrupt guest TX, short native
+write, prompt suffix, delayed post-prompt byte and persistent quarantine,
+including that a bad RX credit stops after eight bytes,
+and rejects invalid job arguments. The native Q test leaves ACK to the host's
+separate read and retains exact failed receipt bytes with the first oracle
+mismatch, while keeping the guest quarantined.
+The native budget test admits Q at 1500 ms, rejects Q above 1500 ms, and
+keeps other loader operations capped at 500 ms; the host test checks Q's
+separate framed receipt allowance and unchanged RX-only deadline.
+These checks have no 2 Mbaud pins, Linux kernel, physical FIFO service or
+hardware error counters. The board gate in
+`local-N2L-UART-DMA-04` still requires three directed traffic modes,
+cumulative framing/overrun evidence and a controlled bad-rate recovery.
+
+`n2l_uart_diag` reads the new words at +8 and +12 through both public
+16550 access ports, after filling the RX FIFO and dropping a byte. It checks
+frame/mux count pass-through, the FIFO-drop increment, stable repeated reads,
+ignored writes, LSR.OE independence, retained RBR contents, and reset. It
+uses seed104,25MHz,5000-cycle/30-second limits. This is simulated register
+behavior, not a measured board loss rate; a later physical Linux test must
+sample all three counters before and after traffic and report modulo deltas.
+
+### UART diagnostic constants in exact lint closures
+
+The package declares the read-only UART diagnostic offsets `+8` and `+12`.
+A target that compiles the package without the 16550 leaves those two
+constants unused. Nine existing exact lint controls admit only the two named
+`UNUSEDPARAM` messages in `n2l_pkg.sv`, each in relative and slash-bounded
+absolute path form. Every prior directive stays byte-identical and all other
+warnings remain fatal. The native extension guard pins those prior bytes,
+all four added rows per control, and the precise 39 target memberships;
+38 targets compile the package, while `n2l_pipeline_tq` shares one control
+without compiling it. One strict Verilator target per control checks that the
+new messages are the only required additions.
+
+The source guards follow the current registered memory-controller response,
+boot record ROM, registered UART IRQ and diagnostic words, warm DMA owner
+handoff, UART mux pacing, and their composed fixture ports. The SDRAM-board
+guard includes the two warm rearm targets; the UART mux guard includes its
+sustained stream and reset-marker tail targets. The existing one-byte drift
+checks still reject source edits. These admissions make no claim about a new
+physical image or UART rate qualification.
+
+`n2l_uart_exact_2m` drives the board-policy PHY fixture at 12.5 MHz,
+seed 201. It checks FIFO-ready and full-shifter-drain indications around a
+contiguous TX burst. A public TX pin carrying sixteen consecutive 0x55 frames exposes
+every bit boundary: the 159 observed intervals must repeat 6, 6, 6, 7
+clocks with no inserted character gap. An independent host sends all 256
+byte values at a 500 ns bit period from each of two clock phases; the RX
+byte stream must match exactly, with no frame error. A bad stop bit and a
+short false start must each raise an error without publishing a byte. After
+both directions drain, the test switches to divisor 25 and back and checks
+integer and fractional TX
+intervals and a 500 kbaud RX byte. It has a 50,000-cycle bound.
+
+`n2l_uart_exact_2m_16550` programs divisor 6 through public register
+writes and requires eight TX bytes with alternating 62/63-cycle output
+intervals, seed 202. `n2l_uart_exact_2m_mux` requires the same byte-side
+intervals, 64 ordered RX bytes without queue drops, and 250-clock pacing
+after a drained switch to divisor 25, seed 203. Their finite bounds are
+5,000 and 10,000 cycles respectively. The mux-only fixture has six exact
+package UNUSEDPARAM message dispositions, since the full bridge's other
+consumers are absent. These simulations establish rate architecture only;
+they do not qualify the FT232R, physical board timing, Linux traffic or
+the production 2 Mbaud default. The broad bridge lease/timeout test must
+be rescaled and requalified in the later host-bridge migration child.
+
+`n2l_uart_exact_2m_16550_stream` uses the public LSR and THR register
+interface in a firmware-style poll/write loop. An independent 5000-byte
+printable stream must leave the 16550 in exact order at divisor 6, with a
+350000-cycle bound, seed 247. This isolates sustained 16550 transmit service;
+the board PHY and mux are separately covered and a pass does not prove Linux
+execution or physical UART delivery.
+
+`n2l_uart_exact_2m_phy_stream` drives 5000 contiguous 0x55 frames at the
+exact 62/63-cycle byte cadence and checks all 50000 start/data/stop pin
+transitions, `tx_ready`, and final drain, seed 249 with a 350000-cycle bound.
+It catches accumulated pin cadence errors but does not include the 16550 or
+mux in the same fixture.
+
+`n2l_uart_exact_2m_phy_duplex_seed` sends 1024 independent host frames at
+exact 2 Mbaud, seed 67890, while a separately seeded 1024-byte FPGA TX
+producer keeps the PHY busy. It checks every RX byte, overlap through byte
+660, zero framing errors, and TX drain within 70000 cycles. The seed and
+length reproduce the pattern and range of a physical Linux duplex failure;
+this PHY-only check cannot establish 16550 service, PTY forwarding or board
+signal integrity.
+
+The physical Linux duplex qualifier must run beyond the short 1 KiB case
+with exact byte scoreboards in both directions. Its guest and host command
+deadlines scale as `40 s + 40 ms/byte` and `45 s + 40 ms/byte` respectively;
+the 8 KiB case therefore tests sustained service without mistaking the old
+40-second guest timeout for a UART error. A mismatch records its byte offset
+and preserves the guest quarantine. Pin-level simulations cannot establish
+this Linux PTY and host-adapter result.
+
+`n2l_uart_exact_2m_mux_stream` feeds 5000 independent bytes at alternating
+62/63-cycle intervals into the console mux and checks every output byte and
+its drop counter, seed 248 with the same 350000-cycle bound. This isolates
+runtime mux capacity under a continuously busy transmitter; it does not
+cover serial pin timing or the full CPU-to-UART path.
+
+`n2l_uart_irq_registered` uses the same public 16550 fixture at 12.5 MHz,
+seed 245 and a 5,000-cycle bound. It enables the RX FIFO and RDA interrupt,
+then checks that a received byte raises external IRQ only at its acceptance
+edge and an RBR read clears IRQ only at its edge. The RTL assertion checks
+that the registered line matches the current IIR view. This test covers the
+UART boundary. `n2l_pipeline_composed` also halts its CPU after the existing
+cache/MMIO sequence, enables receive interrupts through the host MMIO port,
+and checks that the real PLIC source 1 follows the UART line on the receive
+acceptance edge and clears after the RBR pop. All-corner Quartus timing remains
+a separate requirement.
+
+## Unsupported host RAM write boundary (#63/#102)
+
+`n2l_host_write_rejection` uses the existing public halt fixture at25MHz,
+seed85,26500cycles/120seconds. A literal RV32 image initializes a RAM word,
+retires LR and leaves64 NOPs before SC. The driver requests debug halt after
+LR retirement and requires actual halt acknowledgement plus the public live
+reservation witness. No SC may retire until all host checks finish and halt
+is released. It records every pre-edge retirement through each committed edge.
+
+All16 byte masks (including zero) must return ERROR for attempted host writes;
+each is followed by a coherent READ returning the unchanged value7. Reservation
+must remain live before/after every call. Unmapped READ/WRITE are error controls.
+After resume, SC must retire with the correct destination and result0, its only
+store value27 must become visible to both a hart load and host read. Exact
+program order, instructions, memory effects and RF effects reject forged or
+missing witnesses. No image load or reset occurs between LR and SC.
+
+RAM READ remains asserted with stable address until its first public response:
+the cache host arbiter may defer admission, and the generic host-ready output
+does not expose that arbitration. Outstanding host-pending state blocks a
+duplicate probe; the driver withdraws before another rising admission edge.
+Status/data are captured as a pair both before consumption and after the edge,
+not sampled from different phases. WRITE/error requests remain single-cycle.
+Host phase samples (at most26500) and retirement records are saved even when
+the experiment fails. Initially blocked admission, pre-only/post-only response,
+conflicting phase data and no-reoffer host tests exercise the actual driver.
+After the final error response, an explicit idle-request edge consumes it while
+halt and the live reservation remain asserted. Only a later cycle with idle
+response and no SC retirement may release halt. Actual-driver adversaries reject
+an immediate release, retained request/response, lost halt/reservation, or early SC.
+
+Host oracle adversaries cover false DONE, mutation, premature/missing SC,
+reservation loss, wrong RF destination and missing masks. This is a proposed
+bounded behavior gate, not executed proof. No coherent maintenance writer or physical
+host path is claimed; board host inputs remain tied off.
+
+Host-idle consumers may reuse behavioral evidence only under an explicit
+source-bound constraint: the loader fixture and board tie the entire request
+to zero; composed G2 and cold-reset reservation drivers initialize command0
+and never issue host transactions. Under that constraint both old/new RAM read
+and write enables are zero, mapped/inflight responses are unchanged, and RAM
+write payloads are ignored with write-enable0. This is constrained behavioral
+equivalence, not byte-identical HDL, renewed diagnostic admission, synthesis
+equivalence, or proof for consumers issuing host writes. PS2's packed-field
+guard separately requires exact constant-zero host RAM write outputs while
+retaining all six other bundles' dependency checks. Historical source pins
+remain fail-closed until their target-specific qualification is reviewed.
+
+The actual uncontrolled target inventory has227 warning occurrences/200unique
+category/file/full-message subjects; its rc1 remains a strict-command failure,
+not behavior or clean-lint proof. Only this target admits400exact directives
+(relative and slash-bounded absolute forms). Its guard binds all50ordered HDL
+sources, both macro headers, control bytes and complete target identity/budget.
+Other targets' historical controls and source guards are unchanged.
+
+Compared with the reviewed cold-reset reservation225-occurrence inventory,
+all225 subjects and multiplicities remain identical. Exactly two unused SoC
+signals are added: `icache_any_valid` and `dcache_any_valid`. These are connected
+cache occupancy outputs whose sole former consumer was the weaker assertion
+that prohibited host writes only with valid cache lines. Host writes are now
+always refused and the strengthened invariant does not need occupancy. Neither
+signal feeds request admission, cache validity, drain, replacement or memory
+effects. Their exact signal-name controls do not permit a new unused consumer.
+
+The unchanged subjects retain exact package definitions/packed projection,
+delay-free module timescale, portable SDRAM model blocking bookkeeping and
+bounded PLIC ID comparison rationale. The exact
+`n2l_halt_fixture.u_n2l_soc.rst_func_i` SYNCASYNCNET subject is PS2 asynchronous
+reset (line114) versus UART assertion history `$past(!rst_func_i)` (SoC867),
+not functional synchronous data. No assertion is disabled and no reset-domain
+safety beyond that source-bound use is claimed. Adversaries reject changes to
+any source/header, path/category/message/hierarchy, missing/duplicate rules,
+target membership and profile/budget. Fresh sources require new admission.
+
+## Additional observed-overflow phase discriminators
+
+`n2l_loader_w_observed_oe` and `n2l_loader_late_r_observed_oe` reuse the
+qualified new ROM, exact loader controls and unchanged public retirement fixture.
+Each is separately bounded at seed85,12.5MHz,6Mcycles/300s. Source registration
+is not execution: both require independently reviewed, authorized behavior.
+
+The W case explicitly selects matched B5 stress baud through the public protocol
+(not the deployed board115200/500k profile), spaces every header byte by2000
+clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Positive
+OE must occur in a pinned W payload `rx_byte` call, not header/CRC/status handling.
+No rollback is required for stores completed before observed OE. Success is the
+positive architectural LSR OE -> sticky store -> terminal park witness; an absent
+response alone is never acceptance. Framing errors or missed phase fail.
+
+The late case keeps B25 and waits for1000 actual bytes of a1024-byte R readback
+before queuing G+23P. It additionally requires a retired byte load from the last24
+addresses and the pinned R transmit caller when OE is observed. This covers late
+verification *readback*, not a removed N2A1 certificate phase or the final G LSR
+poll. An OE event after the last G poll still has no atomic jump-interlock promise.
+Both cases retain every checked terminal retirement and a bounded pre-OE phase
+trace. The shared oracle requires exact call instruction/link-register effect,
+load address/size/register effect, sticky store and at least64 park commits over
+the existing20000-cycle postqueue observation. Wrong caller, early read address,
+missing OE, altered load/link effects or any prohibited post-OE effect fail.
+
+No product UART/firmware, ROM artifact, FIFO forcing or CPU pause is introduced.
+Original R and normal-protocol obligations remain unchanged. These two targets
+share the already qualified HDL closure; their source-only additions do not
+authorize silent control rebinding or claim integrated canonical execution.
+
+## G3 board-profile capture boundary
+
+`n2l_sdram_board_capture` and `n2l_sdram_board_wrong_capture` compose the
+unchanged canonical controller with a resolved DQ fixture and independent
+Python device, not the existing delayed CL2 SV model. Both targets use
+12.5MHz/80ns, refresh interval62/deadline97, seed102, 20,000 aggregate cycles,
+2ms simulated-time and60s wall caps. The package power-up remains5000 cycles:
+400us at this clock, not200us. Mode remains CL2/sequential BL8 (0x023).
+
+The first device halfword is driven4ns after device edge n+CL-1; seven distinct
+successive halfwords follow, with0xdead poison outside the burst. The alternate
+schedule drives first data after n+CL. Each controller capture offset must
+match exactly its corresponding schedule and demonstrably mismatch the other.
+Capture1 is the board configuration; capture2 is a deliberate negative-control
+fixture, not an acceptable board substitution. Both fixtures expose only
+controller ports and resolved physical pins; no private state or storage
+backdoor participates. Write completion is public idle after accepted request,
+with no response; reads require exactly one response. The driver samples
+request_ready before the accepting edge. Full writes initialize all checked
+storage; matching schedules additionally exercise geometry, all16 byte masks,
+and public refresh deadlines under traffic and idle.
+
+Host tests validate device timing/poison/masks, malformed schedules, wrong
+capture discrimination and the actual driver's80ns clock period. They are not
+RTL proof. Both closures use only the board-specific package control below;
+strict inventories remain mandatory before behavioral acceptance. Do not
+inherit the existing CL2 model's diagnostic exemptions. Existing retained phase tests,
+G3 CL2 oracle/model and product RTL remain unchanged. These gates do not prove
+physical setup/hold, PCB timing, native timing closure, analog bus contention,
+composed memory-controller arbitration/forwarding or reset cancellation.
+
+### Board-capture exact package diagnostic scope
+
+The original board-capture inventory had302 subjects:295 unused
+declarations in `n2l_pkg`, its exact unused `access[67:36,31:0]` helper projection,
+and six unused declarations in `n2l_sdram_pkg`. The301 shared subjects have the
+same category/file/full message and multiplicity as the controller-only G3
+inventory. The30 removed subjects are exclusively27 BLKSEQ sites and three
+index/offset projections in the absent SV device model; none is inherited.
+
+The one additional subject is `SDRAM_HALF_ADDR_W=SDRAM_ADDR_W-1`, the SV
+model's25-bit halfword-index width. This model is not selected here. The real
+controller uses its unchanged26-bit byte address and explicit bank/row/column
+slices; the Python pin device forms independent tuple keys. No hardware width
+or consumer is missing. `SDRAM_CLOCK_HZ` is profile metadata; the explicit
+12.5MHz clock and62/97 counts are checked independently. MC_WB_URGENT,
+MC_WB_PTR_W, MC_WB_CNT_W and MC_SLOT_TIMEOUT belong to the uninstantiated memory
+controller, not the selected SDRAM sequencer. The295 general package constants
+and unused helper projection retain the existing G3 explanation; neither
+controller logic nor fixture diagnostics require an exemption.
+
+The original `n2l_sdram_board_lint.v` contained604 exact message/path directives: relative
+and slash-bound absolute paths for302 identities, selected only by the two
+board-capture targets. It preserves the602 prior package directives verbatim
+and adds only the two exact halfword-width directives. No model, product
+controller, fixture or category-wide waiver is permitted. Host guards pin the
+two fixture/source/header closures, control hash, grammar, exact membership and
+prior-rule identity; wider message/path/category or stale source fails closed.
+Changed pinned inputs require fresh strict inventory and independent review.
+
+The preceding direct-board admission was **305 subjects /610 directives** per top.
+The separate board and wrong-capture raw inventories at
+`e7043276157cbf2b1ce3c79ffe6118cce18cd035` have identical full warning JSON
+SHA256 `6169c978a34f129973b86cda29c809e6770c34ab39dee62ceb542efb407394d5`;
+both exited1 due to warnings, not lint PASS. Each retains298 original
+category/path/full-message identities and has precisely the four removed/seven
+added package parameters described below. The model-only halfword-width rule
+is unchanged. Current guard pins cover both tops separately; no behavioral
+re-execution or physical timing claim follows from inventory renewal.
+
+The later mailbox package integration adds ten `UNUSEDPARAM` messages to each
+board-capture top, for the same ten mailbox constants named in the G3 direct
+disposition below. These SoC/host-window consumers are absent from both
+board-capture fixtures. The current board inventory is **315 subjects /630
+exact directives** per top, with twenty newly admitted literal message/path
+rules and no controller or fixture diagnostic. The paired control remains
+identical to the current direct-G3 package rules except for its existing
+model-only `SDRAM_HALF_ADDR_W` addition. Both board-capture behavioral tests
+and the strict host guard require fresh execution; the older raw warning
+inventories above remain historical evidence only.
+
+## Boot DMA digest primitive
+
+`n2l_boot_dma_crc` checks the CRC32 and CRC128-N2P byte updates through a
+public combinational fixture at 12.5 MHz. Python `zlib.crc32` checks the frame
+CRC32; a separate polynomial long-division reference checks the 128-bit
+digest over empty, nine-byte, line-size and 4 KiB payloads. This covers the
+digest primitives only; the framed receiver, stored-SDRAM scan and release
+gate require separate composed tests.
+
+`n2l_boot_dma_manifest` compares the admission primitive with the pinned
+`memory_map.yaml` oracle: exact bases, length boundaries, overlap attempts,
+entry/DTB substitutions and seeded legal/oversized lengths. Its combinational
+PASS establishes only manifest validation; it does not prove a framed DMA
+transaction or any SDRAM content.
+
+`n2l_boot_dma_write_check` uses seed 230 and an independent pinned-map Python
+oracle for first/full/final 4 KiB chunks, wrong role/sequence/generation,
+misalignment, zero/oversized lengths, short intermediate chunks, wraparound
+and out-of-window extents. It proves the combinational prewrite header gate,
+not receiver framing, payload CRC, credit flow or mutation behavior.
+
+`n2l_boot_dma_rx` drives complete host-encoded frames through the byte input,
+fills two independent 4 KiB slots before returning a credit, reads selected
+buffered bytes through the public RAM port, and checks full/header-short
+chunks. It corrupts a payload after encoding to show no frame is exposed on
+bad CRC; a full-byte role mutation with recomputed CRC proves high role bits
+cannot alias a valid role. Zero length, a third frame without credit and a
+UART error fault closed. This is a direct byte-stream unit test, not an exact
+2 Mbaud pin test or a stored-SDRAM verification test.
+
+`n2l_boot_dma_writer` composes that receiver with a bounded accepting
+controller fixture. A public request scoreboard checks all 256 lines of a
+4 KiB chunk, a 19-byte final chunk's full and `0x0007` masked lines,
+backpressure before admission, and a commit held until controller busy/idle
+and downstream acceptance. A corrupted frame produces no store; SDRAM loss
+after one accepted line gives `partial_unknown` and no commit. The controller
+fixture models its handshake; actual SDRAM/controller timing and backing
+memory still require a separate composed board test.
+
+`n2l_boot_dma_board` runs at the 12.5 MHz board profile through the boot
+owner mux and existing controller into an independent BL8/CL2 public-pin Python device, including
+initialization and refresh. It transfers a 4096-byte frame and a 19-byte
+tail, holds commit until each real write drains, then reads all 258 stored
+16-byte lines back through the controller and compares exact bytes. The
+masked final line is checked with zero padding. A corrupted frame, a
+CRC-correct frame naming an invalid offset, and a malformed zero-length
+header each cause no additional SDRAM write; the malformed length faults the
+epoch before a store. This is stronger than the accepting-controller
+unit fixture but still excludes exact 2 Mbaud pins and CPU release.
+
+`n2l_boot_dma_scan_board` uses the same boot mux, board controller and independent
+public-pin device after four CRC-gated frames populate firmware, kernel and
+DTB ranges. It checks three actual CRC128-N2P digests against the independent
+Python polynomial-division oracle, initially supplies one wrong expected
+digest to prove verification stays low, then rescans every range in a new
+generation and observes verification. Changing the manifest immediately
+removes verified status; a further full scan restores it, and a subsequent
+accepted store removes it again. Three scans read 780 real controller lines
+within the bounded test. The test does not cover Linux-size payloads, UART
+pin timing or the final ROM/CPU release gate.
+
+`n2l_boot_dma_epoch` independently checks pinned manifest admission, two
+outstanding chunks, exact role/sequence/address/length ordering, commit
+drainage, replacement generation and fail-closed wrong commits. The
+`n2l_boot_dma_epoch_board` composed test then removes the testbench-managed
+expected sequence: a bad-CRC tail is rejected before store and retried with
+the same sequence, two receive slots fill before either commit, the hardware
+epoch advances on CRC-accepted frames, all three roles commit in order, and a
+stored-SDRAM scan through the owner mux matches independent Python CRC128
+results. Every simulated cycle checks that the CPU remains held and the mux
+has no fault; reset clears verified status. Replacing the manifest while the
+same bytes remain in SDRAM leaves zero current-generation commits; a premature
+scan performs no reads and cannot revive the prior verification. This is source-level simulation,
+not a pin-level exact 2 Mbaud or physical-image test.
+
+`n2l_boot_dma_manifest_wire` sends contiguous bytes through the version-1
+manifest decoder and checks the exact host-encoded layout, CRC acceptance,
+complete bad-CRC and wrong-version rejection, gap timeout and UART-error
+fault. The autonomous board test sends both `M` and `W` over the same
+simulated byte stream; a corrupt replacement `M` revokes the old image and
+a later valid `M` allocates a fresh generation. No reply framing or physical
+baud transition is claimed by these tests.
+
+The host-only recovery codec checks CRC-protected `m`, `a`, `Q` and `q` layouts,
+generation and credit bounds, and matches a drained `q` cursor to the host's
+three declared image lengths. It has no serial transport and cannot prove
+that hardware emits these replies. The reply-board test composes the
+hardware reply path with the writer and `Q`, checks an ACK delayed behind
+SDRAM completion and a following NAK, and compares the cumulative cursor.
+
+`n2l_boot_dma_status_wire` checks the standalone nine-byte `Q` parser and
+nineteen-byte `q` TX serializer against independently packed bytes and CRC32.
+It holds drain conditions low, stalls TX ready, changes live cursor inputs
+after the snapshot, and checks CRC, RX-gap, drain and TX-stall failure paths.
+Its supplied committed cursor is a fixture input, so this test does not prove
+that the real epoch produces the response or that UART pins transmit it.
+The older composed epoch-board test sends `Q` while two accepted chunks
+await SDRAM commit and models older replies as drained. The reply-board test
+sends `M`, two `W` frames (one bad CRC), and `Q` through one byte stream,
+then checks ordered `m`, ACK, NAK and `q` bytes against the host codec. It
+retries the failed 1-byte chunk, completes the other roles, and scans stored
+SDRAM. It holds `m` and both `a` credits until modeled TX drain, blocks
+`q` behind the replies, and uses an accelerated fixture TX timeout to prove
+that a stalled reply revokes the verified epoch and CPU release. It still
+has no UART PHY.
+
+`n2l_boot_dma_replies_wire` independently checks fixed `m` and `a` bytes and
+CRC32, two outstanding logical credits, accepted write replies held until
+commit, NAK ordering behind an earlier ACK, TX-ready stalls and credit return
+only after UART drain. The fixture supplies manifest and write events rather
+than receiving UART bytes; the reply-board test joins it to the parser,
+writer and `Q` responder with a modeled TX drain signal. Physical drain
+behavior remains for UART integration.
+The negative half injects excess starts, duplicate in-flight sequence,
+unmatched commit and reject events, an incomplete pending frame, blocked TX,
+and missing post-byte drain. Each fault suppresses TX and credits until reset.
+
+`n2l_boot_dma_verify_wire` checks the fixed nine-byte `V` request and
+70-byte `v` reply against an independent host CRC32 and CRC128 codec. It
+checks the encoded write/scan wait counters and nonzero scan duration. It
+holds each drain input individually with scan-ready high, verifies no early
+scan, checks matched and mismatched
+stored digests, withholds scan acknowledgment until TX drain, and injects
+bad CRC, wrong generation, missing scan completion, TX-byte stall and
+missing final TX drain. The
+fixture supplies scan results. The reply-board test additionally sends `V`
+through the dispatcher after all ordered writes, checks a 70-byte `v`
+against the host's source-image digests, and holds the scan complete until
+modeled TX drain. Physical UART pins remain a separate integration gate.
+
+The optional `R/r` diagnostic codec checks a 16-byte CRC-protected request,
+declared-role bounds, returned generation/range and CRC32 before exposing
+stored bytes. `n2l_boot_dma_handoff_board` reads an unaligned 16-byte kernel
+interval across two actual SDRAM lines and the full 4 KiB kernel from the
+independent SDRAM pin model after `V`. It checks that verification remains
+valid; separate cold-reset epochs reject a bad request CRC and a valid-CRC
+out-of-range request before any read. This byte-side test does not establish
+serial-pin timing.
+
+`n2l_boot_dma_release_wire` checks the exact `G/g/C` byte frames against the
+host codec, waits for TX drain, holds SDRAM idle low during the commit token
+to model refresh, then proves no CPU release until the quiet guard and final
+controller idle. A bad `C` CRC and unverified epoch remain fail-closed.
+After handoff, injected CPU-owned UART bytes and errors must leave the pinned
+record valid and unchanged. That fixture only applies cold reset; the new
+warm-rearm fixture checks record invalidation across a safe warm boundary.
+`n2l_boot_dma_handoff_board` sends `M`, three short `W` frames, `V`, `R`, `G` and
+`C` through the composed dispatcher, actual SDRAM controller and independent
+pin-level memory model. It checks stored digests, the manifest-pinned boot
+record and one-way mux transfer after the final token. This simulation does
+not execute the CPU ROM or use physical UART pins; those remain separate
+acceptance gates.
+
+`n2l_boot_rom_record` reads the final ROM line before and after a verified
+record and compares the first four instruction rows with a fresh RV32IMA
+assembly of `boot_dma_start.S`. The ordinary ROM contract remains a separate
+compatibility test. `n2l_boot_uart_handoff` checks the byte-side `I`/eight-byte
+identification, `B`/`b` exchange, TX drain and 250-clock quiet guard before
+granting the engine the link, and that the PHY rate is exact 2 Mbaud
+(bit_clks 6) in every state, including after a fault; an unexpected
+pre-handoff byte faults until cold reset. The host side of that handoff is
+checked on fake-clock ports in `test_n2l_dma_transfer` and
+`test_n2l_console_dma`. These tests require both HAS host guards: at least
+20 ms from the receipt of the hello to `B`, and from `b` to `M`, bounded
+above by one poll step. The timing check must reject two mutants, one with
+the guard removed and one with the former 1 ms rule. A stray byte in either
+window must reach the raw RX log and stop the transaction before the next
+write, with no retry or replay. A deadline too short for the guard must stop
+before `B`. `n2l_boot_dma_pin` sends the control
+exchange and every image frame as serial bits with 6/6/6/7-clock periods
+through the production PHY and boot engine.
+It pipelines two `W` chunks, checks stored-SDRAM `V` and unaligned `R`, then
+completes `G/g/C` and observes the pinned record and one-way DMA owner
+transfer. The independent public-pin SDRAM model supplies read data. This
+proves that the earlier-reply queue may be empty while the release module's
+own `g` occupies the shared TX shifter; the final release still waits for
+the PHY to drain. A complete new manifest and otherwise actionable write at
+the serial pins yield no byte at the boot engine's passive RX witness, add no
+SDRAM reads/writes and leave the pinned record unchanged. This fixture has no
+CPU UART: it proves boot-path isolation here, not CPU receipt of those bytes,
+CPU ROM execution or board timing.
+`n2l_boot_dma_pin_full` sends a complete 4 KiB kernel `W` frame at exact
+2 Mbaud after a bad-CRC firmware `W` is rejected without a store. It retries
+that uncommitted firmware chunk, completes the remaining ranges, and compares
+the hardware's full stored-SDRAM scan with the independent host digest. The
+test keeps actual SDRAM refresh and backpressure in the path; it does not
+prove board UART signal integrity or longer Linux runtime traffic.
+The pin fixture passively counts high-rate cycles with both logical send
+credits unavailable, bytes still arriving during that interval, and PHY frame
+errors. Logical credits stay zero until the manifest reply drains, so the
+cumulative counts include that pre-grant window. The full-chunk test sends
+one `W` at a time and never exhausts write credits, so its nonzero counts
+are pre-grant only. `n2l_boot_dma_pin` owns the write-stage check. It takes a
+baseline after the manifest grant and requires it to stay frozen on the idle
+credited link. It then requires a positive delta in both counts while its two
+pipelined `W` frames hold both credits, with zero frame errors. These are
+credit-flow measurements for this bounded transfer, not UART FIFO headroom or
+a board worst-case throughput guarantee.
+`n2l_boot_dma_pin_mutation` verifies three stored bytes, then separately sends
+a further CRC-valid `W` and an unsupported `Z` byte through serial pins. The
+extra `W` must receive a prewrite NAK, and a subsequent `G` must fault; `Z`
+must fault directly. Neither may add an SDRAM line command or release CPU. The
+fixture uses a fresh cold epoch for each case and does not claim that the
+backing bytes themselves were read again after the fault.
+`n2l_boot_dma_pin_scan_abort` interrupts the stored-SDRAM scan twice through
+the same pins. It loads a 20-line image and sends `V`. Once at least two scan
+line reads have issued, it drives a high-rate byte with a low stop bit. The
+engine must fault before the scan's last line, with no `v` or any other TX
+byte. A later `V`, `G` and `C` must add no SDRAM command, and the test
+requires `record_valid=0` and `cpu_run=0` throughout. A second cold epoch then
+starts the same scan and applies cold reset mid-scan. A third fresh epoch
+writes the whole image and sends `G` and `C` before any `V`. The engine must
+fault with no reply, no scan read and no release, and a cold reset follows.
+Release comes only from a fourth epoch, after a new manifest, all writes and
+a full `V` whose line-read count equals every declared line. The SDRAM model is recreated at
+each cold reset, so earlier stored bytes cannot help.
+`n2l_boot_dma_pin_fault` drives a malformed high-rate stop bit through the
+same PHY. The engine faults before any SDRAM store or read and holds the CPU.
+`n2l_boot_dma_pin_bad_digest` loads three known bytes from UART pins with a
+CRC-valid manifest whose expected firmware digest is deliberately wrong. The
+stored-SDRAM scan reports the actual byte digest but denies verification;
+the subsequent boot request faults, leaving the CPU held.
+`n2l_boot_dma_pin_host` runs the production Python `Transfer` against the
+pin-level fixture, including the single 2 Mbaud host rate request before `I`
+(the fixture refuses any other rate), the handoff, manifest, three image
+writes, stored-SDRAM verification, commit,
+optional exact diagnostic readback of all three images, and drained CPU
+release. The test checks the returned wire-byte counts, useful rate, controller
+waits, scan duration, and full elapsed time as distinct fields. Its port
+schedules serial pin operations on the
+simulation clock, so it checks the host byte protocol against the actual RTL
+without claiming native COM-port or physical-link qualification. The host
+transaction unit test checks exactly one 2 Mbaud rate request, before `I`,
+and a 1 ms wait from the received `b` to the first manifest byte, which
+outlasts the 250-clock quiet guard. Its fake-clock credit tests give each
+`a` reply a distinct delay. With two credits, only the wait with both
+credits held and a third `W` ready is a credit wait. The next zero-credit
+interval, with nothing left to send, adds only to `zero_credit_seconds`. A wait
+with one free credit adds to neither. One credit makes every `a` zero-credit
+time, and all but the last are credit waits. `Q/q` recovery counts inside
+the wait it resolves, and a pool larger than the image reports all zeros.
+Board credit-stall values come from a real load's `dma-boot-pending` event. `n2l_boot_dma_pin_cold_500k` drives a
+cold `I` at 25 clocks per bit (a host left at 500 kbaud): the handoff must
+reach sticky `FAILED` with no serial reply, no engine grant or engine byte,
+no SDRAM line, no record and no CPU release, even when a correct 2 Mbaud `I`
+and a valid manifest follow; after cold reset a 2 Mbaud `I`/`B` identifies
+normally. The engine `fault` output may mirror the PHY framing count while
+the engine is held in reset; the release witnesses carry the check. The
+host sequence-space unit test constructs 65,536 one-byte chunks, checks that
+sequence `65535` is encodable, and rejects a 65,537th chunk before UART access;
+the protocol has no in-generation sequence wrap. This host check does not
+exercise a 65,536-frame pin-level transfer.
+`n2l_boot_dma_pin_terminal` covers the otherwise unreachable sequence-space
+boundary without sending 65,536 frames: after a real manifest and 2 Mbaud
+handoff, the test deposits only the epoch's admission and commit cursors at
+kernel role, sequence `65535`. The current fixed image windows allow at most
+8,720 chunks, so this is an explicitly synthetic state. A CRC-valid full
+4 KiB kernel `W` then traverses the real UART pins, receiver, writer and SDRAM
+controller; the test checks its ACK and exact backing-SDRAM readback. One
+kernel byte remains. A wire `Q` must report the full 32-bit next sequence
+`65536`, role kernel and offset 4096. A same-generation `W` with wrapped
+sequence zero and that valid next offset must receive a NAK without another
+SDRAM write or CPU release. This checks the receiver's terminal guard and
+wire-visible cursor, not reachability of that state under production manifest
+limits.
+selected N2DMA production profile additionally binds the normal TUI load
+plan to the matched firmware, kernel and 2 Mbaud DTB bytes, fitted SOF/ROM
+hashes and the exact control/image/runtime rates. Host tests must reject a
+changed profile or any changed image before writing, while the diagnostic
+probe remains separately labeled. A board acceptance record must keep
+stored-SDRAM digest/release, later Linux prompt/Sync, valid-rate UART counters
+and deliberate bad-rate recovery as distinct observations. The frozen N2L1
+500 kbaud tuple remains a separate compatibility and recovery contract.
+The pin-level host test is bounded to 200,000 cycles on the simulation clock.
+`n2l_boot_dma_warm_rearm` injects a warm-reset pulse at the already safe
+functional-reset boundary in the pin-level boot fixture after its first
+verified release. It checks that the boot record clears, 2 Mbaud `I/B`
+identification must recur with no host rate change, and a different image is
+stored and verified before
+a second CPU release. A third re-arm then supplies a CRC-valid manifest with a
+false expected digest: the stored-SDRAM scan reports the actual digest and
+forbids release even though the previous image's bytes remain in SDRAM.
+`n2l_boot_dma_warm_incomplete` separately accepts only the firmware chunk
+after re-arm, then sends `G`: the engine faults and the CPU and boot record
+remain held/invalid.
+This fixture has no running CPU or warm supervisor, so
+the separate SoC and reset tests must prove the pre-pulse quiescence boundary.
+`n2l_boot_dma_rom` separately writes a known instruction through the boot
+owner into backing SDRAM, presents the verified record, releases the held
+CPU, and observes retirement first in the actual reset ROM and then at the
+manifest-pinned firmware entry. Its record/release stimulus is synthetic;
+the serial-pin test above exercises the hardware engine.
+`n2l_boot_dma_pin_rom` composes those boundaries: real 2 Mbaud `I/B` and
+exact 2 Mbaud framed manifest/image/verify/release traffic enters the boot
+engine from UART pins, its scan reads stored SDRAM, and the engine's actual
+verified record releases the ROM-enabled CPU. It checks no pre-release
+retirement, then observes the first ROM retirement followed by the exact
+instruction loaded at the firmware entry. It repeats the pin-level verified
+image path with a malformed commit token and with a byte pipelined directly
+after a valid token; both must fault before CPU release, without a ROM
+retirement or an additional SDRAM write. This is a Verilator boundary test;
+it does not prove a fitted board or a full Linux boot.
+
+## Boot-only SDRAM owner boundary
+
+The board staging check requires exactly one QSF assignment of
+`BOOT_DMA_ENABLE=1`. The fitted top-level parameter report must also read one;
+otherwise timing and SOF results describe the legacy loader, even if DMA RTL
+files appear in the source inventory.
+
+`n2l_boot_sdram_mux` is checked directly at 12.5 MHz by
+`n2l_boot_sdram_mux`: masked line admission, delayed read response to DMA
+only, refresh-busy release wait, CPU-only traffic after release, early release
+fault, unaligned request rejection and cold-reset recovery. The test drives
+only public request/response ports. `n2l_boot_sdram_board` composes that mux
+with the unchanged CL-1 controller and independent public-pin device. It
+checks stored 16-byte writes, masked replacement, exact readout, refresh and
+the final ownership transfer and repeats the release pulse.
+`n2l_boot_sdram_board_abort` and `n2l_boot_sdram_board_read_abort` cold reset
+the real controller after accepting a write and a read respectively; both
+aborted epochs must return with no stale response or CPU release.
+`n2l_boot_dma_soc` composes the actual SoC and
+SDRAM model: DMA writes the instruction line at the RAM base without a model
+backdoor, reads it back, then releases the CPU. The first retirement must be
+the stored instruction at `0x80000000`; no retirement may occur beforehand.
+An MMIO warm-reset request after that retirement must quiesce the CPU, re-arm
+DMA ownership only at the safe functional-reset boundary, and prevent further
+retirement. DMA writes and reads a replacement instruction line through the
+real controller; only a second verified release may retire that instruction.
+The same composed SoC fixture stalls SDRAM readiness after another safe reset
+until `RELEASE_WAIT` faults, then restores readiness and presents a release
+pulse. The sticky fault must keep the CPU held without another retirement.
+After a new cold epoch, the fixture offers a warm request while a real CPU
+fetch is pending and holds the producer-drain witness low. Its pre-commit
+timeout must leave SDRAM with the CPU owner and refuse DMA admission.
+`n2l_boot_dma_core_reset` closes the separate core-store/boot-UART boundary:
+four instructions fetched from DMA-written SDRAM construct the exact reset key
+and store it through the CPU MMIO path. The test observes supervisor acceptance,
+all warm phases, CPU ownership returning to boot DMA, and the boot PHY/handoff
+answering one new 2 Mbaud `I` with the eight-byte 2 Mbaud identity. It also requires
+zero boot framing errors. This directed program has no Linux kernel, cache
+pressure, running relay or native host-rate transition; those conditions need
+separate evidence before explaining a physical warm-reset failure.
+The v4 host reset test (2 Mbaud-only DMA fit) must show both native drains,
+the 250 ms re-arm guard and one `I` with no host rate change, and needs no
+`set_baud`; v4 is refused unless it names the selected production DMA SOF, and
+v3 is refused for that SOF. The retained v3 tests (earlier 500 kbaud-control
+DMA fits) must withhold the 2 Mbaud to 500 kbaud switch when they have only
+the Linux command echo, require the checked helper's complete tty-drained
+arming marker before switching, and retain quarantine on missing or extra
+bytes. Host fake time must keep the one identity probe behind the 250ms rearm
+guard; the actual C helper test must keep the keyed store behind its marker,
+tty drain and 10ms downstream UART tail wait. The fresh loader identity
+remains the only completion proof.
+`n2l_uart_reset_marker_tail` fills the 1024-byte console mux queue behind the
+exact 2 Mbaud PHY, samples all 8N1 bytes at `UART_TX`, and asserts that the
+complete arming marker and final stop bit have left the pin before a simulated
+reset 10ms after the 16550-side drain. This isolates the downstream transmit
+bound; the Linux tty driver and guest scheduling still require board evidence.
+The dedicated `n2l_boot_dma_warm_rearm` target must also exercise traffic
+pending at acceptance, failed quiescence, stale verification and an incomplete
+second image. The default-disabled warm-reset tests retain CPU restart.
+These are simulation gates, not physical image-integrity or board evidence.
+
+The existing default-disabled loader, warm-reset and board targets remain
+separate compatibility gates. A board build must pass warning review and
+worst-corner setup/hold timing before any SOF is programmed. The clean
+pre-DMA `temp-main` fit misses slow-85C setup by 6.809 ns on a 121-level
+path from D-cache `pre_cache_pipe_lu_Q3H.probe` to I-cache
+`buf_rank_Q1H[2][1]`; hold slack is positive. The staged full compile and
+post-fit `report_timing` audit are in `workdir/dma-baseline-20260926/`.
+DMA-enabled fit and pin-level tests must still close timing; the baseline
+miss is not waived by simulation.
+
+## Composed memory-controller G3 directed boundary
+
+`n2l_mc_g3_directed` composes the actual `n2l_mem_ctrl` with the unchanged
+controller/device child `n2l_sdram_g3_fixture`. Only public request, response,
+SDRAM handshake and pin signals cross the new thin fixture. No CPU, cached
+state inspection, forced ready, unwritten-memory allowance or storage backdoor
+is used. This is the 25MHz CL2/160/195 profile, not the separate board capture
+profile. Seed102,20000 cycles (including5000-cycle initialization),60seconds
+bound the entire target; a wait additionally fails after400 cycles except the
+explicit5100-cycle initialization wait. The original pin oracle is reused
+unchanged. The uncontrolled strict inventory is preserved independently;
+behavioral acceptance requires the exact disposition below and a separately
+granted run. Raw warning-total exit1 is inventory evidence, never lint PASS.
+
+The Python transaction scoreboard owns bytes from admitted public posts, one
+pending request per read channel, and an ordered list of undrained masked
+writes. It does not use product packing helpers or private implementation state.
+Every controller rising edge observes OLD public ready/request/response values;
+completion and acceptance are checked before this edge's new request pulses or
+posted writes enter the reference. A post on the response edge cannot alter
+that response's expected bytes. The independent scoreboard holds the expected
+owner and forwarded bytes for one edge after the SDRAM response, then requires
+exactly that cache response before the controller is considered drained.
+Duplicate/missing/incorrect-owner responses,
+priority violations, mutated held ownership, incorrect masks/data and requests
+pending longer than6000 cycles fail. Word posts honor both current and preceding
+ready headroom; one read/channel is admitted only when that channel is empty.
+
+The original four discriminators remain required:
+
+- Before initialization, a full-line post first establishes a held write.
+  Three younger channel pulses must survive initialization, then complete once
+  in fill/data/fetch order after the real write initializes their bytes.
+- Nonurgent posted work yields to simultaneous fill/data/fetch demand; two
+  queued entries reach the documented urgent threshold while an older read is
+  in flight and then outrank younger reads. Actual public acceptances determine
+  whether an operation was consumed, not merely presented or later observed.
+- Two younger overlapping masked word posts during an accepted read must
+  forward newest bytes into its older raw device result. Untouched bytes remain
+  intact; a subsequent read after real drain independently verifies persistence.
+- Three real refresh stalls admit a fetch before a younger higher-priority
+  fill. The previously held choice must survive not-ready and complete first;
+  the unchanged independent pin oracle checks refresh age and burst ownership.
+  A400-cycle idle tail still rejects extra responses or phantom pin activity.
+
+This supplements, not replaces, the existing native write-buffer witness's
+FIFO/wrap/headroom/nonoverlap-merge/address assertions. G2 cold cache/dirty burst,
+atomic and PTE effects plus halt/drain effects remain their own composed
+evidence; they do not prove the per-channel arbitration or forwarding
+provenance above. Two additional mandatory source-defined phases extend this
+same oracle; their behavior remains unexecuted until independently qualified.
+On an actual public write acceptance edge, a legal full-line post replaces the
+popped head at the same address; a second case allocates a distinct address.
+Both require positive concurrent counters, exact old/new acceptance order and
+byte-correct new-data readback after drain. Matching a popped head must allocate
+a new entry, not merge into the removed entry.
+
+The fixture's explicit `mc_reset` asserts only the MC's documented synchronous
+reset input. It is exercised with a public refresh-held fetch, buffered post,
+no accepted downstream operation, and backend not-ready. The SDRAM controller
+and device continue normally: the device model has no physical reset pin and
+is not artificially reinitialized. Reset discards exactly the old MC owner and
+buffer; no stale response or request is permitted. A full public write then
+initializes every byte at the same address with different data before a new
+data-channel owner reads it. The transaction reference forgets prior memory
+expectations; no RAM preservation or rollback is assumed. This is MC ownership
+cancellation/reallocation, NOT arbitrary accepted SDRAM-transfer cancellation
+or whole-SoC warm-reset proof. Existing drain-before-reset evidence is separate.
+
+The unchanged20,000-cycle/60s watchdog includes one5000-cycle initialization,
+not a second device initialization. A conservative total is19,000cycles:
+5100initialization +32*400 bounded ordinary waits +1100 stimulus
+and idle-tail margin. No added wait exceeds400cycles and no watchdog extension
+is authorized. Failure to witness either exact edge or reset preconditions is
+a failure, not a skipped phase. Fresh strict closure qualification is required
+for the fixture's one new reset input; old diagnostic pins are not repointed.
+
+### Composed memory-controller diagnostic scope
+
+The seven-source strict closure has329 warning occurrences,302 unique
+category/file/message identities. Relative to the controller-only G3 inventory,
+five consumed parameters disappear: CACHE_LINE_WORDS
+now serves posted-word replication; MC_WB_URGENT controls urgency; MC_WB_PTR_W
+and MC_WB_CNT_W size the queue pointers/count; MC_SLOT_TIMEOUT bounds the
+request-age assertion. These declarations are consumed by the added actual
+memory controller, not deleted or suppressed. Neither fixture nor product
+controller produces a new diagnostic.
+
+The remaining297 general-package declarations and exact helper projection are
+unused in this small closure, with the same source/meaning as the prior G3
+disposition. SDRAM_CLOCK_HZ remains metadata; the selected25MHz clock and
+160/195 counts are checked independently. The unchanged simulation device
+retains27 BLKSEQ command/storage operations, two offset[0] halfword projections
+and one index[31:25] narrowing projection under its existing timing/address
+justification. These are not product sequential-logic waivers.
+
+Target-only `n2l_mc_g3_lint.v` contains604 exact directives (two path forms for
+302 messages). The prior598-directive MC control loses eight directives for
+the removed MMIO_PS2_{DATA_OFFSET,STATUS_OFFSET,CONTROL_OFFSET,CONTROL_WR_MASK}
+declarations and gains fourteen for N2L_PS2_PLIC_SOURCE and the six warm-reset
+base/size/capability/status/request/key constants. These platform MMIO/PLIC
+declarations have no consumer in the MC/SDRAM-only fixture; their disposition
+does not cover the bus, PLIC, PS2 or reset-supervisor consumers. All other
+control directives remain unchanged, including every non-package rule.
+The actual strict inventory at source438c4f6 remains rc1,329 warnings (subjects
+SHA256 dc0311abe695ab56545e01300b8386081adc8c2f4cb43285ffcd6e6753ef0628);
+322 records match existing rules and exactly seven require the new rules.
+No category-wide waiver, model semantic change or control sharing is introduced.
+Source/header hashes, exact target membership, prior subset identity and
+adversarial path/category/message mutations are host-gated. The original G3
+control and consumer stay unchanged; changed pinned inputs require a fresh
+strict inventory and independent review before behavioral acceptance.
+
+> **Single implementation (#102 E3).** This page moved from `wiki/src/nand2linux/cached/DV.md` and owns the one canonical `n2l_` implementation. The retained page it displaced is kept verbatim at [`history/platform/DV.md`](../history/platform/DV.md); its obligations remain visible there and in `src/nand2linux/cfg/consolidation_map.json` (`obligations`) until canonical tests prove each retirement. "Cached" in the text below names this implementation's origin (#85), not a second profile.
+
+The array behavior target is `n2l_cache_array_contract`, selected
+through the project registry `src/nand2linux/cfg/targets.json` (merged at #102 E2; no `--registry`) in the existing
+builder. It uses exact reference n2l_cache_array, two public instances matching
+100-bit tag/128-bit data widths and64 rows, seed85,1024clocks,30seconds; its
+closure lists the portable common `n2a_sdp_ram` backend that the array now
+composes, and the oracle and fixture are unchanged by that composition.
+It checks64-row reset/clear readiness, every tag zero, data retention, all-row
+read/write and same-edge read-first. No firmware or private-state forcing is
+needed. It does not prove cache hit/miss queues,
+CPU hold, fencing or native RAM collision mode. The194-warning SoC contract
+does not apply to this smaller top; new diagnostics must be reviewed separately.
+
+## Canonical VGA public-pin scanout (G5)
+
+The registry registers nine finite RTL behavior targets below. Acceptance
+requires all nine cases plus separately bound bus and RAM evidence; source or
+Python checks alone do not authorize deletion of retained display obligations.
+Each selects one cocotb testcase in
+`src.nand2linux.dv.display.test_vga_scanout`, seed85,25MHz pixel/12.5MHz bus,
+2M total pixel cycles including setup,120s wall cap,80ms simulated-time bound,
+and public_depth1. Clock phases are7ns unless the testcase explicitly says19ns.
+
+| Target | Testcase | Scope |
+| --- | --- | --- |
+| n2l_vga_scanout | canonical_raster | Two complete real glyph/raster frames, color0xe1 |
+| n2l_vga_palette | canonical_palette | Alternate fixed IRGB color0x2d, not exhaustive programmable palette |
+| n2l_vga_runtime_disabled | canonical_runtime_disabled | Black RGB with running sync |
+| n2l_vga_structural_disabled | canonical_structural_disabled | No scanout instantiated, black/high sync, live MMIO/RAM |
+| n2l_vga_color_before7 | canonical_color_before_7 | Held color before boundary, phase7ns |
+| n2l_vga_color_after19 | canonical_color_after_19 | Held color after boundary, phase19ns |
+| n2l_vga_disable_before19 | canonical_disable_before_19 | Runtime disable before boundary |
+| n2l_vga_enable_after7 | canonical_enable_after_7 | Runtime re-enable after boundary |
+| n2l_vga_reset_reacquire | canonical_reset_reacquire | Reset blanking/requested defaults, fresh public alignment, retained RAM |
+
+The source closure is the narrow unit lint control, canonical package, common
+sync RAM/held-read wrapper/portable dual-clock RAM, canonical VGA RAM/sync/engine/
+device and the public-port scanout fixture, in that order. Structural disable
+adds only `n2l_vga_scanout_disabled_fixture.sv`, a thin top instantiating the same
+fixture with SCANOUT_ENABLE=0; no builder parameter extension is needed.
+Its additional disabled-only diagnostic control follows the unit control/package as
+described below; enabled source closures are unchanged.
+No SoC, SDRAM model, retained display, board or Intel RAM enters this closure.
+
+The explicit independent oracle checks800x525 raster,640x480 visible, active-low
+HS656..751 and VS490..491,80x30 cells,8x16 glyphs,bit0leftmost and fixed IRGB.
+Accepted public MMIO writes initialize both4096-byte RAMs; no checked scanout
+writes collide with pixel reads. One public VSYNC falling edge anchors all
+subsequent sync and RGB checks; no fitted shift/re-alignment or internal counter
+access can conceal relative glyph/sync latency. Held-stable setting writes use
+1us before/after output frame start, not an asynchronous aperture guarantee or
+an active-state acknowledgement inferred from register readback. This excludes
+metastability/MTBF, arbitrary-toggle atomicity, retained mailbox/epoch semantics,
+software coherent snapshots and physical raster claims.
+
+Initial execution is deliberately only `n2l_vga_scanout`, after an independently
+reviewed strict no-control lint inventory at the frozen source closure. The
+existing `n2l_unit_lint.v` rule body is unchanged: only unused declarations in
+the exact canonical package and its exact unused mmio helper projection are
+applicable. The SDRAM-package rule is inert because that file is absent. All
+fixture/engine/RAM diagnostics remain fatal; no SoC control is inherited.
+Adding these nine named consumers requires the exact membership guard in
+`test_rtl_paths.py`; `test_vga_g5_registry.py` rejects changed top/testcase/source
+closure, widened budgets, wrong seed or missing controls. A future actual
+inventory must confirm the pre-existing package explanation; new diagnostics
+require specific source fixes/disposition before behavioural execution.
+
+### Structural-disabled exact-message disposition
+
+Only `n2l_vga_structural_disabled` includes
+[`n2l_vga_disabled_lint.v`](../../../../src/nand2linux/dv/display/n2l_vga_disabled_lint.v).
+The strict disabled closure has283 subjects: the same274 package declarations/
+helper projection as the enabled closure, plus nine UNUSEDSIGNAL declarations
+in the exact `n2l_vga.sv` file. Each added rule names its complete signal message
+and exact relative/slash-bound absolute path; no category-wide product waiver
+or enabled-target rule is introduced. Source/fixture hashes and the original
+strict identity inventory are mandatory admission inputs.
+
+With SCANOUT_ENABLE=0, `scanout_enable` has no engine consumer although ctrl
+remains writable/readable. `text_char_code` and `font_row` are pixel RAM outputs
+without the omitted engine; both bus RAM ports remain live. `pix_rst` has no
+timing/engine reset consumer; its synchronizer does not drive this branch's
+fixed display pins. `pixel_x`, `pixel_y`, `raw_hsync`, `raw_vsync`, `raw_status`
+are unused disabled-branch ties, not observations of an active raster. This
+branch explicitly ties HS/VS high, RGB black, pixel status/addresses zero.
+All registers, geometry, RAM interfaces and bus assertions remain checked.
+No fixture/RAM/engine diagnostic is covered. Changes to these pinned consumers
+require fresh strict inventory/disposition, even if warning totals match.
+
+The structural-disabled behavior gate must prove fixed high sync/black
+RGB over two frame-length intervals and live MMIO/RAM with requested enable1;
+it cannot claim two VSYNC frames or actual glyph scanout. Retained-oracle
+retirement requires independent reconciliation with every matrix obligation,
+the separate bus/RAM contracts and the owning MAS's retired interfaces.
+
+## C3 source checkpoint and fresh gates
+
+`test_soc_cleanup.py` checks complete direct SDRAM aliases, logical-zero
+debug/reset coercion, canonical/retained source isolation, prohibited backend
+selectors and retired packet-package nonselection. Public-port and instance
+compatibility is checked by elaborating current callers and running the
+applicable behavioral gates, rather than historical token snapshots. The
+remaining source guards do not establish four-state simulation or timing evidence.
+
+C3 has a fresh strict, uncontrolled ROM-closure inventory and a narrowed
+control proposal below; independent disposition review must precede execution.
+Then the smallest behavioral sequence is canonical loader smoke (ROM and
+16550 handoff), halt regression (debug/reset/SDRAM drain) and platform-register
+regression (host/bus/device responses), under separately granted finite registry
+bounds. Existing extension and full ROM-shell evidence describes the prior
+source, not execution of C3. Independent review chooses any additional closure
+required by the inventory/diff; native fit and board acceptance remain pending.
+Neither a source-token comparison nor old Linux evidence substitutes for those
+gates. No retained oracle or its target is deleted by C3.
+
+## PS/2 window contracts
+
+The receive-only PS/2 window's targets (`n2a_ps2_rx_contract*`,
+`n2l_ps2_contract*`, `n2l_ps2_bus_contract`, `n2l_ps2_soc_fault`) and their
+recorded gates are owned by the [input DV plan](../input/DV.md); none has run
+on this integration candidate. `n2l_ps2_soc_fault` shares the halt closure and
+its frozen control, which must be re-inventoried before any of the sharing
+targets runs again.
+
+## Cached VGA RAM contract
+
+`n2l_vga_ram_contract` (same registry) drives the production
+`n2l_vga_ram` directly as its top with the portable common backends,
+seed85, at most256 bus clocks at12.5MHz plus a25MHz pixel clock,30seconds.
+Its source list begins with the DV-only Verilator control file
+[`n2l_unit_lint.v`](../../../../src/nand2linux/dv/other/n2l_unit_lint.v),
+which exempts exactly two diagnostics, both confined to the unchanged
+`n2l_pkg.sv` compiled after it: `UNUSEDPARAM` for the platform
+constants this unit does not reference (the retained
+`n2l_unit_package.sv` precedent), and `UNUSEDSIGNAL` only for the message
+`Bits of function variable are not used: 'access'[67:36,31:0]` on the
+package function `mmio_read_data_from_word`, which intentionally consumes
+`byte_en` and the low `local_addr` bits of its aggregate argument. Every
+other file, rule and message stays warning-fatal; the full SoC closure and
+the cached QSF do not list the control file. The same control file is first
+in `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`, the memory-controller witness
+and the nine explicitly enumerated G5 targets above, and in no other target.
+Each exemption is stated with two exact `-file`
+patterns, the repository-relative path and the slash-bound absolute suffix,
+because the two builder flows hand Verilator different path forms (native
+compile: repository-relative; cocotb driver: resolved absolute) and a rule
+covering only one form is inert in the other; a single `*src/...` glob is
+not used since it would also match `notsrc/...`. `test_rtl_paths.py` pins
+the four rules in order, their file and identical message scope, both path
+forms (and rejects `notsrc`, other-file and basename leakage), the first
+position in exactly the enumerated targets, and rejects widened-file,
+widened-message, missing-rule, extra-rule, reordered and single-form
+mutations.
+`test_vga_ram.py` keeps an independent word memory and held register:
+all15 nonzero lane masks with the same-edge enabled read returning the OLD
+word and the merged word next, consecutive enabled reads changing every edge,
+a disabled read holding across address changes and writes (including to the
+held word), re-enable showing the new word one edge later, writes/reads/hold
+with `rst` high behaving exactly as with `rst` low, and both boundary words.
+On the pixel side it reads all four bytes of nineteen words one pixel edge
+after their address: both boundary words, the fifteen words that each
+received one distinct lane-masked update (unselected bytes preserved), and
+two words whose final value was written while `rst` was high (one by a
+same-edge read-first collision); the second half of that sweep runs with
+`rst` high on the bus side while bus traffic to an unchecked word continues,
+and back-to-back pixel addresses alternate every pixel edge. Checked words
+take their final value before the pixel clock starts and are never written
+while checked; cross-clock collision masking is owned by the common
+`common_sdp_ram_dc_*` targets. The composed `n2l_loader_smoke` closure
+lists the same common files but remains blocked under asserted Verilator as
+documented in the diagram configuration.
+
+## Cached boot ROM contract
+
+`n2l_boot_rom_contract` (same registry, control file first as above)
+drives the production `n2l_boot_rom` through a fixture that sets
+`PLUSARG_INIT=0` and `BOOT_ROM_HEX_NAME="n2l_boot_rom_fixture.hex"`;
+the tracked 256 x 128 image under `dv/cached/rom_images/` is the target's
+declared builder runtime input, so it is staged by bare name into the private
+simulator directory and its bytes are compared with the tracked file.
+`dv/other/test_boot_rom.py` keeps the parsed image as its oracle: every
+requester (fetch, data, fill) alone returns its line with the consumer's
+edge timing (`*_hit` is combinational on the request and the ROM window,
+the request is captured at E1, and `*_late` with `*_late_line` answer at E2),
+simultaneous requests follow the data > fill > fetch priority, addresses
+outside the ROM window produce no hit, and reset flushes a captured request.
+The common `common_rom_*` targets own the storage contract; this target owns
+the arbitration and forwarding around it.
+
+`n2l_boot_rom_plusarg` is the positive plusarg case owed to the common
+[ROM plan](../../common/memory/DV.md#synchronous-rom-contract): a native
+fixture with `PLUSARG_INIT=1` whose `INIT_PLUSARG_FORMAT` becomes
+`BOOT_ROM_HEX=%s`; the scheduled runner supplies `+BOOT_ROM_HEX=<the same
+tracked image>` and the fixture checks the first and last rows against
+constants that `test_rtl_paths.py` pins to the tracked image's generator.
+Without the plusarg the run must end in the `n2a_rom` time-zero fatal.
+
+## G3 directed SDRAM controller boundary
+
+`n2l_sdram_g3_directed` in the project registry joins the actual canonical
+`n2l_sdram_ctrl` to the unchanged strict `n2l_sdram_model` through
+[`n2l_sdram_g3_fixture.sv`](../../../../src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv).
+It is a controller-only gate: 25 MHz, CL2 capture, refresh160/deadline195,
+seed102,20,000 cycles and60 seconds. The registry lists the two packages,
+controller, device model and fixture, preceded only by the G3-specific
+exact-message control below. No SoC or general unit waiver is inherited.
+
+The [Python driver](../../../../src/nand2linux/dv/memory/test_sdram_g3.py)
+captures public request/ready immediately before each controller rising edge
+and observes commands/DQ after the actual device edge (controller falling
+edge). Its [oracle](../../../../src/nand2linux/dv/memory/sdram_g3_oracle.py)
+uses accepted request bytes and masks, never model storage or controller state.
+It requires the full5000-cycle power-up, PRECHARGE ALL/eight REFRESH/MODE0x023,
+all four banks and row/column boundaries, unique eight-halfword lines, all16
+individual byte enables plus zero/full/alternating masks, captured payloads
+while busy, and exactly one response per read and none per write. Every line
+is initialized by actual writes before masked readback. This20-mask matrix
+does not enumerate all65,536 masks.
+
+Continuous-valid demand proves refresh arbitration with at least three loaded
+due-idle witnesses. Refresh age and ownership derive from public commands;
+the model/controller counters only corroborate them. An independent public
+age check rejects always-ready behavior, and400 idle cycles detect duplicate
+responses/phantom commands. Per-operation250-cycle bounds supplement the
+global cap; only the device's initial reset epoch is exercised. Host oracle
+rejection tests do not prove HDL behavior.
+
+The consolidation map records actual historical executions of this controller
+gate, independent board match/wrong-capture gates, and composed MC arbitration,
+forwarding and pre-initialization ownership. These are distinct proofs, not
+substitutes for one another. Later warm-reset/controller changes need scoped
+qualification; composed reset cancellation/reallocation and simultaneous
+allocation/pop remain outside the witnessed slice. Positive pad timing is
+not controller behavior evidence, and retained DV deletion still requires
+independent surviving-obligation readback.
+
+### G3 exact-message lint disposition
+
+[`n2l_sdram_g3_lint.v`](../../../../src/nand2linux/dv/memory/n2l_sdram_g3_lint.v)
+is first only in `n2l_sdram_g3_directed`. The original strict five-source frontend at
+this controller boundary produced331 subjects:295 UNUSEDPARAM and one exact
+helper projection in `n2l_pkg.sv`, five UNUSEDPARAM in `n2l_sdram_pkg.sv`,
+and27 BLKSEQ plus three UNUSEDSIGNAL sites in the simulation-only model.
+Controller and fixture have no waived diagnostics. The original608 rules named304
+distinct full messages in repository-relative and slash-bound absolute path
+forms. No category-only rule, `-Wno-fatal`, generic SoC control or wildcard
+parameter name is permitted.
+
+The preceding direct-G3 admission was **334 warning occurrences /307 identities /
+614 exact directives**, from the uncontrolled frontend at
+`e7043276157cbf2b1ce3c79ffe6118cce18cd035`. Raw warning JSON SHA256
+`b47e46908e4043ff13fb2f871fe14c7088d6e7f773c1a99862e3deedff73a087`
+retains rc1 (warning inventory only), as do the original331 diagnostics.
+There are327 unchanged occurrences with identical normalized category,
+repository path and full message/multiplicity. No new controller, fixture or
+model warning appears; the model and headers are byte-identical.
+
+Both direct-G3 and board inventories remove unused-parameter messages for
+`MMIO_PS2_DATA_OFFSET`, `MMIO_PS2_STATUS_OFFSET`, `MMIO_PS2_CONTROL_OFFSET`
+and `MMIO_PS2_CONTROL_WR_MASK`: package PS2 decode/access-legality helpers now
+use these constants. Their eight obsolete path-form directives are removed.
+The seven new messages are unused `N2L_PS2_PLIC_SOURCE`,
+`N2L_N2L_WARM_RESET_BASE_ADDR`, `N2L_N2L_WARM_RESET_SIZE_BYTES`,
+`N2L_WARM_RESET_CAPABILITY_OFFSET`, `N2L_WARM_RESET_STATUS_OFFSET`,
+`N2L_WARM_RESET_REQUEST_OFFSET` and `N2L_WARM_RESET_REQUEST_KEY`.
+These generated constants belong to the [input](../input/HAS.md) and
+[reset](../reset/HAS.md) MMIO/IRQ contracts, with actual consumers in the
+SoC PLIC composition, bus decode and warm supervisor, none instantiated in
+these direct-SDRAM tops. Exactly fourteen literal message/path directives
+are added, only UNUSEDPARAM in `n2l_pkg.sv`; all other rules are preserved.
+Four changed input pins per guard (core package, SDRAM package/controller,
+own direct fixture) now bind these actual inventories. Missing/extra rules,
+changed covered source or changed target membership still fail closed.
+This renewal admits diagnostics only; prior controller/board behavioral
+results retain their original executed heads and limitations.
+
+The integrated direct-G3 frontend additionally reports ten `UNUSEDPARAM`
+messages for `N2L_MAILBOX_PLIC_SOURCE`, `N2L_MAILBOX_CAPABILITY_OFFSET`,
+`N2L_MAILBOX_STATUS_OFFSET`, `N2L_MAILBOX_SEQ_OFFSET`,
+`N2L_MAILBOX_ACK_OFFSET`, `N2L_MAILBOX_SIZE_OFFSET`,
+`N2L_MAILBOX_OFFSET_OFFSET`, `N2L_MAILBOX_NAME_OFFSET`,
+`N2L_MAILBOX_SHA256_OFFSET` and `N2L_MAILBOX_CAPABILITY_VALUE`. These are
+generated mailbox IRQ/register constants consumed by the SoC and host-window
+integration, which the direct controller fixture does not instantiate. The
+current inventory is **344 warning occurrences /317 identities /634 exact
+directives**. Exactly twenty additional literal UNUSEDPARAM message/path
+directives admit the ten new messages; all prior controls and pinned closure
+sources are unchanged. The directed Verilator run retains assertions and
+reports zero unsuppressed warnings.
+
+The308 current platform UNUSEDPARAM subjects belong to CPU/CSR/MMIO/cache or
+mailbox consumers absent from
+this boundary. The five SDRAM-package constants are `SDRAM_CLOCK_HZ`,
+`MC_WB_URGENT`, `MC_WB_PTR_W`, `MC_WB_CNT_W` and `MC_SLOT_TIMEOUT`:
+documentary profile metadata or memory-controller buffer policy, not
+controller behavior. The helper projection `access[67:36,31:0]` is the
+intentional byte-enable/local-low-address projection documented for focused
+unit targets, with its full message pinned independently here.
+
+The model's27 blocking sites sequence device-edge protocol bookkeeping:
+cycle, burst indexes/counts, timestamps, bank-open state, command and event
+counters. They intentionally update before subsequent checks in the same
+behavioral process; actual read-data/drive publication remains nonblocking.
+No product sequential assignment is waived. `index[31:25]` is the halfword
+index truncation to25 bits for64MiB. The two `offset[0]` sites are word-aligned
+backdoor helper declarations; this G3 test calls neither backdoor. None permits
+ignoring wrong pin addresses/data/masks, refresh deadlines or responses. All
+model assertions and the independent public-pin oracle remain unchanged.
+
+The tool cannot combine `-lines` with `-match`: one identical model BLKSEQ
+message covers27 recorded sites, and the offset message covers two. Controls
+therefore require exact source hashes, top/visibility and inventory identity,
+not merely equal warning totals. Changed covered source requires a fresh
+strict inventory and independent disposition before reuse.
+`test_sdram_g3_lint.py` pins control bytes, closure hashes, membership and
+negative file/message/category mutations. Strict rc1 stays inventory evidence,
+never behavior PASS. A separate zero-diagnostic, assertion-enabled finite run
+is required; full G3 remains PENDING.
+
+## Memory-controller write-buffer witness
+
+`n2l_mem_ctrl_witness` (same registry, control file first) drives only
+the public ports of the production `n2l_mem_ctrl`: posted word writes,
+the SDRAM request handshake, write completion and reset. It is a native
+self-checking fixture; the scheduled runner compiles it once and runs it
+five times.
+
+Positive run (no plusarg): legal buffered word writes into all four
+write-buffer entries while the SDRAM side is stalled (`sdram_req_ready` low),
+the driver never posting while `wr_ready` is low (ready while at most two
+entries are buffered: "the buffer takes a write next cycle and the one
+after"), FIFO drain with the exact SDRAM byte address of each line, the
+merged byte mask, and every enabled byte of the presented line compared (a
+halfword post compares only its two enabled bytes), slot wrap and reuse over
+eight allocations, a same-line merge that grows the presented entry's mask
+and data without allocating, `writes_pending` high while entries are buffered
+and low after the drain, and a reset with two buffered entries after which
+no request is presented and no write is pending (an external observation,
+not proof that every internal bit cleared). It ends with one `PASS` line
+reporting nine posts and six drains.
+
+Negative runs (`+WITNESS_SLOT=k`, `k` in 0..3, supplied by the runner): the
+tail is brought to slot `k` legally (slot 3 pops the oldest entry first so
+the ready contract holds), then one word write whose line is the first line
+above the 64 MiB RAM window (byte address `0x8400_0000`) is posted. The
+controller's own `mem_ctrl_addr_in_window` assertion must fail exactly once,
+at the second rising edge after the entry is captured: the entry is written
+at R1, the preponed sample at R2 shows it but `$past` still holds the R1
+sample, and at R3 `$past` holds the R2 sample so the property is false. The
+fixture measures the clock period and prints the capture edge and the
+expected report time in the simulator's own unit; the oracle requires the
+assertion's time stamp to equal that value, the identity `n2l_mem_ctrl.sv`
+/ scope `<fixture>.dut.mem_ctrl_addr_in_window` / message
+`N2A_ASSERT <fixture>.dut.mem_ctrl_addr_in_window.mem_ctrl_addr_in_window failed`,
+at most the simulator's companion `Verilog $stop` at the same location, and
+no other diagnostic, `FAIL` or `PASS` line. Reaching the fixture's `PASS`
+line in a negative run is a false accept. The semantic identity is the
+basename, scope and message; the source location is a closure check with
+this policy: the assertion line and its companion `$stop` line are equal and
+lie inside the macro invocation's source range at the frozen head (the
+simulator reports the invocation's closing line, not its opening line). The
+first scheduled runner pinned the opening line and therefore rejected an
+otherwise exact slot 0; its evidence is kept unamended and a continuation
+runner re-evaluated that log under this policy and ran slots 1..3 once.
+
+Limits: the witness proves the window property, the write-buffer ordering,
+ready, merge, wrap and external reset behaviour on the public ports. It does
+not exercise reads, response merging with buffered bytes, the arbitration
+between the three read channels and writes, refresh interaction, post-reset
+allocation, an overlapping-byte overwrite merge, simultaneous allocation and
+pop, or the SDRAM controller itself; those remain composition (loader smoke)
+and later directed-test obligations. It does not read DUT internals.
+
+The assertion it exercises was made elaborable under asserted Verilator by
+aliasing the write-buffer entry fields into packed vectors with unconditional
+continuous assignments; the property, clock, reset disable, severity and
+terms are unchanged and no assertion is disabled.
+
+Unit control file scope: for this target the control file also exempts
+`UNUSEDPARAM` in `n2l_sdram_pkg.sv` (exact file, both path forms,
+`UNUSEDPARAM` only). The memory-controller unit does not read the SDRAM
+device timing and geometry constants that package declares (clock, power-up,
+refresh interval and deadline, read capture, tRP/tRCD/tRC/tWR/tMRD, mode
+value, bank/row/column/half-address widths); the SDRAM controller unit
+consumes them. This is the same unit-scope package principle as the platform
+package rule, it is not a waiver for any product file, and `test_rtl_paths.py`
+pins the exact rule and rejects a rule widened to `UNUSEDSIGNAL` or pointed at
+the controller. The full SoC closures do not list the control file.
+
+## Cached N2L1 composition
+
+### Current composed loader diagnostic and new-ROM admission
+
+The source3e0e976a current composed strict inventory contains218 occurrences:
+212 match the original loader controls; six new identities replace six older
+unused identities. Equal totals do not imply identical diagnostics. The old
+`n2l_loader_lint.v` remains byte-identical (382 directives). A separate
+`n2l_loader_current_lint.v` admits exactly six full-message/file identities in
+two path forms (12 directives), selected only by `n2l_loader_smoke`,
+`n2l_loader_new_rom_smoke` and the pending `n2l_loader_r_observed_oe`, after the
+original control and before50 HDL sources. The OE fixture change below is
+bound to a fresh strict inventory; membership alone is not behavior admission.
+
+Four module TIMESCALEMOD subjects are confined to common CDC-bit/PS2 receiver,
+n2l PS2 and warm-reset supervisor. These modules have no time delays or queries;
+all behavior is clock-edge and explicit cycle-count based. The fifth subject,
+SoC externalIRQbits[2:1], is the intentional replacement of external inputs
+with internal UART1/PS2slot2. The sixth is only the full loader hierarchy
+`n2l_loader_fixture.u_n2l_soc.rst_func_i`: PS2 state uses asynchronous reset
+(n2l_ps2:114), while SoC:867 samples `$past(!rst_func_i)` solely to qualify
+assertion history by functional epoch. Same SoC clock/reset wiring does not
+prove physical reset recovery/removal, board synchronization or timing closure.
+No other reset net, hierarchy, unused signal or warning class is exempt.
+
+The reviewed raw inventory SHA is
+fd973b68115ace91f20854d1ae0825ad7bbd1c63d993e4a73d1935888aa3b798;
+normalized subjects SHA d20acf0b758b202c70d9d06451203bdf4a1269c70c99f7fbb1f9e5cf06bcf1a1.
+The closure guard binds the exact50HDL+2headers; membership and hostile
+file/message/hierarchy/source/seed/budget tests preserve target isolation.
+
+The new-ROM target selects the independently reviewed1424-byte loader identity
+bcaa1b7f777cfef5423c518c4c4b1b55a122e30c40faa70c9c762da995ac3261.
+Both test wrappers share one preserved protocol sequence (147 comparisons,
+113 TX bytes); the historical wrapper still requires its old7f97 ROM, never a
+silent hash replacement. The shared observer captures combinational Q105 before
+its commit edge, with an actual-coroutine post-edge-poison adversary. Original
+protocol vectors, signature/DTB/hart/G effects and bounded timing are unchanged.
+Both tuples are12.5MHz/6Mcycles/300seconds/seed85, physical-pin UART108→25clocks
+per bit and simulation SDRAMCL2. New-ROM normal behavior is pending actual run;
+it does not cover composed overflow or boardCL1 behavior.
+
+### Composed R-reply observed-OE case (source prepared, execution pending)
+
+`n2l_loader_r_observed_oe` uses the same12.5MHz/6Mcycles/300s/seed85/CL2
+composition and qualifiedbcaa ROM. Its fixture only projects additional existing
+t_retire fields (instruction,RFwrite/destination/data,read data,byte intent,trap).
+The source549d fixture closure was inventoried afresh:218 records, identical
+category/path/line/column/full-message multiset and byte-identical raw log to
+the reviewed source3e0 inventory above. Normalized subject SHA remains
+d20acf0b758b202c70d9d06451203bdf4a1269c70c99f7fbb1f9e5cf06bcf1a1;
+new result SHA4b1c7e7445c6ab6cfeef8d9589c2dd7e5e621503138d4bcfa5d4fe44178c0b6b.
+The closure digest is renewed without changing either control file. This
+source-only diagnostic qualification and normal-protocol PASS do not establish
+composed overflow behavior; that actual gate remains pending.
+
+The integrated source13beb loader closure has a fresh uncontrolled inventory
+of217 subjects, exactly the preceding218 minus the unused `write_complete`
+signal in `n2l_dcache`: the drain predicate now consumes that completion.
+No subject is added. The existing two loader controls remain byte-for-byte
+unchanged, and the source-closure guard binds the integrated implementation.
+This inventory's fatal-warning exit remains inventory-only, not lint PASS or
+new behavior evidence; historical loader executions retain their source heads.
+
+Public UART setup uses supported B25,W of the same32-byte guest program,Z1024,
+then R1024. After the R ACK it sends a complete validG followed by23 P bytes,
+exceeding16-entry RX capacity while the firmware is transmitting. The oracle
+requires positive retired OE; absence is failure/insufficient stimulus, never
+silence-as-PASS. Only an actual prefix of the R response may escape; queued TX
+before observation is allowed, with no NAK2 or complete-reply guarantee.
+
+The exact bin6d68fb67 pins loader_lsr LBU at800000a0/0007c783, stickySB at
+800000b8/40f70023 and terminalJAL at800000c0/0000006f. LBU must retire nontrap,
+read10000005 with byteintent1 and RFwrite x15. Bus267 extracts and zero-extends
+the byte before WB: WB49 and97–99 publish the same value as RFdata andmem_rdata;
+do not shift it again. OEbit1 must be set. Require the exact subsequent pinned
+instruction sequence, sticky80100400 raw-byte store2, then at least64 terminal
+commits and20000cycles beyond both park and queued-send completion. Allpost-OE
+commits are observed: leaving that path, RBR/command/divisor writes, G entry,
+unexpected memory/RF effects or trap fail. Preedge/correctcommit sampling is
+covered by an actual coroutine poison/vanishingvalid host adversary.
+
+Raw TX/RX frame records and all post-OE retirement records are retained with a
+finite100000-record cap. W-receive and late-verification overflow remain pending;
+no privateFIFO/OE forcing, CPU pause, rollback or atomic-jump guarantee is added.
+
+### Observed-overflow terminal safety
+
+The ROM-only `cfg/rom_shell.json` selects the new1424-byte source7054 loader,
+independently reviewed for ELF/packing,257-word BSS initialization (including
+the sticky byte) and unchanged jump/fences. This is compile/pack qualification,
+not new ROM behavior. Historical ROM and smoke/residual results remain separate.
+The physical `console_loader.json` tuple is deliberately unchanged: its old
+SOF/snapshot/QSF/ROM identity cannot be replaced by a compile-only artifact.
+Its source-hash guard consequently rejects imports against changed firmware;
+host profile tests remain blocked until coherent hardware/profile qualification.
+No hash bypass or implied synthesis/deployment is permitted.
+
+`src/nand2linux/dv/loader_host/loader_host.c` compiles the actual loader against
+scripted MMIO on the host only. The clean P/B/W/R/Z/unknown/G transcript and
+memory effects remain exact; injecting OE at every baseline LSR poll must park
+before queued G, and a later clear hardware sample must not clear software
+state. Host gcc uses `-Wall -Wextra -Werror`, with an aggregate10-second bound.
+This does not prove RV32 code generation, ROM fit, UART timing or loss detection.
+
+The target `n2l_uart_observed_overrun` uses `n2l_uart_oe_fixture` and `test_uart_oe.simultaneous_lsr_overflow` to
+exercise only public register/RX interfaces: full16-byte FIFO, both LSR arms,
+old OE zero/one, same-edge new event, held core readiness, reset priority and
+unchanged FIFO contents. Exact tuple: 25MHz, seed85,5000cycles/30seconds.
+Source7054 strict inventory has293 unique package-only subjects:292 unused
+package constants and one exact `access[67:36,31:0]` helper projection at1660:35.
+The existing unit-control directives are unchanged and first in this target;
+no UART/fixture diagnostic is exempt. Raw inventory hash is
+82eaf188f61a98061718067485b5169f546f78211cacb7a995223b8f2c06588c.
+Registry/source closure guards reject other target shapes and source drift.
+This scoped diagnostic disposition is not behavior evidence. Focused RTL behavior and rebuilt
+ROM public-UART W/R/late-verification overflow cases remain required. Those
+cases must witness observed OE before terminal non-dispatch; neither timeout
+alone nor dropped/desynchronized commands count as safe-recovery PASS. Preserve
+prior non-overflow smoke/residual evidence separately; no rollback/NAK2 promise.
+
+`n2l_loader_smoke` uses the same registry and builder, with seed85,
+6,000,000 SoC clocks and300s wall bound (at most2 compile jobs/one simulator).
+Its closure is the cached SoC's product sources, including the portable
+common memory backends the VGA RAM composes, plus a pin-level model and the
+public-port fixture; the registry entry is the authoritative list. Python
+owns stimulus/oracles.
+[DV provenance](../../../../src/nand2linux/cfg/cached/loader_dv_provenance.json)
+binds the exact45c donor TB/model and adaptation. No upstream generator or alternate
+runner is imported. The SoC's public retire record is projected to scalar ports;
+no cache/MC internal state is forced or observed.
+
+The canonical SoC has no flat RAM, n2l_uart_host_ctrl or packet-UART modules;
+their removal preserves the former BOARD1 composition, not missing live
+logic. Caches/ROM/SDRAM stay enabled. The unchanged pin model requires
+READ_CAPTURE=CL2 and retained160/195 refresh; physical boardCL1 and62/97 remain
+separate obligations. Actual SoC clock80ns gives12.5MHz, pixel clock40ns gives
+25MHz; connecting the previously undriven donor pixel input is fixture-only and
+does not establish raster behavior. Private simulation cwd must contain the
+hash-bound production `n2l_boot_rom.hex` before process launch. No ROM rebuild,
+plusarg override or shared cwd file is permitted by this plan.
+
+Checks preserve the donor banner/P identity,108-to25-divisor old-rate B ACK,
+32-byte instruction W/R with independent CRC, bad CRC/length/unknown NAK1/3/4,
+64-byte Z/full R+CRC, and G entry plus retired signature/a1-DTB/a0-hart stores.
+PHY framing, initialized SDRAM and no stray replies must also pass. The B wait
+is the donor deterministic216-cycle guard, not physical host50ms pacing proof.
+Per-byte receive400,000 and post-G200,000-cycle limits remain in addition to
+the whole-test cap. Negative frames are complete deliberate test transactions;
+continuation is not an operator retry policy or a claim that bad W rolled back.
+
+R proves CPU-visible/cache-coherent bytes; retirement does not prove backing
+SDRAM persistence. This smoke witnesses one written program becoming executable,
+not every dirty eviction, stale-I replacement, coherence/atomic/TLB case,
+partial-frame recovery, board phase, Linux, throughput or display capture.
+The literal SoC194-warning allowance and historical261 loader inventory do
+not apply to this current top/model. Compile retains assertions and `--Wall`.
+The current loader-only disposition below gates execution; no broader
+allowance is inherited from the [historical record](../history/LOADER_WARNINGS.md).
+
+### Current loader-only exact diagnostic disposition
+
+The uncontrolled frontend at sourcee9135f7 has218sites/191unique full-message
+subjects:101UNUSEDPARAM,45TIMESCALEMOD,44UNUSEDSIGNAL,27BLKSEQ,1CMPCONST.
+Full normalized file/line/column/category/message/multiplicity comparison to
+the reviewed C3/G2 inventory yields217unchanged sites, nine removed disabled
+VGA signals and one added UART PHY TIMESCALEMOD. All shared HDL/header hashes
+are identical. The loader enables scanout, so scanout_enable,text_char_code,
+font_row,pix_rst,pixel_x,pixel_y,raw_hsync,raw_vsync,raw_status are consumed;
+their old exceptions are deliberately absent.
+
+The new exactsite n2l_uart_phy.sv:20:8 reports the module's missing timescale.
+Its timing is entirely driven by clk edges and captured bit_clks counters;
+there are no procedural delays or time queries/literals. The fixture declares
+1ns/1ps and Python supplies explicit ns/cycle timing. This exact exception
+does not alter baud semantics or suppress other PHY diagnostics. Inherited
+sites retain C3's exact rationale: absent-consumer constants, ignored field
+projections, constant comparison, edge-driven timescales and model immediate
+bookkeeping before checks; all27model blocking sites remain inventoried.
+
+[`n2l_loader_lint.v`](../../../../src/nand2linux/dv/fpga/n2l_loader_lint.v)
+contains382directives (191subjects times repository-relative/slash-bound
+absolute paths), selected first ONLY by n2l_loader_smoke. No file/category
+waiver, wildcard inside message, assertion suppression or nonfatal flag is
+permitted. [`test_loader_lint.py`](../../../../src/nand2linux/tools/tests/test_loader_lint.py)
+pins controlSHA5fa84b7d7553f680763980abdc0c8101a86300db50a82f7bcb363c29dc19bfaa
+and ordered46HDL/two-header closure
+f8a5a6f18a1fba6a2b270e015206e188de432971f7747ca264ae9bea3f84be27,
+as well as top/visibility/clock/seed/budgets and scope-mutation negatives.
+Strict resultSHAecda1947e69e26041f99502939c067cd02ef38c27135d3aa9205c1e17eef416c
+and subjectsSHA722f1c1507c1becc445448d744319dc142b95467823f7cc9b535ef759d290a4f
+remain fatal inventory evidence, not behaviorPASS. Changed covered source
+requires fresh inventory/review, never blind digest replacement.
+
+Behavior requires separately reviewed private staging of the unchanged8448B
+ROM7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77,
+finite normal-builder execution and zero diagnostics. The smoke does NOT
+cover W receive overrun, R/verify overrun, P residualRX, lateverify overrun or
+B prequeued residualRX. Separate historical residual-P/B and qualified-new-ROM
+R-transmit observed-OE/queued-G witnesses are recorded in the consolidation
+map; W-receive and late-verification overflow remain pending. These phase
+witnesses are not execution of every later changed closure. The old
+N2A1 certificate/poison interface stays superseded, not recreated or waived.
+
+This is the verification owner for [HAS](HAS.md) and [MAS](MAS.md). No test
+result for the old cacheless hardware proves the new cached profile.
+
+1. Check per-file source identities, notices, explicit path-only adaptations,
+   complete QSF/include closure, disjoint profile source lists and board
+   parameters. Retain the physical/latest comparison with no unlisted fixes.
+2. Schedule the smallest asserted Verilator elaboration of the complete cached
+   SoC, with ROM/SDRAM/VGA enabled and external 12.5/25 MHz clocks. Vendor
+   PLL implementation is native-only. Treat diagnostics as failures; no broad
+   warning waiver is inherited. At most two compile jobs and one simulator.
+3. Focused behavior must cover cache hit/miss/refill/eviction/byte stores,
+   I/D visibility and fence.i, page-table retry/TLB, atomics/reservations,
+   uncached MMIO/side effects, posted writes/forwarding, refresh and board SDRAM
+   phase, plus public VGA raster/text/font and UART loader handoff. Transfer or
+   adapt only relevant reference tests; do not claim coverage before execution.
+4. Build destination N2L1 ROM/OpenSBI/DTB/Linux/rootfs with pinned inputs and
+   inspect linked addresses, cache-fence handoff, driver/font/config/initramfs.
+   Test host full-readback/no-G-after-failure separately from firmware's weaker
+   error contract. Actual build/transfer sizes determine finite physical caps.
+5. Fresh exact-source Quartus fit, all-corner timing, clock/CDC/RAM and strict
+   warning review precede physical scheduling. Reference asynchronous pixel
+   constraints and RAM semantics require explicit review, not a blanket waiver.
+6. Root alone schedules physical load/boot/commands and the bounded actual
+   text-memory readout defined by [MAS](MAS.md#text-memory-measurement), plus
+   webcam evidence. Check all 2400 cell values, word byte order if applicable,
+   raw extraction offsets, finite terminal disposition and source/boot identity.
+   Font readout, RGB reconstruction and new capture-kernel deployment are not
+   required by the text-only outcome. Intermediate boot/display success alone
+   is not whole-issue acceptance.
+
+Retain the old flat and N2A1 source lists and historical evidence separately.
+Revalidate interfaces actually changed; no optional A/B performance experiment
+or unrelated cold regression is a prerequisite. Every compiled target, seed,
+cap and fresh output path needs its scheduled immutable execution closure.
+
+## Halt/resume redirect regression
+
+`n2l_halt_regression` (same registry and builder, seed 85, 2,000,000
+SoC clocks, 300 s wall bound, one simulator) runs the retained
+`halt_checks.py` oracle on `n2l_halt_fixture`, a DV-only public-port
+adapter of the unchanged `n2l_soc` over `n2l_sdram_model` with the
+caches, memory controller and SDRAM controller in the exercised closure.
+The shared fixture also carries narrowly scoped read-only warm-reset
+acceptance/live-phase and first-retirement observations. Their hierarchy
+bindings and edge semantics belong to the [reset DV plan](../reset/DV.md);
+the halt oracle does not consume those observations. No product state is
+forced and Python continues to use fixture public ports only. The ROM wrapper
+connects passive typed sinks for these additional outputs; this does not
+extend the ROM oracle's acceptance scope.
+It preserves the [retained contract](../history/platform/DV.md#checkpoint-reconciliation)
+unchanged: the independent reviewer's reproducer with its exact post-edge
+request timing, the thirteen redirect kinds with zero/one/two instructions
+after the triggering store and three request delays (117 variants), the
+whole defined retirement-effect sequence compared with an uninterrupted
+baseline, no retirement and a frozen retire count during the seven
+acknowledged-halt cycles, the pre-commit-edge sampling and retire-count check
+of every event, and the sole `0x600d0060` signature. It adds three cache
+programs to the matrix (27 variants, 144 in total) and one explicit
+placement run per program, separate from the matrix: the request is issued
+at the falling edge after the instruction before the `place` label retires,
+so the labelled access is in the pipeline when the request arrives, and the
+SDRAM model's public command record (count, type and line offset of every
+READ/WRITE burst, sampled once per clock after the device edge) must show
+the exact expected burst inside its window, else the run fails as
+"placement not reached". `miss-load` and `miss-use` load a dedicated data
+line of known words that sits 256 zero bytes away from any code on both
+sides, so no instruction fetch or prefetch reaches it; a READ of exactly that
+line is required while the request waits for acknowledgement (the record
+cannot tell instruction from data reads, the address separation does).
+`drain` (five stores into one set with explicit bases) requires, between the
+request and the release, the fill READ of the fifth store's line and a WRITE
+of one of the four dirty candidate lines of that set (the victim depends on
+the replacement state and is recorded); it holds beyond the seven cycles,
+bounded, until both are seen. A recorded WRITE is the model accepting the
+burst's column command: it proves the eviction's service was initiated
+inside the window, not that all eight beats completed or that the memory
+was drained; the gate proves overlap and architectural effects, not
+whole-memory drain completion. Windows are disjoint on the oracle's samples:
+the command sampled in the request cycle was registered before the request
+and lies outside; `pending` ends at the acknowledgement sample; `held` runs
+to the release. The classifier is pure Python (`halt_placement.py`) with
+adversarial unit tests for wrong line, wrong type, before-request,
+request-edge, after-release and missed-sample cases. The placement runs also
+compare their effect sequence with the uninterrupted baseline. Matrix traffic
+alone is not treated as overlap evidence.
+
+Every case reloads its program under SoC reset, so every case restarts the
+SDRAM power-up. The retained cycle bounds (500, 100, 200) are extended by one
+fixed start-up allowance (the package's power-up length plus 1500 cycles for
+the initialization refreshes, the mode word and the first misses), and the
+reproducer's 20-cycle acknowledgement bound by a 200-cycle memory-service
+allowance that fails explicitly when exceeded; the request-delay and hold
+semantics are cycle-relative and unchanged.
+Composition: the canonical SDRAM backend (host writes do not preload SDRAM,
+so the image is written
+into the model through its backdoor by the fixture's image-load port; the
+host port stays exposed for reads and status; the image grammar is the
+driver's word hex, every token validated and the word index range-checked
+before it becomes a byte offset), `BOOT_ROM_ENABLE = 0` (the
+programs link at the RAM base the 4 KiB overlay would intercept; the overlay
+is the boot ROM contract's and the loader smoke's obligation),
+`VGA_ENABLE = 0` (scan-out not generated; the VGA window's registers and RAMs
+remain instantiated), the package's 25 MHz SDRAM profile and the model's CL2.
+The fixture declares its own time unit and precision (1 ns / 1 ps) for its
+clock and sampling delays; its closure's diagnostic inventory is separate
+from the loader smoke's and is not inherited. The
+model's protocol state is reset through its DV-only `reinitialize()` under
+SoC reset before each load (the part has no reset pin; without it the
+restarted power-up meets an initialized device owing a refresh); no timing
+check is relaxed and storage persists across loads as the flat RAM's did.
+Required inputs: the `riscv64-unknown-elf` toolchain; `compile_program`
+checks only the gcc version (13.2.0) and resolves objcopy and nm from PATH,
+so the scheduled supervisor records and validates the three resolved tool
+identities (the existing toolchain, no install or rebuild). The test is not
+toolchain-free.
+
+The target's source list begins with the target-local control file
+`n2l_halt_lint.v` ([diagnostic contract](../history/WARNINGS.md#halt-regression-target-local-control)):
+224 reviewed rule/file/full-message exceptions covering exactly the 251
+diagnostics of this closure's strict lint at the frozen head, valid only
+against hash-identical sources; the Linux extensions target below compiles
+the identical source list and shares the file, as do platform registers and
+the preloaded shell. The ROM-shell target has a separately scoped disposition
+below; loader smoke, board and other targets inherit none of these rules.
+
+Limits: this is the halt-drain redirect port's gate (the selected fetch
+applies an advancing redirect while new fetches are stopped, the selected
+control suppresses branch redirects during a hold, and
+`n2l_ctrl_redirect_consumes_slot` holds), not whole-core coverage; the
+board SDRAM profile, the boot ROM overlay, the packet host, the flat RAM and
+the remaining platform tests (C6) are outside it. The SoC's open Verilator
+diagnostic disposition applies to this closure exactly as to the loader
+smoke: the compile retains assertions and `--Wall`; for this target the
+disposition is the reviewed control file above, closed at `bbf100c`, and a PASS
+is claimed only for a head whose covered sources are hash-identical to it.
+
+## Linux extensions on the canonical SoC
+
+`n2l_linux_extensions` (same registry and builder, seed 85, 300 s wall
+bound, one simulator) runs the retained atomics, privilege and Sv32 oracle
+unchanged on `n2l_halt_fixture`: the shared coroutine
+`linux_extensions_vectors` in
+[`test_linux_extensions.py`](../../../../src/nand2linux/dv/platform/test_linux_extensions.py)
+executes exactly 25 compiled programs (one LR/SC plus every word AMO bundle
+with the signed/unsigned boundary, three misaligned or illegal atomic traps,
+one M/S/U delegation program, one legal WFI, five U-mode privilege negatives,
+six S-mode TSR/TW/TVM and CSR-privilege negatives, one Sv32 megapage
+translation with a load page fault, and seven PTE/permission faults) with
+byte-identical assembly, the sole `0x600d0060` signature store and the exact
+trap-cause sequence per program. The retained `n2l_linux_extensions` target
+keeps its decorated wrapper and its 20000-cycle bound; the cached wrapper
+passes a start-up allowance that extends every program's bound, because each
+program reloads under reset and restarts the SDRAM power-up. The allowance is
+the package's power-up length plus 1500 cycles, read from the owning package
+and failing closed when absent. The whole-test cycle budget is derived, not
+tuned: 25 programs times the retained bound plus the allowance plus 8 load
+edges, which the registry's `max_cycles` must equal and the test asserts
+before running; a mismatch is a configuration error, never a reason to widen
+a bound after a failure. The test asserts that exactly 25 programs executed,
+so a skipped loop cannot pass. `test_linux_extensions_vectors.py` pins the 25
+program bodies and trap tuples offline and `test_rtl_paths.py` pins the budget
+derivation and the shared closure.
+
+Composition and limits are those of the halt fixture (canonical SDRAM image load
+through the model backdoor, ROM overlay off, scan-out off, 25 MHz SDRAM
+profile, CL2 model, pinned toolchain), plus: the programs address only
+canonical RAM at 0x8000_0000 and its page tables at 0x8000_4c00, so no
+relocation is involved; MMU walks and atomics run through the data cache and
+memory controller, which is the point of the port; the host helper is not
+used. This target is the canonical evidence for the LR/SC, AMO, privilege and
+Sv32 acceptance rows; until it passes, the retained target remains the only
+executable oracle and is not deleted. Its closure is the halt target's, so one
+strict no-control inventory and one regenerated control cover both.
+
+## G2 directed cache event source gate
+
+### Composed atomic/cache request ownership
+
+`n2l_g2_composed` adds one literal RV32IMA image on the unchanged halt/SDRAM
+composition. Its thin `n2l_g2_composed_fixture` wrapper connects all child ports
+explicitly and exposes passive source-hierarchy taps at the actual CPU/cache
+boundary. It adds no product state, forcing, alternate memory backend or
+compiler step.25MHz,seed85,26500cycles/120s are the existing per-image allowance;
+the observer runs at most26490edges plus bounded image/reset initialization.
+
+The observer samples stable public taps and the pending retirement before each
+host rising edge, then checks the committed retirement counter after that edge.
+Cache acceptance is the real data-cache core issue AND cache-ready handshake,
+not a retirement count or SDRAM write count. Ordinary requests carry their
+Q103H instruction PC; atomic requests carry the held Q102H PC. Cache-readiness,
+memory-hold and atomic-start are captured separately. The first cold AMO must
+show at least one lookup-not-ready cycle without atomic issue, then one start
+after readiness and exactly one read/write pair. The old seven and new sixteen
+must appear in architectural result and later load respectively.
+
+Two byte-identical stores to the same initialized address have distinct PCs,
+with a retired marker and taken redirect between them. Each must accept and
+retire once; their final readback alone cannot prove multiplicity. The branch
+must actually redirect while data-cache busy is asserted; absent overlap is a
+failed witness, not permission to call an idle redirect equivalent. The skipped
+poison store must never accept or retire. Full instruction words/PCs, exact
+ten accepted cache transactions, data masks/payloads, load results and one pass
+signature are checked. A subsequent LR followed by an ordinary store to a
+different line must produce the actual reservation-clear event and nonzero SC
+failure with no write, following the canonical MAS policy rather than a new
+coherence requirement.
+
+Host adversaries reject missing/duplicate/misowned requests and retirements,
+changed data/masks, early atomic start, missing cold wait or busy overlap, false
+SC success, poison retirement and stale opcode/data. Strict frontend inventory
+and independent exact-subject disposition are required before behavior; this
+new target starts with no inherited warning control. The existing halt
+fixture, product RTL, older targets and their evidence are unchanged. This
+does not prove arbitrary backend stalls, two-image reset reservation behavior,
+external-agent coherence, all G2 obligations or whole issue63 acceptance.
+
+### Two-image architectural cold-reset reservation
+
+`n2l_reset_reservation` uses the unchanged `n2l_halt_fixture` and existing
+image loader with two literal RV32IMA images, no compiler or product changes.
+Each image is bounded by the existing26500-cycle allowance; total53000cycles,
+120seconds,25MHz,seed85. Both images initialize the same aligned RAM word to7;
+no RAM persistence or reset rollback is assumed.
+
+The first image retires only LUI, ADDI and LR, returning7 and leaving a live
+reservation. There is no pass-signature store, CSR/trap, or later ordinary
+store that could clear the reservation before reset. The passive existing
+`warm_live[0]` fixture output must show the reservation at that boundary.
+The normal image loader asserts architectural cold reset for two actual clock
+edges, not debug-PC restart. At each post-edge sample, cold and functional
+reset must both be high, reservation low, and committed retirement count/tail
+zero. Released state must remain clear before the new execution begins.
+
+The second prefix contains only LUI/ADDI before its first SC: no new LR,
+store or CSR instruction can substitute for reset invalidation. That SC must
+return nonzero and have no memory effect. Fresh LR must then read7, fresh SC
+must succeed once with27, and a subsequent software load must return27. The
+complete per-epoch PC/instruction sequence, register destinations/results,
+memory-effect addresses/masks and exactly one successful SC store are checked.
+Register destinations are derived from the exact instruction encoding, never
+inferred from matching data alone.
+
+Retirement is sampled before a rising edge and qualified by the committed
+counter after it; host fake-clock tests reject observing a replacement
+post-edge offer or a missing commit. Other adversaries reject absent prior
+reservation, absent/reset-only-PC boundaries, stale count/tail/reservation,
+SC success across reset, changed destinations/payloads and extra/missing
+retirements. The target initially has no inherited controls: unchanged source
+closure must receive independent diagnostic admission before behavior.
+
+This is architectural cold-reset reservation qualification, not software
+warm REQUEST, boot-ROM restart, preservation of dirty RAM, a physical reset,
+arbitrary external-agent coherence or full issue63/#88 acceptance. Those
+remain distinct obligations; the owning reset HAS keeps its full end state.
+
+The source-only first slice is
+[`test_g2_cache_events.py`](../../../../src/nand2linux/dv/platform/test_g2_cache_events.py).
+Its target `n2l_g2_cache_events` selects `canonical_cache_events`,
+seed85,25MHz,50000total clocks/120seconds for two reset images. Each image
+has at most25000 clocks including reset/image loading and SDRAM startup.
+It uses the halt fixture's canonical cached SoC/SDRAM closure without the
+old hash-scoped lint control for strict inventory, then adds only the exact
+control disposition below for behavior. Registration and source/compiler
+readiness are not an executed behavioral acceptance result.
+
+The fixture exposes read-only copies of actual SoC SDRAM pins. The independent
+[`event oracle`](../../../../src/nand2linux/dv/platform/g2_events.py) reconstructs
+bank/row/column and checks every column-event index; dirty completion requires
+all eight16-bit beats, both byte masks and subsequent PRECHARGE, not just a
+WRITE command. The two
+[`programs`](../../../../src/nand2linux/dv/platform/g2_programs.py) require:
+
+- Cold and warm address-qualified loads; all four byte-store lanes, both
+  halfword positions, signed/unsigned loads and exact retired store effects.
+  Every named load requires an actual register write, valid read effect,
+  exact effective address and unshifted access-size mask, not just a matching
+  payload. Retire mask is1/3/15 for byte/half/word and store data is raw rs2;
+  the LS adapter shifts mask/data onto word lanes separately. Actual lane
+  merging is checked through load results and all eight SDRAM DQ/DQM beats.
+- Four dirty same-set lines and a fifth allocation, an observed candidate
+  victim's exact BL8 data, and external refill before its correct re-read.
+  The posted write buffer may drain after the allocation load retires: each
+  candidate witness is bounded after the fourth store and before its own
+  named reload retirement. All eight data/DQM0 beats must complete, followed
+  by PRECHARGE and a same-line external READ before that checked reload.
+  At least one such witness is mandatory; all observed qualifying bursts are
+  checked and retained. This does not impose drain-before-allocation ordering.
+- Exactly two actual UART byte strobes in architectural order and scratch
+  store effective address/size/raw data followed by checked readback. This is not a
+  whole-memory drain-before-MMIO requirement.
+- Cold atomic-target refill before AMO retirement, AMO old/new effects and
+  LR/SC readback; independent cold root-PTE, leaf-PTE and translated-data
+  READs in order, using MPRV/S data translation with physical M-mode code.
+
+No software setup store warms atomic/PTE lines. Retire records are sampled
+before their commit edge and checked against the public retirement count.
+Programs, ELF, binary, compiler diagnostics and public witnesses remain in
+separate per-image output directories. G2 opts into fatal compiler diagnostics
+through the existing compile helper; retained program bodies/oracles and
+compiler flags remain unchanged. Compiler execution needs its separately
+scheduled pinned gcc13.2.0/objcopy/nm closure; source tests do not compile.
+
+Canonical integration retains C3's199-identity/398-directive control body.
+Independent review of strict G2 source453db1d and ROM source315c152 confirms
+each complete226-subject multiset equals C3 including category, normalized
+source path, line, column, full message and multiplicity. No added subject or
+control rule is authorized. The source/header digests are
+G2 `372537385f73de4e012ddabab5aba1f33199de8b478fc39a67e750e3c486fb46`
+and ROM `7a4c83e8de7e3570303975792023c7e2a8a568eca1c1f39e73a35c0c949bf6db`.
+The scope-comment-only control hash is
+`d8645e1ec8988a743e723db89719ed34f61f0d6b2f88c61b2a15be8d8e1b9ef4`;
+its398-directive body remains `5169a2a8ba5541d28247aa39bc5c48aeb3fec81955696e2ef23b16632004dfdb`.
+Strict rc1 is inventory evidence, not a warning-clean or behavioral PASS.
+The earlier isolated pre-C3 two-image behavior does not qualify these merged
+bytes; a subsequently authorized behavior build must emit zero diagnostics.
+
+Retained inventory result SHA256 bindings: G2
+`dec78e624ecc2d39df70de88344c2b98db20cd271230f391fc6a63b0f1932a45`,
+ROM after sink correction
+`dbe85ca1443cb5233daad8a3977ea5e5a0b2dee9df4e6666f7605eca1b4e2a62`.
+The rejected initial ROM234-subject result remains preserved as
+`d6732b6e7ec277f7ccc00367dcb4d92c0c107c57b45498796a209a3afd592f78`:
+its eight PINCONNECTEMPTY diagnostics were corrected in source, not waived.
+
+The ROM wrapper binds all eight passive observations to correctly typed
+`unused_*` sink signals, not empty port connections or lint exceptions.
+Its independent fresh inventory supports the ROM digest above; the disabled
+G2 run alone would not authorize rebinding the ROM guard.
+
+This gate does not prove a hidden cache-ready cycle, TLB hit from absent SDRAM
+traffic, arbitrary atomic waits, MMU flush/redirect cancellation, boardCL-1,
+or completeG2. Canonical atomic admission warms the line before its fixed
+sequence; canonical MMU cancels/retries on `pte_retry`, not `backend_wait`.
+Precise miss/cancellation composition remains a separate #102 slice, preserving
+the retained wait/cancel oracles and all earlier evidence. Simulation remains
+the existing CL2/160/195 profile, not board62/97/CL-1.
+
+## Platform register paths on the canonical SoC
+
+### Canonical MMU cancellation epoch subgate
+
+`n2l_mmu_epoch` composes only the unchanged canonical package, MMU and its
+two TLBs behind a public-port fixture:25MHz,seed102,512cycles,60s. No removed
+`backend_wait` interface is reinstated. Retry cancels a walk; it does not
+delay an accepted backend transaction. The caller withholds fresh walk grants
+until it is ready to retry, while the held data slot remains visible for a
+stale D-TLB match check.
+
+At each of the root-response and leaf-response boundaries, data walks test
+retry/flush/cold reset; fetch walks also test redirect. Pointer/old-valid
+root responses and old-valid/invalid leaf responses are driven on the cancel
+edge and again afterward. The oracle requires no canceled translation,
+fault or TLB-ready indication, then reissues the same VA and root with a
+different leaf PA. Both fresh PTE addresses must be observed, and only the
+fresh translation may answer. Held successful answers survive two cycles
+of changing response data without a new PTE request. Each scenario starts
+from a fresh reset;28cases require406cycles, leaving106cycles of guard margin.
+
+Inputs settle while clock low; request offers are sampled before the rising
+acceptance edge and outputs after its NBA updates. Flush/retry withdraw the
+request. A fetch redirect may still issue a harmless same-cycle PTE read;
+that read is witnessed rather than forbidden, but must never fill or report a
+canceled result/fault. Cold reset uses synchronous reset priority, not a
+combinational request-suppression claim. The test uses no hierarchy taps or
+generated simulator internals.
+
+Fill-history assertions observe committed non-reset fills: a combinational
+fill offer sampled with synchronous reset does not populate the TLB because
+reset wins the storage flops. `disable iff(rst)` at the checking edge does not
+erase `$past` sampled during reset. Therefore subsequent-fill obligations use
+`$past(!rst && fill_lands)` and the parent's corresponding
+`dtlb_fill_Q102H`/`itlb_fill_Q100H` predicates; ordinary non-reset fill
+consequents are unchanged.
+The reset-cancellation stimulus and all28 expected epoch outcomes stay intact.
+
+The target alone admits `dv/memory/n2l_mmu_epoch_lint.v`:592 exact directives,
+relative and slash-bounded absolute path forms for296 independently reviewed
+subjects at c60f5f08102735d285f343ba9edbf840eaac31dc. The uncontrolled frontend
+remains rc1/inventory-only, not lint PASS (raw SHA256
+77d2c027f23d4ef924cff1c20e38936cae01e91504c17ede4aab7125b97703ef;
+subjects d663cc6ec88c2e6ab166138821c40ef0a45c19e0bd9d92ff2fa98487297c2838).
+291 package UNUSEDPARAM declarations are outside this focused translation
+closure; package `access[67:36,31:0]` omits redundant high-address/write-data
+bits. MMU `csr_mmu_Q102H[28]` enable belongs to caller admission; fetch enable
+remains consumed. `itlb_Q100H[8]` and `dtlb_Q102H[8]` megapage flags are already
+applied by the TLB's resolved PPN composition. TLB `selected[48:29]` VPN has
+already participated in lookup matching before selection. No fixture diagnostic
+is waived. Product, assertions, Wall and the public oracle remain unchanged.
+Host guard `tools/tests/test_mmu_epoch_lint.py` binds ordered four HDL files and
+both headers, exact control bytes, target-only membership and path/message/rule
+adversaries. Any source/control drift requires new review before use. Behavior
+still requires independent runner review and a firstmate launch grant.
+It is not a cache/CPU
+stale-instruction or duplicate-store proof, arbitrary backend-latency claim,
+maintenance reservation contract, or completeG2. Existing retained tests and
+all prior execution provenance remain unchanged.
+
+### C6 canonical VGA bus boundary
+
+`n2l_vga_bus_contract` uses the actual `n2l_bus` and
+`n2l_vga(SCANOUT_ENABLE=0)` with the common portable bus/replica RAMs. The
+thin `dv/display/n2l_vga_bus_fixture.sv` exposes public request/response ports
+and scalar projections of the VGA request; it neither reads private state nor
+substitutes a fake VGA reply. Other mapped windows use distinct decode-only
+response sentinels. No CPU, retained DISPLAY mode or new product interface is
+introduced. Bus and inactive pixel composition run at25MHz, seed85, bounded
+by2000cycles/60s; the directed schedule requires219cycles,101core reads,
+90core writes,7nonreset held edges,4reset edges and4host operations.
+
+The oracle initializes each tested text/font word and independently merges
+bytes. It covers first/last RAM words, every nonzero lane mask, each byte
+position, aligned halfwords, signed/unsigned extension, control/color masks,
+read-only/reserved words and text/font/control isolation. Q102H decode rejects
+outside-window addresses without issuing an illegal core request; host probes
+of the two adjacent unmapped words return ERROR. Host raw-word read and
+positioned byte write occur only with core idle, preserving the existing
+single-port collision prohibition at the peripheral. Concurrent requests are
+covered separately by `n2l_vga_host_arbitration` on the same real bus/RAM
+fixture (seed85, 2000-cycle/60s bound): a core write takes priority over a host
+read of a different word, no false completion is allowed, and the retained
+host request returns its own word on admission. Core reads, same-address
+write/read, stalled requests, and a held core response are also checked. The
+previous-word witness uses distinct `7END` and `R28|` words; neither can be
+substituted for the other.
+
+An accepted TEXT read holds while three initialized, distinct FONT words are
+offered for writing with ready low; only the last may change on release. All
+three are read back, so premature writes to the held-only words cannot be hidden
+by the final accepted write. A captured signed
+byte read then holds despite changing live width, signedness and destination
+window. Reset withdraws the producer and clears the held response/context;
+fresh TEXT/FONT reads prove already accepted RAM values were not rolled back,
+and a new write/read establishes new response ownership. RAM contents are not
+required to clear: common RAM reset only qualifies assertions. This does not
+claim reset combinationally gates a live accepted RAM write.
+
+Raw pre-edge public request fields and post-edge response fields are recorded
+separately in a bounded219-edge JSON trace. Host adversaries reject wrong
+window, word index, byte mask/data, signed result, missing/changed response and
+RAM reset fabrication, and exercise the actual driver's held-request accounting.
+The target-local `n2l_vga_bus_lint.v` admits only the 291 observed strict
+subjects:271 unused package constants, one package access projection, one
+bus host-access projection, nine structurally disabled VGA pixel signals and
+nine fixture packed-vector scheduler aliases. All ten HDL sources and both
+macro headers, exact rule bytes, source order, target membership and budget are
+guarded by `test_vga_bus_lint.py`. The same real bus/RAM closure is also
+explicitly admitted for `n2l_vga_host_arbitration` and
+`n2l_hostbridge_contention`; no other target inherits these controls.
+
+The package declarations have no consumers in this bus/storage closure;
+`access[67:36,31:0]` and `host_access[67:36]` are unused shaping fields, not
+discarded bus payload. The nine VGA messages match the existing scanout-disabled
+disposition: pixel-only consumers are structurally absent while real MMIO/RAM
+behavior remains. This is not enabled-raster diagnostic acceptance.
+
+The nine exact fixture aliases are `vga_req`, `warm_req`, `plic_req`,
+`clint_req`, `host_warm`, `host_plic`, `host_clint`, `host_ram`, and `host_vga`.
+Each raw UNOPTFLAT trace is packed-vector to ASSIGNW to the same vector. At bit
+level, bus request decode/command determines `wr_en`, which determines only
+`lane_wr_en` with independently positioned byte enables. Address and write-data
+fields derive from external request inputs; no lane or response feeds request
+decode. The field graph is acyclic for both core and host. Scalar observation
+does not remove this scheduling artifact. The control binds each complete
+message and fixture path, never the UNOPTFLAT class or an arbitrary net.
+Adverse guards reject reverse field dependency, scanout-enable change, any
+source/header drift, widened/added/duplicated rules and target drift.
+
+The original strict rc1 remains inventory-only (raw log SHA256
+`cc88dbe3c9c34f9351971c4ad52339b48fd7ef0e6c92715d5ca4bb06c2b0f052`);
+behavior execution and independent evidence reconciliation remain necessary. This
+fills only the bus/RAM-response portion of C6, not CPU software keyboard/text
+delivery, pixel/frame-boundary G5, a physical display, or all checkpoint ports.
+G5 evidence is retained rather than repeating a raster campaign.
+
+### Canonical atomic public boundary (#63/#102)
+
+`n2l_atomic_boundary` instantiates only canonical package/atomic RTL and the
+thin `dv/memory/n2l_atomic_boundary_fixture.sv`. At25MHz, seed85, it is bounded
+by2000cycles/60s. No compiler, preload image, backend-wait adapter, hierarchy
+tap or product change is required. The target admits only the exact atomic-only
+diagnostic control below; behavior still requires independently reviewed runner
+and firstmate grant.
+
+The21 local completion cases check ADD, LR, successful SC and consumed-reservation
+SC with0/1/7 extra DONE-hold edges; live operand/address changes cannot replace
+captured ownership. Every pre-edge fixed-memory request is counted and checked
+for command, physical address, word mask, signedness and write data. Every
+completion checks old value or zero/nonzero SC result plus exact virtual-address
+effect. Read request data, which is not consumed, is not a fabricated invariant.
+An accepted read at E returns after E+1 and is consumed by MODIFY at E+2.
+The response model delays the data through that alignment edge, and the test
+requires no request or completion during the intervening wait; no arbitrary
+memory latency is injected into the local interface.
+
+Explicit reservation cases cover clear between LR/SC, younger LR creation
+winning simultaneous older-clear, reset after LR, and fresh operations after
+reset at before-READ, after-READ/before-WRITE and after-accepted-WRITE boundaries.
+Reset uses two active synchronous edges; memory is not cleared and an accepted
+write remains. A fresh different-address operation must complete with no old
+request or completion. Reset-release single-pulse timing, CPU cache-miss wait,
+maintenance/other-agent coherence, architectural retirement and whole-platform
+reset are separate obligations, not inferred from this local port test.
+
+Host adversaries exercise duplicated/missing/reordered effects, wrong address,
+mask/data/command, stale result/effect/reset ownership, nonzero SC failure values
+other than1, and the actual driver's pre-edge observation versus changed
+post-edge requests. The registered ceiling is independently checked. This
+target does not delete the retained atomic-wait or adapter tests or close allG2.
+
+The uncontrolled three-source inventory at253e186 is preserved as rc1,297
+warnings, not lint PASS: raw SHA256
+971c7be4193a56f6b5da27a8be27335ad6eaeaf84293088f3b763b5b115c244f,
+subjects72080d43f74d807f6009ad011f595d451749adf4e947d828299869f3b58f376b,
+result1320134d73969fb4e2670ffdf39876266b67265ca2996567dc01b24735d47db1.
+Only this target selects `dv/memory/n2l_atomic_boundary_lint.v`:614 exact
+relative/slash-bounded absolute path/full-message directives for306 package
+UNUSEDPARAM declarations and one package UNUSEDSIGNAL projection. No atomic or
+fixture diagnostic is waived. The ten exact `N2L_MAILBOX_*` constants
+(PLIC source, capability value, and eight register offsets) are unused because
+this isolated atomic top contains no mailbox or interrupt controller. Their
+existing MMU-target dispositions are applied by exact name and package path;
+this does not suppress a warning category. The guard requires these ten rules
+to match the MMU inventory and rejects missing, duplicated or widened rules.
+
+Relative to the reviewed MMU inventory, six package constants now unused are
+SV32_VPN1_MSB/LSB (page-walk split), SV32_PTE_V_BIT (PTE validity),
+SV32_PPN_UNREACHABLE_LSB (physical PPN bounds/address construction), SV32_VPN0_W
+(page matching/composition), and TLB_ENTRIES (capacity). Their MMU/TLB consumers
+are absent from this atomic closure, not deleted from the product. Conversely
+RV_SC_FAILURE_CODE is used here and is not suppressed; the four MMU/TLB signal
+controls are not imported. All other subjects and multiplicities match the
+reviewed package subset. The shared access[67:36,31:0] function projection uses
+only byte enables and low address bits for read extraction; write data and
+redundant address bits do not contribute. Host guards bind exact control bytes,
+all three HDL files/two macro headers, target membership/top/seed/clock/limits,
+and reject source drift or added/reordered/widened controls. A later diagnostic
+must receive its own source attribution, not automatic category admission.
+
+`n2l_platform_registers` (same registry, builder, closure, control
+file, top, seed 85 and 300 s wall bound as the two targets above) runs the
+non-halt half of the retained `platform_smoke` unchanged on
+`n2l_halt_fixture`: the shared coroutine `platform_register_checks` in
+[`test_linux_platform.py`](../../../../src/nand2linux/dv/platform/test_linux_platform.py)
+loads the four-word forwarding program, requires the first three retirements
+to be exactly `x1 = 7`, `x2 = 16`, `x3 = 23` at `0x8000_0000/4/8` with no
+trap, asserts halt acknowledgement within 800 ns from the resident loop, then
+drives ten public host operations: the unmapped read at `0x4000_0000` returns
+the error status, CLINT `msip` writes 1, reads back 1 and is cleared, two
+`mtime` reads 400 ns apart differ by at least 10 (the canonical CLINT counts
+SoC clocks also while the core is halted), a byte write of `0x5a` to the 16550
+scratch register at `0x1000_0007` reads back in lane 3 of the aligned word,
+and PLIC priority 3 for source 1 at `0x0c00_0004` reads back 3. Every value,
+address, mask and threshold is the retained one; the retained
+`n2l_linux_platform` target formerly called the same coroutine with default
+bounds before its 117-variant halt regression; it is retired at C4. The
+halt/resume portion is not repeated: it is
+[`n2l_halt_regression`](#haltresume-redirect-regression).
+
+The only adaptation is the first fetch bound: the retained 100 cycles plus the
+start-up allowance (the package's power-up length plus 1500 cycles, read from
+the owning package and failing closed when absent), because the program's
+first fetch misses the instruction cache after the SDRAM power-up. The
+whole-test cycle budget is derived, not tuned: allowance + 100 + 20 (800 ns)
++ 10 (400 ns) + 10 host operations x 3 cycles + 8 load and initialization
+cycles (100 ns of `initialize` plus at most 3 clocks of `load_hex` edges), which
+the registry's `max_cycles` must equal and the test asserts before running.
+The executable `platform_register_checks` oracle owns the expected values,
+addresses, masks and timing checks; `n2l_platform_registers` runs them against
+public RTL ports. `test_rtl_paths.py` independently checks the budget derivation
+and shared closure. An AST copy of the executable assertions is not additional
+behavioral coverage. This
+target is the canonical evidence for the forwarding, bus-error, CLINT, PLIC
+and 16550 register-path rows; interrupt delivery, PLIC claim/complete, 16550
+FIFO/LSR/IER and `mtimecmp` comparison are outside it, as they are outside the
+retained oracle.
+
+## Canonical preloaded filesystem shell (C8 subgate)
+
+`n2l_linux_shell` uses the existing `n2l_halt_fixture` and its identical
+ordered RTL/control closure. The fixture runs at 25 MHz, enables caches and
+the pin-level SDRAM model (CL2), disables the ROM overlay and VGA scan-out,
+and preloads RAM while reset is asserted. This is a software compatibility
+subgate, not ROM-to-Linux boot or physical timing evidence.
+
+The shared `shell_checks` coroutine retains the original UART stimulus and
+[`shell_oracle.py`](../../../../src/nand2linux/dv/platform/shell_oracle.py)
+transcript checks: ordered boot markers and all seven filesystem commands,
+13 total checkpoints, exact replies and final prompt. Public `rx_valid/rx_byte`
+drive the SoC's console injection ports and UART16550; console TX events drive
+the fixture's registered count/byte collector. No new fixture or serial PHY
+is required. The retained `linux-shell` target and old top are retired at C4.
+
+The caller must set `N2L_SHELL_IMAGES` to an absolute directory containing
+`manifest.json`, `memory.hex` and `nand2linux.dtb`. Before reset is released,
+[`shell_image.py`](../../../../src/nand2linux/dv/platform/shell_image.py)
+requires exact hashes from [the image contract](../../../../src/nand2linux/cfg/shell_image.json),
+manifest clock/image agreement and decoded DTB compatibility. Missing, altered,
+symlinked files and malformed or incompatible DTBs fail closed. The memory
+hash binds the embedded DTB and all software bytes; the external DTB must
+match the same pinned assembly.
+
+This existing software assembly contains the 16-byte reset stub at
+0x80000000, OpenSBI at 0x80200000, kernel/initramfs at 0x80400000 and DTB at
+0x83ff0000, all inside 64 MiB RAM. Its RV32IMA/Sv32, CLINT/PLIC/UART addresses,
+UART interrupt source 1 and 25 MHz timer/UART reference match this fixture.
+The fixture's UART divisor prescale is 16 and TX drains through public byte
+events. The board's 12.5 MHz CLINT and 200 MHz UART-reference DTB is incompatible
+with this fixture and must not be substituted. Package constants describing
+the board clock do not change the fixture's actual clock-driven CLINT.
+No kernel/rootfs rebuild is part of this subgate.
+
+The canonical preload subgate has a finite budget of 300,000,000 cycles and
+2100 wall seconds, seed 85. The historical `linux-shell` target used
+200,000,000 cycles/1800 seconds. Both contracts require the complete unchanged transcript;
+the canonical run may finish before its cap. No retry or automatic extension
+is permitted, and a cap failure remains a failure.
+
+Budget rationale: the pinned kernel's `free_initmem` poisons 1324 complete
+4 KiB pages with 0xcc. Each aligned page requires 1024 stores and 1106 memset
+retirements, excluding caller/page-free work and memory stalls. Measured late
+canonical stores advance approximately 0.309 bytes/cycle with correct page
+bounds, rather than looping without progress. At 200M cycles, the observed
+current page is 510 of 1324; extrapolating that measured rate places only the
+end of poisoning near 210.8M cycles, **not** shell completion. The identical
+image's retained transcript needs another 10,241,053 cycles after its freeing
+marker. A **planning assumption**, not guaranteed timing equivalence, allows
+six times that post-fill work (61.45M cycles), giving approximately 272.25M
+cycles with 27.75M additional headroom below the canonical cap. The measured
+1190.127-second 200M run scales to approximately 1785 seconds at 300M; the
+2100-second wall cap adds approximately 315 seconds of scheduling/compile
+margin. These estimates justify a bounded validation attempt, not a PASS or
+a claim that all future software paths have a proven completion bound.
+
+The wrapper asserts registry/image clock and cycle-budget agreement. The
+event-driven collector and 1000-cycle watchdog retain raw UART text, ordered
+marker stamps, image manifest, final cycle/retire counts and assertion status
+in `linux-shell.uart.log` and `linux-shell.json`.
+
+Both this subgate and actual **N2L1 ROM/loader-to-Linux handoff** are required.
+The consolidation map records their historical full PASS executions at
+5242fb0 and7773c304 respectively. Subsequent UART/ROM, reset, PS/2 and cache
+drain changes require scoped qualification of affected behavior; neither an
+automatic repeat of the long boot nor automatic equivalence is implied.
+`n2l_loader_smoke` remains required boot/protocol coverage, but its small
+payload plus a separate ROM-disabled shell PASS cannot prove that integrated
+handoff. The integrated handoff route keeps the real ROM enabled, retains the
+checked firmware/kernel/DTB payload and uses the N2L1 entry protocol before
+observing the actual Linux transcript. Its fixture clock/UART reference and
+DTB must agree; the 25 MHz preload artifact is not a board-image substitute.
+Concretely, preload the checked firmware/kernel/DTB into SDRAM, reset through
+the real ROM, then send the existing N2L1 `G` command with entry 0x80200000
+and DTB 0x83ff0000. Require its ACK and public retirement into OpenSBI before
+the complete Linux shell transcript. The loader's existing jump supplies
+`a0 = mhartid`, `a1 = dtb` and executes `fence; fence.i`. The ROM overlay
+must stay enabled, hiding the reset stub; the model's preload does not prove
+bulk UART transport. The halt fixture defaults to ROM off; the separate
+`n2l_rom_shell_fixture` selects ROM on for `n2l_linux_rom_shell`. Source
+readiness of a changed composition is not handoff execution evidence. Any
+new full ROM-to-shell run needs independent review and a separate resource grant.
+No retained target is deletable on these source checks or on either partial
+gate alone.
+
+### Canonical ROM-to-Linux shell gate
+
+`n2l_linux_rom_shell` reuses the halt fixture's 25 MHz clock, canonical cached
+SoC, CL2 SDRAM model, public retirement record and byte-event console. It changes
+only the ROM composition parameter; product RTL and software images stay
+unchanged. The real N2L1 ROM overlay stays enabled throughout the test, including
+Linux execution. The default ROM-disabled shell and retained 12.5 MHz
+bit-serial `n2l_loader_smoke` remain independent required coverage.
+
+The [ROM contract](../../../../src/nand2linux/cfg/rom_shell.json) binds the
+existing producer's ELF, binary and line-packed hex. Validation checks packing,
+ELF entry/executable bytes, and the six actual jump instructions. The historical
+producer manifest predates cached-to-canonical path moves; reuse is not a claim
+of a current producer rebuild. The CRC workspace at `0x80100000..0x80100400`
+and stack at `0x8010f000..0x80110000` do not overlap the checked OpenSBI, kernel
+or DTB payloads. The pinned Linux DTB must reserve `0x80000000..0x80001000`
+as `no-map`, with the expected address/size cells and empty `ranges` property.
+
+Before simulator elaboration the supervising runner must stage the exact
+`n2l_boot_rom.hex` into its private test directory under that basename. It must
+hash-pin that file and `N2L_ROM_INPUTS` (the absolute existing artifact directory),
+as well as the unchanged `N2L_SHELL_IMAGES` inputs. The test checks the staged
+bytes against the bound producer input and rechecks all inputs before PASS.
+There is no runtime firmware build, implicit image discovery or regeneration.
+The new top does not blindly inherit the ROM-disabled halt closure's lint
+approval: the separately scoped exact-message disposition below owns its
+control. Source/Python readiness and strict inventory capture alone do not
+grant a controlled long run; independent disposition review remains mandatory.
+
+The loader initially programs its board-reference divisor 108. This target
+does **not** model that baud: it uses `SIM_FAST_TX=1`, `DIVISOR_PRESCALE=16`
+and byte-event RX. After the exact ROM banner, stimulus sends existing command
+`B` with divisor 13, requires ACK and public `console_bit_clks=208`, then sends
+`G` with little-endian entry `0x80200000` and DTB `0x83ff0000`. This reconciles
+the UART divisor for the checked 25 MHz Linux DTB without modifying the ROM.
+It proves no physical 115200-baud timing or bulk UART payload transport.
+
+The bounded observer begins at reset release, requires the first retirement
+to be the pinned ROM reset instruction, and records only that event plus the
+six jump instructions and first OpenSBI retirement. After G is armed it requires
+consecutive retirement counts for the exact `mv t0,a0; mv a1,a1; fence; fence.i;
+csrr a0,mhartid; jr t0` sequence. Actual public register writes must establish
+`t0=entry`, `a1=DTB`, `a0=0`; absent writes, traps, count gaps, wrong instructions
+or target fail. Invalid retirement cycles are not interpreted as instructions.
+The per-cycle observer stops at OpenSBI, retains at most seven jump records,
+and has a 6M-cycle subphase bound inside the whole-run limit.
+Sampling binds an actual committed record: the fixed25MHz fixture releases
+reset at a falling edge; the observer captures public valid/record1ns before
+the next rising edge, then reads the counter and retire-tail after that edge.
+It requires the observed count to advance by exactly the captured valid bit
+and the tail's newest PC/instruction to equal the captured record. The
+post-edge combinational WB record belongs to the next Q105 instruction and
+must not be paired with the previous instruction's count. Reset, missed
+counts, unexpected cycle advance or tail mismatch fail; the first committed
+ROM instruction must still have actual count1, never an inferred correction.
+
+The shared shell driver initializes/loads once and starts raw UART collection
+before the image load releases reset and before the preparation callback.
+The callback requires the exact banner,
+B ACK and G ACK prefix and the public handoff witness. It returns only the
+checked prefix length: raw `linux-shell.uart.log` preserves every protocol byte;
+the unchanged Linux oracle receives every subsequent byte, including any
+OpenSBI output collected before the callback returns. No reset or second
+preload occurs after G. The full original 13-checkpoint transcript remains
+mandatory. `linux-shell.rom.json` preserves handoff and failure evidence;
+`linux-shell.json` is written only after transcript and final input checks.
+
+The target has seed 85 and provisional planning bounds of 300M total cycles
+and 2100 seconds aggregate, including ROM preparation. These reuse the measured
+preload planning budget above, not a demonstrated ROM-shell completion bound;
+read back the preload result and margin before granting the integrated run.
+A short handoff-only experiment cannot substitute for this full gate or close
+C8. Python tests exercise actual asynchronous preparation/observation with fake
+public ports, exact prefix slicing, artifact rejection, and unchanged oracle
+fault rejection; they do not constitute HDL execution.
+
+### ROM-enabled exact-message lint disposition
+
+The ROM-enabled top is scoped to199 exact rule/file/full-message exceptions
+(398 relative/absolute-path directives) in `n2l_halt_lint.v`. This is the
+accepted pre-C3 control narrowed by removing50 directives, not expanded scope.
+`test_rtl_paths.py` lists the five existing consumers plus qualified G2, original four
+identical closures, and ROM top/source order/25MHz/seed85/public-depth1. The
+ROM source/header digest is
+`7a4c83e8de7e3570303975792023c7e2a8a568eca1c1f39e73a35c0c949bf6db`;
+control body SHA256 is
+`5169a2a8ba5541d28247aa39bc5c48aeb3fec81955696e2ef23b16632004dfdb`.
+Covered-source/top/visibility changes require fresh strict inventory and
+independent review, never merely a digest update to pass a test.
+
+### C3 strict inventory and exact delta
+
+The uncontrolled ROM frontend at source1afce68 uses Verilator5.052,
+`--lint-only --timing --assert --Wall --no-public-flat-rw --public-depth 1`.
+Its226 warnings/199 unique identities are the exact multiset subset of the
+accepted pre-C3 ROM251/224 inventory. Path normalization removes only the
+verified worktree-root prefix; identity retains rule, repository file and full
+message, and comparison retains every multiplicity. There are zero added
+identities and no surviving count changes. All25 removals occurred once:
+
+| Removed subjects | Exact source reason |
+| --- | --- |
+| 8 packet-package UNUSEDPARAM | `UART_CTRL_CRC16_INIT`, `UART_CTRL_CRC16_XOR_OUT`, `UART_CTRL_CRC_BYTES`, `UART_CTRL_MAX_BURST_WORDS`, `UART_CTRL_PACKET_BYTES`, `UART_CTRL_REQ_SOF`, `UART_CTRL_RESP_SOF`, `UART_CTRL_VERSION`: their unchanged package is now unselected retained material. |
+| 1 packet-package TIMESCALEMOD | The same removed package no longer enters the closure. |
+| 2 SoC UNUSEDPARAM | `RAM_UNWRITTEN_WORD` and `UART_CLKS_PER_BIT` were used only by deleted flat/packet branches. |
+| 5 SoC UNUSEDSIGNAL projections | `flat_data_line_req[27:0]`, `flat_fetch_line_req[27:0]`, `flat_fill_line_req[27:0]`, `flat_wr_line_req[155:0]`, `flat_wr_req_Q103H[69,67:0]`: the complete inactive records were removed. |
+| 9 SoC UNUSEDSIGNAL | `uart_application_input_req`, `uart_application_input_resp`, `uart_crc_error_count`, `uart_frame_error_count`, `uart_host_req`, `uart_host_req_valid`, `uart_host_resp`, `uart_mmio_req`, `uart_mmio_resp`: dead packet-only declarations/assignments removed. |
+
+Every surviving directive is byte-identical to its previous form; only the
+25 pairs above are removed. The per-site strict log, comparison and frozen
+source/tool pins belong to issue102/!9. Strict rc1 with its sole terminal
+`Exiting due to 226 warning(s)` remains an inventory result, not warning-clean
+lint or behavioral PASS. The proposal requires independent review before any
+controlled execution; source1afce68's review alone does not approve it.
+
+The [owning rationale groups](../history/WARNINGS.md#halt-regression-target-local-control)
+continue only for these remaining subjects:
+
+| Subjects | Applicability and limit |
+| --- | --- |
+| 101 UNUSEDPARAM | Unchanged common platform/cache/SDRAM package constants retain other real consumers. No packet-package or dead SoC parameter rule remains. |
+| 53 UNUSEDSIGNAL | Unchanged record projections/status outputs and unused legacy RX port; unused status does not prove SDRAM drain/completion. Model halfword geometry, word-aligned preload and VGA-disabled nine outputs remain the same; this does not prove display behavior. |
+| 27 BLKSEQ |24 SDRAM-model sequencing sites and three command-event observation assignments (`event_count`, `event_write`, `event_offset`) in that same model are unchanged. No product sequential assignment is covered. |
+| 44 TIMESCALEMOD |Same remaining units inherit fixture timing; ROM wrapper/halt fixture explicitly declare1ns/1ps. No board timing claim. |
+| 1 CMPCONST |Unchanged PLIC range term at N_SRC=7; neither source count nor comparison width changed. |
+
+The shared original four targets have the identical underlying halt closure;
+the ROM wrapper adds no new rule. This source relationship does not substitute
+for their scoped behavior runs. Loader smoke, native QSF, unit targets and
+retained compositions do not select this control. No global `-Wno-fatal`,
+category/file-wide waiver or new target coverage is introduced. Active ROM
+handoff, caches/SDRAM and external host/debug behavior remain independent gates.
+
+Example (simulation still requires a scheduled resource grant):
+
+```sh
+N2L_SHELL_IMAGES=/absolute/path/to/checked/images N2L_SHELL_VMLINUX=/absolute/path/to/pinned/vmlinux python3 tools/build/build.py test n2l_linux_shell
+```
+
+### Sparse memory-fill diagnostic
+
+The canonical shell wrapper additionally requires `N2L_SHELL_VMLINUX`, an
+absolute path to the exact kernel ELF paired with the checked Image. The
+[diagnostic contract](../../../../src/nand2linux/cfg/memset_probe.json) pins
+the whole ELF and the 272 bytes of `__memset` at virtual PC 0xc01e8ea0
+(ELF file offset 0x1e9ea0). The input must match the kernel Image component
+hash in the already checked assembly manifest. No compiler, disassembler,
+kernel rebuild or device access runs as part of the diagnostic.
+
+[`memset_probe.py`](../../../../src/nand2linux/dv/platform/memset_probe.py)
+uses only the public retirement record/count and cycle ports. Every million
+cycles it searches a fixed window of at most 256 additional cycles, including
+when no instruction retires at its first edge. The first observed PC within the
+pinned function starts capture without extending that window. The final search
+starts at cycle 299,999,743 and ends no later than 299,999,999; a separate
+terminal snapshot retains no continuity with it. There are at most 300 probes
+and 77,100 potential cycle
+observations, plus the terminal snapshot. There is no Python callback on
+every retirement outside those windows. Fixed rings retain the last 16
+windows (at most 257 events each) and 64 probes, with discard counters.
+
+Every window starts with unknown incoming registers and caller. Within a
+window, only actually observed public register writes establish values.
+This sparse-window state remains separate from the fixture's continuous
+shadow below; it never inherits values from that shadow.
+Entry and return are labelled only for observed pinned instructions; a
+return target requires its next consecutive retirement. Retirement-count
+gaps, traps and departures without an observed return break attribution.
+No call identity or register reconstruction crosses a gap. The data records
+actual public store addresses, data and masks; these addresses are not
+substituted for the architectural pointer. An observed `t0 += 128` records
+the prior pointer only if known, the modular comparison and any wrap. Wrap
+is not evidence of bounded forward progress. End bounds remain unknown
+until the corresponding retired `a3` write is observed. Sampling may miss
+an entire call, entry, end-bound setup or return; missing evidence is never
+fabricated.
+
+The DV-only [`n2l_memset_shadow`](../../../../src/nand2linux/dv/platform/n2l_memset_shadow.sv)
+continuously observes every public committed RF write in the halt fixture,
+retaining six 32-bit registers (ra, t0, a0-a3) and six known bits. Reset clears
+known bits; invalid retirement, no RF write and x0 cannot establish a value.
+Zero data is a known value. The public RF fields and architectural RF request
+share the writeback enable/index/data; this is not a hierarchy tap or a Python
+per-cycle trace. All snapshots use the fixture's posedge/count convention.
+The last pinned entry instruction records PRE-commit ra/a0/a1/a2 and their
+known bits. The last aligned, non-trapping in-range retirement records its
+POST-commit register state, PC, cycle and retirement count. Terminal state is
+reported separately. Range constants must match the checked ELF; entry also
+requires its pinned instruction word. These fixed-size observations expose
+actual bounds/call arguments when known; they do not assert that an old entry
+snapshot belongs to the latest call or that a raw a3 is always an end bound.
+The standalone `n2l_memset_shadow` target drives adversarial synthetic commits
+within 128 cycles/30 seconds, including same-edge pre/post snapshots, zero
+data, invalid retirement, no RF write, x0, range boundaries, traps and reset.
+
+`linux-shell.memset.json` is emitted on both success and failure, with
+image/ELF/code identity, raw windows, counters, terminal cycle/retirement
+count, continuous-shadow snapshots and shell outcome. It is diagnostic evidence
+only. The transcript oracle, product RTL and software image remain unchanged;
+the canonical 300M-cycle/2100-second budget above applies. No diagnostic
+observation turns a failed shell into a pass.
+Pure Python synthetic tests cover exact observations, gaps, missing call
+boundaries, pointer wrap/wrong increments, duplicate events, code mismatch,
+fixed ring bounds, final sampling and invalid input bindings.
+
+## Warm-reset supervisor block
+
+The standalone `n2l_warm_reset_contract` unit target, the composed
+`n2l_warm_reset_soc` target (halt-regression closure) and the model suite are
+owned by the [reset DV plan](../reset/DV.md). Both targets are prepared and
+not yet run. Every canonical SoC closure now lists
+`src/nand2linux/rtl/other/n2l_warm_reset.sv` before `n2l_soc.sv`.
+
+## Final delivery evidence boundary
+
+Retained product changes keep their relevant verification obligations. The
+array and loader smoke do not exhaust the cache/TLB/atomic/ordering cases in
+item3; Linux boot is composition evidence, not an exhaustive unit oracle. Final
+review must explicitly map retained source/reference, scoped simulation and
+native/physical evidence to those obligations and record any accepted scope
+disposition. Do not silently remove required tests or label unrun coverage PASS.
+For unchanged consumed bytes, bind original execution SHAs to the final head;
+a documentation-only head change does not imply that old tests were rerun.
+
+## Retained obligations
+
+The retained DV page is preserved at [`history/platform/DV.md`](../history/platform/DV.md). Every retained target, oracle and test it names is a row in the consolidation map `obligations` table with a status; a retained file is deleted (C4) only when its row reaches a deletable status with recorded canonical evidence. Nothing in this page implies a closed retirement.
+
+### n2l_g2_composed exact diagnostic admission
+
+This target alone lists `n2l_g2_composed_lint.v` first.
+The uncontrolled frontend has 225 occurrences (198 unique category/file/full-message
+identities): 96 UNUSEDPARAM, 52 UNUSEDSIGNAL, 48 TIMESCALEMOD, 27 BLKSEQ,
+one CMPCONST and one SYNCASYNCNET. The 396 directives cover each exact identity
+in relative and slash-bound absolute path forms, not a diagnostic class or
+unrelated target. The source/header and exact registry guard is
+`src/nand2linux/tools/tests/test_g2_composed_lint.py`.
+Any source, hierarchy, clock, public visibility or target change needs renewed
+attribution; the uncontrolled rc1 inventory remains a failure record, not lint
+or behavioral acceptance.
+
+The package constants and unused projections belong to the shared canonical
+composition; the unused VGA scan signals are the intentional scan-disabled
+fixture, not a disabled software RAM path. TIMESCALEMOD sites contain no
+simulation delays or time queries: the fixture owns the 25 MHz event clock.
+The SDRAM simulation model's 27 BLKSEQ sites use ordered blocking updates of
+its edge-local behavioral storage and command bookkeeping; they are not
+synthesizable product state. The PLIC CMPCONST is the existing bounded source-ID
+comparison for seven sources. These are the unchanged halt-closure subjects,
+not new width, latch, driver or data-path errors.
+
+SYNCASYNCNET is bound only to
+`n2l_g2_composed_fixture.u_platform.u_n2l_soc.rst_func_i`
+in `rtl/other/n2l_soc.sv`. Functional reset is the existing positive-active
+`rst || warm_rst`; the fixture drives cold reset on defined clock phases.
+The separate board composition synchronizes reset release, but is not this
+target's physical timing proof. The asynchronous consumer is PS2 reset;
+the reported synchronous consumer is the SoC UART assertion's
+`$past(!rst_func_i)` history at `n2l_soc.sv:867`. The halt fixture separately
+captures reset in passive pre-NBA `warm_drain_sample`; neither assertion
+history nor that diagnostic feeds functional reset or data-path control.
+This disposition does not establish physical
+recovery/removal timing, reset CDC correctness beyond the pinned composition,
+or warm/board reset acceptance. No assertion is disabled.
+
+The wrapper has typed passive sinks for all 53 unused child outputs; PINCONNECTEMPTY is not admitted. The wrapper-qualified reset name is the only subject difference from the existing 225-occurrence halt inventory.
+
+### n2l_reset_reservation exact diagnostic admission
+
+This target alone lists `n2l_reset_reservation_lint.v` first.
+The uncontrolled frontend has 225 occurrences (198 unique category/file/full-message
+identities): 96 UNUSEDPARAM, 52 UNUSEDSIGNAL, 48 TIMESCALEMOD, 27 BLKSEQ,
+one CMPCONST and one SYNCASYNCNET. The 396 directives cover each exact identity
+in relative and slash-bound absolute path forms, not a diagnostic class or
+unrelated target. The source/header and exact registry guard is
+`src/nand2linux/tools/tests/test_reset_reservation_lint.py`.
+Any source, hierarchy, clock, public visibility or target change needs renewed
+attribution; the uncontrolled rc1 inventory remains a failure record, not lint
+or behavioral acceptance.
+
+The package constants and unused projections belong to the shared canonical
+composition; the unused VGA scan signals are the intentional scan-disabled
+fixture, not a disabled software RAM path. TIMESCALEMOD sites contain no
+simulation delays or time queries: the fixture owns the 25 MHz event clock.
+The SDRAM simulation model's 27 BLKSEQ sites use ordered blocking updates of
+its edge-local behavioral storage and command bookkeeping; they are not
+synthesizable product state. The PLIC CMPCONST is the existing bounded source-ID
+comparison for seven sources. These are the unchanged halt-closure subjects,
+not new width, latch, driver or data-path errors.
+
+SYNCASYNCNET is bound only to
+`n2l_halt_fixture.u_n2l_soc.rst_func_i`
+in `rtl/other/n2l_soc.sv`. Functional reset is the existing positive-active
+`rst || warm_rst`; the fixture drives cold reset on defined clock phases.
+The separate board composition synchronizes reset release, but is not this
+target's physical timing proof. The asynchronous consumer is PS2 reset;
+the reported synchronous consumer is the SoC UART assertion's
+`$past(!rst_func_i)` history at `n2l_soc.sv:867`. The halt fixture separately
+captures reset in passive pre-NBA `warm_drain_sample`; neither assertion
+history nor that diagnostic feeds functional reset or data-path control.
+This disposition does not establish physical
+recovery/removal timing, reset CDC correctness beyond the pinned composition,
+or warm/board reset acceptance. No assertion is disabled.
+
+The entire normalized occurrence multiset matches the existing 225-occurrence halt inventory. This separate target-local control does not broaden the older halt control or its target membership.
+## Canonical C6 literal RV32I successor
+
+`n2l_canonical_baremetal` ports the retained twelve-word `n2l_baremetal_soc`
+property, without deleting its test/model. It uses the existing canonical
+halt fixture, ROM disabled, SDRAM code0x80000000/data0x80001000/signature0x80001004.
+Only the original first ADDI data-base instruction becomes LUI x7,0x80001;
+the other eleven words are identical. The oracle relocates the retained full
+Observation tuple and preserves arithmetic, taken poison skip/not-taken branch,
+RF destination/value, load/store address/data/mask, exactly three memory effects
+and signature0x24. Eleven instructions retire; poison at code+28 must not.
+No compiler or product change is involved. A side-effect-free JAL guard follows
+the twelve words solely while acknowledged debug halt drains.
+
+The observer samples the complete public retirement offer before its consuming
+edge and checks both committed count and shifted PC/instruction tail afterward.
+It rejects traps, CSR effects, wrong privilege and every defined RF/memory
+payload. Subsequent PCs preserve each modeled next-PC transition. After the
+terminal store, only the guard may retire before halt acknowledgement. A held
+public READ obtains the signature through the data-cache adapter; DONE and data
+are captured together before the consuming edge, not guessed after two cycles.
+No host write, cache bypass or private implementation inspection supplies the
+signature. This proves coherent CPU-visible storage, not backing SDRAM writeout.
+
+The bounded allowance is6500 clocks for first retirement (5000 power-up plus1500
+initialization/miss allowance),128 retained execution clocks plus four200-clock
+cache-line allowances (three code lines and one data line),220 halt clocks,
+200 held-read clocks and16 loading/edge overhead:7864 clocks total,25MHz,
+seed85/120s. Each phase fails independently on exhaustion. Host adversaries
+reject payload/destination/PC mutations, missing/duplicate effects, wrong
+signature/status, stale count/tail and post-edge sampling. This successor has
+executed with independent evidence review, as indexed in the
+[consolidation map](../../../../src/nand2linux/cfg/consolidation_map.json).
+It does not supply the separate machine-vector, compiled ABI or CPU PS/2/VGA
+software-consumer evidence.
+
+Diagnostic admission reuses `n2l_halt_lint.v`, without another control file:
+the top, ordered50 HDL files, two headers and frontend options equal the
+qualified halt/reset composition. Its227 warning occurrences/200 identities
+match the existing400 path-form directives exactly. Only this additional
+target membership is admitted; the retained baremetal target is not. A focused
+guard binds the shared inventory source hashes and control bytes plus this
+oracle's complete metadata,7864-cycle/120-second/seed85 limits. Source/header,
+ordering, control, top and frontend-option drift invalidate reuse. No changed
+ROM wrapper, different composition or physical result inherits this admission.
+
+## Canonical C6 machine-vector arithmetic slice
+
+`n2l_canonical_m_vectors` preserves the arithmetic subset of retained
+`test_machine_checkpoint::machine_vectors`: all49 pairs from its seven boundary
+operands and32 deterministic random pairs at seed85; every pair executes all
+eight RV32M functions and MUL with destination x0. The original ten-pair batch
+construction, load-immediate words and terminating JAL are unchanged. Nine
+batches execute729 M operations, including81 x0 suppression checks.
+
+Code starts at0x80000000 on the canonical halt fixture with ROM disabled. This
+slice has no data, stack, CSR or trap-handler addresses. The unchanged retained
+`Machine` supplies the full expected Observation tuple; only PC/next-PC fields
+are relocated. Ordered retired PCs/instructions, RF write-enable/destination/
+data, absence of memory/CSR/trap effects and M privilege are mandatory. Public
+pre-edge offers must match post-edge committed count and the full shifted tail.
+Only the terminating side-effect-free JAL may retire during acknowledged halt
+drain. No host RAM write, compiler, private CPU forcing or product change is
+needed; reset image loading is the existing fixture contract.
+
+The finite25MHz target uses seed85,149110 cycles and120 seconds. Each batch
+allows6500 startup clocks, the retained1500+34*9*pair-count execution allowance,
+another200 clocks per16-byte code line for cold misses,220 halt clocks and16
+load/phase clocks. These are watchdog allowances, not assumed latency witnesses;
+each phase fails on exhaustion. Strict source-closure admission and independently
+reviewed bounded behavior evidence are recorded in the consolidation map at
+their actual executed heads; they are not a later-head execution claim.
+
+This target reuses the unchanged qualified halt control, like the literal C6
+successor: identical top, ordered50 HDL files, two headers and frontend options
+match the actual227-occurrence/200-identity halt/reset inventory. No duplicate
+control or new exception is added. The shared C6 guard binds both complete
+target metadata sets independently (149110/120s/85 for this matrix), existing
+inventory source hashes and control bytes. Altered sources, frontend options,
+ordering, hierarchy or limits invalidate admission. The arithmetic matrix has
+its own executed evidence; the literal-program run is not its substitute.
+
+The consolidation row binds separate executed successors for all retained
+machine-vector groups: six CSR forms including counter write-suppression and WARL,
+precise alignment/access/illegal traps and MRET alignment, and both modified-code
+FENCE.I encodings. Their canonical address and counter-epoch ports are separate
+from this arithmetic slice; no coverage is inferred from module presence or
+arithmetic success. Retained source/oracles are not deleted or weakened.
+
+## Canonical C6 CSR/counter/WARL successor
+
+`n2l_canonical_csr_vectors` retains the CSR-only portion of
+`test_machine_checkpoint.machine_vectors`: eighteen form/operand programs (six
+CSR forms, operands 0/3/31 and destination/source aliasing), the combined
+counter/WARL program, one encoded-zero MISA-read program, six fixed-WARL MISA
+write-form programs and four MPP programs. All thirty instruction sequences,
+including their terminal JAL, are word-identical to the retained source. Only
+the execution/expected-PC base moves to `0x80000000`. No data, stack or trap
+address is used in this slice. Natural instruction-cache misses remain real.
+The old source/model and the consolidation evidence row are preserved. Arithmetic,
+precise traps, MRET alignment, self-modifying FENCE.I and compiled ABI remain
+separate obligations, not claims inferred from CSR retirement.
+
+The oracle reuses the retained `Machine` ISA/WARL model, including fixed
+`misa=0x40141101`, encoded-zero write suppression (distinct from a nonzero
+register holding zero), MPP=2 legalization, mstatus masks/SD, mtvec bit1 clear
+and four-byte mepc alignment. Every public defined PC/instruction, RF result,
+CSR valid/write/address/old value and written new value is checked, with
+zero memory effect/trap and M privilege. Checks also cover rd=x0 suppression;
+the subsequent CSR readback checks the landed value.
+
+Counter time is never learned from a DUT CSR response. Each image has a
+witnessed synchronous reset edge and zero cycle/count/tail, then the first
+live edge is sampled without skipping the loader's reset-deasserting falling
+edge. The public fixture cycle must progress by exactly one on every sampled
+commit edge. A reference epoch starts mcycle/minstret at zero, advances mcycle
+on every live clock, and advances minstret only on successful retirement.
+Writing either half of a counter preserves the other half and suppresses that
+counter's increment on the writer's commit; the other counter still advances.
+The epoch retains full 64-bit snapshots, including carry and explicit writes.
+
+These CSR-only programs bind the Q102 execute sample to Q105 commit by
+accepted identity and pipeline advance. Before the accepting edge E, the
+observer snapshots the independent counter epoch on the qualified Q102 CSR
+request, with its PC and instruction. Passive fixture observations supply
+request qualification and stage advance; no expected value comes from a DUT
+CSR response. The retained thirty legal cases have no enabled interrupts;
+the observer rejects a trap or IRQ rather than inferring a committed CSR
+effect from a raw request. Noncounter CSR semantics remain checked in program
+order by the independent ISA model.
+
+The external association tracks the accepted identity and snapshot through
+Q103, Q104 and Q105, advancing only on `ma_ctrl.ready_Q103H` (`!pipe_hold`).
+Acceptance places the record in Q103 after E; the next two advancing edges
+place it in Q104 and Q105, and the following advancing edge consumes its
+retirement. With no holds this is E+3; elapsed wall-clock cycles are not a
+substitute for the advance sequence. Each counter retirement must match the
+queued Q105 PC/instruction. Counter acceptance also requires all older Q103,
+Q104 and Q105 instructions to have drained. The reference epoch continues
+on every live edge, including holds, while counter writes land only at commit
+with the increment priority specified above. The retained `Machine` API's
+snapshot+2 compensates only for that model's internal subtraction of two; it
+does not describe hardware latency. Source references are the `n2l_ctrl`
+counter hazard and hold contracts, `n2l_exe` Q103 CSR trace capture,
+`n2l_ma` Q104 capture and `n2l_cpu` Q105 capture.
+
+The sampler captures public Q105 before the rising edge, then checks committed
+count and the complete shifted tail after it. Saved records include cycle,
+count and tail pairs. Halt drains only the final side-effect-free JAL, with
+the same oracle; acknowledged halt cannot retire. Reset observations and exact
+per-case records/summaries are written to `canonical-csr-vectors.json` even on
+failure. No store/signature or private CSR state substitutes for these effects.
+
+Each case has 6500 startup clocks, retained 1500 execution clocks plus 200 per
+four-word instruction-cache line, 220 halt clocks and 16 load/reset edges.
+The exact thirty-case sum is **260480 clocks**, at 25MHz, seed85, 120 seconds.
+Startup, execution and halt bounds fail independently; the aggregate cocotb
+watchdog includes reset/load overhead. No budget is inferred from a successful
+host model check.
+
+The target adds only one explicit membership to the existing halt control.
+Its top, ordered fifty HDL files, two headers and frontend equal the qualified
+literal/halt closure; existing 227-occurrence/200-subject/400-directive
+qualification is bound by the same source/control guard, with new exact target
+metadata and mutation tests. No control body, product RTL, assertions or warning
+flags change. This source preparation still requires independent admission
+review and a separately scheduled behavior run. Host tests preserve all thirty
+old sequences and reject wrong CSR/RF/memory/trap values, changed counter
+timing, missing/duplicate epoch clocks, wrong carry/write priority, and
+post-edge sampling or a skipped first live edge.
+
+### Canonical precise-trap, MRET and modified-code vectors
+
+`n2l_canonical_trap_vectors` ports the retained 25 trap/MRET/FENCE.I images
+without changing product RTL, the fixture, or the retained programs. Code starts
+at `0x80000000`, the trap handler at `0x80000200`, modified code at
+`0x80000100`, and data at `0x80001000`. Access-fault probes use unmapped
+`0x40000000`; alignment probes use valid RAM plus two bytes. Fault, resume and
+guard addresses are derived after relocation, including expanded constant
+loads, rather than preserving obsolete low-address instruction indices.
+
+The matrix requires illegal/system/CSR traps, load/store alignment and access
+faults, branch/JAL/JALR alignment, instruction access fault, both ECALL interrupt
+enable states, MEPC/MRET alignment, and both retained FENCE.I encodings. Every
+retirement is checked in order against the existing `Machine` decoder, including
+defined RF, CSR, memory, trap and privilege effects. Handler reads must expose
+the precise fault PC/cause/value and status; MRET must resume at the computed
+address. Each modified-code case requires its store, fence retirement and newly
+written instruction result. These cases do not claim eviction of a previously
+warmed stale instruction-cache line: the retained programs did not warm it.
+
+`Machine` gains only an opt-in contiguous address policy and bounded sparse
+storage. Its default remains the retained 0..1023 byte memory and original
+decoder. Host checks execute all 64 retained machine-vector images against the
+frozen original model, comparing each observation and full architectural state.
+The canonical policy has no MMIO behavior; its unmapped probe is checked against
+the platform package apertures. Sparse storage permits at most 1024 populated
+words and does not allocate on reads of untouched memory.
+
+The runtime reuses the canonical pre-edge retirement sampler with committed
+count/full-tail checks. It rejects missing, duplicated, reordered or poisoned
+effects, checks the stop instruction, then permits only the side-effect-free
+guard loop while halting. Seed 85, 25 MHz, a 120-second wall cap and a derived
+362700-cycle aggregate bound cover all 25 separately reset images: each allows
+16 load edges, 6500 startup cycles, `1500 + 200*ceil(words/4)` execution cycles
+and 220 halt cycles. Source admission uses the identical canonical literal/M
+ordered closure and exact target metadata, without new warning exceptions.
+Actual execution and independent review are indexed in the consolidation map;
+CSR/counter and compiled-ABI acceptance have their own executed evidence and
+are not supplied by these cases. The separate CPU PS/2/VGA consumer is owned
+by [input DV](../input/DV.md#cpu-software-consumer-n2l_software_console) and
+its hash-bound executed results are indexed in consolidation-map C6; it is
+not Linux-driver, raster or physical evidence.
+## Issue63 residual atomic instruction encodings
+
+`n2l_atomic_encoding_vectors` is one additive compiled-image target on the
+unchanged canonical halt/SDRAM fixture. It closes the explicit vector gap in
+the earlier extension bundle: that bundle did not exercise atomic rd=x0 or
+aq/rl bits. No previous result is relabeled as having done so.
+
+The single straight-line image tests all four aq/rl encodings for LR, SC and
+AMO operations. Each group starts from an explicit store of7: LR to x0 must
+establish a reservation; SC to x10 writes9; LR observes9; SC to x0 writes11
+and consumes the reservation; repeated SC returns nonzero with no memory
+effect. AMOADD to x0 changes11 to16. Signed MAX with -1 retains16 whereas
+unsigned MAX changes it to0xffffffff, with old-value and intervening load
+checks. Four distinct words and a fifth completion signature99 are read
+through the coherent public host READ path after acknowledged halt.
+
+Every instruction's PC and encoding, RF enable/destination/value (portable
+nonzero failed-SC result), memory direction/address/mask/value, lack of trap
+and CSR effects, and machine privilege are checked against explicit ISA
+golden effects. Pre-edge retirement and post-edge count/tail checks use the
+existing canonical sampler. A guard loop is the only permitted halt-drain
+retirement. Partial observations are retained even on failure.
+
+Compilation is a separately authorized bounded step: static ELF32 RISC-V at
+0x80000000, one executable load, exact linked labels and byte-for-byte
+independent expected instructions. HDL DV never launches a compiler and
+requires the qualified binary plus SHA256. Seed85,25MHz,19741 total cycles:
+16 setup +6500 startup +12000 execution +220 halt +5*(200+1) coherent-read
+edges; wall limit120s. The16-edge setup component explicitly includes the
+unobserved initialization Timer100ns, at most three40ns load-handshake
+periods and one40ns first-sample alignment period (less than260ns versus
+640ns reserved). Writing the host hex file consumes no simulation clock;
+the fixture image-load handshake is unchanged and not proportional to image
+length. The execution allowance conservatively covers fewer
+than128 instructions and32 code/data cold transactions at200 edges plus
+instruction/atomic sequencing; it is an admission bound, not a performance
+claim. No new physical, coherence, arbitrary-latency or multi-hart ordering
+claim is made. Pure host mutations check each expected field, missing and
+duplicate retirements, x0 effects, image identity and final readback.
+
+## Legacy N2L1 500000 UART source checks
+
+The current-source loader preparation compiles and pins the ROM used by
+`n2l_loader_new_rom_smoke`, observed-OE tests and warm-reset ROM consumers.
+The first banner and P run at25 clocks/bit on the12.5MHz board fixture.
+The smoke explicitly selects B108, verifies P at115200 and returns via B25
+before full W/R/Z/CRC and G; warm-ROM checks cover repeated
+reset, first banner, P and cleared PHY state. Source instruction anchors
+remain checked. Historical cached ROM, shell-image and delivery evidence
+pins are unchanged and do not serve as proof of the new baud.
+
+Host tests cover no-switch500000 load/entry, explicit legacy115200 handoff,
+actual native owner startup selection, matched runtime admission, equal-rate
+reset attestation, and rejection of stale DTB and cross-policy ROM binding.
+These simulation/native checks do not establish physical UART, VGA/keyboard,
+Quartus timing or transfer performance.
+
+
+### Bulk mailbox loader closure admission
+
+The standalone console `/mailbox-hello` host diagnostic uses the fake packet
+bridge and mailbox daemon model to prove one HELLO SEQ commit, exact response
+identity/epoch/status/capability and hash, cleared pending STATUS, and a checked
+unowned bridge release. Focused negative cases cover daemon readiness refusal
+before claim, malformed reply, changed epoch and failed release. Every
+post-commit failure retains the guard and forbids replay; these host tests do
+not constitute physical 2 Mbaud mailbox qualification. The ACK register is
+core-only, so the host checks its observable response and pending-status
+consequence rather than claiming a direct ACK read.
+
+The loader closure for integrated source `bdc04a9e0ee89b8658611fd95afa8f108117881e`
+is `04d26eeccc9b5222dd5b9c5bfc0b0cb2638bb7daa8a4f041643a14a5ab493c80`.
+Relative to the preceding `8dde6b0e...` closure, only `n2l_hostbridge_pkg.sv`,
+`n2l_uart_mux.sv`, `n2l_hostbridge.sv` and `n2l_soc.sv` change. Their bytes match
+the independently reviewed hardware source `c3171a1b2b700de1cdfb6fc147979f7e24f53976`.
+The ordered source/header membership, assertion-history normalization, top,
+visibility, clock, seed, budgets and both lint controls remain unchanged.
+
+Fresh Verilator 5.052 `--lint-only --timing --assert --Wall
+--no-public-flat-rw --public-depth 1 --top-module n2l_loader_fixture` inventories,
+without either control file, contain 221 diagnostics in both closures:
+54 TIMESCALEMOD, 27 BLKSEQ, 44 UNUSEDSIGNAL, 94 UNUSEDPARAM, one CMPCONST and one
+SYNCASYNCNET. File/category/full-message multiplicities are identical; source
+line shifts do not introduce new subjects. Both strict runs exit 1 and remain
+inventory evidence. Adding the unchanged, target-selected controls produces
+exit 0 with no diagnostics for each closure. No waiver or nonfatal option was
+added. The existing exact-control, source-selection and mutation tests bind the
+new closure; behavior still requires the asserted loader/reset regressions.
+
+
+## Bounded CPU arithmetic verification
+
+`n2l_muldiv_fast` uses the standard Python build entry point and the
+simulation-only `dv/performance/n2l_cpu_perf_fixture.sv`. Its independently
+addressable instance of the product `n2l_muldiv` checks all eight M operations
+against Python arbitrary-precision arithmetic. Eight signed/unsigned boundary
+values form 512 operation/operand combinations; another 256 deterministic
+random combinations use seed 101. Checks cover high halves, INT_MIN, overflow,
+division by zero, remainder signs, held DONE while live operands change,
+consumption, RUN and held-DONE reset cancellation, and a request held across
+reset. Live operands and operation are changed during RUN as well as DONE.
+Multiplication must complete after two
+edges including admission; division/remainder retain 33. The test has a
+40,000-cycle and 60-second wall bound and asserts product RTL invariants.
+
+The fixture also composes the actual `n2l_cpu` with combinational instruction
+RAM and a registered data response. It uses documented ready/response and
+retirement interfaces; the direct unit test holds that CPU in reset. This
+small shared composition allows the same build closure to support arithmetic
+and short compiled workload checks without SDRAM initialization or Linux.
+It provides no cache, operating-system or physical-board performance evidence.
+
+The canonical core lint dispositions remain those in `n2l_halt_lint.v`.
+The CPU-only closure omits peripherals, so `n2l_cpu_perf_lint.v` additionally
+names exactly 58 unused platform constants in `n2l_pkg`; each rule matches the
+exact constant message and source file in relative and absolute form. These
+constants configure absent VGA/CLINT/UART/boot/host/warm-reset infrastructure
+and do not affect the CPU arithmetic datapath. No warning category is disabled.
+New or changed warning subjects require diagnosis and a reviewed disposition.
+
+```
+python3 tools/build/build.py --registry src/nand2linux/cfg/targets.json test n2l_muldiv_fast
+```
+
+
+`n2l_donut_cpu` compiles two repository-owned geometry slices: the current
+`sw/demos/donut.c` renderer and the verification-only `donut_baseline.c`
+snapshot whose header records its source revision. Extraction stops at the
+render function, excluding terminal output, HUD, signals and sleep. It retains
+all 256 ring samples at tube angles 0, 86, 172 and pose 37, 91: 768 points. The
+production renderer's density and geometry are unchanged. Host builds must
+match all 2400 output bytes, then real RV32IM CPU execution must produce the
+independently calculated FNV-1a32 digest `3c07bae3`.
+
+The fixture's retiring start/stop marker stores delimit render initialization
+and arithmetic; startup/prologue before the first marker and digest calculation
+after the second are excluded. Hardware counters record cycles, retired
+instructions, each dynamic M opcode, and multiply/divide request wait cycles.
+The test asserts two wait cycles per multiply and 33 per divide/remainder.
+Reports `programs.json` and `donut-cpu.json` include source/binary hashes,
+compiler command/version, output digest, operation counts, IPC and simulation
+wall time. These are whole-core results with ideal memory, not Linux IPC,
+full-frame timing, terminal speed, or FPGA resource/timing evidence. Convert
+cycles using the product 12.5 MHz clock only; the 40 ns simulation clock does not
+change product clocks.
+
+Preparation uses the host C compiler and RV32 GCC/objcopy with freestanding
+`-Os`, no libc, and libgcc only for the frozen baseline's 64-bit division.
+Every generated source, executable and log remains in the target test output
+under `workdir/`. Each compiler command has a 20-second timeout, each program
+has a 2,000,000-cycle bound, and the complete target has a 4,000,000-cycle and
+60-second wall bound. `N2L_RISCV_GCC`, `N2L_RISCV_OBJCOPY` and `CC` select
+installed tools; optional `N2L_DONUT_SOURCE` selects an explicit source snapshot
+for comparison before integration, with its hash recorded. Normal regression
+uses the tracked production source without an override.
+
+```
+python3 tools/build/build.py --registry src/nand2linux/cfg/targets.json test n2l_donut_cpu
+```
+
+The new targets are automatically included by the composed build registry;
+`test_perf_lint` pins their exact source/control closure separately from the
+full-platform halt targets. Existing warm-reset/ROM/G2/host-write source guards
+retain their diagnostic controls and update only the multiplier contribution
+to their source digests. Instruction-level validation also runs
+`n2l_canonical_m_vectors` (architectural records for 729 M instructions,
+including destination x0) and `n2l_halt_regression` (144 halt/resume and
+redirect/cache placements with architectural equivalence). The compiled
+renderer adds real dependent arithmetic, branches and load/store consumers.
+
+## UART transmit throughput and boundaries
+
+`n2l_uart_tx_sustained` drives 6000 distinctive bytes at exactly one byte per
+ten bit periods for divisors 0, 1, 2 and 25. An independent Python 8N1 pin
+sampler checks every byte, full start/stop bits, exact frame spacing and final
+drain. This exceeds the FIFO slack that can mask an extra idle clock.
+`n2l_uart_tx_boundaries` covers an empty-FIFO input at stop completion,
+full-FIFO simultaneous input/reload rejection, divisor capture across queued
+frames and synchronous reset at the reload boundary with fresh transmission
+after reset. These tests cover TX; the existing B5/B6 tests retain RX ownership.
+The clock is the default 25 MHz simulation scheduler; divisor 25 corresponds
+to the product's 500 kbaud only at its specified 12.5 MHz board clock.
+
+## Performance counters
+
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+[verification plan](../pmon/DV.md) own standard programmable counter behavior.
+
+## Six-stage and selected-line array verification
+
+The [pipeline edge contract](MAS.md#pipeline-and-selected-array-edges) requires
+independent observation of accepted requests, tag and selected data enables,
+Q105 result and the ending retirement edge. The focused
+`dv/cache/test_selected_cache.py` exercises four distinct way sentinels, no
+data read on a miss, adjacent masked stores/read forwarding, dirty victim
+data and refill visibility through `n2l_cache_pipe_wrap`. Its isolated top
+excludes the TQ and adapters: the exact unused package geometry/request-class
+constants are listed in `n2l_selected_cache_lint.v`; no functional warning is
+waived. The common enabled SDP oracle independently checks disabled output
+hold, independent write enable and OLD_DATA on a same-address collision.
+
+The cache pipe test does not prove TQ admission/merge, CPU holds or physical
+RAM mapping. Full-cache comparison DV must prove all byte masks, pending-store
+merges/refill and read/probe order against an external byte-memory oracle.
+CPU comparison must preserve binaries and measurement boundaries and separate
+RAM admission scheduling from accepted-hit latency. Directed CPU obligations
+include Q103/Q104 load dependencies and all three bypass sources; CSR counter
+drain through Q105; ordinary/special-owner transitions; older hit/younger miss
+admission; held fill release; destructive MMIO reads with held context; real
+Decode flush/fault/translation timing; and halt/reset without duplicate retire.
+
+### Four-line fetch-buffer and admission verification
+
+Use public accepted cache requests and qualified fetch addresses to track owner
+identities independently. Observe the actual D-cache `iprobe_accepted` event and
+RAM `line_req.valid` capture, then associate each response with its retained
+owner. Cover four retained loop lines, a fifth-line LRU victim, current-line
+protection under hold, simultaneous fill/use, consumption-only one-ahead progress,
+page/RAM limits, demand promotion before and on admission, and fence during every
+owed state. Compare matched workloads that differ only in response delay of an
+already-admitted speculative line to measure causal demand delay; report ordinary
+wait overlap separately. Check reservation before tag lookup, transfer on miss,
+exactly-once return and final array-effect drain. Existing selected-array tests
+continue to own two-read-edge service and full-line OLD_DATA forwarding. These
+are simulation obligations; no physical memory packing/power claim follows.

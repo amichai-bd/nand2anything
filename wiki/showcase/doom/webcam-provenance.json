@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "acquisition": "real webcam photograph of physical Doom VGA monitor and DE10-Lite",
+  "publication_issue": 86,
+  "image": "webcam-vga.png",
+  "source_filename": "doom-monitor-fresh.png",
+  "source_sha256": "7e15ca1c335a9dde631dae9bd50823631a5603721465f0cf50f3c9a698ad6d2f",
+  "published_sha256": "7e15ca1c335a9dde631dae9bd50823631a5603721465f0cf50f3c9a698ad6d2f",
+  "byte_length": 200967,
+  "width": 640,
+  "height": 360,
+  "color_mode": "RGB",
+  "frames": 1,
+  "transformations": [],
+  "capture": {
+    "device_name": "OV02E10",
+    "backend": "Windows FFmpeg DirectShow",
+    "audio": false,
+    "frame_limit": 1,
+    "operator_timeout_seconds": 60,
+    "successful_attempt": 1,
+    "result": "PASS; bytes and SHA256 reported by retained capture log",
+    "attempt_scope": "one newly authorized issue86 acquisition; earlier issue84 image retained separately",
+    "started_utc": "2026-09-18T14:08:20.717150+00:00",
+    "ended_utc": "2026-09-18T14:08:24.710157+00:00",
+    "timestamp_basis": "operator acquisition interval; no embedded camera timestamp",
+    "log_sha256": "f77f390909aa10bc21b697888914113952a55da85d7283c268c6565e09d6f9df",
+    "operator_wrapper_sha256": "528635e4cd7baa063a28dbc46280fbf48e7551a042bd27fa9a67ce378d30619b",
+    "capture_helper_sha256": "3b43d3993f977bd4f571aba3f09e6b56f3f3c5d80fac7ad47242f30e29dcd02d"
+  },
+  "run": {
+    "id": "doom-physical-halt82-y73t5T",
+    "hardware_firmware_and_game_provenance": "provenance.json",
+    "attribution": "sole operator's retained programming/load/startup record; later interactive play and GUI closure, no intervening programming/reset; no fresh UART identity query during this camera operation",
+    "framebuffer_frame_correspondence": null
+  },
+  "privacy_review": "No readable private material or identifiable person observed; the face in the HUD is game artwork. Surrounding area remains dark.",
+  "authorization": "Owner explicitly requested one new Doom webcam image for the wiki; no audio, additional capture or broader sharing.",
+  "superseded_image_sha256": "528a32073b9b4e5faea3b95a6c6732bc51b588396e2893375a21d4942eb3a622",
+  "limitations": [
+    "Dim exposure and slightly oblique monitor; central framing improves over the prior photo",
+    "Qualitative physical observation, not a framebuffer reconstruction or simulation",
+    "Not proof of electrical/synchronization correctness or measured game FPS",
+    "No claim that the photograph is framebuffer frame 5, 9 or 13, or proves firmware clock continuity"
+  ]
+}

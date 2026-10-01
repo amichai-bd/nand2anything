@@ -1,0 +1,238 @@
+"""Adverse and positive cases for the central RTL style checker."""
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'tools/style'))
+import rtl_style  # noqa: E402
+
+PRODUCT = 'src/nand2mario/rtl/core/example.sv'
+DV = 'src/nand2mario/dv/core/example_fixture.sv'
+
+
+def rules(text, path=PRODUCT, file_class='product'):
+    return sorted({f.rule for f in rtl_style.check_text(path, text, file_class)})
+
+
+class ClassificationTests(unittest.TestCase):
+    def test_classes(self):
+        cases = {
+            'src/common/rtl/macros.vh': 'macro',
+            'src/common/rtl/assertion_macros.vh': 'macro',
+            'src/common/rtl/n2a_uart_rx.sv': 'product',
+            'src/nand2linux/rtl/core/n2l_cpu.sv': 'product',
+            'src/nand2doom/rtl/ls/n2d_dcache.sv': 'product',
+            'src/nand2mario/rtl/memory/n2m_dual_port_ram.sv': 'product',
+            'src/common/dv/clock_reset/n2a_nba_fixture.sv': 'dv',
+            'src/nand2doom/dv/platform/n2d_integrated_system.sv': 'dv',
+            'src/nand2linux/sw/boot.S': None,
+            'tools/build/fixtures/build_fixture.sv': None,
+            'wiki/bkm/bkm_rtl.md': None,
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(expected, rtl_style.classify(path))
+
+
+class NonblockingDetectionTests(unittest.TestCase):
+    def test_comparisons_are_not_assignments(self):
+        text = """
+        module m; logic [7:0] a, b; logic c;
+        always_comb begin
+          if (a <= b) c = 1'b1; else c = 1'b0;
+          for (int i = 0; i <= 7; i++) c = c;
+          c = (a <= 8'd3) ? 1'b1 : 1'b0;
+        end
+        assign c = a <= b;
+        `N2A_ASSERT(p, clk, rst, a <= b)
+        `N2A_ASSERT_PROPERTY(q, clk, rst, (a <= b) |=> c)
+        localparam bit LE = 3 <= 4;
+        endmodule
+        """
+        self.assertEqual([], rules(text))
+
+    def test_assignments_are_detected(self):
+        for body in ('q <= d;', 'mem[i] <= d;', 'regs.f <= 8\'h0;',
+                     '{a, b} <= {b, a};', 'if (en) q <= d;', 'else q <= d;',
+                     'begin q[3:0] <= d; end'):
+            with self.subTest(body=body):
+                text = f'module m; always_ff @(posedge clk) begin {body} end endmodule'
+                self.assertIn('nonblocking-assignment', rules(text))
+
+    def test_strings_and_comments_are_ignored(self):
+        text = """
+        module m;
+        // always_ff @(posedge clk) q <= d; FROG_ASSERT wire
+        /* initial begin assert(0); end `ifndef SYNTHESIS */
+        `N2A_ASSERT_CLOCKED_FATAL(clk, rst, ok, "always_ff q <= d FROG_ wire initial assert")
+        endmodule
+        """
+        self.assertEqual([], rules(text))
+
+
+class ProductRuleTests(unittest.TestCase):
+    def test_each_rule_fires(self):
+        cases = {
+            'legacy-name': '`FROG_ASSERT(x, clk, rst, 1)',
+            'clocked-process': 'always_ff @(posedge clk) begin end',
+            'clocked-process ': 'always @(posedge clk) begin end',
+            'clocked-process  ': 'always_latch begin end',
+            'net-declaration': 'wire w;',
+            'net-declaration ': 'reg [3:0] r;',
+            'net-declaration  ': 'tri [15:0] dq;',
+            'net-declaration   ': 'inout logic [15:0] dq,',
+            'synthesis-guard': '`ifndef SYNTHESIS\n`endif',
+            'synthesis-guard ': '`ifdef SYNTHESIS\n`endif',
+            'module-function': 'function automatic logic f(input logic a); return a; endfunction',
+            'module-function ': 'task t(); endtask',
+            'raw-initial': 'initial $fatal(1, "x");',
+            'raw-assert': 'assert property (@(posedge clk) a);',
+            'transition-macro': '`N2A_NBA(q, d);',
+            'transition-macro ': '`N2A_COMPAT_DFF_RST(q, d, clk, rst)',
+            'pragma-prose': '// synthesis rejects this construct',
+        }
+        for rule, snippet in cases.items():
+            with self.subTest(rule=rule.strip(), snippet=snippet):
+                text = f'module m;\n{snippet}\nendmodule\n'
+                self.assertIn(rule.strip(), rules(text))
+
+    def test_always_comb_and_macro_calls_are_clean(self):
+        text = """
+        `include "src/common/rtl/macros.vh"
+        module m (input logic clk, rst, d, output logic q);
+          logic d_next;
+          always_comb begin d_next = d ^ q; end
+          `N2A_DFF_RST(q, d_next, clk, rst)
+          `N2A_MEM_WRITE(mem, clk, we, addr, data)
+          `N2A_MEM_WRITE_ARST_GATED(fifo, clk, rst, push, wptr, data)
+          `N2A_DFF_ARRAY_RST_EN_RANGE(palette[1], palette_next[1], clk, 1'b1, rst, 0, 255)
+          `N2A_DFF_ARRAY_RST_RANGE(palette[0], palette_next[0], clk, rst, 0, 255)
+          `N2A_ASSERT_PARAM(g_bad, WIDTH > 0, "WIDTH must be positive")
+          `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, rst, !$isunknown(d), "unknown")
+          `N2A_ASSERT_ERROR_STABLE_WHEN(hold, clk, rst, h, q)
+        endmodule
+        """
+        self.assertEqual([], rules(text))
+
+    def test_package_functions_are_allowed(self):
+        text = 'package p; function automatic logic f(input logic a); return a; endfunction endpackage'
+        self.assertEqual([], rules(text, 'src/nand2mario/rtl/core/p_pkg.sv'))
+
+    def test_resolved_bus_needs_inventory(self):
+        text = 'module m (inout tri [15:0] dq); endmodule'
+        self.assertIn('net-declaration', rules(text))
+        rtl_style.RESOLVED_NET_INVENTORY[PRODUCT] = ('dq',)
+        try:
+            self.assertEqual([], rules(text))
+        finally:
+            del rtl_style.RESOLVED_NET_INVENTORY[PRODUCT]
+
+    def test_g3_resolved_device_bus_is_exactly_scoped(self):
+        for fixture in ('g3', 'board'):
+            path = f'src/nand2linux/dv/memory/n2l_sdram_{fixture}_fixture.sv'
+            text = 'module m; tri [15:0] dram_dq; endmodule'
+            self.assertEqual(rtl_style.RESOLVED_NET_INVENTORY[path], ('dram_dq',))
+            self.assertEqual([], rules(text, path, 'dv'))
+            self.assertIn('net-declaration', rules(text.replace('dram_dq', 'other'), path, 'dv'))
+            self.assertIn('net-declaration', rules(text, path.replace(f'_{fixture}_', '_other_'), 'dv'))
+        path = 'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv'
+        text = 'module m; tri [15:0] dram_dq; endmodule'
+        self.assertEqual(rtl_style.RESOLVED_NET_INVENTORY[path], ('dram_dq',))
+        self.assertEqual([], rules(text, path, 'dv'))
+        self.assertIn('net-declaration', rules(text.replace('dram_dq', 'other'), path, 'dv'))
+
+
+class PragmaProseTests(unittest.TestCase):
+    def test_prose_starting_with_pragma_keyword_is_flagged_in_every_class(self):
+        for path, cls in ((PRODUCT, 'product'), (DV, 'dv'),
+                          ('src/common/rtl/macros.vh', 'macro')):
+            with self.subTest(cls=cls):
+                text = ('module m;\n// synthesis rejects $low on a slice\n/* Synopsys tools also choke */\n'
+                        '// Verilator cannot observe the X case.\nendmodule\n')
+                self.assertEqual(['pragma-prose'] * 3,
+                                 [f.rule for f in rtl_style.check_text(path, text, cls)])
+
+    def test_intentional_directives_and_ordinary_prose_pass(self):
+        text = ('module m;\n// synthesis translate_off\n// synthesis translate_on\n'
+                '// synopsys full_case parallel_case\n// altera_attribute preserve\n'
+                '// Quartus rejects $low on a slice; this synthesis note is fine\n'
+                '/* verilator lint_off UNUSEDSIGNAL */\n/* verilator lint_on UNUSEDSIGNAL */\n'
+                '// verilator public_flat_rw\n// Two-state simulation cannot observe X\n'
+                '/* pragma keep */\nendmodule\n')
+        self.assertEqual([], rules(text))
+
+
+class ClassRuleTests(unittest.TestCase):
+    def test_dv_allows_processes_but_not_legacy_or_nets(self):
+        text = """
+        module f; always_ff @(posedge clk) q <= d;
+        `ifndef SYNTHESIS
+        initial assert (1);
+        `endif
+        endmodule
+        """
+        self.assertEqual([], rules(text, DV, 'dv'))
+        self.assertEqual(['legacy-name', 'net-declaration'],
+                         rules(text + '`FROG_X wire w;', DV, 'dv'))
+
+    def test_macro_file_bodies_are_exempt_but_top_level_is_not(self):
+        text = "`define X(Q, D, CLK) \\\n  always_ff @(posedge (CLK)) begin \\\n    Q <= D; \\\n  end\n"
+        self.assertEqual([], rules(text, 'src/common/rtl/macros.vh', 'macro'))
+        self.assertEqual(['legacy-name'],
+                         rules(text + '`ifndef FROG_DISABLE_ASSERTIONS\n`endif\n',
+                               'src/common/rtl/assertion_macros.vh', 'macro'))
+
+
+class RepositoryGateTests(unittest.TestCase):
+    def test_owned_projects_are_clean(self):
+        report = rtl_style.run(ROOT, ['common', 'nand2tetris', 'nand2mario'])
+        self.assertGreater(report.files, 20)
+        self.assertEqual([], [f.render() for f in report.findings])
+
+    def test_cli_check_and_inventory(self):
+        for argv, expect_zero in ((['check', '--project', 'common'], True),
+                                  (['inventory'], True)):
+            with self.subTest(argv=argv):
+                result = subprocess.run([sys.executable, 'tools/style/rtl_style.py', *argv],
+                                        cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(0 if expect_zero else 1, result.returncode, result.stdout)
+        result = subprocess.run([sys.executable, 'tools/style/rtl_style.py', 'check',
+                                 '--path', 'src/common/dv/clock_reset/n2a_nba_fixture.sv'],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout)
+
+    def test_adverse_fixture_fails_with_every_rule(self):
+        fixture = 'tools/style/tests/fixtures/adverse_product.sv'
+        result = subprocess.run([sys.executable, 'tools/style/rtl_style.py', 'check',
+                                 '--path', fixture, '--as', 'product'],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(1, result.returncode, result.stdout)
+        for rule in rtl_style.RULES:
+            with self.subTest(rule=rule):
+                self.assertIn(f': {rule}: ', result.stdout)
+        self.assertIn('resolved-net inventory', result.stdout)
+
+    def test_resolved_net_inventory_is_explicit(self):
+        for path, nets in rtl_style.RESOLVED_NET_INVENTORY.items():
+            with self.subTest(path=path):
+                self.assertTrue(path.startswith('src/'))
+                self.assertIn(rtl_style.classify(path), ('product', 'dv'))
+                self.assertTrue(nets)
+        text = 'module m (inout tri [15:0] DRAM_DQ); wire w; endmodule'
+        path = 'src/nand2doom/rtl/other/n2d_de10_lite.sv'
+        self.assertEqual(['net-declaration'], rules(text, path))
+        self.assertEqual([], rules('module m (inout tri [15:0] DRAM_DQ); endmodule', path))
+
+    def test_initialization_call_sites_are_clean(self):
+        text = ('module m; logic [31:0] rom [0:15]; int knob; logic mode;\n'
+                '`N2A_MEM_INIT_FILE(rom, "boot.hex")\n'
+                '`N2A_MEM_INIT_PLUSARG(rom, "ROM=%s", 8*512, "missing")\n'
+                '`N2A_PLUSARG_INT(knob, "KNOB=%d", 0)\n'
+                '`N2A_PLUSARG_CHOICE2(mode, "MODE=%s", 1\'b0, "a", 1\'b0, "b", 1\'b1, "bad %s")\n'
+                'endmodule')
+        self.assertEqual([], rules(text))
+
+if __name__ == '__main__':
+    unittest.main()

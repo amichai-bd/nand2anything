@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# nand2linux host window mailbox (issue #162); inserted into
+# drivers/misc/Kconfig by the Buildroot linux extension.
+
+config N2L_HOSTWIN
+	bool "nand2linux host window mailbox"
+	depends on OF && HAS_IOMEM
+	help
+	  Character device /dev/n2l_hostwin over the nand2linux SoC's UART host
+	  bridge mailbox (compatible "nand2linux,host-mailbox") and the 64 KiB
+	  shared window it names (nand2linux,window). Each read returns one
+	  committed chunk: an 80-byte descriptor (SEQ, SIZE, OFFSET, CAPABILITY,
+	  NAME, SHA256) followed by the chunk bytes copied from the window; a
+	  four-byte write acknowledges the SEQ and clears the level interrupt.
+	  The n2l-hostd daemon assembles the chunks into /host.

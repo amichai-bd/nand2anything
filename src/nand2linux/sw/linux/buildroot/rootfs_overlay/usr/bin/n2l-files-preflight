@@ -1,0 +1,14 @@
+#!/bin/sh
+# n2l-files-preflight: read-only mailbox Files readiness check, the guest copy
+# of the console's inline READY_COMMAND (src/nand2linux/tools/n2l_mailbox_session.py,
+# wiki/tools/n2l-console/FILES.md). The Inbox must be a real root-owned 0700
+# directory and the readiness record a real root-owned 0600 file naming a live
+# process. Success prints the record, that process's /proc stat line and
+# N2L_INBOX_READY; any failed check prints nothing. Always exits 0: the host
+# parses the output, and a nonzero status would fault the checked shell.
+( for v in drwx------:/tmp/n2l-inbox -rw-------:/run/n2l-hostd.ready; do
+    p=${v#*:}; test ! -L "$p" || exit; set -- $(ls -ldn "$p" 2>/dev/null)
+    test "$1" = "${v%%:*}" && test "$3" = 0 || exit
+  done
+  read -r c p s e x < /run/n2l-hostd.ready; case "$p" in ""|*[!0-9]*) exit;; esac
+  cat /run/n2l-hostd.ready /proc/"$p"/stat 2>/dev/null && echo N2L_INBOX_READY ); :

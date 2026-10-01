@@ -1,0 +1,4 @@
+interface:
+  display_name: "Need Me?"
+  short_description: "Find human blockers and ask selectable questions"
+  default_prompt: "Use $needme to identify what I can do to unblock the work and ask selectable questions only where needed."

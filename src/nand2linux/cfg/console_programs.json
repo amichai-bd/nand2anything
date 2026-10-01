@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "programs": [
+    {
+      "id": "aquarium",
+      "name": "Aquarium",
+      "source": "ascii_aquarium.c",
+      "description": "Animated ASCII fish tank for the VGA terminal.",
+      "controls": "Automatic animation; Ctrl+C quits. Argument: frames.",
+      "arguments": "30"
+    },
+    {
+      "id": "donut",
+      "name": "Donut",
+      "source": "donut.c",
+      "description": "Rotating ASCII torus, paced for the sampled VGA mirror.",
+      "controls": "Automatic animation; Ctrl+C quits. Arguments: frames, delay in milliseconds.",
+      "arguments": "30 1000"
+    },
+    {
+      "id": "matrix",
+      "name": "Matrix",
+      "source": "matrix.c",
+      "description": "Falling terminal characters, paced for the sampled VGA mirror.",
+      "controls": "Automatic animation; Ctrl+C quits. Arguments: frames, delay in milliseconds, seed.",
+      "arguments": "30 1000 1"
+    },
+    {
+      "id": "snake",
+      "name": "Snake",
+      "source": "snake.c",
+      "description": "Guide a growing snake to food, with automatic movement every 0.2 s.",
+      "controls": "WASD steers; eat *, avoid walls/body; q or Ctrl+C quits. 0.2 s ticks.",
+      "arguments": "1500 200 1"
+    },
+    {
+      "id": "tetris",
+      "name": "Tetris",
+      "source": "tetris.c",
+      "description": "Arrange falling blocks and clear completed rows.",
+      "controls": "A/D move; W rotates; S moves down; Space drops; q or Ctrl+C quits. One second ticks.",
+      "arguments": "300 1000 1"
+    },
+    {
+      "id": "cpu-benchmark",
+      "name": "CPU benchmark",
+      "source": "cpu_benchmark.c",
+      "description": "CPU/cache/TLB probes with task + kernel perf IPC and report; requires qualified PMON guest. Catalog starts one diagnostic smoke suite; timed profiles require caller budget.",
+      "controls": "Arguments: new report path, smoke or 1m/5m/15m, caller-supplied remaining run seconds, optional task/cpu/csr mode and up to4 raw IDs. Default task; explicit smoke mode uses 0 budget. Timed profiles include copy/setup; measure host total. Existing reports are preserved.",
+      "arguments": "/tmp/cpu-bench.txt smoke"
+    }
+  ]
+}

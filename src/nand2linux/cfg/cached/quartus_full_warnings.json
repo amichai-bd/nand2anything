@@ -1,0 +1,2533 @@
+{
+  "schema": "n2l.cached-native-full-warning-inventory.v1",
+  "status": "CONDITIONAL_SOURCE_FIT_TIMING_DISPOSITION_PHYSICAL_PENDING",
+  "scope": "exact cached fullcompile001 and audit001; conditional source/fit/timing, not whole native/physical approval",
+  "source_log_sha256": "a770365fe5a6d80c2409cda6a8df3049bb1108385e399c238f9bd421462fea3c",
+  "review": {
+    "path": "workdir/linux85-cached-native-full-review/handoff.md",
+    "sha256": "50c06a70431cd89f19fea829bf2e8bb73108d92de11c3141c88fe29105883ef4"
+  },
+  "source_inputs": [
+    {
+      "path": "src/nand2linux/fpga/cached/n2l_de10_pll.sv",
+      "sha256": "243ca09685ff1dbacc385f624e855da6015c2bdf0c0a0fcf0bf9dde140d796fc",
+      "bytes": 3269
+    },
+    {
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite_top.sv",
+      "sha256": "26b3a482cde383b945d474ac45bf864eb4ffcf461f0d28550ea92e42e05dd76c",
+      "bytes": 9653
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv",
+      "sha256": "622e0823e9fd4daefaaecb79a9e89ed537a587fb04a0c528dcffabacf574bcb9",
+      "bytes": 1022
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_pkg.sv",
+      "sha256": "fef6bdf886eba5e029c6a31f874b3333a1c02910f397fd4ebc0bc7f28615dae5",
+      "bytes": 84228
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/uart_ctrl/uart_ctrl_pkg.sv",
+      "sha256": "411b68266e5170c8a2c267aee97a1637f97a083047d1d26f8186b45afc144695",
+      "bytes": 7837
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pkg.sv",
+      "sha256": "bb08202923ccc5203a68a20908d18fbc4f2125ab81578b4c9df3c01b0ca9d98e",
+      "bytes": 13176
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_sdram_pkg.sv",
+      "sha256": "6a178067e5073ff364b7fc6ceb56bc2685339100f0cea141a6a8639a419df712",
+      "bytes": 5073
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv",
+      "sha256": "50f3638cb81f518e2831b29ddf0b5dcde67809b7d6301a25c6292305b1b40840",
+      "bytes": 4536
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_ctrl.sv",
+      "sha256": "0f30ebdc243af770e56d33a05720ab52ce1f45e0ddc221e14284275232c17076",
+      "bytes": 66082
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_if.sv",
+      "sha256": "663a3a32037e986e28e0d2a834d1c8f230c732d6a4c30509f7df3ba6b6f4ea1c",
+      "bytes": 9813
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_dec.sv",
+      "sha256": "854541a8ef245e0cb1e0e5ff2e952df29c431d7ea8d3316d5803c54f46330319",
+      "bytes": 4007
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_exe.sv",
+      "sha256": "872448f7b5742506a11b5133ec14ca578f7e09337d3bb7249564829880313b84",
+      "bytes": 27359
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_muldiv.sv",
+      "sha256": "fe8802e24a57c9e24c9e76bce50f75e2a6f25bbfbe5f83ff12258cce3f2e8a5b",
+      "bytes": 13427
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_atomic.sv",
+      "sha256": "ba79bb24ce14a9b4d7b44a3ec0e85c0e084f34123ec1c21afdedd427bb00624a",
+      "bytes": 15616
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_tlb.sv",
+      "sha256": "7d7e95e6ff17bb8d793ff9986265237ea2b837d2eecc338129d349d18144c666",
+      "bytes": 10695
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_mmu.sv",
+      "sha256": "76ef7f4e8f2cd884f553a0fc0fa33454682be574b215210f12b0da7b34e731d8",
+      "bytes": 40837
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_csr.sv",
+      "sha256": "b23168e96523bc15f307a19ceae6b4cb8af6a857022d5fd2db5d3a6c9de5d31e",
+      "bytes": 46247
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_ma.sv",
+      "sha256": "6401cecf73449375123f17c634f1297e415dadb61bc06b963ed786373d8a7a11",
+      "bytes": 12629
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_wb.sv",
+      "sha256": "cc5db2fe1a18313748126ec80a8547d557d0e83183b4d7d03acae681bf2204c3",
+      "bytes": 7322
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_cpu.sv",
+      "sha256": "92f163dfe4a7a38778c42675b2e2c2453d8d651bc294b278ad16f5f7bac5d9ab",
+      "bytes": 20380
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_array.sv",
+      "sha256": "d87823f6a848ae2c6a0eacd384ccb98f6fe44757015d0384ac773fe7756b102d",
+      "bytes": 3132
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pipe.sv",
+      "sha256": "8d234d69a199febaba1fe1b38f7a4695d3cbfebcde66190824e45cec959b52ba",
+      "bytes": 25337
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_pipe_wrap.sv",
+      "sha256": "29bfcf821e4269fc46fc1ac53c21e73bcb31630ce3c142d109821e2dc820c524",
+      "bytes": 5513
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache_tq_entry.sv",
+      "sha256": "6d233a6b6676e25eff5e4fa9f08e99038fce606a9d6ddd1457efb26033393151",
+      "bytes": 12978
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache_tq.sv",
+      "sha256": "92fc7869760edaf98153f78ae95e96f58952fa4dce613bcee302eb41d70f02ed",
+      "bytes": 12332
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_icache_tq.sv",
+      "sha256": "3a319c2693b549ec20bcd0a20d082c1bd0cc7d77694bd5c2d01a3719f73c5e88",
+      "bytes": 14505
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_cache_top.sv",
+      "sha256": "a5365c536d9ea539b61aaf78b1daa5275783a811c1a6ca269f6d8c6133cfaa2d",
+      "bytes": 5921
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_icache.sv",
+      "sha256": "3c3ef015cf376df78810f6684174f961f9b876b4c7d5fd53f0dbba9e2cc6b0cb",
+      "bytes": 32554
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv",
+      "sha256": "539d870a0fcd68d40dffa83493b27fd7276339bd56b699085b8c0dd788e11faf",
+      "bytes": 45710
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_sdram_ctrl.sv",
+      "sha256": "40d195a5d77abf46fedc68c21220ac40069f1ffffe315b460fe1254da0ef7494",
+      "bytes": 13377
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_mem_ctrl.sv",
+      "sha256": "9a16721c916839a4257d081f47554956f3cbc42e848bfd269fdf0d4380038d3a",
+      "bytes": 21620
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv",
+      "sha256": "f05fab6829970fa491ddcc410c21edd0eeb4cbe97adb72de64afc5d649d70ac6",
+      "bytes": 7912
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_bus.sv",
+      "sha256": "bcd225c4741ec96d45331e383c7c7034743d8010b696cb063d18a1882e11fa64",
+      "bytes": 21356
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+      "sha256": "9a976437bb884414cba4cb7ea1c79375869bdf8d38cfe2b931ba16cdd61f860d",
+      "bytes": 11818
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv",
+      "sha256": "ec90a3111aa6d72153e87bfcb8f133ed696521507dffe62054d5dded3e453c60",
+      "bytes": 17416
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "bytes": 24621
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv",
+      "sha256": "029b99c74e9fd66943f2d2b0141fe951695b32c80f0e9f2ab926a6365faea2fb",
+      "bytes": 8076
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_ram.sv",
+      "sha256": "acc60ba77bc47c48bc72c5b10d8214e1d796da303b73d81e4702ea7f4e008ca2",
+      "bytes": 6063
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_sync_gen.sv",
+      "sha256": "55b01a5e2c029772d83282720d6aefa75e69b6b9d89f8fb95b34ae5eae33cadb",
+      "bytes": 2267
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+      "sha256": "fffdff5751c8802ea563fa26aeb4b555fa1ce968536c6c2aef12719d4ad39dee",
+      "bytes": 6295
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+      "sha256": "f260e77fc776b8506bad208697f1e6fa28fd6409b40bea9c44fda93408b7b42c",
+      "bytes": 14100
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "bytes": 47177
+    },
+    {
+      "path": "src/nand2linux/rtl/cached/common/macros.svh",
+      "sha256": "df33ed4a05abe62ee36ec3c915aebc982bbeb98cfc5e3d91fe22ad056a2b4b8a",
+      "bytes": 3243
+    },
+    {
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite.qsf",
+      "sha256": "20f10532fe06229dcea45b16c8c22f62db259db1de07c403bbac4c091f9ec98e",
+      "bytes": 11571
+    },
+    {
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite.qpf",
+      "sha256": "279e4cebe0f9b265524fa0c266225b1ff6343496f512c7a6c946949be0a80028",
+      "bytes": 214
+    },
+    {
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite.sdc",
+      "sha256": "dfa5370e0ba402be65bde5721f6c199683cbb89fc6df2ba8e7c854b4d03672cd",
+      "bytes": 2226
+    },
+    {
+      "path": "src/nand2linux/fpga/cached/n2l_boot_rom.hex",
+      "sha256": "7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77",
+      "bytes": 8448
+    }
+  ],
+  "generated_inputs": {
+    "src/nand2linux/fpga/cached/db/altpll_p9s1.tdf": "f6e63536df67c6e432639f8240298ed56bb03cdc112a9f615db192a8d4679f78",
+    "src/nand2linux/fpga/cached/db/altsyncram_7ok1.tdf": "aac6d0a5d486e59ca3f3b9111583a562c7defd8b2b70a50bc3ff349f04d53c23",
+    "src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf": "4294ad9942da9b42e4460903c32f576836640fe1c3de33ddd503f827dd50310d",
+    "src/nand2linux/fpga/cached/db/altsyncram_cgc1.tdf": "616640a6f1ff5e3149745db270afe89eec5688a65f4ba7b1d29429882e085155",
+    "src/nand2linux/fpga/cached/db/altsyncram_s9d1.tdf": "b727120ce4695f6f6bf3bab2d8076f64e9fd33d540c8e94c4107e27f8c6af5f6",
+    "src/nand2linux/fpga/cached/db/altsyncram_sag1.tdf": "87f6ce2370d19fb4e6faf665700774ad86859afb602d3212b1be985175729c56",
+    "src/nand2linux/fpga/cached/db/mult_7ms.tdf": "56b6c84678396fe00523963c845bb6c1e60e98959b502049469fa36268a75d25"
+  },
+  "counts": {
+    "10335": 10,
+    "10037": 7,
+    "12125": 1,
+    "10036": 30,
+    "10230": 1,
+    "10030": 3,
+    "10762": 3,
+    "276027": 16,
+    "14284": 2,
+    "14285": 2,
+    "14320": 6,
+    "332174": 3,
+    "21074": 1,
+    "15610": 2,
+    "292013": 1,
+    "15714": 1,
+    "15064": 1,
+    "169177": 1
+  },
+  "subjects": [
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv(12) File: src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv Line: 12",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv",
+      "line": 12,
+      "source_sha256": "622e0823e9fd4daefaaecb79a9e89ed537a587fb04a0c528dcffabacf574bcb9",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) output logic rst",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 1
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv(15) File: src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv Line: 15",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_reset_sync.sv",
+      "line": 15,
+      "source_sha256": "622e0823e9fd4daefaaecb79a9e89ed537a587fb04a0c528dcffabacf574bcb9",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic reset_meta;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 2
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv(70) File: src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv Line: 70",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv",
+      "line": 70,
+      "source_sha256": "029b99c74e9fd66943f2d2b0141fe951695b32c80f0e9f2ab926a6365faea2fb",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic rx_meta_Q1H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 3
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv(71) File: src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv Line: 71",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv",
+      "line": 71,
+      "source_sha256": "029b99c74e9fd66943f2d2b0141fe951695b32c80f0e9f2ab926a6365faea2fb",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic rx_sync_Q2H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 4
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv(53) File: src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv Line: 53",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+      "line": 53,
+      "source_sha256": "fffdff5751c8802ea563fa26aeb4b555fa1ce968536c6c2aef12719d4ad39dee",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic [8:0] settings_meta_Q1H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 5
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv(54) File: src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv Line: 54",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga_engine.sv",
+      "line": 54,
+      "source_sha256": "fffdff5751c8802ea563fa26aeb4b555fa1ce968536c6c2aef12719d4ad39dee",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic [8:0] settings_sync_Q2H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 6
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv(118) File: src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv Line: 118",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+      "line": 118,
+      "source_sha256": "f260e77fc776b8506bad208697f1e6fa28fd6409b40bea9c44fda93408b7b42c",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) rv_pkg::t_vga_status status_meta_Q1H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 7
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv(119) File: src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv Line: 119",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+      "line": 119,
+      "source_sha256": "f260e77fc776b8506bad208697f1e6fa28fd6409b40bea9c44fda93408b7b42c",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) rv_pkg::t_vga_status status_sync_Q2H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 8
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv(206) File: src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv Line: 206",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+      "line": 206,
+      "source_sha256": "f260e77fc776b8506bad208697f1e6fa28fd6409b40bea9c44fda93408b7b42c",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic pix_rst_meta_Q1H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 9
+    },
+    {
+      "code": 10335,
+      "message": "Unrecognized synthesis attribute \"ASYNC_REG\" at src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv(207) File: src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv Line: 207",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_vga/n2l_vga.sv",
+      "line": 207,
+      "source_sha256": "f260e77fc776b8506bad208697f1e6fa28fd6409b40bea9c44fda93408b7b42c",
+      "source_line": "    (* ASYNC_REG = \"TRUE\" *) logic pix_rst_sync_Q2H;",
+      "reason": "Attribute ignored, not honored. Actual audit resolves26 fitted destinations/check/corner,16 sync bits plus10 history/commit, source-bit/domain correspondence and positive timing. No quantitative MTBF, first-stage propagation bound or atomic9bit settings guarantee.",
+      "mapping": "same elaboration55 subject",
+      "id": 10
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at rv_regfile.sv(88): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv Line: 88",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv",
+      "line": 88,
+      "source_sha256": "50f3638cb81f518e2831b29ddf0b5dcde67809b7d6301a25c6292305b1b40840",
+      "source_line": "    `DFF_MEM_RST(rf, next_rf_Q104H, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 11
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at rv_plic.sv(297): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv Line: 297",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv",
+      "line": 297,
+      "source_sha256": "ec90a3111aa6d72153e87bfcb8f133ed696521507dffe62054d5dded3e453c60",
+      "source_line": "    `DFF_MEM_RST(priority_q, next_priority, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 12
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at rv_plic.sv(298): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv Line: 298",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv",
+      "line": 298,
+      "source_sha256": "ec90a3111aa6d72153e87bfcb8f133ed696521507dffe62054d5dded3e453c60",
+      "source_line": "    `DFF_MEM_RST(enable_q, next_enable, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 13
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at rv_plic.sv(299): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv Line: 299",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_plic.sv",
+      "line": 299,
+      "source_sha256": "ec90a3111aa6d72153e87bfcb8f133ed696521507dffe62054d5dded3e453c60",
+      "source_line": "    `DFF_MEM_RST(threshold_q, next_threshold, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 14
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at rv_uart16550.sv(481): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv Line: 481",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "line": 481,
+      "source_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "source_line": "    `DFF_MEM_RST(rx_mem_q, next_rx_mem, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 15
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at rv_uart16550.sv(487): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv Line: 487",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "line": 487,
+      "source_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "source_line": "    `DFF_MEM_RST(tx_mem_q, next_tx_mem, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 16
+    },
+    {
+      "code": 10037,
+      "message": "Verilog HDL or VHDL warning at n2l_uart_phy.sv(106): conditional expression evaluates to a constant File: src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv Line: 106",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_uart_phy.sv",
+      "line": 106,
+      "source_sha256": "029b99c74e9fd66943f2d2b0141fe951695b32c80f0e9f2ab926a6365faea2fb",
+      "source_line": "    `DFF_MEM_RST(tx_mem_Q1H, next_tx_mem, clk, rst, 1'b1)",
+      "reason": "DFF_MEM_RST invocation passes literal enable1; macro conditional folds intentionally, reset and next-state writes remain.",
+      "mapping": "same elaboration55 subject",
+      "id": 17
+    },
+    {
+      "code": 12125,
+      "message": "Using design file db/altpll_p9s1.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "reason": "Exact generated db/altpll_p9s1.tdf from pinned altpll instantiation. Three outputs12.5MHz0deg/12.5MHz180deg/25MHz0deg; generated file identity to be retained by root. No arbitrary missing source allowance.",
+      "mapping": "same elaboration55 subject",
+      "id": 18
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(159): object \"host_ram_rd_word_unused\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 159",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 159,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    logic [rv_pkg::RV_XLEN-1:0]   host_ram_rd_word_unused;",
+      "object": "host_ram_rd_word_unused",
+      "references": [
+        {
+          "line": 159,
+          "text": "logic [rv_pkg::RV_XLEN-1:0]   host_ram_rd_word_unused;"
+        },
+        {
+          "line": 624,
+          "text": "assign host_ram_rd_word_unused = '0;"
+        },
+        {
+          "line": 646,
+          "text": ".host_rd_word          (host_ram_rd_word_unused),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 19
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(167): object \"flat_fetch_line_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 167",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 167,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    rv_pkg::t_mem_line_req        flat_fetch_line_req;",
+      "object": "flat_fetch_line_req",
+      "references": [
+        {
+          "line": 167,
+          "text": "rv_pkg::t_mem_line_req        flat_fetch_line_req;"
+        },
+        {
+          "line": 574,
+          "text": "flat_fetch_line_req  = mem_fetch_line_req;"
+        },
+        {
+          "line": 585,
+          "text": "flat_fetch_line_req.valid = 1'b0;"
+        },
+        {
+          "line": 631,
+          "text": ".fetch_line_req        (flat_fetch_line_req),"
+        },
+        {
+          "line": 892,
+          "text": "mem_backend_sdram ? !(flat_fetch_line_req.valid || flat_data_line_req.valid || flat_fill_line_req.valid ||"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 20
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(171): object \"flat_data_line_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 171",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 171,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    rv_pkg::t_mem_line_req        flat_data_line_req;",
+      "object": "flat_data_line_req",
+      "references": [
+        {
+          "line": 171,
+          "text": "rv_pkg::t_mem_line_req        flat_data_line_req;"
+        },
+        {
+          "line": 575,
+          "text": "flat_data_line_req   = mem_data_line_req;"
+        },
+        {
+          "line": 586,
+          "text": "flat_data_line_req.valid  = 1'b0;"
+        },
+        {
+          "line": 635,
+          "text": ".data_line_req         (flat_data_line_req),"
+        },
+        {
+          "line": 892,
+          "text": "mem_backend_sdram ? !(flat_fetch_line_req.valid || flat_data_line_req.valid || flat_fill_line_req.valid ||"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 21
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(175): object \"flat_fill_line_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 175",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 175,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    rv_pkg::t_mem_line_req        flat_fill_line_req;",
+      "object": "flat_fill_line_req",
+      "references": [
+        {
+          "line": 175,
+          "text": "rv_pkg::t_mem_line_req        flat_fill_line_req;"
+        },
+        {
+          "line": 576,
+          "text": "flat_fill_line_req   = mem_fill_line_req;"
+        },
+        {
+          "line": 587,
+          "text": "flat_fill_line_req.valid  = 1'b0;"
+        },
+        {
+          "line": 639,
+          "text": ".fill_line_req         (flat_fill_line_req),"
+        },
+        {
+          "line": 892,
+          "text": "mem_backend_sdram ? !(flat_fetch_line_req.valid || flat_data_line_req.valid || flat_fill_line_req.valid ||"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 22
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(179): object \"flat_wr_req_Q103H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 179",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 179,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    rv_pkg::t_mem_word_req        flat_wr_req_Q103H;",
+      "object": "flat_wr_req_Q103H",
+      "references": [
+        {
+          "line": 179,
+          "text": "rv_pkg::t_mem_word_req        flat_wr_req_Q103H;"
+        },
+        {
+          "line": 577,
+          "text": "flat_wr_req_Q103H    = ram_wr_req_Q103H;"
+        },
+        {
+          "line": 588,
+          "text": "flat_wr_req_Q103H.wr_en   = 1'b0;"
+        },
+        {
+          "line": 643,
+          "text": ".wr_req_Q103H          (flat_wr_req_Q103H),"
+        },
+        {
+          "line": 893,
+          "text": "flat_wr_req_Q103H.wr_en || flat_wr_line_req.valid)"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 23
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(180): object \"flat_wr_line_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 180",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 180,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    rv_pkg::t_mem_line_wr         flat_wr_line_req;",
+      "object": "flat_wr_line_req",
+      "references": [
+        {
+          "line": 180,
+          "text": "rv_pkg::t_mem_line_wr         flat_wr_line_req;"
+        },
+        {
+          "line": 578,
+          "text": "flat_wr_line_req     = ram_wr_line_req;"
+        },
+        {
+          "line": 589,
+          "text": "flat_wr_line_req.valid    = 1'b0;"
+        },
+        {
+          "line": 644,
+          "text": ".wr_line_req           (flat_wr_line_req),"
+        },
+        {
+          "line": 893,
+          "text": "flat_wr_req_Q103H.wr_en || flat_wr_line_req.valid)"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 24
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(288): object \"uart_host_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 288",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 288,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    uart_ctrl_pkg::t_uart_ctrl_host_req  uart_host_req;",
+      "object": "uart_host_req",
+      "references": [
+        {
+          "line": 288,
+          "text": "uart_ctrl_pkg::t_uart_ctrl_host_req  uart_host_req;"
+        },
+        {
+          "line": 811,
+          "text": "assign uart_host_req                    = '0;"
+        },
+        {
+          "line": 836,
+          "text": ".host_req                    (uart_host_req),"
+        },
+        {
+          "line": 849,
+          "text": ".uart_req            (uart_host_req),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 25
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(289): object \"uart_host_req_valid\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 289",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 289,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    logic                                uart_host_req_valid;",
+      "object": "uart_host_req_valid",
+      "references": [
+        {
+          "line": 289,
+          "text": "logic                                uart_host_req_valid;"
+        },
+        {
+          "line": 812,
+          "text": "assign uart_host_req_valid              = 1'b0;"
+        },
+        {
+          "line": 837,
+          "text": ".host_req_valid              (uart_host_req_valid),"
+        },
+        {
+          "line": 850,
+          "text": ".uart_req_valid      (uart_host_req_valid),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 26
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(290): object \"uart_host_resp\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 290",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 290,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    uart_ctrl_pkg::t_uart_ctrl_host_resp uart_host_resp;",
+      "object": "uart_host_resp",
+      "references": [
+        {
+          "line": 290,
+          "text": "uart_ctrl_pkg::t_uart_ctrl_host_resp uart_host_resp;"
+        },
+        {
+          "line": 813,
+          "text": "assign uart_host_resp                   = '0;"
+        },
+        {
+          "line": 838,
+          "text": ".host_resp                   (uart_host_resp),"
+        },
+        {
+          "line": 851,
+          "text": ".uart_resp           (uart_host_resp),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 27
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(291): object \"uart_mmio_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 291",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 291,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    uart_ctrl_pkg::t_uart_ctrl_mmio_req  uart_mmio_req;",
+      "object": "uart_mmio_req",
+      "references": [
+        {
+          "line": 291,
+          "text": "uart_ctrl_pkg::t_uart_ctrl_mmio_req  uart_mmio_req;"
+        },
+        {
+          "line": 814,
+          "text": "assign uart_mmio_req                    = '0;"
+        },
+        {
+          "line": 833,
+          "text": ".mmio_req                    (uart_mmio_req),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 28
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(293): object \"uart_mmio_resp\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 293",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 293,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;",
+      "object": "uart_mmio_resp",
+      "references": [
+        {
+          "line": 293,
+          "text": "uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;"
+        },
+        {
+          "line": 799,
+          "text": "assign uart_mmio_resp.ready   = uart_mmio_req_valid;"
+        },
+        {
+          "line": 800,
+          "text": "assign uart_mmio_resp.status  = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;"
+        },
+        {
+          "line": 801,
+          "text": "assign uart_mmio_resp.rd_data = '0;"
+        },
+        {
+          "line": 835,
+          "text": ".mmio_resp                   (uart_mmio_resp),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 29
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(294): object \"uart_application_input_req\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 294",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 294,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    uart_ctrl_pkg::t_uart_ctrl_application_input_req  uart_application_input_req;",
+      "object": "uart_application_input_req",
+      "references": [
+        {
+          "line": 294,
+          "text": "uart_ctrl_pkg::t_uart_ctrl_application_input_req  uart_application_input_req;"
+        },
+        {
+          "line": 816,
+          "text": "assign uart_application_input_req       = '0;"
+        },
+        {
+          "line": 839,
+          "text": ".application_input_req       (uart_application_input_req),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 30
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(296): object \"uart_application_input_resp\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 296",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 296,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;",
+      "object": "uart_application_input_resp",
+      "references": [
+        {
+          "line": 296,
+          "text": "uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;"
+        },
+        {
+          "line": 802,
+          "text": "assign uart_application_input_resp.ready  = uart_application_input_req_valid;"
+        },
+        {
+          "line": 803,
+          "text": "assign uart_application_input_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;"
+        },
+        {
+          "line": 804,
+          "text": "assign uart_application_input_resp.data   = '0;"
+        },
+        {
+          "line": 841,
+          "text": ".application_input_resp      (uart_application_input_resp),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 31
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(297): object \"uart_crc_error_count\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 297",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 297,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    logic [15:0]                  uart_crc_error_count;",
+      "object": "uart_crc_error_count",
+      "references": [
+        {
+          "line": 297,
+          "text": "logic [15:0]                  uart_crc_error_count;"
+        },
+        {
+          "line": 818,
+          "text": "assign uart_crc_error_count             = '0;"
+        },
+        {
+          "line": 842,
+          "text": ".crc_error_count             (uart_crc_error_count),"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 32
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_soc.sv(298): object \"uart_frame_error_count\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv Line: 298",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_soc.sv",
+      "line": 298,
+      "source_sha256": "6edb49b21f3ec03b351f17ce9739db6603e18ba4b60bec2b761284180d8faa5f",
+      "source_line": "    logic [15:0]                  uart_frame_error_count;",
+      "object": "uart_frame_error_count",
+      "references": [
+        {
+          "line": 298,
+          "text": "logic [15:0]                  uart_frame_error_count;"
+        },
+        {
+          "line": 819,
+          "text": "assign uart_frame_error_count           = '0;"
+        },
+        {
+          "line": 843,
+          "text": ".frame_error_count           (uart_frame_error_count)"
+        }
+      ],
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile.",
+      "mapping": "same elaboration55 subject",
+      "id": 33
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_ctrl.sv(176): object \"mmu_data_walk_Q102H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_ctrl.sv Line: 176",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_ctrl.sv",
+      "line": 176,
+      "source_sha256": "0f30ebdc243af770e56d33a05720ab52ce1f45e0ddc221e14284275232c17076",
+      "source_line": "    logic mmu_data_walk_Q102H;",
+      "object": "mmu_data_walk_Q102H",
+      "references": [
+        {
+          "line": 176,
+          "text": "logic mmu_data_walk_Q102H;"
+        },
+        {
+          "line": 615,
+          "text": "assign mmu_data_walk_Q102H = mmu_busy_Q102H && !mmu_fetch_walk_Q102H;"
+        },
+        {
+          "line": 1106,
+          "text": "(mmu_data_walk_Q102H && !mmu_result_valid_Q102H) |-> mmu_stall_Q102H)"
+        },
+        {
+          "line": 1118,
+          "text": "irq_take_Q102H && mmu_data_walk_Q102H && !mmu_result_valid_Q102H)"
+        },
+        {
+          "line": 1122,
+          "text": "(mmu_data_walk_Q102H && !mmu_result_valid_Q102H) |-> !ctrl_valid_Q103H)"
+        },
+        {
+          "line": 1124,
+          "text": "mmu_data_walk_Q102H && !mmu_result_valid_Q102H &&"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 34
+    },
+    {
+      "code": 10230,
+      "message": "Verilog HDL assignment warning at rv_regfile.sv(50): truncated value with size 32 to match size of target (5) File: src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv Line: 50",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_regfile.sv",
+      "line": 50,
+      "source_sha256": "50f3638cb81f518e2831b29ddf0b5dcde67809b7d6301a25c6292305b1b40840",
+      "source_line": "            localparam logic [rv_pkg::RV_REG_IDX_W-1:0] REG_ADDR = reg_idx;",
+      "reason": "Genvar reg_idx ranges0..31 for RV_REG_COUNT32; RV_REG_IDX_W5 preserves every elaborated value. No runtime arithmetic truncation is allowed.",
+      "mapping": "same elaboration55 subject",
+      "id": 35
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_exe.sv(88): object \"translated_Q102H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_exe.sv Line: 88",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_exe.sv",
+      "line": 88,
+      "source_sha256": "872448f7b5742506a11b5133ec14ca578f7e09337d3bb7249564829880313b84",
+      "source_line": "    logic                         translated_Q102H;",
+      "object": "translated_Q102H",
+      "references": [
+        {
+          "line": 88,
+          "text": "logic                         translated_Q102H;"
+        },
+        {
+          "line": 227,
+          "text": "assign translated_Q102H = translate_Q102H && mmu_Q102H.result_valid &&"
+        },
+        {
+          "line": 433,
+          "text": "translated_Q102H |->"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 36
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_muldiv.sv(58): object \"is_div_class_Q102H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_muldiv.sv Line: 58",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_muldiv.sv",
+      "line": 58,
+      "source_sha256": "fe8802e24a57c9e24c9e76bce50f75e2a6f25bbfbe5f83ff12258cce3f2e8a5b",
+      "source_line": "    logic                                  is_div_class_Q102H;",
+      "object": "is_div_class_Q102H",
+      "references": [
+        {
+          "line": 58,
+          "text": "logic                                  is_div_class_Q102H;"
+        },
+        {
+          "line": 137,
+          "text": "assign is_div_class_Q102H = (op_Q102H == rv_pkg::MULDIV_DIV)  || (op_Q102H == rv_pkg::MULDIV_DIVU) ||"
+        },
+        {
+          "line": 236,
+          "text": "(muldiv_run_Q102H && is_div_class_Q102H && !divide_by_zero_Q102H) |->"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 37
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_mmu.sv(132): object \"next_paddr_Q102H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_mmu.sv Line: 132",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_mmu.sv",
+      "line": 132,
+      "source_sha256": "76ef7f4e8f2cd884f553a0fc0fa33454682be574b215210f12b0da7b34e731d8",
+      "source_line": "    logic [rv_pkg::RV_ADDR_W-1:0]        next_paddr_Q102H;",
+      "object": "next_paddr_Q102H",
+      "references": [
+        {
+          "line": 132,
+          "text": "logic [rv_pkg::RV_ADDR_W-1:0]        next_paddr_Q102H;"
+        },
+        {
+          "line": 342,
+          "text": "next_paddr_Q102H        = page_paddr_Q104H;"
+        },
+        {
+          "line": 349,
+          "text": "next_paddr_Q102H = superpage_paddr_Q104H;"
+        },
+        {
+          "line": 632,
+          "text": "(dtlb_Q102H.match && (dtlb_paddr_Q102H == $past(next_paddr_Q102H))))"
+        },
+        {
+          "line": 635,
+          "text": "(itlb_paddr_Q100H == $past(next_paddr_Q102H)))"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 38
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_tlb.sv(66): object \"any_invalid\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_tlb.sv Line: 66",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_tlb.sv",
+      "line": 66,
+      "source_sha256": "7d7e95e6ff17bb8d793ff9986265237ea2b837d2eecc338129d349d18144c666",
+      "source_line": "    logic                                    any_invalid;",
+      "object": "any_invalid",
+      "references": [
+        {
+          "line": 66,
+          "text": "logic                                    any_invalid;"
+        },
+        {
+          "line": 131,
+          "text": "assign any_invalid = !(&valid_Q1H);"
+        },
+        {
+          "line": 210,
+          "text": "(fill_valid && any_invalid && !(|overlap_vec)) |-> !valid_Q1H[victim])"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 39
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_ma.sv(68): object \"dmem_addr_aligned_Q103H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_ma.sv Line: 68",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_ma.sv",
+      "line": 68,
+      "source_sha256": "6401cecf73449375123f17c634f1297e415dadb61bc06b963ed786373d8a7a11",
+      "source_line": "    logic       dmem_addr_aligned_Q103H;",
+      "object": "dmem_addr_aligned_Q103H",
+      "references": [
+        {
+          "line": 68,
+          "text": "logic       dmem_addr_aligned_Q103H;"
+        },
+        {
+          "line": 178,
+          "text": "assign dmem_addr_aligned_Q103H ="
+        },
+        {
+          "line": 217,
+          "text": "core2dmem_req_valid_Q103H |-> dmem_addr_aligned_Q103H)"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 40
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_bus.sv(253): object \"host_read_ram_q\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_bus.sv Line: 253",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_bus.sv",
+      "line": 253,
+      "source_sha256": "bcd225c4741ec96d45331e383c7c7034743d8010b696cb063d18a1882e11fa64",
+      "source_line": "    logic                 host_read_ram_q;",
+      "object": "host_read_ram_q",
+      "references": [
+        {
+          "line": 253,
+          "text": "logic                 host_read_ram_q;"
+        },
+        {
+          "line": 326,
+          "text": "`DFF_RST(host_read_ram_q,   host_ram_req.rd_en, clk, rst)"
+        }
+      ],
+      "reason": "Registered legacy host-read observation has no read consumer; actual host response route uses separate state. BOARD host tied off.",
+      "mapping": "same elaboration55 subject",
+      "id": 41
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_dcache.sv(143): object \"core_rd_hit_Q2H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv Line: 143",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv",
+      "line": 143,
+      "source_sha256": "539d870a0fcd68d40dffa83493b27fd7276339bd56b699085b8c0dd788e11faf",
+      "source_line": "    logic                                 core_rd_hit_Q2H;",
+      "object": "core_rd_hit_Q2H",
+      "references": [
+        {
+          "line": 143,
+          "text": "logic                                 core_rd_hit_Q2H;"
+        },
+        {
+          "line": 389,
+          "text": "assign core_rd_hit_Q2H  = answered_Q2H && iss_read_Q2H && (iss_tag_Q2H == rv_cache_pkg::CACHE_REQ_CORE) && pipe_hit_Q2H;"
+        }
+      ],
+      "reason": "Derived hit observation has no consumer; functional answered/hit paths remain independently wired; retain exact donor datapath.",
+      "mapping": "same elaboration55 subject",
+      "id": 42
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_dcache.sv(228): object \"warm_line_read_Q2H\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv Line: 228",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_dcache.sv",
+      "line": 228,
+      "source_sha256": "539d870a0fcd68d40dffa83493b27fd7276339bd56b699085b8c0dd788e11faf",
+      "source_line": "    logic warm_line_read_Q2H;",
+      "object": "warm_line_read_Q2H",
+      "references": [
+        {
+          "line": 228,
+          "text": "logic warm_line_read_Q2H;"
+        },
+        {
+          "line": 724,
+          "text": "core_rd_miss_Q2H && warm_line_read_Q2H)"
+        },
+        {
+          "line": 725,
+          "text": "`DFF_RST(warm_line_read_Q2H, core_issue && acc_read && warm_valid_Q1H && (acc_line == warm_line_Q1H), clk, rst)"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 43
+    },
+    {
+      "code": 10030,
+      "message": "Net \"rom.data_a\" at n2l_boot_rom.sv(67) has no driver or initial value, using a default initial value '0' File: src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv Line: 67",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv",
+      "line": 67,
+      "source_sha256": "f05fab6829970fa491ddcc410c21edd0eeb4cbe97adb72de64afc5d649d70ac6",
+      "source_line": "    logic [rv_pkg::CACHE_LINE_W-1:0] rom [0:DEPTH-1];",
+      "object": "rom.data_a",
+      "references": [],
+      "reason": "Inferred ROM unused write interface only: no procedural ROM writes, readmemh initialization and registered reads. Require fitted ROM/init geometry later; not exemption for missing ROM contents.",
+      "mapping": "same elaboration55 subject",
+      "id": 44
+    },
+    {
+      "code": 10030,
+      "message": "Net \"rom.waddr_a\" at n2l_boot_rom.sv(67) has no driver or initial value, using a default initial value '0' File: src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv Line: 67",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv",
+      "line": 67,
+      "source_sha256": "f05fab6829970fa491ddcc410c21edd0eeb4cbe97adb72de64afc5d649d70ac6",
+      "source_line": "    logic [rv_pkg::CACHE_LINE_W-1:0] rom [0:DEPTH-1];",
+      "object": "rom.waddr_a",
+      "references": [],
+      "reason": "Inferred ROM unused write interface only: no procedural ROM writes, readmemh initialization and registered reads. Require fitted ROM/init geometry later; not exemption for missing ROM contents.",
+      "mapping": "same elaboration55 subject",
+      "id": 45
+    },
+    {
+      "code": 10030,
+      "message": "Net \"rom.we_a\" at n2l_boot_rom.sv(67) has no driver or initial value, using a default initial value '0' File: src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv Line: 67",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_boot_rom.sv",
+      "line": 67,
+      "source_sha256": "f05fab6829970fa491ddcc410c21edd0eeb4cbe97adb72de64afc5d649d70ac6",
+      "source_line": "    logic [rv_pkg::CACHE_LINE_W-1:0] rom [0:DEPTH-1];",
+      "object": "rom.we_a",
+      "references": [],
+      "reason": "Inferred ROM unused write interface only: no procedural ROM writes, readmemh initialization and registered reads. Require fitted ROM/init geometry later; not exemption for missing ROM contents.",
+      "mapping": "same elaboration55 subject",
+      "id": 46
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at n2l_mem_ctrl.sv(293): object \"refresh_count\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/n2l_mem_ctrl.sv Line: 293",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/n2l_mem_ctrl.sv",
+      "line": 293,
+      "source_sha256": "9a16721c916839a4257d081f47554956f3cbc42e848bfd269fdf0d4380038d3a",
+      "source_line": "    logic [31:0] refresh_count;",
+      "object": "refresh_count",
+      "references": [
+        {
+          "line": 293,
+          "text": "logic [31:0] refresh_count;"
+        },
+        {
+          "line": 308,
+          "text": "assign refresh_count = sdram_refresh_count;"
+        }
+      ],
+      "reason": "Unused local projection of SDRAM refresh telemetry; controller refresh scheduling is separate.",
+      "mapping": "same elaboration55 subject",
+      "id": 47
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_clint.sv(70): object \"msip_write\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv Line: 70",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+      "line": 70,
+      "source_sha256": "9a976437bb884414cba4cb7ea1c79375869bdf8d38cfe2b931ba16cdd61f860d",
+      "source_line": "    logic                       msip_write;",
+      "object": "msip_write",
+      "references": [
+        {
+          "line": 70,
+          "text": "logic                       msip_write;"
+        },
+        {
+          "line": 130,
+          "text": "msip_write     = 1'b0;"
+        },
+        {
+          "line": 141,
+          "text": "msip_write = 1'b1;"
+        }
+      ],
+      "reason": "Write observation flag assigned alongside actual lane-merged state updates, but not read; msip/mtimecmp registers still use next-state values.",
+      "mapping": "same elaboration55 subject",
+      "id": 48
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_clint.sv(71): object \"mtimecmp_write\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv Line: 71",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+      "line": 71,
+      "source_sha256": "9a976437bb884414cba4cb7ea1c79375869bdf8d38cfe2b931ba16cdd61f860d",
+      "source_line": "    logic                       mtimecmp_write;",
+      "object": "mtimecmp_write",
+      "references": [
+        {
+          "line": 71,
+          "text": "logic                       mtimecmp_write;"
+        },
+        {
+          "line": 131,
+          "text": "mtimecmp_write = 1'b0;"
+        },
+        {
+          "line": 147,
+          "text": "mtimecmp_write = 1'b1;"
+        },
+        {
+          "line": 153,
+          "text": "mtimecmp_write = 1'b1;"
+        }
+      ],
+      "reason": "Write observation flag assigned alongside actual lane-merged state updates, but not read; msip/mtimecmp registers still use next-state values.",
+      "mapping": "same elaboration55 subject",
+      "id": 49
+    },
+    {
+      "code": 10762,
+      "message": "Verilog HDL Case Statement warning at rv_clint.sv(135): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv Line: 135",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+      "line": 135,
+      "source_sha256": "9a976437bb884414cba4cb7ea1c79375869bdf8d38cfe2b931ba16cdd61f860d",
+      "source_line": "                case (write_reqs[i].word_idx)",
+      "reason": "32-bit case analysis complexity limit; exact default is present (read zero or write no-op), with explicit preassigned next state. Not missing/default synthesis logic.",
+      "mapping": "same elaboration55 subject",
+      "id": 50
+    },
+    {
+      "code": 10762,
+      "message": "Verilog HDL Case Statement warning at rv_clint.sv(93): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv Line: 93",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_clint.sv",
+      "line": 93,
+      "source_sha256": "9a976437bb884414cba4cb7ea1c79375869bdf8d38cfe2b931ba16cdd61f860d",
+      "source_line": "        case (word_idx)",
+      "reason": "32-bit case analysis complexity limit; exact default is present (read zero or write no-op), with explicit preassigned next state. Not missing/default synthesis logic.",
+      "mapping": "same elaboration55 subject",
+      "id": 51
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_uart16550.sv(167): object \"lsr\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv Line: 167",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "line": 167,
+      "source_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "source_line": "    logic [7:0]  lsr;",
+      "object": "lsr",
+      "references": [
+        {
+          "line": 167,
+          "text": "logic [7:0]  lsr;"
+        },
+        {
+          "line": 260,
+          "text": "assign lsr = {1'b0, temt, thre, 3'b000, oe_q, dr};"
+        },
+        {
+          "line": 279,
+          "text": "WORD1:   return {scr_q, msr, lsr, 3'b000, mcr_q};"
+        }
+      ],
+      "reason": "Function-consumed source status cone retained; textual reports are not complete postfit Boolean proof. Mandatory root-authorized exact-profile known-pattern public UART probe before full-load acceptance.",
+      "mapping": "same elaboration55 subject",
+      "id": 52
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_uart16550.sv(168): object \"msr\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv Line: 168",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "line": 168,
+      "source_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "source_line": "    logic [7:0]  msr;",
+      "object": "msr",
+      "references": [
+        {
+          "line": 168,
+          "text": "logic [7:0]  msr;"
+        },
+        {
+          "line": 263,
+          "text": "assign msr = mcr_q[4] ? {mcr_q[3], mcr_q[2], mcr_q[0], mcr_q[1], 4'b0000} : 8'h00;"
+        },
+        {
+          "line": 279,
+          "text": "WORD1:   return {scr_q, msr, lsr, 3'b000, mcr_q};"
+        }
+      ],
+      "reason": "Function-consumed source status cone retained; textual reports are not complete postfit Boolean proof. Mandatory root-authorized exact-profile known-pattern public UART probe before full-load acceptance.",
+      "mapping": "same elaboration55 subject",
+      "id": 53
+    },
+    {
+      "code": 10036,
+      "message": "Verilog HDL or VHDL warning at rv_uart16550.sv(171): object \"irq_now\" assigned a value but never read File: src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv Line: 171",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "line": 171,
+      "source_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "source_line": "    logic        irq_now;",
+      "object": "irq_now",
+      "references": [
+        {
+          "line": 171,
+          "text": "logic        irq_now;"
+        },
+        {
+          "line": 257,
+          "text": "assign irq_now          = iir_id != IIR_NONE;"
+        },
+        {
+          "line": 529,
+          "text": "$past(!rst) |-> ($past(uart_irq) == irq_now))"
+        }
+      ],
+      "reason": "Derived assertion-only observation; functional consumer is under synthesis-excluded assertions. Preserve asserted Verilator coverage separately.",
+      "mapping": "same elaboration55 subject",
+      "id": 54
+    },
+    {
+      "code": 10762,
+      "message": "Verilog HDL Case Statement warning at rv_uart16550.sv(277): can't check case statement for completeness because the case expression has too many possible states File: src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv Line: 277",
+      "count": 1,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/rtl/cached/rv_cpu/rv_uart16550.sv",
+      "line": 277,
+      "source_sha256": "3b4c54b770a208efa73c9de304737f0051148d1fa065f7ea2e710924fab832a5",
+      "source_line": "        case (word_idx)",
+      "reason": "32-bit case analysis complexity limit; exact default is present (read zero or write no-op), with explicit preassigned next state. Not missing/default synthesis logic.",
+      "mapping": "same elaboration55 subject",
+      "id": 55
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem0_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 56,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem0_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 57,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem0_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 58,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem0_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 59,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem1_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 60,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem1_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 61,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem1_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 62,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem1_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 63,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem2_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 64,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem2_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 65,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem2_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 66,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem2_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 67,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem3_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 68,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|lane_mem3_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 69,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem3_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 70,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "CPU_SINGLE_CLOCK"
+    },
+    {
+      "code": 276027,
+      "message": "Inferred dual-clock RAM node \"n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_text|lane_mem3_rtl_1\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design.",
+      "count": 1,
+      "reason": "rtl_0 CPU Single Clock mixed DONT_CARE: board-only distinct MEM_CMD read/write and ready gating, host tied off over held-response lifetime; not standalone OLD_DATA. rtl_1 pixel Dual Clocks mixed DONT_CARE: concurrent same-byte mutation undefined; stable capture excludes writers.",
+      "mapping": "additional full-fit subject",
+      "id": 71,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "role": "PIXEL_DUAL_CLOCK"
+    },
+    {
+      "code": 14284,
+      "message": "Synthesized away the following node(s):",
+      "count": 1,
+      "reason": "Exact parent warning of enumerated optimized children; retain multiplicity and ordering, not blanket optimization permission.",
+      "mapping": "additional full-fit subject",
+      "id": 72,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 14285,
+      "message": "Synthesized away the following RAM node(s):",
+      "count": 1,
+      "reason": "Exact RAM or LCELL parent of enumerated children, not blanket removal permission.",
+      "mapping": "additional full-fit subject",
+      "id": 73,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 14320,
+      "message": "Synthesized away node \"n2l_soc:u_n2l_soc|rv_icache:u_rv_icache|rv_cache_top:u_rv_cache_top|rv_cache_pipe_wrap:u_rv_cache_pipe_wrap|rv_cache_array:u_rv_cache_array_tag|altsyncram:mem_rtl_0|altsyncram_8ag1:auto_generated|ram_block1a4\" File: src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf Line: 150",
+      "count": 1,
+      "reason": "I-tag ram_block1a4..7 are packed modified bits4..7, zero after sweep and inductively zero with DATA_SIDE=0; tags/valid/MRU retained. Mult0/1 le5a[16] is internal bit20 of23-bit sum; unsigned16x4 result needs20bits, final[19:0], maximum983025; no product bit lost.",
+      "mapping": "additional full-fit subject",
+      "id": 74,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf",
+      "line": 150,
+      "generated_sha256": "4294ad9942da9b42e4460903c32f576836640fe1c3de33ddd503f827dd50310d"
+    },
+    {
+      "code": 14320,
+      "message": "Synthesized away node \"n2l_soc:u_n2l_soc|rv_icache:u_rv_icache|rv_cache_top:u_rv_cache_top|rv_cache_pipe_wrap:u_rv_cache_pipe_wrap|rv_cache_array:u_rv_cache_array_tag|altsyncram:mem_rtl_0|altsyncram_8ag1:auto_generated|ram_block1a5\" File: src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf Line: 178",
+      "count": 1,
+      "reason": "I-tag ram_block1a4..7 are packed modified bits4..7, zero after sweep and inductively zero with DATA_SIDE=0; tags/valid/MRU retained. Mult0/1 le5a[16] is internal bit20 of23-bit sum; unsigned16x4 result needs20bits, final[19:0], maximum983025; no product bit lost.",
+      "mapping": "additional full-fit subject",
+      "id": 75,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf",
+      "line": 178,
+      "generated_sha256": "4294ad9942da9b42e4460903c32f576836640fe1c3de33ddd503f827dd50310d"
+    },
+    {
+      "code": 14320,
+      "message": "Synthesized away node \"n2l_soc:u_n2l_soc|rv_icache:u_rv_icache|rv_cache_top:u_rv_cache_top|rv_cache_pipe_wrap:u_rv_cache_pipe_wrap|rv_cache_array:u_rv_cache_array_tag|altsyncram:mem_rtl_0|altsyncram_8ag1:auto_generated|ram_block1a6\" File: src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf Line: 206",
+      "count": 1,
+      "reason": "I-tag ram_block1a4..7 are packed modified bits4..7, zero after sweep and inductively zero with DATA_SIDE=0; tags/valid/MRU retained. Mult0/1 le5a[16] is internal bit20 of23-bit sum; unsigned16x4 result needs20bits, final[19:0], maximum983025; no product bit lost.",
+      "mapping": "additional full-fit subject",
+      "id": 76,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf",
+      "line": 206,
+      "generated_sha256": "4294ad9942da9b42e4460903c32f576836640fe1c3de33ddd503f827dd50310d"
+    },
+    {
+      "code": 14320,
+      "message": "Synthesized away node \"n2l_soc:u_n2l_soc|rv_icache:u_rv_icache|rv_cache_top:u_rv_cache_top|rv_cache_pipe_wrap:u_rv_cache_pipe_wrap|rv_cache_array:u_rv_cache_array_tag|altsyncram:mem_rtl_0|altsyncram_8ag1:auto_generated|ram_block1a7\" File: src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf Line: 234",
+      "count": 1,
+      "reason": "I-tag ram_block1a4..7 are packed modified bits4..7, zero after sweep and inductively zero with DATA_SIDE=0; tags/valid/MRU retained. Mult0/1 le5a[16] is internal bit20 of23-bit sum; unsigned16x4 result needs20bits, final[19:0], maximum983025; no product bit lost.",
+      "mapping": "additional full-fit subject",
+      "id": 77,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/altsyncram_8ag1.tdf",
+      "line": 234,
+      "generated_sha256": "4294ad9942da9b42e4460903c32f576836640fe1c3de33ddd503f827dd50310d"
+    },
+    {
+      "code": 14284,
+      "message": "Synthesized away the following node(s):",
+      "count": 1,
+      "reason": "Exact parent warning of enumerated optimized children; retain multiplicity and ordering, not blanket optimization permission.",
+      "mapping": "additional full-fit subject",
+      "id": 78,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 14285,
+      "message": "Synthesized away the following LCELL buffer node(s):",
+      "count": 1,
+      "reason": "Exact RAM or LCELL parent of enumerated children, not blanket removal permission.",
+      "mapping": "additional full-fit subject",
+      "id": 79,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 14320,
+      "message": "Synthesized away node \"n2l_soc:u_n2l_soc|rv_uart16550:u_rv_uart16550|lpm_mult:Mult0|mult_7ms:auto_generated|le5a[16]\" File: src/nand2linux/fpga/cached/db/mult_7ms.tdf Line: 43",
+      "count": 1,
+      "reason": "I-tag ram_block1a4..7 are packed modified bits4..7, zero after sweep and inductively zero with DATA_SIDE=0; tags/valid/MRU retained. Mult0/1 le5a[16] is internal bit20 of23-bit sum; unsigned16x4 result needs20bits, final[19:0], maximum983025; no product bit lost.",
+      "mapping": "additional full-fit subject",
+      "id": 80,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/mult_7ms.tdf",
+      "line": 43,
+      "generated_sha256": "56b6c84678396fe00523963c845bb6c1e60e98959b502049469fa36268a75d25"
+    },
+    {
+      "code": 14320,
+      "message": "Synthesized away node \"n2l_soc:u_n2l_soc|rv_uart16550:u_rv_uart16550|lpm_mult:Mult1|mult_7ms:auto_generated|le5a[16]\" File: src/nand2linux/fpga/cached/db/mult_7ms.tdf Line: 43",
+      "count": 1,
+      "reason": "I-tag ram_block1a4..7 are packed modified bits4..7, zero after sweep and inductively zero with DATA_SIDE=0; tags/valid/MRU retained. Mult0/1 le5a[16] is internal bit20 of23-bit sum; unsigned16x4 result needs20bits, final[19:0], maximum983025; no product bit lost.",
+      "mapping": "additional full-fit subject",
+      "id": 81,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/mult_7ms.tdf",
+      "line": 43,
+      "generated_sha256": "56b6c84678396fe00523963c845bb6c1e60e98959b502049469fa36268a75d25"
+    },
+    {
+      "code": 332174,
+      "message": "Ignored filter at n2l_de10_lite.sdc(12): sdram_clk could not be matched with a clock File: src/nand2linux/fpga/cached/n2l_de10_lite.sdc Line: 12",
+      "count": 1,
+      "reason": "Early SDC12 filter precedes sdram_clk creation16; warning retained. Final groups/ignored reports and actual c0/c2 cuts plus375 forward/128 reverse SDRAM paths and all pads establish no lost required path for this exact fit. Not proof of earlier evaluation membership or nonexistent c2/SDRAM paths; changes require review.",
+      "mapping": "additional full-fit subject",
+      "id": 82,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite.sdc",
+      "line": 12,
+      "source_sha256": "dfa5370e0ba402be65bde5721f6c199683cbb89fc6df2ba8e7c854b4d03672cd"
+    },
+    {
+      "code": 21074,
+      "message": "Design contains 2 input pin(s) that do not drive logic",
+      "count": 1,
+      "reason": "Only the two enumerated PS2 inputs are unused by logic; feature deferred, physical inputs/pullups preserved.",
+      "mapping": "additional full-fit subject",
+      "id": 83,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 15610,
+      "message": "No output dependent on input pin \"PS2_CLK\" File: src/nand2linux/fpga/cached/n2l_de10_lite_top.sv Line: 30",
+      "count": 1,
+      "reason": "Exact PS2_CLK/PS2_DAT input remains physically input with pullup, no implemented PS2 feature claimed.",
+      "mapping": "additional full-fit subject",
+      "id": 84,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite_top.sv",
+      "line": 30,
+      "source_sha256": "26b3a482cde383b945d474ac45bf864eb4ffcf461f0d28550ea92e42e05dd76c"
+    },
+    {
+      "code": 15610,
+      "message": "No output dependent on input pin \"PS2_DAT\" File: src/nand2linux/fpga/cached/n2l_de10_lite_top.sv Line: 31",
+      "count": 1,
+      "reason": "Exact PS2_CLK/PS2_DAT input remains physically input with pullup, no implemented PS2 feature claimed.",
+      "mapping": "additional full-fit subject",
+      "id": 85,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite_top.sv",
+      "line": 31,
+      "source_sha256": "26b3a482cde383b945d474ac45bf864eb4ffcf461f0d28550ea92e42e05dd76c"
+    },
+    {
+      "code": 292013,
+      "message": "Feature LogicLock is only available with a valid subscription license. You can purchase a software subscription to gain full access to this feature.",
+      "count": 1,
+      "reason": "No LogicLock region contract relied on. Lite license warning cannot establish CDC placement or preservation.",
+      "mapping": "additional full-fit subject",
+      "id": 86,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 15714,
+      "message": "Some pins have incomplete I/O assignments. Refer to the I/O Assignment Warnings report for details",
+      "count": 1,
+      "reason": "All64 output/bidir pins have no explicit strength assignment; fit reports8mA for each. Exact default electrical-context disposition remains conditional, never explicit-assignment claim.",
+      "mapping": "additional full-fit subject",
+      "id": 87,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 332174,
+      "message": "Ignored filter at n2l_de10_lite.sdc(12): sdram_clk could not be matched with a clock File: src/nand2linux/fpga/cached/n2l_de10_lite.sdc Line: 12",
+      "count": 1,
+      "reason": "Early SDC12 filter precedes sdram_clk creation16; warning retained. Final groups/ignored reports and actual c0/c2 cuts plus375 forward/128 reverse SDRAM paths and all pads establish no lost required path for this exact fit. Not proof of earlier evaluation membership or nonexistent c2/SDRAM paths; changes require review.",
+      "mapping": "additional full-fit subject",
+      "id": 88,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite.sdc",
+      "line": 12,
+      "source_sha256": "dfa5370e0ba402be65bde5721f6c199683cbb89fc6df2ba8e7c854b4d03672cd"
+    },
+    {
+      "code": 15064,
+      "message": "PLL \"n2l_de10_pll:u_n2l_de10_pll|altpll:u_altpll|altpll_p9s1:auto_generated|pll1\" output port clk[1] feeds output pin \"DRAM_CLK~output\" via non-dedicated routing -- jitter performance depends on switching rate of other design elements. Use PLL dedicated clock outputs to ensure jitter performance File: src/nand2linux/fpga/cached/db/altpll_p9s1.tdf Line: 31",
+      "count": 1,
+      "reason": "Actual SDRAM pad paths positive with0.110ns c0/SDRAM uncertainty; nondedicated c1 output route remains. Report does not quantify every switching-induced jitter contribution; residual board electrical/physical assumptions remain root-owned.",
+      "mapping": "additional full-fit subject",
+      "id": 89,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/db/altpll_p9s1.tdf",
+      "line": 31,
+      "generated_sha256": "f6e63536df67c6e432639f8240298ed56bb03cdc112a9f615db192a8d4679f78"
+    },
+    {
+      "code": 169177,
+      "message": "22 pins must meet Intel FPGA requirements for 3.3-, 3.0-, and 2.5-V interfaces. For more information, refer to AN 447: Interfacing MAX 10 Devices with 3.3/3.0/2.5-V LVTTL/LVCMOS I/O Systems.",
+      "count": 1,
+      "reason": "Exact22 voltage-sensitive pins enumerated; fitted locations/standards do not prove physical voltage/wiring. Root verification required.",
+      "mapping": "additional full-fit subject",
+      "id": 90,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL"
+    },
+    {
+      "code": 332174,
+      "message": "Ignored filter at n2l_de10_lite.sdc(12): sdram_clk could not be matched with a clock File: src/nand2linux/fpga/cached/n2l_de10_lite.sdc Line: 12",
+      "count": 1,
+      "reason": "Early SDC12 filter precedes sdram_clk creation16; warning retained. Final groups/ignored reports and actual c0/c2 cuts plus375 forward/128 reverse SDRAM paths and all pads establish no lost required path for this exact fit. Not proof of earlier evaluation membership or nonexistent c2/SDRAM paths; changes require review.",
+      "mapping": "additional full-fit subject",
+      "id": 91,
+      "status": "CONDITIONAL_EXACT_DISPOSITION_NOT_PHYSICAL_APPROVAL",
+      "path": "src/nand2linux/fpga/cached/n2l_de10_lite.sdc",
+      "line": 12,
+      "source_sha256": "dfa5370e0ba402be65bde5721f6c199683cbb89fc6df2ba8e7c854b4d03672cd"
+    }
+  ],
+  "effective_current_strength_pins": [
+    {
+      "name": "DRAM_ADDR[0]",
+      "pin": "U17",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[10]",
+      "pin": "T20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[11]",
+      "pin": "P20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[12]",
+      "pin": "R20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[1]",
+      "pin": "W19",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[2]",
+      "pin": "V18",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[3]",
+      "pin": "U18",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[4]",
+      "pin": "U19",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[5]",
+      "pin": "T18",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[6]",
+      "pin": "T19",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[7]",
+      "pin": "R18",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[8]",
+      "pin": "P18",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_ADDR[9]",
+      "pin": "P19",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_BA[0]",
+      "pin": "T21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_BA[1]",
+      "pin": "T22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_CAS_N",
+      "pin": "U21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_CKE",
+      "pin": "N22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_CLK",
+      "pin": "L14",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_CS_N",
+      "pin": "U20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_DQMH",
+      "pin": "J21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_DQML",
+      "pin": "V22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_RAS_N",
+      "pin": "U22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_WE_N",
+      "pin": "V20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[0]",
+      "pin": "A8",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[1]",
+      "pin": "A9",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[2]",
+      "pin": "A10",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[3]",
+      "pin": "B10",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[4]",
+      "pin": "D13",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[5]",
+      "pin": "C13",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[6]",
+      "pin": "E14",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[7]",
+      "pin": "D14",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[8]",
+      "pin": "A11",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "LEDR[9]",
+      "pin": "B11",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "UART_TX",
+      "pin": "AB6",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_B[0]",
+      "pin": "P1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_B[1]",
+      "pin": "T1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_B[2]",
+      "pin": "P4",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_B[3]",
+      "pin": "N2",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_G[0]",
+      "pin": "W1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_G[1]",
+      "pin": "T2",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_G[2]",
+      "pin": "R2",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_G[3]",
+      "pin": "R1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_HS",
+      "pin": "N3",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_R[0]",
+      "pin": "AA1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_R[1]",
+      "pin": "V1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_R[2]",
+      "pin": "Y2",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_R[3]",
+      "pin": "Y1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "VGA_VS",
+      "pin": "N1",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "outputs"
+    },
+    {
+      "name": "DRAM_DQ[0]",
+      "pin": "Y21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[10]",
+      "pin": "H21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[11]",
+      "pin": "H22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[12]",
+      "pin": "G22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[13]",
+      "pin": "G20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[14]",
+      "pin": "G19",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[15]",
+      "pin": "F22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[1]",
+      "pin": "Y20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[2]",
+      "pin": "AA22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[3]",
+      "pin": "AA21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[4]",
+      "pin": "Y22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[5]",
+      "pin": "W22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[6]",
+      "pin": "W20",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[7]",
+      "pin": "V21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[8]",
+      "pin": "P21",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    },
+    {
+      "name": "DRAM_DQ[9]",
+      "pin": "J22",
+      "current_mA": 8,
+      "explicit_strength": false,
+      "standard": "3.3-V LVTTL",
+      "direction": "bidir"
+    }
+  ],
+  "voltage_sensitive_pins": [
+    {
+      "name": "DRAM_DQ[0]",
+      "pin": "Y21"
+    },
+    {
+      "name": "DRAM_DQ[10]",
+      "pin": "H21"
+    },
+    {
+      "name": "DRAM_DQ[11]",
+      "pin": "H22"
+    },
+    {
+      "name": "DRAM_DQ[12]",
+      "pin": "G22"
+    },
+    {
+      "name": "DRAM_DQ[13]",
+      "pin": "G20"
+    },
+    {
+      "name": "DRAM_DQ[14]",
+      "pin": "G19"
+    },
+    {
+      "name": "DRAM_DQ[15]",
+      "pin": "F22"
+    },
+    {
+      "name": "DRAM_DQ[1]",
+      "pin": "Y20"
+    },
+    {
+      "name": "DRAM_DQ[2]",
+      "pin": "AA22"
+    },
+    {
+      "name": "DRAM_DQ[3]",
+      "pin": "AA21"
+    },
+    {
+      "name": "DRAM_DQ[4]",
+      "pin": "Y22"
+    },
+    {
+      "name": "DRAM_DQ[5]",
+      "pin": "W22"
+    },
+    {
+      "name": "DRAM_DQ[6]",
+      "pin": "W20"
+    },
+    {
+      "name": "DRAM_DQ[7]",
+      "pin": "V21"
+    },
+    {
+      "name": "DRAM_DQ[8]",
+      "pin": "P21"
+    },
+    {
+      "name": "DRAM_DQ[9]",
+      "pin": "J22"
+    },
+    {
+      "name": "KEY[0]",
+      "pin": "B8"
+    },
+    {
+      "name": "KEY[1]",
+      "pin": "A7"
+    },
+    {
+      "name": "MAX10_CLK1_50",
+      "pin": "P11"
+    },
+    {
+      "name": "PS2_CLK",
+      "pin": "V10"
+    },
+    {
+      "name": "PS2_DAT",
+      "pin": "W10"
+    },
+    {
+      "name": "UART_RX",
+      "pin": "AB5"
+    }
+  ],
+  "unresolved_acceptance": [
+    "residual nondedicated DRAM_CLK switching jitter/electrical board assumptions and physical checks",
+    "root physical wiring/voltage checks",
+    "LSR/MSR physical known-pattern probe before full load",
+    "later stable raster capture excludes mutation; no atomic9bit or MTBF guarantee",
+    "whole software/physical issue acceptance"
+  ],
+  "original_wrapper": "INPUT_CHANGE_REQUIRES_REVIEW exit1 retained; only reviewed exact QSF suffix, not relabeled exit0",
+  "timing_review": {
+    "path": "workdir/linux85-cached-timing-report-review/handoff.md",
+    "sha256": "d88fe90ec8c57b95961aab84701a2ff7a03e9b3bf94c15fad57935609f35b649",
+    "paths": 1764,
+    "global_paths": 1200,
+    "sdram_pad_paths": 324,
+    "vga_pad_paths": 84,
+    "chain_paths": 156,
+    "minimum_slack_ns": 0.139,
+    "clocks": 5,
+    "ucp_categories_nonzero": 0,
+    "check_timing_nonzero": {
+      "no_clock": 1,
+      "virtual_clock": 1,
+      "no_input_delay": 3,
+      "no_output_delay": 12
+    },
+    "recovery_removal": "EMPTY, not positive slack",
+    "atomic_settings_or_MTBF_proof": false
+  }
+}

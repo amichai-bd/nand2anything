@@ -1,0 +1,26 @@
+#!/bin/sh
+# vga-dump: read-only diagnostic dump of the nand2linux VGA text-console
+# windows over the UART (issue #74, wiki/src/sw/linux-text-console.md "Board
+# Diagnostic"). Snapshots the character RAM and the font RAM into tmpfs FIRST
+# (printing while reading would scroll the mirrored screen that is being read),
+# then prints the control registers and both snapshots as hexdumps. Decode on
+# the host with tools/showcase/decode_vga_dump.py. Nothing is written to the
+# windows: BusyBox dd/devmem/hexdump on /dev/mem (CONFIG_DEVMEM=y).
+set -e
+BASE=0x30000000                 # regions.n2l_vga
+TEXT=$((BASE + 0x1000))         # character RAM, 4096 bytes
+FONT=$((BASE + 0x2000))         # font RAM, 4096 bytes
+TMP=${TMPDIR:-/tmp}
+mkdir -p "$TMP"
+dd if=/dev/mem bs=4 skip=$((TEXT / 4)) count=1024 of="$TMP/vga-text.bin" 2>/dev/null
+dd if=/dev/mem bs=4 skip=$((FONT / 4)) count=1024 of="$TMP/vga-font.bin" 2>/dev/null
+echo "VGA-DUMP BEGIN"
+echo "ctrl     $(devmem $((BASE + 0x0)) 32)"
+echo "color    $(devmem $((BASE + 0x4)) 32)"
+echo "status   $(devmem $((BASE + 0x8)) 32)"
+echo "geometry $(devmem $((BASE + 0xc)) 32)"
+echo "TEXT"
+hexdump -v -e '16/1 "%02x " "\n"' "$TMP/vga-text.bin" | head -n 150
+echo "FONT"
+hexdump -v -e '16/1 "%02x " "\n"' "$TMP/vga-font.bin"
+echo "VGA-DUMP END"

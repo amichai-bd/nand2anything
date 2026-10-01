@@ -1,0 +1,4 @@
+interface:
+  display_name: "What Next"
+  short_description: "Recap progress and choose the next action"
+  default_prompt: "Use $what-next to recap the result and offer selectable next actions."

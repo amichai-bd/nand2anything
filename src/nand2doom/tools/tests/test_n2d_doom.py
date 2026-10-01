@@ -1,0 +1,167 @@
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(REPO_ROOT))
+from src.nand2doom.tools import n2d_doom  # noqa: E402
+
+
+class N2dDoomToolTests(unittest.TestCase):
+    def test_local_archive_preferred_and_corruption_never_fetches(self) -> None:
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); local = root/'vendor'; local.mkdir()
+            source = local/'input.tar.gz'; source.write_bytes(b'exact')
+            expected = hashlib.sha256(b'exact').hexdigest()
+            output = root/'out/input.tar.gz'
+            with mock.patch.object(n2d_doom, 'VENDORED_DOWNLOADS', local), mock.patch.object(n2d_doom.urllib.request, 'urlopen') as network:
+                n2d_doom._download('unused', output, expected)
+                self.assertEqual(output.read_bytes(), b'exact')
+                output.unlink(); source.write_bytes(b'bad')
+                with self.assertRaises(ValueError): n2d_doom._download('unused', output, expected)
+                self.assertFalse(output.exists())
+                network.assert_not_called()
+
+    def test_inputs_are_immutable_and_licensed(self) -> None:
+        self.assertEqual(40, len(n2d_doom.ENGINE_REVISION))
+        self.assertEqual(64, len(n2d_doom.ENGINE_SHA256))
+        self.assertEqual(64, len(n2d_doom.FREEDOOM_SHA256))
+        self.assertEqual(64, len(n2d_doom.WAD_SHA256))
+        self.assertEqual(64, len(n2d_doom.PICOLIBC_SHA256))
+        self.assertEqual(0x02000000, n2d_doom.WAD_ADDRESS)
+        self.assertEqual(28_795_076, n2d_doom.WAD_BYTE_LENGTH)
+        self.assertEqual(0x03B760C4, n2d_doom.WAD_END_ADDRESS)
+        self.assertEqual("n2d-platform-v1", n2d_doom.MEMORY_MAP_REVISION)
+        self.assertEqual("GPL-2.0-or-later", n2d_doom.ENGINE_LICENSE)
+
+    def test_hash_is_byte_exact(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "fixture"
+            path.write_bytes(b"nand2doom\n")
+            self.assertEqual(
+                "f599639a6bfa1989af748f66d7f61f8708add23b8aa574098670c791f2e5abf4",
+                n2d_doom._sha256(path),
+            )
+
+    def test_output_is_confined_before_prepare_or_build(self) -> None:
+        accepted = REPO_ROOT / "workdir/software/confined-doom"
+        self.assertEqual(
+            accepted.resolve(), n2d_doom._confined_output(REPO_ROOT, accepted)
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            escaped = Path(temporary) / "escaped-doom"
+            with self.assertRaisesRegex(ValueError, "below"):
+                n2d_doom._confined_output(REPO_ROOT, escaped)
+            with self.assertRaisesRegex(ValueError, "below"):
+                n2d_doom.prepare(escaped, REPO_ROOT)
+            with mock.patch.object(n2d_doom, "prepare") as prepare:
+                with self.assertRaisesRegex(ValueError, "below"):
+                    n2d_doom.build(escaped, REPO_ROOT, None)
+                prepare.assert_not_called()
+            result = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "src/nand2doom/tools/n2d_doom.py"),
+                 "prepare", "--output", str(escaped)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("output must be below", result.stderr)
+            self.assertFalse(escaped.exists())
+
+    def test_output_rejects_existing_symlink_component(self) -> None:
+        workdir = REPO_ROOT / "workdir"
+        workdir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=workdir) as temporary:
+            link = Path(temporary) / "redirect"
+            link.symlink_to(Path(tempfile.gettempdir()), target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "symbolic-link"):
+                n2d_doom._confined_output(REPO_ROOT, link / "doom")
+
+    def test_prepare_rejects_redirected_nested_output_before_download(self) -> None:
+        workdir = REPO_ROOT / "workdir"
+        workdir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=workdir) as temporary:
+            output = Path(temporary) / "doom"
+            output.mkdir()
+            (output / "downloads").symlink_to(
+                Path(tempfile.gettempdir()), target_is_directory=True
+            )
+            with mock.patch.object(n2d_doom, "_download") as download:
+                with self.assertRaisesRegex(ValueError, "symbolic-link child"):
+                    n2d_doom.prepare(output, REPO_ROOT)
+                download.assert_not_called()
+
+    def test_picolibc_override_requires_pinned_consumed_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            prefix = Path(temporary)
+            relative = "lib/picolibc/lib/rv32im/ilp32/libc.a"
+            artifact = prefix / relative
+            artifact.parent.mkdir(parents=True)
+            artifact.write_bytes(b"pinned libc fixture\n")
+            expected = n2d_doom._sha256(artifact)
+            include = prefix / "include"
+            (include / "sys").mkdir(parents=True)
+            (include / "stdio.h").write_bytes(b"stdio fixture\n")
+            transitive = include / "sys/types.h"
+            transitive.write_bytes(b"types fixture\n")
+            include_digest = n2d_doom._tree_sha256(include)
+            with (mock.patch.object(
+                    n2d_doom, "PICOLIBC_ARTIFACT_SHA256", {relative: expected}),
+                  mock.patch.object(n2d_doom, "PICOLIBC_INCLUDE_ROOT", "include"),
+                  mock.patch.object(
+                      n2d_doom, "PICOLIBC_INCLUDE_TREE_SHA256", include_digest
+                  )):
+                self.assertEqual(
+                    {relative: expected, "include/": include_digest},
+                    n2d_doom._verify_picolibc(prefix),
+                )
+                transitive.write_bytes(b"mutated transitive header\n")
+                with self.assertRaisesRegex(RuntimeError, "include tree digest"):
+                    n2d_doom._verify_picolibc(prefix)
+
+    def test_warning_exceptions_apply_only_to_upstream_sources(self) -> None:
+        arguments = ("gcc", Path("engine"), Path("include"), Path("output"),
+                     REPO_ROOT)
+        local = n2d_doom._compiler_flags(*arguments, upstream=False)
+        upstream = n2d_doom._compiler_flags(*arguments, upstream=True)
+        self.assertFalse(any(flag.startswith("-Wno-") for flag in local))
+        self.assertEqual(
+            set(n2d_doom.UPSTREAM_WARNING_EXCEPTIONS),
+            {flag for flag in upstream if flag.startswith("-Wno-")},
+        )
+        self.assertIn("-Werror", local)
+
+    def test_upstream_object_list_has_no_host_backend(self) -> None:
+        self.assertIn("doomgeneric", n2d_doom.ENGINE_OBJECTS)
+        self.assertIn("w_file", n2d_doom.ENGINE_OBJECTS)
+        self.assertNotIn("doomgeneric_xlib", n2d_doom.ENGINE_OBJECTS)
+        self.assertNotIn("w_file_stdc", n2d_doom.ENGINE_OBJECTS)
+
+    def test_completed_display_has_an_explicit_scene_hook(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn('display = engine_dir / "d_main.c"', source)
+        self.assertIn("N2D_RecordSceneReady", source)
+
+    def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn("-ffile-prefix-map={output.resolve()}=/n2d-doom-build", source)
+        self.assertIn("-fmacro-prefix-map={repository.resolve()}=/nand2anything", source)
+
+    def test_linker_layout_reserves_tls_zone_stack_and_wad(self) -> None:
+        script = (REPO_ROOT / "src/nand2doom/sw/doom/n2d_doom.ld").read_text()
+        self.assertIn(".bss ALIGN(ADDR(.tbss) + SIZEOF(.tbss), 16)", script)
+        self.assertIn("__heap_end = 0x00700000", script)
+        self.assertIn("__zone_start = 0x00800000", script)
+        self.assertIn("__zone_end = 0x01800000", script)
+        self.assertIn("__stack_bottom = 0x01e00000", script)
+        self.assertIn("__wad_start = 0x02000000", script)
+        self.assertIn("__wad_end = 0x03b760c4", script)
+        self.assertIn("ASSERT(__tls_end <= __bss_start", script)
+
+
+if __name__ == "__main__":
+    unittest.main()

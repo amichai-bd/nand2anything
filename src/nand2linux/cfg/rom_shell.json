@@ -1,0 +1,22 @@
+{
+  "purpose": "Actual N2L1 ROM to Linux, preloaded SDRAM, byte-event UART; not bulk transfer or physical baud proof",
+  "provenance": "Issue102 source7054adfa98c626bce3f7566dba655a6d4a013b23 slot102overrunrom01: independently reviewed compile/pack and sticky-BSS reset; new ROM behavior and physical image qualification pending. Unchanged DTB from slot102cachedboot; historical ROM/evidence preserved, not reused as new behavior proof.",
+  "rom_hex_sha256": "bcaa1b7f777cfef5423c518c4c4b1b55a122e30c40faa70c9c762da995ac3261",
+  "rom_bin_sha256": "6d68fb67cab4daaa7bfaf71c880249f3199e7ca42ad5f706a4247e7fc9119309",
+  "rom_elf_sha256": "56a1d3f13d8e338f9bd76623a70e2ee6321e278dae9125bda347ea91d6d1f77c",
+  "rom_base": 2147483648,
+  "entry": 2149580800,
+  "dtb": 2214526976,
+  "divisor": 13,
+  "bit_clks": 208,
+  "handoff_max_cycles": 6000000,
+  "jump_pc": 2147483728,
+  "jump_words": [328339, 361875, 267386895, 4111, 4047512947, 163943],
+  "dtb_properties": {
+    "/reserved-memory/#address-cells": [1],
+    "/reserved-memory/#size-cells": [1],
+    "/reserved-memory/ranges": [],
+    "/reserved-memory/bootrom@80000000/reg": [2147483648, 4096],
+    "/reserved-memory/bootrom@80000000/no-map": []
+  }
+}

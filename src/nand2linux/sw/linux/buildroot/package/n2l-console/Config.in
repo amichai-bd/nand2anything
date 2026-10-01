@@ -1,0 +1,5 @@
+config BR2_PACKAGE_N2L_CONSOLE
+	bool "nand2linux single-owner console"
+	help
+	  One boot shell PTY with UART and Linux VT translated keyboard input.
+	  Uncertain ownership fails closed; no fallback shell is started.

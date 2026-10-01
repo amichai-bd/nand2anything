@@ -1,0 +1,142 @@
+{
+  "schema_version": 2,
+  "targets": {
+    "n2p_dma_500k": {
+      "kind": "cocotb",
+      "description": "CPU-free two-credit UART SDRAM line DMA at 500 kbaud, pin-level CL2 model",
+      "top": "n2p_dma_fixture",
+      "sources": [
+        "src/nand2playground/rtl/sdram/n2p_sdram_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv",
+        "src/nand2playground/dv/dma/n2p_sdram_model.sv",
+        "src/nand2playground/rtl/dma/n2p_dma_pkg.sv",
+        "src/nand2playground/rtl/dma/n2p_dma.sv",
+        "src/nand2playground/dv/dma/n2p_dma_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 180,
+      "test_module": "src.nand2playground.dv.dma.test_dma",
+      "testcase": "dma_500k",
+      "default_seed": 1,
+      "max_cycles": 2000000,
+      "public_depth": 1
+    },
+    "n2p_dma_961k": {
+      "kind": "cocotb",
+      "description": "CPU-free two-credit UART SDRAM line DMA at divisor 13, pin-level CL2 model",
+      "top": "n2p_dma_961k_fixture",
+      "sources": [
+        "src/nand2playground/rtl/sdram/n2p_sdram_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv",
+        "src/nand2playground/dv/dma/n2p_sdram_model.sv",
+        "src/nand2playground/rtl/dma/n2p_dma_pkg.sv",
+        "src/nand2playground/rtl/dma/n2p_dma.sv",
+        "src/nand2playground/dv/dma/n2p_dma_fixture.sv",
+        "src/nand2playground/dv/dma/n2p_dma_961k_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 180,
+      "test_module": "src.nand2playground.dv.dma.test_dma",
+      "testcase": "dma_961k",
+      "default_seed": 1,
+      "max_cycles": 2000000,
+      "public_depth": 1
+    },
+    "n2p_dma_2083k": {
+      "kind": "cocotb",
+      "description": "CPU-free two-credit UART SDRAM line DMA at divisor 6, pin-level CL2 model",
+      "top": "n2p_dma_2083k_fixture",
+      "sources": [
+        "src/nand2playground/rtl/sdram/n2p_sdram_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv",
+        "src/nand2playground/dv/dma/n2p_sdram_model.sv",
+        "src/nand2playground/rtl/dma/n2p_dma_pkg.sv",
+        "src/nand2playground/rtl/dma/n2p_dma.sv",
+        "src/nand2playground/dv/dma/n2p_dma_fixture.sv",
+        "src/nand2playground/dv/dma/n2p_dma_2083k_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 180,
+      "test_module": "src.nand2playground.dv.dma.test_dma",
+      "testcase": "dma_2083k",
+      "default_seed": 1,
+      "max_cycles": 2000000,
+      "public_depth": 1
+    },
+    "n2p_dma_board_phase": {
+      "kind": "cocotb",
+      "description": "Divisor-6 DMA and digest with board SDRAM read phase and capture 1",
+      "top": "n2p_dma_board_phase_fixture",
+      "sources": [
+        "src/nand2playground/rtl/sdram/n2p_sdram_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv",
+        "src/nand2playground/dv/dma/n2p_sdram_model.sv",
+        "src/nand2playground/rtl/dma/n2p_dma_pkg.sv",
+        "src/nand2playground/rtl/dma/n2p_dma.sv",
+        "src/nand2playground/dv/dma/n2p_dma_fixture.sv",
+        "src/nand2playground/dv/dma/n2p_dma_board_phase_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 180,
+      "test_module": "src.nand2playground.dv.dma.test_dma",
+      "testcase": "dma_board_phase",
+      "default_seed": 1,
+      "max_cycles": 2000000,
+      "public_depth": 1
+    },
+    "n2p_dma_bandwidth": {
+      "kind": "cocotb",
+      "description": "32-credit divisor-6 DMA and long SDRAM readback at the board phase",
+      "top": "n2p_dma_bandwidth_fixture",
+      "sources": [
+        "src/nand2playground/rtl/sdram/n2p_sdram_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv",
+        "src/nand2playground/dv/dma/n2p_sdram_model.sv",
+        "src/nand2playground/rtl/dma/n2p_dma_pkg.sv",
+        "src/nand2playground/rtl/dma/n2p_dma.sv",
+        "src/nand2playground/dv/dma/n2p_dma_fixture.sv",
+        "src/nand2playground/dv/dma/n2p_dma_bandwidth_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 180,
+      "test_module": "src.nand2playground.dv.dma.test_dma_bandwidth",
+      "testcase": "dma_bandwidth",
+      "default_seed": 1,
+      "max_cycles": 12000000,
+      "public_depth": 1
+    },
+    "n2p_sdram_board_capture": {
+      "kind": "cocotb",
+      "description": "Playground SDRAM controller against independent Python board-phase device",
+      "top": "n2p_sdram_board_fixture",
+      "sources": [
+        "src/nand2playground/rtl/sdram/n2p_sdram_pkg.sv",
+        "src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv",
+        "src/nand2playground/dv/dma/n2p_sdram_board_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 90,
+      "test_module": "src.nand2linux.dv.memory.test_sdram_board",
+      "testcase": "canonical_board_capture",
+      "default_seed": 102,
+      "max_cycles": 20000,
+      "public_depth": 1
+    }
+  }
+}

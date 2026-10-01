@@ -1,0 +1,565 @@
+# nand2linux cached-profile canonical cross-layer memory-map contract.
+#
+# Every address, region size, register offset/mask/reset, and VGA/PS2 geometry
+# shared across RTL, software, DV, and FPGA tooling is owned here. Generated
+# consumers must be refreshed only with the builder action named below.
+
+schema: n2l.memory_map.v1
+version: 1
+status: canonical
+
+ownership:
+  owner: python-builder
+  check_action: -memory_map_check
+  generate_action: -memory_map_generate
+  schema_file: cfg/schema/memory_map.schema.json
+  generated_consumers:
+    - src/nand2linux/rtl/core/n2l_pkg.sv
+    - src/nand2linux/sw/include/n2l/memory_map.h
+    - src/nand2linux/sw/platform/nand2linux.dts
+
+compatibility:
+  additive_change: retain schema and version
+  breaking_change: bump schema and version
+
+address_width: 32
+data_width: 32
+endianness: little
+
+regions:
+  - name: imem
+    order: 0
+    base: 0x00000000
+    size: 0x00010000
+    access: rx
+    image: program
+    linker:
+      name: IMEM
+      attributes: rx
+      section: .text
+    description: Instruction memory region.
+  - name: dmem
+    order: 1
+    base: 0x10000000
+    size: 0x00010000
+    platform: legacy
+    access: rw
+    image: data
+    linker:
+      name: DMEM
+      attributes: rw
+      section: .data
+    description: Data memory region.
+  - name: mmio
+    order: 2
+    platform: legacy
+    base: 0x20000000
+    size: 0x00010000
+    access: mmio
+    image: none
+    description: Legacy memory-mapped IO aperture of the retired flat platform (never decoded by n2l_soc). Its uart_ctrl child overlaps the canonical n2l_ps2 window only numerically - both are platform-scoped (legacy versus n2l) and never coexist on one bus.
+  - name: uart_ctrl
+    order: 3
+    platform: legacy
+    base: 0x20000000
+    size: 0x00000100
+    parent: mmio
+    access: mmio
+    image: none
+    description: Legacy UART host/control-visible control window of the retired flat platform; not decoded by n2l_soc. Numerically the same bytes as the canonical n2l_ps2 window, which is platform n2l.
+  - name: vga_text
+    order: 4
+    platform: legacy
+    base: 0x20001000
+    size: 0x00001000
+    parent: mmio
+    access: rw
+    image: display_text
+    linker:
+      name: VGA_TEXT
+      attributes: rw
+      section: .vga_text
+    description: VGA text memory window.
+  - name: vga_font
+    order: 5
+    platform: legacy
+    base: 0x20002000
+    size: 0x00001000
+    parent: mmio
+    access: rw
+    image: display_font
+    linker:
+      name: VGA_FONT
+      attributes: rw
+      section: .vga_font
+    description: VGA font memory window.
+
+  - name: clint
+    order: 6
+    base: 0x02000000
+    size: 0x00010000
+    access: mmio
+    image: none
+    description: Core-local interruptor (SiFive-compatible CLINT) device window; msip, mtimecmp, mtime.
+  - name: ram
+    order: 7
+    base: 0x80000000
+    size: 0x04000000
+    access: rw
+    image: none
+    description: nand2linux RAM window, 64 MiB, the size of the DE10-Lite's SDRAM part (issue 51; the sdram backend maps it bank/row/column onto the whole device, the flat backend is sparse); Spike DRAM_BASE, OpenSBI FW_TEXT_START; the n2l_soc reset PC is its base and every access outside RAM and the device windows (CLINT, PLIC, UART16550) faults.
+  - name: n2l_text
+    order: 8
+    base: 0x80000000
+    size: 0x00010000
+    parent: ram
+    access: rx
+    image: none
+    description: Program text window of an n2l image (.text at the RAM base, the reset vector); loaded from imem.hex by the n2l harness.
+  - name: n2l_data
+    order: 9
+    base: 0x80100000
+    size: 0x00010000
+    parent: ram
+    access: rw
+    image: none
+    description: Program data window of an n2l image (.data, .bss, stack, signature word); loaded from dmem.hex by the n2l harness.
+  - name: plic
+    order: 10
+    base: 0x0c000000
+    size: 0x00400000
+    access: mmio
+    image: none
+    description: Platform-level interrupt controller (RISC-V PLIC 1.0 register layout, Spike/QEMU virt base) device window; source priorities, pending bits, per-context enables, thresholds, claim/complete for hart 0 M (context 0) and S (context 1).
+  - name: uart16550
+    order: 11
+    base: 0x10000000
+    size: 0x00000100
+    platform: n2l
+    access: mmio
+    image: none
+    description: Console UART device window with the 16550/8250 register model (Spike/QEMU virt ns16550a base, reg-shift 0, eight standard byte registers at +0..+7, read-only diagnostic words at +8 and +12, all other addresses read zero); the nand2linux SoC console (issue 44). It overlaps the legacy DMEM range only numerically - dmem is platform legacy, this window is platform n2l, and n2l_soc never maps DMEM - so the two never coexist on one bus.
+  - name: dtb
+    order: 12
+    base: 0x83ff0000
+    size: 0x00010000
+    parent: ram
+    access: ro
+    image: none
+    description: Device-tree blob window, the top 64 KiB of RAM (issue 45; moved with the 64 MiB sizing of issue 51); the builder compiles src/sw/platform/nand2linux.dts and places the DTB here (dtb.hex of a software image, loaded by the n2l harness), the address M7 firmware receives in a1. Plain RAM to the SoC; software treats it as read-only.
+  - name: firmware
+    order: 13
+    base: 0x80200000
+    size: 0x00200000
+    parent: ram
+    access: rw
+    image: none
+    description: Machine-mode firmware window of the firmware image (issue 46); OpenSBI fw_jump is linked at and loaded to its base (FW_TEXT_START, FW_PIC=n) with its read-write data, heap, and per-hart scratch inside the 2 MiB; OpenSBI adds a reserved-memory node for it to the device tree it passes on. The reset vector stays at the RAM base, where the firmware image places a boot stub in the n2l_text window that sets a0 = mhartid, a1 = the dtb window, and jumps here.
+  - name: kernel
+    order: 14
+    base: 0x80400000
+    size: 0x02000000
+    parent: ram
+    access: rw
+    image: none
+    description: Supervisor-mode entry window of the firmware image (issues 46, 48); OpenSBI fw_jump enters its base in S-mode (FW_JUMP_ADDR) with a0 = hartid and a1 = the dtb window. The Linux kernel Image (kernel text, data, bss, and the embedded initramfs; 21470528 bytes today) is loaded here whole by the n2l harness from kernel.hex (-linux_boot); the 32 MiB leave room for the kernel's bss and a larger image. The base is RAM base + the RV32 boot-protocol text_offset (4 MiB) on a 4 MiB boundary. The S-mode payload of -opensbi_boot is the alternative occupant of the same entry: its .text is linked at this base (src/sw/payload.ld) and loaded from payload_text.hex; the two images are never loaded together.
+  - name: bootrom
+    order: 16
+    base: 0x80000000
+    size: 0x00001000
+    parent: n2l_text
+    access: rx
+    image: none
+    description: Boot ROM overlay window (issue 52), the first 4 KiB of the RAM window at the reset vector; on the DE10-Lite the n2l_boot_rom block RAM answers every read of these lines with the UART loader stub (src/sw/firmware/boot_loader.c) while writes fall through to the SDRAM. The device tree reserves it (reserved-memory, no-map) so Linux never allocates it; in simulation the window is the n2l_text window's first page (the harness loads the reset stub there and the overlay is not instantiated).
+  - name: payload_data
+    order: 15
+    base: 0x82400000
+    size: 0x00010000
+    parent: ram
+    access: rw
+    image: none
+    description: Supervisor-mode payload data window of the firmware image (issue 46); .data, .bss, and the stack of the payload, with the signature word at offset 0 (the n2l_data convention). Loaded by the n2l harness from payload_data.hex. Placed right above the kernel window (issue 48) so the payload never overlaps a kernel Image loaded at the entry window.
+  - name: n2l_vga
+    order: 17
+    base: 0x30000000
+    size: 0x00004000
+    platform: n2l
+    access: mmio
+    image: none
+    description: nand2linux VGA text-console device window (issue 74, MAS_vga.md "nand2linux platform integration"): the legacy 80x30 character display behind n2l_bus. Three 4 KiB sub-windows at +0x0000 (control/status registers), +0x1000 (character RAM), +0x2000 (font RAM); +0x3000..+0x3fff is reserved (reads zero, writes ignored). Data and host accesses of every width; a fetch from here is an instruction access fault. The Linux platform driver (nand2linux,vga-text) maps the whole window.
+  - name: n2l_vga_ctrl
+    order: 18
+    base: 0x30000000
+    size: 0x00001000
+    parent: n2l_vga
+    access: mmio
+    image: none
+    description: VGA control/status window (issue 74): word registers ctrl (+0x0, scan-out enable), color (+0x4, foreground/background IRGB indices), status (+0x8, read-only raster levels synchronized to the SoC clock), geometry (+0xc, read-only columns/rows/glyph size); every other word reads zero and ignores writes.
+  - name: n2l_vga_text
+    order: 19
+    base: 0x30001000
+    size: 0x00001000
+    parent: n2l_vga
+    access: rw
+    image: none
+    description: VGA character RAM window (issue 74): 4096 bytes, one glyph index per cell, row-major, cell (row, col) at row * 80 + col; the 2400 visible cells are bytes 0..2399, the rest is plain storage. Byte, halfword, and word accesses, little-endian; reads return the stored bytes.
+  - name: n2l_vga_font
+    order: 20
+    base: 0x30002000
+    size: 0x00001000
+    parent: n2l_vga
+    access: rw
+    image: none
+    description: VGA font RAM window (issue 74): 256 glyphs x 16 rows, one byte per row at glyph * 16 + row, bit 0 the leftmost pixel; no reset contents (software loads a font). Byte, halfword, and word accesses, little-endian.
+  - name: n2l_ps2
+    order: 21
+    base: 0x20000000
+    size: 0x00000100
+    platform: n2l
+    access: mmio
+    image: none
+    description: nand2linux receive-only PS/2 keyboard device window (issue 74, wiki/src/nand2linux/input/HAS.md) behind n2l_bus. Word registers at the registers.board ps2 offsets (DATA +0x4c pop-on-read, STATUS +0x50, CONTROL +0x54, read/write masks and reset values reused verbatim from registers.board); every other offset is illegal. Only naturally aligned full-word core accesses are legal and the core traps (load/store access fault) before any request is issued for a byte, halfword, misaligned, atomic, page-table-walk, non-CONTROL write or reserved-bit CONTROL write access; the host port answers ERROR. Level interrupt on PLIC source 2 (registers.n2l_ps2.plic_source). Reuses the legacy mmio base only numerically (platform n2l versus legacy).
+  - name: n2l_hostwin
+    order: 23
+    base: 0x20010000
+    size: 0x00010000
+    platform: n2l
+    access: mmio
+    image: none
+    description: Shared host window (issue 167, wiki/src/nand2linux/hostbridge/HAS.md "Shared window"), 64 KiB of on-chip RAM behind n2l_bus that the UART host bridge fills while Linux runs and Linux copies from. Uncached by construction (a device window, never RAM to the caches). Core and host both read and write it word by word with byte lanes (a true dual-port RAM); software keeps the two directions in disjoint areas. Files larger than the window travel as chunks sequenced through n2l_mailbox. Not inside the legacy mmio aperture (a new 64 KiB-aligned window above it).
+  - name: n2l_mailbox
+    order: 24
+    base: 0x20000200
+    size: 0x00000100
+    platform: n2l
+    access: mmio
+    image: none
+    description: Host-drop mailbox of the UART host bridge (issue 167, hostbridge HAS "Mailbox"), decoded by n2l_bus and owned by n2l_hostwin. Word registers at registers.n2l_mailbox offsets - CAPABILITY +0x00 (ro 0x4d420100), STATUS +0x04 (ro, bit0 pending), SEQ +0x08 (host-written commit sequence; a host write raises pending), ACK +0x0c (core writes the SEQ value it consumed; clears pending when equal), SIZE +0x10, OFFSET +0x14 (bytes, inside n2l_hostwin), NAME +0x20..+0x3c (32 bytes), SHA256 +0x40..+0x5c; other offsets read zero and ignore writes. Level interrupt on PLIC source 3 (registers.n2l_mailbox.plic_source) while pending. Sits inside the legacy mmio aperture only numerically (platform n2l versus legacy).
+  - name: n2l_warm_reset
+    order: 22
+    base: 0x20000100
+    size: 0x00000100
+    platform: n2l
+    access: mmio
+    image: none
+    description: Canonical whole-SoC warm-reset supervisor decoded by n2l_bus and instantiated by n2l_soc (issue 88, wiki/src/nand2linux/reset/HAS.md). Word registers CAPABILITY +0x0 (ro, 0x57520100), STATUS +0x4 (ro), REQUEST +0x8 (wo, full-word strobe 0xf with the exact key registers.n2l_warm_reset.request_key); every other word reads zero and ignores writes. This implementation fact is not a loaded-image or physical qualification claim; host use requires separately verified deployment and once-only consumer admission. Sits inside the legacy mmio aperture only numerically (platform n2l versus legacy); the legacy container is not itself an implemented decoder.
+
+registers:
+  uart_ctrl:
+    base_region: uart_ctrl
+    access_width: 32
+    behavior: unified_packet_transport_with_application_input_fifo
+    offsets:
+      status: 0x00
+      control: 0x04
+      rx_data: 0x08
+      tx_data: 0x0c
+      debug_addr: 0x10
+      debug_data: 0x14
+    access:
+      status: ro
+      control: wo_w1p
+      rx_data: ro_pop_on_read
+      tx_data: reserved
+      debug_addr: reserved
+      debug_data: reserved
+    read_masks:
+      status: 0x000003f5
+      rx_data: 0x000000ff
+    write_masks:
+      control: 0x00000003
+    application_input:
+      fifo_depth: 16
+      data_fields:
+        data: "7:0"
+      status_fields:
+        ready: 0
+        full: 2
+        count: "8:4"
+        overflow_seen: 9
+      control_fields:
+        clear_rx: 0
+        clear_errors: 1
+  board:
+    base_region: mmio
+    access_width: 32
+    offsets:
+      hex0: 0x20
+      hex1: 0x24
+      hex2: 0x28
+      hex3: 0x2c
+      hex4: 0x30
+      hex5: 0x34
+      ledr: 0x38
+      switches: 0x3c
+      keys: 0x40
+      vga_text_color: 0x44
+      vga_status: 0x48
+      ps2_data: 0x4c
+      ps2_status: 0x50
+      ps2_control: 0x54
+      joystick_x: 0x58
+      joystick_y: 0x5c
+      joystick_status: 0x60
+    access:
+      hex0_hex5: rw
+      ledr: rw
+      switches: ro
+      keys: ro
+      joystick_x: ro
+      joystick_y: ro
+      joystick_status: ro
+      vga_text_color: rw
+      vga_status: ro
+      ps2_data: ro_pop_on_read
+      ps2_status: ro
+      ps2_control: rw_w1p
+    read_masks:
+      hex0_hex5: 0x000000ff
+      ledr: 0x000003ff
+      switches: 0x000003ff
+      keys: 0x00000003
+      joystick_x: 0x00000fff
+      joystick_y: 0x00000fff
+      joystick_status: 0x00000001
+      vga_text_color: 0x000000ff
+      vga_status: 0x00000007
+      ps2_data: 0x000003ff
+      ps2_status: 0x00000fff
+      ps2_control: 0x00000001
+    write_masks:
+      hex0_hex5: 0x000000ff
+      ledr: 0x000003ff
+      vga_text_color: 0x000000ff
+      ps2_control: 0x00000007
+    reset_values:
+      hex0_hex5: 0x00000000
+      ledr: 0x00000000
+      vga_text_color: 0x000000f4
+      ps2_control: 0x00000000
+    ps2:
+      fifo_depth: 8
+      data_fields:
+        scan_code: "7:0"
+        parity_error: 8
+        frame_error: 9
+      status_fields:
+        valid: 0
+        empty: 1
+        full: 2
+        fifo_count: "6:3"
+        overflow_seen: 7
+        parity_error_seen: 8
+        frame_error_seen: 9
+        error_seen: 10
+        clock_activity_seen: 11
+      control_fields:
+        enable:
+          bit: 0
+          access: rw
+          readback: persistent
+        clear_fifo:
+          bit: 1
+          access: w1p
+          readback: zero
+        clear_errors:
+          bit: 2
+          access: w1p
+          readback: zero
+  n2l_ps2:
+    base_region: n2l_ps2
+    access_width: 32
+    # The raw-byte register contract (offsets, masks, reset values, fields) is
+    # registers.board ps2_data/ps2_status/ps2_control and registers.board.ps2,
+    # reused verbatim; this block binds it to the canonical window and PLIC.
+    register_facts: board
+    data_register: ps2_data
+    status_register: ps2_status
+    control_register: ps2_control
+    plic_source: 2
+    receive_only: true
+    legal_access: aligned_word_only
+  n2l_warm_reset:
+    base_region: n2l_warm_reset
+    access_width: 32
+    offsets:
+      capability: 0x00
+      status: 0x04
+      request: 0x08
+    access:
+      capability: ro
+      status: ro
+      request: wo
+    write_masks:
+      request: 0xffffffff
+    request_key: 0x5741524d
+    status: phase_bits_3_0_busy_bit4_fault_bit5_accepting_bit6_reset_bit7_upper_zero
+  n2l_mailbox:
+    base_region: n2l_mailbox
+    access_width: 32
+    offsets:
+      capability: 0x00
+      status: 0x04
+      seq: 0x08
+      ack: 0x0c
+      size: 0x10
+      offset: 0x14
+      name: 0x20
+      sha256: 0x40
+    name_bytes: 32
+    sha256_bytes: 32
+    capability_value: 0x4d420100
+    plic_source: 3
+    status: pending_bit0_upper_zero
+  clint:
+    base_region: clint
+    access_width: 32
+    # mtime counts SoC clocks; the DE10-Lite SoC clock is 12.5 MHz (issue 52,
+    # n2l_de10_lite SOC_CLK_HZ)
+    timebase_hz: 12500000
+    offsets:
+      msip: 0x0000
+      mtimecmp_lo: 0x4000
+      mtimecmp_hi: 0x4004
+      mtime_lo: 0xbff8
+      mtime_hi: 0xbffc
+    access:
+      msip: rw
+      mtimecmp_lo: rw
+      mtimecmp_hi: rw
+      mtime_lo: rw
+      mtime_hi: rw
+    write_masks:
+      msip: 0x00000001
+      mtimecmp_lo: 0xffffffff
+      mtimecmp_hi: 0xffffffff
+      mtime_lo: 0xffffffff
+      mtime_hi: 0xffffffff
+    reset_values:
+      msip: 0x00000000
+      mtimecmp_lo: 0xffffffff
+      mtimecmp_hi: 0xffffffff
+      mtime_lo: 0x00000000
+      mtime_hi: 0x00000000
+  plic:
+    base_region: plic
+    access_width: 32
+    source_count: 7
+    context_count: 2
+    priority_max: 7
+    enable_context_stride: 0x80
+    context_stride: 0x1000
+    offsets:
+      priority_base: 0x000000
+      pending: 0x001000
+      enable_base: 0x002000
+      threshold_base: 0x200000
+      claim_complete_base: 0x200004
+    access:
+      priority_base: rw
+      pending: ro
+      enable_base: rw
+      threshold_base: rw
+      claim_complete_base: rw_claim_complete
+  uart16550:
+    base_region: uart16550
+    access_width: 8
+    reg_shift: 0
+    fifo_depth: 16
+    # The UART reference clock the device tree announces (clock-frequency):
+    # 16 x the 12.5 MHz DE10-Lite SoC clock (n2l_de10_lite SOC_CLK_HZ),
+    # because the board 16550 shifts `divisor` SoC clocks per bit
+    # (DIVISOR_PRESCALE = 1, issue 52), so the standard
+    # divisor = clock / (16 * baud) yields clocks per bit (108 for 115200,
+    # 25 for 500 kbaud exactly). Simulation keeps the 16x prescale; its
+    # divisor only times the receive timeout.
+    clock_hz: 200000000
+    offsets:
+      rbr_thr_dll: 0x0
+      ier_dlm: 0x1
+      iir_fcr: 0x2
+      lcr: 0x3
+      mcr: 0x4
+      lsr: 0x5
+      msr: 0x6
+      scr: 0x7
+      rx_diag: 0x8
+      mux_rx_dropped: 0xc
+    access:
+      rbr_thr_dll: rw_fifo_or_divisor
+      ier_dlm: rw
+      iir_fcr: ro_iir_wo_fcr
+      lcr: rw
+      mcr: rw
+      lsr: ro
+      msr: ro
+      scr: rw
+      rx_diag: ro
+      mux_rx_dropped: ro
+  n2l_vga:
+    base_region: n2l_vga_ctrl
+    access_width: 32
+    text_region: n2l_vga_text
+    font_region: n2l_vga_font
+    offsets:
+      n2l_vga_ctrl: 0x00
+      n2l_vga_color: 0x04
+      n2l_vga_status: 0x08
+      n2l_vga_geometry: 0x0c
+    access:
+      n2l_vga_ctrl: rw
+      n2l_vga_color: rw
+      n2l_vga_status: ro
+      n2l_vga_geometry: ro
+    read_masks:
+      n2l_vga_ctrl: 0x00000001
+      n2l_vga_color: 0x000000ff
+      n2l_vga_status: 0x00000007
+      n2l_vga_geometry: 0xffffffff
+    write_masks:
+      n2l_vga_ctrl: 0x00000001
+      n2l_vga_color: 0x000000ff
+    reset_values:
+      n2l_vga_ctrl: 0x00000001
+      n2l_vga_color: 0x00000070
+    ctrl_fields:
+      enable: 0
+    color_fields:
+      background: "3:0"
+      foreground: "7:4"
+    status_fields:
+      visible: 0
+      hblank: 1
+      vblank: 2
+    geometry_fields:
+      columns: "7:0"
+      rows: "15:8"
+      glyph_width: "23:16"
+      glyph_height: "31:24"
+  vga:
+    text_base_region: vga_text
+    font_base_region: vga_font
+    text_columns: 80
+    text_rows: 30
+    text_cell_bytes: 1
+    glyph_width: 8
+    glyph_height: 16
+    glyph_count: 256
+    timing:
+      pixel_clock_hz: 25000000
+      h_visible: 640
+      h_front_porch: 16
+      h_sync: 96
+      h_back_porch: 48
+      h_total: 800
+      v_visible: 480
+      v_front_porch: 10
+      v_sync: 2
+      v_back_porch: 33
+      v_total: 525
+      hsync_active_low: true
+      vsync_active_low: true
+    status_bits:
+      visible: 0
+      hblank: 1
+      vblank: 2

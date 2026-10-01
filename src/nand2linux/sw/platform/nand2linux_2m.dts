@@ -1,0 +1,15 @@
+/dts-v1/;
+/include/ "nand2linux.dts"
+
+/* Verified boot-DMA runtime image: divisor 6 selects the board's exact-average
+ * 2 Mbaud PHY mode. The included tree remains the 500 kbaud legacy image. */
+/ {
+    chosen {
+        stdout-path = "serial0:2000000n8";
+        bootargs = "console=tty0 console=ttyS0,2000000 earlycon=sbi";
+    };
+};
+
+&uart0 {
+    current-speed = <2000000>;
+};

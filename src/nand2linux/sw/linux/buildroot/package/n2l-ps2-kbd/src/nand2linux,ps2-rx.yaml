@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/input/nand2linux,ps2-rx.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: nand2linux receive-only PS/2 keyboard window
+
+description: |
+  The nand2linux SoC's PS/2 keyboard receiver (issue 74, wiki/src/nand2linux/
+  input/HAS.md). One 256-byte window of three 32-bit registers, DATA at +0x4c
+  (read pops one raw scan code Set 2 byte; bit 8 parity error, bit 9 frame
+  error), STATUS at +0x50 and CONTROL at +0x54 (bit 0 enable, bit 1 clear
+  FIFO, bit 2 clear sticky diagnostics). Only naturally aligned 32-bit
+  accesses are legal; any other access faults. The device cannot transmit
+  to the keyboard. One level interrupt while the FIFO is nonempty and the
+  receiver is enabled.
+
+properties:
+  compatible:
+    const: nand2linux,ps2-rx
+  reg:
+    maxItems: 1
+  interrupts:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+  - interrupts
+
+additionalProperties: false
+
+examples:
+  - |
+    ps2@20000000 {
+        compatible = "nand2linux,ps2-rx";
+        reg = <0x20000000 0x100>;
+        interrupt-parent = <&plic0>;
+        interrupts = <2>;
+    };
