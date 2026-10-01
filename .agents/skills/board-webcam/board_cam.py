@@ -10,8 +10,12 @@ Every capture runs under ``timeout`` and is checked afterwards: the device
 must be released (no process holds it). A device already held by another
 process is reported, never killed.
 
-Exit status: 0 success, 1 capture failed (ffmpeg error, timeout, empty
-output, or device still held after capture), 2 board camera absent, 3 more
+Frames are captured into a fresh staging directory and renamed over the
+requested outputs only after ffmpeg succeeds and every frame is a complete
+new JPEG, so an older file at the output path can never pass as a new image.
+
+Exit status: 0 success, 1 capture failed (ffmpeg error, timeout, missing or
+incomplete new frame, or device still held after capture), 2 board camera absent, 3 more
 than one camera matches, 4 device busy before capture.
 """
 
@@ -21,8 +25,10 @@ import argparse
 import hashlib
 import os
 import shutil
+import math
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -117,8 +123,23 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def capture(cmd: list[str], device: str, outputs: list[Path], timeout: float,
-            run=subprocess.run, proc: Path = DEFAULT_PROC) -> None:
+def is_jpeg(path: Path) -> bool:
+    """True when path is a complete JPEG (SOI marker at start, EOI at end)."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    return len(data) > 4 and data[:2] == b"\xff\xd8" and data.rstrip(b"\x00")[-2:] == b"\xff\xd9"
+
+
+def capture(device: str, out: Path, warmup: int, frames: int, size: str, timeout: float,
+            run=subprocess.run, proc: Path = DEFAULT_PROC) -> list[Path]:
+    """Capture into a fresh staging directory and publish only complete new frames.
+
+    ffmpeg can exit 0 without writing a frame, so validating the final path
+    directly could accept an older image. Frames are written to a new empty
+    directory, checked, and only then renamed over the requested outputs.
+    """
     for tool in ("timeout", "ffmpeg"):
         if run is subprocess.run and shutil.which(tool) is None:
             raise CameraError(f"{tool} not found on PATH", EXIT_CAPTURE)
@@ -129,28 +150,43 @@ def capture(cmd: list[str], device: str, outputs: list[Path], timeout: float,
             "not killing another process's capture",
             EXIT_BUSY,
         )
-    outputs[0].parent.mkdir(parents=True, exist_ok=True)
+    outputs = expected_outputs(out, frames)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # Remove previous outputs so a failed capture never leaves an old image
+    # at the requested path looking current.
+    for path in outputs:
+        path.unlink(missing_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".board_cam-", dir=out.parent))
     try:
-        # Backstop beyond timeout(1); run() kills and reaps the child on expiry.
-        result = run(cmd, capture_output=True, text=True, timeout=timeout + 5)
-    except subprocess.TimeoutExpired:
-        result = None
-    still_held = holders(device, proc)
-    if still_held:
-        raise CameraError(
-            f"{device} not released after capture, held by PID(s) "
-            f"{', '.join(map(str, still_held))}",
-            EXIT_CAPTURE,
-        )
-    if result is None or result.returncode == 124:
-        raise CameraError(f"capture timed out after {timeout:g} s", EXIT_CAPTURE)
-    if result.returncode != 0:
-        detail = (result.stderr or "").strip() or f"ffmpeg exit {result.returncode}"
-        hint = " (device busy: another process holds the camera)" if "busy" in detail.lower() else ""
-        raise CameraError(f"capture failed{hint}: {detail}", EXIT_CAPTURE)
-    missing = [str(p) for p in outputs if not p.is_file() or p.stat().st_size == 0]
-    if missing:
-        raise CameraError(f"capture produced no image: {', '.join(missing)}", EXIT_CAPTURE)
+        staged_out = staging / out.name
+        cmd = ffmpeg_command(device, staged_out, warmup, frames, size, timeout)
+        try:
+            # Backstop beyond timeout(1); run() kills and reaps the child on expiry.
+            result = run(cmd, capture_output=True, text=True, timeout=timeout + 5)
+        except subprocess.TimeoutExpired:
+            result = None
+        still_held = holders(device, proc)
+        if still_held:
+            raise CameraError(
+                f"{device} not released after capture, held by PID(s) "
+                f"{', '.join(map(str, still_held))}",
+                EXIT_CAPTURE,
+            )
+        if result is None or result.returncode == 124:
+            raise CameraError(f"capture timed out after {timeout:g} s", EXIT_CAPTURE)
+        if result.returncode != 0:
+            detail = (result.stderr or "").strip() or f"ffmpeg exit {result.returncode}"
+            hint = " (device busy: another process holds the camera)" if "busy" in detail.lower() else ""
+            raise CameraError(f"capture failed{hint}: {detail}", EXIT_CAPTURE)
+        staged = expected_outputs(staged_out, frames)
+        bad = [p.name for p in staged if not is_jpeg(p)]
+        if bad:
+            raise CameraError(f"capture produced no complete new image: {', '.join(bad)}", EXIT_CAPTURE)
+        for src, dst in zip(staged, outputs):
+            os.replace(src, dst)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return outputs
 
 
 def default_out() -> Path:
@@ -173,8 +209,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     still.add_argument("--timeout", type=float, default=20.0, help="seconds before giving up (default: %(default)s)")
     still.add_argument("--dry-run", action="store_true", help="print the ffmpeg command without capturing")
     args = parser.parse_args(argv)
-    if args.action == "still" and (args.warmup < 0 or not 1 <= args.frames <= 300):
-        parser.error("--warmup must be >= 0 and --frames in 1..300")
+    if args.action == "still":
+        if args.warmup < 0 or not 1 <= args.frames <= 300:
+            parser.error("--warmup must be >= 0 and --frames in 1..300")
+        if not math.isfinite(args.timeout) or not 0 < args.timeout <= 600:
+            parser.error("--timeout must be in (0, 600] seconds")
     return args
 
 
@@ -190,12 +229,12 @@ def main(argv: list[str] | None = None, run=subprocess.run) -> int:
             print(f"{device} " + (" ".join(map(str, busy)) if busy else "released"))
             return EXIT_BUSY if busy else 0
         out = args.out or default_out()
-        cmd = ffmpeg_command(device, out, args.warmup, args.frames, args.size, args.timeout)
         if args.dry_run:
-            print(" ".join(cmd))
+            # The real capture writes to a fresh staging directory first.
+            staged = out.parent / ".board_cam-XXXX" / out.name
+            print(" ".join(ffmpeg_command(device, staged, args.warmup, args.frames, args.size, args.timeout)))
             return 0
-        outputs = expected_outputs(out, args.frames)
-        capture(cmd, device, outputs, args.timeout, run, args.proc)
+        outputs = capture(device, out, args.warmup, args.frames, args.size, args.timeout, run, args.proc)
     except CameraError as exc:
         print(f"board_cam: error: {exc}", file=sys.stderr)
         return exc.status

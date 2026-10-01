@@ -46,11 +46,15 @@ def temp_dir(test: unittest.TestCase) -> Path:
     return path
 
 
-class FakeRun:
-    """Stand-in for subprocess.run that writes the requested outputs."""
+JPEG = b"\xff\xd8new-frame\xff\xd9"
+STALE = b"\xff\xd8old-frame\xff\xd9"
 
-    def __init__(self, returncode=0, stderr="", write=True, raise_timeout=False):
-        self.returncode, self.stderr, self.write = returncode, stderr, write
+
+class FakeRun:
+    """Stand-in for subprocess.run that writes up to `written` frames."""
+
+    def __init__(self, returncode=0, stderr="", written=None, data=JPEG, raise_timeout=False):
+        self.returncode, self.stderr, self.written, self.data = returncode, stderr, written, data
         self.raise_timeout = raise_timeout
         self.calls = []
 
@@ -58,13 +62,11 @@ class FakeRun:
         self.calls.append((cmd, kwargs))
         if self.raise_timeout:
             raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
-        if self.write:
-            target = cmd[-1]
-            for i in range(1, 400):
-                path = Path(target.replace("%03d", f"{i:03d}"))
-                path.write_bytes(b"\xff\xd8jpeg")
-                if "%03d" not in target or i == int(cmd[cmd.index("-frames:v") + 1]):
-                    break
+        target = cmd[-1]
+        frames = int(cmd[cmd.index("-frames:v") + 1])
+        count = frames if self.written is None else self.written
+        for i in range(1, count + 1):
+            Path(target.replace("%03d", f"{i:03d}")).write_bytes(self.data)
         return subprocess.CompletedProcess(cmd, self.returncode, "", self.stderr)
 
 
@@ -199,21 +201,70 @@ class MainTest(unittest.TestCase):
         self.assertEqual(self.main(["holders"])[:2], (0, "/dev/video2 released\n"))
 
     def test_ffmpeg_failure_is_nonzero(self):
-        run = FakeRun(returncode=1, stderr="Device or resource busy", write=False)
+        run = FakeRun(returncode=1, stderr="Device or resource busy", written=0)
         status, _, err = self.main(["still", "--out", str(self.tmp / "s.jpg")], run)
         self.assertEqual(status, board_cam.EXIT_CAPTURE)
         self.assertIn("device busy", err)
 
     def test_timeout_is_nonzero(self):
-        for run in (FakeRun(returncode=124, write=False), FakeRun(raise_timeout=True)):
+        for run in (FakeRun(returncode=124, written=0), FakeRun(raise_timeout=True)):
             status, _, err = self.main(["still", "--out", str(self.tmp / "s.jpg")], run)
             self.assertEqual(status, board_cam.EXIT_CAPTURE)
             self.assertIn("timed out", err)
 
     def test_empty_output_is_nonzero(self):
-        status, _, err = self.main(["still", "--out", str(self.tmp / "s.jpg")], FakeRun(write=False))
+        status, _, err = self.main(["still", "--out", str(self.tmp / "s.jpg")], FakeRun(written=0))
         self.assertEqual(status, board_cam.EXIT_CAPTURE)
-        self.assertIn("no image", err)
+        self.assertIn("no complete new image", err)
+
+    def test_stale_still_is_not_reported_as_new(self):
+        out_path = self.tmp / "s.jpg"
+        out_path.write_bytes(STALE)
+        status, out, err = self.main(["still", "--out", str(out_path)], FakeRun(written=0))
+        self.assertEqual(status, board_cam.EXIT_CAPTURE)
+        self.assertEqual(out, "")
+        self.assertIn("no complete new image", err)
+        self.assertFalse(out_path.exists())
+
+    def test_partially_refreshed_burst_fails(self):
+        stale = [self.tmp / f"b_{i:03d}.jpg" for i in range(1, 4)]
+        for path in stale:
+            path.write_bytes(STALE)
+        status, out, err = self.main(["still", "--frames", "3", "--out", str(self.tmp / "b.jpg")],
+                                     FakeRun(written=2))
+        self.assertEqual(status, board_cam.EXIT_CAPTURE)
+        self.assertEqual(out, "")
+        self.assertIn("b_003.jpg", err)
+        self.assertFalse(any(path.exists() for path in stale))
+
+    def test_successful_capture_replaces_stale_file(self):
+        out_path = self.tmp / "s.jpg"
+        out_path.write_bytes(STALE)
+        status, out, _ = self.main(["still", "--out", str(out_path)])
+        self.assertEqual(status, 0)
+        self.assertEqual(out_path.read_bytes(), JPEG)
+        self.assertIn(board_cam.sha256(out_path), out)
+
+    def test_capture_writes_to_fresh_staging_and_cleans_it(self):
+        run = FakeRun()
+        out_path = self.tmp / "s.jpg"
+        self.assertEqual(self.main(["still", "--out", str(out_path)], run)[0], 0)
+        target = Path(run.calls[0][0][-1])
+        self.assertNotEqual(target, out_path)
+        self.assertTrue(target.parent.name.startswith(".board_cam-"))
+        self.assertFalse(target.parent.exists())
+
+    def test_truncated_jpeg_is_rejected(self):
+        status, _, err = self.main(["still", "--out", str(self.tmp / "s.jpg")],
+                                   FakeRun(data=b"\xff\xd8truncated"))
+        self.assertEqual(status, board_cam.EXIT_CAPTURE)
+        self.assertIn("no complete new image", err)
+
+    def test_invalid_timeout_rejected(self):
+        for value in ("0", "-1", "nan", "inf"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ctx:
+                board_cam.main(self.base + ["still", "--timeout", value], run=FakeRun())
+            self.assertEqual(ctx.exception.code, 2)
 
     def test_invalid_frames_rejected(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ctx:

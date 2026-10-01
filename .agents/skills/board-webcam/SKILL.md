@@ -42,7 +42,10 @@ action still require the authorization and checks in
 [`board_cam.py`](board_cam.py) finds the camera by name in V4L2 sysfs. It
 refuses to start when the device is busy, runs ffmpeg under `timeout`, checks
 that the device is released afterwards, and prints the path, SHA-256, device,
-and UTC time of each image. Run it from the issue worktree root. Output goes
+and UTC time of each image. ffmpeg can exit 0 without writing a frame, so the
+helper captures into a fresh staging directory, removes any previous file at
+the requested path, and publishes a frame only when it is a complete new JPEG.
+An older image can never be reported as a new capture. Run it from the issue worktree root. Output goes
 to `workdir/board-webcam/` unless `--out` names another path.
 
 ```text
@@ -62,7 +65,7 @@ available.
 | Exit | Meaning | Report |
 | --- | --- | --- |
 | 0 | Image(s) written and camera released | Path, SHA-256, what the image shows |
-| 1 | ffmpeg error, timeout, empty image, or device still held afterwards | The error text; never claim an observation |
+| 1 | ffmpeg error, timeout, missing or incomplete new frame, or device still held afterwards | The error text; never claim an observation |
 | 2 | Board camera absent | "Board camera `DV20 USB` not connected"; include `v4l2-ctl --list-devices` |
 | 3 | More than one camera matches the name | The matching nodes; ask the firstmate which camera is the board camera |
 | 4 | Device busy before capture | The holding PID(s); do not kill them, then retry later or escalate |
@@ -75,16 +78,26 @@ Without the helper, use the same procedure:
 DEV=$(v4l2-ctl --list-devices | awk '/DV20 USB/{getline; print $1; exit}')
 test -n "$DEV" || echo "board camera absent"
 fuser "$DEV"          # must print nothing; otherwise report the holder
+mkdir -p workdir/board-webcam
+STAGE=$(mktemp -d workdir/board-webcam/.stage-XXXX)   # fresh: no stale image can pass
 timeout --kill-after=2 20 ffmpeg -hide_banner -loglevel error -y -f v4l2 \
   -input_format mjpeg -video_size 1280x720 -i "$DEV" \
-  -vf 'select=gte(n\,10)' -fps_mode passthrough -frames:v 1 workdir/board-webcam/board.jpg
+  -vf 'select=gte(n\,10)' -fps_mode passthrough -frames:v 1 "$STAGE/board.jpg" \
+  && test -s "$STAGE/board.jpg" && ffprobe -v error "$STAGE/board.jpg" \
+  && mv "$STAGE/board.jpg" workdir/board-webcam/board.jpg \
+  && sha256sum workdir/board-webcam/board.jpg
+rm -rf "$STAGE"
 fuser "$DEV"; pgrep -a ffmpeg   # both must print nothing: camera released
 ```
 
-For a short clip, use the same lookup and checks with a bounded duration:
-`timeout --kill-after=2 15 ffmpeg ... -i "$DEV" -t 5 -c copy workdir/board-webcam/clip.mkv`.
+Report a capture only when the `mv` ran. A missing, empty, or undecodable
+staged file means no new image, even if ffmpeg exited 0.
+
+For a short clip, use the same lookup, staging, and checks with a bounded
+duration: `timeout --kill-after=2 15 ffmpeg ... -i "$DEV" -t 5 -c copy "$STAGE/clip.mkv"`.
 Then extract frames to view with
-`ffmpeg -loglevel error -i workdir/board-webcam/clip.mkv -vf fps=2 workdir/board-webcam/clip_%03d.jpg`.
+`ffmpeg -loglevel error -i "$STAGE/clip.mkv" -vf fps=2 "$STAGE/clip_%03d.jpg"`,
+and move them out of `$STAGE` before removing it.
 
 ## Look at the image
 
