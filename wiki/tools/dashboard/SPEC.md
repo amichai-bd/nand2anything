@@ -2,7 +2,7 @@
 
 ## Setup and launch
 
-Requires Python 3.11+, git, an authenticated `glab` for the selected GitLab host,
+Requires Python 3.11+, git, an authenticated `gh` for the selected GitHub host,
 and Textual 0.89.1 pinned in [requirements.txt](../../../tools/dashboard/requirements.txt).
 Run from the active repository worktree:
 
@@ -19,11 +19,11 @@ below are unchanged.
 
 The executable launch command requires no flags. The default checkout is found
 from the script location, not the caller's working directory. The selected
-checkout's `origin` determines the HTTPS GitLab project; HTTPS, `ssh://` (including
-an SSH transport port), and `git@host:group/project.git` forms are supported.
-Nested groups are preserved and a terminal `.git` is removed. SSH ports are not
+checkout's `origin` determines the HTTPS GitHub repository; HTTPS, `ssh://` (including
+an SSH transport port), and `git@host:owner/repo.git` forms are supported.
+The path must be exactly `OWNER/REPO`; a terminal `.git` is removed. SSH ports are not
 web ports; unusual web endpoints, unsupported/local remotes or absent origins
-require explicit `--project https://host/group/project`. Invalid origins produce
+require explicit `--project https://host/owner/repo`. Invalid origins produce
 an actionable error without displaying remote contents or credentials. Discovery
 uses read-only Git with a five-second command bound, never a fetch.
 
@@ -50,7 +50,7 @@ automatic refresh and nonzero intervals must be at least 30 seconds.
 
 Navy surfaces, cyan metrics, violet borders and green delivery accents distinguish
 views. The terminal's `NO_COLOR` preference remains respected. Six metric cards
-show observed issue/MR states, linked delivery median, reachable commits, regular
+show observed issue/PR states, linked delivery median, reachable commits, regular
 files and text LOC. Charts label ranges, units and sample counts; count ranges
 are integers with thousands separators and only delivery hours carry one
 decimal. The window line names the window bounds and the span of one of the
@@ -58,10 +58,10 @@ eight chart buckets (21 h for 7 days, 3.75 d for 30, 11.25 d for 90); bucketed
 chart units repeat that span. When the earliest reachable root commit lies
 inside the window, the window line states when committed history begins and
 each snapshot chart notes how many samples precede it. The footer
-shows navigation: `1` overview, `2` issues, `3` MRs, `4` repository, `5` agents,
+shows navigation: `1` overview, `2` issues, `3` PRs, `4` repository, `5` agents,
 `6` worktrees, `7` Tests & Gates, `8` HW, `w` cycles windows, `r` refreshes the active tab,
 `R` (Shift+R) refreshes all tabs, `/` focuses the table filter, `q` quits.
-Tab titles are Overview, Issues, MRs, Repository, Agents, Worktrees, Gates and HW; the tab bar scrolls when necessary. Issue and MR selectors share one row under
+Tab titles are Overview, Issues, PRs, Repository, Agents, Worktrees, Gates and HW; the tab bar scrolls when necessary. Issue and PR selectors share one row under
 the filter input so the tables keep their height. Until a source has returned
 or failed, its cards read "Loading…"; "unavailable" appears only after an error.
 Text inputs consume ordinary typing; Tab leaves an input to navigate globally.
@@ -70,11 +70,14 @@ its detail screen. Mouse and Tab navigation work on tab labels and controls.
 Below 95 columns cards use two columns and charts stack vertically; overview
 and details scroll. Tables scroll horizontally when content exceeds the viewport.
 
-Issue/MR filtering combines case-insensitive ID/title/state text, a state selector,
-and either all dates or creation within the selected window. The Issues tab
-defaults to Opened and adds a label selector and a Labels column; the MR tab
+Issue/PR filtering combines case-insensitive number/title/state text (a leading
+`#` is ignored), a state selector, and either all dates or creation within the
+selected window. Issue states are open and closed; PR states are open, merged
+and closed, where merged means a non-null `merged_at` and closed means closed
+without merging. Draft PRs remain open and are marked draft in details. The Issues tab
+defaults to Open and adds a label selector and a Labels column; the PR tab
 defaults to All states. Label options are "All labels" plus every label
-observed on the fetched issues, sorted, from the GitLab issue records already
+observed on the fetched issues, sorted, from the GitHub issue records already
 collected; no extra request is made and labels are never edited. Issue text
 filtering also matches label names. A selected label survives a refresh that
 still observes it and otherwise falls back to All labels. Detail views show
@@ -88,24 +91,39 @@ file. Text is syntax-highlighted; blobs over 128 KiB, NUL-containing content and
 non-UTF-8 blobs receive an explicit unavailable explanation. At most 2,000 lines
 are displayed, with truncation labeled. Symlinks and submodules are excluded.
 
-## GitLab metric definitions and coverage
+## GitHub metric definitions and coverage
 
-`glab api --hostname HOST --method GET` uses existing CLI authentication; the URL
-must be HTTPS without embedded credentials or query/fragment. Collection calls
-project `issues`, `merge_requests` and merged-MR `closes_issues`. List calls use
-`scope=all`, all states and newest-updated ordering. Pagination is explicit with
-100 rows per page; reaching the final full page conservatively marks partial
-coverage. Closing relationships are checked for the first `--links` merged MRs
-in that order. All lists, including relationship lists, obey `--pages`.
+`gh api --hostname HOST` uses existing CLI authentication; the URL must be HTTPS
+`https://HOST/OWNER/REPO` without embedded credentials or query/fragment.
+Collection makes read-only REST `GET` calls to `repos/OWNER/REPO/issues` and
+`repos/OWNER/REPO/pulls`, plus one GraphQL query per checked merged PR reading
+`pullRequest.closingIssuesReferences`. List calls use `state=all` and
+newest-updated ordering (`sort=updated&direction=desc`). Pagination is explicit
+with 100 rows per page; reaching the final full page conservatively marks partial
+coverage. The REST issues list also returns pull requests; those rows are
+discarded from Issues but still count toward the issue list's page bound. Closing
+relationships are checked for the first `--links` merged PRs in that order. Both
+lists obey `--pages`; each closing query reads at most 100 references and marks
+partial coverage when GitHub reports more.
+
+Collectors normalize GitHub records to `number`, `id` (GraphQL node ID),
+`repo`, `title`, `state`, `draft`, `created_at`, `updated_at`, `closed_at`,
+`merged_at`, `url`, `body` and label-name `labels`. Issues and PRs share one
+`#N` number space per repository; the repository is identified by its
+`OWNER/REPO` name. GitHub reports merged PRs as closed with `merged_at` set, so
+the dashboard derives the merged state. An explicit closing relationship is a
+`closingIssuesReferences` entry: an issue GitHub closes when the PR merges, from
+closing keywords or manual linking. The dashboard does not collect CI checks,
+Actions runs or PR reviews; delivery metrics need only issue, PR and closing data.
 
 State counts describe fetched records, never estimated project totals. Issue
-created and MR merged charts count observed timestamps in eight equal-duration
+created and PR merged charts count observed timestamps in eight equal-duration
 buckets within the inclusive UTC window. Closed/reopened backlog is not inferred.
 
-A delivery sample is `MR.merged_at - issue.created_at`, in hours, from an explicit
-GitLab closing relationship. Only merged MRs with valid timezone-aware timestamps
-and nonnegative durations qualify. Each global issue ID contributes its earliest
-valid observed linked merge, including cross-project issues. Multiple-MR handling
+A delivery sample is `PR.merged_at - issue.created_at`, in hours, from an explicit
+GitHub closing relationship. Only merged PRs with valid timezone-aware timestamps
+and nonnegative durations qualify. Each global issue node ID contributes its earliest
+valid observed linked merge, including cross-repository issues. Multiple-PR handling
 is therefore deterministic but partial link coverage may miss the true earliest
 merge. The overview median and histogram include samples whose merge is within
 the window and show sample size. Empty timing is N/A. The delivery sparkline is
@@ -162,7 +180,7 @@ checkout. Enter shows full path, location, observed HEAD, upstream, comparisons,
 lock/prune reasons, individual collection failures and bounded changed-path metadata;
 Escape closes details. An open detail retains its original snapshot while timer
 refreshes and source completions update the underlying dashboard; this also
-applies to issue/MR, file and session details. Filter text and the selected path survive refresh when
+applies to issue/PR, file and session details. Filter text and the selected path survive refresh when
 still present. Empty, unavailable and retained stale results have explicit labels
 and snapshot timestamps. This view is independent of the 7/30/90-day window.
 
@@ -185,7 +203,7 @@ reason and partial coverage. Unborn HEAD has no comparison. No fetch occurs and
 remote-tracking refs may be old. Collection is a non-atomic snapshot: concurrent
 edits, commits or worktree operations can change observations between commands.
 
-Worktrees are a separate background source, independent of GitLab, committed
+Worktrees are a separate background source, independent of GitHub, committed
 metrics and session telemetry. Read-only commands disable optional index locks,
 fsmonitor and untracked-cache use; collection performs no network operation,
 mutation, diff/content preview or changed-file content loading by the dashboard.
@@ -367,13 +385,13 @@ column counts local records per gate, the status line counts unpublished
 records, and details label a local record LOCAL UNPUBLISHED RUN RECORD and a
 committed one HISTORICAL OBSERVATION. The dashboard never writes, moves or
 deletes these files; the demo uses one synthetic local record and reads no
-directory. These JSON files are retained legacy observations, not the automatic
+directory. These JSON files are read-only local observations, not the automatic
 execution store. The [build tool](../build/SPEC.md#run-records) and
 `runrecord.py unittest -s DIR -p MODULE` / `campaign --plan PLAN.json` record
 executions in mandatory external SQLite, with named stages and owned process
-supervision. Campaigns stop at the first non-PASS without retries. The retired
-`--runs-dir` execution option is rejected; `N2A_RUN_DB` selects the database.
-SQLite observations carry `source: sqlite`; both SQLite and legacy local records
+supervision. Campaigns stop at the first non-PASS without retries. Execution rejects
+`--runs-dir`; `N2A_RUN_DB` selects the database.
+SQLite observations carry `source: sqlite`; both SQLite and workdir JSON local records
 count in the table's Local column, while details distinguish their provenance.
 SQLite history takes precedence for matching gate rows. Committed-history rules,
 including the guard that every committed record resolves to a catalog row,
@@ -420,8 +438,8 @@ HH:MM:SS duration (exact seconds retained); unavailable step duration remains
 N/A rather than being inferred from the overall run. Check and build stages
 are selectable alongside test/compile stages. Exceeding a snapshot bound
 shows no partial statistics. Raw logs are not loaded; their availability is not
-implied by retained metadata. Historical curated imports below remain readable
-but are no longer the required storage path for automatic run logging.
+implied by retained metadata. Curated imports below remain readable
+but are not the storage path for automatic run logging.
 
 Duration presentation uses `HH:MM:SS` consistently for the table, configured
 timeout, observation costs and comparable-group ranges/median. Hours never
@@ -453,8 +471,8 @@ implied by importing preserved results.
 
 When a later change retires a measured module, its existing records are
 re-attributed to an explicitly named retired-module historical identity with
-every other field unchanged; the two #114 host suites retired by the #102
-consolidation are such records. The committed observation file must resolve
+every other field unchanged; the `host-clock-backends` and
+`host-display-arithmetic` records are such records. The committed observation file must resolve
 every record to a catalog row on a clean checkout; a test enforces this.
 
 For each delivery, inspect terminal evidence and its source/manifest identity,
@@ -508,14 +526,14 @@ imports are no-ops; conflicting identities and capacity overflow fail without
 eviction. Writes use atomic replacement and a pre-write change check; callers
 must serialize imports (this is not a concurrent database). No automatic git
 commit, CI collection, raw-log copying, device access or evidence scan occurs.
-Review the resulting tracked diff through the normal issue/MR flow. Common
+Review the resulting tracked diff through the normal issue/PR flow. Common
 private path/credential markers are rejected, but authors must still review all
 free text for secrets and machine details. Normalized sanitized observations are
 source-owned curated data; raw logs remain untracked under workdir. Seeded FAIL
 records preserve original verdicts even where later oracle corrections exist.
 
 The snapshot status labels coverage and notes. Demo uses only synthetic rows,
-including synthetic measurements visibly marked DEMO. GitLab credentials and
+including synthetic measurements visibly marked DEMO. GitHub credentials and
 availability do not gate the catalog. The owning
 [tests](../../../tools/dashboard/test_catalog.py) cover bounded malformed/missing
 sources, provenance refusal, numeric/N/A sorting, filtering, refresh, modal
@@ -559,12 +577,12 @@ snapshot and success timestamp. Error details are also available as a tooltip.
 Collector-reported partial coverage remains explicitly partial, not a claim of
 complete project coverage. Successful empty lists are valid snapshots.
 
-Overview requires both GitLab and committed-git collectors; Issues and MRs each
-require GitLab, Repository requires git, Agents requires telemetry, Worktrees
+Overview requires both GitHub and committed-git collectors; Issues and PRs each
+require GitHub, Repository requires git, Agents requires telemetry, Worktrees
 requires local worktree status, and Gates requires catalog/local run records.
 Simultaneous requests may share identical in-flight collector inputs, but each
 requesting tab publishes a separate snapshot. Refreshing Issues never changes
-MR or Overview data, filters, row-detail backing records, or timestamps. An
+PR or Overview data, filters, row-detail backing records, or timestamps. An
 Overview attempt publishes only after both sources succeed; on first-load failure
 it has no snapshot and shows unavailable data rather than a partial aggregate.
 Failure never replaces unknown metrics with zero.
@@ -579,7 +597,7 @@ window/reference/time before collection. A busy tab finishes its captured window
 tabs with a different collected window show STALE until explicitly refreshed or
 the next timer, without silently changing their charts or success metadata.
 
-Each committed-git/GitLab subprocess has a 15-second timeout within a
+Each committed-git/GitHub subprocess has a 15-second timeout within a
 120-second source budget. No retries amplify a failing request. Raw subprocess
 stderr is not displayed because it may contain credentials. Successful empty
 lists show zero counts and empty tables, while absent timing remains N/A.
@@ -656,8 +674,8 @@ Opening, refreshing or closing a view never grants permission to access a device
 The existing campaign overview, selected-job logs and reconnect behavior remain
 the run view; the dashboard does not introduce a second device controller.
 
-The shared programming adapter is owned by #155 and consumed by both this
-dashboard and #156's separately owned Linux TUI. Their UI sources stay separate.
+The shared programming adapter in `tools/build` is consumed by both this
+dashboard and the separately owned Linux console TUI. Their UI sources stay separate.
 The [build contract](../build/SPEC.md) owns execution, native ownership, receipts,
 mandatory history and safe-boundary cancellation. Neither a generic command
 recipe nor a user-supplied self-hashed approval can substitute a registered action.
@@ -726,16 +744,17 @@ non-regular log is a recording failure, not a successful truncated transcript.
 ## Verification and evidence
 
 [Refresh tests](../../../tools/dashboard/test_refresh.py) use controlled events,
-fake collectors and clocks to cover independent snapshots, shared GitLab
+fake collectors and clocks to cover independent snapshots, shared GitHub
 transport, active/all shortcuts, atomic Overview failure, elapsed and failed
 attempt durations, clock rollback, window drift, cancellation, Gates click entry
 and 80×24 controls. No network, run execution or device access is required.
 
 [Tests](../../../tools/dashboard/test_dashboard.py) cover timestamp and duration
 boundaries, bucket spans, the 7-day default, integer/decimal range formatting,
-the history-begins label, the Opened default and label selector (options from
+the history-begins label, the Open default and label selector (options from
 observed labels, combined filters, retention and fallback across refresh),
-multiple-MR deduplication, pagination limits, empty and invalid
+multiple-PR deduplication, GitHub record normalization and closing-link bounds,
+repository URL validation, pagination limits, empty and invalid
 responses, sanitized subprocess errors, committed content/binary handling,
 early empty history, filtering, selection, resize, window switching, refresh,
 quit and stale-source retention. Telemetry's synthetic tests cover attribution,
@@ -773,7 +792,7 @@ and live Gates re-entry suppression, including visible changed records.
 ```sh
 PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python -m unittest discover -s tools/dashboard -v
 env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python tools/dashboard/capture.py --demo --refresh 0
-env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python tools/dashboard/capture.py --project https://gitlab.example.com/group/project --refresh 0
+env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python tools/dashboard/capture.py --project https://github.com/OWNER/REPO --refresh 0
 ```
 
 The [capture helper](../../../tools/dashboard/capture.py) runs a 120×40 headless

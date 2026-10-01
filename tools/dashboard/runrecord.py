@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Run Python tests with mandatory SQLite recording; read legacy JSON helpers.
+"""Run Python tests with mandatory SQLite recording; read workdir JSON helpers.
 
-Legacy helper APIs use one JSON object under ``workdir/dashboard/runs/`` in the
+JSON helper APIs use one JSON object under ``workdir/dashboard/runs/`` in the
 validated importer shape (see observations.validate) with ``result`` and
 ``total_s`` filled. The dashboard reads these files read-only on every refresh
 and shows them as LOCAL unpublished observations; publishing one later is a

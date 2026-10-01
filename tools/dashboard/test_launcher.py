@@ -12,11 +12,11 @@ import dashboard as cli
 
 
 class LauncherTests(unittest.TestCase):
-    def test_remote_transports_and_nested_groups(self):
-        for origin in ('https://example.test/a/b/repo.git',
-                       'ssh://git@example.test:12051/a/b/repo.git',
-                       'git@example.test:a/b/repo.git', 'example.test:a/b/repo'):
-            self.assertEqual(cli.origin_project(origin), 'https://example.test/a/b/repo')
+    def test_remote_transports_are_owner_repo(self):
+        for origin in ('https://example.test/owner/repo.git',
+                       'ssh://git@example.test:12051/owner/repo.git',
+                       'git@example.test:owner/repo.git', 'example.test:owner/repo'):
+            self.assertEqual(cli.origin_project(origin), 'https://example.test/owner/repo')
 
     def test_invalid_remotes_are_sanitized(self):
         for origin in ('', '/tmp/repo', 'file:///repo', 'http://example.test/a/b',
@@ -26,7 +26,8 @@ class LauncherTests(unittest.TestCase):
                        'https://example.test/a/b#secret',
                        'https://example.test:bad/a/b',
                        'https://example.test:8443/a/b',
-                       'git@example.test:a/../b', 'git@example.test:repo'):
+                       'git@example.test:a/../b', 'git@example.test:repo',
+                       'https://example.test/a/b/repo.git'):
             with self.subTest(origin=origin), self.assertRaises(ValueError) as error:
                 cli.origin_project(origin)
             self.assertNotIn('secret', str(error.exception))
@@ -46,9 +47,9 @@ class LauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir='workdir/dashboard') as directory:
             subprocess.run(['git', 'init', '-q', directory], check=True)
             subprocess.run(['git', '-C', directory, 'remote', 'add', 'origin',
-                            'ssh://git@example.test:12051/nested/group/repo.git'], check=True)
+                            'ssh://git@example.test:12051/owner/repo.git'], check=True)
             options = cli.resolve_options(cli.parser().parse_args(['--root', directory]))
-            self.assertEqual(options.project, 'https://example.test/nested/group/repo')
+            self.assertEqual(options.project, 'https://example.test/owner/repo')
             self.assertEqual(options.root, Path(directory).resolve())
 
     def test_git_failure_and_timeout_do_not_echo_stderr(self):

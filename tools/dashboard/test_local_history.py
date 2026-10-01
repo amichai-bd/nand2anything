@@ -114,12 +114,12 @@ class LocalHistoryTests(unittest.TestCase):
                 db.start('python:one', 'pinned', 'a'*40, now=now)
                 rid = db.start('other', 'pinned', 'a'*40, now=now)
                 db.finish(rid, 'FAIL', 9, 1, now=now)
-            rows = [dict(id='python:one', observations=[{'legacy': True}])]
+            rows = [dict(id='python:one', observations=[{'curated': True}])]
             attach(Path(directory), rows, database=path, now=now)
             history = rows[0]['observations']
             self.assertTrue(all(r['source'] == 'sqlite' for r in history))
             self.assertEqual([r['total_s'] for r in history], [2, 4])
-            self.assertEqual(rows[0]['curated_observations'], [{'legacy': True}])
+            self.assertEqual(rows[0]['curated_observations'], [{'curated': True}])
             group = summaries(history)[0]
             self.assertEqual((group['samples'], group['median'], group['minimum'], group['maximum']), (2, 3, 2, 4))
 
@@ -129,9 +129,9 @@ class LocalHistoryTests(unittest.TestCase):
             path = Path(directory) / 'other.sqlite3'
             with sqlite3.connect(path) as db:
                 db.execute('CREATE TABLE unrelated(value)')
-            rows = [dict(id='python:one', observations=[{'legacy': True}])]
+            rows = [dict(id='python:one', observations=[{'curated': True}])]
             self.assertIn('unavailable', attach(Path(directory), rows, database=path)[0])
-            self.assertEqual(rows[0]['observations'], [{'legacy': True}])
+            self.assertEqual(rows[0]['observations'], [{'curated': True}])
 
     def test_orchestration_identity_maps_without_mixing_direct_tool_cost(self):
         with tempfile.TemporaryDirectory() as directory:

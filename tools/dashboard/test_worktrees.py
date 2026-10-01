@@ -301,7 +301,7 @@ class WorktreeUI(unittest.IsolatedAsyncioTestCase):
                 patch("app.collect_worktrees", side_effect=CollectionError("offline")),
                 patch("app.collect_catalog", return_value=app.sources["gates"]),
                 patch("app.collect_git", return_value=app.sources["git"]),
-                patch("app.collect_gitlab", side_effect=CollectionError("offline")),
+                patch("app.collect_github", side_effect=CollectionError("offline")),
                 patch(
                     "app.collect_local_telemetry",
                     side_effect=CollectionError("offline"),

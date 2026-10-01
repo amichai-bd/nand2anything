@@ -39,7 +39,7 @@ from data import (
     bucket_span,
     buckets,
     collect_git,
-    collect_gitlab,
+    collect_github,
     demo,
     stamp,
     histogram,
@@ -54,7 +54,7 @@ def collect_local_telemetry(root):
 
 
 def issue_labels(row):
-    """GitLab label names as observed; non-list payloads are no labels."""
+    """GitHub label names as observed; non-list payloads are no labels."""
     labels = row.get("labels")
     return [x for x in labels if isinstance(x, str)] if isinstance(labels, list) else []
 
@@ -69,12 +69,13 @@ class Details(ModalScreen):
     def compose(self):
         with VerticalScroll(id="detail"):
             yield Static(
-                f"#{self.row['iid']}  {self.row['title']}",
+                f"#{self.row['number']}  {self.row['title']}",
                 id="detail-title",
                 markup=False,
             )
             yield Static(
-                f"{self.row['state']} · {self.row.get('web_url', 'Offline demonstration')}",
+                f"{self.row['state']}" + (" · draft" if self.row.get("draft") else "")
+                + f" · {self.row.get('url') or 'Offline demonstration'}",
                 markup=False,
             )
             if issue_labels(self.row):
@@ -88,7 +89,7 @@ class Details(ModalScreen):
                 ),
                 markup=False,
             )
-            yield Markdown(self.row.get("description") or "*No description available.*")
+            yield Markdown(self.row.get("body") or "*No description available.*")
             yield Static("Esc  Close", classes="muted")
 
 
@@ -101,7 +102,7 @@ class Dashboard(App):
         ("R", "refresh_all", "Refresh all"),
         ("1", "tab('overview')", "Overview"),
         ("2", "tab('issues')", "Issues"),
-        ("3", "tab('mrs')", "MRs"),
+        ("3", "tab('prs')", "PRs"),
         ("4", "tab('files')", "Files"),
         ("5", "tab('agents')", "Agents"),
         ("6", "tab('worktrees')", "Worktrees"),
@@ -162,7 +163,7 @@ class Dashboard(App):
                     with Grid(id="cards"):
                         for name in (
                             "issues",
-                            "mrs",
+                            "prs",
                             "delivery",
                             "commits",
                             "files",
@@ -199,8 +200,8 @@ class Dashboard(App):
                 # One row of selectors keeps the table tall at 80x24.
                 with Horizontal(id="controls-issues", classes="controls"):
                     yield Select(
-                        [("All states", "all"), ("Opened", "opened"), ("Closed", "closed")],
-                        value="opened",
+                        [("All states", "all"), ("Open", "open"), ("Closed", "closed")],
+                        value="open",
                         allow_blank=False,
                         id="state-issues",
                     )
@@ -220,30 +221,30 @@ class Dashboard(App):
                 yield DataTable(
                     id="table-issues", cursor_type="row", zebra_stripes=True
                 )
-            with TabPane("MRs", id="mrs"):
+            with TabPane("PRs", id="prs"):
                 yield Input(
-                    placeholder="Filter MRs by title, !number or state…",
-                    id="filter-mrs",
+                    placeholder="Filter PRs by title, #number or state…",
+                    id="filter-prs",
                 )
-                with Horizontal(id="controls-mrs", classes="controls"):
+                with Horizontal(id="controls-prs", classes="controls"):
                     yield Select(
                         [
                             ("All states", "all"),
-                            ("Opened", "opened"),
+                            ("Open", "open"),
                             ("Merged", "merged"),
                             ("Closed", "closed"),
                         ],
                         value="all",
                         allow_blank=False,
-                        id="state-mrs",
+                        id="state-prs",
                     )
                     yield Select(
                         [("All dates", "all"), ("Created in window", "window")],
                         value="all",
                         allow_blank=False,
-                        id="date-mrs",
+                        id="date-prs",
                     )
-                yield DataTable(id="table-mrs", cursor_type="row", zebra_stripes=True)
+                yield DataTable(id="table-prs", cursor_type="row", zebra_stripes=True)
             with TabPane("Repository", id="files"):
                 yield Static(
                     "Committed regular blobs · UTF-8 physical lines · binaries included in file counts",
@@ -299,7 +300,7 @@ class Dashboard(App):
         self.dashboard_screen.query_one("#table-issues", DataTable).add_columns(
             "ID", "State", "Title", "Labels", "Created UTC"
         )
-        self.dashboard_screen.query_one("#table-mrs", DataTable).add_columns(
+        self.dashboard_screen.query_one("#table-prs", DataTable).add_columns(
             "ID", "State", "Title", "Created UTC"
         )
         self.dashboard_screen.query_one("#table-files", DataTable).add_columns(
@@ -359,7 +360,7 @@ class Dashboard(App):
         if tab == "hw":
             self.dashboard_screen.query_one("#hw-filters").add_class("visible")
             self.dashboard_screen.query_one(HWView).add_class("filters-open")
-        if tab in ("issues", "mrs", "worktrees", "gates", "hw"):
+        if tab in ("issues", "prs", "worktrees", "gates", "hw"):
             self.dashboard_screen.query_one("#filter-" + tab, Input).focus()
 
     def action_window(self):
@@ -424,7 +425,7 @@ class Dashboard(App):
                             'gates': demo_catalog()}[name]
             else:
                 calls = {
-                    'gitlab': (collect_gitlab, self.options.project, Runner(), self.options.pages, self.options.links),
+                    'github': (collect_github, self.options.project, Runner(), self.options.pages, self.options.links),
                     'git': (collect_git, self.options.root, ref, now, days, Runner()),
                     'telemetry': (collect_local_telemetry, self.options.root),
                     'gates': (collect_catalog, self.options.root),
@@ -482,7 +483,7 @@ class Dashboard(App):
         if not self.is_running:
             return
         state = self.tabs[tab]
-        if tab in ('issues', 'mrs'):
+        if tab in ('issues', 'prs'):
             self.fill_table(tab)
         elif tab == 'files':
             self.render_repository()
@@ -529,7 +530,7 @@ class Dashboard(App):
 
     def render_overview(self):
         state = self.tabs['overview']
-        lab, git = state.sources.get('gitlab'), state.sources.get('git')
+        hub, git = state.sources.get('github'), state.sources.get('git')
         from datetime import timedelta
 
         start = state.now - timedelta(days=state.days)
@@ -557,10 +558,10 @@ class Dashboard(App):
             )
 
         # A source that has neither returned nor failed is loading, not unavailable.
-        if not lab:
-            for name in ("issues", "mrs", "delivery"):
+        if not hub:
+            for name in ("issues", "prs", "delivery"):
                 if state.errors:
-                    card(name, name.upper(), "N/A", "GitLab unavailable")
+                    card(name, name.upper(), "N/A", "GitHub unavailable")
                 else:
                     card(name, name.upper(), "—", "Loading…")
         if not git:
@@ -569,25 +570,25 @@ class Dashboard(App):
                     card(name, name.upper(), "N/A", "git unavailable")
                 else:
                     card(name, name.upper(), "—", "Loading…")
-        if lab:
-            ic, mc = (
-                Counter(x["state"] for x in lab["issues"]),
-                Counter(x["state"] for x in lab["mrs"]),
+        if hub:
+            ic, pc = (
+                Counter(x["state"] for x in hub["issues"]),
+                Counter(x["state"] for x in hub["prs"]),
             )
             samples = [
-                x for x in lab["samples"] if start <= stamp(x["merged"]) <= state.now
+                x for x in hub["samples"] if start <= stamp(x["merged"]) <= state.now
             ]
             card(
                 "issues",
                 "ISSUES · observed",
-                f"{ic['opened']:,} open",
-                f"{ic['closed']} closed / {len(lab['issues'])} total",
+                f"{ic['open']:,} open",
+                f"{ic['closed']} closed / {len(hub['issues'])} total",
             )
             card(
-                "mrs",
-                "MERGE REQUESTS · observed",
-                f"{mc['merged']:,} merged",
-                f"{mc['opened']} open / {mc['closed']} closed",
+                "prs",
+                "PULL REQUESTS · observed",
+                f"{pc['merged']:,} merged",
+                f"{pc['open']} open / {pc['closed']} closed",
             )
             card(
                 "delivery",
@@ -603,15 +604,15 @@ class Dashboard(App):
                 "activity",
                 "ISSUES CREATED",
                 buckets(
-                    [x.get("created_at") for x in lab["issues"]], state.now, state.days
+                    [x.get("created_at") for x in hub["issues"]], state.now, state.days
                 ),
                 f"issues / {bucket_span(state.days)} bucket",
             )
             self.chart(
                 "merged",
-                "MRs MERGED",
-                buckets([x.get("merged_at") for x in lab["mrs"]], state.now, state.days),
-                f"MRs / {bucket_span(state.days)} bucket",
+                "PRs MERGED",
+                buckets([x.get("merged_at") for x in hub["prs"]], state.now, state.days),
+                f"PRs / {bucket_span(state.days)} bucket",
             )
             # Duration points are actual samples, never zero-filled missing time buckets.
             counts = histogram([x["hours"] for x in samples])
@@ -657,7 +658,7 @@ class Dashboard(App):
                 + "\n".join(value["notes"])
             )
         notes.append(
-            "Delivery: earliest valid closing MR per issue among fetched links; cross-project issues included.\nCounts describe fetched records; partial coverage is never a project-wide total. History uses commit timestamps, not file times."
+            "Delivery: earliest valid closing PR per issue among fetched links; cross-repository issues included.\nCounts describe fetched records; partial coverage is never a project-wide total. History uses commit timestamps, not file times."
         )
         self.dashboard_screen.query_one("#provenance", Static).update("\n".join(notes))
 
@@ -680,10 +681,10 @@ class Dashboard(App):
         needle = (
             self.dashboard_screen.query_one("#filter-" + name, Input)
             .value.casefold()
-            .lstrip("#!")
+            .lstrip("#")
         )
-        rows = state.sources.get("gitlab", {}).get(name, [])
-        self.rows[name] = {str(x["iid"]): x for x in rows}
+        rows = state.sources.get("github", {}).get(name, [])
+        self.rows[name] = {str(x["number"]): x for x in rows}
         label = "all"
         if name == "issues":
             label = self.refresh_label_options(rows)
@@ -703,15 +704,15 @@ class Dashboard(App):
                 and (date == "all" or in_window)
                 and (label == "all" or label in labels)
                 and needle
-                in f"{row['iid']} {row['state']} {row['title']} {' '.join(labels)}".casefold()
+                in f"{row['number']} {row['state']} {row['title']} {' '.join(labels)}".casefold()
             ):
-                cells = [str(row["iid"]), row["state"], Text(row["title"])]
+                cells = [str(row["number"]), row["state"], Text(row["title"])]
                 if name == "issues":
                     cells.append(Text(", ".join(labels) or "—"))
                 cells.append(str(row.get("created_at", "unknown"))[:10])
-                table.add_row(*cells, key=str(row["iid"]))
+                table.add_row(*cells, key=str(row["number"]))
         table.border_title = f"{table.row_count} matching {name}" + (
-            " · unavailable" if "gitlab" not in state.sources else ""
+            " · unavailable" if "github" not in state.sources else ""
         )
 
     def refresh_label_options(self, rows):
@@ -802,7 +803,7 @@ class Dashboard(App):
         if event.input.id == "filter-worktrees":
             self.fill_worktrees()
 
-        if event.input.id in ("filter-issues", "filter-mrs"):
+        if event.input.id in ("filter-issues", "filter-prs"):
             self.fill_table(event.input.id.removeprefix("filter-"))
 
     def on_data_table_row_selected(self, event):

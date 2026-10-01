@@ -32,7 +32,7 @@ async def main():
                         k: app.sources.get("git", {}).get(k)
                         for k in ("commits", "files", "loc")
                     },
-                    "gitlab": app.sources.get("gitlab", {}).get("coverage"),
+                    "github": app.sources.get("github", {}).get("coverage"),
                 },
                 indent=2,
             )

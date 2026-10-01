@@ -26,7 +26,7 @@ def git_value(root, *args):
 
 def origin_project(remote):
     """Convert supported clone transports, never echo credentials or raw remotes."""
-    error = 'Unsupported origin; supply an HTTPS GitLab URL with --project.'
+    error = 'Unsupported origin; supply an HTTPS GitHub OWNER/REPO URL with --project.'
     try:
         if '://' not in remote:
             match = re.fullmatch(r'(?:[^@/:\s]+@)?([\w.-]+):([^\s]+)', remote)
@@ -45,7 +45,7 @@ def origin_project(remote):
                 raise ValueError(error)
             path = value.path.lstrip('/')
         path = path.removesuffix('.git')
-        if (not re.fullmatch(r'[\w.-]+', host) or len(path.split('/')) < 2
+        if (not re.fullmatch(r'[\w.-]+', host) or len(path.split('/')) != 2
                 or any(not re.fullmatch(r'[\w.-]+', part) or part in ('.', '..')
                        for part in path.split('/'))):
             raise ValueError(error)
@@ -86,7 +86,7 @@ def dependency_fallback():
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument(
-        "--project", help="HTTPS GitLab project URL (default: selected checkout origin)"
+        "--project", help="HTTPS GitHub repository URL, https://HOST/OWNER/REPO (default: selected checkout origin)"
     )
     result.add_argument(
         "--root",

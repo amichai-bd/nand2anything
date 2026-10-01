@@ -181,7 +181,7 @@ class History(unittest.TestCase):
         expected={
             'python:tools/build/tests/test_layout.py':8.496,
             'python:tools/build/tests/test_timescale_driver.py':.514,
-            # Modules retired by the #102 consolidation: records keep their curated historical identity.
+            # Retired modules: records keep their curated historical identity.
             'gate:host-clock-backends-historical':.056,
             'gate:host-display-arithmetic-historical':.097,
             'python:src/nand2linux/tools/tests/test_n2l_workbench_wire.py':.057,

@@ -81,7 +81,7 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
             calls = []
             async def blocked(name, *args):
                 calls.append(name)
-                if name == 'gitlab':
+                if name == 'github':
                     started.set()
                     await finish.wait()
                     raise ValueError('fixture offline')
@@ -97,7 +97,7 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
                 app.action_refresh()
                 app.refresh_all()
                 await pilot.pause()
-                self.assertEqual(calls.count('gitlab'), 3)  # one each Issues, MRs, Overview
+                self.assertEqual(calls.count('github'), 3)  # one each Issues, PRs, Overview
                 self.assertEqual(app.tabs['worktrees'].generation, 2)
                 self.assertIsNotNone(app.tabs['issues'].started)
                 finish.set()
@@ -109,28 +109,28 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(state.started)
             self.assertIn('STALE / FAILED', str(app.query_one('#status', Static).renderable))
 
-    async def test_shared_gitlab_does_not_replace_unrequested_mr_filter_or_detail(self):
+    async def test_shared_github_does_not_replace_unrequested_pr_filter_or_detail(self):
         app = self.app()
         async with app.run_test() as pilot:
             await app.workers.wait_for_complete()
-            mr = app.tabs['mrs']
-            before = mr.sources, mr.success
-            changed = deepcopy(app.tabs['issues'].sources['gitlab'])
-            changed['mrs'][0]['title'] = 'SHOULD NOT APPEAR'
+            pr = app.tabs['prs']
+            before = pr.sources, pr.success
+            changed = deepcopy(app.tabs['issues'].sources['github'])
+            changed['prs'][0]['title'] = 'SHOULD NOT APPEAR'
             changed['issues'][0]['title'] = 'new issue snapshot'
             app.options.demo = False
             app.action_tab('issues')
-            with patch('app.collect_gitlab', return_value=changed) as collect:
+            with patch('app.collect_github', return_value=changed) as collect:
                 app.action_refresh()
                 await app.workers.wait_for_complete()
                 self.assertEqual(collect.call_count, 1)
-            self.assertIs(mr.sources, before[0])
-            self.assertEqual(mr.success, before[1])
-            app.action_tab('mrs')
-            old = mr.sources['gitlab']['mrs'][0]
-            app.query_one('#filter-mrs', Input).value = str(old['iid'])
+            self.assertIs(pr.sources, before[0])
+            self.assertEqual(pr.success, before[1])
+            app.action_tab('prs')
+            old = pr.sources['github']['prs'][0]
+            app.query_one('#filter-prs', Input).value = str(old['number'])
             await pilot.pause()
-            table = app.query_one('#table-mrs', DataTable)
+            table = app.query_one('#table-prs', DataTable)
             table.focus()
             await pilot.press('enter')
             self.assertIsInstance(app.screen, Details)
@@ -144,10 +144,10 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
             started, finish = asyncio.Event(), asyncio.Event()
             source = app.source
             async def blocked(name, *args):
-                if name == 'gitlab':
+                if name == 'github':
                     started.set()
                     await finish.wait()
-                    raise ValueError('GitLab offline')
+                    raise ValueError('GitHub offline')
                 return await source(name, *args)
             with patch.object(app, 'source', side_effect=blocked):
                 app.action_refresh()
@@ -157,7 +157,7 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
                 finish.set()
                 await app.workers.wait_for_complete()
             self.assertIs(app.tabs['overview'].sources, before[0])
-            self.assertEqual(set(app.tabs['overview'].errors), {'gitlab'})
+            self.assertEqual(set(app.tabs['overview'].errors), {'github'})
             self.assertEqual(app.tabs['overview'].success, before[1])
             self.assertEqual(app.tabs['overview'].days, 7)
             self.assertIn('STALE 7d window', str(app.query_one('#status', Static).renderable))
@@ -172,7 +172,7 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
         started, finish = asyncio.Event(), asyncio.Event()
 
         async def fail(name, *args):
-            if name == 'gitlab':
+            if name == 'github':
                 started.set()
                 await finish.wait()
                 raise ValueError('initial offline')
@@ -198,7 +198,7 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(state.started)
                 self.assertIn('never', str(app.query_one('#status', Static).renderable))
                 card = str(app.query_one('#card-issues', Static).renderable)
-                self.assertIn('GitLab unavailable', card)
+                self.assertIn('GitHub unavailable', card)
                 self.assertNotIn('Loading', card)
                 self.assertNotIn('Loading', str(app.query_one('#card-files', Static).renderable))
                 self.assertIsNotNone(app.tabs['files'].success)
@@ -217,16 +217,16 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
             app.options.demo = False
             started, finish = threading.Event(), threading.Event()
             original = app.tabs['overview'].sources
-            payload = deepcopy(original['gitlab'])
+            payload = deepcopy(original['github'])
             def delayed(*args):
                 started.set()
                 if not finish.wait(5):
                     raise AssertionError('fixture not released')
                 return payload
-            with patch('app.collect_gitlab', side_effect=delayed) as collect:
+            with patch('app.collect_github', side_effect=delayed) as collect:
                 try:
                     app.refresh_tab('issues')
-                    app.refresh_tab('mrs')
+                    app.refresh_tab('prs')
                     self.assertTrue(await asyncio.to_thread(started.wait, 2))
                     await pilot.pause()
                     self.assertEqual(collect.call_count, 1)
@@ -238,10 +238,10 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
                     self.assertIn('cancelled', app.tabs['issues'].errors['refresh'])
                     finish.set()
                     await app.workers.wait_for_complete()
-                    self.assertIsNone(app.tabs['mrs'].started)
-                    self.assertFalse(app.tabs['mrs'].errors)
+                    self.assertIsNone(app.tabs['prs'].started)
+                    self.assertFalse(app.tabs['prs'].errors)
                     self.assertIs(app.tabs['overview'].sources, original)
-                    self.assertIsNot(app.tabs['mrs'].sources['gitlab'], payload)
+                    self.assertIsNot(app.tabs['prs'].sources['github'], payload)
                 finally:
                     finish.set()
 
@@ -260,7 +260,7 @@ class RefreshUI(unittest.IsolatedAsyncioTestCase):
             updated['local'] = 2
 
             async def blocked(name, *args):
-                if name == 'gitlab':
+                if name == 'github':
                     started.set()
                     await finish.wait()
                     raise ValueError('offline')

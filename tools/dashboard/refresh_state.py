@@ -4,7 +4,7 @@ from datetime import datetime
 
 
 TAB_SOURCES = {
-    'overview': ('gitlab', 'git'), 'issues': ('gitlab',), 'mrs': ('gitlab',),
+    'overview': ('github', 'git'), 'issues': ('github',), 'prs': ('github',),
     'files': ('git',), 'agents': ('telemetry',), 'worktrees': ('worktrees',),
     'gates': ('gates',),
 }

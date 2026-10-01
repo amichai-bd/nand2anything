@@ -1,7 +1,7 @@
 # Repository observatory requirements
 
 The dashboard helps the owner and firstmate understand repository structure,
-delivery progress and observed agent activity without changing GitLab or git.
+delivery progress and observed agent activity without changing GitHub or git.
 Its consumers are repository developers; the shared build interface is unchanged.
 
 Tests & Gates additionally offers explicit, previewed automated run controls.
@@ -11,10 +11,10 @@ change the separate FPGA Linux TUI.
 ## User outcomes
 
 - Launch a keyboard-driven, dark terminal interface with legible metric cards,
-  historical charts, a duration histogram, issue/MR tables and file types.
+  historical charts, a duration histogram, issue/pull-request (PR) tables and file types.
 - Switch between 7, 30 and 90-day UTC windows. Understand sample counts,
   units, collection limits, unavailable values and retained stale data.
-- Filter issues and MRs by text, state and creation window, and issues by a
+- Filter issues and PRs by text, state and creation window, and issues by a
   selectable observed label, opening on open issues; select a row to inspect
   labels, the available description and lifecycle timestamps.
 - Explore a committed repository tree and preview bounded, highlighted text.
@@ -24,7 +24,7 @@ change the separate FPGA Linux TUI.
 - Inspect main and linked local worktrees in a dedicated searchable view, with
   branch/HEAD, dirty path counts, local base/upstream divergence, lock/prune
   state and bounded status details. Unknown or stale observations remain explicit;
-  GitLab and session metadata availability do not gate this view.
+  GitHub and session metadata availability do not gate this view.
 - Work offline with deterministic synthetic data and recover from unavailable
   authentication, network, repository or local session metadata.
 - Find and compare tests and quality gates by project, kind, subject, execution
@@ -37,20 +37,20 @@ change the separate FPGA Linux TUI.
 
 ## Boundaries
 
-The dashboard performs read-only local and GitLab collection. Automated
+The dashboard performs read-only local and GitHub collection. Automated
 execution requires Run followed by Start in a complete launch preview. A
 separate supervisor owns the selected campaign, so closing the dashboard does
 not cancel it. Queued plans are rechecked; changed definitions require renewed
 confirmation. The live working tree is used directly, including edits, without
-a reproducibility promise when concurrent edits occur. Physical actions are
-excluded from this delivery and tracked separately by #155.
+a reproducibility promise when concurrent edits occur. Physical actions require
+a separate explicit launch approval of one exact plan.
 
 The dashboard does not store
-credentials, fetch git refs, mutate issues/MRs, operate agents, program hardware,
+credentials, fetch git refs, mutate issues/PRs, operate agents, program hardware,
 read account-wide usage APIs or send local transcripts externally. File types,
 not file modification times, describe repository composition. Metrics describe
 observable records within explicit bounds, not a claim of complete organizational
-activity or productivity. No speculative issue-to-MR matching is permitted.
+activity or productivity. No speculative issue-to-PR matching is permitted.
 
 The run overview shows jobs with expandable stages and selected-job-only live
 logs. It provides both safe owned-process cancellation and stopping further

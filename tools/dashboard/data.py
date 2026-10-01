@@ -57,44 +57,40 @@ class Runner:
         return proc.stdout
 
 
-class GitLab:
+class GitHub:
+    """Read-only GitHub REST/GraphQL access through existing `gh` authentication."""
+
     def __init__(self, project, runner, pages=3):
         parsed = urlparse(project)
+        parts = parsed.path.strip("/").removesuffix(".git").split("/")
         if (
             parsed.scheme != "https"
             or not parsed.hostname
-            or not parsed.path.strip("/")
+            or len(parts) != 2
+            or not all(parts)
             or parsed.username
             or parsed.query
             or parsed.fragment
         ):
             raise CollectionError(
-                "Project must be an HTTPS GitLab project URL without credentials/query"
+                "Project must be an HTTPS GitHub OWNER/REPO URL without credentials/query"
             )
         self.host = parsed.hostname
-        self.base = "projects/" + quote(
-            parsed.path.strip("/").removesuffix(".git"), safe=""
-        )
+        self.owner, self.name = parts
+        self.base = f"repos/{quote(self.owner, safe='')}/{quote(self.name, safe='')}"
         self.runner, self.pages = runner, pages
         self.notes = []
 
-    def get(self, endpoint):
+    def call(self, args):
         try:
             return json.loads(
-                self.runner.run(
-                    [
-                        "glab",
-                        "api",
-                        "--hostname",
-                        self.host,
-                        "--method",
-                        "GET",
-                        self.base + endpoint,
-                    ]
-                )
+                self.runner.run(["gh", "api", "--hostname", self.host, *args])
             )
         except (ValueError, UnicodeError) as exc:
-            raise CollectionError("GitLab returned invalid JSON") from exc
+            raise CollectionError("GitHub returned invalid JSON") from exc
+
+    def get(self, endpoint):
+        return self.call(["--method", "GET", self.base + endpoint])
 
     def listing(self, endpoint):
         rows = []
@@ -102,7 +98,7 @@ class GitLab:
             separator = "&" if "?" in endpoint else "?"
             batch = self.get(f"{endpoint}{separator}per_page=100&page={page}")
             if not isinstance(batch, list):
-                raise CollectionError("GitLab returned an unexpected list response")
+                raise CollectionError("GitHub returned an unexpected list response")
             rows.extend(batch)
             if len(batch) < 100:
                 return rows
@@ -111,23 +107,105 @@ class GitLab:
         )
         return rows
 
+    def closing_issues(self, number):
+        """Issues the pull request's merge closes, as recorded by GitHub."""
+        result = self.call(
+            [
+                "graphql",
+                "-f",
+                "query=" + CLOSING_QUERY,
+                "-f",
+                "owner=" + self.owner,
+                "-f",
+                "name=" + self.name,
+                "-F",
+                f"number={int(number)}",
+            ]
+        )
+        try:
+            refs = result["data"]["repository"]["pullRequest"][
+                "closingIssuesReferences"
+            ]
+            nodes = refs["nodes"]
+            if not isinstance(nodes, list):
+                raise TypeError
+        except (KeyError, TypeError) as exc:
+            raise CollectionError(
+                "GitHub returned an unexpected closing-issue response"
+            ) from exc
+        if refs.get("totalCount", 0) > len(nodes):
+            self.notes.append(
+                f"PARTIAL: closing issues for PR #{number} limited to {len(nodes)}"
+            )
+        return [
+            {
+                "id": node.get("id"),
+                "number": node.get("number"),
+                "created_at": node.get("createdAt"),
+                "repo": (node.get("repository") or {}).get("nameWithOwner"),
+            }
+            for node in nodes
+            if isinstance(node, dict) and node.get("id")
+        ]
 
-def delivery_samples(mrs, links):
+
+# Closing references are the GitHub analogue of "this change closes issue X";
+# they include cross-repository issues, so each carries its own creation time.
+CLOSING_QUERY = (
+    "query($owner:String!,$name:String!,$number:Int!){"
+    "repository(owner:$owner,name:$name){pullRequest(number:$number){"
+    "closingIssuesReferences(first:100){totalCount "
+    "nodes{id number createdAt repository{nameWithOwner}}}}}}"
+)
+
+
+def label_names(row):
+    labels = row.get("labels")
+    if not isinstance(labels, list):
+        return []
+    return [
+        x["name"] if isinstance(x, dict) else x
+        for x in labels
+        if isinstance(x, str) or (isinstance(x, dict) and isinstance(x.get("name"), str))
+    ]
+
+
+def normalize(row, repo):
+    """Stable dashboard record from a GitHub REST issue or pull request."""
+    merged = row.get("merged_at")
+    return {
+        "id": row.get("node_id") or row.get("id"),
+        "number": row["number"],
+        "repo": repo,
+        "title": row.get("title") or "",
+        "state": "merged" if merged else row.get("state", "unknown"),
+        "draft": bool(row.get("draft")),
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+        "closed_at": row.get("closed_at"),
+        "merged_at": merged,
+        "url": row.get("html_url"),
+        "body": row.get("body"),
+        "labels": label_names(row),
+    }
+
+
+def delivery_samples(prs, links):
     """One sample per global issue ID: earliest valid linked merge observed."""
     earliest = {}
-    for mr in mrs:
-        merged = stamp(mr.get("merged_at"))
-        if mr.get("state") != "merged" or merged is None:
+    for pr in prs:
+        merged = stamp(pr.get("merged_at"))
+        if pr.get("state") != "merged" or merged is None:
             continue
-        for issue in links.get(mr["iid"], []):
+        for issue in links.get(pr["number"], []):
             created = stamp(issue.get("created_at"))
             if created is None or merged < created:
                 continue
             key = issue["id"]
             sample = {
-                "issue": issue["iid"],
-                "project": issue.get("project_id"),
-                "mr": mr["iid"],
+                "issue": issue["number"],
+                "repo": issue.get("repo"),
+                "pr": pr["number"],
                 "merged": merged.isoformat(),
                 "hours": (merged - created).total_seconds() / 3600,
             }
@@ -136,28 +214,32 @@ def delivery_samples(mrs, links):
     return sorted(earliest.values(), key=lambda x: x["merged"])
 
 
-def collect_gitlab(project, runner, pages, max_links):
-    api = GitLab(project, runner, pages)
-    issues = api.listing("/issues?scope=all&state=all&order_by=updated_at&sort=desc")
-    mrs = api.listing(
-        "/merge_requests?scope=all&state=all&order_by=updated_at&sort=desc"
-    )
-    merged = [m for m in mrs if m["state"] == "merged"]
-    links = {
-        m["iid"]: api.listing(f"/merge_requests/{m['iid']}/closes_issues")
-        for m in merged[:max_links]
-    }
+def collect_github(project, runner, pages, max_links):
+    api = GitHub(project, runner, pages)
+    repo = f"{api.owner}/{api.name}"
+    # The REST issues list also returns pull requests; they are listed separately.
+    issues = [
+        normalize(x, repo)
+        for x in api.listing("/issues?state=all&sort=updated&direction=desc")
+        if "pull_request" not in x
+    ]
+    prs = [
+        normalize(x, repo)
+        for x in api.listing("/pulls?state=all&sort=updated&direction=desc")
+    ]
+    merged = [p for p in prs if p["state"] == "merged"]
+    links = {p["number"]: api.closing_issues(p["number"]) for p in merged[:max_links]}
     if len(merged) > max_links:
         api.notes.append(
-            f"PARTIAL: closing links checked for {max_links}/{len(merged)} merged MRs"
+            f"PARTIAL: closing links checked for {max_links}/{len(merged)} merged PRs"
         )
     return {
         "issues": issues,
-        "mrs": mrs,
-        "samples": delivery_samples(mrs, links),
+        "prs": prs,
+        "samples": delivery_samples(prs, links),
         "notes": api.notes,
         "source": project,
-        "coverage": f"{len(issues)} issues · {len(mrs)} MRs · {len(links)} closing-link queries",
+        "coverage": f"{len(issues)} issues · {len(prs)} PRs · {len(links)} closing-link queries",
     }
 
 
@@ -287,41 +369,42 @@ def buckets(dates, now, days):
 
 
 def demo(now, days=30):
-    issues, mrs, links = [], [], {}
+    issues, prs, links = [], [], {}
     for i in range(1, 25):
         # Spread synthetic issues across 1.125 windows so a few fall outside it.
         created = now - timedelta(days=days * (28 - i) / 24)
         issue = {
-            "id": i,
-            "iid": i,
-            "project_id": 1,
+            "id": f"DEMO_I_{i}",
+            "number": i,
+            "repo": "demo/nand2anything",
             "title": [
                 "Build the shared foundation",
                 "Verify the UART interface",
                 "Document the platform contract",
             ][i % 3],
-            "state": "opened" if i > 18 else "closed",
+            "state": "open" if i > 18 else "closed",
             "created_at": created.isoformat(),
             "labels": ["project:" + ["linux", "mario", "tetris", "doom", "shared"][i % 5]]
             + (["docs"] if i % 3 == 2 else []),
         }
         issues.append(issue)
         if i <= 18:
-            mrs.append(
+            prs.append(
                 {
-                    "iid": i,
+                    "number": 100 + i,
                     "title": issue["title"],
                     "state": "merged",
                     "created_at": created.isoformat(),
                     "merged_at": (created + timedelta(hours=4 + i * 2)).isoformat(),
                 }
             )
-            links[i] = [issue]
-    mrs.append(
+            links[100 + i] = [issue]
+    prs.append(
         {
-            "iid": 25,
+            "number": 125,
             "title": "Bring delivery metrics to the terminal",
-            "state": "opened",
+            "state": "open",
+            "draft": True,
             "created_at": now.isoformat(),
             "merged_at": None,
         }
@@ -337,13 +420,13 @@ def demo(now, days=30):
     ]
     return {
         "telemetry": demo_telemetry(now),
-        "gitlab": {
+        "github": {
             "issues": issues,
-            "mrs": mrs,
-            "samples": delivery_samples(mrs, links),
+            "prs": prs,
+            "samples": delivery_samples(prs, links),
             "notes": [],
-            "source": "DEMO · synthetic GitLab",
-            "coverage": "24 issues · 19 MRs · 18 closing-link queries",
+            "source": "DEMO · synthetic GitHub",
+            "coverage": "24 issues · 19 PRs · 18 closing-link queries",
         },
         "git": {
             "files": 205,
@@ -351,7 +434,7 @@ def demo(now, days=30):
             "binary": 3,
             "commits": 101,
             "history": history,
-            "dates": [m["created_at"] for m in mrs],
+            "dates": [p["created_at"] for p in prs],
             "first_commit": "2025-11-03T09:00:00+00:00",
             "entries": [
                 {"path": "src/common/uart.sv", "oid": "demo"},
