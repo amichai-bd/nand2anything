@@ -505,10 +505,13 @@ class MailboxV3Tests(unittest.TestCase):
         data = bytes(3*BLOCK)
         f.setup(self.root/'slots', 1, len(data), hashlib.sha256(data).digest())
         f.send([g.request(OP.CHUNK, data[:BLOCK], 0, 0)], 0)
+        # Receipts withheld from here: if chunk 0's event already arrived at wait 0,
+        # piggybacking its receipt would free a slot and admit the third CHUNK.
+        f.newest = None
         f.send([g.request(OP.CHUNK, data[BLOCK:2*BLOCK], 1, BLOCK)], 2)
         f.drain()
         self.assertEqual(len(f.log), 5)
-        # Receipt withheld: both slots stay used, so a third CHUNK is out of credit.
+        # Both slots stay used, so a third CHUNK is out of credit.
         f.newest = None
         g.exchange([g.request(OP.CHUNK, data[2*BLOCK:], 2, 2*BLOCK)], 2, status=PROTOCOL)
         time.sleep(.2)
