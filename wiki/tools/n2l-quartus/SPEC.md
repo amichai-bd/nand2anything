@@ -34,6 +34,17 @@ keyboard plus 2 Mbaud-only DMA fit (`quartus_full_warnings_jtag.json`), each
 valid only for its recorded log (owning page:
 [Quartus warnings](../../src/nand2linux/fpga/QUARTUS_WARNINGS.md)).
 
+## Board selection
+
+`--board de10_lite` (the default) stages the DE10-Lite QSF through
+`cfg/de10_lite.json`. `--board de2_115` stages the
+[DE2-115 port](../../src/nand2linux/fpga/DE2-115.md) through
+[`cfg/de2_115.json`](../../../src/nand2linux/cfg/de2_115.json), which binds
+`n2l_de2_115.qsf` and top `n2l_de2_115`. Both owners declare the same boot
+producer contract and ROM chain, and every validation and staging rule above
+applies unchanged. The board is a separate project of the same profile, not a
+second profile. The fit and warning inventories are DE10-Lite contracts.
+
 ## Console invocation
 
 The console's SOF chip ([console SPEC](../n2l-console/SPEC.md), "Bring-up

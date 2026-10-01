@@ -2378,6 +2378,14 @@ action runs). The chips are also reachable without a mouse: F7 (FPGA),
 F8 (SOF), F11 (Programmed) and F12 (Monitor) open the chip dialog whose primary
 button is the one action (in keyboard mode on the VGA tab these F-keys are
 Linux keys).
+On a native Linux host the runners use the Quartus binaries without `.exe`
+(`jtagconfig`, `quartus_sh`, `quartus_pgm`) and pass the SOF's Linux path to
+`quartus_pgm`; the `.exe` names and Windows paths apply only when the
+configured directory holds the Windows tools. The machine default directory is
+`~/intelFPGA_lite/25.1/quartus/bin` when it exists, else the WSL install. The
+environment variable `N2L_BOARD` selects the board (`de10_lite`, the default,
+or `de2_115`): Synthesize stages with `--board`, compiles that board's project,
+and only that project's SOF (`n2l_de2_115.sof` for the DE2-115) is a candidate.
 
 **Monitor** ([monitor HAS](../../src/nand2linux/monitor/HAS.md)) sits
 between UART and Linux because that is where it runs: through the boot ROM,
