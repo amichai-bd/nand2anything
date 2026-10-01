@@ -124,10 +124,12 @@ class LocalHistoryTests(unittest.TestCase):
             self.assertEqual((group['samples'], group['median'], group['minimum'], group['maximum']), (2, 3, 2, 4))
 
     def test_unrelated_database_preserves_curated_records(self):
+        from contextlib import closing
         import sqlite3
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'other.sqlite3'
-            with sqlite3.connect(path) as db:
+            # sqlite3's own context manager commits but does not close.
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute('CREATE TABLE unrelated(value)')
             rows = [dict(id='python:one', observations=[{'curated': True}])]
             self.assertIn('unavailable', attach(Path(directory), rows, database=path)[0])
