@@ -1,6 +1,6 @@
 ---
 name: agent-flow
-description: Run every nand2anything repository change through intent alignment, a GitHub issue, isolated branch/worktree, implementation and test loops, draft pull request, independent crewmate review, firstmate merge, and verified post-merge cleanup.
+description: Run every nand2anything repository change through intent alignment, a GitHub issue, isolated branch/worktree, implementation and test loops, draft pull request, independent crewmate review, merge by the firstmate or the delegated approving reviewer, and verified post-merge cleanup.
 ---
 
 # Agent flow
@@ -23,7 +23,7 @@ Canonical loop:
 ```text
 align intent -> issue -> branch + worktree -> code + spec -> test loop
 -> commit -> push -> draft PR -> reviewer-crewmate loop
--> firstmate merge -> post-merge verification + cleanup
+-> merge (firstmate or delegated reviewer) -> post-merge verification + cleanup
 ```
 
 The repository is `amichai-bd/nand2anything` on GitHub. Use `git` for
@@ -88,7 +88,9 @@ diagnosed and retried only after its cause is known.
 
 The firstmate assigns a reviewer crewmate that did not author the change. Give
 it the [pr-reviewer procedure](../pr-reviewer/SKILL.md), issue, PR, exact head
-SHA, acceptance checklist, and validation commands.
+SHA, acceptance checklist, and validation commands. Under Herdr, launch it as
+a Codex session in a review tab and babysit it until the verdict lands, as
+that skill's firstmate part describes.
 The reviewer uses a detached review worktree when commands may write files,
 does not edit the author branch, and posts findings plus exactly one verdict
 as a PR comment (`gh pr comment <number> --repo amichai-bd/nand2anything
@@ -111,7 +113,10 @@ Repeat until the exact current head is approved.
 
 ## 6. Merge
 
-The firstmate reads GitHub state directly. Before leaving draft, verify:
+The firstmate merges, or delegates merge to the approving reviewer in the
+review prompt; a delegated reviewer merges only after its own approval of the
+current head. Whoever merges reads GitHub state directly. Before leaving
+draft, verify:
 
 ```text
 gh pr view <number> --repo amichai-bd/nand2anything \

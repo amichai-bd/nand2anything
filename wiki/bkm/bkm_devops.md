@@ -9,7 +9,8 @@ this page does not duplicate it.
 
 All tracked changes use a GitHub issue, isolated branch and worktree, focused
 implementation/test loop, draft pull request, independent crewmate review,
-independent `REVIEW-VERDICT` approval, firstmate squash merge, and verified
+independent `REVIEW-VERDICT` approval, squash merge by the firstmate or the
+delegated approving reviewer, and verified
 cleanup. Tests or reviews that fail return to implementation and are rerun at
 the new commit.
 

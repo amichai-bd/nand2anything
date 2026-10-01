@@ -11,8 +11,8 @@ launching, state, and communication. Git, GitHub, `AGENTS.md`, and
 `agent-flow` remain authoritative for source ownership and delivery.
 
 Use the installed CLI contract (`herdr --version` and subcommand `--help`)
-rather than assuming flags from a different release. The initial verified
-baseline is Herdr 0.7.5.
+rather than assuming flags from a different release. The verified baseline is
+Herdr 0.8.2.
 
 ## Map work to the interface
 
@@ -89,7 +89,7 @@ Codex rejects unknown flags (`error: unexpected argument`), so a printed
 version confirms `--yolo`. Claude validates `--permission-mode` choices but
 prints its version even with an unknown option, so the third command must fail
 with `unknown option '--yolo'` to confirm the boundary. Verified baseline:
-Herdr 0.7.5, Codex CLI 0.154.0, Claude Code 2.1.273.
+Herdr 0.8.2, Codex CLI 0.159.3, Claude Code 2.1.287.
 
 After launch, read the rendered session before sending work. A Codex pane shows
 `permissions: YOLO mode`; a Claude pane header names `Fable 5.1` and its
@@ -103,7 +103,8 @@ herdr agent read <crewmate-name> --source visible
 Use a short role/issue name such as `issue-12-author` or `pr-12-reviewer`.
 Confirm detection with `herdr agent get <name>` or `herdr agent list` before
 sending work. A reviewer crewmate uses a separate detached review worktree and
-must not share the implementer's pane or branch.
+must not share the implementer's pane or branch; launch and babysit it with
+`../pr-reviewer/SKILL.md`, which pins the Codex model (`-m gpt-6-astra`).
 
 ## Communicate and monitor
 
@@ -117,7 +118,9 @@ herdr agent wait <crewmate-name> --until idle --until done --until blocked --tim
 herdr agent read <crewmate-name> --source recent-unwrapped --lines <n>
 ```
 
-Use finite wait timeouts so the firstmate remains responsive. A Herdr state is
+Use finite wait timeouts so the firstmate remains responsive. While an agent
+is `working`, read it with `--source visible`; history sources return
+`agent_not_idle` until it is idle. A Herdr state is
 a scheduling signal, not delivery evidence: read the handoff and independently
 verify git status, commit SHA, tests, PR state, and review verdict. If an agent
 is blocked, read its output, resolve what is within scope, and prompt it with

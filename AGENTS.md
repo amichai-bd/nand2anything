@@ -94,10 +94,14 @@ the person who owns the mission and directs the crew. In this repository:
 - **Reviewer crewmate:** did not author the change. It reviews the exact PR
   commit, reruns proportionate checks, and returns
   `REVIEW-VERDICT: APPROVE` or `REVIEW-VERDICT: REQUEST-CHANGES`. It never
-  edits the implementation branch.
+  edits or pushes the implementation branch. When the firstmate delegates
+  merge to it, it marks ready and squash-merges only after its own approval
+  of the current head with every merge gate green.
 - **Merge crewmate:** when separately delegated, verifies all gates against the
-  approved commit and reports readiness to the firstmate. The firstmate retains
-  responsibility for marking ready, approval, merge, and cleanup verification.
+  approved commit and reports readiness to the firstmate. Unless the firstmate
+  delegated merge to the approving reviewer, it retains responsibility for
+  marking ready, approval, and merge; it always owns post-merge verification
+  and cleanup.
 
 The firstmate may implement an issue directly, but a different crewmate must
 review it. One crewmate may hold different roles on different issues, but no
@@ -172,14 +176,16 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
 6. Run final scoped validation at the commit intended for review. Record exact
    commands and results.
 7. Commit, push, and open a **draft** GitHub PR that closes the issue.
-8. The firstmate assigns an independent reviewer crewmate. It reviews the exact
-   head and posts one structured verdict without editing the implementation
-   branch.
+8. The firstmate assigns an independent reviewer crewmate, normally a Codex
+   session in a Herdr review tab per `pr-reviewer`, and babysits it. It reviews
+   the exact head and posts one structured verdict without editing the
+   implementation branch.
 9. For `REQUEST-CHANGES`, fix every accepted finding, retest, push, and request
    review of the new head. Repeat until approved.
-10. The firstmate confirms the approving verdict is for the current head,
-    required checks are green, review comments are resolved, and the PR is
-    mergeable. It marks the PR ready and squash-merges it.
+10. The firstmate, or the approving reviewer when the firstmate delegated
+    merge, confirms the approving verdict is for the current head, required
+    checks are green, review comments are resolved, and the PR is mergeable.
+    It marks the PR ready and squash-merges it.
 11. Verify the PR merged and issue closed, and prove the reviewed content is
     integrated in actual `main` before cleanup. Follow `agent-flow` to preserve
     needed evidence outside the worktrees, delete obsolete generated builds/logs,
@@ -245,7 +251,7 @@ Read the matching skill before changing its area:
 | `.agents/skills/pr-creation/SKILL.md` | Composing, opening, and reading back a draft GitHub PR for a pushed issue branch. |
 | `.agents/skills/herdr-orchestration/SKILL.md` | Herdr tabs/panes, Codex and Claude Code crewmate launch modes, communication, monitoring. |
 | `.agents/skills/herdr-babysit/SKILL.md` | Paired Claude Code author plus monitor-only Codex babysitter in one issue tab. |
-| `.agents/skills/pr-reviewer/SKILL.md` | Independent review of a draft PR. |
+| `.agents/skills/pr-reviewer/SKILL.md` | Independent review of a draft PR: launching and babysitting a Herdr Codex reviewer, the verdict, and delegated merge. |
 | `.agents/skills/rtl-coder/SKILL.md` | RTL below `src/common/` or a project. |
 | `.agents/skills/dv-python/SKILL.md` | Python verification and DV plans. |
 | `.agents/skills/test-audit/SKILL.md` | Test reduction and reviewing whether coverage adds independent value. |
