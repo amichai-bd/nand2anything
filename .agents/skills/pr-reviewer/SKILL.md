@@ -75,7 +75,12 @@ herdr agent prompt pr-<pr>-reviewer "$(cat <abs-repo>/worktrees/review-<pr>/work
 ```
 
 Receipt is confirmed when the result reports `agent_status: working`. An
-`agent_prompt_stalled` or `timeout` error means the prompt did not land.
+`agent_prompt_stalled` or `timeout` error means only that the wait observed no
+state change: Herdr may have accepted the submission, so delivery is
+unconfirmed, not failed. Before any resend, run `agent get`, read the visible
+pane, and run the verdict query below; resend only when the pane shows no
+trace of the prompt, the agent is idle, and no verdict or merge exists for the
+current head. A resend counts as a recovery.
 
 ### Babysit until a verdict
 
@@ -90,6 +95,10 @@ gh pr view <pr> --repo amichai-bd/nand2anything --json headRefOid,comments \
   --jq '.headRefOid as $h | [.comments[] | select(.body | test("REVIEW-VERDICT: (APPROVE|REQUEST-CHANGES)")) | select(.body | contains($h))] | last | .body // "NO-VERDICT"'
 ```
 
+Test the query's full output with `contains("REVIEW-VERDICT")` or an
+equivalent match; do not pipe it through `tail -1`, since the comment body
+ends with a newline and the last line is empty.
+
 A `wait` timeout (nonzero exit, `"code":"timeout"`) is normal while the agent
 is `working`. Progress means the `agent get` `revision` increases between
 cycles or `herdr pane process-info --pane <pane-id>` shows a running command.
@@ -103,7 +112,7 @@ list.
 | Symptom | Recovery |
 | --- | --- |
 | `agent start` fails or times out, or the YOLO/`GPT-6-Astra` banner is missing | Exit Codex (below), confirm the pane is back at a shell, start again with the exact arguments. |
-| `idle` or `done` with no verdict for the current head and no question shown | Re-send the prompt file once, with a line saying which steps the output shows are already done. |
+| `idle` or `done` with no verdict or merge for the current head and no question shown | Check the PR state (`gh pr view <pr> --repo amichai-bd/nand2anything --json state,headRefOid`) and the visible pane; if the task is unfinished, re-send the prompt file once, with a line saying which steps the output shows are already done. |
 | `working` with no revision change and no running command for three cycles | Read the visible pane; then treat as idle without a verdict. |
 | `blocked`, or a question in the output | Read the whole question; answer in scope with its source, or escalate per `herdr-babysit`. |
 | Agent missing from `herdr agent list`, or the pane foreground process is the shell | Crashed: start it again in the same pane with the same name and re-send the prompt. |
