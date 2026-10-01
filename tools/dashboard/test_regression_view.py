@@ -73,9 +73,9 @@ class MembershipTests(unittest.TestCase):
 
     def test_debt_metadata_is_searchable(self):
         entry = Entry('a', 'linux', 'levelfail', ('python3',), 5,
-                      owner='review-crew', failure_issue='#20', optimization_issue='#21')
+                      owner='review-crew', failure_issue='#8', optimization_issue='#9')
         rows = [row('a', 'A', 'tools/example.py')]
         with patch('regression_view.load', return_value=([entry], {'entries': []}, {})):
             attach(Path('.'), rows)
-        self.assertEqual(len(select_rows(rows, query='linux levelfail #21 review-crew')), 1)
+        self.assertEqual(len(select_rows(rows, query='linux levelfail #9 review-crew')), 1)
         self.assertEqual(rows[0]['budget_status'], 'whole-level evidence pending')

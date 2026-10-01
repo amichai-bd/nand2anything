@@ -1,6 +1,7 @@
 """Metric, transport, committed-content and headless interaction contracts."""
 
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,11 +12,12 @@ from app import Dashboard, Details, FileDetails
 from dashboard import parser
 from data import (
     CollectionError,
-    GitLab,
+    GitHub,
     Runner,
     bucket_span,
     buckets,
     collect_git,
+    collect_github,
     delivery_samples,
     histogram,
     read_blob,
@@ -33,18 +35,18 @@ NOW = datetime(2026, 9, 18, 12, tzinfo=timezone.utc)
 
 class Metrics(unittest.TestCase):
     def test_timing_deduplicates_and_rejects_invalid(self):
-        issue = {"id": 9, "iid": 2, "created_at": "2026-09-01T00:00:00Z"}
-        mrs = [
-            {"iid": n, "state": state, "merged_at": merged}
+        issue = {"id": "I_9", "number": 2, "created_at": "2026-09-01T00:00:00Z"}
+        prs = [
+            {"number": n, "state": state, "merged_at": merged}
             for n, state, merged in [
                 (1, "merged", "2026-09-02T00:00:00Z"),
                 (2, "merged", "2026-09-03T00:00:00Z"),
-                (3, "opened", "2026-09-02T00:00:00Z"),
+                (3, "open", "2026-09-02T00:00:00Z"),
                 (4, "merged", "2026-08-01T00:00:00Z"),
             ]
         ]
-        result = delivery_samples(mrs, {n: [issue] for n in range(1, 5)})
-        self.assertEqual([(x["mr"], x["hours"]) for x in result], [(1, 24)])
+        result = delivery_samples(prs, {n: [issue] for n in range(1, 5)})
+        self.assertEqual([(x["pr"], x["hours"]) for x in result], [(1, 24)])
         self.assertEqual(delivery_samples([], {}), [])
 
     def test_window_and_histogram_boundaries(self):
@@ -63,8 +65,8 @@ class Metrics(unittest.TestCase):
         self.assertIn("default: 7", parser().format_help())
 
     def test_pagination_and_partial(self):
-        api = GitLab("https://example.com/a/b", Runner(), pages=2)
-        with patch.object(api, "get", side_effect=[[{}] * 100, [{"iid": 3}]]) as get:
+        api = GitHub("https://example.com/a/b", Runner(), pages=2)
+        with patch.object(api, "get", side_effect=[[{}] * 100, [{"number": 3}]]) as get:
             self.assertEqual(len(api.listing("/issues")), 101)
             self.assertIn("page=2", get.call_args.args[0])
             self.assertFalse(api.notes)
@@ -73,19 +75,99 @@ class Metrics(unittest.TestCase):
             self.assertIn("PARTIAL", api.notes[0])
         with patch.object(api, "get", return_value=[]):
             self.assertEqual(api.listing("/issues"), [])
-        with patch.object(api, "get", return_value={"error": "denied"}):
+        with patch.object(api, "get", return_value={"message": "denied"}):
             self.assertRaises(CollectionError, api.listing, "/issues")
+
+    def test_repository_url_is_https_owner_repo_without_credentials(self):
+        api = GitHub("https://github.example/own/repo.git", Runner())
+        self.assertEqual((api.host, api.base), ("github.example", "repos/own/repo"))
+        for project in (
+            "http://github.com/a/b",
+            "https://github.com/a",
+            "https://github.com/a/b/c",
+            "https://token@github.com/a/b",
+            "https://github.com/a/b?x=1",
+            "https://github.com/a/b#x",
+        ):
+            with self.subTest(project=project):
+                self.assertRaises(CollectionError, GitHub, project, Runner())
+
+    def test_collect_github_normalizes_records_and_bounds_links(self):
+        issue = {
+            "node_id": "I_1", "number": 1, "title": "Issue", "state": "closed",
+            "created_at": "2026-09-01T00:00:00Z", "html_url": "https://h/o/r/issues/1",
+            "body": "text", "labels": [{"name": "docs"}, {"bad": 1}],
+        }
+        pr_row = {"pull_request": {}, "number": 2, "state": "open"}
+        pulls = [
+            {"node_id": "PR_2", "number": 2, "title": "Merged", "state": "closed",
+             "created_at": "2026-09-01T00:00:00Z", "merged_at": "2026-09-01T06:00:00Z",
+             "draft": False, "labels": []},
+            {"node_id": "PR_3", "number": 3, "title": "Closed", "state": "closed",
+             "merged_at": None, "labels": []},
+            {"node_id": "PR_4", "number": 4, "title": "Older merge", "state": "closed",
+             "merged_at": "2026-08-01T00:00:00Z", "labels": []},
+        ]
+        closing = {"data": {"repository": {"pullRequest": {"closingIssuesReferences": {
+            "totalCount": 1,
+            "nodes": [{"id": "I_1", "number": 1, "createdAt": "2026-09-01T00:00:00Z",
+                       "repository": {"nameWithOwner": "o/r"}}]}}}}}
+        calls = []
+
+        class Fake:
+            def run(self, args, cwd=None, payload=None):
+                calls.append(args)
+                endpoint = args[-1]
+                if "graphql" in args:
+                    return json.dumps(closing).encode()
+                if "/issues?" in endpoint:
+                    return json.dumps([issue, pr_row]).encode()
+                return json.dumps(pulls).encode()
+
+        result = collect_github("https://github.com/o/r", Fake(), 3, 1)
+        self.assertEqual([x["number"] for x in result["issues"]], [1])
+        row = result["issues"][0]
+        self.assertEqual(
+            (row["id"], row["state"], row["url"], row["body"], row["labels"]),
+            ("I_1", "closed", "https://h/o/r/issues/1", "text", ["docs"]),
+        )
+        self.assertEqual([x["state"] for x in result["prs"]], ["merged", "closed", "merged"])
+        self.assertEqual([(x["pr"], x["hours"]) for x in result["samples"]], [(2, 6)])
+        self.assertIn("PARTIAL: closing links checked for 1/2 merged PRs", result["notes"])
+        self.assertIn("1 issues · 3 PRs · 1 closing-link queries", result["coverage"])
+        graphql = [args for args in calls if "graphql" in args]
+        self.assertEqual(len(graphql), 1)
+        self.assertEqual(graphql[0][:4], ["gh", "api", "--hostname", "github.com"])
+        self.assertIn("number=2", graphql[0])
+        for args in calls:
+            if "graphql" not in args:
+                self.assertEqual(args[4:6], ["--method", "GET"])
+
+    def test_closing_issue_response_is_validated(self):
+        api = GitHub("https://github.com/o/r", Runner())
+        many = {"data": {"repository": {"pullRequest": {"closingIssuesReferences": {
+            "totalCount": 101, "nodes": [{"id": "I_1", "number": 1}]}}}}}
+        with patch.object(api, "call", return_value=many):
+            self.assertEqual(len(api.closing_issues(5)), 1)
+            self.assertIn("PARTIAL", api.notes[0])
+        for bad in ({}, {"data": {"repository": None}}, {"data": {"repository": {
+                "pullRequest": {"closingIssuesReferences": {"nodes": {}}}}}}):
+            with self.subTest(bad=bad), patch.object(api, "call", return_value=bad):
+                self.assertRaises(CollectionError, api.closing_issues, 5)
 
     def test_errors_do_not_echo_secret_stderr(self):
         response = subprocess.CompletedProcess([], 1, b"", b"token=private")
         with patch("data.subprocess.run", return_value=response):
             with self.assertRaises(CollectionError) as error:
-                Runner().run(["glab"])
+                Runner().run(["gh"])
             self.assertNotIn("private", str(error.exception))
         with patch(
-            "data.subprocess.run", side_effect=subprocess.TimeoutExpired("glab", 1)
+            "data.subprocess.run", side_effect=subprocess.TimeoutExpired("gh", 1)
         ):
-            self.assertRaises(CollectionError, Runner().run, ["glab"])
+            self.assertRaises(CollectionError, Runner().run, ["gh"])
+        response = subprocess.CompletedProcess([], 0, b"not json", b"")
+        with patch("data.subprocess.run", return_value=response):
+            self.assertRaises(CollectionError, GitHub("https://github.com/o/r", Runner()).get, "/issues")
 
     def test_committed_history_binary_unicode_and_early_buckets(self):
         with tempfile.TemporaryDirectory(dir="workdir/dashboard") as tmp:
@@ -152,7 +234,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
             await pilot.press("2")
             self.assertEqual(app.query_one("#tabs", TabbedContent).active, "issues")
             table = app.query_one("#table-issues", DataTable)
-            app.query_one("#state-issues", Select).value = "opened"
+            app.query_one("#state-issues", Select).value = "open"
             await pilot.pause()
             self.assertEqual(table.row_count, 6)
             app.query_one("#filter-issues", Input).value = "24"
@@ -205,7 +287,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
             with (
                 patch("app.datetime", Frozen),
                 patch("app.collect_git", return_value=git),
-                patch("app.collect_gitlab", return_value=app.sources["gitlab"]),
+                patch("app.collect_github", return_value=app.sources["github"]),
                 patch("app.collect_worktrees", return_value=app.sources["worktrees"]),
                 patch("app.collect_local_telemetry", return_value=app.sources["telemetry"]),
                 patch("app.collect_catalog", return_value=app.sources["gates"]),
@@ -223,7 +305,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
             with (
                 patch("app.datetime", Frozen),
                 patch("app.collect_git", return_value=shallow),
-                patch("app.collect_gitlab", return_value=app.sources["gitlab"]),
+                patch("app.collect_github", return_value=app.sources["github"]),
                 patch("app.collect_worktrees", return_value=app.sources["worktrees"]),
                 patch("app.collect_local_telemetry", return_value=app.sources["telemetry"]),
                 patch("app.collect_catalog", return_value=app.sources["gates"]),
@@ -244,8 +326,8 @@ class UI(unittest.IsolatedAsyncioTestCase):
             table = app.query_one("#table-issues", DataTable)
             state = app.query_one("#state-issues", Select)
             label = app.query_one("#label-issues", Select)
-            # Opened by default: 6 of the 24 demo issues are open.
-            self.assertEqual(state.value, "opened")
+            # Open by default: 6 of the 24 demo issues are open.
+            self.assertEqual(state.value, "open")
             self.assertEqual(table.row_count, 6)
             self.assertEqual(
                 [value for _, value in label._options],
@@ -275,7 +357,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
             app.query_one("#date-issues", Select).value = "all"
             await pilot.pause()
             # Refresh keeps an observed label; a vanished label falls back to All labels.
-            gitlab = app.sources["gitlab"]
+            github = app.sources["github"]
             app.options.demo = False
             sources = {
                 "app.collect_git": app.sources["git"],
@@ -285,26 +367,26 @@ class UI(unittest.IsolatedAsyncioTestCase):
             }
             from contextlib import ExitStack
 
-            async def refresh_with(gitlab_value):
+            async def refresh_with(github_value):
                 with ExitStack() as stack:
-                    stack.enter_context(patch("app.collect_gitlab", return_value=gitlab_value))
+                    stack.enter_context(patch("app.collect_github", return_value=github_value))
                     for key, value in sources.items():
                         stack.enter_context(patch(key, return_value=value))
                     app.action_refresh()
                     await app.workers.wait_for_complete()
                     await pilot.pause()
 
-            await refresh_with(gitlab)
+            await refresh_with(github)
             self.assertEqual(label.value, "project:linux")
             self.assertEqual(table.row_count, 4)
-            without = dict(gitlab, issues=[dict(x, labels=[l for l in x["labels"] if l != "project:linux"]) for x in gitlab["issues"]])
+            without = dict(github, issues=[dict(x, labels=[l for l in x["labels"] if l != "project:linux"]) for x in github["issues"]])
             await refresh_with(without)
             self.assertEqual(label.value, "all")
             self.assertNotIn("project:linux", [value for _, value in label._options])
             self.assertEqual(table.row_count, 24)
-            # MR table keeps its four columns and All states default.
-            self.assertEqual(app.query_one("#state-mrs", Select).value, "all")
-            self.assertEqual(len(app.query_one("#table-mrs", DataTable).columns), 4)
+            # PR table keeps its four columns and All states default.
+            self.assertEqual(app.query_one("#state-prs", Select).value, "all")
+            self.assertEqual(len(app.query_one("#table-prs", DataTable).columns), 4)
 
     async def test_80x24_layout_tabs_selector_row_and_hint(self):
         from textual.widgets import Tab, Tabs
@@ -314,7 +396,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             tabs = app.query_one(Tabs)
             labels = [str(tab.label) for tab in app.query(Tab)]
-            self.assertEqual(labels, ["Overview", "Issues", "MRs", "Repository", "Agents", "Worktrees", "Gates", "HW"])
+            self.assertEqual(labels, ["Overview", "Issues", "PRs", "Repository", "Agents", "Worktrees", "Gates", "HW"])
             # Every tab title is rendered inside the 80-column bar without scrolling.
             self.assertTrue(all(0 <= tab.region.x and tab.region.right <= 80 for tab in app.query(Tab)))
             self.assertEqual(tabs.region.width, 80)
@@ -326,8 +408,8 @@ class UI(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(table.row_count, 6)
             await pilot.press("3")
             await pilot.pause()
-            self.assertEqual(app.query_one("#controls-mrs").region.height, 3)
-            self.assertGreaterEqual(app.query_one("#table-mrs", DataTable).size.height - 1, 6)
+            self.assertEqual(app.query_one("#controls-prs").region.height, 3)
+            self.assertGreaterEqual(app.query_one("#table-prs", DataTable).size.height - 1, 6)
             self.assertEqual(
                 app.query_one("#filter-worktrees", Input).placeholder,
                 "Filter worktrees by branch, location, status or flags…",
@@ -353,7 +435,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             app.action_tab("issues")
-            # The Issues tab opens on Opened; widen to all states to test the date filter alone.
+            # The Issues tab opens on Open; widen to all states to test the date filter alone.
             app.query_one("#state-issues", Select).value = "all"
             app.query_one("#date-issues", Select).value = "window"
             await pilot.pause()
@@ -403,7 +485,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
                     if kind is WorktreeDetails:
                         modal = kind(original["rows"][0], original["collected_at"])
                     elif kind is Details:
-                        modal = kind(app.sources["gitlab"]["issues"][0])
+                        modal = kind(app.sources["github"]["issues"][0])
                     elif kind is SessionDetails:
                         modal = kind(app.sources["telemetry"]["sessions"][0])
                     else:
@@ -473,7 +555,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
                 patch("app.collect_worktrees", side_effect=worktrees),
                 patch("app.collect_catalog", return_value=app.sources["gates"]),
                 patch("app.collect_git", side_effect=other(app.sources["git"])),
-                patch("app.collect_gitlab", side_effect=other(None, fail=True)),
+                patch("app.collect_github", side_effect=other(None, fail=True)),
                 patch(
                     "app.collect_local_telemetry",
                     side_effect=other(app.sources["telemetry"]),
@@ -505,7 +587,7 @@ class UI(unittest.IsolatedAsyncioTestCase):
                     await app.workers.wait_for_complete()
                     self.assertEqual(app.generation, generation + 7)
                     self.assertFalse(app.busy)
-                    self.assertIn("gitlab", app.errors)
+                    self.assertIn("github", app.errors)
                     self.assertIs(app.screen, modal)
                     self.assertEqual(modal.row["status"], "clean")
                     self.assertEqual(modal.collected_at, original["collected_at"])

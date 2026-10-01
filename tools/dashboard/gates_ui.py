@@ -59,7 +59,7 @@ class GateDetails(ModalScreen):
             for group in summaries(r['observations']):
                 yield Static('Comparable group: '+', '.join(f'{k}={duration_detail(v) if k in ("minimum", "maximum", "median") else v if v is not None else "N/A"}' for k,v in group.items()),markup=False)
             for obs in reversed(r['observations']):
-                yield Static(('LOCAL SQLITE RUN RECORD — machine-local database\n' if obs.get('source') == 'sqlite' else 'LOCAL UNPUBLISHED RUN RECORD — legacy workdir history\n' if obs.get('source') == 'local' else 'HISTORICAL OBSERVATION — not current performance or an estimate\n') + '\n'.join(
+                yield Static(('LOCAL SQLITE RUN RECORD — machine-local database\n' if obs.get('source') == 'sqlite' else 'LOCAL UNPUBLISHED RUN RECORD — workdir JSON history\n' if obs.get('source') == 'local' else 'HISTORICAL OBSERVATION — not current performance or an estimate\n') + '\n'.join(
                     f'{key}: {duration_detail(value) if key in ("total_s", "build_s", "execution_s") else value if value is not None else "N/A"}' for key, value in obs.items() if key != 'steps'), markup=False)
                 for step in obs.get('steps', []):
                     yield Static(f"  {step['name']}: {step['result']} · {duration_detail(step['duration'])} · rc={step['returncode']}", markup=False)

@@ -12,7 +12,7 @@ Tab.-active { color: #67e8f9; }
 #cards { grid-size: 3; grid-gutter: 1 2; height: 11; grid-rows: 5; }
 .card { border: round #34456b; background: #111d35; padding: 0 2; height: 5; }
 #card-delivery, #card-loc { border: round #8b5cf6; }
-#card-mrs, #card-files { border: round #239b86; }
+#card-prs, #card-files { border: round #239b86; }
 #charts { grid-size: 3; grid-gutter: 1 2; height: 15; grid-rows: 7; margin-top: 1; }
 .chart { height: 7; border: round #283957; padding: 0 1; background: #0e182d; }
 .chart Static { height: auto; }

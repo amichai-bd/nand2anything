@@ -218,7 +218,7 @@ def collect_catalog(root):
     notes.extend(attach(root, rows))
     local = sum(o.get('source') in ('local', 'sqlite') for r in rows for o in r['observations'])
     measured=sum(any(o.get('total_s') is not None for o in r['observations']) for r in rows)
-    notes.append(f'Duration coverage: {measured}/{len(rows)} gates have measured wall time; {len(rows)-measured} unknown. Local SQLite uses completion order; legacy observations use recorded order. Neither proves current performance.')
+    notes.append(f'Duration coverage: {measured}/{len(rows)} gates have measured wall time; {len(rows)-measured} unknown. Local SQLite uses completion order; workdir JSON observations use recorded order. Neither proves current performance.')
     return dict(rows=rows, notes=notes, local=local, regression=membership, collected_at=datetime.now(timezone.utc).isoformat(),
                 coverage='PARTIAL: composed registries + tool test modules + curated gate families; working-tree snapshot, not an exhaustive gate inventory.')
 

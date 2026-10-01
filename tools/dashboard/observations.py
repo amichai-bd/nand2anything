@@ -51,10 +51,10 @@ def validate(record):
         raise ValueError('costs must be finite nonnegative seconds or null')
     if costs[0] is not None and sum(v or 0 for v in costs[1:]) > costs[0]:
         raise ValueError('components exceed wall time')
-    if 'run_id' not in r:  # Compatibility: legacy provenance is not retroactive result proof.
+    if 'run_id' not in r:  # A run-ID-less curated import is not retroactive result proof.
         if r.get('observed_at') is None or all(v is None for v in costs):
-            raise ValueError('invalid legacy observation')
-        r.update(run_id='legacy-' + r['evidence_sha256'][:16], result='unknown',
+            raise ValueError('invalid run-ID-less observation')
+        r.update(run_id='import-' + r['evidence_sha256'][:16], result='unknown',
                  cache='unknown', tool_profile='unknown', recorded_at=r['observed_at'], metrics={})
     allowed = set(required) | {'run_id','result','cache','tool_profile','recorded_at','observed_at',
                                'metrics','total_s','build_s','execution_s','command_provenance'}
