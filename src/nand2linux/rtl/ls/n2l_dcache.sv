@@ -664,7 +664,7 @@ module n2l_dcache (
     // from the lookup's kind qualifiers alone, never from lookup_valid_Q102H:
     // lookup_valid carries the CSR redirect, and ready/busy feed the
     // interrupt gate that produces it, so the valid would close a loop; the
-    // Verilator UNOPTFLAT reports exactly that loop)
+    // UNOPTFLAT lint check reports exactly that loop)
     assign host_bypass_issue = bypass && host_rd_req.rd_en && !host_pending_Q1H && !byp_pending_Q1H &&
                                !byp_core_read_expected_Q1H && !byp_core_write_expected_Q1H &&
                                !lookup_pte_Q102H && !lookup_atomic_Q102H;
