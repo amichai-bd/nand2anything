@@ -17,7 +17,7 @@
   },
   "payloads": {
     "firmware": {"bytes": 264680, "sha256": "eac2c96b739e8d032789a759a316d3c3104359be5f50a8f23b1c825d944219d6"},
-    "kernel": {"bytes": 21501772, "sha256": "0d688c2cc8d25d25ae4bae762d292a0248257e18af183b90796f8ef108655be9"},
+    "kernel": {"bytes": 21501772, "sha256": "ac59c5e9a004248f22ab95a0906c19c8c2459107f5c8c69411dea92bc697ccba"},
     "dtb": {"bytes": 3180, "sha256": "9527278e610c6cacdb414b16e7d3af6363b717add64baf875c3a7d18cc317a3a"}
   },
   "rootfs_provenance_sha256": "1129e8f95ffa2affd0aa5ba5f1c53fbbf4b1d072080677ac62711c9dd4e869b5",
