@@ -1,0 +1,35 @@
+{
+  "_comment": "DE2-115 staging owner for n2l_quartus.py --board de2_115: the same contract as de10_lite.json (the checked-in QSF is the source/constraint authority; this file binds its project and top, the ROM image geometry of the one ROM consumer, and the producer contract of a fresh current-source boot build). The boot inputs and outputs are board-independent and must equal de10_lite.json's.",
+  "project": "n2l_de2_115",
+  "qsf": "src/nand2linux/fpga/n2l_de2_115.qsf",
+  "top": "n2l_de2_115",
+  "rom_images": {
+    "u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom": {
+      "parameter": "BOOT_ROM_HEX_NAME",
+      "hex": "n2l_boot_rom.hex",
+      "mif": "n2l_boot_rom.mif",
+      "data_width": 128,
+      "depth": 256
+    }
+  },
+  "boot_manifest": {
+    "protocol": "N2L1",
+    "inputs": [
+      "src/nand2linux/sw/firmware/boot_loader.c",
+      "src/nand2linux/sw/firmware/boot_loader_start.S",
+      "src/nand2linux/sw/include/n2l/memory_map.h",
+      "src/nand2linux/sw/include/n2l/uart16550.h",
+      "src/nand2linux/sw/platform/nand2linux.dts",
+      "src/nand2linux/cfg/memory_map.yaml",
+      "src/nand2linux/cfg/memory_map_pin.json",
+      "src/nand2linux/cfg/cached/source_manifest.json",
+      "src/nand2linux/tools/n2l_boot.py"
+    ],
+    "outputs": [
+      "n2l_boot_rom.hex",
+      "boot_loader.bin",
+      "boot_loader.elf",
+      "nand2linux.dtb"
+    ]
+  }
+}

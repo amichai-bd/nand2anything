@@ -31,6 +31,10 @@ from linux_software import output_path, check_destination
 import rom_image
 
 CACHED_STAGING = ROOT/'src/nand2linux/cfg/de10_lite.json'
+# Board selection: each board has its own checked-in QSF bound by its own
+# staging owner; the source closure, ROM chain and boot contract are shared.
+BOARD_STAGING = {'de10_lite': None,  # CACHED_STAGING, read at call time
+                 'de2_115': ROOT/'src/nand2linux/cfg/de2_115.json'}
 PROFILE = 'cached'   # the manifest/contract identity of the single implementation
 RETIRED_PROFILE = ('the "retained" board profile is not supported; '
                    'n2l_quartus stages exactly one profile and does not map other inputs onto it')
@@ -372,12 +376,14 @@ def stale_boot_text(changed):
     return ', '.join(f"{Path(c['name']).name} ({c['recorded'][:12]} → {(c['current'] or 'missing')[:12]})" for c in changed)
 
 
-def validate_cached(boot):
+def validate_cached(boot, staging=None):
     """Cached profile: the checked-in QSF is the source/constraint authority; the
     staging owner binds its project, top, ROM image geometry and the producer
-    manifest of a fresh current-source cached boot build."""
+    manifest of a fresh current-source cached boot build. `staging` selects a
+    board's owner (default: the DE10-Lite owner)."""
     from n2l_boot import pinned_layout, render_linker, pack_rom, MAP, PROJECT
-    owner = json.loads(CACHED_STAGING.read_text())
+    staging = staging or CACHED_STAGING
+    owner = json.loads(staging.read_text())
     for key in ('project', 'qsf', 'top', 'rom_images', 'boot_manifest'):
         if key not in owner:
             raise ValueError(f'cached staging owner lacks {key}')
@@ -435,7 +441,7 @@ def validate_cached(boot):
     if hex_name and files[f'boot/{hex_name[0]}'].decode('ascii') != pack_rom(files['boot/boot_loader.bin']):
         raise ValueError('cached boot hex is not the producer packing of boot_loader.bin')
     files['boot/manifest.json'] = (boot/'manifest.json').read_bytes()
-    files['cached-staging.json'] = CACHED_STAGING.read_bytes()
+    files['cached-staging.json'] = staging.read_bytes()
     owner['_rom'] = _rom_records(owner['rom_images'], {name: files[f'boot/{name}'] for name in manifest['outputs']},
                                  _cached_geometry(texts), owner['top'], texts)
     owner['_files'] = files
@@ -577,6 +583,8 @@ def main(argv=None):
     # only profile. Any other value is an unsupported selector and is refused, never remapped.
     parser.add_argument('--profile', default=PROFILE, help=argparse.SUPPRESS)
     parser.add_argument('--boot', type=Path)
+    parser.add_argument('--board', choices=sorted(BOARD_STAGING), default='de10_lite',
+                        help='board whose QSF and staging owner to stage (default de10_lite)')
     parser.add_argument('--quartus-root', type=Path, help='installed Quartus root; stages the explicit JTAG vendor library with its hash')
     parser.add_argument('--expected-manifest-sha256', help='required with --verify: the manifest hash pinned at stage time')
     parser.add_argument('--output', default='workdir/nand2linux/quartus')
@@ -590,7 +598,7 @@ def main(argv=None):
         if args.boot is None:
             raise ValueError('--boot is required for plan/stage')
         output = output_path(args.output)
-        owner = validate_cached(args.boot)
+        owner = validate_cached(args.boot, BOARD_STAGING[args.board])
         result = {'profile': PROFILE, 'output': str(output), 'qsf': owner['qsf'],
                   'input_sha256': {name: digest(data) for name, data in owner['_files'].items()},
                   'rom_images': {instance: {k: v for k, v in record.items()} for instance, (record, _) in owner['_rom'].items()},

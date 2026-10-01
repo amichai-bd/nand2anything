@@ -38,6 +38,8 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': ('DRAM_DQ',),
     'src/nand2linux/rtl/other/n2l_soc.sv': ('DRAM_DQ',),
     'src/nand2linux/rtl/other/n2l_de10_lite.sv': ('DRAM_DQ',),
+    # The DE2-115 board top: the same SDRAM data pins (low chip of the board's bus).
+    'src/nand2linux/rtl/other/n2l_de2_115.sv': ('DRAM_DQ',),
     'src/nand2linux/dv/memory/n2l_sdram_model.sv': ('dq',),
     # Controller/model compositions: the same real resolved DQ bus.
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': ('dram_dq',),

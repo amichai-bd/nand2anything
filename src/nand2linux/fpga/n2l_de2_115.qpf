@@ -1,0 +1,4 @@
+# Quartus project descriptor for the nand2linux DE2-115 board.
+# Sources, pins, and timing live in n2l_de2_115.qsf and n2l_de2_115.sdc.
+QUARTUS_VERSION = "25.1"
+PROJECT_REVISION = "n2l_de2_115"

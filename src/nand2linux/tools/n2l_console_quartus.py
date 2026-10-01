@@ -28,8 +28,16 @@ from pathlib import Path
 from src.nand2linux.tools.n2l_console_sdk import repository_root
 
 CHECKOUT = Path(__file__).resolve().parents[3]
-QUARTUS_BIN = '/mnt/c/altera_lite/25.1std/quartus/bin64'      # this machine's Quartus Prime Lite 25.1 (setting)
-PROJECT = 'n2l_de10_lite'
+WSL_QUARTUS_BIN = '/mnt/c/altera_lite/25.1std/quartus/bin64'   # Windows Quartus seen from WSL
+NATIVE_QUARTUS_BIN = str(Path.home() / 'intelFPGA_lite/25.1/quartus/bin')   # native Linux install
+# The machine default (setting): the native Linux install when present, else the WSL one
+QUARTUS_BIN = NATIVE_QUARTUS_BIN if Path(NATIVE_QUARTUS_BIN).is_dir() else WSL_QUARTUS_BIN
+# Board selection (N2L_BOARD, default de10_lite): the n2l_quartus.py --board value and its project
+BOARD_PROJECTS = {'de10_lite': 'n2l_de10_lite', 'de2_115': 'n2l_de2_115'}
+BOARD = os.environ.get('N2L_BOARD', 'de10_lite')
+if BOARD not in BOARD_PROJECTS:
+    raise ValueError(f'N2L_BOARD={BOARD!r}: expected one of {sorted(BOARD_PROJECTS)}')
+PROJECT = BOARD_PROJECTS[BOARD]
 QSF_DIR = 'src/nand2linux/fpga'                                 # where n2l_quartus stages the project (the QSF's directory)
 LEGACY_QSF_DIR = 'src/nand2linux/fpga/cached'                    # recorded evidence runs of the earlier board profile
 SOF_NAME = PROJECT + '.sof'                                      # only the Linux project's bitstream is ever a candidate
@@ -59,9 +67,11 @@ def windows_path(path, distro='Ubuntu'):
 
 
 def tools(quartus_bin=QUARTUS_BIN):
-    """The three executables the runners use; existence is checked, nothing is run."""
+    """The three executables the runners use (Windows `.exe` under WSL, else the native Linux
+    binary); existence is checked, nothing is run."""
     base = Path(quartus_bin)
-    found = {name: base / (name + '.exe') for name in ('jtagconfig', 'quartus_sh', 'quartus_pgm')}
+    found = {name: (base / (name + '.exe') if (base / (name + '.exe')).is_file() else base / name)
+             for name in ('jtagconfig', 'quartus_sh', 'quartus_pgm')}
     for name, path in found.items():
         if not path.is_file():
             raise ValueError(f'{name}: {path} is not a file — set the Quartus bin directory in Settings')
@@ -323,7 +333,7 @@ def synthesize(step, *, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, output=
         boot_dir = build_boot_dir(out / 'boot', step=step, checkout=checkout, log=out / 'boot.log')
     step.note(f'stage: n2l_quartus.py --stage --boot {boot_dir} → {out / "stage"}')
     stage_argv = [sys.executable, '-B', str(checkout / 'src/nand2linux/tools/n2l_quartus.py'), '--stage',
-                  '--boot', str(boot_dir), '--output', str(out / 'stage'),
+                  '--boot', str(boot_dir), '--output', str(out / 'stage'), '--board', BOARD,
                   '--quartus-root', str(Path(quartus_bin).parent)]
     rc, lines = _run(stage_argv, cwd=str(checkout), timeout=120, note=lambda line: None, cancel=step.cancel)
     (out / 'stage.log').write_text('\n'.join(lines) + '\n')
@@ -365,7 +375,8 @@ def program(step, *, sof, cable, quartus_bin=QUARTUS_BIN, position=1, distro='Ub
     out = Path(output) if output else run_dir()
     out.mkdir(parents=True, exist_ok=False)
     digest = sha256(sof)
-    argv = [str(exe), '-c', str(cable), '-m', 'jtag', '-o', f'p;{windows_path(sof, distro)}@{int(position)}']
+    target = windows_path(sof, distro) if exe.suffix == '.exe' else str(sof.resolve())   # native tools take the Linux path
+    argv = [str(exe), '-c', str(cable), '-m', 'jtag', '-o', f'p;{target}@{int(position)}']
     step.note('program: ' + ' '.join(argv[1:]))
     started = time.monotonic()
     rc, lines = _run(argv, cwd=str(exe.parent), timeout=timeout, note=step.note, cancel=step.cancel)
