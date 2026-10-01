@@ -71,7 +71,7 @@ Available entry points:
   results (`unittest` for one Python module, `campaign` for several) that the
   dashboard shows as unpublished local runs; the build tool records its own
   compile/test actions through it. See the dashboard SPEC "Local run records".
-- [`dashboard/dashboard.py`](dashboard/dashboard.py) opens the read-only GitLab,
+- [`dashboard/dashboard.py`](dashboard/dashboard.py) opens the read-only GitHub,
   repository and local agent observatory. Its
   [PRD](../wiki/tools/dashboard/PRD.md) and
   [SPEC](../wiki/tools/dashboard/SPEC.md) own setup, metrics and keyboard controls.

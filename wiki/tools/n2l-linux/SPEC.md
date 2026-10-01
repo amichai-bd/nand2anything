@@ -182,8 +182,8 @@ is selected only by a reviewed `console_dma.json` rebind.
 
 This is a procedure contract, not a repository command. Each refresh's recipe
 script is retained, hash-pinned (`provenance.build_script_sha256`), with that
-issue's local evidence under `workdir/local-issues/<issue>/`, together with its
-logs and payload. A reviewed repository tool replaces the per-issue script only
+issue's retained evidence under the root checkout's `workdir/evidence/<issue>/`,
+together with its logs and payload. A reviewed repository tool replaces the per-issue script only
 through its own issue. The refreshed `Image` SHA256 is bound to the absolute
 kernel build directory, because both GNU build-ID notes hash debug information
 that embeds it; the evidence records that directory. An independent rebuild from

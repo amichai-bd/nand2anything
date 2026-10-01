@@ -169,7 +169,7 @@ not a substitute for read-during-write and enable/reset verification.
 
 The existing style checker does not yet enforce this operand rule. Review it
 explicitly for new or changed call sites. Existing migration and future checker
-coverage are owned by [RTL-MACRO-02](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/231); do not
+coverage are owned by RTL-MACRO-02 (legacy #231); do not
 silently reclassify the current inventory as clean or rewrite unrelated RTL as
 part of a small change.
 

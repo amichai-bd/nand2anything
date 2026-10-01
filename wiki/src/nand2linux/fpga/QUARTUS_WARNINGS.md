@@ -227,7 +227,7 @@ each is written and read in one clock domain and the pass-through matches the
 RTL). The 16-byte packet hold is a packed register vector, so it infers no
 RAM and adds no `12125` variant. Earlier fits of this branch showed `10030`
 (`resp_Q1H[14..15]` undriven), a genuine unused-register finding fixed before
-the MR, and one more `12125` for the hold buffer when it was still a memory.
+the PR, and one more `12125` for the hold buffer when it was still a memory.
 Every other subject is carried from the table above.
 
 ## Shared window and mailbox fit (#167, `q167-fit03`)
@@ -420,7 +420,7 @@ evidence; physical behavior is a separate qualification.
 The current fit combines the JTAG keyboard source, which replaces the UART
 keyboard input with a Virtual JTAG endpoint in the SoC, with the 2 Mbaud-only
 boot UART handoff of
-[N2L-UART-DMA-07](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/264). Source head
+N2L-UART-DMA-07 (legacy #264). Source head
 `c199e33cc81d0575f0f3c6f378e5d7b4d96a1ae8` (its 80 staged sources are
 byte-identical to that commit) was staged as manifest
 `66d59db9894ac9d0f74acc00ab167f64c1f8f0b6ab9438196f58618218382d54` with

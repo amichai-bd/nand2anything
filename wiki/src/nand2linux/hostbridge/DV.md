@@ -437,7 +437,7 @@ drives the real guest C service through the record oracle of the v3 tests.
 - **Host mutant.** A host xxHash32 off by one bit gets a MALFORMED OPEN from
   the guest, after its SHA-256 HELLO succeeded, and the host is left unresolved.
 - **Older daemons.** The production host client negotiates against daemons
-  built from temp-main history: v3 `d34af5d1` and v2 `fcc0fe44`, each with
+  built from legacy integration history: v3 `d34af5d1` and v2 `fcc0fe44`, each with
   its own source list. It must send exactly the HELLOs 4, 3 (then 2) and one
   OPEN, and reach capability v3 or v2. The v3 daemon also serves a v3 upload
   after refusing the v4 HELLO.
@@ -593,7 +593,7 @@ Assertions bound staging word indices and frame offset and forbid memory writes
 while a frame is active. Tests use fixed data and finite cycle deadlines.
 These RTL tests use the splitter without a readout predicate, so every header
 and payload CRC stays strict. Host tolerance of readout link loss (owner
-decision, [local-N2L-VGA-TOLERANT-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/298))
+decision, local-N2L-VGA-TOLERANT-01 (legacy #298))
 is verified offline by `src/nand2linux/tools/tests/test_n2l_bridge_readout_loss.py`
 against a lossy fake link; see the console SPEC for its checks.
 These tests establish simulated byte-interface behavior, not USB latency,

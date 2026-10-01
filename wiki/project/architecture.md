@@ -98,12 +98,12 @@ Generated output stays under ignored `workdir/` except the explicit
 The owner's #89 clarification supersedes conflicting destination guidance from
 closed #70; historical source and acceptance are not rewritten.
 
-- [#71](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/71)
+- #71
   is on hold for owner-aligned re-scoping: its minimal RV32I/text-demo proposal
   is **not** the approved full-stack Tetris destination or an ISA selection.
   Resolve ISA/software scope and revise acceptance before implementation;
   preserve the Hack checkpoint and historical issue text.
-- [#18](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/18)
+- #18
   is a bounded **common infrastructure** reset/UART/VGA smoke, retaining
   #7/#8/#9/#16 dependencies and interface checks. It does not deliver a mesh or
   own nand2fabric architecture. Reconcile its project wording before implementation;

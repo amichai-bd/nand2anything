@@ -3,7 +3,7 @@
 This subtree retains the legacy Hack checkpoint. The
 [architecture overview](../../wiki/project/architecture.md) defines its new
 minimal RV32I destination; implementation belongs to
-[#71](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/71).
+#71.
 Reuse project-neutral blocks from `../common/` and keep the default system
 clock at 25 MHz. Existing Hack tests do not validate the planned RV32I system.
 

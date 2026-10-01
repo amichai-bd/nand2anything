@@ -158,7 +158,7 @@ simulator check do not qualify OpenSBI, Linux, or the board.
 ## Boot-DMA manifest frame (version 1)
 
 This is the version-1 hardware-loader wire contract of
-[`local-N2L-UART-DMA-03`](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/254). The
+`local-N2L-UART-DMA-03` (legacy #254). The
 `BOOT_DMA_ENABLE=1` board generate implements it, and the production DMA
 image accepts it in place of the N2L1 ROM command path. The hardware loader
 identifies and hands off at exact 2 Mbaud; the boot PHY has no other rate.
@@ -186,7 +186,7 @@ minimum only; the FPGA contract above is unchanged. 20 ms exceeds the 16 ms
 FTDI latency timer of the qualified cold loads. No backend or latency setting
 can therefore shorten the gaps below those loads' gaps. The two guards cost
 40 ms per load. The physical basis is recorded in
-[`local-N2L-DMA-HANDOFF-01`](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/294).
+`local-N2L-DMA-HANDOFF-01` (legacy #294).
 
 `I` can be repeated after its prior reply
 drains; an uncertain `B`, unexpected byte, pre-handoff UART error, or a byte
@@ -364,7 +364,7 @@ record parks the ROM; it cannot enter N2L1 command dispatch or accept an N2L1
 `G`. Legacy N2L1 mode remains a separate build/profile selection. The
 production DMA image implements this release and ROM path; its physical
 qualification status is owned by the
-[issue acceptance record](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/254).
+issue acceptance record (legacy #254).
 
 ## Performance counters
 

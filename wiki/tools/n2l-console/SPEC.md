@@ -890,14 +890,14 @@ CLI listen/status and TUI `/connect-passive` do not grant shell-write authority.
 
 The native child reaches the UART cable through the pyserial COM port only.
 The D2XX backend, the `serial_backend` setting and `--serial-backend` were
-removed (owner decision, [local-N2L-HOST-D2XX-REMOVE-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/299)),
+removed (owner decision, local-N2L-HOST-D2XX-REMOVE-01 (legacy #299)),
 once the COM VGA fix was proven on the board
-([local-N2L-VGA-TOLERANT-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/298)).
+(local-N2L-VGA-TOLERANT-01 (legacy #298)).
 The adapter never loads `ftd2xx.dll`. The history of the D2XX backend and
 its unresolved DMA failure is in
-[local-N2L-HOST-BACKEND-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/289),
-[local-N2L-HOST-D2XX-02](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/283) and
-[local-N2L-HOST-D2XX-03](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/296), both
+local-N2L-HOST-BACKEND-01 (legacy #289),
+local-N2L-HOST-D2XX-02 (legacy #283) and
+local-N2L-HOST-D2XX-03 (legacy #296), both
 closed as won't-fix.
 
 **Saved settings compatibility.** An older settings file may still carry
@@ -924,7 +924,7 @@ host handoff guard: 20 ms after the hello and after `b`, the HAS host rule in
 Without the guard, a 1 ms timer allows sub-millisecond `I`/`B`/`M` gaps,
 and those loads lost the first frame. With the guard, 1 ms is physically
 qualified for DMA loads on COM: 20/20 cold loads passed
-([local-N2L-DMA-HANDOFF-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/294)).
+(local-N2L-DMA-HANDOFF-01 (legacy #294)).
 
 **COM receive loss at 1 ms and the VGA mirror.** On image v3-009 at a 1 ms
 latency timer, COM bridge VGA mirrors lost board-to-host bytes: contiguous
@@ -934,7 +934,7 @@ queue (reads returned fewer bytes than requested). The cause is below the
 adapter's `read()` in the COM driver path, and not identified. The mirror
 tolerates readout loss (stream client below). On the board, a COM 1 ms
 VGA+JTAG soak ran 6553 frames with 10 dropped, 0 faults and 60/60 keys in
-order ([local-N2L-VGA-TOLERANT-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/298)).
+order (local-N2L-VGA-TOLERANT-01 (legacy #298)).
 
 **Driver queues.** After open, the child calls kernel32
 `SetupComm(handle, 65536, 4096)` through its own ctypes binding. It does not
@@ -2502,7 +2502,7 @@ enable, count, status and CRC. Only frame cancellation uses an auxiliary UART
 request; keyboard scans never enter the frame receiver.
 
 **Readout loss is not a fault** (owner decision 2026-09-30,
-[local-N2L-VGA-TOLERANT-01](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/298)).
+local-N2L-VGA-TOLERANT-01 (legacy #298)).
 The mirror is read many times a second, so a corrupt readout only needs to
 be dropped, never shown. While a `FRAME` is outstanding, and only then, the
 splitter treats that frame's chunk payload CRC failure, or any header CRC

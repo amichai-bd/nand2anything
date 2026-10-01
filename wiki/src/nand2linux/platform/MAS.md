@@ -706,7 +706,7 @@ replicas, eight M9K instances per RAM) is declared per instance in
 payload RAM) and verified by the
 [native acceptance](../../../tools/n2l-quartus/SPEC.md#native-acceptance) of a
 fresh fit. The #102 native run and corrected-report replay have separately
-attributed evidence in its MR; neither implies a new fit at a later source head.
+attributed evidence in its PR; neither implies a new fit at a later source head.
 
 Preserve the reference Buildroot external recipe and GPL VT driver, RV32IMA
 ilp32 musl/static userspace, embedded initramfs, VT/font/PTY/script support,

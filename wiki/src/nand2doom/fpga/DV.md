@@ -39,5 +39,5 @@ The full Quartus command must produce map RAM summaries, fitter resources and
 pin report, all-corner STA summary, setup/hold paths, unconstrained paths,
 ignored constraints, and assembly artifacts. Record commands, tool version,
 exact commit, utilization, worst timing, warning ownership, and limitations
-in the MR. Reports stay under the issue worktree's `workdir/`. Physical
+in the PR. Reports stay under the issue worktree's `workdir/`. Physical
 programming and observed monitor behavior remain outside this issue.

@@ -1,12 +1,14 @@
 ---
 name: issue-creation
-description: Draft or create one scoped nand2anything GitLab issue from an authorized goal, with duplicate detection, verifiable acceptance, explicit assignment, and read-back verification.
+description: Draft or create one scoped nand2anything GitHub issue from an authorized goal, with duplicate detection, verifiable acceptance, explicit assignment, and read-back verification.
 ---
 
-# GitLab issue creation
+# GitHub issue creation
 
-Turn one authorized goal into one implementation work contract. Use
-`.gitlab/issue_templates/feature.md` as the body structure. Resolve the goal
+Turn one authorized goal into one implementation work contract. Structure the
+body as `## Outcome`, `## Scope` (in and out), `## Acceptance`, and
+`## Dependencies and risks`, carrying the required content listed below.
+Resolve the goal
 against current specifications and repository state before writing the issue.
 Check the [project destinations](../../../wiki/project/architecture.md) before
 scoping a milestone. State what it advances and what remains unimplemented;
@@ -17,15 +19,15 @@ request already authorizes issue creation.
 
 ## Establish a unique scope
 
-Search open and closed GitLab issues using distinctive terms from the goal,
-and inspect likely matches. Every `glab` call names the full repository URL
-with `--repo`; do not infer the project from the current directory. If an
+Search open and closed GitHub issues using distinctive terms from the goal,
+and inspect likely matches. Every `gh` call names the repository with
+`--repo amichai-bd/nand2anything`; do not infer it from the current directory. If an
 existing issue owns the same outcome, use it instead of creating a duplicate.
 If it only overlaps, make the boundary and dependency explicit.
 
 ```text
-glab issue list --repo <full-project-url> --all --search <distinctive-terms> --in title,description
-glab issue view <candidate-iid> --repo <full-project-url> --output json
+gh issue list --repo amichai-bd/nand2anything --state all --search '<distinctive-terms> in:title,body'
+gh issue view <candidate-number> --repo amichai-bd/nand2anything --json number,title,state,body,url
 ```
 
 The proposed issue must contain:
@@ -49,17 +51,23 @@ open-ended checklist.
 ## Draft or create
 
 For a drafting request, return the proposed title, body, assignee, and any
-duplicate or dependency findings without changing GitLab.
+duplicate or dependency findings without changing GitHub.
 
 When remote creation is authorized, create the issue non-interactively with
-`glab issue create --repo <full-project-url>`, passing the title, complete
-description, assignee username, and `--yes`. Capture the created issue IID and
-URL. Then run:
+`gh issue create`, passing the title, the complete body from a file, and the
+assignee login:
 
 ```text
-glab issue view <iid> --repo <full-project-url> --output json
+gh issue create --repo amichai-bd/nand2anything \
+  --title '<outcome title>' --body-file <issue-body-file> --assignee <login>
 ```
 
-Verify the read-back title, description, assignee, open state, project, and
+Capture the created issue number and URL. Then run:
+
+```text
+gh issue view <number> --repo amichai-bd/nand2anything --json number,title,body,assignees,state,url
+```
+
+Verify the read-back title, body, assignee, `OPEN` state, repository, and
 URL. Correct an in-scope mismatch and read it back again; otherwise report the
-existing issue or the verified new IID and URL to `agent-flow`.
+existing issue or the verified new issue number and URL to `agent-flow`.

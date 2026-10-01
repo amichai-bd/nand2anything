@@ -1,11 +1,12 @@
 ---
-name: mr-reviewer
-description: Guide an independent nand2anything reviewer crewmate through reviewing a GitLab merge request at an exact commit without editing the author branch.
+name: pr-reviewer
+description: Guide an independent nand2anything reviewer crewmate through reviewing a GitHub pull request at an exact commit without editing the author branch, ending in one structured verdict comment.
 ---
 
 # Reviewer crewmate
 
-Review only a change you did not author. Resolve and record the MR head SHA.
+Review only a change you did not author. Resolve and record the PR head SHA
+(`gh pr view <number> --repo amichai-bd/nand2anything --json headRefOid,files`).
 Read the issue, acceptance criteria, owning specifications, diff, changed
 consumers, and claimed evidence. Check alignment with the
 [project architecture owner](../../../wiki/project/architecture.md): a milestone
@@ -31,5 +32,14 @@ or:
 REVIEW-VERDICT: REQUEST-CHANGES
 ```
 
-Approval applies only to the reviewed SHA. Any later push requires a new
-review. Lack of findings is not approval without the explicit verdict.
+Post the findings, the reviewed head SHA, and the verdict as one PR comment:
+
+```text
+gh pr comment <number> --repo amichai-bd/nand2anything --body-file <review-file>
+```
+
+GitHub does not let a PR author approve its own PR, and crewmates usually
+share one GitHub identity, so this comment, not a native GitHub approval, is
+the review gate. Approval applies only to the reviewed SHA. Any later push
+requires a new review. Lack of findings is not approval without the explicit
+verdict.

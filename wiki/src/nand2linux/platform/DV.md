@@ -845,7 +845,7 @@ These are simulation gates, not physical image-integrity or board evidence.
 The existing default-disabled loader, warm-reset and board targets remain
 separate compatibility gates. A board build must pass warning review and
 worst-corner setup/hold timing before any SOF is programmed. The clean
-pre-DMA `temp-main` fit misses slow-85C setup by 6.809 ns on a 121-level
+pre-DMA legacy integration-branch fit misses slow-85C setup by 6.809 ns on a 121-level
 path from D-cache `pre_cache_pipe_lu_Q3H.probe` to I-cache
 `buf_rank_Q1H[2][1]`; hold slack is positive. The staged full compile and
 post-fit `report_timing` audit are in `workdir/dma-baseline-20260926/`.

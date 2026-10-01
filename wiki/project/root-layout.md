@@ -9,7 +9,7 @@ empty scaffolding.
 | `AGENTS.md` | Normative agent operating contract and mandatory delivery policy. |
 | `.agents/skills/` | Canonical repeatable agent procedures. |
 | `.claude/skills` | Symlink to `.agents/skills`; never a second skill copy. |
-| `.gitlab/` | GitLab issue and merge-request templates plus CI when introduced. |
+| `.github/` | GitHub issue and pull-request templates plus workflows when introduced. |
 | `cfg/` | Shared target/regression facts and explicit project registry composition. |
 | `src/common/` | Project-neutral packages, macros, memories, clock/reset, UART, VGA, reusable RTL, DV, and FPGA adapters with real consumers. |
 | `src/nand2tetris/` | nand2tetris-owned RTL, DV, software, and integration. |
@@ -26,7 +26,7 @@ empty scaffolding.
 | `wiki/decisions/` | Historical rationale for accepted cross-cutting decisions. |
 | `worktrees/` | Dedicated issue worktrees; only its guide is tracked. |
 | `workdir/` | Ignored, disposable output scoped to the active worktree. |
-| `workdir/local-issues/<id>/` | Root checkout only: an owner-authorized offline issue contract (`issue.md`) and its evidence, untracked and retained until mirrored to a GitLab issue. Issue records are never committed; link the GitLab issue instead. |
+| `workdir/evidence/<issue>/` | Root checkout only: untracked evidence an issue must retain after its worktree is removed. Never committed; the issue or PR names what is retained and why. |
 
 Each nand2x project, including nand2Fabric when introduced, uses this hierarchy:
 

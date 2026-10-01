@@ -1,7 +1,7 @@
 """Mailbox Files v3 against the real guest C service: an independent Python wire
 oracle (not the production host client) drives negotiation, pipelined credit,
 chains, holds, refusals and byte-exact round trips. The v2-only daemon from
-temp-main proves the version fallback signal."""
+legacy integration history proves the version fallback signal."""
 import errno
 import hashlib
 import os
@@ -30,7 +30,7 @@ OK, MALFORMED, UNSUPPORTED, STALE_EPOCH, BUSY, NO_SESSION, PROTOCOL, UNCERTAIN =
 V2 = b'n2l-mailbox-files-v2;block=65400;credit=1;receipt=600s'
 V3 = b'n2l-mailbox-files-v3;block=65400;credit=2;frames=4;chain=3;limit=1048576;hold=1000ms;receipt=600s'
 BLOCK, CREDIT, LIMIT = 65400, 2, 1 << 20
-V2_SOURCE = 'fcc0fe44'  # temp-main before v3: the v2-only daemon
+V2_SOURCE = 'fcc0fe44'  # legacy integration history before v3: the v2-only daemon
 
 
 def pattern(size, seed=0):
@@ -65,7 +65,7 @@ def compile_guest(sources, headers, output):
 
 
 def historical(revision, directory, name):
-    """A daemon built from temp-main history with that revision's own source list."""
+    """A daemon built from legacy integration history with that revision's own source list."""
     executable = directory/name
     if executable.exists():
         return executable
@@ -308,7 +308,7 @@ class MailboxV3Tests(unittest.TestCase):
         self.assertEqual((self.root/'after-v2').read_bytes(), b'v3 after v2')
 
     def v2_only(self):
-        """The shipped v2 daemon: temp-main sources before v3 (hw02 hostd rebuilds byte-identically)."""
+        """The shipped v2 daemon: legacy integration sources before v3 (hw02 hostd rebuilds byte-identically)."""
         return historical(V2_SOURCE, self.path, 'mailbox-v2-only')
 
     def test_v2_only_daemon_answers_v3_hello_without_side_effects(self):

@@ -6,9 +6,9 @@ requirements without restating or weakening the parent contract.
 | Fact | Canonical owner | Narrower authority |
 | --- | --- | --- |
 | Agent roles, safety, mandatory workflow | [`AGENTS.md`](../AGENTS.md) | Skills provide executable procedures. |
-| Issue-to-merge commands and gates | [agent-flow skill](../.agents/skills/agent-flow/SKILL.md) | Issue acceptance and MR evidence. |
+| Issue-to-merge commands and gates | [agent-flow skill](../.agents/skills/agent-flow/SKILL.md) | Issue acceptance and PR evidence. |
 | Root paths and directory purpose | [Root layout](project/root-layout.md) | A subtree README indexes real contents. |
-| Cross-project destinations, architecture comparison and checkpoint distinction | [Project architectures](project/architecture.md) | Project HAS/MAS and tool PRD/SPEC retain detailed contract ownership; issues/MRs own delivery evidence. |
+| Cross-project destinations, architecture comparison and checkpoint distinction | [Project architectures](project/architecture.md) | Project HAS/MAS and tool PRD/SPEC retain detailed contract ownership; issues/PRs own delivery evidence. |
 | README screen gallery, placeholder status and media captions | [Screen showcase](showcase/README.md) | Project capture issues own acquisition, verification, licensing and replacement; DevOps owns generated-output policy. |
 | SystemVerilog style and design defaults | [RTL BKM](bkm/bkm_rtl.md) | Block HAS/MAS define behavior and chosen architecture. |
 | Verification method | [DV BKM](bkm/bkm_dv.md) | Block DV plan maps requirements to tests. |
@@ -27,7 +27,7 @@ requirements without restating or weakening the parent contract.
 | Tool CLI/API and implementation design | `wiki/tools/<tool>/SPEC.md` | Python source implements it. |
 | Project/source lists and regression membership | Project `src/<project>/cfg/`; shared facts and composition in root `cfg/` | Tools validate and consume the data. |
 | Executable implementation | `src/` or `tools/` | Tests demonstrate conformance; they do not redefine it. |
-| Delivery scope and deferred work | GitLab issue | The MR supplies implementation and evidence. |
+| Delivery scope and deferred work | GitHub issue | The PR supplies implementation and evidence. |
 
 When authorities disagree, stop the affected work and reconcile the conflict in
 the same issue. Do not preserve competing copies of a fact.

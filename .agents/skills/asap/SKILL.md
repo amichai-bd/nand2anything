@@ -1,13 +1,13 @@
 ---
 name: asap
-description: Produce a seven-step accelerated completion plan through validation, review, MR merge and cleanup, showing remaining LOC and tool runtimes. Use for requests to finish or merge ASAP with concrete timing, not as authorization to bypass delivery gates.
+description: Produce a seven-step accelerated completion plan through validation, review, PR merge and cleanup, showing remaining LOC and tool runtimes. Use for requests to finish or merge ASAP with concrete timing, not as authorization to bypass delivery gates.
 ---
 
 # ASAP
 
 ## Establish remaining work
 
-Read current task state, acceptance criteria, repository delivery instructions, commits, MR/review status and existing validation evidence. Distinguish code completion, validation, approval and merge. Reuse applicable evidence rather than rerunning unrelated campaigns. Do not silently reduce scope to claim completion.
+Read current task state, acceptance criteria, repository delivery instructions, commits, PR/review status and existing validation evidence. Distinguish code completion, validation, approval and merge. Reuse applicable evidence rather than rerunning unrelated campaigns. Do not silently reduce scope to claim completion.
 
 If human action or a decision could unblock delivery, read and use [needme](../needme/SKILL.md), announcing why it applies. Ask selectable questions only for genuine dependencies; ordinary failures remain agent-owned work.
 
@@ -24,11 +24,11 @@ Adapt the following seven delivery stages to the actual task:
 2. Finish the smallest necessary implementation, tests and owning documentation.
 3. Run the smallest discriminating checks and fix failures.
 4. Run required final scoped validation on the review candidate: build, test, simulation or synthesis only as applicable.
-5. Commit, push and prepare or update the draft MR with exact evidence and issue linkage.
+5. Commit, push and prepare or update the draft PR with exact evidence and issue linkage.
 6. Obtain independent exact-head review; address findings and rerun only affected checks.
 7. Verify approval, CI and mergeability; merge through the required process, verify issue state and post-merge main, then clean up safely.
 
-Mark completed stages as done with zero remaining work. If the task is not a repository delivery, retain seven concrete stages but replace inapplicable MR operations with the actual handoff and acceptance steps; do not fabricate an MR.
+Mark completed stages as done with zero remaining work. If the task is not a repository delivery, retain seven concrete stages but replace inapplicable PR operations with the actual handoff and acceptance steps; do not fabricate a PR.
 
 ## Estimate honestly at agent speed
 

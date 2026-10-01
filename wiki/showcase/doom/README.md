@@ -45,7 +45,7 @@ commits do not change that executed revision. Hardware inputs match exact
 issue #82 `56fc38c558c758a9173343c4ebc28ce29d158f03`.
 
 Independent delivery review is tracked by
-[#68](https://gitlab-master.nvidia.com/ncd/ncd-agentic/sara/sara_sv/nand2anything/nand2anything/-/issues/68).
+#68.
 Clock continuity is conditional on the operator's fresh-start/exclusive-history
 attestation and observed service before/after capture. These PNGs/GIF are UART
 framebuffer readbacks, not photographs or Verilator screenshots.

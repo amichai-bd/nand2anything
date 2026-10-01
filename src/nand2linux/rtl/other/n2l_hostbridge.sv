@@ -287,7 +287,7 @@ module n2l_hostbridge #(
                             word_count_next = req_burst[6:0]; ex_next = EX_PREP;
                         end
                         HB_CMD_HALT, HB_CMD_RESET_PC, HB_CMD_RESUME, HB_CMD_LOAD_IMAGE: begin
-                            status_next = HB_ST_DECODE_MISS; ex_next = EX_PREP;   // part 2 (#167, second MR)
+                            status_next = HB_ST_DECODE_MISS; ex_next = EX_PREP;   // part 2 (#167, second change)
                         end
                         default: begin status_next = HB_ST_UNKNOWN_OPCODE; ex_next = EX_PREP; end
                     endcase
