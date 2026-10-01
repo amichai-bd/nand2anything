@@ -26,3 +26,5 @@ wrapper mistakes early.
 Before programming, confirm the exact DE10-Lite device, image, cable, pinout,
 voltage assumptions, and standing authorization. Serialize board use. Report
 synthesis, timing, programming, and observed behavior as distinct evidence.
+Observe the board's LEDs, 7-segment displays, and VGA monitor through the
+[board webcam](../board-webcam/SKILL.md).
