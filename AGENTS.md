@@ -183,9 +183,12 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
 9. For `REQUEST-CHANGES`, fix every accepted finding, retest, push, and request
    review of the new head. Repeat until approved.
 10. The firstmate, or the approving reviewer when the firstmate delegated
-    merge, confirms the approving verdict is for the current head, required
-    checks are green, review comments are resolved, and the PR is mergeable.
-    It marks the PR ready and squash-merges it.
+    merge, confirms the approving verdict is for the current head, the author's
+    and reviewer's local regression evidence shows no new failures relative to
+    the base commit (see
+    [regression evidence](wiki/bkm/bkm_devops.md#regression-evidence)), review
+    comments are resolved, and the PR is mergeable. It marks the PR ready and
+    squash-merges it. There is no hosted CI; no GitHub checks is normal.
 11. Verify the PR merged and issue closed, and prove the reviewed content is
     integrated in actual `main` before cleanup. Follow `agent-flow` to preserve
     needed evidence outside the worktrees, delete obsolete generated builds/logs,
@@ -202,8 +205,8 @@ an independent reviewer is the review gate, not a native GitHub approval.
 
 Stop for the owner only when progress requires a product decision outside the
 issue/spec, unavailable credentials, or physical action without standing
-authorization. A test failure, review finding, merge conflict, or ordinary CI
-failure is work for the firstmate and crewmates. Never weaken acceptance to
+authorization. A test or regression failure, review finding, or merge
+conflict is work for the firstmate and crewmates. Never weaken acceptance to
 complete the flow.
 
 ## Verification and safety

@@ -129,8 +129,8 @@ report, and assign a different reviewer.
 - `APPROVE` with a reported merge: verify the merge, closed issue, and
   integration in `main` per [agent-flow step 7](../agent-flow/SKILL.md#7-verify-and-clean-up-after-merge).
 - `APPROVE` without a merge: resolve the reported failing gate (for example
-  red checks), then merge per agent-flow step 6 or prompt the reviewer to
-  re-run its merge gates.
+  a failing local regression), then merge per agent-flow step 6 or prompt the
+  reviewer to re-run its merge gates.
 
 Close the session after its handoff is read and evidence is retained. Exit
 Codex with a `/quit` prompt, confirm the pane foreground is the shell, then
@@ -193,12 +193,14 @@ Merge only when the firstmate delegated merge authority and you posted
 ```text
 gh pr view <number> --repo amichai-bd/nand2anything \
   --json state,isDraft,headRefOid,mergeable,mergeStateStatus,closingIssuesReferences,comments
-gh pr checks <number> --repo amichai-bd/nand2anything
 ```
 
 Every gate in [agent-flow step 6](../agent-flow/SKILL.md#6-merge) must hold:
 `headRefOid` equals the SHA you approved, your approval is the latest verdict,
-checks passed, review comments are resolved, `mergeable` is `MERGEABLE`, and
+local regression evidence at that SHA shows no new failures relative to the
+base commit ([regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)),
+review comments are resolved,
+`mergeable` is `MERGEABLE`, and
 `closingIssuesReferences` lists exactly the issue. If any gate fails, do not
 merge; report the failing gate. Otherwise:
 
