@@ -10,7 +10,7 @@
   "quartus_versions": [
    "25.1std.0 Build 1129 10/21/2025 SC Lite Edition"
   ],
-  "stage_prefix": "//wsl.localhost/Ubuntu/home/abendavid/github/nand2anything/worktrees/local-N2L-UART-DMA-07-2m-only/workdir/fit/fit08/project/",
+  "stage_prefix": "//wsl.localhost/Ubuntu/home/<user>/github/nand2anything/worktrees/local-N2L-UART-DMA-07-2m-only/workdir/fit/fit08/project/",
   "fit_acceptance": "strict n2l_fit_accept verdict PASS, 0 failures, 0 blocked, 194 reports (fit08 verdict-1.json)"
  },
  "source_log_sha256": "4d816614cb33ee859c54c6395583106e7132ca645ef6eab52655720c2efd037c",

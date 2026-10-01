@@ -11,7 +11,7 @@
   "quartus_versions": [
    "25.1std.0 Build 1129 10/21/2025 SC Lite Edition"
   ],
-  "stage_prefix": "//wsl.localhost/Ubuntu/home/abendavid/github/nand2anything/workdir/issue102-native02/project/",
+  "stage_prefix": "//wsl.localhost/Ubuntu/home/<user>/github/nand2anything/workdir/issue102-native02/project/",
   "fit_acceptance": "root replay at fc75641 (acceptance-verdict-fc7564181338.json): 0 failures, BLOCKED solely on the two recorded QSF-mutation review messages, 109 report hashes consumed including the five generated altsyncram headers; the original verdict at the first record (216 report-vocabulary failures) is preserved unchanged",
   "independent_reviews": [
    "worktrees/102-memory-review/workdir/review102/native02-plic13040/report.md",

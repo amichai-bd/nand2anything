@@ -12,7 +12,7 @@ Use pinned existing Clang/LLD18 hashes from helper README. Generate shared heade
 
 ```
 python3 -c 'from src.nand2linux.tools.n2l_live import c_definitions; print(c_definitions(),end="")' > workdir/n2l-live/wire.h
-timeout 30s /home/abendavid/tools/llvm18/bin/clang --target=riscv32-linux-gnu -march=rv32ima_zicsr_zifencei -mabi=ilp32 -DN2L_LIVE_RV32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -mno-relax -msmall-data-limit=0 -nostdlib -static --ld-path=/home/abendavid/tools/llvm18/bin/ld.lld -Wl,--no-relax,-e,_start,--build-id=none,-z,noexecstack,-s -Wall -Wextra -Werror -Iworkdir/n2l-live src/nand2linux/sw/live/relay.c -o workdir/n2l-live/relay-rv32
+timeout 30s "$HOME"/tools/llvm18/bin/clang --target=riscv32-linux-gnu -march=rv32ima_zicsr_zifencei -mabi=ilp32 -DN2L_LIVE_RV32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -mno-relax -msmall-data-limit=0 -nostdlib -static --ld-path=/home/abendavid/tools/llvm18/bin/ld.lld -Wl,--no-relax,-e,_start,--build-id=none,-z,noexecstack,-s -Wall -Wextra -Werror -Iworkdir/n2l-live src/nand2linux/sw/live/relay.c -o workdir/n2l-live/relay-rv32
 ```
 
 Use a fresh artifact name for each build. Compile permission does not authorize
@@ -27,12 +27,12 @@ For separately authorized offline host verification, generate wire.h above into
 a fresh workdir, then compile and run only the fake HOST_TEST peer:
 
 ```sh
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -DN2L_LIVE_HOST_TEST -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/sw/live/relay.c -o workdir/n2l-live/relay-host
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_faults.c -o workdir/n2l-live/relay-faults
+timeout 30s "$HOME"/tools/llvm18/bin/clang -DN2L_LIVE_HOST_TEST -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/sw/live/relay.c -o workdir/n2l-live/relay-host
+timeout 30s "$HOME"/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_faults.c -o workdir/n2l-live/relay-faults
 timeout 30s workdir/n2l-live/relay-faults
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_video_ack.c -o workdir/n2l-live/relay-video-ack
+timeout 30s "$HOME"/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_video_ack.c -o workdir/n2l-live/relay-video-ack
 timeout 30s workdir/n2l-live/relay-video-ack
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_video_lifetime.c -o workdir/n2l-live/relay-video-lifetime
+timeout 30s "$HOME"/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_video_lifetime.c -o workdir/n2l-live/relay-video-lifetime
 timeout 30s workdir/n2l-live/relay-video-lifetime
 timeout 30s python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_live_slow_bridge -v
 N2L_LIVE_HOST_ELF="$PWD/workdir/n2l-live/relay-host" timeout 30s python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_live_relay -v
