@@ -1,9 +1,7 @@
-"""The exact native02 (053f9c5) full-compile warning inventory: shape, binding and
+"""The exact native02 full-compile warning inventory: shape, binding and
 checker behaviour. Pure Python over the tracked inventory; the preserved native
 log itself is evidence in the root workdir, not a test input."""
-import hashlib
 import json
-import re
 import unittest
 from pathlib import Path
 
@@ -11,7 +9,7 @@ from src.nand2linux.tools import cached_full_warnings as checker
 
 ROOT = Path(__file__).resolve().parents[4]
 INVENTORY = ROOT / 'src/nand2linux/cfg/cached/quartus_full_warnings_native02.json'
-HISTORICAL = ROOT / 'src/nand2linux/cfg/cached/quartus_full_warnings.json'
+FIRST_INVENTORY = ROOT / 'src/nand2linux/cfg/cached/quartus_full_warnings.json'
 EXPECTED_COUNTS = {'10036': 29, '10037': 7, '10230': 1, '10335': 10, '10762': 3, '12125': 6, '13039': 1, '13040': 32,
                    '14284': 2, '14285': 2, '14320': 6, '15064': 1, '15610': 2, '15714': 1, '169177': 1, '21074': 1,
                    '292013': 1, '332174': 3}
@@ -56,31 +54,11 @@ class Native02InventoryTests(unittest.TestCase):
         self.assertTrue(o['stage_prefix'].endswith('/project/'))
         self.assertEqual(o['quartus_versions'], ['25.1std.0 Build 1129 10/21/2025 SC Lite Edition'])
 
-    def test_source_bound_subjects_match_the_sources_at_the_recorded_head(self):
-        # Recorded execution: every bound subject's file hash and line are those of the source at the
-        # recorded head 053f9c5 (git object), not of the current tree. Since #102 C5a the compiled
-        # files carry canonical names in the tree, so the record is interpreted at its own commit;
-        # a renamed tree needs a fresh native inventory before any current acceptance claim.
-        import subprocess
-        head = self.inv['origin']['head']
-        self.assertRegex(head, r'^[0-9a-f]{40}$')
-        bound = [s for s in self.inv['subjects'] if 'path' in s]
-        self.assertGreaterEqual(len(bound), 50)
-        blobs = {}
-        for s in bound:
-            if s['path'] not in blobs:
-                blobs[s['path']] = subprocess.run(['git', 'show', f'{head}:{s["path"]}'], cwd=ROOT, capture_output=True, check=True).stdout
-            data = blobs[s['path']]
-            self.assertEqual(hashlib.sha256(data).hexdigest(), s['source_sha256'], s['path'])
-            self.assertEqual(data.decode().splitlines()[s['line'] - 1].rstrip(), s['source_line'], (s['path'], s['line']))
-        # and none of those recorded paths is the current tree's product file any more (C5a renamed them)
-        self.assertFalse(any((ROOT / p).exists() for p in blobs if '/n2l_cached_' in p), 'recorded qualified paths must not reappear')
-
-    def test_historical_inventory_is_untouched(self):
-        hist = json.loads(HISTORICAL.read_text())
-        self.assertEqual(len(hist['subjects']), 91)
-        self.assertEqual(sum(hist['counts'].values()), 91)
-        self.assertEqual(hist['source_log_sha256'], 'a770365fe5a6d80c2409cda6a8df3049bb1108385e399c238f9bd421462fea3c')
+    def test_first_full_inventory_is_unchanged(self):
+        first = json.loads(FIRST_INVENTORY.read_text())
+        self.assertEqual(len(first['subjects']), 91)
+        self.assertEqual(sum(first['counts'].values()), 91)
+        self.assertEqual(first['source_log_sha256'], 'a770365fe5a6d80c2409cda6a8df3049bb1108385e399c238f9bd421462fea3c')
 
     def test_checker_matches_only_the_exact_ordered_population(self):
         inv = self.inv

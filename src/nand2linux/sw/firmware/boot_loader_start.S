@@ -1,4 +1,4 @@
-/* nand2linux boot ROM entry (issue #52): the reset vector of the DE10-Lite.
+/* nand2linux boot ROM entry: the reset vector of the DE10-Lite.
  * The core resets with every register zero and starts at the RAM base, where
  * n2l_boot_rom overlays this program. Set up a stack in the n2l_data window
  * (SDRAM; the first access waits for the controller's power-up), park traps

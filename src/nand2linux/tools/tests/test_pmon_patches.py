@@ -1,6 +1,6 @@
 """Execute patched upstream functions with deterministic CSR/SBI boundary mocks.
 
-The upstream retained inputs are extracted to workdir/CPU-PMON-01/sources first.
+The upstream retained inputs are extracted to workdir/pmon/sources first.
 No guest/scheduler or physical evidence is implied by these native tests.
 """
 import re
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-EVIDENCE = ROOT / 'workdir/CPU-PMON-01'
+EVIDENCE = ROOT / 'workdir/pmon'
 
 
 def function(source, name):

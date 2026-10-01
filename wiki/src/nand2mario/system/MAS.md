@@ -10,23 +10,21 @@ common byte PHY and cannot silently bypass documented permissions or
 arbitration.
 
 The PPU produces Game Boy pixel/frame events. A project-owned frame bridge and
-RAM transfer complete frames to the display side; common #9 owns only raster
+RAM transfer complete frames to the display side; common VGA timing owns only raster
 counters and sync events. Frame ownership and any multi-bit clock crossing use
 an explicit handshake or memory contract, never a scalar synchronizer.
 
 The SDRAM controller, flash abstraction, and boot copier remain project-owned.
-Vendor flash/PLL/memory IP is isolated in the #56 synthesis wrapper and has an
+Vendor flash/PLL/memory IP is isolated in the synthesis wrapper and has an
 owned Verilator model where simulation needs the behavior.
 
-## Integration order
+## Integration rules
 
-The canonical sequence is the ordered table in the
-[migration manifest](../migration.md), not numeric issue order. Each stage
-publishes its interface and focused regression before a dependent stage
-consumes it; specifically, #50 publishes the host/load interface before #48
-integrates the cartridge loader. #54 is the only initial full-system
-simulation target; #56 creates one maintained DE10-Lite top rather than
-preserving every legacy proof wrapper.
+Each subsystem publishes its interface and focused regression before a
+dependent subsystem consumes it; the packetized host/load interface is
+published before the cartridge loader consumes it. One full-system simulation
+target and one maintained DE10-Lite top exist rather than per-subsystem proof
+wrappers.
 
 Generated artifacts live below `workdir/`. No subsystem may make a test pass
 by weakening another stage's contract or creating a parallel copy of a common

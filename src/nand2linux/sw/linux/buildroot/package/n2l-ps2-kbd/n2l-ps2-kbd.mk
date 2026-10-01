@@ -1,6 +1,6 @@
 ################################################################################
 #
-# n2l-ps2-kbd: the nand2linux receive-only PS/2 keyboard driver sources (#74)
+# n2l-ps2-kbd: the nand2linux receive-only PS/2 keyboard driver sources
 #
 # A local-site package holding the driver (src/n2l_ps2_kbd.c), its Kconfig
 # fragment, its device-tree binding and the prepare-kernel-tree.sh the linux

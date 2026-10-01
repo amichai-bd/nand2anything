@@ -1,5 +1,5 @@
 #!/bin/sh
-# nand2linux receive-only PS/2 keyboard (issue #74): drop the driver, its
+# nand2linux receive-only PS/2 keyboard: drop the driver, its
 # Kconfig fragment and its device-tree binding into the Linux tree before
 # Buildroot patches and configures it (LINUX_PRE_PATCH_HOOKS of the
 # n2l-ps2-kbd kernel extension). Idempotent.

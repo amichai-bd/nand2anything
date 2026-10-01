@@ -721,8 +721,8 @@ module n2d_uart_debug_engine
             default: exec_d.exec_state = EXEC_IDLE;
         endcase
 
-        // Former START_RESPONSE bundle: applied last so it wins over the
-        // serializer's own index/CRC advance in the same clock, as before.
+        // START_RESPONSE bundle: applied last so it wins over the
+        // serializer's own index/CRC advance in the same clock.
         if (start_response) begin
             exec_d.response_active = 1'b1;
             exec_d.response_index = '0;
@@ -738,8 +738,8 @@ module n2d_uart_debug_engine
 
     `N2A_DFF_ARST_VAL(exec_q, exec_d, clk_i, reset_i, EXEC_RESET)
 
-    // Former in-process checks of the asynchronous-reset executor process
-    // (non-reset branch), same event control and guard path.
+    // Checks of the asynchronous-reset executor register (non-reset
+    // branch), sampled on its event control and guard path.
     `N2A_ASSERT_CLOCKED_ARST_FATAL(clk_i, reset_i, !(mem_txn_commit && mem_txn_abort),
         "debug memory transaction commit and abort overlap")
     `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, mem_req_valid,

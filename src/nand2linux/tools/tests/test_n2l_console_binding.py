@@ -1,5 +1,5 @@
-"""console-synth-v1 binding (#170): synthetic console run directories, the retained #167 fit outputs
-when present; never a Quartus, device or UART action."""
+"""console-synth-v1 binding: synthetic console run directories, plus retained fit outputs (local
+evidence selected by N2L_FIT_EVIDENCE) when present; never a Quartus, device or UART action."""
 import copy
 import hashlib
 import json
@@ -11,15 +11,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from src.nand2linux.tools import n2l1 as n, n2l_boot, n2l_console_binding as b, n2l_console_loader as loader
+from src.nand2linux.tools import n2l1 as n, n2l_boot, n2l_boot_build, n2l_console_binding as b, n2l_console_loader as loader
 from src.nand2linux.tools.n2l_console_sdk import repository_root
 
 ROOT = n.ROOT
-RETAINED = repository_root(ROOT) / 'workdir/issue167-preserved001/q167-fit03'
+RETAINED = Path(os.environ.get('N2L_FIT_EVIDENCE', repository_root(ROOT) / 'workdir/evidence/fit03'))
 PROJECT = 'n2l_de10_lite'
 QSF = 'src/nand2linux/fpga/n2l_de10_lite.qsf'
 SOURCE = 'src/nand2linux/rtl/other/n2l_soc.sv'
-IMAGE160_LAYOUT = 'e09820300ca42cd4131bca2e607c81b6763bee5403df9d7c6296744c3411d1d3'   # the #160 profile's map edition
 BOOKKEEPING = '\nset_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"\n' \
               'set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"'
 FIT_SUMMARY = ('Fitter Status : Successful - Tue Sep 22 21:49:07 2026\nQuartus Prime Version : 25.1std.0 Build 1129\n'
@@ -54,7 +53,7 @@ def rom_files():
 def make_run(root, *, source_bytes=None):
     """A console Synthesize run directory: the console's boot dir, the staged snapshot (with one real
     repository source so the source head can be proven), the compiled QSF with Quartus bookkeeping,
-    the output files (the retained #167 SOF and summaries when present) and result.json."""
+    the output files (the retained SOF and summaries when present) and result.json."""
     root = Path(root)
     binary, hex_data, mif = rom_files()
     protocol = git_blob(b.PROTOCOL_SOURCE)
@@ -134,11 +133,11 @@ class ConsoleBindingTests(unittest.TestCase):
         return out / 'profile.json', approved
 
     def test_current_profile_rejects_stale_DTB_before_writing_binding(self):
-        self.linux['dtb'].write_bytes(b'legacy DTB')
+        self.linux['dtb'].write_bytes(b'stale DTB')
         with self.assertRaisesRegex(ValueError, 'matching built DTB'):
             self.build()
 
-    def test_current_profile_policy_is_explicit_and_legacy_is_not_relabelled(self):
+    def test_current_profile_policy_is_explicit_and_unknown_policies_are_refused(self):
         profile = self.build()
         self.assertEqual(profile['uart'], n.current_uart())
         self.assertEqual(n.PROFILE['uart']['console_baud'], 115200)
@@ -341,17 +340,15 @@ class ConsoleBindingTests(unittest.TestCase):
             b.profile_from_console_fit(self.run, base_profile=make_base(self.root / 'b2.json', '0' * 64),
                                        payloads=self.linux, roles='linux')
 
-    def test_layout_repin_from_the_image160_edition(self):
-        try:
-            previous = b.historical_regions(IMAGE160_LAYOUT)
-        except ValueError:
-            self.skipTest('the #160 map edition is not in this checkout history')
+    def test_layout_repin_from_the_current_edition(self):
+        current_digest = digest(n2l_boot.MAP)
         current = n2l_boot.pinned_layout()
-        self.assertEqual({k: previous[k] for k in b.LOADER_REGIONS}, {k: current[k] for k in b.LOADER_REGIONS})
-        base = make_base(self.root / 'b160.json', IMAGE160_LAYOUT)
+        self.assertEqual({k: b.historical_regions(current_digest)[k] for k in b.LOADER_REGIONS},
+                         {k: current[k] for k in b.LOADER_REGIONS})
+        base = make_base(self.root / 'bcurrent.json', current_digest)
         profile = b.profile_from_console_fit(self.run, base_profile=base, payloads=self.linux, roles='linux')
-        self.assertEqual(profile['layout_sha256'], digest(n2l_boot.MAP))
-        path, approved = self.write(profile, 'out160')
+        self.assertEqual(profile['layout_sha256'], current_digest)
+        path, approved = self.write(profile, 'outcurrent')
         n.load_profile(path, approved_sha256=approved)
         moved = copy.deepcopy(current)
         moved['kernel'] = dict(moved['kernel'], base=moved['kernel']['base'] + 0x1000)
@@ -394,15 +391,15 @@ class ConsoleBindingTests(unittest.TestCase):
 
 
 class ReconstructedFit03FixtureTests(unittest.TestCase):
-    """A reconstruction of the #167 q167-fit03 run directory as a test fixture only: fresh boot ROM
+    """A reconstruction of the retained fit03 run directory as a test fixture only: fresh boot ROM
     build and canonical staging (which must reproduce the recorded stage manifest), the retained SOF
     and summaries copied in, and a result.json written from the JSON in the run log. The verifier
     cannot tell this apart from the original run directory (the SPEC says so); such a directory is
     never a valid binding root for an approved profile."""
 
     @unittest.skipUnless(RETAINED.is_dir() and shutil.which('riscv64-unknown-elf-gcc') and
-                         (repository_root(ROOT) / 'workdir/issue60-author-evidence/dependencies/dtc-1.7.2/bin/dtc').is_file(),
-                         'retained q167-fit03 outputs and the pinned boot toolchain required')
+                         Path(n2l_boot_build.DEFAULT_TOOLS['dtc']).is_file(),
+                         'retained fit03 outputs and the pinned boot toolchain required')
     def test_reconstructed_fixture_reproduces_the_recorded_stage_manifest(self):
         import sys
         with tempfile.TemporaryDirectory(dir=ROOT / 'workdir') as directory:
@@ -414,10 +411,10 @@ class ReconstructedFit03FixtureTests(unittest.TestCase):
             staged = subprocess.run([sys.executable, '-B', str(ROOT / 'src/nand2linux/tools/n2l_quartus.py'), '--stage', '--boot', str(run / 'boot'),
                                      '--output', str(run / 'stage')], check=True, capture_output=True, text=True, cwd=str(ROOT), timeout=120, env=env)
             plan = json.loads(staged.stdout)
-            log = (RETAINED / 'q167-fit03.log').read_text()
+            log = (RETAINED / 'fit03.log').read_text()
             recorded = json.loads(log[log.index('\n{\n "status"'):])
             if plan['staged']['manifest_sha256'] != recorded['stage_manifest_sha256']:
-                self.skipTest('the current sources no longer stage to the #167 manifest')
+                self.skipTest('the current sources do not stage to the recorded manifest')
             outputs = run / 'stage/src/nand2linux/fpga/output_files'
             outputs.mkdir()
             for name in ('n2l_de10_lite.sof', 'n2l_de10_lite.fit.summary', 'n2l_de10_lite.sta.summary'):

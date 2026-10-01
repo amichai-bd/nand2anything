@@ -17,24 +17,21 @@ infer a network size, cache-coherent system or multi-board requirement from the
 word mesh. The default25MHz and Python/Verilator methodology apply; any clock
 exception needs its own explicit interface need and validation.
 
-#89
-records this unresolved scope: the firstmate must open and assign a bounded
-mesh architecture/demonstration issue before product work, obtaining owner
-direction for choices outside that issue's authorization. This page is not
-an instruction to implement unspecified decisions autonomously.
+The scope is unresolved: a bounded mesh architecture/demonstration issue, with
+owner direction for choices outside its authorization, precedes product work.
+This page is not an instruction to implement unspecified decisions autonomously.
 
-A future implementation issue must define a small distributed computation,
-independent result oracle, finite simulation/native/physical gates and the VGA
+An implementation must define a small distributed computation, independent
+result oracle, finite simulation/native/physical gates and the VGA
 demonstration content. No router protocol, source tree, workload or display
 output is claimed here. Reuse only common contracts with real compatible consumers.
 
-## Current evidence and follow-up
+## Current evidence
 
-No processor mesh or distributed-computation result is delivered. Existing
-common reset/UART/VGA/memory work is not mesh evidence.
-#18
-retains a bounded common-composition smoke, not this product's acceptance;
-its wording must follow the [scope reconciliation](../../project/architecture.md#scope-reconciliation-before-further-implementation).
+No processor mesh or distributed-computation result exists. Existing
+common reset/UART/VGA/memory work is not mesh evidence. The bounded
+common-composition smoke is not this product's acceptance; the
+[project architecture](../../project/architecture.md) owns that scope.
 The [five-project showcase](../../showcase/README.md#replacement-ownership)
-reserves one actual FPGA VGA screenshot and one GIF, both pending. Define their
-content with the future demonstration; do not create synthetic substitute media.
+reserves one actual FPGA VGA screenshot and one GIF, both pending. Their
+content is defined with the demonstration; do not create synthetic substitute media.

@@ -88,7 +88,7 @@ def prepare(name, ui, root):
         argv = [op, path('C source'), '--sdk', path('Exact local SDK manifest'), '--output', output()]
         return confirm(argv, 'HOST compilation; owning tool fully qualifies SDK before build') if op == 'build' else argv
     if name == 'n2l_linux':
-        # One canonical recipe (#102): the tool selects it itself and refuses any --profile.
+        # One canonical recipe: the tool selects it itself and refuses any --profile.
         op = action('plan', 'prepare-inputs', 'import-cache', 'build')
         destination = path('Software workspace below workdir/ (may already contain prepared inputs)',
                            'work-output', 'workdir/launchers/linux-software')
@@ -166,6 +166,4 @@ def prepare(name, ui, root):
                 break
         argv += ['--layout', path('Version-one layout JSON'), '--entry', ui.text('Entry unit::symbol'), '--output', output()]
         return argv + ['--dry-run'] if op == 'plan' else confirm(argv, 'Local assembler output only; no device')
-    if name == 'n2l_layout':
-        return confirm([], 'Read-only historical migration audit (not current HDL proof)')
     raise ValueError('No guided recipe for ' + name)

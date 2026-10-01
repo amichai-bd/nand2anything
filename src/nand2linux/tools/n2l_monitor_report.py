@@ -1,4 +1,4 @@
-"""The bring-up monitor's UART report as one oracle (#171, wiki/src/nand2linux/monitor/HAS.md "Report format").
+"""The bring-up monitor's UART report as one oracle (wiki/src/nand2linux/monitor/HAS.md "Report format").
 
 Shared by the Verilator smoke (`dv/platform/test_monitor.py`) and the console loader / TUI so the check
 list, the PASS/FAIL grammar, the SUMMARY counts and the REPORT digest are judged by the same code on the

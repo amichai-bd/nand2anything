@@ -1,6 +1,6 @@
 ################################################################################
 #
-# n2l-hostwin: the nand2linux host window mailbox driver sources (#162)
+# n2l-hostwin: the nand2linux host window mailbox driver sources
 #
 # A local-site package holding the driver (src/n2l_hostwin.c), its Kconfig
 # fragment, its device-tree bindings and the prepare-kernel-tree.sh the linux

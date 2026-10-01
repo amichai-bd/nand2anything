@@ -1,4 +1,4 @@
-// C6: actual canonical bus and VGA storage; no CPU, raster or fake VGA reply.
+// Actual canonical bus and VGA storage; no CPU, raster or fake VGA reply.
 module n2l_vga_bus_fixture (
     input logic clk, rst, valid, advance, signed_read,
     input logic [1:0] command, host_command,
@@ -47,7 +47,7 @@ module n2l_vga_bus_fixture (
         host_uart.rd_en || host_uart.wr_en, host_plic.rd_en || host_plic.wr_en,
         host_clint.rd_en || host_clint.wr_en, host_ram.rd_en || host_ram.wr_en};
     // Other peripherals are decode sentinels, not models of their registers.
-    // The #167 shared window and mailbox arms are decode sentinels here too
+    // The shared window and mailbox arms are decode sentinels here too
     n2l_pkg::t_mem_word_req hostwin_req, mailbox_req, host_hostwin, host_mailbox;
     assign unused_request_fields = ^{ram_req, clint_req, plic_req, uart_req,
         warm_req, ps2_req, host_ram, host_clint, host_plic, host_uart, host_warm,

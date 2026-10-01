@@ -29,17 +29,17 @@ source, loaded-artifact, raw-capture, operation-timing, font, RGB and media hash
 [Linux font source and GPL notice](LINUX-FONT-NOTICE.md) accompany these assets.
 The [capture contract](../../tools/n2l-capture/SPEC.md) retains quiet-writer,
 sequential/ABA/tearing and cross-clock limitations. Successful decoding does not
-prove atomic raster sampling or physical refresh behavior and does not replace
-#108 throughput/input acceptance. Earlier failed attempts and wrapper results
+prove atomic raster sampling or physical refresh behavior and does not establish
+host throughput/input acceptance. Failed capture attempts and wrapper results
 remain failures; separate actual artifact and receipt reviews qualify these captures.
 
-## Historical webcam and UART evidence (#85)
+## Webcam and UART evidence
 
-The following unchanged evidence concerns the earlier deployment, not image003.
+The following evidence concerns a separate deployment, not image003.
 Destination-built nand2linux booted Linux6.12.109 on the real DE10-Lite with the
 cached CPU/MMU/TLB/SDRAM/VGA composition. The requested filesystem command
-sequence was demonstrated over UART. These historical images do not supply
-ASCII text-memory evidence; the current captures above supply that separate result.
+sequence was demonstrated over UART. These images do not supply ASCII
+text-memory evidence; the captures above supply that separate result.
 
 ## Webcam photograph
 
@@ -96,13 +96,8 @@ Console004 passed only the final fresh directory check and clean close
 
 [Sanitized provenance](provenance.json) contains full hashes, retained-run
 identities, frame source byte ranges and review pins. No raw UART logs or local
-machine paths are included. The runtime source is cached checkpoint
-`20524c69d7eb0116af24b863ca062254e6128e00`, donor reference
-`45c50549943d6bebe51b252e7c2bd29fd5ade04c`. Native execution used46 identical
-tracked inputs at`968d1584d74773a61310b7c4f0c791b3043b7e3c` plus the generated
-ROM. Text-only documentation checkpoint`921ae917b55eb39c4ea3692b567c50575ab099f4`
-changes no runtime hardware/software bytes; its loader DV-doc pin is an explicit
-metadata-only update, not a native or simulation rerun.
+machine paths are included. Native execution used 46 tracked inputs plus the
+generated ROM; their identities are recorded in the provenance file.
 
 | Artifact | SHA256 |
 |---|---|
@@ -124,15 +119,14 @@ Do not relabel that wrapper failure or infer exhaustive cache/TLB coverage.
 ## Scope and notices
 
 Text001 returned status1/no data; text002 timed out at60s with target state
-unknown. Neither supplies a valid grid. Issue85's accepted text-only outcome
-does not require font-memory acquisition or a new capture kernel, but genuine
-text values remain required. The [cached DV contract](../../src/nand2linux/platform/DV.md)
-retains its evidence-mapping obligations. Final current-head review and issue
-acceptance are still pending; issue87 owns the separate reusable readout tooling.
+unknown. Neither supplies a valid grid; the character/font-memory captures above
+supply the text values. The [platform DV plan](../../src/nand2linux/platform/DV.md)
+owns the evidence-mapping obligations, and the
+[capture tool](../../tools/n2l-capture/SPEC.md) owns reusable readout.
 
 The replay uses [DejaVu/Bitstream Vera notices](DEJAVU-NOTICE.txt), with exact
 font/license pins in provenance. No font binary or donor source is bundled with
-these media. Donor-code provenance remains owned by the
-[cached source provenance](../../src/nand2linux/history/PROVENANCE.md).
+these media. Donor-code provenance is owned by the
+[Linux source provenance](../../../src/nand2linux/cfg/provenance.json).
 The [media policy](../../bkm/bkm_devops.md#output-and-evidence) permits only these
 two reviewed Linux assets and their sanitized provenance/notices.

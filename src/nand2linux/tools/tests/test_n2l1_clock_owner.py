@@ -1,4 +1,4 @@
-"""Clock-owner migration, independent of current hardware's historical ROM pin."""
+"""Clock-owner handoff, independent of the hardware's recorded ROM pin."""
 import json
 from pathlib import Path
 import subprocess

@@ -27,15 +27,15 @@ pixels; see the [platform HAS](platform/HAS.md). Existing `mcycle` and
 `minstret` permit basic IPC measurement. The selected
 [N2DMA production profile](../../tools/n2l-console/SPEC.md) is 2 Mbaud-only:
 it identifies and transfers at exact 2 Mbaud, scans stored SDRAM and releases the
-CPU to a 2 Mbaud Linux DTB. Frozen N2L1/PMON 500 kbaud profiles remain
+CPU to a 2 Mbaud Linux DTB. N2L1/PMON 500 kbaud profiles remain
 separate recovery inputs. For a 21,769,632-byte source image, the 2 Mbaud
 8N1 payload-only wire floor is 108.85 seconds; frame/ACK and scan time add to
 it. The qualified board transaction took 139.12 seconds, including a 131.30
-second payload write and 3.59 second hardware scan. An older pinned 500 kbaud
-CPU-loader image of the same byte count took 729.74 seconds for its first
-verified Load, and Go separately read the image again. The two measurements
-use different SOFs and verification paths, so their ratio is a historical
-system comparison, not a same-hardware baud-only speedup.
+second payload write and 3.59 second hardware scan. A 500 kbaud CPU-loader
+image of the same byte count took 729.74 seconds for its first verified Load,
+and Go separately read the image again. The two measurements use different
+SOFs and verification paths, so their ratio is a system comparison, not a
+same-hardware baud-only speedup.
 
 The [Linux CPU benchmark](cpu-benchmark.md) provides a sequential software
 baseline with hardware-wide cycle/instret intervals and pressure probes. Its
@@ -86,8 +86,8 @@ implementation targets.
 
 The [boot tool](../../tools/n2l-boot/SPEC.md) and
 [host-bridge contract](hostbridge/HAS.md) own current behavior. Negotiated bulk
-The boot-only DMA path supersedes the earlier host-bridge no-DMA decision
-only before CPU release; runtime host memory access remains separate.
+The boot-only DMA path writes SDRAM only before CPU release; the host bridge
+has no runtime SDRAM write path.
 The next loading investigations are:
 
 1. **Account for the remaining wire and host gaps.** Compare frame/ACK latency,

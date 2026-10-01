@@ -1,4 +1,4 @@
-// The same unit contract with the board's character pacing (issue #161,
+// The same unit contract with the board's character pacing (see
 // hostbridge/DV.md "Unit contract"): n2l_hostbridge_fixture with PACED = 1, so
 // the mux emits and drains one byte per 20 clocks (bit_clks = 2) and the test
 // scales its waits by char_clks_o. Identical ports; no logic of its own.

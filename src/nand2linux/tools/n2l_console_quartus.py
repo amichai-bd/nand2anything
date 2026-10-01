@@ -1,4 +1,4 @@
-"""FPGA · SOF · Programmed detectors and the Synthesize / Program runners for the console strip (#159).
+"""FPGA · SOF · Programmed detectors and the Synthesize / Program runners for the console strip.
 
 Detectors are cheap and explicit: `detect_fpga` runs `jtagconfig` once (≈0.4 s measured) and parses
 the cable/chain with the shared programmer parser; `newest_sof` scans the known SOF locations below
@@ -31,7 +31,7 @@ CHECKOUT = Path(__file__).resolve().parents[3]
 QUARTUS_BIN = '/mnt/c/altera_lite/25.1std/quartus/bin64'      # this machine's Quartus Prime Lite 25.1 (setting)
 PROJECT = 'n2l_de10_lite'
 QSF_DIR = 'src/nand2linux/fpga'                                 # where n2l_quartus stages the project (the QSF's directory)
-LEGACY_QSF_DIR = 'src/nand2linux/fpga/cached'                    # retained evidence runs of the former profile
+LEGACY_QSF_DIR = 'src/nand2linux/fpga/cached'                    # recorded evidence runs of the earlier board profile
 SOF_NAME = PROJECT + '.sof'                                      # only the Linux project's bitstream is ever a candidate
 SOF_PATTERNS = ('workdir/console/quartus/*/stage/' + QSF_DIR + '/output_files/' + SOF_NAME,          # the console's own runs
                 'workdir/console/quartus/*/stage/' + LEGACY_QSF_DIR + '/output_files/' + SOF_NAME,   # imported evidence copies

@@ -1,9 +1,7 @@
-"""Drift guard for the extracted Linux extensions oracle (issue #102 C6 port).
+"""Drift guard for the extracted Linux extensions oracle.
 
-The root's source-only extraction comparison at c3eeca5b... showed the shared
-coroutine emits exactly the 25 programs of the retained test with identical
-assembly bodies, trap tuples and default 20000-cycle bounds. This test pins
-that fact offline: `execute` is replaced by a recorder, no compiler, simulator
+The shared coroutine emits exactly 25 programs with fixed assembly bodies, trap
+tuples and default 20000-cycle bounds. This test pins that fact offline: `execute` is replaced by a recorder, no compiler, simulator
 or product HDL is touched, and the bound threading of the start-up allowance is
 checked on every program. It is not HDL evidence.
 """

@@ -1,6 +1,6 @@
 `include "src/common/rtl/macros.vh"
-// nand2linux VGA text-console device window (issue #74, MAS_vga.md
-// "nand2linux platform integration"; the legacy character display of
+// nand2linux VGA text-console device window (MAS_vga.md
+// "nand2linux platform integration"; the donor character display of
 // src/rtl/rv_cpu/rv_vga_subsystem/ behind n2l_bus)
 //----------------------------------------------------------
 // 1. One 16 KiB window on n2l_bus (N2L_N2L_VGA_BASE_ADDR): word index bits

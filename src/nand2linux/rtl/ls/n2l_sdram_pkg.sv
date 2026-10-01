@@ -1,8 +1,8 @@
-// nand2linux SDRAM stack package (issue #51, MAS_memory_controller.md)
+// nand2linux SDRAM stack package (MAS_memory_controller.md)
 //----------------------------------------------------------
 // 1. The SDR SDRAM timing profile of the DE10-Lite part (ISSI IS42S16320D,
 //    64 MB, 16-bit): the conservative 25 MHz / CL2 / BL8 constants of the
-//    MAFIA controller, kept as cycle counts (#52 runs them at 25 MHz).
+//    MAFIA controller, kept as cycle counts (run at 25 MHz).
 // 2. The 26-bit device geometry: bank[25:24], row[23:11], column[10:1].
 // 3. The command, phase, and state records of n2l_sdram_ctrl.
 // 4. The write-buffer depth and records of n2l_mem_ctrl.
@@ -63,7 +63,7 @@ package n2l_sdram_pkg;
         SDRAM_MODE, SDRAM_WAIT, SDRAM_IDLE, SDRAM_ACTIVATE,
         SDRAM_READ, SDRAM_WRITE, SDRAM_RECOVERY, SDRAM_PRECHARGE,
         SDRAM_REFRESH, SDRAM_COMPLETE,
-        // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): parked with every
+        // Warm reset (wiki/src/nand2linux/reset/MAS.md): parked with every
         // bank closed, refresh still serviced, no request accepted
         SDRAM_SAFE_HOLD
     } t_sdram_phase;
@@ -76,7 +76,7 @@ package n2l_sdram_pkg;
         logic [7:0]               refresh_age;
         logic [3:0]               init_refreshes;
         logic                     initialized;
-        // Warm reset (#88): parked in SAFE_HOLD (a refresh returns there), the
+        // Warm reset: parked in SAFE_HOLD (a refresh returns there), the
         // first IDLE after (re)initialisation has been reached, a REINIT chain
         // is running (the cold chain minus the power-up wait)
         logic                     parked;
@@ -118,7 +118,7 @@ package n2l_sdram_pkg;
     } t_mc_wb_entry;
 
     //----------------------------------------------------------
-    // Memory-controller helpers (#96): formerly local to n2l_mem_ctrl,
+    // Memory-controller helpers of n2l_mem_ctrl,
     // used by its assertions. The write buffer is passed explicitly.
     //----------------------------------------------------------
 

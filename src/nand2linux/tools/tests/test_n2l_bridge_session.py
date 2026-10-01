@@ -1,4 +1,4 @@
-"""Console bridge mode against a Python model of the hardware bridge (#163): claim, frames, keys,
+"""Console bridge mode against a Python model of the hardware bridge: claim, frames, keys,
 release, text splitting, timeouts — offline, no device."""
 import io
 import threading

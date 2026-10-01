@@ -1,18 +1,18 @@
-"""Focused cacheless platform checks before attempting external software.
+"""Focused platform register checks before attempting external software.
 
-`platform_register_checks` is the shared non-halt oracle (issue #102 C6 port):
-the retained `platform_smoke` calls it with the default bounds, and the cached
+`platform_register_checks` is the shared non-halt oracle:
+`platform_smoke` calls it with the default bounds, and the
 SoC target `n2l_platform_registers` calls it with a start-up allowance
-on the first fetch bound only. Every assertion value is the retained one.
+on the first fetch bound only.
 """
 import cocotb
 from cocotb.triggers import FallingEdge, Timer
 from .linux_driver import initialize, load_words, until_pc, host
 from .halt_checks import halt_regression
 
-FORWARD_BOUND=100   # cycles for the four-instruction program to reach its loop (retained)
-HALT_ACK_NS=800     # 20 cycles at 25 MHz for the resident loop to acknowledge halt (retained)
-MTIME_GAP_NS=400    # 10 cycles between the two mtime reads (retained)
+FORWARD_BOUND=100   # cycles for the four-instruction program to reach its loop
+HALT_ACK_NS=800     # 20 cycles at 25 MHz for the resident loop to acknowledge halt
+MTIME_GAP_NS=400    # 10 cycles between the two mtime reads
 HOST_CALLS=10       # unmapped 1 + msip 3 + mtime 2 + SCR 2 + PLIC 2 public host operations
 
 async def platform_register_checks(dut,*,startup=0):

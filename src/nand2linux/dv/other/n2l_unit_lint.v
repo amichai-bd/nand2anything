@@ -3,7 +3,7 @@
 // n2l_boot_rom_contract, n2l_boot_rom_plusarg, n2l_mem_ctrl_witness,
 // n2l_boot_sdram_mux,
 // n2l_warm_reset_contract, n2l_sdram_warm_engine and n2l_sdram_warm_engine_board
-// (#88, wiki/src/nand2linux/reset/DV.md), plus the nine canonical G5 scanout
+// (wiki/src/nand2linux/reset/DV.md), plus the nine canonical G5 scanout
 // targets explicitly listed in test_rtl_paths.py and platform/DV.md. G5 adds
 // no rules; n2l_uart_observed_overrun likewise adds no rules: its exact293
 // package-only inventory is292 UNUSEDPARAM and the same one helper projection.
@@ -21,7 +21,7 @@
 // to its one package file; every other file,
 // rule and message stays warning-fatal under --Wall:
 //   1. UNUSEDPARAM in n2l_pkg.sv: platform constants the unit does not
-//      reference (the retained profile's n2l_unit_package.sv precedent).
+//      reference (constants used only by other platform blocks).
 //   3. UNUSEDPARAM in n2l_sdram_pkg.sv: SDRAM device timing constants
 //      (clock, power-up, refresh, CL capture, tRP/tRCD/tRC/tWR/tMRD, mode
 //      value, bank/row/column/half-address widths) that the memory-controller

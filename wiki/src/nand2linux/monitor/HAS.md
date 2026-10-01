@@ -1,7 +1,7 @@
 # Bring-up monitor (bare-metal image)
 
 This page owns the bare-metal bring-up monitor of the canonical `n2l_`
-platform (issue #171): one small static rv32ima image the boot ROM loads in
+platform: one small static rv32ima image the boot ROM loads in
 seconds, which runs a table of SoC-level hardware checks, reports each on the
 16550 console and then idles as a host-bridge and drop vehicle. Sources:
 `src/nand2linux/sw/monitor/` (`monitor.c`, `start.S`, `monitor.ld`,
@@ -87,7 +87,7 @@ still passes and says so in its detail.
 
 ### Drop processing
 
-A drop follows the [mailbox protocol](../hostbridge/HAS.md#mailbox-167): the
+A drop follows the [mailbox protocol](../hostbridge/HAS.md#mailbox): the
 monitor reads SIZE, OFFSET, NAME (32 bytes, NUL-padded; spaces become `_` so
 report fields stay space-separated) and SHA256 (eight little-endian words), requires
 `OFFSET` word-aligned and `OFFSET + SIZE` inside the 64 KiB window, hashes the
@@ -144,8 +144,8 @@ builds of the same inputs give identical bytes (a unit test checks it).
   (`n2l1.PAYLOAD_SETS['monitor']`) loads `monitor.bin` at `0x8020_0000` and
   enters it with `G 0x80200000 0`; the Session's `go`/`monitor` operations
   ([console SPEC](../../../tools/n2l-console/SPEC.md#explicit-session-loader-operations))
-  establish the profile console rate **before** `G` (current500000 needs no
-  switch; frozen legacy115200 uses `B108`; the banner follows
+  establish the profile console rate **before** `G` (500000 needs no
+  switch; explicit 115200 uses `B108`; the banner follows
   the jump within microseconds, so a host baud change after the `G` ACK would
   lose it), offer the `uart` check its one byte right after the ACK, collect
   the lines to `REPORT`, verify the banner digest against
@@ -157,7 +157,6 @@ builds of the same inputs give identical bytes (a unit test checks it).
 - `n2l_monitor_build.profile_for` derives the monitor profile from a
   qualified Linux v2 profile of the same bitstream (same hardware binding and
   map pin; `['monitor']` roles, the image's SHA-256 as the one payload).
-- Board evidence for #161/#163/#167/#170 (bridge PING, screen mirror of the
-  monitor's VGA rows, injected keys as `KEY` lines, a window drop as
-  `DROP … ok`) is recorded on those issues when the bridge bitstream lands;
+- Board evidence (bridge PING, screen mirror of the monitor's VGA rows,
+  injected keys as `KEY` lines, a window drop as `DROP … ok`) is separate;
   nothing on this page is physical evidence.

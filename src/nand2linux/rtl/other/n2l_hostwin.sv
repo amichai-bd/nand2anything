@@ -1,5 +1,5 @@
-// nand2linux shared host window and mailbox (issue #167,
-// wiki/src/nand2linux/hostbridge/HAS.md "Shared window" and "Mailbox")
+// nand2linux shared host window and mailbox
+// (wiki/src/nand2linux/hostbridge/HAS.md "Shared window" and "Mailbox")
 //----------------------------------------------------------
 // 1. Present two n2l_bus device windows: the 64 KiB on-chip host window
 //    (N2L_N2L_HOSTWIN_*) and the mailbox register block (N2L_N2L_MAILBOX_*).

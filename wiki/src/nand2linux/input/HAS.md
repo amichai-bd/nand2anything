@@ -1,19 +1,19 @@
 # Linux receive-only PS/2 keyboard input
 
 This page owns the receive-only PS/2 keyboard window of the canonical `n2l_`
-SoC (#74): the peripheral [`n2l_ps2`](../../../../src/nand2linux/rtl/other/n2l_ps2.sv),
+SoC: the peripheral [`n2l_ps2`](../../../../src/nand2linux/rtl/other/n2l_ps2.sv),
 its window on [`n2l_bus`](../../../../src/nand2linux/rtl/other/n2l_bus.sv), its
 PLIC source, its board pins and the receive-only Linux driver. The physical
 receiver is the common [`n2a_ps2_rx`](../../common/ps2/HAS.md); the raw-byte
 register facts are owned by
 [`cfg/memory_map.yaml`](../../../../src/nand2linux/cfg/memory_map.yaml)
 (`registers.board` ps2 offsets/masks/fields, bound to the canonical window by
-`regions.n2l_ps2` and `registers.n2l_ps2`). RTL evidence for the integration is **not yet run**;
-see [DV](DV.md).
+`regions.n2l_ps2` and `registers.n2l_ps2`). RTL evidence is owned by the
+[DV plan](DV.md).
 
 ## Peripheral
 
-### Linux interactive destination (#74)
+### Linux interactive destination
 
 The current source recipe installs a single persistent `n2l-console` owner
 instead of BusyBox script plus a fallback shell. UART and Linux VT translated

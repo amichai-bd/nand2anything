@@ -1,5 +1,5 @@
 #!/bin/sh
-# nand2linux VGA text console (issue #74): drop the driver into the Linux
+# nand2linux VGA text console: drop the driver into the Linux
 # tree before Buildroot patches and configures it (LINUX_PRE_PATCH_HOOKS of the
 # n2l-vga-console kernel extension). Idempotent.
 set -eu

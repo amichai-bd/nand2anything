@@ -8,9 +8,8 @@ behavior. The [MAS](MAS.md) owns the selected implementation and the
 [DV plan](DV.md) owns verification. CPU decode, forwarding, privilege, traps,
 address maps, and software policy remain with each project.
 
-The implementation was independently written in this repository for the
-nand2doom contract and promoted after a second nand2linux consumer proved the
-same behavior. It does not derive from reference product RTL.
+The implementation is independently written in this repository and proven by
+two consumers. It does not derive from reference product RTL.
 
 ## Interface and timing
 
@@ -41,8 +40,10 @@ read index, write enable, or enabled-write payload violates the interface.
 - nand2doom instantiates `n2a_rv32_regfile` directly in both cores. The
   `n2d_rv32_regfile` verification target exercises the common module with
   the shared register-file oracle.
-- nand2linux instantiates the common module below its state-update/observation
-  wrapper. Linux privilege and platform policy do not enter this block.
+- nand2linux instantiates the common module in its DV consumer wrapper
+  (`n2l_shared_regfile_consumer`) below its state-update/observation ports.
+  The Linux product pipeline uses its own forwarding `n2l_regfile`; Linux
+  privilege and platform policy do not enter this block.
 
 Both consumers must compile and pass their focused Python/Verilator checks
 whenever this contract changes.

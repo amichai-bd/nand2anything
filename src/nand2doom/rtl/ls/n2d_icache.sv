@@ -151,7 +151,7 @@ module n2d_icache (
     endgenerate
 
     // Pulse outputs default low every clock, including under reset, exactly
-    // as the former process cleared them ahead of its reset branch.
+    // as the defaults are applied ahead of the reset value selection.
     always_comb begin
         regs_d = regs_q;
         regs_d.cpu_response_valid = 1'b0;

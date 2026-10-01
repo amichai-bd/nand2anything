@@ -142,7 +142,7 @@ def _download(url: str, destination: Path, expected: str) -> None:
 
 
 def _adapt_scene(text: str) -> str:
-    # Upgrade exactly the previously maintained seam, then verify one occurrence.
+    # Upgrade exactly the older seam declaration, then verify one occurrence.
     old_declaration = "extern void N2D_RecordSceneReady(void);\n"
     if old_declaration in text:
         if text.count(old_declaration) != 1 or text.count("N2D_RecordSceneReady();") != 2:

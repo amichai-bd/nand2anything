@@ -26,10 +26,10 @@ module n2l_cpu #(
     output logic                 debug_halt_ack,
 
     // Level-sensitive machine interrupt lines: mip.MEIP/MTIP/MSIP. The CLINT
-    // drives timer and software on n2l_soc; the PLIC (#43) will drive external.
+    // drives timer and software on n2l_soc; the PLIC will drive external.
     input  n2l_pkg::t_irq_lines           irq_lines,
     // Platform real-time counter, the CLINT mtime register on n2l_soc: the
-    // value the unprivileged time/timeh CSRs read (#46). A platform without a
+    // value the unprivileged time/timeh CSRs read. A platform without a
     // timer ties it to zero.
     input  logic [63:0]                  mtime,
 
@@ -38,12 +38,12 @@ module n2l_cpu #(
     // word in Q101H (cause 1, on the translated address) and the load/store
     // address in Q102H (5/7): the physical address of the access, or the
     // page-table entry the Sv32 walker is about to read for the data slot or
-    // for the fetch (#40, #41). A faulting access is trapped before it is
+    // for the fetch. A faulting access is trapped before it is
     // issued; a platform without faulting windows ties both to zero.
     input  logic                 imem_access_fault_Q101H,
     input  logic                 dmem_access_fault_Q102H,
     input  logic [n2l_pkg::RV_XLEN-1:0]   dmem_rd_data_Q105H,
-    // Cache handshakes of the platform (#50, MAS_cache.md): the fetch word
+    // Cache handshakes of the platform (MAS_cache.md): the fetch word
     // at imem_word_addr_Q100H is present this cycle; the data access at
     // dmem_addr_Q102H issued next cycle is answered the cycle after; a data
     // refill is in flight. A platform without caches ties them to 1, 1, 0.
@@ -63,8 +63,8 @@ module n2l_cpu #(
     output logic                 dmem_lookup_write_Q102H,
     output logic                 dmem_lookup_pte_Q102H,
     output logic                 dmem_lookup_atomic_Q102H,
-    // Q102H request shape for the platform's PS/2 window check (#74,
-    // n2l_pkg::ps2_access_is_legal): the decoded access is a full word, the
+    // Q102H request shape for the platform's PS/2 window check
+    // (n2l_pkg::ps2_access_is_legal): the decoded access is a full word, the
     // forwarded store word, and the slot is an lr/sc/amo of any phase (the
     // atomic lookup hint above covers only its first cycle)
     output logic                 dmem_word_Q102H,
@@ -174,8 +174,8 @@ module n2l_cpu #(
     // the memory subsystem's response with it.
     assign core2dmem_ready_Q103H = ma_ctrl_Q103H.ready_Q103H;
 
-    // The Q102H access shape the platform check reads beside dmem_addr_Q102H
-    // (#74): the same decoded width, store word and atomic class rv_exe uses
+    // The Q102H access shape the platform check reads beside dmem_addr_Q102H:
+    // the same decoded width, store word and atomic class rv_exe uses
     // for its own misalignment and cause selection
     assign dmem_word_Q102H          = exe_ctrl_Q102H.mem_width_Q102H == n2l_pkg::MEM_ACCESS_WORD;
     assign dmem_wr_data_check_Q102H = dmem_wr_data_Q102H;
@@ -339,7 +339,7 @@ module n2l_cpu #(
     // Translation
     //----------------------------------------------------------
 
-    // One Sv32 walker behind an I-TLB and a D-TLB (rv_mmu, #91) for the held
+    // One Sv32 walker behind an I-TLB and a D-TLB (rv_mmu) for the held
     // Q102H data slot and the Q100H fetch: the data answer (physical address
     // or fault) is consumed by rv_exe, the fetch translation by rv_if; its
     // PTE address goes through the platform's Q102H check (dmem_addr_Q102H)

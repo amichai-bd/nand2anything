@@ -11,7 +11,7 @@
 `include "src/common/rtl/macros.vh"
 
 module n2l_if #(
-    // Platform reset vector: `RV_RESET_PC` on the legacy platform,
+    // Platform reset vector: the package default `RV_RESET_PC`,
     // `N2L_RESET_PC` (the flat RAM base) on n2l_soc
     parameter logic [n2l_pkg::RV_ADDR_W-1:0] RESET_PC = n2l_pkg::RV_RESET_PC
 )
@@ -24,16 +24,16 @@ module n2l_if #(
     input  logic [n2l_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
     // The platform's fetch access check of the physical word (cause 1)
     input  logic                 imem_access_fault_Q101H,
-    // The fetch word is present this cycle (the instruction cache, #50):
+    // The fetch word is present this cycle (the instruction cache):
     // low while its line refills, which holds the PC like a fetch walk
     input  logic                 imem_ready_Q101H,
-    // Translation of pc_Q100H (rv_mmu, #41): identity under Bare/M
+    // Translation of pc_Q100H (rv_mmu): identity under Bare/M
     input  n2l_pkg::t_mmu_fetch           fetch_xlate_Q100H,
 
     output logic [n2l_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     output logic                 imem_rd_en_Q100H,
     // A valid PC whose translation is known and does not fault, whether or
-    // not control is ready: the instruction cache may refill for it (#50)
+    // not control is ready: the instruction cache may refill for it
     output logic                 imem_lookup_Q100H,
     // The virtual PC for the translation, the cycle its fetch is consumed,
     // and the cycle the PC is redirected instead
@@ -116,7 +116,7 @@ module n2l_if #(
     // access fault of a PTE, and the platform check of the translated word
     // (a frame outside RAM is never looked up in the instruction cache nor
     // refilled from the memory, MAS_cache.md; found by the SDRAM backend's
-    // window assertion on vm-fetch-basic, issue #51)
+    // window assertion on vm-fetch-basic)
     assign fetch_vaddr_Q100H    = pc_Q100H;
     assign fetch_fault_Q100H    = fetch_xlate_Q100H.page_fault || fetch_xlate_Q100H.access_fault ||
                                   imem_access_fault_Q101H;
@@ -174,7 +174,7 @@ module n2l_if #(
     `N2A_ASSERT_ERROR_NEVER(fetch_valid_without_translation, clk, rst,
                        fetch_advance_Q100H && !fetch_xlate_Q100H.ready)
     // A fetch whose word is still being refilled holds its PC and gives
-    // decode a bubble; only a redirect may move the PC meanwhile (#50)
+    // decode a bubble; only a redirect may move the PC meanwhile
     `N2A_ASSERT_ERROR_KNOWN(fetch_imem_ready_known, clk, rst, imem_ready_Q101H)
     `N2A_ASSERT_ERROR_STABLE_WHEN(fetch_pc_stable_while_instruction_not_ready, clk, rst,
                              !fetch_word_ready_Q100H && !fetch_redirect_Q100H, pc_Q100H)

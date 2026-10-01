@@ -1,4 +1,4 @@
-/* n2l-hostd: assembles the UART host bridge's file drops into /host (issue #162).
+/* n2l-hostd: assembles the UART host bridge's file drops into /host.
  * Contract: wiki/src/nand2linux/hostbridge/LINUX.md. The pure assembly logic is
  * separated from /dev/n2l_hostwin so hostd_test.c drives it with injected records. */
 #ifndef N2L_HOSTD_H

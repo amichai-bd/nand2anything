@@ -53,7 +53,7 @@ class EvaluateTests(unittest.TestCase):
 
     def test_disconnected_synced_and_live_states(self):
         c = self.chips(controller())
-        # fpga sof programmed uart monitor linux bridge screen sdk program (the Monitor chip landed with #171)
+        # fpga sof programmed uart monitor linux bridge screen sdk program
         self.assertEqual([c[k]['state'] for k in p.ORDER], ['unknown'] * 3 + ['unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'bad', 'unknown'])
         self.assertEqual(c['uart']['action'], 'connect'); self.assertEqual(c['uart']['estimate'], 20)
         self.assertEqual(c['sdk']['action'], 'settings')
@@ -81,7 +81,7 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual((c['uart']['state'], c['uart']['action']), ('bad', None))
 
     def test_monitor_chip_states_and_gating(self):
-        """Monitor (#171): its action is offered only where the boot ROM still listens (connected, mode
+        """Monitor: its action is offered only where the boot ROM still listens (connected, mode
         unknown/loader, idle); results are remembered with their age; in mode monitor the chip is live
         truth and Linux/Screen say the ROM is gone; once Linux is loaded the monitor is not offered."""
         with tempfile.TemporaryDirectory(dir=host.WORKDIR) as d:

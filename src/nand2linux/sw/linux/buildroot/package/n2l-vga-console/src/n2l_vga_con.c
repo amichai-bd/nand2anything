@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * nand2linux VGA text console (issue #74): a VT console driver (struct consw)
+ * nand2linux VGA text console: a VT console driver (struct consw)
  * for the n2l_vga device window of the nand2linux SoC, an 80x30 character
  * display with a writable 8x16 font RAM and hardware glyph scan-out.
  *

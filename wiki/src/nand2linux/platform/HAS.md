@@ -1,71 +1,62 @@
 # nand2linux platform high-level architecture (DE10-Lite)
 
-> **Single implementation (#102 E3).** This page moved from `wiki/src/nand2linux/cached/HAS.md` and owns the one canonical `n2l_` implementation. The retained page it displaced is kept verbatim at [`history/platform/HAS.md`](../history/platform/HAS.md); its obligations remain visible there and in `src/nand2linux/cfg/consolidation_map.json` (`obligations`) until canonical tests prove each retirement. "Cached" in the text below names this implementation's origin (#85), not a second profile.
-
-Issue #85 selects owner-authored Linux baseline commit
-`45c50549943d6bebe51b252e7c2bd29fd5ade04c` as the coherent source reference.
-The first milestone preserves its CPU, MMU/TLB, instruction and data caches,
-memory controller, SDRAM, N2L1 boot ROM, VGA and Linux console driver together.
-The later reference `9b6eb19b5a45eb863988929bb55b979b7e15dca8` is an audit
-comparison, not an implicitly selected implementation. No later fix is selected
-in this initial transfer. Destination builds and behavior/timing review are
+This page owns the architecture of the one canonical `n2l_` implementation.
+Its source reference is owner-authored Linux baseline commit
+`45c50549943d6bebe51b252e7c2bd29fd5ade04c`, which supplies the CPU, MMU/TLB,
+instruction and data caches, memory controller, SDRAM, N2L1 boot ROM, VGA and
+Linux console driver together. The reference
+`9b6eb19b5a45eb863988929bb55b979b7e15dca8` is an audit comparison, not a
+selected implementation. Destination builds and behavior/timing review are
 required; reference physical success is not destination evidence.
 
-Ownership boundary (#102): the product RTL is the single `n2l_` implementation
+The product RTL is the single `n2l_` implementation
 under `src/nand2linux/rtl/{core,ls,other}/` (CPU, MMU/TLB, I/D caches,
 `n2l_mem_ctrl`/`n2l_sdram_ctrl`, boot ROM, UART, CLINT/PLIC, VGA, `n2l_soc`,
 board top `n2l_de10_lite`), with board constraints under `src/nand2linux/fpga/`
-and software under `src/nand2linux/sw/`. The former cacheless implementation
-(flat memory bus, blocking adapter, N2A1 loader, display) is retired; its source
-remains in git history, not a selectable product or verification RTL tree.
-The [retirement record](../../../../src/nand2linux/dv/retained/README.md) links
-the exact removed-source identities and oracle dispositions in the owning
-consolidation map. Useful architectural oracles exercise this canonical
-implementation. The [layout map](../rtl-layout.md) records the
-groups and exact source identities.
+and software under `src/nand2linux/sw/`. The [layout map](../rtl-layout.md)
+records the groups and exact source identities.
 
 The board uses a 12.5 MHz CPU/CLINT/controller clock, a 12.5 MHz SDRAM clock
 shifted 180 degrees (40 ns), and a 25 MHz pixel clock. This is the explicit
-#85 exception to the repository's 25 MHz default. The board composition enables
+board exception to the repository's 25 MHz default. The board composition enables
 caches, SDRAM and the boot ROM and ties off the external DV host inputs.
 The SoC has no selectable flat-RAM or packet-host implementation; see
-[C3 composition and four-state equivalence](MAS.md#canonical-composition-simplification-102-c3).
+[canonical composition](MAS.md#canonical-composition).
 Font preload,
 N2L2 and cache performance comparisons are not dependencies.
 
-The receive-only PS/2 keyboard window (#74) is owned by
+The receive-only PS/2 keyboard window is owned by
 the [input HAS](../input/HAS.md): `0x2000_0000/0x100`, word-only accesses
 faulting precisely before issue, PLIC source 2, board pins GPIO[0]/GPIO[1],
 receiver timeout 2500 clocks at the 12.5 MHz SoC clock, host port ERROR, and a
 receive-only Set 2 Linux driver. The memory map assigns
-`0x2000_0100/0x100` to the integrated #88 warm-reset supervisor candidate;
+`0x2000_0100/0x100` to the integrated warm-reset supervisor;
 the [reset HAS](../reset/HAS.md) owns its decoded register contract and
 pending composed/physical acceptance.
 
-The display is the reference VGA and matching VT driver. Issue #85 requires
-actual command roundtrips, the actual 80x30 text-memory values as an ASCII grid,
-one authorized webcam still, publication and independent review. Font-memory
+The display is the reference VGA and matching VT driver. The text-only
+measurement uses actual command roundtrips, the actual 80x30 text-memory values
+as an ASCII grid and one authorized webcam still. Font-memory
 readout, pixel reconstruction and a new capture kernel are not prerequisites
 for this text-only measurement. A sequential text read is not an atomic raster
-snapshot. The older destination snapshot ABI belongs to the retained display
-implementation ([historical pages](../history/display/MAS.md)).
+snapshot. The display has no snapshot ABI.
 The [measurement contract](MAS.md#text-memory-measurement) owns evidence and limits.
 
 See [module contracts](MAS.md) and [verification sequence](DV.md).
 
-Warm reset (#88) is specified in the [reset block](../reset/HAS.md): `n2l_soc`
+Warm reset is specified in the [reset block](../reset/HAS.md): `n2l_soc`
 instantiates the supervisor `n2l_warm_reset` on the `N2L_N2L_WARM_RESET` bus window (map region `n2l_warm_reset`)
-(0x2000_0100, 256 B; the map region and package constants are owned by the map
-author's #74 checkpoint), splits the reset tree (`rst_func = rst || rst_warm`
+(0x2000_0100, 256 B; the map region and package constants are owned by the
+memory map), splits the reset tree (`rst_func = rst || rst_warm`
 for everything except the supervisor and the SDRAM command engine, which parks
 and re-initialises on the atomic commit) and exports `rst_func`, `warm_busy`,
 `warm_failed` and `platform_ready`. RAM and dirty cache contents are not
 preserved. Scoped Verilator evidence covers the ROM restart and response/refresh
 consumer scenarios; it does not establish physical board reset. The reset
-verification contract remains owned by [reset DV](../reset/DV.md), and physical
-acceptance remains open under #88.
+verification contract is owned by [reset DV](../reset/DV.md); physical
+reset acceptance is not established.
 
-## Reservation and unsupported host RAM writes (#63/#102)
+## Reservation and unsupported host RAM writes
 
 The single hart reserves one translated physical word on `lr.w`; a new LR
 replaces the prior reservation. `sc.w` consumes the reservation on either
@@ -76,12 +67,12 @@ the simultaneous-update priority.
 
 Host keyboard bytes enter the existing PS/2 FIFO through the independent
 [JTAG endpoint](../input/HAS.md#jtag-keyboard-wire-contract). Physical PS/2 has
-priority; FIFO, MMIO and PLIC source2 are unchanged. Both endpoint domains reset
+priority; FIFO, MMIO and PLIC source 2 are shared. Both endpoint domains reset
 with `rst_func_i`, so cold and warm resets share the keyboard FIFO epoch. The
-UART bridge rejects retired keyboard opcode0x20 and has no injection wiring.
+UART bridge rejects keyboard opcode 0x20 and has no injection wiring.
 
-The [UART host bridge](../hostbridge/HAS.md) (#161) inside `n2l_soc` drives
-this host port for its VGA-text reads and, since #167, its shared-window and
+The [UART host bridge](../hostbridge/HAS.md) inside `n2l_soc` drives
+this host port for its VGA-text reads and its shared-window and
 mailbox reads and writes whenever it has a request; the external
 `host_mem_req` input keeps the port otherwise and every board/DV use leaves it
 idle while the bridge works. VGA requests wait for `host_mem_req_ready`: core
@@ -94,8 +85,8 @@ the VGA RAM, decoded by `n2l_bus` for the core and the host.
 
 The external host RAM interface is read-only through the cache adapter.
 Every host RAM WRITE returns ERROR, including zero and partial byte masks,
-without a memory write or reservation change. Supported MMIO access remains
-separate and unchanged. There is no external maintenance/coherent writer and
+without a memory write or reservation change. Supported MMIO access is
+separate. There is no external maintenance/coherent writer and
 no multi-hart coherence promise. DV image loading is a separate reset-epoch
 model operation, not a host RAM write while a reservation is live.
 
@@ -115,10 +106,6 @@ The mux loss count matters because a byte can be dropped before reaching the
 16550 FIFO. Simulation-only SoC consumers tie off the external PHY count.
 No physical qualification of these registers has been claimed.
 
-## Retained obligations
-
-The retained HAS page is preserved at [`history/platform/HAS.md`](../history/platform/HAS.md). Every retained target, oracle and test it names is a row in the consolidation map `obligations` table with a status; a retained file is deleted (C4) only when its row reaches a deletable status with recorded canonical evidence. Nothing in this page implies a closed retirement.
-
 ## UART rate policy
 
 The production DMA image (`BOOT_DMA_ENABLE=1`, selected by
@@ -128,17 +115,17 @@ Linux console, the host bridge and warm-reset re-arm all run at exact 2 Mbaud;
 no 500 kbaud phase exists in that path. A host at any other rate drives the
 loader into a sticky fault (see the control exchange below).
 
-### Legacy N2L1 and PMON UART build policy
+### N2L1 UART-loader and PMON UART build policy
 
-The legacy N2L1 ROM reset/banner, monitor and base board DTS select 500000
-baud at the unchanged 12.5 MHz SoC / 25 MHz VGA board clocks. The 200 MHz
+The N2L1 UART-loader ROM reset/banner, monitor and base board DTS select 500000
+baud at the 12.5 MHz SoC / 25 MHz VGA board clocks. The 200 MHz
 16550 reference gives divisor 25, hence 25 SoC clocks per bit. OpenSBI reads
 `current-speed` from the DTB; Linux uses `stdout-path` and serial bootargs;
 the boot PTY and relay preserve termios. The
 [boot build policy](../../../tools/n2l-boot/SPEC.md#uart-build-policy) owns
-qualification and explicit legacy 115200 compatibility. Reset never selects a
-fallback rate. This source contract does not replace historical physical
-results or qualify a newly compiled image. These legacy images are selected
+qualification and explicit 115200 compatibility. Reset never selects a
+fallback rate. This source contract does not replace recorded physical
+results or qualify a newly compiled image. These UART-loader images are selected
 only explicitly (`--baud 500000` or `115200`).
 
 ### Exact 2 Mbaud mode and DTB
@@ -148,7 +135,7 @@ at the same 12.5 MHz SoC clock: bit periods of 6, 6, 6 and 7 clocks average
 6.25 clocks (500 ns). The 16550 and the runtime and boot PHYs share it.
 
 [`nand2linux_2m.dts`](../../../../src/nand2linux/sw/platform/nand2linux_2m.dts)
-includes the legacy 500 kbaud tree and overrides only `current-speed`,
+includes the 500 kbaud base tree and overrides only `current-speed`,
 `stdout-path`, and the serial console boot argument to 2000000. The 8250
 divisor-6 register setting selects the board's exact-average 2 Mbaud PHY mode;
 the nominal 200 MHz reference divided by 16 and 6 is not the physical rate
@@ -157,14 +144,13 @@ simulator check do not qualify OpenSBI, Linux, or the board.
 
 ## Boot-DMA manifest frame (version 1)
 
-This is the version-1 hardware-loader wire contract of
-`local-N2L-UART-DMA-03` (legacy #254). The
+This is the version-1 hardware-loader wire contract. The
 `BOOT_DMA_ENABLE=1` board generate implements it, and the production DMA
 image accepts it in place of the N2L1 ROM command path. The hardware loader
 identifies and hands off at exact 2 Mbaud; the boot PHY has no other rate.
 The manifest, write, status, verification, diagnostic readout and release
-frames are defined below. Physical qualification status is owned by the
-issue's acceptance record, not by this contract.
+frames are defined below. This contract does not by itself establish
+physical qualification.
 
 The first control exchange is byte-oriented and separate from the CRC-framed
 image commands. Every byte is exact 2000000 baud from cold reset. The host
@@ -185,8 +171,7 @@ guard inside its transaction deadline fails before writing. This is a host
 minimum only; the FPGA contract above is unchanged. 20 ms exceeds the 16 ms
 FTDI latency timer of the qualified cold loads. No backend or latency setting
 can therefore shorten the gaps below those loads' gaps. The two guards cost
-40 ms per load. The physical basis is recorded in
-`local-N2L-DMA-HANDOFF-01` (legacy #294).
+40 ms per load.
 
 `I` can be repeated after its prior reply
 drains; an uncertain `B`, unexpected byte, pre-handoff UART error, or a byte
@@ -361,10 +346,8 @@ DMA boot mode is disabled.
 In verified-DMA mode, the reset ROM reads that record and uses its existing
 fence/`fence.i` jump stub with the record's entry and DTB. An absent or invalid
 record parks the ROM; it cannot enter N2L1 command dispatch or accept an N2L1
-`G`. Legacy N2L1 mode remains a separate build/profile selection. The
-production DMA image implements this release and ROM path; its physical
-qualification status is owned by the
-issue acceptance record (legacy #254).
+`G`. N2L1 UART-loader mode is a separate build/profile selection. The
+production DMA image implements this release and ROM path.
 
 ## Performance counters
 
@@ -382,7 +365,7 @@ No data read occurs on a demand miss or idle cycle. RAM writes remain full-line;
 byte masks and merge ordering belong to cache/TQ logic. The
 [owning edge/forwarding contract](MAS.md#pipeline-and-selected-array-edges)
 distinguishes two read edges, admission waits, data response and the ending
-WB retirement edge. Clock, ISA, memory capacity and physical I/O are unchanged.
+WB retirement edge.
 
 The instruction fetch buffer retains four physical cache lines across branches,
 with exact consumption-based LRU and protection for the current qualified line.

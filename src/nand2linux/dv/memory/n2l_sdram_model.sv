@@ -1,4 +1,4 @@
-// nand2linux pin-level SDR SDRAM device model (issue #51, MAS_memory_controller.md)
+// nand2linux pin-level SDR SDRAM device model (MAS_memory_controller.md)
 //----------------------------------------------------------
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
 //    the controller) and check the protocol: power-up length, tRP, tRCD,

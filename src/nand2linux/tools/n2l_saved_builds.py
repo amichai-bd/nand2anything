@@ -77,7 +77,7 @@ class SavedBuilds:
                 os.unlink(temporary, dir_fd=fd)
 
     def populate_ready(self, cancelled):
-        """Expose every intact historical ELF, even if its source/SDK has changed."""
+        """Expose every intact saved ELF, even if its source/SDK has changed."""
         self.ready.mkdir(parents=True, exist_ok=True)
         try:
             with host.source_directory(self.root) as fd, os.scandir(fd) as scan:

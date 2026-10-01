@@ -1,7 +1,7 @@
 config BR2_PACKAGE_N2L_HOSTD
 	bool "nand2linux host drop daemon"
 	help
-	  The daemon of the UART host bridge file drop (issue #162): reads one
+	  The daemon of the UART host bridge file drop: reads one
 	  committed chunk at a time from /dev/n2l_hostwin (driver package
 	  n2l-hostwin), assembles /host/NAME.part, publishes /host/NAME (0444)
 	  when the running SHA-256 equals the mailbox digest, and acknowledges

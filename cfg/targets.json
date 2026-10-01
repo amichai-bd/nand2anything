@@ -917,7 +917,7 @@
     },
     "n2a_ps2_rx_contract": {
       "kind": "cocotb",
-      "description": "Common receive-only PS2 public-pin boundary contract (ported from the #74 standalone registry at f984fbf; 25 MHz)",
+      "description": "Common receive-only PS2 public-pin boundary contract (25 MHz)",
       "top": "n2a_ps2_rx_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",

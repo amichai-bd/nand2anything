@@ -60,7 +60,7 @@ packed struct (or a few scalars) whose next value is computed in a blocking
 [common register macro](../common/clock_reset/HAS.md); asynchronous-reset
 blocks keep the asynchronous forms. Right-hand sides read the `_q` values, so
 old-value evaluation, last-assignment priority, reset values, pulse defaults
-and cycle timing equal the former processes. Flop arrays (palette, staged debug
+and cycle timing follow from the `_q` values alone. Flop arrays (palette, staged debug
 words, FIFO entries) use the common array/indexed-write macros; RAM storage
 uses the common `n2a_sync_ram`/`n2a_sdp_ram` contracts. Ordinary nets are
 `logic` with separate `assign` statements; `DRAM_DQ` is the only resolved
@@ -70,8 +70,8 @@ and simulation-only or always-present inclusion; no product file carries an
 `` `ifdef SYNTHESIS ``. Vendor-versus-portable selection (memory contracts and
 the board PLL) happens only through source lists that name exactly one backend
 file per pair. Pure helpers live in `n2d_pkg`; there are no module-local
-functions. Historical synthesis and hardware evidence applies to
-its original sources; changed-source acceptance requires new evidence.
+functions. Synthesis and hardware evidence applies only to the exact sources
+it records; changed-source acceptance requires new evidence.
 
 ## Common reuse boundaries
 

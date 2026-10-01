@@ -15,7 +15,7 @@ from .n2l_files_workspace import file_limit
 
 # Host pacing bound, not a change to the interoperable <=128-byte wire payload:
 # the largest fragment whose FILE CHUNK/PATH/RETARGET frame encodes to exactly the
-# Pump's 128-byte native paced-write cap (CHILD DATA encodes to 124). #108.
+# Pump's 128-byte native paced-write cap (CHILD DATA encodes to 124).
 HOST_FRAGMENT = 85
 
 

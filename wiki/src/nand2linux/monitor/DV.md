@@ -1,7 +1,7 @@
 # Bring-up monitor — verification
 
-Owner of the verification contract for the [bring-up monitor](HAS.md)
-(#171). Verilator is the only simulator; the target runs through the shared
+Owner of the verification contract for the [bring-up monitor](HAS.md).
+Verilator is the only simulator; the target runs through the shared
 builder:
 
 ```sh
@@ -82,8 +82,8 @@ fixture's `VGA_ENABLE = 0`).
 `python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_monitor_build`
 pins `SOURCES`/`HEADERS`/`LINKER`/`FLAGS`, the trampoline encoding, the
 digest embedding and recomputation (marker exactly once, placeholder
-required), the hex conversion, `profile_for` against a copy of the retained
-#160 Linux profile (same hardware block, `['monitor']` roles, refused while
+required), the hex conversion, `profile_for` against a copy of a
+Linux v2 profile (same hardware block, `['monitor']` roles, refused while
 its map pin is stale, admitted once re-pinned), and — when the toolchain is
 present — builds twice and checks identical bytes, the 64 KiB budget, the ELF
 entry and sections, the patched slot, the hex round trip, the one-build-per-

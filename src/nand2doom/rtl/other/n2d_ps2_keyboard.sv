@@ -316,7 +316,7 @@ module n2d_ps2_keyboard #(
   `N2A_DFF_ARST_VAL(fifo_q, fifo_d, clk_i, reset_i, FIFO_RESET)
   // The entry write lives in the same asynchronous-reset event control as
   // the FIFO bookkeeping: reset only inhibits the write and the storage is
-  // never reset, exactly as in the former single process.
+  // never reset.
   logic [2:0] fifo_write_address;
   assign fifo_write_address = fifo_q.fifo_write_pointer;
   `N2A_MEM_WRITE_ARST_GATED(fifo_memory, clk_i, reset_i, fifo_write, fifo_write_address, fifo_push_data)

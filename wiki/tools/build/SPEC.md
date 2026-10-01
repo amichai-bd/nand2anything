@@ -176,10 +176,10 @@ loading retains its existing segment format.
 
 Local platform adapters compile with `-Wall -Wextra -Werror` and no warning
 exceptions. Only the pinned, disposable upstream DoomGeneric sources receive
-exceptions for its legacy cross-configuration idioms: partial aggregate
+exceptions for its older cross-configuration idioms: partial aggregate
 initializers; signed/enum comparisons and conversions; intentional switch
 fallthrough; configuration-dependent unused parameters, variables, and
-constants; portability checks that become constant under RV32; legacy format
+constants; portability checks that become constant under RV32; older format
 strings; and GCC's conservative dangling-pointer diagnostic in upstream
 configuration code. Every other upstream warning remains fatal.
 
@@ -367,13 +367,12 @@ confined below `workdir/`.
 
 ## Run records
 
-Compile/test actions use the mandatory external SQLite recorder described below,
-superseding #140's best-effort post-run JSON build hook. Automatic build execution
-never writes a second record under `workdir/dashboard/runs`. The retired
-`--no-record` flag is rejected before execution; plan/list remain read-only.
-Existing JSON observations remain readable historical evidence, not a second
-authoritative automatic history store. The `runrecord.py unittest` and `campaign`
-compatibility commands now use the same mandatory SQLite recorder and owned
+Compile/test actions use the mandatory external SQLite recorder described below.
+Automatic build execution never writes a second record under
+`workdir/dashboard/runs`. The `--no-record` flag is rejected before execution;
+plan/list remain read-only. JSON observations under that directory remain
+readable evidence, not a second authoritative automatic history store. The
+`runrecord.py unittest` and `campaign` compatibility commands use the same mandatory SQLite recorder and owned
 process supervisor, with named test steps and fresh output directories. Campaigns
 stop at the first non-PASS; unavailable recording prevents tool execution.
 The absolute monotonic deadline includes identity and recording setup. Expiry
@@ -457,7 +456,7 @@ steps measure compiler command completion; missing executable validation still
 fails the enclosing run. The cocotb driver records compilation and test/oracle
 evaluation separately in the same database/run identity. A missing, empty,
 failed, errored or skipped XML suite/case cannot pass. List/plan/help remain
-read-only. Other tool adapters remain #19 integration work; no unmeasured
+read-only. Other tool adapters are not integrated; no unmeasured
 component duration is inferred by subtracting measured stages from total time.
 
 `N2A_RUN_DB` selects an explicit absolute database path for isolated tests or
@@ -608,7 +607,7 @@ unrelated CPU-only work. Missing or malformed physical resource identity is
 globally conflicting, not evidence that a device is free. Resource-specific
 admission also checks unfinished recorded runs and native ownership; absence
 of an advisory record alone never proves exclusive device access. These rules
-apply to the physical controls in #155, not to regression classification.
+apply to the physical controls, not to regression classification.
 
 A dead dispatcher produces an INTERRUPTED/UNKNOWN projection with retained
 logs, never a statement that children stopped. A later dispatcher records the
@@ -694,7 +693,7 @@ fresh verification. Original UNKNOWN/tool outcomes remain unchanged; recovery
 does not start queued work. A failure after the SQL release restores the old
 campaign's UNKNOWN hold without recreating claims over a later owner.
 
-Historical unfinished recorder rows created outside this supervisor also block
+Unfinished recorder rows created outside this supervisor also block
 admission. After independently inspecting the exact operation's processes,
 resources and retained receipts, `resolve_external_run(root, run_id, audit)`
 records the same four audit narratives in `external_run_resolutions`, bound to
@@ -803,7 +802,7 @@ isolated per-area calibration evidence. Long-level estimates show summed measure
 samples, unknown count and finite serial timeout bound; these estimates are not
 measured parallel wall time. [Fake-adapter tests](../../../tools/build/tests/test_regression.py)
 exercise policy without launching tools. Qualified production membership and
-the remaining non-registry build adapters remain #152 work; an unclassified
+the remaining non-registry build adapters are incomplete; an unclassified
 catalog is not a complete regression delivery.
 
 Each group summary records its sorted selected member identities and a SHA256
@@ -982,7 +981,7 @@ sources, clocks, seeds, tests and simulator bounds remain unchanged. The adapter
 wait allows five seconds beyond the builder's unchanged action deadline so its
 two-second termination cleanup and result recording can complete without a
 competing parent timeout. This is cleanup grace, not additional simulation time. The outer
-entry adds 85 seconds for preparation and dispatch. The historical loader smoke
+entry adds 85 seconds for preparation and dispatch. The `n2l_loader_smoke` target
 uses a different image pin and is deliberately excluded from this adapter.
 
 Before dispatch, regression metadata captures the committed tree and revision,

@@ -1,7 +1,7 @@
 {
  "schema": "n2l.cached-native-full-warning-inventory.v1",
  "status": "EXACT_DISPOSITION_PRE_PROGRAM_GATE_NOT_PHYSICAL_APPROVAL",
- "scope": "exact native02 full compile + audit at 053f9c5 (issue #102 consolidated cached closure); conditional source/fit/timing disposition, not native/physical approval",
+ "scope": "exact native02 full compile + audit of the consolidated cached closure; conditional source/fit/timing disposition, not native/physical approval",
  "origin": {
   "head": "053f9c504287e6c647ad9d8e5efb9dcc103b7c82",
   "snapshot_manifest_sha256": "5ba878d6c6fa8785a3307472f7ebb7031c9053e4315051318294ec1e0cf5b761",
@@ -20,8 +20,8 @@
  },
  "source_log_sha256": "33cbf3f367cecf0d4c5c9eb512e86a423588fd0aa47e2f85e80316b275577178",
  "review": {
-  "historical_inventory": "src/nand2linux/cfg/cached/quartus_full_warnings.json (91 subjects, immutable)",
-  "delta_vs_historical": "-3 10030 (inferred ROM nets gone: common Intel ROM), -16 276027 (explicit dual-clock altsyncram), -6 10036 (dead locals removed at bbf100c/C1, uart16550 lsr/msr pre-#102 change), +5 10036 (deliberate sinks/aliases), +5 12125 (altsyncram variants), +33 13039/13040 (lowered loop variable); every other code unchanged in count (332174 stays 3)"
+  "baseline_inventory": "src/nand2linux/cfg/cached/quartus_full_warnings.json (91 subjects, immutable)",
+  "delta_vs_baseline": "-3 10030 (inferred ROM nets gone: common Intel ROM), -16 276027 (explicit dual-clock altsyncram), -6 10036 (dead locals removed, uart16550 lsr/msr change), +5 10036 (deliberate sinks/aliases), +5 12125 (altsyncram variants), +33 13039/13040 (lowered loop variable); every other code unchanged in count (332174 stays 3)"
  },
  "source_inputs": [
   {
@@ -861,28 +861,28 @@
    "message": "Synthesized away node \"n2l_cached_soc:u_n2l_soc|n2l_cached_icache:u_rv_icache|n2l_cached_cache_top:u_rv_cache_top|n2l_cached_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cached_cache_array:u_rv_cache_array_tag|n2a_sdp_ram:u_ram|altsyncram:u_ram|altsyncram_1bt1:auto_generated|q_b[4]\" File: src/nand2linux/fpga/cached/db/altsyncram_1bt1.tdf Line: 154",
    "count": 1,
    "status": "EXACT_SUBJECT_SYNTHESIZED_AWAY",
-   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the #85 inventory under the renamed hierarchy"
+   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the baseline inventory under the renamed hierarchy"
   },
   {
    "code": 14320,
    "message": "Synthesized away node \"n2l_cached_soc:u_n2l_soc|n2l_cached_icache:u_rv_icache|n2l_cached_cache_top:u_rv_cache_top|n2l_cached_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cached_cache_array:u_rv_cache_array_tag|n2a_sdp_ram:u_ram|altsyncram:u_ram|altsyncram_1bt1:auto_generated|q_b[5]\" File: src/nand2linux/fpga/cached/db/altsyncram_1bt1.tdf Line: 183",
    "count": 1,
    "status": "EXACT_SUBJECT_SYNTHESIZED_AWAY",
-   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the #85 inventory under the renamed hierarchy"
+   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the baseline inventory under the renamed hierarchy"
   },
   {
    "code": 14320,
    "message": "Synthesized away node \"n2l_cached_soc:u_n2l_soc|n2l_cached_icache:u_rv_icache|n2l_cached_cache_top:u_rv_cache_top|n2l_cached_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cached_cache_array:u_rv_cache_array_tag|n2a_sdp_ram:u_ram|altsyncram:u_ram|altsyncram_1bt1:auto_generated|q_b[6]\" File: src/nand2linux/fpga/cached/db/altsyncram_1bt1.tdf Line: 212",
    "count": 1,
    "status": "EXACT_SUBJECT_SYNTHESIZED_AWAY",
-   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the #85 inventory under the renamed hierarchy"
+   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the baseline inventory under the renamed hierarchy"
   },
   {
    "code": 14320,
    "message": "Synthesized away node \"n2l_cached_soc:u_n2l_soc|n2l_cached_icache:u_rv_icache|n2l_cached_cache_top:u_rv_cache_top|n2l_cached_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cached_cache_array:u_rv_cache_array_tag|n2a_sdp_ram:u_ram|altsyncram:u_ram|altsyncram_1bt1:auto_generated|q_b[7]\" File: src/nand2linux/fpga/cached/db/altsyncram_1bt1.tdf Line: 241",
    "count": 1,
    "status": "EXACT_SUBJECT_SYNTHESIZED_AWAY",
-   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the #85 inventory under the renamed hierarchy"
+   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the baseline inventory under the renamed hierarchy"
   },
   {
    "code": 14284,
@@ -903,14 +903,14 @@
    "message": "Synthesized away node \"n2l_cached_soc:u_n2l_soc|n2l_cached_uart16550:u_rv_uart16550|lpm_mult:Mult0|mult_7ms:auto_generated|le5a[16]\" File: src/nand2linux/fpga/cached/db/mult_7ms.tdf Line: 43",
    "count": 1,
    "status": "EXACT_SUBJECT_SYNTHESIZED_AWAY",
-   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the #85 inventory under the renamed hierarchy"
+   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the baseline inventory under the renamed hierarchy"
   },
   {
    "code": 14320,
    "message": "Synthesized away node \"n2l_cached_soc:u_n2l_soc|n2l_cached_uart16550:u_rv_uart16550|lpm_mult:Mult1|mult_7ms:auto_generated|le5a[16]\" File: src/nand2linux/fpga/cached/db/mult_7ms.tdf Line: 43",
    "count": 1,
    "status": "EXACT_SUBJECT_SYNTHESIZED_AWAY",
-   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the #85 inventory under the renamed hierarchy"
+   "reason": "unused tag-array/multiplier bits removed by synthesis; same nodes as the baseline inventory under the renamed hierarchy"
   },
   {
    "code": 13039,
@@ -1183,7 +1183,7 @@
    "message": "Some pins have incomplete I/O assignments. Refer to the I/O Assignment Warnings report for details",
    "count": 1,
    "status": "EXACT_SUBJECT_INCOMPLETE_IO_ASSIGNMENT",
-   "reason": "all 64 output/bidirectional pins (LEDR, UART, VGA, SDRAM address/data/control, HEX...) lack an explicit drive-strength assignment (fit report I/O Assignment Warnings); the historical 8 mA default disposition is retained"
+   "reason": "all 64 output/bidirectional pins (LEDR, UART, VGA, SDRAM address/data/control, HEX...) lack an explicit drive-strength assignment (fit report I/O Assignment Warnings); the baseline 8 mA default disposition applies"
   },
   {
    "code": 332174,

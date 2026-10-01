@@ -1,7 +1,7 @@
 config BR2_PACKAGE_N2L_PS2_KBD
 	bool "n2l-ps2-kbd"
 	help
-	  The nand2linux receive-only PS/2 keyboard driver (issue #74): a
+	  The nand2linux receive-only PS/2 keyboard driver: a
 	  platform input device for the n2l_ps2 window (compatible
 	  "nand2linux,ps2-rx") that decodes raw scan code Set 2 bytes into
 	  key press/release events, built into the kernel through the linux

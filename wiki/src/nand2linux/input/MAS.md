@@ -61,7 +61,7 @@ Passes `.SOC_CLK_HZ(SOC_CLK_HZ)` (12 500 000: timeout 2500 clocks) and the
 
 ## Deliberate limits
 
-### Linux console input ownership (#74)
+### Linux console input ownership
 
 The source implementation of the persistent boot-PTY and local relay handoff
 is specified in [console source contract](../../../../src/nand2linux/sw/console/README.md).

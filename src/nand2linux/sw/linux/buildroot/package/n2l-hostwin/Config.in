@@ -1,7 +1,7 @@
 config BR2_PACKAGE_N2L_HOSTWIN
 	bool "n2l-hostwin"
 	help
-	  The nand2linux host window mailbox driver (issue #162): a platform
+	  The nand2linux host window mailbox driver: a platform
 	  misc device for the UART host bridge mailbox (compatible
 	  "nand2linux,host-mailbox") and the 64 KiB shared window it names,
 	  exposing each committed chunk as one record on /dev/n2l_hostwin and

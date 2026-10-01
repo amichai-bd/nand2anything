@@ -50,7 +50,7 @@ HINTS = {
     'doctor_harness': 'Crewmate the Doctor (Ctrl-D) launches in its Herdr tab: codex (--yolo) or claude (Fable 5.1, auto mode).',
 }
 FILES_BACKENDS = ('mailbox', 'relay')
-# Removed with the D2XX backend (local-N2L-HOST-D2XX-REMOVE-01): the launcher still reads it from an older
+# Not a setting (there is no D2XX backend): the launcher still reads it from an older
 # file; retire_serial_backend() drops it once.
 LEGACY_SERIAL_BACKEND = 'serial_backend'
 CONSOLE_INPUTS = ('legacy', 'persistent-v1')
@@ -135,8 +135,8 @@ def retire_serial_backend(root=None):
     launcher.save_settings(saved, root)
     if old == 'com':
         return None
-    return (f"Settings: the saved serial link '{old}' was removed with the D2XX backend "
-            '(local-N2L-HOST-D2XX-REMOVE-01); the console uses the COM port, which needs the FTDI '
+    return (f"Settings: the saved serial link '{old}' was removed with the D2XX backend; "
+            'the console uses the COM port, which needs the FTDI '
             'LatencyTimer at 1 ms. The saved settings were updated; this note is shown once.')
 
 

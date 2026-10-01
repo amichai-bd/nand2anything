@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "purpose": "25 MHz canonical SoC preloaded shell DV only; not the N2L1 ROM/board image",
-  "provenance": "Existing #60 software assembly: Buildroot d030e36bbc9669230c015be971b14b6e062cfdde and OpenSBI 057eb10b6d523540012e6947d5c9f63e95244e94; cfg/platform.json owns their pins",
+  "provenance": "Software assembly from Buildroot d030e36bbc9669230c015be971b14b6e062cfdde and OpenSBI 057eb10b6d523540012e6947d5c9f63e95244e94; cfg/platform.json owns their pins",
   "clock_hz": 25000000,
   "max_cycles": 300000000,
   "timeout_seconds": 2100,

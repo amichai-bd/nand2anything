@@ -89,7 +89,7 @@ requires trap-free boot, the runtime/TLS self-check, an engine boot marker, all
 64,000 framebuffer bytes, an explicit `D_Display` completed-scene marker after
 the final normal update or the completed melt wipe, a pinned recognizable-scene
 CRC and artifact, committed-palette VGA RGB evidence, and cache activity. An
-intermediate wipe frame is not acceptance. With unified input #62,
+intermediate wipe frame is not acceptance. With unified input,
 the final gate sends one real PS/2 make/release pair and the equivalent UART
 `CMD_INPUT` pair. Each make must produce a non-zero Doom gameplay ticcmd; the
 test then sends release before waiting for the player update, requires break

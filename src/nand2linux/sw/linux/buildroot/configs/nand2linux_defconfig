@@ -1,4 +1,4 @@
-# nand2linux Buildroot defconfig (issue #47).
+# nand2linux Buildroot defconfig.
 # Contract and the reason for every line: wiki/src/sw/linux/buildroot.md.
 # Applied by tools/buildroot/fetch_buildroot.py as
 #   make O=<out> BR2_EXTERNAL=<repo>/src/sw/linux/buildroot nand2linux_defconfig
@@ -25,13 +25,13 @@ BR2_TOOLCHAIN_BUILDROOT_MUSL=y
 
 # System: busybox init, immediate root shell on ttyS0 from rootfs_overlay/etc/inittab,
 # wrapped in n2l-console so UART and translated VT keyboard share one PTY
-# and its output is mirrored to the VGA text console (issue #74).
+# and its output is mirrored to the VGA text console.
 BR2_PACKAGE_N2L_CONSOLE=y
-# The console relay ships in the image (issue #160) with the host build's exact
+# The console relay ships in the image with the host build's exact
 # bytes: Buildroot must not strip it beyond the package's --strip-debug.
 BR2_PACKAGE_N2L_RELAY=y
 BR2_STRIP_EXCLUDE_FILES="n2l-relay"
-# The host drop daemon (issue #162): assembles /dev/n2l_hostwin chunks into the
+# The host drop daemon: assembles /dev/n2l_hostwin chunks into the
 # /host tmpfs; no host-side build to match, so it is stripped like everything else.
 BR2_PACKAGE_N2L_HOSTD=y
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_NAND2LINUX_PATH)/busybox.fragment"
@@ -47,13 +47,13 @@ BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_NAND2LINUX_PATH)/linux.config"
 BR2_LINUX_KERNEL_IMAGE=y
-# VGA text console (issue #74): the driver package and the kernel extension that
+# VGA text console: the driver package and the kernel extension that
 # drops it into drivers/video/console before the kernel is configured
 BR2_PACKAGE_N2L_VGA_CONSOLE=y
 BR2_LINUX_KERNEL_EXT_N2L_VGA_CONSOLE=y
 BR2_PACKAGE_N2L_PS2_KBD=y
 BR2_LINUX_KERNEL_EXT_N2L_PS2_KBD=y
-# Host window mailbox (issue #162): /dev/n2l_hostwin over the UART host bridge
+# Host window mailbox: /dev/n2l_hostwin over the UART host bridge
 BR2_PACKAGE_N2L_HOSTWIN=y
 BR2_LINUX_KERNEL_EXT_N2L_HOSTWIN=y
 

@@ -65,7 +65,7 @@ class Recipes(unittest.TestCase):
             'n2m_cpu_sw': [('plan', 'Finish sources'), ('assemble', 'Finish sources', 'Execute this exact command')],
         }
         # The console has no recipe (its own Textual form); its dispatch is covered below.
-        self.assertEqual(set(cases), set(catalog.TOOLS) - {'n2l_app', 'n2l_layout'})
+        self.assertEqual(set(cases), set(catalog.TOOLS) - {'n2l_app'})
         for name, choices_list in cases.items():
             for choices in choices_list:
                 with self.subTest(name=name, choices=choices):
@@ -160,7 +160,7 @@ class Recipes(unittest.TestCase):
             for name, argv in (('n2l_linux', linux), ('n2l_vendor', vendor)):
                 refused = run(name, [*argv, '--profile', 'cached'])
                 self.assertEqual(refused.returncode, 1, name)
-                self.assertIn('retired by issue #102', refused.stderr, name)
+                self.assertIn('not supported', refused.stderr, name)
             self.assertEqual(quartus[0], '--verify')
             self.assertEqual(quartus[quartus.index('--expected-manifest-sha256') + 1], '0' * 64)
 

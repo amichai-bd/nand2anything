@@ -14,7 +14,7 @@ SOURCE = ROOT / 'src/nand2linux/sw/demos/cpu_benchmark.c'
 class CpuBenchmark(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        base = ROOT / 'workdir/CPU-PROFILE-02'
+        base = ROOT / 'workdir/cpu-benchmark'
         base.mkdir(parents=True, exist_ok=True)
         cls.temp = tempfile.TemporaryDirectory(dir=base)
         cls.directory = Path(cls.temp.name)

@@ -2622,19 +2622,6 @@
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
-    "python:src/nand2linux/tools/tests/test_consolidation_map.py": {
-      "level": "level0",
-      "measurement": {
-        "entry": "python:src/nand2linux/tools/tests/test_consolidation_map.py",
-        "run_id": "799b33b34a1c4840a12ee502b9fde903",
-        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.47476320195710286,
-        "result": "PASS",
-        "recipe_sha256": "d7cb2c56af65982bfb629c4ab112c08fbf7e86e35f088fbd2b8a81d31ca395fa",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
     "check:diagram-freshness:linux": {
       "level": "levelfail",
       "measurement": {
@@ -3063,19 +3050,6 @@
         "elapsed": 0.9240828530164436,
         "result": "PASS",
         "recipe_sha256": "d8382a08956167e324093fb9dd6044d064c608e2ec4b7164d112650e28cb7c63",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
-      }
-    },
-    "python:src/nand2linux/tools/tests/test_rtl_mapping.py": {
-      "level": "level1",
-      "measurement": {
-        "entry": "python:src/nand2linux/tools/tests/test_rtl_mapping.py",
-        "run_id": "26f453835ae84d3b84aafd98ef560027",
-        "profile": "linux-source-history-python312-git243-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.9396220110356808,
-        "result": "PASS",
-        "recipe_sha256": "d3847e0177a382a8a65f56cd965f1fdb71106249f3795ec87f8ba89bd1cb147c",
         "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
       }
     },

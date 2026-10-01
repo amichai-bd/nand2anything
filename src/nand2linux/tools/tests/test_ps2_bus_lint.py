@@ -12,24 +12,20 @@ INNER = 'src/nand2linux/dv/input/n2l_ps2_bus_dut.sv'
 CONTROL = 'src/nand2linux/dv/input/n2l_ps2_bus_lint.v'
 BUS = 'src/nand2linux/rtl/other/n2l_bus.sv'
 PS2 = 'src/nand2linux/rtl/other/n2l_ps2.sv'
-# N2L-JTAG-01 gates acceptance during reset and changes the injection owner to
-# JTAG. The inner DUT still ties injection idle; fixture/bus/control are unchanged.
-PINS = {FIXTURE: '54cd37beabf8ef99bd692824e9a7bca1f8a2860b86faed15d6b567752415dcd8',
-        INNER: '6aaa3d5bea2515952471aab91d5fb1dc27dccdc5df3a817bdc2dcf7a86c61d5b',  # #167 ties off the eight hostwin/mailbox bus arms
+# n2l_ps2 gates acceptance during reset and takes keyboard injection from JTAG.
+# The inner DUT ties injection idle.
+PINS = {FIXTURE: '0f641311900f72b5b2cba6aaa83a57ab6e75d4004db0a7598fca9ea97de78b63',
+        INNER: '0e0e67aeb235d25bbf56266617a6112c88fabc6dbfa61c8a44fe0184c5baaf12',  # ties off the eight hostwin/mailbox bus arms
         PS2: '6127fbe642d7a935a291e0a47e5e21809d27bc878c6b595a71dfe85da8e19848',
         'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
-        'src/common/rtl/assertion_macros.vh': '66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81',
-        CONTROL: '7e3e4bb8a34d01f4faac81f86f4ede740fc5812d5f1199ecae43c5e46cf1bb6f',
-        BUS: 'a3213559167f80de5fb73766d5cea86d9a3fd5326dc4b4b02de930bdf22b84b4'}
+        'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
+        CONTROL: '3f9ba3ca78455910c85b2dc4397b0216a7588e87c8371eb829be647acf34dbdf',
+        BUS: '2027635f2fad3a9f4b0f707716cf73c78ed62e0d7d9a330ad96d2f56b44de474'}
 NETS = ('clint_req_o', 'vga_req_o', 'host_ram_req_o', 'host_clint_req_o',
         'host_vga_req_o', 'warm_reset_req_o', 'host_warm_reset_req_o')
-# Source3035b69 uncontrolled inventory:303 exact subjects, only DECLFILENAME
-# removed from the304-subject order-only experiment. Controlled behavior01
-# exposed the exact reset/assertion subject later; only its two controls added.
-# #161 re-pins only n2l_ps2 and the inner DUT inside this closure; #167 re-pins n2l_bus (hostwin/mailbox arms) and the inner DUT (arms tied off).
-# Fresh uncontrolled before/after inventories have identical 314 subjects;
-# controlled Verilator behavior passes with the existing exact rules.
-CLOSURE_SHA = 'c5721e5e7ddc1a1e2a0dc2fe01d77786bf10b4887c4e1cdb3f7bfd36108d62da'
+# The uncontrolled Verilator inventory of this closure has 314 exact subjects; the control
+# waives exactly those, including the two reset/assertion subjects of the controlled run.
+CLOSURE_SHA = 'a39521a68bd30c0eec2cce857496634ae28465652bf305530790f77a94728652'
 
 
 def check_closure(sources, reader):

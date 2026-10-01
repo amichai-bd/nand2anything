@@ -297,8 +297,8 @@ class QuartusTests(unittest.TestCase):
 ; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; Port A Input Registers ; Port A Output Registers ; Port B Input Registers ; Port B Output Registers ; Size ; Implementation Port A Depth ; Implementation Port A Width ; Implementation Port B Depth ; Implementation Port B Width ; Implementation Bits ; M9Ks ; MIF ; Location ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ; ECC Mode ; ECC Pipeline Registers ; Fits in MLABs ;
 ; n2d_system:u_system|n2d_dcache:u_dcache|altsyncram:g_way[0].data_ram[0][127]__3|altsyncram_example:auto_generated|ALTSYNCRAM ; AUTO ; Simple Dual Port ; Single Clock ; 512 ; 128 ; 512 ; 128 ; yes ; no ; yes ; no ; 65536 ; 512 ; 128 ; 512 ; 128 ; 65536 ; 8 ; None ; M9K_X53_Y17_N0 ; Old data ; New data with NBE Read ; New data with NBE Read ; Off ; No ; No - Unknown ;
 """
-        # The sanitized row predates the explicit shared RAM instances; match
-        # it by its historical inferred name so the schema check stays honest.
+        # The sanitized row uses an inferred RAM name rather than an explicit
+        # shared RAM instance; match it by that name so the schema check stays honest.
         config = {"ram_requirements": [{"name": "u_dcache|altsyncram:g_way[0].data_ram",
                                         "single_port": False, "count": 1, "depth": 512,
                                         "width": 128, "m9ks_each": 8}]}
@@ -325,7 +325,7 @@ class QuartusTests(unittest.TestCase):
                 with self.subTest(name=name, row=bad_row), self.assertRaisesRegex(RuntimeError, "RAM timing/mode"):
                     quartus.fitted_resources(original.replace(row, bad_row), self.config)
             cells = row.split(";")
-            cells[7] = " 256 "  # Port B depth, including formerly unused single-port B.
+            cells[7] = " 256 "  # Port B depth, including an otherwise unused single-port B.
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "RAM geometry"):
                 quartus.fitted_resources(original.replace(row, ";".join(cells)), self.config)
 

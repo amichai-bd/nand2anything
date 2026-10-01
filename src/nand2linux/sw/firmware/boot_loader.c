@@ -1,4 +1,4 @@
-/* nand2linux boot ROM UART loader (issue #52): the reset-vector program of
+/* nand2linux boot ROM UART loader: the reset-vector program of
  * the DE10-Lite, executed from n2l_boot_rom over the 16550 console. It
  * receives the images the simulation harness loads through its backdoor
  * (OpenSBI fw_jump, the device-tree blob, the Linux Image) from the host tool

@@ -1,6 +1,6 @@
 `include "src/common/rtl/macros.vh"
 
-// Canonical PS/2 window contract fixture (issue #74, input/DV.md "Canonical
+// Canonical PS/2 window contract fixture (input/DV.md "Canonical
 // bus contract"): the unchanged product n2l_bus, n2l_plic and n2l_ps2 composed
 // under a public-port top that plays the core's Q102H check / Q103H request /
 // Q105H response protocol and the host port, at the board's 12.5 MHz by

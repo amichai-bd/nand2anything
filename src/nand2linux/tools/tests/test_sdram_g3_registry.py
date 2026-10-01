@@ -42,24 +42,11 @@ class G3RegistryTests(unittest.TestCase):
                            ('clock_hz', 12_500_000), ('max_cycles', 30_000),
                            ('timeout_seconds', 120), ('default_seed', 85),
                            ('public_depth', 99), ('top', 'n2l_soc'),
-                           ('testcase', 'historical_phase'), ('verilator_args', ['-Wno-fatal'])]:
+                           ('testcase', 'other_phase'), ('verilator_args', ['-Wno-fatal'])]:
             with self.subTest(key=key):
                 changed = copy.deepcopy(self.t)
                 changed[key] = value
                 with self.assertRaises(AssertionError): check_target(changed)
-
-    def test_g3_coverage_preserves_separate_executed_scopes(self):
-        mapping = json.loads((ROOT / 'src/nand2linux/cfg/consolidation_map.json').read_text())
-        rows = [r for r in mapping['obligations'] if r['target'] in ('n2l_sdram_phase','n2l_sdram_historical')]
-        self.assertEqual({r['target'] for r in rows}, {'n2l_sdram_phase', 'n2l_sdram_historical'})
-        for row in rows:
-            self.assertEqual(row['status'], 'covered')
-            # Accepted history spans controller, board capture and composed MC;
-            # a controller-only PASS still cannot stand for these other scopes.
-            heads={e['commit'] for e in row['retained_evidence']}
-            self.assertTrue({'131e036','38997c1','4eb92dc','b58ace4'} <= {h[:7] for h in heads})
-            self.assertIn('not standalone deletion authority', row['dependency_before_deletion'])
-            self.assertTrue(any('not current integrated closure' in e['note'] for e in row['retained_evidence']))
 
 if __name__ == '__main__':
     unittest.main()

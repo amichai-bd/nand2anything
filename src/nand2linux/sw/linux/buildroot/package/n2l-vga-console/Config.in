@@ -1,7 +1,7 @@
 config BR2_PACKAGE_N2L_VGA_CONSOLE
 	bool "n2l-vga-console"
 	help
-	  The nand2linux VGA text-console driver (issue #74): a VT console
+	  The nand2linux VGA text-console driver: a VT console
 	  (struct consw) for the n2l_vga device window, built into the kernel
 	  through the linux extension BR2_LINUX_KERNEL_EXT_N2L_VGA_CONSOLE
 	  (CONFIG_N2L_VGA_CONSOLE=y in board/nand2linux/linux.config).

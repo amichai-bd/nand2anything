@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 PACKAGE = 'src/nand2linux/rtl/core/n2l_pkg.sv'
 UART = 'src/nand2linux/rtl/other/n2l_uart16550.sv'
-BASE_CONTROL_SHA = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': 'e97046aeadffa729cadd3b6fdab3df18c7ae1168881ae466922164f5b15f1fcd',
+BASE_CONTROL_SHA = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': 'c336111ae7e65c0a2372665bd2e9753d21499b124cea1327383bd083b7529b2f',
  'src/nand2linux/dv/memory/n2l_atomic_boundary_lint.v': 'f6a724f7b06c330960b46d790aa03fba8c905be7a4d3ef4b67d87c6bb78a3743',
  'src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v': 'd005ac1a06cbe25a66ed44922dbf6c0a4c0c7d865efcece3983cb9063334871b',
  'src/nand2linux/dv/memory/n2l_sdram_board_lint.v': 'd2a6cd8c15297b3dfa0d54cfc01d49de203271f95efec22ddb2efcb8150827f0',

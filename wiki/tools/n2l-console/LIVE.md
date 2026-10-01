@@ -1,6 +1,6 @@
 # Live Linux terminal and actual VGA mirror
 
-Owner: #87. [Requirements](PRD.md), [checked Session](SPEC.md).
+[Requirements](PRD.md), [checked Session](SPEC.md).
 Protocol authority: [n2l_live.py](../../../src/nand2linux/tools/n2l_live.py);
 the C peer consumes its generated `c_definitions()` header, not independent numbers.
 [Pump](../../../src/nand2linux/tools/n2l_live_session.py) runs under the existing
@@ -127,7 +127,7 @@ accepted prefix retained. Paced128-byte native writes have live precedent in
 the canonical receiver bootstrap, which splits its records at128 bytes under the
 same500ms bound. Tests cover multi-fragment85-byte payloads and tails,
 path/retarget/child descriptor offsets, exact128/124-byte full fragments and
-the previously permitted171-byte FILE frame's pre-wire rejection. No target
+the 171-byte FILE frame's pre-wire rejection. No target
 runtime rebuild is implied. Per64 payload bytes the one-credit cycle costs141
 paced downlink bytes (107 request,34 ACK); per85 it costs162, so the same
 paced adapter carries about16% more payload per downlink byte before any other
@@ -201,7 +201,7 @@ cannot authorize it. Entry never reserves or launches a child; the caller must
 explicitly select Run. The matched guest runtime and physical acceptance remain
 required before exposing this path as a deployed feature. The guest composition
 is selected explicitly by `N2L_LIVE_WORKBENCH` in the same relay source. It
-connects the #103 service/adapters without a second UART reader or codec;
+connects the workbench service/adapters without a second UART reader or codec;
 HOST_TEST integration is separate from the required SDK/FPGA qualification.
 
 ### Bounded burst file credits: file-burst-v1
@@ -323,7 +323,7 @@ continues nonblocking terminal/input/video and child service. Host fake clocks
 must cover all four operations, ordinary operations, equality/late results and
 receipts, worker failure/cancellation and no deadline renewal. Host tests do not
 prove FPGA scheduling responsiveness: measured input/VGA service during a large
-hash operation and the unchanged #108 throughput, p95 and round-trip acceptance
+hash operation and the throughput, p95 and round-trip acceptance
 remain required before deployment qualification. No hashes or identity checks
 are removed or cached by this exception.
 
@@ -671,20 +671,18 @@ shell/apps in actual VGA cells. These are bounded observations, not latency,
 paste-delivery or long-session guarantees. The observed2.818s smoke measurement
 is whole-command enqueue-to-validated-grid callback, not per-key latency.
 
-Long-session robustness is unresolved under #87: a retained owner session failed
-after829.299s with `video resync budget exhausted`. It completed230 images before
+Long-session robustness is unresolved: a recorded owner session failed
+after 829.299s with `video resync budget exhausted`. It completed230 images before
 incomplete images were replaced; three RESYNC requests exhausted the consecutive
 recovery budget on the fourth timeout. Complete acknowledged images reset that
 budget; it is not cumulative over the session. That executed version used fixed
 two-second image deadlines. CRC-valid fragments and lease ACKs continued during the failure;
 retained logs do not establish the underlying throughput/scheduling cause.
-Firstmate's separate exact-owner STOP recovery does not provide a reusable user
-recovery command and does not turn the failed session into PASS. Preserve the
-failure, quarantine limitation and source/evidence attribution in review.
+A separate exact-owner STOP recovery does not provide a reusable user
+recovery command and does not turn the failed session into PASS.
 
-#87 remains open for reusable loader integration, remaining acceptance/review,
-and unresolved live failure/recovery. #102 owns platform integration; console
-evidence does not complete it. No Files/Build-and-Run workbench is implemented.
+Reusable loader integration and live failure recovery are not established;
+console evidence does not establish platform integration.
 
 ## Invocation
 
@@ -874,25 +872,24 @@ can instead use `/live ELF SHA GUEST` then `/confirm DIGEST`. Never start a
 second owner beside a connected TUI. These examples do not establish the current
 guest path, prompt or idle state, and never authorize recovery by blind shell sync.
 
-## Bridge mode (#163)
+## Bridge mode
 
 When the bitstream carries the [UART host bridge](../../src/nand2linux/hostbridge/HAS.md),
 the app's Start screen uses it instead of this relay for the screen mirror and
 typing: `n2l_bridge_session.py` claims the token, reads VGA text with
-`READ_BURST`, injects Set-2 scancodes with `APPLICATION_INPUT` and releases on
-Return; Linux is unaware and the 16550 console keeps flowing on the same wire
+`READ_BURST` and releases on Return, while keyboard input uses the
+[JTAG endpoint](../../src/nand2linux/input/HAS.md#jtag-keyboard-wire-contract); Linux is unaware and the 16550 console keeps flowing on the same wire
 (the board escapes a console `0xA5` or `0x5A` as `0xA5 <byte>` while the host
 owns the bridge; the host splitter drops the prefix). The relay remains the fallback when `PING` does not
 answer and the only path for the Linux filesystem tab (console SPEC, "Bridge
-mode"). With #162's Linux side in the image, a file dropped through the bridge
+mode"). With the Linux side of the drop in the image, a file dropped through the bridge
 (`n2l_hostdrop.drop`: window chunks + mailbox commit, hostbridge HAS "Drop
 protocol") appears read-only under `/host` on the guest with the digest the
 host computed; the console's Files tab does not use that path yet. Evidence per session: `bridge-entry`/`bridge-exit` events (frames,
 scancodes, packets, released, timeouts) in `events.jsonl`; every packet in
 `tx.raw`, every received byte in `rx.raw`.
 
-**The VGA readout tolerates link loss** (owner decision 2026-09-30,
-local-N2L-VGA-TOLERANT-01 (legacy #298)). The
+**The VGA readout tolerates link loss** (owner decision). The
 mirror is read many times a second, so a frame whose bytes arrive corrupt
 or lost is dropped, never shown, and the session continues. The last good
 frame stays on screen and the VGA status row appends `N dropped`. Each drop
@@ -928,7 +925,7 @@ guest for a matching copy and then follows exactly the `/workbench` plan + `/con
 above with one confirmation click; a missing relay is offered as the bounded `/upload-workbench`
 bootstrap with its ~25 min estimate, never started unasked. See the console SPEC, "Start screen".
 
-Since #160 the Linux image ships the same relay: the `n2l-relay` Buildroot package builds the staged
+The Linux image ships the same relay: the `n2l-relay` Buildroot package builds the staged
 sources with the identical argv (see the [Linux software spec](../n2l-linux/SPEC.md)) and
 `/etc/inittab` copies `/usr/bin/n2l-relay` to `/tmp/n2lwb06/relay` at boot, so the presence check
 finds the matching sha256 on a fresh boot and Start screen goes straight to the one-confirmation

@@ -1,5 +1,5 @@
 // Public-port composition fixture for the warm-reset supervisor block
-// (issue #88, reset DV "Warm-reset supervisor block"). The packed
+// (reset DV "Warm-reset supervisor block"). The packed
 // t_mem_word_req requests are unpacked into plain ports so the cocotb oracle
 // drives one core Q103H word request and one host word request per cycle;
 // every platform handshake input is a plain port the test stubs (no SoC,

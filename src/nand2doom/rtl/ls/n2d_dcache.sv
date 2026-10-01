@@ -258,7 +258,7 @@ module n2d_dcache (
     endgenerate
 
     // Pulse outputs default low every clock, including under reset, exactly
-    // as the former process cleared them ahead of its reset branch.
+    // as the defaults are applied ahead of the reset value selection.
     always_comb begin
         regs_d = regs_q;
         regs_d.cpu_response_valid = 1'b0;
@@ -412,8 +412,8 @@ module n2d_dcache (
     assign hit_event_o = regs_q.hit_event;
     assign miss_event_o = regs_q.miss_event;
 
-    // Former in-process diagnostic at the IDLE request capture: same clock,
-    // same guard path, same $error action, always present.
+    // Diagnostic at the IDLE request capture: request clock, unguarded by
+    // reset, $error action, always present.
     `N2A_ASSERT_CLOCKED_ERROR_WHEN_UNGUARDED(clk_i, rst_i,
         (regs_q.state == STATE_IDLE) && !maintenance_valid_i && cpu_request_valid_i,
         !$isunknown(cpu_request_address_i[1:0]),

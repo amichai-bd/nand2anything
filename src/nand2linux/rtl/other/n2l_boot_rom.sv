@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// nand2linux boot ROM (issue #52, MAS_n2l_soc.md "Boot ROM")
+// nand2linux boot ROM (MAS_n2l_soc.md "Boot ROM")
 //----------------------------------------------------------
 // 1. Hold the UART loader stub (src/sw/firmware/boot_loader.c, built by the
 //    builder into n2l_boot_rom.hex) in FPGA block RAM at the reset vector:
@@ -24,7 +24,7 @@
 // +BOOT_ROM_HEX=<path>, and a missing plusarg is fatal at time zero with the
 // common ROM's diagnostic (owned by n2a_rom_portable.sv, generate label
 // g_init_plusarg). No `string` type appears here: Quartus rejects string
-// variables and string parameters as aggregates (#52 synthesis finding).
+// variables and string parameters as aggregates (synthesis finding).
 //----------------------------------------------------------
 
 
@@ -125,7 +125,7 @@ module n2l_boot_rom #(
             `N2A_DFF_RST(stub_row_Q2H, stub_row_Q2H_next, clk, rst)
             // Generated from sw/firmware/boot_dma_start.S at 0x80000000.
             // The four lines are a checked machine-mode jump stub; all other
-            // ROM rows retain the legacy image but are unreachable from it.
+            // ROM rows retain the base ROM image but are unreachable from it.
             always_comb begin
                 case (stub_row_Q2H)
                     2'd0: stub_line = 128'h324433b70002a303ff028293800012b7;

@@ -1,7 +1,7 @@
 # Selected owner-authored Linux baseline software adaptation
 
-The owner explicitly authorized reuse of their owner-authored Linux baseline RTL/software in issue
-#61. This is a specific permission for owner-authored material, not a grant
+The owner explicitly authorized reuse of their owner-authored Linux baseline
+RTL/software. This is a specific permission for owner-authored material, not a grant
 for third-party content or a newly inferred repository-wide license.
 
 - Source repository: owner-archive:nand2linux
@@ -13,13 +13,13 @@ for third-party content or a newly inferred repository-wide license.
   rename the prefix/guard and omit privilege constants, broad runtime and trap
   API. Preserve the source comments accompanying the selected macros.
 - The source file has no copyright, SPDX, or license notice. No third-party
-  code, Mafia RTL, RISC-V manual content, or legacy DV is copied here.
+  code, Mafia RTL, RISC-V manual content, or baseline DV is copied here.
 - Verification: `n2l_canonical_compiled_checkpoint` compiles and executes the macros with
   arithmetic and an exception/return, checked through public retirement ports.
 
 The owned startup, linker layout, and machine checkpoint are local code.
 
-# Terminal demos (issue #109): original code
+# Terminal demos: original code
 
 - Destination: [demos/donut.c](demos/donut.c), [demos/matrix.c](demos/matrix.c),
   [demos/README.md](demos/README.md).
@@ -33,7 +33,7 @@ The owned startup, linker layout, and machine checkpoint are local code.
   generator are likewise original code over textbook techniques.
 - Verification: `src.nand2linux.tools.tests.test_terminal_demos` (host compiler,
   frame contract, determinism). The RV32 build and the physical run are separate
-  root-scheduled gates recorded in the issue's PR.
+  gates.
 
 # Playable terminal demos and Aquarium catalog source
 
@@ -55,13 +55,13 @@ The owned startup, linker layout, and machine checkpoint are local code.
 - Verification: `src.nand2linux.tools.tests.test_playable_demos` checks strict
   host compilation, bounded deterministic rendering, actual PTY gameplay,
   terminal restoration, directed game rules and the Aquarium copy. RV32 and
-  physical acceptance remain separate firstmate integration gates.
+  physical acceptance are separate integration gates.
 
-# CPU benchmark (CPU-BENCH-01): original code
+# CPU benchmark: original code
 
 [demos/cpu_benchmark.c](demos/cpu_benchmark.c) and its focused verification are
 original repository code authored by the implementer crewmate. They use short
 RV32 instruction sequences and deterministic arithmetic/memory patterns; no
 external benchmark implementation, assets or tables were copied. The owning
 [contract](../../../wiki/src/nand2linux/cpu-benchmark.md) distinguishes native
-functional checks, target compiler qualification and firstmate physical evidence.
+functional checks, target compiler qualification and physical evidence.

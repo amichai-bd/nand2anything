@@ -1,7 +1,7 @@
 {
  "schema": "n2l.cached-native-full-warning-inventory.v1",
  "status": "EXACT_DISPOSITION_FIT_ONLY_NOT_PHYSICAL_APPROVAL",
- "scope": "exact local-N2L-UART-DMA-07 fit08 full compile (JTAG-01 keyboard plus 2 Mbaud-only boot handoff); every occurrence has its own reviewed disposition",
+ "scope": "exact fit08 full compile (JTAG keyboard plus 2 Mbaud-only boot handoff); every occurrence has its own reviewed disposition",
  "origin": {
   "head": "c199e33cc81d0575f0f3c6f378e5d7b4d96a1ae8",
   "snapshot_manifest_sha256": "66d59db9894ac9d0f74acc00ab167f64c1f8f0b6ab9438196f58618218382d54",

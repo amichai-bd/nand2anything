@@ -110,8 +110,8 @@ module n2d_uart_bulk
     assign response_length = ((regs_q.status == 0) && (regs_q.command == READ)) ?
                              regs_q.length[12:0] : 13'd0;
 
-    // Both properties are armed one edge after reset release, exactly as the
-    // former shared checks_valid_q flop did.
+    // Both properties are armed one edge after reset release through one
+    // shared after-reset qualifier.
     `N2A_ASSERT_AFTER_RESET(bulk_prefix_advances_after_confirmation, clk_i, reset_i,
         ((regs_q.completed != $past(regs_q.completed)) && ($past(regs_q.state) != IDLE)) |->
         (($past(regs_q.state) == CHECK_ENGINE) && $past(engine_idle_i) &&
@@ -379,8 +379,8 @@ module n2d_uart_bulk
 
     `N2A_DFF_ARST_VAL(regs_q, regs_d, clk_i, reset_i, REGS_RESET)
 
-    // Former in-process checks of the asynchronous-reset FSM process
-    // (non-reset branch, state != IDLE), same event control and guard path.
+    // Checks of the asynchronous-reset FSM register (non-reset branch,
+    // state != IDLE), sampled on its event control and guard path.
     `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, regs_q.state != IDLE,
         ({3'b0, regs_q.completed} <= regs_q.length && regs_q.completed[1:0] == 0),
         "bulk completed prefix escaped request")

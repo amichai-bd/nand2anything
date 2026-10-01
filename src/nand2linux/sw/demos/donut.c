@@ -1,4 +1,4 @@
-/* Spinning ASCII torus for the nand2linux 80x30 VGA console (issue #109).
+/* Spinning ASCII torus for the nand2linux 80x30 VGA console.
  *
  * The rendering approach follows the widely published ASCII-torus technique
  * (a parametric torus rotated about two axes, perspective projection with a

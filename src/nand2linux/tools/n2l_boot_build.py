@@ -1,4 +1,4 @@
-"""Build the N2L1 boot ROM directory from the current sources (#166).
+"""Build the N2L1 boot ROM directory from the current sources.
 
 Produces `boot_loader.elf`, `boot_loader.bin`, `n2l_boot_rom.hex`, `nand2linux.dtb` and a `manifest.json`
 in exactly the producer contract `n2l_quartus.validate_cached` consumes (`protocol`, the declared

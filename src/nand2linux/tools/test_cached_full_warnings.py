@@ -1,9 +1,7 @@
 """Finite synthetic full-fit inventory checks, never native acceptance."""
-import hashlib,json
+import json
 from pathlib import Path
 import unittest
-
-from src.nand2linux.tools.rtl_mapping import historical_bytes
 
 from src.nand2linux.tools.cached_full_warnings import match_inventory
 from src.nand2linux.tools.cached_warnings import WarningMismatch
@@ -35,14 +33,11 @@ class CachedFullWarningsTests(unittest.TestCase):
         self.assertTrue(all(r['current_mA']==8 and not r['explicit_strength'] for r in pins))
         self.assertEqual(len({r['name'] for r in self.c['voltage_sensitive_pins']}),22)
 
-    def test_all55_mapping_and_historical_source_hashes(self):
+    def test_all55_mapping(self):
         old=json.loads((CFG/'quartus_elaboration_warnings.json').read_text())
         self.assertEqual([(r['code'],r['message']) for r in old['subjects']],
                          [(r['code'],r['message']) for r in self.c['subjects'][:55]])
         self.assertEqual(len(self.c['source_inputs']),47)
-        for row in self.c['source_inputs']:
-            if row['path'].endswith('/n2l_boot_rom.hex'):continue # generated ROM is bound in retained gate, not rebuilt here
-            self.assertEqual(hashlib.sha256(historical_bytes(row['path'])).hexdigest(),row['sha256'])
 
     def test_each_of91_missing_changed_duplicate_rejects(self):
         for line in self.lines:

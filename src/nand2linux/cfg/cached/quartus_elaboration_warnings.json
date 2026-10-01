@@ -231,7 +231,7 @@
           "text": ".host_rd_word          (host_ram_rd_word_unused),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -265,7 +265,7 @@
           "text": "mem_backend_sdram ? !(flat_fetch_line_req.valid || flat_data_line_req.valid || flat_fill_line_req.valid ||"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -299,7 +299,7 @@
           "text": "mem_backend_sdram ? !(flat_fetch_line_req.valid || flat_data_line_req.valid || flat_fill_line_req.valid ||"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -333,7 +333,7 @@
           "text": "mem_backend_sdram ? !(flat_fetch_line_req.valid || flat_data_line_req.valid || flat_fill_line_req.valid ||"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -367,7 +367,7 @@
           "text": "flat_wr_req_Q103H.wr_en || flat_wr_line_req.valid)"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -401,7 +401,7 @@
           "text": "flat_wr_req_Q103H.wr_en || flat_wr_line_req.valid)"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -431,7 +431,7 @@
           "text": ".uart_req            (uart_host_req),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -461,7 +461,7 @@
           "text": ".uart_req_valid      (uart_host_req_valid),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -491,7 +491,7 @@
           "text": ".uart_resp           (uart_host_resp),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -517,7 +517,7 @@
           "text": ".mmio_req                    (uart_mmio_req),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -551,7 +551,7 @@
           "text": ".mmio_resp                   (uart_mmio_resp),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -577,7 +577,7 @@
           "text": ".application_input_req       (uart_application_input_req),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -611,7 +611,7 @@
           "text": ".application_input_resp      (uart_application_input_resp),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -637,7 +637,7 @@
           "text": ".crc_error_count             (uart_crc_error_count),"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -663,7 +663,7 @@
           "text": ".frame_error_count           (uart_frame_error_count)"
         }
       ],
-      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected legacy signals remain source-compatible with separate non-board profile."
+      "reason": "Exact BOARD1 excludes flat/packet-host consumers; tied or projected donor-profile signals remain source-compatible with separate non-board profile."
     },
     {
       "code": 10036,
@@ -872,7 +872,7 @@
           "text": "`DFF_RST(host_read_ram_q,   host_ram_req.rd_en, clk, rst)"
         }
       ],
-      "reason": "Registered legacy host-read observation has no read consumer; actual host response route uses separate state. BOARD host tied off."
+      "reason": "Registered donor-profile host-read observation has no read consumer; actual host response route uses separate state. BOARD host tied off."
     },
     {
       "code": 10036,

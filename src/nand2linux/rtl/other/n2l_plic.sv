@@ -46,7 +46,7 @@ module n2l_plic
     output logic [n2l_pkg::RV_XLEN-1:0]             host_rd_word,
 
     // Level-sensitive interrupt sources; bit 0 is source 0 ("no interrupt")
-    // and is ignored, bit 1 is reserved for the 16550 UART (#44/#45)
+    // and is ignored, bit 1 is reserved for the 16550 UART
     input  logic [n2l_pkg::PLIC_SOURCE_COUNT:0]     irq_sources,
 
     // Per-context external interrupt pending: [0] -> mip.MEIP, [1] -> mip.SEIP
@@ -240,7 +240,7 @@ module n2l_plic
     // The selected source of a context is a real candidate: pending, enabled,
     // and of non-zero priority
     generate
-        // Quartus rejects an inline genvar declaration (#52 synthesis finding)
+        // Quartus rejects an inline genvar declaration (synthesis finding)
         genvar gc;
         for (gc = 0; gc < N_CTX; gc++) begin : gen_ctx_assert
             `N2A_ASSERT_ERROR(plic_claim_selects_candidate, clk, rst,
@@ -259,7 +259,7 @@ module n2l_plic
     endgenerate
 
     generate
-        // Quartus rejects an inline genvar declaration (#52 synthesis finding)
+        // Quartus rejects an inline genvar declaration (synthesis finding)
         genvar gs;
         for (gs = 1; gs <= N_SRC; gs++) begin : gen_src_assert
             // A source enters service only through a claim that selected it

@@ -34,5 +34,5 @@ module n2l_ps2_fixture #(
     .inject_byte_i(8'h00),
     .inject_ready_o(inject_ready_unused)
   );
-  logic inject_ready_unused;   // no host bridge in this fixture (#161)
+  logic inject_ready_unused;   // no host bridge in this fixture
 endmodule

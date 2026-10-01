@@ -88,7 +88,7 @@ the current Python command contract.
 
 ## Measured regression requirements
 
-Issue #19 owns the regression extension: each runnable configuration has one
+Each runnable regression configuration has one
 owning area (tetris, mario, doom, linux, fabric, common or infra) and one
 measured level. The five disjoint levels are level0, level1, level2, levellong
 and levelfail. All-tests includes all five, without rerunning compilation as
@@ -115,8 +115,8 @@ rationale, not a formal redundancy proof; deletion must not hide failures.
 Measured entries have published regression levels, bounded scheduling,
 qualification, local run history and dashboard integration. Entries without
 qualified measurements remain explicitly pending; selected measured levels are
-runnable, while all-tests returns nonzero for incomplete coverage. Completing
-the remaining measurements and automated build-gate coverage is tracked by #152;
+runnable, while all-tests returns nonzero for incomplete coverage. The remaining
+measurements and automated build-gate coverage are not complete;
 successful discovery alone does not establish runtime qualification.
 
 ## FPGA hardware build

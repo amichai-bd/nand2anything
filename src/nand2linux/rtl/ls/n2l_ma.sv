@@ -5,7 +5,7 @@
 //    rv_atomic sequencer, which uses the Q103H request slot while it is a
 //    bubble, and publish that slot's memory effect once it reaches Q103H.
 // 3. Give the rv_mmu walker (in rv_cpu) the same bubbled request slot for its
-//    PTE loads (issues #40, #41).
+//    PTE loads.
 // 4. Select the pre-writeback value that does not depend on memory.
 // 5. Carry the payload and the memory effect into the writeback boundary.
 //----------------------------------------------------------

@@ -1,4 +1,4 @@
-// DV-only Verilator control for n2l_hostbridge_contract (issue #161): the
+// DV-only Verilator control for n2l_hostbridge_contract: the
 // product n2l_uart_mux and n2l_hostbridge under n2l_hostbridge_fixture, which
 // compiles the whole n2l_pkg for its constants and structs. Listed FIRST only
 // in that target (src/nand2linux/cfg/targets.json). Owner:

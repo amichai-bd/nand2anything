@@ -1,13 +1,12 @@
 # nand2tetris (`n2t`)
 
-This subtree retains the legacy Hack checkpoint. The
-[architecture overview](../../wiki/project/architecture.md) defines its new
-minimal RV32I destination; implementation belongs to
-#71.
+This subtree holds the Hack ALU/CPU checkpoint. The
+[architecture overview](../../wiki/project/architecture.md) defines the
+project's full-stack destination, which is not implemented here.
 Reuse project-neutral blocks from `../common/` and keep the default system
-clock at 25 MHz. Existing Hack tests do not validate the planned RV32I system.
+clock at 25 MHz. The Hack tests do not validate that destination.
 
-Implemented legacy blocks:
+Implemented Hack blocks:
 
 - [`rtl/core/hack_alu.sv`](rtl/core/hack_alu.sv) implements the combinational Hack ALU;
 - [`rtl/core/hack_cpu.sv`](rtl/core/hack_cpu.sv) implements architectural A/D/PC state,

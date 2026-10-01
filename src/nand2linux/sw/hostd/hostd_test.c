@@ -1,4 +1,4 @@
-/* Native unit test of n2l-hostd's assembly logic (issue #162): injected records over a
+/* Native unit test of n2l-hostd's assembly logic: injected records over a
  * temporary directory instead of /dev/n2l_hostwin and /host. Compiled with
  * -DN2L_HOSTD_TEST (no main in hostd.c) by src/nand2linux/tools/tests/test_n2l_hostd.py:
  *   cc -std=c11 -D_GNU_SOURCE -DN2L_HOSTD_TEST -Wall -Wextra -Werror -I sw/workbench \

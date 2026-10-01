@@ -1,5 +1,5 @@
-"""Source guards for the dead-local removals of the halt-closure lint disposition
-(issue #102): the symbols are gone or scoped, and the live logic around them is
+"""Source guards for the dead-local removals of the halt-closure lint disposition:
+the symbols are gone or scoped, and the live logic around them is
 intact. Text checks only; no compiler or simulator."""
 import unittest
 from pathlib import Path

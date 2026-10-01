@@ -1,5 +1,5 @@
 {
-  "_comment": "Canonical DE10-Lite staging owner for n2l_quartus.py; --profile cached remains a historical-command compatibility alias, not another profile. The checked-in QSF is the source/constraint authority (sources, pins, clocks, defines, SDC); this file binds the project and top it declares, the exact ROM image geometry and top-level parameter of the one ROM consumer, and the producer contract of a fresh current-source boot build (inputs must match exactly; every output is hash-checked; the hex must be the producer packing of boot_loader.bin). No historical image reuse path exists here.",
+  "_comment": "Canonical DE10-Lite staging owner for n2l_quartus.py; --profile cached is a compatibility alias for the single profile, not another profile. The checked-in QSF is the source/constraint authority (sources, pins, clocks, defines, SDC); this file binds the project and top it declares, the exact ROM image geometry and top-level parameter of the one ROM consumer, and the producer contract of a fresh current-source boot build (inputs must match exactly; every output is hash-checked; the hex must be the producer packing of boot_loader.bin). No prebuilt image reuse path exists here.",
   "project": "n2l_de10_lite",
   "qsf": "src/nand2linux/fpga/n2l_de10_lite.qsf",
   "top": "n2l_de10_lite",

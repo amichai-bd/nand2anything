@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// VGA dual-clock byte-lane RAM (issue #74, adapted from
+// VGA dual-clock byte-lane RAM (adapted from
 // src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv and the MAX 10 lane
 // realization recorded in cfg/cached/provenance/vga/PROVENANCE.md)
 //----------------------------------------------------------

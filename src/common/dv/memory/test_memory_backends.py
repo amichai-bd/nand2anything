@@ -16,8 +16,7 @@ STUB = "src/common/dv/memory/n2a_altsyncram_port_stub.sv"
 HELD = "src/common/rtl/n2a_sync_ram_held.sv"
 ROM_INTEL = "src/common/rtl/n2a_rom_intel.sv"
 TDP_INTEL = "src/common/rtl/n2a_tdp_ram_intel.sv"
-# The Linux retained board list (dv/retained/cfg/de10_lite.json "sources") was retired at #102 R0; the
-# single Linux implementation's Quartus list is its checked-in QSF (QUARTUS_QSF_FILES).
+# The single Linux implementation's Quartus list is its checked-in QSF (QUARTUS_QSF_FILES).
 QUARTUS_CONFIG_GLOBS = ("src/*/cfg/*quartus*.json",)
 
 # (portable file, Intel file, public module name)
@@ -168,9 +167,9 @@ STUB_MESSAGES = (
 )
 
 
-# Registries outside the root composition that still select memory backends. The Linux
-# single-implementation registry was merged into src/nand2linux/cfg/targets.json (#102 E2), so
-# every Linux target is reached through the root composition.
+# Registries outside the root composition that select memory backends. The Linux
+# registry is src/nand2linux/cfg/targets.json, so every Linux target is reached
+# through the root composition.
 EXTRA_REGISTRIES = ()
 # Hand-maintained Quartus settings files that are a synthesis source list.
 QUARTUS_QSF_FILES = ("src/nand2linux/fpga/n2l_de10_lite.qsf",)
@@ -524,8 +523,8 @@ class NegativeFixtureTests(unittest.TestCase):
                     self.assertTrue(identity["scope"].startswith(prefix), identity["scope"])
                     label = identity["scope"].rsplit(".", 1)[1]
                     # The message must be the complete decoded $fatal literal bound to
-                    # exactly this label, never a substring or prefix of it (NC2 at
-                    # 762c0f5 failed on two oracle messages that omitted a suffix).
+                    # exactly this label, never a substring or prefix of it (an oracle
+                    # message that omits a suffix must fail).
                     self.assertEqual(identity["message"], _fatal_literal_for_label(rtl_text, label),
                                      f"message for {label} in {identity['rtl']} is not the exact literal")
                     # Inner instances are declared by the enclosing RTL (the held
@@ -543,8 +542,8 @@ class NegativeFixtureTests(unittest.TestCase):
         """The stub's ROM branch has an image arm (g_rom_image, $readmemh
         verbatim) and a rejected no-image arm (g_rom_no_image) that only keeps
         `memory` driven so --Wall UNDRIVEN cannot pre-empt the existing
-        g_rom_without_image rejection (NC3 at 754954e failed that way). The
-        rejection rule and its literal are unchanged."""
+        g_rom_without_image rejection. The rejection rule and its literal are
+        fixed."""
         text = (ROOT / STUB).read_text()
         rom = re.search(r"if \(ROM\) begin : g_rom_contents(.*?)end else begin : g_ram_port_a", text, re.S)[1]
         image = re.search(r'if \(\(init_file != "UNUSED"\) && \(init_file != ""\)\) begin : g_rom_image(.*?)\n      end else begin : g_rom_no_image', rom, re.S)
@@ -561,8 +560,8 @@ class NegativeFixtureTests(unittest.TestCase):
 
     def test_fatal_literal_guard_rejects_truncated_message_and_wrong_label(self):
         """Adverse: a truncated (prefix) message or a message bound to another
-        label must not be accepted as an identity; the NC2 defect was a
-        missing literal suffix that a substring check let through."""
+        label must not be accepted as an identity; a substring check would let a
+        missing literal suffix through."""
         stub = (ROOT / STUB).read_text()
         full = _fatal_literal_for_label(stub, "g_dual_clock_rdw")
         self.assertEqual(full, "altsyncram stub requires mixed-port DONT_CARE in dual-clock DUAL_PORT mode (collision-undefined)")
@@ -622,8 +621,8 @@ class NegativeFixtureTests(unittest.TestCase):
         (not general SystemVerilog liveness): each connects all three stub
         outputs q_a, q_b and eccstatus, and each must pass exactly those
         three as arguments of its fallback `$display`, so --Wall's fatal
-        UNUSEDSIGNAL cannot pre-empt the stub rule under test (the NC run at
-        e606d95 aborted on an unread eccstatus)."""
+        UNUSEDSIGNAL cannot pre-empt the stub rule under test (an unread
+        eccstatus would abort the run)."""
         fixtures = sorted((ROOT / "src/common/dv/memory").glob("n2a_altsyncram_stub_reject_*_fixture.sv"))
         self.assertEqual(len(fixtures), 7)
         for path in fixtures:
@@ -694,13 +693,9 @@ class BackendSelectionTests(unittest.TestCase):
         configs = list(_quartus_configs())
         self.assertGreaterEqual(len(configs), 2)
         names = [name for name, _ in configs]
-        self.assertNotIn("src/nand2linux/dv/retained/cfg/de10_lite.json", names, "retired retained board list must not be a Quartus list")
-        self.assertFalse((ROOT / "src/nand2linux/dv/retained/cfg/de10_lite.json").exists(), "retained board configuration retired at #102 C4")
-        self.assertFalse(any("src/nand2linux/dv/retained/" in p for _, sources in configs for p in sources))
+        self.assertFalse(any("/dv/" in p for _, sources in configs for p in sources))
         self.assertIn("src/nand2linux/fpga/n2l_de10_lite.qsf", names)
         registries = dict(_registries())
-        self.assertNotIn("src/nand2linux/cfg/cached/targets.json", registries, "merged into the project registry (#102 E2)")
-        self.assertFalse((ROOT / "src/nand2linux/cfg/cached/targets.json").exists())
         self.assertIn("n2l_loader_smoke", registries["src/nand2linux/cfg/targets.json"])
         for name, sources in configs:
             with self.subTest(config=name):
@@ -708,9 +703,9 @@ class BackendSelectionTests(unittest.TestCase):
 
     def test_quartus_selection_guard_rejects_portable_both_and_neither(self):
         """The single Linux implementation's checked-in QSF list is the guard's positive
-        case (the retained board list was retired at #102 R0); each pair with a
-        consumer present must fail when its selection is portable, both, or
-        absent, and a list may not carry a backend nobody instantiates."""
+        case; each pair with a consumer present must fail when its selection is
+        portable, both, or absent, and a list may not carry a backend nobody
+        instantiates."""
         board = _qsf_sources(ROOT / "src/nand2linux/fpga/n2l_de10_lite.qsf")
         _check_quartus_selection(board)
         cases = {}
@@ -726,7 +721,7 @@ class BackendSelectionTests(unittest.TestCase):
         self.assertIn("src/nand2linux/rtl/other/n2l_boot_rom.sv", board)
         cases["unconsumed Intel backend listed"] = [s for s in board if not s.endswith("/n2l_boot_rom.sv")]
         cases["DV stub listed"] = board + [STUB]
-        cases["retained DV-tree product file listed"] = board + ["src/nand2linux/dv/retained/ls/n2l_board_memory.sv"]
+        cases["DV-tree product file listed"] = board + ["src/nand2linux/dv/memory/n2l_sdram_model.sv"]
         cases["missing source listed"] = board + ["src/nand2linux/rtl/other/does_not_exist.sv"]
         cases["absolute path listed"] = board + [str(ROOT / "src/nand2linux/rtl/ls/n2l_cache_array.sv")]
         cases["parent-escape path listed"] = board + ["src/nand2linux/rtl/ls/../ls/n2l_cache_array.sv"]

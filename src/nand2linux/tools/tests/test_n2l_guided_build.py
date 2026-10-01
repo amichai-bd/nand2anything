@@ -1,6 +1,6 @@
 """Guided TUI/attached CLI with real native file workers and modeled bridge/UART.
 
-All guest paths map to a private issue-workdir directory; no device is opened.
+All guest paths map to a private workdir directory; no device is opened.
 """
 import asyncio
 import os

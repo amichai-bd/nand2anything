@@ -1,5 +1,5 @@
 `verilator_config
-// C6 only: exact291 observed subjects. Owning platform/DV.md documents
+// This target only: exact291 observed subjects. Owning platform/DV.md documents
 // package projections, structurally disabled pixel consumers, and nine acyclic
 // packed-field scheduler aliases. No other target or diagnostic is admitted.
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'RV_REG_ZERO'*"
@@ -196,7 +196,7 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*P
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_BOOTROM_SIZE_BYTES'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_PS2_PLIC_SOURCE'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_PS2_PLIC_SOURCE'*"
-// #167 mailbox register facts: the VGA bus fixture decodes no mailbox
+// Mailbox register facts: the VGA bus fixture decodes no mailbox
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_MAILBOX_PLIC_SOURCE'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_MAILBOX_PLIC_SOURCE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_MAILBOX_CAPABILITY_OFFSET'*"
@@ -591,7 +591,7 @@ lint_off -rule UNOPTFLAT -file "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv
 lint_off -rule UNOPTFLAT -file "*/src/nand2linux/dv/display/n2l_vga_bus_fixture.sv" -match "Signal unoptimizable: Circular combinational logic: 'n2l_vga_bus_fixture.vga_req'"
 lint_off -rule UNOPTFLAT -file "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv" -match "Signal unoptimizable: Circular combinational logic: 'n2l_vga_bus_fixture.warm_req'"
 lint_off -rule UNOPTFLAT -file "*/src/nand2linux/dv/display/n2l_vga_bus_fixture.sv" -match "Signal unoptimizable: Circular combinational logic: 'n2l_vga_bus_fixture.warm_req'"
-// #167 shared-window/mailbox decode sentinels: the same struct-witness false loop as vga_req/warm_req
+// Shared-window/mailbox decode sentinels: the same struct-witness false loop as vga_req/warm_req
 lint_off -rule UNOPTFLAT -file "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv" -match "Signal unoptimizable: Circular combinational logic: 'n2l_vga_bus_fixture.hostwin_req'"
 lint_off -rule UNOPTFLAT -file "*/src/nand2linux/dv/display/n2l_vga_bus_fixture.sv" -match "Signal unoptimizable: Circular combinational logic: 'n2l_vga_bus_fixture.hostwin_req'"
 lint_off -rule UNOPTFLAT -file "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv" -match "Signal unoptimizable: Circular combinational logic: 'n2l_vga_bus_fixture.mailbox_req'"

@@ -7,7 +7,7 @@ each an `N2A_DFF_RST` register whose next value is computed in one blocking
 `always_comb` block. Horizontal wrap increments the vertical counter;
 final-line wrap returns both counters to zero. Synchronous active-high reset
 also returns both counters to zero. The rollover, hold, and reset timing and
-the combinational outputs are unchanged from the former single clocked process.
+the combinational outputs match a single clocked process.
 
 All public outputs are combinational functions of the current counters and
 parameters. The block has no pipeline, generated clock, clock enable, RAM, or

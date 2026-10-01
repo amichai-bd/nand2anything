@@ -24,11 +24,9 @@ The inventory contains 322 warning records, including repeated initial/final
 compiler diagnostics. All 322 records have accepted narrow dispositions below;
 this closes inventory accounting, not SDK or runtime qualification. Counts are
 records, not distinct defects.
-Original logs/inventories and generated artifacts remain unmodified under
-issue103's workdir; qualification must retain their identities, not replace
-them with a warning-free summary. Delivery evidence belongs in
-issue #103
-and legacy review !10.
+Original logs/inventories and generated artifacts are kept unmodified outside
+the repository; qualification must retain their identities, not replace them
+with a warning-free summary.
 
 ## Accepted exact subjects
 
@@ -142,6 +140,6 @@ diagnostics require source and profile review, not unrelated FPGA tests.
 Artifact-specific absence of out-of-line atomic/unwind/getcwd members narrows
 that artifact's exposure only. Musl inline atomics, target syscall/PTY/signal/
 family/clock/filesystem behavior and actual compile/upload/explicit Run/VGA/
-download acceptance remain separate gates. The existing issue63 atomic boundary
+download acceptance remain separate gates. The atomic boundary
 is not waived. No sandbox, power persistence, blanket compiler correctness or
 general SDK feature support is claimed.

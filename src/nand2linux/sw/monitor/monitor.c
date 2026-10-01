@@ -1,4 +1,4 @@
-/* nand2linux bare-metal bring-up monitor (issue #171): the fast test loop.
+/* nand2linux bare-metal bring-up monitor: the fast test loop.
  *
  * One static rv32ima image the boot ROM loads into the firmware window in
  * seconds. It prints `MONITOR 1 <digest>` on the 16550 console, runs the

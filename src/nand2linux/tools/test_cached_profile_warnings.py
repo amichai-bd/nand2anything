@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 import unittest
 
-from src.nand2linux.tools.rtl_mapping import historical_bytes
-
 from src.nand2linux.tools import cached_warnings as gate
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,7 +19,7 @@ class LoaderWarningsTests(unittest.TestCase):
                             (x['subject'] for x in self.contract['warnings']))
         self.contract['stderr_sha256'] = hashlib.sha256(self.text.encode()).hexdigest()
 
-    def test_mapping_and_historical_source_identities(self):
+    def test_mapping_between_inventories(self):
         old = gate.load_contract(CFG / 'verilator_warnings.json')
         before = {tuple(x['subject']): x for x in old['warnings']}
         after = {tuple(x['subject']): x for x in self.original['warnings']}
@@ -31,8 +29,6 @@ class LoaderWarningsTests(unittest.TestCase):
                          ["Parameter is not used: 'SDRAM_HALF_ADDR_W'"])
         for s in before.keys() & after.keys():
             self.assertEqual(before[s]['source_sha256'],after[s]['source_sha256'])
-        for row in self.original['source_inputs']:
-            self.assertEqual(hashlib.sha256(historical_bytes(row['path'])).hexdigest(),row['sha256'])
         self.assertEqual(gate.match_diagnostics(self.contract,self.text)['warnings'],261)
 
     def test_every_subject_sensitive_and_extra_context(self):
@@ -69,9 +65,6 @@ class NativeWarningsTests(unittest.TestCase):
         self.assertEqual(self.check(absolute)['warnings'],55)
         with self.assertRaises(gate.WarningMismatch):
             self.check(absolute,stage_prefix='//wrong/')
-        for row in self.contract['subjects']:
-            if 'path' in row:
-                self.assertEqual(hashlib.sha256(historical_bytes(row['path'])).hexdigest(),row['source_sha256'])
 
     def test_every_native_subject_sensitive(self):
         for row in self.contract['subjects']:

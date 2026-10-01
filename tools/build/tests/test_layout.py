@@ -77,7 +77,7 @@ class RepositoryLayoutTests(unittest.TestCase):
     def assert_project_layout(self, root):
         notice = root / 'src/nand2linux/rtl/LICENSE-MAFIA'
         self.assertTrue(notice.is_file(), 'required Mafia notice missing')
-        audit = json.loads((root / 'src/nand2linux/cfg/provenance.json').read_text())['issue73_audit']
+        audit = json.loads((root / 'src/nand2linux/cfg/provenance.json').read_text())['mafia_license_audit']
         licenses = [entry for entry in audit['files'] if entry['source'] == 'src/rtl/mafia/LICENSE']
         self.assertEqual(len(licenses), 1)
         self.assertEqual(licenses[0]['source_commit'], audit['selected_revision'])

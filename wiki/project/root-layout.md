@@ -20,10 +20,10 @@ empty scaffolding.
 | `tools/<tool>/` | General/shared Python developer/build tool implementation. |
 | `wiki/bkm/` | Repository-wide engineering methods. |
 | `wiki/project/` | Repository and cross-project architecture. |
-| `wiki/showcase/` | README PNG/GIF gallery documentation and the exact curated placeholder, Doom and Linux assets with provenance/notices listed by the [DevOps policy](../bkm/bkm_devops.md#output-and-evidence), including issue #79's gated digital text-memory reconstructions. Other generated-media publication requires its owning issue's policy reconciliation. |
+| `wiki/showcase/` | README PNG/GIF gallery documentation and the exact curated placeholder, Doom and Linux assets with provenance/notices listed by the [DevOps policy](../bkm/bkm_devops.md#output-and-evidence), including the gated Linux digital text-memory reconstructions. Other generated-media publication requires a DevOps policy change first. |
 | `wiki/src/<project>/<block>/` | RTL block HAS, MAS, and associated plans. |
 | `wiki/tools/<tool>/` | Mandatory PRD and SPEC for a tool. |
-| `wiki/decisions/` | Historical rationale for accepted cross-cutting decisions. |
+| `wiki/decisions/` | Rationale for accepted cross-cutting decisions. |
 | `worktrees/` | Dedicated issue worktrees; only its guide is tracked. |
 | `workdir/` | Ignored, disposable output scoped to the active worktree. |
 | `workdir/evidence/<issue>/` | Root checkout only: untracked evidence an issue must retain after its worktree is removed. Never committed; the issue or PR names what is retained and why. |
@@ -45,7 +45,7 @@ general/shared functionality and configuration. The shared builder remains
 project registries, whose paths and sources resolve relative to the repository.
 Target names are independent of file placement.
 
-Issue #73 retains exactly `src/nand2linux/rtl/LICENSE-MAFIA` beside the
+The product RTL layout retains exactly `src/nand2linux/rtl/LICENSE-MAFIA` beside the
 adapted SDRAM RTL. This required MIT notice is the sole non-HDL exception in
 the product RTL layout check. Its bytes and copyright notice must match the
 selected donor license hash in [Linux provenance](../../src/nand2linux/cfg/provenance.json).

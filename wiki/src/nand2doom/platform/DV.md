@@ -63,8 +63,8 @@ original diagnostics from the baseline comparison. Assertions without an exact
 shared form retain their original syntax and synthesis visibility.
 
 Use the smallest scheduled asserted compile/elaboration checks covering the
-board closure and retained teaching/cache-only compositions. The firstmate
-assigns each heavy check with a wall limit no greater than 30 seconds; timeout
+board closure and retained teaching/cache-only compositions. Each heavy
+check runs with a wall limit no greater than 30 seconds; timeout
 is incomplete evidence. Full Doom execution, firmware rebuild, and Quartus are
 not required solely to revalidate path relocation. Macro primitive behavior is
 covered by the [common DV owner](../../common/clock_reset/DV.md); any changed

@@ -15,7 +15,7 @@ package n2l_pkg;
     parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
 
     // BEGIN GENERATED MEMORY MAP
-    // Transferred upstream-generated values (originally generated from the map at sha256 690a80c0268db13ec95c3506f1f248dbffd2b1dc4131479994d8dca11bf49630), verified against cfg/memory_map.yaml (sha256 6149e3b6c99f66da9920a0b5285a0b3cc6060ea3e8f1aee10272a95ccefa184c) by src/nand2linux/tools/tests/test_memory_map_consumers.py (validation, not generation: no generator exists in this repository); do not edit by hand.
+    // Transferred upstream-generated values (originally generated from the map at sha256 690a80c0268db13ec95c3506f1f248dbffd2b1dc4131479994d8dca11bf49630), verified against cfg/memory_map.yaml (sha256 65f639731d2d79e282f80859a8179af3e481116163086bd28f621bce0b2cb01c) by src/nand2linux/tools/tests/test_memory_map_consumers.py (validation, not generation: no generator exists in this repository); do not edit by hand.
     parameter int N2L_IMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.imem.size
     parameter int N2L_DMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.dmem.size
     parameter int N2L_IMEM_SIZE_WORDS = N2L_IMEM_SIZE_BYTES / 4;
@@ -162,7 +162,7 @@ package n2l_pkg;
     parameter logic [31:0] UART16550_RX_DIAG_OFFSET = 32'h0000_0008; // cfg: registers.uart16550.offsets.rx_diag
     parameter logic [31:0] UART16550_MUX_RX_DROPPED_OFFSET = 32'h0000_000c; // cfg: registers.uart16550.offsets.mux_rx_dropped
     // nand2linux flat RAM window (Spike DRAM_BASE) and the program windows inside it.
-    // nand2linux VGA text-console device window (issue 74, MAS_vga.md): control registers, character RAM, font RAM.
+    // nand2linux VGA text-console device window (MAS_vga.md): control registers, character RAM, font RAM.
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_VGA_BASE_ADDR = 32'h3000_0000; // cfg: regions.n2l_vga.base
     parameter int N2L_N2L_VGA_SIZE_BYTES = 32'h0000_4000; // cfg: regions.n2l_vga.size
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_VGA_CTRL_BASE_ADDR = 32'h3000_0000; // cfg: regions.n2l_vga_ctrl.base
@@ -191,24 +191,24 @@ package n2l_pkg;
     parameter int N2L_N2L_TEXT_SIZE_BYTES = 32'h0001_0000; // cfg: regions.n2l_text.size
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_DATA_BASE_ADDR = 32'h8010_0000; // cfg: regions.n2l_data.base
     parameter int N2L_N2L_DATA_SIZE_BYTES = 32'h0001_0000; // cfg: regions.n2l_data.size
-    // Device-tree blob window at the top of RAM (issue 45): where the builder places nand2linux.dtb.
+    // Device-tree blob window at the top of RAM: where the builder places nand2linux.dtb.
     parameter logic [RV_ADDR_W-1:0] N2L_DTB_BASE_ADDR = 32'h83ff_0000; // cfg: regions.dtb.base
     parameter int N2L_DTB_SIZE_BYTES = 32'h0001_0000; // cfg: regions.dtb.size
-    // Firmware-image windows (issues 46, 48): OpenSBI fw_jump (FW_TEXT_START), the S-mode entry window it jumps to (FW_JUMP_ADDR: the kernel Image, or the payload's .text), and the payload data.
+    // Firmware-image windows: OpenSBI fw_jump (FW_TEXT_START), the S-mode entry window it jumps to (FW_JUMP_ADDR: the kernel Image, or the payload's .text), and the payload data.
     parameter logic [RV_ADDR_W-1:0] N2L_FIRMWARE_BASE_ADDR = 32'h8020_0000; // cfg: regions.firmware.base
     parameter int N2L_FIRMWARE_SIZE_BYTES = 32'h0020_0000; // cfg: regions.firmware.size
     parameter logic [RV_ADDR_W-1:0] N2L_KERNEL_BASE_ADDR = 32'h8040_0000; // cfg: regions.kernel.base
     parameter int N2L_KERNEL_SIZE_BYTES = 32'h0200_0000; // cfg: regions.kernel.size
     parameter logic [RV_ADDR_W-1:0] N2L_PAYLOAD_DATA_BASE_ADDR = 32'h8240_0000; // cfg: regions.payload_data.base
     parameter int N2L_PAYLOAD_DATA_SIZE_BYTES = 32'h0001_0000; // cfg: regions.payload_data.size
-    // Boot ROM overlay at the reset vector (issue 52): the UART loader stub on the board, reserved in the device tree.
+    // Boot ROM overlay at the reset vector: the UART loader stub on the board, reserved in the device tree.
     parameter logic [RV_ADDR_W-1:0] N2L_BOOTROM_BASE_ADDR = 32'h8000_0000; // cfg: regions.bootrom.base
     parameter int N2L_BOOTROM_SIZE_BYTES = 32'h0000_1000; // cfg: regions.bootrom.size
-    // nand2linux receive-only PS/2 keyboard device window (issue 74, wiki/src/nand2linux/input/HAS.md): DATA/STATUS/CONTROL at the registers.board ps2 offsets above, level interrupt on the PLIC source below.
+    // nand2linux receive-only PS/2 keyboard device window (wiki/src/nand2linux/input/HAS.md): DATA/STATUS/CONTROL at the registers.board ps2 offsets above, level interrupt on the PLIC source below.
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_PS2_BASE_ADDR = 32'h2000_0000; // cfg: regions.n2l_ps2.base
     parameter int N2L_N2L_PS2_SIZE_BYTES = 32'h0000_0100; // cfg: regions.n2l_ps2.size
     parameter int N2L_PS2_PLIC_SOURCE = 2; // cfg: registers.n2l_ps2.plic_source
-    // Shared host window and its mailbox (issue 167, wiki/src/nand2linux/hostbridge/HAS.md): 64 KiB of on-chip RAM the host and the core both read and write (a device window, never cached), the mailbox raises PLIC source 3.
+    // Shared host window and its mailbox (wiki/src/nand2linux/hostbridge/HAS.md): 64 KiB of on-chip RAM the host and the core both read and write (a device window, never cached), the mailbox raises PLIC source 3.
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_HOSTWIN_BASE_ADDR = 32'h2001_0000; // cfg: regions.n2l_hostwin.base
     parameter int N2L_N2L_HOSTWIN_SIZE_BYTES = 32'h0001_0000; // cfg: regions.n2l_hostwin.size
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_MAILBOX_BASE_ADDR = 32'h2000_0200; // cfg: regions.n2l_mailbox.base
@@ -223,7 +223,7 @@ package n2l_pkg;
     parameter logic [31:0] N2L_MAILBOX_NAME_OFFSET = 32'h0000_0020; // cfg: registers.n2l_mailbox.offsets.name
     parameter logic [31:0] N2L_MAILBOX_SHA256_OFFSET = 32'h0000_0040; // cfg: registers.n2l_mailbox.offsets.sha256
     parameter logic [31:0] N2L_MAILBOX_CAPABILITY_VALUE = 32'h4d42_0100; // cfg: registers.n2l_mailbox.capability_value
-    // Warm-reset supervisor window (issue 88, wiki/src/nand2linux/reset/HAS.md), decoded by n2l_bus for the integrated candidate.
+    // Warm-reset supervisor window (wiki/src/nand2linux/reset/HAS.md), decoded by n2l_bus for the integrated candidate.
     parameter logic [RV_ADDR_W-1:0] N2L_N2L_WARM_RESET_BASE_ADDR = 32'h2000_0100; // cfg: regions.n2l_warm_reset.base
     parameter int N2L_N2L_WARM_RESET_SIZE_BYTES = 32'h0000_0100; // cfg: regions.n2l_warm_reset.size
     parameter logic [31:0] N2L_WARM_RESET_CAPABILITY_OFFSET = 32'h0000_0000; // cfg: registers.n2l_warm_reset.offsets.capability
@@ -233,8 +233,8 @@ package n2l_pkg;
     // END GENERATED MEMORY MAP
 
     // nand2linux platform reset PC: the flat RAM base (Spike DRAM_BASE, OpenSBI
-    // FW_TEXT_START). `n2l_soc` passes it to `rv_cpu.RESET_PC`; the legacy
-    // platform keeps `RV_RESET_PC`.
+    // FW_TEXT_START). `n2l_soc` passes it to `rv_cpu.RESET_PC`; the core-level
+    // parameter default is `RV_RESET_PC`.
     parameter logic [RV_ADDR_W-1:0] N2L_RESET_PC = N2L_RAM_BASE_ADDR;
 
     // CLINT mtime source (`rv_clint.MTIME_SOURCE`): one tick per SoC clock, or
@@ -323,11 +323,11 @@ package n2l_pkg;
     parameter int CSR_N2L_LFSR_TAP_21 = 21;
     parameter int CSR_N2L_LFSR_TAP_1 = 1;
     parameter int CSR_N2L_LFSR_TAP_0 = 0;
-    // mstatus (M/S/U privilege levels since #37); field rules follow the pinned
+    // mstatus (M/S/U privilege levels); field rules follow the pinned
     // mstatus fields ("Machine Status (mstatus and mstatush) Registers").
     // Writable: SIE, MIE, SPIE, MPIE, SPP, MPP, FS, MPRV, SUM, MXR, TVM, TW,
     // TSR; SD is the read-only summary FS == 3. SUM, MXR, and TVM became
-    // writable with the Sv32 satp.MODE (#40: "SUM is read-only 0 if S-mode
+    // writable with the Sv32 satp.MODE (privileged spec: "SUM is read-only 0 if S-mode
     // is not supported or if satp.MODE is read-only 0; otherwise, it must be
     // writable", likewise MXR and TVM); UBE/VS/XS/SPELP/SDT read zero.
     parameter int CSR_MSTATUS_SIE_BIT = 1;
@@ -397,8 +397,8 @@ package n2l_pkg;
     // FIOM/CBIE/... feature)
     parameter logic [31:0] CSR_MENVCFG_VALUE = 32'h0000_0000;
     parameter logic [31:0] CSR_SENVCFG_VALUE = 32'h0000_0000;
-    // satp ("Supervisor Address Translation and Protection (satp) Register",
-    // #40): MODE (bit 31: 0 Bare, 1 Sv32) and PPN[21:0] are stored; ASID
+    // satp ("Supervisor Address Translation and Protection (satp) Register"):
+    // MODE (bit 31: 0 Bare, 1 Sv32) and PPN[21:0] are stored; ASID
     // (bits 30:22) is read-only zero, the WARL choice of a single address
     // space that Spike v1.1.0 also makes (SATP32_MODE | SATP32_PPN in
     // riscv/csrs.cc compute_new_satp). Reset Bare.
@@ -434,14 +434,14 @@ package n2l_pkg;
     // address outside its memory (riscv/mmu.cc walk: !ppte).
     parameter int SV32_PPN_UNREACHABLE_LSB = 20;
     // Virtual page number width (VPN[1] . VPN[0]) and the VPN[0] width, the
-    // geometry of an rv_tlb entry (#91)
+    // geometry of an rv_tlb entry
     parameter int SV32_VPN_W = RV_ADDR_W - SV32_PAGE_SHIFT;
     parameter int SV32_VPN0_W = SV32_VPN0_MSB - SV32_VPN0_LSB + 1;
-    // Entries of each translation cache (I-TLB and D-TLB, #91)
+    // Entries of each translation cache (I-TLB and D-TLB)
     parameter int TLB_ENTRIES = 8;
 
-    // Geometry of the physically tagged instruction and data caches (#50,
-    // MAS_cache.md): 16-byte lines, 4-way (MAFIA-derived), 4 KiB each by default; the
+    // Geometry of the physically tagged instruction and data caches
+    // (MAS_cache.md): 16-byte lines, 4-way (MAFIA-derived), 4 KiB each by default; the
     // tag is the physical address above the index, so it covers all 32 bits
     parameter int CACHE_LINE_BYTES    = 16;
     parameter int CACHE_LINE_WORDS    = CACHE_LINE_BYTES / 4;
@@ -540,8 +540,8 @@ package n2l_pkg;
     // sfence.vma (Volume II "Supervisor Memory-Management Fence
     // Instruction"): SYSTEM, funct3 = 000, funct7 = 0001001, rd = 0; rs1
     // (address) and rs2 (ASID) are operands, so only the other fields are
-    // compared. No TLB exists (#40), so it retires as a NOP; #41 attaches
-    // the fence to the TLB
+    // compared. The fence flushes both TLBs and refetches its
+    // successor (see `is_sfence_vma`)
     parameter logic [31:0] RV_INSN_SFENCE_VMA_MASK  = 32'hfe00_707f;
     parameter logic [31:0] RV_INSN_SFENCE_VMA_MATCH = 32'h1200_0073;
 
@@ -700,7 +700,7 @@ package n2l_pkg;
         ATOMIC_DONE
     } t_atomic_state;
 
-    // Sv32 page-table walk (rv_mmu, #40/#41) on the single-master bus, shared
+    // Sv32 page-table walk (rv_mmu) on the single-master bus, shared
     // by the held Q102H data slot and the Q100H fetch: PTE1_READ issues the
     // level-1 PTE load, PTE1_CHECK consumes it and issues the level-0 load for
     // a pointer PTE, PTE0_CHECK consumes that one, DONE holds the physical
@@ -894,8 +894,8 @@ package n2l_pkg;
         // wfi waits in Q102H for an enabled pending interrupt and is never
         // the interrupted instruction itself (the trap lands on its successor)
         logic                    is_wfi;
-        // sfence.vma flushes both TLBs and refetches its successor (#41,
-        // #91); rv_csr checks its privilege
+        // sfence.vma flushes both TLBs and refetches its successor;
+        // rv_csr checks its privilege
         logic                    is_sfence_vma;
     } t_dec_ctrl;
 
@@ -986,7 +986,7 @@ package n2l_pkg;
     // depend on the same-cycle CSR response, and a packed record is one
     // signal to Verilator, so sharing a record with the Q103H bus command
     // (which reaches the PLIC claim register, whose pending level feeds mip
-    // and the trap decision) read as a combinational loop (#50 review).
+    // and the trap decision) read as a combinational loop.
     typedef struct packed {
         logic                    ready_Q102H;
         logic                    atomic_req_valid_Q102H;
@@ -994,7 +994,7 @@ package n2l_pkg;
         logic                    trap_redirect_Q102H;
     } t_ma_ctrl_q102h;
 
-    // Translation control (rv_ctrl -> rv_mmu, #40/#41/#91). Data side: a
+    // Translation control (rv_ctrl -> rv_mmu). Data side: a
     // translated data-access slot occupies Q102H and its operands are final
     // (`data_slot_Q102H`: the D-TLB may answer it; no redirect term, so the
     // hit path cannot feed back into the trap decision), the walker may start
@@ -1010,7 +1010,7 @@ package n2l_pkg;
     // separate scalar ports (rv_ctrl -> rv_mmu), not in this record: a packed
     // record is one signal to Verilator, and a record field depending on
     // `dmem_ready` while `dmem_ready` depends on the walker's outputs would
-    // read as a combinational loop (#50 review). Bit-level there is none.
+    // read as a combinational loop. Bit-level there is none.
     typedef struct packed {
         logic                    data_slot_Q102H;
         logic                    data_write_Q102H;
@@ -1018,7 +1018,7 @@ package n2l_pkg;
         logic                    flush_Q102H;
     } t_mmu_ctrl;
 
-    // Fetch translation (rv_mmu -> rv_if, #41), combinational on the Q100H
+    // Fetch translation (rv_mmu -> rv_if), combinational on the Q100H
     // PC: `ready` when the physical address or a fault is known this cycle
     // (always under Bare/M), `miss` when a walk is needed first; `paddr` is
     // the fetch address for the platform, `page_fault` (12) and
@@ -1032,7 +1032,7 @@ package n2l_pkg;
         logic                    access_fault;
     } t_mmu_fetch;
 
-    // One rv_tlb entry (#91): the leaf a walk found for a virtual page. `vpn`
+    // One rv_tlb entry: the leaf a walk found for a virtual page. `vpn`
     // is VPN[1].VPN[0] of the virtual address, `ppn` the reachable physical
     // page number of the PTE (its low SV32_VPN0_W bits are ignored for a
     // megapage), `megapage` the level-1 leaf, `pte_flags` the PTE bits 7:0
@@ -1063,7 +1063,7 @@ package n2l_pkg;
         logic                    is_signed;
     } t_core2mem_req;
 
-    // Line-refill channel of n2l_ram (#50, MAS_cache.md): a cache asks for
+    // Line-refill channel of n2l_ram (MAS_cache.md): a cache asks for
     // one CACHE_LINE_BYTES line by its line address (address >> 4) and the
     // memory answers the whole line after its programmed latency (in the
     // request cycle at latency 0)
@@ -1075,13 +1075,13 @@ package n2l_pkg;
     // The response: in the request cycle at latency 0 (request-addressed);
     // the registered response of a latency > 0 read travels on separate
     // ports (`late`, `late_line`) so a hold may use it without a path
-    // through the request (#50, MAS_cache.md "loop rule")
+    // through the request (MAS_cache.md "loop rule")
     typedef struct packed {
         logic                          valid;
         logic [CACHE_LINE_W-1:0]       line;
     } t_mem_line_resp;
 
-    // Posted line write of the data cache's dirty eviction (#50)
+    // Posted line write of the data cache's dirty eviction
     typedef struct packed {
         logic                          valid;
         logic [CACHE_LINE_ADDR_W-1:0]  line_addr;
@@ -1111,7 +1111,7 @@ package n2l_pkg;
         logic [RV_XLEN-1:0]      wr_word;
     } t_mem_word_req;
 
-    // One validated core request for the PS/2 peripheral (#74, input/HAS.md):
+    // One validated core request for the PS/2 peripheral (input/HAS.md):
     // n2l_bus raises `valid` for exactly one cycle per advancing legal Q103H
     // access (it already includes ready_Q103H), `register` is the local
     // selector 0 DATA / 1 STATUS / 2 CONTROL, `strobe` the full-word lanes
@@ -1317,8 +1317,8 @@ package n2l_pkg;
     // Level-sensitive interrupt lines into the CPU: `rv_clint` drives
     // `timer_irq` (mtime >= mtimecmp) and `sw_irq` (msip) on `n2l_soc`;
     // `rv_plic` drives `ext_irq` (context 0, mip.MEIP) and `s_ext_irq`
-    // (context 1, the external half of mip.SEIP, #43); the legacy
-    // platform ties all four to zero.
+    // (context 1, the external half of mip.SEIP); a platform without
+    // these sources ties all four to zero.
     typedef struct packed {
         logic                    s_ext_irq;
         logic                    ext_irq;
@@ -1381,8 +1381,8 @@ package n2l_pkg;
     // Translation and Protection (satp) Register", "Memory Privilege in
     // mstatus Register"). Data side: `eff_priv` is the privilege the access
     // is made in (mstatus.MPP when MPRV is set, the current level otherwise)
-    // and `enable` is satp.MODE = Sv32 with eff_priv below M. Fetch side
-    // (#41): MPRV never applies, so `fetch_enable` is satp.MODE = Sv32 with
+    // and `enable` is satp.MODE = Sv32 with eff_priv below M. Fetch side:
+    // MPRV never applies, so `fetch_enable` is satp.MODE = Sv32 with
     // the current level below M and `fetch_user` names a U-mode fetch.
     // Translation is bypassed in M and in Bare mode. Combinational from the
     // CSR state, so the fetch uses it in Q100H.
@@ -1399,7 +1399,7 @@ package n2l_pkg;
     // Walker status (rv_mmu -> rv_exe/rv_ctrl). `busy` is any walk in
     // progress, `fetch_walk` one that serves the fetch (the data slot then
     // waits for the walker); `result_valid` is the data answer for the Q102H
-    // slot: a D-TLB hit in the lookup cycle (#91) or the walk result held in
+    // slot: a D-TLB hit in the lookup cycle or the walk result held in
     // DONE. `check_valid`/`check_addr` ask the platform's Q102H
     // access check about the PTE the walker is about to read (a PTE outside
     // every window is an access fault of the original access type, not a bus
@@ -1859,9 +1859,9 @@ package n2l_pkg;
     endfunction
 
     //----------------------------------------------------------
-    // Device helpers (#96): pure decode/format functions formerly local to
+    // Device helpers: pure decode/format functions used by
     // the CLINT, PLIC and 16550 modules. Word indexes and widths mirror the
-    // former module local parameters exactly; register state is passed in.
+    // device register layouts exactly; register state is passed in.
     //----------------------------------------------------------
 
     parameter logic [RV_ADDR_W-1:0] CLINT_MSIP_WORD        = CLINT_MSIP_OFFSET >> 2;
@@ -2068,7 +2068,7 @@ package n2l_pkg;
     endfunction
 
     //----------------------------------------------------------
-    // Bus and boot-ROM helpers (#96): formerly local to n2l_bus and
+    // Bus and boot-ROM helpers used by n2l_bus and
     // n2l_boot_rom. Window constants are the package's own.
     //----------------------------------------------------------
 
@@ -2076,7 +2076,7 @@ package n2l_pkg;
         return mem_addr_in_region(address, N2L_RAM_BASE_ADDR, RV_ADDR_W'(N2L_RAM_SIZE_BYTES));
     endfunction
 
-    // The shared host window and its mailbox (#167): device windows of n2l_hostwin
+    // The shared host window and its mailbox: device windows of n2l_hostwin
     function automatic logic bus_addr_is_hostwin(input logic [RV_ADDR_W-1:0] address);
         return mem_addr_in_region(address, N2L_N2L_HOSTWIN_BASE_ADDR, RV_ADDR_W'(N2L_N2L_HOSTWIN_SIZE_BYTES));
     endfunction
@@ -2101,14 +2101,14 @@ package n2l_pkg;
         return mem_addr_in_region(address, N2L_N2L_VGA_BASE_ADDR, RV_ADDR_W'(N2L_N2L_VGA_SIZE_BYTES));
     endfunction
 
-    // PS/2 device window (#74): the canonical occupant of the legacy MMIO base
+    // PS/2 device window: the canonical occupant of the low MMIO base
     function automatic logic bus_addr_is_ps2(input logic [RV_ADDR_W-1:0] address);
         return mem_addr_in_region(address, N2L_N2L_PS2_BASE_ADDR, RV_ADDR_W'(N2L_N2L_PS2_SIZE_BYTES));
     endfunction
 
-    // Unmapped: neither RAM nor a device window (the rest of the legacy
+    // Unmapped: neither RAM nor a device window (the rest of the MMIO
     // aperture included; the PS/2 window is mapped but access-checked; the
-    // #167 shared window and mailbox are device windows)
+    // shared window and mailbox are device windows)
     function automatic logic bus_addr_is_unmapped(input logic [RV_ADDR_W-1:0] address);
         return !bus_addr_is_ram(address) && !bus_addr_is_clint(address) && !bus_addr_is_plic(address) &&
                !bus_addr_is_uart(address) && !bus_addr_is_vga(address) && !bus_addr_is_ps2(address) &&

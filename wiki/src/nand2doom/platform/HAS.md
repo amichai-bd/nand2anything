@@ -151,7 +151,7 @@ measurement shows a need.
 
 Local reference designs are evidence for interface hazards and test ideas, not
 an implicit source license. Product code may be copied or adapted only when its
-issue records the exact source revision, file list, compatible license, retained
+provenance record names the exact source revision, file list, compatible license, retained
 notice, adaptation, and independent verification. Files without an explicit
 grant are clean-room concept references only.
 

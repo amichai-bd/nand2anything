@@ -11,8 +11,8 @@ uses4096 units onRV32, byte offsets onhost. No openpty/libutil/target libc assum
 Use pinned existing Clang/LLD18 hashes from helper README. Generate shared header:
 
 ```
-python3 -c 'from src.nand2linux.tools.n2l_live import c_definitions; print(c_definitions(),end="")' > workdir/issue87-live/wire.h
-timeout 30s /home/abendavid/tools/llvm18/bin/clang --target=riscv32-linux-gnu -march=rv32ima_zicsr_zifencei -mabi=ilp32 -DN2L_LIVE_RV32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -mno-relax -msmall-data-limit=0 -nostdlib -static --ld-path=/home/abendavid/tools/llvm18/bin/ld.lld -Wl,--no-relax,-e,_start,--build-id=none,-z,noexecstack,-s -Wall -Wextra -Werror -Iworkdir/issue87-live src/nand2linux/sw/live/relay.c -o workdir/issue87-live/relay-rv32
+python3 -c 'from src.nand2linux.tools.n2l_live import c_definitions; print(c_definitions(),end="")' > workdir/n2l-live/wire.h
+timeout 30s /home/abendavid/tools/llvm18/bin/clang --target=riscv32-linux-gnu -march=rv32ima_zicsr_zifencei -mabi=ilp32 -DN2L_LIVE_RV32 -std=c11 -Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -mno-relax -msmall-data-limit=0 -nostdlib -static --ld-path=/home/abendavid/tools/llvm18/bin/ld.lld -Wl,--no-relax,-e,_start,--build-id=none,-z,noexecstack,-s -Wall -Wextra -Werror -Iworkdir/n2l-live src/nand2linux/sw/live/relay.c -o workdir/n2l-live/relay-rv32
 ```
 
 Use a fresh artifact name for each build. Compile permission does not authorize
@@ -27,15 +27,15 @@ For separately authorized offline host verification, generate wire.h above into
 a fresh workdir, then compile and run only the fake HOST_TEST peer:
 
 ```sh
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -DN2L_LIVE_HOST_TEST -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/issue87-live src/nand2linux/sw/live/relay.c -o workdir/issue87-live/relay-host
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/issue87-live src/nand2linux/tools/tests/live_relay_faults.c -o workdir/issue87-live/relay-faults
-timeout 30s workdir/issue87-live/relay-faults
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/issue87-live src/nand2linux/tools/tests/live_relay_video_ack.c -o workdir/issue87-live/relay-video-ack
-timeout 30s workdir/issue87-live/relay-video-ack
-timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/issue87-live src/nand2linux/tools/tests/live_relay_video_lifetime.c -o workdir/issue87-live/relay-video-lifetime
-timeout 30s workdir/issue87-live/relay-video-lifetime
+timeout 30s /home/abendavid/tools/llvm18/bin/clang -DN2L_LIVE_HOST_TEST -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/sw/live/relay.c -o workdir/n2l-live/relay-host
+timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_faults.c -o workdir/n2l-live/relay-faults
+timeout 30s workdir/n2l-live/relay-faults
+timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_video_ack.c -o workdir/n2l-live/relay-video-ack
+timeout 30s workdir/n2l-live/relay-video-ack
+timeout 30s /home/abendavid/tools/llvm18/bin/clang -std=c11 -Os -g -fno-builtin -Wall -Wextra -Werror -fsanitize=address,undefined -Iworkdir/n2l-live src/nand2linux/tools/tests/live_relay_video_lifetime.c -o workdir/n2l-live/relay-video-lifetime
+timeout 30s workdir/n2l-live/relay-video-lifetime
 timeout 30s python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_live_slow_bridge -v
-N2L_LIVE_HOST_ELF="$PWD/workdir/issue87-live/relay-host" timeout 30s python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_live_relay -v
+N2L_LIVE_HOST_ELF="$PWD/workdir/n2l-live/relay-host" timeout 30s python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_live_relay -v
 ```
 
 HOST_TEST accepts fixture fds for memory, output and inherited PTY only. It must
@@ -46,7 +46,7 @@ Choose fresh output names on subsequent runs to preserve earlier evidence.
 
 `N2L_LIVE_WORKBENCH` builds this same relay loop at revision 2. It links the
 matched `sw/workbench` service, child reaper, file worker, SHA, and file/child
-adapters from #103; it requires libc and is **not** the freestanding command
+adapters; it requires libc and is **not** the freestanding command
 above. Supply `wire.h`, `workbench_wire_generated.h` and
 `workbench_child_generated.h` from the matched Python contracts. Target builds
 must use the qualified RV32 Linux SDK and its normal libc entry point, with

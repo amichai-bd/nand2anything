@@ -38,13 +38,13 @@ module n2l_software_console_fixture (
     output logic [19:0] console_bit_clks,
     output logic        boot_rom_enabled,
     output logic        sdram_initialized,
-    // Warm reset (#88): the SoC's functional reset level, supervisor levels,
+    // Warm reset: the SoC's functional reset level, supervisor levels,
     // readiness, and the device CKE pin (never lowered by a warm reset)
     output logic        rst_func,
     output logic        warm_busy,
     output logic        warm_failed,
     output logic        platform_ready,
-    // #88 passive phase witnesses: bit0 LR reservation, bit1 live walker,
+    // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
     output logic [2:0]  warm_live,

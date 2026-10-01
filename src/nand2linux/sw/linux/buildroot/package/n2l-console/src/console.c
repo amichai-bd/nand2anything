@@ -1,4 +1,4 @@
-/* One boot PTY, one persistent VT reader; #74. Buildroot-owned recipe source. */
+/* One boot PTY, one persistent VT reader. Buildroot-owned recipe source. */
 #define _GNU_SOURCE
 #include "input.h"
 #include <errno.h>

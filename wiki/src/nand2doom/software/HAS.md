@@ -174,7 +174,7 @@ bank is active with no commit pending. Inactive palette MMIO and mutable
 stores, settles that bank, waits two subsequent VGA sequence increments, and
 publishes READY sequence last. At least one complete stable raster has then
 finished. Until explicit release it permits no new game tick, framebuffer write,
-palette upload or commit, while continuing to sample the production #67 clock.
+palette upload or commit, while continuing to sample the production clock.
 
 A successful maintained Halt, including D-cache writeback/invalidation, makes
 cached header/shadow writes durable and host request changes visible on resume.

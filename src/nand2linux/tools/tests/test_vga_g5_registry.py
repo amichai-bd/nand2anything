@@ -75,23 +75,4 @@ class G5RegistryTests(unittest.TestCase):
         check_cached_lint_control((ROOT/SOURCES[0]).read_text())
         self.assertEqual(set(G5_TARGET_NAMES),set(CASES))
 
-    def test_accepted_raster_bus_and_superseded_interfaces_stay_distinct(self):
-        mapping=json.loads((ROOT/'src/nand2linux/cfg/consolidation_map.json').read_text())
-        rows=mapping['obligations']
-        by_name={r['target']:r for r in rows}
-        for name in ('n2l_display','n2l_display_disabled_two_frames',
-                     'n2l_display_boundaries_7','n2l_display_boundaries_19'):
-            row=by_name[name]
-            self.assertEqual(row['status'],'covered')
-            self.assertIn('bbd94b8',{e['commit'][:7] for e in row['retained_evidence']})
-            if 'boundaries' in name:
-                self.assertIn('833f859',{e['commit'][:7] for e in row['retained_evidence']})
-                self.assertIn('not standalone deletion authority',row['dependency_before_deletion'])
-        for name in ('n2l_display_palette_two_frames','n2l_display_counter_events','n2l_display_age'):
-            row=by_name[name]
-            self.assertEqual(row['status'],'superseded-interface')
-            self.assertFalse(row['retained_evidence'])
-            self.assertIn('do not exist',row['canonical_successor'])
-
-
 if __name__=='__main__':unittest.main()

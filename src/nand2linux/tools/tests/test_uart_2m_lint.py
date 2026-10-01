@@ -10,13 +10,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/fpga/n2l_uart_2m_mux_lint.v'
 CONTROL_SHA = '662f9939c2f3ca61d7abfcc06e5f4a6ef7ae3ac1999529c87f13f22a723aba71'
-# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
-# JTAG-01 (84ba8942) removed hb_input_byte_en_legal from n2l_hostbridge_pkg.sv with
-# UART keyboard injection; none of NAMES changed, so the waived parameter set holds.
+# n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
+# n2l_hostbridge_pkg.sv has no hb_input_byte_en_legal (keyboard injection is over JTAG, not UART);
+# NAMES is the complete waived parameter set.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac',
-    'src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv': '5fe075ae234be608e3bf75f196a5b83dc055c0f1508b037d1a34d6912082d81a',
-    'src/nand2linux/rtl/other/n2l_uart_mux.sv': 'd033d524db53603c8f2e66065ed3471c5126d5579730dff7c264f43037547b80',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a',
+    'src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv': 'bfe1bf8003661fa75385bd8b3b0f5e587c329c703f2e13fb7634ab48c1476df0',
+    'src/nand2linux/rtl/other/n2l_uart_mux.sv': '398fa991e4abafd073cd93f10e26aa91981df991c71819d797a3931eb21b7f44',
     'src/nand2linux/dv/fpga/n2l_uart_2m_mux_fixture.sv': '57c38729a59f4668b96bf0c6c9ba12911977ba5c9e853d8b3d7d677913118ad8',
 }
 NAMES = ('HB_MAX_BURST_WORDS', 'HB_B_SEQ', 'HB_B_ADDR',

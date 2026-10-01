@@ -1,4 +1,4 @@
-/* n2l-hostd: the Linux daemon of the UART host bridge file drop (issue #162).
+/* n2l-hostd: the Linux daemon of the UART host bridge file drop.
  *
  * Loop: read one record from /dev/n2l_hostwin (the 80-byte descriptor and the chunk
  * bytes; the read blocks until the host commits), apply the drop protocol below, then

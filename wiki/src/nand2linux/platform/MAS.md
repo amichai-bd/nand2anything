@@ -1,10 +1,8 @@
 # nand2linux platform contracts
 
-> **Single implementation (#102 E3).** This page moved from `wiki/src/nand2linux/cached/MAS.md` and owns the one canonical `n2l_` implementation. The retained page it displaced is kept verbatim at [`history/platform/MAS.md`](../history/platform/MAS.md); its obligations remain visible there and in `src/nand2linux/cfg/consolidation_map.json` (`obligations`) until canonical tests prove each retirement. "Cached" in the text below names this implementation's origin (#85), not a second profile.
-
-This page owns the #85 cached reference profile described in [HAS](HAS.md).
-The retained N2A1 profile is a different protocol; none of its target-enforced
-poison, certificate or timeout claims transfer to N2L1.
+This page owns the module contracts of the one canonical `n2l_`
+implementation described in [HAS](HAS.md). N2L1 is the boot protocol of this
+implementation.
 
 ## CPU, caches and memory
 
@@ -14,7 +12,7 @@ The optional `BOOT_DMA_ENABLE` composition places `n2l_boot_sdram_mux`
 between `n2l_mem_ctrl` and the existing SDRAM controller. The production
 default remains pending full integration qualification. The DMA qualification
 QSF explicitly sets `BOOT_DMA_ENABLE=1`; a fit with the parameter at zero is
-a legacy loader fit and cannot qualify this path.
+a UART-loader (N2L1) fit and cannot qualify this path.
 In enabled mode a cold reset grants DMA ownership and holds
 the CPU, caches, bus devices and `n2l_mem_ctrl` in functional reset while the
 SDRAM sequencer initializes and refreshes. The DMA port has the controller's
@@ -149,11 +147,10 @@ is owned by the Q105H boundary. Consumers are the canonical
 CPU in `n2l_soc` and the direct arithmetic/CPU verification fixture described
 in [DV](DV.md#bounded-cpu-arithmetic-verification).
 
-### Canonical atomic completion and reservation boundary (#63/#102)
+### Canonical atomic completion and reservation boundary
 
-The #102 single cached implementation supersedes #63's original flat-RAM
-implementation choice, not its no-duplicate-effect, precise-result or reset
-ownership obligations. Cache-miss latency is resolved before atomic admission;
+The atomic unit guarantees no duplicate effect, a precise result and reset
+ownership. Cache-miss latency is resolved before atomic admission;
 the local atomic unit has no blocking-adapter `backend_wait` input. An admitted
 LR/AMO issues one word READ, consumes its two-edge response after a WAIT state, in MODIFY,
 and issues at most one word WRITE. SC omits READ. Physical address, virtual
@@ -170,9 +167,8 @@ the younger LR completion, LR creation wins. Synchronous reset cancels local
 ownership and reservation; it cannot roll back a memory write already accepted.
 An external coherent maintenance writer is not introduced by this local
 contract. Host/cache maintenance policy and integrated invalidation witnesses
-remain separate #63/#102 obligations; local clear-input testing is not their
-substitute. The retained blocking adapter's variable-latency tests remain
-retained evidence until the corresponding canonical cache/CPU witnesses exist.
+are separate obligations; local clear-input testing is not their
+substitute.
 
 Canonical atomic sequences warm their cache line before the fixed-latency
 READ/MODIFY sequence starts; a cold lookup cannot start that sequence until
@@ -187,12 +183,11 @@ software must accept a nonzero SC failure after such a store even to another
 line. This is not coherent external-agent maintenance: host RAM writes while
 caches are live are prohibited by the existing SoC contract. The local atomic
 gate covers explicit clear/reset input semantics; composed verification must
-separately prove real invalidation wiring and CPU/cache ownership. No retained
+separately prove real invalidation wiring and CPU/cache ownership. No
 different-line-survival or external-coherence claim is inferred from this
-canonical policy. The [canonical atomic DV contract](DV.md#issue63-residual-atomic-instruction-encodings)
-owns the instruction-level evidence and its composed-evidence boundaries for
-the reconciled issue63 acceptance; those results do not broaden this single-hart
-reservation policy.
+canonical policy. The [canonical atomic DV contract](DV.md#atomic-instruction-encodings)
+owns the instruction-level evidence and its composed-evidence boundaries;
+those results do not broaden this single-hart reservation policy.
 
 New-fetch readiness and redirect acceptance are separate. While a debug halt
 is requested but an older memory operation is still draining through Q105H, an
@@ -203,9 +198,8 @@ hold (acknowledged halt or data-cache miss hold), so a frozen slot redirects
 exactly once, when it advances after the hold. Fetch holds its PC whenever
 neither an accepted redirect, a debug PC reset nor an ordinary fetch advance
 occurs, and an assertion requires every redirect to belong to a valid
-advancing slot. This is the retained platform's contract
-([platform MAS](../history/platform/MAS.md#stage-and-memory-boundary)), carried into
-the selected control and fetch stages; a taken branch consumed during the
+advancing slot. The control and fetch stages implement this contract; a
+taken branch consumed during the
 drain without its redirect would retire and lose its target across the halt.
 
 Each cache has one 64-row tag RAM containing four tags/valid/modified/MRU
@@ -306,7 +300,7 @@ arbitration and two-edge response around it. The image is named by the
 standalone ROM contract fixture exercises the optional `+BOOT_ROM_HEX=<file>`
 initialization branch. The board build assigns the
 staged `.mif` to that top parameter (see the
-[Quartus contract](../../../tools/n2l-quartus/SPEC.md#profiles-and-explicit-rom-staging)).
+[Quartus contract](../../../tools/n2l-quartus/SPEC.md#explicit-rom-staging)).
 There is no second array or initialization path. Loader BSS/stack use the reference `n2l_data` window
 `0x80100000..0x8010ffff`. OpenSBI starts at `0x80200000`, Linux at `0x80400000`,
 and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
@@ -344,12 +338,12 @@ state. After each clock edge it matches the committed IIR/receive-FIFO state;
 an incoming byte or register access cannot change the PLIC input before its
 acceptance edge. This register separates the UART MMIO response path from
 the PLIC-to-fetch path without changing the IIR priority or FIFO behavior.
-Only the legacy N2L1 path changes rate at run time, through its ROM `B`
+Only the UART-loader N2L1 path changes rate at run time, through its ROM `B`
 divisor command below. The boot-DMA path has no rate handoff.
-Legacy N2L1 only: the CPU ROM loader resets at 500 kbaud. Its ROM `B`
-command ACKs at the old rate, drains the UART and writes the requested
-divisor (`B6` for exact 2 Mbaud). The frozen 115200 reset profile belongs
-only to its matching legacy bitstream. The DMA production image does not use
+N2L1 UART loader only: the CPU ROM loader resets at 500 kbaud. Its ROM `B`
+command ACKs at the reset rate, drains the UART and writes the requested
+divisor (`B6` for exact 2 Mbaud). A 115200 reset profile belongs only to a
+bitstream built for it. The DMA production image does not use
 this route: its hardware handoff below runs at exact 2 Mbaud from reset and
 never changes rate.
 
@@ -388,33 +382,24 @@ DONE nor ERROR; quiesce still accepts and returns ERROR without forwarding.
 The UART bridge holds its request until ready, with a bounded admission wait.
 This protects both host data and a stalled core response without additional RAM.
 
-## Canonical composition simplification (#102 C3)
+## Canonical composition
 
 The product has one SDRAM composition, not selectable flat-RAM or packet-UART
 backends. `BOARD`, `MEM_BACKEND_SDRAM`, `UART_CLKS_PER_BIT` and
-`RAM_UNWRITTEN_WORD` are removed from the SoC and its three canonical callers.
+`RAM_UNWRITTEN_WORD` are not SoC parameters.
 `CACHES_ENABLE` remains a static parameter for the existing bypass contract;
 there are no runtime cache/backend plusargs. The console remains the 16550
 and board UART PHY. All external host, debug, image-fixture, retirement, clock,
-reset and display interfaces remain; the legacy `uart_tx` stays idle high.
-The host port still does not supply an SDRAM preload write path.
+reset and display interfaces are present; the unused `uart_tx` stays idle high.
+The host port does not supply an SDRAM preload write path.
 
-Constant propagation is against the former `BOARD=1` elaboration: host request
+The composition is the board elaboration: host request
 selection and packed SDRAM channel muxes select their complete live operands,
 including unknown payload bits; ROM initialization selects the fixed image.
 Debug halt/reset and SDRAM reset retain logical `|| 1'b0`, since replacing
 these expressions with wires would change a four-state Z input from X to Z.
-The old backend-exclusion assertion was constant true with disabled flat
-requests. Its replacement checks complete direct request aliases using case
-equality, without rejecting identically unknown payloads. Other assertions and
-live CPU/cache/memory/peripheral instances retain their contracts.
-
-The unused packet types were archived byte-for-byte under
-`src/nand2linux/dv/retained/other/`, then retired at C4; their original hashes
-and recoverable git baseline remain in the consolidation map. No active
-registry or QSF selects them. The original C3 change was a
-source cleanup, not fresh simulation, fit or physical evidence; the current
-source requires new strict diagnostic inventory and scoped behavior review.
+The backend assertion checks complete direct request aliases using case
+equality, without rejecting identically unknown payloads.
 
 ## N2L1 boundary
 
@@ -567,7 +552,7 @@ simulation composes the gate with the actual SDRAM controller and boot-only
 mux. `n2l_boot_dma_engine` is the shared product composition;
 `n2l_boot_dma_board` fixes the simulation-only selectors for the board. The
 `BOOT_DMA_ENABLE` board generate connects it to the SoC's DMA leg and the
-ROM record. The RTL parameter default is legacy mode (`0`); the production
+ROM record. The RTL parameter default is UART-loader mode (`0`); the production
 board QSF sets `BOOT_DMA_ENABLE 1`.
 
 DMA mode has a separate boot UART PHY (`EXACT_2M_DIVISOR6`).
@@ -577,7 +562,7 @@ all image frames share that one rate. After `b` drains and 250 quiet clocks
 it grants the link to the DMA engine (`high_rate`, the `FAST` state); it holds
 the engine in reset until then. A byte at any other rate arrives as a wrong
 byte or framing error and leaves the handoff in sticky `FAILED` until cold
-reset. The legacy `BOOT_DMA_ENABLE=0` tie-off keeps divisor 25. After CPU
+reset. The `BOOT_DMA_ENABLE=0` tie-off keeps divisor 25. After CPU
 release it resets the boot PHY and keeps the
 engine's boot record alive for the running CPU epoch; the SoC's runtime PHY is
 held reset before that release. The board UART output selects exactly one PHY
@@ -603,15 +588,15 @@ verification. The scan result stays valid until acknowledged; mismatch is a
 completed unverified result, not an authenticated certificate. The scanner
 does not itself release the CPU or serialize results onto UART.
 
-`src/nand2linux/tools/n2l_boot.py` renders the ROM linker and128-bit rows
+`src/nand2linux/tools/n2l_boot.py` renders the ROM linker and 128-bit rows
 from the exact pinned map, with no compiler/device action in its plan command.
-ROM text is at80000000/4096; BSS starts80100000 and the4KiB stack ends80110000.
+ROM text is at 80000000/4096; BSS starts 80100000 and the 4 KiB stack ends 80110000.
 Link assertions require reset entry, no initialized data and BSS below stack.
-Packing rejects empty, unaligned or oversized binaries and pads only to4096.
-The DTS input remains the unchanged cached DTS, including both consoles.
+Packing rejects empty, unaligned or oversized binaries and pads only to 4096.
+The DTS input is `sw/platform/nand2linux.dts`, including both consoles.
 
 Preserve the reference firmware and startup together. P returns ACK plus
-`N2L1`. B receives a little-endian 16-bit divisor, acknowledges at the old rate,
+`N2L1`. B receives a little-endian 16-bit divisor, acknowledges at the current rate,
 drains transmit, then changes divisor. W receives address/length/data/CRC;
 nonzero aligned lengths are at most 65536. R returns ACK, requested bytes and
 CRC, with nonzero length at most 65536. Z zeroes an aligned range. G acknowledges,
@@ -667,21 +652,17 @@ sync/status describe the same output coordinate after the two-read pipeline.
 Runtime enable0 blanks RGB while sync continues; structural SCANOUT_ENABLE0
 ties RGB black and both syncs high without removing the MMIO memories.
 Software holds the multi-bit enable/color pair stable; two pixel-domain samples
-feed a frame-start commit. This is not the retained display's queued mailbox,
-epoch or arbitrary-boundary atomic update interface. G5 verifies held settings
+feed a frame-start commit. There is no queued mailbox, epoch or
+arbitrary-boundary atomic update interface. G5 verifies held settings
 well outside the sampling aperture and fresh reset alignment; it cannot prove
 metastability behavior or a coherent software snapshot.
-The retained implementation's programmable palette table, frame counter,
-frame-event and age registers are retired interfaces, not alternate modes of
-this platform. Software uses the fixed IRGB foreground/background indices and
-the control/status/geometry registers above; no equivalent counter, age or
-queued-event guarantee is exposed. Verification preserves the surviving raster,
-text/font, enable and bus/RAM obligations rather than claiming those retired
-interfaces were exercised on this implementation.
+The display has no programmable palette table, frame counter, frame-event or
+age register. Software uses the fixed IRGB foreground/background indices and
+the control/status/geometry registers above; no counter, age or
+queued-event guarantee is exposed.
 The raster counters and the text/font byte addresses are unsigned; where they
 meet the package's 32-bit constants they are zero-extended explicitly to 32
-bits and the constants are never narrowed
-([diagnostic contract](../history/WARNINGS.md#source-repairs-after-the-c1-closure-issue-102)).
+bits and the constants are never narrowed.
 
 The text and font RAMs (`n2l_vga_ram`, one instance each) are four
 byte lanes of 1024 words, each lane built from two common memory contracts
@@ -697,7 +678,7 @@ qualifies the module's assertions only; storage, enabled reads and the held
 word behave identically with `rst` high, and no storage is reset or
 initialized. A same-word cross-clock collision yields unspecified pixel data
 for that read only. The simulation registry lists the portable backends; the
-cached QSF lists the Intel backends and the shared wrapper. The fitted
+QSF lists the Intel backends and the shared wrapper. The fitted
 expectation (`Single Port` / `Port A RDW Old data` for the bus lanes,
 `Simple Dual Port` / `Dual Clock` / `Mixed Width RDW Don't care` for the
 replicas, eight M9K instances per RAM) is declared per instance in
@@ -705,8 +686,7 @@ replicas, eight M9K instances per RAM) is declared per instance in
 (33 rows, 113 M9Ks in total with the boot ROM, caches, host window and DMA
 payload RAM) and verified by the
 [native acceptance](../../../tools/n2l-quartus/SPEC.md#native-acceptance) of a
-fresh fit. The #102 native run and corrected-report replay have separately
-attributed evidence in its PR; neither implies a new fit at a later source head.
+fresh fit. A recorded native run does not imply a fit of a later source head.
 
 Preserve the reference Buildroot external recipe and GPL VT driver, RV32IMA
 ilp32 musl/static userspace, embedded initramfs, VT/font/PTY/script support,
@@ -717,7 +697,7 @@ inputs. The baseline dump interface is not an immutable coherent snapshot.
 
 ## Text-memory measurement
 
-The issue85 text-only outcome uses the actual 2400 visible byte cells at
+The text-only measurement uses the actual 2400 visible byte cells at
 `0x30001000..0x3000195f`, arranged row-major as 30 rows of 80 cells. If collected
 as 600 aligned 32-bit words, expand each word little-endian into four cells.
 Retain all numeric byte values, including spaces and non-printable/non-ASCII
@@ -733,10 +713,6 @@ memory values. This sequential observation does not claim atomicity across
 concurrent VT updates, font/palette identity or a single complete stable raster.
 Font readout and an immutable full-capture kernel are not required for this
 accepted text-only scope. No reset, retry or new physical action is implicit.
-
-## Retained obligations
-
-The retained MAS page is preserved at [`history/platform/MAS.md`](../history/platform/MAS.md). Every retained target, oracle and test it names is a row in the consolidation map `obligations` table with a status; a retained file is deleted (C4) only when its row reaches a deletable status with recorded canonical evidence. Nothing in this page implies a closed retirement.
 
 ## Performance counters
 

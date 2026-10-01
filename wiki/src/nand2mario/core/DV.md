@@ -62,8 +62,7 @@ python3 tools/build/build.py test n2m_cpu_alu
 The native `n2m_interfaces` fixture compiles the package warning-clean and
 checks the fixed widths of its scalar aliases and packed records together with
 all four `access_kind_t` encodings. Behavioral request/response sequencing is
-covered by the consumers that implement the protocol, beginning with #42 and
-#43.
+covered by the consumers that implement the protocol, starting with the CPU.
 
 Run:
 

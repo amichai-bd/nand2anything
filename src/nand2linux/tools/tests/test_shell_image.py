@@ -98,7 +98,7 @@ class ShellImageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 shell_image.dtb_properties(data)
 
-    def test_registry_contract_and_obligations(self):
+    def test_registry_contract(self):
         root = Path(__file__).resolve().parents[4]
         cfg = root / 'src/nand2linux/cfg'
         pins = json.loads((cfg / 'shell_image.json').read_text())
@@ -108,13 +108,6 @@ class ShellImageTests(unittest.TestCase):
             self.assertEqual(target[key], pins[key])
         self.assertEqual(target['sources'], targets['n2l_halt_regression']['sources'])
         self.assertEqual(target['testcase'], 'canonical_filesystem_shell')
-        obligations = json.loads((cfg / 'consolidation_map.json').read_text())['obligations']
-        row = next(row for row in obligations if row['target'] == 'linux-shell')
-        self.assertEqual(row['status'], 'covered')
-        self.assertIn('N2L1 ROM/loader-to-Linux', row['canonical_successor'])
-        self.assertEqual({e['commit'][:7] for e in row['retained_evidence']}, {'5242fb0','7773c30'})
-        self.assertIn('not physical proof', row['canonical_successor'])
-        self.assertIn('later integrated-head execution', row['dependency_before_deletion'])
 
     def test_image_addresses_match_canonical_map_not_board_clock(self):
         from src.nand2linux.tools.tests.test_memory_map_consumers import load_map

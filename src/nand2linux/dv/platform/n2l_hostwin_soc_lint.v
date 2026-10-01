@@ -1,5 +1,5 @@
 `verilator_config
-// Exact admission for n2l_hostwin_soc (#167, hostbridge/DV.md): the same closure as the
+// Exact admission for n2l_hostwin_soc (hostbridge/DV.md): the same closure as the
 // host-write target under the halt fixture; a copy so each target keeps one control.
 lint_off -rule BLKSEQ -file "src/nand2linux/dv/memory/n2l_sdram_model.sv" -match "Blocking assignment '=' in sequential logic process"
 lint_off -rule BLKSEQ -file "*/src/nand2linux/dv/memory/n2l_sdram_model.sv" -match "Blocking assignment '=' in sequential logic process"

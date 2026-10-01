@@ -1,6 +1,6 @@
 ################################################################################
 #
-# n2l-relay: the console relay from the repository sources (issue #160).
+# n2l-relay: the console relay from the repository sources.
 # The build tool stages the exact sources and generated headers into
 # N2L_RELAY_SOURCE (linux_software.py stage_relay_sources) and passes that
 # directory on the make command line; the argv below equals the console's

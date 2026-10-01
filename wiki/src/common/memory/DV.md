@@ -290,8 +290,7 @@ functional `wren_b`/`data_b` pins), keeps per-contract forbidden literals, forbi
 files, checks the held composition is backend-neutral and the ROM backends
 share their image selectors, forbids both backends of a pair or the DV stub in
 any Verilator target or Quartus source list (the Linux checked-in QSF and the
-Doom configuration; the former Linux `de10_lite.json` source list was retired
-by #102 and is checked to stay absent), requires the stub only in `*_intel_stub` and
+Doom configuration), requires the stub only in `*_intel_stub` and
 `common_altsyncram_stub_reject_*` targets, requires a `.mif` staging entry for
 any Quartus configuration that lists `n2a_rom_intel.sv`, and requires the
 committed ROM images to be tracked despite the global `*.hex` ignore rule.

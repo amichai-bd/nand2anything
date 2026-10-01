@@ -7,7 +7,7 @@ config BR2_LINUX_KERNEL_EXT_N2L_VGA_CONSOLE
 	help
 	  Adds drivers/video/console/n2l_vga_con.c (CONFIG_N2L_VGA_CONSOLE) to
 	  the kernel tree from the n2l-vga-console package before the kernel is
-	  patched and configured (issue #74).
+	  patched and configured.
 
 config BR2_LINUX_KERNEL_EXT_N2L_PS2_KBD
 	bool "nand2linux receive-only PS/2 keyboard driver"
@@ -15,7 +15,7 @@ config BR2_LINUX_KERNEL_EXT_N2L_PS2_KBD
 	help
 	  Adds drivers/input/keyboard/n2l_ps2_kbd.c (CONFIG_KEYBOARD_N2L_PS2)
 	  and its device-tree binding to the kernel tree from the n2l-ps2-kbd
-	  package before the kernel is patched and configured (issue #74).
+	  package before the kernel is patched and configured.
 	  Contract: wiki/src/nand2linux/input/HAS.md "Linux driver".
 
 config BR2_LINUX_KERNEL_EXT_N2L_HOSTWIN
@@ -24,5 +24,5 @@ config BR2_LINUX_KERNEL_EXT_N2L_HOSTWIN
 	help
 	  Adds drivers/misc/n2l_hostwin.c (CONFIG_N2L_HOSTWIN) and its
 	  device-tree bindings to the kernel tree from the n2l-hostwin package
-	  before the kernel is patched and configured (issue #162).
+	  before the kernel is patched and configured.
 	  Contract: wiki/src/nand2linux/hostbridge/LINUX.md.

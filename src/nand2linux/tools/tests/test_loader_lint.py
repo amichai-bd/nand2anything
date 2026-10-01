@@ -9,25 +9,14 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/fpga/n2l_loader_lint.v'
-# #161 (UART host bridge): the control gains exactly the three TIMESCALEMOD
-# waivers for n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge (368 -> 374
-# rules); the companion is unchanged.
-# #167 (shared host window): n2l_hostwin.sv joins the closure right after n2l_hostbridge.sv, one more
-# TIMESCALEMOD waiver pair in the control, and n2l_pkg (hostwin/mailbox constants and predicates),
-# n2l_bus (hostwin/mailbox arms), n2l_hostbridge(_pkg) (WRITE op) and n2l_soc (u_n2l_hostwin, PLIC
-# source 3) are re-pinned.
-# #167 round 3: the shared window is four n2a_tdp_ram byte planes, so n2a_tdp_ram_portable.sv joins the
-# closure after n2a_sdp_ram_portable.sv with one more TIMESCALEMOD waiver pair; core writes reach the
-# window through n2l_bus; n2l_pkg carries the description-only map revision on line 18.
+# The control carries TIMESCALEMOD waivers for the UART host bridge sources (n2l_hostbridge_pkg,
+# n2l_uart_mux, n2l_hostbridge), the shared host window (n2l_hostwin, right after n2l_hostbridge.sv)
+# and its n2a_tdp_ram byte planes (after n2a_sdp_ram_portable.sv); the companion has no such waivers.
 CONTROL_SHA = '3a4db1d6f5e167806e249fc8885ab727d089c2aaf8ec41a7832ff80f808fc56c'
-# Source13beb strict inventory has217 subjects: the only removal from549d's218
-# is dcache.write_complete, now used by drained. No additions/control changes.
-# The default-disabled consumer ports preserve all 219 current raw subjects
-# (192 unique); the existing control and occupancy companion stay unchanged.
-# #161 adds the three bridge sources (52 -> 55) and re-pins n2l_ps2/n2l_soc.
-# Boot DMA: re-pin the exact legacy loader closure after the UART
-# timing, ROM record, and default-disabled SoC boot-owner additions. Retain
-# both strict diagnostic controls and their exact target membership.
+# The strict inventory has 219 raw subjects (192 unique) with the default-disabled consumer ports.
+# CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
+# sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
+# diagnostic controls keep their exact target membership.
 CLOSURE_SHA = 'ddb1424fbf305df90969dae0eebe3145bd42b8811c053a4e4ddf33c3e56f5f4a'
 COMPANION = 'src/nand2linux/dv/fpga/n2l_loader_current_lint.v'
 COMPANION_SHA = '521a97275f155b966e712243235549faa221cb42bd220ca34fa06bef0389dfa0'
@@ -97,14 +86,14 @@ def check_control(text):
     return rules
 
 def inventoried_bytes(path, data):
-    # Only the independently reviewed 1d029d8 assertion-history correction is
+    # Only the reviewed assertion-history correction is
     # normalized. Bind its complete bytes first: no arbitrary reset edit passes.
     history = {
         'src/nand2linux/rtl/ls/n2l_tlb.sv': (
-            '54e2df618301bb954e84a32242c4d27e7e00b5c2f2d11ec739c369edf9511521',
+            '8ad686d880511c0f14fda4498df2fd70a11170e161fecbbd57ebbfcc8a9deb62',
             ('fill_lands',)),
         'src/nand2linux/rtl/ls/n2l_mmu.sv': (
-            'ecb598f678a9863ca6402a2da9fddea9f7f030acff83880d40b02eaa9b14ffac',
+            '0dc0b557a4591f1da95e90ce17b4e0960923570a27116b7ceb23cd924d27720b',
             ('dtlb_fill_Q102H', 'itlb_fill_Q100H')),
     }
     if path in history:

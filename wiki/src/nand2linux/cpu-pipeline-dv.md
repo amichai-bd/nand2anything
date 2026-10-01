@@ -27,7 +27,7 @@ verify numerical data or establish an external side-effect count.
 ```sh
 python3 -m src.nand2linux.dv.performance.pipeline_compare \
   workdir/baseline/cocotb/n2l_cpu_profile/test \
-  workdir/phase-a/cocotb/n2l_cpu_profile/test
+  workdir/cpu-pipeline/cocotb/n2l_cpu_profile/test
 ```
 
 ## Cache observation and boundaries

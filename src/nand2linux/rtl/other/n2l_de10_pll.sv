@@ -1,4 +1,4 @@
-// nand2linux DE10-Lite PLL (issue #52, MAS_fpga_wrappers.md)
+// nand2linux DE10-Lite PLL (MAS_fpga_wrappers.md)
 //----------------------------------------------------------
 // One MAX 10 altpll from the 50 MHz board oscillator:
 //   c0  12.5 MHz, 0 degrees   the SoC clock (n2l_soc, the 16550, the SDRAM
@@ -12,8 +12,8 @@
 //                             the relationship n2l_sdram_ctrl was written for
 //                             (DRAM_CLK = ~clk) and the mem-ctrl smoke settled
 //                             the CL2 read capture on
-//   c2  25 MHz                the VGA pixel clock for #74 (cfg pixel_clock_hz;
-//                             unconnected until the raster arrives)
+//   c2  25 MHz                the VGA pixel clock (cfg pixel_clock_hz;
+//                             clk_vga on the board top)
 // SOC_CLK_HZ of n2l_de10_lite is the single value the divisors, the
 // SDRAM refresh scheduling, and the manifest's soc_hz follow.
 // Vendor primitive: this file is board-only (src/fpga), never simulated.

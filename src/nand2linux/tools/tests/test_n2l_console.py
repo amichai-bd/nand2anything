@@ -142,8 +142,8 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(c.expected_echo(prompt, ''), b'\r\n')
 
     def test_upload_final_command_raw_replay_and_adverse_controls(self):
-        # Minimal exact replay of retained upload01 final command. The full raw
-        # failure stays in workdir/issue102-helper-upload01; no historical rewrite.
+        # Minimal exact replay of a recorded helper-upload final command (the raw
+        # failure capture is local evidence, not a test input).
         prompt = b'Pe10911fa> '
         cmd = ('chmod 500 /tmp/n2l87-87ca0201/helper.part && mv '
                '/tmp/n2l87-87ca0201/helper.part /tmp/n2l87-87ca0201/vga_text_read')
@@ -551,7 +551,7 @@ class CliTests(PrivateGuestOwnership):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(c.main(['reboot']), 3)
-            self.assertIn('issue #88', buf.getvalue()); self.assertNotIn('0x', c.UNSUPPORTED['reboot'])
+            self.assertIn('/warm-reset consumer', buf.getvalue()); self.assertNotIn('0x', c.UNSUPPORTED['reboot'])
 
     def test_linux_ops_need_explicit_mode_and_same_session_sync(self):
         sh = Shell(Clock())

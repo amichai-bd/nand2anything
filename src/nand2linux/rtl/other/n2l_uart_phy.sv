@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// nand2linux UART bit-serial PHY (issue #52, MAS_uart16550.md "Board PHY")
+// nand2linux UART bit-serial PHY (MAS_uart16550.md "Board PHY")
 //----------------------------------------------------------
 // 1. Serialise the bytes the 16550 transmits (tx_valid/tx_byte, one per
 //    character time in baud mode) as 8N1 frames at bit_clks clocks per bit

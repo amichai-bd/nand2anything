@@ -35,8 +35,8 @@
 // model's protocol state through its DV-only reinitialize() (the part has no
 // reset pin; the controller restarts its power-up sequence and must again
 // satisfy the model's power-up/refresh/mode checks) and writes the word hex
-// image into the model's storage. Storage persists across loads, as the flat
-// RAM's did. The driver's protocol is the retained one: image_path is a packed
+// image into the model's storage. Storage persists across loads (no clear on
+// reset). The driver protocol: image_path is a packed
 // big-endian filename (at most 512 bytes), image_load under reset, image_loaded
 // the next edge. Word hex format: an optional `@<word index>` line then one
 // eight-digit hex word per line, as linux_driver.load_words writes it.
@@ -87,13 +87,13 @@ module n2l_halt_fixture #(
     output logic [19:0] console_bit_clks,
     output logic        boot_rom_enabled,
     output logic        sdram_initialized,
-    // Warm reset (#88): the SoC's functional reset level, supervisor levels,
+    // Warm reset: the SoC's functional reset level, supervisor levels,
     // readiness, and the device CKE pin (never lowered by a warm reset)
     output logic        rst_func,
     output logic        warm_busy,
     output logic        warm_failed,
     output logic        platform_ready,
-    // #88 passive phase witnesses: bit0 LR reservation, bit1 live walker,
+    // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
     output logic [2:0]  warm_live,
@@ -153,7 +153,7 @@ module n2l_halt_fixture #(
         .inside_pc(memset_inside_pc), .inside_registers(memset_inside_registers), .inside_known(memset_inside_known)
     );
 
-    // The default system clock: 25 MHz (40 ns), as the retained platform top
+    // The default system clock: 25 MHz (40 ns)
     initial clk = 0;
     always #20ns clk = ~clk;
 
@@ -416,7 +416,7 @@ module n2l_halt_fixture #(
         end
     end
 
-    // The retained platform top's external checks, over the public ports
+    // The platform's external checks, over the public ports
     // Cold reset is synchronous. At its first sampled edge the old Q104H
     // offer can still be visible; reset wins over commit/counting at that
     // edge. Check the resulting state at the next sample, even if reset was

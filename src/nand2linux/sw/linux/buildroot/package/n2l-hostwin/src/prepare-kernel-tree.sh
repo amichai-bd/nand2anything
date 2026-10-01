@@ -1,5 +1,5 @@
 #!/bin/sh
-# nand2linux host window mailbox (issue #162): drop the driver, its Kconfig
+# nand2linux host window mailbox: drop the driver, its Kconfig
 # fragment and its device-tree bindings into the Linux tree before Buildroot
 # patches and configures it (LINUX_PRE_PATCH_HOOKS of the n2l-hostwin kernel
 # extension). Idempotent.

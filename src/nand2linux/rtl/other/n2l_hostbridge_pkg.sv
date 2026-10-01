@@ -1,4 +1,4 @@
-// nand2linux UART host bridge protocol (issue #161, hostbridge/HAS.md).
+// nand2linux UART host bridge protocol (hostbridge/HAS.md).
 //----------------------------------------------------------
 // One UART carries two streams: the 16550 console bytes and fixed 16-byte
 // host packets. A packet starts with the request SOF 0xA5; the console
@@ -11,9 +11,9 @@
 //   [12] byte_en  [13] burst_len  [14..15] CRC16 (MSB first)
 //
 // A READ_BURST response with status OK is followed by burst_len words
-// (little endian) and a CRC16 over those payload bytes. The constants restore
-// the retired n2l_cached_uart_ctrl_pkg contract (a6e0b5e^); the byte layout
-// and the ownership token are new (that package never pinned them).
+// (little endian) and a CRC16 over those payload bytes. The constants follow
+// the donor uart_ctrl package contract; the byte layout
+// and the ownership token are this bridge's own.
 //----------------------------------------------------------
 package n2l_hostbridge_pkg;
 
@@ -64,7 +64,7 @@ package n2l_hostbridge_pkg;
         HB_ST_MEMORY_ERROR        = 8'h0b
     } t_hb_status;
 
-    // PING response data: [7:0] version, [15:8] mode (0 run; 1 loader arrives with #167),
+    // PING response data: [7:0] version, [15:8] mode (0 run; 1 reserved for the loader),
     // [16] owned by the caller's token, [17] owned by another host
     localparam logic [7:0] HB_MODE_RUN    = 8'h00;
 

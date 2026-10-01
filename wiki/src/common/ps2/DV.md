@@ -27,8 +27,7 @@ Python stimulus offsets. No shared CDC timescale change is required.
 
 The shared build target `n2a_ps2_rx_contract` is declared in the shared registry
 `cfg/targets.json`; its real Linux wrapper consumer's targets are in
-`src/nand2linux/cfg/targets.json` (the standalone `ps2_targets.json` was merged
-at the #74 canonical integration).
+`src/nand2linux/cfg/targets.json`.
 It explicitly sets `timescale: 1ns/1ps`, seed 74, 25 MHz and 250000 cycles. Plan
 without launching: `python3 tools/build/build.py plan n2a_ps2_rx_contract`.
 The integrated receiver is exercised through the bus and SoC targets of the

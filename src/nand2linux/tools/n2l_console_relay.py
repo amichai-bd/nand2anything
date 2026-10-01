@@ -36,7 +36,7 @@ FLAGS = ('-march=rv32ima_zicsr_zifencei', '-mabi=ilp32', '-std=c11', '-Os', '-st
          '-mno-relax', '-Wl,--no-relax,--build-id=none,-z,noexecstack', '-Wall', '-Wextra', '-Werror',
          '-D_GNU_SOURCE', '-DN2L_LIVE_RV32', '-DN2L_LIVE_WORKBENCH', '-DN2L_LIVE_LOCAL_INPUT')
 GUEST_PATH = '/tmp/n2lwb06/relay'   # distinct directory for the Files workspace relay ABI
-IMAGE_PATH = '/usr/bin/n2l-relay'     # shipped by the n2l-relay Buildroot package (#160); inittab copies it to GUEST_PATH at boot
+IMAGE_PATH = '/usr/bin/n2l-relay'     # shipped by the n2l-relay Buildroot package; inittab copies it to GUEST_PATH at boot
 DEFAULT_ESTIMATE_S = 8
 UPLOAD_ESTIMATE_MINUTES = 25   # shell-typed verified bootstrap of ~122 KB at 115200 (measured 24-26 min)
 

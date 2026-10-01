@@ -46,7 +46,7 @@ class ProgramTests(unittest.TestCase):
             self.assertIn(b'main(', host.source_bytes(entry['path']))
         donut = entries[1]
         self.assertEqual(donut['arguments'], '30 1000')
-        # Owner decision (local-N2L-SNAKE-ARGS-01): Snake applies keys on its next tick, so 0.2 s ticks;
+        # Snake applies keys on its next tick, so 0.2 s ticks;
         # 1500 frames keep the five-minute game (the frame count is a hard limit).
         snake, tetris = entries[3], entries[4]
         self.assertEqual(snake['arguments'], '1500 200 1')

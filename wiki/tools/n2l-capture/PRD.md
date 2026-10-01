@@ -1,4 +1,4 @@
-# Linux digital-state capture (#79)
+# Linux digital-state capture
 
 Provide a small read-only acquisition artifact and exact offline renderer for
 the current canonical VGA text/font hardware. The output is a **sequential
@@ -16,10 +16,10 @@ console Session path for explicit deployment, capture and retrieval. The latter
 requires observed helper exit0, raw-reply-validated base64, exact13120 decoded bytes and guest/host SHA256
 equality; it does not waive source, font, loaded-image or publication gates.
 No new UART protocol, MMIO server, automatic capture loop or device discovery
-belongs here. Neither path substitutes for #108 Files throughput/input acceptance.
-Existing cells-only readtext remains unchanged. Helper compilation, target
+belongs here. Neither path substitutes for Files throughput/input acceptance.
+The cells-only readtext is a separate command. Helper compilation, target
 execution, image identity, capture authorization and tracked-media publication
-are separate gates. Issue #79 remains open until actual captures, provenance,
-redistribution policy and independent acceptance are complete.
+are separate gates. Capture acceptance requires actual captures, provenance,
+redistribution policy and independent acceptance.
 
 The [SPEC](SPEC.md) owns the binary artifact and rendering contract.

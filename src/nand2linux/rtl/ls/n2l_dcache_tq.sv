@@ -1,4 +1,4 @@
-// Data-cache transaction queue (issue #50, adapted from
+// Data-cache transaction queue (adapted from
 // src/rtl/mafia/d_cache/mafia_d_cache_tq.sv; MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // 1. rv_cache_pkg::CACHE_NUM_TQ_ENTRY entries (rv_dcache_tq_entry) tracking every
@@ -84,11 +84,11 @@ module n2l_dcache_tq (
     //----------------------------------------------------------
 
     generate
-        // Quartus rejects an inline genvar declaration (#52 synthesis finding)
+        // Quartus rejects an inline genvar declaration (synthesis finding)
         genvar entry;
         for (entry = 0; entry < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; entry++) begin : gen_tq_entries
             // The entry's id as a typed wire (a package-scoped cast in the port
-            // list becomes an implicit net in Quartus, #52 synthesis finding)
+            // list becomes an implicit net in Quartus)
             n2l_cache_pkg::t_cache_tq_id entry_id;
             assign entry_id = n2l_cache_pkg::t_cache_tq_id'(entry);
             n2l_dcache_tq_entry u_rv_dcache_tq_entry (

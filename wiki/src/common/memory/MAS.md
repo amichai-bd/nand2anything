@@ -42,7 +42,7 @@ fires; it is identical to `address_i` for every supported configuration. Those
 defensive dimensions do not expand the supported interface.
 
 The parameter checks are `N2A_ASSERT_PARAM` forms, which expand to explicit
-`generate/endgenerate` blocks for Quartus Standard parsing with the former
+`generate/endgenerate` blocks for Quartus Standard parsing with fixed
 labels and messages. This does not change their diagnostics or add
 reset/initialization to the inferred storage.
 

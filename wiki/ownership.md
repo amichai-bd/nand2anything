@@ -17,12 +17,11 @@ requirements without restating or weakening the parent contract.
 | Documentation form and maintenance | [Wiki BKM](bkm/bkm_wiki.md) | Each named HAS, MAS, PRD, SPEC, roadmap, or decision. |
 | Product behavior and interfaces | `wiki/src/<project>/<block>/HAS.md` | MAS selects implementation. |
 | Product microarchitecture | `wiki/src/<project>/<block>/MAS.md` | SystemVerilog source implements it. |
-| Common RTL promotion, provenance, and migration replacement | [Common RTL inventory](src/common/README.md) | Component HAS/MAS pages own approved interfaces when their implementation issue begins. |
+| Common RTL promotion, provenance, and replacement of project-local copies | [Common RTL inventory](src/common/README.md) | Component HAS/MAS pages own approved interfaces. |
 | Cross-project RV32IM execution, transactions, architectural observation, and promotion gates | [RISC-V ownership boundary](src/riscv/ownership.md) | nand2doom and nand2linux HAS/MAS pages own only project-specific policy; common RISC-V HAS/MAS pages own a block after approved promotion. |
-| nand2linux platform behavior and common boundary | [nand2linux platform HAS](src/nand2linux/platform/HAS.md) | The canonical platform MAS owns composition; history pages preserve retired evidence. |
+| nand2linux platform behavior and common boundary | [nand2linux platform HAS](src/nand2linux/platform/HAS.md) | The canonical platform MAS owns composition. |
 | nand2fabric processor/router mesh destination and unresolved design choices | [nand2fabric architecture](src/nand2fabric/README.md) | Future scoped mesh HAS/MAS/DV and demonstration issues; common block specs remain infrastructure owners. |
-| nand2linux migration provenance, disposition, and issue order | [nand2linux migration manifest](src/nand2linux/history/migration.md) | Implementation issues own one bounded slice and its delivery evidence. |
-| nand2mario source lineage and staged migration action | [nand2mario migration manifest](src/nand2mario/migration.md) | Core/system and later subsystem HAS/MAS pages own behavior and microarchitecture. |
+| nand2mario source lineage, license findings and reuse action | [nand2mario source lineage](src/nand2mario/source-lineage.md) | Core/system and later subsystem HAS/MAS pages own behavior and microarchitecture. |
 | Tool user requirements | `wiki/tools/<tool>/PRD.md` | SPEC defines the interface and design. |
 | Tool CLI/API and implementation design | `wiki/tools/<tool>/SPEC.md` | Python source implements it. |
 | Project/source lists and regression membership | Project `src/<project>/cfg/`; shared facts and composition in root `cfg/` | Tools validate and consume the data. |

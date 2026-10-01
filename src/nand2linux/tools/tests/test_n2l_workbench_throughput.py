@@ -1,4 +1,4 @@
-"""Fake-clock device model for #108 bulk file throughput; no serial, TUI, SDK or guest.
+"""Fake-clock device model for bulk file throughput; no serial, TUI, SDK or guest.
 
 The model reproduces the measured native adapter cost (about2.8ms per paced byte,
 from480 live30-byte lease writes, median84.07ms) and the one-credit request ->
@@ -25,15 +25,15 @@ from src.nand2linux.tools.n2l_workbench_ui import Workbench
 from src.nand2linux.tools.tests.test_n2l_workbench import elf
 
 OWNER = 0xcf5ff31842bf8d0f
-NATIVE_BYTE_SECONDS = 0.0028   # 84.07ms/30 bytes, live lease writes (#108 baseline)
+NATIVE_BYTE_SECONDS = 0.0028   # 84.07ms/30 bytes, live lease writes
 IPC_SECONDS = 0.002            # one WSL<->native pipe exchange per Pump read
 GUEST_SECONDS = 0.135          # calibrated remainder (guest service, IPC jitter); not measured
 WIRE_BYTES_PER_SECOND = 11520  # 115200 8N1 guest -> host
 UI_TICK = 0.050                # curses screen.timeout(50): UI consumes events per tick
-# Same model and parameters against pre-#108 host code at main 09f3a1d (64-byte
-# fragments, debt charged after each native write): 8192 bytes in 76.799s, 106.67 B/s,
-# 600ms per chunk. Recorded as the regression floor; live baseline was 103.29 B/s.
-PRE_108_MODEL_BPS = 106.67
+# The same model and parameters with 64-byte fragments and debt charged after each
+# native write give 8192 bytes in 76.799s, 106.67 B/s, 600ms per chunk: the regression
+# floor (the live measurement of that configuration was 103.29 B/s).
+FLOOR_MODEL_BPS = 106.67
 
 
 class Session:
@@ -431,12 +431,12 @@ class Model(ModelFixture, unittest.TestCase):
             self.assertLess(returned, deadline)
             self.assertLessEqual(size, 128)
         report = dict(payload_bytes=payload, chunk_requests=chunks, seconds=round(seconds, 3),
-                      bytes_per_second=round(rate, 2), pre_108_model_bps=PRE_108_MODEL_BPS,
+                      bytes_per_second=round(rate, 2), pre_108_model_bps=FLOOR_MODEL_BPS,
                       native_write_seconds=round(sum(r[2]-r[1] for r in device.writes), 3),
                       ui_turnaround_seconds=round(sum(ui.turnaround), 3),
                       reads=device.reads, ipc_seconds=round(device.reads*IPC_SECONDS, 3),
                       guest_seconds=round(len(device.requests)*GUEST_SECONDS, 3))
-        self.assertGreaterEqual(rate, 1.2*PRE_108_MODEL_BPS, json.dumps(report))
+        self.assertGreaterEqual(rate, 1.2*FLOOR_MODEL_BPS, json.dumps(report))
 
     def test_second_request_refused_while_credit_held(self):
         s, controls, workbench, ui, pump, device = self.compose()

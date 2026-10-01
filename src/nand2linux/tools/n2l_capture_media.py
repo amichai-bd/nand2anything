@@ -1,4 +1,4 @@
-"""Offline #79 sequential memory-derived digital reconstruction, not a raster/photo.
+"""Offline sequential memory-derived digital reconstruction, not a raster/photo.
 
 No transport or device API. Capture/loaded-image provenance requires separate
 review; accepting this fixed artifact does not authenticate its producer.

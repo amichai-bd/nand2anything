@@ -2,7 +2,7 @@
 
 The executable platform/loader/halt tests own behavior. Source checks here
 cover architecture isolation, logical-zero coercion and complete packed aliases;
-they do not pin historical public-port or instance-token snapshots.
+they do not pin public-port or instance-token snapshots.
 """
 import json
 from pathlib import Path
@@ -19,15 +19,15 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_g2_composed', 'n2l_reset_reservation', 'n2l_warm_rom_handshake',
              'n2l_pipeline_composed', 'n2l_pipeline_trap',
              'n2l_pipeline_warm_permission', 'n2l_pipeline_dirty_fence',
-             'n2l_hostwin_soc',  # #167 shared host window oracle over the halt closure
-             'n2l_monitor_smoke',  # #171 bring-up monitor over the halt closure (own control file first)
+             'n2l_hostwin_soc',  # shared host window oracle over the halt closure
+             'n2l_monitor_smoke',  # bring-up monitor over the halt closure (own control file first)
              'n2l_canonical_trap_vectors', 'n2l_canonical_baremetal', 'n2l_software_console',
              'n2l_canonical_m_vectors',
              'n2l_warm_consumers_response', 'n2l_warm_consumers_refresh',
              'n2l_canonical_csr_vectors',
              'n2l_canonical_compiled_checkpoint', 'n2l_atomic_encoding_vectors',
              'n2l_loader_w_observed_oe', 'n2l_loader_late_r_observed_oe',
-             # #88 composed warm-reset targets share the halt closure
+             # composed warm-reset targets share the halt closure
              'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls'}
 
 
@@ -91,7 +91,7 @@ class SocCleanupTests(unittest.TestCase):
         # Unlike a bare wire, logical OR with known zero maps Z to X.
         for source in ('debug_halt_req', 'debug_pc_rst', 'rst'):
             self.assertIn(source + "||1'b0", compact)
-        # #161: the bridge's decoded request wins over the fixture/host port whenever it
+        # The bridge's decoded request wins over the fixture/host port whenever it
         # carries a command; otherwise the halt/host port passes through unchanged.
         self.assertIn('assignselected_host_mem_req=(hb_host_req.cmd!=n2l_pkg::MEM_CMD_NONE)'
                       '?hb_host_req:host_mem_req;', compact)

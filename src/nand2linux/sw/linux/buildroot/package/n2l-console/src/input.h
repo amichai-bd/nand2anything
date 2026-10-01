@@ -1,4 +1,4 @@
-/* Local #74 VT-byte handoff, not the UART wire protocol. Linux same-host ABI. */
+/* Local VT-byte handoff, not the UART wire protocol. Linux same-host ABI. */
 #ifndef N2L_CONSOLE_INPUT_H
 #define N2L_CONSOLE_INPUT_H
 #include <stdint.h>

@@ -61,8 +61,8 @@ only; the workbench performs the full qualification before a build.
 Preferences are written by the app's form (Connect & sync, Open disconnected,
 Settings Save) to `workdir/launchers/n2l_tui.json` (mode 0600 on creation);
 symlink settings paths are rejected, values are validated whenever the form is
-submitted (a stale saved manifest is shown for correction; a saved host directory,
-a legacy key, is ignored and dropped by the next save) and malformed local settings give a repair/remove message, not a
+submitted (a stale saved manifest is shown for correction; a saved host directory
+key is not part of the schema; it is ignored and dropped by the next save) and malformed local settings give a repair/remove message, not a
 silent fallback.
 The app names a fresh `workdir/console/app-UUID` session parent when it
 connects; naming creates no directory and the console's own fresh-output check
@@ -98,13 +98,12 @@ contract. Unsupported operations are never invented.
 | n2d_doom | confirmed prepare/build with output and picolibc prefix | [Doom software](../build/SPEC.md) |
 | n2d_quartus | plan, confirmed compile with explicit Quartus executable | [Quartus](../build/SPEC.md) |
 | n2m_cpu_sw | sources/layout/entry/output plan, confirmed assembly | [Mario software](../n2m-sw/SPEC.md) |
-| n2l_layout | confirmed read-only historical migration audit | [layout](../history/n2l-layout/SPEC.md) (historical record) |
 
 The inventory covers the tools index and documented CLI recipes, not every
 Python file. Models, codecs, fixture generators used only by verification,
 test runners and internal build adapters are not additional user tools.
-Historical implementation selectors are not silently reinterpreted as canonical
-product selection. New public tools must add an inventory entry and recipe.
+Unsupported implementation selectors are refused, not silently reinterpreted as
+canonical product selection. New public tools must add an inventory entry and recipe.
 
 ## Verification
 

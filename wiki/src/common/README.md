@@ -2,12 +2,11 @@
 
 ## Purpose and authority
 
-This page owns the cross-project decision about which migrated RTL concepts
-belong in `src/common/`, which remain project-owned, and which require more
-evidence before promotion. It is an inventory and implementation plan, not an
-RTL specification. An accepted common block receives its own HAS and MAS in
-the implementation issue named below; those pages then own its interface and
-microarchitecture.
+This page owns the cross-project decision about which RTL concepts from the
+reference designs belong in `src/common/`, which remain project-owned, and
+which require more evidence before promotion. It is an inventory and ownership
+contract, not an RTL specification. Each implemented common block has its own
+HAS and MAS; those pages own its interface and microarchitecture.
 
 The repository [ownership map](../../ownership.md),
 [RTL BKM](../../bkm/bkm_rtl.md), and [wiki BKM](../../bkm/bkm_wiki.md) remain
@@ -16,10 +15,10 @@ a named real consumer, and common behavior tests. Project address maps, pixel
 policy, packet protocols, memory images, and board pins stay in project
 wrappers.
 
-Every migration must search this page and the implemented `src/common/`
-contracts before adding a local duplicate. An `Accepted common` row means the
-named implementation issue may create the contract; it does not authorize
-copying reference RTL.
+Every new project block must search this page and the implemented
+`src/common/` contracts before adding a local duplicate. An accepted common
+decision authorizes a project-neutral contract; it does not authorize copying
+reference RTL.
 
 ## Reference snapshots and reuse authority
 
@@ -29,8 +28,8 @@ part of the contract.
 
 | Reference | Revision | License and provenance finding | Permitted use in nand2anything |
 | --- | --- | --- | --- |
-| owner-authored Game Boy baseline | `21614b96fdd7ff0fa101c13a504ba15c533adf34` | No repository-root license was present. Most candidate files have no SPDX declaration. `src/rtl/storage/n2m_sdram_ctrl.sv` and its package explicitly use the adjacent MIT license, SHA-256 `16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a`. | Use behavior and interfaces as migration evidence. Independently rewrite unlicensed candidates. A later issue may adapt the specifically MIT-licensed SDRAM files only if it records the notice, exact source hashes, compatibility, and verification. |
-| owner-authored Linux baseline | `e8084fb072bef2ffcdcd374b76db0ee9195e82be` | No repository-root license was present. `src/rtl/mafia/` is an explicit MIT subtree derived from `FPGA-MAFIA/fpga_mafia` revision `0939fe7586f472942f64003c26048e1bf37e5c85`; its retained license has SHA-256 `16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a`. Other candidate files have no applicable license declaration. | Independently rewrite unlicensed candidates. A later issue may adapt selected Mafia RTL with its MIT notice and provenance manifest, but only after the destination contract and focused tests exist. |
+| owner-authored Game Boy baseline | `21614b96fdd7ff0fa101c13a504ba15c533adf34` | No repository-root license was present. Most candidate files have no SPDX declaration. `src/rtl/storage/n2m_sdram_ctrl.sv` and its package explicitly use the adjacent MIT license, SHA-256 `16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a`. | Use behavior and interfaces as design evidence. Independently rewrite unlicensed candidates. The specifically MIT-licensed SDRAM files may be adapted only with a recorded notice, exact source hashes, compatibility, and verification. |
+| owner-authored Linux baseline | `e8084fb072bef2ffcdcd374b76db0ee9195e82be` | No repository-root license was present. `src/rtl/mafia/` is an explicit MIT subtree derived from `FPGA-MAFIA/fpga_mafia` revision `0939fe7586f472942f64003c26048e1bf37e5c85`; its retained license has SHA-256 `16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a`. Other candidate files have no applicable license declaration. | Independently rewrite unlicensed candidates. Selected Mafia RTL may be adapted with its MIT notice and provenance manifest once the destination contract and focused tests exist. |
 
 For this page, **copy** means retaining substantially identical source,
 **adapt** means deriving implementation from licensed source while preserving
@@ -53,8 +52,8 @@ stays here. Public module interfaces and macro argument order are stable.
 
 The sequential API lives at `src/common/rtl/macros.vh`; the assertion API
 lives at `src/common/rtl/assertion_macros.vh`. The sequential header includes
-the assertion header to preserve the existing combined API. The prefix is `N2A_`; migrated
-legacy `N2M_` and cached-Linux names do not become parallel common vocabularies.
+the assertion header to preserve the existing combined API. The prefix is `N2A_`; the
+reference `N2M_` and Linux-baseline names do not become parallel common vocabularies.
 
 The accepted assertion surface is:
 
@@ -118,7 +117,7 @@ violations at product call sites.
 
 ### Explicit reset and CDC modules
 
-Issue #7 owns two structurally visible modules under
+Two structurally visible modules live under
 `src/common/rtl/`:
 
 - `n2a_reset_sync` accepts an active-high asynchronous reset and one destination
@@ -143,7 +142,7 @@ either synchronizer.
 Clock enables remain local data-path control using an explicit `if (enable)`
 or the limited macro above. Fabric-generated clocks are not a common idiom.
 
-The implemented interface, structure, and verification ownership now live in
+The implemented interface, structure, and verification ownership live in
 the [clock/reset HAS](clock_reset/HAS.md), [MAS](clock_reset/MAS.md), and
 [DV plan](clock_reset/DV.md).
 
@@ -167,33 +166,35 @@ Packet, loader, console, FIFO, and address-map policy remains project-owned.
 ## Current memory and SDRAM sharing boundary
 
 The [owning common memory boundary](memory/SHARED_CONTRACTS.md) records the
-#90 prospective portable/Intel contract classes and the incompatible Linux BL8
-and Doom BL1 profiles. It supersedes earlier promotion prerequisites below for
-this scoped integration; it does not authorize controller replacement or claim
-a shared SDRAM implementation. Existing product behavior remains authoritative.
+portable/Intel contract classes and the incompatible Linux BL8 and Doom BL1
+SDRAM profiles. It takes precedence over the memory rows below; it does not
+authorize controller replacement or claim a shared SDRAM implementation.
+Existing product behavior remains authoritative.
 
 ## Candidate classification
 
 | Area | Evidence and interface differences | Named consumers | Decision, action, and owner |
 | --- | --- | --- | --- |
-| Assertion/register vocabulary | Both references have the same five basic single-register shapes, but nand2mario also has asynchronous/power-up forms and uses `$fatal`; owner-authored Linux baseline has array-loop macros and uses `$error`. Assertion-history and synthesis-disable behavior differ. | All migrations, especially nand2mario #39 and nand2linux #40; nand2doom core/integration #29 and #36. | **Accepted common, rewrite** the bounded vocabulary above in #7. Do not migrate initialization, memory loops, or CDC macros. |
-| Reset synchronization | `n2m_reset_control` combines board reset, PLL reset/delay, lock qualification, and separate system/pixel release. `rv_button_reset_sync` is a small two-stage active-high reset synchronizer instantiated per DE10-Lite domain. | nand2mario clocking/FPGA wrappers (#39), nand2doom platform and system (#28, #36), nand2linux platform (#40), plus common UART/VGA. | **Accepted common, rewrite** only reset synchronization in #7. Keep PLL delays, lock policy, and board polarity in project wrappers. |
-| Stable asynchronous levels | nand2mario embeds two-stage chains in button, UART, reset, and frame-control RTL. owner-authored Linux baseline embeds them in UART RX, PS/2 RX, joystick, and reset RTL. Some signals are levels; others participate in protocols. | Common UART #8, PS/2 path #34, project input/board wrappers #39/#40. | **Accepted common, rewrite** the scalar level synchronizer in #7. Protocol crossings and debounce remain explicit/project-owned. |
-| Portable single-port synchronous RAM | nand2mario's wrapper is dual-port, optional dual-clock, byte-enabled, vendor-selected, and has valid strobes. owner-authored Linux baseline memories include combinational instruction reads, registered data reads, host ports, sparse simulation storage, byte lanes, and cache reset sweeps. None exactly matches the small common contract. | Initial CPU/storage smokes in nand2tetris, nand2mario #39, nand2doom caches #30, and nand2linux #40. | **Common contract implemented:** `n2a_sync_ram` with a portable backend and an explicit Intel MAX 10 M9K backend selected only by the source list; see the [shared memory contracts](memory/SHARED_CONTRACTS.md). Project wrappers own address maps, images, extra ports, byte lanes, and latency adaptation. |
-| Dual-port, dual-clock, and framebuffer RAM | `n2m_intel_ram` selects `altsyncram` versus a Verilator double and serves the triple-buffer frame bridge. owner-authored Linux baseline has separate Quartus IMEM/DMEM/VGA primitives. Collision, initialization, lane, and latency contracts differ materially. | nand2mario video/memory #39; nand2doom caches/memory/video #30-#32; nand2linux FPGA/memory #40. | **Same-clock class implemented, dual-clock deferred:** `n2a_sdp_ram` (independent read address, read-first, one edge) with portable and Intel backends is owned by the [shared memory contracts](memory/SHARED_CONTRACTS.md); its named consumers are the nand2doom D-cache and framebuffer scan banks. Independent-clock storage stays project-owned until a dedicated contract distinguishes collision-excluded from collision-undefined use. Vendor primitives enter only through that shared backend boundary. |
-| SDRAM controller and arbitration | nand2mario has a specifically MIT-licensed controller; owner-authored Linux baseline's Mafia SDRAM/controller path is MIT but substantially adapted around cache-line requests. Geometry, burst, refresh, arbitration, and requester contracts differ. | nand2doom memory #31; later nand2mario/nand2linux migration decisions #39/#40. | **Project-owned; adapt with provenance**. #31 defines the nand2doom contract and may adapt the nand2mario MIT controller while retaining its notice; the owner-authored Linux baseline Mafia controller is behavior evidence unless #31 separately selects and records its MIT lineage. A later common promotion requires a second compatible consumer. |
-| UART 8-N-1 byte PHY | nand2mario uses `CLOCK_HZ`/`BAUD` fractional phase accumulation and `byte_valid`/`byte_ready`. owner-authored Linux baseline `uart_ctrl` uses integer `CLKS_PER_BIT` counters and `rx_valid`/`tx_ready`. Both synchronize RX, sample mid-start, send LSB first, and report stop-bit error. | nand2mario debug/loader #39, nand2doom debug #33, nand2linux console/debug #40. | **Accepted common, rewrite** TX and RX in #8 with the #8 ready/busy/valid byte contract and 25 MHz/115200 default. Keep packet and register protocols outside the PHY. |
-| UART packet, loader, debug, and 16550 | nand2mario layers packet validation, memory load, snapshot, and SDRAM commands over its PHY. owner-authored Linux baseline has a typed host-control packet bridge plus a separate simulation-oriented 16550 register/FIFO device. Address maps, checksums, halt policy, and host memory interfaces differ. | nand2doom debug #33 and runtime loader #35; nand2mario #39; nand2linux #40. | **Project-owned; rewrite above the common PHY** because these files lack applicable reuse licenses. #33 owns nand2doom peek/poke. #35 consumes that protocol; it does not create another transport. |
-| VGA raster timing | `n2m_vga_scan` hard-codes 640x480, Game Boy 160x144 triple scaling/centering, grayscale generation, RAM latency, and swap boundary. `rv_vga_sync_gen` owns only 640x480 counters/sync/status but takes constants and record types from `rv_pkg`. | nand2mario display #39, nand2doom framebuffer #32, nand2linux display #40. | **Common contract implemented:** `n2a_vga_timing` owns parameterized counters, visible/sync outputs, coordinates, and line/frame events. Scaling, palettes, pixel formats, latency, and package record types stay in project wrappers. |
-| Framebuffer and frame CDC | nand2mario transfers triple-buffer ownership across system/pixel domains and stores 2-bit shades in dual-clock RAM. owner-authored Linux baseline uses text/font memories. nand2doom explicitly requires an 8bpp indexed framebuffer. | nand2mario #39, nand2doom #32/#36, nand2linux #40. | **Project-owned; independently rewrite**. Do not generalize pixel format or ownership. #32 reuses only common VGA timing; any later shared frame-transfer contract needs its own issue and CDC proof. |
-| PS/2 receiver | owner-authored Linux baseline's unlicensed receiver synchronizes clock/data, detects the synchronized falling edge, checks start/data/parity/stop, and feeds a buffered decoder. nand2mario has no matching PS/2 block. Doom needs a smaller event boundary. | nand2doom input #34; possible nand2linux consumer selected by #40. | **Conditional common, independent rewrite** in #34 only if its HAS defines a scan-code/frame receiver usable by both consumers. Doom key mapping and buffering remain project-owned. Otherwise keep the receiver in nand2doom and revisit after #40. |
-| Buttons, joystick, and debounce | nand2mario synchronizes a four-bit active-low button vector and qualifies stability; owner-authored Linux baseline has per-button DE10-Lite joystick logic and ADC-facing policy. Polarity, sampling, debounce duration, and board routing differ. | nand2mario and nand2linux FPGA wrappers #39/#40; future nand2doom board integration after #36. | **Board/project-owned; independently rewrite**. Reuse the scalar synchronizer where valid; do not promote board polarity or debounce policy yet. |
+| Assertion/register vocabulary | Both references have the same five basic single-register shapes, but nand2mario also has asynchronous/power-up forms and uses `$fatal`; owner-authored Linux baseline has array-loop macros and uses `$error`. Assertion-history and synthesis-disable behavior differ. | All projects. | **Common contract implemented** (rewrite): the bounded vocabulary above. Initialization, memory loops, and CDC are not macros. |
+| Reset synchronization | `n2m_reset_control` combines board reset, PLL reset/delay, lock qualification, and separate system/pixel release. `rv_button_reset_sync` is a small two-stage active-high reset synchronizer instantiated per DE10-Lite domain. | nand2mario clocking/FPGA wrappers, nand2doom platform and system, nand2linux platform, plus common UART/VGA. | **Common contract implemented** (rewrite): reset synchronization only. PLL delays, lock policy, and board polarity stay in project wrappers. |
+| Stable asynchronous levels | nand2mario embeds two-stage chains in button, UART, reset, and frame-control RTL. owner-authored Linux baseline embeds them in UART RX, PS/2 RX, joystick, and reset RTL. Some signals are levels; others participate in protocols. | Common UART and PS/2 receivers, project input/board wrappers. | **Common contract implemented** (rewrite): the scalar level synchronizer. Protocol crossings and debounce remain explicit/project-owned. |
+| Portable single-port synchronous RAM | nand2mario's wrapper is dual-port, optional dual-clock, byte-enabled, vendor-selected, and has valid strobes. owner-authored Linux baseline memories include combinational instruction reads, registered data reads, host ports, sparse simulation storage, byte lanes, and cache reset sweeps. None exactly matches the small common contract. | nand2tetris CPU/storage smokes, nand2mario, nand2doom caches, and nand2linux. | **Common contract implemented:** `n2a_sync_ram` with a portable backend and an explicit Intel MAX 10 M9K backend selected only by the source list; see the [shared memory contracts](memory/SHARED_CONTRACTS.md). Project wrappers own address maps, images, extra ports, byte lanes, and latency adaptation. |
+| Dual-port, dual-clock, and framebuffer RAM | `n2m_intel_ram` selects `altsyncram` versus a Verilator double and serves the triple-buffer frame bridge. owner-authored Linux baseline has separate Quartus IMEM/DMEM/VGA primitives. Collision, initialization, lane, and latency contracts differ materially. | nand2mario video/memory; nand2doom caches/memory/video; nand2linux FPGA/memory. | **Same-clock class implemented, dual-clock deferred:** `n2a_sdp_ram` (independent read address, read-first, one edge) with portable and Intel backends is owned by the [shared memory contracts](memory/SHARED_CONTRACTS.md); its named consumers are the nand2doom D-cache and framebuffer scan banks. Independent-clock storage stays project-owned until a dedicated contract distinguishes collision-excluded from collision-undefined use. Vendor primitives enter only through that shared backend boundary. |
+| SDRAM controller and arbitration | nand2mario has a specifically MIT-licensed controller; owner-authored Linux baseline's Mafia SDRAM/controller path is MIT but substantially adapted around cache-line requests. Geometry, burst, refresh, arbitration, and requester contracts differ. | nand2doom memory; nand2mario and nand2linux memory. | **Project-owned; adapt with provenance**. The nand2doom contract may adapt the nand2mario MIT controller while retaining its notice; the Linux-baseline Mafia controller is behavior evidence unless a project records its MIT lineage. Common promotion requires a second compatible consumer. |
+| UART 8-N-1 byte PHY | nand2mario uses `CLOCK_HZ`/`BAUD` fractional phase accumulation and `byte_valid`/`byte_ready`. owner-authored Linux baseline `uart_ctrl` uses integer `CLKS_PER_BIT` counters and `rx_valid`/`tx_ready`. Both synchronize RX, sample mid-start, send LSB first, and report stop-bit error. | nand2mario debug/loader, nand2doom debug, nand2linux console/debug. | **Common contract implemented** (rewrite): TX and RX with the ready/busy/valid byte contract and 25 MHz/115200 default. Packet and register protocols stay outside the PHY. |
+| UART packet, loader, debug, and 16550 | nand2mario layers packet validation, memory load, snapshot, and SDRAM commands over its PHY. owner-authored Linux baseline has a typed host-control packet bridge plus a separate simulation-oriented 16550 register/FIFO device. Address maps, checksums, halt policy, and host memory interfaces differ. | nand2doom debug and runtime loader; nand2mario; nand2linux. | **Project-owned; rewrite above the common PHY** because these files lack applicable reuse licenses. The nand2doom loader consumes the nand2doom debug protocol rather than creating another transport. |
+| VGA raster timing | `n2m_vga_scan` hard-codes 640x480, Game Boy 160x144 triple scaling/centering, grayscale generation, RAM latency, and swap boundary. `rv_vga_sync_gen` owns only 640x480 counters/sync/status but takes constants and record types from `rv_pkg`. | nand2mario display, nand2doom framebuffer, nand2linux display. | **Common contract implemented:** `n2a_vga_timing` owns parameterized counters, visible/sync outputs, coordinates, and line/frame events. Scaling, palettes, pixel formats, latency, and package record types stay in project wrappers. |
+| Framebuffer and frame CDC | nand2mario transfers triple-buffer ownership across system/pixel domains and stores 2-bit shades in dual-clock RAM. owner-authored Linux baseline uses text/font memories. nand2doom explicitly requires an 8bpp indexed framebuffer. | nand2mario, nand2doom, nand2linux. | **Project-owned; independently rewrite**. Pixel format and ownership are not generalized; nand2doom reuses only common VGA timing. A shared frame-transfer contract would need its own specification and CDC proof. |
+| PS/2 receiver | owner-authored Linux baseline's unlicensed receiver synchronizes clock/data, detects the synchronized falling edge, checks start/data/parity/stop, and feeds a buffered decoder. nand2mario has no matching PS/2 block. Doom needs a smaller event boundary. | nand2linux input; possible nand2doom input. | **Common contract implemented** (independent rewrite): the [PS/2 receiver](ps2/HAS.md) frame boundary. Key mapping and buffering remain project-owned. |
+| Buttons, joystick, and debounce | nand2mario synchronizes a four-bit active-low button vector and qualifies stability; owner-authored Linux baseline has per-button DE10-Lite joystick logic and ADC-facing policy. Polarity, sampling, debounce duration, and board routing differ. | nand2mario, nand2linux, and nand2doom FPGA wrappers. | **Board/project-owned; independently rewrite**. Reuse the scalar synchronizer where valid; board polarity and debounce policy are not promoted. |
 | Board clocks, PLLs, memories, and pin adapters | Both references contain DE10-Lite tops, PLL/reset wrappers, `altsyncram` adapters, and pin/policy bindings. Their generated clocks, memory shapes, and peripherals differ. | All eventual FPGA project tops. | **Project-owned FPGA adapters; independently rewrite** around common functional RTL. Quartus parameters, pins, PLL lock policy, and physical evidence never define the common simulation contract. |
 
 ## Representative source fingerprints
 
 These fingerprints make the decisions above reproducible without turning this
-page into the per-file manifests owned by #39 and #40.
+page into a per-file manifest; the nand2mario
+[source lineage](../nand2mario/source-lineage.md) and the nand2linux
+[per-file provenance](../../../src/nand2linux/cfg/provenance.json) own those.
 
 | Reference path | SHA-256 | Inventory use |
 | --- | --- | --- |
@@ -204,7 +205,7 @@ page into the per-file manifests owned by #39 and #40.
 | nand2mario `src/rtl/uart/n2m_uart_tx.sv` | `690ee3a7061819257e34013709fcad6c491be4d972c86a0e5ba124f54253d440` | Fractional UART TX behavior; rewrite. |
 | nand2mario `src/rtl/vga/n2m_vga_scan.sv` | `c95201b849f4dd09792eb8730b451e3005fcd57e07877963d9e5a20c6bdb3c2c` | Timing versus pixel-policy split; rewrite timing. |
 | nand2mario `src/rtl/vga/n2m_frame_bridge.sv` | `66e8679d0f17e1701967229d79e007ded10c27187b52dddbeaadb3ed0ce2fef3` | Project-specific frame CDC evidence; do not promote. |
-| nand2mario `src/rtl/storage/n2m_sdram_ctrl.sv` | `3180497b6542c323e236e23f1a2ccdf6822239ebb99ffa50cdd1ba37176c7f86` | MIT-licensed SDRAM option; project-owned pending #31. |
+| nand2mario `src/rtl/storage/n2m_sdram_ctrl.sv` | `3180497b6542c323e236e23f1a2ccdf6822239ebb99ffa50cdd1ba37176c7f86` | MIT-licensed SDRAM option; project-owned. |
 | owner-authored Linux baseline `src/rtl/common/macros.svh` | `df33ed4a05abe62ee36ec3c915aebc982bbeb98cfc5e3d91fe22ad056a2b4b8a` | Macro comparison; rewrite. |
 | owner-authored Linux baseline `src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv` | `4c040f0b3c2bd125e2763aa89c4f3ce2be860c268b344e38befd9a3e16fef866` | Reset synchronizer shape; rewrite. |
 | owner-authored Linux baseline `src/rtl/rv_cpu/n2l_ram.sv` | `df7ea4638232670636fae5e2fe7a438692675c2700f38da63f4e5f6107a1c8bd` | Sparse simulation RAM; nand2linux-owned. |
@@ -213,32 +214,12 @@ page into the per-file manifests owned by #39 and #40.
 | owner-authored Linux baseline `src/rtl/uart_ctrl/uart_ctrl_tx.sv` | `e5f5402c166faf095df1112a364ecd0d3d4d6cf2f3a7f8c1427626497bdc0be5` | Integer-divider UART TX behavior; rewrite. |
 | owner-authored Linux baseline `src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv` | `0e228b99b53aabc4b32db76de482cacaa7ae4c51c2d5c669441bcbfeffcd16a9` | Raster-only boundary; rewrite. |
 | owner-authored Linux baseline `src/rtl/ps2_keyboard/ps2_keyboard_rx.sv` | `8779806819d542ec5475df5da24f7a1fbcbecc4e5bb194233b7b9810c8f80957` | PS/2 concept evidence; unlicensed, rewrite only. |
-| owner-authored Linux baseline `src/rtl/mafia/memory/mafia_array.sv` | `312b2f8f56979598f3bc8f658cf99aeb66c594563345c58faedb72f3054d3b03` | MIT cache-array reference; not the #20 RAM contract. |
+| owner-authored Linux baseline `src/rtl/mafia/memory/mafia_array.sv` | `312b2f8f56979598f3bc8f658cf99aeb66c594563345c58faedb72f3054d3b03` | MIT cache-array reference; not the common RAM contract. |
 | owner-authored Linux baseline `src/rtl/rv_cpu/rv_uart_host_ctrl.sv` | `46c8603999529d342d461fd2c4b879aa5bdd69f03113cf8895fab433a007b9c8` | Project debug policy; do not promote. |
 
-## Ordered issue use
+## Changing a common contract
 
-1. #7 implements and specifies the canonical macros, reset synchronizer, and
-   scalar level synchronizer. It must prove asynchronous assertion,
-   destination-clock release, stage visibility, parameter rejection, and one
-   assertion failure under Verilator.
-2. #20 implements only the portable one-clock RAM. It does not absorb the
-   dual-port, dual-clock, byte-lane, sparse, cache, or vendor wrappers listed
-   here.
-3. #8 and #9 build the common UART byte PHY and VGA raster timing on #7. Their
-   project-neutral interfaces replace both reference vocabularies rather than
-   preserving either one.
-4. #28 consumes these ownership decisions in the nand2doom architecture. #29
-   uses the macro/reset foundation; #30 uses only approved memory primitives;
-   #31 owns SDRAM/controller policy; #32 reuses VGA timing; #33 reuses the UART
-   PHY; #34 owns PS/2 and its conditional promotion; #35 consumes the debug
-   transport; #36 proves the integrated boundaries; #37 applies the same
-   provenance rule to engine and asset inputs.
-5. #39 and #40 produce the detailed per-file nand2mario and nand2linux
-   manifests. Each row in those manifests names the common replacement or
-   gives a concrete compatibility reason to remain project-owned.
-
-If an implementation issue finds that a proposed common interface would
-change a consumer's observable behavior, it keeps a thin compatibility wrapper
-or updates the owning specification and tests. It never forks a second common
+If a proposed common interface change would alter a consumer's observable
+behavior, keep a thin compatibility wrapper or update the owning
+specification and tests. It never forks a second common
 contract silently.

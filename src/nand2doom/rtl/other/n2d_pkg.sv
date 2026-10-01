@@ -95,8 +95,8 @@ package n2d_pkg;
     localparam logic [7:0] N2D_ST_BUSY        = 8'h0c;
 
     // ---------------------------------------------------------------------
-    // Pure combinational helpers. Bodies are the former module-local
-    // functions of n2d_uart_bulk and n2d_uart_debug_engine, unchanged.
+    // Pure combinational helpers shared by n2d_uart_bulk and
+    // n2d_uart_debug_engine.
     // ---------------------------------------------------------------------
 
     // CRC-8, polynomial 0x07, MSB first, one byte per call.

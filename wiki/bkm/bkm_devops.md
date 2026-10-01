@@ -60,7 +60,7 @@ not committed except for these narrowly scoped documentation assets:
 the eight reviewed `wiki/showcase/nand2{tetris,mario,doom,linux}-placeholder.{png,gif}`
 derivatives of the four hand-authored SVG placeholders may be checked in.
 
-Issue #19's owner-approved run metadata is a separate local-state exception:
+Owner-approved run metadata is a separate local-state exception:
 the [run-history database](../tools/build/SPEC.md#local-run-history-storage)
 lives outside the repository and disposable workdirs, under the main checkout's
 sibling `sql-db/`. It is never committed. Retain detailed records for 90 days
@@ -71,18 +71,18 @@ The [showcase recipe](../showcase/README.md#reproducing-placeholder-formats)
 owns their source, rendering, frame and size constraints. Render under
 `workdir/` first and promote only those reviewed files.
 
-Issue #68 additionally permits exactly `wiki/showcase/doom/frame-{005,009,013}.png`
+The Doom showcase additionally permits exactly `wiki/showcase/doom/frame-{005,009,013}.png`
 and `wiki/showcase/doom/sampled.gif`: three lossless physical-framebuffer stills
 and their sampled animation, accompanied by sanitized provenance and the
 Freedoom redistribution notice. The [Doom capture entry](../showcase/doom/README.md)
 owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
-Issues #84/#86 additionally permit exactly `wiki/showcase/doom/webcam-vga.png`, the
+It also permits exactly `wiki/showcase/doom/webcam-vga.png`, the
 owner-authorized 640x360, single-frame photograph, unchanged and below
 256 KiB, with `webcam-provenance.json` and the separate qualitative caption in
 the [Doom webcam entry](../showcase/doom/README.md#webcam-photograph).
 Raw framebuffer/palette dumps, proprietary WADs, logs, other camera images and build databases
-remain ignored output. Other real captures or generated assets require their
-own issue's explicit policy reconciliation; none of these exceptions grants
+remain ignored output. Other real captures or generated assets require an
+explicit change to this policy; none of these exceptions grants
 device access or publication authority for additional material.
 
 Owner-authorized public software inputs may be committed under each project's
@@ -94,27 +94,25 @@ Verbatim upstream notices retain their original whitespace and line endings;
 only those notice paths are exempt from Git whitespace diagnostics. Project
 source, specifications and manifest files retain normal whitespace checks.
 
-Issue #85 permits exactly `wiki/showcase/nand2linux/linux-vga-camera-004.png`
+The Linux showcase permits exactly `wiki/showcase/nand2linux/linux-vga-camera-004.png`
 (unchanged 640x360 webcam still,194439 bytes) and
 `wiki/showcase/nand2linux/nand2linux-uart-replay.gif` (640x360,12 frames,
 37500ms loop,106473 bytes), with sanitized provenance and the applicable DejaVu
 notice. The [Linux showcase](../showcase/nand2linux/README.md) distinguishes the
-physical photograph, time-compressed UART rendering and pending actual ASCII
-text-memory evidence. This exception permits no font-memory reconstruction,
-additional captures, raw logs or local machine paths in tracked publication.
+physical photograph, time-compressed UART rendering and the digital
+text-memory reconstructions below. This exception permits no additional captures, raw logs or local machine paths in tracked publication.
 
-Issue #79 additionally permits exactly
+It additionally permits exactly
 `wiki/showcase/nand2linux/linux-vga-text.png` and
 `wiki/showcase/nand2linux/linux-vga-text-sampled.gif`, with sanitized
 `linux-vga-text-provenance.json` and the applicable font source/license notices.
-This is a publication boundary, not evidence that captures already exist.
 The [capture specification](../tools/n2l-capture/SPEC.md#publication) requires
 actual final-image control, text and font reads, successful target exit,
 independent exact-pixel checks, two distinct sampled frames, and privacy and
 redistribution review before promotion. These images are sequential
 memory-derived digital reconstructions, not photographs or atomic raster
-captures. Raw captures and build/run logs remain ignored. The existing issue
-#85 webcam and UART-replay records retain their original evidence attribution.
+captures. Raw captures and build/run logs remain ignored. The webcam and
+UART-replay records retain their original evidence attribution.
 
 Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not
@@ -124,7 +122,7 @@ worktrees under [agent-flow cleanup](../../.agents/skills/agent-flow/SKILL.md#7-
 Keep needed evidence outside removed worktrees, in the PR or issue, and
 preserve unfinished work and the run-history store.
 
-Issue #98 permits the owner-requested interactive RTL documentation at exactly
+The owner-requested interactive RTL documentation is permitted at exactly
 `wiki/src/<project>/rtl-diagram/<project>-rtl-diagram.{html,json}`, for
 `nand2tetris`, `nand2mario`, `nand2doom`, and `nand2linux`. Generate under
 `workdir/` first; publish only reviewed, reproducible, source-hash-bound

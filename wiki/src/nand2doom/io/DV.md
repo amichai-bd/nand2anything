@@ -9,8 +9,8 @@ targets for codec compatibility; they do not claim physical acceptance.
 
 The `n2d_uart_debug` target runs
 `src/nand2doom/dv/io/test_n2d_uart_debug.py` through Verilator and cocotb at
-25 MHz against the flat-pin fixture `n2d_uart_debug_pins`, which preserves the
-former scalar pin names around the port-group product module. The Python codec in `n2d_uart_debug_host.py` is an independent wire
+25 MHz against the flat-pin fixture `n2d_uart_debug_pins`, which exposes the
+flat scalar pin names around the port-group product module. The Python codec in `n2d_uart_debug_host.py` is an independent wire
 oracle for framing, little-endian fields, CRC-8, sequence matching, statuses,
 and payload decoding. Stimulus and response observation use the actual UART
 pins at 25 clocks per bit; a typed shortcut does not replace this test.
@@ -113,9 +113,9 @@ held until rollback completes. A subsequent Resume is ignored in quarantine.
 oracles, then reads the actual full 64000-byte framebuffer and an independently
 constructed 1024-byte SDRAM palette fixture in exactly 17 bulk DATA exchanges.
 It compares all bytes and the held-Halt state. This raw datapath test is **not**
-the firmware READY/accepted-sequence/release/clock-history proof: issue #68's
-separate combined-source integration must run that unchanged acceptance with
-the adopted bulk consumer and exact firmware/source closure.
+the firmware READY/accepted-sequence/release/clock-history proof: that
+acceptance runs separately on the combined firmware/source closure with the
+bulk consumer.
 
 Host tests use an independent stdlib CRC32 reply model, byte-fragmented reads,
 sequence wrap, checked-prefix versus uncertain loss, no retries, no partial

@@ -1,6 +1,6 @@
 ################################################################################
 #
-# Linux kernel extension: the nand2linux VGA text-console driver (issue #74)
+# Linux kernel extension: the nand2linux VGA text-console driver
 #
 ################################################################################
 

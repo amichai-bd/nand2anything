@@ -3,7 +3,7 @@ Subject: [PATCH] PMU: coherent counting-only masks and stopped initialization
 
 Base: opensbi
 License: BSD-2-Clause, OpenSBI v1.3.1 057eb10b6d523540012e6947d5c9f63e95244e94; upstream file notices retained.
-Project adaptation for CPU-PMON-01; no change to upstream source pins.
+Project adaptation for the CPU performance monitor; no change to upstream source pins.
 
 --- a/lib/sbi/sbi_pmu.c
 +++ b/lib/sbi/sbi_pmu.c

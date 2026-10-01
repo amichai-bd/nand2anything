@@ -6306,7 +6306,7 @@
     }
   ],
   "stderr_sha256": "97528785bf23c14294758945ceff2f38fd1ffa7902e79f9f9a36f91f239fad20",
-  "rendering_contract": "UTF-8 exact bytes; no whitespace/path/line normalization; historical fatal-summary line excluded only to derive candidate rendering, not acceptance",
+  "rendering_contract": "UTF-8 exact bytes; no whitespace/path/line normalization; recorded fatal-summary line excluded only to derive candidate rendering, not acceptance",
   "width_empty_review": {
     "path": "workdir/linux85-cached-width-review/handoff.md",
     "sha256": "dc2771920461cb17c04d2e1c26f7d817b2ff1629386eb8f59caacd089f40af27",

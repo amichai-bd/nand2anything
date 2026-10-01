@@ -1,6 +1,6 @@
 #!/bin/sh
 # vga-dump: read-only diagnostic dump of the nand2linux VGA text-console
-# windows over the UART (issue #74, wiki/src/sw/linux-text-console.md "Board
+# windows over the UART (wiki/src/sw/linux-text-console.md "Board
 # Diagnostic"). Snapshots the character RAM and the font RAM into tmpfs FIRST
 # (printing while reading would scroll the mirrored screen that is being read),
 # then prints the control registers and both snapshots as hexdumps. Decode on

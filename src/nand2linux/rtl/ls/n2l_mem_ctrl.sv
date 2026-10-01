@@ -1,4 +1,4 @@
-// nand2linux memory controller (issue #51, MAS_memory_controller.md)
+// nand2linux memory controller (MAS_memory_controller.md)
 //----------------------------------------------------------
 // 1. Present the n2l_ram port contract of MAS_cache.md to the caches (three
 //    line-read channels answered on late/late_line, the posted word-write
@@ -55,7 +55,7 @@ module n2l_mem_ctrl (
     // the device alone is stale while this is set; the harness merges the
     // buffered and in-flight bytes instead)
     output logic                            writes_pending,
-    // Warm reset (#88, wiki/src/nand2linux/reset/MAS.md): no new arbitration
+    // Warm reset (wiki/src/nand2linux/reset/MAS.md): no new arbitration
     // while quiesced (a held decision still completes); nothing buffered, in
     // flight, held or waiting in a read slot (a producers_stopped term)
     input  logic                            quiesce,
@@ -416,7 +416,7 @@ module n2l_mem_ctrl (
     // disabled they are unused wiring that synthesis removes.
     logic [n2l_sdram_pkg::MC_WB_DEPTH-1:0]                  wb_valid_alias_Q1H;
     logic [n2l_sdram_pkg::MC_WB_DEPTH-1:0][LINE_ADDR_W-1:0] wb_line_addr_alias_Q1H;
-    // Quartus rejects an inline genvar declaration (#52 synthesis finding; the
+    // Quartus rejects an inline genvar declaration (a synthesis finding; the
     // same form failed Analysis & Synthesis here, error 10170), so the loop
     // variable is declared separately inside an explicit generate region.
     genvar wb_alias_idx;

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# nand2linux receive-only PS/2 keyboard (issue #74); inserted into
+# nand2linux receive-only PS/2 keyboard; inserted into
 # drivers/input/keyboard/Kconfig by the Buildroot linux extension.
 
 config KEYBOARD_N2L_PS2

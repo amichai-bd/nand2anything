@@ -82,8 +82,8 @@ class StagingTests(unittest.TestCase):
             quartus.verify_snapshot(out, staged['manifest_sha256'])
 
     def test_snapshot_tampering_is_detected_against_pinned_hash(self):
-        # Single-implementation snapshot layout: QSF, MIF and audit script under the QSF
-        # directory, boot outputs under boot/ (ported from the retired retained layout at #102 R0).
+        # Snapshot layout: QSF, MIF and audit script under the QSF directory, boot outputs
+        # under boot/.
         boot, _ = _cached_boot(self.root)
         owner = quartus.validate_cached(boot)
         Q = 'src/nand2linux/fpga'
@@ -337,9 +337,9 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(plan['scheduled_commands'][-2:], [['quartus_sh', '--flow', 'compile', 'n2l_de10_lite'], ['quartus_sta', '-t', 'audit.tcl']])
         self.assertFalse((self.root/'plan').exists(), 'plan must not write')
 
-    def test_cli_stage_verify_and_retired_selector(self):
+    def test_cli_stage_verify_and_unsupported_selector(self):
         """The default (and `--profile cached`) is the single profile; `retained` is refused
-        with the retirement message and stages nothing (#102 R0)."""
+        as unsupported and stages nothing."""
         import contextlib, io
         cboot, _ = _cached_boot(self.root)
         with contextlib.redirect_stdout(io.StringIO()) as stream:
@@ -358,7 +358,7 @@ class StagingTests(unittest.TestCase):
         self.assertFalse((self.root/'cplan').exists())
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(quartus.main(['--profile', 'retained', '--stage', '--boot', str(cboot), '--output', str(self.root/'rstage')]), 1)
-        self.assertIn('retired by issue #102', err.getvalue())
+        self.assertIn('is not supported', err.getvalue())
         self.assertFalse((self.root/'rstage').exists())
 
 

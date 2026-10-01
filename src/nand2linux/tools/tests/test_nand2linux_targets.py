@@ -49,7 +49,7 @@ CORE_TARGETS = ("n2l_cache_array_contract", "n2l_vga_ram_contract", "n2l_boot_ro
 class RegistryContractTests(unittest.TestCase):
     def test_runtime_bounds(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
-        # Independent execution ceilings retained from the registry migration.
+        # Independent execution ceilings per target.
         warm = targets['n2l_warm_reset_contract']
         self.assertEqual((warm.clock_hz, warm.max_cycles, warm.timeout_seconds),
                          (12_500_000, 1024, 60))

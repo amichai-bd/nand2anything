@@ -337,8 +337,8 @@ def shell_preparation(shell, inbox, *, guest_inbox='/tmp/n2l-inbox', helper=True
 
 
 BUSYBOX_SHA256 = '3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4'  # software.json busybox-1.37.0
-# The probe the host typed until local-N2L-FILES-CRC-02; it hung the board's Build Copy.
-PRE_CRC02_PROBE = 'grep -qF n2l-hostd-check-v1 {hostd}'
+# The grep present-check probe; it hangs the board's Build Copy, so the host never types it.
+GREP_PROBE = 'grep -qF n2l-hostd-check-v1 {hostd}'
 # Allocator calls a typed present-check line may make in BusyBox grep/tr. The
 # old probe made 48,160 over image-v3-009's hostd (three per NUL-ended line);
 # even a NUL-stripped scan (2,005 calls) took 12 s on the board, so no line scans.
@@ -429,7 +429,7 @@ class BusyboxProbeTests(unittest.TestCase):
 
     def test_no_present_check_line_greps_the_hostd_binary(self):
         # The regression this guards: the old probe's cost on the guest's own grep.
-        old, before = self.allocations(PRE_CRC02_PROBE.format(hostd=self.image))
+        old, before = self.allocations(GREP_PROBE.format(hostd=self.image))
         self.assertEqual(old.returncode, 0, 'old probe must still find the marker')
         self.assertGreater(before, 4 * PROBE_ALLOCATION_BOUND, 'the old probe reproduces the per-NUL cost')
         # Every line the host can type for the check: the v4 hostd check and the legacy one.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * nand2linux receive-only PS/2 keyboard (issue #74): an input device over the
+ * nand2linux receive-only PS/2 keyboard: an input device over the
  * n2l_ps2 window of the nand2linux SoC.
  *
  * Contract: wiki/src/nand2linux/input/HAS.md ("Linux driver" and "Outer

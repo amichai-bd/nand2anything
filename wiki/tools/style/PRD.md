@@ -17,7 +17,7 @@ The user can:
 1. check one or more `src/<project>` trees and receive a nonzero status plus
    one `path:line: rule: text` line per violation;
 2. print a per-project inventory of every rule count across the repository
-   without failing, to schedule and track consumer migrations;
+   without failing, to schedule and track consumer conversions;
 3. rely on the checker to distinguish `<=` comparisons from nonblocking
    assignments, ignore comments and string literals, exempt only the canonical
    macro definition bodies, allow package functions, allow DV fixtures to own
@@ -30,6 +30,6 @@ The user can:
 
 The checker is lexical. It does not parse SystemVerilog, prove behavioral
 equivalence, run Verilator, check placement of Linux/Doom files within
-`rtl/{core,ls,other}`, or rewrite sources. Historical manifests, vendored
+`rtl/{core,ls,other}`, or rewrite sources. JSON manifests, vendored
 software, and third-party credits are outside `src/**/*.sv` scanning and are
 never edited by it.

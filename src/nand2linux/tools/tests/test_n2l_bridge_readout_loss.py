@@ -1,4 +1,4 @@
-"""Loss-tolerant FRAME readout (local-N2L-VGA-TOLERANT-01) against a lossy board->host link, no device.
+"""Loss-tolerant FRAME readout against a lossy board->host link, no device.
 
 The fake board emits each FRAME whole (it is idle again after DONE) and a per-frame fault rewrites
 that frame's wire image before the host reads it, as the COM receive path did on 2026-09-30:

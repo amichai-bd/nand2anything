@@ -8,15 +8,12 @@ Intel .mif (word for word from the producer's hex, never padded) selected
 through a top-level parameter. verify_snapshot compares a staged directory with
 its recorded manifest under a caller-supplied manifest hash.
 
-The former "retained" profile (the cacheless board list in dv/retained/cfg/de10_lite.json,
-fpga/de10_lite.qsf/.sdc, its fit and warning contracts) was retired by issue
-#102 with the single-implementation decision; it was never built here. Its
-selector is rejected explicitly (see RETIRED_PROFILE) rather than mapped onto
-the remaining profile, and a snapshot manifest recording it is refused by
-verify_snapshot with the same message. The retained Quartus diagnostic
-classifier (--check-warnings against cfg/quartus_warnings.json) went with it;
-the single implementation's warning inventory is checked by
-cached_full_warnings.py against its exact per-fit native inventories.
+Only that profile is accepted. Any other --profile selector, including
+"retained", is rejected explicitly (see RETIRED_PROFILE) rather than mapped onto
+the single profile, and verify_snapshot refuses a snapshot manifest recording
+another profile with the same message. The implementation's Quartus warning
+inventory is checked by cached_full_warnings.py against its exact per-fit
+native inventories.
 """
 import argparse
 import hashlib
@@ -34,9 +31,9 @@ from linux_software import output_path, check_destination
 import rom_image
 
 CACHED_STAGING = ROOT/'src/nand2linux/cfg/de10_lite.json'
-PROFILE = 'cached'   # the manifest/contract identity of the single implementation (renamed at C5)
-RETIRED_PROFILE = ('the "retained" board profile was retired by issue #102 (single implementation); '
-                   'n2l_quartus stages exactly one profile and does not map retired inputs onto it')
+PROFILE = 'cached'   # the manifest/contract identity of the single implementation
+RETIRED_PROFILE = ('the "retained" board profile is not supported; '
+                   'n2l_quartus stages exactly one profile and does not map other inputs onto it')
 ROM_PORTABLE = 'src/common/rtl/n2a_rom_portable.sv'
 ROM_INTEL = 'src/common/rtl/n2a_rom_intel.sv'
 MANIFEST = 'inputs.json'
@@ -244,7 +241,7 @@ def _rom_records(rom_images, hex_bytes_by_name, geometry_of_consumer, top_module
     return records
 
 
-# ---------------------------------------------------------------- retained
+# ------------------------------------------------- overrides and audit script
 
 def _overrides_map(overrides):
     """`.NAME(expr)` pairs of one instantiation's parameter override text."""
@@ -577,7 +574,7 @@ def main(argv=None):
     action.add_argument('--stage', action='store_true')
     action.add_argument('--verify', type=Path, help='staged snapshot directory to compare with its recorded manifest')
     # `--profile cached` is accepted for the recorded evidence commands (native02); it names the
-    # only profile. Any other value is a retired selector and is refused, never remapped.
+    # only profile. Any other value is an unsupported selector and is refused, never remapped.
     parser.add_argument('--profile', default=PROFILE, help=argparse.SUPPRESS)
     parser.add_argument('--boot', type=Path)
     parser.add_argument('--quartus-root', type=Path, help='installed Quartus root; stages the explicit JTAG vendor library with its hash')

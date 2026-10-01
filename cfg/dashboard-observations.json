@@ -9,7 +9,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 tools/build/build.py --registry src/nand2linux/cfg/targets.json --workdir workdir/slot102romshell02 test n2l_linux_rom_shell --verilator <pinned-executable-path>",
     "command_provenance": "Child argv from retained manifest.json; executable path redacted in display. Exact supervisor launch flags unavailable. Compact JSON argv SHA256: 18d48e24e59362ff56777b2aeddf3c5baf15e9c78fedd6add3fcd3699c8a4ac7; manifest SHA256: 001b2b4f5f8fdbb6cdeb423c11f43da2125ef612806006797fb968f6906b9181. Cold/incremental build status unknown.",
-    "evidence": "#102 retained slot102romshell02/result.txt (102-rom-handoff-integration workdir); archived raw evidence may not be available in this checkout",
+    "evidence": "retained slot102romshell02/result.txt; archived raw evidence may not be available in this checkout",
     "evidence_sha256": "40295ea8588795d78d5ebf142a2f3d329e37633b8c7a866ba9e01fd03220d947"
   },
   {
@@ -27,7 +27,7 @@
     "scope": "Historical exact candidate; not current main. COMPILE_PACK_ONLY;1424binary bytes; no ROM behavior or SDK/kernel rebuild. Run UTC and component timings not recorded.",
     "command": "Not independently invocable; retained supervisor argv bound by manifest hash.",
     "command_provenance": "Retained manifest SHA256 118c9e7b645cfc377c366c8b4ce1549175791606fd99bb0a6a5ee24c46683d80",
-    "evidence": "#102 slot102overrunrom01/result.json; raw evidence retained outside tracked sources",
+    "evidence": "slot102overrunrom01/result.json; raw evidence retained outside tracked sources",
     "evidence_sha256": "eb6dd5ef812f94a15f80bbcf2479a7b60dc01b63be76bffeecb6b362d6426a88",
     "metrics": {
       "binary_bytes": 1424
@@ -48,7 +48,7 @@
     "scope": "Historical exact candidate; not current main. Original supervisor FAIL preserved: extra SDRAM writes>0 assumption rejected despite XML PASS. Separate reviewed reevaluation exists; not relabelled. Run UTC and component timings not recorded.",
     "command": "Not independently invocable; retained supervisor argv bound by manifest hash.",
     "command_provenance": "Retained manifest SHA256 4d68b1ffe812ecca98449ae8cd5ddddb69d75f093485e83d357b2635d9e67ff2",
-    "evidence": "#102 slot102newromsmoke01/result.json; raw evidence retained outside tracked sources",
+    "evidence": "slot102newromsmoke01/result.json; raw evidence retained outside tracked sources",
     "evidence_sha256": "53d530b353899dda08c641b8c80500f752f1839fb2679c252a01733e6618cbd0",
     "metrics": {
       "checks": 147,
@@ -70,7 +70,7 @@
     "scope": "Historical exact candidate; not current main. Positive observed-OE R phase only; no W/late-phase claim. Run UTC and component timings not recorded.",
     "command": "Not independently invocable; retained supervisor argv bound by manifest hash.",
     "command_provenance": "Retained manifest SHA256 7b3e5c535c90ab8b97c7656c24b6e3eda227371589714056dd42ff2fe5fc900f",
-    "evidence": "#102 slot102loaderoe01/result.json; raw evidence retained outside tracked sources",
+    "evidence": "slot102loaderoe01/result.json; raw evidence retained outside tracked sources",
     "evidence_sha256": "3325a1d51a1011366e56709f60aa50214a759d92137c6f20efd31a45b28e48ac",
     "metrics": {
       "park_commits": 11880
@@ -91,7 +91,7 @@
     "scope": "Historical exact candidate; not current main. Retired mask oracle mismatch; second image unrun. Failure preserved. Run UTC and component timings not recorded.",
     "command": "Not independently invocable; retained supervisor argv bound by manifest hash.",
     "command_provenance": "Retained manifest SHA256 fcbd138b128dd1ed666925e23b441cf38ec37dddbaec56f38830090fd5364225",
-    "evidence": "#102 slot102g2behavior01/result.json; raw evidence retained outside tracked sources",
+    "evidence": "slot102g2behavior01/result.json; raw evidence retained outside tracked sources",
     "evidence_sha256": "97298b3e7b4cc59d07eee552d4984699c9affc9e4d4bd7c26b364cbbfdd3a0a9",
     "metrics": {}
   },
@@ -110,7 +110,7 @@
     "scope": "Historical exact candidate; not current main. Posted writeback-window oracle mismatch; second image unrun. Failure preserved. Run UTC and component timings not recorded.",
     "command": "Not independently invocable; retained supervisor argv bound by manifest hash.",
     "command_provenance": "Retained manifest SHA256 722f69aa4aa8215f2945a7b7a9579f4b79a478cf9f8160e1f943c02d4d4ee045",
-    "evidence": "#102 slot102g2behavior02/result.json; raw evidence retained outside tracked sources",
+    "evidence": "slot102g2behavior02/result.json; raw evidence retained outside tracked sources",
     "evidence_sha256": "168764618143b5eecd35bec6bc6f2b85e05307c93b294b63c340052ca93cebb9",
     "metrics": {}
   },
@@ -129,7 +129,7 @@
     "scope": "Historical exact candidate; not current main. Two image cache/atomic-PTE witness; not complete cancellation acceptance. Run UTC and component timings not recorded.",
     "command": "Not independently invocable; retained supervisor argv bound by manifest hash.",
     "command_provenance": "Retained manifest SHA256 8f858ec1ff06bc311d09c151fd0aaa8f8bd1a8d9b0934667dd149772dd39474c",
-    "evidence": "#102 slot102g2behavior03/result.json; raw evidence retained outside tracked sources",
+    "evidence": "slot102g2behavior03/result.json; raw evidence retained outside tracked sources",
     "evidence_sha256": "a9368f8d97754f48911cc1c970fae0a4361f92ed73b26bbb319db53bcc191d8d",
     "metrics": {
       "images": 2
@@ -149,7 +149,7 @@
     "tool_profile": "Verilator n2l_mmu_epoch 25MHz seed102",
     "scope": "Original reset-edge assertion failure; five cases completed; not timeout. Exact historical candidate; run UTC and component timings unknown.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102mmuepochbehavior01 terminal record; raw logs remain untracked",
+    "evidence": "retained slot102mmuepochbehavior01 terminal record; raw logs remain untracked",
     "evidence_sha256": "716718f3cfec0f4fc4db35901289cd20654924e6b63d6ffc2049230bfaadd6fa",
     "metrics": {},
     "command_provenance": "Retained manifest SHA256 e5e6ddebddcce764971668246e5e1d4738dc05ccc321e3a34b1af4077351c19d"
@@ -168,7 +168,7 @@
     "tool_profile": "Verilator n2l_mmu_epoch 25MHz seed102",
     "scope": "28 cases, 406 cycles; assertion-history correction. Not whole-SoC acceptance. Exact historical candidate; run UTC and component timings unknown.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102mmuepochbehavior02 terminal record; raw logs remain untracked",
+    "evidence": "retained slot102mmuepochbehavior02 terminal record; raw logs remain untracked",
     "evidence_sha256": "5b9e1dac38df1385a85c5a71cb9cc545d5728e464c0ed3f69e321b86a42fcc0e",
     "metrics": {},
     "command_provenance": "Retained manifest SHA256 f9f26f98cea87589b3bbfdadcd479851d7c81d70237f3461c8125f398af5a084"
@@ -187,7 +187,7 @@
     "tool_profile": "Verilator n2l_mc_g3_directed 25MHz seed102",
     "scope": "MC-only cancellation/reallocation; 38 acceptances,20 responses; not whole-SoC reset or RAM retention. Run UTC and build/run components unknown.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102mcresetbehavior01 terminal record; raw logs remain untracked",
+    "evidence": "retained slot102mcresetbehavior01 terminal record; raw logs remain untracked",
     "evidence_sha256": "db3dae1e849f8f25576aed77e06e126bee08190a109df1fba7e41d94947bba24",
     "metrics": {
       "cycles": 6476,
@@ -210,7 +210,7 @@
     "tool_profile": "Quartus25.1.0.1129 full_compile",
     "scope": "Tool process rc0 only. Original overall acceptance FAIL on report decoding; later offline replay is separate. Wall=end-start from recorded epoch timestamps; no substage breakdown or physical proof.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102nativefinal01-full_compile terminal record; raw logs remain untracked",
+    "evidence": "retained slot102nativefinal01-full_compile terminal record; raw logs remain untracked",
     "evidence_sha256": "eeea1f7c44c71040502c80b322f5c53cff072a0a938343bc76b8ef1b7f4ecbd4",
     "metrics": {}
   },
@@ -228,7 +228,7 @@
     "tool_profile": "Quartus25.1.0.1129 timing_audit",
     "scope": "Tool process rc0 only. Original overall acceptance FAIL on report decoding; later offline replay is separate. Wall=end-start from recorded epoch timestamps; no substage breakdown or physical proof.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102nativefinal01-timing_audit terminal record; raw logs remain untracked",
+    "evidence": "retained slot102nativefinal01-timing_audit terminal record; raw logs remain untracked",
     "evidence_sha256": "eeea1f7c44c71040502c80b322f5c53cff072a0a938343bc76b8ef1b7f4ecbd4",
     "metrics": {}
   },
@@ -246,7 +246,7 @@
     "tool_profile": "native-supervisor original",
     "scope": "Report-decoding failure after compile and STA tool exits0. Whole acceptance elapsed not recorded; do not sum stages into a fabricated total. Original record preserved.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102nativefinal01-original terminal record; raw logs remain untracked",
+    "evidence": "retained slot102nativefinal01-original terminal record; raw logs remain untracked",
     "evidence_sha256": "eeea1f7c44c71040502c80b322f5c53cff072a0a938343bc76b8ef1b7f4ecbd4",
     "metrics": {}
   },
@@ -264,7 +264,7 @@
     "tool_profile": "offline native report acceptance replay03",
     "scope": "Offline reinterpretation only; no native rerun. Original source 45db3e25fd8832f1ee7298950d61c556662b8824 and original FAIL preserved. Replay wall duration unknown.",
     "command": "Historical supervised workflow; not independently runnable from this catalog.",
-    "evidence": "#102 retained slot102nativefinal01-offline-replay03 terminal record; raw logs remain untracked",
+    "evidence": "retained slot102nativefinal01-offline-replay03 terminal record; raw logs remain untracked",
     "evidence_sha256": "65185e5915bf1f4d5534d97aafe75ed3730524092325b6ee8fe60d2db1680c03",
     "metrics": {
       "protected_files": 500
@@ -284,7 +284,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s tools/build/tests -p test_layout.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "#114 campaign01/01/result.json; raw logs retained untracked",
+    "evidence": "campaign01/01/result.json; raw logs retained untracked",
     "evidence_sha256": "6845529a6e61a9597edfcefd57c0bcaf842cd8ea59abb45dc70c5fd794a99e1a",
     "command_provenance": "Module SHA256 0f62b8c108f965158774852de44a5fc4b4e3a06d0655c5d11a2fe3ebcc1ed774; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 0fb809fee904c394b2993d72902122ba4011610b2e0adc5e1aa788c83c3c8cff; ownership SHA256 a80831bc5d08b45b79d0a8296a8fe29fa0baf497199e613296e884a0fa84e08c",
     "metrics": {
@@ -309,7 +309,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s tools/build/tests -p test_timescale_driver.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "#114 campaign01/02/result.json; raw logs retained untracked",
+    "evidence": "campaign01/02/result.json; raw logs retained untracked",
     "evidence_sha256": "718e07d2aab23be654266ecfbdcc2c8b0c9c0262b7324445b5dfe49471a83362",
     "command_provenance": "Module SHA256 20b648ec630da17f1d0bf9a73b197e22ce7f870a1b21fc17879e2a6fd2f66e2b; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 2497820f5bd23c8a62dc99a6855f2b8e5252dad640c22d08e74725a026a9241e; ownership SHA256 a95acd997028b805644d38b43dfad8b0ffc1f2fad0e0f29b598938e570dfd328",
     "metrics": {
@@ -334,7 +334,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s src/nand2linux/tools/tests -p test_clock_backends.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "#114 campaign01/03/result.json; raw logs retained untracked",
+    "evidence": "campaign01/03/result.json; raw logs retained untracked",
     "evidence_sha256": "152e696b61c89b290fd52baf852dbb6a36ce654db2697b8ad6f34a1b356b368a",
     "command_provenance": "Module SHA256 8f84ec7b17f82cab88a4a20001d414911a4c0310bad6d025847e0a81c7cbc2dc; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 2c37d50a88147ca2ebd5197d74ee37d462dab650d793512e849814c28d5a38f0; ownership SHA256 0fca3e5c7614e2cf86cb3e07eccad56d438c62c5864f5ae99c1dcf849485837b",
     "metrics": {
@@ -359,7 +359,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s src/nand2linux/tools/tests -p test_display_arithmetic.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "#114 campaign01/04/result.json; raw logs retained untracked",
+    "evidence": "campaign01/04/result.json; raw logs retained untracked",
     "evidence_sha256": "f6ef060ad916c465fc49e89e964c7e790b9294cf9764fcedd3f8c8b5d9c92589",
     "command_provenance": "Module SHA256 26a3b846957f38cf2bf3e451cb8907671ca463cd851736a5914366ef6cee8817; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 d8788fb668ab485288228ba408880db88f6bc1e91fecb5466716ec0bebc051a5; ownership SHA256 a2072a22c866491e606f0dc60a5c9e52d34771f981968cf2ace3fb9067f389b8",
     "metrics": {
@@ -384,7 +384,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s src/nand2linux/tools/tests -p test_n2l_workbench_wire.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "#114 campaign01/05/result.json; raw logs retained untracked",
+    "evidence": "campaign01/05/result.json; raw logs retained untracked",
     "evidence_sha256": "a9e65c8516151d714014b45375935417b6b5314f249ba8a1195d27541d6cf3c5",
     "command_provenance": "Module SHA256 fb5a87189a4e3dfe6a89d15e8cd7772024e139a9e77b628d06014e83af8c3931; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 75ff54e727b57e4bd7b88956ed0c92c4b9a416e6f0976707e8fb54aa385ac0bd; ownership SHA256 b7fc995e5fd3fdf8b18fb4d9229f9482089ff4536a0539dba058a389b7185c5a",
     "metrics": {
@@ -409,7 +409,7 @@
     "execution_s": null,
     "scope": "INVENTORY_ONLY_NOT_LINT_PASS: rc1 from297 warnings, not timeout. FAIL denotes the original unqualified strict command, not an executed behavior failure; later disposition does not relabel this inventory. Whole-supervisor elapsed includes tool/build/test and ownership polling/settle; component costs and run UTC unrecorded. Not comparable to command-exit-only host measurements.",
     "command": "Retained supervised n2l_atomic boundary; historical command, not a standalone current-main target.",
-    "evidence": "#102/#63 slot63atomicboundarystrict01/result.json; raw evidence retained untracked",
+    "evidence": "slot63atomicboundarystrict01/result.json; raw evidence retained untracked",
     "evidence_sha256": "1320134d73969fb4e2670ffdf39876266b67265ca2996567dc01b24735d47db1",
     "command_provenance": "Manifest SHA256 074553b76852cc0c8c52e9d66986fc42a45325cf65c4c3bdc7cf8dcbd4510478; runner SHA256 4902373b0eea55c8f692fb703dd3d495ae1f747b9d1c01eda9dee53c5a90f0a0; Verilator binary SHA256 5b08584e2dbe05d42a61fd374be70fa0d05e98bc54f9bc3c291d1f74e171afe2",
     "metrics": {
@@ -432,7 +432,7 @@
     "execution_s": null,
     "scope": "Observed OE during late R readback with mandatory sticky park. Not final-G last-poll interlock, rollback, or current-main acceptance. Whole-supervisor elapsed includes tool/build/test and ownership polling/settle; component costs and run UTC unrecorded. Not comparable to command-exit-only host measurements.",
     "command": "Retained supervised n2l_loader_late_r_observed_oe; historical command, not a standalone current-main target.",
-    "evidence": "#102/#63 slot102finallateroe01/result.json; raw evidence retained untracked",
+    "evidence": "slot102finallateroe01/result.json; raw evidence retained untracked",
     "evidence_sha256": "584c86358f321e1eb4d7b98ec168206bf60fd3cd0056f16f337bf6db85306622",
     "command_provenance": "Manifest SHA256 bea86bfa547b34d26dde1740658ba692d7d5f55ea141e54e83acd2ecf9f38e54; runner SHA256 008d1bb22c433c697c572ef08b0af05a1891c526f8d006d3b9b1ebaf4f709495; Verilator binary SHA256 5b08584e2dbe05d42a61fd374be70fa0d05e98bc54f9bc3c291d1f74e171afe2",
     "metrics": {
@@ -454,7 +454,7 @@
     "execution_s": null,
     "scope": "Actual composed W reception experiment failed: queued G executed. Not a timeout, successful OE witness, rollback guarantee, or current-main acceptance. Whole-supervisor elapsed includes tool/build/test and ownership polling/settle; component costs and run UTC unrecorded. Not comparable to command-exit-only host measurements.",
     "command": "Retained supervised n2l_loader_w_observed_oe; historical command, not a standalone current-main target.",
-    "evidence": "#102/#63 slot102finalwoe01/result.json; raw evidence retained untracked",
+    "evidence": "slot102finalwoe01/result.json; raw evidence retained untracked",
     "evidence_sha256": "ecb954aecdc0824797ec627c821c9b35459bc180628a33e2ff322d746dc160bb",
     "command_provenance": "Manifest SHA256 adc4b71820c46bd6c66597fd64ca289ee977748ff2c798701869708ac379c0d9; runner SHA256 008d1bb22c433c697c572ef08b0af05a1891c526f8d006d3b9b1ebaf4f709495; Verilator binary SHA256 5b08584e2dbe05d42a61fd374be70fa0d05e98bc54f9bc3c291d1f74e171afe2",
     "metrics": {
@@ -476,7 +476,7 @@
     "execution_s": null,
     "scope": "Actual public PS2 bus contract at exact candidate source. Not a physical keyboard or current-main acceptance claim. Whole-supervisor elapsed includes tool/build/test and ownership polling/settle; component costs and run UTC unrecorded. Not comparable to command-exit-only host measurements.",
     "command": "Retained supervised n2l_ps2_bus_contract; historical command, not a standalone current-main target.",
-    "evidence": "#102/#63 slot102finalps2behavior05/result.json; raw evidence retained untracked",
+    "evidence": "slot102finalps2behavior05/result.json; raw evidence retained untracked",
     "evidence_sha256": "5cf701f7b50f9110e712bea11a442d7c6151ec3453f3fa73a95f9523056ea391",
     "command_provenance": "Manifest SHA256 539c9ced52fc1dcf0d5c1d1dfe07665ec6879615416328b60098ee2132114a83; runner SHA256 88b959d2b49199283d3bb4379fe03b8e84d4ffffbe3a87cbcaf849f7d881f1ae; Verilator binary SHA256 5b08584e2dbe05d42a61fd374be70fa0d05e98bc54f9bc3c291d1f74e171afe2",
     "metrics": {
@@ -498,7 +498,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s tools/build/tests -p test_build.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "Issue116 campaign01/01/result.json; raw logs retained untracked",
+    "evidence": "campaign01/01/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 9c7968132cd21a56c70ede7be5a7a2374d44702175f70caf17058b74fad54105; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 d93d57f53fb7e098b73d2a593e75d1c942aa4217a9c860f6ecda4f65a39a342a; ownership SHA256 19daf4e865a06292449b33c0009837aaa654a760597a8c3d292246d88e4a0da0",
     "metrics": {
       "tests": 23,
@@ -523,7 +523,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s src/nand2linux/tools/tests -p test_n2l_quartus.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "Issue116 campaign01/02/result.json; raw logs retained untracked",
+    "evidence": "campaign01/02/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 d7bc8c6158c9a316f2b05718b325db3eb60b5b388f1bd89f113cd8c1458e40c1; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 b04f877d47a83515c2e8d8b9340830533540efc08a9d4e694370f0ac9cc3f23f; ownership SHA256 2d2800650a5e111aa47ba7ce7c0a5cf91025ff57d3797c83ba63fba19ad0d655",
     "metrics": {
       "tests": 15,
@@ -548,7 +548,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s src/nand2linux/tools/tests -p test_vendor_inputs.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "Issue116 campaign01/03/result.json; raw logs retained untracked",
+    "evidence": "campaign01/03/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 20d687cf5ee33ea9c6829220fab5497768a24167910ae295a3021ec0301de6d6; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 99d9648d8e6f956e1c68e2057d5358f48aeecf4995fb5a1fd5a57108927513e8; ownership SHA256 d6078ac52c74a686618303d2b1f06db46e2eeb04c88c8e17f7682d8648f87445",
     "metrics": {
       "tests": 2,
@@ -573,7 +573,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -Werror -m unittest discover -s src/nand2linux/tools/tests -p test_n2l_workbench_child_wire.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding fixed ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown.",
-    "evidence": "Issue116 campaign01/04/result.json; raw logs retained untracked",
+    "evidence": "campaign01/04/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 1f4bbfcb731bedd342e770ab23d11618c9e6666bc5074e708464fdbc8aa16088; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; output SHA256 74c03fc16fde9a2dfeff03db0ec8f472a5a8dfed04e9e982a912b4b7f64faee3; ownership SHA256 54fbb315ac6dbf16c972fb2a2687769b0ec69ecf5aefa29528fb778ba36b2e84",
     "metrics": {
       "tests": 7,
@@ -642,7 +642,7 @@
     "execution_s": null,
     "scope": "Whole-supervisor elapsed includes ownership settling and tool/build/test work. Build/execution components, run UTC and OS cache state unknown. No component breakdown recorded. Historical source only; not current-main or physical acceptance.",
     "command": "Historical supervised G5 canonical raster (historical); not a standalone current-main command.",
-    "evidence": "102-vga-integration/workdir/slot102vgaraster01/result.json",
+    "evidence": "slot102vgaraster01/result.json",
     "command_provenance": "Manifest SHA256 dc1a32d10ad7d36bf34c2a87f5f9ecd8f0f74927b648e664088b0da889de5f87; verilator_bin SHA256 5b08584e2dbe05d42a61fd374be70fa0d05e98bc54f9bc3c291d1f74e171afe2",
     "metrics": {
       "exit_observed_s": 53.785,
@@ -899,7 +899,7 @@
     "scope": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. Full literal architectural tuple and coherent signature; not M-vector or whole-C6 acceptance.",
     "command": "python3 -B workdir/c6-behavior/run_behavior1.py",
     "command_provenance": "Manifest SHA256 75fac4d2f99332730921ae6e06a16678abfe87264677f1d4e6b7bfa8f60c8da2; runner SHA256 6c3a219d3f06644f527aa3da2c00d9282f244abd725968fd6f8730cf195b457e. Ignored executed supervisor pinned by retained manifest; exit-observed is not an execution component.",
-    "evidence": "#119 retained slot102c6literalbehavior01/result.json; raw evidence outside tracked sources",
+    "evidence": "retained slot102c6literalbehavior01/result.json; raw evidence outside tracked sources",
     "evidence_sha256": "dd41d49833cca33512dac03f4f5df97975603f10b98c93bc0b154c4a8b84ac8d",
     "metrics": {
       "exit_observed_s": 14.533,
@@ -926,7 +926,7 @@
     "scope": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. Original FAIL, not TIMEOUT: response scenario completed, refresh failed at cold cycle4; pixel assertion and cancellation RuntimeError. Not relabelled by later split scenarios.",
     "command": "python3 -B workdir/consumers-behavior/run_behavior2.py",
     "command_provenance": "Manifest SHA256 b480447dfa6f66c9f25f664572aef0041a858fc5857f3c248a440750df79559d; runner SHA256 9af4dbe6a6d4f91968ffb9efb9a4c6bff914c07c62b986b74d7655af965058ad. Ignored executed supervisor pinned by retained manifest; exit-observed is not an execution component.",
-    "evidence": "#119 retained slot88consumersbehavior02/result.json; raw evidence outside tracked sources",
+    "evidence": "retained slot88consumersbehavior02/result.json; raw evidence outside tracked sources",
     "evidence_sha256": "3af1e3de59bf4ca295f8ec3d4b45d366c5d950762deaf9ac483bb959d2a603b2",
     "metrics": {
       "exit_observed_s": 104.843,
@@ -949,7 +949,7 @@
     "scope": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. One full response/offset1 scenario. Separate build/output; no overlapping campaign-total record or refresh-scenario inference.",
     "command": "python3 -B workdir/consumers-behavior/run_campaign3.py",
     "command_provenance": "Manifest SHA256 ca136e3f047a79e12194cd3ad88cb47bdb88df13570de75c86a39e9eed170fa2; runner SHA256 1dfed72fe3009d8f49f2cb983f8554e13a27688c32cc3878778af62c46196eb8. Ignored executed supervisor pinned by retained manifest; exit-observed is not an execution component.",
-    "evidence": "#119 retained slot88consumersresponse03/result.json; raw evidence outside tracked sources",
+    "evidence": "retained slot88consumersresponse03/result.json; raw evidence outside tracked sources",
     "evidence_sha256": "8993f51e2789a63a67ab2d221360b6f1966b86dcac770430eafa3bddfb747163",
     "metrics": {
       "exit_observed_s": 103.277,
@@ -972,7 +972,7 @@
     "scope": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. One full refresh/offset21 scenario. Separate build/output; no overlapping campaign-total record or response-scenario inference.",
     "command": "python3 -B workdir/consumers-behavior/run_campaign3.py",
     "command_provenance": "Manifest SHA256 9fa2a7cfb03162e2a61e142448e35c85717886df97130254c4607770d814385e; runner SHA256 1dfed72fe3009d8f49f2cb983f8554e13a27688c32cc3878778af62c46196eb8. Ignored executed supervisor pinned by retained manifest; exit-observed is not an execution component.",
-    "evidence": "#119 retained slot88consumersrefresh03/result.json; raw evidence outside tracked sources",
+    "evidence": "retained slot88consumersrefresh03/result.json; raw evidence outside tracked sources",
     "evidence_sha256": "7fbe39cc656b29d24d4a94891f95c5a70587df23550e6ca0a875eabdee116a68",
     "metrics": {
       "exit_observed_s": 102.371,
@@ -995,7 +995,7 @@
     "scope": "Historical exact candidate, not current-main or physical acceptance. Whole-supervisor elapsed includes build/test and ownership settling; run UTC/cache/component costs unknown. Nine batches,81 operand pairs,729 M operations; not CSR/trap/MRET/FENCE/compiled-ABI or whole-C6 acceptance.",
     "command": "python3 -B workdir/m-behavior/run_behavior1.py",
     "command_provenance": "Manifest SHA256 ee172cd1d0a3da3c08eb9f8cb5c760a9d721d186449311154cfe305552bdd82b; runner SHA256 06ca899da8197b03c4a57536b956fe1e418c03ef51bd278c40a332d7002b9aa4. Ignored executed supervisor pinned by retained manifest; exit-observed is not an execution component.",
-    "evidence": "#119 retained slot102c6mbehavior01/result.json; raw evidence outside tracked sources",
+    "evidence": "retained slot102c6mbehavior01/result.json; raw evidence outside tracked sources",
     "evidence_sha256": "53cbcbd19026174089832caf15ad2973d0a4051124e7764068eb5c0303a85c1e",
     "metrics": {
       "exit_observed_s": 17.139,
@@ -1019,7 +1019,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_catalog.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/01/result.json; raw logs retained untracked",
+    "evidence": "campaign01/01/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 314647161dcf47fe75a48341718176bab09dd3a34d8fb5f922b8bffc924d72cd; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 79168f02696bb1883d87dc422b4bcdf5b3cecec245f1e6f623264476673ca312; pid 721451 pgid 721451 rc 0",
     "metrics": {
       "tests": 9,
@@ -1045,7 +1045,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_dashboard.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/02/result.json; raw logs retained untracked",
+    "evidence": "campaign01/02/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 5139dc6617b682adf27085930434644818ad87293a2d0cd7be45483517ece34d; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 31bb9d1ad79a9230c6ffbec8705aa7ce3fa36aaf493b814122ed66f4437623e2; pid 721481 pgid 721481 rc 0",
     "metrics": {
       "tests": 18,
@@ -1071,7 +1071,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_durations.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/03/result.json; raw logs retained untracked",
+    "evidence": "campaign01/03/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 f02d24ac3161aa7a10d703cfb6535bdf4f1e9a684ad37e2330393ecce023ec5b; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 a6707d4eff38012da33ddc34bc6dc076a3b17151cfc9aef223c8790cbe64c3da; pid 721731 pgid 721731 rc 0",
     "metrics": {
       "tests": 2,
@@ -1097,7 +1097,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_launcher.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/04/result.json; raw logs retained untracked",
+    "evidence": "campaign01/04/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 fbfca146b1f7d81ae8b1a9e5a575d4b78bd1de33589704d4a3dcf9eda022475b; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 0adb4bb2fc99792d5812c425591f723bd2f2510012b129bcb0f611abbffe1fff; pid 721732 pgid 721732 rc 0",
     "metrics": {
       "tests": 11,
@@ -1123,7 +1123,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_observations.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/05/result.json; raw logs retained untracked",
+    "evidence": "campaign01/05/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 14ab9fbdd32b1baf0919206638a1d402661b3b1f2a1cad196b74855f09236e7c; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 0ed99d23508486c7a88684ea52ea9812672c73e49ce1383563c864a8f0d22b35; stderr SHA256 d27b28ada57feeaf26abf0bd2655841fcb9e7792d03d312aef450f2828d1cbc1; pid 721736 pgid 721736 rc 0",
     "metrics": {
       "tests": 17,
@@ -1149,7 +1149,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_telemetry.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/06/result.json; raw logs retained untracked",
+    "evidence": "campaign01/06/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 8f082bf5681955401f526615c516067f13a63947a0779358ce0abba6d5253765; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 635958ac05fc93edd81bf341922ef33219325fa640902bc9d71f4cb2f6c6f9cc; pid 721776 pgid 721776 rc 0",
     "metrics": {
       "tests": 20,
@@ -1175,7 +1175,7 @@
     "execution_s": null,
     "command": "workdir/dashboard/venv/bin/python -B -m unittest discover -s tools/dashboard -p test_worktrees.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/07/result.json; raw logs retained untracked",
+    "evidence": "campaign01/07/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 71b30e406b6010d42a2e687a2d959a305d9e0674cfa3c9a4dfbb41578ff34c7e; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 1f84be8678098c3271872ebfb059e2b973dfa6e8ab9c50a2e7e6b33eb4f3e236; pid 721839 pgid 721839 rc 0",
     "metrics": {
       "tests": 14,
@@ -1201,7 +1201,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -m unittest discover -s tools/launchers/tests -p test_launchers.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/08/result.json; raw logs retained untracked",
+    "evidence": "campaign01/08/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 6c0b8bdd6107a8621b796f798afe68c399efc55af0cffff2b22cb998f5dea859; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 81406a2e662f984701c372e8163cfdd5c29707fa29e448a8cb0c270f2593f58e; pid 722191 pgid 722191 rc 0",
     "metrics": {
       "tests": 16,
@@ -1227,7 +1227,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -m unittest discover -s tools/launchers/tests -p test_recipes.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/09/result.json; raw logs retained untracked",
+    "evidence": "campaign01/09/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 d04d8fdfd369e44f677d826e699b9b5cf53a731129952fb0f76285bd4fa15e4f; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 ad56baba55ae7b44d8a58e2589e287048acdad3b9c30111eb1a755119254fd6a; stderr SHA256 a97c211c7d921d389100bfa5e3fc1e909f86e43e181249239941bf460351020a; pid 722200 pgid 722200 rc 0",
     "metrics": {
       "tests": 5,
@@ -1253,7 +1253,7 @@
     "execution_s": null,
     "command": "/usr/bin/python3 -B -m unittest discover -s tools/launchers/tests -p test_terminal.py",
     "scope": "Single authorized host-only module run, not HDL/native/device. Command wall is post-poll exit-observed elapsed (10ms polling, rounded to milliseconds), excluding ownership settle/cleanup. Supervised elapsed and unittest-reported body time are separate metrics, not inferred build/run components. Cache state unknown. Skips or zero tests would be incomplete, never PASS.",
-    "evidence": "#137 campaign01/10/result.json; raw logs retained untracked",
+    "evidence": "campaign01/10/result.json; raw logs retained untracked",
     "command_provenance": "Module SHA256 822496a0e3f6e8631bf52e6fee6f34dc24b96270fd3a276279f17a9d271a2723; interpreter SHA256 e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f; stdout SHA256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; stderr SHA256 8ed56f9a4408c38089979daf6c02c6b7e2201f97bb701fc7c4f71eb04f791d82; pid 722261 pgid 722261 rc 0",
     "metrics": {
       "tests": 2,

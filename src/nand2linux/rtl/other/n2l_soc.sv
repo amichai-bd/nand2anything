@@ -1,12 +1,12 @@
 // Canonical nand2linux SoC: RV32IMA/Sv32, I/D caches and SDRAM only.
 // The board and DV fixtures share the same CPU/memory/peripheral composition.
 // ROM overlay and the 16550 console/byte PHY remain separate from the external
-// host/image/debug interface. No flat-memory or legacy packet-host selector.
+// host/image/debug interface. There is no flat-memory or packet-host selector.
 // VGA uses its explicit pixel clock; board timing parameters stay in the top.
-// The receive-only PS/2 keyboard window (#74, input/HAS.md): n2l_ps2 over
+// The receive-only PS/2 keyboard window (input/HAS.md): n2l_ps2 over
 // the common n2a_ps2_rx at SOC_CLK_HZ, one validated bus request per legal
 // core access, PLIC source 2, host port ERROR for the window.
-// Warm reset (#88, wiki/src/nand2linux/reset/): n2l_warm_reset on its
+// Warm reset (wiki/src/nand2linux/reset/): n2l_warm_reset on its
 // N2L_N2L_WARM_RESET window drives the split reset tree: rst_func = rst ||
 // rst_warm resets the core, caches, boot ROM, bus, devices and memory
 // controller; the SDRAM command engine keeps the cold reset and parks/REINITs
@@ -27,7 +27,7 @@ module n2l_soc #(
     // runtime plusarg or alternate memory backend is selected by this control.
     parameter bit  CACHES_ENABLE = 1'b1,
     // 16550 clocks per bit per divisor unit (MAS_uart16550.md): 16 in
-    // simulation, 1 on the board (#52)
+    // simulation, 1 on the board
     parameter int  UART16550_DIVISOR_PRESCALE = 16,
     // Board-only divisor-6 meaning: 6.25 clocks/bit at the unchanged 12.5 MHz clock.
     parameter bit  UART_EXACT_2M_DIVISOR6 = 1'b0,
@@ -40,18 +40,18 @@ module n2l_soc #(
     // the board top passes the staged vendor image name through it
     parameter      BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
     // SDRAM refresh scheduling in SoC clocks (the package's 25 MHz profile by
-    // default; the board scales them to its clock, #52)
+    // default; the board scales them to its clock)
     parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
     parameter int  SDRAM_REFRESH_DEADLINE_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
     // The SDRAM read-capture beat (the package's CL for the model, CL - 1 for
-    // the real part, #52)
+    // the real part)
     parameter int  SDRAM_READ_CAPTURE_CYCLES     = n2l_sdram_pkg::SDRAM_READ_CAPTURE,
-    // VGA text console scan-out (#74, MAS_vga.md): 0 keeps the window's
+    // VGA text console scan-out (MAS_vga.md): 0 keeps the window's
     // registers and RAMs and ties the display lanes off (no pixel-domain
     // logic); the default drives the 640x480 raster from vga_pix_clk
     parameter bit  VGA_ENABLE = 1'b1,
     // The frequency of `clk`, the domain the PS/2 receiver times its 200 us
-    // frame timeout in (#74, common/ps2/MAS.md): the repository's 25 MHz
+    // frame timeout in (common/ps2/MAS.md): the repository's 25 MHz
     // default in simulation (5000 clocks), the board passes its 12.5 MHz
     // (2500 clocks). Never the pixel or SDRAM clock.
     parameter int  SOC_CLK_HZ = 25_000_000
@@ -81,10 +81,10 @@ module n2l_soc #(
     input  logic [15:0]              console_rx_frame_errors,
     output logic                     uart_irq,
     // Clocks per bit of the console's programmed divisor, for the board's
-    // bit-serial PHY (n2l_uart_phy, #52)
+    // bit-serial PHY (n2l_uart_phy)
     output logic [19:0]              console_bit_clks,
 
-    // VGA text console (#74, MAS_vga.md): the pixel clock (25.175 MHz on the
+    // VGA text console (MAS_vga.md): the pixel clock (25.175 MHz on the
     // DE10-Lite PLL, 25 MHz in simulation) and the board's 4-bit-per-channel
     // DAC lanes with active-low syncs; the reset is synchronized inside
     input  logic                     vga_pix_clk,
@@ -94,7 +94,7 @@ module n2l_soc #(
     output logic [3:0]               vga_g,
     output logic [3:0]               vga_b,
 
-    // PS/2 keyboard pins (#74, input/HAS.md): asynchronous, idle high,
+    // PS/2 keyboard pins (input/HAS.md): asynchronous, idle high,
     // synchronised inside n2a_ps2_rx; receive-only (never driven)
     input  logic                     ps2_clk,
     input  logic                     ps2_data,
@@ -132,7 +132,7 @@ module n2l_soc #(
     output n2l_pkg::t_retire          retire_Q105H,
     output logic                     retire_valid_Q105H,
 
-    // SDR SDRAM pins (#51/#52, MAS_memory_controller.md; the DE10-Lite names):
+    // SDR SDRAM pins (MAS_memory_controller.md; the DE10-Lite names):
     // the harness attaches n2l_sdram_model, the board the IS42S16320D
     output logic [12:0]              DRAM_ADDR,
     output logic [1:0]               DRAM_BA,
@@ -148,7 +148,7 @@ module n2l_soc #(
     // The SDRAM controller finished its power-up sequence (board status LED)
     output logic                     sdram_initialized,
 
-    // Warm reset (#88): the functional reset level every SoC-clock consumer
+    // Warm reset: the functional reset level every SoC-clock consumer
     // outside this module takes (the board's console PHY), the supervisor's
     // busy/fault levels, and readiness (tag sweeps done, engine ready)
     output logic                     rst_func,
@@ -291,7 +291,7 @@ module n2l_soc #(
     n2l_pkg::t_mem_word_req        host_vga_req;
     logic [n2l_pkg::RV_XLEN-1:0]   vga_rd_word_Q104H;
     logic [n2l_pkg::RV_XLEN-1:0]   host_vga_rd_word;
-    // Shared host window and mailbox (#167)
+    // Shared host window and mailbox
     n2l_pkg::t_mem_word_req        hostwin_req_Q103H, mailbox_req_Q103H, host_hostwin_req, host_mailbox_req;
     logic [n2l_pkg::RV_XLEN-1:0]   hostwin_rd_word_Q104H, mailbox_rd_word_Q104H, host_hostwin_rd_word, host_mailbox_rd_word;
     logic                         mailbox_irq;
@@ -309,7 +309,7 @@ module n2l_soc #(
     n2l_pkg::t_irq_lines           irq_lines;
 
     n2l_pkg::t_host_mem_req        selected_host_mem_req;
-    // UART host bridge (#161): the 16550's bytes go through the mux, the bridge
+    // UART host bridge: the 16550's bytes go through the mux, the bridge
     // borrows the host port when it has a request (the external host port is
     // idle in every board and DV use while the bridge works)
     n2l_pkg::t_host_mem_req        hb_host_req;
@@ -330,7 +330,7 @@ module n2l_soc #(
     logic                         clint_timer_irq;
     logic                         clint_sw_irq;
     logic [63:0]                  clint_mtime;
-    // Warm reset (#88)
+    // Warm reset
     n2l_pkg::t_mem_word_req        warm_reset_req_Q103H;
     n2l_pkg::t_mem_word_req        host_warm_reset_req;
     logic [n2l_pkg::RV_XLEN-1:0]   warm_reset_rd_word_Q104H;
@@ -358,7 +358,7 @@ module n2l_soc #(
     logic                         sdram_resp_valid_gated;
 
     //----------------------------------------------------------
-    // Warm-reset bounds (#88, reset MAS "Bounds"): derived from the pinned
+    // Warm-reset bounds (reset MAS "Bounds"): derived from the pinned
     // package/cache capacities and this instance's refresh profile (both
     // timing profiles through the SDRAM_* parameters). These are estimates
     // to validate with injected-stall tests, not proven limits.
@@ -407,24 +407,24 @@ module n2l_soc #(
     assign irq_lines.sw_irq    = clint_sw_irq;
 
     // PLIC sources: source 1 is the 16550 console's level interrupt, source 2
-    // (N2L_PS2_PLIC_SOURCE) the PS/2 FIFO level (#74), every other source is
+    // (N2L_PS2_PLIC_SOURCE) the PS/2 FIFO level, every other source is
     // a platform input (the external bits 1 and 2 cannot reach it)
-    // Sources 1 UART, 2 PS/2, 3 mailbox (#167); the rest are the external bits.
-    // The external bit 3 no longer reaches the PLIC (witnessed, like bits 2:1
+    // Sources 1 UART, 2 PS/2, 3 mailbox; the rest are the external bits.
+    // The external bit 3 does not reach the PLIC (witnessed, like bits 2:1
     // are waived, so the board's tied-off bus keeps its width)
     assign plic_sources = {ext_irq_sources[n2l_pkg::PLIC_SOURCE_COUNT:n2l_pkg::N2L_MAILBOX_PLIC_SOURCE + 1],
                            mailbox_irq, ps2_irq, uart_irq, ext_irq_sources[0]};
     logic unused_ext_irq_source3;
     assign unused_ext_irq_source3 = ext_irq_sources[n2l_pkg::N2L_MAILBOX_PLIC_SOURCE];
 
-    // Warm reset (#88): the functional reset is the cold reset or the
+    // Warm reset: the functional reset is the cold reset or the
     // supervisor's level; the supervisor itself and the SDRAM command engine
     // take the cold reset only
     assign rst_func_i     = rst || warm_rst || (BOOT_DMA_ENABLE && !boot_cpu_run);
     assign rst_func       = rst_func_i;
     assign sdram_rst_func = sdram_rst || warm_rst || (BOOT_DMA_ENABLE && !boot_cpu_run);
 
-    // Preserve the former BOARD=1 logical-OR coercion: Z || 0 is X,
+    // Keep the logical-OR reset coercion: Z || 0 is X,
     // unlike a bare wire. Defined 0/1 debug behavior is unchanged.
     n2l_pkg::t_pmon_events icache_pmon_events, dcache_pmon_events, memory_pmon_events;
     n2l_pkg::t_pmon_events platform_pmon_events;
@@ -479,7 +479,7 @@ module n2l_soc #(
 
     // rv_if presents the word address; the bus decodes the byte address (a
     // wire: a package-scoped part-select in a port list is an implicit net
-    // to Quartus, #52 synthesis finding)
+    // to Quartus)
     assign fetch_byte_addr_Q100H = {imem_word_addr_Q100H[n2l_pkg::RV_ADDR_W-3:0], 2'b00};
 
     n2l_bus u_n2l_bus (
@@ -542,7 +542,7 @@ module n2l_soc #(
     );
 
     //----------------------------------------------------------
-    // Caches and the RAM behind them (#50, MAS_cache.md)
+    // Caches and the RAM behind them (MAS_cache.md)
     //----------------------------------------------------------
 
     assign caches_enable = CACHES_ENABLE;
@@ -626,7 +626,7 @@ module n2l_soc #(
     //----------------------------------------------------------
 
     //----------------------------------------------------------
-    // Boot ROM overlay (#52, MAS_n2l_soc.md "Boot ROM")
+    // Boot ROM overlay (MAS_n2l_soc.md "Boot ROM")
     //----------------------------------------------------------
 
     generate
@@ -697,7 +697,7 @@ module n2l_soc #(
     // RAM backend steering
     //----------------------------------------------------------
 
-    // Former BOARD=1 selected SDRAM unconditionally. Preserve the logical
+    // SDRAM is the only memory backend. Keep the logical
     // reset coercion (Z || 0 -> X) and every packed request/response bit.
     assign sdram_rst = rst || 1'b0;
     assign sdram_fetch_line_req = mem_fetch_line_req;
@@ -754,7 +754,7 @@ module n2l_soc #(
         .sdram_refresh_count   (sdram_refresh_count)
     );
 
-    // Epoch quarantine (#88) still gates the CPU memory-controller leg.
+    // Epoch quarantine still gates the CPU memory-controller leg.
     assign sdram_req_valid_gated  = sdram_req_valid && !warm_epoch_blocked;
     assign sdram_resp_valid_gated = cpu_sdram_resp_valid && !warm_epoch_blocked;
 
@@ -919,7 +919,7 @@ module n2l_soc #(
     // The bit period the board PHY shifts at (20 bits: 65535 * 16 fits)
     assign console_bit_clks = 20'(console_divisor) * 20'(UART16550_DIVISOR_PRESCALE);
 
-    // UART host bridge (#161, hostbridge/HAS.md): the console wire carries the
+    // UART host bridge (hostbridge/HAS.md): the console wire carries the
     // 16550 bytes and 0xA5-framed host packets; the bridge reads vga_text and
     // accesses run-mode memory through the SoC's own host port
     n2l_uart_mux #(.FAST (UART16550_SIM_FAST_TX),
@@ -949,7 +949,7 @@ module n2l_soc #(
     );
 
     // Shared host window (64 KiB on-chip, read/write from both sides) and the drop
-    // mailbox (#167, hostbridge/HAS.md): device windows like the VGA RAM
+    // mailbox (hostbridge/HAS.md): device windows like the VGA RAM
     n2l_hostwin u_n2l_hostwin (
         .clk               (clk),
         .rst               (rst_func_i),
@@ -983,7 +983,7 @@ module n2l_soc #(
         .token        (hb_token_unused)
     );
 
-    // VGA text console at N2L_N2L_VGA_BASE_ADDR (#74, MAS_vga.md): control
+    // VGA text console at N2L_N2L_VGA_BASE_ADDR (MAS_vga.md): control
     // registers, character RAM, and font RAM on the bus side; the scan-out
     // runs on vga_pix_clk with its own synchronized reset
     n2l_vga #(.SCANOUT_ENABLE (VGA_ENABLE)) u_n2l_vga (
@@ -1002,7 +1002,7 @@ module n2l_soc #(
         .vga_b         (vga_b)
     );
 
-    // Receive-only PS/2 keyboard at N2L_N2L_PS2_BASE_ADDR (#74, input/MAS.md):
+    // Receive-only PS/2 keyboard at N2L_N2L_PS2_BASE_ADDR (input/MAS.md):
     // the bus's one-shot request is presented already qualified by
     // ready_Q103H and the response slot drains under the same ready_Q103H, so
     // presentation is acceptance (request_ready is 1 outside reset, asserted
@@ -1037,7 +1037,7 @@ module n2l_soc #(
         .inject_ready_o     (jtag_inject_ready)
     );
     //----------------------------------------------------------
-    // Warm-reset supervisor (#88, wiki/src/nand2linux/reset/MAS.md) on the
+    // Warm-reset supervisor (wiki/src/nand2linux/reset/MAS.md) on the
     // N2L_N2L_WARM_RESET window; cold-reset domain only
     //----------------------------------------------------------
 
@@ -1051,7 +1051,7 @@ module n2l_soc #(
                               (icache_init_done && dcache_init_done));
     // No admitted work remains anywhere: the core frozen with no memory
     // operation in flight, both caches drained, the controller empty, no host
-    // transaction (v5 §5 of the #102 handoff)
+    // transaction
     assign warm_producers_stopped = debug_halt_ack && icache_drained && dcache_drained &&
                                     mc_drained && !bus_host_inflight;
 
@@ -1103,11 +1103,11 @@ module n2l_soc #(
     `N2A_ASSERT_ERROR(n2l_soc_ext_source1_masked, clk, rst_func_i,
                  u_rv_plic.irq_sources[1] == u_rv_uart16550.irq_now)
     // PLIC source 2 is the PS/2 FIFO level (enable && nonempty) and nothing
-    // else (#74); the external bit 2 never reaches it
+    // else; the external bit 2 never reaches it
     `N2A_ASSERT_ERROR(n2l_soc_plic_source2_is_ps2_irq, clk, rst,
                  (u_rv_plic.irq_sources[n2l_pkg::N2L_PS2_PLIC_SOURCE] == u_n2l_ps2.data_pending_o) &&
                  (u_rv_plic.irq_sources[n2l_pkg::N2L_PS2_PLIC_SOURCE] == ps2_irq))
-    // PLIC source 3 is the mailbox's pending level (#167) and nothing else
+    // PLIC source 3 is the mailbox's pending level and nothing else
     `N2A_ASSERT_ERROR(n2l_soc_plic_source3_is_mailbox_irq, clk, rst,
                  (u_rv_plic.irq_sources[n2l_pkg::N2L_MAILBOX_PLIC_SOURCE] == u_n2l_hostwin.mailbox_irq) &&
                  (u_rv_plic.irq_sources[n2l_pkg::N2L_MAILBOX_PLIC_SOURCE] == mailbox_irq))
@@ -1132,7 +1132,7 @@ module n2l_soc #(
                                     (ram_wr_req_Q103H.wr_word == ram_req_Q103H.wr_word) &&
                                     (ram_wr_req_Q103H.lane_wr_en == ram_req_Q103H.lane_wr_en)))))
     // Direct wiring replaces backend exclusion. Case equality preserves the
-    // former constant-true steering invariant even for unknown payload bits.
+    // constant-true steering invariant even for unknown payload bits.
     `N2A_ASSERT_ERROR(n2l_soc_backend_steering, clk, rst,
                  (sdram_fetch_line_req === mem_fetch_line_req) &&
                  (sdram_data_line_req === mem_data_line_req) &&
@@ -1149,7 +1149,7 @@ module n2l_soc #(
                  host_ram_rd_done |-> $past(host_ram_req.rd_en, 1) || $past(host_ram_req.rd_en, 2) ||
                                       $past(host_ram_req.rd_en, 3) || $past(host_ram_req.rd_en, 4) ||
                                       u_rv_dcache.host_pending_Q1H)
-    // Warm reset (#88): the composed quarantine and stop invariants of the
+    // Warm reset: the composed quarantine and stop invariants of the
     // reset MAS. At the commit the controller is empty and the engine parked
     // (no operation in flight, no response owed); from the commit until
     // readiness no engine response or controller request appears, so the

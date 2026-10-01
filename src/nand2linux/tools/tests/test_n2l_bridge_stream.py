@@ -115,7 +115,7 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(transport.token, 0)
 
     def test_readout_link_loss_drops_one_frame_and_continues(self):
-        # Owner decision (local-N2L-VGA-TOLERANT-01): CRC or framing loss in the readout is not a fault.
+        # CRC or framing loss in the readout is not a fault.
         for defect in ('header_crc', 'payload_crc', 'truncated'):
             with self.subTest(defect=defect):
                 transport = FrameTransport(self.image, defect=defect)

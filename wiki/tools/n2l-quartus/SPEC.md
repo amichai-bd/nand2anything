@@ -21,30 +21,18 @@ only the project and top the QSF declares, the one ROM consumer, and the
 producer contract of a fresh current-source boot build (`n2l_boot.py`
 inputs must match the declared list exactly, every output is hash-checked,
 and the hex must be the producer packing of `boot_loader.bin`). There is no
-historical-image reuse path. The manifest and contract identity string of this
-profile is still `cached` until the canonical rename (consolidation map step
-C5); `--profile cached` therefore remains accepted as the spelling the recorded
-native evidence used.
+image reuse path. The manifest and contract identity string of this profile is
+`cached`; `--profile cached` is accepted as that spelling.
 
-The former `retained` profile (the cacheless board list in
-`cfg/de10_lite.json`, `fpga/de10_lite.qsf`/`.sdc`, its JSON pin table, ROM
-staging, fit contract `cfg/fit_acceptance.json` and warning contract
-`cfg/quartus_warnings.json`) was retired by issue #102 at consolidation step
-R0. It was never built here. The retirement is explicit, not a remap:
-`--profile retained` (or any other value) exits 1 with a message naming the
-retirement; `--verify` refuses a snapshot whose manifest recorded `retained`
-and reports the recorded manifest hash as preserved, not verified;
-`n2l_fit_accept.py` refuses the selector the same way. `cfg/de10_lite.json`
-keeps only the clock, UART, boot-memory and loader facts the retained
-simulation targets and their boot producer still read. The retained diagnostic
-classifier (`--check-warnings`) went with the profile; `cached_full_warnings.py`
-checks exact per-fit inventories: the historical 109-subject native02 contract
-and the 109-subject JTAG keyboard plus 2 Mbaud-only DMA fit
-(`quartus_full_warnings_jtag.json`), each
+No other profile exists. `--profile retained` (or any other value) exits 1
+with a message stating that the profile is not supported; `--verify` refuses a
+snapshot whose manifest records any other profile and reports the recorded
+manifest hash as preserved, not verified; `n2l_fit_accept.py` refuses other
+selectors the same way. `cached_full_warnings.py` checks exact per-fit
+inventories: the 109-subject native02 contract and the 109-subject JTAG
+keyboard plus 2 Mbaud-only DMA fit (`quartus_full_warnings_jtag.json`), each
 valid only for its recorded log (owning page:
-[QUARTUS_FULL_WARNINGS](../../src/nand2linux/fpga/QUARTUS_WARNINGS.md)).
-The [consolidation map](../../../src/nand2linux/cfg/consolidation_map.json)
-records each retired file with its justification.
+[Quartus warnings](../../src/nand2linux/fpga/QUARTUS_WARNINGS.md)).
 
 ## Console invocation
 
@@ -229,7 +217,7 @@ hide the other. The asynchronous PS2 clock/data pins join KEY and UART_RX in
 the exact no-input-delay list: synchronized external inputs have no specified
 phase relative to the SoC clock; this is not a first-stage MTBF bound.
 
-The acceptor also implements legacy per-clock recovery/removal summaries,
+The acceptor also implements per-clock recovery/removal summaries,
 frame-Gray register-pair inventories and max-delay constraints. Tests exercise
 these through a synthetic contract derived from the real one (recovery/removal
 domains on the SoC and pixel clocks, one deliberately unattributed
@@ -238,9 +226,9 @@ a test fixture, never an acceptance input.
 
 Each exact snapshot/tool/before-and-after QSF tuple in
 `qsf_mutation_dispositions` permits only the recorded version metadata and
-duplicate unused-pin tri-state assignment. The first three tuples bind the earlier
-#102 source, the DMA-enabled snapshot, and the sequence-wrap fitted snapshot
-separately; none authorizes a
+duplicate unused-pin tri-state assignment. The first three tuples bind the
+single-implementation native snapshot, the DMA-enabled snapshot, and the
+sequence-wrap fitted snapshot separately; none authorizes a
 different source or mutation. Byte hashes, normalized whole-file suffix, the
 preexisting single tri-state assignment and actual fitted unused-pin setting
 must all agree. A tuple marked `same_file_aliases` (the JTAG fit) additionally
@@ -252,7 +240,7 @@ working copy behind one common `//wsl.localhost/<distro>` (or `//wsl$`)
 prefix. A redirected, reordered, missing, extra or foreign-host reference
 fails.
 Any other mutation remains BLOCKED. Original mutation/diff and failed-run
-history are retained, with the narrowly accepted tuple recorded in verdict
+records are kept, with the narrowly accepted tuple recorded in verdict
 facts; no generic mutation regex or rewritten evidence is permitted. This
 does not classify native warnings or imply physical electrical acceptance.
 
@@ -273,7 +261,7 @@ unconstrained-path categories are zero, no constraint is ignored, every
 duplicate keyed row or duplicate unique table is a parse error, never
 dropped.
 
-Map-report vocabulary (Quartus 25.1, native02 at `053f9c5`): the Parameter
+Map-report vocabulary (Quartus 25.1, native02 fit): the Parameter
 Settings table prints integer megafunction parameters (`WIDTH_A`,
 `WIDTHAD_A`, `NUMWORDS_A`, the port-B triple) as 32-bit `Unsigned Binary`
 and some counts as `Signed Integer`; the acceptor decodes each cell by its
@@ -330,18 +318,15 @@ time, start and end times and exit code 0 (a repeated phase means a rerun and
 fails; the audit may not start before the compile ends), and the SHA256 of
 every report the acceptance reads. A `PASS` here is fitted mapping and static
 timing against the declared constraints, not simulation and not board
-evidence. The contract file is the only place expectations live; historical
-reports are format fixtures at most, never acceptance.
+evidence. The contract file is the only place expectations live; recorded
+reports of other fits are format fixtures at most, never acceptance.
 
 ## RTL source layout
 
 Linux product RTL lives one level below `src/nand2linux/rtl/` in three
 groups: `core/` (CPU pipeline and packages), `ls/` (load/store logic, caches,
 memory controllers and adapters) and `other/` (peripherals, boot ROMs, SoC
-decode, board tops and PLL adapters). The former cacheless implementation is
-verification-only under `src/nand2linux/dv/retained/` until its obligations
-are ported;
-[the layout page](../../src/nand2linux/rtl-layout.md) owns the grouping and
-the consolidation map owns the dispositions. Commands and software contracts
-are unchanged. Historical source and warning manifests record their original
-executions; relocation does not revalidate a warning allowance.
+decode, board tops and PLL adapters);
+[the layout page](../../src/nand2linux/rtl-layout.md) owns the grouping.
+Recorded source and warning manifests describe their original executions; a
+source relocation does not revalidate a warning allowance.

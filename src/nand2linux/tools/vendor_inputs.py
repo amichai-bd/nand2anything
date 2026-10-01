@@ -80,7 +80,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('verify', 'stage'))
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--profile', help=argparse.SUPPRESS)  # retired selector (#102): refused, never remapped
+    parser.add_argument('--profile', help=argparse.SUPPRESS)  # unsupported selector: refused, never remapped
     args = parser.parse_args()
     if args.profile is not None:
         parser.exit(1, f'--profile {args.profile}: {software.RETIRED_PROFILE}\n')

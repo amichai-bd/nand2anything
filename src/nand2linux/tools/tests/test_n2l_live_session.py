@@ -1,4 +1,4 @@
-"""Fake duplex timing/ownership regressions, including independent review probes."""
+"""Fake duplex timing/ownership regressions, including independent probes."""
 import io
 import unittest
 import hashlib
@@ -451,7 +451,7 @@ class PumpTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'short/late'):p.send(w.Frame(w.STOP,1))
         self.assertEqual(len(s.tx.getvalue()),len(w.Frame(w.STOP,1).encode())-1)
 
-    def test_historical_171_byte_file_frame_rejected_before_write_uncertainty(self):
+    def test_171_byte_file_frame_rejected_before_write_uncertainty(self):
         from src.nand2linux.tools import n2l_workbench_wire as files
         s,c,p,e=self.make();p.version=2;s.live_state={'write_uncertain':False}
         frame=files.Request(files.Operation.CHUNK,1,128,bytes(range(128))).frame(1,1,5)

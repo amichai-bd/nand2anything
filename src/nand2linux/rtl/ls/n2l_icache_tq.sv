@@ -1,4 +1,4 @@
-// Instruction-cache transaction queue (issue #50, adapted from
+// Instruction-cache transaction queue (adapted from
 // src/rtl/mafia/i_cache/mafia_i_cache_tq.sv; MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // 1. rv_cache_pkg::CACHE_NUM_TQ_ENTRY read-only entries: IDLE -> LU_CORE -> hit: IDLE,
@@ -84,7 +84,7 @@ module n2l_icache_tq (
     //----------------------------------------------------------
 
     generate
-        // Quartus rejects an inline genvar declaration (#52 synthesis finding)
+        // Quartus rejects an inline genvar declaration (synthesis finding)
         genvar entry;
         for (entry = 0; entry < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; entry++) begin : gen_tq_state
             // Each generated register owns one entry; outer arrays are read-only views.

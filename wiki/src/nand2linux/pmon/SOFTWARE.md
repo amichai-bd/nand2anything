@@ -110,14 +110,14 @@ with independent mocked CSR/SBI boundaries. It checks stopped initial writes,
 single group mask edges, invalid-group no mutation, partial allocation rollback,
 preparation failure, unrelated counter preservation, delta>=2^32, 64-bit wrap,
 live low-half carry and helper cleanup/exclusion fields. Evidence goes below
-the active worktree's `workdir/CPU-PMON-01/`. This is native source testing, not
+the active worktree's `workdir/pmon/`. This is native source testing, not
 a guest execution result. Real patched firmware and kernel compilation and an
 independent review precede a physical campaign.
 
 [`qualify.c`](../../../../src/nand2linux/sw/pmon/qualify.c) is a bounded guest
 program built with the pinned SDK (`-D_GNU_SOURCE -O2 -static` and existing
 RV32IMA flags). `pmon-qualify [loops]` defaults to250000 child iterations and
-has a120-second alarm; accepted range10000..1000000. Firstmate alone executes it.
+has a 120-second alarm; accepted range 10000..1000000. Only the firstmate executes it.
 It checks all six excludes, sampling, invalid/high-bit raw IDs, and a five-raw
 pinned group's allocation failure. Fork/pipe trials block the parent while a
 child executes a known two-instruction loop, separately for task and CPU mode,

@@ -18,10 +18,10 @@ addresses are the same set); each D-cache way has simple-dual-port
 `n2a_sdp_ram` instances `g_way[w].u_data_ram` (512x128) and
 `g_way[w].u_tag_ram` (512x13) because the maintenance walk reads a set other
 than the one being written. Write enables, addresses, one-edge read latency
-and old-data collision behavior are those of the former inferred arrays.
+and old-data collision behavior follow the `n2a_sdp_ram` contract.
 Request capture precedes a RAM-read state and lookup;
-an uncontended hit responds on the second edge after acceptance. The added
-read stage preserves ready/valid semantics and geometry. Actual M9K mapping
+an uncontended hit responds on the second edge after acceptance. The
+RAM read stage keeps ready/valid semantics and geometry. Actual M9K mapping
 and timing are [FPGA acceptance](../fpga/HAS.md), not simulation claims.
 
 ## Instruction-cache controller
@@ -171,8 +171,8 @@ Every controller in this block keeps its registers in one packed struct
 registers it through one common `N2A_DFF_RST_VAL`; per-set valid, dirty and
 replacement bits use `N2A_DFF_RST_EN`; the debug adapter's staged words and
 saved lines use the reset-clearing indexed array write. Pulse outputs are
-struct fields defaulted low each clock, so timing and reset values match the
-former clocked processes exactly.
+struct fields defaulted low each clock, so they pulse for exactly one cycle
+and are low under reset.
 
 `n2d_memory_controller` connects the explicit I-cache, D-cache, and debug line
 ports to the arbiter and controller. The board top `n2d_de10_lite` binds the

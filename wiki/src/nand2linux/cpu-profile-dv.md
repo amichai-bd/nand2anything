@@ -72,12 +72,12 @@ product logic nor claim measured cache/TLB stalls.
 Registry target `n2l_cpu_profile` uses seed 101, 100000 core-cycle bound and
 90-second subprocess timeout. The cocotb timeout additionally includes image
 loading. All logs, disassembly, program provenance and `cpu-profile.json` stay
-under the selected issue workdir. Use the existing toolchain via
+under the worktree `workdir/`. Use the existing toolchain via
 `CPU_BENCH_TOOL_PREFIX`; no duplicate SDK/tool build is needed:
 
 ```sh
 CPU_BENCH_TOOL_PREFIX=/path/to/riscv32-buildroot-linux-musl- \
-  python3 tools/build/build.py --workdir workdir/CPU-PROFILE-02/dv \
+  python3 tools/build/build.py --workdir workdir/cpu-profile/dv \
   test n2l_cpu_profile --verilator /path/to/verilator
 ```
 

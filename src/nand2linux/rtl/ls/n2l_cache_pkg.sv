@@ -1,4 +1,4 @@
-// Cache micro-architecture package (issue #50, MAS_cache.md "MAFIA Adaptation Plan")
+// Cache micro-architecture package (MAS_cache.md "MAFIA Adaptation Plan")
 //----------------------------------------------------------
 // Adapted from the MAFIA big-core caches (src/rtl/mafia/i_cache/
 // mafia_i_cache_pkg.sv and src/rtl/mafia/d_cache/mafia_d_cache_pkg.sv,

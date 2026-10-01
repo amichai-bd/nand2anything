@@ -1,4 +1,4 @@
-"""The n2l-hostd build facts (issue #162): the repository sources the Buildroot package
+"""The n2l-hostd build facts: the repository sources the Buildroot package
 `package/n2l-hostd/n2l-hostd.mk` compiles and the exact RV32 static argv it uses.
 
 `linux_software.stage_hostd_sources` copies SOURCES + HEADERS (repo-relative layout) into

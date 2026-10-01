@@ -16,10 +16,11 @@ audio, storage, or FPGA integration.
   clock.
 - The CPU covers the intended base and CB-prefixed instruction sets, register
   and flag behavior, fetch/execute/bus sequencing, interrupt entry, HALT, and
-  STOP. #23 owns the first ALU slice and #42 completes the architectural set.
-- Memory transfers use the project interface contract created by #41 and the
-  address ownership defined by #43. Common reset, assertion, scalar CDC, and
-  narrow synchronous RAM contracts come from #7 and #20.
+  STOP across the complete architectural set.
+- Memory transfers use the project interface package below; address decoding
+  and region ownership belong to the system memory map. Common reset,
+  assertion, scalar CDC, and narrow synchronous RAM contracts come from
+  `src/common/`.
 - A retirement observation identifies completed instructions and their
   architectural effects without becoming a functional dependency.
 - Reset establishes a documented state and phase. Unsupported configuration,
@@ -27,13 +28,12 @@ audio, storage, or FPGA integration.
 
 ## Verification boundary
 
-#24 provides the first owned generated-program signature smoke. #42 grows this
-into independent Python step/decode models and bounded generated programs. No
-commercial ROM is needed to accept the core, and broader compatibility suites
-are not part of the initial migration.
+An owned generated-program signature smoke, independent Python step/decode
+models, and bounded generated programs verify the core. No commercial ROM is
+needed to accept the core, and broader compatibility suites are out of scope.
 
-Source lineage, file destinations, and migration actions remain owned by the
-[migration manifest](../migration.md).
+Reference source lineage, file destinations, and reuse actions are owned by the
+[source lineage](../source-lineage.md).
 
 ## Initial timebase interface
 
@@ -47,8 +47,8 @@ From phase zero, after `N` active system edges the pulse count is exactly
 `floor(N * 16384 / 390625)`. The first pulse is sampled on edge 24 and every
 later pulse gap is 23 or 24 system edges. A normal-speed machine cycle is four
 4,194,304 Hz Game Boy dot/T-cycle intervals, so its exact rate is 1,048,576 Hz.
-The [migration manifest](../migration.md) assigns the pinned timebase behavior
-evidence to an independent rewrite in this issue; no source RTL is copied.
+The [source lineage](../source-lineage.md) records the pinned timebase behavior
+evidence as an independent rewrite; no source RTL is copied.
 
 Dot enables for PPU timing, double-speed mode, host pause/run control, and
 board reset qualification are outside this initial interface.
@@ -65,7 +65,7 @@ on one side rather than pass these records across a domain boundary.
 
 | Type | Stable contract |
 | --- | --- |
-| `address_t` | 16-bit byte address. Address decoding and region ownership remain in #43. |
+| `address_t` | 16-bit byte address. Address decoding and region ownership belong to the system memory map. |
 | `data_t` | 8-bit CPU data. |
 | `access_kind_t` | Two-bit encoding: fetch=0, data=1, stack=2, idle=3. The kind is descriptive policy input; it does not replace `valid`. |
 | `bus_request_t` | Packed 28-bit record: `valid`, `write`, `kind`, `address`, and `write_data`. The requester holds all fields stable from assertion of `valid` until the matching response is sampled. |
@@ -115,7 +115,7 @@ SP=$fffe, all byte registers and IME zero. No boot ROM is required. The CPU
 supports all 245 legal base opcodes and all 256 CB opcodes. The eleven illegal
 base opcodes enter a persistent `locked_o` state without retirement until reset.
 
-`request_o` and `response_i` use the unchanged #41 records. A valid request is
+`request_o` and `response_i` use the project interface records. A valid request is
 held until a response is sampled on a system edge. Both reads and writes require
 one response; the responder applies a write exactly once on that edge. The CPU
 latches early responses, withdraws valid after acceptance, and changes
@@ -153,7 +153,7 @@ admission requires an enabled IRQ at a machine-enable edge. An IRQ pulse wholly
 between those edges does not wake HALT or launch a request. Once admitted, the
 bus retains the request until acknowledgement even if the IRQ is withdrawn.
 
-`retirement_o` is the unchanged compact 143-bit record, valid for one system
+`retirement_o` is the compact 143-bit record, valid for one system
 cycle after a completed instruction or interrupt entry. Byte order, PC before/
 after, F low nibble zero, complete register values and sleep/IME state are
 precise. Interrupt records have zero opcode/length. Bus writes are observed

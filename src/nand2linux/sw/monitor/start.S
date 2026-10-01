@@ -1,4 +1,4 @@
-/* nand2linux bring-up monitor entry (issue #171). The boot ROM's `G` command
+/* nand2linux bring-up monitor entry. The boot ROM's `G` command
  * jumps here (N2L_FIRMWARE_BASE, a0 = mhartid, a1 = DTB pointer, both
  * ignored) with every loaded line visible through the caches and the
  * I-cache swept. Set up the stack at the top of the monitor region, park

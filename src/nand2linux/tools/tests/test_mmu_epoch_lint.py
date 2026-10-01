@@ -10,11 +10,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v'
 CONTROL_SHA = '47229ce6f8b46815c71daf1bf02f06e29d978413c1e89c45c603913bf18ed802'
-# Reviewed reset-history qualification only; test_mmu_reset_history proves
-# normalization to the original inventoried bytes. The612exact rules include10baseline mailbox omissions.
-# #167 re-pins n2l_pkg.sv (hostwin/mailbox constants and address predicates).
-# DMA-04 map provenance changed n2l_pkg header text; behavioral constants remain pinned.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '15d64af2f2161569bbf1f818299996e105efe5ef3a9ecb5f4dccef95ed36f0ac', 'src/nand2linux/rtl/ls/n2l_tlb.sv': '54e2df618301bb954e84a32242c4d27e7e00b5c2f2d11ec739c369edf9511521', 'src/nand2linux/rtl/ls/n2l_mmu.sv': 'ecb598f678a9863ca6402a2da9fddea9f7f030acff83880d40b02eaa9b14ffac', 'src/nand2linux/dv/memory/n2l_mmu_epoch_fixture.sv': 'e70816890df0a16b0238e1c6510f1ba9e588ae13ef45f9b32a40030af475a0b9', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': '66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81'}
+# Reset-history qualification; test_mmu_reset_history proves normalization to the inventoried
+# bytes. The 612 exact rules include 10 baseline mailbox omissions.
+# The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
+# n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a', 'src/nand2linux/rtl/ls/n2l_tlb.sv': '8ad686d880511c0f14fda4498df2fd70a11170e161fecbbd57ebbfcc8a9deb62', 'src/nand2linux/rtl/ls/n2l_mmu.sv': '0dc0b557a4591f1da95e90ce17b4e0960923570a27116b7ceb23cd924d27720b', 'src/nand2linux/dv/memory/n2l_mmu_epoch_fixture.sv': 'e70816890df0a16b0238e1c6510f1ba9e588ae13ef45f9b32a40030af475a0b9', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA

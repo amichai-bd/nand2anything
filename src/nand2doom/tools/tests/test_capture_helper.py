@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[4]
 
 class CaptureHelperTests(unittest.TestCase):
     def test_production_state_machine(self):
-        artifact, expected = compile_probe(ROOT/'workdir/issue68/helper-host', host=True)
+        artifact, expected = compile_probe(ROOT/'workdir/n2d-capture-helper/helper-host', host=True)
         library=ctypes.CDLL(str(artifact))
         library.c_entry()
         got=list((ctypes.c_uint32*len(expected)).in_dll(library,'capture_results'))

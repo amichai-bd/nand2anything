@@ -2,30 +2,29 @@
 
 ## Executed evidence and qualification boundary
 
-The following retained results establish scoped execution, not new runs at the
-consumer PR head. The [consolidation map](../../../../src/nand2linux/cfg/consolidation_map.json)
-and issue88/MR29 retain source closures, raw records and independent review.
-Result hashes below identify immutable records; original failures are not erased.
+The following recorded results establish scoped execution of the sources they
+ran on, not runs of any later source. Result hashes below identify immutable
+records; recorded failures are not erased.
 
-| Gate | Executed head | PASS result SHA256 |
-| --- | --- | --- |
-| Supervisor contract,242 cycles/five requests | `9b380565090115547a66c5b63b3bbc2e5f6ab095` | `109525ad7b85fd7523aefe17321b408bbd9155c8e72f3ed9ef1c954b4d34f83f` |
-| Composed SoC reset | `72b0397bc0edb8bd6af59dc37e66e988c1071165` | `bf8addaebcaaa638c486fe99bace3b12144a30b1fa40b7b86403f0dc4532b923` |
-| Four dirty-eviction/LRSC/UART/Sv32 stalls | `60cbd499be132586f5adb74d9c9b1b3b737815f6` | `edffd6863306bb32cf258c6673655b24556e0dc9ce75040e5e8a87349975aa6b` |
-| SDRAM engine25MHz | `db479c03ae7c5efb3a6517b8c3712c06228b4710` | `9c5738edbc5097ef5d9f8dab44925640252462b1db580b3b397567c91c804ef8` |
-| SDRAM engine12.5MHz board profile | `db479c03ae7c5efb3a6517b8c3712c06228b4710` | `3184724abcd91721e3023e2df79d82fd72cfb24e69d061c1ac24f0f9cb60882c` |
-| Active consumers/response overlap | `26362bf3028a24d5e9bd18b850c5ab891adfbc59` | `8993f51e2789a63a67ab2d221360b6f1966b86dcac770430eafa3bddfb747163` |
-| Active consumers/refresh coincidence | `26362bf3028a24d5e9bd18b850c5ab891adfbc59` | `7fbe39cc656b29d24d4a94891f95c5a70587df23550e6ca0a875eabdee116a68` |
-| Current reset synchronizer | `aa2b7efa41c208049917a7543e9f44e56a591bf7` | `329926dc3bbb99f3507079a8938f4afbd4da0e81f818e5e8394ca51c3b55803a` |
-| Software/MMIO→ROM, two resets/three banner-P epochs | `f0d9722a98889f246e685ecfc9f02e48d752c5c2` | `4f9b0c319d6561e699c80a6052acfae9b1d66dc53e9c25d2d433f4680b146224` |
+| Gate | PASS result SHA256 |
+| --- | --- |
+| Supervisor contract,242 cycles/five requests | `109525ad7b85fd7523aefe17321b408bbd9155c8e72f3ed9ef1c954b4d34f83f` |
+| Composed SoC reset | `bf8addaebcaaa638c486fe99bace3b12144a30b1fa40b7b86403f0dc4532b923` |
+| Four dirty-eviction/LRSC/UART/Sv32 stalls | `edffd6863306bb32cf258c6673655b24556e0dc9ce75040e5e8a87349975aa6b` |
+| SDRAM engine25MHz | `9c5738edbc5097ef5d9f8dab44925640252462b1db580b3b397567c91c804ef8` |
+| SDRAM engine12.5MHz board profile | `3184724abcd91721e3023e2df79d82fd72cfb24e69d061c1ac24f0f9cb60882c` |
+| Active consumers/response overlap | `8993f51e2789a63a67ab2d221360b6f1966b86dcac770430eafa3bddfb747163` |
+| Active consumers/refresh coincidence | `7fbe39cc656b29d24d4a94891f95c5a70587df23550e6ca0a875eabdee116a68` |
+| Current reset synchronizer | `329926dc3bbb99f3507079a8938f4afbd4da0e81f818e5e8394ca51c3b55803a` |
+| Software/MMIO→ROM, two resets/three banner-P epochs | `4f9b0c319d6561e699c80a6052acfae9b1d66dc53e9c25d2d433f4680b146224` |
 
 The consumer03 executions include nondefault active display, response/refresh
-coincidences and two pixel phases; consumer01/02 failures remain retained. The
-historical clock-reset002 XML-copy discrepancy below remains unresolved; it is
-not used as the current synchronizer proof. These finite digital witnesses do
+coincidences and two pixel phases; the consumer01/02 failures remain recorded.
+The clock-reset002 XML-copy discrepancy below is unresolved; it is
+not used as the synchronizer proof. These finite digital witnesses do
 not prove arbitrary races, analog reset/PLL/electrical behavior or RAM persistence.
 
-Native source `45db3e25fd8832f1ee7298950d61c556662b8824` produced SOF
+The native build produced SOF
 `aa76a7370da44b73b276d4be9dd639783b3dd74950fab0d14a479f83e5e4325d`.
 Compile/STA completed; independent exact-artifact RAM/clocks/corners/diagnostic
 qualification is the separate fit-verdict PASS
@@ -38,8 +37,7 @@ not a new fit or blanket current-head equivalence.
 
 ### Physical Linux-to-ROM observation
 
-One independently reviewed operation used host
-`e12b5eea43cce19b485343f1901d90d170243889`, the aa76 SOF above, deployment
+One independently reviewed operation used the aa76 SOF above, deployment
 `533efbeffc6d90bebbf2793cd5227861cdb0edab4bea7df7090f60ab493906e8`, and helper
 `b973c85bb22dfffba24fe64424233c5a4aae7ee16878ad28dd1743bcc85460a5`.
 Fresh Linux sync/helper hash and CAP57520100/STATUS00000040 checks preceded
@@ -62,16 +60,15 @@ request or replaces final exact-head aggregate review.
 
 ### Controlled post-reset Linux boot
 
-The same hoste12b5ee and aa76 SRAM deployment then completed one explicitly
+The same host tools and aa76 SRAM deployment then completed one explicitly
 confirmed load and separate GO under profile
 `ff9b1baf845bc16dcf6abfefa4d80fa3d3270f34b7c2673f0c87d5eb382c91a1`.
 No intervening reset, programming, fallback, retry or relay operation occurred.
 LOAD verified21,764,668bytes in709.775111946s; GO separately verified the same
 21,764,668bytes in527.564852167s without writes before its one G. The subsequent
 OpenSBI1.3.1/Linux6.12.109 boot reached a fresh prompt and exact post-G Linux
-sync in28.528251063s, within120s. This is actual hoste12b execution with its
-separately reviewed loader binding, not execution of PR consumer heada4be35
-or a documentation descendant.
+sync in 28.528251063s, within 120s. This is actual execution with its
+separately reviewed loader binding, not execution of any later source.
 
 | Immutable post-boot prefix | Bytes | SHA256 |
 | --- | ---: | --- |
@@ -85,7 +82,7 @@ init and checked shell. One NUL in OpenSBI artwork and the devtmpfs Resource
 busy diagnostic remain retained; no panic was observed, but no blanket
 warning-free boot is claimed. No physical keyboard was connected, so driver
 registration is not keyboard→VT proof. Readback is CPU/cache-visible, not
-backing-SDRAM persistence. This post-reset boot does not establish #108
+backing-SDRAM persistence. This post-reset boot does not establish
 relay/Files/input/performance acceptance or graceful Linux shutdown.
 
 ## Once-only Linux/host consumer source boundary
@@ -102,20 +99,20 @@ wrong, stale, missing, or late input and tty failures must leave zero stores.
 The host must persist the one-time nonce before dispatch, require its exact
 arming marker, send one commit at 2 Mbaud, drain TX and prove fresh loader
 identity with one `I`: at 2 Mbaud with no rate change for v4 (the 2 Mbaud-only
-DMA SOF), after a change to 500000 for legacy v3. No marker or uncertain commit may be retried.
+DMA SOF), after a change to 500000 for v3. No marker or uncertain commit may be retried.
 The strict shell echo/status/prompt parser is exercised before dispatch.
 
 The source consumer supports equal attested500000 Linux/ROM rates through
-v2 deployment profiles and explicit115200 legacy through v1. Tests reject
+v2 deployment profiles and explicit 115200 through v1. Tests reject
 mixed rates and mismatched actual owner rates before any request. It requires
-previously completed explicit relay
+a completed explicit relay
 handback, and has no supplied reset-capable deployment. Its finite bound is owned
 by the [console specification](../../../tools/n2l-console/SPEC.md#once-only-warm-reset-consumer).
 These host checks do not establish RV32 code generation, `/dev/mem` permissions,
-integrated HDL, native image identity or physical reset. Those remain separately
-qualified #88 acceptance; existing execution results retain their actual heads.
+integrated HDL, native image identity or physical reset. Those require separate
+qualification.
 
-## Current board reset synchronizer unit boundary (C4)
+## Board reset synchronizer unit boundary
 
 `n2l_reset_sync_contract` directly tests the current product
 [`n2l_reset_sync`](../../../../src/nand2linux/rtl/other/n2l_reset_sync.sv)
@@ -134,21 +131,17 @@ schedule completes in361ns; it neither inspects nor forces internal flops.
 
 Run through `python3 tools/build/build.py test n2l_reset_sync_contract`.
 No warning waiver, retained PLL wrapper, analog metastability, physical
-recovery/removal or whole-SoC reset claim is implied. Current-module
-qualification executed at `aa2b7efa41c208049917a7543e9f44e56a591bf7`:
-31 public samples/361ns, seed102, two completed releases and one interrupted
-release, XML1/0/0/0 and no diagnostics/owned leftovers. The independently
-replayed result is indexed in consolidation-map `n2l_board_clock_reset`.
+recovery/removal or whole-SoC reset claim is implied. The recorded
+qualification: 31 public samples/361ns, seed102, two completed releases and
+one interrupted release, XML1/0/0/0 and no diagnostics/owned leftovers.
 This supplies the remaining digital ref/SoC synchronizer qualification;
 the existing warm-consumer phase-offset gates separately supply pixel release,
 and vendor clock phase retains its existing native-only disposition.
 
-Historical `clock-reset-002` XML-copy provenance remains unresolved: the
-retained copy hashes `27dbe4489dee6f34474b3fc31c514009c6c2650985abf0ad434d620a0aea245f`,
-not the previously listed `1b9f2896fe464b0d66e90fc689e5a3d1c557ddd42175e0219517a1a1202f3521`.
-Neither is rewritten or used to claim this current-module execution. Digital
-row coverage does not authorize deleting files: independent C4 target/file/
-import retirement review must preserve shared consumers and historical evidence.
+The `clock-reset-002` XML-copy provenance is unresolved: the recorded copy
+hashes `27dbe4489dee6f34474b3fc31c514009c6c2650985abf0ad434d620a0aea245f`,
+not the listed `1b9f2896fe464b0d66e90fc689e5a3d1c557ddd42175e0219517a1a1202f3521`.
+Neither is used to claim the synchronizer execution.
 
 ## Warm-consumer diagnostic boundary
 
@@ -219,8 +212,8 @@ SDRAM REFRESH command on the immediately preceding device edge. Raw command
 pins are sampled on host falling/DRAM rising; host offers are sampled before
 their consuming rise and compared with post-edge acceptance count/state.
 The host interface has no ready backpressure: this is a prior one-cycle
-response overlap, **not** a fabricated held-host response. C6's held core
-Q104 response remains separate evidence.
+response overlap, **not** a fabricated held-host response. The held core
+Q104 response is separate evidence.
 
 At each edge consuming functional reset, UART queues/PHY state, PS2 enable,
 FIFO/diagnostics/response, CLINT state, PLIC claim/config/pending and VGA
@@ -252,10 +245,10 @@ platform-ready; every later byte keeps the16384+1080-clock response deadline.
 The32768 value is a qualification allowance, not a proven worst-case RTL bound:
 the exact binary CRC initialization alone executes256*(2+8*7+4)=15872
 instructions, before counting257 BSS word clears, prologue/UART setup and
-branch/cache/refresh waits. Retained same-ROM evidence decodes its first byte
-at29694; platform-ready5040 plus the former16384+1080 deadline ended22504,
-before that known-good schedule. The new first-byte deadline for that schedule
-is38888. A late byte, wrong byte or subsequent byte exceeding its original
+branch/cache/refresh waits. Recorded same-ROM evidence decodes its first byte
+at 29694; platform-ready 5040 plus a plain 16384+1080 deadline would end at 22504,
+before that known-good schedule. The first-byte deadline for that schedule
+is 38888. A late byte, wrong byte or subsequent byte exceeding its original
 deadline still fails; neither the wall ceiling nor positive witnesses relax.
 
 Each case saves bounded startup diagnostics even on failure: first retirement,
@@ -264,7 +257,7 @@ retirement count/PC/reset/ready/TX state and at most32 checkpoints at2048-cycle
 spacing until the first byte. These records explain progress; they are not a
 replacement for the continuously checked wire, reset or consumer oracle.
 Host tests run the actual byte-wait helper against the known29694 arrival,
-reject the former22504 budget and arrivals at/beyond38888, and verify that the
+reject a 22504 budget and arrivals at/beyond38888, and verify that the
 startup allowance never carries into the second byte. No timeout extension or
 automatic retry is authorized if120 seconds per scenario proves insufficient.
 
@@ -272,8 +265,7 @@ Each registry target selects one fixed testcase calling the same complete
 scenario implementation: response with pixel offset1ns and refresh with21ns.
 Both retain the full startup, nondefault active VGA frame, seeded queues,
 coincidence, reset/default/readback and fresh-UART checks. Neither is a reduced
-case. The former combined source and failed runs remain historical evidence,
-not an executable gate with a known-inadequate120s combined allowance. One
+case. A combined target would need more than the 120 s allowance. One
 observed full response scenario required about100.9s of simulation execution;
 therefore two full cases cannot responsibly be scheduled under that combined
 wall cap. Separate exact-closure targets expose rather than hide the total
@@ -384,14 +376,13 @@ broadened path/category, missing/duplicate controls and target/budget changes.
 Independent disposition review and actual behavior execution remain required.
 Existing loader control guards
 remain fail-closed for the changed fixture; their source pins are not renewed
-from old results. Existing protocol/OE tests and product sources are unchanged.
-Whole #88 closure still requires independent aggregate review and authorized
+from old results. Whole warm-reset acceptance requires independent aggregate review and authorized
 physical acceptance; the executed gate is attributed only to its tabled source.
 
 The independent Python model rejects invalid requests, enforces finite waits,
 keeps old epoch completions inaccessible and refuses duplicate requests while
 busy/faulted. It is not RTL/reset proof. Model time bounds are supplied by a test;
-they do not assign implementation timing before #102 interface agreement.
+they do not assign implementation timing.
 
 Adverse model vectors cover held/repeated requests, hung quiescence and late-safe
 rejection, completion exactly at the wait bound, repeated warm epochs, and cold
@@ -423,8 +414,8 @@ timeout 10s python3 -B -Werror -m unittest discover -s src/nand2linux/dv/reset -
 
 These tests establish only this explicit model contract. Upstream drain capacity,
 host pending ownership, old-response exclusion, REINIT timing, release consumers
-and the full implementation deadline remain #88/#102 obligations. The previous
-unguarded safe-offer recurrence is not usable as a safety proof. Model changes
+and the full implementation deadline are separate obligations. An unguarded
+safe-offer recurrence is not usable as a safety proof. Model changes
 alone are not implementation repair or proof; the separate executed RTL gates
 above provide their own bounded witnesses.
 
@@ -586,28 +577,18 @@ wrong edge, late/busy-based baselines and overwritten/stale first retirement.
 
 UART observes a byte before the request on the 16550 byte interface only.
 The halt fixture has no serial PHY and uses fast simulated TX. Actual PHY
-shifter/FIFO reset, truncation, and per-clock board release remain an explicit
-separate #88 acceptance gate; this case is not a substitute or a PHY PASS.
-`max_cycles` (62852) is the summed derived budget, asserted in-test. Depends on
-map commit 8a547bb.
+shifter/FIFO reset, truncation, and per-clock board release are an explicit
+separate acceptance gate; this case is not a substitute or a PHY PASS.
+`max_cycles` (62852) is the summed derived budget, asserted in-test.
 
 The stress observer adds only DV public outputs and passive source-hierarchy
 taps; Python never reads generated simulator internals. The ROM wrapper has
 typed passive sinks for these additional observations and does not gain warm
 restart coverage. Its uncontrolled strict inventory has exactly the same226
-subjects/full messages/multiplicities as the prior warm inventory. The renewed
+subjects/full messages/multiplicities as the base warm inventory. The
 warm-closure digest binds these passive observations without broadening either
 control. Strict rc1 remains inventory only; asserted stress behavior is still
-required. The separate ROM-top digest remains fail-closed, not repinned.
-
-At the historical integration checkpoint, the halt-lint closure gate `test_halt_lint_control_is_exact_first_in_its_targets_only`
-(`src/nand2linux/tools/tests/test_rtl_paths.py`) was red by
-design: every canonical SoC closure listed `n2l_warm_reset.sv`, so the
-approved ROM closure digest no longer matched. That checkpoint required fresh
-strict inventory, independent review and repinning before ROM-top admission;
-its failure remains retained. The later executed ROM row above has its own
-qualified closure. Neither that execution nor the separate non-ROM admission
-below turns the earlier stale-guard failure into a PASS.
+required. The separate ROM-top digest is fail-closed.
 
 ### Warm SoC diagnostic admission
 
@@ -649,11 +630,11 @@ exact halt dispositions; six new identities have these narrow rationales:
   skew/glitches, other clock-domain release, Quartus timing or physical reset.
   The halt fixture does not instantiate the board reset synchronizer.
 
-The D-cache completion predicate consumes `write_complete`; its former
-UNUSEDSIGNAL identity is absent. All225 remaining full messages, files and
-multiplicities match the preceding226-subject inventory. The shared halt
-control remains unchanged, including its now-inert exact unused-signal rule;
-no new subject or warning class is admitted by this closure renewal.
+The D-cache completion predicate consumes `write_complete`, so there is no
+UNUSEDSIGNAL identity for it. The 225 full messages, files and multiplicities
+are a subset of the shared 226-subject inventory. The shared halt control
+keeps its inert exact unused-signal rule; no new subject or warning class is
+admitted by this closure.
 
 The companion has exactly12 file/full-message directives (relative and
 slash-bounded absolute forms), no warning-class wildcard or `-Wno-fatal`.
@@ -716,7 +697,7 @@ controlled post-reset Linux boot above does not relax those evidence boundaries.
 
 For the current 500000-baud warm-consumer refresh-coincidence stimulus, shift
 the TX start phase by 56 falling SoC edges. After the registered memory reply,
-the seed-88 diagnostic with the former 26-edge phase showed PHY FIFO
+the seed-88 diagnostic with a 26-edge phase showed PHY FIFO
 pre-count one at cycles 210288–210289, followed by physical REFRESH at 210319;
 the extra 30 edges align the occupied acceptance edge with REFRESH. The mux
 paces bytes every 250 clocks, while PHY frame boundaries expose only a brief

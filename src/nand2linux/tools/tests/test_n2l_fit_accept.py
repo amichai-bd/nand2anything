@@ -1,6 +1,6 @@
 """n2l_fit_accept: parser and acceptance tests on self-contained synthetic
 Quartus report fixtures rendered from each profile's declarative contract.
-No historical report, no tool output and no native run is used or needed."""
+No captured report, no tool output and no native run is used or needed."""
 import hashlib
 import json
 from pathlib import Path
@@ -207,11 +207,10 @@ BINARY_PARAMETERS = ('WIDTH_A', 'WIDTHAD_A', 'NUMWORDS_A', 'WIDTH_B', 'WIDTHAD_B
 
 def synthetic_contract():
     """A synthetic contract derived from the single implementation's contract that keeps the
-    acceptor paths the retired retained contract used to exercise (#102 R0): recovery/removal
-    domains on the SoC and pixel clocks, one unattributed clock-uncertainty pair (BLOCKED by
-    design), and a 32-bit frame-Gray source/sampler inventory. It stages and accepts against the
-    real single-profile snapshot (same project, top, ROM record and profile identity), so it is a
-    genuine equivalent of the retired fixture, not a relabelled copy of it."""
+    acceptor paths the single contract does not reach on its own: recovery/removal domains on
+    the SoC and pixel clocks, one unattributed clock-uncertainty pair (BLOCKED by design), and a
+    32-bit frame-Gray source/sampler inventory. It stages and accepts against the real
+    single-profile snapshot (same project, top, ROM record and profile identity)."""
     import copy
     cfg = copy.deepcopy(legacy_config())
     soc, pixel = cfg['clock_roles']['soc'], cfg['clock_roles']['pixel']
@@ -236,7 +235,7 @@ def synthetic_contract():
 
 def map_report(cfg, mutate=None, tag_of=None, typed=True, cbxi_of=None):
     """The map report's Parameter Settings blocks as Quartus 25.1 prints them
-    (native02 at 053f9c5): integer parameters as 32-bit `Unsigned Binary`,
+    (native02 fit): integer parameters as 32-bit `Unsigned Binary`,
     INTENDED_DEVICE_FAMILY reported as DEVICE_FAMILY, no LPM_TYPE or
     POWER_UP_UNINITIALIZED row, and CBXI_PARAMETER naming the generated
     variant. `typed=False` renders the older decimal `Untyped` form."""
@@ -577,7 +576,7 @@ class FitAcceptTests(unittest.TestCase):
         self.assertEqual(cached['sta_summary']['total_rows'], 45)
         self.assertEqual(cached['sta_summary']['recovery'], [cached['clock_roles']['soc']])
         # The synthetic contract adds recovery/removal on the SoC and pixel clocks (the acceptor
-        # paths the retired retained contract exercised), one unattributed uncertainty and frame-Gray.
+        # paths), one unattributed uncertainty and frame-Gray.
         self.assertEqual(synthetic['sta_summary']['total_rows'], 51)
         self.assertEqual(synthetic['sta_summary']['recovery'], [synthetic['clock_roles']['soc'], synthetic['clock_roles']['pixel']])
         self.assertEqual([k for k, v in synthetic['sdc']['uncertainty_pairs'].items() if v is None],
@@ -585,14 +584,13 @@ class FitAcceptTests(unittest.TestCase):
         self.assertEqual(synthetic['frame_gray']['bits'], 32)
         self.assertEqual((synthetic['profile'], synthetic['project'], synthetic['top'], synthetic['rams']),
                          (cached['profile'], cached['project'], cached['top'], cached['rams']))
-        # The retired retained contract must not return; only the single profile is loadable.
-        # the retained contract was deleted at R0; its path now holds the single profile's contract (C5)
+        # Only the single profile is loadable; its contract lives at cfg/fit_acceptance.json.
         self.assertFalse((ROOT / 'src/nand2linux/cfg/cached/fit_acceptance.json').exists())
         self.assertEqual(json.loads((ROOT / 'src/nand2linux/cfg/fit_acceptance.json').read_text())['profile'], 'cached')
-        with self.assertRaisesRegex(ValueError, 'retired by issue #102'):
+        with self.assertRaisesRegex(ValueError, 'not supported'):
             legacy_config('retained')
         self.assertEqual(sorted(accept.CONFIGS), ['cached'])
-        # Cached bus lanes are the held composition's single-port storage, never the historical dual-port shape.
+        # Cached bus lanes are the held composition's single-port storage, never a dual-port shape.
         bus = [e for e in cached['rams'] if '.u_bus|' in e['instance']]
         self.assertEqual(len(bus), 8)
         self.assertTrue(all(e['mode'] == 'Single Port' and e['rdw'] == 'Old data' for e in bus))
@@ -783,9 +781,8 @@ class FitAcceptTests(unittest.TestCase):
         verdict = accept.accept(reports, cfg, snapshot, digest, good)
         self.assertTrue(any('n2l_boot_rom.mif is missing' in f for f in verdict['failures']), verdict['failures'][:5])
 
-    def test_reviewer_42cfab_full_directory_findings(self):
-        """The independent precheck's five full-directory false accepts (report
-        workdir/review102/native42cfab at 42cfab8) plus the related bindings: each
+    def test_full_directory_false_accept_mutations(self):
+        """Five full-directory false-accept mutations plus the related bindings: each
         mutation must change bytes and must not PASS."""
         import shutil
         cfg = legacy_config('cached')
@@ -845,7 +842,7 @@ class FitAcceptTests(unittest.TestCase):
         link.symlink_to(reports)
         verdict = accept.accept(link, cfg, snapshot, digest, good)
         self.assertTrue(any('output_files of the recorded working copy' in f for f in verdict['failures']), verdict['failures'][:4])
-        # 2 (re-review): the nested audit directory moved outside the working copy and symlinked back, bytes and
+        # 2: the nested audit directory moved outside the working copy and symlinked back, bytes and
         # hashes unchanged, must fail; so must a single report file replaced by a symlink to identical bytes.
         moved = self.root / 'audit_outside'
         shutil.move(str(reports / 'audit'), str(moved))
@@ -863,7 +860,7 @@ class FitAcceptTests(unittest.TestCase):
         self.assertTrue(any('symlink component (audit/clocks_slow_85.rpt)' in f for f in verdict['failures']), verdict['failures'][:4])
         target.unlink()
         shutil.move(str(aside), str(target))
-        # e43658b re-review: a symlinked sta.summary must be a structured FAIL, never an uncaught exception.
+        # A symlinked sta.summary must be a structured FAIL, never an uncaught exception.
         summary = reports / f'{cfg["project"]}.sta.summary'
         aside = self.root / 'sta_outside.summary'
         shutil.move(str(summary), str(aside))
@@ -1001,7 +998,7 @@ class FitAcceptTests(unittest.TestCase):
         def bus_row(rows):
             return next(r for r in rows if r[0].startswith(bus['instance']))
         cases = {
-            'bus lane fitted as historical Simple Dual Port / Dont care': (rows_mut(lambda rows: [([r[0], r[1], 'Simple Dual Port', r[3], r[4], r[5], 1024, 8] + r[8:22] + ["Don't care", 'New data with NBE Read'] + r[24:]) if r is bus_row(rows) else r for r in rows]), good_map, 'FAIL', 'Mode is'),
+            'bus lane fitted as Simple Dual Port / Dont care': (rows_mut(lambda rows: [([r[0], r[1], 'Simple Dual Port', r[3], r[4], r[5], 1024, 8] + r[8:22] + ["Don't care", 'New data with NBE Read'] + r[24:]) if r is bus_row(rows) else r for r in rows]), good_map, 'FAIL', 'Mode is'),
             'type AUTO instead of explicit M9K': (rows_mut(lambda rows: [[r[0], 'AUTO'] + r[2:] for r in rows]), good_map, 'FAIL', 'Type is'),
             'dual clock on the single-clock cache way': (rows_mut(lambda rows: [([r[0], r[1], r[2], 'Dual Clocks'] + r[4:]) if r[0].startswith(way['instance']) else r for r in rows]), good_map, 'FAIL', 'Clock Mode'),
             'depth changed': (rows_mut(lambda rows: [([r[0], r[1], r[2], r[3], 128] + r[5:]) if r[0].startswith(way['instance']) else r for r in rows]), good_map, 'FAIL', 'Port A Depth'),
@@ -1238,7 +1235,7 @@ class FitAcceptTests(unittest.TestCase):
         self.assertEqual(header, '# Generated by n2l_fit_accept.render_audit_tcl for canonical nand2linux; do not edit.')
         self.assertEqual(cfg['profile'], 'cached')
         self.assertEqual(json.dumps(cfg, sort_keys=True), before)
-        # Exact command body at canonical 2f0b0f8, excluding only its inert header.
+        # Exact canonical command body, excluding only its inert header.
         self.assertEqual(hashlib.sha256(body.encode()).hexdigest(),
                          '67a740d589b9cdc8a4a849d2b4dbc105f147b9af2adbfbdfe97cbe0b339929b9')
 

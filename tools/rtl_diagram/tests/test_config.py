@@ -93,8 +93,8 @@ class ConfigTests(unittest.TestCase):
                     self.assertNotIn("registry", profile.source_origin, f"{project.name}/{profile.name}: a synthesis profile must take the Quartus-owned source list, not a simulation registry target")
                     self.assertIn("altpll", profile.opaque_modules)
         linux = {profile.name: profile for profile in cfg.project("nand2linux").profiles}
-        # The retired cacheless profiles are not diagram profiles any more (#102 R0); the single
-        # implementation has one synthesis view and one asserted simulation view.
+        # No retained-* cacheless profile exists; the single implementation has one synthesis
+        # view and one asserted simulation view.
         self.assertFalse([n for n in linux if n.startswith("retained-")], sorted(linux))
         self.assertEqual(set(linux), {"loader-simulation", "de10-lite-synthesis"})
         # The Linux synthesis closure selects Intel memory backends, so the vendor RAM is an opaque

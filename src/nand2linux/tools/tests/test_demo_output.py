@@ -1,6 +1,6 @@
-"""Exact native output oracles captured before UX-08 formatter changes.
+"""Exact native output oracles of the demo formatters.
 
-The baseline is 22789b4's single-source demos, compiled with FLAGS below.
+The baseline is the single-source demos, compiled with FLAGS below.
 Fixtures call the real renderers without sleeps and cover decimal transitions,
 board content, footer padding, CRLF and ANSI bytes. No target/device is used.
 """

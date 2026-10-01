@@ -1,8 +1,8 @@
 # Boot-DMA release witness firmware
 
 `marker.S` is a 4,096-byte firmware-role image for the physical
-[`/dma-probe`](../../../../wiki/tools/n2l-console/SPEC.md) runs that issue
-N2L-UART-DMA-03 needs to show "no CPU release on failure". The verified-record
+[`/dma-probe`](../../../../wiki/tools/n2l-console/SPEC.md) runs that show
+"no CPU release on failure". The verified-record
 ROM stub enters it at the firmware base `0x80200000`. It programs the 16550 at
 `0x10000000` for divisor 6 and 8N1, which is the board's exact-average
 2 Mbaud mode. It then writes the 31-byte line

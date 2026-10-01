@@ -1,4 +1,4 @@
-"""The shared monitor report oracle (#171): the same parser judges Verilator and board reports."""
+"""The shared monitor report oracle: the same parser judges Verilator and board reports."""
 import unittest
 
 from src.nand2linux.tools import n2l_monitor_report as rep

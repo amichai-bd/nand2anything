@@ -52,7 +52,7 @@ class RuntimeInputsTests(unittest.TestCase):
             "common_rom_16x8": (IMAGE,),
             "common_rom_intel_stub": (IMAGE,),
             "common_rom_4096x32": (IMAGE_4096,),
-            # Linux single-implementation boot ROM contract (merged registry, #102 E2) on its own fixture image.
+            # Linux single-implementation boot ROM contract (project registry) on its own fixture image.
             "n2l_boot_rom_contract": ("src/nand2linux/dv/other/rom_images/n2l_boot_rom_fixture.hex",),
         })
         for name, target in targets.items():

@@ -1,4 +1,4 @@
-"""Build the bare-metal bring-up monitor (#171) from the checked-in sources with the pinned toolchain.
+"""Build the bare-metal bring-up monitor from the checked-in sources with the pinned toolchain.
 
 Mirrors the relay's shape (`n2l_console_relay`: pinned SOURCES/HEADERS/FLAGS, hashed inputs, a result
 record next to the artifact) with the boot ROM's toolchain (`n2l_boot_build`: the freestanding
