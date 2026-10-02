@@ -1149,7 +1149,23 @@ def open_port(port: str, baud=2000000):
             return count
 
         def drain_dma(self, *, deadline):
-            self.flush()   # tcdrain: returns once every queued byte left the UART
+            # Bounded, unlike tcdrain (flush), which can block forever on a stalled
+            # driver while the Session lock is held: poll the driver's output queue
+            # (TIOCOUTQ) until empty, then allow the last characters to leave the
+            # shift register. Unconfirmed completion by the deadline fails closed.
+            while True:
+                try:
+                    queued = self.out_waiting
+                except (OSError, serial.SerialException) as exc:
+                    self.wire_fault = True
+                    raise ConsoleError(f'DMA TX drain uncertain: {exc}') from exc
+                if queued == 0:
+                    break
+                if time.monotonic() >= deadline:
+                    self.wire_fault = True
+                    raise ConsoleError(f'DMA TX drain late ({queued} bytes queued); state uncertain')
+                time.sleep(0.001)
+            time.sleep(20 / self.baudrate + 0.001)   # two 10-bit characters plus margin
             if time.monotonic() > deadline:
                 self.wire_fault = True
                 raise ConsoleError('DMA TX drain late; state uncertain')

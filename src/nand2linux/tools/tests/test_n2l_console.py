@@ -749,6 +749,33 @@ class DirectSerialDmaTests(unittest.TestCase):
         with self.assertRaises(c.ConsoleError):
             port.write_dma(b'x', deadline=time.monotonic() - 1)
 
+    def test_drain_is_bounded_by_the_deadline_and_succeeds_on_a_late_drain(self):
+        """The driver output queue (TIOCOUTQ) is polled, never tcdrain: a queue that never
+        empties fails closed at the deadline; one that empties late but in time succeeds."""
+        import os, time
+        from unittest.mock import PropertyMock
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master); self.addCleanup(os.close, slave)
+        port = c.open_port(os.ttyname(slave))
+        self.addCleanup(port.close)
+        with patch.object(type(port), 'flush', side_effect=AssertionError('unbounded tcdrain')), \
+                patch.object(type(port), 'out_waiting', new_callable=PropertyMock, return_value=37):
+            start = time.monotonic()
+            with self.assertRaisesRegex(c.ConsoleError, r'drain late \(37 bytes queued\)'):
+                port.drain_dma(deadline=start + 0.2)
+            self.assertLess(time.monotonic() - start, 1.0)
+            self.assertTrue(port.wire_fault)
+        port.wire_fault = False
+        empty_at = time.monotonic() + 0.1
+        queue = PropertyMock(side_effect=lambda: 0 if time.monotonic() >= empty_at else 9)
+        with patch.object(type(port), 'flush', side_effect=AssertionError('unbounded tcdrain')), \
+                patch.object(type(port), 'out_waiting', new_callable=lambda: queue):
+            port.drain_dma(deadline=time.monotonic() + 3)
+        self.assertGreaterEqual(time.monotonic(), empty_at)
+        self.assertFalse(port.wire_fault)
+        with patch.object(type(port), 'out_waiting', new_callable=PropertyMock, side_effect=OSError('gone')):
+            with self.assertRaisesRegex(c.ConsoleError, 'drain uncertain'):
+                port.drain_dma(deadline=time.monotonic() + 1)
 
 if __name__ == '__main__':
     unittest.main()
