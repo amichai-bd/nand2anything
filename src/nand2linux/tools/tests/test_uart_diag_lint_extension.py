@@ -49,7 +49,8 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                        'n2l_donut_cpu'),
  'src/nand2linux/dv/pmon/n2l_pmon_core_lint.v': ('n2l_pmon_csr',
                                                  'n2l_pmon_core',
-                                                 'n2l_pmon_control'),
+                                                 'n2l_pmon_control',
+                                                 'n2l_irq_core'),
  'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v': ('n2l_pmon_icache',
                                                   'n2l_pmon_dcache',
                                                   'n2l_pmon_icache_queue',
@@ -80,7 +81,7 @@ class UARTDiagnosticLintExtension(unittest.TestCase):
         check_extension(lambda path: (ROOT/path).read_bytes())
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         self.assertEqual(len(CONTROL_TARGETS), 9)
-        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 43)
+        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 44)
         for control, expected in CONTROL_TARGETS.items():
             actual = tuple(name for name, target in targets.items()
                            if control in target.get('sources', []))

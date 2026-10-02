@@ -12,7 +12,9 @@
 // 5. Accept the interrupt rv_csr publishes for the current privilege level
 //    (a non-delegated one for M or a delegated one for S) on an un-retired
 //    Q102H slot (between instructions, never on an lr/sc/amo) and steer it
-//    down the trap path; rv_csr picks mtvec or stvec.
+//    down the trap path; rv_csr picks mtvec or stvec. The acceptance reads
+//    flops only (registered lines, CSR state, slot class, unit states),
+//    never the Q102H access's operands, translation, address or fault.
 // 6. Arbitrate the single Sv32 walker (rv_mmu): the held Q102H data slot
 //    first; the Q100H fetch only while no data access can reach the bus.
 //----------------------------------------------------------
@@ -61,6 +63,12 @@ module n2l_ctrl
     // cycle missed: the walk is dropped (MAS_cache.md)
     input  logic                 mem_hold_Q105H,
     input  logic                 dmem_pte_retry_Q105H,
+    // The registered Q103H physical address (rv_exe dmem_paddr_Q103H) is in
+    // an interrupt-controller window (CLINT, PLIC: write-through lines) or
+    // in the window of a device whose registered line feeds the PLIC (UART,
+    // PS/2, mailbox): decodes of a flop, see irq_settle_hazard_Q102H
+    input  logic                 dmem_irq_ctrl_window_Q103H,
+    input  logic                 dmem_irq_source_window_Q103H,
 
     output n2l_pkg::t_dec_ctrl            dec_ctrl_Q101H,
     output logic                 ctrl_valid_Q101H,
@@ -200,6 +208,10 @@ module n2l_ctrl
     logic flush_Q101H;
     logic load_use_hazard_Q102H;
     logic csr_counter_hazard_Q102H;
+    logic irq_ctrl_access_Q103H;
+    logic irq_source_access_Q103H;
+    logic irq_source_access_Q104H;
+    logic irq_settle_hazard_Q102H;
     logic replay_stall_Q102H;
     logic stall_Q101H;
     logic pipe_hold;
@@ -648,8 +660,31 @@ module n2l_ctrl
         n2l_pkg::csr_addr_counter_file(dec_ctrl_Q102H.csr_addr) &&
         (ctrl_valid_Q103H || ctrl_valid_Q104H || ctrl_valid_Q105H);
 
-    // Either replay reason holds Q101H/Q102H and suppresses Q102H side effects
-    assign replay_stall_Q102H = load_use_hazard_Q102H || csr_counter_hazard_Q102H;
+    // Interrupt-line settle: rv_csr samples the (write-through) interrupt
+    // lines into mip at every edge instead of reading them live, so the
+    // effect of a device access reaches mip one edge later than it reached
+    // the live lines. The Q102H slot replays for exactly that edge: while a
+    // CLINT/PLIC access is in Q103H (its write or claim merged into the live
+    // lines in that cycle, so the Q102H successor saw it), and while a
+    // UART/PS2/mailbox access is in Q104H (the device registers its own
+    // line at the Q103H edge and the PLIC passed it through in the next
+    // cycle). A replayed slot is neither accepted, interrupted, nor allowed
+    // to read mip/sip, so every instruction sees exactly the interrupt state
+    // the live lines gave it and the same instruction is interrupted. Only
+    // flops feed this term (the Q103H address register and pipeline
+    // control), never the Q102H access
+    assign irq_ctrl_access_Q103H =
+        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) &&
+        dmem_irq_ctrl_window_Q103H;
+    assign irq_source_access_Q103H =
+        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) &&
+        dmem_irq_source_window_Q103H;
+    assign irq_settle_hazard_Q102H =
+        ctrl_valid_Q102H && (irq_ctrl_access_Q103H || irq_source_access_Q104H);
+
+    // Any replay reason holds Q101H/Q102H and suppresses Q102H side effects
+    assign replay_stall_Q102H = load_use_hazard_Q102H || csr_counter_hazard_Q102H ||
+                                irq_settle_hazard_Q102H;
 
     // Multi-cycle multiply/divide: the Q102H slot is held until the unit reports
     // its result, so the younger stages see bubbles meanwhile
@@ -670,19 +705,18 @@ module n2l_ctrl
     // sequence) or with a page/access fault that rv_exe ranks in the DONE
     // cycle. A misaligned slot traps in its first cycle and never starts the
     // walk. mmu_wait_Q102H is the raw "translation not answered" term (free
-    // of csr_resp_Q102H): the interrupt gate uses it, because
-    // csr_resp_Q102H.redirect itself depends on irq_take_Q102H and on the
-    // page-fault trap the D-TLB answer feeds, so gating irq_take with
-    // mmu_stall_Q102H would close a combinational loop
+    // of csr_resp_Q102H): the stall escapes on any redirect of the slot (a
+    // synchronous trap or an accepted interrupt), which then never starts
+    // its walk (mmu_data_req_valid_Q102H is withdrawn by the redirect)
     assign mmu_wait_Q102H  = mmu_slot_Q102H && !mmu_result_valid_Q102H;
     assign mmu_stall_Q102H = mmu_wait_Q102H && !csr_resp_Q102H.redirect;
 
     // Data-cache hold: a data-access slot whose address is final (its
     // operands settled, its translation answered) is held in Q102H while the
     // cache cannot answer next cycle's access (a line refill), exactly like
-    // the walk hold above: dmem_wait_Q102H is the raw term for the interrupt
-    // gate, the stall escapes on a synchronous trap of the slot (its address
-    // is never accessed). The lookup that may start the refill is withdrawn
+    // the walk hold above: dmem_wait_Q102H is the raw term, the stall escapes
+    // on a redirect of the slot (a synchronous trap or an accepted interrupt:
+    // its address is never accessed). The lookup that may start the refill is withdrawn
     // for a trapping, interrupted, or debug-held slot, so a faulting access
     // never touches the cache; the walker's PTE check looks up the same way
     // (an lr/sc/amo whose sequence has started is past its lookup: its
@@ -713,22 +747,33 @@ module n2l_ctrl
         !csr_resp_Q102H.redirect;
 
     // Interrupt acceptance: the published pending interrupt (for M, or a
-    // delegated one for S) is taken on a valid, settled Q102H slot, which
-    // then retires as the trap event with mepc/sepc = its PC (the first
-    // un-retired instruction). A replayed slot waits
-    // for its replay, a multiply/divide waits for its result (the result is
-    // then dropped and the instruction re-executes after mret), and a wfi is
-    // never the interrupted instruction: it completes and its successor takes
-    // the trap, so xepc = wfi + 4 as the spec describes. An lr/sc/amo is
-    // likewise never interrupted: its memory write cannot be dropped once the
-    // sequence has run, so the slot completes and its successor takes the
-    // trap. A page-table walk has no side effect, so like a multiply the
-    // slot waits for the walk and may then be interrupted (the walk is
-    // dropped and redone after mret). rv_csr merges this request into
-    // csr_resp_Q102H.redirect/trap
+    // delegated one for S) is taken on a valid Q102H slot, which then
+    // retires as the trap event with mepc/sepc = its PC (the first
+    // un-retired instruction). Interrupts are asynchronous, so the decision
+    // reads registered state only: the pending summary of rv_csr (CSR flops
+    // and the registered lines), the slot's valid and decoded class, the
+    // replay terms (flops), and the multiply/divide and walker state flops.
+    // It never reads the slot's operands, address, translation, cache
+    // readiness or access fault: the interrupt is taken before the
+    // instruction executes, so it outranks every synchronous exception of
+    // that instruction (which re-executes after xret and raises it then).
+    // A replayed slot waits for its replay; a multiply/divide waits for its
+    // result (the result is then dropped and the instruction re-executes
+    // after mret); a wfi is never the interrupted instruction: it completes
+    // and its successor takes the trap, so xepc = wfi + 4 as the spec
+    // describes. An lr/sc/amo is likewise never interrupted: its memory
+    // write cannot be dropped once the sequence has run, so the slot
+    // completes and its successor takes the trap. A data walk in flight
+    // (walker state, not the D-TLB answer) owns the Q103H request slot and
+    // is never dropped by a redirect, so its slot completes the walk first;
+    // a slot still waiting for its translation to start (D-TLB miss in the
+    // lookup cycle, or a walk held off by a busy data cache) or for the data
+    // cache to admit it has had no side effect and is interrupted at once,
+    // the redirect withdrawing its walk request and its lookup. rv_csr
+    // merges this request into csr_resp_Q102H.redirect/trap
     assign irq_take_Q102H =
         csr_irq_Q102H.pending && ctrl_valid_Q102H && !replay_stall_Q102H &&
-        !muldiv_stall_Q102H && !mmu_wait_Q102H && !dmem_wait_Q102H && !pipe_hold &&
+        !muldiv_stall_Q102H && !mmu_data_walk_Q102H && !pipe_hold &&
         !dec_ctrl_Q102H.is_wfi && !is_atomic_Q102H;
 
     // Branch/jump taken detection - a stalled branch reads a pending load, so
@@ -792,6 +837,8 @@ module n2l_ctrl
     // Q102H -> Q103H
     logic pipe_advance;
     assign pipe_advance = !pipe_hold;
+    // A UART/PS2/mailbox access moves on to Q104H with its slot
+    `N2A_DFF_RST_EN(irq_source_access_Q104H, irq_source_access_Q103H, clk, pipe_advance, rst, 1'b0)
     `N2A_DFF_RST_EN(dec_ctrl_Q103H, dec_ctrl_Q102H, clk, pipe_advance, rst, '0)
     `N2A_DFF_RST_EN(ctrl_valid_Q103H, next_ctrl_valid_Q103H, clk, pipe_advance, rst, 1'b0)
 
@@ -1092,8 +1139,14 @@ module n2l_ctrl
                              dmem_stall_Q102H, dec_ctrl_Q102H)
     `N2A_ASSERT_ERROR(n2l_ctrl_dmem_stall_holds_bubble, clk, rst,
                  $past(dmem_stall_Q102H && !pipe_hold) |-> !ctrl_valid_Q103H)
-    `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_during_dmem_wait, clk, rst,
-                       irq_take_Q102H && dmem_wait_Q102H)
+    // The interrupt decision never runs ahead of a device access whose
+    // effect on the interrupt lines has not reached mip yet
+    `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_before_lines_settle, clk, rst,
+                       irq_take_Q102H && (irq_ctrl_access_Q103H || irq_source_access_Q104H))
+    // A slot waiting for its translation to start is released by an
+    // accepted interrupt and starts no walk
+    `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_starts_data_walk, clk, rst,
+                       irq_take_Q102H && mmu_data_req_valid_Q102H)
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_dmem_lookup_redirected, clk, rst,
                        dmem_lookup_Q102H && !mmu_check_valid_Q102H && csr_resp_Q102H.redirect)
     `N2A_ASSERT_ERROR(n2l_ctrl_dmem_redirect_releases_waiting_slot, clk, rst,
@@ -1141,16 +1194,15 @@ module n2l_ctrl
                  (mmu_data_walk_Q102H && !mmu_result_valid_Q102H) |-> mmu_stall_Q102H)
     `N2A_ASSERT_ERROR(n2l_ctrl_mmu_result_matches_slot, clk, rst,
                  mmu_result_valid_Q102H |-> mmu_slot_Q102H)
-    // An interrupt is never taken while the walker still serves the data
-    // slot; in the DONE cycle the walk has answered through the D-TLB
-    // (busy, result valid) and the slot may be interrupted like a hit, the
-    // walk is dropped and the retry after xret hits the filled entry (first
-    // seen on the Linux boot: a timer interrupt landing on the DONE
-    // cycle of a kernel load). A synchronous trap redirect on a slot still
-    // waiting for its translation releases the slot (it leaves as the trap)
-    // instead of holding it (the loop-free interrupt gate keeps both)
+    // An interrupt is never taken while the walker serves the data slot,
+    // DONE cycle included (the gate reads the walker state flop, not the
+    // D-TLB answer): the slot completes its walk and its successor takes
+    // the interrupt. A synchronous trap redirect on a slot still waiting
+    // for its translation releases the slot (it leaves as the trap) instead
+    // of holding it, and so does an interrupt accepted before the walk
+    // starts (the loop-free gates keep both)
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_during_data_walk, clk, rst,
-                       irq_take_Q102H && mmu_data_walk_Q102H && !mmu_result_valid_Q102H)
+                       irq_take_Q102H && mmu_data_walk_Q102H)
     `N2A_ASSERT_ERROR(n2l_ctrl_redirect_releases_waiting_slot, clk, rst,
                  (mmu_wait_Q102H && csr_resp_Q102H.redirect) |-> (advance_Q102H || pipe_hold))
     `N2A_ASSERT_ERROR(n2l_ctrl_mmu_walk_holds_bubble, clk, rst,

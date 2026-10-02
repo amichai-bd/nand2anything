@@ -2693,6 +2693,64 @@ are not supplied by these cases. The separate CPU PS/2/VGA consumer is owned
 by [input DV](../input/DV.md#cpu-software-consumer-n2l_software_console); it is
 not Linux-driver, raster or physical evidence.
 
+## Interrupt acceptance
+
+The [acceptance rule](MAS.md#interrupt-acceptance) has two simulation targets
+and a pure-Python oracle; neither changes product RTL or fixtures of other
+targets.
+
+`n2l_interrupt_take` runs four compiled programs on the canonical halt/SDRAM
+fixture, public ports only (seed 85, 25 MHz, at most 400000 cycles per
+program, 1.6 M aggregate):
+
+| Program | Stimulus | Required |
+| --- | --- | --- |
+| `edges` | Own CLINT MSIP stores, `mstatus.MIE`/`mie` enables with MSIP pending, `mip` reads right after a CLINT store, MSIP before a faulting load, a misaligned store, a divide, a RAM store, a CSR write, an AMO, a branch; `wfi` with MIE set and clear; UART THRE through PLIC source 1 raised by an IER store and by a PLIC enable store | The exact (pc, cause) sequence: each interrupt on the stated instruction (the successor of a CLINT/PLIC store or CSR enable, the second instruction after a UART store, the successor of an AMO or `wfi`), the faulting instruction re-executed and faulting after `mret`, the store and CSR write performed once |
+| `m_storm` | A machine kernel (loads, far write-allocate stores, mul/div, branches, CSR, AMO, fence, every eighth iteration an access fault and misaligned load/store) twice: interrupts off, then a self-re-arming timer (100..163-cycle xorshift deltas) plus testbench MSIP host writes at seeded 60..700-cycle gaps | Equal checksums, twice the first pass's fault count, at least 8 timer interrupts, MSIP and another cause taken |
+| `s_sv32` | An S-mode Sv32 kernel over sixteen 4 KiB pages (D-TLB thrash and walks), delegated load page faults, a delegated SSIP the machine timer handler raises, SIE toggles, machine timer interrupts from S | Equal checksums, the exact SSI on the successor of `csrsi sip`, the delegated fault count, at least 4 SSIs |
+| `plic_uart` | 24 UART RX bytes at seeded 300..1500-cycle gaps through PLIC source 1 (claim, drain, complete in the handler) under a kernel with MIE toggles | Every byte in order, no zero claim |
+
+Every program stores the pass signature exactly once, and every handler
+counts an interrupt whose `mip` bit is clear at entry as spurious; none is
+allowed. `interrupt_take_oracle.check_trace` replays each retire trace,
+tracking privilege, `mstatus`, `mie`, `mideleg` and `medeleg` from committed
+CSR writes, traps and xRETs, and requires of every interrupt that it was
+enabled and deliverable for the interrupted instruction's architectural
+state, that the instruction left no register or memory effect and is not an
+lr/sc/AMO or `wfi`, and that the handler's xRET returns to it. Across the
+programs interrupts must land on loads, stores, mul/div, branches, ALU and
+CSR instructions. `interrupt-take.json` records per-program cycles and each
+trap's retire cycle for comparison with another revision.
+`test_interrupt_take_oracle` checks that the oracle accepts a legal trace and
+rejects each violation class.
+
+`n2l_irq_core` runs the core on an ideal 64 KiB memory
+(`n2l_irq_core_fixture`) whose data-cache readiness and timer/external lines
+the test drives per cycle; a CLINT-style write-through MSIP word and a
+registered device-line word emulate both device classes; read-only taps
+expose the control decision. Scenarios:
+
+- a timer interrupt raised while a load waits for the data cache (ready low)
+  is accepted while it still waits, with no lookup in that cycle, and the
+  load re-executes once;
+- an SSI made deliverable by `csrsi sstatus` is accepted on the next load in
+  its first cycle although its D-TLB lookup misses, with no walk request; a
+  timer interrupt raised while the next load walks is not accepted during the
+  walk and lands on that load's successor;
+- MSIP and device-line stores interrupt the successor and the second
+  instruction respectively, `mip` reads right after an MSIP store see it, and
+  both settle replays occur; no acceptance coincides with a replay;
+- a line raised in an ALU stream is accepted one edge after it is sampled;
+- the combinational-cone check (static timing proxy): in every cycle of an
+  S-mode Sv32 kernel whose load addresses come from the previous load's data,
+  with timer interrupts raised every 41 cycles, the test perturbs between
+  clock edges the Q105 load word (page and megapage bits), the Q102 access
+  fault, the data-cache readiness and both interrupt lines. `irq_take` must
+  not change under any perturbation, while the perturbations must change the
+  translation and cache-wait taps in at least 8 cycles each and at least 8
+  acceptance cycles must be probed. Perturbations are undone before the next
+  edge.
+
 ## Atomic instruction encodings
 
 `n2l_atomic_encoding_vectors` is one additive compiled-image target on the

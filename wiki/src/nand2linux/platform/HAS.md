@@ -374,3 +374,10 @@ Prefetch is limited to one sequential line ahead of consumed instructions, withi
 the same page/RAM window. Demand precedes new speculative work; accepted memory
 transactions finish without preemption. The [platform MAS](MAS.md#retained-instruction-lines-and-refill-ownership)
 owns reservation, probe acceptance, response and invalidation timing.
+
+Interrupts are accepted between instructions from registered state only: the
+CPU samples the CLINT/PLIC lines into `mip` every edge and never consults the
+in-flight access's address, translation, fault or cache readiness to decide.
+Software observes device effects on the interrupt state exactly as with
+write-through lines; the [MAS](MAS.md#interrupt-acceptance) owns the rule,
+its replay and its latency.

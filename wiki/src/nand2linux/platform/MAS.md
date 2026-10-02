@@ -309,6 +309,86 @@ and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
 not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
 is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
 
+### Interrupt acceptance
+
+Interrupts are asynchronous, so `n2l_ctrl.irq_take_Q102H` is decided from
+registered state only:
+
+```text
+irq_take_Q102H = pending && valid_Q102 && !replay && !muldiv_wait
+              && !data_walk_in_flight && !pipe_hold && !wfi && !atomic
+```
+
+`pending` is `n2l_csr`'s summary of `mip & mie`, mideleg routing and
+MIE/SIE by mode, built from CSR flops and a register that samples the
+platform lines (`irq_lines`) every edge. `replay` is the load-use,
+counter-file and line-settle replay below; `muldiv_wait` and
+`data_walk_in_flight` are the multiply/divide and walker state flops. The
+decision never reads the Q102 slot's operands, forwarded load data, address,
+D-TLB answer, physical address, access fault, data-cache readiness, or the
+CLINT/PLIC address decode of the in-flight bus request.
+
+Reading any of the following would place `irq_take_Q102H` at the end of the
+SoC's longest path (load data → forwarding → address → D-TLB → physical
+address → bus fault → walker PTE request → bus/PLIC address compare → PLIC
+next-state line → `mip` → `irq_take` → I-cache redirect), so none is read:
+
+- the live CLINT/PLIC lines, which are write-through so that the instruction
+  after a CLINT/PLIC store or claim sees its effect; their next-state merge
+  depends on the Q103 bus request, and the walker's PTE request in that slot
+  is formed combinationally from the Q102 access;
+- "translation not answered" (`mmu_wait`), i.e. the D-TLB match of the Q102
+  address;
+- "data cache cannot admit" (`dmem_wait`), i.e. the cache's decode of the
+  Q102 address.
+
+The semantic obligations those terms served are met from flops:
+
+- **Device effects stay exact.** `n2l_csr` samples the lines, so a device
+  access reaches `mip` one edge after it reached the live lines. The Q102
+  slot replays for exactly that edge: while a CLINT or PLIC access is in Q103
+  (write-through lines showed it in that cycle) and while a UART, PS/2 or
+  mailbox access is in Q104 (the device registers its own line at the Q103
+  edge and the PLIC passes it in the next cycle). The windows are decodes of
+  the registered `dmem_paddr_Q103H`. A replayed slot is neither accepted,
+  interrupted, nor allowed to read `mip`/`sip`, so every instruction observes
+  the interrupt state, and the same instruction is interrupted, as with the
+  live lines: a store that raises MSIP interrupts its successor, a CSR read
+  of `mip` right after a CLINT store sees it, and a claim or complete is
+  never followed by a stale-line interrupt. The cost is one cycle for the
+  instruction after such an access. Device accesses issued by an AMO or by
+  a walker PTE read are not guarded (no software uses them on these windows);
+  they can only delay or make spurious an interrupt by one cycle.
+- **No side effect is lost.** An interrupted slot has not executed: its CSR
+  write, register write and memory access are suppressed, and the redirect
+  withdraws its data-cache lookup and its walk request in the same cycle. A
+  slot waiting for the data cache or for its walk to start (D-TLB miss in the
+  lookup cycle, or a walk held off by a busy data cache) has started nothing
+  and is interrupted at once. A data walk in flight owns the Q103 request
+  slot and is never dropped by a redirect, so its slot completes the walk
+  (DONE cycle included) and the successor takes the interrupt; lr/sc/AMO and
+  `wfi` keep their rules (the successor is interrupted; `xepc = wfi + 4`).
+- **Exception versus interrupt priority needs no fault.** The interrupt is
+  taken before the instruction executes, so it outranks every synchronous
+  exception of that instruction, which re-executes after `xret` and raises
+  it then. `n2l_csr` already selects the interrupt cause whenever
+  `irq_take_Q102H` is set; it no longer needs to know whether the access
+  would have faulted.
+- **CSR effects keep their timing.** Writes to `mstatus`, `mie`, `mideleg`,
+  `sie`, `sstatus` and `mip`/`sip` land in CSR flops at the Q102 edge, so
+  the next instruction is the first one they affect, as before. `wfi` waits
+  on the registered `mip & mie`.
+
+Interrupt entry from an external line is one edge later than with the live
+lines. An interrupt does not wait for a data-cache refill or for a walk to
+start. The exact interrupted PCs of device-raised and CSR-enabled interrupts
+are pinned by the [interrupt acceptance DV](DV.md#interrupt-acceptance).
+
+The redirect into the I-cache still depends on the synchronous data-fault
+trap (`data_access_fault_Q102H`, page faults) through `csr_resp_Q102H.redirect`,
+and `pipe_hold` still includes the D-cache's Q105 miss hold. Moving those
+cones belongs to the later VIPT steps of the timing re-architecture.
+
 ## UART pin transmitter
 
 `n2l_uart_phy` serializes 8N1 at `max(bit_clks, 1)` clocks per bit.
