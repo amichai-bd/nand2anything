@@ -34,7 +34,8 @@ which `dbg_stall_i` falls is an ordinary phase 0 with the CPU's address.
 
 One address, write-data and write-enable triple is multiplexed between the
 CPU (`memory_address_o`, ALU result, `memory_write_enable_o`) and the debug
-inputs, selected by `dbg_stalled_o`. Decode is by address bits: bit 14 clear
+inputs, selected by `dbg_stalled_o`; the write enable is additionally
+qualified with `!rst_i`. Decode is by address bits: bit 14 clear
 is RAM, bits `14:13 == 10` SCREEN, `11` I/O; the I/O word is bits `12:0`
 (0 KBD, 1 UART_TX, 2 FRAME). RAM and screen write enables are the
 qualified port write; the UART write strobe is the port write at I/O word 1.

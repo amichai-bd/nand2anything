@@ -116,6 +116,37 @@ async def system_smoke(dut) -> None:
     await stall()
     assert await peek(program.KBD) == 0, "KBD after release"
     assert int(dut.pc_o.value) in (program.halt_address(), program.halt_address() + 1)
+
+    # Reset suppresses debug writes too: with stall held through reset, writes
+    # attempted during reset must not land, and the words written earlier
+    # must survive the reset.
+    await FallingEdge(dut.clk_i)
+    dut.rst_i.value = 1
+    await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert int(dut.dbg_stalled_o.value) == 1, "stall is honoured during reset"
+    await poke(5, 0xBEEF)
+    await poke(program.SCREEN_BASE + 7, 0xABCD)
+    await poke(program.RAM_SUM, 0x0F0F)
+    await FallingEdge(dut.clk_i)
+    dut.rst_i.value = 0
+    await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert int(dut.pc_o.value) == 0, "reset restarts the CPU at PC 0"
+    assert int(dut.dbg_stalled_o.value) == 1
+    preserved = {
+        5: await peek(5),
+        program.SCREEN_BASE + 7: await peek(program.SCREEN_BASE + 7),
+        program.RAM_SUM: await peek(program.RAM_SUM),
+    }
+    assert preserved == {5: 0x1234, program.SCREEN_BASE + 7: 0xBEEF,
+                         program.RAM_SUM: program.EXPECTED_RAM[program.RAM_SUM]}, (
+        f"memory changed by debug writes during reset: {preserved}"
+    )
+    assert await peek(program.FRAME) == 0, "FRAME cleared by reset"
+    # Debug writes work again after reset, while still stalled.
+    await poke(5, 0x5A5A)
+    assert await peek(5) == 0x5A5A
     await resume()
     cocotb.log.info("smoke: key polled at pc=%d, FRAME at read=%d, now=%d",
                     key_poll_cycle, frame_seen, frame_now)

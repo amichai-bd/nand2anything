@@ -145,7 +145,10 @@ module hack_computer #(
     // Data port ownership and decode.
     assign data_address = dbg_stalled_o ? dbg_address_i : cpu_address;
     assign data_write_data = dbg_stalled_o ? dbg_write_data_i : cpu_write_data;
-    assign data_write_enable = dbg_stalled_o ? dbg_write_i : cpu_write_enable;
+    // Reset suppresses every memory write, from the CPU (already gated in
+    // hack_cpu) and from the debug side, which may hold stall through reset.
+    assign data_write_enable =
+        !rst_i && (dbg_stalled_o ? dbg_write_i : cpu_write_enable);
     assign select_ram = !data_address[14];
     assign select_screen = data_address[14:13] == 2'b10;
     assign select_io = data_address[14:13] == 2'b11;

@@ -121,7 +121,9 @@ VGA scanout and the FRAME counter keep running while the CPU is stalled.
 
 `dbg_stall_i` must be known. Unknown CPU inputs are excluded by the core
 contract while stepping. A debug write while not stalled is ignored (the
-data port belongs to the CPU).
+data port belongs to the CPU), and a debug write while `rst_i` is high is
+ignored like every other write; `dbg_stall_i` may stay high through reset
+and the CPU is then held at PC 0 afterwards.
 
 ## Acceptance
 
