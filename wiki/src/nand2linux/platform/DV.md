@@ -1149,6 +1149,10 @@ fixture with `PLUSARG_INIT=1` whose `INIT_PLUSARG_FORMAT` becomes
 tracked image>` and the fixture checks the first and last rows against
 constants that `test_rtl_paths.py` pins to the tracked image's generator.
 Without the plusarg the run must end in the `n2a_rom` time-zero fatal.
+The fixture free-running clock uses non-blocking `clk <= ~clk` under
+`always #40ns` so Verilator 5.032 does not treat it as `%Warning-BLKSEQ`
+(5.052 hosts remain compatible). The memory-controller witness fixture uses
+the same NBA clock form for the same reason.
 
 ## G3 directed SDRAM controller boundary
 
