@@ -372,8 +372,11 @@ Readback means CPU/cache-visible, not isolated SDRAM persistence/coherence proof
 
 The boot-only hardware DMA transfer has a separate same-owner transport in
 `n2l_console_dma.py`. Its `DmaPort` uses the Session clock, guard, raw logs,
-pending RX and native port owner; it never opens a second serial handle. The
-selected production N2DMA profile is `src/nand2linux/cfg/console_dma.json`.
+pending RX and native port owner; it never opens a second serial handle. Both
+port owners provide its `write_dma`, `drain_dma`, `read_binary` and `set_baud`:
+the WSL `WindowsSerial` adapter and the directly opened port from `open_port`
+(native Linux `/dev/tty*`), where a short or late write or drain is a wire
+fault, never retried. The selected production N2DMA profile is `src/nand2linux/cfg/console_dma.json`.
 A normal `/dma-load` plan checks all three image lengths and SHA256 values
 against it, displays its ID, SHA256 and pinned SOF SHA256, then rechecks the
 profile before the first device operation. An altered profile or image

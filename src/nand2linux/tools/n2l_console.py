@@ -1115,8 +1115,52 @@ def open_port(port: str, baud=2000000):
     if type(baud) is not int or baud not in (115200, 500000, 2000000):
         raise ValueError("unsupported explicit UART baud")
     import serial
-    p = serial.Serial(port=None, baudrate=baud, timeout=0, write_timeout=0.1,
-                      **({'exclusive': True} if os.name != 'nt' else {}))
+
+    class DirectSerial(serial.Serial):
+        """A directly opened port (native Linux /dev/tty*) with the same-owner boot-DMA
+        operations WindowsSerial provides (write_dma, drain_dma, read_binary, set_baud),
+        so n2l_console_dma runs without a WSL adapter. Late or short completion is a
+        wire fault, never retried."""
+        wire_fault = False
+
+        def read_binary(self, count, *, deadline):
+            if type(count) is not int or not 1 <= count <= READ_BINARY_MAX:
+                raise ValueError(f'binary read requires 1..{READ_BINARY_MAX} bytes')
+            return self.read(count)
+
+        def write_dma(self, data, *, deadline):
+            if type(data) is not bytes or not 1 <= len(data) <= 8192:
+                raise ValueError('DMA piece requires 1..8192 bytes')
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ConsoleError('DMA deadline before write')
+            saved = self.write_timeout
+            try:
+                self.write_timeout = remaining
+                count = self.write(data)
+            except serial.SerialTimeoutException as exc:
+                self.wire_fault = True
+                raise ConsoleError('DMA write late; close only, state uncertain') from exc
+            finally:
+                self.write_timeout = saved
+            self.wire_fault = count != len(data) or time.monotonic() > deadline
+            if self.wire_fault:
+                raise ConsoleError('DMA write short or late; close only, state uncertain')
+            return count
+
+        def drain_dma(self, *, deadline):
+            self.flush()   # tcdrain: returns once every queued byte left the UART
+            if time.monotonic() > deadline:
+                self.wire_fault = True
+                raise ConsoleError('DMA TX drain late; state uncertain')
+
+        def set_baud(self, baud, *, deadline):
+            if type(baud) is not int or baud not in (115200, 500000, 2000000):
+                raise ValueError('unsupported loader baud')
+            self.baudrate = baud
+
+    p = DirectSerial(port=None, baudrate=baud, timeout=0, write_timeout=0.1,
+                     **({'exclusive': True} if os.name != 'nt' else {}))
     try:
         p.dtr = False; p.rts = False; p.port = port; p.open()
     except Exception:
