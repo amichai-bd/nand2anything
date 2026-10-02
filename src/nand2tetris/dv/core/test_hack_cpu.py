@@ -61,6 +61,7 @@ async def execute(dut, state: HackState, instruction: int, memory_data: int = 0)
 async def cpu_step_contract(dut) -> None:
     required_environment()
     dut.rst_i.value = 1
+    dut.step_i.value = 1
     dut.instruction_i.value = encode_c(CONTROL_D, destination=0b001)
     dut.memory_read_data_i.value = 0
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit="ns").start())
@@ -100,3 +101,57 @@ async def cpu_step_contract(dut) -> None:
     await RisingEdge(dut.clk_i)
     await ReadOnly()
     assert observed_state(dut) == HackState()
+
+
+@cocotb.test(timeout_time=20, timeout_unit="us")
+async def cpu_step_enable(dut) -> None:
+    """step_i low holds A, D and PC and suppresses the M write; step_i high
+    retires exactly the presented instruction, so a two-cycle integration
+    can present the instruction and its M operand before stepping."""
+    required_environment()
+    dut.rst_i.value = 1
+    dut.step_i.value = 0
+    dut.instruction_i.value = 0
+    dut.memory_read_data_i.value = 0
+    cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit="ns").start())
+    await RisingEdge(dut.clk_i)
+    await Timer(1, unit="ns")
+    dut.rst_i.value = 0
+    state = HackState()
+
+    async def hold(instruction: int, memory_data: int, cycles: int) -> None:
+        for _ in range(cycles):
+            await FallingEdge(dut.clk_i)
+            dut.step_i.value = 0
+            dut.instruction_i.value = instruction
+            dut.memory_read_data_i.value = memory_data
+            await Timer(1, unit="ns")
+            assert int(dut.memory_write_enable_o.value) == 0, "write while held"
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+            assert observed_state(dut) == state, (
+                f"state changed while held: expected={state} "
+                f"observed={observed_state(dut)}"
+            )
+
+    async def retire(instruction: int, memory_data: int = 0) -> None:
+        nonlocal state
+        # Leave the read-only phase, raise step before the next falling edge
+        # at which execute() presents the instruction, then retire it.
+        await Timer(1, unit="ns")
+        dut.step_i.value = 1
+        state = await execute(dut, state, instruction, memory_data)
+
+    # Held A-load, then retired.
+    await hold(encode_a(5), 0, 3)
+    await retire(encode_a(5))
+    # Held M write with M-source operand (D=M+1 ; M), then retired once.
+    m_write = encode_c(0b110111, destination=0b011, use_m=1)  # D,M = M+1
+    await hold(m_write, 41, 2)
+    await retire(m_write, 41)
+    assert state.d == 42
+    # A held jump target does not jump while held.
+    await hold(encode_c(0b101010, jump=0b111), 0, 2)
+    await retire(encode_c(0b101010, jump=0b111))
+    assert state.pc == 5
+    await hold(encode_a(1), 0, 1)

@@ -25,6 +25,7 @@ module hack_computer_smoke (
     hack_cpu u_cpu (
         .clk_i                (clk_i),
         .rst_i                (rst_i),
+        .step_i               (1'b1),
         .instruction_i        (instruction_i),
         .memory_read_data_i   (memory_read_data_o),
         .instruction_address_o(instruction_address_o),

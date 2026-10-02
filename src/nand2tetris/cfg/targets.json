@@ -46,6 +46,99 @@
       "testcase": "program_smoke",
       "default_seed": 22,
       "max_cycles": 12
+    },
+    "hack_cpu_step_enable": {
+      "kind": "cocotb",
+      "description": "nand2tetris Hack CPU step enable: held state and suppressed writes while step_i is low",
+      "top": "hack_cpu",
+      "sources": [
+        "src/nand2tetris/rtl/core/hack_alu.sv",
+        "src/nand2tetris/rtl/core/hack_cpu.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2tetris.dv.core.test_hack_cpu",
+      "testcase": "cpu_step_enable",
+      "default_seed": 22,
+      "max_cycles": 32
+    },
+    "hack_ps2_keys": {
+      "kind": "cocotb",
+      "description": "nand2tetris PS/2 set-2 make/break/E0/shift to Hack key codes",
+      "top": "hack_ps2_keys",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2tetris.dv.system.test_hack_ps2_keys",
+      "testcase": "ps2_key_codes",
+      "default_seed": 7,
+      "max_cycles": 125000
+    },
+    "hack_uart_mmio": {
+      "kind": "cocotb",
+      "description": "nand2tetris UART_TX register: busy semantics and bridge-priority shared transmitter",
+      "top": "hack_uart_mmio",
+      "sources": [
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/nand2tetris/rtl/system/hack_uart_mmio.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2tetris.dv.system.test_hack_uart_mmio",
+      "testcase": "uart_mmio_busy_and_priority",
+      "default_seed": 7,
+      "max_cycles": 50000
+    },
+    "hack_vga": {
+      "kind": "cocotb",
+      "description": "nand2tetris Hack screen scanout: 640x480 sync, 512x256 letterbox, LSB-first pixel order, FRAME counter",
+      "top": "hack_vga_fixture",
+      "sources": [
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/dv/system/hack_vga_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "test_module": "src.nand2tetris.dv.system.test_hack_vga",
+      "testcase": "vga_letterbox_and_sync",
+      "default_seed": 7,
+      "max_cycles": 1300000
+    },
+    "hack_system_smoke": {
+      "kind": "cocotb",
+      "description": "nand2tetris complete Hack computer smoke: ROM program using M operands, screen, FRAME, PS/2 KBD, UART print and the debug stall/data port",
+      "top": "hack_system_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/nand2tetris/rtl/core/hack_alu.sv",
+        "src/nand2tetris/rtl/core/hack_cpu.sv",
+        "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+        "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+        "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/rtl/system/hack_computer.sv",
+        "src/nand2tetris/dv/system/hack_system_fixture.sv"
+      ],
+      "runtime_inputs": [
+        "src/nand2tetris/dv/system/rom_images/hack_smoke_rom.hex"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 900,
+      "test_module": "src.nand2tetris.dv.system.test_hack_system",
+      "testcase": "system_smoke",
+      "default_seed": 7,
+      "max_cycles": 2500000
     }
   }
 }

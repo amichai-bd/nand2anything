@@ -4,14 +4,17 @@ The [project architecture owner](../../project/architecture.md) defines the
 full-stack Tetris destination: our own Hack-ISA computer with simple FPGA I/O
 and dedicated VGA frame display, our own Python toolchain, a minimal Jack OS
 and Tetris written in Jack. The ISA is standard Hack and the language is
-Jack; no self-hosting or RTOS is planned. The complete computer RTL, the
-Jack OS and Tetris are not yet implemented. The
+Jack; no self-hosting or RTOS is planned. The complete computer RTL runs in
+simulation; the Jack OS, Tetris and the board top are not yet implemented. The
 [showcase](../../showcase/README.md#replacement-ownership) keeps a pending
 actual VGA screenshot/GIF slot; existing cards are placeholders.
 
 Implemented specifications:
 
 - [Hack core](core/HAS.md), including the ALU, CPU, and bounded program smoke.
+- [Hack computer](system/HAS.md): the complete simulated computer with ROM,
+  RAM, screen RAM scanned out as VGA, PS/2 keyboard, UART_TX, FRAME and the
+  debug stall/data hook.
 - [Software tools](../../tools/n2t-sw/SPEC.md): Jack compiler, VM translator,
   Hack assembler, build command and emulator, including the shared system
   memory-map, key-code, FRAME and ROM-image contract.

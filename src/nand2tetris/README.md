@@ -1,9 +1,11 @@
 # nand2tetris (`n2t`)
 
-This subtree holds the Hack ALU/CPU checkpoint and the project's software
-toolchain. The [architecture overview](../../wiki/project/architecture.md)
-defines the full-stack destination (Hack computer, Jack toolchain, minimal
-Jack OS, Tetris); the computer RTL, OS and game are not implemented here.
+This subtree holds the Hack checkpoint (ALU, CPU and the complete simulated
+Hack computer) and the project's software toolchain. The
+[architecture overview](../../wiki/project/architecture.md) defines the
+full-stack destination (Hack computer, Jack toolchain, minimal Jack OS,
+Tetris); the OS and game are not implemented here, and the computer runs in
+simulation only.
 Reuse project-neutral blocks from `../common/` and keep the default system
 clock at 25 MHz.
 
@@ -13,10 +15,18 @@ Implemented Hack blocks:
 - [`rtl/core/hack_cpu.sv`](rtl/core/hack_cpu.sv) implements architectural A/D/PC state,
   instruction decode, jumps, and the ready-data memory interface;
 - [`dv/core/hack_computer_smoke.sv`](dv/core/hack_computer_smoke.sv) composes the CPU
-  with the bounded common synchronous RAM smoke integration.
+  with the bounded common synchronous RAM smoke integration;
+- [`rtl/system/hack_computer.sv`](rtl/system/hack_computer.sv) is the complete
+  computer (two clocks per instruction, memory map, debug stall/data hook) over
+  [`hack_vga.sv`](rtl/system/hack_vga.sv), [`hack_ps2_keys.sv`](rtl/system/hack_ps2_keys.sv)
+  and [`hack_uart_mmio.sv`](rtl/system/hack_uart_mmio.sv) plus common ROM, RAM,
+  VGA timing, PS/2 and UART blocks;
+- [`dv/system/`](dv/system/) holds the system, VGA, PS/2 and UART tests, the
+  simulation fixtures and the tracked smoke ROM image.
 
-The [architecture specification](../../wiki/src/nand2tetris/core/HAS.md) owns
-their observable behavior and integration limits.
+The [core](../../wiki/src/nand2tetris/core/HAS.md) and
+[system](../../wiki/src/nand2tetris/system/HAS.md) architecture specifications
+own their observable behavior and integration limits.
 
 Software tools in [`tools/`](tools/), specified by the
 [n2t-sw PRD](../../wiki/tools/n2t-sw/PRD.md) and [SPEC](../../wiki/tools/n2t-sw/SPEC.md):
