@@ -187,9 +187,9 @@ class Compiler:
             self.emit("push argument 0")
             self.emit("pop pointer 0")
         self.return_type = return_type
-        last = self.compile_statements()
-        if last != "return":
-            raise self.error(f"subroutine {self.sub_name} must end with a return statement")
+        if not self.compile_statements():
+            raise self.error(f"subroutine {self.sub_name} must end with a return statement "
+                             "(or an if/else whose branches both do)")
         self.take("}")
 
     def parameter(self) -> tuple[str, str, str]:
@@ -197,15 +197,15 @@ class Compiler:
         return self.take(kind="id"), type_, "argument"
 
     # -- statements ----------------------------------------------------------
-    def compile_statements(self) -> str:
-        """Compile a statement sequence; returns the last statement keyword."""
-        last = ""
+    def compile_statements(self) -> bool:
+        """Compile a statement sequence; True when its last statement returns
+        on every path (a `return`, or an if/else whose branches both do)."""
+        returns = False
         while True:
             kind, value, _ = self.peek()
             if kind != "keyword" or value not in ("let", "if", "while", "do", "return"):
-                return last
-            getattr(self, f"compile_{value}")()
-            last = value
+                return returns
+            returns = getattr(self, f"compile_{value}")() is True
 
     def compile_let(self) -> None:
         self.take("let")
@@ -239,16 +239,18 @@ class Compiler:
         self.emit("not")
         self.emit(f"if-goto {else_label}")
         self.take("{")
-        self.compile_statements()
+        then_returns = self.compile_statements()
         self.take("}")
         self.emit(f"goto {end_label}")
         self.emit(f"label {else_label}")
+        else_returns = False
         if self.at("else"):
             self.take()
             self.take("{")
-            self.compile_statements()
+            else_returns = self.compile_statements()
             self.take("}")
         self.emit(f"label {end_label}")
+        return then_returns and else_returns
 
     def compile_while(self) -> None:
         self.take("while")
@@ -283,6 +285,7 @@ class Compiler:
             self.compile_expression()
         self.take(";")
         self.emit("return")
+        return True
 
     # -- expressions ---------------------------------------------------------
     def compile_expression(self) -> None:

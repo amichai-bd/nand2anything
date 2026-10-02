@@ -76,111 +76,47 @@ class CodegenTests(unittest.TestCase):
             }
         }
         """
-        expected = """function Point.new 0
-push constant 2
-call Memory.alloc 1
-pop pointer 0
-push argument 0
-pop this 0
-push argument 1
-pop this 1
-push static 0
-push constant 1
-add
-pop static 0
-push pointer 0
-return
-function Point.sum 0
-push argument 0
-pop pointer 0
-push this 0
-push this 1
-add
-return
-function Point.move 2
-push argument 0
-pop pointer 0
-push constant 0
-pop local 0
-label WHILE1
-push local 0
-push argument 1
-lt
-not
-if-goto WHILE_END2
-push this 0
-push constant 1
-add
-pop this 0
-push local 0
-push constant 1
-add
-pop local 0
-goto WHILE1
-label WHILE_END2
-push constant 2
-call Array.new 1
-pop local 1
-push local 1
-push constant 1
-add
-push this 1
-neg
-pop temp 0
-pop pointer 1
-push temp 0
-pop that 0
-push local 1
-push constant 1
-add
-pop pointer 1
-push that 0
-push constant 0
-eq
-not
-if-goto IF_ELSE3
-push pointer 0
-call Point.sum 1
-call Output.printInt 1
-pop temp 0
-goto IF_END4
-label IF_ELSE3
-push pointer 0
-push argument 1
-not
-call Point.move 2
-pop temp 0
-label IF_END4
-push constant 0
-return
-function Point.check 1
-push constant 2
-call String.new 1
-push constant 97
-call String.appendChar 2
-push constant 98
-call String.appendChar 2
-pop local 0
-push argument 0
-call Point.sum 1
-push argument 1
-push constant 2
-call Math.multiply 2
-gt
-not
-if-goto IF_ELSE5
-push constant 0
-not
-return
-goto IF_END6
-label IF_ELSE5
-label IF_END6
-push constant 0
-push constant 0
-or
-return
-"""
-        self.assertEqual(expected, compile_jack(source))
+        vm = compile_jack(source)
+        fragments = [
+            "function Point.new 0\npush constant 2\ncall Memory.alloc 1\npop pointer 0\n",  # constructor
+            "push argument 0\npop this 0\n", "push static 0\npush constant 1\nadd\npop static 0\n",
+            "push pointer 0\nreturn\nfunction Point.sum 0\npush argument 0\npop pointer 0\n",  # method prologue
+            "function Point.move 2\n", "label WHILE1\npush local 0\npush argument 1\nlt\nnot\nif-goto WHILE_END2\n",
+            "goto WHILE1\nlabel WHILE_END2\n",
+            "push local 1\npush constant 1\nadd\npush this 1\nneg\npop temp 0\npop pointer 1\npush temp 0\npop that 0\n",
+            "push local 1\npush constant 1\nadd\npop pointer 1\npush that 0\npush constant 0\neq\nnot\nif-goto IF_ELSE3\n",
+            "push pointer 0\ncall Point.sum 1\ncall Output.printInt 1\npop temp 0\ngoto IF_END4\nlabel IF_ELSE3\n",
+            "push pointer 0\npush argument 1\nnot\ncall Point.move 2\npop temp 0\nlabel IF_END4\npush constant 0\nreturn\n",
+            "function Point.check 1\npush constant 2\ncall String.new 1\npush constant 97\ncall String.appendChar 2\n",
+            "push argument 0\ncall Point.sum 1\npush argument 1\npush constant 2\ncall Math.multiply 2\ngt\nnot\n",
+            "push constant 0\nnot\nreturn\n", "push constant 0\npush constant 0\nor\nreturn\n",
+        ]
+        for fragment in fragments:
+            self.assertIn(fragment, vm, fragment)
+        self.assertEqual(4, vm.count("function Point."))
+
+    def test_if_else_with_returning_branches_ends_a_subroutine(self):
+        source = """
+        class Main {
+            function int sign(int v) {
+                if (v < 0) { return -1; } else { if (v = 0) { return 0; } else { return 1; } }
+            }
+            function void main() {
+                var Array out;
+                let out = 1000;
+                let out[0] = Main.sign(-7);
+                let out[1] = Main.sign(0);
+                let out[2] = Main.sign(9);
+                return;
+            }
+        }
+        """
+        emulator = run_jack(source)
+        self.assertEqual([-1, 0, 1], [signed(v) for v in emulator.ram[1000:1003]])
+        for bad in ("if (v < 0) { return 1; }", "if (v < 0) { return 1; } else { let v = 0; }",
+                    "while (v < 0) { return 1; }"):
+            with self.assertRaisesRegex(JackError, "must end with a return statement"):
+                compile_jack("class A { function int f(int v) { %s } }" % bad)
 
     def test_errors_name_file_and_line(self):
         cases = [

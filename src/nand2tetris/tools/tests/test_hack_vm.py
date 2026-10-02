@@ -57,9 +57,22 @@ class ArithmeticTests(unittest.TestCase):
         emulator = run(program + "\npush constant 0\nnot\npush constant 1\nneg\nlt\n")
         self.assertEqual([-1, 0, -1, 0, -1, 0, 0], [signed(v) for v in stack(emulator)])
 
-    def test_signed_comparison(self):
-        emulator = run("push constant 0\npush constant 1\nsub\npush constant 1\nlt\n")  # -1 < 1
-        self.assertEqual([-1], [signed(v) for v in stack(emulator)])
+    def test_signed_comparison_over_the_full_range(self):
+        """gt/lt are exact for every sign combination, including extremes
+        whose difference overflows 16 bits; eq is exact by modular subtraction."""
+        cases = [(32767, -1), (-32768, 1), (-32768, 32767), (32767, -32768), (-1, -2), (-2, -1),
+                 (0, -32768), (-32768, -32768), (5, 5), (-1, 1), (1, -1), (32767, 32767), (-32767, -32768)]
+        program = []
+        for x, y in cases:
+            for op in ("gt", "lt", "eq"):
+                for value in (x, y):  # -32768 = -32767 - 1
+                    program += ([f"push constant {abs(value)}"] + (["neg"] if value < 0 else [])
+                                if value > -32768 else ["push constant 32767", "neg", "push constant 1", "sub"])
+                program.append(op)
+        expected = [-int(r) for x, y in cases for r in (x > y, x < y, x == y)]
+        emulator = run("\n".join(program) + "\n", budget=50_000)
+        self.assertTrue(emulator.halted)
+        self.assertEqual(expected, [signed(v) for v in stack(emulator)])
 
 
 class SegmentTests(unittest.TestCase):

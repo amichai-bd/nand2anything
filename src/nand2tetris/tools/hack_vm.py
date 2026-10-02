@@ -13,7 +13,7 @@ from __future__ import annotations
 SEGMENT_BASE = {"local": "LCL", "argument": "ARG", "this": "THIS", "that": "THAT"}
 BINARY = {"add": "M=D+M", "sub": "M=M-D", "and": "M=D&M", "or": "M=D|M"}
 UNARY = {"neg": "M=-M", "not": "M=!M"}
-COMPARE = {"eq": "JEQ", "gt": "JGT", "lt": "JLT"}
+ORDER = {"gt": "JGT", "lt": "JLT"}  # signed, via the shared $GT/$LT routines
 PUSH_D = ["@SP", "AM=M+1", "A=A-1", "M=D"]
 POP_D = ["@SP", "AM=M-1", "D=M"]
 
@@ -29,6 +29,7 @@ class Translator:
         self.function = ""
         self.unit = ""
         self.uses_calls = False
+        self.uses_order: set[str] = set()
         self.defined: set[str] = set()
         self.called: set[str] = set()
 
@@ -84,10 +85,14 @@ class Translator:
             self.emit(*POP_D, "A=A-1", BINARY[op])
         elif op in UNARY:
             self.emit("@SP", "A=M-1", UNARY[op])
-        elif op in COMPARE:
+        elif op == "eq":  # modular subtraction is exact for equality
             label = self.unique("CMP")
-            self.emit(*POP_D, "A=A-1", "D=M-D", "M=-1", f"@{label}", f"D;{COMPARE[op]}",
+            self.emit(*POP_D, "A=A-1", "D=M-D", "M=-1", f"@{label}", "D;JEQ",
                       "@SP", "A=M-1", "M=0", f"({label})")
+        elif op in ORDER:
+            self.uses_order.add(op)
+            ret = self.unique("RET")
+            self.emit(f"@{ret}", "D=A", f"@${op.upper()}", "0;JMP", f"({ret})")
         else:
             raise VmError(f"unknown command '{op}'")
 
@@ -132,6 +137,8 @@ class Translator:
     def runtime(self) -> None:
         """Shared call/return routines plus the halt loop (emitted once)."""
         self.emit("($HALT)", "@$HALT", "0;JMP")
+        for op in sorted(self.uses_order):
+            self.order_routine(op)
         if not self.uses_calls:
             return
         self.emit("($CALL)")
@@ -148,6 +155,24 @@ class Translator:
         for base in ("THAT", "THIS", "ARG", "LCL"):
             self.emit("@R13", "AM=M-1", "D=M", f"@{base}", "M=D")
         self.emit("@R14", "A=M", "0;JMP")
+
+    def order_routine(self, op: str) -> None:
+        """Signed x > y (gt) or x < y (lt) over the top two stack words, with
+        the return address in D. Operands of different sign decide by the sign
+        of x; equal signs cannot overflow the subtraction."""
+        name = f"${op.upper()}"
+        x_neg_y_pos, x_pos_y_neg = ("FALSE", "TRUE") if op == "gt" else ("TRUE", "FALSE")
+        self.emit(f"({name})", "@R15", "M=D",            # R15 = return address
+                  *POP_D, "@R13", "M=D",                 # R13 = y; x stays at SP-1
+                  f"@{name}.YNEG", "D;JLT",
+                  "@SP", "A=M-1", "D=M", f"@{name}.SAME", "D;JGE",   # y >= 0, x >= 0
+                  f"@{name}.{x_neg_y_pos}", "0;JMP",                   # y >= 0, x < 0
+                  f"({name}.YNEG)",
+                  "@SP", "A=M-1", "D=M", f"@{name}.SAME", "D;JLT",   # y < 0, x < 0
+                  f"@{name}.{x_pos_y_neg}", "0;JMP",                   # y < 0, x >= 0
+                  f"({name}.SAME)", "@R13", "D=D-M", f"@{name}.TRUE", f"D;{ORDER[op]}",
+                  f"({name}.FALSE)", "@SP", "A=M-1", "M=0", "@R15", "A=M", "0;JMP",
+                  f"({name}.TRUE)", "@SP", "A=M-1", "M=-1", "@R15", "A=M", "0;JMP")
 
     # -- driver --------------------------------------------------------------
     def bootstrap(self) -> None:

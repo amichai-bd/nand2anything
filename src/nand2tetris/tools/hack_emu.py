@@ -63,11 +63,20 @@ _JUMP = {1: "0 < r < 0x8000", 2: "r == 0", 3: "r < 0x8000", 4: "r > 0x7FFF",
 BLOCK_MAX = 32  # instructions per compiled block; the tail of a budget is interpreted
 
 
+HALT_JUMP = 8  # decoded jump code for the side-effect-free `0;JMP` (unconditional, no dest)
+
+
+def is_halt_candidate(word: int) -> bool:
+    """`0;JMP`: a C-instruction with comp 0, no destination and an unconditional jump."""
+    return word & 0x8FFF == 0x8A87
+
+
 def decode(word: int) -> tuple:
     """Decode one ROM word into (alu or None, dest/value, jump)."""
     if not word & 0x8000:
         return (None, word & 0x7FFF, 0)
-    return (_ALU[(word >> 6) & 0x7F], (word >> 3) & 7, word & 7)
+    jump = HALT_JUMP if is_halt_candidate(word) else word & 7
+    return (_ALU[(word >> 6) & 0x7F], (word >> 3) & 7, jump)
 
 
 class HackEmulator:
@@ -123,8 +132,9 @@ class HackEmulator:
     # -- execution -----------------------------------------------------------
     def run(self, max_instructions: int) -> int:
         """Execute up to `max_instructions`. Stops early, without counting the
-        jump, at a halt loop: `0;JMP` to itself or the `(END) @END 0;JMP`
-        idiom. Returns the number executed."""
+        jump, at a halt idiom: the side-effect-free `0;JMP` instruction jumping
+        to itself, or the two-word `(END) @END 0;JMP` loop (as emitted by the
+        translator). Returns the number executed."""
         executed = 0
         while executed < max_instructions and not self.halted:
             until_frame = FRAME_INSTRUCTIONS - self.instructions % FRAME_INSTRUCTIONS
@@ -134,7 +144,7 @@ class HackEmulator:
                 count += self._run_chunk(budget - count)
             executed += count
             self.instructions += count
-            if self.instructions % FRAME_INSTRUCTIONS == 0:
+            if count == until_frame:  # execution reached the next boundary
                 self.frame += 1
                 self.ram[FRAME] = self.frame & MASK
         return executed
@@ -194,10 +204,10 @@ class HackEmulator:
                     lines.append("    a = r")
                 if jump:
                     target = "t" if dest & 4 else "a"
-                    if jump == 7:  # halt idioms: `0;JMP` to itself or `(L) @L 0;JMP`
-                        halt = f"{target} == {pc}"
+                    if is_halt_candidate(word):  # halt idioms: `0;JMP` to itself or `(L) @L 0;JMP`
+                        halt = f"a == {pc}"
                         if self.rom[pc - 1] == pc - 1:
-                            halt += f" or {target} == {pc - 1}"
+                            halt += f" or a == {pc - 1}"
                         lines.append(f"    if {halt}:\n        return a, d, {pc}, True")
                     lines.append(f"    if {_JUMP[jump]}:\n        return a, d, {target} & 0x7FFF, False")
             pc = (pc + 1) & 0x7FFF
@@ -219,13 +229,13 @@ class HackEmulator:
             alu, dest, jump = code[pc]
             if alu is None:
                 a = dest
-                pc += 1
+                pc = (pc + 1) & 0x7FFF
                 continue
             m = a & 0x7FFF
             r = alu(d, a, m, ram)
-            if jump and (jump == 7 or (jump & 1 and 0 < r < 0x8000)
+            if jump and (jump >= 7 or (jump & 1 and 0 < r < 0x8000)
                          or (jump & 2 and r == 0) or (jump & 4 and r > 0x7FFF)):
-                if jump == 7 and (a == pc or (a == pc - 1 and rom[a] == a)):
+                if jump == HALT_JUMP and (a == pc or (a == pc - 1 and rom[a] == a)):
                     self.halted = True
                     remaining += 1
                     break

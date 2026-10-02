@@ -60,14 +60,16 @@ pairs and returns one assembly program. It implements the standard stack VM:
 `return` with the standard frame (return address, LCL, ARG, THIS, THAT below
 the callee's arguments). Each call site is 16 words that jump to one shared
 `$CALL` routine (R13 = argument count, R14 = callee); `return` is a jump to
-one shared `$RETURN` routine. R13-R15 are translator scratch. The bootstrap
+one shared `$RETURN` routine; `gt` and `lt` are signed comparisons through
+shared `$GT`/`$LT` routines that decide mixed-sign operands by the sign of
+the first operand, so they are exact over the whole 16-bit range. R13-R15
+are translator scratch. The bootstrap
 sets SP = 256, calls `Sys.init` with no arguments and halts if it returns.
 Without bootstrap, execution starts at the first unit's first command and the
 caller initializes SP. After the last unit the translator emits the halt loop
 `($HALT) @$HALT 0;JMP`, which the emulator detects. A call to a function no
 unit defines, a function defined twice, a bad segment, index or constant, or a
-malformed line raises `VmError` naming the unit and line. Comparison results
-are exact for operand differences inside 16-bit signed range.
+malformed line raises `VmError` naming the unit and line.
 
 ## Jack compiler
 
@@ -89,8 +91,9 @@ and `Math.divide`; string constants call `String.new` then
 `String.appendChar` per character; array element access uses `pointer 1` and
 `that 0`; `do` discards the result into `temp 0`; `void` subroutines return
 0. Labels are `IF_ELSE<n>`, `IF_END<n>`, `WHILE<n>`, `WHILE_END<n>` with one
-counter per class. Every subroutine must end with a `return` statement; a
-non-void subroutine returns a value and a void one does not. Undefined
+counter per class. Every subroutine must end with a `return` statement or
+with an `if`/`else` whose two branches both end that way; a non-void
+subroutine returns a value and a void one does not. Undefined
 variables, field or `this` use in a function, a method call without an object
 from a function, a constructor whose type is not its class, duplicate names,
 a second class in a file, bad integers and unterminated comments raise
@@ -115,10 +118,12 @@ until FRAME reaches `f` within a budget; `pixel(x, y)` reads the screen;
 pixels white. Instruction counting is exact, FRAME advances on the exact
 210000-instruction boundary, and runs are deterministic.
 
-Execution stops, before executing the jump, at a halt idiom: `0;JMP` whose
-target is itself, or the two-word `(END) @END 0;JMP` loop (as emitted by the
-translator). A Jack `while (true) {}` is not detected; use an instruction
-budget. Two execution paths share one generated ALU expression per control
+Execution stops, before executing the jump and without counting it, at a
+halt idiom: the side-effect-free instruction `0;JMP` (comp 0, no
+destination) whose target is itself, or the two-word `(END) @END 0;JMP`
+loop (as emitted by the translator). Unconditional jumps with a destination
+or another comp are ordinary instructions. A Jack `while (true) {}` is not
+detected; use an instruction budget. Two execution paths share one generated ALU expression per control
 word: an interpreter over pre-decoded instructions (the reference semantics)
 and lazily compiled basic blocks, each one generated Python function running
 up to 32 straight-line instructions. The last 31 instructions of every budget

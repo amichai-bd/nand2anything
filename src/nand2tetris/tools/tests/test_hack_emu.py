@@ -52,9 +52,9 @@ class SemanticsTests(unittest.TestCase):
                 instruction = rom[state.pc] if state.pc < len(rom) else 0
                 read = ram[state.a & 0x7FFF]
                 next_state, write = hack_model.step(state, instruction, read)
-                if instruction & 0x8000 and (instruction & 7) == 7 and (
+                if hack_emu.is_halt_candidate(instruction) and (
                         state.a == state.pc or (state.a == state.pc - 1 and rom[state.a] == state.a)):
-                    break  # halt idiom: the emulator stops before executing the jump
+                    break  # documented halt idiom: the emulator stops before executing `0;JMP`
                 if write.enable:
                     if write.address < KBD:
                         ram[write.address] = write.data
@@ -92,6 +92,39 @@ class SemanticsTests(unittest.TestCase):
             self.assertEqual([(e.a, e.d, e.pc, e.ram[100], e.ram[200], bytes(e.uart)) for e in runs][0],
                              [(e.a, e.d, e.pc, e.ram[100], e.ram[200], bytes(e.uart)) for e in runs][1], budget)
             self.assertEqual(budget, runs[0].instructions)
+
+
+class HaltAndWrapTests(unittest.TestCase):
+    def test_only_side_effect_free_self_jumps_halt(self):
+        """Unconditional jumps that write or compute keep running with identical
+        state and counts on both paths; `0;JMP` idioms halt before the jump."""
+        active = [("@0\nM=M+1;JMP\n", 100, 50), ("@7\nD=D+1;JMP\n", 64, 0), ("@0\nA=A;JMP\n", 33, 0),
+                  ("@0\nM=0;JMP\n", 32, 0)]
+        for text, budget, ram0 in active:
+            for emulator in both_paths(assemble(text)):
+                self.assertEqual(budget, emulator.run(budget), text)
+                self.assertFalse(emulator.halted)
+                self.assertEqual(ram0, emulator.ram[0])
+                self.assertEqual(budget, emulator.instructions)
+        self.assertTrue(all(not hack_emu.is_halt_candidate(w) for w in assemble("M=M+1;JMP\nD;JMP\n0;JEQ\nA=0;JMP\n")))
+        self.assertTrue(hack_emu.is_halt_candidate(assemble("0;JMP\n")[0]))
+        for text, executed in [("0;JMP\n", 0), ("(END)\n@END\n0;JMP\n", 1), ("@5\nD=A\n@2\n0;JMP\n@9\n", 3)]:
+            for emulator in both_paths(assemble(text)):
+                self.assertEqual(executed, emulator.run(1000), text)
+                self.assertTrue(emulator.halted)
+                self.assertEqual(executed, emulator.instructions)
+                self.assertEqual(0, emulator.frame)
+
+    def test_pc_wraps_at_the_rom_end_on_both_paths(self):
+        for first, second in [(32767, 2), (32766, 3), (32768, 1), (10, 32760), (32769, 0)]:
+            for emulator in both_paths([]):
+                self.assertEqual(first, emulator.run(first))
+                self.assertEqual(second, emulator.run(second))
+                self.assertEqual((first + second) % 32768, emulator.pc)
+        rom = [0] * 32767 + assemble("D=D+1\n")
+        for emulator in both_paths(rom):
+            emulator.run(32768 * 2 + 5)
+            self.assertEqual((2, 5), (emulator.d, emulator.pc))
 
 
 class IoTests(unittest.TestCase):
@@ -132,6 +165,24 @@ class IoTests(unittest.TestCase):
             emulator.run(6)
             self.assertEqual(3, emulator.ram[300])
             self.assertEqual(10, emulator.run_until_frame(99, max_instructions=10))
+
+    def test_frame_only_advances_when_execution_crosses_a_boundary(self):
+        for emulator in both_paths(assemble("0;JMP\n")):
+            self.assertEqual(0, emulator.run(100))
+            self.assertEqual((0, 0, True), (emulator.frame, emulator.ram[FRAME], emulator.halted))
+        loop = assemble("(LOOP)\n@LOOP\nD=D+1;JMP\n(END)\n@END\n0;JMP\n")  # 2-word active loop, then a halt idiom
+        for emulator in both_paths(loop):
+            emulator.run(FRAME_INSTRUCTIONS)
+            self.assertEqual((1, 1), (emulator.frame, emulator.ram[FRAME]))
+            emulator.pc = 2  # halt immediately after the boundary: one instruction, then stop
+            self.assertEqual(1, emulator.run(1000))
+            self.assertEqual((1, 1, FRAME_INSTRUCTIONS + 1, True),
+                             (emulator.frame, emulator.ram[FRAME], emulator.instructions, emulator.halted))
+        for emulator in both_paths(loop):
+            emulator.run(FRAME_INSTRUCTIONS)
+            emulator.pc = emulator.a = 3  # sit on the `0;JMP` self-loop: zero progress at the boundary
+            self.assertEqual(0, emulator.run(1000))
+            self.assertEqual((1, FRAME_INSTRUCTIONS), (emulator.frame, emulator.instructions))
 
     def test_screen_pixels_and_png(self):
         rom = assemble("@SCREEN\nM=1\n@5\nD=A\n@16416\nM=D\n@24575\nM=-1\n(END)\n@END\n0;JMP\n")
