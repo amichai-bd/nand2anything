@@ -30,12 +30,14 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_vga_t
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_tx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_rx.sv
 
 # Hack computer
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/hack_alu.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/hack_cpu.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_ps2_keys.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_mmio.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_bridge.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_vga.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_computer.sv
 

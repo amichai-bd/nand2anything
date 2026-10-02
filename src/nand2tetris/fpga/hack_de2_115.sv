@@ -7,7 +7,9 @@
 // 2. Reset: KEY[0] (pressed = low) or a PLL that has not locked holds the
 //    computer in reset; n2a_reset_sync releases it synchronously.
 // 3. UART on JP5 GPIO[0] (RX) and GPIO[1] (TX), 3.3 V, 115200 baud, the
-//    same pins as the nand2linux DE2-115 console.
+//    same pins as the nand2linux DE2-115 console: software prints plus the
+//    hack_uart_bridge peek/poke debug protocol. The simulation-only external
+//    dbg_* port is tied off.
 // 4. PS/2 from the on-board connector; hack_computer synchronises it.
 // 5. VGA: the ADV7123 takes hack_computer's 8-bit channels directly;
 //    VGA_BLANK_N follows the raster blank and VGA_SYNC_N is low.
@@ -41,7 +43,6 @@ module hack_de2_115 #(
     logic        unused_dbg_stalled;
     logic [15:0] unused_dbg_read_data;
     logic        unused_dbg_tx_ready;
-    logic        unused_uart_rx;
 
     hack_de2_115_pll u_hack_de2_115_pll (
         .ref_clk_50MHz(CLOCK_50),
@@ -64,6 +65,7 @@ module hack_de2_115 #(
         .rst_i           (rst),
         .ps2_clk_i       (PS2_CLK),
         .ps2_data_i      (PS2_DAT),
+        .uart_rx_i       (UART_RX),
         .uart_tx_o       (UART_TX),
         .vga_r_o         (VGA_R),
         .vga_g_o         (VGA_G),
@@ -85,5 +87,4 @@ module hack_de2_115 #(
 
     assign VGA_BLANK_N = !vga_blank;
     assign VGA_SYNC_N = 1'b0;
-    assign unused_uart_rx = UART_RX;
 endmodule
