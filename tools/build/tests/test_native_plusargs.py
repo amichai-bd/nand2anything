@@ -34,7 +34,10 @@ class NativePlusargsTests(unittest.TestCase):
     def test_unconfigured_target_identity_is_unchanged(self):
         target = build._load_target('build_fixture', self.raw(), ROOT)
         old = asdict(target)
-        for name in ('name', 'description', 'regression_action', 'native_plusargs'):
+        # Fields added after the identity was fixed are omitted while unset,
+        # so an unconfigured target keeps its original identity
+        self.assertEqual((target.native_plusargs, target.parameters), ((), ()))
+        for name in ('name', 'description', 'regression_action', 'native_plusargs', 'parameters'):
             old.pop(name)
         entry = next(e for e in inventory.discover(ROOT)['entries'] if e['id'] == 'registry:build_fixture:test')
         self.assertEqual(entry['configuration_sha256'], inventory.identity(old))
