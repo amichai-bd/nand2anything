@@ -16,6 +16,13 @@ emulator is the first target for Jack software (the minimal Jack OS and
 Tetris are developed emulator-first) and exposes a small Python API for
 tests: load a ROM, hold a key, run a bounded number of instructions or until
 a frame count, read RAM, screen and UART, write a PNG. It sustains at least
-one million Hack instructions per second on the development host. The
-[SPEC](SPEC.md) owns the contracts, commands and tests; the
+one million Hack instructions per second on the development host.
+
+The first products built with the toolchain are the minimal Jack OS and
+Tetris, both written in Jack in this repository: the OS offers only the
+services the compiler's conventions and Tetris need, and Tetris plays on a
+10 by 20 board of whole-word cells, paced by the frame counter, with a
+seedable deterministic piece sequence, so the same program runs identically
+in the emulator and on the Hack computer RTL and its behavior can be checked
+by tests. The [SPEC](SPEC.md) owns the contracts, commands and tests; the
 [Hack core](../../src/nand2tetris/core/HAS.md) owns CPU behavior.

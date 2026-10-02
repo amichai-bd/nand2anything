@@ -1,0 +1,30 @@
+// Cell.fill(address, value): write value to the ten screen words at
+// address, address+32, ... address+288, one cell's lit pixel rows. Written
+// directly in VM because `pop that <row>` stores a word in 17 instructions,
+// where a compiled Jack array store needs about 60; this is Tetris's hot
+// path when a line clear redraws many cells.
+function Cell.fill 0
+push argument 0
+pop pointer 1
+push argument 1
+pop that 0
+push argument 1
+pop that 32
+push argument 1
+pop that 64
+push argument 1
+pop that 96
+push argument 1
+pop that 128
+push argument 1
+pop that 160
+push argument 1
+pop that 192
+push argument 1
+pop that 224
+push argument 1
+pop that 256
+push argument 1
+pop that 288
+push constant 0
+return

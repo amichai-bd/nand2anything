@@ -9,6 +9,7 @@ sys.path.insert(0, str(REPO_ROOT))
 import build
 import rom_image
 from src.nand2tetris.dv.system import hack_smoke_program
+from src.nand2tetris.tools import tetris_sim
 
 SYSTEM_TARGETS = {
     "hack_cpu_step_enable": ("src.nand2tetris.dv.core.test_hack_cpu", "cpu_step_enable"),
@@ -17,6 +18,7 @@ SYSTEM_TARGETS = {
     "hack_vga": ("src.nand2tetris.dv.system.test_hack_vga", "vga_letterbox_and_sync"),
     "hack_system_smoke": ("src.nand2tetris.dv.system.test_hack_system", "system_smoke"),
     "hack_uart_bridge": ("src.nand2tetris.dv.system.test_hack_uart_bridge", "uart_bridge_peek_poke"),
+    "hack_tetris": ("src.nand2tetris.dv.system.test_hack_tetris", "tetris_plays"),
 }
 
 
@@ -69,3 +71,13 @@ class ProjectTargetTests(unittest.TestCase):
         fixture = REPO_ROOT / "src/nand2tetris/dv/system/hack_system_fixture.sv"
         self.assertIn(f'.ROM_INIT_FILE("{hack_smoke_program.ROM_IMAGE_NAME}")',
                       fixture.read_text())
+
+    def test_tetris_target_takes_its_rom_from_the_adapter(self):
+        """hack_tetris declares no tracked ROM: tetris_sim.py builds the image
+        from the Jack sources and adds it as the only runtime input, under the
+        basename the fixture names."""
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        self.assertEqual((), targets["hack_tetris"].runtime_inputs)
+        fixture = REPO_ROOT / "src/nand2tetris/dv/system/hack_tetris_fixture.sv"
+        self.assertIn(f'.ROM_INIT_FILE("{tetris_sim.ROM_IMAGE_NAME}")', fixture.read_text())
+        self.assertEqual(("hack_tetris",), tetris_sim.TARGETS)

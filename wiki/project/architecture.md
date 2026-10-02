@@ -57,7 +57,7 @@ later documentation is not a rebuild or a new physical run.
 
 | Project | Available checkpoint/evidence | Remaining destination boundary |
 | --- | --- | --- |
-| nand2tetris | [Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md); [software toolchain and emulator](../tools/n2t-sw/SPEC.md) with unit and end-to-end Jack evidence. | Complete computer RTL, minimal Jack OS, Tetris and FPGA stack not implemented. [Showcase pending](../showcase/README.md#replacement-ownership). |
+| nand2tetris | [Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md); [software toolchain and emulator](../tools/n2t-sw/SPEC.md) with unit and end-to-end Jack evidence; [complete Hack computer](../src/nand2tetris/system/HAS.md) in simulation; [minimal Jack OS and Tetris](../tools/n2t-sw/SPEC.md#tetris) playing in the emulator and on the simulated computer with PS/2 input and captured VGA frames. | FPGA stack (board top, synthesis, physical capture) not implemented. [Showcase pending](../showcase/README.md#replacement-ownership). |
 | nand2mario | [LR35902 core](../src/nand2mario/core/HAS.md), [local tools](../tools/n2m-sw/PRD.md), [dual-port RAM](../src/nand2mario/memory/HAS.md), scoped Python/Verilator evidence. | Subsystem checks do not establish composed gameplay/board/media acceptance; the system smoke, board top and captures are not implemented ([source lineage](../src/nand2mario/source-lineage.md)). [Showcase pending](../showcase/README.md#replacement-ownership). |
 | nand2doom | Integrated cached platform, real Doom simulation, qualified native board work and [actual physical framebuffer samples/webcam evidence](../showcase/doom/README.md). | Capture-specific evidence does not prove arbitrary current-head hardware, exhaustive timing or real-time FPS. |
 | nand2linux | Canonical implementation and scoped architectural evidence; [qualified image003](../tools/n2l-linux/IMAGE003_QUALIFICATION.md), actual destination OpenSBI/Linux boot and [two actual character/font-memory captures](../showcase/nand2linux/README.md) with loaded-image provenance. | Physical keyboard→VT delivery unproven; driver build/registration is not input proof. Host TUI/Files/concurrent-input acceptance and physical reset acceptance are separate gates, not inferred from boot/media. |
@@ -100,9 +100,9 @@ Generated output stays under ignored `workdir/` except the explicit
 
 - **nand2tetris:** ISA (Hack), language (Jack), toolchain (our own Python
   tools) and software (minimal Jack OS plus Tetris) are decided. The service set
-  of the minimal OS is whatever Tetris needs and is fixed by its own
-  specification when implemented; a minimal RV32I/text demo is not the
-  destination.
+  of the minimal OS is whatever Tetris needs and is fixed by the
+  [n2t-sw specification](../tools/n2t-sw/SPEC.md#jack-os); a minimal
+  RV32I/text demo is not the destination.
 - **Common infrastructure smoke:** the reset/UART/VGA common smoke exercises
   shared components and their interface checks. It does not deliver a mesh or
   own nand2fabric architecture; common pages must not become product mesh owners.

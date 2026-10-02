@@ -4081,6 +4081,75 @@
         "recipe_sha256": "cbd18bd4356f093b1e1a5c79e7415eedcfd5039a1fe0b3048bcea77b32e888c0",
         "revision": "35ccbcb27afd5171704a59f8d70b6544c5d5e797"
       }
+    },
+    "python:src/nand2tetris/tools/tests/test_tetris_emulator.py": {
+      "level": "level1",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_tetris_emulator.py",
+        "run_id": "e5dcdf7421fc44f1b53f09448fb31437",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 175.862,
+        "result": "PASS",
+        "recipe_sha256": "c3dd1279f22c06a8d1bb6720545d4fbb35ac8aaebe21cf2b76b4d6c464ca8f00",
+        "revision": "fc706fe8a691b6b7d3aa6089d7028984b3535936"
+      }
+    },
+    "registry:hack_tetris:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2tetris.tools.tetris_sim",
+        "--target",
+        "hack_tetris",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 1885,
+      "stage": null,
+      "inputs": [
+        "src/nand2tetris/sw/os/Array.jack",
+        "src/nand2tetris/sw/os/Keyboard.jack",
+        "src/nand2tetris/sw/os/Math.jack",
+        "src/nand2tetris/sw/os/Memory.jack",
+        "src/nand2tetris/sw/os/Screen.jack",
+        "src/nand2tetris/sw/os/String.jack",
+        "src/nand2tetris/sw/os/Sys.jack",
+        "src/nand2tetris/sw/tetris/Cell.vm",
+        "src/nand2tetris/sw/tetris/Main.jack",
+        "src/nand2tetris/sw/tetris/Tetris.jack",
+        "src/nand2tetris/dv/system/hack_tetris_fixture.sv",
+        "src/nand2tetris/dv/system/test_hack_tetris.py"
+      ],
+      "artifacts": [
+        "hack_tetris_rom.hex",
+        "registry.json"
+      ],
+      "tools": {},
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:hack_tetris:test",
+        "run_id": "ec4186f2d6db4baa8c05ee6dfb6c4acf",
+        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 375.766,
+        "result": "PASS",
+        "recipe_sha256": "448a347a823b4649acec21d9796a1eca52b7e771f86cead9c739281f961a1e25",
+        "revision": "9d1a300eb40e160b57c0017ca042d9408255ba00"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_tetris_sim.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_tetris_sim.py",
+        "run_id": "f706e00fbeb44ce5ac4d1ea05852dd2b",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 3.472,
+        "result": "PASS",
+        "recipe_sha256": "34f5814674a729aad9af4419bfb06fcc473271bc738178d8af5958ebeeb29474",
+        "revision": "a656e81f188ecf673c4f6894ac68294f6757095c"
+      }
     }
   }
 }

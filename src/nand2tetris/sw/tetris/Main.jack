@@ -1,0 +1,7 @@
+// Program entry called by Sys.init.
+class Main {
+    function void main() {
+        do Tetris.run();
+        return;
+    }
+}

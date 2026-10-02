@@ -1,0 +1,6 @@
+// Arrays are raw heap blocks; the program indexes them directly.
+class Array {
+    function Array new(int size) {
+        return Memory.alloc(size);
+    }
+}

@@ -1,0 +1,30 @@
+// Fixed-capacity character strings, as built by the compiler for string
+// constants: field 0 is the length, field 1 the character buffer.
+class String {
+    field int length, capacity;
+    field Array chars;
+
+    constructor String new(int maxLength) {
+        let length = 0;
+        let capacity = maxLength;
+        let chars = Array.new(maxLength + 1);
+        return this;
+    }
+
+    method int length() {
+        return length;
+    }
+
+    method char charAt(int index) {
+        return chars[index];
+    }
+
+    /** Append c (ignored when the string is full) and return this. */
+    method String appendChar(char c) {
+        if (length < capacity) {
+            let chars[length] = c;
+            let length = length + 1;
+        }
+        return this;
+    }
+}

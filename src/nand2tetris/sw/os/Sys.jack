@@ -1,0 +1,112 @@
+// Minimal Jack OS for the n2t computer: program entry, halt, error and the
+// UART print helpers. Written here from the public Jack/Hack definitions;
+// not the Nand to Tetris course OS. Contract: wiki/tools/n2t-sw/SPEC.md.
+class Sys {
+    static Array ram;
+
+    /** Boot entry called by the VM bootstrap: initialize the OS services,
+     *  run the program's Main.main, then halt. */
+    function void init() {
+        let ram = 0;
+        do Memory.init();
+        do Math.init();
+        do Screen.init();
+        do Main.main();
+        do Sys.halt();
+        return;
+    }
+
+    /** Spin forever. */
+    function void halt() {
+        while (true) {
+        }
+        return;
+    }
+
+    /** Report a fatal error code over UART ("ERR<code>") and halt. */
+    function void error(int code) {
+        do Sys.putc('E');
+        do Sys.putc('R');
+        do Sys.putc('R');
+        do Sys.printInt(code);
+        do Sys.println();
+        do Sys.halt();
+        return;
+    }
+
+    /** Transmit one byte: wait while UART_TX (0x6001) reads busy, then write. */
+    function void putc(char c) {
+        while (~((ram[24577] & 1) = 0)) {
+        }
+        let ram[24577] = c;
+        return;
+    }
+
+    /** Transmit every character of s. */
+    function void print(String s) {
+        var int i, n;
+        let i = 0;
+        let n = s.length();
+        while (i < n) {
+            do Sys.putc(s.charAt(i));
+            let i = i + 1;
+        }
+        return;
+    }
+
+    /** Transmit a signed decimal integer (-32768 prints as -32768). Digits
+     *  come from repeated subtraction of powers of ten, so no division. */
+    function void printInt(int value) {
+        var int power, digit;
+        var boolean started;
+        if (value < 0) {
+            do Sys.putc('-');
+            if (value = (~32767)) {
+                do Sys.putc('3');
+                do Sys.putc('2');
+                do Sys.putc('7');
+                do Sys.putc('6');
+                do Sys.putc('8');
+                return;
+            }
+            let value = -value;
+        }
+        let power = 10000;
+        let started = false;
+        while (power > 0) {
+            let digit = 0;
+            while (~(value < power)) {
+                let value = value - power;
+                let digit = digit + 1;
+            }
+            if (started | (digit > 0) | (power = 1)) {
+                do Sys.putc(48 + digit);
+                let started = true;
+            }
+            if (power = 10000) {
+                let power = 1000;
+            } else {
+                if (power = 1000) {
+                    let power = 100;
+                } else {
+                    if (power = 100) {
+                        let power = 10;
+                    } else {
+                        if (power = 10) {
+                            let power = 1;
+                        } else {
+                            let power = 0;
+                        }
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    /** Transmit a newline (10). */
+    function void println() {
+        do Sys.putc(10);
+        return;
+    }
+}

@@ -5,8 +5,8 @@ full-stack Tetris destination: our own Hack-ISA computer with simple FPGA I/O
 and dedicated VGA frame display, our own Python toolchain, a minimal Jack OS
 and Tetris written in Jack. The ISA is standard Hack and the language is
 Jack; no self-hosting or RTOS is planned. The complete computer RTL runs in
-simulation; the DE2-115 board top is prepared but not synthesized, and the
-Jack OS and Tetris are not yet implemented. The
+simulation and the Jack OS and Tetris run on it and in the emulator; the
+DE2-115 board top is prepared but not synthesized. The
 [showcase](../../showcase/README.md#replacement-ownership) keeps a pending
 actual VGA screenshot/GIF slot; existing cards are placeholders.
 
@@ -18,7 +18,9 @@ Implemented specifications:
   UART peek/poke debug bridge and the debug stall/data hook.
 - [Software tools](../../tools/n2t-sw/SPEC.md): Jack compiler, VM translator,
   Hack assembler, build command and emulator, including the shared system
-  memory-map, key-code, FRAME and ROM-image contract.
+  memory-map, key-code, FRAME and ROM-image contract, the
+  [minimal Jack OS](../../tools/n2t-sw/SPEC.md#jack-os) and
+  [Tetris](../../tools/n2t-sw/SPEC.md#tetris).
 - [DE2-115 board port](fpga/DE2-115.md): board top and Quartus project,
   prepared and lint-checked but not synthesized.
 

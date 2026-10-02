@@ -1,0 +1,37 @@
+// RAM access and heap allocation. The heap is a bump allocator from 2048
+// (above the VM stack) up to 16368; the words 16368-16383 are reserved for
+// program configuration/debug words (wiki/tools/n2t-sw/SPEC.md). Nothing
+// is ever freed: programs allocate their long-lived objects once.
+class Memory {
+    static Array ram;
+    static int next;
+
+    function void init() {
+        let ram = 0;
+        let next = 2048;
+        return;
+    }
+
+    function int peek(int address) {
+        return ram[address];
+    }
+
+    function void poke(int address, int value) {
+        let ram[address] = value;
+        return;
+    }
+
+    /** Allocate size words (at least one); error 1 when the heap is full. */
+    function Array alloc(int size) {
+        var int base;
+        if (size < 1) {
+            let size = 1;
+        }
+        let base = next;
+        let next = next + size;
+        if ((next > 16368) | (next < base)) {
+            do Sys.error(1);
+        }
+        return base;
+    }
+}
