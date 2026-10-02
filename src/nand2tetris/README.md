@@ -49,3 +49,7 @@ python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/tools/tests/fixtures/
 python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/demo/rom.hex --png workdir/n2t/demo/screen.png
 python3 -m unittest discover -s src/nand2tetris/tools/tests
 ```
+
+DE2-115 preparation: [`fpga/`](fpga/) holds the board top, PLL and Quartus
+project for a later synthesis run; only Verilator lint and pin provenance are
+checked ([board page](../../wiki/src/nand2tetris/fpga/DE2-115.md)).
