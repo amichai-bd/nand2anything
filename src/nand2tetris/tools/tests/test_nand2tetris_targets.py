@@ -16,6 +16,7 @@ SYSTEM_TARGETS = {
     "hack_uart_mmio": ("src.nand2tetris.dv.system.test_hack_uart_mmio", "uart_mmio_busy_and_priority"),
     "hack_vga": ("src.nand2tetris.dv.system.test_hack_vga", "vga_letterbox_and_sync"),
     "hack_system_smoke": ("src.nand2tetris.dv.system.test_hack_system", "system_smoke"),
+    "hack_uart_bridge": ("src.nand2tetris.dv.system.test_hack_uart_bridge", "uart_bridge_peek_poke"),
 }
 
 

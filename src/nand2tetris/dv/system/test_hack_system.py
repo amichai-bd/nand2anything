@@ -27,6 +27,7 @@ async def system_smoke(dut) -> None:
     dut.rst_i.value = 1
     dut.ps2_clk_i.value = 1
     dut.ps2_data_i.value = 1
+    dut.uart_rx_i.value = 1
     dut.dbg_stall_i.value = 0
     dut.dbg_write_i.value = 0
     dut.dbg_address_i.value = 0

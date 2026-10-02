@@ -122,9 +122,11 @@
         "src/common/rtl/n2a_cdc_bit_sync.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
         "src/nand2tetris/rtl/core/hack_alu.sv",
         "src/nand2tetris/rtl/core/hack_cpu.sv",
         "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+        "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
         "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
         "src/nand2tetris/rtl/system/hack_vga.sv",
         "src/nand2tetris/rtl/system/hack_computer.sv",
@@ -137,6 +139,38 @@
       "timeout_seconds": 900,
       "test_module": "src.nand2tetris.dv.system.test_hack_system",
       "testcase": "system_smoke",
+      "default_seed": 7,
+      "max_cycles": 2500000
+    },
+    "hack_uart_bridge": {
+      "kind": "cocotb",
+      "description": "nand2tetris UART debug bridge over the complete Hack computer: peek/poke RAM, SCREEN, KBD, FRAME and UART_TX interleaved with CPU prints",
+      "top": "hack_system_fixture",
+      "sources": [
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/nand2tetris/rtl/core/hack_alu.sv",
+        "src/nand2tetris/rtl/core/hack_cpu.sv",
+        "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+        "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
+        "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+        "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/rtl/system/hack_computer.sv",
+        "src/nand2tetris/dv/system/hack_system_fixture.sv"
+      ],
+      "runtime_inputs": [
+        "src/nand2tetris/dv/system/rom_images/hack_smoke_rom.hex"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 900,
+      "test_module": "src.nand2tetris.dv.system.test_hack_uart_bridge",
+      "testcase": "uart_bridge_peek_poke",
       "default_seed": 7,
       "max_cycles": 2500000
     }

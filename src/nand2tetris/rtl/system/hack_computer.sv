@@ -1,7 +1,8 @@
 `include "src/common/rtl/macros.vh"
 
 // Complete Hack computer: CPU, 32Kx16 ROM, 16Kx16 RAM, 8Kx16 screen RAM
-// scanned out as VGA, PS/2 keyboard, UART_TX register and FRAME counter.
+// scanned out as VGA, PS/2 keyboard, UART_TX register, FRAME counter and
+// the UART debug bridge (host peek/poke over uart_rx_i / uart_tx_o).
 //
 // Address map (data space, 15-bit word address):
 //   0x0000-0x3FFF RAM      0x4000-0x5FFF SCREEN
@@ -13,12 +14,16 @@
 // land and PC/A/D update. Every data read, from the CPU or the debug port,
 // returns the word selected at one edge on the following cycle.
 //
-// Debug hook: dbg_stall_i holds the CPU in phase 0 between instructions;
-// dbg_stalled_o reports when it is held. While dbg_stalled_o is high the
-// data port belongs to the debug side: dbg_address_i is read every edge
-// (dbg_read_data_o one cycle later) and dbg_write_i writes
-// dbg_write_data_i there, through the same decode as the CPU. The dbg_tx_*
-// pair shares the UART transmitter with priority over CPU prints.
+// Debug hook: a stall request holds the CPU in phase 0 between
+// instructions; dbg_stalled_o reports when it is held. While dbg_stalled_o
+// is high the data port belongs to the debug side: its address is read
+// every edge (dbg_read_data_o one cycle later) and its write lands there,
+// through the same decode as the CPU. The debug transmit pair shares the
+// UART transmitter with priority over CPU prints. Two requesters use the
+// hook: the internal UART bridge and the external dbg_* port group (an
+// observation port for simulation). The bridge has priority: while it
+// requests, the data port and the transmit pair are its; dbg_tx_ready_o is
+// low meanwhile.
 //
 // rst_i is the synchronous system reset. The common PS/2 and UART blocks
 // assert it asynchronously by their own contracts; because rst_i is a
@@ -35,6 +40,7 @@ module hack_computer #(
     input  logic        rst_i,
     input  logic        ps2_clk_i,
     input  logic        ps2_data_i,
+    input  logic        uart_rx_i,
     output logic        uart_tx_o,
     output logic [7:0]  vga_r_o,
     output logic [7:0]  vga_g_o,
@@ -67,6 +73,21 @@ module hack_computer #(
     logic        phase_q;
     logic        phase_d;
     logic        cpu_step;
+
+    // Debug hook requesters: the UART bridge wins over the external port.
+    logic        bridge_stall;
+    logic        bridge_write;
+    logic [14:0] bridge_address;
+    logic [15:0] bridge_write_data;
+    logic        bridge_tx_valid;
+    logic [7:0]  bridge_tx_byte;
+    logic        stall_request;
+    logic        dbg_write;
+    logic [14:0] dbg_address;
+    logic [15:0] dbg_write_data;
+    logic        dbg_tx_valid;
+    logic [7:0]  dbg_tx_byte;
+    logic        dbg_tx_ready;
 
     // CPU.
     logic [14:0] pc;
@@ -106,10 +127,35 @@ module hack_computer #(
     logic [15:0] vga_screen_data;
 
     // Phase 0 waits while stalled; phase 1 always returns to phase 0.
-    assign phase_d = phase_q ? 1'b0 : !dbg_stall_i;
+    assign stall_request = bridge_stall || dbg_stall_i;
+    assign phase_d = phase_q ? 1'b0 : !stall_request;
     assign cpu_step = phase_q;
-    assign dbg_stalled_o = !phase_q && dbg_stall_i;
+    assign dbg_stalled_o = !phase_q && stall_request;
     `N2A_DFF_RST(phase_q, phase_d, clk_i, rst_i)
+
+    assign dbg_write = bridge_stall ? bridge_write : dbg_write_i;
+    assign dbg_address = bridge_stall ? bridge_address : dbg_address_i;
+    assign dbg_write_data = bridge_stall ? bridge_write_data : dbg_write_data_i;
+    assign dbg_tx_valid = bridge_tx_valid || dbg_tx_valid_i;
+    assign dbg_tx_byte = bridge_tx_valid ? bridge_tx_byte : dbg_tx_byte_i;
+    assign dbg_tx_ready_o = dbg_tx_ready && !bridge_tx_valid;
+
+    hack_uart_bridge #(
+        .CLKS_PER_BIT(UART_CLKS_PER_BIT)
+    ) u_bridge (
+        .clk_i       (clk_i),
+        .rst_i       (rst_i),
+        .uart_rx_i   (uart_rx_i),
+        .stall_o     (bridge_stall),
+        .stalled_i   (dbg_stalled_o),
+        .write_o     (bridge_write),
+        .address_o   (bridge_address),
+        .write_data_o(bridge_write_data),
+        .read_data_i (read_data),
+        .tx_valid_o  (bridge_tx_valid),
+        .tx_byte_o   (bridge_tx_byte),
+        .tx_ready_i  (dbg_tx_ready)
+    );
 
     // Architectural A/D are observable through the debug port and tests of
     // hack_cpu itself; the composition does not consume them.
@@ -143,12 +189,12 @@ module hack_computer #(
     );
 
     // Data port ownership and decode.
-    assign data_address = dbg_stalled_o ? dbg_address_i : cpu_address;
-    assign data_write_data = dbg_stalled_o ? dbg_write_data_i : cpu_write_data;
+    assign data_address = dbg_stalled_o ? dbg_address : cpu_address;
+    assign data_write_data = dbg_stalled_o ? dbg_write_data : cpu_write_data;
     // Reset suppresses every memory write, from the CPU (already gated in
     // hack_cpu) and from the debug side, which may hold stall through reset.
     assign data_write_enable =
-        !rst_i && (dbg_stalled_o ? dbg_write_i : cpu_write_enable);
+        !rst_i && (dbg_stalled_o ? dbg_write : cpu_write_enable);
     assign select_ram = !data_address[14];
     assign select_screen = data_address[14:13] == 2'b10;
     assign select_io = data_address[14:13] == 2'b11;
@@ -236,9 +282,9 @@ module hack_computer #(
         .write_i       (uart_write),
         .write_data_i  (uart_write_byte),
         .busy_o        (uart_busy),
-        .dbg_tx_valid_i(dbg_tx_valid_i),
-        .dbg_tx_byte_i (dbg_tx_byte_i),
-        .dbg_tx_ready_o(dbg_tx_ready_o),
+        .dbg_tx_valid_i(dbg_tx_valid),
+        .dbg_tx_byte_i (dbg_tx_byte),
+        .dbg_tx_ready_o(dbg_tx_ready),
         .tx_o          (uart_tx_o)
     );
 

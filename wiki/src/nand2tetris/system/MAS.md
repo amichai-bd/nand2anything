@@ -4,16 +4,17 @@
 
 `hack_computer` is a thin composition: the project CPU, four common blocks
 (`n2a_rom`, `n2a_sync_ram`, `n2a_tdp_ram`, and through the peripheral
-modules `n2a_vga_timing`, `n2a_ps2_rx`, `n2a_uart_tx`) and three small
-project modules in
+modules `n2a_vga_timing`, `n2a_ps2_rx`, `n2a_uart_tx`, `n2a_uart_rx`) and
+four small project modules in
 [`src/nand2tetris/rtl/system/`](../../../../src/nand2tetris/rtl/system/):
 
 | Module | Role |
 | --- | --- |
-| `hack_computer` | Phase register, data-port ownership and decode, read mux, instances. |
+| `hack_computer` | Phase register, debug-hook arbitration, data-port ownership and decode, read mux, instances. |
 | `hack_vga` | Screen word fetch, letterbox, registered RGB/sync/blank, FRAME counter. |
 | `hack_ps2_keys` | Set-2 make/break/E0/shift tracking and the Hack code table. |
 | `hack_uart_mmio` | UART_TX holding register, busy, bridge-priority arbitration. |
+| `hack_uart_bridge` | Command receiver state machine, one stalled access per command, response bytes. |
 
 Address-map, timing and I/O policy stay in these wrappers; no common block
 is parameterised into a Hack-specific design.
@@ -21,9 +22,10 @@ is parameterised into a Hack-specific design.
 ## Phase and stall
 
 One register `phase_q` alternates 0, 1. `step_i` of the CPU is `phase_q`,
-so state and writes change only at phase-1 edges. The next phase is
-`phase_q ? 0 : !dbg_stall_i`: a stall request keeps the machine in phase 0,
-and `dbg_stalled_o = !phase_q && dbg_stall_i`. The CPU's instruction and
+so state and writes change only at phase-1 edges. The stall request is the
+OR of the bridge's `stall_o` and `dbg_stall_i`. The next phase is
+`phase_q ? 0 : !stall_request`: a stall request keeps the machine in phase
+0, and `dbg_stalled_o = !phase_q && stall_request`. The CPU's instruction and
 operand ports are driven every cycle by the registered ROM and data reads;
 because PC and A are stable through phase 0 and phase 1, the words read at
 the phase-0 edge are exactly the words the phase-1 edge consumes. A stall
@@ -34,8 +36,12 @@ which `dbg_stall_i` falls is an ordinary phase 0 with the CPU's address.
 
 One address, write-data and write-enable triple is multiplexed between the
 CPU (`memory_address_o`, ALU result, `memory_write_enable_o`) and the debug
-inputs, selected by `dbg_stalled_o`; the write enable is additionally
-qualified with `!rst_i`. Decode is by address bits: bit 14 clear
+side, selected by `dbg_stalled_o`. The debug side is the bridge's address,
+data and write while the bridge's `stall_o` is high, otherwise the external
+`dbg_*` inputs; the same rule selects the transmitter request (`tx_valid`,
+byte) and gates `dbg_tx_ready_o` low while the bridge offers a byte. The
+write enable is additionally qualified with `!rst_i`. Decode is by address
+bits: bit 14 clear
 is RAM, bits `14:13 == 10` SCREEN, `11` I/O; the I/O word is bits `12:0`
 (0 KBD, 1 UART_TX, 2 FRAME). RAM and screen write enables are the
 qualified port write; the UART write strobe is the port write at I/O word 1.
@@ -87,11 +93,40 @@ CPU write sets `pending_q` and replaces `byte_q` (a write in the acceptance
 cycle wins, leaving the new byte pending). `busy_o = pending_q || uart busy`
 and `dbg_tx_ready_o` is the transmitter's ready.
 
+## hack_uart_bridge
+
+One packed struct register holds the state, the command kind (`is_write`),
+the 15-bit address, one 16-bit `word` that carries the poke data and then,
+for a peek, the read word, and an `idle` clock counter. The receiver is
+the common `n2a_uart_rx`; its `byte_valid_o` pulse advances the state
+machine through `IDLE` (only `'R'` or `'W'` leave it), `ADDR_HI`,
+`ADDR_LO`, and for a write `DATA_HI`, `DATA_LO`. In those four collecting
+states `idle` counts clocks since the last byte and is cleared by every
+byte; reaching `IDLE_LIMIT_BITS * CLKS_PER_BIT - 1` returns the machine to
+`IDLE`, dropping the partial command. Elsewhere the counter is held at
+zero, so it adds no state to a complete command. `ACCESS` asserts `stall_o` and waits for `stalled_i`; in that
+cycle the address is on the data port and `write_o` is `is_write`, so the
+access lands at the edge. For a peek, `CAPTURE` follows with `stall_o`
+already low: the registered read path holds the word for one cycle
+whichever requester now owns the port, and it is loaded into `word`. A poke
+goes straight to `SEND_HI`, so its `'K'` is offered in the cycle after the
+write lands, the same cycle in which a poked UART_TX byte becomes pending,
+and the acknowledge wins. `SEND_HI` and `SEND_LO` hold `tx_valid_o` with
+`'K'` or `word[15:8]`, then `word[7:0]`, each until a `tx_ready_i` edge; a
+poke returns to `IDLE` after the `'K'`. Because the low byte is offered in
+the cycle after the high byte is accepted, the pair is consecutive on the
+line ahead of any pending CPU byte. Bytes received
+outside the receiving states are ignored. The stall therefore lasts one
+phase-0 cycle per command; nothing in the bridge depends on the CPU's
+instruction. `write_o` is additionally gated by `rst_i`: the reset is
+synchronous, so the state still reads `ACCESS` during the reset cycle and
+the gate keeps that cycle from landing a write.
+
 ## Reset
 
 `rst_i` is the synchronous system reset of every project register. The
-common PS/2 receiver, UART transmitter and their synchronizers assert reset
-asynchronously by their own contracts; the same net is used because its
+common PS/2 receiver, UART transmitter and receiver and their synchronizers
+assert reset asynchronously by their own contracts; the same net is used because its
 release is already synchronous to `clk_i`. The Verilator `SYNCASYNCNET`
 notice is waived at file scope in `hack_computer.sv` for this reason, as in
 the Doom system top. Unused common outputs (CPU A/D, PS/2 strobes, VGA line
@@ -104,3 +139,6 @@ events) are left unconnected under scoped `PINCONNECTEMPTY` waivers.
 - The RGB level is zero whenever blank is high (asserted in `hack_vga`).
 - Exactly one requester's byte enters the transmitter per acceptance, and a
   pending CPU byte is only cleared by its own acceptance.
+- The bridge writes only while `stalled_i` is high and never during reset,
+  and holds its offered byte stable until the transmitter accepts it
+  (asserted in `hack_uart_bridge`).
