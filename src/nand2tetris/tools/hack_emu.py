@@ -261,23 +261,29 @@ class HackEmulator:
 _REVERSE = bytes(int(f"{i:08b}"[::-1], 2) for i in range(256))
 
 
-def screen_png_bytes(ram: list[int]) -> bytes:
-    """1-bit grayscale PNG of the screen words: set bits are white pixels."""
-    rows = bytearray()
-    for y in range(SCREEN_HEIGHT):
-        rows.append(0)  # filter: none
-        base = SCREEN_BASE + y * 32
-        for word in ram[base:base + 32]:
-            rows.append(_REVERSE[word & 0xFF])
-            rows.append(_REVERSE[word >> 8])
+def png_1bit_bytes(width: int, height: int, rows: list[bytes]) -> bytes:
+    """1-bit grayscale PNG from packed rows (MSB first, set bits white)."""
+    body = bytearray()
+    for row in rows:
+        body.append(0)  # filter: none
+        body += row
 
     def chunk(kind: bytes, data: bytes) -> bytes:
-        body = kind + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        payload = kind + data
+        return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
 
-    header = struct.pack(">IIBBBBB", SCREEN_WIDTH, SCREEN_HEIGHT, 1, 0, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
-            + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+            + chunk(b"IDAT", zlib.compress(bytes(body), 9)) + chunk(b"IEND", b""))
+
+
+def screen_png_bytes(ram: list[int]) -> bytes:
+    """1-bit grayscale PNG of the screen words: set bits are white pixels."""
+    rows = []
+    for y in range(SCREEN_HEIGHT):
+        base = SCREEN_BASE + y * 32
+        rows.append(bytes(b for word in ram[base:base + 32] for b in (_REVERSE[word & 0xFF], _REVERSE[word >> 8])))
+    return png_1bit_bytes(SCREEN_WIDTH, SCREEN_HEIGHT, rows)
 
 
 # -- CLI -------------------------------------------------------------------

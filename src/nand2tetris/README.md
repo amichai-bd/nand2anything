@@ -51,7 +51,11 @@ Software in [`sw/`](sw/), specified by the same SPEC
 - [`sw/tetris/`](sw/tetris/) is Tetris in Jack with a word-level renderer,
   FRAME-paced gravity and a seedable piece sequence;
 - [`tools/tests/test_tetris_emulator.py`](tools/tests/test_tetris_emulator.py)
-  plays it in the emulator and writes screens to `workdir/n2t/tetris/png/`.
+  plays it in the emulator and writes screens to `workdir/n2t/tetris/png/`;
+- [`dv/system/test_hack_tetris.py`](dv/system/test_hack_tetris.py) plays the
+  tracked ROM image on the simulated computer through
+  [`hack_tetris_fixture.sv`](dv/system/hack_tetris_fixture.sv), which captures
+  VGA frames to files (target `hack_tetris`).
 
 ```sh
 python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/sw/tetris src/nand2tetris/sw/os \
@@ -59,6 +63,7 @@ python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/sw/tetris src/nand2te
 python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/tetris/rom.hex --frames 60 --key 133 \
   --png workdir/n2t/tetris/screen.png
 python3 -m unittest discover -s src/nand2tetris/tools/tests
+python3 tools/build/build.py test hack_tetris
 ```
 
 DE2-115 preparation: [`fpga/`](fpga/) holds the board top, PLL and Quartus

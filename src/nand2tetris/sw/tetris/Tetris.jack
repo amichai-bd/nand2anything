@@ -118,9 +118,11 @@ class Tetris {
         return period;
     }
 
-    /** Per-frame input, gravity and locking. */
+    /** Per-frame input, gravity and locking. The gravity period is read
+     *  every frame and a longer running countdown is shortened to it, so a
+     *  change of the period word takes effect within a frame. */
     function void step() {
-        var int key;
+        var int key, period;
         let key = Keyboard.keyPressed();
         if (over) {
             if ((~(key = 0)) & (lastKey = 0)) {
@@ -141,9 +143,13 @@ class Tetris {
             }
         }
         let lastKey = key;
+        let period = Tetris.gravityPeriod();
         let counter = counter - 1;
+        if (counter > period) {
+            let counter = period;
+        }
         if ((counter < 1) | (key = 133)) {           // gravity, or soft drop every frame
-            let counter = Tetris.gravityPeriod();
+            let counter = period;
             if (~Tetris.tryMove(0, 1)) {
                 do Tetris.lock();
             }

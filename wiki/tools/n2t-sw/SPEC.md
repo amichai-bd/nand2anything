@@ -115,7 +115,8 @@ lines). `set_key(code)` holds a key; `run(n)` executes at most `n`
 instructions and returns the number executed; `run_until_frame(f, n)` runs
 until FRAME reaches `f` within a budget; `pixel(x, y)` reads the screen;
 `screen_png(path)` writes a 512x256 1-bit grayscale PNG (zlib only) with set
-pixels white. Instruction counting is exact, FRAME advances on the exact
+pixels white (`png_1bit_bytes(width, height, rows)` renders any packed
+1-bit image the same way). Instruction counting is exact, FRAME advances on the exact
 210000-instruction boundary, and runs are deterministic.
 
 Execution stops, before executing the jump and without counting it, at a
@@ -184,12 +185,19 @@ python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/tetris/rom.hex --frames 60
 | Board | 10 columns by 20 rows. Cell `(r, c)` is the 16 by 12 pixel block at `x = 176 + 16c`, `y = 8 + 12r`: exactly one screen word per pixel row. A block lights the cell's pixel rows 1-10 with the word `0x7FFE` (pixels 1-14), so blocks stay separated by one dark pixel; an empty cell is dark. One-pixel border lines at `x = 175`, `x = 336`, `y = 7` and `y = 248`. Every drawing operation is a whole-word write, and only cells whose state changes are rewritten. |
 | Pieces | I, O, T, S, Z, J, L as 4x4 masks (bit `4r + c`), four clockwise rotations each, normalized to the top-left of the box: I `15 4369 15 4369`, O `51`, T `39 562 114 305`, S `54 561 54 561`, Z `99 306 99 306`, J `113 275 71 802`, L `116 785 23 547`. A piece spawns at column 3, row 0, rotation 0. |
 | Sequence | 16-bit linear congruential generator `seed = seed * 25173 + 13849`; `piece = (seed & 32767) mod 7` in the order above. The default seed is 12345; a non-zero word at `0x3FF0` when the game starts overrides it. The state continues across games, so the sequence is reproducible from power-up. |
-| Timing | One game step per change of FRAME: read the key, apply input, gravity and locking. A step that overruns one frame period simply delays the next step. Gravity drops the piece one row every `G` frames, where `G` is the word at `0x3FF1` when positive, else `20 - lines / 10` with a floor of 4; `G` is read whenever a drop is scheduled, so the word may change during play. |
+| Timing | One game step per change of FRAME: read the key, apply input, gravity and locking. A step that overruns one frame period simply delays the next step. Gravity drops the piece one row every `G` frames, where `G` is the word at `0x3FF1` when positive, else `20 - lines / 10` with a floor of 4; `G` is read every frame and a running countdown longer than it is shortened to it, so a change of the word takes effect within a frame. |
 | Keys | Left 130 and right 132 move one cell per key press: a key code acts once when it differs from the previous frame's code, holding does not repeat. Up 131 rotates clockwise, kicked sideways by the first fitting offset of `0 -1 1 -2 2 -3 3`. Down 133 soft-drops one row per frame while held. Other codes are ignored. |
 | Locking and lines | A piece that cannot move down locks. Full rows are removed and the rows above shift down; 1, 2, 3 or 4 rows score 100, 300, 500 or 800 and transmit `lines=<n> score=<s>` with a newline over UART. |
 | Game over | When the next piece does not fit at its spawn position the game transmits `GAME OVER lines=<n> score=<s>` and a newline and waits; the next key press (after release) clears the board and starts again. |
 | UART | `TETRIS` and a newline when the game starts, then the score lines above. |
 | Debug word | `0x3FF2` holds the address of the board array once the game has started: 200 row-major cell words (1 = block) followed by 20 per-row block counts. Tests may place blocks there before a lock; the screen is not updated for them. |
+
+The same ROM boots on the Hack computer RTL: the tracked image
+[`hack_tetris_rom.hex`](../../../src/nand2tetris/dv/system/rom_images/hack_tetris_rom.hex)
+is a build of these sources (the project tools unit test fails when it is
+stale; rebuild it with the command above and copy `rom.hex` there), and the
+[system DV plan](../../src/nand2tetris/system/DV.md) `hack_tetris` target
+plays it with PS/2 keys and captured VGA frames.
 
 Boot (OS initialization including the screen clear, the game tables, the
 title line and the first spawn) takes about 1.1 million instructions, under
