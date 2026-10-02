@@ -13,8 +13,8 @@ Implemented specifications:
 
 - [Hack core](core/HAS.md), including the ALU, CPU, and bounded program smoke.
 - [Hack computer](system/HAS.md): the complete simulated computer with ROM,
-  RAM, screen RAM scanned out as VGA, PS/2 keyboard, UART_TX, FRAME and the
-  debug stall/data hook.
+  RAM, screen RAM scanned out as VGA, PS/2 keyboard, UART_TX, FRAME, the
+  UART peek/poke debug bridge and the debug stall/data hook.
 - [Software tools](../../tools/n2t-sw/SPEC.md): Jack compiler, VM translator,
   Hack assembler, build command and emulator, including the shared system
   memory-map, key-code, FRAME and ROM-image contract.

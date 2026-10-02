@@ -18,11 +18,14 @@ Implemented Hack blocks:
   with the bounded common synchronous RAM smoke integration;
 - [`rtl/system/hack_computer.sv`](rtl/system/hack_computer.sv) is the complete
   computer (two clocks per instruction, memory map, debug stall/data hook) over
-  [`hack_vga.sv`](rtl/system/hack_vga.sv), [`hack_ps2_keys.sv`](rtl/system/hack_ps2_keys.sv)
-  and [`hack_uart_mmio.sv`](rtl/system/hack_uart_mmio.sv) plus common ROM, RAM,
+  [`hack_vga.sv`](rtl/system/hack_vga.sv), [`hack_ps2_keys.sv`](rtl/system/hack_ps2_keys.sv),
+  [`hack_uart_mmio.sv`](rtl/system/hack_uart_mmio.sv) and the UART peek/poke
+  [`hack_uart_bridge.sv`](rtl/system/hack_uart_bridge.sv) plus common ROM, RAM,
   VGA timing, PS/2 and UART blocks;
-- [`dv/system/`](dv/system/) holds the system, VGA, PS/2 and UART tests, the
-  simulation fixtures and the tracked smoke ROM image.
+- [`dv/system/`](dv/system/) holds the system, bridge, VGA, PS/2 and UART
+  tests, the simulation fixtures and the tracked smoke ROM image;
+- [`tools/hack_uart.py`](tools/hack_uart.py) is the host side of the bridge:
+  peek, poke and print streaming over a serial port.
 
 The [core](../../wiki/src/nand2tetris/core/HAS.md) and
 [system](../../wiki/src/nand2tetris/system/HAS.md) architecture specifications

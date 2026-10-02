@@ -5,15 +5,16 @@ running in Verilator simulation. The
 [project architecture](../../../project/architecture.md) owns the Tetris
 destination; the [core HAS](../core/HAS.md) owns the CPU and ALU this system
 composes. The [MAS](MAS.md) owns the implementation and the [DV plan](DV.md)
-owns verification. The Hack toolchain, Jack OS, the UART debug bridge and the
-board top are separate deliverables that consume this contract.
+owns verification. The Hack toolchain, Jack OS and the board top are
+separate deliverables that consume this contract.
 
 ## System
 
 `hack_computer` ([`hack_computer.sv`](../../../../src/nand2tetris/rtl/system/hack_computer.sv))
 is the Hack computer: `hack_cpu`, a 32Kx16 instruction ROM, 16Kx16 RAM, an
 8Kx16 screen RAM scanned out as 640x480 VGA, a PS/2 keyboard decoder, a UART
-transmitter register and a frame counter. It runs from one 25 MHz clock
+transmitter register, a frame counter and the UART debug bridge through
+which a host peeks and pokes the data space. It runs from one 25 MHz clock
 with a synchronous active-high reset `rst_i`, which clears every register
 except RAM, screen and ROM contents. Reset holds the CPU at PC 0 and
 suppresses every memory write.
@@ -99,35 +100,71 @@ bit, 8-N-1). A write stores the low byte in a single holding register; busy
 reads 1 from that write until the byte's stop bit has completed. Software
 polls busy before writing: a write while busy replaces the pending byte.
 
+## UART debug bridge
+
+`uart_rx_i` receives host commands at the UART_TX rate and framing (115200
+baud, 8-N-1, common [`n2a_uart_rx`](../../common/uart/HAS.md)); responses
+leave on `uart_tx_o`. Fields are bytes; 16-bit fields are big-endian.
+
+| Command | Bytes from the host | Response |
+| --- | --- | --- |
+| peek | `'R'` `addr_hi` `addr_lo` | `data_hi` `data_lo`: the word at the address. |
+| poke | `'W'` `addr_hi` `addr_lo` `data_hi` `data_lo` | `'K'` after the write has landed. |
+
+The address field carries the 15-bit word address of the memory map above;
+its bit 15 is ignored. Any other byte received while the bridge waits for a
+command is ignored, and a byte with a framing error is dropped, so a host
+resynchronises by sending a complete command after the response timeout.
+Bytes that arrive while a command is being executed are also ignored: the
+host waits for each response before sending the next command.
+
+Each command performs exactly one data-space access, through the memory map
+above including KBD, UART_TX and FRAME, while the CPU is held between two
+instructions: the CPU loses one cycle per command and otherwise keeps its
+timing. The response has priority on the shared transmitter over UART_TX
+prints: a pending print byte waits, with busy staying high, and is never
+dropped. A print byte already being transmitted completes first, so the
+host sees it before the response; the two response bytes are consecutive.
+Peek and poke of the UART_TX word work like CPU accesses: a poke queues the
+low byte for transmission after the `'K'`.
+
+Reset drops a partly received command and never lands its write; the
+receiver then waits for a new command. `uart_rx_i` high leaves the CPU and
+transmitter entirely to software.
+
 ## Debug hook
 
-The UART debug bridge (a separate deliverable) uses two port groups:
+The bridge reaches the data space through the system's debug hook, which the
+top also exposes as an external port group for simulation observation:
 
 | Port | Direction | Width | Contract |
 | --- | --- | ---: | --- |
 | `dbg_stall_i` | input | 1 | While high, the CPU does not start another instruction; an instruction already in phase 1 completes first. |
-| `dbg_stalled_o` | output | 1 | High exactly while the CPU is held between instructions. The data port belongs to the debug side only then. |
+| `dbg_stalled_o` | output | 1 | High exactly while the CPU is held between instructions, by this port or by the bridge. The data port belongs to the debug side only then. |
 | `dbg_address_i` | input | 15 | Data-space address read on every rising edge while stalled. |
 | `dbg_read_data_o` | output | 16 | The word at the address presented at the previous rising edge (one-cycle read latency, same decode as the CPU). |
 | `dbg_write_i` | input | 1 | Writes `dbg_write_data_i` to `dbg_address_i` at the rising edge, when stalled. |
 | `dbg_write_data_i` | input | 16 | Write data. |
-| `dbg_tx_valid_i`, `dbg_tx_byte_i` | input | 1, 8 | Bridge byte to transmit; accepted at a rising edge with `dbg_tx_ready_o` high. |
-| `dbg_tx_ready_o` | output | 1 | High when the transmitter can accept a byte. |
+| `dbg_tx_valid_i`, `dbg_tx_byte_i` | input | 1, 8 | Byte to transmit; accepted at a rising edge with `dbg_tx_ready_o` high. |
+| `dbg_tx_ready_o` | output | 1 | High when the transmitter can accept a byte from this port. |
 
-Bridge bytes have priority on the shared transmitter: a pending CPU byte
-waits, with busy staying high, and is never dropped. Debug reads and writes
-go through the memory map above, including KBD, UART_TX and FRAME. The
-VGA scanout and the FRAME counter keep running while the CPU is stalled.
-`pc_o` exposes the current PC for observation; `dbg_stall_i` low and
-`dbg_tx_valid_i` low leave the CPU and transmitter entirely to software.
+Debug bytes have priority on the shared transmitter exactly as bridge
+responses do. The bridge has priority over the external port: while the
+bridge holds a stall, the data port carries its access and
+`dbg_read_data_o` returns its word; while it offers a byte,
+`dbg_tx_ready_o` is low. The external port is meant for use while the
+bridge is idle (`uart_rx_i` high). The VGA scanout and the FRAME counter
+keep running while the CPU is stalled. `pc_o` exposes the current PC for
+observation; `dbg_stall_i` low and `dbg_tx_valid_i` low leave the hook to
+the bridge.
 
 ## Invalid and unknown inputs
 
-`dbg_stall_i` must be known. Unknown CPU inputs are excluded by the core
-contract while stepping. A debug write while not stalled is ignored (the
-data port belongs to the CPU), and a debug write while `rst_i` is high is
-ignored like every other write; `dbg_stall_i` may stay high through reset
-and the CPU is then held at PC 0 afterwards.
+`dbg_stall_i` and `uart_rx_i` must be known. Unknown CPU inputs are excluded
+by the core contract while stepping. A debug write while not stalled is
+ignored (the data port belongs to the CPU), and a debug write while `rst_i`
+is high is ignored like every other write; `dbg_stall_i` may stay high
+through reset and the CPU is then held at PC 0 afterwards.
 
 ## Acceptance
 
@@ -137,3 +174,5 @@ and the CPU is then held at PC 0 afterwards.
   register behave exactly as above.
 - A bounded ROM program observes RAM, SCREEN, KBD, FRAME and UART_TX through
   the public ports and the debug hook.
+- A host peeks and pokes RAM, SCREEN, KBD, FRAME and UART_TX over UART while
+  the program runs and prints, with the protocol and priority above.
