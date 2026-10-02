@@ -4068,6 +4068,19 @@
         "recipe_sha256": "e947505efd893aed052cc5221f0a553e8c75be0a7cefceedeabb46493caf3684",
         "revision": "68b158be3d8b8bba0b5c13f238c48173e3384f6e"
       }
+    },
+    "python:src/nand2tetris/tools/tests/test_de2_115_board.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_de2_115_board.py",
+        "run_id": "436cfe759d544b70bfa6e12a504fc56c",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 4.184,
+        "result": "PASS",
+        "recipe_sha256": "cbd18bd4356f093b1e1a5c79e7415eedcfd5039a1fe0b3048bcea77b32e888c0",
+        "revision": "35ccbcb27afd5171704a59f8d70b6544c5d5e797"
+      }
     }
   }
 }
