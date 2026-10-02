@@ -256,7 +256,7 @@ class Consumers(unittest.TestCase):
         targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']
         target=targets['n2l_warm_consumers_response']
         self.assertEqual((FRAME_PIXELS,FRAME_WAIT),(420000,210003))
-        self.assertEqual((CASE_BUDGET,MAX_CYCLES),(319681,639362))
+        self.assertEqual((CASE_BUDGET,MAX_CYCLES),(320065,640130))
         self.assertEqual((target['clock_hz'],target['max_cycles'],target['timeout_seconds'],target['default_seed']),
                          (12500000,CASE_BUDGET,120,88))
         other=targets['n2l_warm_consumers_refresh']

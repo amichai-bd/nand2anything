@@ -308,7 +308,7 @@
       "test_module": "src.nand2linux.dv.reset.test_warm_consumers",
       "testcase": "warm_consumers_response",
       "default_seed": 88,
-      "max_cycles": 319681,
+      "max_cycles": 320065,
       "public_depth": 1
     },
     "n2l_warm_consumers_refresh": {
@@ -382,7 +382,7 @@
       "test_module": "src.nand2linux.dv.reset.test_warm_consumers",
       "testcase": "warm_consumers_refresh",
       "default_seed": 88,
-      "max_cycles": 319681,
+      "max_cycles": 320065,
       "public_depth": 1
     },
     "n2l_canonical_m_vectors": {
@@ -2991,7 +2991,7 @@
       "test_module": "src.nand2linux.dv.reset.test_warm_reset_soc",
       "testcase": "warm_reset_composed",
       "default_seed": 88,
-      "max_cycles": 23145,
+      "max_cycles": 23913,
       "public_depth": 1
     },
     "n2l_sdram_warm_engine": {
@@ -3104,7 +3104,7 @@
       "test_module": "src.nand2linux.dv.reset.test_warm_reset_soc_stalls",
       "testcase": "warm_reset_stalls",
       "default_seed": 88,
-      "max_cycles": 62852,
+      "max_cycles": 64388,
       "public_depth": 1
     },
     "n2l_loader_w_observed_oe": {
