@@ -1,0 +1,46 @@
+# Hack computer design-verification plan
+
+## Oracle boundary
+
+Tests drive and observe public ports of the product modules or of
+simulation-only fixtures in
+[`src/nand2tetris/dv/system/`](../../../../src/nand2tetris/dv/system/).
+Expected values come from this contract and the Python encoders of the core
+[`hack_model.py`](../../../../src/nand2tetris/dv/core/hack_model.py); no
+test reads generated Verilator internals. Python never loops per clock:
+stimulus is paced with `Timer` and edge triggers, and whole-frame checks are
+accumulated in simulation.
+
+All targets are declared in
+[`src/nand2tetris/cfg/targets.json`](../../../../src/nand2tetris/cfg/targets.json)
+with explicit seed, cycle bound and process timeout. The tests are directed;
+the seed is printed for uniformity.
+
+## Targets
+
+| Target | Top | Checks |
+| --- | --- | --- |
+| `hack_cpu_step_enable` | `hack_cpu` | With `step_i` low A, D, PC hold and the M write is suppressed across A-loads, an M-source write and a jump; with `step_i` high each presented instruction retires once. See the [core DV plan](../core/DV.md). |
+| `hack_ps2_keys` | `hack_ps2_keys` | PS/2 device-side frames paced by `Timer`: letters, shift (made before and released before the key), digits and shifted symbols, space, Enter, backspace, Esc, F1, an unmapped key, E0 arrows/delete, keypad Enter, two keys held, typematic repeat, and a parity-error frame that is ignored. |
+| `hack_uart_mmio` | `hack_uart_mmio` | busy rises on write and clears after the frame; a bridge byte presented with a CPU write is sent first while busy stays high and the CPU byte follows; a bridge byte offered while a CPU byte is pending still goes first. A `Timer`-paced capture decodes `tx_o` at 115200 baud. |
+| `hack_vga` | `hack_vga_fixture` | The fixture (screen RAM filled through port A plus simulation-side counters) publishes, per complete frame: visible clocks 640x480, hsync-low clocks 525x96, vsync-low clocks 2x800, the white-pixel count, first/last white positions and coordinate sums. A four-word pattern pins the letterbox origin (64, 112), the far corner (575, 367), LSB-first bit order and a mid-screen run; FRAME counts frames. |
+| `hack_system_smoke` | `hack_system_fixture` | The product top with the tracked smoke ROM (`rom_images/hack_smoke_rom.hex`, a builder runtime input equal to [`hack_smoke_program.py`](../../../../src/nand2tetris/dv/system/hack_smoke_program.py)). The program writes RAM with A- and M-source operands, writes two screen words, waits for FRAME, polls KBD, prints two bytes polling UART busy, and halts. The test injects a PS/2 `a`, captures the UART bytes, then stalls the CPU and uses the debug port to peek RAM, SCREEN, KBD, FRAME, UART status and a reserved word, pokes RAM and SCREEN and reads them back, resumes, releases the key and checks KBD returns to 0 with the CPU still in its halt loop. |
+
+Existing targets `hack_alu`, `hack_cpu_step` and `hack_program_smoke` keep
+their coverage; the latter two tie or drive `step_i` high.
+
+## Commands and evidence
+
+```text
+python3 tools/build/build.py test hack_cpu_step_enable
+python3 tools/build/build.py test hack_ps2_keys
+python3 tools/build/build.py test hack_uart_mmio
+python3 tools/build/build.py test hack_vga
+python3 tools/build/build.py test hack_system_smoke
+python3 tools/style/rtl_style.py check --project nand2tetris
+python3 -m unittest src/nand2tetris/tools/tests/test_nand2tetris_targets.py
+```
+
+The project tools unit test also pins the tracked smoke ROM image to the
+program generator and the complete `n2a_rom` image contract. Generated
+output stays under `workdir/`; waves are opt-in.

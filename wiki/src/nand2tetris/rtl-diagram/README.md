@@ -17,9 +17,11 @@ source lists from the project [registry](../../../../src/nand2tetris/cfg/targets
 | Profile | Kind | Top | Source owner | View |
 | --- | --- | --- | --- | --- |
 | `hack-smoke` | simulation | `hack_computer_smoke` | target `hack_program_smoke` | Hack CPU and ALU under the bounded program-smoke composition with the common synchronous RAM. |
+| `hack-computer` | simulation | `hack_computer` | target `hack_system_smoke` | The complete Hack computer: CPU, common ROM/RAM/screen RAM, VGA scanout, PS/2 decoder and UART_TX register. |
 
-The retained Hack contracts are owned by the [core HAS](../core/HAS.md); the
-smoke top is simulation-only DV, which the diagram marks as such.
+The retained Hack contracts are owned by the [core HAS](../core/HAS.md) and
+the [system HAS](../system/HAS.md); the smoke top is simulation-only DV,
+which the diagram marks as such.
 
 ## Files and regeneration
 

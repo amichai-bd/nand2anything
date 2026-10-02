@@ -11,8 +11,9 @@ Hack-specific; they do not establish that complete destination or another ISA.
 The nand2tetris core implements the Hack instruction architecture
 directly in modern SystemVerilog. The repository name describes the learning lineage; it
 does not require NAND decomposition. This slice contains the existing
-combinational ALU, a one-instruction-per-cycle CPU, and a deliberately bounded
-computer smoke composition.
+combinational ALU, a CPU that retires one instruction per enabled clock, and
+a deliberately bounded computer smoke composition. The complete computer
+that composes this core is owned by the [system HAS](../system/HAS.md).
 
 This page owns externally visible core behavior. The [MAS](MAS.md) owns the
 selected implementation and integration limits, and the [DV plan](DV.md) owns
@@ -34,7 +35,11 @@ The complete port contract remains visible in
 ## CPU contract
 
 `hack_cpu` accepts one instruction on each rising edge when synchronous
-active-high `rst_i` is low. It treats `instruction_i[15]=0` as an A-instruction
+active-high `rst_i` is low and `step_i` is high. While `step_i` is low the
+CPU holds A, D and PC and asserts no memory write, whatever instruction is
+presented; the integration may therefore spend extra clocks fetching the
+instruction and its M operand before stepping. Tied high, the CPU retires
+one instruction per clock exactly as before. It treats `instruction_i[15]=0` as an A-instruction
 and `instruction_i[15]=1` as a C-instruction. Thus the two normally fixed C
 prefix bits do not add an illegal-instruction class, matching the simple Hack
 hardware decode.
@@ -43,6 +48,7 @@ hardware decode.
 | --- | --- | --- | --- |
 | `clk_i` | input | 1 | 25 MHz integration clock. |
 | `rst_i` | input | 1 | Synchronous reset; clears A, D, and PC on the edge and suppresses writes while high. |
+| `step_i` | input | 1 | Retire enable; low holds all state and suppresses the M write. Must be known. |
 | `instruction_i` | input | 16 | Current instruction for `instruction_address_o`. |
 | `memory_read_data_i` | input | 16 | Already-valid current M operand when a C-instruction selects M. |
 | `instruction_address_o` | output | 15 | Current PC / ROM word address. |
@@ -60,7 +66,9 @@ increments. M writes likewise use the pre-edge A address. These rules remain
 true when a C-instruction simultaneously selects A and M.
 
 `memory_read_data_i` is a ready-data interface, not a request/response
-handshake. Its provider owns any latency adaptation.
+handshake. Its provider owns any latency adaptation, normally by holding
+`step_i` low until the operand is valid, as the system does with a two-clock
+instruction.
 
 ## Bounded computer-smoke contract
 
@@ -84,9 +92,10 @@ RAM[0]; the fail path loops without producing that signature.
 
 ## Invalid and unknown inputs
 
-All inputs sampled for an instruction must be known binary values. When a
-C-instruction selects M, `memory_read_data_i` must also be known. Unknowns are
-outside the architecture; assertions localize violations in simulation.
+`step_i` must always be known. When `step_i` is high the instruction must be
+a known binary value and, when that C-instruction selects M,
+`memory_read_data_i` must also be known. Unknowns are outside the
+architecture; assertions localize violations in simulation.
 
 ## Acceptance
 
@@ -94,6 +103,7 @@ outside the architecture; assertions localize violations in simulation.
   and no primitive-gate hierarchy.
 - Verilator compiles both CPU and smoke compositions under the repository's
   warning-as-error policy.
-- A public-port Python model checks CPU transitions and pre-edge write effects.
+- A public-port Python model checks CPU transitions and pre-edge write effects,
+  including held cycles with `step_i` low.
 - A separately generated bounded program takes the intended branch and leaves
   the observable RAM[0] signature 5.

@@ -14,8 +14,8 @@ all 64 controls cross eight directed X values and eight directed Y values for
 
 ## Focused CPU-step target
 
-`hack_cpu_step` resets the CPU while presenting an apparent M write and proves
-the write is suppressed. It then steps a directed sequence covering:
+`hack_cpu_step` drives `step_i` high throughout. It resets the CPU while
+presenting an apparent M write and proves the write is suppressed. It then steps a directed sequence covering:
 
 - A immediate and D destination updates;
 - arithmetic through A and a directly supplied ready M operand;
@@ -27,6 +27,15 @@ the write is suppressed. It then steps a directed sequence covering:
 Before every edge the test compares write enable/address/data with the model.
 After every edge it compares A, D, and PC. The target uses seed 22, a 16-cycle
 bound, 25 MHz, and a 30-second process timeout.
+
+## Step-enable target
+
+`hack_cpu_step_enable` runs the second testcase of the same module on the
+same top. After reset it presents an A-load, an M-source `D,M=M+1` and an
+unconditional jump, each first for several edges with `step_i` low (checking
+no state change and no write) and then once with `step_i` high (checking the
+model transition). It uses seed 22, a 32-cycle bound and a generous process
+timeout.
 
 ## Bounded program-smoke target
 
@@ -49,6 +58,7 @@ an unexpected write, missing the signature, or exceeding 12 cycles fails.
 ```text
 python3 tools/build/build.py plan hack_cpu_step --action test
 python3 tools/build/build.py test hack_cpu_step --verilator /path/to/verilator
+python3 tools/build/build.py test hack_cpu_step_enable --verilator /path/to/verilator
 python3 tools/build/build.py plan hack_program_smoke --action test
 python3 tools/build/build.py test hack_program_smoke --verilator /path/to/verilator
 ```

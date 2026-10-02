@@ -17,6 +17,9 @@ Implemented Hack specifications:
 
 - [Hack core](core/HAS.md), including the ALU, CPU, and bounded program smoke;
   these remain Hack contracts, not RV32I or the project's future ISA.
+- [Hack computer](system/HAS.md): the complete simulated computer with ROM,
+  RAM, screen RAM scanned out as VGA, PS/2 keyboard, UART_TX, FRAME and the
+  debug stall/data hook.
 
 The repository-wide [ownership map](../../ownership.md) and engineering
 [BKMs](../../bkm/) remain authoritative for common rules.

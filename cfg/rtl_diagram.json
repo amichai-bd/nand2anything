@@ -23,6 +23,15 @@
             "target": "hack_program_smoke"
           },
           "top": "hack_computer_smoke"
+        },
+        "hack-computer": {
+          "kind": "simulation",
+          "summary": "Complete Hack computer (CPU, ROM, RAM, screen RAM, VGA, PS/2, UART_TX, FRAME, debug hook) under the hack_system_smoke fixture.",
+          "sources": {
+            "registry": "src/nand2tetris/cfg/targets.json",
+            "target": "hack_system_smoke"
+          },
+          "top": "hack_computer"
         }
       }
     },

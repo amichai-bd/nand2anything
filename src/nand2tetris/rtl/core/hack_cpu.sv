@@ -3,6 +3,7 @@
 module hack_cpu (
     input  logic        clk_i,
     input  logic        rst_i,
+    input  logic        step_i,
     input  logic [15:0] instruction_i,
     input  logic [15:0] memory_read_data_i,
     output logic [14:0] instruction_address_o,
@@ -59,8 +60,13 @@ module hack_cpu (
     assign instruction_address_o = pc_q;
     assign memory_address_o = a_q[14:0];
     assign memory_write_data_o = alu_result;
+    // step_i gates every architectural effect: while it is low the presented
+    // instruction is neither retired nor allowed to write memory, so an
+    // integration may hold the CPU between instructions (two-cycle fetch /
+    // execute, or a debug stall). Tied high, the CPU retires one instruction
+    // per edge.
     assign memory_write_enable_o =
-        !rst_i && is_c_instruction && instruction_i[3];
+        !rst_i && step_i && is_c_instruction && instruction_i[3];
     assign a_o = a_q;
     assign d_o = d_q;
 
@@ -85,16 +91,22 @@ module hack_cpu (
         end
     end
 
-    `N2A_DFF_RST(a_q, a_d, clk_i, rst_i)
-    `N2A_DFF_RST(d_q, d_d, clk_i, rst_i)
-    `N2A_DFF_RST(pc_q, pc_d, clk_i, rst_i)
+    `N2A_DFF_RST_EN(a_q, a_d, clk_i, step_i, rst_i, '0)
+    `N2A_DFF_RST_EN(d_q, d_d, clk_i, step_i, rst_i, '0)
+    `N2A_DFF_RST_EN(pc_q, pc_d, clk_i, step_i, rst_i, '0)
 
-    `N2A_ASSERT_KNOWN(instruction_known, clk_i, rst_i, instruction_i)
+    `N2A_ASSERT_KNOWN(step_known, clk_i, rst_i, step_i)
+    `N2A_ASSERT(
+        instruction_known,
+        clk_i,
+        rst_i,
+        !step_i || !$isunknown(instruction_i)
+    )
     `N2A_ASSERT(
         selected_memory_operand_known,
         clk_i,
         rst_i,
-        !(is_c_instruction && instruction_i[12]) ||
+        !(step_i && is_c_instruction && instruction_i[12]) ||
             !$isunknown(memory_read_data_i)
     )
 endmodule

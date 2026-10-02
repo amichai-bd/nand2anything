@@ -9,7 +9,7 @@ result complement, and flags. It has no project-common dependency.
 ## CPU state and decode
 
 `hack_cpu` contains three architectural registers: 16-bit A, 16-bit D, and a
-15-bit PC, each an `N2A_DFF_RST` register. One blocking `always_comb` block
+15-bit PC, each an `N2A_DFF_RST_EN` register enabled by `step_i`. One blocking `always_comb` block
 computes the next A, D, and PC: an A-instruction loads A and advances PC; a
 C-instruction applies the independent destination enables and one PC decision
 that jumps to the pre-update A value. A-instructions leave D
@@ -23,14 +23,16 @@ predicate is combinational from the ALU zero and negative flags. Because all
 nonblocking state changes occur together, the combinational memory address and
 jump target naturally use the pre-edge A value.
 
-Memory-write enable is combinationally gated with reset so an asserted reset
-cannot expose a write before its clearing edge. Simulation assertions require
-a known instruction and, only when selected, a known M operand.
+Memory-write enable is combinationally gated with reset and `step_i`, so an
+asserted reset cannot expose a write before its clearing edge and a held
+cycle writes nothing. Simulation assertions require a known `step_i`, and
+while stepping a known instruction and, only when selected, a known M
+operand.
 
 ## Smoke composition and common RAM
 
-`hack_computer_smoke` instantiates `hack_cpu` and `n2a_sync_ram` with
-`DATA_WIDTH=16`, `DEPTH=256`, and `ADDR_WIDTH=8`. The RAM port receives the
+`hack_computer_smoke` instantiates `hack_cpu` with `step_i` tied high and
+`n2a_sync_ram` with `DATA_WIDTH=16`, `DEPTH=256`, and `ADDR_WIDTH=8`. The RAM port receives the
 low eight A bits and the CPU's pre-edge ALU result/write enable. Its registered
 read output is exposed for the final signature observation and also wired to
 the CPU input.
@@ -51,7 +53,8 @@ signature checked through the public port.
 ## Invariants
 
 - Reset leaves A, D, and PC zero and cannot write memory.
-- Each non-reset edge retires exactly the presented instruction.
+- Each non-reset edge with `step_i` high retires exactly the presented
+  instruction; an edge with `step_i` low changes nothing.
 - A- and D-destination updates never affect the pre-edge M address or jump
   target.
 - PC wraps at 15 bits.
