@@ -67,15 +67,17 @@ class Bench:
         await self.tck(update_ir=0)
 
     async def scan(self, ir, word=0, bits=64, update=True, pad=0):
-        """`pad` trailing Shift-DR cycles model the Intel hub, which appends
-        Shift-DR cycles to every virtual DR scan after the host's bits."""
+        """`pad` models the Intel hub (seven on the DE2-115): the node sees
+        `pad` junk TDI bits before the host's bits and `pad` extra Shift-DR
+        cycles, while the host still reads the first `bits` TDO bits."""
         await self.select(ir)
         await self.tck(capture=1)
         result = 0
-        for i in range(bits):
-            result |= (await self.tck(capture=0, shift=1, tdi=(word >> i) & 1)) << i
-        for _ in range(pad):
-            await self.tck(capture=0, shift=1, tdi=1)
+        for i in range(bits + pad):
+            tdi = 1 if i < pad else (word >> (i - pad)) & 1
+            out = await self.tck(capture=0, shift=1, tdi=tdi)
+            if i < bits:
+                result |= out << i
         await self.tck(capture=0, shift=0, update=int(update))
         await self.tck(update=0)
         return result
@@ -172,9 +174,9 @@ async def jtag_keyboard_contract(dut):
         assert (await b.status())[1] == 1
         await b.scan(1, packet(0, b'y'))
         assert b.accepted == []
-    # Shift-DR cycles after the first 64 bits (the real hub's padding, or a
-    # longer host scan) leave the command and status readout unchanged.
-    for pad in (1, 2, 5):
+    # The real hub's late TDI and extra Shift-DR cycles: the command is the
+    # last 64 bits shifted in and the status readout is unchanged.
+    for pad in (1, 7, 9):
         await b.reset()
         await b.scan(1, packet(0, b'x'), pad=pad)
         status = await b.status()

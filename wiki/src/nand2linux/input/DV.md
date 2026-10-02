@@ -263,8 +263,8 @@ fixture and `test_jtag_keyboard.py` never inspect private registers. Directed
 wire/status assertions cover ordered Set-2 bytes, exact accepted/refused replay,
 physical serial reception and parity tags, full FIFO and partial/zero refusal,
 IR0/3 bypass and IR2 status with no submit, IR changes aborting partial scans,
-short-scan rejection, trailing Shift-DR cycles after 64 bits (the real hub's
-padding) leaving the command and status unchanged, malformed framing and wrong sequence failing closed,
+short-scan rejection, the real hub's late TDI (leading junk bits and extra
+Shift-DR cycles) leaving the command and status unchanged, malformed framing and wrong sequence failing closed,
 sequence wrap, busy-submission refusal without command overwrite, and stopped
 TCK while system/physical input continues.
 

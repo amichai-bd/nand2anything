@@ -170,12 +170,12 @@ IR2 captures status and never submits on Update-DR. IR0/3 are one-bit bypass.
 Changing IR aborts a partial scan. Commands shift least significant bit first:
 `63:56=A3`, `55:48=count 1..4`, `47:40=sequence`, `39:32=0`, and
 `31:0=raw Set-2 bytes, first byte in bits7:0`. An IR1 submit requires at least
-64 shifted bits after Capture-DR and no outstanding command. The first 64 bits
-are the command; the register holds through any later Shift-DR cycles, because
-the Intel Virtual JTAG hub appends Shift-DR cycles to every virtual DR scan
-(on the DE2-115 a host `-length 64` scan reaches Update-DR after more than 64
-shifts). A shorter scan or any other invalid scan sets a sticky scan error and
-blocks further submissions until system reset.
+64 shifted bits after Capture-DR and no outstanding command; the command is the
+last 64 bits shifted in. The Intel Virtual JTAG hub delivers TDI to the node
+late: on the DE2-115 a host `-length 64` scan reaches the node as seven leading
+hub bits, the host's 64 bits and 71 Shift-DR cycles, while the host still reads
+the node's first 64 TDO bits. A shorter scan or any other invalid scan sets a
+sticky scan error and blocks further submissions until system reset.
 
 Status is `63:56=5A`, `55=busy`, `54=sticky scan error`, `53:51=code`,
 `50:48=accepted prefix 0..4`, `47:40=0`, `39:32=sequence`, and
