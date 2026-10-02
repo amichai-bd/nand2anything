@@ -711,5 +711,71 @@ class WindowedTypingTests(unittest.TestCase):
         self.assertEqual(b''.join(sh.writes), written)
 
 
+@unittest.skipUnless(hasattr(__import__('os'), 'openpty'), 'needs a POSIX pseudo-terminal')
+class DirectSerialDmaTests(unittest.TestCase):
+    """open_port's directly opened port carries the same-owner DMA operations
+    n2l_console_dma requires, so boot DMA runs on native Linux without the WSL adapter."""
+
+    def test_direct_port_provides_bounded_dma_operations(self):
+        import os, time
+        from src.nand2linux.tools import n2l_console_dma as dma
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master); self.addCleanup(os.close, slave)
+        port = c.open_port(os.ttyname(slave))
+        self.addCleanup(port.close)
+        for name in ('write_dma', 'drain_dma', 'read_binary', 'set_baud'):
+            self.assertTrue(callable(getattr(port, name, None)), name)
+        self.assertEqual(dma.DmaPort.max_write_bytes, 8192)
+        deadline = time.monotonic() + 5
+        payload = bytes(range(256)) * 4
+        self.assertEqual(port.write_dma(payload, deadline=deadline), len(payload))
+        port.drain_dma(deadline=deadline)
+        got = b''
+        while len(got) < len(payload) and time.monotonic() < deadline:
+            got += os.read(master, 4096)
+        self.assertEqual(got, payload)
+        self.assertFalse(port.wire_fault)
+        os.write(master, b'N2DMA')
+        reply = b''
+        while len(reply) < 5 and time.monotonic() < deadline:
+            reply += port.read_binary(16, deadline=deadline)
+        self.assertEqual(reply, b'N2DMA')
+        port.set_baud(2000000, deadline=deadline)
+        self.assertEqual(port.baudrate, 2000000)
+        with self.assertRaises(ValueError):
+            port.write_dma(b'x' * 8193, deadline=deadline)
+        with self.assertRaises(ValueError):
+            port.set_baud(9600, deadline=deadline)
+        with self.assertRaises(c.ConsoleError):
+            port.write_dma(b'x', deadline=time.monotonic() - 1)
+
+    def test_drain_is_bounded_by_the_deadline_and_succeeds_on_a_late_drain(self):
+        """The driver output queue (TIOCOUTQ) is polled, never tcdrain: a queue that never
+        empties fails closed at the deadline; one that empties late but in time succeeds."""
+        import os, time
+        from unittest.mock import PropertyMock
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master); self.addCleanup(os.close, slave)
+        port = c.open_port(os.ttyname(slave))
+        self.addCleanup(port.close)
+        with patch.object(type(port), 'flush', side_effect=AssertionError('unbounded tcdrain')), \
+                patch.object(type(port), 'out_waiting', new_callable=PropertyMock, return_value=37):
+            start = time.monotonic()
+            with self.assertRaisesRegex(c.ConsoleError, r'drain late \(37 bytes queued\)'):
+                port.drain_dma(deadline=start + 0.2)
+            self.assertLess(time.monotonic() - start, 1.0)
+            self.assertTrue(port.wire_fault)
+        port.wire_fault = False
+        empty_at = time.monotonic() + 0.1
+        queue = PropertyMock(side_effect=lambda: 0 if time.monotonic() >= empty_at else 9)
+        with patch.object(type(port), 'flush', side_effect=AssertionError('unbounded tcdrain')), \
+                patch.object(type(port), 'out_waiting', new_callable=lambda: queue):
+            port.drain_dma(deadline=time.monotonic() + 3)
+        self.assertGreaterEqual(time.monotonic(), empty_at)
+        self.assertFalse(port.wire_fault)
+        with patch.object(type(port), 'out_waiting', new_callable=PropertyMock, side_effect=OSError('gone')):
+            with self.assertRaisesRegex(c.ConsoleError, 'drain uncertain'):
+                port.drain_dma(deadline=time.monotonic() + 1)
+
 if __name__ == '__main__':
     unittest.main()
