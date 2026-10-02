@@ -1,5 +1,11 @@
 // Simulation memory always returns on the late-response interface.
-module n2l_pmon_icache_fixture (
+module n2l_pmon_icache_fixture #(
+    // I-/D-cache geometry under test (n2l_cache_pkg "Geometry"): 8 = 256
+    // sets (16 KiB, the product default), 6 = 64 sets (4 KiB, DE10-Lite)
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
+    // One tag-array entry: four {tag, valid, modified, mru} ways
+    parameter int TAG_ENTRY_WIDTH = 4 * (28 - CACHE_SET_ADRS_WIDTH + 3)
+) (
     // Read-only pipeline-monitor observations at cache/RAM boundaries.
     output logic obs_lookup_response_valid, obs_fill_response_valid, obs_far_request,
     output logic [27:0] obs_lookup_response_line, obs_fill_response_line, obs_far_line,
@@ -9,17 +15,19 @@ module n2l_pmon_icache_fixture (
     output logic [1:0] obs_buffer_slot,
     output logic [27:0] obs_buffer_line,
     output logic obs_data_write_en,
-    output logic [7:0] obs_data_write_address,
+    output logic [CACHE_SET_ADRS_WIDTH+1:0] obs_data_write_address,
     output logic [127:0] obs_result_line, obs_data_write_line,
     output logic obs_tag_read_en,
-    output logic [5:0] obs_tag_address,
+    output logic [CACHE_SET_ADRS_WIDTH-1:0] obs_tag_address,
     output logic obs_data_read_en,
-    output logic [7:0] obs_data_address,
+    output logic [CACHE_SET_ADRS_WIDTH+1:0] obs_data_address,
     output logic [127:0] obs_data_line,
-    output logic [99:0] obs_tag_data,
+    output logic [TAG_ENTRY_WIDTH-1:0] obs_tag_data,
     output logic obs_tag_write_en,
-    output logic [5:0] obs_tag_write_address,
-    output logic [99:0] obs_tag_write_data,
+    output logic [CACHE_SET_ADRS_WIDTH-1:0] obs_tag_write_address,
+    output logic [TAG_ENTRY_WIDTH-1:0] obs_tag_write_data,
+    // The configured set-index width, for the address/tag-entry oracle
+    output logic [7:0] obs_set_bits,
     output logic obs_lookup_valid, obs_lookup_probe,
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
@@ -62,7 +70,8 @@ module n2l_pmon_icache_fixture (
     output logic                             init_done,
     output logic                             drained
 );
-    n2l_icache dut (.ram_resp_same_cycle(1'b0), .*);
+    n2l_icache #(.CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
+    assign obs_set_bits = 8'(CACHE_SET_ADRS_WIDTH);
     // Public cache-composition port: witness of legal queue occupancy.
     assign obs_lookup_response_valid = dut.iss_valid_Q3H && (dut.pipe_hit_Q3H || dut.pipe_miss_Q3H);
     assign obs_lookup_response_line = dut.iss_line_Q3H;

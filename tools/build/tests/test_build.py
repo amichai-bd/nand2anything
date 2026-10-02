@@ -81,6 +81,20 @@ class BuildToolTests(unittest.TestCase):
         with self.assertRaises(build.BuildError):
             build.load_targets(self._write_registry(native | {"public_depth": 1}), REPO_ROOT)
 
+    def test_parameters_are_optional_integer_cocotb_overrides(self):
+        raw = json.loads((REPO_ROOT / "cfg/targets.json").read_text())["targets"]["cocotb_fixture"]
+        for value in ({}, [], {"WIDTH": True}, {"WIDTH": "6"}, {"9WIDTH": 6}, {"WIDTH": 6.0}):
+            with self.subTest(value=value), self.assertRaises(build.BuildError):
+                build.load_targets(self._write_registry(raw | {"parameters": value}), REPO_ROOT)
+        target = build.load_targets(self._write_registry(raw | {"parameters": {"B": 2, "A": 6}}), REPO_ROOT)["unit"]
+        plan = build.make_cocotb_plan(target, "test", sys.executable, "verilator", self.temp_path, REPO_ROOT, None, False)
+        index = plan.command.index("--parameter")
+        self.assertEqual(plan.command[index:index + 4], ("--parameter", "A=6", "--parameter", "B=2"))
+        native = {k:v for k,v in raw.items() if k in build.BASE_TARGET_FIELDS}
+        native["kind"] = "native"
+        with self.assertRaises(build.BuildError):
+            build.load_targets(self._write_registry(native | {"parameters": {"A": 6}}), REPO_ROOT)
+
     def test_recording_failure_prevents_any_tool_launch(self):
         with mock.patch.object(build.history.History, "start", side_effect=sqlite3.OperationalError("full")), \
                 mock.patch.object(build, "find_verilator") as discover, \

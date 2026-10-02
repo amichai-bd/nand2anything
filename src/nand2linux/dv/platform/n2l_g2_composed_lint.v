@@ -334,6 +334,12 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_wb.sv" -match "Bi
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_wb.sv" -match "Bits of signal are not used: 'core2dmem_req_Q105H'[0]"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_wb.sv" -match "Bits of signal are not used: 'ctrl'[43]"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_wb.sv" -match "Bits of signal are not used: 'ctrl'[43]"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'cache_pipe_lu_Q3H'[284:183,22:21]"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'cache_pipe_lu_Q3H'[284:183,22:21]"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'wr_data_set_Q3H'[100:92]"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'wr_data_set_Q3H'[100:92]"
+// The *_4k targets compile the 4 KiB (64-set) geometry: the same unused
+// pipe fields at that geometry's widths.
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'cache_pipe_lu_Q3H'[290:181,20:19]"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'cache_pipe_lu_Q3H'[290:181,20:19]"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "Bits of signal are not used: 'wr_data_set_Q3H'[106:100]"

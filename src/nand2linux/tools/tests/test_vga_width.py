@@ -31,23 +31,28 @@ def check_cache_initialization(text, geometry):
     assert set(instances) == {'u_rv_cache_array_tag', 'u_rv_cache_array_data'}
     tag_params, tag_ports = instances['u_rv_cache_array_tag']
     data_params, data_ports = instances['u_rv_cache_array_data']
-    for binding in ('.WORD_WIDTH(n2l_cache_pkg::CACHE_SET_WIDTH)',
-                    '.ADRS_WIDTH(n2l_cache_pkg::CACHE_SET_ADRS_WIDTH)', ".CLEAR_ON_RESET(1'b1)"):
+    for binding in ('.WORD_WIDTH(SET_WIDTH)',
+                    '.ADRS_WIDTH(SET_ADRS_WIDTH)', ".CLEAR_ON_RESET(1'b1)"):
         assert binding in tag_params
     assert '.init_done(init_done)' in tag_ports and '.clear(clear)' in tag_ports
     for binding in ('.WORD_WIDTH(n2l_cache_pkg::CACHE_CL_WIDTH)',
-                    '.ADRS_WIDTH(n2l_cache_pkg::CACHE_DATA_ADRS_WIDTH)', ".CLEAR_ON_RESET(1'b0)"):
+                    '.ADRS_WIDTH(DATA_ADRS_WIDTH)', ".CLEAR_ON_RESET(1'b0)"):
         assert binding in data_params
     assert '.init_done(data_init_done_unused)' in data_ports
     assert ".clear(1'b0)" in data_ports
     assert 'logicdata_init_done_unused;' in text
     assert text.count('data_init_done_unused') == 2, 'data readiness is an unused scalar sink'
-    # The owning geometry is 64 sets x 4 ways x 16 bytes, one 256x128 array.
+    # The owning geometry: 16-byte lines, four ways, a product default of
+    # 256 sets (16 KiB, one (256x4)x128 data array) whose way never exceeds
+    # a 4 KiB page; the set count is the wrap's SET_ADRS_WIDTH parameter.
     for declaration in ('CACHE_WORD_WIDTH=32', 'CACHE_NUM_WORDS_IN_CL=4',
-                        'CACHE_NUM_BYTES_IN_CL=16', 'CACHE_SET_ADRS_WIDTH=6', 'CACHE_WAY_WIDTH=2',
-                        'CACHE_CL_WIDTH=CACHE_WORD_WIDTH*CACHE_NUM_WORDS_IN_CL',
-                        'CACHE_DATA_ADRS_WIDTH=CACHE_SET_ADRS_WIDTH+CACHE_WAY_WIDTH'):
+                        'CACHE_NUM_BYTES_IN_CL=16', 'CACHE_SET_ADRS_WIDTH=8', 'CACHE_WAY_WIDTH=2',
+                        'CACHE_WAY_BYTES_MAX=4096',
+                        'CACHE_CL_WIDTH=CACHE_WORD_WIDTH*CACHE_NUM_WORDS_IN_CL'):
         assert 'parameterint' + declaration + ';' in geometry
+    for declaration in ('parameterintSET_ADRS_WIDTH=n2l_cache_pkg::CACHE_SET_ADRS_WIDTH',
+                        'localparamintDATA_ADRS_WIDTH=SET_ADRS_WIDTH+n2l_cache_pkg::CACHE_WAY_WIDTH;'):
+        assert declaration in text
 
 
 class VgaWidthTests(unittest.TestCase):
@@ -74,14 +79,15 @@ class VgaWidthTests(unittest.TestCase):
                          ('.init_done(init_done)', '.init_done()'),
                          ('.init_done(data_init_done_unused)', '.init_done(init_done)'),
                          ('.init_done(data_init_done_unused)', '.init_done(data_init_done_unused[way])'),
-                         ('CACHE_DATA_ADRS_WIDTH)', 'CACHE_SET_ADRS_WIDTH)'),
+                         ('.ADRS_WIDTH(DATA_ADRS_WIDTH)', '.ADRS_WIDTH(SET_ADRS_WIDTH)'),
                          ('CACHE_CL_WIDTH)', 'CACHE_WORD_WIDTH)'),
                          ('endmodule', 'assigninit_done=data_init_done_unused;endmodule'),
                          ('u_rv_cache_array_data(', 'u_rv_cache_array_data[3:0](')):
             self.assertIn(old, text)
             with self.subTest(old=old), self.assertRaises(AssertionError):
                 check_cache_initialization(text.replace(old, new), geometry)
-        for old, new in (('CACHE_SET_ADRS_WIDTH=6', 'CACHE_SET_ADRS_WIDTH=5'),
+        for old, new in (('CACHE_SET_ADRS_WIDTH=8', 'CACHE_SET_ADRS_WIDTH=6'),
+                         ('CACHE_WAY_BYTES_MAX=4096', 'CACHE_WAY_BYTES_MAX=8192'),
                          ('CACHE_WAY_WIDTH=2', 'CACHE_WAY_WIDTH=1'),
                          ('CACHE_NUM_WORDS_IN_CL=4', 'CACHE_NUM_WORDS_IN_CL=1')):
             self.assertIn(old, geometry)

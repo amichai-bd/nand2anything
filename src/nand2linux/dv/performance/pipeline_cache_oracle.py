@@ -22,16 +22,16 @@ class ByteMemory:
         return self.read(address & ~15, 16)
 
 
-def selected_data_address(address, operation, tag_word):
+def selected_data_address(address, operation, tag_word, geometry):
     """Return {set,way}, or None: packed tag word is {tags,valid,dirty,mru}.
 
     Reads and partial writes select a matching valid way. A fill reads only a
     dirty victim, choosing first invalid then first non-MRU as specified.
-    This decodes RAM contents independently of the RTL hit/way signals.
+    This decodes RAM contents independently of the RTL hit/way signals, for
+    the configured geometry (src/nand2linux/dv/cache/cache_geometry.py).
     """
-    valid, dirty, mru = (tag_word >> 8) & 15, (tag_word >> 4) & 15, tag_word & 15
-    tags = [(tag_word >> (12+22*way)) & ((1 << 22)-1) for way in range(4)]
-    matches = [way for way in range(4) if valid & (1 << way) and tags[way] == address >> 10]
+    valid, dirty, mru, tags = geometry.decode_entry(tag_word)
+    matches = [way for way in range(4) if valid & (1 << way) and tags[way] == geometry.tag_of(address)]
     assert len(matches) <= 1, ('duplicate valid tags', address, tags, valid)
     if operation in (1, 2):
         way = matches[0] if matches else None
@@ -43,4 +43,4 @@ def selected_data_address(address, operation, tag_word):
         way = victim if valid & dirty & (1 << victim) else None
     else:
         way = None
-    return None if way is None else (((address >> 4) & 63) << 2) | way
+    return None if way is None else geometry.data_address(address, way)

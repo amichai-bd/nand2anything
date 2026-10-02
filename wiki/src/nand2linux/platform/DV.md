@@ -2947,6 +2947,26 @@ constants are listed in `n2l_selected_cache_lint.v`; no functional warning is
 waived. The common enabled SDP oracle independently checks disabled output
 hold, independent write enable and OLD_DATA on a same-address collision.
 
+### Cache geometry coverage
+
+The [cache geometry](MAS.md#cache-geometry) is a parameter, so the cache DV
+runs in both configurations. Default targets build the product 16 KiB geometry
+(256 sets, tag = Sv32 physical page number); each `_4k` twin
+(`n2l_selected_cache_4k`, `n2l_pipeline_dcache_4k`, `n2l_pipeline_icache_4k`,
+`n2l_pipeline_tq_4k`, `n2l_pipeline_composed_4k`) overrides the fixture's
+`CACHE_SET_ADRS_WIDTH` to 6 through the builder's `parameters` field and
+compiles the DE10-Lite 4 KiB geometry with the same oracle. Fixtures export the
+configured set width on a constant port; the
+[geometry oracle](../../../../src/nand2linux/dv/cache/cache_geometry.py)
+derives set index, tag, tag-entry layout and `{set, way}` data address from it
+and the specification, never from RTL slices. `test_selected_cache.py` also
+checks that the tag sweep finishes exactly after one cycle per set, that ways
+one way-size apart share a set, and, at the highest set, that flipping the
+lowest tag bit or the highest set bit misses without a data read while each
+line installs at its geometry-derived data address. The cache pipe rejects a
+set count whose way exceeds one 4 KiB page at elaboration. Both geometries'
+unused pipe-field widths are listed in the pmon cache and G2 lint controls.
+
 The cache pipe test does not prove TQ admission/merge, CPU holds or physical
 RAM mapping. Full-cache comparison DV must prove all byte masks, pending-store
 merges/refill and read/probe order against an external byte-memory oracle.

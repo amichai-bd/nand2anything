@@ -2,6 +2,7 @@
 
 import unittest
 
+from src.nand2linux.dv.cache.cache_geometry import DE10_LITE, PRODUCT, CacheGeometry
 from .pipeline_cache_oracle import ByteMemory, selected_data_address
 
 
@@ -26,19 +27,38 @@ class CacheOracle(unittest.TestCase):
 
     def test_distinct_way_and_set_addresses(self):
         tags = [0x123, 0x234, 0x345, 0x456]
-        packed = (15 << 8) | sum(tag << (12+22*way) for way, tag in enumerate(tags))
-        for way, tag in enumerate(tags):
-            for index in (0, 1, 63):
-                addr = (tag << 10) | (index << 4)
-                self.assertEqual(selected_data_address(addr, 1, packed), index*4+way)
-        self.assertIsNone(selected_data_address(0x789 << 10, 1, packed))
+        for geometry in (PRODUCT, DE10_LITE):
+            packed = geometry.encode_entry(tags, valid=15)
+            for way, tag in enumerate(tags):
+                for index in (0, 1, geometry.sets-1):
+                    addr = (tag << geometry.tag_lsb) | (index << 4)
+                    with self.subTest(geometry=geometry, way=way, index=index):
+                        self.assertEqual(selected_data_address(addr, 1, packed, geometry), index*4+way)
+            self.assertIsNone(selected_data_address(0x789 << geometry.tag_lsb, 1, packed, geometry))
+
+    def test_product_split_is_page_number_tag(self):
+        # 16 KiB: offset [3:0], set [11:4], tag [31:12] = the Sv32 PPN
+        self.assertEqual((PRODUCT.sets, PRODUCT.tag_bits, PRODUCT.way_bytes, PRODUCT.size_bytes),
+                         (256, 20, 4096, 16384))
+        self.assertEqual((DE10_LITE.sets, DE10_LITE.tag_bits, DE10_LITE.way_bytes, DE10_LITE.size_bytes),
+                         (64, 22, 1024, 4096))
+        address = 0x8123_4567
+        self.assertEqual((PRODUCT.tag_of(address), PRODUCT.set_of(address)), (0x81234, 0x56))
+        self.assertEqual(PRODUCT.entry_bits, 92)
+        self.assertEqual(DE10_LITE.entry_bits, 100)
+        # The 4 KiB tag RAM layout is unchanged: tag[way] at 12 + 22*way
+        self.assertEqual(DE10_LITE.encode_entry([0, 1, 0, 0]), 1 << 34)
+        # A way larger than one page is rejected (VIPT-ready bound)
+        with self.assertRaises(ValueError):
+            CacheGeometry(9)
 
     def test_fill_only_reads_dirty_victim(self):
-        tags = sum((way+1) << (12+22*way) for way in range(4))
-        self.assertIsNone(selected_data_address(0, 3, 0))
-        self.assertIsNone(selected_data_address(0, 3, tags | (15 << 8)))
-        self.assertEqual(selected_data_address(0x30, 3, tags | (15 << 8) | (2 << 4) | 1), 13)
+        for geometry in (PRODUCT, DE10_LITE):
+            tags = geometry.encode_entry([1, 2, 3, 4])
+            self.assertIsNone(selected_data_address(0, 3, 0, geometry))
+            self.assertIsNone(selected_data_address(0, 3, tags | (15 << 8), geometry))
+            self.assertEqual(selected_data_address(0x30, 3, tags | (15 << 8) | (2 << 4) | 1, geometry), 13)
 
     def test_duplicate_tag_is_rejected(self):
         with self.assertRaisesRegex(AssertionError, 'duplicate valid tags'):
-            selected_data_address(0, 1, 3 << 8)
+            selected_data_address(0, 1, 3 << 8, PRODUCT)

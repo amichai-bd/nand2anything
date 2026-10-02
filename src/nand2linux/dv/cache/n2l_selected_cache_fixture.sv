@@ -1,4 +1,7 @@
-module n2l_selected_cache_fixture (
+module n2l_selected_cache_fixture #(
+    // Cache geometry under test (n2l_cache_pkg "Geometry")
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+) (
     input logic clk, rst,
     input logic valid,
     input logic [1:0] op,
@@ -9,7 +12,8 @@ module n2l_selected_cache_fixture (
     output logic ready, hit, miss,
     output logic [127:0] read_line,
     output logic tag_read, data_read,
-    output logic [7:0] data_address,
+    output logic [CACHE_SET_ADRS_WIDTH+1:0] data_address,
+    output logic [7:0] set_bits,
     output logic response_valid,
     output logic evict_valid,
     output logic [127:0] evict_line
@@ -33,7 +37,7 @@ module n2l_selected_cache_fixture (
         request.byte_en = byte_en;
         request.rd_indication = op == 2'b01;
     end
-    n2l_cache_pipe_wrap #(.DATA_SIDE(1'b1)) dut (
+    n2l_cache_pipe_wrap #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) dut (
         .clk(clk), .rst(rst), .clear(1'b0), .init_done(ready),
         .pipe_lu_req_Q1H(request), .pipe_early_lu_rsp_Q2H(early_response),
         .pipe_lu_rsp_Q3H(response), .pipe_tag_rsp_Q2H(tag_response), .pipe_hit_Q3H(hit), .pipe_miss_Q3H(miss),
@@ -45,6 +49,7 @@ module n2l_selected_cache_fixture (
     assign data_read = dut.u_rv_cache_array_data.u_ram.read_enable_i;
     assign data_address = dut.u_rv_cache_array_data.u_ram.read_address_i;
     assign response_valid = response.valid;
+    assign set_bits = 8'(CACHE_SET_ADRS_WIDTH);
     assign evict_valid = far_request.valid && far_request.opcode == n2l_cache_pkg::CACHE_DIRTY_EVICT_OP;
     assign evict_line = far_request.data;
     logic unused;

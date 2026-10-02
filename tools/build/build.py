@@ -39,7 +39,8 @@ BASE_TARGET_FIELDS = {
     "clock_hz",
     "timeout_seconds",
 }
-OPTIONAL_TARGET_FIELDS = {"defines", "public_depth", "runtime_inputs", "timescale", "regression_action", "native_plusargs"}
+OPTIONAL_TARGET_FIELDS = {"defines", "public_depth", "runtime_inputs", "timescale", "regression_action", "native_plusargs",
+                          "parameters"}
 # Basenames a runtime input may never take: the cocotb test directory owns
 # these artifacts itself.
 RESERVED_RUNTIME_INPUT_BASENAMES = {"results.xml", "dump.vcd", "runtime_inputs.json"}
@@ -92,6 +93,7 @@ class Target:
     timescale: str | None = None
     regression_action: str = "test"
     native_plusargs: tuple[str, ...] = ()
+    parameters: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -272,6 +274,16 @@ def _load_target(name: object, raw: object, repo_root: Path) -> Target:
         if kind != "cocotb":
             raise BuildError(f"target '{name}' timescale is cocotb-only")
         parse_timescale(timescale)
+    raw_parameters = raw.get("parameters", {})
+    if "parameters" in raw:
+        if kind != "cocotb":
+            raise BuildError(f"target '{name}' parameters is cocotb-only")
+        if (not isinstance(raw_parameters, dict) or not raw_parameters
+                or any(not DEFINE_RE.fullmatch(key) or type(value) is not int
+                       for key, value in raw_parameters.items())):
+            raise BuildError(
+                f"target '{name}' parameters must map top-level parameter names to integers"
+            )
 
     return Target(
         name=name,
@@ -293,6 +305,7 @@ def _load_target(name: object, raw: object, repo_root: Path) -> Target:
         timescale=timescale,
         regression_action=regression_action,
         native_plusargs=tuple(native_plusargs),
+        parameters=tuple(sorted(raw_parameters.items())),
     )
 
 
@@ -655,6 +668,8 @@ def make_cocotb_plan(
     if target.timescale is not None:
         parse_timescale(target.timescale)
         command.extend(("--timescale", target.timescale))
+    for parameter, value in target.parameters:
+        command.extend(("--parameter", f"{parameter}={value}"))
     for source in target.sources:
         command.extend(("--source", source))
     if waves:

@@ -29,7 +29,10 @@
 //----------------------------------------------------------
 
 
-module n2l_dcache (
+module n2l_dcache #(
+    // Set count (n2l_cache_pkg "Geometry"): 256 sets = 16 KiB, 64 = 4 KiB
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+) (
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                             clk,
     input  logic                             rst,
@@ -775,7 +778,7 @@ module n2l_dcache (
     // The cache
     //----------------------------------------------------------
 
-    n2l_cache_top #(.DATA_SIDE (1'b1)) u_rv_cache_top (
+    n2l_cache_top #(.DATA_SIDE (1'b1), .SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_cache_top (
         .clk              (clk),
         .rst              (rst),
         .clear            (1'b0),

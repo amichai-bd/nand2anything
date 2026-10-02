@@ -7,6 +7,7 @@ from pathlib import Path
 import cocotb
 from cocotb.triggers import Timer
 
+from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
 from .pipeline_cache_oracle import ByteMemory
 
 BASE = 0x80010000
@@ -65,7 +66,8 @@ class Transactions:
                     assert self.expected_writes, ('unowned/duplicate RAM write',row)
                     accepted_cycle,address,expected_line = self.expected_writes.popleft()
                     assert row['data_line'] == expected_line, (row,accepted_cycle,hex(address),expected_line)
-                    assert row['data_address'] >> 2 == ((address >> 4) & 63), (row,address)
+                    geometry = CacheGeometry.from_port(d.set_bits)
+                    assert row['data_address'] >> 2 == geometry.set_of(address), (row,address,geometry)
             mem = int(d.memory_request.value)
             # t_cache_fm_req: valid, tq_id2, address32, data128, opcode2.
             if mem >> 164:
@@ -138,7 +140,8 @@ async def pipeline_tq(dut):
     try:
         await b.tick()
         dut.rst.value = 0
-        for _ in range(128):
+        # One set per cycle: the sweep spans the configured set count
+        for _ in range(1024):
             await b.tick()
             if int(dut.tags_ready.value):
                 break

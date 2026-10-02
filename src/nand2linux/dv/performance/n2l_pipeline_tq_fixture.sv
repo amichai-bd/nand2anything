@@ -1,5 +1,8 @@
 // Cache/TQ composition without the CPU admission token; simulation only.
-module n2l_pipeline_tq_fixture (
+module n2l_pipeline_tq_fixture #(
+    // Cache geometry under test (n2l_cache_pkg "Geometry")
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+) (
     input logic clk, rst,
     input logic request_valid, request_write, request_probe,
     input logic [31:0] request_address, request_data,
@@ -19,8 +22,9 @@ module n2l_pipeline_tq_fixture (
     output logic [2:0] response_tag,
     output logic [1:0] response_op,
     output logic data_read, data_write,
-    output logic [7:0] data_read_address, data_write_address,
-    output logic [127:0] data_write_line
+    output logic [CACHE_SET_ADRS_WIDTH+1:0] data_read_address, data_write_address,
+    output logic [127:0] data_write_line,
+    output logic [7:0] set_bits
 );
     n2l_cache_pkg::t_cache_req request;
     n2l_cache_pkg::t_cache_fm_rd_rsp fill;
@@ -37,7 +41,7 @@ module n2l_pipeline_tq_fixture (
         fill.address = fill_address;
         fill.data = fill_data;
     end
-    n2l_cache_top #(.DATA_SIDE(1'b1)) dut (
+    n2l_cache_top #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) dut (
         .clk(clk), .rst(rst), .clear(1'b0),
         .core2cache_req(request), .ready(ready), .write_complete(write_complete),
         .cache2core_rsp(response), .tq_idle(idle), .tags_ready(tags_ready),
@@ -53,4 +57,5 @@ module n2l_pipeline_tq_fixture (
     assign data_write = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
     assign data_write_address = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
     assign data_write_line = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;
+    assign set_bits = 8'(CACHE_SET_ADRS_WIDTH);
 endmodule

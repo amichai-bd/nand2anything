@@ -31,22 +31,25 @@ class Program:
 
 
 def _eviction_stream():
-    # a0 = RAM_SCRATCH; a1 = counter; stores stride 1 KiB (same set, new tag
-    # every store) so four ways fill and every further store evicts a dirty line;
-    # a2 wraps the window after 32 lines
+    # a0 = RAM_SCRATCH; a1 = counter; a3 = 4 KiB stride, a multiple of the
+    # way size in both cache geometries (1 KiB at 64 sets, 4 KiB at 256), so
+    # every store is one set with a new tag: four ways fill and every further
+    # store evicts a dirty line; a2 wraps the window after 32 lines (128 KiB,
+    # below the page table)
     return rv.assemble([
         rv.li32("a0", RAM_SCRATCH),
         rv.addi("a1", "x0", 0),
         rv.addi("a2", "x0", 0),
-        # loop (word 4):
+        rv.lui("a3", 1),
+        # loop (word 5):
         rv.sw("a1", "a0", 0),
-        rv.addi("a0", "a0", 1024),
+        rv.add("a0", "a0", "a3"),
         rv.addi("a1", "a1", 1),
         rv.addi("a2", "a2", 1),
         rv.andi("a2", "a2", 31),
         rv.bne("a2", "x0", -20),          # back to the store while a2 != 0
-        rv.li32("a0", RAM_SCRATCH),       # wrap the window (words 10, 11)
-        rv.jal("x0", -32),                # word 12: back to the store (word 4)
+        rv.li32("a0", RAM_SCRATCH),       # wrap the window (words 11, 12)
+        rv.jal("x0", -32),                # word 13: back to the store (word 5)
     ])
 
 

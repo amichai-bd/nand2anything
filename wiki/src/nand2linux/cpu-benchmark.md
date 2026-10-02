@@ -107,8 +107,12 @@ C unsigned arithmetic wraps modulo 2^32. Native kernels are **functional only**,
 with unavailable hardware counters: compiler/native timings cannot qualify RV32
 instruction sequences or explain hardware IPC.
 
-The cache has 16-byte lines, 64 sets and four ways (4096 bytes); the derived
-set stride is exactly 1024 bytes. Four-way pressure does not promise a monotonic
+Each cache has 16-byte lines and four ways ([cache geometry](platform/MAS.md#cache-geometry)):
+256 sets (16 KiB, set stride 4096 bytes) on the DE2-115 and 64 sets (4 KiB, set
+stride 1024 bytes) on the DE10-Lite. The 1024-byte congruent-line and
+replacement-history spacing is therefore set-congruent only on the DE10-Lite;
+on the DE2-115 those lines spread over four sets, and the capacity sizes all
+fit in one cache. Four-way pressure does not promise a monotonic
 miss curve. The eight-entry fully associative D-TLB competes with stack, kernel
 and other traffic; a knee is not an exact miss count. Virtual set spreading is
 not a claim about physical page colors. The large code probe also changes loop

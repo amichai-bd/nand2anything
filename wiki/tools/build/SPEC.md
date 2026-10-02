@@ -1015,7 +1015,12 @@ VPI visibility to that module depth. When absent, cocotb's existing global
 visibility is retained. The adapter passes `--no-public-flat-rw --public-depth N`
 after cocotb's defaults. This is useful for public-port DV of large pipelines;
 it does not disable assertions or warnings. Native targets reject the field.
-The pinned cocotb runner's compile concurrency is capped at two jobs.
+A cocotb target may also specify `parameters`, a non-empty object mapping
+top-level HDL parameter names to integers; the adapter passes each as a
+Verilator `-GNAME=VALUE` override, in name order. This lets one fixture serve
+a second configuration (for example the nand2linux 4 KiB cache geometry)
+without a wrapper that would change the observed hierarchy. Native targets
+reject the field. The pinned cocotb runner's compile concurrency is capped at two jobs.
 Regression configuration cannot declare fewer than two workers for a cocotb
 entry: its resource reservation must cover the adapter's fixed compile limit.
 

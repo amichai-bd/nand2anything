@@ -1,7 +1,10 @@
 """Two small G2 programs; constants/expected effects are ISA-level inputs."""
 DATA = 0x80006100
-DIRTY = tuple(0x80004000 + 1024 * i for i in range(4))
-ALLOCATE = 0x80005000
+# Four dirty lines and the allocating fifth share one set in every cache
+# geometry: a 4096-byte stride is a multiple of the way size (1024 bytes at
+# 4 KiB, 4096 bytes at 16 KiB), above the code and below DATA
+DIRTY = tuple(0x80000800 + 4096 * i for i in range(4))
+ALLOCATE = 0x80004800
 ATOMIC = 0x80006100
 ROOT_PTE = 0x80008404
 LEAF_PTE = 0x80009004
@@ -39,10 +42,10 @@ def program_a():
     code += ['poll_b: lbu t0,5(s1)', 'andi t0,t0,32', 'beqz t0,poll_b',
              'li t0,66', 'uart_b: sb t0,0(s1)', 'li t0,165',
              'scratch_store: sb t0,7(s1)', 'scratch_load: lbu a0,7(s1)', 'j pass',
-             '.org 0x4000']
+             '.org 0x800']
     for i in range(5):
         if i:
-            code.append(f'.org {0x4000 + 1024 * i}')
+            code.append(f'.org {0x800 + 4096 * i}')
         code.append('.word 0x01020304,0x11223344,0x55667788,0x99aabbcc')
     code += ['.org 0x6100', '.word 0x12345678,0,0,0', '.org 0x6210', '.text']
     # Jump to shared pass tail is resolved by the existing assembler helper.

@@ -49,8 +49,8 @@ and RAM address/enable. Queue admission wait is not array read latency.
 The pinned baseline reads one tag bank and four data banks continuously;
 its fixture enable constants express the original always-enabled RAM interface.
 They must not be reused as candidate evidence. The sequential candidate must
-observe the actual single 128-bit data RAM read-enable and 8-bit `{set,way}`
-address. Its tag/read response boundaries must follow the owning architecture.
+observe the actual single 128-bit data RAM read-enable and `{set,way}`
+address (10 bits in the 16 KiB product geometry, 8 in the 4 KiB one). Its tag/read response boundaries must follow the owning architecture.
 Two selected read edges, buffer installation, and architectural commit are
 separate events and must not be conflated.
 

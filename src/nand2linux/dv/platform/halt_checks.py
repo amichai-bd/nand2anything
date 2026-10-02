@@ -86,8 +86,10 @@ async def run_case(dut, words, stop, delay, bound=500):
 #                         is the labelled load's miss, not a refill (the model
 #                         record cannot tell instruction from data reads by
 #                         itself; the address separation does).
-#   drain                 five stores into one 64-set/4-way set (1 KiB apart,
-#                         explicit bases: the store immediate is signed 12-bit);
+#   drain                 five stores into one 4-way set (4 KiB apart, a
+#                         multiple of the way size in both the 64-set and the
+#                         256-set geometry; explicit bases: the store immediate
+#                         is signed 12-bit);
 #                         the fifth allocates and evicts a dirty line. Between
 #                         the request and the release the record must show the
 #                         fill READ of the fifth store's line and a WRITE of one
@@ -109,12 +111,12 @@ CACHE_CASES = [
      'la t3,data\nli t4,0x0055aa11\nplace: lw t2,0(t3)\nbeq t2,t4,pass\nj fail\n' + DATA_LINE,
      'miss'),
     ('drain', '',
-     'li t3,0x80002400\nsw t0,0(t3)\nli t3,0x80002800\nsw t0,0(t3)\nli t3,0x80002c00\nsw t0,0(t3)\n'
-     'li t3,0x80003400\nplace: sw t0,0(t3)\nj pass\nj fail',
+     'li t3,0x80004000\nsw t0,0(t3)\nli t3,0x80005000\nsw t0,0(t3)\nli t3,0x80006000\nsw t0,0(t3)\n'
+     'li t3,0x80007000\nplace: sw t0,0(t3)\nj pass\nj fail',
      'drain'),
 ]
-DRAIN_FILL = 0x80003400
-DRAIN_VICTIMS = (0x80002000, 0x80002400, 0x80002800, 0x80002c00)
+DRAIN_FILL = 0x80007000
+DRAIN_VICTIMS = (0x80002000, 0x80004000, 0x80005000, 0x80006000)
 PLACEMENT_HOLD = 7
 SIGNATURE = 0x600d0060
 
