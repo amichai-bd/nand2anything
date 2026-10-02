@@ -1,0 +1,27 @@
+class Memory {
+    static Array ram;
+    static int next;
+
+    function void init() {
+        let ram = 0;
+        let next = 2048;   // heap starts above the VM stack
+        return;
+    }
+
+    function int peek(int address) {
+        return ram[address];
+    }
+
+    function void poke(int address, int value) {
+        let ram[address] = value;
+        return;
+    }
+
+    /** Bump allocator; never frees. */
+    function Array alloc(int size) {
+        var int base;
+        let base = next;
+        let next = next + size;
+        return base;
+    }
+}

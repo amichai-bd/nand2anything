@@ -18,7 +18,7 @@ initial FPGA target; mesh size and board mapping remain unselected.
 
 | Project | CPU/execution and memory | Display and software/tools | Complexity added |
 | --- | --- | --- | --- |
-| **nand2tetris** | Our own simple computer and simple FPGA I/O. Destination ISA and detailed memory organization remain unresolved; retained Hack is a checkpoint, not an implicit new ISA decision. | Tetris on our own tools/compiler, minimal RTOS and game software, with dedicated VGA frame-display hardware. Inspired by [Nand to Tetris](https://www.nand2tetris.org/); no self-hosting or detailed RTOS design presumed. [Owner](../src/nand2tetris/README.md). | Complete small hardware-to-game stack. |
+| **nand2tetris** | Our own Hack-ISA computer: 2-cycle Hack CPU, 32K ROM, 16K RAM, 512x256 1-bpp screen memory, keyboard, UART transmit and frame counter, with simple FPGA I/O (VGA, PS/2, UART). | Tetris written in Jack on a minimal Jack OS, built by [our own Python toolchain](../tools/n2t-sw/PRD.md) (Jack compiler, VM translator, Hack assembler, fast emulator) and shown through dedicated VGA frame-display hardware. Inspired by [Nand to Tetris](https://www.nand2tetris.org/), written from the public ISA/VM/Jack definitions; no course files, no self-hosting, no RTOS. [Owner](../src/nand2tetris/README.md). | Complete small hardware-to-game stack. |
 | **nand2mario** | Original Game Boy/LR35902-compatible architecture, **not RISC-V**; cartridge banking and SDRAM controller, **no CPU caches, MMU/TLB or OS**. | Original Game Boy games on our FPGA, gameplay/game switching, UART and VGA. Local assembler/packaging tools serve verification; another full compiler/OS stack is not the goal. [System](../src/nand2mario/system/HAS.md). | Fixed-console compatibility and peripheral timing. |
 | **nand2doom** | Our compatible RISC-V CPU with extensions needed for Doom; current RV32IM/machine-mode contract, I/D caches, memory controller and SDRAM. **No MMU/TLB or Linux**. | Bare-metal Doom, indexed framebuffer/VGA and input/debug tools. Licensed engine/data remain upstream work. [Platform](../src/nand2doom/platform/HAS.md). | Cached memory and a substantial bare-metal application. |
 | **nand2linux** | One canonical RISC-V platform with M/S/U privilege, Sv32 MMU, I/D TLBs, I/D caches, memory controller and SDRAM. No alternative cacheless product selection. | OpenSBI/Linux and real software; dedicated text/ASCII-font VGA, UART, PS/2 keyboard, [UART host bridge](../src/nand2linux/hostbridge/HAS.md), host GUI/TUI control, debugging and testing. [Platform](../src/nand2linux/platform/HAS.md), [input](../src/nand2linux/input/HAS.md), [host tools](../tools/n2l-console/SPEC.md). | Privileged OS, translation and peripheral/host integration. |
@@ -57,7 +57,7 @@ later documentation is not a rebuild or a new physical run.
 
 | Project | Available checkpoint/evidence | Remaining destination boundary |
 | --- | --- | --- |
-| nand2tetris | [Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md). | Complete compiler/minimal-RTOS/Tetris/FPGA stack not implemented; ISA/software choices are unresolved. [Showcase pending](../showcase/README.md#replacement-ownership). |
+| nand2tetris | [Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md); [software toolchain and emulator](../tools/n2t-sw/SPEC.md) with unit and end-to-end Jack evidence. | Complete computer RTL, minimal Jack OS, Tetris and FPGA stack not implemented. [Showcase pending](../showcase/README.md#replacement-ownership). |
 | nand2mario | [LR35902 core](../src/nand2mario/core/HAS.md), [local tools](../tools/n2m-sw/PRD.md), [dual-port RAM](../src/nand2mario/memory/HAS.md), scoped Python/Verilator evidence. | Subsystem checks do not establish composed gameplay/board/media acceptance; the system smoke, board top and captures are not implemented ([source lineage](../src/nand2mario/source-lineage.md)). [Showcase pending](../showcase/README.md#replacement-ownership). |
 | nand2doom | Integrated cached platform, real Doom simulation, qualified native board work and [actual physical framebuffer samples/webcam evidence](../showcase/doom/README.md). | Capture-specific evidence does not prove arbitrary current-head hardware, exhaustive timing or real-time FPS. |
 | nand2linux | Canonical implementation and scoped architectural evidence; [qualified image003](../tools/n2l-linux/IMAGE003_QUALIFICATION.md), actual destination OpenSBI/Linux boot and [two actual character/font-memory captures](../showcase/nand2linux/README.md) with loaded-image provenance. | Physical keyboard→VT delivery unproven; driver build/registration is not input proof. Host TUI/Files/concurrent-input acceptance and physical reset acceptance are separate gates, not inferred from boot/media. |
@@ -70,8 +70,11 @@ persistence.
 
 ## Software, tools and source closure
 
-- **n2t** owns the compiler/tools, minimal RTOS and Tetris goal; language, ISA,
-  scheduling/services and self-hosting are not selected here.
+- **n2t** owns its own standard-library Python toolchain, the
+  [Jack compiler, VM translator, assembler, build command and emulator](../tools/n2t-sw/SPEC.md),
+  plus the minimal Jack OS and Tetris written in Jack. The ISA is standard Hack
+  and the language is Jack; nothing is copied from course or online sources,
+  and no self-hosting or RTOS is planned.
 - **n2m** implements the Game Boy architecture for existing games. Its
   [assembler/linker and packager](../tools/n2m-sw/SPEC.md) build original test
   programs, not a replacement commercial-game toolchain. Commercial ROMs/assets
@@ -95,9 +98,11 @@ Generated output stays under ignored `workdir/` except the explicit
 
 ## Open scope choices
 
-- **nand2tetris:** the ISA and software stack of the full compiler/minimal-RTOS/
-  Tetris destination are not selected. The Hack ALU/CPU checkpoint is the
-  implemented baseline; a minimal RV32I/text demo is not that destination.
+- **nand2tetris:** ISA (Hack), language (Jack), toolchain (our own Python
+  tools) and software (minimal Jack OS plus Tetris) are decided. The service set
+  of the minimal OS is whatever Tetris needs and is fixed by its own
+  specification when implemented; a minimal RV32I/text demo is not the
+  destination.
 - **Common infrastructure smoke:** the reset/UART/VGA common smoke exercises
   shared components and their interface checks. It does not deliver a mesh or
   own nand2fabric architecture; common pages must not become product mesh owners.

@@ -1,0 +1,28 @@
+class Math {
+    /** Shift-and-add multiply; correct modulo 2^16 for any signs. */
+    function int multiply(int x, int y) {
+        var int sum, bit, shifted;
+        let sum = 0;
+        let shifted = x;
+        let bit = 1;
+        while (~(bit = 0)) {
+            if (~((y & bit) = 0)) {
+                let sum = sum + shifted;
+            }
+            let shifted = shifted + shifted;
+            let bit = bit + bit;
+        }
+        return sum;
+    }
+
+    /** Non-negative operands only (test stub). */
+    function int divide(int x, int y) {
+        var int q;
+        let q = 0;
+        while (~(x < y)) {
+            let x = x - y;
+            let q = q + 1;
+        }
+        return q;
+    }
+}

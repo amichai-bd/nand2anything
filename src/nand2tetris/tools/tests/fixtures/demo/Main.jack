@@ -1,0 +1,26 @@
+/** Multi-class demo: objects, arrays, strings, arithmetic, UART output. */
+class Main {
+    function void main() {
+        var Counter c, other;
+        var Array a;
+        var int i, total;
+        let c = Counter.new(5, 3);
+        let other = Counter.new(100, 1);
+        do c.tick();
+        do c.tick();                       // c = 11
+        let a = Array.new(4);
+        let i = 0;
+        while (i < 4) {
+            let a[i] = i * 10;             // 0 10 20 30
+            let i = i + 1;
+        }
+        let total = c.get() + a[3] + (100 / 7);   // 11 + 30 + 14 = 55
+        do Memory.poke(1000, total);
+        do Memory.poke(1001, Counter.count());    // 2
+        do Memory.poke(1002, other.get());        // 100
+        do Sys.print("sum=");
+        do Sys.printInt(total);
+        do Sys.putc(10);
+        return;
+    }
+}
