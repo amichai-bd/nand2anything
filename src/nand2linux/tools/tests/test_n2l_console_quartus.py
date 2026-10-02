@@ -212,6 +212,21 @@ class BootDirTests(unittest.TestCase):
         self.assertFalse((Path(self.temp.name) / 'run/stage').exists())            # nothing staged, quartus_sh never ran
 
 
+class SynthTimeoutTests(unittest.TestCase):
+    def test_compile_cap_is_per_board_and_covers_the_de2_115_compile(self):
+        import inspect, subprocess, sys
+        self.assertEqual(q.SYNTH_TIMEOUTS, {'de10_lite': 1800, 'de2_115': 5400})
+        self.assertEqual(inspect.signature(q.synthesize).parameters['timeout'].default, q.SYNTH_TIMEOUT_S)
+        probe = ('import inspect; from src.nand2linux.tools import n2l_console_quartus as q;'
+                 "print(q.PROJECT, q.SYNTH_TIMEOUT_S, inspect.signature(q.synthesize).parameters['timeout'].default)")
+        for board, expected in (('de10_lite', 'n2l_de10_lite 1800 1800'), ('de2_115', 'n2l_de2_115 5400 5400')):
+            with self.subTest(board=board):
+                out = subprocess.run([sys.executable, '-c', probe],
+                                     cwd=str(q.CHECKOUT), env=dict(os.environ, N2L_BOARD=board),
+                                     capture_output=True, text=True, timeout=60)
+                self.assertEqual(out.stdout.strip(), expected, out.stderr)
+
+
 class SettingsTests(unittest.TestCase):
     def test_blank_quartus_settings_never_block_the_form(self):
         from src.nand2linux.tools import n2l_console_setup as setup

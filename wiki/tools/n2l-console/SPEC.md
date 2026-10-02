@@ -2322,8 +2322,10 @@ a recorded snapshot is reported as unverifiable, not stale); its action
 ([n2l_boot_build.py](../n2l-boot/SPEC.md), into `<run>/boot`, ≈1 s) unless a
 boot ROM directory is configured, then stages the canonical project from it
 (`n2l_quartus.py --stage --boot DIR --output workdir/console/quartus/<run>/stage`)
-and runs `quartus_sh.exe --flow compile n2l_de10_lite` in the staged QSF
-directory with the log streaming into the chip modal (1800 s cap; the log and
+and runs `quartus_sh --flow compile <board project>` in the staged QSF
+directory with the log streaming into the chip modal (a per-board cap,
+`SYNTH_TIMEOUTS`: 1800 s for the DE10-Lite, 5400 s for the DE2-115 whose compile
+takes about 45–60 min on a 4-core host; the log and
 `result.json` stay under that run directory and a failure names the log path).
 A configured boot ROM directory is checked against the checkout with the SOF
 rescan (`boot_dir_status`: every input its `manifest.json` declares is re-hashed
@@ -2658,6 +2660,21 @@ candidate bytes to fall through to the shell. Short or late native completion
 is a wire fault even if the byte count is full. The paced relay path is unchanged.
 Mailbox Files packets over the Windows adapter use native `P`, which keeps one
 driver write per header or payload and the same wire-fault rule.
+
+**Transport parity.** The directly opened port from `open_port` (native Linux
+`/dev/tty*`) exposes the same transport method set as `WindowsSerial`
+(`write_bridge`, `bridge_sequence`, `write_loader`, `duplex_uart`,
+`write_binary`, `write_echo_credit`, `exchange_echo_credit`, `write_console`,
+`backend_summary`, plus the DMA operations above), so every console, bridge,
+Files, Screen, loader and echo-credit path selects the same operation on either
+host. Each method performs its native opcode's semantics in-process with the
+same size bounds and budgets (`L`/`B`: one write, at most 500 ms; `P`: at most
+1.5 s; `Q`: at most 1.5 s; `X`/`E`/`F`: paced 0.5 ms, at most 500 ms; `Y`: the
+console-frame wire time with the A5 gap). `bridge_sequence` executes the very
+`P` code the Windows adapter embeds, bound to the port. Writes are nonblocking
+driver writes against an absolute deadline that never reconfigure the port or
+wait on `tcdrain`; a short or late write latches `wire_fault`, after which these
+operations refuse (close only), as the adapter does.
 
 Bridge reads separate the one-second protocol deadline from native RPC
 completion. Every admitted read has at least 0.5 seconds of native scheduling

@@ -46,7 +46,10 @@ SOF_PATTERNS = ('workdir/console/quartus/*/stage/' + QSF_DIR + '/output_files/' 
                 'workdir/*/project/output_files/' + SOF_NAME,
                 'workdir/*/project/' + LEGACY_QSF_DIR + '/output_files/' + SOF_NAME,
                 'workdir/*/output_files/' + SOF_NAME)
-SYNTH_TIMEOUT_S = 1800
+# Compile cap per board: the DE2-115 n2l compile takes ~45-60 min on a 4-core host
+# (DE10-Lite a few minutes); the cap only stops a hung flow, never a healthy one.
+SYNTH_TIMEOUTS = {'de10_lite': 1800, 'de2_115': 5400}
+SYNTH_TIMEOUT_S = SYNTH_TIMEOUTS[BOARD]
 PROGRAM_TIMEOUT_S = 120
 DETECT_TIMEOUT_S = 15
 PROGRAM_OK = ('Configuration succeeded', 'Successfully performed operation(s)')
