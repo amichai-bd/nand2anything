@@ -177,11 +177,48 @@ and speculative probe/RAM grants while any demand owner is reserved. Owners
 are limited to two lifetime records and one original speculative identity.
 Each miss requires lookup → probe-ready → accepted probe → probe response →
 RAM admission → RAM response → terminal completion; selected hits take the
-lookup-to-terminal shortcut. Owners remain reserved through their terminal consuming edge; same-edge promotions
-and admissions participate in priority checks before terminal ledger removal.
+lookup-to-terminal shortcut. Owners remain reserved through their terminal consuming edge.
+Priority checks use only the demand class registered before the edge; a
+same-edge promotion or demand admission is recorded for the following edges.
 Full edge traces and separate
 admission/return records are saved even if an assertion fails. These directed
 workloads are not included in equal-work baseline/A/B cycle comparisons.
+
+
+## Fetch redirect cone and deferred LRU touch
+
+`n2l_pipeline_fetch_redirect` uses the same fixture, policy ledger and seed 101
+(timeout 600 seconds). Its specified buffer model keeps four slots and an exact
+recency order: refresh in place, else the first invalid slot, else the oldest
+line other than last edge's qualified fetch line; insertions enter cold and the
+line consumed on the previous edge becomes most recent after this edge's
+insertion. Every buffer write must use the predicted slot, and a qualified
+lookup of a modeled resident line must be delivered in that cycle.
+
+- `redirect-storm` runs 4000 cycles of branch, JALR, trap, interrupt (taken
+  while a fetch waits), hold, bubble and fence.i stimulus over 19 start lines in
+  five pages, with real misses, probes, RAM fills and tag sweeps. Every
+  delivered word is checked against addressed memory and every waiting fetch
+  must be delivered within 600 cycles. Between edges, on every cycle after tag
+  initialization, the test perturbs the fetch address (to each resident, owned,
+  next and one random line, with and without read enable), drops the lookup,
+  toggles read enable and toggles invalidate, then restores the inputs. The
+  fixture's `obs_cone` (next buffer rank/valid/prefetched state, buffer write
+  and touch controls, response/probe/RAM picks, fill line, reserved demand and
+  both channel requests) must never move, while `ready_Q101H` and cache
+  admission must move for some perturbations, showing the knobs were live.
+- `priority-0` to `priority-25` consume `BASE`, wait 0 to 25 idle cycles, then
+  demand `BASE+64` while the next-line prefetch is in flight (RAM delay 23,
+  probe delay 5). Speculation may be admitted to a channel on the demand's
+  admission edge, never later until the demand's RAM grant. At least one gap
+  must exercise that edge. Its demand latency may exceed the worst latency
+  behind committed speculation by at most one probe delay.
+- `cold-line-1` to `cold-line-24` make four lines resident, admit `BASE+0xfb0`
+  without consuming it, start a demand for `BASE+0xfa0`, then redirect to the
+  cold line and consume its four words. At least one hold length must consume
+  the cold line on the edge its slot is the victim of the other line's
+  insertion. Data must stay exact, the next word must cost a cache refill, and
+  the cold line must never be read from RAM again.
 
 
 ## Retained line and execute-permission boundary

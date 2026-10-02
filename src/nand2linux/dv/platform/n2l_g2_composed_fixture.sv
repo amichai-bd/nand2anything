@@ -262,7 +262,7 @@ module n2l_g2_composed_fixture #(
     assign ic_clear_tags = u_platform.u_n2l_soc.u_rv_icache.clear_tags;
     assign ic_drained = u_platform.u_n2l_soc.icache_drained;
     assign ic_owners_drained = u_platform.u_n2l_soc.u_rv_icache.owners_drained;
-    assign ic_buffer_write = u_platform.u_n2l_soc.u_rv_icache.buf_write;
+    assign ic_buffer_write = u_platform.u_n2l_soc.u_rv_icache.buffer_write;
     assign ic_array_write = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
     assign ic_array_address = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
     assign ic_array_data = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;

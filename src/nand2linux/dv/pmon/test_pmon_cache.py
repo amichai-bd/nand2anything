@@ -35,6 +35,9 @@ class Cache:
     def memory_delay(self, port, line):
         return self.delay
 
+    async def settled(self):
+        """Optional settled pre-edge hook; it must restore every input it drives."""
+
     async def tick(self, **kw):
         d = self.d
         d.clk.value = 0
@@ -96,6 +99,7 @@ class Cache:
                     data=wr&((1<<128)-1)
                     self.writes.append((line,data))
                     self.memory[line]=data
+        await self.settled()
         self.observe_edge('before')
         d.clk.value=1
         await Timer(20,unit='ns')

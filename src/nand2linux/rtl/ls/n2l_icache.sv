@@ -56,7 +56,7 @@ module n2l_icache #(
     } t_fetch_owner;
     t_fetch_owner owner_Q1H [0:1];
     t_fetch_owner next_owner [0:1];
-    logic [1:0] owner_used, owner_demand, owner_match, owner_prefetch_match;
+    logic [1:0] owner_used, owner_demand, owner_promote, owner_match, owner_prefetch_match;
     logic free_owner_valid, free_owner, speculative_pending, reserved_demand;
     logic probe_busy, ram_busy;
     logic probe_owner_Q1H, ram_owner_Q1H;
@@ -108,6 +108,10 @@ module n2l_icache #(
     n2l_cache_pkg::t_cache_cl buf_write_data;
     logic buf_touch_valid;
     logic [1:0] buf_touch_slot;
+    // Last edge's qualified fetch: the deferred LRU touch and victim guard
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] last_fetch_line_Q1H;
+    logic last_lookup_Q1H, last_consumed_Q1H, next_last_lookup_Q1H, next_last_consumed_Q1H;
+    logic [FETCH_LINES-1:0] last_hit;
     logic prefetch_wanted, prefetch_req_valid_Q1H, next_prefetch_req_valid_Q1H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] prefetch_candidate, prefetch_req_line_Q1H, prefetch_line_sel;
     logic prefetch_in_ram, prefetch_same_page, prefetch_in_buffer, prefetch_sel_valid;
@@ -177,7 +181,9 @@ module n2l_icache #(
     end
     assign fetch_consumed = !bypass && fetch_rd_en_Q100H && ready_Q101H;
 
-    // Reserve once at lookup; promotion participates in this edge's selection.
+    // Reserve once at lookup. A current-fetch promotion is recorded at this
+    // edge and takes part in arbitration from the next edge: selection reads
+    // only registered owner state, never the (late, redirectable) fetch line.
     always_comb begin
         free_owner_valid = 1'b0;
         free_owner = 1'b0;
@@ -187,8 +193,9 @@ module n2l_icache #(
         for (int i = 0; i < 2; i++) begin
             owner_used[i] = owner_Q1H[i].state != OWN_FREE;
             owner_match[i] = owner_used[i] && (owner_Q1H[i].line == fetch_line);
-            owner_demand[i] = owner_used[i] && (owner_Q1H[i].demand ||
-                (fetch_lookup_Q100H && !invalidate && inv_state_Q1H == INV_IDLE && owner_match[i]));
+            owner_demand[i] = owner_used[i] && owner_Q1H[i].demand;
+            owner_promote[i] = owner_demand[i] ||
+                (owner_used[i] && fetch_lookup_Q100H && !invalidate && inv_state_Q1H == INV_IDLE && owner_match[i]);
             if (!owner_used[i] && !free_owner_valid) begin
                 free_owner_valid = 1'b1;
                 free_owner = 1'(i);
@@ -198,7 +205,7 @@ module n2l_icache #(
             ram_busy |= owner_Q1H[i].state == OWN_RAM;
         end
     end
-    assign demand_pending_Q1H = |owner_demand;
+    assign demand_pending_Q1H = |owner_promote;
     assign prefetch_pending_Q1H = speculative_pending;
     assign demand_need = fetch_lookup_Q100H && !buf_hit_any && !(|owner_match);
     assign demand_issue = !bypass && !invalidate && inv_state_Q1H == INV_IDLE && demand_need &&
@@ -245,8 +252,9 @@ module n2l_icache #(
     `N2A_DFF_RST(iss_line_Q3H, iss_line_Q2H, clk, rst)
 
     // Fixed records, separate indices: a completed speculative probe need not
-    // monopolize the probe path while it waits behind a demand for RAM.
-    assign reserved_demand = (|owner_demand) || demand_issue;
+    // monopolize the probe path while it waits behind a demand for RAM. A
+    // demand admitted at this edge reserves priority from the next edge.
+    assign reserved_demand = |owner_demand;
     always_comb begin
         probe_pick_valid = 1'b0;
         probe_pick = 1'b0;
@@ -299,7 +307,7 @@ module n2l_icache #(
         fm2cache_rd_rsp.data = fill_lands_data;
         for (int i = 0; i < 2; i++) begin
             next_owner[i] = owner_Q1H[i];
-            next_owner[i].demand = owner_demand[i];
+            next_owner[i].demand = owner_promote[i];
             if (owner_Q1H[i].state == OWN_LOOKUP && fill_request &&
                 owner_Q1H[i].line == cache2fm_req_Q3H.address[31:4]) next_owner[i].state = OWN_WAIT_PROBE;
             if (owner_Q1H[i].state == OWN_INSTALL && cache2core_rsp.valid &&
@@ -332,8 +340,16 @@ module n2l_icache #(
 
     // One insertion per edge, exact LRU by accepted instruction consumption.
     // All unconsumed insertions enter cold; refreshing a line preserves rank.
+    // Consumption is applied one edge late from registered state, and the
+    // victim excludes last edge's qualified fetch line: no current fetch
+    // input reaches the buffer's next state (invalidate only clears it).
     always_comb begin
-        buf_write = !bypass && !invalidate && inv_state_Q1H == INV_IDLE &&
+        for (int i = 0; i < FETCH_LINES; i++) begin
+            last_hit[i] = last_lookup_Q1H && buf_valid_Q1H[i] && buf_line_Q1H[i] == last_fetch_line_Q1H;
+        end
+    end
+    always_comb begin
+        buf_write = !bypass && inv_state_Q1H == INV_IDLE &&
                     ((answered_Q3H && pipe_hit_Q3H) || fill_lands);
         buf_write_line = fill_lands ? fill_line : iss_line_Q3H;
         buf_write_data = fill_lands ? fill_lands_data : pipe_rd_line_Q3H;
@@ -357,7 +373,7 @@ module n2l_icache #(
             end
             if (!buf_write_slot_valid) begin
                 for (int i = 0; i < FETCH_LINES; i++) begin
-                    if (!(fetch_lookup_Q100H && buf_hit[i]) &&
+                    if (!last_hit[i] &&
                         (!buf_write_slot_valid || buf_rank_Q1H[i] > buf_rank_Q1H[buf_write_slot])) begin
                         buf_write_slot = 2'(i);
                         buf_write_slot_valid = 1'b1;
@@ -394,7 +410,7 @@ module n2l_icache #(
         buf_touch_valid = 1'b0;
         buf_touch_slot = '0;
         for (int i = 0; i < FETCH_LINES; i++) begin
-            if (fetch_consumed && next_buf_valid[i] && next_buf_line[i] == fetch_line) begin
+            if (last_consumed_Q1H && last_hit[i]) begin
                 buf_touch_valid = 1'b1;
                 buf_touch_slot = 2'(i);
             end
@@ -410,6 +426,11 @@ module n2l_icache #(
     end
     logic buffer_reset;
     assign buffer_reset = rst || invalidate;
+    assign next_last_lookup_Q1H = !bypass && fetch_lookup_Q100H && inv_state_Q1H == INV_IDLE;
+    assign next_last_consumed_Q1H = fetch_consumed && inv_state_Q1H == INV_IDLE;
+    `N2A_DFF_RST(last_lookup_Q1H, next_last_lookup_Q1H, clk, buffer_reset)
+    `N2A_DFF_RST(last_consumed_Q1H, next_last_consumed_Q1H, clk, buffer_reset)
+    `N2A_DFF_RST_EN(last_fetch_line_Q1H, fetch_line, clk, next_last_lookup_Q1H, rst, '0)
     `N2A_DFF_RST(buf_valid_Q1H, next_buf_valid, clk, buffer_reset)
     `N2A_DFF_RST(buf_prefetched_Q1H, next_buf_prefetched, clk, buffer_reset)
     `N2A_DFF_ARRAY_RST_EN(buf_rank_Q1H, next_buf_rank, clk, 1'b1, buffer_reset)
@@ -513,7 +534,9 @@ module n2l_icache #(
     logic [31:0] next_prefetch_hit_count;
     assign next_prefetch_hit_count = prefetch_hit_count + 1'b1;
     logic count_prefetch_hit;
-    assign count_prefetch_hit = fetch_consumed && buf_hit_any && buf_prefetched_Q1H[buf_hit_slot];
+    // A slot consumed on the previous edge clears its marker at this edge.
+    assign count_prefetch_hit = fetch_consumed && buf_hit_any && buf_prefetched_Q1H[buf_hit_slot] &&
+                                !(last_consumed_Q1H && last_hit[buf_hit_slot]);
     `N2A_DFF_RST_EN(prefetch_hit_count, next_prefetch_hit_count, clk,
         count_prefetch_hit, rst, '0)
     logic [31:0] next_probe_hit_count;

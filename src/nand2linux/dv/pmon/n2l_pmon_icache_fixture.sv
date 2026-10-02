@@ -39,6 +39,9 @@ module n2l_pmon_icache_fixture #(
     output logic [31:0] obs_word,
     output n2l_pkg::t_pmon_events pmon_events,
     output logic [2:0] queue_free,
+    // Redirect-cone witness (test_pipeline_fetch_redirect CONE_FIELDS): the
+    // buffer next state, its write/touch controls and the owner channel picks
+    output logic [142:0] obs_cone,
     input  logic                             clk,
     input  logic                             rst,
     input  logic                             enable,
@@ -85,11 +88,17 @@ module n2l_pmon_icache_fixture #(
     assign obs_prefetch_fill_done = dut.cache2core_rsp.valid &&
                                    dut.cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_PREFETCH;
     assign obs_prefetch_fill_line = dut.cache2core_rsp.address[31:4];
-    assign obs_buffer_write = dut.buf_write;
+    assign obs_buffer_write = dut.buffer_write;
     assign obs_buffer_prefetched = dut.buf_write_prefetched;
     assign obs_buffer_slot = 2'(dut.buf_write_slot);
     assign obs_buffer_line = dut.buf_write_line;
     assign queue_free = dut.u_rv_cache_top.tq_free_count;
+    assign obs_cone = {dut.next_buf_rank[0], dut.next_buf_rank[1], dut.next_buf_rank[2], dut.next_buf_rank[3],
+                       dut.next_buf_valid, dut.next_buf_prefetched, dut.buf_write, dut.buf_write_slot,
+                       dut.buf_write_line, dut.buf_touch_valid, dut.buf_touch_slot,
+                       dut.response_pick_valid, dut.response_pick, dut.fill_line,
+                       dut.probe_pick_valid, dut.probe_pick, dut.ram_pick_valid, dut.ram_pick,
+                       dut.reserved_demand, dut.iprobe_req, dut.line_req};
     // Observe the actual enabled RAM ports, not a downstream mux/hold.
     assign obs_tag_read_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_enable_i;
     assign obs_tag_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_address_i;
