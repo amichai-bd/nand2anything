@@ -131,7 +131,12 @@ resets/jumps, stale player witnesses, pre-barrier frame starts, and extra turns.
 Logs record timestamped marker/angle and completed-frame CRC sequences alongside
 load/execution cycles, retirements, hashes,
 CRCs, seed, and Verilator version. Boot through the first completed scene has a
-200-million-cycle bound and the complete test has a 7200-second wall bound.
+200-million-cycle bound and the complete test has a 28,800-second (8-hour)
+wall bound. The cocotb gate runs at roughly 9,000 to 15,000 cycles per second
+on a shared 4-core development host, where a complete passing run of about
+218 million cycles takes about 6 hours. The wall bound leaves margin for host
+load while keeping the run finite; the cycle bounds, not wall time, define
+functional acceptance.
 Each later input/state/frame observation has its own 50-million-cycle bound.
 The scene bound is based on measured full initialization reaching the renderer
 after 90 million cycles; the separate bounds preserve finite failures while

@@ -123,6 +123,53 @@ class N2dDoomToolTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "include tree digest"):
                     n2d_doom._verify_picolibc(prefix)
 
+    def test_deb_extraction_needs_no_host_package_tools(self) -> None:
+        import io
+        import tarfile
+        from compression import zstd
+
+        def member(name: str, payload: bytes) -> bytes:
+            header = (f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}"
+                      f"{len(payload):<10}").encode("ascii") + b"`\n"
+            return header + payload + (b"\n" if len(payload) & 1 else b"")
+
+        def tarball(entries: dict[str, bytes]) -> bytes:
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode="w") as archive:
+                for name, data in entries.items():
+                    info = tarfile.TarInfo(name)
+                    info.size = len(data)
+                    archive.addfile(info, io.BytesIO(data))
+            return stream.getvalue()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package = root / "fixture.deb"
+            package.write_bytes(
+                b"!<arch>\n" + member("debian-binary", b"2.0\n")
+                + member("control.tar.zst", zstd.compress(tarball({"control": b"x"})))
+                + member("data.tar.zst", zstd.compress(
+                    tarball({"./usr/lib/odd.a": b"odd", "./usr/share/c": b"c"})))
+            )
+            with mock.patch.object(n2d_doom.subprocess, "run") as run:
+                n2d_doom._extract_deb_data(package, root / "out")
+                run.assert_not_called()
+            self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
+            self.assertEqual((root / "out/usr/share/c").read_bytes(), b"c")
+            self.assertFalse((root / "out/control").exists())
+
+            package.write_bytes(b"!<arch>\n" + member(
+                "data.tar.zst", zstd.compress(tarball({"../outside": b"x"}))))
+            with self.assertRaises(tarfile.FilterError):
+                n2d_doom._extract_deb_data(package, root / "escape")
+            self.assertFalse((root / "outside").exists())
+            package.write_bytes(b"!<arch>\n" + member("control.tar.zst", b"x"))
+            with self.assertRaisesRegex(RuntimeError, "no data member"):
+                n2d_doom._extract_deb_data(package, root / "none")
+            package.write_bytes(b"not an archive")
+            with self.assertRaisesRegex(RuntimeError, "not an ar archive"):
+                n2d_doom._extract_deb_data(package, root / "none")
+
     def test_warning_exceptions_apply_only_to_upstream_sources(self) -> None:
         arguments = ("gcc", Path("engine"), Path("include"), Path("output"),
                      REPO_ROOT)

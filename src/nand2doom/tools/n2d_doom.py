@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -384,8 +385,42 @@ def _picolibc(output: Path, override: Path | None) -> Path:
     libc = root / "usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a"
     if not libc.is_file():
         root.mkdir(parents=True, exist_ok=True)
-        _run(["dpkg-deb", "-x", str(package), str(root)])
+        _extract_deb_data(package, root)
     return root / "usr"
+
+
+def _extract_deb_data(package: Path, root: Path) -> None:
+    """Extract a Debian package's data tarball without host packaging tools.
+
+    A .deb is a common-format ar archive whose data member is a tarball. The
+    pinned package digest is verified before this runs; extraction uses the
+    tarfile "data" filter so no member can escape ``root``.
+    """
+    archive = package.read_bytes()
+    if not archive.startswith(b"!<arch>\n"):
+        raise RuntimeError(f"not an ar archive: {package}")
+    offset = 8
+    while offset + 60 <= len(archive):
+        header = archive[offset:offset + 60]
+        if header[58:60] != b"`\n":
+            raise RuntimeError(f"malformed ar member header: {package}")
+        name = header[:16].decode("ascii").strip().rstrip("/")
+        size = int(header[48:58].decode("ascii").strip())
+        start = offset + 60
+        if start + size > len(archive):
+            raise RuntimeError(f"truncated ar member {name}: {package}")
+        if name.startswith("data.tar"):
+            payload = archive[start:start + size]
+            if name.endswith(".zst"):
+                from compression import zstd  # Python 3.14 standard library
+                payload = zstd.decompress(payload)
+            elif name not in ("data.tar", "data.tar.gz", "data.tar.xz"):
+                raise RuntimeError(f"unsupported package data member {name}")
+            with tarfile.open(fileobj=io.BytesIO(payload)) as data:
+                data.extractall(root, filter="data")
+            return
+        offset = start + size + (size & 1)
+    raise RuntimeError(f"package has no data member: {package}")
 
 
 def _verify_picolibc(prefix: Path) -> dict[str, str]:

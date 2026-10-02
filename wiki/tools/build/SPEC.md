@@ -148,7 +148,10 @@ python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 It pins DoomGeneric, Freedoom, and Picolibc by URL, version/revision, and full
 SHA-256. Downloads, notices, extracted source, compiler objects, ELF/map/binary,
 WAD, and manifests stay below `workdir/software/n2d_doom`. `build` obtains the
-pinned Picolibc package there; `--picolibc-prefix` is an explicit development
+pinned Picolibc package there and unpacks its data tarball with the Python
+standard library (ar container, zstd via Python 3.14 `compression.zstd`,
+`data` extraction filter), so no host packaging tool such as `dpkg-deb` is
+required; `--picolibc-prefix` is an explicit development
 override, never an implicit `/usr` fallback. Two sparse manifest segments keep
 firmware at zero and map the 28.8 MiB WAD at `0x0200_0000` without a zero-filled
 gap. Compiler file and macro prefix maps replace both the disposable output
