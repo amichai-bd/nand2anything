@@ -1,11 +1,13 @@
 # nand2tetris (`n2t`)
 
-This subtree holds the Hack checkpoint: ALU, CPU and the complete simulated
-Hack computer. The
+This subtree holds the Hack checkpoint (ALU, CPU and the complete simulated
+Hack computer) and the project's software toolchain. The
 [architecture overview](../../wiki/project/architecture.md) defines the
-project's full-stack destination, which is not implemented here.
+full-stack destination (Hack computer, Jack toolchain, minimal Jack OS,
+Tetris); the OS and game are not implemented here, and the computer runs in
+simulation only.
 Reuse project-neutral blocks from `../common/` and keep the default system
-clock at 25 MHz. The Hack tests do not validate that destination.
+clock at 25 MHz.
 
 Implemented Hack blocks:
 
@@ -25,3 +27,22 @@ Implemented Hack blocks:
 The [core](../../wiki/src/nand2tetris/core/HAS.md) and
 [system](../../wiki/src/nand2tetris/system/HAS.md) architecture specifications
 own their observable behavior and integration limits.
+
+Software tools in [`tools/`](tools/), specified by the
+[n2t-sw PRD](../../wiki/tools/n2t-sw/PRD.md) and [SPEC](../../wiki/tools/n2t-sw/SPEC.md):
+
+- [`hack_asm.py`](tools/hack_asm.py), [`hack_vm.py`](tools/hack_vm.py) and
+  [`jack_compiler.py`](tools/jack_compiler.py) are the assembler, VM
+  translator and Jack compiler libraries;
+- [`n2t_build.py`](tools/n2t_build.py) builds a directory of `.jack`/`.vm`/`.asm`
+  sources into a ROM image under `workdir/`;
+- [`hack_emu.py`](tools/hack_emu.py) runs ROM images with the n2t memory map
+  (keyboard, UART transmit, FRAME counter, screen to PNG) and is the Python API
+  for emulator-first software development.
+
+```sh
+python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/tools/tests/fixtures/demo \
+  src/nand2tetris/tools/tests/fixtures/os_stub -o workdir/n2t/demo
+python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/demo/rom.hex --png workdir/n2t/demo/screen.png
+python3 -m unittest discover -s src/nand2tetris/tools/tests
+```

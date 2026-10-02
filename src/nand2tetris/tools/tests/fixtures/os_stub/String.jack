@@ -1,0 +1,25 @@
+/** A string is an object: field 0 is the length, chars follow in a buffer. */
+class String {
+    field int length;
+    field Array chars;
+
+    constructor String new(int maxLength) {
+        let length = 0;
+        let chars = Array.new(maxLength + 1);
+        return this;
+    }
+
+    method int length() {
+        return length;
+    }
+
+    method char charAt(int index) {
+        return chars[index];
+    }
+
+    method String appendChar(char c) {
+        let chars[length] = c;
+        let length = length + 1;
+        return this;
+    }
+}

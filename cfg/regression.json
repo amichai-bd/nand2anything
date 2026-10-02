@@ -4003,6 +4003,71 @@
         "recipe_sha256": "5d91eb82720ae64fd329d58d2b3c42c1671514ee061231772b064db3bff0f4be",
         "revision": "25ff98c496eabd6e5adbc3e49dc868311e74ce4b"
       }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_asm.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_hack_asm.py",
+        "run_id": "2c04d39e3f424dde8a89d3b6f9a359a4",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 4.306,
+        "result": "PASS",
+        "recipe_sha256": "b2fcda09e6c7be53223dd6439bb328136dbaaa1c762c031dfc4e8f1c03aa1276",
+        "revision": "68b158be3d8b8bba0b5c13f238c48173e3384f6e"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_vm.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_hack_vm.py",
+        "run_id": "1e92b4de803c44a3b56bd3aeb6c9722b",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 3.681,
+        "result": "PASS",
+        "recipe_sha256": "ad193cca7a6d06c4da8a8b60d1fba62f6989ea4a475f319c20926290481752a4",
+        "revision": "68b158be3d8b8bba0b5c13f238c48173e3384f6e"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_jack_compiler.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_jack_compiler.py",
+        "run_id": "ce2dd5a2713b49349504d9ec87261823",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 5.947,
+        "result": "PASS",
+        "recipe_sha256": "00a359014e1e2212b7218b68e6ac3748c8beba4d485d95381e87447004c5998f",
+        "revision": "68b158be3d8b8bba0b5c13f238c48173e3384f6e"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_emu.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_hack_emu.py",
+        "run_id": "cb7633cd27eb415699c263f4c721f7c2",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 8.874,
+        "result": "PASS",
+        "recipe_sha256": "a211a69454168a2813cd7924c8d42f1388acaa9f1b0b8df79188921a96605e7a",
+        "revision": "68b158be3d8b8bba0b5c13f238c48173e3384f6e"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_n2t_build.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_n2t_build.py",
+        "run_id": "43e8572a2e0e4ffba7859b57f119768a",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 4.82,
+        "result": "PASS",
+        "recipe_sha256": "e947505efd893aed052cc5221f0a553e8c75be0a7cefceedeabb46493caf3684",
+        "revision": "68b158be3d8b8bba0b5c13f238c48173e3384f6e"
+      }
     }
   }
 }

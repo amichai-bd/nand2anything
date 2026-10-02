@@ -1,0 +1,24 @@
+class Counter {
+    field int value, step;
+    static int instances;
+
+    constructor Counter new(int start, int s) {
+        let value = start;
+        let step = s;
+        let instances = instances + 1;
+        return this;
+    }
+
+    method int get() {
+        return value;
+    }
+
+    method void tick() {
+        let value = value + step;
+        return;
+    }
+
+    function int count() {
+        return instances;
+    }
+}

@@ -20,7 +20,11 @@ suppresses every memory write.
 
 ## Memory map
 
-The CPU and the debug port address one 15-bit data space:
+The shared n2t system contract (memory map, key codes, FRAME rate, ROM image
+format) is owned by the
+[software tools specification](../../../tools/n2t-sw/SPEC.md#system-contract);
+this page states how the RTL realises it. The CPU and the debug port address
+one 15-bit data space:
 
 | Address | Name | Read | Write |
 | --- | --- | --- | --- |

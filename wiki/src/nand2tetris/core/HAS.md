@@ -1,10 +1,13 @@
 # Hack core high-level architecture
 
-This is the **Hack checkpoint** contract. The
+This is the **Hack core** contract. The
 [project architecture](../../../project/architecture.md) owns the complete
-Tetris hardware/compiler/minimal-RTOS/game destination; its ISA remains
-unresolved. The behavior and tests below remain
-Hack-specific; they do not establish that complete destination or another ISA.
+Tetris hardware/toolchain/Jack-OS/game destination, whose ISA is standard
+Hack. The behavior and tests below cover the ALU, CPU and a bounded smoke
+composition; the complete computer is owned by the
+[system HAS](../system/HAS.md). The
+[software tools](../../../tools/n2t-sw/SPEC.md) own the system memory map
+shared by the toolchain, emulator and computer RTL.
 
 ## Purpose and scope
 
@@ -17,8 +20,9 @@ that composes this core is owned by the [system HAS](../system/HAS.md).
 
 This page owns externally visible core behavior. The [MAS](MAS.md) owns the
 selected implementation and integration limits, and the [DV plan](DV.md) owns
-verification. Display, keyboard, assembler frontend, OS, VM, compiler, and
-FPGA integration remain outside this slice.
+verification. Display, keyboard and FPGA integration remain outside this slice; the
+assembler, VM translator, compiler and emulator are the
+[software tools](../../../tools/n2t-sw/SPEC.md).
 
 ## ALU contract
 

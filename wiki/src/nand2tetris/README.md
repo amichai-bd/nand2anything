@@ -1,25 +1,23 @@
 # nand2tetris architecture
 
 The [project architecture owner](../../project/architecture.md) defines the
-full-stack Tetris destination: our own simple hardware, software tools/compiler,
-minimal RTOS and game software, with simple FPGA I/O and dedicated VGA frame
-display. The complete stack is not delivered by existing Hack source/tests.
-ISA, compiler language, RTOS services/scheduling and self-hosting remain
-unresolved; simplicity does not implicitly select RV32I or an elaborate OS.
-
-The destination scope awaits owner-aligned definition under the
-[project architecture](../../project/architecture.md); no UART/text demo is the
-destination or authority to choose an ISA. The
+full-stack Tetris destination: our own Hack-ISA computer with simple FPGA I/O
+and dedicated VGA frame display, our own Python toolchain, a minimal Jack OS
+and Tetris written in Jack. The ISA is standard Hack and the language is
+Jack; no self-hosting or RTOS is planned. The complete computer RTL runs in
+simulation; the Jack OS, Tetris and the board top are not yet implemented. The
 [showcase](../../showcase/README.md#replacement-ownership) keeps a pending
 actual VGA screenshot/GIF slot; existing cards are placeholders.
 
-Implemented Hack specifications:
+Implemented specifications:
 
-- [Hack core](core/HAS.md), including the ALU, CPU, and bounded program smoke;
-  these remain Hack contracts, not RV32I or the project's future ISA.
+- [Hack core](core/HAS.md), including the ALU, CPU, and bounded program smoke.
 - [Hack computer](system/HAS.md): the complete simulated computer with ROM,
   RAM, screen RAM scanned out as VGA, PS/2 keyboard, UART_TX, FRAME and the
   debug stall/data hook.
+- [Software tools](../../tools/n2t-sw/SPEC.md): Jack compiler, VM translator,
+  Hack assembler, build command and emulator, including the shared system
+  memory-map, key-code, FRAME and ROM-image contract.
 
 The repository-wide [ownership map](../../ownership.md) and engineering
 [BKMs](../../bkm/) remain authoritative for common rules.
