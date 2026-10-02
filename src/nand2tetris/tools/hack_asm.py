@@ -109,4 +109,3 @@ def assemble(text: str) -> list[int]:
         except AsmError as error:
             raise AsmError(f"line {number}: {error}") from None
     return words
-

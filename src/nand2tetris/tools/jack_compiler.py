@@ -383,4 +383,3 @@ def compile_jack(text: str, name: str = "<jack>") -> str:
     except JackError as error:
         raise JackError(f"{name}: {error}") from None
     return vm
-

@@ -198,4 +198,3 @@ def translate(units: list[tuple[str, str]], bootstrap: bool = True) -> str:
         raise VmError(f"call to undefined function(s): {', '.join(missing)}")
     translator.runtime()
     return "\n".join(translator.out) + "\n"
-
