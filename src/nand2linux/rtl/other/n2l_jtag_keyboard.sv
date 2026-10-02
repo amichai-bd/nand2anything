@@ -50,10 +50,12 @@ module n2l_jtag_keyboard (
       scan_d.bypass = 1'b0;
     end else if (shift_i) begin
       scan_d.bypass = tdi_i;
-      if (scan_q.scan_open) begin
+      // The first 64 Shift-DR bits after Capture-DR are the command. The Intel
+      // hub appends further Shift-DR cycles to every virtual DR scan, so the
+      // register holds after 64 bits instead of treating them as a long scan.
+      if (scan_q.scan_open && scan_q.bits_shifted < 7'd64) begin
         scan_d.shift_data = {tdi_i, scan_q.shift_data[63:1]};
-        if (scan_q.bits_shifted < 7'd65)
-          scan_d.bits_shifted = scan_q.bits_shifted + 1'b1;
+        scan_d.bits_shifted = scan_q.bits_shifted + 1'b1;
       end
     end else if (update_i) begin
       scan_d.scan_open = 1'b0;
