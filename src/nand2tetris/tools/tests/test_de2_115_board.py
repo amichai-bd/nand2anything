@@ -27,6 +27,9 @@ PORTABLE = {
     "n2a_tdp_ram_intel.sv": "n2a_tdp_ram_portable.sv",
 }
 SOURCE = re.compile(r"^set_global_assignment -name SYSTEMVERILOG_FILE (\S+)$")
+FAMILY = re.compile(
+    r'^set_parameter -name INTEL_DEVICE_FAMILY "Cyclone IV E" -to "hack_computer:u_hack_computer\|(\w+):(\w+)"$')
+INSTANCE = re.compile(r"^    (n2a_\w+) #\(.*?^    \) (u_\w+) \(", re.S | re.M)
 
 
 def qsf_lines(path):
@@ -58,6 +61,19 @@ class De2115Board(unittest.TestCase):
         self.assertIn('set_global_assignment -name TOP_LEVEL_ENTITY hack_de2_115', lines)
         self.assertIn('set_global_assignment -name SDC_FILE hack_de2_115.sdc', lines)
         self.assertIn('PROJECT_REVISION = "hack_de2_115"', (FPGA / "hack_de2_115.qpf").read_text())
+
+    def test_intel_memories_select_the_board_family(self):
+        intel_modules = {Path(match.group(1)).name.removesuffix("_intel.sv")
+                         for match in map(SOURCE.match, qsf_lines(QSF))
+                         if match and match.group(1).endswith("_intel.sv")}
+        computer = (ROOT / "src/nand2tetris/rtl/system/hack_computer.sv").read_text()
+        expected = {(module, name) for module, name in INSTANCE.findall(computer)
+                    if module in intel_modules}
+        selected = {match.groups() for match in map(FAMILY.match, qsf_lines(QSF)) if match}
+        self.assertEqual({"n2a_rom", "n2a_sync_ram", "n2a_tdp_ram"}, intel_modules)
+        self.assertEqual(3, len(expected))
+        self.assertEqual(expected, selected)
+        self.assertIn(") u_hack_computer (", (FPGA / "hack_de2_115.sv").read_text())
 
     def test_every_project_source_exists(self):
         for line in qsf_lines(QSF):
