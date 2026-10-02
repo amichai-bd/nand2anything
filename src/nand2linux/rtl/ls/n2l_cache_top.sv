@@ -13,7 +13,9 @@
 `include "src/common/rtl/macros.vh"
 
 module n2l_cache_top #(
-    parameter bit DATA_SIDE = 1'b1
+    parameter bit DATA_SIDE      = 1'b1,
+    // Set count (n2l_cache_pkg "Geometry"); the TQs are independent of it
+    parameter int SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
 ) (
     input  logic                              clk,
     input  logic                              rst,
@@ -93,7 +95,7 @@ module n2l_cache_top #(
         end
     endgenerate
 
-    n2l_cache_pipe_wrap #(.DATA_SIDE (DATA_SIDE)) u_rv_cache_pipe_wrap (
+    n2l_cache_pipe_wrap #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH)) u_rv_cache_pipe_wrap (
         .clk                   (clk),
         .rst                   (rst),
         .clear                 (clear),

@@ -1,6 +1,9 @@
 // G2 passive observation adapter: unchanged canonical halt/SDRAM composition.
 // Hierarchy names are source-checked. No forces, state injection or product hooks.
-module n2l_g2_composed_fixture (
+module n2l_g2_composed_fixture #(
+    // Cache geometry under test, forwarded to the halt fixture's SoC
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+) (
     output logic clk,
     input logic rst, halt, rx_valid,
     input logic [7:0] rx_byte,
@@ -42,8 +45,9 @@ module n2l_g2_composed_fixture (
     output logic ic_invalidating, ic_clear_tags,
     output logic [27:0] ic_accept_line, ic_terminal_line, ic_hit_line, ic_far_line, dc_writeback_line,
     output logic [2:0] ic_accept_tag,
-    output logic [7:0] ic_array_address,
-    output logic [127:0] ic_array_data
+    output logic [CACHE_SET_ADRS_WIDTH+1:0] ic_array_address,
+    output logic [127:0] ic_array_data,
+    output logic [7:0] cache_set_bits
 );
     timeunit 1ns;
     timeprecision 1ps;
@@ -103,7 +107,8 @@ module n2l_g2_composed_fixture (
     logic unused_sdram_pin_cke;
     logic unused_sdram_pin_cs_n;
     logic [69:0] unused_csr_observe;
-    n2l_halt_fixture u_platform (
+    assign cache_set_bits = 8'(CACHE_SET_ADRS_WIDTH);
+    n2l_halt_fixture #(.CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) u_platform (
         .dv_ps2_clk (1'b1), .dv_ps2_data (1'b1),
         .clk(clk),
         .rst(rst),
@@ -249,8 +254,11 @@ module n2l_g2_composed_fixture (
     assign ic_hit_terminal = u_platform.u_n2l_soc.u_rv_icache.iss_valid_Q3H &&
                              u_platform.u_n2l_soc.u_rv_icache.pipe_hit_Q3H;
     assign ic_hit_line = u_platform.u_n2l_soc.u_rv_icache.iss_line_Q3H;
+    // 2'd0 is INV_IDLE, the first t_inv_state encoding: Verilator 5.052
+    // faults (V3Broken) on a hierarchical enum constant of the now
+    // parameterized n2l_icache, so the value is compared by encoding.
     assign ic_invalidating = u_platform.u_n2l_soc.fence_i_Q102H ||
-        u_platform.u_n2l_soc.u_rv_icache.inv_state_Q1H != u_platform.u_n2l_soc.u_rv_icache.INV_IDLE;
+        u_platform.u_n2l_soc.u_rv_icache.inv_state_Q1H != 2'd0;
     assign ic_clear_tags = u_platform.u_n2l_soc.u_rv_icache.clear_tags;
     assign ic_drained = u_platform.u_n2l_soc.icache_drained;
     assign ic_owners_drained = u_platform.u_n2l_soc.u_rv_icache.owners_drained;

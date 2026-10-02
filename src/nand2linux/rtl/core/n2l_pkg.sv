@@ -441,15 +441,17 @@ package n2l_pkg;
     parameter int TLB_ENTRIES = 8;
 
     // Geometry of the physically tagged instruction and data caches
-    // (MAS_cache.md): 16-byte lines, 4-way (MAFIA-derived), 4 KiB each by default; the
-    // tag is the physical address above the index, so it covers all 32 bits
+    // (platform MAS "Cache geometry"): 16-byte lines, 4-way (MAFIA-derived),
+    // 16 KiB each by default (n2l_cache_pkg::CACHE_SET_ADRS_WIDTH; the
+    // DE10-Lite top selects 4 KiB); the tag is the physical address above the
+    // index, so it covers all 32 bits
     parameter int CACHE_LINE_BYTES    = 16;
     parameter int CACHE_LINE_WORDS    = CACHE_LINE_BYTES / 4;
     parameter int CACHE_LINE_W        = CACHE_LINE_BYTES * 8;
     parameter int CACHE_LINE_OFFSET_W = $clog2(CACHE_LINE_BYTES);
     parameter int CACHE_LINE_ADDR_W   = RV_ADDR_W - CACHE_LINE_OFFSET_W;
-    parameter int ICACHE_SIZE_BYTES   = 4096;
-    parameter int DCACHE_SIZE_BYTES   = 4096;
+    parameter int ICACHE_SIZE_BYTES   = 16384;
+    parameter int DCACHE_SIZE_BYTES   = 16384;
 
     // Steps 6, 8, and 9 of "Virtual Address Translation Process" on a leaf
     // PTE's flag byte (bits 7:0: D A G U X W R V), shared by the walker and

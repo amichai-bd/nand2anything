@@ -2,6 +2,8 @@
 import cocotb
 from cocotb.triggers import Timer
 
+from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
+
 @cocotb.test(timeout_time=30, timeout_unit="us")
 async def selected_cache_contract(d):
     d.clk.value = 0
@@ -16,10 +18,15 @@ async def selected_cache_contract(d):
         d.clk.value = 1
         await Timer(20, unit='ns')
         cycles += 1
-        assert cycles <= 300
+        assert cycles <= 600
     await edge()
+    geometry = CacheGeometry.from_port(d.set_bits)
+    d._log.info('geometry %s', geometry)
     d.rst.value = 0
-    for _ in range(65): await edge()
+    # The tag sweep clears one set per cycle: ready exactly after all sets
+    for _ in range(geometry.sets - 1): await edge()
+    assert not int(d.ready.value), 'tag sweep shorter than the set count'
+    await edge()
     assert int(d.ready.value)
     async def launch(op, addr, line=0, word=0, mask=15):
         d.clk.value = 0
@@ -38,7 +45,9 @@ async def selected_cache_contract(d):
         await edge()
     lines = [sum(((0x11335577*(way+1)+word)&0xffffffff) << (word*32)
                  for word in range(4)) for way in range(4)]
-    addresses=[0x80000000+way*1024 for way in range(4)]
+    # One way apart (sets x 16 bytes): four distinct tags in set 0
+    addresses=[0x80000000+way*geometry.way_bytes for way in range(4)]
+    conflict=0x80000000+4*geometry.way_bytes
     for way,addr in enumerate(addresses):
         await launch(3,addr,lines[way])
         assert int(d.data_read.value)==0, 'clean fill read data'
@@ -52,7 +61,7 @@ async def selected_cache_contract(d):
         assert int(d.hit.value) and int(d.read_line.value)==lines[way]
         await idle()
     # A miss must not activate any speculative line read.
-    await launch(1,0x80001000)
+    await launch(1,conflict)
     assert int(d.data_read.value)==0
     await idle(); assert int(d.miss.value)
     await idle()
@@ -69,12 +78,42 @@ async def selected_cache_contract(d):
     # Touch other ways until way0 is first not-MRU; original pseudo-MRU contract.
     for way in (1,2,3):
         await launch(1,addresses[way]); await idle(); await idle()
-    await launch(3,0x80001000,0xDEAD)
+    await launch(3,conflict,0xDEAD)
     assert int(d.data_read.value)==1
     assert int(d.data_address.value)==0
     await idle()
     assert int(d.evict_valid.value) and int(d.evict_line.value)==expected
     await idle()
-    await launch(1,0x80001000); await idle()
+    await launch(1,conflict); await idle()
     assert int(d.read_line.value)==0xDEAD
+    await idle()
+    # Address split at the highest set: the set index is address[tag_lsb-1:4]
+    # and the tag is every bit from tag_lsb (the Sv32 PPN in the 16 KiB
+    # product geometry). Expectations derive from the geometry, not the RTL.
+    top = geometry.sets - 1
+    x = 0x80000000 + top*16 + 4
+    low_tag = x ^ (1 << geometry.tag_lsb)        # same set, lowest tag bit differs
+    top_set = x ^ (1 << (geometry.tag_lsb - 1))  # same tag, highest set bit differs
+    assert geometry.set_of(low_tag) == top and geometry.set_of(top_set) == top - geometry.sets//2
+    line_x, line_y = 0x0123456789abcdef_fedcba9876543210, 0x13579bdf_2468ace0_0f1e2d3c_4b5a6978
+    await launch(3, x, line_x); await idle(); await idle()
+    await launch(1, x)
+    assert int(d.data_read.value) and int(d.data_address.value) == geometry.data_address(x, 0)
+    await idle()
+    assert int(d.hit.value) and int(d.read_line.value) == line_x
+    await idle()
+    for alias in (low_tag, top_set):
+        await launch(1, alias)
+        assert not int(d.data_read.value), ('aliased lookup selected a line', hex(alias))
+        await idle()
+        assert int(d.miss.value), hex(alias)
+        await idle()
+    await launch(3, top_set, line_y); await idle(); await idle()
+    await launch(1, top_set)
+    assert int(d.data_read.value) and int(d.data_address.value) == geometry.data_address(top_set, 0)
+    await idle()
+    assert int(d.hit.value) and int(d.read_line.value) == line_y
+    await idle()
+    await launch(1, x); await idle()
+    assert int(d.hit.value) and int(d.read_line.value) == line_x
     await idle()

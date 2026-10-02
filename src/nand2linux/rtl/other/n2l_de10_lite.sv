@@ -24,7 +24,10 @@ module n2l_de10_lite #(
     // is the builder-generated hex read from the project directory; the
     // Quartus staging step overrides it with the staged vendor image name.
     parameter BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
-    parameter bit BOOT_DMA_ENABLE = 1'b0
+    parameter bit BOOT_DMA_ENABLE = 1'b0,
+    // I-/D-cache set-index width: 64 sets x 4 ways x 16 B = 4 KiB per cache (the DE10-Lite
+    // 10M50 M9K budget)
+    parameter int CACHE_SET_ADRS_WIDTH = 6
 )(
     input  logic        MAX10_CLK1_50,
     input  logic [1:0]  KEY,
@@ -177,6 +180,7 @@ module n2l_de10_lite #(
         .UART16550_DIVISOR_PRESCALE (1),
         .UART_EXACT_2M_DIVISOR6     (UART_EXACT_2M_DIVISOR6),
         .BOOT_DMA_ENABLE            (BOOT_DMA_ENABLE),
+        .CACHE_SET_ADRS_WIDTH       (CACHE_SET_ADRS_WIDTH),
         .BOOT_ROM_ENABLE            (1'b1),
         .BOOT_ROM_HEX_NAME          (BOOT_ROM_HEX_NAME),
         .SDRAM_REFRESH_INTERVAL_CYCLES (REFRESH_INTERVAL_CYCLES),

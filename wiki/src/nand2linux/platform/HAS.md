@@ -360,8 +360,10 @@ The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
 The CPU registers Fetch Q100, Decode Q101, Execute Q102, memory/tag Q103,
 memory/data Q104 and architectural Writeback Q105. A ready buffer hit delivers
 one instruction from Fetch to Decode per edge; holds preserve PC, word and
-faults together. Each cache keeps 4 KiB/four ways/64 sets/16-byte lines with
-one 256x128 logical data RAM, selected by the preceding synchronous tag read.
+faults together. Each cache keeps four ways/16-byte lines with 256 sets
+(16 KiB, tag = Sv32 physical page number) on the DE2-115 and 64 sets (4 KiB)
+on the DE10-Lite ([cache geometry](MAS.md#cache-geometry)), with one line-wide
+logical data RAM selected by the preceding synchronous tag read.
 No data read occurs on a demand miss or idle cycle. RAM writes remain full-line;
 byte masks and merge ordering belong to cache/TQ logic. The
 [owning edge/forwarding contract](MAS.md#pipeline-and-selected-array-edges)

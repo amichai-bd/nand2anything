@@ -81,8 +81,9 @@ full-word write rules match the always-enabled SDP contract.
 Both modules reside in each existing SDP backend source file. The old module
 is an always-enabled compatibility wrapper, so Doom framebuffer/cache and common
 geometry consumers keep their port list and every-edge read behavior. Linux
-I/D caches consume the enabled module: one tag RAM and one 256x128 data RAM per
-cache. The cache owns selected-way addressing, writes and reset sweeps.
+I/D caches consume the enabled module: one tag RAM and one line-wide data RAM
+per cache (1024x128 in the 16 KiB DE2-115 geometry, 256x128 in the 4 KiB
+DE10-Lite one). The cache owns selected-way addressing, writes and reset sweeps.
 
 The portable backend uses `N2A_MEM_READ_EN`. Intel uses one explicit `DUAL_PORT`
 `altsyncram`, with `read_enable_i` connected to `rden_b`, port-B address/read
@@ -393,7 +394,7 @@ belong to the owning project issue; this table is the API guidance.
 | nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` (already) | Follows the same Quartus file selection as the other single-port arrays. |
 | nand2linux VGA bus lanes (text and font, `g_lane[*].u_bus`, 4 lanes each) | 1024 x 8 | shared, enabled by `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` ([platform MAS](../../nand2linux/platform/MAS.md)) | Hold under stall and OLD data on the bus collision; `rst` qualifies assertions only. Oracle `n2l_vga_ram_contract`. |
 | nand2linux VGA pixel replicas (text and font, `g_lane[*].u_pix`, 4 lanes each) | 1024 x 8 | `pix_word_idx` on `pix_clk` | same lane write on `clk` | `n2a_sdp_ram_dc` | Explicit replication instead of an inferred three-port array; probed by `common_sdp_ram_dc_1024x8`; the checked-in QSF selects the Intel files. |
-| nand2linux cache arrays (`n2l_cache_array u_ram`: per cache one tag array and four data-way arrays) | `2**CACHE_SET_ADRS_WIDTH` x 100 (tag), x 128 (line) | `rd_address` | `!rst && (clearing_Q1H || wr_en)`, sweep priority | `n2a_sdp_ram` ([platform MAS](../../nand2linux/platform/MAS.md)) | Consumer-owned clear sweep on the write port; oracle `n2l_array_contract`. |
+| nand2linux cache arrays (`n2l_cache_array u_ram`: per cache one tag array and one line-wide data array) | `2**SET_ADRS_WIDTH` x `4*(31-SET_ADRS_WIDTH)` (tag: 256x92 on the DE2-115, 64x100 on the DE10-Lite), `4*2**SET_ADRS_WIDTH` x 128 (line) | `rd_address` | `!rst && (clearing_Q1H || wr_en)`, sweep priority | `n2a_sdp_ram` ([platform MAS](../../nand2linux/platform/MAS.md)) | Consumer-owned clear sweep on the write port; oracle `n2l_array_contract`. |
 | nand2linux shared host window byte planes (`n2l_hostwin g_lane[*].u_plane`, 4 planes) | 16,384 x 8 | port A `host_win_idx` (host), port B `core_win_idx` (core) | port A: host lane write; port B: accepted core lane write | `n2a_tdp_ram` ([hostbridge HAS](../../nand2linux/hostbridge/HAS.md#shared-window)) | Both sides read and write; the mailbox protocol keeps the directions in disjoint areas so no same-word double write occurs. The core's Q104H word is held by the consumer while `ready_Q103H` is low. Probed by `common_tdp_ram_16384x8`. |
 | nand2linux boot ROM (`n2l_boot_rom u_rom`) | 256 x 128 | `pick_idx` | none | `n2a_rom` ([platform MAS](../../nand2linux/platform/MAS.md)) | `BOOT_ROM_HEX_NAME` forwarded from the board top; `PLUSARG_INIT` selects the `+BOOT_ROM_HEX=<file>` image through `INIT_PLUSARG_FORMAT`; the consumer keeps its data > fill > fetch arbitration around the storage. Oracles `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`. |
 

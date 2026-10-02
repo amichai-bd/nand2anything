@@ -5,6 +5,7 @@ from pathlib import Path
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
 
+from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
 from src.nand2linux.dv.platform.linux_driver import initialize, load_words, retire
 from .pipeline_fetch_fence_program import BASE, dirty_fence_program
 
@@ -117,7 +118,8 @@ async def dirty_probe_fence(dut):
                 offset = ((line<<4)-BASE)//4
                 expected = sum(words[offset+i] << (32*i) for i in range(4))
                 if line == target:expected = expected_line
-                assert r['ic_array_write'] and r['ic_array_address'] >> 2 == line & 63, (line,r)
+                geometry = CacheGeometry.from_port(dut.cache_set_bits)
+                assert r['ic_array_write'] and r['ic_array_address'] >> 2 == geometry.set_of(line << 4), (line,r)
                 assert r['ic_array_data'] == expected, (line,r,expected)
                 assert not r['ic_owners_drained'] and not r['ic_drained'], r
                 effects.append(r)

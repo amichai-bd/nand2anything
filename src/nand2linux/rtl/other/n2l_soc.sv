@@ -26,6 +26,10 @@ module n2l_soc #(
     // Static cache-retention control for the existing bypass contract; no
     // runtime plusarg or alternate memory backend is selected by this control.
     parameter bit  CACHES_ENABLE = 1'b1,
+    // I- and D-cache set count (n2l_cache_pkg "Geometry"): the default 8 is
+    // 256 sets x 4 ways x 16 B = 16 KiB per cache, tag = the Sv32 PPN
+    // (DE2-115); the DE10-Lite top passes 6 (64 sets, 4 KiB)
+    parameter int  CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
     // 16550 clocks per bit per divisor unit (MAS_uart16550.md): 16 in
     // simulation, 1 on the board
     parameter int  UART16550_DIVISOR_PRESCALE = 16,
@@ -393,7 +397,7 @@ module n2l_soc #(
     localparam int WARM_SAFE_BOUND    = WARM_BOUND_K * (WARM_T_OP + 2 * WARM_T_REFRESH + 4);
     localparam int WARM_REINIT_BOUND  = WARM_BOUND_K * (WARM_T_REINIT + WARM_RESET_PULSE);
     // Release readiness: both tag sweeps (one set per cycle) and the engine's IDLE
-    localparam int WARM_READY_BOUND   = WARM_BOUND_K * (n2l_cache_pkg::CACHE_NUM_SET + 8);
+    localparam int WARM_READY_BOUND   = WARM_BOUND_K * ((2 ** CACHE_SET_ADRS_WIDTH) + 8);
 
     //----------------------------------------------------------
     // Core
@@ -550,7 +554,7 @@ module n2l_soc #(
     // Instruction cache (MAFIA-derived, MAS_cache.md): the fetch word of the
     // translated PC through a four-line fetch buffer, refilled through the
     // D-cache probe and the RAM's fetch line channel, swept by fence.i
-    n2l_icache u_rv_icache (
+    n2l_icache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_icache (
         .pmon_events (icache_pmon_events),
         .clk                   (clk),
         .rst                   (rst_func_i),
@@ -579,7 +583,7 @@ module n2l_soc #(
     // Data cache (MAFIA-derived, write-back): looked up by the bus's Q103H
     // RAM request, answering in Q105H or holding the core; the I-cache
     // refill and host reads look through it
-    n2l_dcache u_rv_dcache (
+    n2l_dcache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_dcache (
         .pmon_events (dcache_pmon_events),
         .clk                   (clk),
         .rst                   (rst_func_i),

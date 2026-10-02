@@ -24,19 +24,22 @@ package n2l_cache_pkg;
     parameter int CACHE_CL_WIDTH        = CACHE_WORD_WIDTH * CACHE_NUM_WORDS_IN_CL;   // 128
     parameter int CACHE_ADDRESS_WIDTH   = 32;                                        // the physical address (MAFIA: 20)
     parameter int CACHE_OFFSET_WIDTH    = 4;                                         // log2(16 bytes)
-    // Sets per side: 64 sets x 4 ways x 16 B = 4 KiB (the issue's default);
-    // MAFIA's 8 (256 sets, 16 KiB) stays selectable
-    parameter int CACHE_SET_ADRS_WIDTH  = 6;
     parameter int CACHE_WAY_WIDTH       = 2;
     parameter int CACHE_NUM_WAYS        = 2 ** CACHE_WAY_WIDTH;                       // 4, MRU replacement
-    parameter int CACHE_TAG_WIDTH       = CACHE_ADDRESS_WIDTH - CACHE_OFFSET_WIDTH - CACHE_SET_ADRS_WIDTH; // 22
-    parameter int CACHE_CL_ADRS_WIDTH   = CACHE_TAG_WIDTH + CACHE_SET_ADRS_WIDTH;    // the line address, address[31:4]
-    parameter int CACHE_NUM_SET         = 2 ** CACHE_SET_ADRS_WIDTH;
-    parameter int CACHE_WAY_ENTRY_SIZE  = CACHE_TAG_WIDTH + 3;                        // {tag, valid, modified, mru}
-    parameter int CACHE_SET_WIDTH       = CACHE_WAY_ENTRY_SIZE * CACHE_NUM_WAYS;
-    parameter int CACHE_DATA_ADRS_WIDTH = CACHE_SET_ADRS_WIDTH + CACHE_WAY_WIDTH;     // {set, way}
+    parameter int CACHE_CL_ADRS_WIDTH   = CACHE_ADDRESS_WIDTH - CACHE_OFFSET_WIDTH;  // the line address, address[31:4]
+    // Set count per side: a lookup-pipe parameter (n2l_cache_pipe_wrap), so
+    // the board top selects it. The product default is 256 sets x 4 ways x
+    // 16 B = 16 KiB with tag = address[31:12], the Sv32 physical page number
+    // (VIPT-ready: one way spans exactly one 4 KiB page); the DE10-Lite top
+    // keeps 64 sets (4 KiB, tag address[31:10]). The tag width, set-entry
+    // width and {set, way} data address derive from it inside the pipe.
+    parameter int CACHE_SET_ADRS_WIDTH  = 8;
+    // A way never spans more than one Sv32 page, so the set index stays within
+    // the page offset and a later virtually-indexed lookup needs no aliasing
+    // control; growth beyond 16 KiB adds ways, never set-index bits
+    parameter int CACHE_WAY_BYTES_MAX   = 4096;
 
-    // Address bit positions
+    // Address bit positions that do not depend on the set count
     parameter int CACHE_LSB_OFFSET      = 0;
     parameter int CACHE_MSB_OFFSET      = CACHE_OFFSET_WIDTH - 1;                     // 3
     parameter int CACHE_LSB_BYTE_OFFSET = 0;
@@ -44,8 +47,6 @@ package n2l_cache_pkg;
     parameter int CACHE_LSB_WORD_OFFSET = 2;
     parameter int CACHE_MSB_WORD_OFFSET = 3;
     parameter int CACHE_LSB_SET         = CACHE_OFFSET_WIDTH;                         // 4
-    parameter int CACHE_MSB_SET         = CACHE_LSB_SET + CACHE_SET_ADRS_WIDTH - 1;   // 9
-    parameter int CACHE_LSB_TAG         = CACHE_MSB_SET + 1;                          // 10
     parameter int CACHE_MSB_TAG         = CACHE_ADDRESS_WIDTH - 1;                    // 31
 
     // Transaction queue: the blocking data-side adapter admits one core
@@ -67,9 +68,6 @@ package n2l_cache_pkg;
     typedef logic [CACHE_CL_WIDTH-1:0]                        t_cache_cl;
     typedef logic [CACHE_TAG_ID_WIDTH-1:0]                    t_cache_req_tag;
     typedef logic [CACHE_CL_ADRS_WIDTH-1:0]                   t_cache_cl_address;
-    typedef logic [CACHE_TAG_WIDTH-1:0]                       t_cache_tag;
-    typedef logic [CACHE_SET_ADRS_WIDTH-1:0]                  t_cache_set_address;
-    typedef logic [CACHE_SET_WIDTH-1:0]                       t_cache_set_data;
     typedef logic [CACHE_ADDRESS_WIDTH-1:0]                   t_cache_address;
     typedef logic [CACHE_TQ_ID_WIDTH-1:0]                     t_cache_tq_id;
     typedef logic [CACHE_WORD_WIDTH-1:0]                      t_cache_word;
@@ -77,7 +75,6 @@ package n2l_cache_pkg;
     typedef logic [CACHE_MSB_WORD_OFFSET:CACHE_LSB_WORD_OFFSET] t_cache_word_offset;
     typedef logic [CACHE_MSB_BYTE_OFFSET:CACHE_LSB_BYTE_OFFSET] t_cache_byte_offset;
     typedef logic [CACHE_NUM_WAYS-1:0]                        t_cache_ways;
-    typedef logic [CACHE_NUM_WAYS-1:0][CACHE_TAG_WIDTH-1:0]   t_cache_way_tags;
     typedef logic [CACHE_NUM_WAYS-1:0][CACHE_CL_WIDTH-1:0]    t_cache_way_lines;
 
     //----------------------------------------------------------
@@ -203,62 +200,9 @@ package n2l_cache_pkg;
         logic             mb_hit_cancel;   // the lookup merged into a waiting entry
     } t_cache_lu_rsp;
 
-    typedef struct packed {
-        t_cache_set_address set;
-    } t_cache_set_rd_req;
-
-    typedef struct packed {
-        t_cache_way_tags tags;
-        t_cache_ways     valid;
-        t_cache_ways     modified;
-        t_cache_ways     mru;
-    } t_cache_set_rd_rsp;
-
-    typedef struct packed {
-        logic               en;
-        t_cache_set_address set;
-        t_cache_way_tags    tags;
-        t_cache_ways        valid;
-        t_cache_ways        modified;
-        t_cache_ways        mru;
-    } t_cache_set_wr_req;
-
-    typedef struct packed {
-        logic                             valid;
-        logic [CACHE_DATA_ADRS_WIDTH-1:0] data_array_address;
-        t_cache_cl                        data;
-    } t_cache_cl_wr_req;
-
-    // The lookup pipe bus (MAFIA's t_*_pipe_bus)
-    typedef struct packed {
-        logic                             lu_valid;
-        t_cache_offset                    lu_offset;
-        t_cache_set_address               lu_set;
-        t_cache_tag                       lu_tag;
-        t_cache_lu_opcode                 lu_op;
-        t_cache_tq_id                     lu_tq_id;
-        logic                             hit;
-        logic                             miss;
-        logic                             mb_hit_cancel;
-        t_cache_ways                      set_ways_valid;
-        t_cache_ways                      set_ways_modified;
-        t_cache_ways                      set_ways_mru;
-        t_cache_way_tags                  set_ways_tags;
-        t_cache_ways                      set_ways_victim;
-        t_cache_ways                      set_ways_hit;
-        logic [CACHE_WAY_WIDTH-1:0]       set_ways_enc_hit;
-        t_cache_cl                        cl_data;
-        t_cache_word                      data;
-        logic                             fill_modified;
-        logic                             fill_rd;
-        t_cache_req_tag                   tag;
-        logic                             dirty_evict;
-        logic [CACHE_DATA_ADRS_WIDTH-1:0] data_array_address;
-        logic                             rd_indication;
-        logic [3:0]                       byte_en;
-        logic                             sign_extend;
-        logic                             probe;
-    } t_cache_pipe_bus;
+    // The set-entry, array-write and lookup-pipe records carry the tag and
+    // set index, so their widths follow the set count: n2l_cache_pipe owns
+    // them for its SET_ADRS_WIDTH.
 
     // The early (Q2H) lookup answer the TQ uses for the cancel/reissue path
     typedef struct packed {

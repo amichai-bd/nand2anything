@@ -7,6 +7,7 @@ from pathlib import Path
 import cocotb
 
 from src.nand2linux.dv.pmon.test_pmon_cache import BASE, Cache
+from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
 from .pipeline_cache_oracle import ByteMemory, selected_data_address
 from .pipeline_fetch_metrics import FetchMetrics
 
@@ -19,6 +20,7 @@ class ObservedCache(Cache):
         self.oracle = ByteMemory()
         self.pending_array = None
         self.fetch_metrics = FetchMetrics() if instruction else None
+        self.geometry = None
 
     def observe_edge(self, phase):
         if int(self.d.rst.value):
@@ -54,6 +56,8 @@ class ObservedCache(Cache):
             if row['data_read_en']:
                 assert row['data_address'] == expected['address'], (row, expected)
         if phase == 'after':
+            if self.geometry is None:
+                self.geometry = CacheGeometry.from_port(self.d.obs_set_bits)
             before = self.edges[-2]
             previous = self.pending_array
             if previous and previous['op'] == 1 and previous['address'] is not None:
@@ -70,7 +74,7 @@ class ObservedCache(Cache):
                     assert row['data_line'] == previous['expected_line'], (previous, row)
             self.pending_array = None
             if before['lookup_valid']:
-                expected_set = (before['lookup_address'] >> 4) & 63
+                expected_set = self.geometry.set_of(before['lookup_address'])
                 assert before['tag_address'] == expected_set, before
                 tags = row['tag_data']
                 # The RAM itself is OLD_DATA. The specified tag forwarding
@@ -78,7 +82,7 @@ class ObservedCache(Cache):
                 if before['tag_write_en'] and before['tag_write_address'] == expected_set:
                     tags = before['tag_write_data']
                 address = before['lookup_address']
-                self.pending_array = dict(address=selected_data_address(address, before['lookup_op'], tags),
+                self.pending_array = dict(address=selected_data_address(address, before['lookup_op'], tags, self.geometry),
                     op=before['lookup_op'], expected_word=self.oracle.read(address & ~3),
                     expected_line=self.oracle.line(address), cycle=self.n)
 

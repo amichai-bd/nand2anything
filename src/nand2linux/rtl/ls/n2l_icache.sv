@@ -2,7 +2,10 @@
 // Four retained fetch lines; tag-first cache service and two lifetime owners.
 // Demand classification may change until admission; accepted probe/RAM identities
 // remain stable. Fence suppresses delivery while all owed work still drains.
-module n2l_icache (
+module n2l_icache #(
+    // Set count (n2l_cache_pkg "Geometry"): 256 sets = 16 KiB, 64 = 4 KiB
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+) (
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                             clk,
     input  logic                             rst,
@@ -463,7 +466,7 @@ module n2l_icache (
     `N2A_DFF_RST_EN(byp_latch_data_Q1H, next_byp_latch_data_Q1H, clk,
                 byp_latch_capture, rst, '0)
 
-    n2l_cache_top #(.DATA_SIDE (1'b0)) u_rv_cache_top (
+    n2l_cache_top #(.DATA_SIDE (1'b0), .SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_cache_top (
         .clk              (clk),
         .rst              (rst),
         .clear            (clear_tags),

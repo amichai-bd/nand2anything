@@ -119,7 +119,8 @@ or alters the sequence: the core arm is halted from acceptance, and the host
 arm is refused (bus ERROR reply, nothing forwarded) while admission is stopped;
 refused polls do not count as in-flight work. STATUS[6] (accepting) is low
 whenever a cache tag sweep is running, including the I-cache sweep a `fence.i`
-restarts (up to one cycle per set, 64 sets): a REQUEST written in that window
+restarts (one cycle per set: 256 sets on the DE2-115, 64 on the DE10-Lite;
+[cache geometry](../platform/MAS.md#cache-geometry)): a REQUEST written in that window
 is ignored. This describes hardware admission, not a safe retry rule: the
 once-only Linux/host consumer checks readiness before its one store and must not
 repeat after possible delivery. It cannot rely on a subsequent CPU STATUS read

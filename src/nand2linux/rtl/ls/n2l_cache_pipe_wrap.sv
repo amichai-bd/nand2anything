@@ -3,15 +3,19 @@
 //----------------------------------------------------------
 // 1. The tag array (one set per entry: {tags, valid, modified, mru} of
 //    every way), cleared by a sweep after reset and on `clear`.
-// 2. One 256x128 data array addressed by {set,selected_way}; tag compare
-//    in Q2 enables its only read port, yielding one full line in Q3.
+// 2. One (sets x 4)x128 data array addressed by {set,selected_way}; tag
+//    compare in Q2 enables its only read port, yielding one full line in Q3.
+//    SET_ADRS_WIDTH selects the set count (n2l_cache_pkg "Geometry"):
+//    256 sets (16 KiB, 1024x128 data, 256x92 tags) by default, 64 sets
+//    (4 KiB, 256x128 data, 64x100 tags) for the DE10-Lite.
 // 3. The rv_cache_pipe between them.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"
 
 module n2l_cache_pipe_wrap #(
-    parameter bit DATA_SIDE = 1'b1
+    parameter bit DATA_SIDE      = 1'b1,
+    parameter int SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
 ) (
     input  logic                              clk,
     input  logic                              rst,
@@ -35,16 +39,24 @@ module n2l_cache_pipe_wrap #(
     output n2l_cache_pkg::t_cache_fm_req       cache2fm_req_Q3H
 );
 
-    n2l_cache_pkg::t_cache_set_rd_req  rd_set_req_Q1H;
-    n2l_cache_pkg::t_cache_set_rd_rsp  rd_data_set_rsp_Q2H;
-    n2l_cache_pkg::t_cache_set_wr_req  wr_data_set_Q2H;
-    logic [n2l_cache_pkg::CACHE_DATA_ADRS_WIDTH-1:0] rd_line_address_Q2H;
+    localparam int TAG_WIDTH       = n2l_cache_pkg::CACHE_CL_ADRS_WIDTH - SET_ADRS_WIDTH;
+    localparam int SET_WIDTH       = n2l_cache_pkg::CACHE_NUM_WAYS * (TAG_WIDTH + 3);   // {tags, valid, modified, mru}
+    localparam int DATA_ADRS_WIDTH = SET_ADRS_WIDTH + n2l_cache_pkg::CACHE_WAY_WIDTH;   // {set, way}
+
+    logic [SET_ADRS_WIDTH-1:0]  rd_set_Q1H;
+    logic [SET_WIDTH-1:0]       rd_data_set_rsp_Q2H;
+    logic                       wr_set_en_Q2H;
+    logic [SET_ADRS_WIDTH-1:0]  wr_set_Q2H;
+    logic [SET_WIDTH-1:0]       wr_set_data_Q2H;
+    logic [DATA_ADRS_WIDTH-1:0] rd_line_address_Q2H;
     n2l_cache_pkg::t_cache_cl rd_line_Q3H;
     logic rd_line_en_Q2H;
-    n2l_cache_pkg::t_cache_cl_wr_req   wr_data_cl_Q3H;
+    logic                       wr_line_en_Q3H;
+    logic [DATA_ADRS_WIDTH-1:0] wr_line_address_Q3H;
+    n2l_cache_pkg::t_cache_cl   wr_line_data_Q3H;
     logic data_init_done_unused;
 
-    n2l_cache_pipe #(.DATA_SIDE (DATA_SIDE)) u_rv_cache_pipe (
+    n2l_cache_pipe #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH)) u_rv_cache_pipe (
         .clk                     (clk),
         .rst                     (rst),
         .pipe_lu_req_Q1H         (pipe_lu_req_Q1H),
@@ -59,44 +71,48 @@ module n2l_cache_pipe_wrap #(
         .pipe_lu_op_Q3H          (pipe_lu_op_Q3H),
         .pipe_probe_Q3H          (pipe_probe_Q3H),
         .cache2fm_req_Q3H        (cache2fm_req_Q3H),
-        .rd_set_req_Q1H          (rd_set_req_Q1H),
+        .rd_set_Q1H              (rd_set_Q1H),
         .pre_rd_data_set_rsp_Q2H (rd_data_set_rsp_Q2H),
-        .wr_data_set_Q2H         (wr_data_set_Q2H),
+        .wr_set_en_Q2H           (wr_set_en_Q2H),
+        .wr_set_Q2H              (wr_set_Q2H),
+        .wr_set_data_Q2H         (wr_set_data_Q2H),
         .rd_line_address_Q2H     (rd_line_address_Q2H),
         .rd_line_en_Q2H          (rd_line_en_Q2H),
         .pre_rd_line_Q3H         (rd_line_Q3H),
-        .wr_data_cl_Q3H          (wr_data_cl_Q3H)
+        .wr_line_en_Q3H          (wr_line_en_Q3H),
+        .wr_line_address_Q3H     (wr_line_address_Q3H),
+        .wr_line_data_Q3H        (wr_line_data_Q3H)
     );
 
     // Tag array: {tags, valid, modified, mru} of the set, swept to zero
     n2l_cache_array #(
-        .WORD_WIDTH     (n2l_cache_pkg::CACHE_SET_WIDTH),
-        .ADRS_WIDTH     (n2l_cache_pkg::CACHE_SET_ADRS_WIDTH),
+        .WORD_WIDTH     (SET_WIDTH),
+        .ADRS_WIDTH     (SET_ADRS_WIDTH),
         .CLEAR_ON_RESET (1'b1)
     ) u_rv_cache_array_tag (
         .clk        (clk),
         .rst        (rst),
         .clear      (clear),
-        .wr_en      (wr_data_set_Q2H.en),
+        .wr_en      (wr_set_en_Q2H),
         .rd_en      (pipe_lu_req_Q1H.valid),
-        .wr_address (wr_data_set_Q2H.set),
-        .wr_data    ({wr_data_set_Q2H.tags, wr_data_set_Q2H.valid, wr_data_set_Q2H.modified, wr_data_set_Q2H.mru}),
-        .rd_address (rd_set_req_Q1H.set),
+        .wr_address (wr_set_Q2H),
+        .wr_data    (wr_set_data_Q2H),
+        .rd_address (rd_set_Q1H),
         .q          (rd_data_set_rsp_Q2H),
         .init_done  (init_done)
     );
 
-    // One line-wide array, 256 rows addressed by {set, selected_way}.
+    // One line-wide array, sets x 4 rows addressed by {set, selected_way}.
     // The selected tag determines the sole read address and actual RAM rden.
     n2l_cache_array #(
         .WORD_WIDTH(n2l_cache_pkg::CACHE_CL_WIDTH),
-        .ADRS_WIDTH(n2l_cache_pkg::CACHE_DATA_ADRS_WIDTH),
+        .ADRS_WIDTH(DATA_ADRS_WIDTH),
         .CLEAR_ON_RESET(1'b0)
     ) u_rv_cache_array_data (
         .clk(clk), .rst(rst), .clear(1'b0),
-        .wr_en(wr_data_cl_Q3H.valid),
-        .wr_address(wr_data_cl_Q3H.data_array_address),
-        .wr_data(wr_data_cl_Q3H.data),
+        .wr_en(wr_line_en_Q3H),
+        .wr_address(wr_line_address_Q3H),
+        .wr_data(wr_line_data_Q3H),
         .rd_en(rd_line_en_Q2H),
         .rd_address(rd_line_address_Q2H),
         .q(rd_line_Q3H), .init_done(data_init_done_unused)

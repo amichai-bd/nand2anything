@@ -40,6 +40,8 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--waves", action="store_true")
     parser.add_argument("--public-depth", type=int)
     parser.add_argument("--timescale", help="default HDL unit/precision, e.g. 1ns/1ps")
+    parser.add_argument("--parameter", action="append", default=[],
+                        help="top-level HDL parameter override NAME=INTEGER (Verilator -G)")
     return parser
 
 
@@ -75,6 +77,12 @@ def main() -> int:
     try:
         timescale_options = ({"timescale": parse_timescale(args.timescale)}
                              if args.timescale is not None else {})
+        parameters = {}
+        for item in args.parameter:
+            name, separator, value = item.partition("=")
+            if not separator or not name.isidentifier() or name in parameters:
+                raise BuildError(f"invalid or duplicate parameter override: {item}")
+            parameters[name] = int(value)
         build_dir = validate_generated_path(
             _repo_path(args.build_dir, root), root, "cocotb build directory"
         )
@@ -112,6 +120,7 @@ def main() -> int:
                 sources=sources,
                 hdl_toplevel=args.top,
                 build_args=build_args,
+                parameters=parameters,
                 build_dir=build_dir,
                 cwd=root,
                 always=args.waves,

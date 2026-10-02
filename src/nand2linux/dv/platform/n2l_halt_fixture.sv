@@ -46,7 +46,10 @@
 module n2l_halt_fixture #(
     // Only the separate ROM-shell composition overrides this default.
     parameter bit BOOT_ROM_ENABLE = 1'b0,
-    parameter bit DV_PS2_INPUTS = 1'b0
+    parameter bit DV_PS2_INPUTS = 1'b0,
+    // I-/D-cache set count (n2l_soc CACHE_SET_ADRS_WIDTH): the product
+    // default 16 KiB; a 4 KiB (DE10-Lite) target overrides it with 6
+    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
 ) (
     output bit          clk,
     input  logic        rst,
@@ -230,6 +233,7 @@ module n2l_halt_fixture #(
     n2l_soc #(
         .BOOT_ROM_ENABLE   (BOOT_ROM_ENABLE),
         .CACHES_ENABLE     (1'b1),
+        .CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH),
         .VGA_ENABLE        (1'b0)
     ) u_n2l_soc (
         .clk                (clk),

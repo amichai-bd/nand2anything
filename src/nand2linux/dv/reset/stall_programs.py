@@ -31,9 +31,10 @@ class Program:
 
 
 def _eviction_stream():
-    # a0 = RAM_SCRATCH; a1 = counter; stores stride 1 KiB (same set, new tag
-    # every store) so four ways fill and every further store evicts a dirty line;
-    # a2 wraps the window after 32 lines
+    # a0 = RAM_SCRATCH; a1 = counter; stores stride 1 KiB, a new tag every
+    # store; a2 wraps the window after 32 lines. In the 4 KiB geometry all 32
+    # share one set; in the 16 KiB one they cover four sets, eight lines each.
+    # Either way four ways fill and the further stores of a set evict dirty lines
     return rv.assemble([
         rv.li32("a0", RAM_SCRATCH),
         rv.addi("a1", "x0", 0),
