@@ -176,7 +176,7 @@
     },
     "hack_tetris": {
       "kind": "cocotb",
-      "description": "nand2tetris Tetris on the complete Hack computer: PS/2 arrows in, VGA frames captured to PNG, piece spawns, falls and moves",
+      "description": "nand2tetris Tetris on the complete Hack computer (ROM built by tetris_sim.py): PS/2 arrows in, VGA frames captured to PNG, piece spawns, falls and moves",
       "top": "hack_tetris_fixture",
       "sources": [
         "src/common/rtl/n2a_rom_portable.sv",
@@ -195,9 +195,6 @@
         "src/nand2tetris/rtl/system/hack_vga.sv",
         "src/nand2tetris/rtl/system/hack_computer.sv",
         "src/nand2tetris/dv/system/hack_tetris_fixture.sv"
-      ],
-      "runtime_inputs": [
-        "src/nand2tetris/dv/system/rom_images/hack_tetris_rom.hex"
       ],
       "clock_hz": 25000000,
       "timeout_seconds": 1800,

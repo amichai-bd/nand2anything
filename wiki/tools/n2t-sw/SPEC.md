@@ -192,12 +192,22 @@ python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/tetris/rom.hex --frames 60
 | UART | `TETRIS` and a newline when the game starts, then the score lines above. |
 | Debug word | `0x3FF2` holds the address of the board array once the game has started: 200 row-major cell words (1 = block) followed by 20 per-row block counts. Tests may place blocks there before a lock; the screen is not updated for them. |
 
-The same ROM boots on the Hack computer RTL: the tracked image
-[`hack_tetris_rom.hex`](../../../src/nand2tetris/dv/system/rom_images/hack_tetris_rom.hex)
-is a build of these sources (the project tools unit test fails when it is
-stale; rebuild it with the command above and copy `rom.hex` there), and the
-[system DV plan](../../src/nand2tetris/system/DV.md) `hack_tetris` target
-plays it with PS/2 keys and captured VGA frames.
+The same ROM boots on the Hack computer RTL. No built image is tracked:
+[`tetris_sim.py`](../../../src/nand2tetris/tools/tetris_sim.py) builds it
+from these sources with `n2t_build.py` into a fresh directory below
+`workdir/`, writes a one-target registry that adds the image as the
+`hack_tetris` target's only runtime input (basename `hack_tetris_rom.hex`,
+the fixture's `ROM_INIT_FILE`), and runs the builder on it; the
+[system DV plan](../../src/nand2tetris/system/DV.md) owns that target.
+
+```sh
+python3 -m src.nand2tetris.tools.tetris_sim --target hack_tetris \
+  --output workdir/n2t/hack_tetris/prepare --workdir workdir/n2t/hack_tetris/sim
+```
+
+Both directories must not exist yet and must lie below `workdir/`; an
+existing, nested or outside path, or an unknown target, exits 1 with
+`tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
 Boot (OS initialization including the screen clear, the game tables, the
 title line and the first spawn) takes about 1.1 million instructions, under

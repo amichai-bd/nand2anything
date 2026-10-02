@@ -4096,17 +4096,37 @@
       }
     },
     "registry:hack_tetris:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:hack_tetris:test",
-        "run_id": "eb811d68ba69436d83922ea8417d6edd",
-        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
-        "cache": "clean",
-        "elapsed": 442.486,
-        "result": "PASS",
-        "recipe_sha256": "d55b1dec60eae45411925fcdbc1599a82fbb2e4d89997bdbae147c67cec9e47c",
-        "revision": "2f2bc8da1561ad1613a0fd46136988c850c0a3da"
-      }
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2tetris.tools.tetris_sim",
+        "--target",
+        "hack_tetris",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 1885,
+      "stage": null,
+      "inputs": [
+        "src/nand2tetris/sw/os/Array.jack",
+        "src/nand2tetris/sw/os/Keyboard.jack",
+        "src/nand2tetris/sw/os/Math.jack",
+        "src/nand2tetris/sw/os/Memory.jack",
+        "src/nand2tetris/sw/os/Screen.jack",
+        "src/nand2tetris/sw/os/String.jack",
+        "src/nand2tetris/sw/os/Sys.jack",
+        "src/nand2tetris/sw/tetris/Cell.vm",
+        "src/nand2tetris/sw/tetris/Main.jack",
+        "src/nand2tetris/sw/tetris/Tetris.jack",
+        "src/nand2tetris/dv/system/hack_tetris_fixture.sv",
+        "src/nand2tetris/dv/system/test_hack_tetris.py"
+      ],
+      "artifacts": [
+        "hack_tetris_rom.hex",
+        "registry.json"
+      ],
+      "tools": {},
+      "level": null
     }
   }
 }
