@@ -20,10 +20,11 @@
 // 5. Count cycles and successfully retired non-trap instructions; land
 //    counter-file writes (mcycle/h, minstret/h, mcountinhibit) when the
 //    writer retires so the writer is not counted (spec 3.1.10).
-// 6. Reflect the interrupt lines and the software-writable supervisor
-//    pending bits in mip and publish the highest-priority interrupt that is
-//    pending, enabled, and deliverable: a non-delegated one for M before a
-//    delegated one for S, MEI > MSI > MTI > SEI > SSI > STI within a level
+// 6. Reflect the interrupt lines (sampled into a register each cycle) and
+//    the software-writable supervisor pending bits in mip and publish the
+//    highest-priority interrupt that is pending, enabled, and deliverable:
+//    a non-delegated one for M before a delegated one for S, MEI > MSI >
+//    MTI > SEI > SSI > STI within a level
 //    ("Machine Interrupt (mip and mie) Registers", "Supervisor Interrupt
 //    (sip and sie) Registers"), plus the wfi wake-up.
 // 7. Hold satp (Sv32 MODE and PPN) and publish the translation context
@@ -96,6 +97,8 @@ module n2l_csr
     logic priv_supervisor_Q102H;
     logic priv_user_Q102H;
     logic [n2l_pkg::RV_XLEN-1:0] mip_Q102H;
+    // Registered sample of the platform interrupt lines (the mip line bits)
+    n2l_pkg::t_irq_lines irq_lines_q;
     logic [n2l_pkg::RV_XLEN-1:0] mstatus_read_Q102H;
     logic [n2l_pkg::RV_XLEN-1:0] sstatus_read_Q102H;
     logic [n2l_pkg::RV_XLEN-1:0] sie_read_Q102H;
@@ -148,6 +151,17 @@ module n2l_csr
     assign priv_supervisor_Q102H = csr_state.priv == n2l_pkg::PRIV_SUPERVISOR;
     assign priv_user_Q102H       = csr_state.priv == n2l_pkg::PRIV_USER;
 
+    // The interrupt lines are sampled into a register every cycle, so mip and
+    // the interrupt decision below start from flops: nothing of the in-flight
+    // access (its address, translation, fault, or the CLINT/PLIC write it
+    // merges into the lines this cycle) reaches irq_take_Q102H in rv_ctrl.
+    // The sample lags the live lines by one edge; rv_ctrl replays the Q102H
+    // slot for that edge after a CLINT/PLIC access (in Q103H) or a UART,
+    // PS/2 or mailbox access (in Q104H), so every instruction observes the
+    // interrupt state it observed with the live lines (platform MAS
+    // "Interrupt acceptance")
+    `N2A_DFF_RST(irq_lines_q, irq_lines, clk, rst)
+
     // mip: the machine bits mirror the level-sensitive lines (MSIP and MTIP
     // live in the CLINT, MEIP in the PLIC); the supervisor bits SSIP/STIP/SEIP
     // are the software-writable state M-mode uses to deliver interrupts to S,
@@ -158,11 +172,11 @@ module n2l_csr
     // controller")
     always_comb begin
         mip_Q102H = csr_state.mip;
-        mip_Q102H[n2l_pkg::CSR_MIP_MSIP_BIT] = irq_lines.sw_irq;
-        mip_Q102H[n2l_pkg::CSR_MIP_MTIP_BIT] = irq_lines.timer_irq;
+        mip_Q102H[n2l_pkg::CSR_MIP_MSIP_BIT] = irq_lines_q.sw_irq;
+        mip_Q102H[n2l_pkg::CSR_MIP_MTIP_BIT] = irq_lines_q.timer_irq;
         mip_Q102H[n2l_pkg::CSR_MIP_SEIP_BIT] = csr_state.mip[n2l_pkg::CSR_MIP_SEIP_BIT] |
-                                              irq_lines.s_ext_irq;
-        mip_Q102H[n2l_pkg::CSR_MIP_MEIP_BIT] = irq_lines.ext_irq;
+                                              irq_lines_q.s_ext_irq;
+        mip_Q102H[n2l_pkg::CSR_MIP_MEIP_BIT] = irq_lines_q.ext_irq;
     end
 
     // Read-modify-write base of a CSRRS/CSRRC: the read value, except that
@@ -331,11 +345,11 @@ module n2l_csr
             // machine bits, the landed software bit OR the S line for SEIP
             n2l_pkg::CSR_MIP, n2l_pkg::CSR_SIP: begin
                 csr_write_legal_Q102H = mip_write_Q102H;
-                csr_write_legal_Q102H[n2l_pkg::CSR_MIP_MSIP_BIT] = irq_lines.sw_irq;
-                csr_write_legal_Q102H[n2l_pkg::CSR_MIP_MTIP_BIT] = irq_lines.timer_irq;
+                csr_write_legal_Q102H[n2l_pkg::CSR_MIP_MSIP_BIT] = irq_lines_q.sw_irq;
+                csr_write_legal_Q102H[n2l_pkg::CSR_MIP_MTIP_BIT] = irq_lines_q.timer_irq;
                 csr_write_legal_Q102H[n2l_pkg::CSR_MIP_SEIP_BIT] =
-                    mip_write_Q102H[n2l_pkg::CSR_MIP_SEIP_BIT] | irq_lines.s_ext_irq;
-                csr_write_legal_Q102H[n2l_pkg::CSR_MIP_MEIP_BIT] = irq_lines.ext_irq;
+                    mip_write_Q102H[n2l_pkg::CSR_MIP_SEIP_BIT] | irq_lines_q.s_ext_irq;
+                csr_write_legal_Q102H[n2l_pkg::CSR_MIP_MEIP_BIT] = irq_lines_q.ext_irq;
             end
             n2l_pkg::CSR_MEDELEG:
                 csr_write_legal_Q102H = csr_write_value_Q102H & n2l_pkg::CSR_MEDELEG_WR_MASK;

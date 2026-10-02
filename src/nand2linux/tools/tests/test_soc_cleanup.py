@@ -26,6 +26,7 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_warm_consumers_response', 'n2l_warm_consumers_refresh',
              'n2l_canonical_csr_vectors',
              'n2l_canonical_compiled_checkpoint', 'n2l_atomic_encoding_vectors',
+             'n2l_interrupt_take',  # interrupt acceptance oracle over the halt closure
              'n2l_loader_w_observed_oe', 'n2l_loader_late_r_observed_oe',
              # composed warm-reset targets share the halt closure
              'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls'}

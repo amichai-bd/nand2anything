@@ -27,7 +27,7 @@ SOURCES = [
     "src/nand2linux/rtl/core/n2l_cpu.sv",
     "src/nand2linux/dv/performance/n2l_cpu_perf_fixture.sv",
 ]
-CLOSURE_SHA = "cb1ee13b17df450f9999bbccadc12c7ed2633485aba02b7f46a3689f3296511e"
+CLOSURE_SHA = "955ac9338d06c96c63850468a576f11d60660621f8d4a0f32cc22b51de21d98e"
 
 
 def check_performance(targets, read):

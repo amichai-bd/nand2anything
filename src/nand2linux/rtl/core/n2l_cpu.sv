@@ -181,6 +181,18 @@ module n2l_cpu #(
     assign dmem_wr_data_check_Q102H = dmem_wr_data_Q102H;
     assign dmem_atomic_Q102H        = exe_ctrl_Q102H.atomic_op_Q102H != n2l_pkg::ATOMIC_NONE;
 
+    // Interrupt-line settle windows of the registered Q103H address (rv_ctrl
+    // irq_settle_hazard_Q102H): the interrupt controllers, whose
+    // write-through lines show an access in its Q103H cycle, and the devices
+    // whose own registered line shows it one cycle later
+    logic dmem_irq_ctrl_window_Q103H;
+    logic dmem_irq_source_window_Q103H;
+    assign dmem_irq_ctrl_window_Q103H   = n2l_pkg::bus_addr_is_clint(dmem_paddr_Q103H) ||
+                                          n2l_pkg::bus_addr_is_plic(dmem_paddr_Q103H);
+    assign dmem_irq_source_window_Q103H = n2l_pkg::bus_addr_is_uart(dmem_paddr_Q103H) ||
+                                          n2l_pkg::bus_addr_is_ps2(dmem_paddr_Q103H) ||
+                                          n2l_pkg::bus_addr_is_mailbox(dmem_paddr_Q103H);
+
     //----------------------------------------------------------
     // Fetch, control, and decode stages
     //----------------------------------------------------------
@@ -236,6 +248,8 @@ module n2l_cpu #(
         .dmem_busy_Q102H           (dmem_busy_Q102H),
         .mem_hold_Q105H            (mem_hold_Q105H),
         .dmem_pte_retry_Q105H      (dmem_pte_retry_Q105H),
+        .dmem_irq_ctrl_window_Q103H   (dmem_irq_ctrl_window_Q103H),
+        .dmem_irq_source_window_Q103H (dmem_irq_source_window_Q103H),
         .dec_ctrl_Q101H            (dec_ctrl_Q101H),
         .ctrl_valid_Q101H          (ctrl_valid_Q101H),
         .ready_Q101H               (ready_Q101H),
