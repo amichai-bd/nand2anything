@@ -1,0 +1,4 @@
+# Quartus project descriptor for the nand2tetris DE2-115 board.
+# Sources, pins, and timing live in hack_de2_115.qsf and hack_de2_115.sdc.
+QUARTUS_VERSION = "25.1"
+PROJECT_REVISION = "hack_de2_115"

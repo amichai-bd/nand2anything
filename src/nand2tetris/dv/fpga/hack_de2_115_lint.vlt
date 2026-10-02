@@ -1,0 +1,8 @@
+`verilator_config
+// Board-top lint waivers (wiki/src/nand2tetris/fpga/DE2-115.md#lint).
+// The altpll port stub keeps the vendor module name in a stub-named file.
+lint_off -rule DECLFILENAME -file "*src/nand2tetris/dv/fpga/altpll_lint_stub.sv" -match "*'altpll'*"
+// n2a_reset_sync asserts asynchronously and releases synchronously; its output
+// is the one system reset, used synchronously by hack_computer and
+// asynchronously by the common PS/2 and UART blocks (as in hack_computer.sv).
+lint_off -rule SYNCASYNCNET -file "*src/common/rtl/n2a_reset_sync.sv" -match "*u_reset_sync.stages_q*"

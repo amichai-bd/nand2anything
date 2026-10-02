@@ -1,0 +1,100 @@
+# Quartus settings for the nand2tetris DE2-115 board project
+# (wiki/src/nand2tetris/fpga/DE2-115.md). Prepared for a later synthesis run;
+# not yet compiled. Generated databases and outputs stay under workdir/.
+# Every pin and I/O-standard line below is copied verbatim from the reviewed
+# src/nand2linux/fpga/n2l_de2_115.qsf (checked by
+# src/nand2tetris/tools/tests/test_de2_115_board.py).
+
+# Project identity
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE115F29C7
+set_global_assignment -name TOP_LEVEL_ENTITY hack_de2_115
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name SDC_FILE hack_de2_115.sdc
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+# Imported HDL includes are repository-root relative; preserve one source tree.
+set_global_assignment -name SEARCH_PATH ../../..
+# The N2A_ASSERT_ERROR properties are simulation-only; Quartus compiles the RTL without them
+set_global_assignment -name VERILOG_MACRO N2A_DISABLE_ASSERTIONS
+
+# Board wrapper, PLL and reset
+set_global_assignment -name SYSTEMVERILOG_FILE hack_de2_115_pll.sv
+set_global_assignment -name SYSTEMVERILOG_FILE hack_de2_115.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_reset_sync.sv
+
+# Common blocks (Intel memory backends)
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_rom_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sync_ram_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_tdp_ram_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_vga_timing.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_tx.sv
+
+# Hack computer
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/hack_alu.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/hack_cpu.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_ps2_keys.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_mmio.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_vga.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_computer.sv
+
+# 50 MHz oscillator and KEY[0] reset (active low, 2.5 V bank)
+set_location_assignment PIN_Y2 -to CLOCK_50
+set_location_assignment PIN_M23 -to KEY[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLOCK_50
+set_instance_assignment -name IO_STANDARD "2.5 V" -to KEY[*]
+
+# UART on JP5 GPIO[0] (RX, the cable TXD) and GPIO[1] (TX, the cable RXD), 3.3 V
+set_location_assignment PIN_AB22 -to UART_RX
+set_location_assignment PIN_AC15 -to UART_TX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TX
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX
+
+# On-board PS/2 connector; weak pull-ups keep the idle-high level
+set_location_assignment PIN_G6 -to PS2_CLK
+set_location_assignment PIN_H5 -to PS2_DAT
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_CLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_DAT
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_CLK
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_DAT
+
+# ADV7123 VGA DAC
+set_location_assignment PIN_E12 -to VGA_R[0]
+set_location_assignment PIN_E11 -to VGA_R[1]
+set_location_assignment PIN_D10 -to VGA_R[2]
+set_location_assignment PIN_F12 -to VGA_R[3]
+set_location_assignment PIN_G10 -to VGA_R[4]
+set_location_assignment PIN_J12 -to VGA_R[5]
+set_location_assignment PIN_H8 -to VGA_R[6]
+set_location_assignment PIN_H10 -to VGA_R[7]
+set_location_assignment PIN_G8 -to VGA_G[0]
+set_location_assignment PIN_G11 -to VGA_G[1]
+set_location_assignment PIN_F8 -to VGA_G[2]
+set_location_assignment PIN_H12 -to VGA_G[3]
+set_location_assignment PIN_C8 -to VGA_G[4]
+set_location_assignment PIN_B8 -to VGA_G[5]
+set_location_assignment PIN_F10 -to VGA_G[6]
+set_location_assignment PIN_C9 -to VGA_G[7]
+set_location_assignment PIN_B10 -to VGA_B[0]
+set_location_assignment PIN_A10 -to VGA_B[1]
+set_location_assignment PIN_C11 -to VGA_B[2]
+set_location_assignment PIN_B11 -to VGA_B[3]
+set_location_assignment PIN_A11 -to VGA_B[4]
+set_location_assignment PIN_C12 -to VGA_B[5]
+set_location_assignment PIN_D11 -to VGA_B[6]
+set_location_assignment PIN_D12 -to VGA_B[7]
+set_location_assignment PIN_G13 -to VGA_HS
+set_location_assignment PIN_C13 -to VGA_VS
+set_location_assignment PIN_A12 -to VGA_CLK
+set_location_assignment PIN_F11 -to VGA_BLANK_N
+set_location_assignment PIN_C10 -to VGA_SYNC_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_R[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_G[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_B[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_HS
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_VS
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_CLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_BLANK_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_SYNC_N

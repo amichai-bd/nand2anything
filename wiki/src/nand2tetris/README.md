@@ -18,6 +18,8 @@ Implemented specifications:
 - [Software tools](../../tools/n2t-sw/SPEC.md): Jack compiler, VM translator,
   Hack assembler, build command and emulator, including the shared system
   memory-map, key-code, FRAME and ROM-image contract.
+- [DE2-115 board port](fpga/DE2-115.md): board top and Quartus project,
+  prepared and lint-checked but not synthesized.
 
 The repository-wide [ownership map](../../ownership.md) and engineering
 [BKMs](../../bkm/) remain authoritative for common rules.
