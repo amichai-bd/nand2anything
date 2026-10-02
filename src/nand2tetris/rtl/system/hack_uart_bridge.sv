@@ -7,13 +7,17 @@
 //   'W' addr_hi addr_lo data_hi data_lo -> 'K'
 // The address field carries a 15-bit word address; its bit 15 is ignored.
 // Any byte other than 'R' or 'W' while waiting for a command is ignored.
+// A command whose next byte does not arrive within IDLE_LIMIT_BITS bit
+// periods is dropped and the bridge waits for a new command, so a host
+// resynchronises by pausing longer than that and sending a complete command.
 //
 // Each command requests a CPU stall (stall_o), performs its one data-port
 // access in the first cycle the computer reports stalled_i, drops the stall
 // and then sends the response through the shared transmitter valid/ready
 // pair. The CPU loses exactly one phase-0 cycle per command.
 module hack_uart_bridge #(
-    parameter int unsigned CLKS_PER_BIT = 217
+    parameter int unsigned CLKS_PER_BIT = 217,
+    parameter int unsigned IDLE_LIMIT_BITS = 32
 ) (
     input  logic        clk_i,
     input  logic        rst_i,
@@ -32,6 +36,14 @@ module hack_uart_bridge #(
     localparam logic [7:0] CMD_WRITE = 8'h57;  // 'W'
     localparam logic [7:0] ACK_WRITE = 8'h4B;  // 'K'
 
+    // Idle clocks allowed between the bytes of one command.
+    localparam int unsigned IDLE_LIMIT_CLKS = IDLE_LIMIT_BITS * CLKS_PER_BIT;
+    localparam int unsigned IDLE_WIDTH = $clog2(IDLE_LIMIT_CLKS);
+    localparam logic [IDLE_WIDTH-1:0] IDLE_LAST = IDLE_WIDTH'(IDLE_LIMIT_CLKS - 1);
+
+    `N2A_ASSERT_PARAM(g_idle_limit, IDLE_LIMIT_BITS >= 11 && CLKS_PER_BIT >= 2,
+        "hack_uart_bridge idle limit must exceed one UART frame")
+
     typedef enum logic [3:0] {
         IDLE,     // waiting for 'R' or 'W'
         ADDR_HI,
@@ -46,23 +58,27 @@ module hack_uart_bridge #(
 
     // Whole bridge state: one struct register, one owner.
     typedef struct packed {
-        state_t      state;
-        logic        is_write;
-        logic [14:0] address;
-        logic [15:0] word;  // write data, then the read word
+        state_t                state;
+        logic                  is_write;
+        logic [14:0]           address;
+        logic [15:0]           word;  // write data, then the read word
+        logic [IDLE_WIDTH-1:0] idle;  // clocks since the last command byte
     } bridge_t;
 
     localparam bridge_t BRIDGE_RESET = '{
         state: IDLE,
         is_write: 1'b0,
         address: '0,
-        word: '0
+        word: '0,
+        idle: '0
     };
 
     bridge_t    bridge_q;
     bridge_t    bridge_d;
     logic [7:0] rx_byte;
     logic       rx_valid;
+    logic       collecting;
+    logic       idle_expired;
 
     // The common receiver resets asynchronously; rst_i is a synchronous
     // system reset, so its release is already aligned to clk_i. Busy and
@@ -81,8 +97,15 @@ module hack_uart_bridge #(
     );
     /* verilator lint_on PINCONNECTEMPTY */
 
+    // While collecting a command's remaining bytes, count the clocks since
+    // the last byte; reaching the limit abandons the command.
+    assign collecting = bridge_q.state == ADDR_HI || bridge_q.state == ADDR_LO ||
+                        bridge_q.state == DATA_HI || bridge_q.state == DATA_LO;
+    assign idle_expired = collecting && bridge_q.idle == IDLE_LAST;
+
     always_comb begin
         bridge_d = bridge_q;
+        bridge_d.idle = (collecting && !rx_valid) ? bridge_q.idle + 1'b1 : '0;
         unique case (bridge_q.state)
             IDLE: begin
                 if (rx_valid && rx_byte == CMD_READ) begin
@@ -143,6 +166,10 @@ module hack_uart_bridge #(
                 bridge_d.state = IDLE;
             end
         endcase
+        if (idle_expired) begin
+            bridge_d.state = IDLE;
+            bridge_d.idle = '0;
+        end
     end
 
     `N2A_DFF_RST_VAL(bridge_q, bridge_d, clk_i, rst_i, BRIDGE_RESET)

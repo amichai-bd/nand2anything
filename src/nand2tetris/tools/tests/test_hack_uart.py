@@ -143,6 +143,15 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual(opened, [])
 
+    def test_timeout_below_bridge_idle_limit_is_rejected(self):
+        opened = []
+        status = hack_uart.main(["--port", "fake-port", "--timeout", "0.0001", "peek", "0"],
+                                open_transport=lambda *args: opened.append(args),
+                                out=io.StringIO())
+        self.assertEqual(status, 1)
+        self.assertEqual(opened, [])
+        self.assertGreater(2.0, hack_uart.BRIDGE_IDLE_LIMIT_SECONDS)
+
     def test_short_response_is_a_failure_status(self):
         status, text, _, _ = self.run_main(["--port", "fake-port", "peek", "0"], b"\x00")
         self.assertEqual(status, 1)

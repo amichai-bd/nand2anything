@@ -101,7 +101,7 @@
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
-    "sha256": "813e08f214360214e896f1997680855ac24f7b16bc40840e8bed27f20c84c2f6"
+    "sha256": "4710b17f0d400a76f9a93cefda1d6f300b156e38d437c47edf99d8338dccbe97"
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
@@ -138,8 +138,8 @@
     "source": "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
    },
    {
-    "end_line": 172,
-    "line": 15,
+    "end_line": 199,
+    "line": 18,
     "name": "hack_uart_bridge",
     "source": "src/nand2tetris/rtl/system/hack_uart_bridge.sv"
    },
@@ -157,7 +157,7 @@
    }
   ]
  },
- "inventory_sha256": "f20ce74348947ba06b328e46a4ef550f05193f8d73748a94edbc7eca9ae2d4f7",
+ "inventory_sha256": "e1793b312724e1469c8b524e63f20f5043d875d56362ee2103d300805757ac95",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -454,9 +454,9 @@
      "source": "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
     },
     {
-     "end_line": 172,
-     "line": 15,
-     "loc": 158,
+     "end_line": 199,
+     "line": 18,
+     "loc": 182,
      "name": "hack_uart_bridge",
      "source": "src/nand2tetris/rtl/system/hack_uart_bridge.sv"
     },
@@ -596,7 +596,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 2,
-     "line": 73,
+     "line": 89,
      "module": "n2a_uart_rx",
      "name": "u_uart_rx",
      "nets": [
@@ -915,31 +915,31 @@
      "0": {
       "h": 83.38,
       "w": 166.76,
-      "x": 557.76,
+      "x": 561.07,
       "y": 40.0
      },
      "1": {
-      "h": 69.37,
-      "w": 138.73,
+      "h": 72.68,
+      "w": 145.35,
       "x": 192.89,
       "y": 195.38
      },
      "10": {
       "h": 54.44,
       "w": 108.89,
-      "x": 1086.96,
+      "x": 1093.58,
       "y": 341.86
      },
      "11": {
       "h": 43.43,
       "w": 86.87,
-      "x": 1040.54,
+      "x": 1047.16,
       "y": 480.23
      },
      "12": {
       "h": 43.43,
       "w": 86.87,
-      "x": 1155.41,
+      "x": 1162.03,
       "y": 480.23
      },
      "13": {
@@ -957,61 +957,61 @@
      "15": {
       "h": 60.68,
       "w": 121.37,
-      "x": 889.75,
+      "x": 896.37,
       "y": 195.38
      },
      "16": {
       "h": 62.1,
       "w": 124.2,
-      "x": 888.34,
+      "x": 894.96,
       "y": 341.86
      },
      "2": {
       "h": 66.37,
       "w": 132.74,
-      "x": 195.88,
+      "x": 199.19,
       "y": 341.86
      },
      "3": {
       "h": 43.43,
       "w": 86.87,
-      "x": 218.82,
+      "x": 222.13,
       "y": 480.23
      },
      "4": {
       "h": 61.75,
       "w": 123.5,
-      "x": 359.62,
+      "x": 366.24,
       "y": 195.38
      },
      "5": {
       "h": 45.92,
       "w": 91.84,
-      "x": 375.45,
+      "x": 382.07,
       "y": 341.86
      },
      "6": {
       "h": 49.95,
       "w": 99.9,
-      "x": 511.12,
+      "x": 517.74,
       "y": 195.38
      },
      "7": {
       "h": 46.71,
       "w": 93.42,
-      "x": 639.02,
+      "x": 645.64,
       "y": 195.38
      },
      "8": {
       "h": 49.95,
       "w": 99.9,
-      "x": 760.44,
+      "x": 767.06,
       "y": 195.38
      },
      "9": {
       "h": 74.48,
       "w": 148.96,
-      "x": 1066.93,
+      "x": 1073.55,
       "y": 195.38
      }
     },
@@ -1099,7 +1099,7 @@
       2
      ]
     ],
-    "width": 1282.28
+    "width": 1288.9
    },
    "modules": {
     "hack_alu": {
@@ -1156,10 +1156,10 @@
     },
     "hack_uart_bridge": {
      "category": "product",
-     "end_line": 172,
+     "end_line": 199,
      "instance_count": 1,
-     "line": 15,
-     "loc": 158,
+     "line": 18,
+     "loc": 182,
      "opaque": false,
      "orig_name": "hack_uart_bridge",
      "source": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
@@ -1371,10 +1371,10 @@
      "sha256": "8d39e081d87f8b947e47aa5d233228b345f00b21c1a05787a5826f3da8f2f470"
     },
     {
-     "lines": 172,
+     "lines": 199,
      "path": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
      "role": "design",
-     "sha256": "813e08f214360214e896f1997680855ac24f7b16bc40840e8bed27f20c84c2f6"
+     "sha256": "4710b17f0d400a76f9a93cefda1d6f300b156e38d437c47edf99d8338dccbe97"
     },
     {
      "lines": 207,
@@ -1481,7 +1481,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "1252364150a8af7127a1e3c243a707a249b1714f",
+ "repository_head": "59c4b4a82ef23ea9f81c0a16f90d48ac3350ccd5",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],

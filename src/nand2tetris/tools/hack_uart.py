@@ -10,6 +10,11 @@ transmitter with the program's UART_TX prints; a print byte already in
 flight precedes a response, so peek and poke are reliable while the program
 is not printing. ``stream`` shows whatever the program prints.
 
+The bridge drops a command whose next byte is more than 32 bit periods
+(about 0.3 ms at 115200 baud) late, so each command is written in one call
+and ``--timeout`` (default 2 s) is far longer than that limit: a retry after
+a timeout starts from a clean bridge.
+
 Command line (never opens a port in unit tests; the transport is injected):
 
     python3 src/nand2tetris/tools/hack_uart.py --port /dev/ttyUSB0 peek 0x6002
@@ -22,6 +27,7 @@ import argparse
 import sys
 
 BAUD = 115200
+BRIDGE_IDLE_LIMIT_SECONDS = 32 * 10 / BAUD  # hack_uart_bridge IDLE_LIMIT_BITS
 ADDRESS_LIMIT = 0x8000
 WORD_LIMIT = 0x10000
 CMD_READ = b"R"
@@ -132,7 +138,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", required=True, help="serial port path")
     parser.add_argument("--timeout", type=float, default=2.0,
-                        help="read/write timeout in seconds; stream stops after this idle time")
+                        help="read/write timeout in seconds (must exceed the bridge idle limit); "
+                             "stream stops after this idle time")
     commands = parser.add_subparsers(dest="command", required=True)
     peek = commands.add_parser("peek", help="read one word")
     peek.add_argument("address")
@@ -147,6 +154,10 @@ def main(argv=None, open_transport=open_serial, out=None) -> int:
     out = sys.stdout if out is None else out
     args = build_parser().parse_args(argv)
     try:
+        if args.timeout <= BRIDGE_IDLE_LIMIT_SECONDS:
+            raise BridgeError(
+                f"timeout {args.timeout} s must exceed the bridge idle limit "
+                f"({BRIDGE_IDLE_LIMIT_SECONDS * 1000:.2f} ms)")
         if args.command == "peek":
             address = parse_address(args.address)
         elif args.command == "poke":

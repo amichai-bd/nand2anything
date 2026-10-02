@@ -4,7 +4,8 @@ The host side is driven at UART bit timing with Timer: peek and poke of RAM
 and SCREEN, peeks of KBD and FRAME, a response interleaved with the program's
 own prints, a poke of UART_TX, and checks that the program keeps running
 (it reaches its key poll and halt loop with the expected RAM contents and
-FRAME keeps advancing), and a system reset in the middle of a command.
+FRAME keeps advancing), a truncated command abandoned by the idle limit,
+and a system reset in the middle of a command.
 """
 import os
 
@@ -26,6 +27,8 @@ POLL_NS = 100_000
 RESPONSE_LIMIT_NS = 40 * BIT_NS  # two response frames, a print byte in flight, slack
 SCAN_A = 0x1C
 RAM_SCRATCH = 100
+IDLE_LIMIT_BITS = 32   # hack_uart_bridge default IDLE_LIMIT_BITS
+RESYNC_GAP_BITS = 100  # host pause before a retry, well beyond the limit
 
 
 @cocotb.test(timeout_time=120, timeout_unit="ms")
@@ -145,6 +148,30 @@ async def uart_bridge_peek_poke(dut) -> None:
     await Timer(FRAME_NS, unit="ns")
     frame_after = await peek(program.FRAME)
     assert frame_after >= frame_before + 1, (frame_before, frame_after)
+
+    # Truncated command, then a retry after an idle gap beyond the limit: the
+    # partial poke is dropped, the retry's 'W' is a command (not the old
+    # low byte), exactly one 'K' answers and only the retried word changes.
+    await poke(0x00C8, 0x1111)
+    await poke(0x00C9, 0x2222)
+    retry_start = len(capture.bytes)
+    await send_bytes(dut.uart_rx_i, encode_poke(0x00C8, 0x1234)[:4])
+    await Timer(RESYNC_GAP_BITS * BIT_NS, unit="ns")
+    assert capture.bytes[retry_start:] == [], "no response to a truncated poke"
+    await send_bytes(dut.uart_rx_i, encode_poke(0x00C9, 0xABCD))
+    await wait_for_bytes(retry_start + 1, "retried poke")
+    await Timer(12 * BIT_NS, unit="ns")
+    assert capture.bytes[retry_start:] == [ACK_WRITE[0]], capture.bytes[retry_start:]
+    assert await peek(0x00C8) == 0x1111, "truncated poke must not land"
+    assert await peek(0x00C9) == 0xABCD, "retried poke lands"
+    # A gap shorter than the limit keeps a command alive.
+    short_start = len(capture.bytes)
+    await send_bytes(dut.uart_rx_i, encode_poke(0x00C8, 0x3333)[:2])
+    await Timer((IDLE_LIMIT_BITS - 12) * BIT_NS, unit="ns")
+    await send_bytes(dut.uart_rx_i, encode_poke(0x00C8, 0x3333)[2:])
+    await wait_for_bytes(short_start + 1, "slow poke")
+    assert capture.bytes[short_start:] == [ACK_WRITE[0]], capture.bytes[short_start:]
+    assert await peek(0x00C8) == 0x3333
 
     # Reset during bridge traffic: a poke is cut after its data_hi byte by a
     # system reset. The partial command is dropped (its last byte is

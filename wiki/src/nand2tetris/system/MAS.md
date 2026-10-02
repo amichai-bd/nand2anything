@@ -96,11 +96,15 @@ and `dbg_tx_ready_o` is the transmitter's ready.
 ## hack_uart_bridge
 
 One packed struct register holds the state, the command kind (`is_write`),
-the 15-bit address and one 16-bit `word` that carries the poke data and
-then, for a peek, the read word. The receiver is the common `n2a_uart_rx`;
-its `byte_valid_o` pulse advances the state machine through `IDLE` (only
-`'R'` or `'W'` leave it), `ADDR_HI`, `ADDR_LO`, and for a write `DATA_HI`,
-`DATA_LO`. `ACCESS` asserts `stall_o` and waits for `stalled_i`; in that
+the 15-bit address, one 16-bit `word` that carries the poke data and then,
+for a peek, the read word, and an `idle` clock counter. The receiver is
+the common `n2a_uart_rx`; its `byte_valid_o` pulse advances the state
+machine through `IDLE` (only `'R'` or `'W'` leave it), `ADDR_HI`,
+`ADDR_LO`, and for a write `DATA_HI`, `DATA_LO`. In those four collecting
+states `idle` counts clocks since the last byte and is cleared by every
+byte; reaching `IDLE_LIMIT_BITS * CLKS_PER_BIT - 1` returns the machine to
+`IDLE`, dropping the partial command. Elsewhere the counter is held at
+zero, so it adds no state to a complete command. `ACCESS` asserts `stall_o` and waits for `stalled_i`; in that
 cycle the address is on the data port and `write_o` is `is_write`, so the
 access lands at the edge. For a peek, `CAPTURE` follows with `stall_o`
 already low: the registered read path holds the word for one cycle

@@ -113,10 +113,15 @@ leave on `uart_tx_o`. Fields are bytes; 16-bit fields are big-endian.
 
 The address field carries the 15-bit word address of the memory map above;
 its bit 15 is ignored. Any other byte received while the bridge waits for a
-command is ignored, and a byte with a framing error is dropped, so a host
-resynchronises by sending a complete command after the response timeout.
-Bytes that arrive while a command is being executed are also ignored: the
-host waits for each response before sending the next command.
+command is ignored, and a byte with a framing error is dropped. A command
+whose next byte has not arrived within 32 bit periods (`IDLE_LIMIT_BITS`,
+about 0.28 ms) of the previous one is abandoned without a response and
+without an access, and the bridge waits for a new command. A host therefore
+sends each command's bytes back to back and resynchronises after a missing
+response by pausing longer than that limit and sending a complete command;
+the retry is never completed by the remains of the earlier one. Bytes that
+arrive while a command is being executed are also ignored: the host waits
+for each response before sending the next command.
 
 Each command performs exactly one data-space access, through the memory map
 above including KBD, UART_TX and FRAME, while the CPU is held between two
