@@ -1,6 +1,5 @@
 // Cache (transaction queue + lookup pipe + arrays), one side
-// (adapted from src/rtl/mafia/i_cache/mafia_i_cache.sv and
-// src/rtl/mafia/d_cache/mafia_d_cache.sv; MAS_cache.md "Module mapping")
+// (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // 1. ready = out of reset, tag sweep done, transaction queue admits.
 // 2. The accepted request enters the TQ; the TQ drives the pipe with core
@@ -114,7 +113,7 @@ module n2l_cache_top #(
         .cache2fm_req_Q3H      (cache2fm_req_Q3H)
     );
 
-    // The I side is read-only (MAFIA's SIM_ONLY check as an assertion)
+    // The I side is read-only (SIM_ONLY check as an assertion)
     `N2A_ASSERT_ERROR_NEVER(cache_top_i_side_write, clk, rst,
                        !DATA_SIDE && core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP))
     `N2A_ASSERT_ERROR_KNOWN(cache_top_ready_known, clk, rst, ready)

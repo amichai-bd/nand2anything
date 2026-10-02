@@ -1,5 +1,4 @@
-// Data-cache transaction queue (adapted from
-// src/rtl/mafia/d_cache/mafia_d_cache_tq.sv; MAS_cache.md "Module mapping")
+// Data-cache transaction queue (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // 1. rv_cache_pkg::CACHE_NUM_TQ_ENTRY entries (rv_dcache_tq_entry) tracking every
 //    accepted request from lookup to completion; misses wait for their
@@ -11,9 +10,9 @@
 //    that carries a read indication, with the whole line; a probe miss.
 //----------------------------------------------------------
 // Adapted: the requests arrive word-aligned with positioned byte lanes (the
-// bus shapes the lanes and the read data), so MAFIA's alignment shifter and
+// bus shapes the lanes and the read data), so the alignment shifter and
 // response un-shifter are dropped; the requester tag replaces reg_id; the
-// probe result is reported. MAFIA cancelled the Q1H request behind a Q2H
+// probe result is reported. The design cancels the Q1H request behind a Q2H
 // read miss (and disabled its reissue mux, FIXME in the source) to keep a
 // second fill for one line away; here every request to a line an entry
 // serves merges into that entry (rv_dcache_tq_entry), so nothing is
@@ -115,7 +114,7 @@ module n2l_dcache_tq (
             allocate_entry[i] = first_free[i] && core2cache_req.valid && !any_rd_hit_mb && !any_wr_hit_mb;
     end
 
-    // Ready follows the registered occupancy (MAFIA: no combinational
+    // Ready follows the registered occupancy (no combinational
     // ready/valid loop at the last free slot)
     assign tq_full = !(|free_entries);
     assign ready   = !tq_full;

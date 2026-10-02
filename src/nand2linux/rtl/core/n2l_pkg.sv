@@ -441,7 +441,7 @@ package n2l_pkg;
     parameter int TLB_ENTRIES = 8;
 
     // Geometry of the physically tagged instruction and data caches
-    // (MAS_cache.md): 16-byte lines, 4-way (MAFIA-derived), 4 KiB each by default; the
+    // (MAS_cache.md): 16-byte lines, 4-way, 4 KiB each by default; the
     // tag is the physical address above the index, so it covers all 32 bits
     parameter int CACHE_LINE_BYTES    = 16;
     parameter int CACHE_LINE_WORDS    = CACHE_LINE_BYTES / 4;

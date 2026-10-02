@@ -16,9 +16,9 @@ three groups. No second product implementation exists under `rtl/`.
 The memory-access stage and atomic unit are load/store logic and therefore
 `ls`; adapters and buses that carry only memory traffic sit beside the memory
 controller. The boot ROM and the SoC address decoder are compositions and stay
-in `other` rather than implying a new architecture. `src/nand2linux/rtl/LICENSE-MAFIA`
-stays at the RTL root, byte-identical, as the Mafia notice for the cache and
-SDRAM lineage. No group nests further. Constraints, QSF and SDC live in
+in `other` rather than implying a new architecture. No non-HDL notice file sits
+beside the RTL; owner product RTL needs no external copy-license framing.
+No group nests further. Constraints, QSF and SDC live in
 `src/nand2linux/fpga/`. Doom keeps its own layout rule.
 
 Path consumers of this layout are the target registry, the

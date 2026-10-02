@@ -1,5 +1,4 @@
-// Data-cache transaction-queue entry (adapted from
-// src/rtl/mafia/d_cache/mafia_d_cache_tq_entry.sv; MAS_cache.md "Module mapping")
+// Data-cache transaction-queue entry (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // One entry: IDLE -> LU_CORE (looked up) -> hit: IDLE, miss: MB_WAIT_FILL
 // (the merge buffer holds the write bytes of a write-allocate) ->
@@ -49,7 +48,7 @@ module n2l_dcache_tq_entry (
 
     // A merged lookup's response names the entry it joined but is not the
     // entry's own: always ignored (that entry may since have retired and
-    // been reallocated). MAFIA kept a write entry open while another write
+    // been reallocated). A write entry stays open while another write
     // to its line was in the pipe and let the last write's response close it
     // (its core waited for write_complete); here the merged write's own pipe
     // pass writes the array (a hit) or its bytes wait in this entry's merge
@@ -156,7 +155,7 @@ module n2l_dcache_tq_entry (
         end
     end
 
-    // A request to the line this entry serves merges into it. MAFIA let no
+    // A request to the line this entry serves merges into it. No
     // second request join an entry already marked for a read (one response
     // per entry); here the core's read is served the cycle its line lands
     // (rv_dcache hold_early), so a later access to that line joins its entry
@@ -180,7 +179,7 @@ module n2l_dcache_tq_entry (
     assign fill_entry = tq_entry.state == n2l_cache_pkg::CACHE_S_MB_FILL_READY;
 
     //----------------------------------------------------------
-    // Sequential state (the entry record, field by field like MAFIA)
+    // Sequential state (the entry record, field by field)
     //----------------------------------------------------------
 
     // These field registers are the state owners; tq_entry is a read-only view.

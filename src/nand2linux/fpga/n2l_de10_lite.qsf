@@ -188,7 +188,7 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_HS
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_VS
 
 # SDR SDRAM IS42S16320D (pins from the Terasic System CD DE10_LITE_SDRAM_RTL_Test.qsf,
-# as transcribed for the MAFIA board target)
+# as transcribed for the DE10-Lite board target)
 set_location_assignment PIN_U17 -to DRAM_ADDR[0]
 set_location_assignment PIN_W19 -to DRAM_ADDR[1]
 set_location_assignment PIN_V18 -to DRAM_ADDR[2]

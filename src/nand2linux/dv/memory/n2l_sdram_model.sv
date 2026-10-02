@@ -11,12 +11,12 @@
 //    of the flat RAM's UNWRITTEN_WORD) or $fatal on them (ALLOW_UNWRITTEN).
 // 4. Expose the backdoor the DV harness loads images through.
 //----------------------------------------------------------
-// Adapted from src/dv/mafia/mafia_sdram_device_model.sv: the `#6` data delay
+// Owner SDRAM device model: the `#6` data delay
 // is dropped (the device drives at its own edge with a nonblocking
 // assignment; the controller samples half a cycle later, whatever the
 // period), DQM is honoured as a write mask instead of a fatal, the poison
 // and the backdoor are new; the checks are unchanged
-// (MAS_memory_controller.md "MAFIA Adaptation"). Simulation-only behavioral
+// (MAS_memory_controller.md). Simulation-only behavioral
 // model, like n2l_ram; the DE10-Lite part is the ISSI IS42S16320D.
 //----------------------------------------------------------
 

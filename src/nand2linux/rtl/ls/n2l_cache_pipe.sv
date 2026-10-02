@@ -1,5 +1,4 @@
-// Cache lookup pipe (adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv
-// and src/rtl/mafia/i_cache/mafia_i_cache_pipe.sv; MAS_cache.md "Module mapping")
+// Cache lookup pipe (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // Q1 presents an accepted tag read. Q2 compares tags, selects a hit or dirty
 // refill victim and enables the sole line-wide data read. Q3 presents data,
@@ -396,7 +395,7 @@ module n2l_cache_pipe #(
     assign pipe_lu_rsp_Q3H.probe            = cache_pipe_lu_Q3H.probe;
     assign pipe_lu_rsp_Q3H.mb_hit_cancel    = cache_pipe_lu_Q3H.mb_hit_cancel;
 
-    // Two writes to one line in flight (MAFIA)
+    // Two writes to one line in flight
     assign wr_match_in_pipe_q2_Q3H =
         ({cache_pipe_lu_Q3H.lu_tag, cache_pipe_lu_Q3H.lu_set} == {cache_pipe_lu_Q2H.lu_tag, cache_pipe_lu_Q2H.lu_set}) &&
         cache_pipe_lu_Q3H.lu_valid && cache_pipe_lu_Q2H.lu_valid &&

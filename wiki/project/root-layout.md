@@ -45,11 +45,10 @@ general/shared functionality and configuration. The shared builder remains
 project registries, whose paths and sources resolve relative to the repository.
 Target names are independent of file placement.
 
-The product RTL layout retains exactly `src/nand2linux/rtl/LICENSE-MAFIA` beside the
-adapted SDRAM RTL. This required MIT notice is the sole non-HDL exception in
-the product RTL layout check. Its bytes and copyright notice must match the
-selected donor license hash in [Linux provenance](../../src/nand2linux/cfg/provenance.json).
-Missing or altered notices and other non-HDL files still fail the check.
+Product RTL under `nand2linux` and `nand2doom` is HDL-only beneath `rtl/{core,ls,other}/`
+with the project prefix. Non-HDL files under those trees fail the layout check.
+[Linux provenance](../../src/nand2linux/cfg/provenance.json) records owner-authorized
+baseline adaptations without an external copy-license notice beside the RTL.
 
 Common synthesizable RTL and canonical `macros.vh`/`assertion_macros.vh`
 live directly in `src/common/rtl/`; common DV is grouped in

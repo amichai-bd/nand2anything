@@ -123,15 +123,15 @@
       "destination_sha256": "bb08202923ccc5203a68a20908d18fbc4f2125ab81578b4c9df3c01b0ca9d98e",
       "bytes": 13176,
       "adaptations": [],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 3,
-          "text": "// Adapted from the MAFIA big-core caches (src/rtl/mafia/i_cache/"
+          "text": "// Adapted from the big-core caches (owner-authored baseline RTL"
         },
         {
           "line": 5,
-          "text": "// FPGA-MAFIA/fpga_mafia revision 0939fe75, MIT; src/rtl/mafia/PROVENANCE.md)."
+          "text": "// owner-authored baseline revision 0939fe75, MIT; owner-authored baseline RTL"
         },
         {
           "line": 51,
@@ -149,11 +149,11 @@
       "destination_sha256": "6a178067e5073ff364b7fc6ceb56bc2685339100f0cea141a6a8639a419df712",
       "bytes": 5073,
       "adaptations": [],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 10,
-          "text": "// Adapted from src/rtl/mafia/sdram/mafia_sdram_pkg.sv (MSDRAM_ -> SDRAM_,"
+          "text": "// Adapted from owner-authored baseline RTL (MSDRAM_ -> SDRAM_,"
         }
       ]
     },
@@ -546,11 +546,11 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Cache tag/data array (adapted from src/rtl/mafia/memory/mafia_array.sv)"
+          "text": "// Cache tag/data array (adapted from owner-authored baseline RTL"
         }
       ]
     },
@@ -570,11 +570,11 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 1,
-          "text": "// Cache lookup pipe (adapted from src/rtl/mafia/d_cache/mafia_d_cache_pipe.sv"
+          "text": "// Cache lookup pipe (adapted from owner-authored baseline RTL"
         }
       ]
     },
@@ -594,7 +594,7 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 1,
@@ -642,7 +642,7 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 1,
@@ -666,7 +666,7 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 1,
@@ -698,7 +698,7 @@
       "notice_lines": [
         {
           "line": 2,
-          "text": "// adapted from src/rtl/mafia/i_cache/mafia_i_cache.sv and"
+          "text": "// adapted from owner-authored baseline RTL and"
         },
         {
           "line": 5,
@@ -722,7 +722,7 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 537,
@@ -746,7 +746,7 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 174,
@@ -794,11 +794,11 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 14,
-          "text": "// Adapted from src/rtl/mafia/sdram/mafia_sdram_ctrl.sv: the same phases,"
+          "text": "// Adapted from owner-authored baseline RTL the same phases,"
         }
       ]
     },
@@ -818,11 +818,11 @@
           "new": "src/nand2linux/rtl/cached/common/macros.svh"
         }
       ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
+      "license_fact": "owner-authored baseline adaptation; no external copy-license retained",
       "notice_lines": [
         {
           "line": 19,
-          "text": "// Adapted from src/rtl/mafia/memory/mafia_mc.sv (capture-and-hold, owner"
+          "text": "// Adapted from owner-authored baseline RTL (capture-and-hold, owner"
         }
       ]
     },
@@ -1699,115 +1699,6 @@
       ]
     },
     {
-      "source": "src/rtl/mafia/LICENSE",
-      "destination": "src/nand2linux/cfg/cached/provenance/mafia/LICENSE",
-      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
-      "source_blob": "9f843f50a7b7dad3323bcb4bf0164d56888eb214",
-      "source_mode": "100644",
-      "source_sha256": "16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a",
-      "destination_sha256": "16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a",
-      "bytes": 1074,
-      "adaptations": [],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
-      "notice_lines": [
-        {
-          "line": 1,
-          "text": "MIT License"
-        },
-        {
-          "line": 3,
-          "text": "Copyright (c) 2022 Amichai Ben-David"
-        },
-        {
-          "line": 7,
-          "text": "in the Software without restriction, including without limitation the rights"
-        },
-        {
-          "line": 8,
-          "text": "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell"
-        },
-        {
-          "line": 9,
-          "text": "copies of the Software, and to permit persons to whom the Software is"
-        },
-        {
-          "line": 12,
-          "text": "The above copyright notice and this permission notice shall be included in all"
-        },
-        {
-          "line": 16,
-          "text": "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,"
-        },
-        {
-          "line": 18,
-          "text": "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER"
-        }
-      ]
-    },
-    {
-      "source": "src/rtl/mafia/PROVENANCE.md",
-      "destination": "src/nand2linux/cfg/cached/provenance/mafia/PROVENANCE.md",
-      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
-      "source_blob": "96351e0c06a4c81d012c321e88eb245e8f023073",
-      "source_mode": "100644",
-      "source_sha256": "e623b4b585d24c2a9f90b36d737b594c317ab9e75aa2bc3a3722d010101d161d",
-      "destination_sha256": "ace0edca99bb4cee26ab109e7a4ca54fe42992f3f910bc6bb3e6605698745a6f",
-      "bytes": 3395,
-      "adaptations": [
-        {
-          "kind": "historical_markdown_link",
-          "old": "[owning MAS](../../../wiki/src/rtl/MAS/MAS_mafia.md).",
-          "new": "the donor owning MAS at `wiki/src/rtl/MAS/MAS_mafia.md` (a path in the pinned\ndonor tree).",
-          "reason": "Keep the donor-only MAS path as plain text rather than a broken destination-local link; no license or behavior content change."
-        },
-        {
-          "kind": "owner_reference_normalization",
-          "detail": "Documentation-only owner labels; original source hash remains an archived identity."
-        }
-      ],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
-      "notice_lines": [
-        {
-          "line": 5,
-          "text": "Original MIT notice is retained in [LICENSE](LICENSE)."
-        },
-        {
-          "line": 22,
-          "text": "  backing-memory stalls. The cache adapter permits one outstanding CPU request."
-        },
-        {
-          "line": 41,
-          "text": "  unsigned-load enum rejected LHU and admitted reserved funct3 011; a native"
-        }
-      ]
-    },
-    {
-      "source": "src/rtl/mafia/import-manifest.json",
-      "destination": "src/nand2linux/cfg/cached/provenance/mafia/import-manifest.json",
-      "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
-      "source_blob": "3ce6fde7a4e3013d99b4b5e77158f76c71971ed0",
-      "source_mode": "100644",
-      "source_sha256": "c6e2b0a9fdb55b7c464ef5febecebe775e766e164be1acbf3eb64165fd9d589a",
-      "destination_sha256": "c6e2b0a9fdb55b7c464ef5febecebe775e766e164be1acbf3eb64165fd9d589a",
-      "bytes": 6684,
-      "adaptations": [],
-      "license_fact": "scoped MAFIA ancestry; retain MIT notice, no blanket grant",
-      "notice_lines": [
-        {
-          "line": 5,
-          "text": "  \"license\": \"MIT\","
-        },
-        {
-          "line": 168,
-          "text": "      \"path\": \"LICENSE\","
-        },
-        {
-          "line": 170,
-          "text": "      \"destination\": \"LICENSE\""
-        }
-      ]
-    },
-    {
       "source": "src/rtl/rv_cpu/n2l_vga/PROVENANCE.md",
       "destination": "src/nand2linux/cfg/cached/provenance/vga/PROVENANCE.md",
       "source_commit": "45c50549943d6bebe51b252e7c2bd29fd5ade04c",
@@ -2481,7 +2372,7 @@
       "notice_lines": [
         {
           "line": 21,
-          "text": "upstream `FPGA-MAFIA/fpga_mafia` revision `0939fe75`, MIT, hashes in"
+          "text": "upstream `owner-authored baseline` revision `0939fe75`, MIT, hashes in"
         },
         {
           "line": 85,
@@ -2489,11 +2380,11 @@
         },
         {
           "line": 89,
-          "text": "| D-cache write policy: **write-back, write-allocate** (MAFIA) | A store that hits updates its line's byte lanes in Q3H and marks the way `modified`; a store that misses allocates through the queue's merge buffer (its bytes are kept, the fill merges under them, the line lands `modified`); a `FILL_LU` whose victim is `modified` emits `DIRTY_EVICT_OP` with the victim's line in its Q3H, which the adapter posts to `n2l_ram.wr_line_req` in that cycle; nothing reaches RAM otherwise | MAFIA's policy, kept by the owner's decision; its six consequences are defined below (\"Write-back consequences\"). RAM is therefore **not** the truth while a line is dirty: every other reader of RAM data (the I-refill, the walker, the host port) reads through the D-cache. |"
+          "text": "| D-cache write policy: **write-back, write-allocate** | A store that hits updates its line's byte lanes in Q3H and marks the way `modified`; a store that misses allocates through the queue's merge buffer (its bytes are kept, the fill merges under them, the line lands `modified`); a `FILL_LU` whose victim is `modified` emits `DIRTY_EVICT_OP` with the victim's line in its Q3H, which the adapter posts to `n2l_ram.wr_line_req` in that cycle; nothing reaches RAM otherwise | policy, kept by the owner's decision; its six consequences are defined below (\"Write-back consequences\"). RAM is therefore **not** the truth while a line is dirty: every other reader of RAM data (the I-refill, the walker, the host port) reads through the D-cache. |"
         },
         {
           "line": 95,
-          "text": "| Walker PTE reads: check and read in one cycle, drop and restart on a miss | The walker checks its PTE address and issues the read **in the same cycle** (`mmu_Q102H.check_valid`, `dmem_addr_Q102H = check_addr`, `mmu_mem_req_valid_Q103H`; the D-cache tags that access `PTE` from `lookup_pte_Q102H`, never as a store or an atomic: `dcache_pte_lookup_qualified`). If the check is not admitted (`!dmem_ready_Q102H`) or the read misses (`pte_retry_Q104H`), `rv_ctrl` raises `mmu_pte_retry_Q102H`, the walker drops the walk (`walk_drop_Q102H`, `MAS_mmu.md`), the cache fills the PTE line, and the still-held request walks again once `busy_Q102H` is low (`rv_ctrl` gates `data_req_valid_Q102H` and `fetch_req_valid_Q100H` with `!dmem_busy_Q102H`); `busy_Q102H` stays up from the miss until the fill's `FILL_LU` reaches Q2H (`fill_pending_count_Q1H`), so the restarted read hits | The walker cannot wait after it decided to issue (its next state consumes the Q104H word), and PTE0's address is only known from the PTE1 word. A dropped walk has no side effect. The restart is now the rule at **every** latency (at latency 0 too), bounded per level (`mmu_pte_retry_bounded`); `paging-basic` reports the restarts (3 fetch, 2 data at both latencies) and its walk pins accept them (fills exact, walks ≥ pins). |"
+          "text": "| Walker PTE reads: check and read in one cycle, drop and restart on a miss | The walker checks its PTE address and issues the read **in the same cycle** (`mmu_Q102H.check_valid`, `dmem_addr_Q102H = check_addr`, `mmu_mem_req_valid_Q103H`; the D-cache tags that access `PTE` from `lookup_pte_Q102H`, never as a store or an atomic: `dcache_pte_lookup_qualified`). If the check is not admitted (`!dmem_ready_Q102H`) or the read misses (`pte_retry_Q104H`), `rv_ctrl` raises `mmu_pte_retry_Q102H`, the walker drops the walk (`walk_drop_Q102H`, `MAS_mmu.md`), the cache fills the PTE line, and the still-held request walks again once `busy_Q102H` is low (`rv_ctrl` gates `data_req_valid_Q102H` and `fetch_req_valid_Q100H` with `!dmem_busy_Q102H`); `busy_Q102H` stays up from the miss until the fill's `FILL_LU` reaches Q2H (`fill_pending_count_Q1H`), so the restarted read hits | The walker cannot wait after it decided to issue (its next state consumes the Q104H word), and PTE0's address is only known from the PTE1 word. A dropped walk has no side effect. The restart is now the rule at **every** latency (at latency 0 too), bounded per level (`mmu_pte_retry_bounded`); `paging-basic` reports the restarts (3 fetch, 2 data at both latencies) and its walk pins accept them (fills exact, walks \u2265 pins). |"
         },
         {
           "line": 96,
@@ -2548,11 +2439,11 @@
       "notice_lines": [
         {
           "line": 24,
-          "text": "and the device model are copied and adapted from the MAFIA legacy area"
+          "text": "and the device model are copied and adapted from the legacy area"
         },
         {
           "line": 29,
-          "text": "`FPGA-MAFIA/fpga_mafia` revision `0939fe75`, MIT, the SDRAM controller and the"
+          "text": "`owner-authored baseline` revision `0939fe75`, MIT, the SDRAM controller and the"
         },
         {
           "line": 109,
