@@ -1,11 +1,10 @@
 # nand2tetris (`n2t`)
 
 This subtree holds the Hack checkpoint (ALU, CPU and the complete simulated
-Hack computer) and the project's software toolchain. The
-[architecture overview](../../wiki/project/architecture.md) defines the
-full-stack destination (Hack computer, Jack toolchain, minimal Jack OS,
-Tetris); the OS and game are not implemented here, and the computer runs in
-simulation only.
+Hack computer), the project's software toolchain, the minimal Jack OS and
+Tetris. The [architecture overview](../../wiki/project/architecture.md)
+defines the full-stack destination (Hack computer, Jack toolchain, minimal
+Jack OS, Tetris); the computer runs in simulation only.
 Reuse project-neutral blocks from `../common/` and keep the default system
 clock at 25 MHz.
 
@@ -43,10 +42,22 @@ Software tools in [`tools/`](tools/), specified by the
   (keyboard, UART transmit, FRAME counter, screen to PNG) and is the Python API
   for emulator-first software development.
 
+Software in [`sw/`](sw/), specified by the same SPEC
+([Jack OS](../../wiki/tools/n2t-sw/SPEC.md#jack-os),
+[Tetris](../../wiki/tools/n2t-sw/SPEC.md#tetris)):
+
+- [`sw/os/`](sw/os/) is the minimal Jack OS (Sys, Memory, Math, Array,
+  String, Screen, Keyboard) with UART printing;
+- [`sw/tetris/`](sw/tetris/) is Tetris in Jack with a word-level renderer,
+  FRAME-paced gravity and a seedable piece sequence;
+- [`tools/tests/test_tetris_emulator.py`](tools/tests/test_tetris_emulator.py)
+  plays it in the emulator and writes screens to `workdir/n2t/tetris/png/`.
+
 ```sh
-python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/tools/tests/fixtures/demo \
-  src/nand2tetris/tools/tests/fixtures/os_stub -o workdir/n2t/demo
-python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/demo/rom.hex --png workdir/n2t/demo/screen.png
+python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/sw/tetris src/nand2tetris/sw/os \
+  -o workdir/n2t/tetris
+python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/tetris/rom.hex --frames 60 --key 133 \
+  --png workdir/n2t/tetris/screen.png
 python3 -m unittest discover -s src/nand2tetris/tools/tests
 ```
 

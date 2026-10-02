@@ -1,0 +1,54 @@
+// Word-level access to the 512x256 1-bpp screen at 0x4000: 32 words per
+// row, bit 0 of a word is its leftmost pixel, 1 = white.
+class Screen {
+    static Array ram;
+
+    function void init() {
+        let ram = 0;
+        do Screen.clear();
+        return;
+    }
+
+    /** Clear every screen word (eight per loop step to keep boot short). */
+    function void clear() {
+        var int address;
+        let address = 16384;
+        while (address < 24576) {
+            let ram[address] = 0;
+            let ram[address + 1] = 0;
+            let ram[address + 2] = 0;
+            let ram[address + 3] = 0;
+            let ram[address + 4] = 0;
+            let ram[address + 5] = 0;
+            let ram[address + 6] = 0;
+            let ram[address + 7] = 0;
+            let address = address + 8;
+        }
+        return;
+    }
+
+    /** Screen word address of the 16-pixel column holding x on row y. */
+    function int wordAddress(int x, int y) {
+        return (16384 + (y * 32)) + (x / 16);
+    }
+
+    /** Write value to count screen words in one column: address, address+32, ... */
+    function void fillColumn(int address, int value, int count) {
+        while (count > 0) {
+            let ram[address] = value;
+            let address = address + 32;
+            let count = count - 1;
+        }
+        return;
+    }
+
+    /** Write value to count consecutive screen words of one row. */
+    function void fillRow(int address, int value, int count) {
+        while (count > 0) {
+            let ram[address] = value;
+            let address = address + 1;
+            let count = count - 1;
+        }
+        return;
+    }
+}

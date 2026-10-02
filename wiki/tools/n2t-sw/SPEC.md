@@ -102,8 +102,8 @@ a second class in a file, bad integers and unterminated comments raise
 A Jack program therefore needs an OS (`Memory.alloc`, `Math.multiply`,
 `Math.divide`, `String.new`, `String.appendChar`, `Sys.init`) supplied as
 Jack or VM units in the same build. The tests use a test-local stub under
-`src/nand2tetris/tools/tests/fixtures/os_stub/`; the product Jack OS is a
-separate deliverable.
+`src/nand2tetris/tools/tests/fixtures/os_stub/`; products build with the
+[Jack OS](#jack-os).
 
 ## Emulator
 
@@ -143,6 +143,62 @@ source or any tool error exits 2 with `n2t_build: <reason>`. Success writes
 `rom.hex` and prints its used word count. The Python entry point is
 `build(sources, output, bootstrap=True) -> dict`.
 
+## Jack OS
+
+[`src/nand2tetris/sw/os/`](../../../src/nand2tetris/sw/os/) is the minimal
+Jack OS: seven classes written here from the public Jack semantics, limited
+to what the compiler's conventions and [Tetris](#tetris) need. A program
+builds by naming its own directory and the OS directory together. The VM
+bootstrap calls `Sys.init`, which initializes Memory, Math and Screen, calls
+the program's `Main.main()` and then halts.
+
+| Class | Services |
+| --- | --- |
+| `Sys` | `init()`; `halt()` spins forever; `error(code)` transmits `ERR<code>` and a newline, then halts; `putc(c)` waits while UART_TX bit 0 is busy and writes the byte; `print(String)`; `printInt(int)` transmits a signed decimal (digits by repeated subtraction of powers of ten, no division); `println()` transmits 10. |
+| `Memory` | `init()`, `peek(address)`, `poke(address, value)`; `alloc(size)` is a bump allocator from 2048 (above the VM stack) to 16368 that never frees and raises error 1 when exhausted. Words 16368-16383 (`0x3FF0`-`0x3FFF`) are reserved for program configuration and debug words. |
+| `Math` | `init()` builds the 16-entry power-of-two table read by `bit(i)`; `abs`, `min`, `max`; `multiply` is a 16-step shift-and-add, exact modulo 2^16 for any signs; `divide` truncates toward zero for magnitudes up to 32767 and raises error 2 for a zero divisor; `mod(x, y)` for positive `y`. |
+| `Array` | `new(size)` is `Memory.alloc`. |
+| `String` | `new(maxLength)`, `length()`, `charAt(i)`, `appendChar(c)` (ignored when full). Since nothing is freed, a program creates its constant strings once at start-up and keeps them. |
+| `Screen` | `init()` clears the screen; `clear()`; `wordAddress(x, y)` is the address of the word holding pixel `x` on row `y`; `fillColumn(address, value, count)` writes `count` words one row apart; `fillRow(address, value, count)` writes consecutive words. There is no pixel-level drawing. |
+| `Keyboard` | `keyPressed()` returns the KBD word. |
+
+Error codes: 1 heap exhausted, 2 division by zero.
+
+## Tetris
+
+[`src/nand2tetris/sw/tetris/`](../../../src/nand2tetris/sw/tetris/) holds
+`Main.jack` (calls `Tetris.run()`), `Tetris.jack` and `Cell.vm`, a
+hand-written VM function `Cell.fill(address, value)` that writes one cell's
+ten pixel rows with `pop that <row>` (17 instructions per word against
+about 60 for a compiled Jack array store), the hot path of a line clear.
+
+```sh
+python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/sw/tetris src/nand2tetris/sw/os \
+  -o workdir/n2t/tetris
+python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/tetris/rom.hex --frames 60 --key 133 \
+  --png workdir/n2t/tetris/screen.png
+```
+
+| Item | Contract |
+| --- | --- |
+| Board | 10 columns by 20 rows. Cell `(r, c)` is the 16 by 12 pixel block at `x = 176 + 16c`, `y = 8 + 12r`: exactly one screen word per pixel row. A block lights the cell's pixel rows 1-10 with the word `0x7FFE` (pixels 1-14), so blocks stay separated by one dark pixel; an empty cell is dark. One-pixel border lines at `x = 175`, `x = 336`, `y = 7` and `y = 248`. Every drawing operation is a whole-word write, and only cells whose state changes are rewritten. |
+| Pieces | I, O, T, S, Z, J, L as 4x4 masks (bit `4r + c`), four clockwise rotations each, normalized to the top-left of the box: I `15 4369 15 4369`, O `51`, T `39 562 114 305`, S `54 561 54 561`, Z `99 306 99 306`, J `113 275 71 802`, L `116 785 23 547`. A piece spawns at column 3, row 0, rotation 0. |
+| Sequence | 16-bit linear congruential generator `seed = seed * 25173 + 13849`; `piece = (seed & 32767) mod 7` in the order above. The default seed is 12345; a non-zero word at `0x3FF0` when the game starts overrides it. The state continues across games, so the sequence is reproducible from power-up. |
+| Timing | One game step per change of FRAME: read the key, apply input, gravity and locking. A step that overruns one frame period simply delays the next step. Gravity drops the piece one row every `G` frames, where `G` is the word at `0x3FF1` when positive, else `20 - lines / 10` with a floor of 4; `G` is read whenever a drop is scheduled, so the word may change during play. |
+| Keys | Left 130 and right 132 move one cell per key press: a key code acts once when it differs from the previous frame's code, holding does not repeat. Up 131 rotates clockwise, kicked sideways by the first fitting offset of `0 -1 1 -2 2 -3 3`. Down 133 soft-drops one row per frame while held. Other codes are ignored. |
+| Locking and lines | A piece that cannot move down locks. Full rows are removed and the rows above shift down; 1, 2, 3 or 4 rows score 100, 300, 500 or 800 and transmit `lines=<n> score=<s>` with a newline over UART. |
+| Game over | When the next piece does not fit at its spawn position the game transmits `GAME OVER lines=<n> score=<s>` and a newline and waits; the next key press (after release) clears the board and starts again. |
+| UART | `TETRIS` and a newline when the game starts, then the score lines above. |
+| Debug word | `0x3FF2` holds the address of the board array once the game has started: 200 row-major cell words (1 = block) followed by 20 per-row block counts. Tests may place blocks there before a lock; the screen is not updated for them. |
+
+Boot (OS initialization including the screen clear, the game tables, the
+title line and the first spawn) takes about 1.1 million instructions, under
+six frames; the first step runs at the first frame change after it.
+Ordinary steps use well under half of the 210000-instruction frame; the
+worst case, four rows cleared from a 19-row stack with fifteen rows shifted
+and redrawn, stays inside one frame. The emulator test prints the measured
+values.
+
 ## Tests and regression
 
 `python3 -m unittest discover -s src/nand2tetris/tools/tests` runs the
@@ -157,3 +213,18 @@ idioms and CLI; and the build command end to end on the multi-class demo
 under `tests/fixtures/demo/`. The emulator test prints the measured
 throughput. Each test module is a `level0` entry of the `tetris` area in
 `cfg/regression.json`.
+
+`test_tetris_emulator.py` builds the Jack OS and Tetris ROM into
+`workdir/n2t/tetris/`, boots it in the emulator and checks, through screen
+pixels, the board debug word and the UART bytes: the title and border, the
+predicted first piece of the default seed and of a seed override (a Python
+replica of the generator and the mask table is the reference), gravity at
+the configured period, one move per key press, rotation with a wall kick,
+soft drop, a single line clear with the rows above shifting down, a blocked
+spawn ending the game and a key restarting it, and the per-frame instruction
+counts (ordinary frames below half the budget, the tall-stack four-row clear
+within one frame), measured as the instructions each frame spends outside
+the game's frame-wait loop. Screens are written to `workdir/n2t/tetris/png/`
+(`spawn`, `fell`, `left`, `right`, `rotated`, `cleared`, `game_over`,
+`restarted`, `tetris`). The test runs about 160 emulated frames, so it is a
+`level1` entry of the `tetris` area.

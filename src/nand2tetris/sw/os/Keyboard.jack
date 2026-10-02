@@ -1,0 +1,6 @@
+// The key currently held, as the Hack key code at KBD (0x6000); 0 = none.
+class Keyboard {
+    function char keyPressed() {
+        return Memory.peek(24576);
+    }
+}

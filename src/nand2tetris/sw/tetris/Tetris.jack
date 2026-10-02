@@ -1,0 +1,408 @@
+// Tetris for the n2t computer. 10x20 board; each cell is one screen word
+// wide (16 pixels) and 12 pixel rows tall, so every drawing operation is a
+// whole-word write and only cells that change are redrawn. Gravity and
+// input are paced by the FRAME counter (one step per VGA frame). The piece
+// sequence is a seeded 16-bit linear congruential generator. Contract and
+// configuration words: wiki/tools/n2t-sw/SPEC.md.
+class Tetris {
+    static Array ram;       // whole address space
+    static Array bits;      // bits[i] = 2^i
+    static Array masks;     // 7 pieces x 4 rotations, 4x4 bit masks (bit = row*4 + col)
+    static Array board;     // 200 cells (1 = locked block) then 20 per-row fill counts
+    static Array shown;     // what the screen currently shows per cell
+    static Array rowOff;    // rowOff[r] = r * 10
+    static Array rowAddr;   // screen word address of cell (r, 0)
+    static String sLines, sScore, sOver;
+    static int piece, rot, mask, px, py;
+    static int counter, lines, score, seed, lastKey, lastFrame;
+    static boolean over;
+
+    /** Initialize tables and the screen, then play forever. */
+    function void run() {
+        var int i, value;
+        let ram = 0;
+        let bits = Array.new(16);
+        let value = 1;
+        let i = 0;
+        while (i < 16) {
+            let bits[i] = value;
+            let value = value + value;
+            let i = i + 1;
+        }
+        let board = Array.new(220);
+        let shown = Array.new(200);
+        let rowOff = Array.new(20);
+        let rowAddr = Array.new(20);
+        let i = 0;
+        while (i < 220) {
+            let board[i] = 0;
+            if (i < 200) {
+                let shown[i] = 0;
+            }
+            let i = i + 1;
+        }
+        let i = 0;
+        while (i < 20) {
+            let rowOff[i] = i * 10;
+            let rowAddr[i] = Screen.wordAddress(176, 8 + (i * 12));
+            let i = i + 1;
+        }
+        do Tetris.initMasks();
+        let sLines = "lines=";
+        let sScore = " score=";
+        let sOver = "GAME OVER ";
+        let ram[16370] = board;                      // debug: board base address
+        let seed = ram[16368];                       // seed override (0 = default)
+        if (seed = 0) {
+            let seed = 12345;
+        }
+        do Tetris.drawFrame();
+        do Sys.putc('T');
+        do Sys.putc('E');
+        do Sys.putc('T');
+        do Sys.putc('R');
+        do Sys.putc('I');
+        do Sys.putc('S');
+        do Sys.println();
+        do Tetris.newGame();
+        let lastFrame = ram[24578];                  // first step at the next frame change
+        while (true) {
+            do Tetris.waitFrame();
+            do Tetris.step();
+        }
+        return;
+    }
+
+    /** Rotation masks; index = piece * 4 + rotation, pieces I O T S Z J L. */
+    function void initMasks() {
+        let masks = Array.new(28);
+        let masks[0] = 15;   let masks[1] = 4369; let masks[2] = 15;   let masks[3] = 4369;
+        let masks[4] = 51;   let masks[5] = 51;   let masks[6] = 51;   let masks[7] = 51;
+        let masks[8] = 39;   let masks[9] = 562;  let masks[10] = 114; let masks[11] = 305;
+        let masks[12] = 54;  let masks[13] = 561; let masks[14] = 54;  let masks[15] = 561;
+        let masks[16] = 99;  let masks[17] = 306; let masks[18] = 99;  let masks[19] = 306;
+        let masks[20] = 113; let masks[21] = 275; let masks[22] = 71;  let masks[23] = 802;
+        let masks[24] = 116; let masks[25] = 785; let masks[26] = 23;  let masks[27] = 547;
+        return;
+    }
+
+    /** One-pixel border around the board: x 175 and 336, y 7 and 248. */
+    function void drawFrame() {
+        do Screen.fillColumn(Screen.wordAddress(160, 7), ~32767, 242);
+        do Screen.fillColumn(Screen.wordAddress(336, 7), 1, 242);
+        do Screen.fillRow(Screen.wordAddress(160, 7), -1, 12);
+        do Screen.fillRow(Screen.wordAddress(160, 248), -1, 12);
+        return;
+    }
+
+    /** Block until FRAME changes. */
+    function void waitFrame() {
+        while (ram[24578] = lastFrame) {
+        }
+        let lastFrame = ram[24578];
+        return;
+    }
+
+    /** Frames between gravity drops: the override word, else 20 minus one
+     *  per ten cleared lines, never below 4. */
+    function int gravityPeriod() {
+        var int period;
+        let period = ram[16369];
+        if (period > 0) {
+            return period;
+        }
+        let period = 20 - (lines / 10);
+        if (period < 4) {
+            return 4;
+        }
+        return period;
+    }
+
+    /** Per-frame input, gravity and locking. */
+    function void step() {
+        var int key;
+        let key = Keyboard.keyPressed();
+        if (over) {
+            if ((~(key = 0)) & (lastKey = 0)) {
+                do Tetris.newGame();
+            }
+            let lastKey = key;
+            return;
+        }
+        if (~(key = lastKey)) {                      // a newly pressed key acts once
+            if (key = 130) {
+                do Tetris.tryMove(-1, 0);
+            }
+            if (key = 132) {
+                do Tetris.tryMove(1, 0);
+            }
+            if (key = 131) {
+                do Tetris.tryRotate();
+            }
+        }
+        let lastKey = key;
+        let counter = counter - 1;
+        if ((counter < 1) | (key = 133)) {           // gravity, or soft drop every frame
+            let counter = Tetris.gravityPeriod();
+            if (~Tetris.tryMove(0, 1)) {
+                do Tetris.lock();
+            }
+        }
+        return;
+    }
+
+    /** Clear the board and screen, reset the counters and spawn. */
+    function void newGame() {
+        var int r, c;
+        let r = 0;
+        while (r < 20) {
+            let c = 0;
+            while (c < 10) {
+                let board[rowOff[r] + c] = 0;
+                do Tetris.show(r, c, 0);
+                let c = c + 1;
+            }
+            let board[200 + r] = 0;
+            let r = r + 1;
+        }
+        let lines = 0;
+        let score = 0;
+        let over = false;
+        let lastKey = Keyboard.keyPressed();
+        do Tetris.spawn();
+        return;
+    }
+
+    /** Next piece from the generator at the top center; game over if blocked. */
+    function void spawn() {
+        var int value;
+        let seed = (seed * 25173) + 13849;
+        let value = seed & 32767;
+        let piece = value / 7;
+        let piece = value - (((piece + piece) + (piece + piece)) + ((piece + piece) + piece));
+        let rot = 0;
+        let mask = masks[piece + piece + piece + piece];
+        let px = 3;
+        let py = 0;
+        let counter = Tetris.gravityPeriod();
+        if (Tetris.fits(px, py, mask)) {
+            do Tetris.paint(1);
+        } else {
+            let over = true;
+            do Sys.print(sOver);
+            do Tetris.printScore();
+        }
+        return;
+    }
+
+    function void printScore() {
+        do Sys.print(sLines);
+        do Sys.printInt(lines);
+        do Sys.print(sScore);
+        do Sys.printInt(score);
+        do Sys.println();
+        return;
+    }
+
+    /** True when the 4x4 mask at (x, y) lies inside the board on empty cells. */
+    function boolean fits(int x, int y, int m) {
+        var int r, c, i, cx, cy;
+        let i = 0;
+        let r = 0;
+        while (r < 4) {
+            let c = 0;
+            while (c < 4) {
+                if (~((m & bits[i]) = 0)) {
+                    let cx = x + c;
+                    let cy = y + r;
+                    if ((cx < 0) | (cx > 9) | (cy < 0) | (cy > 19)) {
+                        return false;
+                    }
+                    if (~(board[rowOff[cy] + cx] = 0)) {
+                        return false;
+                    }
+                }
+                let i = i + 1;
+                let c = c + 1;
+            }
+            let r = r + 1;
+        }
+        return true;
+    }
+
+    /** Draw (value 1) or erase (value 0) the current piece's four cells. */
+    function void paint(int value) {
+        var int r, c, i;
+        let i = 0;
+        let r = 0;
+        while (r < 4) {
+            let c = 0;
+            while (c < 4) {
+                if (~((mask & bits[i]) = 0)) {
+                    do Tetris.show(py + r, px + c, value);
+                }
+                let i = i + 1;
+                let c = c + 1;
+            }
+            let r = r + 1;
+        }
+        return;
+    }
+
+    /** Make cell (r, c) show value, redrawing it only when it changes: ten
+     *  of the cell's twelve pixel rows carry the pattern (0x7FFE for a
+     *  block, 0 for empty), so neighbouring blocks stay separated by a dark
+     *  gap. Cell.fill (Cell.vm) does the ten word writes. */
+    function void show(int r, int c, int value) {
+        var int i;
+        let i = rowOff[r] + c;
+        if (shown[i] = value) {
+            return;
+        }
+        let shown[i] = value;
+        if (value = 0) {
+            do Cell.fill(rowAddr[r] + c + 32, 0);
+        } else {
+            do Cell.fill(rowAddr[r] + c + 32, 32766);
+        }
+        return;
+    }
+
+    /** Move the piece by (dx, dy) when it fits; returns whether it moved. */
+    function boolean tryMove(int dx, int dy) {
+        if (Tetris.fits(px + dx, py + dy, mask)) {
+            do Tetris.paint(0);
+            let px = px + dx;
+            let py = py + dy;
+            do Tetris.paint(1);
+            return true;
+        }
+        return false;
+    }
+
+    /** Rotate clockwise in place, else kicked sideways by 1, 2 or 3 cells
+     *  (the vertical I at a wall needs 3) in the order 0 -1 1 -2 2 -3 3. */
+    function void tryRotate() {
+        var int next, m, kick, i;
+        let next = rot + 1;
+        if (next = 4) {
+            let next = 0;
+        }
+        let m = masks[(piece + piece + piece + piece) + next];
+        let i = 0;
+        while (i < 7) {
+            if (i = 0) { let kick = 0; }
+            else {
+                if (kick < 0) { let kick = -kick; }
+                else { let kick = -(kick + 1); }
+            }
+            if (Tetris.fits(px + kick, py, m)) {
+                do Tetris.paint(0);
+                let rot = next;
+                let mask = m;
+                let px = px + kick;
+                do Tetris.paint(1);
+                return;
+            }
+            let i = i + 1;
+        }
+        return;
+    }
+
+    /** Fix the piece into the board, clear full rows, score and spawn. */
+    function void lock() {
+        var int r, c, i, cleared;
+        let i = 0;
+        let r = 0;
+        while (r < 4) {
+            let c = 0;
+            while (c < 4) {
+                if (~((mask & bits[i]) = 0)) {
+                    let board[rowOff[py + r] + px + c] = 1;
+                    let board[200 + py + r] = board[200 + py + r] + 1;
+                }
+                let i = i + 1;
+                let c = c + 1;
+            }
+            let r = r + 1;
+        }
+        let cleared = Tetris.clearLines();
+        if (cleared > 0) {
+            let lines = lines + cleared;
+            if (cleared = 1) { let score = score + 100; }
+            if (cleared = 2) { let score = score + 300; }
+            if (cleared = 3) { let score = score + 500; }
+            if (cleared = 4) { let score = score + 800; }
+            do Tetris.printScore();
+        }
+        do Tetris.spawn();
+        return;
+    }
+
+    /** Remove every full row, shifting the rows above it down, and redraw
+     *  the cells that changed. Rows are visited upward from the floor using
+     *  their fill counts, and the pass stops at the first empty row because
+     *  every locked piece rests on a block or the floor, so nothing lies
+     *  above an empty row. Returns the number of rows removed. */
+    function int clearLines() {
+        var int src, dst, count, cleared;
+        let cleared = 0;
+        let src = 19;
+        let dst = 19;
+        let count = board[219];
+        while ((src > -1) & (count > 0)) {
+            if (count = 10) {
+                let cleared = cleared + 1;
+            } else {
+                if (~(dst = src)) {
+                    do Tetris.moveRow(src, dst);
+                }
+                let dst = dst - 1;
+            }
+            let src = src - 1;
+            if (src > -1) {
+                let count = board[200 + src];
+            }
+        }
+        while (dst > src) {                          // rows vacated by the shift
+            do Tetris.moveRow(-1, dst);
+            let dst = dst - 1;
+        }
+        return cleared;
+    }
+
+    /** Copy board row src (an empty row when src < 0) into row dst with its
+     *  fill count, redrawing only the destination cells that change. */
+    function void moveRow(int src, int dst) {
+        var int c, i, sbase, dbase, daddr, v;
+        let dbase = rowOff[dst];
+        let daddr = rowAddr[dst] + 32;
+        if (src < 0) {
+            let sbase = -1;
+            let board[200 + dst] = 0;
+        } else {
+            let sbase = rowOff[src];
+            let board[200 + dst] = board[200 + src];
+        }
+        let c = 0;
+        while (c < 10) {
+            if (sbase < 0) {
+                let v = 0;
+            } else {
+                let v = board[sbase + c];
+            }
+            let i = dbase + c;
+            let board[i] = v;
+            if (~(shown[i] = v)) {
+                let shown[i] = v;
+                if (v = 0) {
+                    do Cell.fill(daddr + c, 0);
+                } else {
+                    do Cell.fill(daddr + c, 32766);
+                }
+            }
+            let c = c + 1;
+        }
+        return;
+    }
+}

@@ -1,0 +1,106 @@
+// Integer arithmetic for the compiler's * and / plus the bit table.
+class Math {
+    static Array bit;   // bit[i] = 2^i as a 16-bit word
+
+    function void init() {
+        var int i, value;
+        let bit = Array.new(16);
+        let value = 1;
+        let i = 0;
+        while (i < 16) {
+            let bit[i] = value;
+            let value = value + value;
+            let i = i + 1;
+        }
+        return;
+    }
+
+    /** 2^i for 0 <= i <= 15 (bit 15 is -32768). */
+    function int bit(int i) {
+        return bit[i];
+    }
+
+    function int abs(int x) {
+        if (x < 0) {
+            return -x;
+        }
+        return x;
+    }
+
+    function int min(int a, int b) {
+        if (a < b) {
+            return a;
+        }
+        return b;
+    }
+
+    function int max(int a, int b) {
+        if (a > b) {
+            return a;
+        }
+        return b;
+    }
+
+    /** Shift-and-add product, exact modulo 2^16 for any signs. */
+    function int multiply(int x, int y) {
+        var int sum, shifted, i;
+        let sum = 0;
+        let shifted = x;
+        let i = 0;
+        while (i < 16) {
+            if (~((y & bit[i]) = 0)) {
+                let sum = sum + shifted;
+            }
+            let shifted = shifted + shifted;
+            let i = i + 1;
+        }
+        return sum;
+    }
+
+    /** Truncating signed quotient for |x|, |y| <= 32767; y = 0 is error 2. */
+    function int divide(int x, int y) {
+        var int q;
+        if (y = 0) {
+            do Sys.error(2);
+        }
+        let q = Math.divideMagnitude(Math.abs(x), Math.abs(y));
+        if ((x < 0) = (y < 0)) {
+            return q;
+        }
+        return -q;
+    }
+
+    /** Restoring binary long division of non-negative x by positive y. The
+     *  remainder r stays below y; when r >= 16384 doubling it would overflow,
+     *  but 2r >= 32768 > y then guarantees a subtraction, done first. */
+    function int divideMagnitude(int x, int y) {
+        var int q, r, i, b;
+        let q = 0;
+        let r = 0;
+        let i = 14;
+        while (i > -1) {
+            if ((x & bit[i]) = 0) {
+                let b = 0;
+            } else {
+                let b = 1;
+            }
+            if (r < 16384) {
+                let r = (r + r) + b;
+                if (~(r < y)) {
+                    let r = r - y;
+                    let q = q + bit[i];
+                }
+            } else {
+                let r = ((r - y) + r) + b;
+                let q = q + bit[i];
+            }
+            let i = i - 1;
+        }
+        return q;
+    }
+
+    /** Non-negative remainder of x by positive y. */
+    function int mod(int x, int y) {
+        return x - ((x / y) * y);
+    }
+}
