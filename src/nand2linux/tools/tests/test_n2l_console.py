@@ -777,5 +777,207 @@ class DirectSerialDmaTests(unittest.TestCase):
             with self.assertRaisesRegex(c.ConsoleError, 'drain uncertain'):
                 port.drain_dma(deadline=time.monotonic() + 1)
 
+
+@unittest.skipUnless(hasattr(__import__('os'), 'openpty'), 'needs a POSIX pseudo-terminal')
+class DirectSerialParityTests(unittest.TestCase):
+    """The native Linux port exposes WindowsSerial's transport method set, and each
+    operation keeps its bounds, deadlines and close-only wire fault (PTY guest)."""
+
+    def port(self, guest=None, serve=True):
+        import os, threading
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master); self.addCleanup(os.close, slave)
+        port = c.open_port(os.ttyname(slave))
+        self.addCleanup(port.close)
+        self.seen, stop = bytearray(), threading.Event()
+        if not serve:
+            return port
+        def serve():
+            import select
+            while not stop.is_set():
+                if select.select([master], [], [], 0.01)[0]:
+                    data = os.read(master, 4096)
+                    self.seen.extend(data)
+                    if guest is not None:
+                        reply = guest(data)
+                        if reply:
+                            os.write(master, reply)
+        thread = threading.Thread(target=serve, daemon=True); thread.start()
+        self.addCleanup(thread.join, 1); self.addCleanup(stop.set)
+        return port
+
+    def wait_seen(self, count, seconds=2):
+        import time
+        end = time.monotonic() + seconds
+        while len(self.seen) < count and time.monotonic() < end:
+            time.sleep(0.005)
+        return bytes(self.seen)
+
+    def test_direct_port_exposes_the_windows_transport_method_set(self):
+        port = self.port()
+        api = {name for name in vars(c.WindowsSerial) if not name.startswith('_')}
+        self.assertTrue({'write_bridge', 'bridge_sequence', 'write_loader', 'duplex_uart', 'write_binary',
+                         'write_console', 'exchange_echo_credit', 'write_echo_credit', 'backend_summary'} <= api)
+        self.assertEqual(sorted(name for name in api if not hasattr(port, name)), [])
+        for name in api - {'backend_summary'}:
+            self.assertTrue(callable(getattr(port, name)), name)
+        self.assertIn(port.port, port.backend_summary)
+
+    def test_single_write_operations_deliver_bytes_and_bound_sizes_and_deadlines(self):
+        import time
+        port = self.port()
+        header = bytes(range(16)); payload = bytes(range(6))
+        self.assertEqual(port.write_bridge(header, deadline=time.monotonic()+1), 16)
+        self.assertEqual(port.write_bridge(payload, deadline=time.monotonic()+1), 6)
+        self.assertEqual(port.write_loader(b'L' * 128, deadline=time.monotonic()+1), 128)
+        self.assertEqual(port.write_binary(b'xyz', deadline=time.monotonic()+1), 3)
+        self.assertEqual(port.write_echo_credit(b'12345678', deadline=time.monotonic()+1), 8)
+        self.assertEqual(self.wait_seen(16+6+128+3+8), header + payload + b'L'*128 + b'xyz12345678')
+        self.assertFalse(port.wire_fault)
+        for call in (lambda: port.write_bridge(b'short', deadline=time.monotonic()+1),
+                     lambda: port.write_loader(b'L' * 129, deadline=time.monotonic()+1),
+                     lambda: port.write_binary(b'x' * 257, deadline=time.monotonic()+1),
+                     lambda: port.write_echo_credit(b'x' * 9, deadline=time.monotonic()+1),
+                     lambda: port.exchange_echo_credit(b'ab', b'abcdef', deadline=time.monotonic()+1),
+                     lambda: port.duplex_uart(b'x' * 33, deadline=time.monotonic()+1),
+                     lambda: port.write_console(b'x' * 129, deadline=time.monotonic()+1),
+                     lambda: port.bridge_sequence(b'x' * 23, 1, deadline=time.monotonic()+1)):
+            with self.assertRaises(ValueError):
+                call()
+        with self.assertRaisesRegex(c.ConsoleError, 'deadline before'):
+            port.write_bridge(header, deadline=time.monotonic()-1)
+        self.assertFalse(port.wire_fault)
+
+    def test_short_write_latches_close_only_and_writes_are_deadline_bounded(self):
+        import time
+        port = self.port(serve=False)
+        # Nobody drains the PTY master here: the nonblocking write stops at the deadline.
+        start = time.monotonic()
+        sent = port._wire_write(b'x' * (1 << 20), start + 0.2)
+        self.assertLess(sent, 1 << 20)
+        self.assertLess(time.monotonic() - start, 0.6)
+        with patch.object(port, '_wire_write', return_value=3):
+            with self.assertRaisesRegex(c.ConsoleError, 'bridge bulk write short or late'):
+                port.write_bridge(bytes(16), deadline=time.monotonic()+1)
+        self.assertTrue(port.wire_fault)
+        for call in (lambda: port.write_binary(b'x', deadline=time.monotonic()+1),
+                     lambda: port.write_console(b'x', deadline=time.monotonic()+3),
+                     lambda: port.bridge_sequence(bytes(24), 1, deadline=time.monotonic()+1)):
+            with self.assertRaisesRegex(c.ConsoleError, 'close only'):
+                call()
+
+    def test_echo_credit_duplex_and_console_frame_round_trip(self):
+        import time
+        port = self.port(guest=lambda data: data)
+        self.assertEqual(port.exchange_echo_credit(b'echo hi', b'echo hi', deadline=time.monotonic()+1),
+                         (7, b'echo hi'))
+        self.assertFalse(port.wire_fault)
+        received, overlap = port.duplex_uart(b'0123456789abcdef', deadline=time.monotonic()+1.5)
+        self.assertEqual(received, b'0123456789abcdef')
+        self.assertLessEqual(overlap, 16)
+        self.assertEqual(port.last_duplex_receipt['native_fault'], 0)
+        frame = b'\xa5' + b'frame' + b'\xa5'
+        time.sleep(0.05); port.reset_input_buffer()
+        start = time.monotonic()
+        self.assertEqual(port.write_console(frame, deadline=time.monotonic()+3), len(frame))
+        self.assertGreaterEqual(time.monotonic() - start, 0.020, 'A5 gap kept')
+        self.assertFalse(port.wire_fault)
+        # A diverging echo is returned for the caller and latches the wire fault.
+        mismatch = self.port(guest=lambda data: data.upper())
+        count, echoed = mismatch.exchange_echo_credit(b'ab', b'ab', deadline=time.monotonic()+0.3)
+        self.assertEqual((count, echoed[:1]), (2, b'A'))
+        self.assertTrue(mismatch.wire_fault)
+
+    def test_bridge_sequence_runs_the_shared_native_p_code(self):
+        import struct, time
+        from src.nand2linux.tools import n2l_hostbridge_client as hb
+        def guest(data):
+            out = b''
+            for at in range(0, len(data) - 15, 16):
+                head = data[at:at+16]
+                reply = bytes([hb.RESP_SOF, 1, 0, head[3]]) + head[4:8] + struct.pack('<I', 0x12345678) + bytes([15, 0])
+                out += reply + hb.crc16(reply).to_bytes(2, 'big')
+            return out
+        port = self.port(guest=guest)
+        request = b''.join(hb.read(seq, 0x1000 + 4*seq) + (0xffffffff).to_bytes(4, 'big') +
+                           (0x12345678).to_bytes(4, 'big') for seq in (1, 2))
+        done, code, rx = port.bridge_sequence(request, 2, deadline=time.monotonic()+1.5)
+        self.assertEqual((done, code), (2, c.SEQUENCE_OK))
+        self.assertEqual(len(rx), 32)
+        self.assertEqual(self.wait_seen(32), hb.read(1, 0x1004) + hb.read(2, 0x1008))
+        self.assertFalse(port.wire_fault)
+        wrong = request[:20] + (0).to_bytes(4, 'big')
+        self.assertEqual(port.bridge_sequence(wrong, 1, deadline=time.monotonic()+1.5)[:2], (0, c.SEQUENCE_STOP))
+
+    def test_driver_exception_after_transmit_latches_close_only(self):
+        import time, serial
+        from src.nand2linux.tools import n2l_hostbridge_client as hb
+        calls = {'exchange_echo_credit': (b'a', b'a'), 'duplex_uart': (b'a',),
+                 'bridge_sequence': (hb.read(1, 0x1000) + bytes(8), 1)}
+        for name, args in calls.items():
+            with self.subTest(name=name):
+                port = self.port(serve=False)
+                with patch.object(serial.Serial, 'read', side_effect=serial.SerialException('injected')):
+                    with self.assertRaises(serial.SerialException):
+                        getattr(port, name)(*args, deadline=time.monotonic()+1)
+                self.assertTrue(port.wire_fault)
+                with self.assertRaisesRegex(c.ConsoleError, 'close only'):
+                    port.write_bridge(bytes(16), deadline=time.monotonic()+1)
+
+    def test_close_only_latch_is_sticky_across_every_transport_operation(self):
+        import time
+        port = self.port(serve=False)
+        with patch.object(port, '_wire_write', return_value=0):
+            with self.assertRaises(c.ConsoleError):
+                port.write_bridge(bytes(16), deadline=time.monotonic()+1)
+        self.assertTrue(port.wire_fault)
+        for name, call in (('write_dma', lambda: port.write_dma(b'D', deadline=time.monotonic()+1)),
+                           ('drain_dma', lambda: port.drain_dma(deadline=time.monotonic()+1)),
+                           ('read_binary', lambda: port.read_binary(1, deadline=time.monotonic()+1)),
+                           ('set_baud', lambda: port.set_baud(2000000, deadline=time.monotonic()+1)),
+                           ('write', lambda: port.write(b'x')),
+                           ('read', lambda: port.read(1)),
+                           ('write_loader', lambda: port.write_loader(b'x', deadline=time.monotonic()+1)),
+                           ('write_bridge', lambda: port.write_bridge(bytes(16), deadline=time.monotonic()+1))):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(c.ConsoleError, 'close only'):
+                    call()
+                self.assertTrue(port.wire_fault)
+        port.close(); port.open()          # only a reopen clears the latch
+        self.assertFalse(port.wire_fault)
+        self.assertEqual(port.write_bridge(bytes(16), deadline=time.monotonic()+1), 16)
+
+    def test_bridge_sequence_keeps_the_callers_absolute_deadline(self):
+        import time
+        from src.nand2linux.tools import n2l_hostbridge_client as hb
+        port = self.port(serve=False)
+        request = hb.read(1, 0x1000) + bytes(8)
+        original, ends = c._bridge_sequence_namespace, []
+        def delayed(target, end):
+            namespace = original(target, end)
+            time.sleep(0.03)
+            return namespace
+        with patch.object(c, '_bridge_sequence_namespace', side_effect=delayed), \
+                patch.object(port, '_wire_write', side_effect=lambda data, end: ends.append(end) or len(data)):
+            with self.assertRaisesRegex(c.ConsoleError, 'deadline before'):
+                port.bridge_sequence(request, 1, deadline=time.monotonic()+0.01)
+        self.assertEqual(ends, [], 'expired preparation transmits nothing')
+        self.assertFalse(port.wire_fault)
+        deadline = time.monotonic() + 0.05
+        with patch.object(port, '_wire_write', side_effect=lambda data, end: ends.append(end) or len(data)):
+            self.assertEqual(port.bridge_sequence(request, 1, deadline=deadline)[1], c.SEQUENCE_MISSING)
+        self.assertTrue(ends and max(ends) <= deadline, 'no write limit beyond the caller deadline')
+
+    def test_late_readiness_wakeup_never_starts_an_expired_write(self):
+        import os, time
+        port = self.port(serve=False)
+        end = time.monotonic() + 0.01
+        def late(r, w, x, timeout):
+            time.sleep(timeout + 0.01)
+            return [], w, []
+        with patch.object(c.select, 'select', side_effect=late), \
+                patch.object(c.os, 'write', side_effect=AssertionError('expired write started')):
+            self.assertEqual(port._wire_write(b'x', end), 0)
+
 if __name__ == '__main__':
     unittest.main()
