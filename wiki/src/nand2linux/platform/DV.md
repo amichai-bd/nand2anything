@@ -1087,12 +1087,16 @@ Its source list begins with the DV-only Verilator control file
 [`n2l_unit_lint.v`](../../../../src/nand2linux/dv/other/n2l_unit_lint.v),
 which exempts exactly two diagnostics, both confined to the unchanged
 `n2l_pkg.sv` compiled after it: `UNUSEDPARAM` for the platform
-constants this unit does not reference, and `UNUSEDSIGNAL` only for the message
-`Bits of function variable are not used: 'access'[67:36,31:0]` on the
-package function `mmio_read_data_from_word`, which intentionally consumes
-`byte_en` and the low `local_addr` bits of its aggregate argument. Every
-other file, rule and message stays warning-fatal; the full SoC closure and
-the cached QSF do not list the control file. The same control file is first
+constants this unit does not reference, and `UNUSEDSIGNAL` only for the
+exact subject and bit range `'access'[67:36,31:0]` on the package function
+`mmio_read_data_from_word`, which intentionally consumes `byte_en` and the
+low `local_addr` bits of its aggregate argument. The control file states
+two `-match` strings for that bit range (`Bits of function variable are
+not used` on Verilator 5.052, `Bits of signal are not used` on 5.032) so
+pinned-profile and apt 5.032 hosts share the same exemption without
+widening the bit range. Every other file, rule and message stays
+warning-fatal; the full SoC closure and the cached QSF do not list the
+control file. The same control file is first
 in `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`, the memory-controller witness
 and the nine explicitly enumerated G5 targets above, and in no other target.
 Each exemption is stated with two exact `-file`
