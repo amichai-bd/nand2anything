@@ -2671,10 +2671,14 @@ host. Each method performs its native opcode's semantics in-process with the
 same size bounds and budgets (`L`/`B`: one write, at most 500 ms; `P`: at most
 1.5 s; `Q`: at most 1.5 s; `X`/`E`/`F`: paced 0.5 ms, at most 500 ms; `Y`: the
 console-frame wire time with the A5 gap). `bridge_sequence` executes the very
-`P` code the Windows adapter embeds, bound to the port. Writes are nonblocking
-driver writes against an absolute deadline that never reconfigure the port or
-wait on `tcdrain`; a short or late write latches `wire_fault`, after which these
-operations refuse (close only), as the adapter does.
+`P` code the Windows adapter embeds, bound to the port. Every operation keeps
+the caller's absolute deadline (end = min(deadline, now + cap); preparation
+spends the same authority and an expired end transmits nothing). Writes are
+nonblocking driver writes against that end that never reconfigure the port or
+wait on `tcdrain`. A short or late write, or any driver exception once an
+operation touches the wire, latches `wire_fault`; from then on every transport
+operation (including `read`, `write` and the DMA operations) refuses (close
+only) until the port is reopened, as the adapter's exchange guard does.
 
 Bridge reads separate the one-second protocol deadline from native RPC
 completion. Every admitted read has at least 0.5 seconds of native scheduling

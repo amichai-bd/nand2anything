@@ -1120,8 +1120,33 @@ def open_port(port: str, baud=2000000):
         """A directly opened port (native Linux /dev/tty*) with the same transport method
         set as WindowsSerial (DMA, loader, bridge, sequence, duplex, paced/echo-credit and
         console-frame writes), so every console path runs without a WSL adapter. Late or
-        short completion is a wire fault, never retried."""
+        short completion, or any driver exception during I/O, latches ``wire_fault``: from
+        then on every transport operation refuses (close only) until the port is reopened."""
         wire_fault = False
+
+        def open(self):
+            super().open()
+            self.wire_fault = False
+
+        def _closed_only(self):
+            if self.wire_fault:
+                raise ConsoleError('serial short write or uncertain I/O: close only')
+
+        def _on_wire(self, fn):
+            """Run wire-touching ``fn``; any exception leaves the target state uncertain."""
+            try:
+                return fn()
+            except BaseException:
+                self.wire_fault = True
+                raise
+
+        def read(self, size=1):
+            self._closed_only()
+            return self._on_wire(lambda: super(DirectSerial, self).read(size))
+
+        def write(self, data):
+            self._closed_only()
+            return self._on_wire(lambda: super(DirectSerial, self).write(data))
 
         def read_binary(self, count, *, deadline):
             if type(count) is not int or not 1 <= count <= READ_BINARY_MAX:
@@ -1131,6 +1156,7 @@ def open_port(port: str, baud=2000000):
         def write_dma(self, data, *, deadline):
             if type(data) is not bytes or not 1 <= len(data) <= 8192:
                 raise ValueError('DMA piece requires 1..8192 bytes')
+            self._closed_only()
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ConsoleError('DMA deadline before write')
@@ -1143,8 +1169,8 @@ def open_port(port: str, baud=2000000):
                 raise ConsoleError('DMA write late; close only, state uncertain') from exc
             finally:
                 self.write_timeout = saved
-            self.wire_fault = count != len(data) or time.monotonic() > deadline
-            if self.wire_fault:
+            if count != len(data) or time.monotonic() > deadline:
+                self.wire_fault = True
                 raise ConsoleError('DMA write short or late; close only, state uncertain')
             return count
 
@@ -1153,6 +1179,7 @@ def open_port(port: str, baud=2000000):
             # driver while the Session lock is held: poll the driver's output queue
             # (TIOCOUTQ) until empty, then allow the last characters to leave the
             # shift register. Unconfirmed completion by the deadline fails closed.
+            self._closed_only()
             while True:
                 try:
                     queued = self.out_waiting
@@ -1173,20 +1200,21 @@ def open_port(port: str, baud=2000000):
         def set_baud(self, baud, *, deadline):
             if type(baud) is not int or baud not in (115200, 500000, 2000000):
                 raise ValueError('unsupported loader baud')
-            self.baudrate = baud
+            self._closed_only()
+            self._on_wire(lambda: setattr(self, 'baudrate', baud))
 
         # ---- WindowsSerial transport parity: the same operations, bounds and receipts,
         # performed in-process. Each mirrors its native adapter opcode (L, B, P, Q, X, E,
-        # F, Y); a short or late write latches wire_fault, after which only close is valid.
+        # F, Y) and keeps the caller's absolute deadline: end = min(deadline, now + cap).
         backend_summary = property(lambda self: f'direct serial port {self.port}')
 
-        def _admit(self, deadline):
-            if self.wire_fault:
-                raise ConsoleError('serial short write: close only')
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
+        def _admit(self, deadline, cap):
+            """Absolute end of a new operation, never later than ``deadline``."""
+            self._closed_only()
+            now = time.monotonic()
+            if deadline - now <= 0:
                 raise ConsoleError('deadline before serial request')
-            return remaining
+            return min(deadline, now + cap)
 
         def _wire_write(self, data, end):
             """Nonblocking driver write of ``data`` by ``end``; returns the bytes accepted,
@@ -1198,6 +1226,8 @@ def open_port(port: str, baud=2000000):
                     break
                 try:
                     if not select.select([], [self.fd], [], remaining)[1]:
+                        break
+                    if time.monotonic() >= end:   # a late wakeup never starts an expired write
                         break
                     sent += os.write(self.fd, data[sent:])
                 except BlockingIOError:
@@ -1219,24 +1249,26 @@ def open_port(port: str, baud=2000000):
                     break
                 if count < len(data):
                     time.sleep(min(gap_after(byte), max(0, end - time.monotonic())))
-            self.wire_fault = count != len(data) or time.monotonic() >= end
+            if count != len(data) or time.monotonic() >= end:
+                self.wire_fault = True
             return count
 
         def write_loader(self, data, *, deadline):
             if type(data) is not bytes or not 1 <= len(data) <= 128:
                 raise ValueError('loader native piece requires1..128 bytes')
-            end = time.monotonic() + min(0.5, self._admit(deadline))
+            end = self._admit(deadline, 0.5)
             count = self._wire_write(data, end)
-            self.wire_fault = count != len(data) or time.monotonic() >= end
+            if count != len(data) or time.monotonic() >= end:
+                self.wire_fault = True
             return count
 
         def write_bridge(self, data, *, deadline):
             if type(data) is not bytes or not (len(data) == 16 or 6 <= len(data) <= 258 and len(data) % 4 == 2):
                 raise ValueError('bridge write requires16-byte header or aligned CRC payload')
-            end = time.monotonic() + min(0.5, self._admit(deadline))
+            end = self._admit(deadline, 0.5)
             count = self._wire_write(data, end)
-            self.wire_fault = count != len(data) or time.monotonic() >= end
-            if self.wire_fault:
+            if count != len(data) or time.monotonic() >= end:
+                self.wire_fault = True
                 raise ConsoleError('bridge bulk write short or late; close only, state uncertain')
             return count
 
@@ -1245,13 +1277,16 @@ def open_port(port: str, baud=2000000):
             if (type(data) is not bytes or not 24 <= len(data) <= BRIDGE_SEQUENCE_BYTES or
                     type(count) is not int or not 1 <= count <= BRIDGE_SEQUENCE_ITEMS):
                 raise ValueError('bridge sequence requires 24..4096 bytes and 1..64 items')
-            budget = max(0.001, min(BRIDGE_SEQUENCE_BUDGET_MS / 1000, self._admit(deadline)))
-            code = _bridge_sequence_namespace(self)
+            end = self._admit(deadline, BRIDGE_SEQUENCE_BUDGET_MS / 1000)
+            code = _bridge_sequence_namespace(self, end)
             items = code['bridge_items'](data)
             if len(items) != count:
                 raise ValueError('bridge sequence item count mismatch')
-            result, done, rx = code['bridge_sequence'](items, time.monotonic() + budget)
-            self.wire_fault = result == SEQUENCE_WRITE
+            if time.monotonic() >= end:   # preparation spends the same authority
+                raise ConsoleError('deadline before serial request')
+            result, done, rx = self._on_wire(lambda: code['bridge_sequence'](items, end))
+            if result == SEQUENCE_WRITE:
+                self.wire_fault = True
             return done, result, bytes(rx)
 
         def duplex_uart(self, data, *, deadline):
@@ -1259,29 +1294,31 @@ def open_port(port: str, baud=2000000):
             if type(data) is not bytes or not 1 <= len(data) <= 32:
                 raise ValueError('UART duplex piece requires 1..32 bytes')
             self.last_duplex_receipt = None
-            end = time.monotonic() + min(1.5, self._admit(deadline))
-            sent, observed, overlap = 0, bytearray(), 0
-            while sent < len(data) and time.monotonic() < end:
-                piece = data[sent:sent+4]
-                actual = self._wire_write(piece, end)
-                sent += actual
-                if actual != len(piece):
-                    break
-                while len(observed) < sent and time.monotonic() < end:
-                    part = self.read(sent - len(observed))
-                    observed.extend(part)
-                    if sent < len(data):
-                        overlap += len(part)
-                    if not part:
-                        time.sleep(0.0005)
-                if len(observed) != sent:
-                    break
-            fault = (int(sent != len(data)) | (int(len(observed) != len(data)) << 1) |
+            end = self._admit(deadline, 1.5)
+            def burst():
+                sent, observed, overlap = 0, bytearray(), 0
+                while sent < len(data) and time.monotonic() < end:
+                    piece = data[sent:sent+4]
+                    actual = self._wire_write(piece, end)
+                    sent += actual
+                    if actual != len(piece):
+                        break
+                    while len(observed) < sent and time.monotonic() < end:
+                        part = self.read(sent - len(observed))
+                        observed.extend(part)
+                        if sent < len(data):
+                            overlap += len(part)
+                        if not part:
+                            time.sleep(0.0005)
+                    if len(observed) != sent:
+                        break
+                return sent, bytes(observed), overlap
+            sent, received, overlap = self._on_wire(burst)
+            fault = (int(sent != len(data)) | (int(len(received) != len(data)) << 1) |
                      (int(time.monotonic() >= end) << 3))
-            received = bytes(observed)
             self.last_duplex_receipt = dict(sent=sent, native_fault=fault, overlap=overlap, received=received)
-            self.wire_fault = fault != 0
-            if self.wire_fault:
+            if fault:
+                self.wire_fault = True
                 reasons = ','.join(name for bit, name in ((1, 'host-short'), (2, 'guest-short'), (8, 'deadline'))
                                    if fault & bit)
                 last = f'0x{received[-1]:02x}' if received else 'none'
@@ -1294,14 +1331,12 @@ def open_port(port: str, baud=2000000):
         def write_binary(self, data, *, deadline):
             if type(data) is not bytes or not 1 <= len(data) <= 256:
                 raise ValueError('binary write requires 1..256 bytes')
-            end = time.monotonic() + min(0.5, self._admit(deadline))
-            return self._paced(data, end, lambda byte: 0.0005)
+            return self._paced(data, self._admit(deadline, 0.5), lambda byte: 0.0005)
 
         def write_echo_credit(self, data, *, deadline):
             if type(data) is not bytes or not 1 <= len(data) <= 8:
                 raise ValueError('echo-credit write requires 1..8 bytes')
-            end = time.monotonic() + min(0.5, self._admit(deadline))
-            return self._paced(data, end, lambda byte: 0.0005)
+            return self._paced(data, self._admit(deadline, 0.5), lambda byte: 0.0005)
 
         def exchange_echo_credit(self, data, expected, *, deadline):
             """One paced <=8-byte window plus its raw echo; the caller checks it independently."""
@@ -1309,30 +1344,34 @@ def open_port(port: str, baud=2000000):
                 raise ValueError('echo-credit exchange requires 1..8 bytes')
             if type(expected) is not bytes or not len(data) <= len(expected) <= len(data)+3:
                 raise ValueError('invalid expected echo length')
-            end = time.monotonic() + min(0.5, self._admit(deadline))
-            count = self._paced(data, end, lambda byte: 0.0005)
-            echoed = bytearray()
-            while not self.wire_fault and len(echoed) < len(expected) and time.monotonic() < end:
-                part = self.read(32 - len(echoed))
-                echoed.extend(part)
-                if not expected.startswith(echoed):
-                    break
-                if not part:
-                    time.sleep(min(0.001, max(0, end - time.monotonic())))
-            self.wire_fault = self.wire_fault or bytes(echoed) != expected or time.monotonic() >= end
-            return count, bytes(echoed)
+            end = self._admit(deadline, 0.5)
+            def window():
+                count = self._paced(data, end, lambda byte: 0.0005)
+                echoed = bytearray()
+                while not self.wire_fault and len(echoed) < len(expected) and time.monotonic() < end:
+                    part = self.read(32 - len(echoed))
+                    echoed.extend(part)
+                    if not expected.startswith(echoed):
+                        break
+                    if not part:
+                        time.sleep(min(0.001, max(0, end - time.monotonic())))
+                return count, bytes(echoed)
+            count, echoed = self._on_wire(window)
+            if echoed != expected or time.monotonic() >= end:
+                self.wire_fault = True
+            return count, echoed
 
         def write_console(self, data, *, deadline):
             """One console frame with native A5 spacing (native Y); wire_fault marks short/late."""
             if type(data) is not bytes or not 1 <= len(data) <= 128:
                 raise ValueError('console frame requires 1..128 bytes')
-            remaining = self._admit(deadline)
             from . import n2l_live_session as live
             wire_seconds = live.FRAME_IO_SECONDS + data.count(b'\xa5') * live.CONSOLE_A5_GAP
-            if remaining < (wire_seconds + live.FRAME_REPLY_SECONDS -
-                            live.NATIVE_ADMISSION_MARGIN_SECONDS):
+            self._closed_only()
+            if deadline - time.monotonic() < (wire_seconds + live.FRAME_REPLY_SECONDS -
+                                              live.NATIVE_ADMISSION_MARGIN_SECONDS):
                 raise ConsoleError('console frame lacks authority for native write and receipt')
-            end = min(deadline, time.monotonic() + wire_seconds)
+            end = self._admit(deadline, wire_seconds)
             return self._paced(data, end, lambda byte: 0.020 if byte == 0xa5 else 0.0005)
 
     p = DirectSerial(port=None, baudrate=baud, timeout=0, write_timeout=0.1,
@@ -1451,12 +1490,12 @@ def bridge_sequence(items, end):
 _BRIDGE_SEQUENCE_CODE = compile(_WINDOWS_BRIDGE_SEQUENCE, '<bridge-sequence>', 'exec')
 
 
-def _bridge_sequence_namespace(port):
+def _bridge_sequence_namespace(port, end):
     """Bind the Windows adapter's native P code to a directly opened port.
 
     One implementation of the sequence semantics: ``bound`` sets the same
     min(100 ms, remaining) per-write bound the adapter's write_timeout applies,
-    enforced by the port's nonblocking deadline write."""
+    enforced by the port's nonblocking deadline write and never past ``end``."""
     class Wire:
         limit = 0.0
         def write(self, data):
@@ -1465,7 +1504,7 @@ def _bridge_sequence_namespace(port):
             return port.read(count)
     wire = Wire()
     def bound(remaining):
-        wire.limit = time.monotonic() + min(0.1, max(0, remaining))
+        wire.limit = min(end, time.monotonic() + min(0.1, max(0, remaining)))
     namespace = {'time': time, 'p': wire, 'bound': bound}
     exec(_BRIDGE_SEQUENCE_CODE, namespace)
     return namespace
