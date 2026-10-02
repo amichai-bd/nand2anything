@@ -27,7 +27,8 @@ import argparse
 import sys
 
 BAUD = 115200
-BRIDGE_IDLE_LIMIT_SECONDS = 32 * 10 / BAUD  # hack_uart_bridge IDLE_LIMIT_BITS
+BRIDGE_IDLE_LIMIT_BITS = 32  # hack_uart_bridge IDLE_LIMIT_BITS, in bit periods
+BRIDGE_IDLE_LIMIT_SECONDS = BRIDGE_IDLE_LIMIT_BITS / BAUD  # about 0.28 ms
 ADDRESS_LIMIT = 0x8000
 WORD_LIMIT = 0x10000
 CMD_READ = b"R"
