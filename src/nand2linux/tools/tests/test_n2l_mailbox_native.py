@@ -27,6 +27,7 @@ from src.nand2linux.tools.n2l_workbench_ui import Workbench
 from src.nand2linux.tools.n2l_workbench_remote import RemoteOperations, StatAbsent
 from src.nand2linux.tools.n2l_guest_guard import GuestQuarantine
 from src.nand2linux.tools.tests.test_n2l_mailbox_host import Memory, ReadyShell, Clock
+from src.nand2linux.tools.tests.test_n2l_mailbox import guest_environment
 
 ROOT = Path(__file__).resolve().parents[4]
 GUEST = Path(os.environ.get('N2L_MAILBOX_GUEST_ROOT', ROOT))
@@ -44,7 +45,7 @@ class Native:
         self.descriptor = descriptor
         env = dict(env or {}, **({'N2L_MAILBOX_TEST_DESCRIPTOR': '1'} if descriptor else {}))
         self.process = subprocess.Popen([str(executable), str(epoch)], stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**os.environ, **env} if env else None)
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=guest_environment(**env))
 
     def read(self, count):
         result = bytearray()
