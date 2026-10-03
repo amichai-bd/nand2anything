@@ -171,9 +171,9 @@ module hack_ps2_keys #(
                 8'h55: begin unshifted_code = "="; shifted_code = "+"; end
                 8'h54: begin unshifted_code = "["; shifted_code = "{"; end
                 8'h5B: begin unshifted_code = "]"; shifted_code = "}"; end
-                8'h5D: begin unshifted_code = "\\"; shifted_code = "|"; end
+                8'h5D: begin unshifted_code = 8'h5C; shifted_code = "|"; end   // backslash
                 8'h4C: begin unshifted_code = ";"; shifted_code = ":"; end
-                8'h52: begin unshifted_code = "'"; shifted_code = "\""; end
+                8'h52: begin unshifted_code = "'"; shifted_code = 8'h22; end   // double quote
                 8'h0E: begin unshifted_code = "`"; shifted_code = "~"; end
                 8'h41: begin unshifted_code = ","; shifted_code = "<"; end
                 8'h49: begin unshifted_code = "."; shifted_code = ">"; end

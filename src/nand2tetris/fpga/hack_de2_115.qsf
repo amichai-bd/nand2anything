@@ -1,6 +1,6 @@
 # Quartus settings for the nand2tetris DE2-115 board project
-# (wiki/src/nand2tetris/fpga/DE2-115.md). Prepared for a later synthesis run;
-# not yet compiled. Generated databases and outputs stay under workdir/.
+# (wiki/src/nand2tetris/fpga/DE2-115.md). Staged and compiled unchanged by
+# src/nand2tetris/tools/n2t_quartus.py; generated output stays under workdir/.
 # Every pin and I/O-standard line below is copied verbatim from the reviewed
 # src/nand2linux/fpga/n2l_de2_115.qsf (checked by
 # src/nand2tetris/tools/tests/test_de2_115_board.py).
@@ -12,6 +12,8 @@ set_global_assignment -name TOP_LEVEL_ENTITY hack_de2_115
 set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
 set_global_assignment -name SDC_FILE hack_de2_115.sdc
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+# Shared host: two fitter processors, as in the nand2linux projects
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
 # Imported HDL includes are repository-root relative; preserve one source tree.
 set_global_assignment -name SEARCH_PATH ../../..
 # The N2A_ASSERT_ERROR properties are simulation-only; Quartus compiles the RTL without them
