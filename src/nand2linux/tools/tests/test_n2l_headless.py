@@ -309,6 +309,29 @@ class GuardTests(unittest.TestCase):
                     self.assertRaisesRegex(ValueError, 'endpoint.*present'):
                 headless.hardware_free(runtime=self.runtime, owners=self.owners)
 
+    def test_unlistable_or_non_directory_paths_refuse(self):
+        import os
+        from unittest.mock import patch
+        not_dir = Path(self.temp.name) / 'file'; not_dir.write_text('')
+        for runtime, owners in ((not_dir, self.owners), (self.runtime, not_dir), (Path(self.temp.name) / 'gone', self.owners)):
+            with self.subTest(runtime=runtime.name, owners=owners.name), \
+                    self.assertRaisesRegex(ValueError, 'ownership inconclusive.*nothing opened'):
+                headless.hardware_free(runtime=runtime, owners=owners, rpc=lambda *a, **k: self.fail('no RPC'))
+        real = os.scandir
+        for blocked in (self.runtime, self.owners):
+            def scandir(path, blocked=blocked):
+                if Path(path) == blocked:
+                    raise PermissionError(13, 'Permission denied', str(path))
+                return real(path)
+            with self.subTest(blocked=blocked.name), patch.object(os, 'scandir', scandir), \
+                    self.assertRaisesRegex(ValueError, 'ownership inconclusive.*PermissionError'):
+                headless.hardware_free(runtime=self.runtime, owners=self.owners)
+        if os.geteuid() != 0:   # a real unreadable directory, not only a patched one
+            self.owners.chmod(0)
+            self.addCleanup(self.owners.chmod, 0o700)
+            with self.assertRaisesRegex(ValueError, 'ownership inconclusive.*PermissionError'):
+                headless.hardware_free(runtime=self.runtime, owners=self.owners)
+
     def test_unreadable_runtime_directory_refuses(self):
         from unittest.mock import patch
         with patch.object(control, 'runtime_directory', side_effect=control.ControlError('unsafe_path', 'not private')), \

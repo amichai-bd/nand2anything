@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -63,11 +64,17 @@ def hardware_free(*, runtime=None, owners=None, rpc=None):
     looking. Only an endpoint-free runtime directory and no records admit."""
     from src.nand2linux.tools import n2l_console as core, n2l_console_control as control
     rpc = rpc or control.rpc
+    def listing(directory, suffix, *, absent_ok):
+        # Path.glob() hides an unreadable or non-directory path as "no entries"; scandir raises instead.
+        if absent_ok and not os.path.lexists(directory):
+            return []
+        with os.scandir(directory) as entries:
+            return sorted(Path(e.path) for e in entries if e.name.endswith(suffix))
     try:
         runtime = Path(runtime) if runtime is not None else control.runtime_directory()
-        endpoints = sorted(runtime.glob('*.sock'))
+        endpoints = listing(runtime, '.sock', absent_ok=False)
         owners = Path(owners) if owners is not None else core.ownership_directory()
-        records = sorted(p.name for p in owners.glob('*.json')) if owners.is_dir() else []
+        records = [p.name for p in listing(owners, '.json', absent_ok=True)]
     except Exception as exc:   # an unreadable runtime or owner directory proves nothing
         raise ValueError(f'console ownership inconclusive ({type(exc).__name__}: {exc}); nothing opened') from exc
     if endpoints:
