@@ -1,9 +1,8 @@
 `include "src/common/rtl/macros.vh"
 // Data-side cache adapter (MAS_cache.md)
 //----------------------------------------------------------
-// Wraps the data cache (rv_cache_top, DATA_SIDE) behind the
-// core's memory ports
-// mapped onto rv_ctrl's hold layer instead of a whole-core freeze:
+// Wraps the data cache (n2l_cache_top, DATA_SIDE) behind the core's memory
+// ports, mapped onto n2l_ctrl's hold layer instead of a whole-core freeze:
 // 1. A Q103 request reads tags at its accepting edge. Q104 compares them
 //    and enables one selected 128-bit line read, available in Q105.
 // 2. The Q105 miss response freezes the pipeline until its owning fill
@@ -638,7 +637,7 @@ module n2l_dcache #(
 
     // The fill response is presented to the TQ the cycle the memory answers
     // (the requesting entry takes it while reporting its miss, or in
-    // MB_WAIT_FILL); registered for far memory
+    // MB_WAIT_FILL), with no register stage in between
     always_comb begin
         next_fm2cache_rd_rsp         = '0;
         next_fm2cache_rd_rsp.valid   = !bypass && ((fill_start && ram_resp_same_cycle) || (fill_outstanding_Q1H && fill_late));

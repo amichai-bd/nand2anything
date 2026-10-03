@@ -1,6 +1,6 @@
 // Data-cache transaction queue (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
-// 1. rv_cache_pkg::CACHE_NUM_TQ_ENTRY entries (rv_dcache_tq_entry) tracking every
+// 1. n2l_cache_pkg::CACHE_NUM_TQ_ENTRY entries (n2l_dcache_tq_entry) tracking every
 //    accepted request from lookup to completion; misses wait for their
 //    fill in the merge buffer and re-enter the pipe as a FILL_LU.
 // 2. The pipe lookup mux: a core request wins over a ready fill.
@@ -9,14 +9,14 @@
 // 4. The read response to the requester (Q3H): a read hit, or the fill
 //    that carries a read indication, with the whole line; a probe miss.
 //----------------------------------------------------------
-// Adapted: the requests arrive word-aligned with positioned byte lanes (the
-// bus shapes the lanes and the read data), so the alignment shifter and
-// response un-shifter are dropped; the requester tag replaces reg_id; the
-// probe result is reported. The design cancels the Q1H request behind a Q2H
-// read miss (and disabled its reissue mux, FIXME in the source) to keep a
-// second fill for one line away; here every request to a line an entry
-// serves merges into that entry (rv_dcache_tq_entry), so nothing is
-// cancelled and every accepted request is looked up.
+// Requests arrive word-aligned with positioned byte lanes (the bus shapes
+// the lanes and the read data), so the queue has no alignment shifter or
+// response un-shifter; the requester tag names who asked and the probe
+// result is reported. A request to a line an entry already serves merges
+// into that entry (n2l_dcache_tq_entry) and still makes its own pipe pass,
+// flagged mb_hit_cancel so its response is not taken as the entry's: one
+// line never has two fills outstanding, nothing is cancelled and every
+// accepted request is looked up.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"

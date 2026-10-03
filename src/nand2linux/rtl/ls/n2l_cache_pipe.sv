@@ -52,7 +52,7 @@ module n2l_cache_pipe #(
 );
 
     //----------------------------------------------------------
-    // Set-count dependent records (were MAFIA's package records)
+    // Set-count dependent records
     //----------------------------------------------------------
 
     typedef logic [TAG_WIDTH-1:0]                                   t_tag;
@@ -81,7 +81,7 @@ module n2l_cache_pipe #(
         n2l_cache_pkg::t_cache_cl data;
     } t_cl_wr_req;
 
-    // The lookup pipe bus (MAFIA's t_*_pipe_bus)
+    // The lookup pipe bus
     typedef struct packed {
         logic                                        lu_valid;
         n2l_cache_pkg::t_cache_offset                lu_offset;

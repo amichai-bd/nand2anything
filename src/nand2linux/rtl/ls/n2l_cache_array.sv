@@ -9,7 +9,6 @@
 //    I-cache invalidation of fence.i).
 // 3. Data arrays do not reset; rd_en activates only an initialized valid line.
 //----------------------------------------------------------
-// Includes the `clear` input and local assertion names.
 // The block has no pipeline stage of its own (BKM-RTL.md local _Q1H form).
 //----------------------------------------------------------
 

@@ -48,11 +48,9 @@ module n2l_dcache_tq_entry (
 
     // A merged lookup's response names the entry it joined but is not the
     // entry's own: always ignored (that entry may since have retired and
-    // been reallocated). A write entry stays open while another write
-    // to its line was in the pipe and let the last write's response close it
-    // (its core waited for write_complete); here the merged write's own pipe
-    // pass writes the array (a hit) or its bytes wait in this entry's merge
-    // buffer (a miss), so the entry closes on its own response
+    // been reallocated). A merged write's own pipe pass writes the array (a
+    // hit) or its bytes wait in this entry's merge buffer (a miss), so the
+    // entry closes on its own response, never on a later write's
     assign rsp_for_me_Q3H = pipe_lu_rsp_Q3H.valid && (pipe_lu_rsp_Q3H.tq_id == entry_id) && !pipe_lu_rsp_Q3H.mb_hit_cancel;
     // The line may land in the very cycle the miss is reported (a latency-0
     // memory answers the fill request the pipe raises in that cycle)
@@ -155,12 +153,13 @@ module n2l_dcache_tq_entry (
         end
     end
 
-    // A request to the line this entry serves merges into it. No
-    // second request join an entry already marked for a read (one response
-    // per entry); here the core's read is served the cycle its line lands
-    // (rv_dcache hold_early), so a later access to that line joins its entry
-    // instead of allocating a second fill for one line (the read context
-    // then names the newest read; the earlier one no longer waits)
+    // A request to the line this entry serves merges into it, so one line
+    // never has two fills outstanding. An entry already marked for a read
+    // admits a further request only when that read is the core's: the core's
+    // read is served the cycle its line lands (n2l_dcache hold_early), so a
+    // later access to that line joins its entry (the read context then names
+    // the newest read; the earlier one no longer waits). An entry reading for
+    // another requester (PTE walker, I-cache refill, host) admits no merge.
     assign core_read_entry = tq_entry.tag == n2l_cache_pkg::CACHE_REQ_CORE;
     always_comb begin
         rd_req_hit_mb = core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_RD_OP) &&

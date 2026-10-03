@@ -11,11 +11,10 @@
 //    of the flat RAM's UNWRITTEN_WORD) or $fatal on them (ALLOW_UNWRITTEN).
 // 4. Expose the backdoor the DV harness loads images through.
 //----------------------------------------------------------
-// Owner SDRAM device model: the `#6` data delay
-// is dropped (the device drives at its own edge with a nonblocking
-// assignment; the controller samples half a cycle later, whatever the
-// period), DQM is honoured as a write mask instead of a fatal, the poison
-// and the backdoor are new; the checks are unchanged
+// The device drives read data at its own edge with a nonblocking assignment
+// and no fixed delay (the controller samples half a cycle later, whatever
+// the period), honours DQM as a write mask, and adds the poison and the
+// backdoor to the protocol checks
 // (MAS_memory_controller.md). Simulation-only behavioral
 // model, like n2l_ram; the DE10-Lite part is the ISSI IS42S16320D.
 //----------------------------------------------------------

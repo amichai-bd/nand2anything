@@ -1,19 +1,17 @@
 // Instruction-cache transaction queue (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
-// 1. rv_cache_pkg::CACHE_NUM_TQ_ENTRY read-only entries: IDLE -> LU_CORE -> hit: IDLE,
+// 1. n2l_cache_pkg::CACHE_NUM_TQ_ENTRY read-only entries: IDLE -> LU_CORE -> hit: IDLE,
 //    miss: MB_WAIT_FILL -> MB_FILL_READY -> the fill lookup -> IDLE.
 // 2. The pipe lookup mux: a core request wins over a ready fill.
 // 3. The read response (Q3H): a hit or the fill carrying a read
 //    indication, with the whole line for the fetch buffer.
 //----------------------------------------------------------
-// Adapted: 32-bit line addresses, the requester tag, depth from the package.
-// The queue stalls from a read miss until its fill was installed and
-// cancelled/reissued the request behind the miss (one fetch at a time). The
-// fetch-side adapter (rv_icache) keeps a demand lookup and a prefetch in
-// flight together, so the stall and the cancel path are dropped. A lookup
-// for a line an entry already serves joins that entry (second-read
-// merge, without its one-read limit): the entry's response then carries
-// the newest requester's tag and word.
+// 32-bit line addresses, the requester tag, depth from the package. The
+// queue accepts while an entry is free, so the fetch-side adapter
+// (n2l_icache) keeps a demand lookup and a prefetch in flight together and
+// a read miss stalls nothing behind it. A lookup for a line an entry
+// already serves joins that entry, any number of times: the entry's
+// response then carries the newest requester's tag and word.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"

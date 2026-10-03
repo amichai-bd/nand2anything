@@ -23,11 +23,10 @@
 //    to IDLE; engine_ready is the first IDLE after any (re)initialisation.
 //    This module keeps the cold reset only: it is never reset mid-burst.
 //----------------------------------------------------------
-// SDRAM controller: the same phases,
-// constants, and pins; adds the byte mask, `initialized`, `refresh_count`,
-// and takes the read-capture offset from the package
-// (MAS_memory_controller.md). Fixed cycle counts; the
-// board runs them at 25 MHz.
+// Beyond the phases above the controller drives the per-beat byte mask and
+// reports `initialized` and `refresh_count`; the read-capture offset comes
+// from the package (MAS_memory_controller.md). Fixed cycle counts; the board
+// runs them at 25 MHz.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"

@@ -113,7 +113,7 @@ module n2l_cache_top #(
         .cache2fm_req_Q3H      (cache2fm_req_Q3H)
     );
 
-    // The I side is read-only (SIM_ONLY check as an assertion)
+    // The I side is read-only (an assertion, not simulation-only code)
     `N2A_ASSERT_ERROR_NEVER(cache_top_i_side_write, clk, rst,
                        !DATA_SIDE && core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP))
     `N2A_ASSERT_ERROR_KNOWN(cache_top_ready_known, clk, rst, ready)
