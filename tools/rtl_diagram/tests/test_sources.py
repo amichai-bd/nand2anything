@@ -62,7 +62,7 @@ class SourceScanTests(unittest.TestCase):
     def test_header_summary_rejects_license_headers_separators_and_port_comments(self) -> None:
         license_block = [
             "// SPDX-License-Identifier: MIT",
-            "// Retain LICENSE-MAFIA; full direct/transitive hashes in provenance.json",
+            "// Retain SPDX notice; full direct/transitive hashes in provenance.json",
             "`include \"x.vh\"",
             "module ctl (input logic clk);",
             "  logic a;",

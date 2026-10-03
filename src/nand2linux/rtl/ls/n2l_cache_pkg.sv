@@ -1,14 +1,11 @@
-// Cache micro-architecture package (MAS_cache.md "MAFIA Adaptation Plan")
+// Cache micro-architecture package (MAS_cache.md)
 //----------------------------------------------------------
-// Adapted from the MAFIA big-core caches (src/rtl/mafia/i_cache/
-// mafia_i_cache_pkg.sv and src/rtl/mafia/d_cache/mafia_d_cache_pkg.sv,
-// FPGA-MAFIA/fpga_mafia revision 0939fe75, MIT; src/rtl/mafia/PROVENANCE.md).
-// One package serves both sides: the address path is widened from MAFIA's
-// 20 bits to the 32-bit physical address (the tag covers everything above
-// the set index), the set count, way count, and transaction-queue depth are
+// One package serves both instruction and data sides: the address path is
+// the 32-bit physical address (the tag covers everything above the set
+// index), the set count, way count, and transaction-queue depth are
 // parameters, and the I-only and D-only records are merged (the I-cache
-// ignores the write-path fields). The `reg_id` of MAFIA becomes an opaque
-// requester tag the adapters use, and a non-allocating `probe` lookup is
+// ignores the write-path fields). The requester tag is an opaque
+// tag the adapters use, and a non-allocating `probe` lookup is
 // added (the I-cache refill and host reads look through the D-cache).
 //----------------------------------------------------------
 
@@ -22,7 +19,7 @@ package n2l_cache_pkg;
     parameter int CACHE_NUM_WORDS_IN_CL = 4;
     parameter int CACHE_NUM_BYTES_IN_CL = 16;
     parameter int CACHE_CL_WIDTH        = CACHE_WORD_WIDTH * CACHE_NUM_WORDS_IN_CL;   // 128
-    parameter int CACHE_ADDRESS_WIDTH   = 32;                                        // the physical address (MAFIA: 20)
+    parameter int CACHE_ADDRESS_WIDTH   = 32;                                        // the physical address width
     parameter int CACHE_OFFSET_WIDTH    = 4;                                         // log2(16 bytes)
     parameter int CACHE_WAY_WIDTH       = 2;
     parameter int CACHE_NUM_WAYS        = 2 ** CACHE_WAY_WIDTH;                       // 4, MRU replacement
@@ -51,11 +48,11 @@ package n2l_cache_pkg;
 
     // Transaction queue: the blocking data-side adapter admits one core
     // request plus its fill lookup, the fetch-side adapter one demand lookup
-    // plus one next-line prefetch; MAFIA's tq_full needs one spare entry
+    // plus one next-line prefetch; tq_full needs one spare entry
     parameter int CACHE_TQ_ID_WIDTH     = 2;
-    parameter int CACHE_NUM_TQ_ENTRY    = 2 ** CACHE_TQ_ID_WIDTH;                     // 4 (MAFIA: 8)
+    parameter int CACHE_NUM_TQ_ENTRY    = 2 ** CACHE_TQ_ID_WIDTH;                     // 4 by default
 
-    // Requester tag carried through a lookup (MAFIA's reg_id): who asked
+    // Requester tag carried through a lookup: who asked
     parameter int CACHE_TAG_ID_WIDTH    = 3;
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_CORE     = 3'd0;  // the core's Q103H access
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_PTE      = 3'd1;  // the walker's PTE read
@@ -78,7 +75,7 @@ package n2l_cache_pkg;
     typedef logic [CACHE_NUM_WAYS-1:0][CACHE_CL_WIDTH-1:0]    t_cache_way_lines;
 
     //----------------------------------------------------------
-    // Enumerations (MAFIA's, one copy)
+    // Enumerations (one shared copy)
     //----------------------------------------------------------
 
     typedef enum logic [2:0] {

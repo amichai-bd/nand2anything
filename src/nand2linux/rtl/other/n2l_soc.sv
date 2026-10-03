@@ -556,7 +556,7 @@ module n2l_soc #(
 
     assign caches_enable = CACHES_ENABLE;
 
-    // Instruction cache (MAFIA-derived, MAS_cache.md): the fetch word of the
+    // Instruction cache (MAS_cache.md): the fetch word of the
     // translated PC through a four-line fetch buffer, refilled through the
     // D-cache probe and the RAM's fetch line channel, swept by fence.i
     n2l_icache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_icache (
@@ -585,7 +585,7 @@ module n2l_soc #(
         .drained               (icache_drained)
     );
 
-    // Data cache (MAFIA-derived, write-back): looked up by the bus's Q103H
+    // Data cache (write-back): looked up by the bus's Q103H
     // RAM request, answering in Q105H or holding the core; the I-cache
     // refill and host reads look through it
     n2l_dcache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_dcache (

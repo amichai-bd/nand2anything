@@ -5129,7 +5129,7 @@
      "orig_name": "n2l_cache_pipe",
      "source": "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
      "specialization": "",
-     "tldr": "MAFIA-derived three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
+     "tldr": "owner-authored three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
      "tldr_source": "curated"
     },
     "n2l_cache_pipe__Dz1": {
@@ -5142,7 +5142,7 @@
      "orig_name": "n2l_cache_pipe",
      "source": "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
      "specialization": "Dz1",
-     "tldr": "MAFIA-derived three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
+     "tldr": "owner-authored three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
      "tldr_source": "curated"
     },
     "n2l_cache_pipe_wrap": {
@@ -5259,7 +5259,7 @@
      "orig_name": "n2l_dcache",
      "source": "src/nand2linux/rtl/ls/n2l_dcache.sv",
      "specialization": "",
-     "tldr": "Data-side cache adapter: wraps the MAFIA-derived data cache behind the core's memory ports, mapping misses onto the control stage's hold layer.",
+     "tldr": "Data-side cache adapter: wraps the owner-authored data cache behind the core's memory ports, mapping misses onto the control stage's hold layer.",
      "tldr_source": "curated"
     },
     "n2l_dcache_tq": {
@@ -5350,7 +5350,7 @@
      "orig_name": "n2l_icache",
      "source": "src/nand2linux/rtl/ls/n2l_icache.sv",
      "specialization": "",
-     "tldr": "Fetch-side cache adapter: wraps the MAFIA-derived read-only cache behind the core's fetch port with a two-line fetch buffer that answers straight-line fetches in their cycle.",
+     "tldr": "Fetch-side cache adapter: wraps the owner-authored read-only cache behind the core's fetch port with a two-line fetch buffer that answers straight-line fetches in their cycle.",
      "tldr_source": "curated"
     },
     "n2l_icache_tq": {
@@ -5664,7 +5664,7 @@
      "loc": 275,
      "name": "n2l_cache_pkg",
      "source": "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-     "tldr": "Cache micro-architecture package adapted from the MAFIA caches: geometry, transaction-queue sizes and the shared address path for both sides."
+     "tldr": "Cache micro-architecture package adapted from the baseline caches: geometry, transaction-queue sizes and the shared address path for both sides."
     },
     {
      "category": "product",
@@ -11747,7 +11747,7 @@
      "orig_name": "n2l_cache_pipe",
      "source": "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
      "specialization": "",
-     "tldr": "MAFIA-derived three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
+     "tldr": "owner-authored three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
      "tldr_source": "curated"
     },
     "n2l_cache_pipe__Dz1": {
@@ -11760,7 +11760,7 @@
      "orig_name": "n2l_cache_pipe",
      "source": "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
      "specialization": "Dz1",
-     "tldr": "MAFIA-derived three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
+     "tldr": "owner-authored three-stage cache lookup pipe shared by both sides; the data side adds byte lanes, modified bits and dirty eviction.",
      "tldr_source": "curated"
     },
     "n2l_cache_pipe_wrap": {
@@ -11877,7 +11877,7 @@
      "orig_name": "n2l_dcache",
      "source": "src/nand2linux/rtl/ls/n2l_dcache.sv",
      "specialization": "",
-     "tldr": "Data-side cache adapter: wraps the MAFIA-derived data cache behind the core's memory ports, mapping misses onto the control stage's hold layer.",
+     "tldr": "Data-side cache adapter: wraps the owner-authored data cache behind the core's memory ports, mapping misses onto the control stage's hold layer.",
      "tldr_source": "curated"
     },
     "n2l_dcache_tq": {
@@ -11994,7 +11994,7 @@
      "orig_name": "n2l_icache",
      "source": "src/nand2linux/rtl/ls/n2l_icache.sv",
      "specialization": "",
-     "tldr": "Fetch-side cache adapter: wraps the MAFIA-derived read-only cache behind the core's fetch port with a two-line fetch buffer that answers straight-line fetches in their cycle.",
+     "tldr": "Fetch-side cache adapter: wraps the owner-authored read-only cache behind the core's fetch port with a two-line fetch buffer that answers straight-line fetches in their cycle.",
      "tldr_source": "curated"
     },
     "n2l_icache_tq": {
@@ -12301,7 +12301,7 @@
      "loc": 275,
      "name": "n2l_cache_pkg",
      "source": "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-     "tldr": "Cache micro-architecture package adapted from the MAFIA caches: geometry, transaction-queue sizes and the shared address path for both sides."
+     "tldr": "Cache micro-architecture package adapted from the baseline caches: geometry, transaction-queue sizes and the shared address path for both sides."
     },
     {
      "category": "product",

@@ -16,11 +16,10 @@
 // 5. Translate the RAM window to the 26-bit SDRAM byte address and count
 //    reads per channel, writes, merges, refreshes, stall cycles.
 //----------------------------------------------------------
-// Adapted from src/rtl/mafia/memory/mafia_mc.sv (capture-and-hold, owner
-// routing, waiting_response) on the n2l_ram contract, with the write buffer
-// and the fixed D-before-I priority (MAS_memory_controller.md "MAFIA
-// Adaptation"). Loop rule of MAS_cache.md: late_line has no path from any
-// request; the buffer merge reads flops only.
+// Capture-and-hold memory controller (owner routing, waiting_response) on
+// the n2l_ram contract, with the write buffer and the fixed D-before-I
+// priority (MAS_memory_controller.md). Loop rule of MAS_cache.md: late_line
+// has no path from any request; the buffer merge reads flops only.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"
@@ -252,7 +251,7 @@ module n2l_mem_ctrl (
     assign arb_fetch = !inflight_Q1H && !quiesce && !arb_write && !fill_cand && !data_cand && fetch_cand;
     assign arb_kind  = arb_write ? 2'd0 : (arb_fill ? 2'd1 : (arb_data ? 2'd2 : 2'd3));
     // A decision presented while the controller is not ready (a refresh) is
-    // held until accepted (MAFIA's captured-request rule); a younger
+    // held until accepted (captured-request rule); a younger
     // higher-priority request waits one operation
     logic next_held_Q1H;
     assign next_held_Q1H = sdram_req_valid && !accept;

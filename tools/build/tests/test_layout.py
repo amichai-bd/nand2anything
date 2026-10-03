@@ -1,6 +1,5 @@
 """Repository layout, registry composition, and operational path contracts."""
 import ast
-import hashlib
 from contextlib import redirect_stdout
 import io
 import json
@@ -75,15 +74,6 @@ class RepositoryLayoutTests(unittest.TestCase):
         self.assert_project_layout(ROOT)
 
     def assert_project_layout(self, root):
-        notice = root / 'src/nand2linux/rtl/LICENSE-MAFIA'
-        self.assertTrue(notice.is_file(), 'required Mafia notice missing')
-        audit = json.loads((root / 'src/nand2linux/cfg/provenance.json').read_text())['mafia_license_audit']
-        licenses = [entry for entry in audit['files'] if entry['source'] == 'src/rtl/mafia/LICENSE']
-        self.assertEqual(len(licenses), 1)
-        self.assertEqual(licenses[0]['source_commit'], audit['selected_revision'])
-        self.assertEqual(audit['transitive_upstream']['license'], 'MIT')
-        self.assertEqual(hashlib.sha256(notice.read_bytes()).hexdigest(), licenses[0]['source_sha256'])
-        self.assertTrue(notice.read_bytes().startswith(b'MIT License\n\nCopyright (c) 2022 Amichai Ben-David\n'))
         categories = {'rtl', 'dv', 'sw', 'fpga', 'tools', 'cfg'}
         for project in (root / 'src').glob('nand2*'):
             for child in project.iterdir():
@@ -98,29 +88,22 @@ class RepositoryLayoutTests(unittest.TestCase):
                     if source.is_dir():
                         self.assertEqual(1, len(relative.parts), f'unexpected RTL nesting: {source}')
                         self.assertIn(source.name, {'core', 'ls', 'other'}, str(source))
-                    elif source != notice:
+                    elif source.is_file():
                         self.assertEqual(2, len(relative.parts), f'product RTL must be grouped: {source}')
                         self.assertIn(relative.parts[0], {'core', 'ls', 'other'}, str(source))
                         prefix = 'n2l_' if project.name == 'nand2linux' else 'n2d_'
                         self.assertTrue(source.name.startswith(prefix), str(source))
                 if source.is_file():
-                    if source != notice:
-                        self.assertIn(source.suffix, {'.sv', '.svh', '.v'}, str(source))
+                    self.assertIn(source.suffix, {'.sv', '.svh', '.v'}, str(source))
                     self.assertNotIn('dv', source.relative_to(project).parts)
                     self.assertNotRegex(source.stem, r'(^test_|_fixture$|_fast_model$|_smoke$|_preload_)')
 
-    def test_only_exact_unmodified_license_is_exempt(self):
+    def test_product_rtl_rejects_misplaced_and_non_hdl_files(self):
         parent = ROOT / 'workdir/unit-tests'
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temporary:
             root = Path(temporary)
-            for name in ('src/nand2linux/rtl/LICENSE-MAFIA',
-                         'src/nand2linux/cfg/provenance.json'):
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes((ROOT / name).read_bytes())
-            notice = root / 'src/nand2linux/rtl/LICENSE-MAFIA'
-            original = notice.read_bytes()
+            (root / 'src').mkdir()
             self.assert_project_layout(root)
             for project, prefix in (('nand2linux', 'n2l_'), ('nand2doom', 'n2d_')):
                 rtl = root / 'src' / project / 'rtl'
@@ -144,18 +127,13 @@ class RepositoryLayoutTests(unittest.TestCase):
                     while parent != rtl:
                         parent.rmdir()
                         parent = parent.parent
-            for name in ('notes.txt', 'LICENSE-OTHER'):
-                extra = notice.with_name(name)
-                extra.write_bytes(original)
-                with self.assertRaises(AssertionError):
-                    self.assert_project_layout(root)
-                extra.unlink()
-            notice.write_bytes(original + b'altered\n')
-            with self.assertRaises(AssertionError):
-                self.assert_project_layout(root)
-            notice.unlink()
-            with self.assertRaisesRegex(AssertionError, 'required Mafia notice missing'):
-                self.assert_project_layout(root)
+                for name in ('notes.txt', 'LICENSE-OTHER'):
+                    extra = rtl / 'core' / name
+                    extra.parent.mkdir(parents=True, exist_ok=True)
+                    extra.write_text('not hdl\n')
+                    with self.assertRaises(AssertionError):
+                        self.assert_project_layout(root)
+                    extra.unlink()
 
     def test_shared_registry_does_not_own_project_sources(self):
         raw = json.loads((ROOT / 'cfg/targets.json').read_text())

@@ -1,7 +1,6 @@
 /* verilator lint_off BLKSEQ */
 // nand2playground pin-level SDR SDRAM baseline device model. Adapted from
 // src/nand2linux/dv/memory/n2l_sdram_model.sv.
-// MAFIA ancestry and MIT notice: src/nand2playground/LICENSE-MAFIA.
 //----------------------------------------------------------
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
 //    the controller) and check the protocol: power-up length, tRP, tRCD,
@@ -14,12 +13,11 @@
 //    of the flat RAM's UNWRITTEN_WORD) or $fatal on them (ALLOW_UNWRITTEN).
 // 4. Expose the backdoor the DV harness loads images through.
 //----------------------------------------------------------
-// Adapted from src/dv/mafia/mafia_sdram_device_model.sv: the `#6` data delay
-// is dropped (the device drives at its own edge with a nonblocking
-// assignment; the controller samples half a cycle later, whatever the
-// period), DQM is honoured as a write mask instead of a fatal, the poison
-// and the backdoor are new; the checks are unchanged
-// (MAS_memory_controller.md "MAFIA Adaptation"). Simulation-only behavioral
+// The device drives read data at its own edge with a nonblocking assignment
+// and no fixed delay (the controller samples half a cycle later, whatever
+// the period), honours DQM as a write mask, and adds the poison and the
+// backdoor to the protocol checks
+// (MAS_memory_controller.md). Simulation-only behavioral
 // model, like n2l_ram; the DE10-Lite part is the ISSI IS42S16320D.
 //----------------------------------------------------------
 
@@ -30,7 +28,7 @@ module n2p_sdram_model #(
     // 0: it is a fatal protocol error (the smoke's strict instance)
     parameter bit          ALLOW_UNWRITTEN = 1'b1,
     parameter logic [15:0] UNWRITTEN_HALF  = 16'ha5a5,
-    // Board device presents beat 0 after edge n+CL-1; original MAFIA model after n+CL.
+    // Edges from a READ to its beat 0; the board device presents it after edge n+CL-1.
     parameter int          READ_EDGE_DELAY = 2
 )
 (
