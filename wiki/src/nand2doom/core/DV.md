@@ -132,7 +132,12 @@ The `n2d_rv32im_core` target drives only the cache/debug-facing public ports.
 Its independent Python encoder and arithmetic model generate instruction bits
 and RV32M expected values. The cocotb responder supports independently stalled
 requests and one-, three-, or five-cycle responses over a separate
-byte-addressed little-endian memory; it does not inspect RTL hierarchy.
+byte-addressed little-endian memory; it does not inspect RTL hierarchy. It is
+the shared model-checked runner described under [pipelined RV32IM core
+regression](#pipelined-rv32im-core-regression): every directed program below
+is also compared observation by observation with the independent
+instruction-set model, and the pipeline cases listed there run on this core
+too.
 
 Directed execution covers every RV32I operation class: LUI/AUIPC, JAL/JALR,
 all six taken branches plus a not-taken branch, every OP and OP-IMM operation,
@@ -187,7 +192,7 @@ and post-resume retirement. Reset cancels an accepted fetch. A halt requested
 after fetch acceptance retires precisely, and reset-PC while halted restarts at
 zero without a full reset. The target records 25 MHz, seed 29, a 4,096-cycle
 logical budget, and a 30-second process timeout. The cocotb test has a
-400-microsecond bound.
+20-millisecond simulated-time bound.
 
 Run:
 
@@ -195,3 +200,84 @@ Run:
 python3 tools/build/build.py plan n2d_rv32im_core --action test
 python3 tools/build/build.py test n2d_rv32im_core --verilator /path/to/verilator
 ```
+
+## Pipelined RV32IM core regression
+
+The `n2d_rv32im_pipe` target runs the same test module and testcase as
+`n2d_rv32im_core` against the six-stage pipeline. Both targets share one
+public-port runner (`dv/core/core_runner.py`) and one independent
+instruction-set model (`Rv32imModel` in `dv/core/rv32im_model.py`), so every
+program is checked identically on both cores.
+
+The runner's responders are in order and pipelined: each port has at most one
+outstanding request, a response arrives one or more cycles after acceptance,
+and the next request may be accepted on the edge that samples the previous
+response. Request ready and response latency are fixed patterns or seeded
+random choices. The runner fails if a request is presented while a response is
+still owed, if a held data request changes or is withdrawn, or if a fetch is
+misaligned. Instruction requests may be withdrawn before acceptance.
+
+Every observation is compared field by field with the model in lockstep. The
+model owns registers, PC, the bounded CSR set, `minstret`, trap entry and MRET,
+a Harvard instruction image (fetches past the image return EBREAK), a 4 KiB
+data memory, and access-error address sets. `mcycle` is not architecturally
+predictable, so for an instruction that reads it the model adopts the observed
+value. A halt, stall, or flush therefore passes only if the architectural
+stream is unchanged.
+
+Halt checks are boundary-based rather than cycle-exact: when `halt_ack_o`
+rises no instruction or data response may be owed and no request may be
+accepted, no observation may appear while halted, and after resume the first
+fetch must be the model's next PC (zero after Reset-PC). The non-pipelined
+core additionally keeps its exact-timing halt and divide checks.
+
+Directed cases common to both cores (`dv/core/pipeline_cases.py`):
+
+- every producer class (ALU, LUI, word and byte load, MUL, MULH, DIV, CSR
+  read, JAL link) feeding every consumer class (ALU rs1 and rs2, store data,
+  store address, branch compare, multiply operand, CSR operand) at
+  instruction distances 1 to 4, covering load-use and MUL-use;
+- a divide surrounded by held and slow loads and stores, with an immediate
+  consumer of its result;
+- taken BEQ, BNE, JAL, and JALR over three younger stores under random port
+  timing, requiring that none reaches memory, and a not-taken branch whose
+  store must;
+- serialized CSR access behind an in-flight load, multiply and store, exact
+  `minstret` reads, a `minstret` write overriding its own count, an `mcycle`
+  read, and ECALL through a trap handler;
+- a load or store access error followed by each of ECALL, a store, a CSR
+  write, an illegal word, a misaligned load, and a branch, requiring the
+  access trap first and no younger effect;
+- pin-level reset, halt, resume and Reset-PC without core-specific timing,
+  including a halt requested while a fetch is owed;
+- halt and reset during DIV/DIVU/REM/REMU;
+- a halt swept across every cycle offset of a program with a load, store,
+  multiply, divide, taken branch, misaligned-load trap, and JAL, then double
+  halts at random offsets under random port timing (stride 5 on the
+  non-pipelined core);
+- Reset-PC while halted at several offsets, after which execution restarts at
+  zero with registers and CSRs preserved; and
+- seeded random 160-instruction streams over ALU, upper-immediate, load,
+  store, multiply, divide, forward branch and jump, CSR, misaligned, ECALL,
+  and illegal instructions with injected fetch and data access errors and a
+  trap handler that resumes past each trap (12 programs on the pipeline, 6 on
+  the non-pipelined core).
+
+Finally both targets log IPC (observations per cycle from reset) under an
+always-ready, one-cycle responder for the compiled C signature, the generated
+signature, a 200-instruction random stream, and two Doom-shaped inner loops: a
+64-pixel column draw (texture byte load, colormap byte load, byte store,
+fixed-point step) and a 32-element multiply-accumulate dot product.
+
+Run:
+
+```text
+python3 tools/build/build.py plan n2d_rv32im_pipe --action test
+python3 tools/build/build.py test n2d_rv32im_pipe --verilator /path/to/verilator
+```
+
+The target records 25 MHz, seed 29, a 4,096-cycle logical budget for its
+directed vectors, and a 60-second process timeout covering its larger
+Verilator build; the cocotb test has a 20-millisecond simulated-time bound.
+The pipeline target is a pending regression-measurement candidate until a
+clean run is calibrated.
