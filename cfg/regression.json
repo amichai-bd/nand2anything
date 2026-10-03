@@ -1685,19 +1685,7 @@
       }
     },
     "registry:n2d_uart_bulk_router:test": {
-      "level": "levelfail",
-      "measurement": {
-        "entry": "registry:n2d_uart_bulk_router:test",
-        "run_id": "99c29b0ce89842719eb005a40110a527",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.9513962430064566,
-        "result": "FAIL",
-        "recipe_sha256": "f22644b6af6927c9206227a08b753eaf0dc3870236b6c7be8818e68bc211a6f4",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      },
-      "failure_issue": "#23",
-      "owner": "abendavid"
+      "level": null
     },
     "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py": {
       "level": "level0",
