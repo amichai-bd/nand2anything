@@ -60,9 +60,18 @@ pairs and returns one assembly program. It implements the standard stack VM:
 `return` with the standard frame (return address, LCL, ARG, THIS, THAT below
 the callee's arguments). Each call site is 16 words that jump to one shared
 `$CALL` routine (R13 = argument count, R14 = callee); `return` is a jump to
-one shared `$RETURN` routine; `gt` and `lt` are signed comparisons through
-shared `$GT`/`$LT` routines that decide mixed-sign operands by the sign of
-the first operand, so they are exact over the whole 16-bit range. R13-R15
+one shared `$RETURN` routine. `gt` and `lt` of two runtime values are signed
+comparisons through shared `$GT`/`$LT` routines that decide mixed-sign
+operands by the sign of the first operand, so they are exact over the whole
+16-bit range; `eq`, and `gt`/`lt` against a constant, are emitted inline and
+are exact the same way. Within a straight-line run the translator folds
+constant arithmetic, keeps a push in a register until the pop or operator
+that consumes it, and updates a segment word in place when it is only
+incremented, decremented, or combined with a constant (`M=M+1`, `M=M-1`).
+A comparison followed by `not` and `if-goto` becomes one conditional jump.
+A label, goto, call, return, or indirect `pop this`/`pop that` ends the
+run, and a `push` reads the segment at that command, so a later write
+cannot change the value already pushed. R13-R15
 are translator scratch. The bootstrap
 sets SP = 256, calls `Sys.init` with no arguments and halts if it returns.
 Without bootstrap, execution starts at the first unit's first command and the
@@ -211,11 +220,11 @@ existing, nested or outside path, or an unknown target, exits 1 with
 `tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
 Boot (OS initialization including the screen clear, the game tables, the
-title line and the first spawn) takes about 1.1 million instructions, under
-six frames; the first step runs at the first frame change after it.
+title line and the first spawn) takes about 375000 instructions, under
+two frames; the first step runs at the first frame change after it.
 Ordinary steps use well under half of the 210000-instruction frame; the
 worst case, four rows cleared from a 19-row stack with fifteen rows shifted
-and redrawn, stays inside one frame. The emulator test prints the measured
+and redrawn, stays within 105000 instructions (half a frame). The emulator test prints the measured
 values.
 
 ## Tests and regression
@@ -242,7 +251,7 @@ the configured period, one move per key press, rotation with a wall kick,
 soft drop, a single line clear with the rows above shifting down, a blocked
 spawn ending the game and a key restarting it, and the per-frame instruction
 counts (ordinary frames below half the budget, the tall-stack four-row clear
-within one frame), measured as the instructions each frame spends outside
+within 105000 instructions), measured as the instructions each frame spends outside
 the game's frame-wait loop. Screens are written to `workdir/n2t/tetris/png/`
 (`spawn`, `fell`, `left`, `right`, `rotated`, `cleared`, `game_over`,
 `restarted`, `tetris`). The test runs about 160 emulated frames, so it is a

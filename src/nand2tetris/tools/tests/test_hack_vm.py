@@ -261,3 +261,179 @@ class ErrorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PeepholeTests(unittest.TestCase):
+    def test_constant_fold_and_inplace_increment(self):
+        program = """
+            push constant 20
+            push constant 22
+            add
+            pop temp 0
+            push temp 0
+            push constant 1
+            add
+            pop temp 0
+            push temp 0
+        """
+        asm = translate([("Test", program)], bootstrap=False)
+        self.assertIn("@42", asm)
+        self.assertNotIn("@20", asm)
+        self.assertIn("M=M+1", asm)
+        emulator = run(program)
+        self.assertEqual([43], stack(emulator))
+        self.assertEqual(43, emulator.ram[5])
+
+    def test_constant_zero_stores_directly(self):
+        asm = translate([("Test", "push constant 0\npop temp 1\npush temp 1\n")], bootstrap=False)
+        self.assertIn("M=0", asm)
+        self.assertEqual([0], stack(run("push constant 0\npop temp 1\npush temp 1\n")))
+
+    def test_compare_against_a_constant_jumps_without_the_shared_routine(self):
+        program = """
+            push constant 0
+            pop temp 0
+            label LOOP
+            push temp 0
+            push constant 3
+            lt
+            not
+            if-goto DONE
+            push temp 0
+            push constant 1
+            add
+            pop temp 0
+            goto LOOP
+            label DONE
+            push temp 0
+        """
+        asm = translate([("Test", program)], bootstrap=False)
+        self.assertNotIn("@$LT", asm)
+        self.assertIn("D;JGE", asm)
+        self.assertEqual([3], stack(run(program)))
+
+    def test_two_memory_operands_still_use_the_signed_routine(self):
+        """-32768 and -1 differ by a value that overflows a 16-bit subtract."""
+        program = """
+            push constant 32767
+            neg
+            push constant 1
+            sub
+            pop temp 0
+            push constant 1
+            neg
+            pop temp 1
+            push temp 0
+            push temp 1
+            gt
+            push temp 1
+            push temp 0
+            gt
+        """
+        asm = translate([("Test", program)], bootstrap=False)
+        self.assertIn("@$GT", asm)
+        self.assertEqual([0, -1], [signed(v) for v in stack(run(program))])
+
+    def test_a_push_is_a_snapshot_across_an_indirect_write(self):
+        # temp 0 is RAM 5. The value already pushed must stay 1 after pop that
+        # overwrites that same word.
+        program = """
+            push constant 1
+            pop temp 0
+            push temp 0
+            push constant 5
+            pop pointer 1
+            push constant 9
+            pop that 0
+        """
+        emulator = run(program + "\npush constant 0\nadd\n")
+        self.assertEqual([1], stack(emulator))
+        self.assertEqual(9, emulator.ram[5])
+
+    def test_straight_line_programs_match_a_direct_interpreter(self):
+        import random
+        segments = ["local", "argument", "this", "that", "temp"]
+
+        class Ref:
+            def __init__(self):
+                self.ram = [0] * 700
+                self.sp = STACK
+                self.ram[1], self.ram[2], self.ram[3], self.ram[4] = 300, 400, 500, 600
+
+            def push(self, value):
+                self.ram[self.sp] = value & 0xFFFF
+                self.sp += 1
+
+            def pop(self):
+                self.sp -= 1
+                return self.ram[self.sp]
+
+            def address(self, segment, index):
+                if segment == "temp":
+                    return 5 + index
+                return self.ram[{"local": 1, "argument": 2, "this": 3, "that": 4}[segment]] + index
+
+            def step(self, words):
+                op = words[0]
+                if op == "push" and words[1] == "constant":
+                    self.push(int(words[2]))
+                elif op == "push":
+                    self.push(self.ram[self.address(words[1], int(words[2]))])
+                elif op == "pop":
+                    self.ram[self.address(words[1], int(words[2]))] = self.pop()
+                elif op in ("neg", "not"):
+                    value = self.pop()
+                    self.push(~value if op == "not" else -value)
+                else:
+                    right, left = self.pop(), self.pop()
+                    signed_left = signed(left)
+                    signed_right = signed(right)
+                    result = {
+                        "add": left + right, "sub": left - right, "and": left & right, "or": left | right,
+                        "eq": -(signed_left == signed_right), "gt": -(signed_left > signed_right),
+                        "lt": -(signed_left < signed_right),
+                    }[op]
+                    self.push(result)
+
+        rng = random.Random(93)
+        for _ in range(40):
+            lines = []
+            depth = 0
+            for _step in range(40):
+                kind = rng.choice(["const", "push", "op", "pop"] if depth else ["const", "push"])
+                if kind == "const":
+                    lines.append(f"push constant {rng.choice([0, 1, 2, 32767, rng.randrange(30)])}")
+                    depth += 1
+                elif kind == "push":
+                    segment = rng.choice(segments)
+                    index = rng.randrange(8 if segment == "temp" else 4)
+                    lines.append(f"push {segment} {index}")
+                    depth += 1
+                elif kind == "pop" and depth:
+                    segment = rng.choice(segments)
+                    index = rng.randrange(8 if segment == "temp" else 4)
+                    lines.append(f"pop {segment} {index}")
+                    depth -= 1
+                else:
+                    op = rng.choice(["neg", "not", "add", "sub", "and", "or", "eq", "gt", "lt"])
+                    if op in ("neg", "not"):
+                        if depth < 1:
+                            lines.append("push constant 0")
+                            depth += 1
+                        lines.append(op)
+                    else:
+                        while depth < 2:
+                            lines.append(f"push constant {rng.randrange(6)}")
+                            depth += 1
+                        lines.append(op)
+                        depth -= 1
+            text = "\n".join(lines) + "\n"
+            fresh = Ref()
+            for line in lines:
+                fresh.step(line.split())
+            emulator = run(text, setup={1: 300, 2: 400, 3: 500, 4: 600})
+            self.assertTrue(emulator.halted)
+            self.assertEqual(list(fresh.ram[STACK:fresh.sp]), stack(emulator))
+            self.assertEqual(fresh.ram[5:13], emulator.ram[5:13])
+            for base in (300, 400, 500, 600):
+                self.assertEqual(fresh.ram[base:base + 4], emulator.ram[base:base + 4], text)
