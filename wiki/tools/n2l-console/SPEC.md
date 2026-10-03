@@ -275,7 +275,7 @@ global profile or automatic fallback exists.
 `n2l.console-loader.v2` is the only profile schema. Its layout is the canonical
 pinned map at its current digest, and its UART, deadline/chunk limits and codec
 prototype digest are exactly the current wire contract in
-`src/nand2linux/cfg/console_uart.json`. Its roles are exactly one of the two
+`src/nand2linux/cfg/console_uart.json` (admission refuses any other value). Its roles are exactly one of the two
 [loader payload sets](../n2l-linux/SPEC.md#loader-payload-sets)
 (the Linux tuple, or the single `monitor` role with the
 shape `V2_PROFILE APPROVED_SHA256 BINDING_ROOT MONITOR BAUD LOADER_READY`).

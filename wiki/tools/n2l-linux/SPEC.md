@@ -411,8 +411,9 @@ edition is a new qualification and is never looked up in git history.
 [`n2l_console_binding.py`](../../../src/nand2linux/tools/n2l_console_binding.py)
 `profile_from_console_fit(fit_dir, payloads=, roles=, base_profile=None)` reads
 one run directory (never writes into it), takes `uart`, `limits` and the codec
-prototype from the current wire contract (the codec prototype from an optional
-reviewed v2 base profile instead, when given), pins the current layout, fills the
+prototype digest from the current wire contract (an optional reviewed v2 base
+profile must pin the current map and declare the same digest, or it is
+refused), pins the current layout, fills the
 `console-synth-v1` hardware block, proves `source_head` (default: this
 checkout's HEAD) by comparing every staged `src/` input with that commit's
 blobs, and self-checks the result with `verify_binding` before returning.

@@ -8,7 +8,7 @@ summaries) and derives an `n2l.console-loader.v2` profile whose `hardware` block
 by digest, the console result, the stage manifest, the compiled QSF, the boot manifest and ROM
 hex/MIF/binary, the fitter and STA summaries and the SOF. UART policy, limits and the codec prototype
 are the current wire contract (`src/nand2linux/cfg/console_uart.json`); an optional reviewed base v2
-profile, when given, must pin the current memory map and supplies its codec prototype. The source head is
+profile, when given, must pin the current memory map and declare that same codec prototype. The source head is
 proven at build time: every staged `src/` file must be the blob of that commit. Two payload sets:
 `linux` (firmware/kernel/dtb plus rootfs provenance) and `monitor` (the monitor image, the
 shape). Nothing here touches Quartus, a device or the UART; the run directory is only read.
@@ -168,7 +168,7 @@ def read_run(fit_dir):
 def profile_from_console_fit(fit_dir, *, payloads, roles, base_profile=None, base_sha256=None, source_head=None,
                              profile_id=None, checkout=ROOT):
     """Derive the v2 profile for a console run directory. `base_profile`, when given, is the path of a
-    reviewed v2 profile whose codec prototype is copied (`base_sha256` checked when given);
+    reviewed v2 profile checked against the current map and wire contract (`base_sha256` checked when given);
     `payloads` maps the set's payload names to artifact paths; `roles` is `linux` or `monitor`.
     `source_head` defaults to this checkout's HEAD and is proven against the staged sources."""
     if roles not in PAYLOAD_SETS:
@@ -187,6 +187,8 @@ def profile_from_console_fit(fit_dir, *, payloads, roles, base_profile=None, bas
                 raise ValueError(f'base profile lacks {key}')
         if base['layout'] != n2l_boot.MAP.relative_to(n2l_boot.ROOT).as_posix():
             raise ValueError('base profile does not consume the canonical map')
+        if base['provenance'].get('codec_prototype_sha256') != n2l1.current_codec_prototype():
+            raise ValueError('base profile does not declare the canonical codec prototype digest')
     if not isinstance(payloads, dict) or set(payloads) != set(shape['payloads']):
         raise ValueError('payloads must name exactly ' + '/'.join(shape['payloads']))
     run = read_run(fit_dir)
@@ -213,8 +215,7 @@ def profile_from_console_fit(fit_dir, *, payloads, roles, base_profile=None, bas
         'uart': n2l1.current_uart(), 'limits': n2l1.current_limits(), 'hardware': hardware,
         'payloads': {name: sha256_file(payloads[name], cap=64 << 20) for name in shape['payloads']},
         'provenance': {
-            'codec_prototype_sha256': (base['provenance']['codec_prototype_sha256'] if base is not None
-                                       else n2l1.current_codec_prototype()),
+            'codec_prototype_sha256': n2l1.current_codec_prototype(),
             'current_protocol': {'path': PROTOCOL_SOURCE, 'sha256': protocol_sha},
             'qualified_protocol': {'source_head': head, 'path': PROTOCOL_SOURCE, 'sha256': qualified_sha256},
         },
@@ -259,8 +260,8 @@ def write_outputs(profile, fit_dir, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--fit-dir', type=Path, required=True, help='retained console Synthesize run directory (read only)')
-    parser.add_argument('--base-profile', type=Path, help='optional reviewed v2 profile whose codec prototype is copied '
-                        '(default: the current wire contract)')
+    parser.add_argument('--base-profile', type=Path, help='optional reviewed v2 profile, checked against the current '
+                        'map and wire contract')
     parser.add_argument('--base-sha256', help='reviewed SHA256 of --base-profile (checked)')
     parser.add_argument('--set', dest='roles', choices=sorted(PAYLOAD_SETS), required=True)
     parser.add_argument('--firmware', type=Path)

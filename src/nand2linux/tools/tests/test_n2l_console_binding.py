@@ -104,7 +104,6 @@ def make_run(root, *, source_bytes=None):
 def make_base(path, layout_sha256=None):
     value = fixture.value()
     value.update(id='synthetic-base')
-    value['provenance']['codec_prototype_sha256'] = 'e' * 64          # distinguishable from the wire contract's
     if layout_sha256:
         value['layout_sha256'] = layout_sha256
     Path(path).write_text(json.dumps(value))
@@ -142,9 +141,15 @@ class ConsoleBindingTests(unittest.TestCase):
     def test_current_wire_contract_and_optional_base(self):
         profile = self.build()
         self.assertEqual((profile['uart'], profile['limits']), (n.current_uart(), n.current_limits()))
-        self.assertEqual(profile['provenance']['codec_prototype_sha256'], 'e' * 64)   # from the given base
+        self.assertEqual(profile['provenance']['codec_prototype_sha256'], n.current_codec_prototype())
         unbased = b.profile_from_console_fit(self.run, payloads=self.linux, roles='linux')
-        self.assertEqual(unbased['provenance']['codec_prototype_sha256'], n.current_codec_prototype())
+        self.assertEqual(unbased['provenance'], profile['provenance'])
+        # One source of truth: a base declaring any other codec prototype is refused.
+        other = self.root / 'other-codec.json'
+        value = json.loads(self.base.read_text()); value['provenance']['codec_prototype_sha256'] = 'e' * 64
+        other.write_text(json.dumps(value))
+        with self.assertRaisesRegex(ValueError, 'canonical codec prototype'):
+            b.profile_from_console_fit(self.run, base_profile=other, payloads=self.linux, roles='linux')
         with self.assertRaises(TypeError):
             self.build(uart_policy='current')                          # there is no policy choice any more
         with self.assertRaisesRegex(ValueError, 'must be an n2l.console-loader.v2'):

@@ -229,7 +229,8 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
         _digest(digest)
     provenance = value['provenance']
     _keys(provenance, ('codec_prototype_sha256', 'current_protocol', 'qualified_protocol'))
-    _digest(provenance['codec_prototype_sha256'])
+    if _digest(provenance['codec_prototype_sha256']) != current_codec_prototype():
+        raise ValueError('v2 must declare the canonical codec prototype digest')
     current = provenance['current_protocol']
     qualified = provenance['qualified_protocol']
     _keys(current, ('path', 'sha256'))

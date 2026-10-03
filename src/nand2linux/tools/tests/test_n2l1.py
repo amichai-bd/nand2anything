@@ -578,6 +578,7 @@ class ProfileTests(unittest.TestCase):
                  lambda p: p.update(schema='n2l.console-loader.v1'),      # the retired v1 profile
                  lambda p: p.pop('binding'),
                  lambda p: p['limits']['command_seconds'].update(G=3),     # not the current wire contract
+                 lambda p: p['provenance'].update(codec_prototype_sha256='e'*64),   # not the canonical codec
                  lambda p: p.pop('hardware'),
                  lambda p: p['hardware'].update(rom_mif_sha256=''),
                  lambda p: p['provenance']['current_protocol'].update(sha256='0'*64),
@@ -601,6 +602,10 @@ class ProfileTests(unittest.TestCase):
                 path, digest = self.write(directory, value)
                 with self.subTest(edit=edit), self.assertRaises(ValueError):
                     n.load_profile(path, approved_sha256=digest)
+            value = copy.deepcopy(original); value['provenance']['codec_prototype_sha256'] = 'e'*64
+            path, digest = self.write(directory, value)
+            with self.assertRaisesRegex(ValueError, 'canonical codec prototype'):
+                n.load_profile(path, approved_sha256=digest)
             path, digest = self.write(directory, original)
             n.load_profile(path, approved_sha256=digest)                   # the unedited fixture admits
             for bad in ('workspace', 'overlap', 'ram'):
