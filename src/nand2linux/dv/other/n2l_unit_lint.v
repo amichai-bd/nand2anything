@@ -26,11 +26,14 @@
 //      (clock, power-up, refresh, CL capture, tRP/tRCD/tRC/tWR/tMRD, mode
 //      value, bank/row/column/half-address widths) that the memory-controller
 //      unit does not reference; the SDRAM controller unit consumes them.
-//   2. UNUSEDSIGNAL in n2l_pkg.sv for one exact message: the package
+//   2. UNUSEDSIGNAL in n2l_pkg.sv for one exact subject/bit-range: the package
 //      function mmio_read_data_from_word intentionally consumes byte_en and
 //      the low local_addr bits of its t_mmio_access argument; the ignored
 //      aggregate fields ('access'[67:36,31:0]) are declaration noise for
-//      this unit, not a RAM diagnostic. Any other UNUSEDSIGNAL remains fatal.
+//      this unit, not a RAM diagnostic. Two -match strings cover Verilator
+//      wording drift ("function variable" on 5.052, "signal" on 5.032) while
+//      the subject and bit range stay exact. Any other UNUSEDSIGNAL remains
+//      fatal.
 // Owning statements: wiki/src/nand2linux/platform/DV.md "Cached VGA RAM contract",
 // "Cached boot ROM contract" and "Memory-controller write-buffer witness"
 // (the SDRAM package rule).
@@ -43,6 +46,8 @@
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of function variable are not used: 'access'[67:36,31:0]*"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of signal are not used: 'access'[67:36,31:0]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of function variable are not used: 'access'[67:36,31:0]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of signal are not used: 'access'[67:36,31:0]*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv"

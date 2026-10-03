@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
-CONTROL_SHA = 'b7cb49a4d9b66ac9ab2c1588d56672741f26fc4549123bbb2f4c81c18adefa3a'
+CONTROL_SHA = '2bcf4ec91aad79ca94c4632e0c25fb154b35aceb2d95f3ec9a9865cf42a543c8'
 # The package pin covers the host-window/mailbox constants and predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
@@ -30,7 +30,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 638 and len(set(rules)) == 638
+    assert len(rules) == 640 and len(set(rules)) == 640
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS
@@ -96,15 +96,18 @@ class G3LintTests(unittest.TestCase):
 
     def test_file_category_message_leakage_rejected(self):
         rules = check_control((ROOT / CONTROL).read_text())
-        rule = next(r for r in rules if r[0] == 'UNUSEDSIGNAL' and 'access' in r[2] and r[1].startswith('*/'))
         file = 'src/nand2linux/rtl/core/n2l_pkg.sv'
-        msg = "Bits of function variable are not used: 'access'[67:36,31:0]"
-        self.assertTrue(covers(rule, 'UNUSEDSIGNAL', '/tree/' + file, msg))
-        for category, path, message in [('WIDTH', '/tree/' + file, msg),
-                ('UNUSEDSIGNAL', '/tree/not' + file, msg),
-                ('UNUSEDSIGNAL', '/tree/src/nand2linux/rtl/other/n2l_soc.sv', msg),
-                ('UNUSEDSIGNAL', '/tree/' + file, msg.replace('67:36', '68:36'))]:
-            self.assertFalse(covers(rule, category, path, message))
+        # One exact rule per Verilator wording (5.052 "function variable", 5.032 "signal")
+        for kind in ('function variable', 'signal'):
+            msg = f"Bits of {kind} are not used: 'access'[67:36,31:0]"
+            rule = next(r for r in rules if r[0] == 'UNUSEDSIGNAL' and r[2] == '*' + msg + '*' and r[1].startswith('*/'))
+            self.assertTrue(covers(rule, 'UNUSEDSIGNAL', '/tree/' + file, msg))
+            for category, path, message in [('WIDTH', '/tree/' + file, msg),
+                    ('UNUSEDSIGNAL', '/tree/not' + file, msg),
+                    ('UNUSEDSIGNAL', '/tree/src/nand2linux/rtl/other/n2l_soc.sv', msg),
+                    ('UNUSEDSIGNAL', '/tree/' + file, msg.replace('67:36', '68:36')),
+                    ('UNUSEDSIGNAL', '/tree/' + file, msg.replace("'access'", "'other'"))]:
+                self.assertFalse(covers(rule, category, path, message))
 
 if __name__ == '__main__':
     unittest.main()

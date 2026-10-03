@@ -79,7 +79,7 @@ def check_control(text):
         assert t[6].startswith('*') and t[6].endswith('*')
         assert '*' not in t[6][1:-1] and '?' not in t[6]
         rules.append((t[2], t[4], t[6]))
-    assert len(rules) == len(set(rules)) == 378
+    assert len(rules) == len(set(rules)) == 380
     for a,b in zip(rules[::2], rules[1::2]):
         assert a[1].startswith('src/') and a[1].endswith('.sv')
         assert b == (a[0], '*/' + a[1], a[2])
