@@ -249,25 +249,29 @@ the test verifies the staged bytes against the tracked file.
 ## Backend selection boundary
 
 Each contract has exactly one portable file and one Intel file that define
-the **same module name**. Product RTL instantiates the contract module and
+the **same module name**. `n2a_sync_ram` also has one ASIC file with that
+same module name. Product RTL instantiates the contract module and
 contains no vendor primitive, `ramstyle` attribute, or `SYNTHESIS`
 conditional for memory. The source list is the selection boundary:
 
-| Contract | Portable backend (Verilator and inference) | Intel backend (Quartus source lists only) |
-| --- | --- | --- |
-| `n2a_sync_ram` | [`src/common/rtl/n2a_sync_ram.sv`](../../../../src/common/rtl/n2a_sync_ram.sv) | [`src/common/rtl/n2a_sync_ram_intel.sv`](../../../../src/common/rtl/n2a_sync_ram_intel.sv) |
-| `n2a_sdp_ram` | [`src/common/rtl/n2a_sdp_ram_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_portable.sv) | [`src/common/rtl/n2a_sdp_ram_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_intel.sv) |
-| `n2a_sdp_ram_dc` | [`src/common/rtl/n2a_sdp_ram_dc_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_portable.sv) | [`src/common/rtl/n2a_sdp_ram_dc_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_intel.sv) |
-| `n2a_rom` | [`src/common/rtl/n2a_rom_portable.sv`](../../../../src/common/rtl/n2a_rom_portable.sv) | [`src/common/rtl/n2a_rom_intel.sv`](../../../../src/common/rtl/n2a_rom_intel.sv) |
-| `n2a_tdp_ram` | [`src/common/rtl/n2a_tdp_ram_portable.sv`](../../../../src/common/rtl/n2a_tdp_ram_portable.sv) | [`src/common/rtl/n2a_tdp_ram_intel.sv`](../../../../src/common/rtl/n2a_tdp_ram_intel.sv) |
-| `n2a_sync_ram_held` | [`src/common/rtl/n2a_sync_ram_held.sv`](../../../../src/common/rtl/n2a_sync_ram_held.sv) in every list; the inner `n2a_sync_ram` follows its own row | same file |
+| Contract | Portable backend (Verilator and inference) | Intel backend (Quartus source lists only) | ASIC backend (ASIC source lists only) |
+| --- | --- | --- | --- |
+| `n2a_sync_ram` | [`src/common/rtl/n2a_sync_ram.sv`](../../../../src/common/rtl/n2a_sync_ram.sv) | [`src/common/rtl/n2a_sync_ram_intel.sv`](../../../../src/common/rtl/n2a_sync_ram_intel.sv) | [`src/common/rtl/n2a_sync_ram_asic.sv`](../../../../src/common/rtl/n2a_sync_ram_asic.sv) |
+| `n2a_sdp_ram` | [`src/common/rtl/n2a_sdp_ram_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_portable.sv) | [`src/common/rtl/n2a_sdp_ram_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_intel.sv) | — |
+| `n2a_sdp_ram_dc` | [`src/common/rtl/n2a_sdp_ram_dc_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_portable.sv) | [`src/common/rtl/n2a_sdp_ram_dc_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_intel.sv) | — |
+| `n2a_rom` | [`src/common/rtl/n2a_rom_portable.sv`](../../../../src/common/rtl/n2a_rom_portable.sv) | [`src/common/rtl/n2a_rom_intel.sv`](../../../../src/common/rtl/n2a_rom_intel.sv) | — |
+| `n2a_tdp_ram` | [`src/common/rtl/n2a_tdp_ram_portable.sv`](../../../../src/common/rtl/n2a_tdp_ram_portable.sv) | [`src/common/rtl/n2a_tdp_ram_intel.sv`](../../../../src/common/rtl/n2a_tdp_ram_intel.sv) | — |
+| `n2a_sync_ram_held` | [`src/common/rtl/n2a_sync_ram_held.sv`](../../../../src/common/rtl/n2a_sync_ram_held.sv) in every list; the inner `n2a_sync_ram` follows its own row | same file | — |
 
 Rules enforced by
 [`test_memory_backends.py`](../../../../src/common/dv/memory/test_memory_backends.py):
 
 - No Verilator target and no Quartus configuration lists both files of a pair.
-  The checked Quartus configurations are `src/*/cfg/*quartus*.json` and the
-  Linux checked-in QSF `src/nand2linux/fpga/n2l_de10_lite.qsf`.
+  No source list lists more than one `n2a_sync_ram` backend (portable, Intel,
+  or ASIC). Quartus configurations do not list
+  `n2a_sync_ram_asic.sv`. The checked Quartus configurations are
+  `src/*/cfg/*quartus*.json` and the Linux checked-in QSF
+  `src/nand2linux/fpga/n2l_de10_lite.qsf`.
 - Vendor simulation models never enter the Verilator flow. The only Verilator
   view of an Intel backend is the DV-only
   [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
@@ -284,8 +288,9 @@ Rules enforced by
   connections and tie levels listed there; any other value, a wrong clock, a
   wrong tie or a changed read-during-write mode fails the unit test, which
   also checks that representative mutations are detected.
-- Because one module name lives in two differently named files, each backend
-  file and the stub waive only Verilator's `DECLFILENAME` lint for themselves.
+- Because one module name lives in differently named files, each Intel
+  backend, the ASIC `n2a_sync_ram` file, and the stub waive only Verilator's
+  `DECLFILENAME` lint for themselves.
   The only other waiver is `PINMISSING` around the `altsyncram` instance in
   each Intel file, and it covers exactly the pins that do not exist in the
   requested mode: in `SINGLE_PORT` the port-B inputs `address_b` and `data_b`
