@@ -97,7 +97,7 @@
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
-    "sha256": "7ac1f47dc83e9ae1a9b6e239de79d019b53cd5787d74ab2abeec9c02d20d108d"
+    "sha256": "c4603187724fea2780be222543781fb4e8cfff8e3eb9f99f38fe0bccc58f9e36"
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
@@ -157,7 +157,7 @@
    }
   ]
  },
- "inventory_sha256": "e1793b312724e1469c8b524e63f20f5043d875d56362ee2103d300805757ac95",
+ "inventory_sha256": "f71b13665ea76bb19861c35df92f893cd3e8f4909779b8259228244c7637fdab",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1380,7 +1380,7 @@
      "lines": 207,
      "path": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
      "role": "design",
-     "sha256": "7ac1f47dc83e9ae1a9b6e239de79d019b53cd5787d74ab2abeec9c02d20d108d"
+     "sha256": "c4603187724fea2780be222543781fb4e8cfff8e3eb9f99f38fe0bccc58f9e36"
     },
     {
      "lines": 117,
@@ -1481,7 +1481,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "59c4b4a82ef23ea9f81c0a16f90d48ac3350ccd5",
+ "repository_head": "794092e9a69b16ce8421f50efc517c8b8cffbc6c",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
