@@ -19,16 +19,19 @@ ROOT = accept.ROOT
 MODELS = {'slow_85': 'Slow 1200mV 85C Model', 'slow_0': 'Slow 1200mV 0C Model', 'fast_0': 'Fast 1200mV 0C Model'}
 
 
-# Preserve the earlier native-fit acceptance cases at their recorded contract.
-# Like the native02 warning tests, this repository test uses retained git objects.
+# Preserve the native-fit acceptance cases at their recorded contract: a checked-in
+# copy of the cached profile's contract, so the synthetic fixtures, exact facts and
+# golden audit body below do not drift with later edits to cfg/fit_acceptance.json.
+# The live contract is exercised separately through accept.load_config().
 from functools import lru_cache
 import copy
-import subprocess
+
+RECORDED_CONTRACT = Path(__file__).resolve().parent / 'fit_acceptance_recorded.json'
+
 
 @lru_cache(maxsize=1)
 def _legacy_contract():
-    return json.loads(subprocess.check_output([
-        'git', 'show', '2d661bcd:src/nand2linux/cfg/fit_acceptance.json'], cwd=ROOT))
+    return json.loads(RECORDED_CONTRACT.read_text())
 
 def legacy_config(profile='cached'):
     if profile != 'cached':
@@ -49,6 +52,11 @@ def box(title, header, rows):
 
 
 def reset_path_report(cfg, mutate=None, check='recovery', snapshot=None):
+    """The worst-N endpoint `Report Timing` summary for one reset check: the
+    snapshot's exact additional pairs first, then every declared arc class row
+    (each source to its first declared destination), then the SoC source x
+    destination grid, then group-scoped class rows (synthetic registers directly
+    inside their groups), truncated to the contract's reported path count."""
     contract = cfg['reset_timing_paths']
     sources = contract.get('sources_by_check', {}).get(check, contract['sources'])
     destinations = contract['destinations']
@@ -56,12 +64,49 @@ def reset_path_report(cfg, mutate=None, check='recovery', snapshot=None):
              for g in contract['destination_groups']]
     destinations = first + [d for d in destinations if d not in first]
     exact = [tuple(pair) for pair in contract.get('additional_pairs_by_snapshot', {}).get(snapshot, {}).get(check, [])]
-    base_sources = contract['sources'] if exact else sources
-    pairs = (exact + [(s, d) for d in destinations for s in base_sources])[:contract['reported_paths']]
-    rows = [['1.000', s, d, contract['clock'], contract['clock'], '80.000', '0.000', '1.000']
-            for s, d in pairs]
+    rows = [[s, d, contract['clock'], contract['clock']] for s, d in exact]
+    classes = [c for c in contract.get('classes', []) if check in c['checks']]
+    for c in classes:
+        if c.get('destinations'):
+            rows += [[s, c['destinations'][0], c['launch'], c['latch']] for s in c['sources']]
+    rows += [[s, d, contract['clock'], contract['clock']] for d in destinations for s in sources if (s, d) not in exact]
+    # Group-scoped classes fill the remaining rows (one row per synthetic register).
+    grouped = [c for c in classes if not c.get('destinations')]
+    index = 0
+    while grouped and len(rows) < contract['reported_paths']:
+        for c in grouped:
+            for g in c['destination_groups']:
+                for s in c['sources']:
+                    if len(rows) < contract['reported_paths']:
+                        rows.append([s, f'{g}|reset_q{index}', c['launch'], c['latch']])
+        index += 1
+    rows = rows[:contract['reported_paths']]
+    table = [['1.000', s, d, launch, latch, '80.000', '0.000', '1.000'] for s, d, launch, latch in rows]
     return box('Report Timing', ['Slack', 'From Node', 'To Node', 'Launch Clock', 'Latch Clock',
-                                 'Relationship', 'Clock Skew', 'Data Delay'], mutate(rows) if mutate else rows)
+                                 'Relationship', 'Clock Skew', 'Data Delay'], mutate(table) if mutate else table)
+
+
+def reset_group_reports(cfg, label, check):
+    """The untruncated per-group reports: the group inventory (one declared
+    destination plus one register without a reset arc per group), PATH/NOPATH
+    results and one `-npaths 1` block per PATH member."""
+    contract = cfg['reset_timing_paths']
+    source = contract['group_report']['sources'][0]
+    groups = []
+    for group in contract['destination_groups']:
+        timed = next(d for d in contract['destinations'] if d.rsplit('|', 1)[0] == group)
+        groups.append((group, sorted([timed, group + '|no_reset_q'])))
+    inventory = ''.join(f'GROUP {i} {{{g}}} {len(m)}\n' + ''.join(f'MEMBER {i} {n}\n' for n in m)
+                        for i, (g, m) in enumerate(groups))
+    files = {'audit/reset_groups.list': inventory}
+    results = ''
+    for i, (g, members) in enumerate(groups):
+        results += ''.join(f'{"NOPATH" if m.endswith("|no_reset_q") else "PATH"} {i} {m}\n' for m in members)
+        files[f'audit/reset_group_{label}_{check}_{i}.rpt'] = ''.join(
+            timing_block(check, '70.000', source, m, contract['clock'], contract['clock'])
+            for m in members if not m.endswith('|no_reset_q'))
+    files[f'audit/reset_group_{label}_{check}.list'] = results
+    return files
 
 
 class ResetEndpointSummaryTests(unittest.TestCase):
@@ -72,9 +117,13 @@ class ResetEndpointSummaryTests(unittest.TestCase):
         before = b'set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"\n'
         after = before + b'\nset_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"\nset_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"'
         specs = cfg['qsf_mutation_dispositions']
-        self.assertEqual(len(specs), 3)
-        self.assertEqual(len({spec['snapshot_sha256'] for spec in specs}), 3)
-        for selected in range(3):
+        # Each disposition is scoped to exactly one staged snapshot.
+        self.assertEqual(len({spec['snapshot_sha256'] for spec in specs}), len(specs))
+        # This test owns the exact-suffix form; same-file alias dispositions add
+        # a working-copy check and are exercised with a staged copy.
+        plain = [i for i, spec in enumerate(specs) if not spec.get('same_file_aliases')]
+        self.assertEqual(len(plain), 3)
+        for selected in plain:
             with self.subTest(disposition=selected):
                 scoped = copy.deepcopy(cfg)
                 spec = scoped['qsf_mutation_dispositions'][selected]
@@ -94,22 +143,25 @@ class ResetEndpointSummaryTests(unittest.TestCase):
     def test_actual_shape_and_adversaries(self):
         cfg = legacy_config()
         boot_owner = 'n2l_soc:u_n2l_soc|n2l_boot_sdram_mux:gen_boot_dma_owner.u_n2l_boot_sdram_mux|owner_Q1H.BOOT_CPU'
+        # The boot-DMA owner launches recovery arcs only: it is a per-check source,
+        # never a general reset source, and the removal check has no SoC sources.
         self.assertNotIn(boot_owner, cfg['reset_timing_paths']['sources'])
-        self.assertIn(boot_owner, cfg['reset_timing_paths']['sources_by_check']['removal'])
+        self.assertIn(boot_owner, cfg['reset_timing_paths']['sources_by_check']['recovery'])
+        self.assertEqual(cfg['reset_timing_paths']['sources_by_check']['removal'], [])
         snapshot = '56ce833761c42cd272c9decb7904a18dc5a1aedeca254dcd0827115b8aadef48'
         exact = cfg['reset_timing_paths']['additional_pairs_by_snapshot'][snapshot]['recovery']
         self.assertEqual({pair[1].split('response_data')[1] for pair in exact}, {'[0]', '[1]', '[10]', '[11]'})
         self.assertEqual({pair[0] for pair in exact}, {boot_owner})
         removal = accept.Acceptance(cfg)
         removal.accept_recovery_removal(accept.parse_summary_report(reset_path_report(cfg, check='removal')),
-                                        {('slow_85', 'removal'): 1}, 'removal', 'slow_85')
+                                        {('slow_85', 'removal'): len(cfg['sta_summary']['removal'])}, 'removal', 'slow_85')
         self.assertFalse(removal.failures)
         recovery = accept.Acceptance(cfg)
         recovery.facts['snapshot_manifest_sha256'] = snapshot
         recovery.accept_recovery_removal(accept.parse_summary_report(reset_path_report(cfg, check='removal')),
-                                         {('slow_85', 'recovery'): 1}, 'recovery', 'slow_85')
+                                         {('slow_85', 'recovery'): len(cfg['sta_summary']['recovery'])}, 'recovery', 'slow_85')
         self.assertTrue(any('outside contract' in failure for failure in recovery.failures))
-        counts = {('slow_85', 'recovery'): 1}
+        counts = {('slow_85', 'recovery'): len(cfg['sta_summary']['recovery'])}
         def check(text):
             acc = accept.Acceptance(cfg)
             acc.facts['snapshot_manifest_sha256'] = snapshot
@@ -121,15 +173,13 @@ class ResetEndpointSummaryTests(unittest.TestCase):
         prior.facts['snapshot_manifest_sha256'] = '40ad3b4d72faf48486b86508c0b743da96ed6e678f1e8f5893c469b7c65907a3'
         prior.accept_recovery_removal(accept.parse_summary_report(reset_path_report(cfg)), counts, 'recovery', 'slow_85')
         self.assertFalse(prior.failures)
-        prior_with_new_pairs = accept.Acceptance(cfg)
-        prior_with_new_pairs.facts['snapshot_manifest_sha256'] = prior.facts['snapshot_manifest_sha256']
-        prior_with_new_pairs.accept_recovery_removal(accept.parse_summary_report(current()), counts, 'recovery', 'slow_85')
-        self.assertTrue(any('outside contract' in f for f in prior_with_new_pairs.failures))
-        def wrong_boot_destination(rows):
-            rows[0][2] = next(d for d in cfg['reset_timing_paths']['destinations']
-                              if d.endswith('q.response_data[2]'))
-            return rows
-        self.assertTrue(any('outside contract' in f for f in check(current(wrong_boot_destination))))
+        # A recovery-only source presented in the removal check is outside contract.
+        boot_removal = accept.Acceptance(cfg)
+        boot_removal.accept_recovery_removal(accept.parse_summary_report(reset_path_report(cfg, check='removal', mutate=lambda rows: (
+            rows.__setitem__(0, ['1.000', boot_owner, cfg['reset_timing_paths']['destinations'][0], cfg['reset_timing_paths']['clock'],
+                                 cfg['reset_timing_paths']['clock'], '80.000', '0.000', '1.000']) or rows))),
+            {('slow_85', 'removal'): len(cfg['sta_summary']['removal'])}, 'removal', 'slow_85')
+        self.assertTrue(any('outside contract' in f for f in boot_removal.failures), boot_removal.failures)
         self.assertTrue(any('missing exact additional' in f for f in
                             check(current(lambda rows: rows[1:] + [rows[1].copy()]))))
         for col, value in [(0, '0'), (0, '-1'), (0, 'nan'), (0, 'inf'),
@@ -207,17 +257,18 @@ BINARY_PARAMETERS = ('WIDTH_A', 'WIDTHAD_A', 'NUMWORDS_A', 'WIDTH_B', 'WIDTHAD_B
 
 def synthetic_contract():
     """A synthetic contract derived from the single implementation's contract that keeps the
-    acceptor paths the single contract does not reach on its own: recovery/removal domains on
-    the SoC and pixel clocks, one unattributed clock-uncertainty pair (BLOCKED by design), and a
+    acceptor paths the single contract does not reach on its own: an added recovery/removal
+    domain on the pixel clock, one unattributed clock-uncertainty pair (BLOCKED by design), and a
     32-bit frame-Gray source/sampler inventory. It stages and accepts against the real
     single-profile snapshot (same project, top, ROM record and profile identity)."""
     import copy
     cfg = copy.deepcopy(legacy_config())
     soc, pixel = cfg['clock_roles']['soc'], cfg['clock_roles']['pixel']
-    cfg['sta_summary']['recovery'] = [soc, pixel]
-    cfg['sta_summary']['removal'] = [soc, pixel]
+    for check in ('recovery', 'removal'):
+        cfg['sta_summary'][check] = [c for c in cfg['sta_summary'][check] if c != pixel] + [pixel]
     cfg.pop('reset_timing_paths', None)  # exercise legacy per-clock report format separately
-    cfg['sta_summary']['rows_per_corner'] += 2
+    cfg['sta_summary']['rows_per_corner'] = sum(len(cfg['sta_summary'][k]) for k in
+                                                ('setup', 'hold', 'recovery', 'removal', 'minimum_pulse_width'))
     cfg['sta_summary']['total_rows'] = cfg['sta_summary']['rows_per_corner'] * len(cfg['corners'])
     pair = f'{soc}->{soc}'   # an existing analysed pair; its value is withheld to model "not yet attributed"
     assert pair in cfg['sdc']['uncertainty_pairs'], sorted(cfg['sdc']['uncertainty_pairs'])
@@ -386,27 +437,36 @@ def applied_sdc(cfg, mutate_rows=None):
         for spec in specs:
             for port in spec['ports']:
                 for flag in ([''] if spec.get('single_row') else ['-max', '-min']):
-                    rows.append([cmd, '-add_delay', '', '-source_latency_included' if spec.get('source_latency_included') else '', '',
+                    rows.append([cmd, '-add_delay', '', '-source_latency_included' if spec.get('source_latency_included') else '',
+                                 '-clock_fall' if spec.get('clock_fall') else '',
                                  flag, f'[get_clocks {spec["clock"]}]', '', spec[flag[1:] or 'max'], f'[get_ports {port}]', 'x.sdc:1', ''])
         text += '\n' + mbox(title, header, rows)
     unc = []
     for pair, value in sdc['uncertainty_pairs'].items():
         src, dst = pair.split('->')
+        # A per-analysis value {"setup": s, "hold": h} is derived as separate -setup/-hold rows.
+        per_analysis = [('-setup', value['setup']), ('-hold', value['hold'])] if isinstance(value, dict) else [('', value or '0.050')]
         for ff in ('-rise_from', '-fall_from'):
             for tf in ('-rise_to', '-fall_to'):
-                unc.append(['set_clock_uncertainty', '', ff, f'[get_clocks {{{src}}}]', tf, f'[get_clocks {{{dst}}}]', value or '0.050', 'Generated', ''])
+                for flag, amount in per_analysis:
+                    unc.append(['set_clock_uncertainty', flag, ff, f'[get_clocks {{{src}}}]', tf, f'[get_clocks {{{dst}}}]', amount, 'Generated', ''])
     text += '\n' + mbox('Set Clock Uncertainty', ['SDC Command', 'Flags', 'From Flags', 'From', 'To Flags', 'To', 'Uncertainty', 'Source', 'Comments'], unc)
     fp = []
     if sdc['false_paths']['from_ports']:
         fp.append(['set_false_path', '[get_ports {' + ' '.join(sdc['false_paths']['from_ports']) + '}]', ''])
     if sdc['false_paths']['to_ports']:
         fp.append(['set_false_path', '', '[get_ports {' + ' '.join(sdc['false_paths']['to_ports']) + '}]'])
+    fp += [['set_false_path', row['From'], row['To']] for row in sdc['false_paths'].get('register_rows', [])]
     if fp:
         text += '\n' + mbox('Set False Path', ['SDC Command', 'From', 'To'], fp)
-    for md in sdc['max_delays']:
-        # Quartus 25.1 report_sdc vocabulary for a register-to-register bound.
-        text += '\n' + mbox('Set Maximum Delay', ['SDC Command', 'From Flags', 'From', 'Through', 'To Flags', 'To', 'Delay', 'Location', 'Comments'],
-                           [['set_max_delay', '-from', f'[get_registers {{{md["from"]}}}]', '', '-to', f'[get_registers {{{md["to"]}}}]', md['value'], 'n2l_de10_lite.sdc:1', '']])
+    # Quartus 25.1 report_sdc vocabulary for register-to-register bounds: one
+    # table per command, one row per exception.
+    for title, cmd, key in (('Set Maximum Delay', 'set_max_delay', 'max_delays'),
+                            ('Set Minimum Delay', 'set_min_delay', 'min_delays')):
+        if sdc.get(key):
+            text += '\n' + mbox(title, ['SDC Command', 'From Flags', 'From', 'Through', 'To Flags', 'To', 'Delay', 'Location', 'Comments'],
+                                [[cmd, '-from', f'[get_registers {{{md["from"]}}}]', '', '-to', f'[get_registers {{{md["to"]}}}]',
+                                  md['value'], 'n2l_de10_lite.sdc:1', ''] for md in sdc[key]])
     for group in sdc['clock_groups']:
         groups = ' '.join('{' + ' '.join(g) + '}' for g in group['groups'])
         text += '\n' + mbox('Set Clock Groups', ['SDC Command', 'Type', 'Groups'], [['set_clock_groups', '-asynchronous', groups]])
@@ -430,12 +490,23 @@ def clock_transfers_report(cfg, mutate=None):
 
 
 def cdc_names(cfg, chain):
-    """Deterministic synthetic register names for a chain: same suffix on both sides."""
-    base_from = chain['from'].lstrip('*').rstrip('*')
-    base_to = chain['to'].lstrip('*').rstrip('*')
-    if chain['bits'] == 1:
-        return [('x|' + base_from, 'x|' + base_to)]
-    return [(f'x|{base_from}[{i}]', f'x|{base_to}[{i}]') for i in range(chain['bits'])]
+    """Deterministic synthetic register names for a chain: same suffix on both
+    sides (or the declared scalar stage pair). A bus selector `[*]` and a
+    trailing `*` on a multi-bit chain become bit indices; any other glob is
+    satisfied by the empty string."""
+    def concrete(selector, bit):
+        base = selector.lstrip('*')
+        if '[*]' in base:
+            return 'x|' + base.replace('[*]', f'[{bit}]').replace('*', '')
+        if chain['bits'] == 1:
+            return 'x|' + base.replace('*', '')
+        return f"x|{base.rstrip('*').replace('*', '')}[{bit}]"
+    return [(concrete(chain['from'], i), concrete(chain['to'], i)) for i in range(chain['bits'])]
+
+
+def chain_clocks(chain):
+    """A synchronizer chain declares one clock; a register crossing declares launch/latch."""
+    return chain.get('launch', chain.get('clock')), chain.get('latch', chain.get('clock'))
 
 
 def endpoints_list(cfg):
@@ -497,7 +568,7 @@ def write_reports(cfg, out, overrides=None):
                 rendered[f'audit/frame_gray_{label}_{check}.rpt'] = ''.join(timing_block(check, '3.000', f'd|frame_gray_q[{b}]', f'd|frame_gray_meta_q[{b}]', fg['launch'], fg['latch']) for b in range(fg['bits']))
             for chain in cfg.get('cdc_chains') or []:
                 rendered[f'audit/cdc_{chain["label"]}_{label}_{check}.rpt'] = ''.join(
-                    timing_block(check, '2.000', src, dst, chain['clock'], chain['clock']) for src, dst in cdc_names(cfg, chain))
+                    timing_block(check, '2.000', src, dst, *chain_clocks(chain)) for src, dst in cdc_names(cfg, chain))
         for check in ('recovery', 'removal'):
             clocks = cfg['sta_summary'][check]
             rendered[f'audit/summary_{label}_{check}.rpt'] = (
@@ -505,6 +576,8 @@ def write_reports(cfg, out, overrides=None):
                 box(f'{check.capitalize()} Summary', ['Clock', 'Slack', 'End Point TNS'], [[c, '10.000', '0.000'] for c in clocks]))
             if cfg.get('reset_timing_paths'):
                 rendered[f'audit/summary_{label}_{check}.rpt'] = reset_path_report(cfg, check=check)
+                if 'group_report' in cfg['reset_timing_paths']:
+                    rendered.update(reset_group_reports(cfg, label, check))
     rendered['audit/domain_summary.list'] = domain
     rendered.update(overrides)
     for name, text in rendered.items():
@@ -573,12 +646,12 @@ class FitAcceptTests(unittest.TestCase):
                 self.assertEqual(cfg['clocks'][cfg['clock_roles']['sdram_pad']]['rise'], '40.000')
                 self.assertEqual(cfg['clocks'][cfg['clock_roles']['pixel']]['period'], '40.000')
         synthetic, cached = synthetic_contract(), legacy_config('cached')
-        self.assertEqual(cached['sta_summary']['total_rows'], 45)
-        self.assertEqual(cached['sta_summary']['recovery'], [cached['clock_roles']['soc']])
-        # The synthetic contract adds recovery/removal on the SoC and pixel clocks (the acceptor
-        # paths), one unattributed uncertainty and frame-Gray.
-        self.assertEqual(synthetic['sta_summary']['total_rows'], 51)
-        self.assertEqual(synthetic['sta_summary']['recovery'], [synthetic['clock_roles']['soc'], synthetic['clock_roles']['pixel']])
+        self.assertEqual(cached['sta_summary']['total_rows'], 60)
+        self.assertEqual(cached['sta_summary']['recovery'], [cached['clock_roles']['soc'], cached['clock_roles']['jtag']])
+        # The synthetic contract adds recovery/removal on the pixel clock (an acceptor path the
+        # single contract does not reach), one unattributed uncertainty and frame-Gray.
+        self.assertEqual(synthetic['sta_summary']['total_rows'], 66)
+        self.assertEqual(synthetic['sta_summary']['recovery'], cached['sta_summary']['recovery'] + [synthetic['clock_roles']['pixel']])
         self.assertEqual([k for k, v in synthetic['sdc']['uncertainty_pairs'].items() if v is None],
                          [f"{synthetic['clock_roles']['soc']}->{synthetic['clock_roles']['soc']}"])
         self.assertEqual(synthetic['frame_gray']['bits'], 32)
@@ -616,7 +689,7 @@ class FitAcceptTests(unittest.TestCase):
         bus = next(e for e in cfg['rams'] if e['backend'] == 'n2a_sync_ram_intel')
         self.assertEqual(params[rom['instance']]['OPERATION_MODE'], 'ROM')
         self.assertEqual(params[bus['instance']]['OPERATION_MODE'], 'SINGLE_PORT')
-        self.assertEqual(len(accept.parse_sta_summary(sta_summary(cfg))), 51)
+        self.assertEqual(len(accept.parse_sta_summary(sta_summary(cfg))), 66)
         ct = accept.parse_check_timing(check_timing_report(cfg))
         self.assertEqual(ct['counts']['no_clock'], 1)
         self.assertEqual(list(ct['details']['No Clock'][0].values())[0], cfg['check_timing']['no_clock']['subjects'][0])
@@ -634,7 +707,7 @@ class FitAcceptTests(unittest.TestCase):
         crlf.write_bytes(b'-----------------\r\n; Report Timing ;\r\n-----------------\r\nNothing to report.\r\n')
         self.assertIsNone(accept.parse_summary_report(accept.read_report(crlf)))
         crlf.write_bytes(sta_summary(cfg).replace('\n', '\r\n').encode('latin-1'))
-        self.assertEqual(len(accept.parse_sta_summary(accept.read_report(crlf))), 51)
+        self.assertEqual(len(accept.parse_sta_summary(accept.read_report(crlf))), 66)
 
     # ---- full acceptance: passing fixture then adversaries
     def _snapshot(self, profile=None):
@@ -1237,7 +1310,7 @@ class FitAcceptTests(unittest.TestCase):
         self.assertEqual(json.dumps(cfg, sort_keys=True), before)
         # Exact canonical command body, excluding only its inert header.
         self.assertEqual(hashlib.sha256(body.encode()).hexdigest(),
-                         '67a740d589b9cdc8a4a849d2b4dbc105f147b9af2adbfbdfe97cbe0b339929b9')
+                         '898ffaddbd27102f38553ab36e46ca0e39b1f4c891e65be8b4206a810865e740')
 
     def test_audit_script_is_generated_from_the_contract_and_staged(self):
         for profile, cfg in (('synthetic', synthetic_contract()), ('cached', legacy_config('cached'))):

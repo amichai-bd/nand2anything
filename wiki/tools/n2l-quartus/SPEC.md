@@ -230,10 +230,14 @@ phase relative to the SoC clock; this is not a first-stage MTBF bound.
 
 The acceptor also implements per-clock recovery/removal summaries,
 frame-Gray register-pair inventories and max-delay constraints. Tests exercise
-these through a synthetic contract derived from the real one (recovery/removal
-domains on the SoC and pixel clocks, one deliberately unattributed
+these through a synthetic contract derived from the real one (an added
+recovery/removal domain on the pixel clock, one deliberately unattributed
 uncertainty pair, a 32-bit frame-Gray inventory). That synthetic contract is
-a test fixture, never an acceptance input.
+a test fixture, never an acceptance input. The acceptor tests render their
+synthetic reports from a checked-in recorded copy of the cached contract
+(`src/nand2linux/tools/tests/fit_acceptance_recorded.json`), so their exact
+facts and the golden audit-script body do not move with later contract
+edits; the live contract is exercised through `load_config`.
 
 Each exact snapshot/tool/before-and-after QSF tuple in
 `qsf_mutation_dispositions` permits only the recorded version metadata and
