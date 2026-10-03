@@ -27,6 +27,7 @@ from src.nand2linux.tools.n2l_workbench_ui import Workbench
 from src.nand2linux.tools.n2l_workbench_remote import RemoteOperations, StatAbsent
 from src.nand2linux.tools.n2l_guest_guard import GuestQuarantine
 from src.nand2linux.tools.tests.test_n2l_mailbox_host import Memory, ReadyShell, Clock
+from src.nand2linux.tools.tests.test_n2l_mailbox import guest_environment
 
 ROOT = Path(__file__).resolve().parents[4]
 GUEST = Path(os.environ.get('N2L_MAILBOX_GUEST_ROOT', ROOT))
@@ -44,7 +45,7 @@ class Native:
         self.descriptor = descriptor
         env = dict(env or {}, **({'N2L_MAILBOX_TEST_DESCRIPTOR': '1'} if descriptor else {}))
         self.process = subprocess.Popen([str(executable), str(epoch)], stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**os.environ, **env} if env else None)
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=guest_environment(**env))
 
     def read(self, count):
         result = bytearray()
@@ -440,7 +441,9 @@ class NativeMailboxTests(NativeFixture):
         controller.live_controls = MailboxControls()
         self.workbench.attach_remote(controller.live_controls, files, child)
         payload = self.inbox/'cli.txt'; payload.write_bytes(b'native CLI bytes')
-        with tempfile.TemporaryDirectory(prefix='mb02-ipc-') as runtime, \
+        # The control socket path must fit AF_UNIX's 108-byte limit, so its
+        # directory is pinned under /tmp rather than a possibly deep TMPDIR.
+        with tempfile.TemporaryDirectory(prefix='mb02-ipc-', dir='/tmp') as runtime, \
              patch.dict(os.environ, {'N2L_CONSOLE_RUNTIME': runtime}), \
              patch.object(ui.pipeline, 'history_path', return_value=self.root/'history.json'):
             app = ui.build_app(controller, self.workbench)
