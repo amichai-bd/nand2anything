@@ -8,9 +8,12 @@ are labelled pending; this policy does not fabricate a fifth card's images.
 coherent physical framebuffer readback. [Linux](nand2linux/README.md) uses actual
 character/font-memory samples: sequential memory-derived digital reconstruction,
 not an atomic raster or photograph. Its webcam still and UART replay are separately labelled.
-The nand2tetris and nand2mario cards derive from original,
-hand-authored SVG **placeholders**, visibly marked **FIXME — capture pending**.
-All SVGs remain documentation placeholders, not captured game pixels.
+[Tetris simulation stills and sampled GIF](tetris/README.md) replace the
+nand2tetris gallery placeholders with labelled **emulator simulation** media;
+the SVG/PNG/GIF placeholders remain documentation assets. The nand2mario card
+still derives from an original, hand-authored SVG **placeholder**, visibly
+marked **FIXME — capture pending**. All SVGs remain documentation placeholders,
+not captured game pixels.
 The [architecture overview](../project/architecture.md) remains the owner of
 project profiles and implemented checkpoints.
 The separately labelled [Doom webcam photograph](doom/README.md#webcam-photograph)
@@ -20,7 +23,7 @@ shows the physical monitor and board; it is not decoded framebuffer data.
 
 | Project | Current media | Real-screen replacement |
 | --- | --- | --- |
-| nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders | Pending: verified still and sampled GIF |
+| nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders remain documentation; real media is the [emulator simulation stills and sampled GIF](tetris/README.md) | [Simulation provenance](tetris/README.md#provenance); webcam photograph pending (firstmate) |
 | nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders | Pending: verified still and sampled GIF |
 | nand2doom | [Three physical framebuffer PNGs and sampled GIF](doom/README.md), plus a separately labelled [webcam photograph](doom/README.md#webcam-photograph); [SVG](nand2doom-placeholder.svg) remains a placeholder | [Framebuffer provenance](doom/README.md#provenance), [webcam provenance](doom/webcam-provenance.json) |
 | nand2linux | [Actual character/font-memory PNG and sampled GIF](nand2linux/README.md), plus a separately labelled webcam still and UART replay | [Digital capture provenance](nand2linux/linux-vga-text-provenance.json) |
@@ -47,9 +50,9 @@ samples satisfy it.
 The n2f demonstration content must be specified by its architecture owner before
 capture; no synthetic mesh screen or new placeholder asset is created here.
 
-Every real-media entry must state whether it comes from **physical hardware**
-or **Verilator simulation**, identify the source revision/build and acquisition
-method, and link to its reviewed evidence. A photograph is labeled separately
+Every real-media entry must state whether it comes from **physical hardware**,
+**Verilator simulation**, or **emulator simulation**, identify the source
+revision/build and acquisition method, and link to its reviewed evidence. A photograph is labeled separately
 from a framebuffer readback. Document dimensions, pixel decoding/palette
 handling, relevant hashes and asset licenses/notices alongside the curated
 entry. Verify the still and each decoded GIF frame against retained source
@@ -68,7 +71,8 @@ ordinary local font fallback. They are not generated capture evidence.
 
 The [DevOps output policy](../bkm/bkm_devops.md#output-and-evidence) permits
 these eight curated PNG/GIF placeholder derivatives alongside their SVG
-sources, plus the four explicitly named [Doom capture assets](doom/README.md).
+sources, plus the four explicitly named [Doom capture assets](doom/README.md)
+and the [Tetris emulator-simulation assets](tetris/README.md).
 It additionally permits only the `doom/webcam-vga.png` photograph
 and its provenance, under the separate authorization and limits documented there.
 For Linux it permits only `nand2linux/linux-vga-camera-004.png` and
