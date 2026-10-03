@@ -16,6 +16,9 @@ Implemented specifications:
 - [Hack computer](system/HAS.md): the complete simulated computer with ROM,
   RAM, screen RAM scanned out as VGA, PS/2 keyboard, UART_TX, FRAME, the
   UART peek/poke debug bridge and the debug stall/data hook.
+- [Console](../../tools/n2t-tui/SPEC.md): a small TUI and headless CLI to
+  build a program, drive the Quartus flow when that module is present, read
+  the UART screen and send PS/2 scan codes. No attached-session protocol.
 - [Software tools](../../tools/n2t-sw/SPEC.md): Jack compiler, VM translator,
   Hack assembler, build command and emulator, including the shared system
   memory-map, key-code, FRAME and ROM-image contract, the

@@ -40,6 +40,11 @@ Software tools in [`tools/`](tools/), specified by the
   translator and Jack compiler libraries;
 - [`n2t_build.py`](tools/n2t_build.py) builds a directory of `.jack`/`.vm`/`.asm`
   sources into a ROM image under `workdir/`;
+- [`n2t_console.py`](tools/n2t_console.py) and
+  [`n2t_console_tui.py`](tools/n2t_console_tui.py) are the minimal console
+  (build, Quartus when `n2t_quartus` is importable, UART screen, peek/poke
+  and PS/2 keyboard codes). See the
+  [n2t console specification](../../wiki/tools/n2t-tui/SPEC.md);
 - [`hack_emu.py`](tools/hack_emu.py) runs ROM images with the n2t memory map
   (keyboard, UART transmit, FRAME counter, screen to PNG) and is the Python API
   for emulator-first software development.
