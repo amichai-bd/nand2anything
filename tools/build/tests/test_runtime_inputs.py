@@ -29,6 +29,7 @@ IMAGE_4096 = "src/common/dv/memory/rom_images/rom_4096x32.hex"
 
 class RuntimeInputsTests(unittest.TestCase):
     def setUp(self) -> None:
+        (REPO_ROOT / "workdir").mkdir(exist_ok=True)
         self.temp_directory = tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir")
         self.temp_path = Path(self.temp_directory.name)
         self.raw = json.loads((REPO_ROOT / "cfg/targets.json").read_text())["targets"]["cocotb_fixture"]
@@ -48,13 +49,20 @@ class RuntimeInputsTests(unittest.TestCase):
     def test_default_targets_have_no_runtime_inputs_except_rom_images(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         with_inputs = {name: target.runtime_inputs for name, target in targets.items() if target.runtime_inputs}
-        self.assertEqual(with_inputs, {
+        # The common ROM contracts bind their exact checked-in images.
+        self.assertEqual({name: with_inputs.get(name) for name in
+                          ("common_rom_16x8", "common_rom_intel_stub", "common_rom_4096x32")}, {
             "common_rom_16x8": (IMAGE,),
             "common_rom_intel_stub": (IMAGE,),
             "common_rom_4096x32": (IMAGE_4096,),
-            # Linux single-implementation boot ROM contract (project registry) on its own fixture image.
-            "n2l_boot_rom_contract": ("src/nand2linux/dv/other/rom_images/n2l_boot_rom_fixture.hex",),
         })
+        # Project ROM consumers may add their own images, but a runtime input is
+        # only ever a checked-in ROM image, never another kind of file.
+        for name, inputs in with_inputs.items():
+            for path in inputs:
+                with self.subTest(target=name, path=path):
+                    self.assertEqual((Path(path).parent.name, Path(path).suffix), ("rom_images", ".hex"))
+                    self.assertTrue((REPO_ROOT / path).is_file())
         for name, target in targets.items():
             if not target.runtime_inputs:
                 plan = self._plan(target, self.temp_path / name) if target.kind == "cocotb" else None

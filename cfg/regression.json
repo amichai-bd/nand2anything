@@ -2505,19 +2505,6 @@
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
-    "python:src/nand2linux/tools/tests/test_reset_map_provenance.py": {
-      "level": "level0",
-      "measurement": {
-        "entry": "python:src/nand2linux/tools/tests/test_reset_map_provenance.py",
-        "run_id": "64076b1f1aca4930b153cade2e58f844",
-        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.43443239701446146,
-        "result": "PASS",
-        "recipe_sha256": "bd50843c94085aa227b985c41e0f37bccba283dbfbe3f4825b27c0dfca4de540",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
     "python:src/nand2linux/tools/tests/test_n2l_workbench_child_channel.py": {
       "level": "level0",
       "measurement": {
