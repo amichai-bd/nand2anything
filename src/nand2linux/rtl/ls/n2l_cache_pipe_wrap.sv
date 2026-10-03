@@ -1,5 +1,4 @@
-// Cache lookup pipe with its arrays (adapted from
-// src/rtl/mafia/*/mafia_*_cache_pipe_wrap.sv; MAS_cache.md "Module mapping")
+// Cache lookup pipe with its arrays (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
 // 1. The tag array (one set per entry: {tags, valid, modified, mru} of
 //    every way), cleared by a sweep after reset and on `clear`.

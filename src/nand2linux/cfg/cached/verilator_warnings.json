@@ -6,7 +6,7 @@
     "verilator": "fb2cc573b1055cf096c90e1efc9966fe56bdb4b265c83590cf2a49f7a0defcdf",
     "verilator_bin": "cbbb649099d2e1d6376795b771add2d8a1220d95984b78d46a2b0efcfb6ad30c"
   },
-  "source_manifest_sha256": "b0614fd9d885e9d2e87a23a7a161fe3b2d0b46b9fcf2c6e385b63408294299eb",
+  "source_manifest_sha256": "c27dc81d08943afdcbbda7f21ad174da9456c37a5c46660a5856d643fd5bc633",
   "source_inputs": [
     {
       "path": "src/nand2linux/fpga/cached/n2l_de10_pll.sv",
@@ -279,18 +279,6 @@
     {
       "path": "src/nand2linux/sw/cached/include/frog/uart16550.h",
       "sha256": "a485c08d4e289e64d1f014d8377b30abdc15bb3d81222e5500b300de1085597b"
-    },
-    {
-      "path": "src/nand2linux/cfg/cached/provenance/mafia/LICENSE",
-      "sha256": "16de8866e862560fdf969e5ef613b621f81c78a36eacbf82fd8aa549aaa1d80a"
-    },
-    {
-      "path": "src/nand2linux/cfg/cached/provenance/mafia/PROVENANCE.md",
-      "sha256": "768d4be1487d87c1eebd3aa096d06df18e470bb810d7623f430d2ea5b7a70281"
-    },
-    {
-      "path": "src/nand2linux/cfg/cached/provenance/mafia/import-manifest.json",
-      "sha256": "c6e2b0a9fdb55b7c464ef5febecebe775e766e164be1acbf3eb64165fd9d589a"
     },
     {
       "path": "src/nand2linux/cfg/cached/provenance/vga/PROVENANCE.md",
@@ -4221,7 +4209,7 @@
       "source_uses": [
         {
           "line": 6,
-          "text": "// One package serves both sides: the address path is widened from MAFIA's"
+          "text": "// One package serves both sides: the address path is widened from's"
         },
         {
           "line": 7,
@@ -4229,7 +4217,7 @@
         },
         {
           "line": 25,
-          "text": "    parameter int CACHE_ADDRESS_WIDTH   = 32;                                        // the physical address (MAFIA: 20)"
+          "text": " parameter int CACHE_ADDRESS_WIDTH = 32; // the physical address "
         },
         {
           "line": 33,

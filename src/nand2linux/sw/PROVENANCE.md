@@ -13,7 +13,7 @@ for third-party content or a newly inferred repository-wide license.
   rename the prefix/guard and omit privilege constants, broad runtime and trap
   API. Preserve the source comments accompanying the selected macros.
 - The source file has no copyright, SPDX, or license notice. No third-party
-  code, Mafia RTL, RISC-V manual content, or baseline DV is copied here.
+  code, RISC-V manual content, or baseline DV is copied here.
 - Verification: `n2l_canonical_compiled_checkpoint` compiles and executes the macros with
   arithmetic and an exception/return, checked through public retirement ports.
 

@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// Cache tag/data array (adapted from src/rtl/mafia/memory/mafia_array.sv)
+// Cache tag/data array
 //----------------------------------------------------------
 // 1. One synchronous read port and one write port: the common same-clock
 //    enabled simple-dual-port contract (n2a_sdp_ram_enabled, read-first on a same-edge
@@ -9,7 +9,6 @@
 //    I-cache invalidation of fence.i).
 // 3. Data arrays do not reset; rd_en activates only an initialized valid line.
 //----------------------------------------------------------
-// Changes against MAFIA: the `clear` input and the assertion names.
 // The block has no pipeline stage of its own (BKM-RTL.md local _Q1H form).
 //----------------------------------------------------------
 

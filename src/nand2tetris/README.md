@@ -24,7 +24,9 @@ Implemented Hack blocks:
 - [`dv/system/`](dv/system/) holds the system, bridge, VGA, PS/2 and UART
   tests, the simulation fixtures and the tracked smoke ROM image;
 - [`tools/hack_uart.py`](tools/hack_uart.py) is the host side of the bridge:
-  peek, poke and print streaming over a serial port.
+  peek, poke, print streaming and the screen as a PNG (`frame`, a block read
+  of the 8K screen words in about 1.5 s; `read_frame` returns it as pixel
+  rows) over a serial port.
 
 The [core](../../wiki/src/nand2tetris/core/HAS.md) and
 [system](../../wiki/src/nand2tetris/system/HAS.md) architecture specifications

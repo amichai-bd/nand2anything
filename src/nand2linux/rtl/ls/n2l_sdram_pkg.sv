@@ -1,14 +1,13 @@
 // nand2linux SDRAM stack package (MAS_memory_controller.md)
 //----------------------------------------------------------
 // 1. The SDR SDRAM timing profile of the DE10-Lite part (ISSI IS42S16320D,
-//    64 MB, 16-bit): the conservative 25 MHz / CL2 / BL8 constants of the
-//    MAFIA controller, kept as cycle counts (run at 25 MHz).
+//    64 MB, 16-bit): conservative 25 MHz / CL2 / BL8 timings, kept as cycle
+//    counts (run at 25 MHz).
 // 2. The 26-bit device geometry: bank[25:24], row[23:11], column[10:1].
 // 3. The command, phase, and state records of n2l_sdram_ctrl.
 // 4. The write-buffer depth and records of n2l_mem_ctrl.
 //----------------------------------------------------------
-// Adapted from src/rtl/mafia/sdram/mafia_sdram_pkg.sv (MSDRAM_ -> SDRAM_,
-// same values); see MAS_memory_controller.md "MAFIA Adaptation".
+// Constants use the SDRAM_ prefix; see MAS_memory_controller.md.
 //----------------------------------------------------------
 
 package n2l_sdram_pkg;
@@ -27,7 +26,7 @@ package n2l_sdram_pkg;
     // samples the command half a cycle after the controller's edge and drives
     // beat 0 two device edges later, which is 1.5 controller cycles after the
     // command, so the controller's edge CL cycles after the command sees it
-    // (CL + 1 captures the burst shifted by one beat). MAFIA's value.
+    // (CL + 1 captures the burst shifted by one beat).
     localparam int SDRAM_READ_CAPTURE     = SDRAM_CAS_LATENCY;
     localparam int SDRAM_BURST_BEATS      = 8;
     localparam int SDRAM_TRP              = 2;
