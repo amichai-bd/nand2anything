@@ -69,6 +69,12 @@ class ControlError(ValueError):
         self.code = code
 
 
+# Linux sun_path is 108 bytes including the terminating NUL. The socket name is
+# '/' + a 32-hex instance + '.sock'.
+SOCKET_PATH_LIMIT = 107
+SOCKET_NAME_BYTES = 1 + 32 + len('.sock')
+
+
 def private_directory(path):
     path = Path(path).absolute()
     if any(p.is_symlink() for p in (path, *path.parents)):
@@ -196,6 +202,13 @@ class LocalControl:
     async def start(self):
         self.directory = runtime_directory()
         self.path = self.directory / (self.instance + '.sock')
+        size = len(os.fsencode(self.path))
+        if size > SOCKET_PATH_LIMIT:
+            # Refuse before any side effect: bind() would otherwise fail with an
+            # opaque OSError deep inside asyncio.
+            raise ControlError('unsafe_path', f'control socket path is {size} bytes; AF_UNIX allows at most '
+                               f'{SOCKET_PATH_LIMIT}. Set N2L_CONSOLE_RUNTIME to a directory of at most '
+                               f'{SOCKET_PATH_LIMIT - SOCKET_NAME_BYTES} bytes')
         logdir = private_directory(self.root / 'workdir' / 'console-control' / 'instances' / self.instance)
         self.log_path = logdir / 'actions.jsonl'
         self.server = await asyncio.start_unix_server(self.connection, path=str(self.path), limit=FRAME_LIMIT)

@@ -30,8 +30,9 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory(dir=ui.SCRIPT_ROOT / 'workdir', prefix='attached-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        # Short socket path regardless of worktree path length.
-        self.runtime = tempfile.TemporaryDirectory(prefix='n2l-control-')
+        # Short socket path regardless of worktree or TMPDIR length: AF_UNIX
+        # bounds the socket path, so the runtime is pinned under /tmp.
+        self.runtime = tempfile.TemporaryDirectory(prefix='n2l-control-', dir='/tmp')
         self.addCleanup(self.runtime.cleanup)
         self.environment = patch.dict(os.environ, {'N2L_CONSOLE_RUNTIME': self.runtime.name})
         self.environment.start(); self.addCleanup(self.environment.stop)
@@ -67,6 +68,22 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(value['ok'], ok, value)
         self.assertEqual(process.returncode, 0 if ok else 1)
         return value
+
+    async def test_over_long_runtime_is_refused_before_binding_and_reported(self):
+        runtime = self.root / ('r' * 72)
+        socket_bytes = len(os.fsencode(runtime)) + protocol.SOCKET_NAME_BYTES
+        self.assertGreater(socket_bytes, protocol.SOCKET_PATH_LIMIT)
+        with patch.dict(os.environ, {'N2L_CONSOLE_RUNTIME': str(runtime)}):
+            control = protocol.LocalControl(None, self.root)
+            with self.assertRaisesRegex(protocol.ControlError, f'{socket_bytes} bytes; AF_UNIX allows at most 107') as raised:
+                await control.start()
+            self.assertEqual(raised.exception.code, 'unsafe_path')
+            self.assertEqual(list(runtime.iterdir()), [])
+            self.assertFalse((self.root / 'workdir' / 'console-control').exists())
+            # The mounted app reports that refusal, not a secondary unmount error.
+            with self.assertRaisesRegex(protocol.ControlError, 'AF_UNIX'):
+                async with self.app.run_test(size=(120, 40)):
+                    pass
 
     async def test_mailbox_not_ready_cli_job_fails_without_quarantine_or_bridge(self):
         from src.nand2linux.tools import n2l_mailbox_session as service

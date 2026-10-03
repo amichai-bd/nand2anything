@@ -1123,7 +1123,11 @@ def build_app(controller, workbench, show_setup=False):
 
         async def on_unmount(self):
             self._mounted_ok = False
-            self._timer.stop()
+            # A mount that failed before the timer existed must still unmount
+            # cleanly, so its original error is the one reported.
+            timer = getattr(self, '_timer', None)
+            if timer is not None:
+                timer.stop()
             await self.control.close()
 
         def on_resize(self, event):
