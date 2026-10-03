@@ -66,7 +66,10 @@ module n2d_perf_tb;
     longint unsigned max_cycles = 64'd400_000_000;
     int unsigned frames_wanted;
     int report_fd, trace_fd;
-    longint unsigned trace_start, trace_end, fst_start, fst_end;
+    longint unsigned trace_start, trace_end;
+`ifdef N2D_PERF_FST
+    longint unsigned fst_start, fst_end;
+`endif
     string ppm_dir;
     bit running;
     logic [7:0] shadow [0:FRAME_BYTES-1];
@@ -149,7 +152,10 @@ module n2d_perf_tb;
     endtask
 
     initial begin
-        string preload_list, uart_list, report_path, trace_path, path, fst_path;
+        string preload_list, uart_list, report_path, trace_path, path;
+`ifdef N2D_PERF_FST
+        string fst_path;
+`endif
         int list_fd;
         logic [31:0] tokens [$];
         logic [25:0] base;
