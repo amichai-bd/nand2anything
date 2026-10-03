@@ -112,8 +112,12 @@ class JtagFitAcceptanceTests(unittest.TestCase):
     def test_exact_register_cuts_and_both_delay_bounds(self):
         cfg = legacy_config()
         cfg['sdc'].update(copy.deepcopy({k:accept.load_config()['sdc'][k] for k in ('max_delays','min_delays','false_paths')}))
-        # Keep legacy IO fixture; insert JTAG rows as independently authored reports.
-        parsed = accept.parse_applied_sdc(applied_sdc(legacy_config()))
+        # Render only the IO part of the contract; the JTAG rows are inserted below as
+        # independently authored reports rather than by the shared fixture renderer.
+        io_only = copy.deepcopy(cfg)
+        io_only['sdc'].update(max_delays=[], min_delays=[])
+        io_only['sdc']['false_paths']['register_rows'] = []
+        parsed = accept.parse_applied_sdc(applied_sdc(io_only))
         parsed['Set False Path'] += [dict(row) for row in cfg['sdc']['false_paths']['register_rows']]
         for title,key in [('Set Maximum Delay','max_delays'),('Set Minimum Delay','min_delays')]:
             parsed[title]=[{'From Flags':'-from','From':f'[get_registers {{{s["from"]}}}]','Through':'','To Flags':'-to',
