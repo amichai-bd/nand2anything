@@ -7,6 +7,7 @@
 | [`crt0.S`](../../../../src/nand2doom/sw/crt0.S) | Reset stack, initialized-data copy, BSS clear, and `main` entry. |
 | [`n2d_runtime.ld`](../../../../src/nand2doom/sw/n2d_runtime.ld) | SDRAM load/run addresses, heap, stack, and overlap assertions. |
 | [`runtime.c`](../../../../src/nand2doom/sw/runtime.c) | Byte-exact memory primitives and a 16-byte-aligned bounded bump allocator. |
+| [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) | Header-only access to the machine-mode [performance monitor](../core/HAS.md#performance-monitor): event IDs, counter configuration, 64-bit reads and a stopped-group snapshot. |
 | [`validation.c`](../../../../src/nand2doom/sw/validation.c) | Owned ABI, RV32M, memory, and indexed-framebuffer acceptance workload. |
 | [`doom/`](../../../../src/nand2doom/sw/doom/) | Actual-Doom startup/link layout, fixed-memory WAD, platform callbacks, and fail-closed host calls. |
 

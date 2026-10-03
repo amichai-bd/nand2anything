@@ -180,6 +180,30 @@ byte address `0x80` before EBREAK. GCC and objcopy paths can be selected with
 `N2D_RISCV_GCC` and `N2D_RISCV_OBJCOPY`; missing tools fail explicitly.
 Compiler outputs remain below the target `workdir`.
 
+PMON checks drive programs through the same public ports and
+`pmon_platform_events_i`, and compare CSR reads with expected values derived
+from the [HAS](HAS.md#performance-monitor) rules. They cover:
+
+- selector legalization for supported, unsupported, reserved and out-of-range
+  IDs on all four selectors, and the `mcountinhibit` write mask `0x7d`;
+- INSTRET counting that starts the cycle after the selector writer, low/high
+  reads, a low-half write that drops its own event, a carry from the written
+  low half into the high half, and a high-half write that preserves the
+  up-to-date low half;
+- HPM inhibit, where a stopping writer counts and a resuming writer does not,
+  and CY/IR inhibit of `mcycle` and `minstret`;
+- CYCLES advancing exactly with `mcycle`;
+- IFETCH_WAIT, DATA_HOLD, MULDIV_HOLD and BRANCH_REDIRECT under three-cycle
+  fetch and four-cycle data latency;
+- a platform event counted from exactly ten input pulses, an unsupported ID
+  that never reaches a counter, and a per-cycle check that `pmon_events_o`
+  shows the previous clock's legal events.
+
+The platform IDs derived in `n2d_system` are compiled and exercised by every
+platform target, but their counts have no focused check yet. The performance
+baseline cross-checks them against the platform's cache hit/miss outputs and
+line-memory traffic.
+
 Protocol checks hold both request types under backpressure, apply three-cycle
 instruction and five-cycle data response latency, assert that halt is not
 acknowledged before an in-flight store response, then require bounded resume

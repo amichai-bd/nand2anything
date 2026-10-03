@@ -32,6 +32,7 @@
     "src/common/rtl/n2a_vga_timing.sv",
     "src/nand2doom/rtl/other/n2d_pkg.sv",
     "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+    "src/nand2doom/rtl/core/n2d_pmon.sv",
     "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
     "src/nand2doom/rtl/ls/n2d_icache.sv",
     "src/nand2doom/rtl/ls/n2d_dcache.sv",

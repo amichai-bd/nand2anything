@@ -39,7 +39,7 @@ three owner categories under `src/nand2doom/rtl/`:
 
 | Category | Contents |
 | --- | --- |
-| `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, `n2d_rv32im_core` (both cores instantiate the common `n2a_rv32_regfile` directly). |
+| `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, `n2d_rv32im_core`, `n2d_pmon` (both cores instantiate the common `n2a_rv32_regfile` directly). |
 | `ls/` | Load-store path: `n2d_icache`, `n2d_dcache`, `n2d_cached_rv32im`, `n2d_memory_arbiter`, `n2d_memory_controller`, `n2d_sdram_controller`, `n2d_debug_memory_adapter`. |
 | `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_system`, `n2d_de10_lite_clock`, `n2d_de10_lite`. |
 

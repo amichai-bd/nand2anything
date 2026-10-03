@@ -22,8 +22,9 @@ stack.
 - nand2doom ties the shared boot-PC input to `0x0000_0000`, uses physical byte
   addresses, and compiles freestanding software for the `ilp32` ABI.
 - The exception adapter owns minimum machine state `misa`, `mstatus`,
-  `mtvec`, `mepc`, `mcause`, `mtval`, `mscratch`, and readable cycle and
-  retired-instruction counters. The six CSR read/modify/write encodings and
+  `mtvec`, `mepc`, `mcause`, `mtval`, `mscratch`, readable cycle and
+  retired-instruction counters, and the machine-mode
+  [performance monitor](#performance-monitor). The six CSR read/modify/write encodings and
   `mret` operate on that bounded state so startup and a trap handler can use it.
   Asynchronous architectural interrupts are not required by the first Doom
   milestone; keyboard input is polled and elapsed time is readable. Broader
@@ -104,7 +105,8 @@ causes 0 through 7 and 11 as applicable. `MRET` restores the machine
 interrupt-enable stack and resumes at aligned `mepc`.
 
 The bounded CSR set is `mstatus`, read-only `misa`, `mtvec`, `mscratch`,
-`mepc`, `mcause`, `mtval`, `mcycle[h]`, and `minstret[h]`. All six CSR
+`mepc`, `mcause`, `mtval`, `mcycle[h]`, `minstret[h]`, and the performance
+monitor's `mcountinhibit`, `mhpmevent3..6`, and `mhpmcounter3..6[h]`. All six CSR
 read/modify/write encodings are supported. Unsupported CSRs and writes to
 `misa` are illegal. Because M is the only supported privilege, `mstatus.MPP`
 is WARL with the sole legal value M: software cannot persist another encoding,
@@ -130,6 +132,92 @@ replacement for the later cache and SDRAM system.
 
 The [core MAS](MAS.md) owns the selected implementation and the [DV
 plan](DV.md) maps this bounded subset to its independent model.
+
+## Performance monitor
+
+The core provides four programmable 64-bit event counters with the
+[nand2linux PMON](../../nand2linux/pmon/HAS.md) CSR layout and event ID
+scheme, reduced to machine mode. PMON only observes behavior; it never changes
+backpressure, timing, or results. The implementation is
+[`n2d_pmon`](../../../../src/nand2doom/rtl/core/n2d_pmon.sv).
+
+| Registers | Addresses | Contract |
+| --- | --- | --- |
+| `mhpmcounter3..6` | B03..B06 / B83..B86 | Writable low/high halves, 64 bits each |
+| `mhpmevent3..6` | 323..326 | Event ID from the table below; any other written value reads 0 |
+| `mcountinhibit` | 320 | Writable mask `0x7d`: CY, IR, HPM3..6 |
+
+There are no user/supervisor aliases, `mcounteren`, `mhpmevent` high halves,
+counters 7..31, sampling interrupts, or privilege filters; those CSR addresses
+are illegal like every other unsupported CSR. Counters, selectors and inhibit
+bits reset to zero. CY and IR stop `mcycle` and `minstret`; HPM3..6 stop the
+programmable counters. Each enabled counter adds one modulo 2^64 per clock in
+which its selected event is asserted.
+
+Counting follows nand2linux: an event is selected and inhibited by the
+controls current in the cycle it occurs. CSR writes commit when the writer
+retires. A counter-half write replaces that half, preserves the other half of
+the up-to-date value, and drops that counter's event from the writer's cycle.
+Inhibit and selector writes take effect from the next cycle, so a stopping
+writer is counted and a resuming writer is not. For timing, each counter
+registers its selected event and adds it one clock later: a read observes
+events up to two clocks before the reading instruction executes. On this
+non-pipelined core every earlier retirement and every earlier stall of the
+reader's own fetch is visible. Software takes a coherent group snapshot by
+setting the group's inhibit bits, reading the stopped pairs, and restoring the
+mask. [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) is the
+bare-metal accessor.
+
+The core also publishes `pmon_events_o`, a registered 128-bit vector with one
+bit per event ID showing the legal events of the previous clock, so a
+simulation harness can count every event without firmware changes. The
+platform supplies its event sources through `pmon_platform_events_i`, indexed
+the same way; IDs owned by the core are generated inside it.
+
+Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 76)
+read back as 0 when written. Events overlap: wait events are not an exclusive
+cycle partition, and a CPI stack is derived by a priority classifier over
+`pmon_events_o`, not by summing counters.
+
+| ID | Name | Unit | Source | Definition |
+| -- | -- | -- | -- | -- |
+| 1 | CYCLES | clocks | core | Every clock |
+| 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
+| 3 | IFETCH_WAIT | clocks | core | Instruction request held without `ready`, or accepted fetch without its response |
+| 4 | DATA_HOLD | clocks | core | Accepted data request without its response |
+| 5 | LOAD_USE_HOLD | clocks | core | Load-use stall; always 0 on the non-pipelined core |
+| 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
+| 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
+| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
+| 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
+| 12 | ICACHE_DEMAND_ACCESS | occurrences | platform | I-cache lookup (hit or miss event) |
+| 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event |
+| 14 | ICACHE_REFILL | lines | platform | Error-free I-cache line response |
+| 15 | DCACHE_READ_ACCESS | occurrences | platform | D-cache lookup for a load |
+| 16 | DCACHE_READ_MISS | occurrences | platform | D-cache miss for a load |
+| 17 | DCACHE_WRITE_MISS | occurrences | platform | D-cache miss for a store |
+| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache refill response |
+| 19 | DCACHE_WRITEBACK | lines | platform | Accepted D-cache dirty-line write |
+| 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
+| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read |
+| 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
+| 33 | MEM_BACKPRESSURE | clocks | platform | Any line master valid without `ready` |
+| 34 | MEM_READ_SERVICE | clocks | platform | An accepted I or D line read awaits its response |
+| 64 | DCACHE_WRITE_ACCESS | occurrences | platform | D-cache lookup for a store |
+| 65 | UNCACHED_FB_STORE | occurrences | platform | Accepted framebuffer store |
+| 66 | UNCACHED_MMIO_ACCESS | occurrences | platform | Any other accepted non-SDRAM data request |
+| 67 | UNCACHED_WAIT | clocks | platform | Accepted non-SDRAM data request without its response |
+| 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | SYSTEM-instruction drain stall; always 0 on the non-pipelined core |
+| 69 | MUL_USE_HOLD | clocks | core | Multiply-use stall; always 0 on the non-pipelined core |
+| 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
+
+IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
+refresh) are reserved for their owning blocks and are unsupported until those
+blocks supply a source. Platform events are derived in
+[`n2d_system`](../../../../src/nand2doom/rtl/other/n2d_system.sv) from the
+existing cache, line-memory and uncached handshakes; compositions without the
+platform supply none.
 
 ## Reset and debug behavior
 
