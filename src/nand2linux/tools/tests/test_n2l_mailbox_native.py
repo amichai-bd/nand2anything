@@ -441,7 +441,9 @@ class NativeMailboxTests(NativeFixture):
         controller.live_controls = MailboxControls()
         self.workbench.attach_remote(controller.live_controls, files, child)
         payload = self.inbox/'cli.txt'; payload.write_bytes(b'native CLI bytes')
-        with tempfile.TemporaryDirectory(prefix='mb02-ipc-') as runtime, \
+        # The control socket path must fit AF_UNIX's 108-byte limit, so its
+        # directory is pinned under /tmp rather than a possibly deep TMPDIR.
+        with tempfile.TemporaryDirectory(prefix='mb02-ipc-', dir='/tmp') as runtime, \
              patch.dict(os.environ, {'N2L_CONSOLE_RUNTIME': runtime}), \
              patch.object(ui.pipeline, 'history_path', return_value=self.root/'history.json'):
             app = ui.build_app(controller, self.workbench)
