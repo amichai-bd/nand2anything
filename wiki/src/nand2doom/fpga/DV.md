@@ -6,9 +6,10 @@
 the full board wrapper with its portable clock model. A Python SDRAM BFM
 observes the exported clock and resolved DQ pins. It checks initialization,
 reset hold, UART Poke/Peek in all four banks, a row crossing, masked writes,
-and the 195-clock refresh deadline. CAS-two data appears 86 ns after the
-external command edge (two clocks plus 6 ns tAC), so wrong clock phase or
-capture timing fails readback. No Quartus simulation model is used.
+and the 195-clock refresh deadline, using the shared burst-eight pin model for
+command and timing checks. The first CAS-two beat appears 86 ns after the
+external READ edge (two clocks plus 6 ns tAC) and each later beat one clock
+after it, so wrong clock phase or capture timing fails readback. No Quartus simulation model is used.
 
 `n2d_de2_115` (seed 59, 25 ms simulation timeout, 300 s wall timeout) runs
 the DE2-115 board top through

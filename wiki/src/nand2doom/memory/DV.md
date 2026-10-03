@@ -100,14 +100,28 @@ byte-mask placement. The integrated `n2d_uart_debug_memory` serial target
 injects the second-publication failure and proves full reverse rollback,
 no premature response, retained grant, explicit error, and recovery.
 
-`n2d_sdram_controller` uses an independent Python x16 command/data model. It
-requires exact precharge/refresh/refresh/MRS initialization order, decodes the
-burst/CAS mode fields, and cycle-checks CAS-two data, tRCD, tRP, tRFC, tWR,
-tMRD, same-bank tRC, row-open legality, DQ enable, and DQM. It then checks
-eight-beat full and masked lines across banks/rows, rejects a misaligned
-request, and drives 36 back-to-back worst-case transfers while requiring every
-refresh gap to remain at most 195 clocks. It uses seed 31 and a
-12,000-clock bound. The fast model is intentionally absent from this target.
+`n2d_sdram_controller` uses the independent Python x16 pin model
+`sdram_pin_model.py`, written from the MAS address map and command rules
+rather than the RTL. The model requires exact precharge/refresh/refresh/MRS
+initialization order and the burst-eight, sequential, CAS-two mode value. It
+cycle-checks tRCD, tRP, tRC, tRAS, tWR, tRFC and tMRD (two clocks each),
+per-bank row-open legality, single-bank versus all-bank precharge, refresh
+with every bank closed, uninterrupted eight-beat bursts, DQ drive only on
+write beats and one idle clock after read data. Read beats are returned on
+the second edge after READ and each following edge. The `n2d_halt_sdram`
+fixtures and the board test reuse the same model.
+
+The test first checks directed bursts: a full write and its read-back, the
+beat order at the mapped bank/row/column, per-beat DQM for middle and edge
+beats, a same-bank row miss that leaves another bank open, and a closed-bank
+read. Each directed line must take exactly the MAS latency for its case
+(read 12/10/14 and write 10/8/12 clocks for closed bank, row hit and row miss)
+and the matching ACTIVE/row-hit count. It rejects a misaligned request and a
+read with byte enables. It then drives 160 back-to-back random full and
+masked lines over three random 64 KiB regions against a byte-level shadow
+memory, requiring row hits, row misses and at least eight refreshes with every
+refresh gap at most 195 clocks. It uses seed 31 and a 12,000-clock bound. The
+fast model is intentionally absent from this target.
 
 Run:
 
