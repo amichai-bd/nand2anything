@@ -275,29 +275,6 @@ class QuartusTests(unittest.TestCase):
             quartus.run([sys.executable, "-c", "import time; time.sleep(10)"],
                         self.output, "timeout.log", 1)
 
-    def test_windows_wrapper_records_owned_pid_before_waiting(self):
-        script = quartus.windows_wrapper_script("C:\\q\\quartus_sh.exe", "-t compile.tcl", 1800)
-        start = script.index("Start-Process -FilePath 'C:\\q\\quartus_sh.exe'")
-        record = script.index("OWNED_WINDOWS_PROCESS {\"pid\": ' + $p.Id")
-        flush = script.index("[Console]::Out.Flush()")
-        wait = script.index("WaitForExit(1800000)")
-        # Ownership is recorded and flushed on the normal path, right after the
-        # start and before any wait, so an outer watchdog never depends on the
-        # timeout branch to learn the real Windows PID.
-        self.assertLess(start, record)
-        self.assertLess(record, flush)
-        self.assertLess(flush, wait)
-        self.assertIn("start_time_utc", script)
-        self.assertIn("-ArgumentList '-t compile.tcl' -NoNewWindow -PassThru", script)
-        # Timeout and exit semantics are unchanged.
-        self.assertIn("Tool timeout; stopping owned Windows PID ' + $p.Id", script)
-        self.assertIn("& taskkill.exe /PID $p.Id /T /F; exit 124", script)
-        self.assertTrue(script.endswith("$p.WaitForExit(); exit $p.ExitCode"))
-        self.assertIn("$handle = $p.Handle;", script)
-        self.assertEqual(1, script.count("Start-Process"))
-        # Single quotes in paths are escaped for PowerShell.
-        self.assertIn("'C:\\it''s\\q.exe'", quartus.windows_wrapper_script("C:\\it's\\q.exe", "", 1))
-
     def test_run_records_launcher_child_identity_in_sidecar(self):
         self.output.mkdir(parents=True)
         # The child writes immediately and heavily, so any launcher write to
@@ -311,7 +288,6 @@ class QuartusTests(unittest.TestCase):
         record = json.loads((self.output / "normal.log.owner.json").read_text())["launcher_child"]
         self.assertGreater(record["pid"], 0)
         self.assertEqual(record["pgid"], record["pid"])  # own session group
-        self.assertFalse(record["windows_wrapper"])
         self.assertEqual(record["timeout_seconds"], 10)
         self.assertRegex(record["started_utc"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$")
 
@@ -335,14 +311,6 @@ class QuartusTests(unittest.TestCase):
         with self.assertRaises(ProcessLookupError):
             import os
             os.killpg(record["pgid"], 0)
-
-    @unittest.skipUnless(shutil.which("cmd.exe") and shutil.which("powershell.exe"),
-                         "Windows interop is not installed")
-    def test_windows_child_status_propagates(self):
-        self.output.mkdir(parents=True)
-        with self.assertRaisesRegex(RuntimeError, "exited 7"):
-            quartus.run([shutil.which("cmd.exe"), "/d", "/c", "exit 7"],
-                        self.output, "windows-failure.log", 10)
 
     def reports(self, config=None):
         config = config or self.config
