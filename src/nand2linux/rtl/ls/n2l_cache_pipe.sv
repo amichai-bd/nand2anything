@@ -23,6 +23,10 @@ module n2l_cache_pipe #(
     // TQ interface
     input  n2l_cache_pkg::t_cache_lu_req          pipe_lu_req_Q1H,
     output n2l_cache_pkg::t_cache_early_lu_rsp    pipe_early_lu_rsp_Q2H,
+    // The registered lookup in Q2H, and the TQ's admission of it (data
+    // side: the entry and merge of a core lookup; tied off on the I side)
+    output n2l_cache_pkg::t_cache_lu_req          pipe_lu_req_Q2H,
+    input  n2l_cache_pkg::t_cache_lu_admit        pipe_lu_admit_Q2H,
     output n2l_cache_pkg::t_cache_lu_rsp          pipe_lu_rsp_Q3H,
     // The Q3H answer for the requester (the core's Q105H word)
     output n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H,
@@ -309,8 +313,30 @@ module n2l_cache_pipe #(
             if (set_ways_victim_Q2H[way]) set_ways_enc_victim_Q2H = way[n2l_cache_pkg::CACHE_WAY_WIDTH-1:0];
     end
 
+    // The registered lookup, as the TQ admits it (its flops only)
+    always_comb begin
+        pipe_lu_req_Q2H               = '0;
+        pipe_lu_req_Q2H.valid         = pre_cache_pipe_lu_Q2H.lu_valid;
+        pipe_lu_req_Q2H.lu_op         = pre_cache_pipe_lu_Q2H.lu_op;
+        pipe_lu_req_Q2H.tq_id         = pre_cache_pipe_lu_Q2H.lu_tq_id;
+        pipe_lu_req_Q2H.address       = {pre_cache_pipe_lu_Q2H.lu_tag, pre_cache_pipe_lu_Q2H.lu_set,
+                                         pre_cache_pipe_lu_Q2H.lu_offset};
+        pipe_lu_req_Q2H.data          = pre_cache_pipe_lu_Q2H.data;
+        pipe_lu_req_Q2H.rd_indication = pre_cache_pipe_lu_Q2H.rd_indication;
+        pipe_lu_req_Q2H.wr_indication = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU;
+        pipe_lu_req_Q2H.tag           = pre_cache_pipe_lu_Q2H.tag;
+        pipe_lu_req_Q2H.byte_en       = pre_cache_pipe_lu_Q2H.byte_en;
+        pipe_lu_req_Q2H.sign_extend   = pre_cache_pipe_lu_Q2H.sign_extend;
+        pipe_lu_req_Q2H.probe         = pre_cache_pipe_lu_Q2H.probe;
+    end
+
     always_comb begin
         cache_pipe_lu_Q2H                    = pre_cache_pipe_lu_Q2H;
+        // The data-side TQ admits a core lookup in Q2H: its entry and merge
+        if (DATA_SIDE && pipe_lu_admit_Q2H.valid && (pre_cache_pipe_lu_Q2H.lu_op != n2l_cache_pkg::CACHE_FILL_LU)) begin
+            cache_pipe_lu_Q2H.lu_tq_id       = pipe_lu_admit_Q2H.tq_id;
+            cache_pipe_lu_Q2H.mb_hit_cancel  = pipe_lu_admit_Q2H.mb_hit_cancel;
+        end
         cache_pipe_lu_Q2H.set_ways_valid     = set_ways_valid_Q2H;
         cache_pipe_lu_Q2H.set_ways_tags      = set_ways_tags_Q2H;
         cache_pipe_lu_Q2H.set_ways_mru       = set_ways_mru_Q2H;
@@ -472,6 +498,11 @@ module n2l_cache_pipe #(
         "n2l_cache_pipe: TAG_WIDTH, SET_WIDTH and DATA_ADRS_WIDTH derive from SET_ADRS_WIDTH")
 
     `N2A_ASSERT_ERROR_KNOWN(cache_pipe_lu_valid_known, clk, rst, pipe_lu_req_Q1H.valid)
+    // The admission answers exactly the Q2H core lookup (data side) and is
+    // never driven on the I side
+    `N2A_ASSERT_ERROR(cache_pipe_admit_matches_lookup, clk, rst,
+                 pipe_lu_admit_Q2H.valid |-> (DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid &&
+                                              (pre_cache_pipe_lu_Q2H.lu_op != n2l_cache_pkg::CACHE_FILL_LU)))
     `N2A_ASSERT_ERROR(cache_pipe_read_requires_selected_line, clk, rst,
         rd_line_en_Q2H |-> (hit_Q2H || (is_fill_Q2H && dirty_evict_Q2H)))
     // One way at most holds a line; a fill always finds a victim
