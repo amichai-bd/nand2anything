@@ -104,8 +104,8 @@ def check(targets, read):
     body = read(CONTROL)
     assert hashlib.sha256(body).hexdigest() == CONTROL_SHA
     rules = [shlex.split(line) for line in body.decode().splitlines() if line.startswith('lint_off')]
-    assert len(rules) == 396
-    assert len({tuple(r) for r in rules}) == 396
+    assert len(rules) == 398
+    assert len({tuple(r) for r in rules}) == 398
     for a, b in zip(rules[::2], rules[1::2]):
         assert len(a) == 7 and a[1::2] == ['-rule', '-file', '-match']
         assert a[4].startswith('src/') and b == a[:4] + ['*/' + a[4]] + a[5:]

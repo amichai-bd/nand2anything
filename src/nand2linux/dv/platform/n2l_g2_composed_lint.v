@@ -330,6 +330,8 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_exe.sv" -match "B
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_exe.sv" -match "Bits of signal are not used: 'mmu_Q102H'[69:68]"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "Bits of function variable are not used: 'access'[67:36,31:0]"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "Bits of function variable are not used: 'access'[67:36,31:0]"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "Bits of signal are not used: 'access'[67:36,31:0]"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "Bits of signal are not used: 'access'[67:36,31:0]"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_wb.sv" -match "Bits of signal are not used: 'core2dmem_req_Q105H'[0]"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_wb.sv" -match "Bits of signal are not used: 'core2dmem_req_Q105H'[0]"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_wb.sv" -match "Bits of signal are not used: 'ctrl'[43]"

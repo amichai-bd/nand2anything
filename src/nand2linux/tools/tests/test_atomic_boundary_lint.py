@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_atomic_boundary_lint.v'
-CONTROL_SHA = '55260c07c475334f24857e66502a91de19f622072242e10e27c9bc15486727d7'
+CONTROL_SHA = 'bfaaea5e4d240c40ae377d0e774473e6ad93a64ead91c3089e5800599dbf2a26'
 # The closure includes the Q105 port and READ/WAIT/MODIFY timing.
 # These pins bind the lint input, not a behavioral PASS.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
@@ -34,7 +34,7 @@ def rules(text):
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA
     rows = rules(text)
-    assert len(rows) == len(set(rows)) == 618
+    assert len(rows) == len(set(rows)) == 620
     for a,b in zip(rows[::2],rows[1::2]):
         assert a[1] == 'src/nand2linux/rtl/core/n2l_pkg.sv'
         assert b == (a[0], '*/' + a[1], a[2])

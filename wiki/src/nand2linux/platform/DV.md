@@ -1094,7 +1094,10 @@ low `local_addr` bits of its aggregate argument. The control file states
 two `-match` strings for that bit range (`Bits of function variable are
 not used` on Verilator 5.052, `Bits of signal are not used` on 5.032) so
 pinned-profile and apt 5.032 hosts share the same exemption without
-widening the bit range. Every other file, rule and message stays
+widening the bit range. The twenty other n2l Verilator control files that
+exempt this subject (the SoC, platform, memory, display, input, hostbridge,
+pmon and reset targets' controls) state the same two wordings, each as a
+relative/absolute path pair. Every other file, rule and message stays
 warning-fatal; the full SoC closure and the cached QSF do not list the
 control file. The same control file is first
 in `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`, the memory-controller witness
