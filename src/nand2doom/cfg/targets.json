@@ -679,6 +679,31 @@
       "default_seed": 29,
       "max_cycles": 4096
     },
+    "n2d_rv32im_pipe": {
+      "kind": "cocotb",
+      "description": "nand2doom six-stage pipelined RV32IM core: model-checked architecture, hazard, flush, halt-drain and random-stream regression",
+      "top": "n2d_rv32im_pipe",
+      "sources": [
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_pipe.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
+      "testcase": "rv32im_architecture_contract",
+      "default_seed": 29,
+      "max_cycles": 4096
+    },
     "n2d_doom_observer": {
       "kind": "cocotb",
       "description": "lossless public retirement observer for Doom queue-barrier evidence",
