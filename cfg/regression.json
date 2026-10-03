@@ -3314,19 +3314,17 @@
       }
     },
     "python:src/nand2linux/dv/input/test_software_console_model.py": {
-      "level": "levelfail",
+      "level": "level1",
       "measurement": {
         "entry": "python:src/nand2linux/dv/input/test_software_console_model.py",
-        "run_id": "8d2117aa4ef3415db28f7becfe18e9dd",
-        "profile": "linux-host-python312-cocotb210-wsl2-v1",
+        "run_id": "9e7fa4d1e7d448c3a33b38ddbc3af4ef",
+        "profile": "host-units-python3148-omarchy-linux-v1",
         "cache": "clean",
-        "elapsed": 1.4856687239953317,
-        "result": "FAIL",
+        "elapsed": 3.646,
+        "result": "PASS",
         "recipe_sha256": "07c26d319e557c4d8e61aef16f5052d2660c8557c56b4811bc16787c6f365260",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
-      },
-      "failure_issue": "#25",
-      "owner": "abendavid"
+        "revision": "3565b6d443a65a9726af1cc68558a9396ea20490"
+      }
     },
     "python:src/nand2linux/tools/test_cached_profile_warnings.py": {
       "level": "level1",
