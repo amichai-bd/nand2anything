@@ -10,9 +10,12 @@ flow and reviews fit, timing, warnings and the per-instance
 `INTEL_DEVICE_FAMILY` override. `update_mif` re-targets the compiled design
 to a new program with `quartus_cdb --update_mif` and `quartus_asm`, no
 re-fit. `program` configures the board over the USB-Blaster with
-`quartus_pgm`. Every vendor tool runs while holding the shared host locks
-(the same files as the shell `flock` convention), taken before the tool
-starts so lock waits never count against its timeout or measured time.
+`quartus_pgm`. Each action holds the shared host locks (the same files as the
+shell `flock` convention) for its whole transaction: project inputs, the
+vendor tools in an owned process group that a timeout kills completely, and
+the artifact hashes and records. Lock waits never count against a tool's
+timeout or measured time. Programming holds only the Quartus lock (firstmate
+decision, see `program`).
 The CLI exposes the same three actions; `--dry-run` prints the commands.
 """
 from __future__ import annotations
@@ -26,6 +29,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -167,17 +171,40 @@ def commands(action: str) -> list[list[str]]:
 
 
 def run(argv: list[str], cwd: Path, log: Path, timeout: float) -> tuple[int, float, str]:
-    """Run one command with its output appended to `log`; (rc, seconds, output)."""
+    """Run one command in its own process group with the output appended to
+    `log`; (rc, seconds, output). On timeout the whole group (quartus_sh's
+    map/fit/asm/sta children included) is killed and waited out before this
+    returns, so nothing of the tool survives the caller's lock release;
+    rc 124 marks the timeout."""
     started = time.monotonic()
+    proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
     try:
-        done = subprocess.run(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
-        rc, text = done.returncode, done.stdout
-    except subprocess.TimeoutExpired as error:
-        rc, text = 124, (error.stdout or b"").decode(errors="replace") + f"\n[timeout after {timeout} s]\n"
+        text, _ = proc.communicate(timeout=timeout)
+        rc = proc.returncode
+    except subprocess.TimeoutExpired:
+        kill_group(proc)
+        text, _ = proc.communicate()
+        rc, text = 124, text + f"\n[timeout after {timeout} s]\n"
     with log.open("a") as stream:
         stream.write(f"$ {' '.join(argv)}\n{text}")
     return rc, time.monotonic() - started, text
+
+
+def kill_group(proc: subprocess.Popen, grace: float = 10) -> None:
+    """SIGKILL the tool's process group (its pid, it leads a new session), reap
+    the tool, then wait until no process of the group is left."""
+    deadline = time.monotonic() + grace
+    os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait()   # the leader is reaped here; orphaned descendants are reaped by init
+    while True:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return   # the group is empty: every descendant is gone
+        if time.monotonic() > deadline:
+            raise QuartusError(f"process group {proc.pid} still has members after SIGKILL")
+        time.sleep(0.05)
 
 
 def check(step: str, rc: int, log: Path) -> None:
@@ -235,13 +262,15 @@ def review(project_dir: Path, log_text: str) -> dict:
             for row in rows[1:]:
                 if row[0] == "INTEL_DEVICE_FAMILY":
                     family[match[1].split("|")[-1]] = row[1]
-    warnings = sorted({line.split(":")[0].strip() for line in log_text.splitlines()
-                       if line.startswith(("Warning", "Critical Warning"))})
+    # Quartus indents nested diagnostics (`    Warning (13410): ...` under 13024).
+    diagnostics = [line.strip() for line in log_text.splitlines()]
+    warnings = sorted({line.split(":")[0] for line in diagnostics
+                       if line.startswith(("Warning (", "Critical Warning ("))})
     return {"resources": resources, "worst_slack_ns": slack, "fmax": fmax, "intel_device_family": family,
             "family_override_applied": all(family.get(name) == "Cyclone IV E" for name in FAMILY_INSTANCES),
             "timing_met": bool(slack) and min(slack.values()) >= 0,
             "warnings": warnings,
-            "critical_warnings": sum(line.startswith("Critical Warning") for line in log_text.splitlines())}
+            "critical_warnings": sum(line.startswith("Critical Warning (") for line in diagnostics)}
 
 
 # ----------------------------------------------------------------- actions
@@ -250,13 +279,13 @@ def compile(project_dir: Path | str, timeout: float = COMPILE_TIMEOUT) -> dict: 
     """Full flow in the staged project; returns the review (also compile.json)."""
     project_dir = Path(project_dir)
     log = project_dir / "compile.log"
-    with locked():
+    with locked():   # the whole transaction: tool, then the artifacts it produced
         rc, seconds, text = run(quartus_argv("quartus_sh", "--flow", "compile", PROJECT), project_dir, log, timeout)
-    check("quartus_sh --flow compile", rc, log)
-    sof = project_dir / "output_files" / f"{PROJECT}.sof"
-    result = {"seconds": round(seconds, 1), "sof": str(sof), "sof_sha256": sha256(sof), "log": str(log),
-              **review(project_dir, text)}
-    (project_dir / "compile.json").write_text(json.dumps(result, indent=1) + "\n")
+        check("quartus_sh --flow compile", rc, log)
+        sof = project_dir / "output_files" / f"{PROJECT}.sof"
+        result = {"seconds": round(seconds, 1), "sof": str(sof), "sof_sha256": sha256(sof), "log": str(log),
+                  **review(project_dir, text)}
+        (project_dir / "compile.json").write_text(json.dumps(result, indent=1) + "\n")
     return result
 
 
@@ -266,18 +295,18 @@ def update_mif(project_dir: Path | str, rom_hex: Path, timeout: float = UPDATE_T
     project_dir = Path(project_dir)
     if not (project_dir / "output_files" / f"{PROJECT}.sof").is_file():
         raise QuartusError(f"{project_dir}: compile first")
-    rom = write_mif(project_dir, rom_hex)
     log = project_dir / "update.log"
-    log.write_text("")
-    with locked():
+    with locked():   # the whole transaction: MIF and log, tools, then the SOF and record
+        rom = write_mif(project_dir, rom_hex)
+        log.write_text("")
         rc, cdb_seconds, _ = run(quartus_argv("quartus_cdb", PROJECT, "--update_mif"), project_dir, log, timeout)
         check("quartus_cdb --update_mif", rc, log)
         rc, asm_seconds, _ = run(quartus_argv("quartus_asm", PROJECT), project_dir, log, timeout)
         check("quartus_asm", rc, log)
-    sof = project_dir / "output_files" / f"{PROJECT}.sof"
-    result = {"seconds": round(cdb_seconds + asm_seconds, 1), "sof": str(sof), "sof_sha256": sha256(sof),
-              "rom": rom, "log": str(log)}
-    (project_dir / "update.json").write_text(json.dumps(result, indent=1) + "\n")
+        sof = project_dir / "output_files" / f"{PROJECT}.sof"
+        result = {"seconds": round(cdb_seconds + asm_seconds, 1), "sof": str(sof), "sof_sha256": sha256(sof),
+                  "rom": rom, "log": str(log)}
+        (project_dir / "update.json").write_text(json.dumps(result, indent=1) + "\n")
     return result
 
 
@@ -299,15 +328,18 @@ def program(sof: Path | str, cable: str | None = None, timeout: float = PROGRAM_
         raise QuartusError(f"{sof}: no such SOF")
     out = sof.parent.parent   # output_files/ sits in the project directory
     log = out / "program.log"
-    log.write_text("")
-    with locked(heavy=False):
+    # Firstmate decision: programming holds only the Quartus lock. It is a
+    # seconds-long JTAG action with no build memory, and the heavy queue can
+    # exceed half an hour (wiki/src/nand2tetris/fpga/DE2-115.md, Build flow).
+    with locked(heavy=False):   # the whole transaction: log, cable, tool, then the record
+        log.write_text("")
         cable = cable or detect_cable(log)
         argv = quartus_argv("quartus_pgm", "-c", cable, "-m", "jtag", "-o", f"p;{sof}@1")
         rc, seconds, text = run(argv, out, log, timeout)
-    if rc != 0 or not any(marker in text for marker in PROGRAM_OK):
-        raise QuartusError(f"quartus_pgm exited {rc} without a success line; see {log}")
-    result = {"seconds": round(seconds, 1), "sof": str(sof), "sof_sha256": sha256(sof), "cable": cable, "log": str(log)}
-    (out / "program.json").write_text(json.dumps(result, indent=1) + "\n")
+        if rc != 0 or not any(marker in text for marker in PROGRAM_OK):
+            raise QuartusError(f"quartus_pgm exited {rc} without a success line; see {log}")
+        result = {"seconds": round(seconds, 1), "sof": str(sof), "sof_sha256": sha256(sof), "cable": cable, "log": str(log)}
+        (out / "program.json").write_text(json.dumps(result, indent=1) + "\n")
     return result
 
 

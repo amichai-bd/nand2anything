@@ -10,6 +10,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -105,6 +107,9 @@ LOG = """Info: Running Quartus Prime Analysis & Synthesis
 Warning (10034): Output port "x" has no driver
 Critical Warning (332012): Synopsys Design Constraints File file not found
 Warning (10034): Output port "y" has no driver
+Warning (13024): Output pins are stuck at VCC or GND
+    Warning (13410): Pin "VGA_SYNC_N" is stuck at GND
+    Critical Warning (332148): Timing requirements not met
 Info (293000): Quartus Prime Full Compilation was successful.
 """
 
@@ -127,7 +132,7 @@ class FakeQuartus:
             (reports / f"{PROJECT}.sof").write_bytes(b"sof-v1")
             return 0, 100.0, LOG
         if tool == "quartus_asm":
-            (reports / f"{PROJECT}.sof").write_bytes(b"sof-v2:" + (self.project_dir / q.ROM_MIF).read_bytes()[-40:])
+            (reports / f"{PROJECT}.sof").write_bytes(b"sof-v2:" + q.sha256(self.project_dir / q.ROM_MIF).encode())
             return 0, 3.0, "Info: assembled"
         if tool == "jtagconfig":
             return 0, 0.4, "1) USB-Blaster [1-1.2]\n  020F70DD   10CL120(Y|Z)/EP3C120/EP4CE115\n"
@@ -242,8 +247,9 @@ class QuartusFlowTests(unittest.TestCase):
         self.assertEqual({name: "Cyclone IV E" for name in q.FAMILY_INSTANCES}, result["intel_device_family"])
         self.assertTrue(result["family_override_applied"])
         self.assertTrue(result["timing_met"])
-        self.assertEqual(["Critical Warning (332012)", "Warning (10034)"], result["warnings"])
-        self.assertEqual(1, result["critical_warnings"])
+        self.assertEqual(["Critical Warning (332012)", "Critical Warning (332148)", "Warning (10034)",
+                          "Warning (13024)", "Warning (13410)"], result["warnings"], "indented diagnostics count")
+        self.assertEqual(2, result["critical_warnings"])
         self.assertEqual(100.0, result["seconds"])
         self.assertEqual(q.sha256(project_dir / "output_files" / f"{PROJECT}.sof"), result["sof_sha256"])
         self.assertEqual(result, json.loads((project_dir / "compile.json").read_text()))
@@ -258,6 +264,20 @@ class QuartusFlowTests(unittest.TestCase):
         self.assertEqual(124, rc)
         self.assertIn("timeout after 0.2 s", text)
         self.assertIn("[timeout after 0.2 s]", log.read_text())
+
+    def test_timeout_kills_the_tool_descendants_before_returning(self):
+        """A launcher like quartus_sh forks children; a timeout must not leave
+        one running (and writing) after run() returns and the locks go."""
+        marker = self.tree / "survivor.txt"
+        launcher = ("( sleep 1.5; echo survived > " + str(marker) + " ) & "
+                    "( sleep 1.5; echo survived-too >> " + str(marker) + " ) & "
+                    "echo children started; sleep 5")
+        rc, seconds, text = q.run(["sh", "-c", launcher], self.tree, self.tree / "run.log", timeout=0.3)
+        self.assertEqual(124, rc)
+        self.assertIn("children started", text)
+        self.assertLess(seconds, 3, "the kill does not wait for the children's sleep")
+        time.sleep(1.8)
+        self.assertFalse(marker.exists(), "no descendant survived the timeout")
 
     def test_review_flags_a_missing_override_and_negative_slack(self):
         project_dir = self.tree / FPGA
@@ -295,6 +315,40 @@ class QuartusFlowTests(unittest.TestCase):
         self.assertEqual(q.sha256(project_dir / "output_files" / f"{PROJECT}.sof"), result["sof_sha256"])
         self.assertEqual(5.0, result["seconds"], "cdb 2.0 s + asm 3.0 s")
         self.assertEqual(result, json.loads((project_dir / "update.json").read_text()))
+
+    def test_concurrent_updates_each_see_their_own_mif(self):
+        """Two updates racing for the lock: each CDB run must consume the MIF
+        its own call wrote, and each record must hash that same MIF."""
+        project_dir = self.tree / FPGA
+        seen = {}
+        fake = FakeQuartus(project_dir)
+
+        def slow_fake(argv, cwd, log, timeout):
+            if Path(argv[0]).name == "quartus_cdb":
+                time.sleep(0.3)   # widen the window in which the other update could clobber the MIF
+                seen[threading.current_thread().name] = q.sha256(project_dir / q.ROM_MIF)
+            return fake(argv, cwd, log, timeout)
+
+        images = {}
+        for name, word in (("a", 0x1111), ("b", 0x2222)):
+            image = rom_image.RomImage(16, 32768, (word,) + self.rom.words[1:])
+            (self.tree / f"{name}.hex").write_text(rom_image.format_hex_text(image))
+            images[name] = rom_image.sha256_text(rom_image.format_mif_text(image))
+        results = {}
+        with mock.patch.object(q, "run", slow_fake):
+            q.stage(self.tree, self.rom_hex)
+            q.compile(project_dir)
+            threads = [threading.Thread(name=name, target=lambda n=name: results.__setitem__(
+                n, q.update_mif(project_dir, self.tree / f"{n}.hex"))) for name in ("a", "b")]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=30)
+        self.assertEqual({"a", "b"}, set(results))
+        for name in ("a", "b"):
+            self.assertEqual(images[name], results[name]["rom"]["mif_sha256"], f"record {name}")
+            self.assertEqual(images[name], seen[name], f"CDB of update {name} consumed its own MIF")
+        self.assertNotEqual(results["a"]["sof_sha256"], results["b"]["sof_sha256"])
 
     def test_program_detects_the_cable_and_needs_the_success_line(self):
         project_dir = self.tree / FPGA
