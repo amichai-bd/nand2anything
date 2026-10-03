@@ -9,30 +9,22 @@ import unittest
 
 from src.nand2linux.tools import n2l1 as n, n2l_console_loader as loader
 from src.nand2linux.tools.tests import test_n2l1 as linux_tests
+from src.nand2linux.tools.tests import loader_profile_fixture as fixture
 
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 
 class ReplayBindingTests(unittest.TestCase):
     def setUp(self):
+        (n.ROOT/'workdir').mkdir(exist_ok=True)
         self.tmp = tempfile.TemporaryDirectory(dir=n.ROOT/'workdir')
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        source = n.PROFILE['provenance']['current_protocol']['path']
-        qualified_hash = n.PROFILE['provenance']['qualified_protocol']['sha256']
-        fixture = linux_tests.ProfileTests().binding_fixture(
-            self.root, {'protocol':'N2L1', 'inputs':{source:qualified_hash}})
-        self.value = json.loads(n.CONFIG.read_text())
-        self.value['layout_sha256'] = digest(n.n2l_boot.MAP)
-        self.value['provenance']['qualified_protocol']['path'] = source
-        self.value.update(schema='n2l.console-loader.v2', id='synthetic-replay-only',
-                          hardware=fixture['hardware'],
-                          binding=dict(project='project', snapshot='project/inputs.json',
-                                       record='acceptance-run-record.json', replay='replay.json', fit='fit.json'))
+        profile = linux_tests.ProfileTests().binding_fixture(self.root)
+        self.value = fixture.value()
+        self.value.update(id='synthetic-replay-only', hardware=dict(profile['hardware']),
+                          payloads=dict(profile['payloads']))
         self.original = json.loads((self.root/'acceptance-run-record.json').read_text())
-        self.original.update(status='FAIL', error='synthetic decode failure', native_remaining=[], quartus_version=None)
-        self.original['steps'] = [dict(phase=phase,exit_code=0,start=1,end=2,timeout_seconds=3,native_remaining=[])
-                                  for phase in ('full_compile','timing_audit')]
-        self.fit = dict(status='PASS', failures=[], blocked=[])
+        self.fit = json.loads((self.root/'fit.json').read_text())
         self.save_original()
 
     def save_original(self):
@@ -57,9 +49,8 @@ class ReplayBindingTests(unittest.TestCase):
     def verify(self): return n.verify_binding(self.root,profile=self.profile())
 
     def test_positive_immutable_distinct_profile_and_original_failure_retained(self):
-        before=n.PROFILE
         result=self.verify()
-        self.assertIs(n.PROFILE,before)
+        self.assertFalse(hasattr(n,'PROFILE'))                           # no default profile exists
         self.assertEqual(self.original['status'],'FAIL')
         self.assertEqual(result['profile_sha256'],digest(self.profile_path))
         with self.assertRaises(TypeError):self.profile()['hardware']['source_head']='0'*40
@@ -162,15 +153,14 @@ class ReplayBindingTests(unittest.TestCase):
 
     def test_explicit_prepared_profile_binds_payloads_confirmation_and_no_global_change(self):
         paths={}
+        dtb=(self.root/'project/boot/nand2linux.dtb').read_bytes()     # the DTB the bound boot build produced
         for role in ('firmware','kernel','dtb','rootfs_provenance_only'):
-            p=self.root/role;p.write_bytes(role.encode());paths[role]=str(p)
+            p=self.root/role;p.write_bytes(dtb if role=='dtb' else role.encode());paths[role]=str(p)
             self.value['payloads'][role]=digest(p)
         self.save()
         args=[str(self.profile_path),digest(self.profile_path),str(self.root),
-              paths['firmware'],paths['kernel'],paths['dtb'],paths['rootfs_provenance_only'],'115200','LOADER_READY']
-        before=n.PROFILE
+              paths['firmware'],paths['kernel'],paths['dtb'],paths['rootfs_provenance_only'],'500000','LOADER_READY']
         prepared,plan=loader.read_plan('load',args)
-        self.assertIs(n.PROFILE,before)
         self.assertEqual(plan['provenance']['binding']['profile_sha256'],digest(self.profile_path))
         from src.nand2linux.tools import n2l_console as core
         from src.nand2linux.tools.tests.test_n2l_console_loader import Transport
@@ -178,13 +168,12 @@ class ReplayBindingTests(unittest.TestCase):
         session=core.Session(transport,rx=io.BytesIO(),tx=io.BytesIO(),events=io.BytesIO(),
                              clock=clock,sleep=lambda seconds:setattr(clock,'now',clock.now+seconds))
         with self.assertRaises(ValueError):
-            session.loader(prepared,'load',115200,confirmation='0'*64,loader_ready=True)
+            session.loader(prepared,'load',500000,confirmation='0'*64,loader_ready=True)
         self.assertEqual(transport.peer.commands,[])
-        result=session.loader(prepared,'load',115200,confirmation=plan['confirmation'],loader_ready=True)
+        result=session.loader(prepared,'load',500000,confirmation=plan['confirmation'],loader_ready=True)
         self.assertFalse(result['entry_sent'])
         self.assertEqual(result['verified_bytes'],prepared.image.padded_bytes)
         self.assertNotIn('G',[command[0] for command in transport.peer.commands])
-        self.assertIs(n.PROFILE,before)
         # Execute the selected profile through the separate readback-only go path.
         from src.nand2linux.tools.tests.test_n2l_console import Shell
         transport.shell=Shell(clock,prompt=b'# ')
@@ -197,11 +186,10 @@ class ReplayBindingTests(unittest.TestCase):
         self.assertNotIn('W',ops)
         self.assertNotIn('Z',ops)
         self.assertEqual(result['mode'],'linux')
-        self.assertIs(n.PROFILE,before)
         self.value['id']='other-explicit-binding';self.save();args[1]=digest(self.profile_path)
         _,other=loader.read_plan('load',args)
         self.assertNotEqual(plan['confirmation'],other['confirmation'])
-        self.assertEqual(loader.plan(prepared,'load',115200,'# '),plan)
+        self.assertEqual(loader.plan(prepared,'load',500000,'# '),plan)
         (self.root/'kernel').write_bytes(b'old kernel')
         with self.assertRaises(ValueError):loader.read_plan('load',args)
 

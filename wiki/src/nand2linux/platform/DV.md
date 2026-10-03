@@ -1443,11 +1443,10 @@ The ROM-only `cfg/rom_shell.json` selects the new1424-byte source7054 loader,
 independently reviewed for ELF/packing,257-word BSS initialization (including
 the sticky byte) and unchanged jump/fences. This is compile/pack qualification,
 not new ROM behavior. Recorded ROM and smoke/residual results remain separate.
-The physical `console_loader.json` tuple is deliberately unchanged: its old
-SOF/snapshot/QSF/ROM identity cannot be replaced by a compile-only artifact.
-Its source-hash guard consequently rejects imports against changed firmware;
-host profile tests remain blocked until coherent hardware/profile qualification.
-No hash bypass or implied synthesis/deployment is permitted.
+No loader profile is shipped: a compile-only artifact never replaces a
+qualified SOF/snapshot/QSF/ROM identity, and each approved v2 profile binds the
+exact build it names. No hash bypass or implied synthesis/deployment is
+permitted.
 
 `src/nand2linux/dv/loader_host/loader_host.c` compiles the actual loader against
 scripted MMIO on the host only. The clean P/B/W/R/Z/unknown/G transcript and

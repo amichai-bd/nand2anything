@@ -1,7 +1,9 @@
-"""Current UART source closure and frozen legacy admission; no device access."""
+"""Current UART source closure and retired-policy refusal; no device access."""
 import hashlib
 import json
+from pathlib import Path
 import unittest
+from unittest.mock import patch
 from src.nand2linux.tools import n2l1 as n
 from src.nand2linux.tools.tests import test_loader_replay_binding as fixtures
 
@@ -11,56 +13,40 @@ class UartPolicyTests(unittest.TestCase):
     save_original = fixtures.ReplayBindingTests.save_original
     save = fixtures.ReplayBindingTests.save
     profile = fixtures.ReplayBindingTests.profile
+
     def test_current_policy_requires_matching_rom_and_approved_profile(self):
-        self.value['uart'] = n.current_uart()
-        current = self.value['provenance']['current_protocol']
-        current['sha256'] = hashlib.sha256((n.ROOT/current['path']).read_bytes()).hexdigest()
-        self.value['provenance']['qualified_protocol']['sha256'] = current['sha256']
-        self.save()
         profile = self.profile()
         self.assertEqual((profile['control_divisor'], profile['fast_divisor']), (25, 25))
         self.assertEqual(profile['uart']['console_baud'], 500000)
-        self.value['provenance']['qualified_protocol']['sha256'] = '0'*64
+        for key, value in (('sha256', '0'*64), ('path', 'src/nand2linux/sw/firmware/other.c')):
+            original = dict(self.value['provenance']['qualified_protocol'])
+            self.value['provenance']['qualified_protocol'][key] = value
+            self.save()
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'current canonical ROM source'):
+                self.profile()
+            self.value['provenance']['qualified_protocol'] = original
         self.save()
-        with self.assertRaisesRegex(ValueError, 'matching qualified ROM'):
-            self.profile()
+        with self.assertRaisesRegex(ValueError, 'approved'):
+            n.load_profile(self.profile_path)
 
-    def test_legacy_bytes_and_protocol_are_frozen(self):
-        self.assertEqual(hashlib.sha256(n.CONFIG.read_bytes()).hexdigest(),
-                         'a954b5827927f7277fc28897665a0f5b7330202349148f56b67fcaa1efe8485a')
-        self.assertEqual(n.PROFILE['uart']['control_baud'], 115200)
-        self.assertEqual(n.PROFILE['uart']['console_baud'], 115200)
-        self.assertEqual(n.PROFILE['control_divisor'], 108)
-        self.value['provenance']['current_protocol']['sha256'] = '0'*64
-        self.save()
-        with self.assertRaisesRegex(ValueError, 'frozen legacy protocol'):
-            self.profile()
+    def test_mixed_or_retired_policy_refused(self):
+        original = json.loads(json.dumps(self.value['uart']))
+        for edit in ({'console_baud': 115200},                                   # mixed
+                     {'control_baud': 115200, 'console_baud': 115200}):           # the retired v1 rates
+            self.value['uart'] = dict(original, **edit)
+            self.save()
+            with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, 'unsupported UART policy'):
+                self.profile()
 
-    def test_mixed_policy_refused(self):
-        self.value['uart']['console_baud'] = 500000
-        self.save()
-        with self.assertRaisesRegex(ValueError, 'unsupported UART policy'):
-            self.profile()
-
-    def test_legacy_policy_cannot_bind_current_500k_qualified_source(self):
-        self.value['provenance']['qualified_protocol']['sha256'] = hashlib.sha256(
-            (n.ROOT/self.value['provenance']['current_protocol']['path']).read_bytes()).hexdigest()
-        self.save()
-        with self.assertRaisesRegex(ValueError, 'qualified ROM source hash mismatch'):
-            self.profile()
-
-    def test_exact_qualified_source_baud_rejects_even_valid_hash_at_new_head(self):
-        from unittest.mock import patch
-        source = (n.ROOT/self.value['provenance']['current_protocol']['path']).read_bytes()
-        self.value['provenance']['qualified_protocol'].update(source_head='a'*40,
-            sha256=hashlib.sha256(source).hexdigest())
-        self.save()
-        self.value['hardware']['source_head'] = 'a'*40
-        self.save()
-        original = n._git_source
-        def read(head, path):
-            return source if head == 'a'*40 else original(head, path)
-        with patch.object(n, '_git_source', side_effect=read), self.assertRaisesRegex(ValueError, 'qualified ROM baud'):
+    def test_current_source_baud_still_checked_after_hash_validation(self):
+        source = n.ROOT/self.value['provenance']['current_protocol']['path']
+        original = n._read
+        def changed(path, *args, **kwargs):
+            raw = original(path, *args, **kwargs)
+            if Path(path) == source:
+                return raw.replace(b'#define LOADER_BAUD         500000u', b'#define LOADER_BAUD         500001u')
+            return raw
+        with patch.object(n, '_read', changed), self.assertRaisesRegex(ValueError, 'control baud'):
             self.profile()
 
 

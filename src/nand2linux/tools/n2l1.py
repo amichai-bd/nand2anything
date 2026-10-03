@@ -11,41 +11,42 @@ import struct
 import zlib
 import json
 import re
-import subprocess
 from pathlib import Path
 from types import MappingProxyType
 
 from src.nand2linux.tools import n2l_boot, linux_software
 
 ROOT = Path(__file__).resolve().parents[3]
-CONFIG = ROOT / 'src/nand2linux/cfg/console_loader.json'  # frozen legacy qualification
+# The one supported wire contract: UART rates, command limits and the reviewed codec prototype
+# digest every v2 profile declares.
 UART_CONFIG = ROOT / 'src/nand2linux/cfg/console_uart.json'
+SCHEMA = 'n2l.console-loader.v2'
+PROFILE_REQUIRED = ('an explicitly approved n2l.console-loader.v2 profile and its SHA256 are required '
+                    '(there is no default loader profile)')
 
 
 def current_uart():
     return json.loads(_read(UART_CONFIG, cap=65536))['uart']
 
 
-def _legacy_source(relative):
-    # A pinned git snapshot, never the changed current file or unverified prose.
-    head = json.loads(_read(UART_CONFIG, cap=65536))['legacy_source_head']
-    return _git_source(head, relative)
+def current_limits():
+    return json.loads(_read(UART_CONFIG, cap=65536))['limits']
 
 
-def _git_source(head, relative):
-    _digest(head, 40)
-    _under(ROOT, relative)
-    result = subprocess.run(['git', '-C', str(ROOT), 'show', f'{head}:{relative}'],
-                            capture_output=True, timeout=10)
-    if result.returncode or len(result.stdout) > 65536:
-        raise ValueError('qualified source snapshot unavailable')
-    return result.stdout
+def current_codec_prototype():
+    return json.loads(_read(UART_CONFIG, cap=65536))['codec_prototype_sha256']
+
+
+def _required(profile):
+    if profile is None:
+        raise ValueError(PROFILE_REQUIRED)
+    return profile
 
 
 # The two admitted payload sets (wiki/tools/n2l-linux/SPEC.md "Loader payload sets"): the roles a
 # profile declares in wire order, the roles the ROM's `G <entry> <dtb>` takes (`dtb_role` None sends
 # 0, the monitor's contract), and the provenance-only keys that appear in `payloads` but never travel.
-# Any other role list, entry or dtb binding is refused; the Linux shape is the default profile's.
+# Any other role list, entry or dtb binding is refused.
 PAYLOAD_SETS = MappingProxyType({
     'linux': MappingProxyType({'roles': ('firmware', 'kernel', 'dtb'), 'entry_role': 'firmware', 'dtb_role': 'dtb',
                                'provenance_only': ('rootfs_provenance_only',)}),
@@ -57,8 +58,8 @@ PAYLOAD_SETS = MappingProxyType({
 ROLE_REGION = MappingProxyType({'firmware': 'firmware', 'kernel': 'kernel', 'dtb': 'dtb', 'monitor': 'firmware'})
 
 # Hardware binding forms (wiki/tools/n2l-linux/SPEC.md "Loader binding forms"). A profile without
-# `hardware.binding_form` is the retained-replay form (snapshot + acceptance record, v2 adds
-# the accepted offline replay). `console-synth-v1` binds a bitstream the console's own Synthesize
+# `hardware.binding_form` is the retained-replay form (snapshot, acceptance record and the
+# accepted offline replay). `console-synth-v1` binds a bitstream the console's own Synthesize
 # flow produced (n2l_console_quartus.synthesize): the whole retained run directory by file digest,
 # the console result, the staged snapshot, the boot ROM and the fitter/timing summaries. No replay.
 RETAINED_REPLAY = 'retained-replay'
@@ -119,7 +120,7 @@ def _freeze(value):
     return value
 
 
-def load_profile(path=CONFIG, *, approved_sha256=None):
+def load_profile(path, *, approved_sha256=None):
     raw = _read(path, approved_sha256, cap=65536)
     return _load_profile_bytes(raw, approved_sha256=approved_sha256)
 
@@ -128,38 +129,26 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     if len(raw) > 65536 or (approved_sha256 is not None and _sha(raw) != _digest(approved_sha256)):
         raise ValueError('profile hash or size mismatch')
     value = json.loads(raw)
-    replay_binding = value.get('schema') == 'n2l.console-loader.v2'
-    if replay_binding and approved_sha256 is None:
-        raise ValueError('v2 requires explicit approved profile SHA256')
+    if approved_sha256 is None:
+        raise ValueError(PROFILE_REQUIRED)
+    if not isinstance(value, dict) or value.get('schema') != SCHEMA:
+        raise ValueError('only n2l.console-loader.v2 profiles are supported')
     _keys(value, ('schema', 'id', 'layout', 'layout_sha256', 'roles', 'entry_role', 'dtb_role',
-                  'uart', 'limits', 'hardware', 'payloads', 'provenance',
-                  *(('binding',) if replay_binding else ())))
-    if value['schema'] not in ('n2l.console-loader.v1', 'n2l.console-loader.v2') or not re.fullmatch(r'[a-z0-9-]{1,64}', value['id']):
+                  'uart', 'limits', 'hardware', 'payloads', 'provenance', 'binding'))
+    if not re.fullmatch(r'[a-z0-9-]{1,64}', value['id']):
         raise ValueError('unknown loader profile schema/id')
     if value['layout'] != n2l_boot.MAP.relative_to(ROOT).as_posix():
         raise ValueError('profile must consume the canonical pinned map')
     regions = n2l_boot.pinned_layout()
     current_layout_sha = _sha(_read(n2l_boot.MAP, cap=65536))
     if value['layout_sha256'] != current_layout_sha:
-        # The frozen N2L1 profile names the pre-DMA map. DMA added UART
-        # diagnostic register descriptions but did not move its six image and
-        # loader regions. Admit only that exact edition and region geometry.
-        legacy_layout_sha = '7d225ac94f624fe44bbe8aa66b8305bb56a6d45ef87acb64db8465d013c18c01'
-        legacy_regions = {name: regions[name] for name in ('bootrom', 'n2l_data', 'firmware', 'kernel', 'dtb', 'ram')}
-        region_sha = _sha(json.dumps(legacy_regions, sort_keys=True, separators=(',', ':')).encode())
-        frozen_uart = json.loads(_read(CONFIG, cap=65536))['uart']
-        if (value['schema'] != 'n2l.console-loader.v1' or value['uart'] != frozen_uart or
-                value['layout_sha256'] != legacy_layout_sha or
-                region_sha != '973b3da59e134ef9ae30483e7a636fd12e17c62e83fc8c1b94da8173c8d14909'):
-            raise ValueError('profile layout_sha256 differs from the current memory map; v2 needs a reviewed re-pin')
+        raise ValueError('v2 must pin the current reviewed memory map')
     roles = value['roles']
     payload_set = next((name for name, shape in PAYLOAD_SETS.items()
                         if isinstance(roles, list) and tuple(roles) == shape['roles']), None)
     if (payload_set is None or value['entry_role'] != PAYLOAD_SETS[payload_set]['entry_role'] or
             value['dtb_role'] != PAYLOAD_SETS[payload_set]['dtb_role']):
         raise ValueError('unsupported role/entry binding')
-    if payload_set != 'linux' and not replay_binding:
-        raise ValueError('the monitor payload set requires an explicitly approved v2 profile')
     reservations = {}
     ram = regions['ram']
     for role in roles:
@@ -185,12 +174,10 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     if len(match) != 1 or int(match[0]) != platform['uart_clock_hz']:
         raise ValueError('UART reference clock mismatch')
     reference = int(match[0])
-    legacy = json.loads(_read(CONFIG, cap=65536))
-    legacy_wire = uart == legacy['uart']
-    if not legacy_wire and (not replay_binding or uart != current_uart()):
-        raise ValueError('unsupported UART policy; use frozen legacy or current qualified v2')
+    if uart != current_uart():
+        raise ValueError('unsupported UART policy; v2 must declare the current qualified UART contract')
     dts_path = 'src/nand2linux/sw/platform/nand2linux.dts'
-    dts = (_legacy_source(dts_path) if legacy_wire else _read(ROOT/dts_path, cap=65536)).decode()
+    dts = _read(ROOT/dts_path, cap=65536).decode()
     nodes = re.findall(r'uart0:\s*serial@[^\{]+\{(.*?)\n\s*\};', dts, re.S)
     clocks = re.findall(r'clock-frequency\s*=\s*<([0-9]+)>', nodes[0]) if len(nodes) == 1 else []
     if clocks != [str(reference)] or reference != 16*platform['clock_hz']:
@@ -227,11 +214,9 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
         _keys(hardware, ('source_head', 'snapshot_sha256', 'record_sha256', 'sof_sha256',
                          'rom_hex_sha256', 'rom_mif_sha256', 'rom_bin_sha256',
                          'boot_manifest_sha256', 'compiled_qsf_sha256',
-                         *(('replay_sha256', 'fit_sha256') if replay_binding else ()),
+                         'replay_sha256', 'fit_sha256',
                          *(('binding_form',) if form else ())))
     elif form == CONSOLE_SYNTH:
-        if not replay_binding:
-            raise ValueError('console-synth-v1 binding requires an explicitly approved v2 profile')
         _keys(hardware, CONSOLE_SYNTH_HARDWARE)
         _console_files(hardware['files'])
     else:
@@ -244,7 +229,8 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
         _digest(digest)
     provenance = value['provenance']
     _keys(provenance, ('codec_prototype_sha256', 'current_protocol', 'qualified_protocol'))
-    _digest(provenance['codec_prototype_sha256'])
+    if _digest(provenance['codec_prototype_sha256']) != current_codec_prototype():
+        raise ValueError('v2 must declare the canonical codec prototype digest')
     current = provenance['current_protocol']
     qualified = provenance['qualified_protocol']
     _keys(current, ('path', 'sha256'))
@@ -256,76 +242,39 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     _under(ROOT, qualified['path'])  # recorded manifest key, not a live file
     if qualified['source_head'] != hardware['source_head']:
         raise ValueError('qualified protocol/hardware source head mismatch')
-    if legacy_wire:
-        raw_protocol = _legacy_source(current['path'])
-        if _sha(raw_protocol) != _digest(current['sha256']):
-            raise ValueError('frozen legacy protocol source hash mismatch')
-    else:
-        raw_protocol = _read(_under(ROOT, current['path']), current['sha256'], 65536)
-        if qualified['sha256'] != current['sha256']:
-            raise ValueError('current UART policy requires the matching qualified ROM source')
-    protocol = raw_protocol.decode()
-    initial = re.findall(r'^#define\s+LOADER_BAUD\s+([0-9]+)u', protocol, re.M)
+    raw_protocol = _read(_under(ROOT, current['path']), current['sha256'], 65536)
+    if qualified['sha256'] != current['sha256'] or qualified['path'] != current['path']:
+        raise ValueError('v2 qualified protocol must be the current canonical ROM source')
+    # Binding a manifest hash is insufficient: the ROM it names must actually
+    # initialize the declared rate.
+    initial = re.findall(r'^#define\s+LOADER_BAUD\s+([0-9]+)u', raw_protocol.decode(), re.M)
     if initial != [str(uart['control_baud'])]:
         raise ValueError('control baud does not match protocol source')
-    # Binding a manifest hash is insufficient: the ROM it names must actually
-    # initialize the declared rate. Distinct recorded source hashes are valid
-    # only when their exact source bytes can be authenticated too.
-    if qualified['sha256'] == _sha(raw_protocol):
-        qualified_bytes = raw_protocol
-    else:
-        historical = legacy['provenance']['qualified_protocol']
-        source_path = qualified['path']
-        # v2 retained replay names the canonical path for the same reviewed
-        # legacy bytes that originally lived below sw/cached/.
-        if (qualified['source_head'], qualified['sha256']) == (historical['source_head'], historical['sha256']):
-            source_path = historical['path']
-        qualified_bytes = _git_source(qualified['source_head'], source_path)
-        if _sha(qualified_bytes) != qualified['sha256']:
-            raise ValueError('qualified ROM source hash mismatch')
-    qualified_initial = re.findall(rb'^#define\s+LOADER_BAUD\s+([0-9]+)u', qualified_bytes, re.M)
-    if qualified_initial != [str(uart['control_baud']).encode()]:
-        raise ValueError('qualified ROM baud does not match profile policy')
-    if replay_binding:
-        if qualified['path'] != current['path']:
-            raise ValueError('v2 qualified protocol must name canonical firmware')
-        _keys(value['binding'], CONSOLE_SYNTH_BINDING if form == CONSOLE_SYNTH else
-              ('project', 'snapshot', 'record', 'replay', 'fit'))
-        for relative in value['binding'].values(): _under(ROOT, relative)
-        # This version adds provenance admission only, never selectable wire policy. Roles, entry and
-        # dtb binding are exactly one PAYLOAD_SETS shape (checked above); the Linux shape is the legacy tuple.
-        legacy = json.loads(_read(CONFIG, cap=65536))
-        for key in ('layout', 'limits'):
-            if value[key] != legacy[key]:
-                raise ValueError('v2 must preserve canonical layout and existing wire policy')
-        if value['layout_sha256'] != current_layout_sha:
-            raise ValueError('v2 must pin the current reviewed memory map')
-        if payload_set == 'linux' and any(value[key] != legacy[key] for key in ('roles', 'entry_role', 'dtb_role')):
-            raise ValueError('v2 must preserve canonical layout and existing wire policy')
+    _keys(value['binding'], CONSOLE_SYNTH_BINDING if form == CONSOLE_SYNTH else
+          ('project', 'snapshot', 'record', 'replay', 'fit'))
+    for relative in value['binding'].values():
+        _under(ROOT, relative)
+    # Provenance admission only, never selectable wire policy: the command limits are the current
+    # contract, and roles, entry and dtb binding are exactly one PAYLOAD_SETS shape (checked above).
+    if value['limits'] != current_limits():
+        raise ValueError('v2 must declare the current loader wire limits')
     value.update(reservations=reservations, fast_divisor=divisor, control_divisor=control_divisor,
                  profile_sha256=_sha(raw), payload_set=payload_set)
     return _freeze(value)
 
 
-PROFILE = load_profile()
-RESERVATIONS = PROFILE['reservations']
-ORDER = PROFILE['roles']
-
-
 def verify_binding(root, *, profile=None):
     """Read retained build linkage; no live identity, device grant or board query."""
     root = Path(root)
-    profile = PROFILE if profile is None else profile
+    profile = _required(profile)
     hw = profile['hardware']
     if hw.get('binding_form') == CONSOLE_SYNTH:
         return verify_console_synth(root, profile=profile)
-    paths = profile.get('binding', {'project':'project', 'snapshot':'project/inputs.json',
-                                   'record':'acceptance-run-record.json'})
+    paths = profile['binding']
     project_root = _under(root, paths['project'])
     inputs = json.loads(_read(_under(root, paths['snapshot']), hw['snapshot_sha256'], 1 << 20))
     record = json.loads(_read(_under(root, paths['record']), hw['record_sha256'], 1 << 20))
-    if profile['schema'] == 'n2l.console-loader.v2':
-        verify_replay(root, paths, hw, record)
+    verify_replay(root, paths, hw, record)
     if record['snapshot_manifest_sha256'] != hw['snapshot_sha256'] or record['commit'] != hw['source_head']:
         raise ValueError('compile source/snapshot mismatch')
     if not record['steps'] or record['steps'][0]['phase'] != 'full_compile' or record['steps'][0]['exit_code'] != 0:
@@ -411,14 +360,13 @@ def _check_rom(profile, mif_path, boot):
             boot_manifest.get('protocol') != 'N2L1' or
             boot_manifest.get('inputs', {}).get(qualified['path']) != qualified['sha256']):
         raise ValueError('qualified protocol does not match bound boot manifest')
-    if profile['uart'] == current_uart():
-        dts_path = 'src/nand2linux/sw/platform/nand2linux.dts'
-        if boot_manifest.get('inputs', {}).get(dts_path) != _sha(_read(ROOT/dts_path, cap=65536)):
-            raise ValueError('current UART policy requires matching boot DTS source')
-        dtb_sha = boot_manifest.get('outputs', {}).get('nand2linux.dtb')
-        _read(boot/'nand2linux.dtb', _digest(dtb_sha), 65536)
-        if profile.get('dtb_role') and profile['payloads'][profile['dtb_role']] != dtb_sha:
-            raise ValueError('current UART policy requires the matching built DTB payload')
+    dts_path = 'src/nand2linux/sw/platform/nand2linux.dts'
+    if boot_manifest.get('inputs', {}).get(dts_path) != _sha(_read(ROOT/dts_path, cap=65536)):
+        raise ValueError('current UART policy requires matching boot DTS source')
+    dtb_sha = boot_manifest.get('outputs', {}).get('nand2linux.dtb')
+    _read(boot/'nand2linux.dtb', _digest(dtb_sha), 65536)
+    if profile.get('dtb_role') and profile['payloads'][profile['dtb_role']] != dtb_sha:
+        raise ValueError('current UART policy requires the matching built DTB payload')
     lines = hex_data.decode('ascii').splitlines()
     if len(lines) != 256 or any(not re.fullmatch('[0-9a-fA-F]{32}', line) for line in lines):
         raise ValueError('invalid ROM hex rows')
@@ -567,7 +515,7 @@ def verify_console_synth(root, *, profile):
 def prepare_hardware_image(paths, binding_root, *, profile=None):
     """Exact matched raw inputs of the profile's payload set (Linux: firmware/kernel/dtb plus rootfs
     provenance; monitor: the one monitor image); never a general ELF load."""
-    profile = PROFILE if profile is None else profile
+    profile = _required(profile)
     if not isinstance(paths, dict) or set(paths) != set(profile['payloads']):
         raise ValueError('exact ' + '/'.join(profile['payloads']) + ' paths required')
     binding = verify_binding(binding_root, profile=profile)
@@ -607,10 +555,10 @@ class Image:
 
 
 def prepare_image(segments, *, profile=None):
-    """Validate caller-hashed segments against the profile's payload set (the default profile's
-    firmware/kernel/dtb unless an explicitly loaded profile is given): exactly its roles, each at its
-    reservation start, nonempty, inside its reservation, hash-exact, padded extents disjoint."""
-    profile = PROFILE if profile is None else profile
+    """Validate caller-hashed segments against the explicitly approved profile's payload set:
+    exactly its roles, each at its reservation start, nonempty, inside its reservation, hash-exact,
+    padded extents disjoint."""
+    profile = _required(profile)
     reservations, order = profile['reservations'], tuple(profile['roles'])
     rows = tuple(segments)
     if len(rows) != len(order):
@@ -650,7 +598,7 @@ class N2L1:
             raise ValueError('prepare_image result required')
         # The profile fixes the payload set (roles, reservations, entry/dtb) and the wire policy;
         # revalidate even a caller-constructed Image against it before storing any transport.
-        self._profile = PROFILE if profile is None else profile
+        self._profile = _required(profile)
         self._image = prepare_image(image.segments, profile=self._profile)
         if command_seconds is None:
             command_seconds = self._profile['limits']['command_seconds']
