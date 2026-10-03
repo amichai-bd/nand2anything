@@ -155,13 +155,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default=None, help="run directory below workdir/")
     parser.add_argument("--trace-cycles", default=None,
                         help="START:END absolute cycles for the text event trace")
+    parser.add_argument("--fst", default=None,
+                        help="START:END absolute cycles for an FST waveform window (FST target)")
     parser.add_argument("--expect-scene-crc", default=None)
     parser.add_argument("--expect-scene-vga-crc", default=None)
     parser.add_argument("--timeout", type=int, default=6 * 3600)
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
 
-    target = BACKENDS[args.backend]
+    target = BACKENDS[args.backend] + ("_fst" if args.fst else "")
     image_dir = (REPO_ROOT / args.image_dir).resolve()
     output = (REPO_ROOT / (args.output or f"workdir/perf/{args.backend}")).resolve()
     workdir = (REPO_ROOT / "workdir").resolve()
@@ -193,6 +195,12 @@ def main(argv: list[str] | None = None) -> int:
         start, _, end = args.trace_cycles.partition(":")
         plusargs += [f"+trace={output / 'trace.txt'}", f"+trace_start={int(start)}",
                      f"+trace_end={int(end)}"]
+    if args.fst:
+        start, _, end = args.fst.partition(":")
+        if not (start.isdigit() and end.isdigit() and int(end) > int(start)):
+            raise SystemExit("error: --fst must be START:END with END > START")
+        plusargs += [f"+fst={output / 'window.fst'}", f"+fst_start={int(start)}",
+                     f"+fst_end={int(end)}"]
     started = time.monotonic()
     run = subprocess.run([str(binary), *plusargs], cwd=REPO_ROOT, timeout=args.timeout)
     wall = time.monotonic() - started

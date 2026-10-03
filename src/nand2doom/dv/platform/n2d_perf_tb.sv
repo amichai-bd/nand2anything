@@ -66,7 +66,7 @@ module n2d_perf_tb;
     longint unsigned max_cycles = 64'd400_000_000;
     int unsigned frames_wanted;
     int report_fd, trace_fd;
-    longint unsigned trace_start, trace_end;
+    longint unsigned trace_start, trace_end, fst_start, fst_end;
     string ppm_dir;
     bit running;
     logic [7:0] shadow [0:FRAME_BYTES-1];
@@ -149,7 +149,7 @@ module n2d_perf_tb;
     endtask
 
     initial begin
-        string preload_list, uart_list, report_path, trace_path, path;
+        string preload_list, uart_list, report_path, trace_path, path, fst_path;
         int list_fd;
         logic [31:0] tokens [$];
         logic [25:0] base;
@@ -167,6 +167,16 @@ module n2d_perf_tb;
             void'($value$plusargs("trace_start=%d", trace_start));
             void'($value$plusargs("trace_end=%d", trace_end));
         end
+`ifdef N2D_PERF_FST
+        if ($value$plusargs("fst=%s", fst_path)) begin
+            if (!$value$plusargs("fst_start=%d", fst_start) || !$value$plusargs("fst_end=%d", fst_end)
+                    || fst_end <= fst_start)
+                $fatal(1, "+fst requires +fst_start < +fst_end absolute cycles");
+            $dumpfile(fst_path);
+            $dumpvars(0, u_dut);
+            $dumpoff;
+        end
+`endif
         $fdisplay(report_fd, "start backend=%s frames=%0d max_cycles=%0d", BACKEND, frames_wanted, max_cycles);
         repeat (4) @(negedge clk_i);
         list_fd = $fopen(preload_list, "r");
@@ -260,9 +270,13 @@ module n2d_perf_tb;
                         imiss - frame_imiss, dhit - frame_dhit, dmiss - frame_dmiss, scene_done);
                     frame_index++;
                     if (scene_done) begin
+                        // Capture every gameplay frame's next raster; a frame
+                        // is ~13M cycles, far longer than one 420k raster.
                         frames_after_scene++;
-                        if (frames_after_scene >= frames_wanted && !vga_armed && !vga_active) begin
-                            vga_armed = 1; vga_label = "final"; finish_after_vga = 1;
+                        if (!vga_armed && !vga_active) begin
+                            vga_armed = 1;
+                            vga_label = $sformatf("frame-%03d", frames_after_scene);
+                            finish_after_vga = (frames_after_scene >= frames_wanted);
                         end
                     end
                 end
@@ -305,6 +319,23 @@ module n2d_perf_tb;
                 end
             end
     end
+
+`ifdef N2D_PERF_FST
+    // Bounded waveform window in absolute cycles; dumping is off elsewhere.
+    always @(negedge clk_i) begin
+        if (fst_end != 0) begin
+            if (cycle == fst_start) begin
+                $dumpon;
+                $fdisplay(report_fd, "fst on cycle=%0d", cycle);
+            end
+            if (cycle == fst_end) begin
+                $dumpoff;
+                $dumpflush;
+                $fdisplay(report_fd, "fst off cycle=%0d", cycle);
+            end
+        end
+    end
+`endif
 
     // Optional text trace of retirements, cache events and line traffic.
     always @(negedge clk_i) begin

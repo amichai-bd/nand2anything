@@ -105,6 +105,8 @@ def discover(root: Path, *, read_source=None, walk=None) -> dict:
             facts.pop('native_plusargs')
         if not facts['parameters']:
             facts.pop('parameters')
+        if not facts.get('trace_fst'):
+            facts.pop('trace_fst', None)
         action = facts.pop("regression_action")
         if action != 'test':
             facts['regression_action'] = action

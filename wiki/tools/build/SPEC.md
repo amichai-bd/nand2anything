@@ -267,6 +267,8 @@ exactly these base fields:
 | `clock_hz` | Positive integer; system targets use `25000000`. |
 | `timeout_seconds` | Positive wall-clock bound for the complete compile or test action. |
 
+A native target may declare `trace_fst: true`. It adds `--trace-fst` to the Verilator compile command only, so the testbench can dump FST waveforms; dumping itself stays under the testbench's control. Any other value, or the field on a cocotb target, is rejected, and leaving it out preserves the previous target identity.
+
 A native target may declare `native_plusargs`, an ordered list of unique,
 nonempty `+arguments` without whitespace/control characters. They are appended
 as individual argv elements only to the simulator test command, never to the
