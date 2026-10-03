@@ -68,12 +68,18 @@ not bypass translation, execute permission or redirect qualification.
 Four unique 2-bit ranks give exact LRU among valid entries. Only accepted
 instruction consumption promotes an entry; a held PC is not repeated use.
 Refresh a matching line in place without changing its rank, else use the first
-invalid slot, else replace the oldest slot other than the current qualified
-fetch line. Protect that line during downstream hold. Every unconsumed insertion
+invalid slot, else replace the oldest slot other than last edge's qualified
+fetch line. That protects the line during downstream hold. Every unconsumed insertion
 enters cold, including a demand whose fetch has redirected. Close the victim's
-rank gap, insert, then apply the same-edge consumption touch last. Invalidate
-wins over insertion/touch. The unused-prefetch marker clears on first consumption;
-a duplicate refresh preserves it.
+rank gap, insert, then apply the touch of the line consumed on the previous
+edge last. Invalidate wins over insertion/touch and clears the pending touch.
+The unused-prefetch marker clears with that touch; a duplicate refresh preserves it.
+
+The buffer's next state uses only registered state and cache/fill responses:
+the current fetch address, lookup and read enable (late, after a redirect or
+trap) do not reach ranks, victim choice or insertion. A redirected fetch that
+consumes a cold line on the very edge another insertion evicts it is served
+correctly that edge; its next word costs a cache refill.
 
 Only consumption requests the immediately following physical line. Completion
 alone cannot create a speculative chain. A wanted line waits until admission,
@@ -92,8 +98,10 @@ alone does not release ownership. At most one originally speculative owner
 exists over that entire lifetime, even after it is promoted to demand.
 
 A qualified current fetch matching either record promotes its effective demand
-class before the same edge's arbitration. Deduplication therefore includes the
-initial tag/data lookup interval, before any miss has become a far-fill request.
+class at that edge; probe, RAM and response arbitration read only the
+registered class, so the promotion takes part from the next edge. Deduplication
+still includes the initial tag/data lookup interval, before any miss has become
+a far-fill request.
 Original cache response identity never changes. Separate probe and RAM owner
 indices retain accepted identities; physical record reordering is unnecessary.
 An unreserved third demand cannot prevent older owed owners from progressing.
@@ -104,8 +112,11 @@ pending owner; after it the accepted line remains associated with that probe
 through `iprobe_rsp_valid`. At most one probe is outstanding. Probe hit captures
 a full line; probe miss waits independently for RAM admission so a demand can
 use the probe while older speculation waits. New speculative probe/RAM work is
-deferred while any reserved demand remains unresolved. In particular a RAM-ready
-prefetch waits for a demand whose probe result is not known yet. A cache hit has
+deferred while any registered demand remains unresolved. In particular a RAM-ready
+prefetch waits for a demand whose probe result is not known yet. On the single
+edge that admits a new demand lookup, an already waiting speculative owner may
+still take a free probe or RAM channel; the demand then waits for at most that
+one speculative transaction. A cache hit has
 priority over retained fill delivery to the single buffer insertion port; the
 fill response remains owned until it can be delivered once.
 

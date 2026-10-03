@@ -37,16 +37,18 @@ class PolicyCache(ObservedCache):
         assert len(self.owners) <= 2, (r,self.owners)
         assert sum(o['tag'] == 6 for o in self.owners.values()) <= 1, (r,self.owners)
         previous_stage = {line:owner['stage'] for line,owner in self.owners.items()}
-        if r['fetch_lookup'] and not r['invalidate'] and fetch_line in self.owners:
-            self.owners[fetch_line]['demand'] = True
+        # Arbitration reads only the registered (pre-edge) demand class. A
+        # current-fetch promotion and a demand admitted at this edge are
+        # recorded here and reserve priority from the next edge.
+        registered_demand = any(o['demand'] for o in self.owners.values())
+        promote = r['fetch_lookup'] and not r['invalidate'] and fetch_line in self.owners
         completed = set()
         if r['lookup_response_valid'] and r['hit']:
             completed.add(r['lookup_response_line'])
         if r['fill_response_valid']:
             completed.add(r['fill_response_line'])
         # Credit and arbitration observe all pre-edge owners, including a
-        # terminal response consumed at this edge. Same-edge promotions and
-        # new lookup admissions also reserve demand before channel selection.
+        # terminal response consumed at this edge.
         if r['accept_valid']:
             line = r['accept_address'] >> 4
             assert line not in self.owners, ('duplicate admitted identity',r,self.owners)
@@ -78,7 +80,7 @@ class PolicyCache(ObservedCache):
             owner = self.owners[line]
             assert previous_stage.get(line) == 'probe_ready', (r,self.owners)
             if not owner['demand']:
-                assert not any(o['demand'] for o in self.owners.values()), (r,self.owners)
+                assert not registered_demand, (r,self.owners)
             owner['stage'] = 'probe'
             self.probe_owner = line
             self.admissions.append((self.n,'probe',line,int(owner['demand'])))
@@ -88,10 +90,12 @@ class PolicyCache(ObservedCache):
             owner = self.owners[line]
             assert previous_stage.get(line) == 'ram_ready', (r,self.owners)
             if not owner['demand']:
-                assert not any(o['demand'] for o in self.owners.values()), (r,self.owners)
+                assert not registered_demand, (r,self.owners)
             owner['stage'] = 'ram'
             self.ram_owner = line
             self.admissions.append((self.n,'ram',line,int(owner['demand'])))
+        if promote and fetch_line in self.owners:
+            self.owners[fetch_line]['demand'] = True
         r['owner_lines_at_edge'] = list(self.owners)
         r['reserved_demand_lines_at_edge'] = [line for line,owner in self.owners.items() if owner['demand']]
         r['completed_lines_at_edge'] = sorted(completed)

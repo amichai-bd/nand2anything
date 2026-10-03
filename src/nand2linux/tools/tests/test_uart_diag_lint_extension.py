@@ -57,6 +57,7 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                   'n2l_pmon_dcache_fill',
                                                   'n2l_pipeline_icache',
                                                   'n2l_pipeline_fetch_policy',
+                                                  'n2l_pipeline_fetch_redirect',
                                                   'n2l_pipeline_dcache',
                                                   'n2l_pipeline_tq')}
 
