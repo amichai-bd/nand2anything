@@ -12,7 +12,7 @@ translation the console's keyboard worker uses.
 
 Without `--yes` each command only validates its inputs, prints the offline
 plan and opens nothing. With `--yes` it first refuses while any console
-instance or native ownership record owns the hardware. Both read the serial
+control endpoint (live or unresolved) or native ownership record exists. Both read the serial
 port, JTAG cable/device names and Quartus directory from the console Settings
 (`workdir/launchers/n2l_tui.json` of the main repository); each can be
 overridden on the command line, so the same command serves either board. Neither discovers or guesses a device. Raw logs and a JSON result are
@@ -53,20 +53,35 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def hardware_free(*, discover=None, owners=None):
-    """Refuse while a console owns (or may own) the board: any live console
-    endpoint, or any native ownership record, unresolved or not."""
+def hardware_free(*, runtime=None, owners=None, rpc=None):
+    """Fail closed while a console owns, or may own, the board.
+
+    Any console control endpoint in the runtime directory refuses: a live
+    console, but equally one that resets, answers malformed data, fails its
+    endpoint check or times out, because none of those proves the hardware is
+    free. Any native ownership record refuses too, and so does any error while
+    looking. Only an endpoint-free runtime directory and no records admit."""
     from src.nand2linux.tools import n2l_console as core, n2l_console_control as control
-    discover = discover or control.discover
-    owners = Path(owners) if owners is not None else core.ownership_directory()
+    rpc = rpc or control.rpc
     try:
-        live = discover()
-    except control.ControlError as exc:
-        raise ValueError(f'console discovery inconclusive ({exc}); nothing opened') from exc
-    if live:
-        names = ', '.join(str(x.get('instance', '?')) for x in live)
-        raise ValueError(f'a console owns the board ({names}); use its control CLI instead; nothing opened')
-    records = sorted(p.name for p in owners.glob('*.json')) if owners.is_dir() else []
+        runtime = Path(runtime) if runtime is not None else control.runtime_directory()
+        endpoints = sorted(runtime.glob('*.sock'))
+        owners = Path(owners) if owners is not None else core.ownership_directory()
+        records = sorted(p.name for p in owners.glob('*.json')) if owners.is_dir() else []
+    except Exception as exc:   # an unreadable runtime or owner directory proves nothing
+        raise ValueError(f'console ownership inconclusive ({type(exc).__name__}: {exc}); nothing opened') from exc
+    if endpoints:
+        seen = []
+        for path in endpoints:
+            try:
+                reply = rpc(path, {'v': 1, 'id': 1, 'op': 'discover'}, timeout=2)
+                result = reply.get('result') if isinstance(reply, dict) and reply.get('ok') else None
+                seen.append(f'{result.get("instance", path.name)} live' if isinstance(result, dict)
+                            else f'{path.name} unresolved: refused reply')
+            except Exception as exc:
+                seen.append(f'{path.name} unresolved: {type(exc).__name__}')
+        raise ValueError(f'console endpoint(s) present in {runtime} ({"; ".join(seen)}); '
+                         'use that console\'s control CLI or close it; nothing opened')
     if records:
         raise ValueError(f'console ownership records remain in {owners} ({", ".join(records)}); '
                          'resolve them first; nothing opened')
@@ -126,11 +141,13 @@ def type_line(args, settings, *, jtag=None, translate=None, clock=time.monotonic
     translate = translate or n2l_hostbridge_client.keys_to_scancodes
     data = {k: settings[k] for k in JTAG_SETTING_KEYS if k in settings}
     for key, value in (('jtag_cable', args.cable), ('jtag_device', args.device), ('quartus_bin', args.quartus_bin)):
-        if value:
+        if value is not None:          # an explicit value, even empty, replaces the saved one
             data[key] = value
     codes, unsupported = translate((args.text + ('' if args.no_enter else '\n')).encode())
     if unsupported:
         raise ValueError(f'no scan code for {unsupported!r}; nothing sent')
+    if any(key in data and not str(data[key]).strip() for key in ('jtag_cable', 'jtag_device')):
+        raise ValueError('JTAG input unavailable: blank cable or device name; nothing sent')
     data = jtag.settings(data)
     if not data['jtag_cable']:
         raise ValueError('JTAG input unavailable: configure exact cable and device names; nothing sent')

@@ -10,6 +10,7 @@ import unittest
 from src.nand2linux.tools import n2l_headless as headless
 from src.nand2linux.tools import n2l_console_control as control
 from src.nand2linux.tools import n2l_jtag_keyboard as real_jtag
+from src.nand2linux.tools.n2l_hostbridge_client import keys_to_scancodes as real_jtag_translate
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -244,6 +245,17 @@ class TypeTests(unittest.TestCase):
                 self.run_type(['ls'], jtag, settings={}, yes=yes)
             self.assertEqual(jtag.opened, [])
 
+    def test_an_explicit_empty_name_never_falls_back_to_saved_settings(self):
+        for option in ('--cable', '--device'):
+            for value in ('', '  '):
+                for yes in (False, True):
+                    jtag = FakeJtag()
+                    with self.subTest(option=option, value=value, yes=yes), \
+                            self.assertRaisesRegex(ValueError, 'JTAG input unavailable: blank'):
+                        self.run_type(['ls', option, value], jtag, yes=yes,
+                                      translate=real_jtag_translate)
+                    self.assertEqual((jtag.opened, jtag.batches), ([], []))
+
     def test_a_console_owner_refuses_before_quartus_starts(self):
         jtag = FakeJtag()
         def owned():
@@ -254,25 +266,54 @@ class TypeTests(unittest.TestCase):
 
 
 class GuardTests(unittest.TestCase):
+    """Only an endpoint-free runtime directory and no ownership records admit hardware access."""
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.owners = Path(self.temp.name)
+        self.runtime = Path(self.temp.name) / 'runtime'; self.runtime.mkdir()
+        self.owners = Path(self.temp.name) / 'owners'; self.owners.mkdir()
 
-    def test_free_only_without_live_consoles_or_ownership_records(self):
-        self.assertIsNone(headless.hardware_free(discover=lambda: [], owners=self.owners))
-        self.assertIsNone(headless.hardware_free(discover=lambda: [], owners=self.owners / 'absent'))
-        with self.assertRaisesRegex(ValueError, 'console owns the board .inst-7.'):
-            headless.hardware_free(discover=lambda: [{'instance': 'inst-7'}], owners=self.owners)
+    def guard(self, rpc=None):
+        return headless.hardware_free(runtime=self.runtime, owners=self.owners,
+                                      rpc=rpc or (lambda *a, **k: self.fail('no endpoint, no RPC')))
+
+    def test_free_only_without_endpoints_or_records(self):
+        self.assertIsNone(self.guard())
+        self.assertIsNone(headless.hardware_free(runtime=self.runtime, owners=self.owners / 'absent'))
         (self.owners / 'COM7.json').write_text('{}')
         with self.assertRaisesRegex(ValueError, r'ownership records remain .*\(COM7\.json\)'):
-            headless.hardware_free(discover=lambda: [], owners=self.owners)
+            self.guard()
 
-    def test_inconclusive_discovery_refuses(self):
-        def timeout():
-            raise control.ControlError('timeout', 'a console endpoint did not respond')
-        with self.assertRaisesRegex(ValueError, 'discovery inconclusive'):
-            headless.hardware_free(discover=timeout, owners=self.owners)
+    def test_every_endpoint_outcome_refuses(self):
+        (self.runtime / 'console.sock').write_text('')   # inert stand-in; the RPC is faked
+        def raising(exc):
+            def rpc(path, request, timeout):
+                self.assertEqual((path.name, request['op']), ('console.sock', 'discover'))
+                raise exc
+            return rpc
+        outcomes = [(raising(ConnectionResetError('reset')), 'unresolved: ConnectionResetError'),
+                    (raising(ValueError('malformed reply')), 'unresolved: ValueError'),
+                    (raising(control.ControlError('unsafe_endpoint', 'endpoint check failed')), 'unresolved: ControlError'),
+                    (raising(TimeoutError()), 'unresolved: TimeoutError'),
+                    (lambda *a, **k: {'ok': False, 'error': 'busy'}, 'unresolved: refused reply'),
+                    (lambda *a, **k: {'ok': True, 'result': {'instance': 'inst-7'}}, 'inst-7 live')]
+        for rpc, reason in outcomes:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, f'endpoint.*present.*{reason}.*nothing opened'):
+                self.guard(rpc)
+
+    def test_default_rpc_errors_also_refuse(self):
+        (self.runtime / 'console.sock').write_text('')
+        from unittest.mock import patch
+        for exc in (ConnectionResetError('reset'), ValueError('bad json'), control.ControlError('unsafe_endpoint', 'x')):
+            with self.subTest(exc=type(exc).__name__), patch.object(control, 'rpc', side_effect=exc), \
+                    self.assertRaisesRegex(ValueError, 'endpoint.*present'):
+                headless.hardware_free(runtime=self.runtime, owners=self.owners)
+
+    def test_unreadable_runtime_directory_refuses(self):
+        from unittest.mock import patch
+        with patch.object(control, 'runtime_directory', side_effect=control.ControlError('unsafe_path', 'not private')), \
+                self.assertRaisesRegex(ValueError, 'ownership inconclusive.*nothing opened'):
+            headless.hardware_free(owners=self.owners)
 
 
 class CliTests(unittest.TestCase):

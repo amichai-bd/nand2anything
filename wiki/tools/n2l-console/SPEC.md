@@ -107,9 +107,11 @@ No guessed MMIO reset, JTAG, power, or reconfiguration fallback is permitted.
 commands that need no TUI. Without `--yes` each command only validates its
 inputs and prints the offline plan (images and hashes, port and commands; or
 scan-code count and the target cable/device), and opens nothing. With `--yes`
-it acts on the real board, but first refuses while any console instance
-answers discovery or any native ownership record remains. An inconclusive
-discovery also refuses. A running TUI is driven through its own
+it acts on the real board, but it fails closed first. It refuses while any
+console control endpoint exists in the runtime directory, whether that console
+answers as live or resets, answers malformed data, fails its endpoint check or
+times out. It also refuses while any native ownership record remains, and on
+any error while looking. A running TUI is driven through its own
 [control CLI](AGENT-CLI.md) instead.
 
 - `boot --firmware FW --kernel IMAGE --dtb DTB [--run CMD]... [--port DEV] [--yes]`
@@ -129,7 +131,9 @@ discovery also refuses. A running TUI is driven through its own
 Both commands default the port, JTAG cable/device and Quartus directory to the
 console Settings (`workdir/launchers/n2l_tui.json` of the main repository), so
 the same command serves the DE10-Lite and the DE2-115. Neither discovers a
-device. Blank JTAG names refuse with exit 2, with or without `--yes`. A dry
+device. Blank JTAG names refuse with exit 2, with or without `--yes`. An
+explicitly empty `--cable` or `--device` also refuses; it never falls back to
+the saved name. A dry
 run or success exits 0. A device-side
 failure or an unconfirmed release exits 1 and is recorded.
 `tests/test_n2l_headless.py` checks both paths with fake sessions and
