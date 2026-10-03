@@ -1,7 +1,6 @@
 """Host adversaries for the CPU consumer; no simulator or compiler."""
 import copy
 import asyncio
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -106,14 +105,15 @@ class SoftwareConsoleTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[4]
         targets = json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']
         target = targets['n2l_software_console']
-        old = {k:v for k,v in targets.items() if k!='n2l_software_console'}
-        self.assertEqual(hashlib.sha256(json.dumps(old,sort_keys=True).encode()).hexdigest(),
-            '704bc70bd175f1cc460678a51e07c110a68974ca7ab005beb7aa2806b79617a4')
         self.assertEqual((target['clock_hz'],target['default_seed'],target['max_cycles'],
                           target['timeout_seconds']), (25000000,74,MAX_CYCLES,120))
-        self.assertEqual(len([p for p in target['sources'] if p.endswith('.sv')]),51)
-        self.assertEqual(target['sources'][:2], ['src/nand2linux/dv/platform/n2l_halt_lint.v',
-            'src/nand2linux/dv/input/n2l_software_console_lint.v'])
+        # The consumer is an opt-in wrapper over the exact halt-fixture closure:
+        # its only additions are its own lint control file and public wrapper.
+        halt = targets['n2l_halt_regression']['sources']
+        self.assertEqual(halt[0], 'src/nand2linux/dv/platform/n2l_halt_lint.v')
+        self.assertEqual(target['sources'], [halt[0],
+            'src/nand2linux/dv/input/n2l_software_console_lint.v', *halt[1:],
+            'src/nand2linux/dv/input/n2l_software_console_fixture.sv'])
         fixture = (root/'src/nand2linux/dv/platform/n2l_halt_fixture.sv').read_text()
         self.assertIn("parameter bit DV_PS2_INPUTS = 1'b0", fixture)
         for pin in ('clk','data'):

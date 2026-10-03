@@ -211,7 +211,8 @@ software-target-only companion matches the remaining exact reset net
 sites are asynchronous PS/2 reset (`n2l_ps2.sv:114`) and synchronous UART SVA
 history (`n2l_soc.sv:867`, `$past(!rst_func_i)`), not a new functional CDC path.
 No assertion/reset logic is changed and this gives no physical reset-timing
-approval. The target guard binds all 51 ordered HDL inputs, both headers,
+approval. The target guard binds its ordered HDL inputs to the halt-fixture closure
+plus only its own lint control file and public wrapper, both headers,
 top/options, companion/shared-control bytes and runtime oracle dependencies;
 adversaries reject widening, missing rules, other consumers and source drift.
 

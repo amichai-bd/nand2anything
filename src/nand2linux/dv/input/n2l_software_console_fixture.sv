@@ -24,6 +24,7 @@ module n2l_software_console_fixture (
     output logic        retire_valid,
     output n2l_pkg::t_retire retire,
     output logic [2047:0] retire_tail,
+    output logic [69:0] csr_observe,
     output logic [31:0] memset_code_base, memset_code_end,
     output logic [191:0] memset_registers, memset_inside_registers,
     output logic [5:0] memset_known, memset_inside_known,
@@ -77,7 +78,6 @@ module n2l_software_console_fixture (
 );
     timeunit 1ns;
     timeprecision 1ps;
-    logic [69:0] unused_csr_observe;
     n2l_halt_fixture #(.DV_PS2_INPUTS(1'b1)) u_fixture (
         .clk(clk),
         .rst(rst),
@@ -103,8 +103,8 @@ module n2l_software_console_fixture (
         .retire_count(retire_count),
         .retire_valid(retire_valid),
         .retire(retire),
-        .csr_observe(unused_csr_observe),
         .retire_tail(retire_tail),
+        .csr_observe(csr_observe),
         .memset_code_base(memset_code_base),
         .memset_code_end(memset_code_end),
         .memset_registers(memset_registers),
