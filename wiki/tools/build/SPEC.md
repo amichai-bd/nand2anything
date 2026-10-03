@@ -145,6 +145,14 @@ python3 src/nand2doom/tools/n2d_doom.py build
 python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 ```
 
+Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
+
+```text
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image
+```
+
+The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness) owns its backends, outputs and checks.
+
 It pins DoomGeneric, Freedoom, and Picolibc by URL, version/revision, and full
 SHA-256. Downloads, notices, extracted source, compiler objects, ELF/map/binary,
 WAD, and manifests stay below `workdir/software/n2d_doom`. `build` obtains the
