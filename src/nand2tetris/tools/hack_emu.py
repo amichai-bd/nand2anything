@@ -26,6 +26,7 @@ ROM_WORDS = 32768
 SCREEN_BASE = 0x4000
 SCREEN_WIDTH = 512
 SCREEN_HEIGHT = 256
+SCREEN_WORDS = SCREEN_WIDTH * SCREEN_HEIGHT // 16
 KBD = 0x6000
 UART_TX = 0x6001
 FRAME = 0x6002
@@ -279,10 +280,15 @@ def png_1bit_bytes(width: int, height: int, rows: list[bytes]) -> bytes:
 
 def screen_png_bytes(ram: list[int]) -> bytes:
     """1-bit grayscale PNG of the screen words: set bits are white pixels."""
+    return screen_words_png_bytes(ram[SCREEN_BASE:SCREEN_BASE + SCREEN_WORDS])
+
+
+def screen_words_png_bytes(words: list[int]) -> bytes:
+    """PNG of the 8192 screen words alone (bit 0 of a word is its leftmost pixel)."""
     rows = []
     for y in range(SCREEN_HEIGHT):
-        base = SCREEN_BASE + y * 32
-        rows.append(bytes(b for word in ram[base:base + 32] for b in (_REVERSE[word & 0xFF], _REVERSE[word >> 8])))
+        base = y * 32
+        rows.append(bytes(b for word in words[base:base + 32] for b in (_REVERSE[word & 0xFF], _REVERSE[word >> 8])))
     return png_1bit_bytes(SCREEN_WIDTH, SCREEN_HEIGHT, rows)
 
 

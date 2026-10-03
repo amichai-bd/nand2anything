@@ -14,7 +14,7 @@ four small project modules in
 | `hack_vga` | Screen word fetch, letterbox, registered RGB/sync/blank, FRAME counter. |
 | `hack_ps2_keys` | Set-2 make/break/E0/shift tracking and the Hack code table. |
 | `hack_uart_mmio` | UART_TX holding register, busy, bridge-priority arbitration. |
-| `hack_uart_bridge` | Command receiver state machine, one stalled access per command, response bytes. |
+| `hack_uart_bridge` | Command receiver state machine, one stalled access per word, response bytes. |
 
 Address-map, timing and I/O policy stay in these wrappers; no common block
 is parameterised into a Hack-specific design.
@@ -95,30 +95,38 @@ and `dbg_tx_ready_o` is the transmitter's ready.
 
 ## hack_uart_bridge
 
-One packed struct register holds the state, the command kind (`is_write`),
-the 15-bit address, one 16-bit `word` that carries the poke data and then,
-for a peek, the read word, and an `idle` clock counter. The receiver is
-the common `n2a_uart_rx`; its `byte_valid_o` pulse advances the state
-machine through `IDLE` (only `'R'` or `'W'` leave it), `ADDR_HI`,
-`ADDR_LO`, and for a write `DATA_HI`, `DATA_LO`. In those four collecting
-states `idle` counts clocks since the last byte and is cleared by every
-byte; reaching `IDLE_LIMIT_BITS * CLKS_PER_BIT - 1` returns the machine to
-`IDLE`, dropping the partial command. Elsewhere the counter is held at
-zero, so it adds no state to a complete command. `ACCESS` asserts `stall_o` and waits for `stalled_i`; in that
-cycle the address is on the data port and `write_o` is `is_write`, so the
-access lands at the edge. For a peek, `CAPTURE` follows with `stall_o`
-already low: the registered read path holds the word for one cycle
-whichever requester now owns the port, and it is loaded into `word`. A poke
-goes straight to `SEND_HI`, so its `'K'` is offered in the cycle after the
-write lands, the same cycle in which a poked UART_TX byte becomes pending,
-and the acknowledge wins. `SEND_HI` and `SEND_LO` hold `tx_valid_o` with
-`'K'` or `word[15:8]`, then `word[7:0]`, each until a `tx_ready_i` edge; a
-poke returns to `IDLE` after the `'K'`. Because the low byte is offered in
-the cycle after the high byte is accepted, the pair is consecutive on the
-line ahead of any pending CPU byte. Bytes received
-outside the receiving states are ignored. The stall therefore lasts one
-phase-0 cycle per command; nothing in the bridge depends on the CPU's
-instruction. `write_o` is additionally gated by `rst_i`: the reset is
+One packed struct register holds the state, the command kind (`is_write`,
+`is_block`), the 15-bit address, one 16-bit `word` that carries the poke
+data and then, for a read, the read word, a 16-bit block `count` and an
+`idle` clock counter. The receiver is the common `n2a_uart_rx`; its
+`byte_valid_o` pulse advances the state machine through `IDLE` (only
+`'R'`, `'W'` or `'B'` leave it), `ADDR_HI`, `ADDR_LO`, and for a write or a
+block `DATA_HI`, `DATA_LO`, which load the poke data into `word` or the
+block count into `count`. In those four collecting states `idle` counts
+clocks since the last byte and is cleared by every byte; reaching
+`IDLE_LIMIT_BITS * CLKS_PER_BIT - 1` returns the machine to `IDLE`,
+dropping the partial command. Elsewhere the counter is held at zero, so it
+adds no state to a complete command. A block whose count is zero returns
+to `IDLE` from `DATA_LO` without an access. `ACCESS` asserts `stall_o` and
+waits for `stalled_i`; in that cycle the address is on the data port and
+`write_o` is `is_write`, so the access lands at the edge. For a read,
+`CAPTURE` follows with `stall_o` already low: the registered read path
+holds the word for one cycle whichever requester now owns the port, and it
+is loaded into `word`. A poke goes straight to `SEND_HI`, so its `'K'` is
+offered in the cycle after the write lands, the same cycle in which a poked
+UART_TX byte becomes pending, and the acknowledge wins. `SEND_HI` and
+`SEND_LO` hold `tx_valid_o` with `'K'` or `word[15:8]`, then `word[7:0]`,
+each until a `tx_ready_i` edge; a poke returns to `IDLE` after the `'K'`.
+Because the low byte is offered in the cycle after the high byte is
+accepted, the pair is consecutive on the line ahead of any pending CPU
+byte. When a block's low byte is accepted with `count` above one, the
+address is incremented (wrapping at 15 bits), `count` decremented and the
+machine returns to `ACCESS`; the next word is captured and offered within a
+few cycles, long before the transmitter is idle again, so a block's bytes
+are consecutive and a pending CPU byte waits for the whole block. The last
+word (`count` one) returns to `IDLE`. Bytes received outside the receiving
+states are ignored. The stall therefore lasts one phase-0 cycle per word
+accessed; nothing in the bridge depends on the CPU's instruction. `write_o` is additionally gated by `rst_i`: the reset is
 synchronous, so the state still reads `ACCESS` during the reset cycle and
 the gate keeps that cycle from landing a write.
 

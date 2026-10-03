@@ -115,8 +115,9 @@ lines). `set_key(code)` holds a key; `run(n)` executes at most `n`
 instructions and returns the number executed; `run_until_frame(f, n)` runs
 until FRAME reaches `f` within a budget; `pixel(x, y)` reads the screen;
 `screen_png(path)` writes a 512x256 1-bit grayscale PNG (zlib only) with set
-pixels white (`png_1bit_bytes(width, height, rows)` renders any packed
-1-bit image the same way). Instruction counting is exact, FRAME advances on the exact
+pixels white (`screen_words_png_bytes(words)` renders the 8192 screen words
+alone, as the UART `frame` readout does, and `png_1bit_bytes(width, height,
+rows)` any packed 1-bit image the same way). Instruction counting is exact, FRAME advances on the exact
 210000-instruction boundary, and runs are deterministic.
 
 Execution stops, before executing the jump and without counting it, at a

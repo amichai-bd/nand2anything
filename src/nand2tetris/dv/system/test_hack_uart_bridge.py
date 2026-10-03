@@ -1,11 +1,13 @@
 """UART debug bridge over the complete Hack computer running the smoke ROM.
 
 The host side is driven at UART bit timing with Timer: peek and poke of RAM
-and SCREEN, peeks of KBD and FRAME, a response interleaved with the program's
-own prints, a poke of UART_TX, and checks that the program keeps running
-(it reaches its key poll and halt loop with the expected RAM contents and
-FRAME keeps advancing), a truncated command abandoned by the idle limit,
-and a system reset in the middle of a command.
+and SCREEN, block reads of RAM, SCREEN and across the address wrap, a zero
+block count, peeks of KBD and FRAME, a response interleaved with the
+program's own prints, a poke of UART_TX, and checks that the program keeps
+running (it reaches its key poll and halt loop with the expected RAM
+contents and FRAME keeps advancing), truncated commands abandoned by the
+idle limit, a system reset in the middle of a command, and after the
+restart a block read interleaved with the prints.
 """
 import os
 
@@ -17,7 +19,7 @@ from . import hack_smoke_program as program
 from .ps2_stimulus import press, release
 from .uart_capture import BIT_NS, UartCapture
 from .uart_stimulus import send_bytes
-from ...tools.hack_uart import ACK_WRITE, encode_peek, encode_poke
+from ...tools.hack_uart import ACK_WRITE, encode_block, encode_peek, encode_poke
 
 CLOCK_HZ = 25_000_000
 CLOCK_PERIOD_NS = 40
@@ -25,6 +27,7 @@ FRAME_CYCLES = 800 * 525
 FRAME_NS = FRAME_CYCLES * CLOCK_PERIOD_NS
 POLL_NS = 100_000
 RESPONSE_LIMIT_NS = 40 * BIT_NS  # two response frames, a print byte in flight, slack
+WORD_NS = 20 * BIT_NS            # two response frames of one block word
 SCAN_A = 0x1C
 RAM_SCRATCH = 100
 IDLE_LIMIT_BITS = 32   # hack_uart_bridge default IDLE_LIMIT_BITS
@@ -56,10 +59,10 @@ async def uart_bridge_peek_poke(dut) -> None:
     dut.rst_i.value = 0
     capture = UartCapture(dut.uart_tx_o)
 
-    async def wait_for_bytes(count: int, what: str) -> None:
+    async def wait_for_bytes(count: int, what: str, limit_ns: int = RESPONSE_LIMIT_NS) -> None:
         elapsed = 0
         while len(capture.bytes) < count:
-            assert elapsed < RESPONSE_LIMIT_NS, f"{what}: no response, got {capture.bytes}"
+            assert elapsed < limit_ns, f"{what}: no response, got {capture.bytes}"
             await Timer(BIT_NS, unit="ns")
             elapsed += BIT_NS
 
@@ -75,6 +78,16 @@ async def uart_bridge_peek_poke(dut) -> None:
         await send_bytes(dut.uart_rx_i, encode_poke(address, value))
         await wait_for_bytes(start + 1, f"poke {address:#06x}")
         assert capture.bytes[start] == ACK_WRITE[0], capture.bytes[start:]
+
+    async def read_block(address: int, count: int) -> list[int]:
+        start = len(capture.bytes)
+        await send_bytes(dut.uart_rx_i, encode_block(address, count))
+        await wait_for_bytes(start + 2 * count, f"block {address:#06x} x{count}",
+                             RESPONSE_LIMIT_NS + count * WORD_NS)
+        await Timer(12 * BIT_NS, unit="ns")
+        data = capture.bytes[start:]
+        assert len(data) == 2 * count, f"block {address:#06x} x{count}: {data}"
+        return [(data[i] << 8) | data[i + 1] for i in range(0, len(data), 2)]
 
     async def wait_for_pc(addresses: set[int], what: str) -> None:
         elapsed = 0
@@ -97,6 +110,23 @@ async def uart_bridge_peek_poke(dut) -> None:
     assert await peek(program.KBD) == 0, "KBD with no key held"
     assert await peek(program.FRAME) == 0, "FRAME before the first frame"
     assert await peek(0x6003) == 0, "unmapped I/O word reads 0"
+
+    # Block reads: consecutive RAM words, consecutive SCREEN words, one word,
+    # a block wrapping from the top of the data space to RAM_SUM, and a zero
+    # count that answers nothing (the next command still works).
+    await poke(RAM_SCRATCH + 1, 0x5678)
+    await poke(RAM_SCRATCH + 2, 0x9ABC)
+    assert await read_block(RAM_SCRATCH, 3) == [0x1234, 0x5678, 0x9ABC]
+    await poke(program.SCREEN_BASE + 6, 0x0F0F)
+    await poke(program.SCREEN_BASE + 8, 0x8001)
+    assert await read_block(program.SCREEN_BASE + 6, 3) == [0x0F0F, 0xBEEF, 0x8001]
+    assert await read_block(program.RAM_SUM_PLUS, 1) == [program.EXPECTED_RAM[program.RAM_SUM_PLUS]]
+    assert await read_block(0x7FFE, 3) == [0, 0, program.EXPECTED_RAM[program.RAM_SUM]]
+    zero_start = len(capture.bytes)
+    await send_bytes(dut.uart_rx_i, encode_block(RAM_SCRATCH, 1)[:3] + b"\x00\x00")
+    await Timer(RESPONSE_LIMIT_NS, unit="ns")
+    assert capture.bytes[zero_start:] == [], "no response to a zero count"
+    assert await peek(RAM_SCRATCH) == 0x1234
 
     # The program passes its FRAME wait despite the stalls and polls KBD.
     await wait_for_pc({program.key_wait_address() + offset for offset in range(4)}, "KBD poll")
@@ -164,6 +194,12 @@ async def uart_bridge_peek_poke(dut) -> None:
     assert capture.bytes[retry_start:] == [ACK_WRITE[0]], capture.bytes[retry_start:]
     assert await peek(0x00C8) == 0x1111, "truncated poke must not land"
     assert await peek(0x00C9) == 0xABCD, "retried poke lands"
+    # A block command truncated before its count is dropped the same way.
+    block_start = len(capture.bytes)
+    await send_bytes(dut.uart_rx_i, encode_block(0x00C8, 2)[:4])
+    await Timer(RESYNC_GAP_BITS * BIT_NS, unit="ns")
+    assert capture.bytes[block_start:] == [], "no response to a truncated block"
+    assert await read_block(0x00C8, 2) == [0x1111, 0xABCD]
     # A gap shorter than the limit keeps a command alive.
     short_start = len(capture.bytes)
     await send_bytes(dut.uart_rx_i, encode_poke(0x00C8, 0x3333)[:2])
@@ -193,5 +229,32 @@ async def uart_bridge_peek_poke(dut) -> None:
     assert await peek(program.RAM_SUM) == program.EXPECTED_RAM[program.RAM_SUM]
     await wait_for_pc({program.key_wait_address() + offset for offset in range(4)}, "KBD poll after reset")
     assert await peek(program.FRAME) >= 1
+
+    # Block read interleaved with the restarted program's prints: the key
+    # press makes it print 'H' then 'i' while a four-word block is in
+    # flight. The eight block bytes are consecutive (a pending print waits
+    # for the whole block) and both prints still arrive, in order.
+    await poke(0x00CA, 0x4444)
+    await poke(0x00CB, 0x5555)
+    block_words = [0x3333, 0xABCD, 0x4444, 0x5555]
+    block_bytes = [b for word in block_words for b in (word >> 8, word & 0xFF)]
+    stream_start = len(capture.bytes)
+    command = encode_block(0x00C8, len(block_words))
+    await send_bytes(dut.uart_rx_i, command[:4])
+    await press(dut, SCAN_A)
+    await send_bytes(dut.uart_rx_i, command[4:])
+    await wait_for_pc({program.halt_address(), program.halt_address() + 1}, "halt loop after reset")
+    await wait_for_bytes(stream_start + len(block_bytes) + 2, "interleaved prints and block",
+                         RESPONSE_LIMIT_NS + len(block_words) * WORD_NS)
+    await Timer(12 * BIT_NS, unit="ns")
+    stream = capture.bytes[stream_start:]
+    cocotb.log.info("interleaved TX stream with block: %s", stream)
+    assert len(stream) == len(block_bytes) + 2, stream
+    position = next((i for i in range(3) if stream[i:i + len(block_bytes)] == block_bytes), None)
+    assert position is not None, f"block {block_bytes} not contiguous in {stream}"
+    prints = stream[:position] + stream[position + len(block_bytes):]
+    assert prints == list(program.PRINT_BYTES), stream
+    await release(dut, SCAN_A)
+    assert await peek(program.KBD) == 0, "KBD after the second release"
     assert capture.framing_errors == 0
     capture.stop()

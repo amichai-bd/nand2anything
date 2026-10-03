@@ -110,10 +110,15 @@ leave on `uart_tx_o`. Fields are bytes; 16-bit fields are big-endian.
 | --- | --- | --- |
 | peek | `'R'` `addr_hi` `addr_lo` | `data_hi` `data_lo`: the word at the address. |
 | poke | `'W'` `addr_hi` `addr_lo` `data_hi` `data_lo` | `'K'` after the write has landed. |
+| block read | `'B'` `addr_hi` `addr_lo` `count_hi` `count_lo` | `count` words from the address upwards, `data_hi` `data_lo` each, `2 * count` bytes. |
 
 The address field carries the 15-bit word address of the memory map above;
-its bit 15 is ignored. Any other byte received while the bridge waits for a
-command is ignored, and a byte with a framing error is dropped. A command
+its bit 15 is ignored. A block read advances the address by one word per
+response and wraps from `0x7FFF` to `0x0000`; a count of zero reads nothing
+and sends no response. The whole 8K-word screen is one block read of
+16384 bytes, about 1.4 s at 115200 baud. Any other byte received while the
+bridge waits for a command is ignored, and a byte with a framing error is
+dropped. A command
 whose next byte has not arrived within 32 bit periods (`IDLE_LIMIT_BITS`,
 about 0.28 ms) of the previous one is abandoned without a response and
 without an access, and the bridge waits for a new command. A host therefore
@@ -123,18 +128,21 @@ the retry is never completed by the remains of the earlier one. Bytes that
 arrive while a command is being executed are also ignored: the host waits
 for each response before sending the next command.
 
-Each command performs exactly one data-space access, through the memory map
-above including KBD, UART_TX and FRAME, while the CPU is held between two
-instructions: the CPU loses one cycle per command and otherwise keeps its
-timing. The response has priority on the shared transmitter over UART_TX
-prints: a pending print byte waits, with busy staying high, and is never
-dropped. A print byte already being transmitted completes first, so the
-host sees it before the response; the two response bytes are consecutive.
+Each peek or poke performs exactly one data-space access, and a block read
+one access per word, through the memory map above including KBD, UART_TX
+and FRAME, while the CPU is held between two instructions: the CPU loses
+one cycle per word accessed and otherwise keeps its timing; between the
+words of a block it runs freely while the previous word is on the line. The
+response has priority on the shared transmitter over UART_TX prints: a
+pending print byte waits, with busy staying high, and is never dropped. A
+print byte already being transmitted completes first, so the host sees it
+before the response; the response bytes, all `2 * count` of a block, are
+consecutive.
 Peek and poke of the UART_TX word work like CPU accesses: a poke queues the
 low byte for transmission after the `'K'`.
 
-Reset drops a partly received command and never lands its write; the
-receiver then waits for a new command. `uart_rx_i` high leaves the CPU and
+Reset drops a partly received command, or a block read in progress, and
+never lands a write; the receiver then waits for a new command. `uart_rx_i` high leaves the CPU and
 transmitter entirely to software.
 
 ## Debug hook
@@ -179,5 +187,5 @@ through reset and the CPU is then held at PC 0 afterwards.
   register behave exactly as above.
 - A bounded ROM program observes RAM, SCREEN, KBD, FRAME and UART_TX through
   the public ports and the debug hook.
-- A host peeks and pokes RAM, SCREEN, KBD, FRAME and UART_TX over UART while
+- A host peeks, pokes and block-reads RAM, SCREEN, KBD, FRAME and UART_TX over UART while
   the program runs and prints, with the protocol and priority above.
