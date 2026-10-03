@@ -538,5 +538,11 @@ module n2l_cpu #(
                        mmu_Q102H.fetch_walk &&
                        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H ||
                         ma_ctrl_Q102H.atomic_req_valid_Q102H || atomic_busy_Q102H))
+    // The platform check port has one owner per cycle: the atomic's
+    // registered answer (rv_ctrl samples the port's fault with it) is never
+    // taken while a Q103H load/store owns the port, nor while the walker
+    // checks a PTE
+    `N2A_ASSERT_ERROR_NEVER(cpu_xs_answer_owns_check_port, clk, rst,
+                       xs_answer && (q103_check || mmu_Q102H.check_valid))
 
 endmodule

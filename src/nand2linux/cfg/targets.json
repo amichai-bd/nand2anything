@@ -5719,7 +5719,7 @@
     },
     "n2l_vipt_core": {
       "kind": "cocotb",
-      "description": "Directed data-side VIPT on the real core over an ideal memory (platform DV.md \"Data-side VIPT and late faults\"): synonyms, Q103H page/access faults and carried misalignments with exact cause/mtval, the CSR guard behind a faulting load, MMIO side-effect gating counted at the memory side, D-TLB-miss replays, SFENCE.VMA ordering, atomics through the held-slot translation; needs the pinned riscv64-unknown-elf toolchain",
+      "description": "Directed data-side VIPT on the real core over an ideal memory (platform DV.md \"Data-side VIPT and late faults\"): synonyms, Q103H page/access faults and carried misalignments with exact cause/mtval, the CSR guard behind a faulting load, MMIO side-effect gating counted at the memory side, D-TLB-miss replays, SFENCE.VMA ordering, atomics through the held-slot translation, Bare/M atomics directly behind ordinary accesses; needs the pinned riscv64-unknown-elf toolchain",
       "top": "n2l_irq_core_fixture",
       "sources": [
         "src/nand2linux/dv/pmon/n2l_pmon_core_lint.v",

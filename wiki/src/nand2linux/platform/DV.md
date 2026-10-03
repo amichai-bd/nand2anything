@@ -2783,7 +2783,12 @@ trap and the `sscratch` value at each trap entry:
 - `sfence.vma` after a PTE update, and an older load right before an
   `sfence.vma`;
 - atomics: amoadd and lr/sc on a page first touched by the atomic, an AMO on
-  a read-only page (15), a misaligned AMO (6), lr on an invalid page (13).
+  a read-only page (15), a misaligned AMO (6), lr on an invalid page (13);
+- before translation is enabled, Bare/M amoadd, lr, sc and amoswap to an
+  unmapped address directly behind an ordinary RAM load/store each take
+  their own access fault (5/7, mtval = their address) and issue nothing,
+  and a RAM amoadd directly behind a faulting load succeeds: the atomic's
+  platform check never takes the older Q103 access's verdict.
 
 The fixture counters must equal the retire trace's stores, MSIP writes and
 source loads, and the trace passes `interrupt_take_oracle.check_trace`.
@@ -2812,7 +2817,10 @@ any revision, so the sections compare revisions directly.
 Mutations confirm that the tests see the risk centers: issuing a replayed
 access (the Q103 gate off), ignoring the replay record's fault, and dropping
 the guard each fail `n2l_vipt_core` and `n2l_vipt_random` (seeds 1..4),
-also with every named RTL assertion compiled out.
+also with every named RTL assertion compiled out. Answering a Bare/M
+atomic in its capture cycle (checking the port while an older load owns
+it) fails `n2l_vipt_core` (an unmapped request reaches the fixture) and
+`cpu_xs_answer_owns_check_port`.
 
 ## Atomic instruction encodings
 

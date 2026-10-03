@@ -172,6 +172,8 @@ module n2l_mmu
     logic [1:0]                          next_xs_state_Q102H;
     logic                                xs_capture_Q102H;
     logic                                xs_lookup_Q102H;
+    logic                                xs_bare_Q102H;
+    logic                                xs_tlb_hit_Q102H;
     logic [n2l_pkg::RV_ADDR_W-1:0]        xs_vaddr_Q102H;
     logic                                xs_write_Q102H;
     logic                                xs_answer_Q102H;
@@ -445,6 +447,13 @@ module n2l_mmu
     assign xs_capture_Q102H = mmu_ctrl.data_slot_Q102H && (xs_state_Q102H == XS_IDLE) &&
                               !mmu_ctrl.hold_Q102H;
     assign xs_lookup_Q102H  = (xs_state_Q102H == XS_LOOKUP) && !mmu_ctrl.hold_Q102H;
+    // LOOKUP answers from the captured address register only: under Bare/M
+    // the identity, else the D-TLB hit. Capture never answers, so the
+    // platform check of an atomic always reads a registered address, in a
+    // cycle when Q103H holds no access (an older access in Q103H at capture
+    // has moved on), and the shared check port belongs to the atomic
+    assign xs_bare_Q102H    = xs_lookup_Q102H && !csr_mmu_Q102H.enable;
+    assign xs_tlb_hit_Q102H = xs_lookup_Q102H && csr_mmu_Q102H.enable && dtlb_Q102H.match;
     always_comb begin
         next_xs_state_Q102H = xs_state_Q102H;
         if (!mmu_ctrl.data_slot_Q102H) begin
@@ -452,9 +461,9 @@ module n2l_mmu
         end else begin
             unique case (xs_state_Q102H)
                 XS_IDLE:   if (xs_capture_Q102H)
-                               next_xs_state_Q102H = !csr_mmu_Q102H.enable ? XS_RESULT : XS_LOOKUP;
+                               next_xs_state_Q102H = XS_LOOKUP;
                 XS_LOOKUP: if (xs_lookup_Q102H)
-                               next_xs_state_Q102H = dtlb_Q102H.match ? XS_RESULT : XS_WALK;
+                               next_xs_state_Q102H = (xs_bare_Q102H || xs_tlb_hit_Q102H) ? XS_RESULT : XS_WALK;
                 XS_WALK:   if (data_walk_ends_Q102H && !captured_replay_Q102H)
                                next_xs_state_Q102H = XS_RESULT;
                 XS_RESULT: if (mmu_ctrl.advance_Q102H)
@@ -467,17 +476,16 @@ module n2l_mmu
     `N2A_DFF_RST_EN(xs_vaddr_Q102H, vaddr_Q102H, clk, xs_capture_Q102H, rst, '0)
     `N2A_DFF_RST_EN(xs_write_Q102H, mmu_ctrl.data_write_Q102H, clk, xs_capture_Q102H, rst, 1'b0)
 
-    // Mux for the registered answer: the untranslated address (capture
-    // under Bare/M), the permitted or denied D-TLB hit (LOOKUP), or the
-    // outcome of the data walk
-    assign xs_answer_Q102H = (xs_capture_Q102H && !csr_mmu_Q102H.enable) ||
-                             (xs_lookup_Q102H && dtlb_Q102H.match) ||
+    // Mux for the registered answer: the untranslated captured address
+    // (LOOKUP under Bare/M), the permitted or denied D-TLB hit (LOOKUP), or
+    // the outcome of the data walk
+    assign xs_answer_Q102H = xs_bare_Q102H || xs_tlb_hit_Q102H ||
                              (data_walk_ends_Q102H && !captured_replay_Q102H);
     always_comb begin
         next_xs_page_fault_Q102H   = 1'b0;
         next_xs_access_fault_Q102H = 1'b0;
-        next_xs_paddr_Q102H        = vaddr_Q102H;
-        if (xs_lookup_Q102H) begin
+        next_xs_paddr_Q102H        = xs_vaddr_Q102H;
+        if (xs_tlb_hit_Q102H) begin
             next_xs_page_fault_Q102H = !dtlb_permitted_Q102H;
             next_xs_paddr_Q102H      = {dtlb_Q102H.ppn, xs_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]};
         end else if (data_walk_ends_Q102H && !captured_replay_Q102H) begin
@@ -522,7 +530,7 @@ module n2l_mmu
     `N2A_DFF_RST(fetch_retry_pending_Q100H, next_fetch_retry_pending_Q100H, clk, rst)
     assign itlb_lookup_event_Q100H = (fetch_advance_Q100H && fetch_hit_Q100H && !fetch_retry_pending_Q100H) ||
                                      (mmu_start_Q102H && !data_walk_start_Q102H);
-    assign dtlb_lookup_event_Q102H = (xs_lookup_Q102H && dtlb_Q102H.match) || lookup_event_Q103H ||
+    assign dtlb_lookup_event_Q102H = xs_tlb_hit_Q102H || lookup_event_Q103H ||
                                      (mmu_start_Q102H && data_walk_start_Q102H);
 
     assign itlb_lookup_vpn_Q100H = fetch_vaddr_Q100H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
@@ -643,11 +651,12 @@ module n2l_mmu
         ((data_walk_ends_Q102H && !captured_replay_Q102H && (xs_state_Q102H == XS_WALK)) ||
          (xs_check_pending_Q102H && mmu_ctrl.hold_Q102H));
     `N2A_DFF_RST(xs_check_pending_Q102H, next_xs_check_pending_Q102H, clk, rst)
-    assign xs_answer     = (xs_capture_Q102H && !csr_mmu_Q102H.enable) ||
-                           (xs_lookup_Q102H && dtlb_Q102H.match) ||
+    assign xs_answer     = xs_bare_Q102H || xs_tlb_hit_Q102H ||
                            (xs_check_pending_Q102H && !mmu_ctrl.hold_Q102H);
-    assign xs_check_addr = xs_lookup_Q102H ? {dtlb_Q102H.ppn, xs_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]} :
-                           xs_capture_Q102H ? vaddr_Q102H : xs_paddr_Q102H;
+    // The atomic's platform check address: registered state only (the
+    // captured address, its D-TLB translation, or the walked answer)
+    assign xs_check_addr = xs_tlb_hit_Q102H ? {dtlb_Q102H.ppn, xs_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]} :
+                           xs_bare_Q102H    ? xs_vaddr_Q102H : xs_paddr_Q102H;
 
     // The replayed miss's walk outcome
     assign replay_walk_end          = data_walk_ends_Q102H && captured_replay_Q102H;
@@ -827,7 +836,7 @@ module n2l_mmu
         pmon_events.itlb_access = pmon_events.itlb_miss || (fetch_advance_Q100H && fetch_hit_Q100H &&
             !fetch_retry_pending_Q100H && !pmon_fetch_pending);
         pmon_events.dtlb_access = pmon_events.dtlb_miss ||
-            (((xs_lookup_Q102H && dtlb_Q102H.match) || lookup_event_Q103H) && !pmon_data_pending);
+            ((xs_tlb_hit_Q102H || lookup_event_Q103H) && !pmon_data_pending);
         pmon_events.walk_attempt = mmu_start_Q102H;
         // PTE response alignment is part of the active walk, not DONE/idle.
         pmon_events.walk_active = pte1_read_Q102H || pte1_check_Q102H || pte0_check_Q102H ||

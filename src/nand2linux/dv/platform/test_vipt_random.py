@@ -41,6 +41,9 @@ async def one_seed(dut, seed):
     want_traps = [(table[label], cause) for label, cause, _ in model.traps]
     assert oracle.traps == want_traps, \
         str((seed, [(hex(p), c) for p, c in oracle.traps][:12], [(hex(p), c) for p, c in want_traps][:12]))
+    # every trap is logged (a truncated log must not skip the comparisons)
+    assert len(got_log) == len(model.traps) and all(len(e) == 4 for e in got_log), \
+        (seed, len(got_log), len(model.traps))
     for (label, cause, tval), sscratch, (g_cause, g_tval, g_pc, g_ss) in zip(model.traps, model.trap_sscratch,
                                                                            got_log):
         assert (g_cause, g_tval, g_pc, g_ss) == (cause, tval, table[label], sscratch), \

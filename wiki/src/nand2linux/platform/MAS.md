@@ -412,12 +412,19 @@ for such an instruction directly behind a load/store
 (`n2l_ctrl_no_irrevocable_behind_unverified`).
 
 **Atomics.** An lr/sc/AMO keeps its held-slot translation in Q102, because
-its sequence needs the physical address before its first access: the
-operand address is captured, the D-TLB answers it from that register in the
-next cycle (`LOOKUP`), a miss walks, and the answer and its platform check
-are registered (`RESULT`) before the atomic proceeds; a fault traps in Q102.
-This costs one cycle per atomic. Under Bare/M the atomic still waits for its
-registered platform check.
+its sequence needs the physical address before its first access. The
+operand address is captured into a register; in the next cycle (`LOOKUP`)
+the answer comes from that register only: the identity under Bare/M, else
+the D-TLB entry (a miss walks). The answer and the platform check of that
+registered address are registered (`RESULT`) before the atomic proceeds; a
+fault traps in Q102. The bus platform check port is shared with the Q103
+load/store verdict, which owns it whenever a load/store is in Q103. The
+capture cycle never answers, so the atomic's check runs in `LOOKUP` or
+after its walk, when the access that was in Q103 at capture has moved on
+and Q103 holds the bubble behind the held atomic
+(`cpu_xs_answer_owns_check_port`). The check address never depends on the
+forwarded operands in that cycle. An atomic costs two cycles under Bare/M
+and one under Sv32 (D-TLB hit).
 
 The interrupt and replay rules interact only through the guard: an
 interrupt is never taken while the oldest in-flight access may still
@@ -428,7 +435,7 @@ cycle in which their line rose (see below); both are legal.
 Measured costs (`n2l_vipt_ipc`, cycles per section against the base
 revision): cache-hit loads/stores, multiply behind a load, MMIO stores and
 translated D-TLB hits are unchanged; a CSR read directly behind a load or
-store +1; each atomic +1; each D-TLB miss about +2; each misaligned (or
+store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +2; each misaligned (or
 page/access-faulting) load +5. An MMIO access is admitted like a RAM access,
 so directly behind a RAM access it waits for admission as a RAM access would,
 and behind a RAM miss it issues after the refill instead of overlapping it.

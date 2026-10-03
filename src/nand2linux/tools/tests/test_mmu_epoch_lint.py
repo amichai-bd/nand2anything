@@ -14,7 +14,7 @@ CONTROL_SHA = '47229ce6f8b46815c71daf1bf02f06e29d978413c1e89c45c603913bf18ed802'
 # bytes. The 612 exact rules include 10 baseline mailbox omissions.
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'f3f340d1533feb000ae1a6d860af7a0bed0b2777ee2c64fcb24265f79d5bba21', 'src/nand2linux/rtl/ls/n2l_tlb.sv': '8ad686d880511c0f14fda4498df2fd70a11170e161fecbbd57ebbfcc8a9deb62', 'src/nand2linux/rtl/ls/n2l_mmu.sv': '101e785d4175d5fb1ff5c19cb9b8a07bdfc823e07fb64b221f98d0349568be91', 'src/nand2linux/dv/memory/n2l_mmu_epoch_fixture.sv': 'fe209c594296e463305b2414246d6e73079dba7cfdb670f0ab35c0263482fe07', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'f3f340d1533feb000ae1a6d860af7a0bed0b2777ee2c64fcb24265f79d5bba21', 'src/nand2linux/rtl/ls/n2l_tlb.sv': '8ad686d880511c0f14fda4498df2fd70a11170e161fecbbd57ebbfcc8a9deb62', 'src/nand2linux/rtl/ls/n2l_mmu.sv': 'b251c294d85aa9ceae8a69346ba047b0419c3c16cb33f1e2fb1a0ef33a883496', 'src/nand2linux/dv/memory/n2l_mmu_epoch_fixture.sv': 'fe209c594296e463305b2414246d6e73079dba7cfdb670f0ab35c0263482fe07', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA

@@ -21,7 +21,12 @@ re-execution walks or traps. The program exercises, with exact expected
   sfence.vma;
 * atomics: amoadd and lr/sc on a page first touched by the atomic (held-slot
   walk), an AMO on a read-only page (15), a misaligned AMO (6), lr on an
-  invalid page (13).
+  invalid page (13);
+* Bare/M atomics (amoadd, lr, sc, amoswap) to an unmapped address directly
+  behind an ordinary RAM load/store must take their own access fault (5/7,
+  mtval = their address) and issue nothing, and a RAM amoadd directly
+  behind a faulting load must succeed: the atomic's platform check never
+  takes the verdict of the older access in Q103H.
 
 Side-effect counters of the fixture are compared with the retire trace:
 accepted RAM writes, MSIP writes and source-word pops equal the retired
@@ -87,6 +92,41 @@ mhandler:
 '''
 
 
+# Bare/M atomics directly behind an ordinary access (review of the Q103H
+# platform check sharing): each atomic must be checked at its own address,
+# never with the verdict of the older load/store still in Q103H. 0x20000 is
+# outside the fixture's memory (access fault), 0x6000 is RAM.
+M_ATOMICS = '''
+    li s0, 0x6000
+    li s1, 0x20000
+    li t1, 42
+    sw t1, 0(s0)
+    nop
+    nop
+    nop
+    lw t2, 0(s0)
+ma_amo:
+    amoadd.w t3, t1, (s1)
+    lw t2, 0(s0)
+ma_lr:
+    lr.w t2, (s1)
+    sw t1, 4(s0)
+ma_sc:
+    sc.w t3, t1, (s1)
+    lw t2, 0(s0)
+ma_swap:
+    amoswap.w t3, t1, (s1)
+ma_load_af:
+    lw t2, 0(s1)
+    amoadd.w t3, t1, (s0)
+    li t2, 42
+    bne t3, t2, fail
+    lw t3, 0(s0)
+    li t2, 84
+    bne t3, t2, fail
+'''
+
+
 def setup():
     lines = ['    la t0, mhandler', '    csrw mtvec, t0', f'    li t0, {LOG}', '    sw zero, 0(t0)',
              f'    li t0, {PAGE_ROOT}', '    li t1, 0xcf', '    sw t1, 0(t0)',
@@ -96,6 +136,7 @@ def setup():
     for index, pte in sorted(MAP.items()):
         if pte:
             lines += [f'    li t1, {pte:#x}', f'    sw t1, {4 * index}(t0)']
+    lines += M_ATOMICS.splitlines()
     lines += [f'    li t0, {0x80000000 | (PAGE_ROOT >> 12):#x}', '    csrw satp, t0', '    sfence.vma',
               '    li t0, 0x800', '    csrw mstatus, t0', '    la t0, s_code', '    csrw mepc, t0',
               '    mret']
@@ -225,14 +266,17 @@ lr_invalid:
     j pass_end
 '''
 
-LABELS = ('pf_load', 'pf_store', 'pf_user', 'af_load', 'af_store', 'mis_load', 'mis_store',
+LABELS = ('ma_amo', 'ma_lr', 'ma_sc', 'ma_swap', 'ma_load_af', 'pf_load', 'pf_store', 'pf_user', 'af_load', 'af_store', 'mis_load', 'mis_store',
           'mis_jump', 'jump_target', 'gd_load', 'mm_ro_store', 'mm_mis_load', 'amo_ro', 'amo_mis',
           'lr_invalid')
 
 
 def expected(t):
     """(pc, cause, mtval, sscratch-or-None) of every trap, in order."""
-    return [(t['pf_load'], 13, VA + 0x8000, None), (t['pf_store'], 15, VA + 0x9004, None),
+    return [(t['ma_amo'], 7, 0x20000, None), (t['ma_lr'], 5, 0x20000, None),
+            (t['ma_sc'], 7, 0x20000, None), (t['ma_swap'], 7, 0x20000, None),
+            (t['ma_load_af'], 5, 0x20000, None),
+            (t['pf_load'], 13, VA + 0x8000, None), (t['pf_store'], 15, VA + 0x9004, None),
             (t['pf_user'], 13, VA + 0xa008, None), (t['af_load'], 5, VA + 0xb008, None),
             (t['af_store'], 7, VA + 0xb00c, None), (t['mis_load'], 4, VA + 2, None),
             (t['mis_store'], 6, VA + 1, None), (t['mis_jump'], 0, t['jump_target'] + 2, None),
