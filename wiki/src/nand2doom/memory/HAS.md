@@ -47,19 +47,38 @@ writeback uses all byte enables; halted-host word writes select only their four
 lanes so image segments need no read-modify-write. A requester holds its
 complete payload until acceptance; a response names its captured owner.
 
-The implemented cache ports use one request-ready/request-valid handshake and
-one later response-valid pulse. A cache accepts a CPU request only when both
-request signals are high on a rising edge, captures the complete payload, and
-deasserts ready until the response. The CPU holds a request payload while
-valid is high and ready is low. The cache similarly holds every line request
-payload while line-valid is high and line-ready is low. A line response is
-accepted only after the matching request handshake; the first implementation
-allows exactly one outstanding transaction per cache. Response errors complete
-the captured CPU request with error and do not install a refill. Physical
-addresses outside the 26-bit SDRAM space complete locally with error.
-Instruction requests must be word-aligned. Data requests retain their byte
-address low bits so legal byte and halfword accesses select the proper lanes
-of the returned aligned word.
+The cache CPU ports implement the pipelined extension of the
+[shared request and response boundary](../../riscv/ownership.md#request-and-response-boundary).
+The [core architecture](../core/HAS.md#pipelined-memory-handshake) owns the
+matching requester obligations.
+
+- A request is accepted only on a rising edge with reset low and both request
+  valid and ready high; the cache captures the complete payload on that edge.
+- At most one request is outstanding per port. The rising edge that samples a
+  response completes that transaction, and the same edge may accept the next
+  request. No other overlap is allowed.
+- A hit responds exactly one edge after acceptance: its response pulse is
+  valid in the cycle following the accept edge and is sampled by the next
+  edge. A request completed locally with error also responds one edge after
+  acceptance. A miss responds later, after its writeback and refill.
+- Request ready is a function of cache state only, never of request valid. It
+  is high when the cache is idle and during a hit's response cycle, and low
+  while a miss is serviced and while maintenance is requested or active.
+- An instruction request may be withdrawn, or replaced by a different address,
+  before it is accepted, for example on a redirect. An unaccepted request has
+  no effect. A data request may not be withdrawn: once presented, it and its
+  payload stay stable until accepted, so no uncached device access is
+  speculative.
+- Response valid is exactly one cycle wide and has no ready.
+
+The cache holds every line request payload while line-valid is high and
+line-ready is low. A line response is accepted only after the matching
+request handshake; each cache has exactly one outstanding line transaction.
+Response errors complete the captured CPU request with error and do not
+install a refill. Physical addresses outside the 26-bit SDRAM space complete
+locally with error. Instruction requests must be word-aligned. Data requests
+retain their byte address low bits so legal byte and halfword accesses select
+the proper lanes of the returned aligned word.
 
 Each cache exposes a maintenance valid/ready handshake and a completion pulse.
 I-cache maintenance invalidates all sets. D-cache maintenance scans set zero
@@ -180,10 +199,12 @@ Board capacity facts come from the
 ## Verification obligations
 
 - I-cache tests cover cold fill, all word offsets, same-line hits, conflicts,
-  invalidation, delayed response, and held requests.
+  invalidation, delayed response, held requests, back-to-back one-edge hits,
+  a hit accepted on a refill's response edge, and a withdrawn request.
 - D-cache tests use an independent Python byte-array oracle for byte lanes,
   write allocation, dirty eviction, conflicting lines, flush/invalidate, delay,
-  and errors.
+  errors, back-to-back one-edge hits, store-then-load to the same line and
+  set, and maintenance after random traffic under random backpressure.
 - Controller tests issue simultaneous I/D demand, vary readiness and response
   delay, check response ownership and payload stability, and bound starvation.
 - The fast SDRAM model checks architectural data only. The pin-level Python BFM

@@ -16,36 +16,74 @@ I-cache way is one single-port `n2a_sync_ram` instance `g_way[w].u_way_ram`
 holding the packed `{tag[12:0], line[127:0]}` word (its read and write
 addresses are the same set); each D-cache way has simple-dual-port
 `n2a_sdp_ram` instances `g_way[w].u_data_ram` (512x128) and
-`g_way[w].u_tag_ram` (512x13) because the maintenance walk reads a set other
-than the one being written. Write enables, addresses, one-edge read latency
-and old-data collision behavior follow the `n2a_sdp_ram` contract.
-Request capture precedes a RAM-read state and lookup;
-an uncontended hit responds on the second edge after acceptance. The
-RAM read stage keeps ready/valid semantics and geometry. Actual M9K mapping
-and timing are [FPGA acceptance](../fpga/HAS.md), not simulation claims.
+`g_way[w].u_tag_ram` (512x13) because the maintenance walk and the next
+request read a set other than the one being written. Write enables,
+addresses, one-edge read latency and old-data collision behavior follow the
+`n2a_sdp_ram` contract. Actual M9K mapping and timing are
+[FPGA acceptance](../fpga/HAS.md), not simulation claims.
+
+## One-edge lookup pipeline
+
+Both caches drive their RAM read address directly from the CPU request
+address bits `[12:4]` whenever they can accept, so the accept edge performs
+the tag and data reads of both ways in parallel. The cycle after acceptance is
+the LOOKUP state: it compares both tags against the captured request, selects
+the hit way and word, and drives the hit response combinationally from the
+RAM outputs. A hit keeps request ready high in LOOKUP, so the next request is
+accepted on the edge that samples the response and LOOKUP repeats; hits
+therefore sustain one access per cycle. The path from RAM output through tag
+compare to request ready and the core's response capture is the longest cache
+path; it is acceptable at 25 MHz and is the first candidate for a faster
+clock.
+
+A miss leaves LOOKUP with ready low, services its line traffic, and returns
+the word through registered response fields in the cycle after the line
+response, with the cache back in IDLE and ready high. A request outside the
+26-bit space, or an unaligned I-cache request, is recognized at acceptance and
+also completes through the registered fields one edge later, without a lookup
+or event. Hit responses and registered responses never coincide. Hit and miss
+event pulses are registered one edge after their LOOKUP cycle.
 
 ## Instruction-cache controller
 
-The I-cache sequences idle, RAM read, lookup, line request, line response, and
+The I-cache sequences idle, lookup, line request, line response, and
 invalidation states. A hit returns the selected 32-bit little-endian word. A
 miss chooses the first invalid way, otherwise the set's replacement way, and
 requests one aligned line. A successful response installs the line and returns
 the requested word in the same completion. A failed refill does not modify
-cache state. Selecting a way makes the other way the next victim.
+cache state. Selecting a way makes the other way the next victim. The
+single-port way RAM is addressed by the captured set only in the line-response
+state, when the refill write occurs; ready is low there, so no read is lost.
+
+Ready never depends on request valid, so an instruction request withdrawn
+before acceptance leaves no state behind.
 
 The invalidation walk clears both ways of one set per cycle. It does not touch
 data RAM and completes after set 511.
 
 ## Data-cache controller
 
-The D-cache hit path returns one word or merges enabled bytes into that word
-and marks the line dirty. A miss uses the same invalid-first, otherwise
-replacement-bit selection as the I-cache. A valid dirty victim is captured and
-written back with all sixteen byte enables before refill. Clean and invalid
-victims proceed directly to refill. A successful refill installs the line;
-a pending store is merged before installation and marks it dirty. A writeback
-or refill error completes the CPU operation with error and never installs the
-new tag.
+The D-cache hit path returns one word, or merges enabled bytes into the line
+it has already read and marks the line dirty. The merged full line is written
+on the edge that ends the LOOKUP cycle, so a store hit has no read-modify-write
+bubble. A request accepted on that same edge reads the old RAM word. A
+one-entry forward record, holding the written line, its set and its way for
+exactly one cycle, substitutes that line for the same set and way in the
+following lookup. This covers store then load, store then store, and a miss
+whose victim is the just-written line. Tags, valid, dirty and replacement
+state are unaffected by the collision: store hits never write the tag RAM and
+the per-set state lives in flops written on the same edge. The forward line
+shares the victim-line register, which a miss loads on the edge that ends the
+forwarded lookup.
+
+A miss uses the same invalid-first, otherwise replacement-bit selection as the
+I-cache. A valid dirty victim is captured and written back with all sixteen
+byte enables before refill. Clean and invalid victims proceed directly to
+refill. A successful refill installs the line; a pending store is merged
+before installation and marks it dirty. A writeback or refill error completes
+the CPU operation with error and never installs the new tag. A presented data
+request is never withdrawn; a simulation assertion checks that an unaccepted
+request and its payload stay stable.
 
 Maintenance begins with one RAM-read cycle, then visits way zero and way one
 in ascending set order. The next set is prefetched as way one retires, keeping

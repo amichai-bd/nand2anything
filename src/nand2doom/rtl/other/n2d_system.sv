@@ -314,12 +314,16 @@ module n2d_system
         endcase
     end
 
-    // One outstanding uncached data transaction owner; an unmapped address
-    // returns a one-cycle error response.
+    // One outstanding data transaction owner; an unmapped address returns a
+    // one-cycle error response. A request accepted on the edge that samples
+    // the current owner's response takes ownership, so the response clear
+    // comes first and a same-cycle acceptance overrides it.
     always_comb begin
         data_owner_d = data_owner_q;
-        invalid_response_d = invalid_response_q;
         invalid_response_d = 1'b0;
+        if (data_response_valid) begin
+            data_owner_d = DATA_NONE;
+        end
         if (data_request_valid && data_request_ready) begin
             if (sdram_address_selected) begin
                 data_owner_d = DATA_SDRAM;
@@ -336,9 +340,6 @@ module n2d_system
                 data_owner_d = DATA_ERROR;
                 invalid_response_d = 1'b1;
             end
-        end
-        if (data_response_valid) begin
-            data_owner_d = DATA_NONE;
         end
     end
 
