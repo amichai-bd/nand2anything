@@ -10,24 +10,28 @@ of acceptance:
   (ready held low) is accepted while the slot still waits; no lookup is
   presented in that cycle; the load re-executes after mret.
 * tlb_first_cycle: an S-level SSIP made deliverable by `csrsi sstatus` is
-  accepted on the next load in its first cycle although its D-TLB lookup
-  misses; no walk request is presented; the load walks after sret.
-* walk_in_flight: a timer interrupt raised while that load's walk is in
-  flight is not accepted until the walk ends; the successor takes it.
-* settle: a CLINT-style write-through MSIP store interrupts its successor,
-  a registered device-line store interrupts the instruction two after it,
-  and mip reads right after an MSIP store see it; the settle replays occur.
+  accepted on the next load in Q102H (its D-TLB lookup, which would miss,
+  happens only in Q103H); no walk request is presented; after sret the load
+  misses in Q103H, is replayed, walks as a held slot, and hits.
+* walk_in_flight: a timer interrupt raised while the replayed load's walk is
+  in flight is not accepted until the walk ends.
+* settle: a CLINT-style write-through MSIP store interrupts the second
+  instruction after it (none is taken while the store is unverified in
+  Q103H), a registered device-line store also the second, and mip reads
+  right after an MSIP store see it (the CSR read waits); both waits occur.
 * latency: a line raised in an ALU stream is accepted one edge after it is
   sampled into mip (one edge later than with the live lines).
 * cone: the static-timing proxy. In every cycle of an S-mode Sv32 kernel
   whose loads take their address from the previous load's data (forwarded
-  from Q105H into the Q102H address, D-TLB lookup, physical address and
-  access fault), with timer interrupts raised every few cycles, the test
-  perturbs between clock edges the Q105H load word (page and megapage bits:
-  D-TLB hit/miss and faults), the Q102H access fault, the data-cache
-  readiness and the interrupt lines, and requires irq_take to stay
-  unchanged, while the taps show the perturbations do reach translation and
-  cache readiness. Perturbations are undone before the next edge.
+  from Q105H into the Q102H address), with timer interrupts raised every few
+  cycles, the test perturbs between clock edges the Q105H load word (page,
+  megapage and misalignment bits of the Q102H address), the platform access
+  check (which now decides the Q103H late verdict), the data-cache
+  readiness and the interrupt lines. irq_take and the redirect into the
+  fetch must not change under any perturbation, nor the Q101H/Q102H stall
+  under any but the cache readiness, while the taps show the perturbations
+  do reach the Q102H address, the Q103H verdict and the cache wait.
+  Perturbations are undone before the next edge.
 """
 import os
 from pathlib import Path
@@ -45,7 +49,8 @@ FLAG = 0x900
 ACK = 0x904
 PASS, FAIL = 0x600d, 0xbad
 TAPS = ('irq_take', 'dmem_wait', 'mmu_wait', 'mmu_data_walk', 'settle_ctrl', 'settle_source',
-        'replay', 'data_lookup', 'walk_request', 'valid_Q102H', 'pc_Q102H')
+        'replay', 'data_lookup', 'walk_request', 'valid_Q102H', 'pc_Q102H', 'redirect',
+        'ready_Q101H', 'q103_replay', 'q103_replay_miss', 'replay_kill', 'q103_issue')
 
 TAIL = f'''
 pass_end:
@@ -76,12 +81,12 @@ mhandler:
 '''
 
 
-def compile_core(body, symbols):
+def compile_core(body, symbols, handler=M_HANDLER):
     """Assemble at address 0 for the fixture memory; returns (words, table)."""
     out = Path.cwd() / 'irq_core'
     out.mkdir(exist_ok=True)
     source, elf, binary = out / 'test.S', out / 'test.elf', out / 'test.bin'
-    source.write_text('.section .text\n.global _start\n_start:\n' + body + TAIL + M_HANDLER)
+    source.write_text('.section .text\n.global _start\n_start:\n' + body + TAIL + handler)
     gcc = 'riscv64-unknown-elf-gcc'
     check_tool(gcc, '13.2.0')
     subprocess.run([gcc, '-march=rv32ima_zicsr_zifencei', '-mabi=ilp32', '-nostdlib',
@@ -140,7 +145,8 @@ async def run(dut, words, table, driver, bound=3000):
         if record and record['pc'] == table['stop']:
             break
     else:
-        raise AssertionError('irq core: program bound')
+        raise AssertionError(('irq core: program bound', len(records),
+                              [(hex(r['pc']), r['trap'], hex(r['trap_cause'])) for r in records[-12:]]))
     flags = [r['mem_wdata'] for r in records if r['mem_valid'] and r['mem_write'] and
              r['mem_addr'] == FLAG]
     assert flags == [PASS], [hex(f) for f in flags]
@@ -265,12 +271,22 @@ shandler:
     oracle, samples = await run(dut, words, table, driver, bound=4000)
     first = [s for s in takes(samples) if s['pc_Q102H'] == table['target1']]
     assert len(first) == 1, first
-    assert first[0]['mmu_wait'] and not first[0]['mmu_data_walk'] and not first[0]['walk_request'], first
+    assert not first[0]['mmu_data_walk'] and not first[0]['walk_request'], first
     assert state['walk_seen']
     assert not any(s['irq_take'] and s['mmu_data_walk'] for s in samples)
-    assert oracle.traps == [(table['target1'], SSI), (table['after2'], MTI)], \
+    # The first execution of each load misses in Q103H and is replayed once
+    # (the replay sample shows the younger slot in Q102H; the final flag
+    # store also misses once, on the identity megapage)
+    missed = {s['pc_Q102H'] - 4 for s in samples if s['q103_replay'] and s['q103_replay_miss']}
+    assert {table['target1'], table['target2']} <= missed, sorted(hex(p) for p in missed)
+    misses = len(missed)
+    # The timer lands on the walked load once its walk has ended (its
+    # registered answer) or on its successor
+    assert oracle.traps[0] == (table['target1'], SSI), oracle.traps
+    assert len(oracle.traps) == 2 and oracle.traps[1][1] == MTI and \
+        oracle.traps[1][0] in (table['target2'], table['after2']), \
         [(hex(p), hex(c)) for p, c in oracle.traps]
-    return dict(take_on_mmu_wait=1)
+    return dict(take_before_q103_miss=1, q103_misses=misses)
 
 
 async def scenario_settle(dut):
@@ -284,6 +300,7 @@ async def scenario_settle(dut):
     sw a1, 0(a0)
 e1:
     addi s0, s0, 1
+e1n:
     li t0, 0x800
     csrw mie, t0
     sw a1, 0(a2)
@@ -301,9 +318,13 @@ e2b:
     andi t1, t1, 8
     bnez t1, fail
     j pass_end
-''', ('e1', 'e2b'))
+''', ('e1n', 'e2b'))
     oracle, samples = await run(dut, words, table, lambda sample: {})
-    assert oracle.traps == [(table['e1'], MSI), (table['e2b'], MEI)], \
+    # The CLINT-style store's MSIP reaches mip while the store is in Q104H:
+    # its successor ran ahead (no interrupt is taken while the store is still
+    # unverified in Q103H), the next instruction takes it. The device-line
+    # store's interrupt lands on the second instruction after it, as before
+    assert oracle.traps == [(table['e1n'], MSI), (table['e2b'], MEI)], \
         [(hex(p), hex(c)) for p, c in oracle.traps]
     ctrl = sum(s['settle_ctrl'] for s in samples)
     source = sum(s['settle_source'] for s in samples)
@@ -361,8 +382,8 @@ PAGE_SETUP = """
 
 # (knob, perturbed value) applied between edges; the quiet value is 0 except
 # for data_ready (1)
-KNOBS = (('rdata_flip', 0x0000f000), ('rdata_flip', 0x80000000), ('fault_force', 1),
-         ('data_ready', 0), ('timer_irq', None), ('ext_irq', None))
+KNOBS = (('rdata_flip', 0x0000f000), ('rdata_flip', 0x80000000), ('rdata_flip', 0x00000002),
+         ('fault_force', 1), ('data_ready', 0), ('timer_irq', None), ('ext_irq', None))
 
 
 async def scenario_cone(dut):
@@ -414,7 +435,8 @@ cone_loop:
     await FallingEdge(dut.clk)
     dut.rst.value = 0
     records = []
-    stats = dict(cycles=0, take_cycles=0, sensitive=0, reach_translation=0, reach_ready=0)
+    stats = dict(cycles=0, take_cycles=0, sensitive=0, sensitive_ready=0, reach_address=0,
+                 reach_verdict=0, reach_ready=0, q103_cycles=0)
     timer = 0
     for cycle in range(12000):
         await RisingEdge(dut.clk)
@@ -431,19 +453,31 @@ cone_loop:
             timer = 1
         dut.timer_irq.value = timer
         await Timer(1, unit='ns')
-        quiet = int(dut.irq_take.value)
-        quiet_mmu, quiet_dmem = int(dut.mmu_wait.value), int(dut.dmem_wait.value)
+        quiet = (int(dut.irq_take.value), int(dut.redirect.value))
+        quiet_ready = int(dut.ready_Q101H.value)
+        quiet_va, quiet_dmem = int(dut.vaddr_Q102H.value), int(dut.dmem_wait.value)
+        quiet_verdict = int(dut.q103_replay.value)
         stats['cycles'] += 1
-        stats['take_cycles'] += quiet
+        stats['take_cycles'] += quiet[0]
+        stats['q103_cycles'] += int(dut.q103_issue.value) or quiet_verdict
         for name, value in KNOBS:
             knob = getattr(dut, name)
             rest = int(knob.value)
             knob.value = (1 - rest) if value is None else value
             await Timer(1, unit='ns')
-            if int(dut.irq_take.value) != quiet:
+            if (int(dut.irq_take.value), int(dut.redirect.value)) != quiet:
                 stats['sensitive'] += 1
-            if name == 'rdata_flip' and int(dut.mmu_wait.value) != quiet_mmu:
-                stats['reach_translation'] += 1
+                stats.setdefault('sensitive_knobs', []).append(
+                    (name, value, quiet, int(dut.irq_take.value), int(dut.redirect.value),
+                     hex(int(dut.pc_Q102H.value))))
+            # the data cache's admission is a legitimate (address-free) input
+            # of the Q102H stall; nothing else may move it
+            if name != 'data_ready' and int(dut.ready_Q101H.value) != quiet_ready:
+                stats['sensitive_ready'] += 1
+            if name == 'rdata_flip' and int(dut.vaddr_Q102H.value) != quiet_va:
+                stats['reach_address'] += 1
+            if name == 'fault_force' and int(dut.q103_replay.value) != quiet_verdict:
+                stats['reach_verdict'] += 1
             if name == 'data_ready' and int(dut.dmem_wait.value) != quiet_dmem:
                 stats['reach_ready'] += 1
             knob.value = rest
@@ -457,8 +491,9 @@ cone_loop:
     check_trace(records)
     if os.environ.get('IRQ_CORE_EXPECT_SENSITIVE'):
         return stats
-    assert stats['sensitive'] == 0, stats
-    assert stats['take_cycles'] >= 8 and stats['reach_translation'] >= 8 and stats['reach_ready'] >= 8, stats
+    assert stats['sensitive'] == 0 and stats['sensitive_ready'] == 0, str(stats)
+    assert (stats['take_cycles'] >= 8 and stats['reach_address'] >= 8 and
+            stats['reach_verdict'] >= 8 and stats['reach_ready'] >= 8), stats
     return stats
 
 

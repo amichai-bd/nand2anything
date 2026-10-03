@@ -46,16 +46,22 @@ def check(samples, records, words, names, effects):
     pushes = [s for s in samples if s['uart_push']]
     assert [s['uart_push_byte'] for s in pushes] == [0x5a,0xa6], pushes
     second_push = pushes[1]
-    assert second_push['memory_hold'], second_push
-    resident_held = [s for s in samples if s['cycle'] > second_push['cycle'] and
-                     s['memory_hold'] and s['uart_resident'] and s['uart_head_byte'] == 0xa6]
-    assert resident_held, 'second sentinel never resided in UART FIFO through a held edge'
-    held_mmio = [s for s in samples if s['memory_hold'] and
-                 s['wb_valid'] and s['ma2_valid'] and
-                 s['wb_pc'] == names['cold'] and s['ma2_pc'] == names['uart_first']]
-    assert held_mmio, 'no older RAM miss/younger destructive MMIO overlap observed'
-    assert not any(s['core_accept'] or s['uart_read'] for s in held_mmio)
-    assert any(s['memory_hold'] for s in samples if s['wb_pc'] == names['cold'])
+    # The second sentinel enters only after the first read popped (the
+    # receiver holds one byte with its FIFO disabled) and stays resident
+    # until the second read: a repeated pop would have destroyed it
+    assert pops[0]['cycle'] < second_push['cycle'] < pops[1]['cycle'], (pops, second_push)
+    resident_held = [s for s in samples if second_push['cycle'] < s['cycle'] < pops[1]['cycle'] and
+                     s['uart_resident'] and s['uart_head_byte'] == 0xa6]
+    assert resident_held, 'second sentinel never resided in the UART receiver'
+    # The destructive UART read is admitted like any ordinary access (its
+    # physical address is known only in Q103H, platform MAS "Data-side VIPT
+    # and late faults"), so it cannot overlap the older RAM miss: it issues
+    # only after that miss has left the hold, never during it
+    cold_held = [s['cycle'] for s in samples if s['memory_hold'] and s['wb_pc'] == names['cold']]
+    assert cold_held, 'the cold load never held the pipeline'
+    assert not any(s['uart_read'] or s['core_accept'] for s in samples if s['memory_hold'])
+    held_mmio = [s for s in samples if s['uart_read'] and s['cycle'] <= max(cold_held)]
+    assert not held_mmio and pops[0]['cycle'] > max(cold_held), (pops, max(cold_held))
     intervals = {}
     for kind,count in [('hot_load',8),('hot_store',4)]:
         group = [s for s in accepted if s['slot_pc'] in [names[f'{kind}_{i}'] for i in range(count)]]
@@ -75,7 +81,7 @@ def check(samples, records, words, names, effects):
         admission_blocked_cycles=sum(not s['data_ready'] for s in samples
             if any(s['execute_pc'] == effect['pc'] and effect['address'] != UART for effect in effects)),
         mmio_held_cycles=len(held_mmio), uart_read_requests=len(pops), uart_consumed_bytes=len(consumed),
-        uart_second_push_cycle=second_push['cycle'], uart_second_resident_held_edges=len(resident_held),
+        uart_second_push_cycle=second_push['cycle'], uart_second_resident_edges=len(resident_held),
         accepted_requests=len(accepted), fetch_decode_edges=buffered_edges)
 
 
@@ -140,10 +146,9 @@ async def pipeline_composed(dut):
             # One byte arrives through the public simulated console path. The
             # first named UART read must consume it exactly once despite hold.
             send = not injected and records and records[-1][1]['pc'] == names['warmup']
-            # Refill the public RX FIFO while the first response is held.
-            # An erroneous repeated pop would destroy this distinct sentinel.
-            send_second = (not second_injected and any(s['uart_pop'] for s in samples)
-                           and bool(int(dut.memory_hold.value)))
+            # Refill the receiver after the first read popped. An erroneous
+            # repeated pop would destroy this distinct sentinel
+            send_second = not second_injected and any(s['uart_pop'] for s in samples)
             dut.rx_valid.value = int(bool(send or send_second))
             dut.rx_byte.value = 0xa6 if send_second else 0x5a
             if send:
@@ -168,7 +173,6 @@ async def pipeline_composed(dut):
         else:
             raise AssertionError('composed pipeline cycle bound')
         assert injected and second_injected
-        assert samples[second_injection_cycle]['memory_hold']
         result = check(samples,records,words,names,effects)
         result['uart_plic_irq'] = await check_uart_plic_irq(dut)
         result['second_rx_during_hold_cycle'] = second_injection_cycle

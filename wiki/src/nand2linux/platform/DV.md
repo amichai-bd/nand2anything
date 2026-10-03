@@ -1880,8 +1880,9 @@ the existing CL2/160/195 profile, not board62/97/CL-1.
 two TLBs behind a public-port fixture:25MHz,seed102,512cycles,60s. No removed
 `backend_wait` interface is reinstated. Retry cancels a walk; it does not
 delay an accepted backend transaction. The caller withholds fresh walk grants
-until it is ready to retry, while the held data slot remains visible for a
-stale D-TLB match check.
+until it is ready to retry. A data walk is started the way a replayed
+load/store miss starts it (`replay_walk_req` with its virtual address), and
+the answer is read from the Q103 D-TLB port the re-execution uses.
 
 At each of the root-response and leaf-response boundaries, data walks test
 retry/flush/cold reset; fetch walks also test redirect. Pointer/old-valid
@@ -2705,7 +2706,7 @@ program, 1.6 M aggregate):
 
 | Program | Stimulus | Required |
 | --- | --- | --- |
-| `edges` | Own CLINT MSIP stores, `mstatus.MIE`/`mie` enables with MSIP pending, `mip` reads right after a CLINT store, MSIP before a faulting load, a misaligned store, a divide, a RAM store, a CSR write, an AMO, a branch; `wfi` with MIE set and clear; UART THRE through PLIC source 1 raised by an IER store and by a PLIC enable store | The exact (pc, cause) sequence: each interrupt on the stated instruction (the successor of a CLINT/PLIC store or CSR enable, the second instruction after a UART store, the successor of an AMO or `wfi`), the faulting instruction re-executed and faulting after `mret`, the store and CSR write performed once |
+| `edges` | Own CLINT MSIP stores, `mstatus.MIE`/`mie` enables with MSIP pending, `mip` reads right after a CLINT store, MSIP before a faulting load, a misaligned store, a divide, a RAM store, a CSR write, an AMO, a branch; `wfi` with MIE set and clear; UART THRE through PLIC source 1 raised by an IER store and by a PLIC enable store | The exact (pc, cause) sequence: each interrupt on the stated instruction (the successor of a CSR enable, of an AMO or `wfi`; for a CLINT/PLIC store the first instruction reaching Q102 after the store left Q103, i.e. its successor when the store waited for the data cache, else the next one; the second instruction after a UART store), the faulting instruction re-executed and faulting after `mret`, the store and CSR write performed once |
 | `m_storm` | A machine kernel (loads, far write-allocate stores, mul/div, branches, CSR, AMO, fence, every eighth iteration an access fault and misaligned load/store) twice: interrupts off, then a self-re-arming timer (100..163-cycle xorshift deltas) plus testbench MSIP host writes at seeded 60..700-cycle gaps | Equal checksums, twice the first pass's fault count, at least 8 timer interrupts, MSIP and another cause taken |
 | `s_sv32` | An S-mode Sv32 kernel over sixteen 4 KiB pages (D-TLB thrash and walks), delegated load page faults, a delegated SSIP the machine timer handler raises, SIE toggles, machine timer interrupts from S | Equal checksums, the exact SSI on the successor of `csrsi sip`, the delegated fault count, at least 4 SSIs |
 | `plic_uart` | 24 UART RX bytes at seeded 300..1500-cycle gaps through PLIC source 1 (claim, drain, complete in the handler) under a kernel with MIE toggles | Every byte in order, no zero claim |
@@ -2734,22 +2735,92 @@ expose the control decision. Scenarios:
   is accepted while it still waits, with no lookup in that cycle, and the
   load re-executes once;
 - an SSI made deliverable by `csrsi sstatus` is accepted on the next load in
-  its first cycle although its D-TLB lookup misses, with no walk request; a
-  timer interrupt raised while the next load walks is not accepted during the
-  walk and lands on that load's successor;
-- MSIP and device-line stores interrupt the successor and the second
-  instruction respectively, `mip` reads right after an MSIP store see it, and
-  both settle replays occur; no acceptance coincides with a replay;
+  Q102 (its D-TLB lookup, which would miss, happens only in Q103), with no
+  walk request; after `sret` the load misses in Q103, is replayed, walks and
+  hits; a timer interrupt raised while the replayed load walks is not
+  accepted until the walk ends;
+- an MSIP store interrupts the second instruction after it (none is taken
+  while the store is unverified in Q103), a device-line store also the
+  second, `mip` reads right after an MSIP store see it (the CSR read waits),
+  and both waits occur; no acceptance coincides with a replay;
 - a line raised in an ALU stream is accepted one edge after it is sampled;
 - the combinational-cone check (static timing proxy): in every cycle of an
   S-mode Sv32 kernel whose load addresses come from the previous load's data,
   with timer interrupts raised every 41 cycles, the test perturbs between
-  clock edges the Q105 load word (page and megapage bits), the Q102 access
-  fault, the data-cache readiness and both interrupt lines. `irq_take` must
-  not change under any perturbation, while the perturbations must change the
-  translation and cache-wait taps in at least 8 cycles each and at least 8
-  acceptance cycles must be probed. Perturbations are undone before the next
-  edge.
+  clock edges the Q105 load word (page, megapage and misalignment bits of
+  the Q102 address), the platform access check (which decides the Q103 late
+  verdict), the data-cache readiness and both interrupt lines. `irq_take` and
+  the redirect into the fetch must not change under any perturbation, nor
+  the Q101/Q102 stall under any but the cache readiness, while the
+  perturbations must change the Q102 address, the Q103 verdict and the
+  cache-wait tap in at least 8 cycles each and at least 8 acceptance cycles
+  must be probed. Perturbations are undone before the next edge.
+
+## Data-side VIPT and late faults
+
+The [late verdict, replay and guard](MAS.md#data-side-vipt-and-late-faults)
+have three simulation targets. `n2l_vipt_core` and `n2l_vipt_random` run on
+`n2l_irq_core_fixture` (the real `n2l_cpu` over an ideal 64 KiB memory),
+whose counters record the memory-side effects (accepted RAM writes, writes
+to a CLINT-style MSIP word, pops of a read-sensitive source word) and whose
+taps expose the Q103 verdict, the replay kill and the issued request.
+
+`n2l_vipt_core` (seed 85, 25 MHz) runs one S-mode Sv32 program with a
+logging trap handler and requires the exact (pc, cause, mtval) of every
+trap and the `sscratch` value at each trap entry:
+
+- synonyms: a store through one virtual page and a back-to-back load of the
+  same physical word through another;
+- load/store page faults (invalid PTE, read-only page, U page from S),
+  load/store access faults (a frame outside memory), misaligned load and
+  store, and a misaligned `jalr` target (carried to Q103);
+- the guard: a `csrw sscratch` right behind a faulting load must not commit
+  before the trap;
+- MMIO gating: a store through a read-only mapping of the MSIP word never
+  writes it; source-word pops equal the retired loads that name it, after a
+  D-TLB miss replay and never for a misaligned load;
+- a D-TLB-thrashing loop over twelve pages with a checksum;
+- `sfence.vma` after a PTE update, and an older load right before an
+  `sfence.vma`;
+- atomics: amoadd and lr/sc on a page first touched by the atomic, an AMO on
+  a read-only page (15), a misaligned AMO (6), lr on an invalid page (13);
+- before translation is enabled, Bare/M amoadd, lr, sc and amoswap to an
+  unmapped address directly behind an ordinary RAM load/store each take
+  their own access fault (5/7, mtval = their address) and issue nothing,
+  and a RAM amoadd directly behind a faulting load succeeds: the atomic's
+  platform check never takes the older Q103 access's verdict.
+
+The fixture counters must equal the retire trace's stores, MSIP writes and
+source loads, and the trace passes `interrupt_take_oracle.check_trace`.
+
+`n2l_vipt_random` draws, per seed (`VIPT_SEEDS`, default 1..4, each logged),
+a page table of 24 virtual pages over six physical frames (synonyms, random
+R/W/U/A/D, invalid, reserved W-without-R and access-faulting entries) and a
+160-op straight-line S-mode program: loads and stores of every width,
+amoadd/amoswap, lr/sc pairs, PTE remaps with `sfence.vma`, a `csrw
+sscratch` directly behind a load, and multiplies, at aligned or misaligned
+addresses. The pure-Python `vipt_random_model` executes the same ops with
+this core's Sv32 rules and predicts every trap (with the `sscratch` value at
+its entry), load value and store. The test requires the trap sequence and
+each logged (cause, mtval, pc, sscratch), each non-trapping op to retire
+once with the predicted value or store, the accepted RAM writes to equal
+the retired stores, and the trace to pass the oracle.
+
+`n2l_vipt_ipc` runs one program on the canonical halt/SDRAM fixture and
+reports, per section, the cycles between the retirement of its first and
+last instruction (`vipt-ipc.json`): cache-hit loads/stores, a CSR read behind
+a load and behind a store, a multiply behind a load, AMOs, lr/sc, MMIO
+stores, translated hits, a sixteen-page D-TLB-thrashing loop and trapped
+misaligned loads. Each section checks its result. The same program runs on
+any revision, so the sections compare revisions directly.
+
+Mutations confirm that the tests see the risk centers: issuing a replayed
+access (the Q103 gate off), ignoring the replay record's fault, and dropping
+the guard each fail `n2l_vipt_core` and `n2l_vipt_random` (seeds 1..4),
+also with every named RTL assertion compiled out. Answering a Bare/M
+atomic in its capture cycle (checking the port while an older load owns
+it) fails `n2l_vipt_core` (an unmapped request reaches the fixture) and
+`cpu_xs_answer_owns_check_port`.
 
 ## Atomic instruction encodings
 

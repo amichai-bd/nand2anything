@@ -14,7 +14,7 @@ class ResetHistory(unittest.TestCase):
     def test_exact_current_sources_with_reset_predicates_normalized(self):
         for file,signals,digest in (
             ('n2l_tlb.sv',('fill_lands',), '669f24cd73b88af8227121b9f81911eaed23ec7e1df0414bb6ea6371ab856d75'),
-            ('n2l_mmu.sv',('dtlb_fill_Q102H','itlb_fill_Q100H'), 'dd7049236e2df5b8b78e8374437f3fccb72694f5f1625f6d425a45d3e4337dd0')):
+            ('n2l_mmu.sv',('dtlb_fill_Q102H','itlb_fill_Q100H'), 'a6d9517f2e8e60680abcc2443f51d655abc285adf22d9be9b192107da2a0d1e8')):
             text=(ROOT/'src/nand2linux/rtl/ls'/file).read_text()
             self.assertEqual(sum(text.count(f'$past(!rst && {s})') for s in signals),2)
             for signal in signals:text=text.replace(f'$past(!rst && {signal})',f'$past({signal})')

@@ -506,8 +506,8 @@ uart_wait:
 ''' + m_workload(iterations) + m_handler()
 
 
-EDGE_LABELS = ('e1', 'e2', 'e3', 'e5', 'e6', 'e7', 'e8', 'e9n', 'e10', 'e11n', 'e13',
-               'e14b', 'e15')
+EDGE_LABELS = ('e1', 'e2', 'e3', 'e5', 'e6', 'e7', 'e8', 'e9n', 'e10', 'e11n', 'e13t',
+               'e14b', 'e15n')
 
 
 def program_edges():
@@ -626,6 +626,7 @@ e14b: addi s0, s0, 1
     li t1, 2
     sw t1, 0(t0)
 e15: addi s0, s0, 1
+e15n:
     csrw mie, zero
     sb zero, 1(a2)
     sw zero, 0(t0)
@@ -637,13 +638,19 @@ e15: addi s0, s0, 1
 
 
 def edge_expectation(symbols):
-    """The exact trap sequence of program D, in retire order."""
+    """The exact trap sequence of program D, in retire order. An interrupt a
+    device store raises lands on the first instruction that reaches Q102H
+    after the store has left Q103H (no interrupt is taken while an access is
+    unverified there, platform MAS "Data-side VIPT and late faults"): the
+    store's successor when the store waited for the data cache, else the
+    next instruction (the taken branch's target, the PLIC store's second
+    successor)."""
     s = symbols
     return [(s['e1'], MSI), (s['e2'], MSI), (s['e3'], MSI),
             (s['e5'], MSI), (s['e5'], 5),
             (s['e6'], MSI), (s['e6'], 6),
             (s['e7'], MSI), (s['e8'], MSI), (s['e9n'], MSI), (s['e10'], MSI),
-            (s['e11n'], MTI), (s['e13'], MSI), (s['e14b'], MEI), (s['e15'], MEI)]
+            (s['e11n'], MTI), (s['e13t'], MSI), (s['e14b'], MEI), (s['e15n'], MEI)]
 
 
 def _bit(value, index):

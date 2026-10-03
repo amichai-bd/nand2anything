@@ -1,15 +1,18 @@
-// Focused interrupt-acceptance fixture for the real core (platform DV.md
-// "Interrupt acceptance"): n2l_cpu over an ideal 64 KiB memory, with the
-// data-cache readiness and the interrupt lines driven by the test, two
-// emulated interrupt devices, and read-only taps of the control decisions.
+// Focused interrupt-acceptance and VIPT fixture for the real core (platform
+// DV.md "Interrupt acceptance", "Data-side VIPT and late faults"): n2l_cpu
+// over an ideal 64 KiB memory, with the data-cache readiness and the
+// interrupt lines driven by the test, two emulated interrupt devices, and
+// read-only taps of the control decisions.
 //
 // Devices (word accesses, applied once on the advancing Q103H edge like the
 // SoC's): 0x0200_0000 is a CLINT-style MSIP word whose sw_irq line is
 // write-through (it shows a store in the store's own Q103H cycle, as
 // n2l_clint does); 0x1000_0000 is a device-style source word whose line is
 // registered at the accepting edge (as the 16550's uart_irq reaches the
-// PLIC). Every other non-RAM data address is an access fault. No cache, no
-// SDRAM, no Linux attribution.
+// PLIC), and a read of it pops it (clears it, like a UART RX read). Every
+// other non-RAM data address is an access fault. Counters of accepted data
+// accesses let the test prove that nothing is issued twice or by a faulting
+// or replayed access. No cache, no SDRAM, no Linux attribution.
 module n2l_irq_core_fixture (
     input  logic        clk, rst, load_we,
     input  logic        data_ready,
@@ -36,7 +39,22 @@ module n2l_irq_core_fixture (
     output logic        valid_Q102H,
     output logic [31:0] pc_Q102H,
     output logic        msip_line,
-    output logic        source_line
+    output logic        source_line,
+    // VIPT taps: the Q102H redirect into the fetch, the Q101H/Q102H stall,
+    // the Q103H late verdict (replay) and its kind, the replay kill, the
+    // Q102H effective address, and an issued Q103H access
+    output logic        redirect,
+    output logic        ready_Q101H,
+    output logic        q103_replay,
+    output logic        q103_replay_miss,
+    output logic        replay_kill,
+    output logic [31:0] vaddr_Q102H,
+    output logic        q103_issue,
+    // Accepted data accesses: RAM writes, source-word reads (pops), MSIP
+    // writes
+    output logic [31:0] ram_writes,
+    output logic [31:0] source_reads,
+    output logic [31:0] msip_writes
 );
     localparam logic [31:0] MSIP_ADDR   = 32'h0200_0000;
     localparam logic [31:0] SOURCE_ADDR = 32'h1000_0000;
@@ -49,13 +67,26 @@ module n2l_irq_core_fixture (
     n2l_pkg::t_core2mem_req request;
     logic unused_halt, unused_ilookup, unused_dwrite, unused_dpte;
     logic unused_datomic, unused_word, unused_atomic, unused_fence;
-    logic [31:0] unused_wcheck;
+    logic [31:0] unused_wcheck, unused_lookup_addr;
+    logic unused_check_write;
     logic data_fault;
+    // Lane shaping like n2l_bus: a narrow store lands in its positioned lanes,
+    // a narrow load is extracted and extended from its word in Q105H
+    n2l_pkg::t_mmio_access access_Q103H, access_Q104H, access_Q105H;
+    logic [3:0] byte_en_Q104H, byte_en_Q105H;
+    logic signed_Q104H, signed_Q105H;
+    logic [31:0] word_Q105H;
+    assign access_Q103H = n2l_pkg::mmio_access_from_req(request.address, request.wr_data, request.byte_en, '0);
+    assign response_Q105H = n2l_pkg::mmio_read_data_from_word(word_Q105H, access_Q105H, byte_en_Q105H,
+                                                             signed_Q105H);
 
     assign msip_write   = !rst && ready && request_valid && (request.address == MSIP_ADDR) &&
                           (request.cmd == n2l_pkg::MEM_CMD_WRITE);
     assign source_write = !rst && ready && request_valid && (request.address == SOURCE_ADDR) &&
                           (request.cmd == n2l_pkg::MEM_CMD_WRITE);
+    logic source_read;
+    assign source_read  = !rst && ready && request_valid && (request.address == SOURCE_ADDR) &&
+                          (request.cmd == n2l_pkg::MEM_CMD_READ);
     // Write-through like n2l_clint; registered like a device line
     assign msip_line   = msip_write ? request.wr_data[0] : msip_q;
     assign source_line = source_q;
@@ -65,13 +96,38 @@ module n2l_irq_core_fixture (
 
     always @(posedge clk) begin
         if (rst) begin
-            response_Q105H <= '0;
+            word_Q105H <= '0;
+            access_Q104H <= '0;
+            access_Q105H <= '0;
+            byte_en_Q104H <= '0;
+            byte_en_Q105H <= '0;
+            signed_Q104H <= 1'b0;
+            signed_Q105H <= 1'b0;
             msip_q <= 1'b0;
             source_q <= 1'b0;
+            ram_writes <= '0;
+            source_reads <= '0;
+            msip_writes <= '0;
         end else begin
-            if (ready) response_Q105H <= rdata;
+            if (ready) begin
+                word_Q105H    <= rdata;
+                access_Q105H  <= access_Q104H;
+                byte_en_Q105H <= byte_en_Q104H;
+                signed_Q105H  <= signed_Q104H;
+            end
+            if (ready && request_valid) begin
+                access_Q104H  <= access_Q103H;
+                byte_en_Q104H <= request.byte_en;
+                signed_Q104H  <= request.is_signed;
+            end
             if (msip_write) msip_q <= request.wr_data[0];
             if (source_write) source_q <= request.wr_data[0];
+            else if (source_read) source_q <= 1'b0;
+            if (msip_write) msip_writes <= msip_writes + 1;
+            if (source_read) source_reads <= source_reads + 1;
+            if (ready && request_valid && (request.cmd == n2l_pkg::MEM_CMD_WRITE) &&
+                (request.address < 32'h0001_0000))
+                ram_writes <= ram_writes + 1;
         end
         if (rst && load_we) memory[load_index] <= load_word;
         if (!rst && rd && iaddr >= 16384) $fatal(1, "irq core: instruction memory bound");
@@ -83,8 +139,8 @@ module n2l_irq_core_fixture (
                 rdata <= memory[request.address[15:2]];
                 if (request.cmd == n2l_pkg::MEM_CMD_WRITE)
                     for (int lane = 0; lane < 4; lane++)
-                        if (request.byte_en[lane])
-                            memory[request.address[15:2]][8*lane +: 8] <= request.wr_data[8*lane +: 8];
+                        if (access_Q103H.byte_en[lane])
+                            memory[request.address[15:2]][8*lane +: 8] <= access_Q103H.wr_data[8*lane +: 8];
             end
         end
     end
@@ -102,7 +158,8 @@ module n2l_irq_core_fixture (
         .dmem_lookup_Q102H(data_lookup), .dmem_lookup_write_Q102H(unused_dwrite),
         .dmem_lookup_pte_Q102H(unused_dpte), .dmem_lookup_atomic_Q102H(unused_datomic),
         .dmem_word_Q102H(unused_word), .dmem_wr_data_check_Q102H(unused_wcheck),
-        .dmem_atomic_Q102H(unused_atomic), .fence_i_Q102H(unused_fence), .dmem_addr_Q102H(data_address),
+        .dmem_atomic_Q102H(unused_atomic), .fence_i_Q102H(unused_fence), .dmem_addr_Q102H(unused_lookup_addr),
+        .dmem_check_addr_Q102H(data_address), .dmem_check_write_Q102H(unused_check_write),
         .core2dmem_req_Q103H(request), .core2dmem_req_valid_Q103H(request_valid),
         .core2dmem_ready_Q103H(ready), .retire_Q105H(retire), .retire_valid_Q105H(retire_valid)
     );
@@ -111,10 +168,17 @@ module n2l_irq_core_fixture (
     assign dmem_wait     = u_cpu.u_rv_ctrl.dmem_wait_Q102H;
     assign mmu_wait      = u_cpu.u_rv_ctrl.mmu_wait_Q102H;
     assign mmu_data_walk = u_cpu.u_rv_ctrl.mmu_data_walk_Q102H;
-    assign settle_ctrl   = u_cpu.u_rv_ctrl.ctrl_valid_Q102H && u_cpu.u_rv_ctrl.irq_ctrl_access_Q103H;
+    assign settle_ctrl   = u_cpu.u_rv_ctrl.guard_hazard_Q102H;
     assign settle_source = u_cpu.u_rv_ctrl.ctrl_valid_Q102H && u_cpu.u_rv_ctrl.irq_source_access_Q104H;
     assign replay        = u_cpu.u_rv_ctrl.replay_stall_Q102H;
     assign walk_request  = u_cpu.mmu_data_req_valid_Q102H;
     assign valid_Q102H   = u_cpu.u_rv_ctrl.ctrl_valid_Q102H;
     assign pc_Q102H      = u_cpu.pc_Q102H;
+    assign redirect      = u_cpu.if_ctrl.trap_redirect_Q102H || u_cpu.if_ctrl.sel_next_pc_branch_target_Q102H;
+    assign ready_Q101H   = u_cpu.ready_Q101H;
+    assign q103_replay   = u_cpu.u_rv_ctrl.ctrl_valid_Q103H && u_cpu.replay_Q103H;
+    assign q103_replay_miss = u_cpu.replay_miss_Q103H;
+    assign replay_kill   = u_cpu.u_rv_ctrl.replay_Q104H;
+    assign vaddr_Q102H   = u_cpu.dmem_vaddr_Q102H;
+    assign q103_issue    = request_valid && ready;
 endmodule

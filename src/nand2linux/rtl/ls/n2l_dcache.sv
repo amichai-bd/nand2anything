@@ -26,6 +26,12 @@
 // Loop rule: ready_Q102H, busy_Q102H, mem_hold_Q105H, and pte_retry_Q105H
 // depend on flops and on the lookup address only, never on the lookup
 // qualifiers or on the memory's response valid path through them.
+// VIPT: an ordinary load/store lookup carries no address (the core
+// translates it in Q103H, after admission): its admission assumes RAM and
+// is the same for every address; the lookup address is the walker's PTE or
+// the held lr/sc/amo's registered physical address. An admitted ordinary
+// access that is not issued in Q103H (an MMIO access, or one the core
+// replays) frees its slot: only an issued access becomes a Q104H owner.
 //----------------------------------------------------------
 
 
@@ -174,11 +180,13 @@ module n2l_dcache #(
     logic ordinary_ram_admission_blocked;
     n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H;
     logic next_ordinary_ram_Q103H;
-    assign next_ordinary_ram_Q103H = lookup_valid_Q102H && ready_Q102H && lookup_is_ram && !lookup_pte_Q102H && !lookup_atomic_Q102H;
+    assign next_ordinary_ram_Q103H = lookup_valid_Q102H && ready_Q102H && !lookup_pte_Q102H && !lookup_atomic_Q102H;
     `N2A_DFF_RST_EN(ordinary_ram_Q103H,
         next_ordinary_ram_Q103H,
         clk, ready_Q103H, rst, 1'b0)
-    `N2A_DFF_RST_EN(ordinary_ram_Q104H, ordinary_ram_Q103H, clk, ready_Q103H, rst, 1'b0)
+    logic next_ordinary_ram_Q104H;
+    assign next_ordinary_ram_Q104H = ordinary_ram_Q103H && acc_valid;
+    `N2A_DFF_RST_EN(ordinary_ram_Q104H, next_ordinary_ram_Q104H, clk, ready_Q103H, rst, 1'b0)
     `N2A_DFF_RST_EN(ordinary_ram_Q105H, ordinary_ram_Q104H, clk, ready_Q103H, rst, 1'b0)
     assign ordinary_ram_pending = ordinary_ram_Q103H || ordinary_ram_Q104H || ordinary_ram_Q105H;
     // A proved ordinary hit returns its admission credit before retirement.
@@ -320,7 +328,7 @@ module n2l_dcache #(
     // atomic's line warmed. Bypass: no RAM read outstanding; an atomic or
     // the walker's PTE at latency > 0 needs the latch
     always_comb begin
-        if (!lookup_is_ram)
+        if ((lookup_pte_Q102H || lookup_atomic_Q102H) && !lookup_is_ram)
             ready_Q102H = 1'b1;
         else if (!bypass)
             ready_Q102H = !(lookup_pte_Q102H || lookup_atomic_Q102H ? ordinary_ram_pending :
@@ -675,7 +683,8 @@ module n2l_dcache #(
     // n2l_ram does not merge them; the store in Q103H now was a write lookup
     // admitted last cycle, a flop)
     logic next_byp_core_write_expected_Q1H;
-    assign next_byp_core_write_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && lookup_write_Q102H && lookup_is_ram;
+    assign next_byp_core_write_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && lookup_write_Q102H &&
+                                              !lookup_pte_Q102H && !lookup_atomic_Q102H;
     `N2A_DFF_RST(byp_core_write_expected_Q1H,
              next_byp_core_write_expected_Q1H, clk, rst)
     // The registered expectation replaces the Q103H request record in the
@@ -684,8 +693,10 @@ module n2l_dcache #(
     // closes a combinational loop (Verilator UNOPTFLAT).
     // A core read admitted with its line not latched issues in the next cycle
     logic next_byp_core_read_expected_Q1H;
+    // (an ordinary lookup has no address: the expectation is conservative,
+    // and an access that hits the latch, or is not issued, ends it unused)
     assign next_byp_core_read_expected_Q1H = bypass && lookup_valid_Q102H && ready_Q102H && !lookup_write_Q102H && !lookup_pte_Q102H &&
-             !lookup_atomic_Q102H && lookup_is_ram && !byp_latch_match_lookup;
+             !lookup_atomic_Q102H;
     `N2A_DFF_RST(byp_core_read_expected_Q1H,
              next_byp_core_read_expected_Q1H, clk, rst)
     assign byp_issue_host = host_bypass_issue;

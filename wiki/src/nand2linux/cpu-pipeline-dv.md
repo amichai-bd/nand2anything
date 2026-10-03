@@ -79,10 +79,12 @@ through the final Q3 write and eviction after the TQ releases its entry.
 `n2l_pipeline_composed` uses the real CPU, caches, SDRAM model and simulated
 console. It checks the full instruction order and every accepted memory request,
 warm independent load/store admission, Fetch-to-Decode edge correspondence,
-and a destructive UART read held in MA2 behind an older WB RAM miss. The first
-UART read must return `0x5a`; a second distinct byte `0xa6` must actually
-enter the receiver and remain resident during the hold, then be returned by
-the second read. Exactly two actual nonempty receiver pops are required. This is simulation,
+and a destructive UART read directly behind an older RAM miss. Admission of
+an ordinary access is address-independent (its physical address is known
+only in Q103), so the UART read must not issue while the miss holds the
+pipeline and issues only after it. The first UART read must return `0x5a`; a
+second distinct byte `0xa6` must actually enter the receiver after that
+read's pop and remain resident until the second read returns it. Exactly two actual nonempty receiver pops are required. This is simulation,
 not a physical UART action. `n2l_pipeline_trap` checks a younger Execute ECALL
 while the older cold load is in MA2, requiring the older result to retire before
 the trap and its handler, without repeated memory effects.

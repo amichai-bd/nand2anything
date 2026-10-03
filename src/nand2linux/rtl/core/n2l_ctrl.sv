@@ -17,6 +17,15 @@
 //    never the Q102H access's operands, translation, address or fault.
 // 6. Arbitrate the single Sv32 walker (rv_mmu): the held Q102H data slot
 //    first; the Q100H fetch only while no data access can reach the bus.
+// 7. Replay (VIPT late verdict): a Q103H load/store whose D-TLB lookup
+//    missed or faulted, or that carries a misaligned address or jump target,
+//    becomes a bubble; the next cycle (from flops) kills every younger slot
+//    and refetches its PC. A record keeps what the re-execution needs: a
+//    known miss (the slot is then translated as a held slot and walks) or
+//    the fault (the slot then traps with the recorded cause and mtval).
+//    While a Q103H access is still unverified, Q102H instructions with an
+//    irrevocable effect (CSR, xRET, wfi, fences, environment calls, illegal
+//    or fetch-faulted words) wait and no interrupt is taken.
 //----------------------------------------------------------
 // Control owns whether a value is valid, stalled, flushed, or committed.
 // Datapath modules own the values themselves.
@@ -44,10 +53,9 @@ module n2l_ctrl
     input  logic                 muldiv_result_valid_Q102H,
     input  logic                 atomic_busy_Q102H,
     input  logic                 atomic_result_valid_Q102H,
-    // Sv32 translation applies to the Q102H data access (rv_csr) and the
-    // walker's progress (rv_mmu): any walk, a walk serving the fetch, the
-    // data result; and the fetch that needs a walk (rv_mmu fetch_Q100H.miss)
-    input  logic                 mmu_enable_Q102H,
+    // The walker's progress (rv_mmu): any walk, a walk serving the fetch,
+    // the held slot's registered answer; and the fetch that needs a walk
+    // (rv_mmu fetch_Q100H.miss)
     input  logic                 mmu_busy_Q102H,
     input  logic                 mmu_fetch_walk_Q102H,
     input  logic                 mmu_result_valid_Q102H,
@@ -63,12 +71,34 @@ module n2l_ctrl
     // cycle missed: the walk is dropped (MAS_cache.md)
     input  logic                 mem_hold_Q105H,
     input  logic                 dmem_pte_retry_Q105H,
-    // The registered Q103H physical address (rv_exe dmem_paddr_Q103H) is in
-    // an interrupt-controller window (CLINT, PLIC: write-through lines) or
-    // in the window of a device whose registered line feeds the PLIC (UART,
-    // PS/2, mailbox): decodes of a flop, see irq_settle_hazard_Q102H
-    input  logic                 dmem_irq_ctrl_window_Q103H,
+    // The Q103H physical address is in the window of a device whose
+    // registered line feeds the PLIC (UART, PS/2, mailbox): only registered
+    // into Q104H here, see irq_settle_hazard_Q102H
     input  logic                 dmem_irq_source_window_Q103H,
+    // A taken jump/branch of the Q102H slot whose target is misaligned (no
+    // redirect: the slot carries the cause to Q103H)
+    input  logic                 branch_target_misaligned_Q102H,
+    // The Q103H slot carries a data-dependent exception (rv_exe register)
+    input  logic                 exc_pending_Q103H,
+    // rv_ma's late verdict on the Q103H slot: replay it (a D-TLB miss or a
+    // fault), whether it was a miss, and the fault's cause and mtval
+    input  logic                 q103_replay,
+    input  logic                 q103_replay_miss,
+    input  logic [n2l_pkg::RV_XLEN-1:0] q103_replay_cause,
+    input  logic [n2l_pkg::RV_XLEN-1:0] q103_replay_value,
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] pc_Q102H,
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] pc_Q103H,
+    // The platform data check (registered here for a held lr/sc/amo)
+    input  logic                 dmem_access_fault_Q102H,
+    // The replayed miss's walk (rv_mmu): request from the record, and its end
+    output logic                 mmu_replay_walk_req,
+    output logic [n2l_pkg::RV_ADDR_W-1:0] mmu_replay_walk_vaddr,
+    output logic                 mmu_replay_walk_write,
+    input  logic                 mmu_replay_walk_end,
+    input  logic                 mmu_replay_walk_page_fault,
+    input  logic                 mmu_replay_walk_access_fault,
+    // rv_mmu forms the held slot's answer this cycle (its platform check)
+    input  logic                 mmu_xs_answer,
 
     output n2l_pkg::t_dec_ctrl            dec_ctrl_Q101H,
     output logic                 ctrl_valid_Q101H,
@@ -169,8 +199,27 @@ module n2l_ctrl
 
     logic next_ctrl_valid_Q102H;
     logic next_ctrl_valid_Q103H;
+    // Registered slot valids; the effective ones exclude slots an older
+    // replay is killing this cycle
+    logic ctrl_valid_q_Q102H;
+    logic ctrl_valid_q_Q103H;
     logic ctrl_valid_Q102H;
     logic ctrl_valid_Q103H;
+    logic replay_Q104H;
+    logic replay_flush;
+    logic hint_valid;
+    logic hint_miss;
+    logic hint_write;
+    logic walk_hold_Q102H;
+    logic [n2l_pkg::RV_XLEN-1:0] hint_cause;
+    logic [n2l_pkg::RV_XLEN-1:0] hint_value;
+    logic [n2l_pkg::RV_ADDR_W-1:0] hint_pc;
+    logic hint_slot_Q102H;
+    logic q103_exc_Q103H;
+    logic q103_unverified;
+    logic guard_hazard_Q102H;
+    logic xs_pma_fault;
+    logic xs_ready_Q102H;
     logic ctrl_valid_Q104H;
     logic ctrl_valid_Q105H;
 
@@ -208,7 +257,6 @@ module n2l_ctrl
     logic flush_Q101H;
     logic load_use_hazard_Q102H;
     logic csr_counter_hazard_Q102H;
-    logic irq_ctrl_access_Q103H;
     logic irq_source_access_Q103H;
     logic irq_source_access_Q104H;
     logic irq_settle_hazard_Q102H;
@@ -616,6 +664,14 @@ module n2l_ctrl
     // writeback, no interrupt, no new access meanwhile
     assign pipe_hold = debug_halt_ack || mem_hold_Q105H;
 
+    // Replay kill: the cycle after a Q103H slot was replayed, the younger
+    // slots then in Q102H and Q103H are no longer valid (no side effect, no
+    // retirement); the flush itself (redirect, bubbles) lands when the
+    // pipeline advances
+    assign ctrl_valid_Q102H = ctrl_valid_q_Q102H && !replay_Q104H;
+    assign ctrl_valid_Q103H = ctrl_valid_q_Q103H && !replay_Q104H;
+    assign replay_flush     = replay_Q104H && !pipe_hold;
+
     assign is_branch_Q102H = dec_ctrl_Q102H.decode_class == n2l_pkg::CTRL_CLASS_BRANCH;
     assign is_jump_Q102H   = dec_ctrl_Q102H.decode_class == n2l_pkg::CTRL_CLASS_JUMP;
     assign is_muldiv_Q102H = dec_ctrl_Q102H.decode_class == n2l_pkg::CTRL_CLASS_MULDIV;
@@ -627,10 +683,20 @@ module n2l_ctrl
     assign data_access_writes_Q102H =
         (dec_ctrl_Q102H.mem_cmd == n2l_pkg::MEM_CMD_WRITE) ||
         (is_atomic_Q102H && (dec_ctrl_Q102H.atomic_op != n2l_pkg::ATOMIC_LR));
-    // A data access under Sv32 below M is translated by rv_mmu (a D-TLB hit
-    // in its first cycle, else the walker, which may still be serving a fetch
-    // when the slot arrives)
-    assign mmu_slot_Q102H = ctrl_valid_Q102H && data_access_Q102H && mmu_enable_Q102H;
+    // The re-execution of a replayed instruction is the first valid slot
+    // after the replay's refetch
+    assign hint_slot_Q102H = hint_valid && ctrl_valid_Q102H;
+    // Held-slot translation (rv_mmu's registered answer): every lr/sc/amo
+    // (the sequence needs its physical address before its first access,
+    // under Bare/M too for the platform check of a registered address). An
+    // ordinary load/store is translated in Q103H instead; a replayed miss
+    // walks from the replay record while its instruction is refetched
+    assign mmu_slot_Q102H = ctrl_valid_Q102H && is_atomic_Q102H;
+    // A data walk owns the Q103H request slot for its PTE reads: every
+    // Q102H slot waits while one is in flight (the replayed miss's own
+    // re-execution included, which then finds its D-TLB entry)
+    assign walk_hold_Q102H = ctrl_valid_Q102H && !mmu_slot_Q102H &&
+                             (mmu_data_walk_Q102H || (hint_slot_Q102H && hint_miss));
     assign mmu_data_walk_Q102H = mmu_busy_Q102H && !mmu_fetch_walk_Q102H;
     // A satp read or write (legal or not: an illegal one traps instead) and
     // sfence.vma flush both TLBs and refetch their successor
@@ -660,31 +726,41 @@ module n2l_ctrl
         n2l_pkg::csr_addr_counter_file(dec_ctrl_Q102H.csr_addr) &&
         (ctrl_valid_Q103H || ctrl_valid_Q104H || ctrl_valid_Q105H);
 
+    // Unverified Q103H slot: a load/store whose late verdict (translation,
+    // permission, platform window) is decided this cycle, or a slot carrying
+    // a data-dependent exception. Until it leaves Q103H the Q102H slot may
+    // not take an irrevocable effect, because the next cycle may kill it:
+    // CSR access (its write lands at this edge; a read of mip/sip waits for
+    // the line sample of a CLINT/PLIC access too), mret/sret/wfi, fence.i,
+    // sfence.vma, ecall/ebreak, and a word that traps as illegal or
+    // fetch-faulted. All of these are decode flops; ordinary instructions
+    // proceed (a younger branch, multiply/divide or memory admission is
+    // undone by the replay flush)
+    assign q103_exc_Q103H = ctrl_valid_Q103H && !trap_Q103H && exc_pending_Q103H;
+    assign q103_unverified = (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) ||
+                             q103_exc_Q103H;
+    assign guard_hazard_Q102H = ctrl_valid_Q102H && q103_unverified &&
+        (dec_ctrl_Q102H.csr_en || dec_ctrl_Q102H.is_mret || dec_ctrl_Q102H.is_sret ||
+         dec_ctrl_Q102H.is_wfi || dec_ctrl_Q102H.is_fence_i || dec_ctrl_Q102H.is_sfence_vma ||
+         dec_ctrl_Q102H.is_ecall || dec_ctrl_Q102H.is_ebreak || dec_ctrl_Q102H.illegal_instruction ||
+         dec_ctrl_Q102H.instruction_access_fault || dec_ctrl_Q102H.instruction_page_fault);
+
     // Interrupt-line settle: rv_csr samples the (write-through) interrupt
-    // lines into mip at every edge instead of reading them live, so the
-    // effect of a device access reaches mip one edge later than it reached
-    // the live lines. The Q102H slot replays for exactly that edge: while a
-    // CLINT/PLIC access is in Q103H (its write or claim merged into the live
-    // lines in that cycle, so the Q102H successor saw it), and while a
-    // UART/PS2/mailbox access is in Q104H (the device registers its own
-    // line at the Q103H edge and the PLIC passed it through in the next
-    // cycle). A replayed slot is neither accepted, interrupted, nor allowed
-    // to read mip/sip, so every instruction sees exactly the interrupt state
-    // the live lines gave it and the same instruction is interrupted. Only
-    // flops feed this term (the Q103H address register and pipeline
-    // control), never the Q102H access
-    assign irq_ctrl_access_Q103H =
-        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) &&
-        dmem_irq_ctrl_window_Q103H;
+    // lines into mip at every edge instead of reading them live. A CLINT/PLIC
+    // access in Q103H reaches mip at the next edge, while it is in Q104H: a
+    // CSR read of mip waits for it (guard above), and no interrupt is taken
+    // while it is unverified. A UART/PS2/mailbox access reaches mip one edge
+    // later (the device registers its own line at the Q103H edge): the
+    // Q102H slot replays while that access is in Q104H. The window is a
+    // decode of the Q103H physical address registered into Q104H here
     assign irq_source_access_Q103H =
-        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) &&
+        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) && !q103_replay &&
         dmem_irq_source_window_Q103H;
-    assign irq_settle_hazard_Q102H =
-        ctrl_valid_Q102H && (irq_ctrl_access_Q103H || irq_source_access_Q104H);
+    assign irq_settle_hazard_Q102H = ctrl_valid_Q102H && irq_source_access_Q104H;
 
     // Any replay reason holds Q101H/Q102H and suppresses Q102H side effects
     assign replay_stall_Q102H = load_use_hazard_Q102H || csr_counter_hazard_Q102H ||
-                                irq_settle_hazard_Q102H;
+                                irq_settle_hazard_Q102H || guard_hazard_Q102H;
 
     // Multi-cycle multiply/divide: the Q102H slot is held until the unit reports
     // its result, so the younger stages see bubbles meanwhile
@@ -698,17 +774,22 @@ module n2l_ctrl
     assign atomic_stall_Q102H =
         atomic_slot_Q102H && !atomic_result_valid_Q102H && !csr_resp_Q102H.redirect;
 
-    // Multi-cycle page-table walk: a translated load/store/atomic slot is held
-    // the same way while rv_mmu reads its PTEs on the bubbled Q103H request
-    // slot (and first waits for a fetch walk in flight to end); the walk ends
-    // with the physical address (the slot then issues, or starts its atomic
-    // sequence) or with a page/access fault that rv_exe ranks in the DONE
-    // cycle. A misaligned slot traps in its first cycle and never starts the
-    // walk. mmu_wait_Q102H is the raw "translation not answered" term (free
+    // Held-slot translation: an lr/sc/amo slot (or a replayed miss) is held
+    // while rv_mmu captures its address, looks it up from that register, and
+    // walks on a miss, reading its PTEs on the bubbled Q103H request slot;
+    // the registered answer is the physical address (the slot then issues,
+    // or starts its atomic sequence) or a page/access fault that rv_exe
+    // ranks. mmu_wait_Q102H is the raw "translation not answered" term (free
     // of csr_resp_Q102H): the stall escapes on any redirect of the slot (a
     // synchronous trap or an accepted interrupt), which then never starts
     // its walk (mmu_data_req_valid_Q102H is withdrawn by the redirect)
-    assign mmu_wait_Q102H  = mmu_slot_Q102H && !mmu_result_valid_Q102H;
+    // A held lr/sc/amo registers the platform check of its physical address
+    // together with its translation (rv_mmu presents the address being
+    // answered to the check), so its access fault reaches the trap decision
+    // from a flop
+    `N2A_DFF_RST_EN(xs_pma_fault, dmem_access_fault_Q102H, clk, mmu_xs_answer, rst, 1'b0)
+    assign xs_ready_Q102H  = mmu_result_valid_Q102H;
+    assign mmu_wait_Q102H  = mmu_slot_Q102H && !xs_ready_Q102H;
     assign mmu_stall_Q102H = mmu_wait_Q102H && !csr_resp_Q102H.redirect;
 
     // Data-cache hold: a data-access slot whose address is final (its
@@ -722,7 +803,8 @@ module n2l_ctrl
     // (an lr/sc/amo whose sequence has started is past its lookup: its
     // accesses were guaranteed at acceptance, and its DONE cycle must advance)
     assign dmem_slot_Q102H  = ctrl_valid_Q102H && data_access_Q102H && !replay_stall_Q102H &&
-                              (!mmu_enable_Q102H || mmu_result_valid_Q102H) &&
+                              !walk_hold_Q102H &&
+                              (!mmu_slot_Q102H || xs_ready_Q102H) &&
                               !(is_atomic_Q102H && atomic_busy_Q102H);
     assign dmem_wait_Q102H  = dmem_slot_Q102H && !dmem_ready_Q102H;
     assign dmem_stall_Q102H = dmem_wait_Q102H && !csr_resp_Q102H.redirect;
@@ -734,7 +816,8 @@ module n2l_ctrl
     // An lr/sc/amo whose sequence has not started: the cache warms its line
     // up before rv_atomic's READ (which cannot be frozen). Not while the
     // walker's check owns the lookup (its PTE line is not the atomic's)
-    assign dmem_lookup_atomic_Q102H = atomic_slot_Q102H && !atomic_busy_Q102H && !mmu_check_valid_Q102H;
+    assign dmem_lookup_atomic_Q102H = atomic_slot_Q102H && !atomic_busy_Q102H && !mmu_check_valid_Q102H &&
+                                      xs_ready_Q102H;
 
     // wfi holds Q102H while some interrupt is enabled in mie but none is
     // pending; mstatus.MIE does not matter (a masked pending interrupt still
@@ -765,15 +848,17 @@ module n2l_ctrl
     // write cannot be dropped once the sequence has run, so the slot
     // completes and its successor takes the trap. A data walk in flight
     // (walker state, not the D-TLB answer) owns the Q103H request slot and
-    // is never dropped by a redirect, so its slot completes the walk first;
-    // a slot still waiting for its translation to start (D-TLB miss in the
-    // lookup cycle, or a walk held off by a busy data cache) or for the data
-    // cache to admit it has had no side effect and is interrupted at once,
-    // the redirect withdrawing its walk request and its lookup. rv_csr
+    // is never dropped by a redirect, so its slot completes the walk first.
+    // The re-execution of a replayed miss waits for its walk from the record
+    // (walk_hold, from the record and walker flops, also before that walk
+    // has started): it is not interrupted until the walk has ended, so the
+    // record is never consumed while its walk can still start. A slot
+    // waiting for the data cache to admit it has had no side effect and is
+    // interrupted at once, the redirect withdrawing its lookup. rv_csr
     // merges this request into csr_resp_Q102H.redirect/trap
     assign irq_take_Q102H =
         csr_irq_Q102H.pending && ctrl_valid_Q102H && !replay_stall_Q102H &&
-        !muldiv_stall_Q102H && !mmu_data_walk_Q102H && !pipe_hold &&
+        !muldiv_stall_Q102H && !mmu_data_walk_Q102H && !walk_hold_Q102H && !pipe_hold && !q103_unverified &&
         !dec_ctrl_Q102H.is_wfi && !is_atomic_Q102H;
 
     // Branch/jump taken detection - a stalled branch reads a pending load, so
@@ -783,6 +868,7 @@ module n2l_ctrl
     // frozen slot redirects exactly once, when it advances after the hold
     assign branch_taken_Q102H =
         ctrl_valid_Q102H && !replay_stall_Q102H && !pipe_hold && !csr_resp_Q102H.redirect &&
+        !branch_target_misaligned_Q102H &&
         ((is_branch_Q102H && branch_cond_met_Q102H) || is_jump_Q102H);
 
     // fence.i, sfence.vma, and a satp access refetch their successor: the
@@ -804,13 +890,15 @@ module n2l_ctrl
     // A redirect kills the registered Decode word and the incoming Fetch word;
     // neither may advance into Execute or repopulate Decode on this edge.
     assign flush_Q101H = branch_taken_Q102H || refetch_redirect_Q102H ||
-                         trap_redirect_Q102H;
+                         trap_redirect_Q102H || replay_flush;
 
     assign stall_Q101H   = replay_stall_Q102H || muldiv_stall_Q102H || mmu_stall_Q102H ||
-                           dmem_stall_Q102H || atomic_stall_Q102H || wfi_stall_Q102H;
-    assign advance_Q102H = !pipe_hold && !replay_stall_Q102H && !muldiv_stall_Q102H &&
-                           !mmu_stall_Q102H && !dmem_stall_Q102H && !atomic_stall_Q102H &&
-                           !wfi_stall_Q102H;
+                           dmem_stall_Q102H || atomic_stall_Q102H || wfi_stall_Q102H ||
+                           walk_hold_Q102H;
+    assign advance_Q102H = replay_flush ||
+                           (!pipe_hold && !replay_stall_Q102H && !muldiv_stall_Q102H &&
+                            !mmu_stall_Q102H && !dmem_stall_Q102H && !atomic_stall_Q102H &&
+                            !wfi_stall_Q102H && !walk_hold_Q102H);
 
     // Insert a bubble on flush (Q102H) and on stall (Q103H)
     assign next_dec_ctrl_Q102H   = flush_Q101H ? '0 : dec_ctrl_Q101H;
@@ -818,7 +906,7 @@ module n2l_ctrl
     assign next_ctrl_valid_Q103H = ctrl_valid_Q102H && !replay_stall_Q102H &&
                                    !muldiv_stall_Q102H && !mmu_stall_Q102H &&
                                    !dmem_stall_Q102H && !atomic_stall_Q102H &&
-                                   !wfi_stall_Q102H;
+                                   !wfi_stall_Q102H && !walk_hold_Q102H;
 
     // fence.i executes (its successor is refetched): the instruction cache
     // drops every line at this edge
@@ -832,7 +920,7 @@ module n2l_ctrl
     // page-table walk, atomic, or wfi stall holds this stage, everything else
     // advances
     `N2A_DFF_RST_EN(dec_ctrl_Q102H, next_dec_ctrl_Q102H, clk, advance_Q102H, rst, '0)
-    `N2A_DFF_RST_EN(ctrl_valid_Q102H, next_ctrl_valid_Q102H, clk, advance_Q102H, rst, 1'b0)
+    `N2A_DFF_RST_EN(ctrl_valid_q_Q102H, next_ctrl_valid_Q102H, clk, advance_Q102H, rst, 1'b0)
 
     // Q102H -> Q103H
     logic pipe_advance;
@@ -840,7 +928,7 @@ module n2l_ctrl
     // A UART/PS2/mailbox access moves on to Q104H with its slot
     `N2A_DFF_RST_EN(irq_source_access_Q104H, irq_source_access_Q103H, clk, pipe_advance, rst, 1'b0)
     `N2A_DFF_RST_EN(dec_ctrl_Q103H, dec_ctrl_Q102H, clk, pipe_advance, rst, '0)
-    `N2A_DFF_RST_EN(ctrl_valid_Q103H, next_ctrl_valid_Q103H, clk, pipe_advance, rst, 1'b0)
+    `N2A_DFF_RST_EN(ctrl_valid_q_Q103H, next_ctrl_valid_Q103H, clk, pipe_advance, rst, 1'b0)
 
     `N2A_DFF_RST_EN(trap_Q103H, trap_Q102H, clk, pipe_advance, rst, 1'b0)
     logic [n2l_pkg::RV_XLEN-1:0] next_trap_cause_Q103H;
@@ -849,7 +937,47 @@ module n2l_ctrl
     // Q103H -> Q104H
     `N2A_DFF_RST_EN(dec_ctrl_Q104H, dec_ctrl_Q103H, clk, pipe_advance, rst, '0)
     `N2A_DFF_RST_EN(dec_ctrl_Q105H, dec_ctrl_Q104H, clk, pipe_advance, rst, '0)
-    `N2A_DFF_RST_EN(ctrl_valid_Q104H, ctrl_valid_Q103H, clk, pipe_advance, rst, 1'b0)
+    // A replayed Q103H slot leaves as a bubble
+    logic next_ctrl_valid_Q104H;
+    assign next_ctrl_valid_Q104H = ctrl_valid_Q103H && !q103_replay;
+    `N2A_DFF_RST_EN(ctrl_valid_Q104H, next_ctrl_valid_Q104H, clk, pipe_advance, rst, 1'b0)
+
+    // Replay marker and record. The marker kills the younger slots and
+    // refetches the replayed PC in the next cycle; the record serves the
+    // re-execution (the first valid Q102H slot after the refetch) and is
+    // consumed when that slot leaves Q102H or traps
+    logic next_replay_Q104H;
+    assign next_replay_Q104H = ctrl_valid_Q103H && q103_replay;
+    `N2A_DFF_RST_EN(replay_Q104H, next_replay_Q104H, clk, pipe_advance, rst, 1'b0)
+    logic hint_set;
+    logic hint_consume;
+    logic next_hint_valid;
+    assign hint_set     = next_replay_Q104H && pipe_advance;
+    assign hint_consume = hint_slot_Q102H && !pipe_hold &&
+                          (next_ctrl_valid_Q103H || trap_redirect_Q102H);
+    // A replayed miss walks from the record at once (overlapping the
+    // refetch): a translation fills the D-TLB and ends the record (the
+    // re-execution then hits in Q103H); a fault turns the record into that
+    // fault for the re-execution
+    logic hint_walk_fault;
+    assign hint_walk_fault = mmu_replay_walk_end &&
+                             (mmu_replay_walk_page_fault || mmu_replay_walk_access_fault);
+    assign next_hint_valid = hint_set ? 1'b1 :
+                             (hint_consume || (mmu_replay_walk_end && !hint_walk_fault)) ? 1'b0 : hint_valid;
+    `N2A_DFF_RST(hint_valid, next_hint_valid, clk, rst)
+    logic next_hint_miss;
+    assign next_hint_miss = hint_set ? q103_replay_miss : (mmu_replay_walk_end ? 1'b0 : hint_miss);
+    `N2A_DFF_RST(hint_miss, next_hint_miss, clk, rst)
+    `N2A_DFF_RST_EN(hint_write, ma_ctrl_Q103H.dmem_wr_en_Q103H, clk, hint_set, rst, 1'b0)
+    logic [n2l_pkg::RV_XLEN-1:0] next_hint_cause;
+    assign next_hint_cause = hint_set ? q103_replay_cause :
+        mmu_replay_walk_page_fault ? (hint_write ? n2l_pkg::CSR_MCAUSE_STORE_PAGE_FAULT
+                                                 : n2l_pkg::CSR_MCAUSE_LOAD_PAGE_FAULT) :
+                                     (hint_write ? n2l_pkg::CSR_MCAUSE_STORE_ACCESS_FAULT
+                                                 : n2l_pkg::CSR_MCAUSE_LOAD_ACCESS_FAULT);
+    `N2A_DFF_RST_EN(hint_cause, next_hint_cause, clk, hint_set || hint_walk_fault, rst, '0)
+    `N2A_DFF_RST_EN(hint_value, q103_replay_value, clk, hint_set, rst, '0)
+    `N2A_DFF_RST_EN(hint_pc, pc_Q103H, clk, hint_set, rst, '0)
     `N2A_DFF_RST_EN(ctrl_valid_Q105H, ctrl_valid_Q104H, clk, pipe_advance, rst, 1'b0)
 
     `N2A_DFF_RST_EN(trap_Q104H, trap_Q103H, clk, pipe_advance, rst, 1'b0)
@@ -875,8 +1003,9 @@ module n2l_ctrl
     assign if_ctrl.sel_next_pc_branch_target_Q102H = branch_taken_Q102H ||
                                                      refetch_redirect_Q102H;
 
-    assign if_ctrl.trap_redirect_Q102H             = trap_redirect_Q102H;
-    assign if_ctrl.redirect_pc_Q102H               = csr_resp_Q102H.redirect_pc;
+    // The replay refetch is older than anything in Q102H and wins
+    assign if_ctrl.trap_redirect_Q102H             = trap_redirect_Q102H || replay_flush;
+    assign if_ctrl.redirect_pc_Q102H               = replay_flush ? hint_pc : csr_resp_Q102H.redirect_pc;
     //----------------------------------------------------------
     // Execute-stage control
     //----------------------------------------------------------
@@ -934,6 +1063,13 @@ module n2l_ctrl
     assign exe_ctrl_Q102H.is_wfi_Q102H              = dec_ctrl_Q102H.is_wfi;
     assign exe_ctrl_Q102H.is_sfence_vma_Q102H       = dec_ctrl_Q102H.is_sfence_vma;
     assign exe_ctrl_Q102H.irq_take_Q102H            = irq_take_Q102H;
+    assign exe_ctrl_Q102H.xs_slot_Q102H             = mmu_slot_Q102H;
+    assign exe_ctrl_Q102H.xs_ready_Q102H            = xs_ready_Q102H;
+    assign exe_ctrl_Q102H.xs_pma_fault_Q102H        = xs_pma_fault;
+    assign exe_ctrl_Q102H.hint_fault_Q102H          = hint_slot_Q102H && !hint_miss;
+    assign exe_ctrl_Q102H.hint_cause_Q102H          = hint_cause;
+    assign exe_ctrl_Q102H.hint_value_Q102H          = hint_value;
+    assign exe_ctrl_Q102H.kill_Q102H                = replay_flush;
 
     //----------------------------------------------------------
     // Memory-stage control
@@ -972,6 +1108,7 @@ module n2l_ctrl
     assign ma_ctrl_Q103H.atomic_Q103H =
         ctrl_valid_Q103H && !trap_Q103H &&
         (dec_ctrl_Q103H.decode_class == n2l_pkg::CTRL_CLASS_ATOMIC);
+    assign ma_ctrl_Q103H.exc_Q103H = q103_exc_Q103H;
     // The atomic unit serves the Q102H slot: it starts once the slot's
     // operands are settled, its address is translated (the walker is not
     // holding it), the pipeline is not held, and the slot raised no
@@ -995,11 +1132,20 @@ module n2l_ctrl
     // (the whole pipeline is frozen meanwhile). The walker serves the slot
     // under the same acceptance terms as the atomic unit and returns to idle
     // when the slot leaves Q102H
-    assign mmu_ctrl.data_slot_Q102H = mmu_slot_Q102H && !replay_stall_Q102H && !mem_hold_Q105H;
+    assign mmu_ctrl.data_slot_Q102H = mmu_slot_Q102H;
+    // The replayed miss's walk: requested from the record while the walker
+    // is free and the data cache is not refilling (a PTE read could not be
+    // answered); a dropped walk is requested again
+    assign mmu_replay_walk_req   = hint_valid && hint_miss && !pipe_hold && !dmem_busy_Q102H &&
+                                   !mmu_busy_Q102H;
+    assign mmu_replay_walk_vaddr = hint_value;
+    assign mmu_replay_walk_write = hint_write;
+    assign mmu_ctrl.hold_Q102H = pipe_hold || replay_stall_Q102H;
     // Neither walk starts while the data cache refills (a PTE read could not
     // be answered and the walk would only be dropped again)
     assign mmu_data_req_valid_Q102H =
-        mmu_ctrl.data_slot_Q102H && !pipe_hold && !csr_resp_Q102H.redirect && !dmem_busy_Q102H;
+        mmu_slot_Q102H && !replay_stall_Q102H && !pipe_hold && !csr_resp_Q102H.redirect &&
+        !dmem_busy_Q102H;
     assign mmu_ctrl.data_write_Q102H = data_access_writes_Q102H;
     assign mmu_ctrl.advance_Q102H    = advance_Q102H;
     // The fetch may use the walker only while no data access can reach the
@@ -1140,9 +1286,24 @@ module n2l_ctrl
     `N2A_ASSERT_ERROR(n2l_ctrl_dmem_stall_holds_bubble, clk, rst,
                  $past(dmem_stall_Q102H && !pipe_hold) |-> !ctrl_valid_Q103H)
     // The interrupt decision never runs ahead of a device access whose
-    // effect on the interrupt lines has not reached mip yet
+    // effect on the interrupt lines has not reached mip yet, nor ahead of an
+    // older access whose late verdict is still open
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_before_lines_settle, clk, rst,
-                       irq_take_Q102H && (irq_ctrl_access_Q103H || irq_source_access_Q104H))
+                       irq_take_Q102H && (q103_unverified || irq_source_access_Q104H))
+    // Nothing irrevocable happens in Q102H while an older Q103H access is
+    // unverified: no CSR write, xRET, trap, TLB flush or fence.i
+    `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_no_irrevocable_behind_unverified, clk, rst,
+                       q103_unverified &&
+                       (trap_redirect_Q102H || mmu_ctrl.flush_Q102H || fence_i_Q102H ||
+                        (ctrl_valid_Q102H && dec_ctrl_Q102H.csr_en && !replay_stall_Q102H)))
+    // A replay kills its younger slots and refetches the replayed PC; the
+    // re-execution is exactly that PC
+    `N2A_ASSERT_ERROR(n2l_ctrl_replay_refetches, clk, rst,
+                 replay_flush |-> (flush_Q101H && advance_Q102H))
+    `N2A_ASSERT_ERROR(n2l_ctrl_replay_reexecutes_pc, clk, rst,
+                 hint_slot_Q102H |-> (pc_Q102H == hint_pc))
+    `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_replayed_slot_retires, clk, rst,
+                       next_replay_Q104H && next_ctrl_valid_Q104H)
     // A slot waiting for its translation to start is released by an
     // accepted interrupt and starts no walk
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_starts_data_walk, clk, rst,
@@ -1160,9 +1321,9 @@ module n2l_ctrl
     // The multiply/divide unit only works for the held Q102H slot, and that
     // slot waits for the whole run.
     `N2A_ASSERT_ERROR(n2l_ctrl_muldiv_busy_stalls, clk, rst,
-                 (muldiv_busy_Q102H && !muldiv_result_valid_Q102H) |-> muldiv_stall_Q102H)
+                 (muldiv_busy_Q102H && !muldiv_result_valid_Q102H && !replay_Q104H) |-> muldiv_stall_Q102H)
     `N2A_ASSERT_ERROR(n2l_ctrl_muldiv_result_matches_slot, clk, rst,
-                 muldiv_result_valid_Q102H |-> (ctrl_valid_Q102H && is_muldiv_Q102H))
+                 (muldiv_result_valid_Q102H && !replay_Q104H) |-> (ctrl_valid_Q102H && is_muldiv_Q102H))
     // A taken result leaves Q102H in the same cycle the unit returns to idle.
     `N2A_ASSERT_ERROR(n2l_ctrl_muldiv_result_advances, clk, rst,
                  (muldiv_result_valid_Q102H && !pipe_hold) |-> advance_Q102H)
@@ -1187,17 +1348,18 @@ module n2l_ctrl
     // The data walk only works for the held translated slot; while it reads
     // PTEs Q103H is a bubble (its reads own the request slot) and the slot is
     // neither redirected nor interrupted; the atomic sequence of the same
-    // slot starts only after the walk, and a finished walk lets the slot
-    // leave Q102H in the DONE cycle (or start its atomic sequence) unless
-    // debug holds the pipe.
+    // slot starts only after its registered translation, which lets the
+    // slot leave Q102H (or start its atomic sequence) unless debug holds the
+    // pipe.
     `N2A_ASSERT_ERROR(n2l_ctrl_mmu_busy_stalls, clk, rst,
-                 (mmu_data_walk_Q102H && !mmu_result_valid_Q102H) |-> mmu_stall_Q102H)
+                 (mmu_data_walk_Q102H && !mmu_result_valid_Q102H && ctrl_valid_Q102H) |->
+                     (mmu_stall_Q102H || walk_hold_Q102H))
+    // (a held slot killed by an older replay leaves its answer for one cycle)
     `N2A_ASSERT_ERROR(n2l_ctrl_mmu_result_matches_slot, clk, rst,
-                 mmu_result_valid_Q102H |-> mmu_slot_Q102H)
-    // An interrupt is never taken while the walker serves the data slot,
-    // DONE cycle included (the gate reads the walker state flop, not the
-    // D-TLB answer): the slot completes its walk and its successor takes
-    // the interrupt. A synchronous trap redirect on a slot still waiting
+                 (mmu_result_valid_Q102H && !replay_Q104H) |-> mmu_slot_Q102H)
+    // An interrupt is never taken while the walker serves the data slot (the
+    // gate reads the walker state flop, not the D-TLB answer): the slot
+    // completes its walk first. A synchronous trap redirect on a slot still waiting
     // for its translation releases the slot (it leaves as the trap) instead
     // of holding it, and so does an interrupt accepted before the walk
     // starts (the loop-free gates keep both)
@@ -1213,7 +1375,7 @@ module n2l_ctrl
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_atomic_starts_before_translation, clk, rst,
                        ma_ctrl_Q102H.atomic_req_valid_Q102H && mmu_stall_Q102H)
     `N2A_ASSERT_ERROR(n2l_ctrl_mmu_result_advances, clk, rst,
-                 (mmu_result_valid_Q102H && !pipe_hold) |->
+                 (mmu_slot_Q102H && xs_ready_Q102H && !pipe_hold && !replay_stall_Q102H) |->
                      (advance_Q102H || ma_ctrl_Q102H.atomic_req_valid_Q102H || atomic_busy_Q102H ||
                       dmem_stall_Q102H))
     // A fetch walk never runs while a data access occupies Q102H or Q103H

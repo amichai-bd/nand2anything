@@ -22,7 +22,7 @@ module n2l_cpu_perf_fixture(input logic clk, rst,
  output logic done,
  output logic [31:0] digest, cycles, retired, mul_wait, div_wait,
  output logic [255:0] mcounts, output logic [31:0] last_pc, output logic trap);
- n2l_muldiv u_unit(.clk(clk),.rst(unit_rst),.muldiv_req_valid_Q102H(unit_req),
+ n2l_muldiv u_unit(.clk(clk),.rst(unit_rst),.muldiv_req_valid_Q102H(unit_req),.kill_Q102H(1'b0),
  .ready_Q102H(unit_ready),.muldiv_op_Q102H(unit_op),.rs1_data_Q102H(unit_a),.rs2_data_Q102H(unit_b),
  .muldiv_busy_Q102H(unit_busy),.muldiv_result_valid_Q102H(unit_valid),.muldiv_result_Q102H(unit_result));
  import n2l_pkg::*;
@@ -36,7 +36,8 @@ logic unused_dmem_word_Q102H;
 logic [31:0] unused_dmem_wr_data_check_Q102H;
 logic unused_dmem_atomic_Q102H;
 logic unused_fence_i_Q102H;
-logic [31:0] unused_dmem_addr_Q102H;
+logic [31:0] unused_dmem_addr_Q102H, unused_dmem_check_addr_Q102H;
+logic unused_dmem_check_write_Q102H;
  logic [31:0] mem[0:32767];
  logic [31:0] iaddr, instruction, rdata, response_Q105H;
  logic ird, req_valid, req_ready, rvalid;
@@ -126,7 +127,7 @@ logic [31:0] unused_dmem_addr_Q102H;
  .mem_hold_Q105H(force_hold),.dmem_pte_retry_Q105H(1'b0),
  .imem_word_addr_Q100H(iaddr),.imem_rd_en_Q100H(ird),.imem_lookup_Q100H(unused_imem_lookup_Q100H),
  .dmem_lookup_Q102H(unused_dmem_lookup_Q102H),.dmem_lookup_write_Q102H(unused_dmem_lookup_write_Q102H),.dmem_lookup_pte_Q102H(unused_dmem_lookup_pte_Q102H),.dmem_lookup_atomic_Q102H(unused_dmem_lookup_atomic_Q102H),
- .dmem_word_Q102H(unused_dmem_word_Q102H),.dmem_wr_data_check_Q102H(unused_dmem_wr_data_check_Q102H),.dmem_atomic_Q102H(unused_dmem_atomic_Q102H),.fence_i_Q102H(unused_fence_i_Q102H),.dmem_addr_Q102H(unused_dmem_addr_Q102H),
+ .dmem_word_Q102H(unused_dmem_word_Q102H),.dmem_wr_data_check_Q102H(unused_dmem_wr_data_check_Q102H),.dmem_atomic_Q102H(unused_dmem_atomic_Q102H),.fence_i_Q102H(unused_fence_i_Q102H),.dmem_addr_Q102H(unused_dmem_addr_Q102H),.dmem_check_addr_Q102H(unused_dmem_check_addr_Q102H),.dmem_check_write_Q102H(unused_dmem_check_write_Q102H),
  .core2dmem_req_Q103H(req),.core2dmem_req_valid_Q103H(req_valid),.core2dmem_ready_Q103H(req_ready),
  .retire_Q105H(retirement),.retire_valid_Q105H(rvalid));
 endmodule

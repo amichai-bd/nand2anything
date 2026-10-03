@@ -19,7 +19,8 @@ module n2l_pmon_core_fixture (
     n2l_pkg::t_core2mem_req request;
     logic unused_halt, unused_ilookup, unused_dwrite, unused_dpte;
     logic unused_datomic, unused_word, unused_atomic, unused_fence;
-    logic [31:0] unused_wcheck;
+    logic [31:0] unused_wcheck, unused_check_addr;
+    logic unused_check_write;
     always @(posedge clk) begin
         if (rst) response_Q105H <= '0;
         else if (ready) response_Q105H <= rdata;
@@ -44,6 +45,7 @@ module n2l_pmon_core_fixture (
         .dmem_lookup_pte_Q102H(unused_dpte), .dmem_lookup_atomic_Q102H(unused_datomic),
         .dmem_word_Q102H(unused_word), .dmem_wr_data_check_Q102H(unused_wcheck),
         .dmem_atomic_Q102H(unused_atomic), .fence_i_Q102H(unused_fence), .dmem_addr_Q102H(data_address),
+        .dmem_check_addr_Q102H(unused_check_addr), .dmem_check_write_Q102H(unused_check_write),
         .core2dmem_req_Q103H(request), .core2dmem_req_valid_Q103H(request_valid),
         .core2dmem_ready_Q103H(ready), .retire_Q105H(retire), .retire_valid_Q105H(retire_valid)
     );

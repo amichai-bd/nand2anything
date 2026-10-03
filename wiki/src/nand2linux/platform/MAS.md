@@ -244,8 +244,9 @@ The way is chosen by tag match or replacement, never by an address bit. One
 way (sets x 16 bytes) must not exceed one 4 KiB Sv32 page; the cache pipe
 rejects a larger set count at elaboration. In the 16 KiB geometry a way is
 exactly one page, so the tag is the physical page number and the set index
-lies inside the page offset: the caches are still physically indexed, but a
-later virtually-indexed, physically-tagged lookup needs no alias handling.
+lies inside the page offset: a virtual and its physical address select the
+same set, so a virtually-indexed, physically-tagged lookup needs no alias
+handling. The data side uses this ([data-side VIPT](#data-side-vipt-and-late-faults)).
 Growth beyond 16 KiB adds ways; the address split does not change. Line size,
 associativity, replacement, write-back/write-allocate, the I-cache probe of the
 D-cache and every hit/miss/fill/evict edge are identical in both geometries.
@@ -284,11 +285,16 @@ or Q104. Q105 held loads do not permit Execute advance. Counter-file CSR
 accesses wait for Q103/Q104/Q105 to drain; counter writes and instret use
 actual retirement. Other CSR/trap effects retain the irrevocable Execute
 acceptance contract; their trace follows advancing registers through Q105.
-Holds suppress Execute side effects, redirects and retirement. Branch/fault
-resolution kills younger instructions before any memory request is admitted.
+Holds suppress Execute side effects, redirects and retirement. Branch
+resolution kills younger instructions before any memory request is admitted;
+a load/store fault is decided in Q103 and kills them by a replay
+([data-side VIPT](#data-side-vipt-and-late-faults)).
 
 Ordinary RAM admission reserves the promised Q103 owner and its Q104/Q105
-payload. A Q104 tag result returns early credit only when valid, unmerged, a nonprobe
+payload. An ordinary load/store has no physical address at admission, so
+its admission assumes RAM and is identical for every address; an admitted
+access that is not issued in Q103 (MMIO, or replayed) releases its promise
+and only an issued access becomes the Q104 owner. A Q104 tag result returns early credit only when valid, unmerged, a nonprobe
 CORE read/write, a hit, and associated with that ordinary Q104 owner. A Q103
 owner always blocks another admission. A Q104 miss blocks admission before it
 moves to Q105; the Q105 miss then holds the pipeline. This permits independent
@@ -348,6 +354,92 @@ and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
 not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
 is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
 
+### Data-side VIPT and late faults
+
+An ordinary load or store is translated in Q103, not Q102. The D-TLB
+answers the registered virtual address `alu_out_Q103H` (`n2l_mmu`
+`vaddr_Q103H` on the D-TLB's one lookup port, which an atomic's `LOOKUP`
+cycle borrows while Q103 is a bubble behind it); the
+physical address is `{PPN, VA[11:0]}`, so the data-cache set (`[11:4]`,
+see [cache geometry](#cache-geometry)) is the same for both addresses and
+the cache admitted the access in Q102 without it. In Q103 `n2l_ma` decides
+the slot's **late verdict** from registered inputs and the D-TLB answer:
+
+| Verdict | Condition (Q103) | Effect |
+| --- | --- | --- |
+| issue | Bare/M, or D-TLB hit with permission, and no platform fault | The request (`dmem_paddr_Q103H`) is issued to the cache/bus as before |
+| miss | translated and no D-TLB match | replay; the re-execution walks first |
+| page fault | D-TLB match that `sv32_leaf_permitted` denies (R/W/U/A/D, SUM/MXR, privilege) | replay; the re-execution traps (13/15, `tval` = VA) |
+| access fault | the platform check of the physical address fails | replay; the re-execution traps (5/7, `tval` = VA) |
+| carried | the slot carries a data-dependent exception from Q102 | replay; the re-execution traps with that cause and value |
+
+Data-dependent exceptions never trap in Q102: a misaligned load/store
+address (4/6) and a misaligned taken jump/branch target (0) are carried to
+Q103 in `exc_Q103H` with their value. The platform check of a Q103 access
+uses the bus's check port, which is muxed to `dmem_paddr_Q103H` while a
+load/store is in Q103 (the held-slot and walker check addresses otherwise).
+
+**Replay.** A replayed slot issues nothing: no cache or bus request, no
+MMIO side effect, no reservation change (`ma_replay_issues_nothing`), and it
+leaves Q103 as a bubble. At the edge `n2l_ctrl` registers `replay_Q104H` and
+a record (`hint`): the slot's PC, whether it was a miss, its write flag,
+cause and value. In the next cycle `replay_Q104H` (a flop) kills the Q102
+and Q103 slots and any multiply/divide in progress, and refetches the
+recorded PC. The record serves the first valid Q102 slot after the refetch,
+which is the replayed instruction (`hint_slot_Q102H`, asserted to carry the
+recorded PC):
+
+- **Fault:** the slot traps in Q102 with the recorded cause and `mtval`
+  through the ordinary exception ranking; nothing re-reads the translation.
+  A fault therefore costs the replay and refetch (+5 cycles over a Q102 trap).
+- **Miss:** while the instruction is refetched the walker starts a data walk
+  from the record (`replay_walk_req`/`replay_walk_vaddr`). Every Q102 slot
+  waits while the walk is in flight (`walk_hold_Q102H`); a successful walk
+  fills the D-TLB and clears the record, and the re-execution then hits in
+  Q103. A walk that ends in a page or access fault turns the record into a
+  fault of the walk's cause, and the slot traps as above. A miss costs about
+  two cycles more than the former Q102 walk.
+
+**Guard.** A Q103 load/store or carried exception is unverified until it
+leaves Q103, because the next cycle may kill everything younger. While one
+is there the Q102 slot replay-stalls if it would take an irrevocable effect
+at its edge: any CSR access, `mret`/`sret`/`wfi`, `fence.i`, `sfence.vma`,
+`ecall`/`ebreak`, and a word that traps as illegal or fetch-faulted (all
+decode flops). No interrupt is taken while it is there either. Ordinary
+instructions proceed: a younger branch redirect, multiply/divide, register
+write or cache admission is undone by the replay. The guard costs one cycle
+for such an instruction directly behind a load/store
+(`n2l_ctrl_no_irrevocable_behind_unverified`).
+
+**Atomics.** An lr/sc/AMO keeps its held-slot translation in Q102, because
+its sequence needs the physical address before its first access. The
+operand address is captured into a register; in the next cycle (`LOOKUP`)
+the answer comes from that register only: the identity under Bare/M, else
+the D-TLB entry (a miss walks). The answer and the platform check of that
+registered address are registered (`RESULT`) before the atomic proceeds; a
+fault traps in Q102. The bus platform check port is shared with the Q103
+load/store verdict, which owns it whenever a load/store is in Q103. The
+capture cycle never answers, so the atomic's check runs in `LOOKUP` or
+after its walk, when the access that was in Q103 at capture has moved on
+and Q103 holds the bubble behind the held atomic
+(`cpu_xs_answer_owns_check_port`). The check address never depends on the
+forwarded operands in that cycle. An atomic costs two cycles under Bare/M
+and one under Sv32 (D-TLB hit).
+
+The interrupt and replay rules interact only through the guard: an
+interrupt is never taken while the oldest in-flight access may still
+replay, and the replayed instruction re-executes as the oldest instruction.
+Device-raised interrupts may therefore land one instruction later than the
+cycle in which their line rose (see below); both are legal.
+
+Measured costs (`n2l_vipt_ipc`, cycles per section against the base
+revision): cache-hit loads/stores, multiply behind a load, MMIO stores and
+translated D-TLB hits are unchanged; a CSR read directly behind a load or
+store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +2; each misaligned (or
+page/access-faulting) load +5. An MMIO access is admitted like a RAM access,
+so directly behind a RAM access it waits for admission as a RAM access would,
+and behind a RAM miss it issues after the refill instead of overlapping it.
+
 ### Interrupt acceptance
 
 Interrupts are asynchronous, so `n2l_ctrl.irq_take_Q102H` is decided from
@@ -355,78 +447,78 @@ registered state only:
 
 ```text
 irq_take_Q102H = pending && valid_Q102 && !replay && !muldiv_wait
-              && !data_walk_in_flight && !pipe_hold && !wfi && !atomic
+              && !data_walk_in_flight && !walk_hold && !pipe_hold
+              && !q103_unverified && !wfi && !atomic
 ```
 
 `pending` is `n2l_csr`'s summary of `mip & mie`, mideleg routing and
 MIE/SIE by mode, built from CSR flops and a register that samples the
 platform lines (`irq_lines`) every edge. `replay` is the load-use,
-counter-file and line-settle replay below; `muldiv_wait` and
-`data_walk_in_flight` are the multiply/divide and walker state flops. The
-decision never reads the Q102 slot's operands, forwarded load data, address,
-D-TLB answer, physical address, access fault, data-cache readiness, or the
-CLINT/PLIC address decode of the in-flight bus request.
+counter-file, guard and line-settle replay; `muldiv_wait` and
+`data_walk_in_flight` are the multiply/divide and walker state flops;
+`walk_hold` is the re-execution of a replayed miss waiting for its walk
+(replay record and walker flops);
+`q103_unverified` is the decode of a load/store or carried exception in Q103
+([data-side VIPT](#data-side-vipt-and-late-faults)). The decision never
+reads the Q102 slot's operands, forwarded load data, address, translation,
+access fault, data-cache readiness, or a decode of an in-flight bus address.
 
-Reading any of the following would place `irq_take_Q102H` at the end of the
-SoC's longest path (load data → forwarding → address → D-TLB → physical
-address → bus fault → walker PTE request → bus/PLIC address compare → PLIC
-next-state line → `mip` → `irq_take` → I-cache redirect), so none is read:
+Reading any of those would place `irq_take_Q102H` at the end of the SoC's
+longest path (load data → forwarding → address → translation → bus fault →
+PLIC next-state line → `mip` → `irq_take` → I-cache redirect). In particular
+the live CLINT/PLIC lines are not read: they are write-through so that the
+instruction after a CLINT/PLIC store or claim sees its effect, and their
+next-state merge depends on the Q103 bus request.
 
-- the live CLINT/PLIC lines, which are write-through so that the instruction
-  after a CLINT/PLIC store or claim sees its effect; their next-state merge
-  depends on the Q103 bus request, and the walker's PTE request in that slot
-  is formed combinationally from the Q102 access;
-- "translation not answered" (`mmu_wait`), i.e. the D-TLB match of the Q102
-  address;
-- "data cache cannot admit" (`dmem_wait`), i.e. the cache's decode of the
-  Q102 address.
+The semantic obligations are met from flops:
 
-The semantic obligations those terms served are met from flops:
-
-- **Device effects stay exact.** `n2l_csr` samples the lines, so a device
-  access reaches `mip` one edge after it reached the live lines. The Q102
-  slot replays for exactly that edge: while a CLINT or PLIC access is in Q103
-  (write-through lines showed it in that cycle) and while a UART, PS/2 or
-  mailbox access is in Q104 (the device registers its own line at the Q103
-  edge and the PLIC passes it in the next cycle). The windows are decodes of
-  the registered `dmem_paddr_Q103H`. A replayed slot is neither accepted,
-  interrupted, nor allowed to read `mip`/`sip`, so every instruction observes
-  the interrupt state, and the same instruction is interrupted, as with the
-  live lines: a store that raises MSIP interrupts its successor, a CSR read
-  of `mip` right after a CLINT store sees it, and a claim or complete is
-  never followed by a stale-line interrupt. The cost is one cycle for the
-  instruction after such an access. Device accesses issued by an AMO or by
-  a walker PTE read are not guarded (no software uses them on these windows);
-  they can only delay or make spurious an interrupt by one cycle.
+- **Device effects stay exact for the program.** `n2l_csr` samples the
+  lines, so a device access reaches `mip` one edge after it reached the live
+  lines. A CLINT or PLIC access in Q103 is unverified, so the Q102 slot is
+  neither interrupted nor allowed to read `mip`/`sip` (guard); it proceeds
+  when the access is in Q104 and `mip` holds its effect. A UART, PS/2 or
+  mailbox access reaches `mip` one edge later still (the device registers
+  its own line at the Q103 edge and the PLIC passes it in the next cycle), so
+  the Q102 slot replays while such an access is in Q104 (settle; the window
+  is a decode of the issued Q103 physical address, registered into Q104). A
+  CSR read of `mip` right after a CLINT store sees it, and a claim or
+  complete is never followed by a stale-line interrupt. An interrupt raised
+  by a store lands on the first instruction accepted after the access is
+  verified: the successor, or one instruction later when the successor
+  passed Q102 while the store was in Q103. Both are legal for an
+  asynchronous interrupt. Device accesses issued by an AMO or by a walker
+  PTE read are not guarded (no software uses them on these windows); they
+  can only delay or make spurious an interrupt by one cycle.
 - **No side effect is lost.** An interrupted slot has not executed: its CSR
   write, register write and memory access are suppressed, and the redirect
-  withdraws its data-cache lookup and its walk request in the same cycle. A
-  slot waiting for the data cache or for its walk to start (D-TLB miss in the
-  lookup cycle, or a walk held off by a busy data cache) has started nothing
-  and is interrupted at once. A data walk in flight owns the Q103 request
-  slot and is never dropped by a redirect, so its slot completes the walk
-  (DONE cycle included) and the successor takes the interrupt; lr/sc/AMO and
+  withdraws its data-cache admission and walk request in the same cycle. A
+  slot waiting for the data cache has started nothing and is interrupted at
+  once. A data walk in flight owns the Q103 request slot and is never
+  dropped by a redirect; no interrupt is taken until it ends, nor on the
+  re-execution of a replayed miss before its walk from the record has ended
+  (the record is never consumed while that walk can still start). lr/sc/AMO and
   `wfi` keep their rules (the successor is interrupted; `xepc = wfi + 4`).
 - **Exception versus interrupt priority needs no fault.** The interrupt is
   taken before the instruction executes, so it outranks every synchronous
   exception of that instruction, which re-executes after `xret` and raises
-  it then. `n2l_csr` already selects the interrupt cause whenever
-  `irq_take_Q102H` is set; it no longer needs to know whether the access
-  would have faulted.
+  it then. An interrupt is never taken while an older access may still
+  replay, so a late fault is never overtaken by a younger interrupt.
 - **CSR effects keep their timing.** Writes to `mstatus`, `mie`, `mideleg`,
   `sie`, `sstatus` and `mip`/`sip` land in CSR flops at the Q102 edge, so
-  the next instruction is the first one they affect, as before. `wfi` waits
-  on the registered `mip & mie`.
+  the next instruction is the first one they affect. `wfi` waits on the
+  registered `mip & mie`.
 
 Interrupt entry from an external line is one edge later than with the live
-lines. An interrupt does not wait for a data-cache refill or for a walk to
-start. The exact interrupted PCs of device-raised and CSR-enabled interrupts
-are pinned by the [interrupt acceptance DV](DV.md#interrupt-acceptance).
+lines, and at most one more cycle while a load/store is in Q103. An
+interrupt does not wait for a data-cache refill. The exact interrupted PCs
+of device-raised and CSR-enabled interrupts are pinned by the
+[interrupt acceptance DV](DV.md#interrupt-acceptance).
 
-The redirect into the I-cache still depends on the synchronous data-fault
-trap (`data_access_fault_Q102H`, page faults) through `csr_resp_Q102H.redirect`,
-and `pipe_hold` still includes the D-cache's Q105 miss hold. Moving those
-cones belongs to the later VIPT steps of the timing re-architecture.
+The redirect into the I-cache still depends on synchronous Q102 traps
+(including the recorded fault of a replayed access and the atomic's
+registered fault) through `csr_resp_Q102H.redirect`, and `pipe_hold` still
+includes the D-cache's Q105 miss hold; neither depends on the Q102 address
+or its translation.
 
 ## UART pin transmitter
 
