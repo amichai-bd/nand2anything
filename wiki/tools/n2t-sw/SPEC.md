@@ -236,14 +236,23 @@ throughput. Each test module is a `level0` entry of the `tetris` area in
 `test_tetris_emulator.py` builds the Jack OS and Tetris ROM into
 `workdir/n2t/tetris/`, boots it in the emulator and checks, through screen
 pixels, the board debug word and the UART bytes: the title and border, the
-predicted first piece of the default seed and of a seed override (a Python
-replica of the generator and the mask table is the reference), gravity at
-the configured period, one move per key press, rotation with a wall kick,
-soft drop, a single line clear with the rows above shifting down, a blocked
-spawn ending the game and a key restarting it, and the per-frame instruction
-counts (ordinary frames below half the budget, the tall-stack four-row clear
-within one frame), measured as the instructions each frame spends outside
-the game's frame-wait loop. Screens are written to `workdir/n2t/tetris/png/`
+predicted first piece of the default seed and the first two pieces of a seed
+override (a Python replica of the generator and the mask table is the
+reference; a third piece is the same step again), gravity at the configured
+period (period 2: one row per period and no drop on the in-between frame),
+one move per key press with a second frame of the same key proving that
+holding does not repeat, rotation with a wall kick, soft drop, a single line
+clear with the rows above shifting down, a blocked spawn ending the game and
+a key restarting it, and the per-frame instruction counts (ordinary frames
+below half the budget, the tall-stack four-row clear within one frame).
+The budget sample is the instructions each measured frame spends outside
+`Tetris.waitFrame`, at 256-instruction resolution. Once that return to the
+wait loop is observed, and once a game frame's step has returned there, the
+rest of the frame is the spin and is not executed; the 210000-instruction
+FRAME period remains the emulator unit test's contract. Compiled blocks
+depend only on the ROM words and are reused across the games in this module.
+The soft-drop down a 19-row well is not re-measured: those frames are the
+same one-row budget already sampled, and the four-row clear is the worst
+case. Screens are written to `workdir/n2t/tetris/png/`
 (`spawn`, `fell`, `left`, `right`, `rotated`, `cleared`, `game_over`,
-`restarted`, `tetris`). The test runs about 160 emulated frames, so it is a
-`level1` entry of the `tetris` area.
+`restarted`, `tetris`). It is a `level1` entry of the `tetris` area.

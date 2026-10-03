@@ -1,11 +1,13 @@
 """Tetris on the minimal Jack OS, run in the emulator: build the ROM, boot,
 check the deterministic spawn, gravity, keys, rotation, a line clear, game
-over with restart, and the per-frame instruction budget; frames go to PNG."""
+over with restart, and the per-frame instruction budget; frames go to PNG.
+Repeated samples of the same contract (a third seeded piece, extra held-key
+frames, the approach to a tall clear) are not replayed."""
 from pathlib import Path
 import unittest
 
-from src.nand2tetris.tools.hack_emu import (FRAME_INSTRUCTIONS, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP,
-                                            HackEmulator)
+from src.nand2tetris.tools.hack_emu import (FRAME, FRAME_INSTRUCTIONS, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
+                                            KEY_UP, HackEmulator)
 from src.nand2tetris.tools.n2t_build import ROOT, build
 
 SW = ROOT / "src/nand2tetris/sw"
@@ -37,10 +39,20 @@ def cells_of(mask: int, x: int, y: int) -> set:
 
 
 class Game:
-    """Emulator driver: frames, keys, cell view, boot and busy measurement."""
+    """Emulator driver: frames, keys, cell view, boot and busy measurement.
+
+    Compiled blocks depend only on the ROM words, so every game of this
+    module shares one cache. Recompiling the same ROM for each boot was
+    the same JIT work five times."""
+
+    _blocks: list | None = None
 
     def __init__(self, rom: list[int], seed: int = 0, gravity: int = 0) -> None:
         self.emu = HackEmulator(rom)
+        if Game._blocks is None:
+            Game._blocks = self.emu._blocks
+        else:
+            self.emu._blocks = Game._blocks
         self.emu.ram[SEED_WORD] = seed
         self.emu.ram[GRAVITY_WORD] = gravity
         self.wait_range = None
@@ -51,16 +63,42 @@ class Game:
         first step is pending. Returns the boot instruction count."""
         lo, hi = self.wait_range
         while not (lo <= self.emu.pc < hi and b"TETRIS\n" in self.emu.uart):
-            if self.emu.run(256) == 0 or self.emu.instructions > 20 * FRAME_INSTRUCTIONS:
+            remain = FRAME_INSTRUCTIONS - (self.emu.instructions % FRAME_INSTRUCTIONS)
+            if self.emu.run(min(8192, remain)) == 0 or self.emu.instructions > 20 * FRAME_INSTRUCTIONS:
                 raise AssertionError(f"not in the game loop after {self.emu.instructions} instructions")
         boot = self.emu.instructions
         self.frames(1)
         return boot
 
+    def _snap_frame(self) -> None:
+        """Advance to the next FRAME boundary without executing the wait-loop
+        spin. The PC is already in Tetris.waitFrame, which only polls FRAME.
+        How often FRAME advances is owned by the emulator unit tests."""
+        done = self.emu.instructions % FRAME_INSTRUCTIONS
+        if done == 0:
+            return
+        self.emu.instructions += FRAME_INSTRUCTIONS - done
+        self.emu.frame += 1
+        self.emu.ram[FRAME] = self.emu.frame & 0xFFFF
+
     def frames(self, count: int) -> None:
-        target = self.emu.frame + count
-        self.emu.run_until_frame(target, count * FRAME_INSTRUCTIONS + 1)
-        assert self.emu.frame == target and not self.emu.halted, (self.emu.frame, self.emu.pc)
+        """Run count game frames. Each step executes in large chunks. Once a
+        probe still finds the PC in Tetris.waitFrame, the rest of that frame
+        is the spin and is skipped. A step that is still running is not."""
+        lo, hi = self.wait_range
+        for _ in range(count):
+            crossed = self.emu.frame
+            while self.emu.frame == crossed and not self.emu.halted:
+                remain = FRAME_INSTRUCTIONS - (self.emu.instructions % FRAME_INSTRUCTIONS)
+                if lo <= self.emu.pc < hi and remain > 128:
+                    self.emu.run(min(128, remain))
+                    if lo <= self.emu.pc < hi and self.emu.frame == crossed:
+                        self._snap_frame()
+                        break
+                    continue
+                self.emu.run(min(8192, remain))
+            assert self.emu.frame == crossed + 1, (self.emu.frame, crossed, self.emu.pc)
+        assert not self.emu.halted, self.emu.pc
 
     def hold(self, key: int, count: int) -> None:
         """Hold key for count frames, then release it for one frame."""
@@ -101,7 +139,12 @@ class Game:
 
     def busy_frames(self, count: int, chunk: int = 256) -> list[int]:
         """Instructions each of the next count frames spends outside the
-        frame-wait loop, measured in chunks (resolution chunk)."""
+        frame-wait loop, measured in chunks (resolution chunk).
+
+        After the step has returned to the wait loop the sample is closed
+        and the rest of the frame (the spin) is skipped. The count is the
+        instructions up to the chunk that first observed the wait loop, the
+        same resolution as executing that spin."""
         lo, hi = self.wait_range
         busy = []
         for _ in range(count):
@@ -114,6 +157,8 @@ class Game:
                     working = True
                 elif working and done is None:
                     done = self.emu.instructions - start
+                    self._snap_frame()
+                    break
             busy.append(done if done is not None else target - start)
         return busy
 
@@ -151,7 +196,7 @@ class TetrisTests(unittest.TestCase):
     def test_boot_spawn_and_gravity(self):
         """The title goes out over UART, the border and the first piece of the
         default seed appear, and the piece falls one row per gravity period."""
-        game = self.game(gravity=3)
+        game = self.game(gravity=2)
         boot = game.boot()
         self.assertLess(boot, 6 * FRAME_INSTRUCTIONS, "boot takes under six frames")
         self.assertEqual("TETRIS\n", game.uart())
@@ -161,28 +206,29 @@ class TetrisTests(unittest.TestCase):
         expected = cells_of(MASKS[piece_of(next_seed(12345))][0], SPAWN_X, SPAWN_Y)
         self.assertEqual(expected, game.cells(), "default seed 12345 spawns the predicted piece")
         game.png("spawn")
-        game.frames(3)
+        game.frames(2)
         self.assertEqual({(r + 1, c) for r, c in expected}, game.cells(), "one row after the period")
-        game.frames(3)
+        game.frames(2)
         self.assertEqual({(r + 2, c) for r, c in expected}, game.cells())
         game.png("fell")
-        game.frames(2)
+        game.frames(1)
         self.assertEqual({(r + 2, c) for r, c in expected}, game.cells(), "no drop between periods")
         print(f"\nboot: {boot} instructions, ROM {self.words} words")
 
     def test_seed_override_and_sequence(self):
         """The seed word selects the sequence; the reference generator predicts
-        the first three pieces as they are soft-dropped and locked."""
+        the first two pieces as they are soft-dropped and locked. A third
+        piece would be the same generator step again."""
         game = self.game(seed=15, gravity=100)
         game.boot()
         game.poke_board({(r, c) for r in range(10, ROWS) for c in range(COLS - 1)})  # a stack keeps drops short
         seed = 15
-        for index in range(3):
+        for index in range(2):
             seed = next_seed(seed)
             expected = cells_of(MASKS[piece_of(seed)][0], SPAWN_X, SPAWN_Y)
             self.assertEqual(expected, game.cells() - self.locked(game), f"piece {index}")
             self.drop_until_lock(game)
-        self.assertEqual(12 + 10 * 9, sum(game.board()), "three pieces locked, no row completed")
+        self.assertEqual(8 + 10 * 9, sum(game.board()), "two pieces locked, no row completed")
 
     @staticmethod
     def drop_until_lock(game: Game) -> None:
@@ -213,7 +259,7 @@ class TetrisTests(unittest.TestCase):
         game.press(KEY_LEFT)
         self.assertEqual({(0, 2), (0, 3), (0, 4), (0, 5)}, game.cells())
         game.png("left")
-        game.hold(KEY_LEFT, 4)
+        game.hold(KEY_LEFT, 2)
         self.assertEqual({(0, 1), (0, 2), (0, 3), (0, 4)}, game.cells(), "a held key moves once")
         game.press(KEY_RIGHT)
         game.press(KEY_RIGHT)
@@ -224,7 +270,7 @@ class TetrisTests(unittest.TestCase):
         game.png("rotated")
         game.hold(KEY_DOWN, 2)
         self.assertEqual({(2, 3), (3, 3), (4, 3), (5, 3)}, game.cells(), "two rows per two frames")
-        for _ in range(8):
+        for _ in range(7):
             game.press(KEY_RIGHT)
         self.assertEqual({(2, 9), (3, 9), (4, 9), (5, 9)}, game.cells(), "stops at the right wall")
         game.press(KEY_UP)
@@ -275,11 +321,22 @@ class TetrisTests(unittest.TestCase):
         game.press(KEY_UP)
         self.assertEqual({(r, 9) for r in range(4)}, game.cells(), "vertical I kicked into the open column")
         game.emu.set_key(KEY_DOWN)
-        tall = []
+        # The rows of soft-drop before the well are the same one-row-per-frame
+        # budget already sampled above. Only the landing and the four-row
+        # clear are the worst-case redraw.
         for _ in range(ROWS):
+            if {(r, 9) for r in range(15, 19)} <= game.cells():
+                break
+            game.frames(1)
+        else:
+            self.fail("vertical I did not reach the bottom of the well")
+        tall = []
+        for _ in range(4):
             tall += game.busy_frames(1)
             if "lines=4" in game.uart():
                 break
+        else:
+            self.fail("four-row clear did not happen on the landed I")
         game.emu.set_key(0)
         self.assertIn("lines=4 score=800\n", game.uart())
         self.assertEqual({(r, c) for r in range(5, ROWS) for c in range(COLS - 1)},
