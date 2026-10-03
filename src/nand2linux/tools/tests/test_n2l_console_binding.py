@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from src.nand2linux.tools import n2l1 as n, n2l_boot, n2l_boot_build, n2l_console_binding as b, n2l_console_loader as loader
 from src.nand2linux.tools.n2l_console_sdk import repository_root
+from src.nand2linux.tools.tests import loader_profile_fixture as fixture
 
 ROOT = n.ROOT
 RETAINED = Path(os.environ.get('N2L_FIT_EVIDENCE', repository_root(ROOT) / 'workdir/evidence/fit03'))
@@ -101,8 +102,9 @@ def make_run(root, *, source_bytes=None):
 
 
 def make_base(path, layout_sha256=None):
-    value = json.loads(n.CONFIG.read_text())
-    value.update(schema='n2l.console-loader.v2', id='synthetic-base')
+    value = fixture.value()
+    value.update(id='synthetic-base')
+    value['provenance']['codec_prototype_sha256'] = 'e' * 64          # distinguishable from the wire contract's
     if layout_sha256:
         value['layout_sha256'] = layout_sha256
     Path(path).write_text(json.dumps(value))
@@ -137,15 +139,25 @@ class ConsoleBindingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'matching built DTB'):
             self.build()
 
-    def test_current_profile_policy_is_explicit_and_unknown_policies_are_refused(self):
+    def test_current_wire_contract_and_optional_base(self):
         profile = self.build()
-        self.assertEqual(profile['uart'], n.current_uart())
-        self.assertEqual(n.PROFILE['uart']['console_baud'], 115200)
-        with self.assertRaisesRegex(ValueError, 'UART policy'):
-            self.build(uart_policy='guess')
+        self.assertEqual((profile['uart'], profile['limits']), (n.current_uart(), n.current_limits()))
+        self.assertEqual(profile['provenance']['codec_prototype_sha256'], 'e' * 64)   # from the given base
+        unbased = b.profile_from_console_fit(self.run, payloads=self.linux, roles='linux')
+        self.assertEqual(unbased['provenance']['codec_prototype_sha256'], n.current_codec_prototype())
+        with self.assertRaises(TypeError):
+            self.build(uart_policy='current')                          # there is no policy choice any more
+        with self.assertRaisesRegex(ValueError, 'must be an n2l.console-loader.v2'):
+            b.profile_from_console_fit(self.run, base_profile=self._v1(),
+                                       payloads=self.linux, roles='linux')
+
+    def _v1(self):
+        path = self.root / 'v1base.json'
+        value = json.loads(self.base.read_text()); value['schema'] = 'n2l.console-loader.v1'
+        path.write_text(json.dumps(value))
+        return path
 
     def test_linux_profile_admitted_loadable_and_plans_a_load(self):
-        before = n.PROFILE
         profile = self.build()
         hw = profile['hardware']
         self.assertEqual(hw['binding_form'], 'console-synth-v1')
@@ -157,7 +169,6 @@ class ConsoleBindingTests(unittest.TestCase):
         self.assertEqual(hw['sof_sha256'], json.loads((self.run / 'result.json').read_text())['sof_sha256'])
         path, approved = self.write(profile)
         loaded = n.load_profile(path, approved_sha256=approved)
-        self.assertIs(n.PROFILE, before)
         with self.assertRaises(TypeError):
             loaded['hardware']['files']['x'] = 'y'
         result = n.verify_binding(self.run, profile=loaded)
@@ -174,7 +185,6 @@ class ConsoleBindingTests(unittest.TestCase):
         self.assertEqual(plan['profile'], profile['id'])
         self.assertEqual(plan['provenance']['binding']['binding_form'], 'console-synth-v1')
         self.assertEqual([s['role'] for s in plan['segments']], ['firmware', 'kernel', 'dtb'])
-        self.assertIs(n.PROFILE, before)
         # Neither an existing profile nor an existing manifest is ever replaced by different bytes.
         other = dict(profile, id='other-id')
         with self.assertRaisesRegex(ValueError, 'profile.json exists with different content'):
@@ -195,10 +205,10 @@ class ConsoleBindingTests(unittest.TestCase):
             value = json.loads(path.read_text()); value['hardware']['binding_form'] = 'other-form'
             bad = self.root / 'bad.json'; bad.write_text(json.dumps(value))
             n.load_profile(bad, approved_sha256=digest(bad))
-        with self.assertRaisesRegex(ValueError, 'qualified v2'):
+        with self.assertRaisesRegex(ValueError, 'only n2l.console-loader.v2'):   # the retired v1 schema
             value = json.loads(path.read_text()); value['schema'] = 'n2l.console-loader.v1'; value.pop('binding')
             bad.write_text(json.dumps(value))
-            n.load_profile(bad)
+            n.load_profile(bad, approved_sha256=digest(bad))
 
     def test_windows_compiled_qsf_preserves_binding_and_rejects_semantic_changes(self):
         original = self.build()
@@ -263,7 +273,8 @@ class ConsoleBindingTests(unittest.TestCase):
         def case(name, path, edit, pattern):
             cases.append((name, path, edit, pattern))
         # A re-recorded SOF still disagrees with the digest the console result recorded.
-        case('modified SOF byte', sof, lambda d: d[:100] + bytes([d[100] ^ 1]) + d[101:], 'bound SOF/stage manifest')
+        flip = lambda d, i: d[:i] + bytes([d[i] ^ 1]) + d[i + 1:]       # the synthetic SOF is shorter than a real one
+        case('modified SOF byte', sof, lambda d: flip(d, min(100, len(d) - 1)), 'bound SOF/stage manifest')
         case('modified fit summary', fit, lambda d: d.replace(b'Successful', b'Failed'), 'successful fit')
         case('fit summary of another revision', fit, lambda d: d.replace(b'Revision Name : n2l_de10_lite', b'Revision Name : other'), 'another revision')
         case('missing STA row', sta, lambda d: b'\n'.join(l for l in d.split(b'\n') if not l.startswith(b'Slack')),
@@ -336,25 +347,21 @@ class ConsoleBindingTests(unittest.TestCase):
         run = make_run(self.root / 'run2', source_bytes=b'// not the committed source\n')
         with self.assertRaisesRegex(ValueError, 'not the blob of source head'):
             b.profile_from_console_fit(run, base_profile=self.base, payloads=self.linux, roles='linux')
-        with self.assertRaisesRegex(ValueError, 'names no memory-map edition'):
+        with self.assertRaisesRegex(ValueError, 'earlier memory-map edition'):
             b.profile_from_console_fit(self.run, base_profile=make_base(self.root / 'b2.json', '0' * 64),
                                        payloads=self.linux, roles='linux')
 
-    def test_layout_repin_from_the_current_edition(self):
+    def test_layout_pins_only_the_current_edition(self):
         current_digest = digest(n2l_boot.MAP)
-        current = n2l_boot.pinned_layout()
-        self.assertEqual({k: b.historical_regions(current_digest)[k] for k in b.LOADER_REGIONS},
-                         {k: current[k] for k in b.LOADER_REGIONS})
         base = make_base(self.root / 'bcurrent.json', current_digest)
         profile = b.profile_from_console_fit(self.run, base_profile=base, payloads=self.linux, roles='linux')
         self.assertEqual(profile['layout_sha256'], current_digest)
         path, approved = self.write(profile, 'outcurrent')
         n.load_profile(path, approved_sha256=approved)
-        moved = copy.deepcopy(current)
-        moved['kernel'] = dict(moved['kernel'], base=moved['kernel']['base'] + 0x1000)
-        with patch.object(n2l_boot, 'pinned_layout', lambda: moved):
-            with self.assertRaisesRegex(ValueError, 'region kernel changed'):
-                b.repin_layout(json.loads(base.read_text()))
+        self.assertEqual(b.repin_layout(None), current_digest)
+        # Any earlier edition is a new qualification: no history lookup, whatever its regions.
+        with self.assertRaisesRegex(ValueError, 'earlier memory-map edition'):
+            b.repin_layout(dict(json.loads(base.read_text()), layout_sha256='7d225ac94f624fe44bbe8aa66b8305bb56a6d45ef87acb64db8465d013c18c01'))
 
     def test_summary_checks(self):
         rows = n.check_sta_summary(STA_SUMMARY)

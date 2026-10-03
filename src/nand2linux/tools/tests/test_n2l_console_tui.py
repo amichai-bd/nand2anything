@@ -429,6 +429,7 @@ class MonitorTuiTests(PrivateGuestOwnership):
             transports = []
             def opener(port):
                 t = Transport(Clock()); t.peer = mon.MonitorPeer(t.clock, mon.canned_report(build_digest[:8]))
+                t.peer.baud = mon.MONITOR_BAUD                                   # one rate: ROM, host and banner
                 transports.append(t); return t
             def factory(t, **kw):
                 return c.Session(t, clock=t.clock, sleep=lambda s: setattr(t.clock, 'now', t.clock.now + s), **kw)
@@ -437,16 +438,16 @@ class MonitorTuiTests(PrivateGuestOwnership):
             def finish():
                 ctl.thread.join(2); self.assertFalse(ctl.thread.is_alive()); ctl.poll()
             ctl.command('/connect'); finish()
-            plan = loader.plan(prepared, 'monitor', 115200, PROMPT.decode())
+            plan = loader.plan(prepared, 'monitor', 500000, PROMPT.decode())
             with patch.object(loader, 'read_plan', return_value=(prepared, plan)) as read_plan:
-                ctl.command('/monitor P S B M 115200 LOADER_READY')
-            read_plan.assert_called_once_with('monitor', ['P', 'S', 'B', 'M', '115200', 'LOADER_READY'], PROMPT.decode())
+                ctl.command('/monitor P S B M 500000 LOADER_READY')
+            read_plan.assert_called_once_with('monitor', ['P', 'S', 'B', 'M', '500000', 'LOADER_READY'], PROMPT.decode())
             self.assertIsNone(ctl.thread)                                        # nothing runs before /confirm
             self.assertIn('/confirm ' + plan['confirmation'], ctl.model.log)
             self.assertEqual(transports[0].peer.commands, [])
             ctl.command('/confirm ' + plan['confirmation']); finish()
             t, log = transports[0], ctl.model.log
-            self.assertEqual([row[0] for row in t.peer.commands], list('PBPWRBPG'))   # B 108 + P before the one G
+            self.assertEqual([row[0] for row in t.peer.commands], list('PWRG'))   # one rate: no B before the one G
             self.assertEqual(bytes(t.peer.uart_in), b'!')                        # the uart check's echo byte, once
             self.assertIn(f'MONITOR MONITOR 1 {build_digest[:8]}', log)
             self.assertIn('MONITOR uart PASS key=1', log); self.assertIn('MONITOR SUMMARY pass=9 fail=0', log)

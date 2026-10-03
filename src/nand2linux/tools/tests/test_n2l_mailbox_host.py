@@ -348,7 +348,8 @@ class FilesBridgeProofTests(unittest.TestCase):
             for name in ('write_loader', 'read_binary', 'set_baud'):
                 setattr(session.t, name, lambda *a, **k: None)
             with self.assertRaisesRegex(core.ConsoleError, 'loader admission refused outside unknown/loader mode'):
-                loader.execute(session, types.SimpleNamespace(profile=None), 'load', 2000000,
+                from src.nand2linux.tools.tests import loader_profile_fixture as fixture
+                loader.execute(session, types.SimpleNamespace(profile=fixture.PROFILE), 'load', 2000000,
                                confirmation='reviewed', loader_ready=True)
             self.assertIsNone(session.mailbox_version())
 

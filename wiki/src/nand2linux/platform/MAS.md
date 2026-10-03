@@ -553,8 +553,7 @@ Only the UART-loader N2L1 path changes rate at run time, through its ROM `B`
 divisor command below. The boot-DMA path has no rate handoff.
 N2L1 UART loader only: the CPU ROM loader resets at 500 kbaud. Its ROM `B`
 command ACKs at the reset rate, drains the UART and writes the requested
-divisor (`B6` for exact 2 Mbaud). A 115200 reset profile belongs only to a
-bitstream built for it. The DMA production image does not use
+divisor (`B6` for exact 2 Mbaud). The DMA production image does not use
 this route: its hardware handoff below runs at exact 2 Mbaud from reset and
 never changes rate.
 

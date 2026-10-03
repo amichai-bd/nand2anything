@@ -6,10 +6,9 @@ QSF and ROM MIF, `stage/boot/` and `stage/<qsf dir>/output_files/` with the SOF 
 summaries) and derives an `n2l.console-loader.v2` profile whose `hardware` block is the
 `console-synth-v1` binding form `n2l1.verify_console_synth` admits: every file of the run directory
 by digest, the console result, the stage manifest, the compiled QSF, the boot manifest and ROM
-hex/MIF/binary, the fitter and STA summaries and the SOF. Limits and the codec prototype come from a reviewed base profile; UART policy
-defaults to the current all-500000 contract or explicit frozen legacy; `layout_sha256` is re-pinned to the
-current memory map only after the map edition the base profile pinned is found in git history and
-its loader regions (bootrom, n2l_data, firmware, kernel, dtb, ram) are unchanged. The source head is
+hex/MIF/binary, the fitter and STA summaries and the SOF. UART policy, limits and the codec prototype
+are the current wire contract (`src/nand2linux/cfg/console_uart.json`); an optional reviewed base v2
+profile, when given, must pin the current memory map and supplies its codec prototype. The source head is
 proven at build time: every staged `src/` file must be the blob of that commit. Two payload sets:
 `linux` (firmware/kernel/dtb plus rootfs provenance) and `monitor` (the monitor image, the
 shape). Nothing here touches Quartus, a device or the UART; the run directory is only read.
@@ -30,7 +29,6 @@ from src.nand2linux.tools import n2l1, n2l_boot                              # n
 from src.nand2linux.tools.n2l_console_quartus import _generated_entries    # noqa: E402
 
 PROTOCOL_SOURCE = 'src/nand2linux/sw/firmware/boot_loader.c'
-LOADER_REGIONS = ('bootrom', 'n2l_data', 'firmware', 'kernel', 'dtb', 'ram')
 PAYLOAD_SETS = {
     'linux': {'roles': ['firmware', 'kernel', 'dtb'], 'entry_role': 'firmware', 'dtb_role': 'dtb',
               'payloads': ('firmware', 'kernel', 'dtb', 'rootfs_provenance_only')},
@@ -77,30 +75,13 @@ def _git(checkout, *args, input=None):
     return proc.stdout
 
 
-def historical_regions(layout_sha256, checkout=ROOT):
-    """The loader regions of the memory-map edition with this digest: the current map, or the one
-    revision of the map in this checkout's git history whose bytes hash to it."""
-    path = n2l_boot.MAP.relative_to(n2l_boot.ROOT).as_posix()
-    current = (Path(checkout) / path).read_bytes()
-    if hashlib.sha256(current).hexdigest() == layout_sha256:
-        return n2l_boot.layout_from_text(current.decode())
-    revisions = _git(checkout, 'log', '--format=%H', '--', path).decode().split()
-    for revision in revisions:
-        text = _git(checkout, 'show', f'{revision}:{path}')
-        if hashlib.sha256(text).hexdigest() == layout_sha256:
-            return n2l_boot.layout_from_text(text.decode())
-    raise ValueError('base profile layout_sha256 names no memory-map edition in this checkout')
-
-
-def repin_layout(base, checkout=ROOT):
-    """The current map digest, admitted only when the base profile's map edition has the same
-    loader regions (the reviewed re-pin rule: a moved reservation is a new qualification)."""
-    current = n2l_boot.pinned_layout()
-    previous = historical_regions(base['layout_sha256'], checkout)
-    for name in LOADER_REGIONS:
-        if previous.get(name) != current[name]:
-            raise ValueError(f'memory map region {name} changed since the base profile: no re-pin')
-    return hashlib.sha256(n2l_boot.MAP.read_bytes()).hexdigest()
+def repin_layout(base):
+    """The current map digest. A base profile must already pin it: an earlier map edition is a new
+    qualification, never re-pinned from history."""
+    current = hashlib.sha256(n2l_boot.MAP.read_bytes()).hexdigest()
+    if base is not None and base['layout_sha256'] != current:
+        raise ValueError('base profile pins an earlier memory-map edition; derive from a current v2 profile')
+    return current
 
 
 def check_source_head(head, inputs, checkout=ROOT):
@@ -184,41 +165,41 @@ def read_run(fit_dir):
     }
 
 
-def profile_from_console_fit(fit_dir, *, base_profile, payloads, roles, base_sha256=None, source_head=None,
-                             profile_id=None, checkout=ROOT, uart_policy='current'):
-    """Derive the v2 profile for a console run directory. `base_profile` is the path of the reviewed
-    profile whose limits/codec prototype are copied (`base_sha256` checked when given);
+def profile_from_console_fit(fit_dir, *, payloads, roles, base_profile=None, base_sha256=None, source_head=None,
+                             profile_id=None, checkout=ROOT):
+    """Derive the v2 profile for a console run directory. `base_profile`, when given, is the path of a
+    reviewed v2 profile whose codec prototype is copied (`base_sha256` checked when given);
     `payloads` maps the set's payload names to artifact paths; `roles` is `linux` or `monitor`.
     `source_head` defaults to this checkout's HEAD and is proven against the staged sources."""
     if roles not in PAYLOAD_SETS:
         raise ValueError('roles must be linux or monitor')
-    if uart_policy not in ('current', 'legacy'):
-        raise ValueError('UART policy must be current or legacy')
     shape = PAYLOAD_SETS[roles]
-    raw = Path(base_profile).read_bytes()
-    if base_sha256 is not None and hashlib.sha256(raw).hexdigest() != base_sha256:
-        raise ValueError('base profile does not match its reviewed SHA256')
-    base = json.loads(raw)
-    for key in ('layout', 'layout_sha256', 'uart', 'limits', 'provenance', 'id'):
-        if key not in base:
-            raise ValueError(f'base profile lacks {key}')
-    if base['layout'] != n2l_boot.MAP.relative_to(n2l_boot.ROOT).as_posix():
-        raise ValueError('base profile does not consume the canonical map')
+    base = None
+    if base_profile is not None:
+        raw = Path(base_profile).read_bytes()
+        if base_sha256 is not None and hashlib.sha256(raw).hexdigest() != base_sha256:
+            raise ValueError('base profile does not match its reviewed SHA256')
+        base = json.loads(raw)
+        if base.get('schema') != n2l1.SCHEMA:
+            raise ValueError('base profile must be an n2l.console-loader.v2 profile')
+        for key in ('layout', 'layout_sha256', 'provenance', 'id'):
+            if key not in base:
+                raise ValueError(f'base profile lacks {key}')
+        if base['layout'] != n2l_boot.MAP.relative_to(n2l_boot.ROOT).as_posix():
+            raise ValueError('base profile does not consume the canonical map')
     if not isinstance(payloads, dict) or set(payloads) != set(shape['payloads']):
         raise ValueError('payloads must name exactly ' + '/'.join(shape['payloads']))
     run = read_run(fit_dir)
     files = directory_manifest(run['fit_dir'])
     head = source_head or git_head(checkout)
     check_source_head(head, run['inputs'], checkout)
-    layout_sha256 = repin_layout(base, checkout)
+    layout_sha256 = repin_layout(base)
     qualified_sha256 = run['boot_manifest'].get('inputs', {}).get(PROTOCOL_SOURCE)
     if run['boot_manifest'].get('protocol') != 'N2L1' or not isinstance(qualified_sha256, str):
         raise ValueError('staged boot manifest is not the N2L1 producer contract')
-    uart = n2l1.current_uart() if uart_policy == 'current' else json.loads(n2l1.CONFIG.read_bytes())['uart']
-    protocol_bytes = (Path(checkout) / PROTOCOL_SOURCE).read_bytes() if uart_policy == 'current' else n2l1._legacy_source(PROTOCOL_SOURCE)
-    protocol_sha = hashlib.sha256(protocol_bytes).hexdigest()
-    if uart_policy == 'current' and qualified_sha256 != protocol_sha:
-        raise ValueError('current UART policy requires a newly built matching ROM')
+    protocol_sha = hashlib.sha256((Path(checkout) / PROTOCOL_SOURCE).read_bytes()).hexdigest()
+    if qualified_sha256 != protocol_sha:
+        raise ValueError('the current UART contract requires a newly built matching ROM')
     ident = profile_id or f"{run['digests']['sof_sha256'][:8]}-console-synth"
     if roles == 'monitor':
         ident = (ident + '-monitor')[-64:].strip('-')
@@ -226,12 +207,14 @@ def profile_from_console_fit(fit_dir, *, base_profile, payloads, roles, base_sha
         raise ValueError('profile id must be 1..64 of [a-z0-9-]')
     hardware = {'binding_form': n2l1.CONSOLE_SYNTH, 'source_head': head, **run['digests'], 'files': files}
     profile = {
-        'schema': 'n2l.console-loader.v2', 'id': ident, 'layout': base['layout'], 'layout_sha256': layout_sha256,
+        'schema': n2l1.SCHEMA, 'id': ident, 'layout': n2l_boot.MAP.relative_to(n2l_boot.ROOT).as_posix(),
+        'layout_sha256': layout_sha256,
         'roles': list(shape['roles']), 'entry_role': shape['entry_role'], 'dtb_role': shape['dtb_role'],
-        'uart': uart, 'limits': base['limits'], 'hardware': hardware,
+        'uart': n2l1.current_uart(), 'limits': n2l1.current_limits(), 'hardware': hardware,
         'payloads': {name: sha256_file(payloads[name], cap=64 << 20) for name in shape['payloads']},
         'provenance': {
-            'codec_prototype_sha256': base['provenance']['codec_prototype_sha256'],
+            'codec_prototype_sha256': (base['provenance']['codec_prototype_sha256'] if base is not None
+                                       else n2l1.current_codec_prototype()),
             'current_protocol': {'path': PROTOCOL_SOURCE, 'sha256': protocol_sha},
             'qualified_protocol': {'source_head': head, 'path': PROTOCOL_SOURCE, 'sha256': qualified_sha256},
         },
@@ -276,9 +259,9 @@ def write_outputs(profile, fit_dir, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--fit-dir', type=Path, required=True, help='retained console Synthesize run directory (read only)')
-    parser.add_argument('--base-profile', type=Path, required=True, help='reviewed profile whose limits/codec prototype are copied')
+    parser.add_argument('--base-profile', type=Path, help='optional reviewed v2 profile whose codec prototype is copied '
+                        '(default: the current wire contract)')
     parser.add_argument('--base-sha256', help='reviewed SHA256 of --base-profile (checked)')
-    parser.add_argument('--uart-policy', choices=('current', 'legacy'), default='current', help='current all-500000 policy or explicit frozen legacy policy; never relabels a ROM')
     parser.add_argument('--set', dest='roles', choices=sorted(PAYLOAD_SETS), required=True)
     parser.add_argument('--firmware', type=Path)
     parser.add_argument('--kernel', type=Path)
@@ -298,7 +281,7 @@ def main(argv=None):
         if set(payloads) != set(wanted) or extra:
             raise ValueError(f'--set {args.roles} takes exactly ' + ', '.join('--' + n.replace('rootfs_provenance_only', 'rootfs') for n in wanted))
         profile = profile_from_console_fit(args.fit_dir, base_profile=args.base_profile, payloads=payloads, roles=args.roles,
-                                           base_sha256=args.base_sha256, source_head=args.source_head, profile_id=args.id, uart_policy=args.uart_policy)
+                                           base_sha256=args.base_sha256, source_head=args.source_head, profile_id=args.id)
         digest = write_outputs(profile, args.fit_dir, args.output)
         shown = {'profile': str(Path(args.output).absolute() / 'profile.json'), 'profile_sha256': digest, 'id': profile['id'],
                  'set': args.roles, 'sof_sha256': profile['hardware']['sof_sha256'],

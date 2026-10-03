@@ -8,16 +8,18 @@ from unittest.mock import patch
 
 from src.nand2linux.tools import n2l_console as c, n2l_console_loader as loader
 from src.nand2linux.tools.tests.test_n2l1 import Clock, Peer, image
+from src.nand2linux.tools.tests import loader_profile_fixture as fixture
 from src.nand2linux.tools.tests.test_n2l_console import Shell, PROMPT
 from src.nand2linux.tools.tests import test_n2l_live_pacing as native
 
 
 class Transport:
     port = None
-    baudrate = 115200
+    baudrate = 500000                       # the current single-rate loader contract
     def __init__(self, clock):
         self.clock = clock
         self.peer = Peer(clock)
+        self.peer.baud = 500000
         self.shell = Shell(clock, prompt=PROMPT)
         self.bauds = []
         self.closed = False
@@ -36,19 +38,18 @@ class Transport:
 class SessionTests(unittest.TestCase):
     def setUp(self):
         self.img = image()
-        self.prepared = loader.Prepared(self.img, '{}')
         self.payloads = {s.role:s.sha256 for s in self.img.segments}
-        self.profile = dict(loader.n2l1.PROFILE)
-        self.profile['payloads'] = self.payloads
-        self.patch = patch.object(loader.n2l1,'PROFILE',self.profile)
-        self.patch.start(); self.addCleanup(self.patch.stop)
+        value = fixture.value()
+        value['payloads'].update(self.payloads)
+        self.profile = fixture.admit(value)
+        self.prepared = loader.Prepared(self.img, '{}', self.profile)
         self.clock = Clock()
         self.t = Transport(self.clock)
         self.rx,self.tx,self.events = io.BytesIO(),io.BytesIO(),io.BytesIO()
         self.s = c.Session(self.t,rx=self.rx,tx=self.tx,events=self.events,clock=self.clock,
                            sleep=lambda seconds:setattr(self.clock,'now',self.clock.now+seconds),prompt=PROMPT)
 
-    def run_op(self, op='load', baud=115200, **kwargs):
+    def run_op(self, op='load', baud=500000, **kwargs):
         digest = loader.plan(self.prepared,op,baud,PROMPT.decode())['confirmation']
         return self.s.loader(self.prepared,op,baud,confirmation=digest,loader_ready=True,**kwargs)
 
@@ -57,8 +58,6 @@ class SessionTests(unittest.TestCase):
             self.t.peer.memory.update((s.address+i,b) for i,b in enumerate(s.data+bytes(-len(s.data)%4)))
 
     def test_current_500k_go_has_no_rate_switch_or_B_and_retains_first_boot_bytes(self):
-        self.profile['uart'] = loader.n2l1.current_uart()
-        self.profile['control_divisor'] = 25
         self.t.baudrate = self.t.peer.baud = 500000
         self.preload()
         self.t.peer.reply_hook = lambda op, reply: reply + (b'OpenSBI\r\nLinux boot\r\n' + PROMPT if op == 'G' else b'')
@@ -71,8 +70,6 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.s.status.baud, 500000)
 
     def test_current_profile_refuses_115200_before_transport(self):
-        self.profile['uart'] = loader.n2l1.current_uart()
-        self.profile['control_divisor'] = 25
         with self.assertRaisesRegex(ValueError, 'qualified profile'):
             self.run_op('load', 115200)
         self.assertEqual(self.t.bauds, [])
@@ -84,7 +81,7 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(result['entry_sent'])
         self.assertEqual(result['verified_bytes'],self.img.padded_bytes)
         self.assertNotIn('G',[row[0] for row in self.t.peer.commands])
-        self.assertEqual(self.t.bauds,[115200,500000])
+        self.assertEqual(self.t.bauds,[500000])                          # one rate: no switch
         self.assertEqual(self.tx.getvalue(),bytes(self.t.peer.tx))
         self.assertEqual(self.rx.getvalue(),bytes(self.t.peer.raw_rx))
 
@@ -99,7 +96,7 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(ops.count('G'),1)
         self.assertNotIn('W',ops); self.assertNotIn('Z',ops)
         self.assertEqual(result['mode'],'linux')
-        self.assertEqual(self.t.bauds,[500000,115200])
+        self.assertEqual(self.t.bauds,[500000])                          # console stays at the loader rate
         self.assertIn(b'Linux boot\r\n'+PROMPT,self.rx.getvalue())
         self.assertEqual(len(self.t.shell.lines),1)
 
@@ -107,11 +104,11 @@ class SessionTests(unittest.TestCase):
         for how in ('admission','confirmation','linux','residual'):
             with self.subTest(how=how):
                 self.setUp()
-                digest=loader.plan(self.prepared,'load',115200,PROMPT.decode())['confirmation']
+                digest=loader.plan(self.prepared,'load',500000,PROMPT.decode())['confirmation']
                 if how=='linux':self.s.status.mode='linux'
                 if how=='residual':self.s._pending=b'old'
                 with self.assertRaises((ValueError,c.ConsoleError)):
-                    self.s.loader(self.prepared,'load',115200,confirmation='wrong' if how=='confirmation' else digest,
+                    self.s.loader(self.prepared,'load',500000,confirmation='wrong' if how=='confirmation' else digest,
                                   loader_ready=how!='admission')
                 self.assertEqual(bytes(self.t.peer.tx),b''); self.assertEqual(self.t.bauds,[])
 
@@ -198,7 +195,7 @@ class SessionTests(unittest.TestCase):
     def test_controller_plan_confirmation_routes_same_session(self):
         from src.nand2linux.tools.n2l_console_tui import Controller
         ui=Controller(prompt=PROMPT.decode());ui.session=self.s
-        p=loader.plan(self.prepared,'load',115200,PROMPT.decode())
+        p=loader.plan(self.prepared,'load',500000,PROMPT.decode())
         with patch.object(loader,'read_plan',return_value=(self.prepared,p)),patch.object(ui,'submit') as submit:
             ui.command('/load pinned arguments')
             submit.assert_not_called()
@@ -206,7 +203,7 @@ class SessionTests(unittest.TestCase):
             submit.assert_called_once_with('load',(self.prepared,p))
         with patch.object(self.s,'loader',return_value={'mode':'loader'}) as call:
             ui._work('load',(self.prepared,p))
-            call.assert_called_once_with(self.prepared,'load',115200,confirmation=p['confirmation'],loader_ready=True)
+            call.assert_called_once_with(self.prepared,'load',500000,confirmation=p['confirmation'],loader_ready=True)
 
     def test_serialization_and_cancellation_during_native_call(self):
         original=self.t.write_loader
@@ -219,7 +216,7 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.t.peer.raw_rx,b'')
 
     def test_offline_cli_plan_and_confirm_before_open(self):
-        with patch.object(loader,'read_plan',return_value=(self.prepared,loader.plan(self.prepared,'load',115200,PROMPT.decode()))), \
+        with patch.object(loader,'read_plan',return_value=(self.prepared,loader.plan(self.prepared,'load',500000,PROMPT.decode()))), \
              contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(c.main(['--plan','load'],opener=lambda *_:self.fail('opened')),0)
             self.assertEqual(c.main(['load'],opener=lambda *_:self.fail('opened')),2)
