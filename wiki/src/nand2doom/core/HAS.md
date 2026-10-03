@@ -53,8 +53,9 @@ high at the core boundary; the platform synchronizes its release.
 
 The register file is the promoted common
 [`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv),
-instantiated directly by both Doom cores (`n2d_rv32i_core_step` and
-`n2d_rv32im_core`); nand2doom keeps no wrapper module around it. The
+instantiated directly by every Doom core (`n2d_rv32i_core_step`,
+`n2d_rv32im_core`, and `n2d_rv32im_pipe`); nand2doom keeps no wrapper module
+around it. The
 [common register-file HAS](../../common/riscv/HAS.md) owns the two read
 ports, one write port, `x0`, reset, and same-cycle contract. The [core
 MAS](MAS.md) owns the direct-instantiation choice and the [DV plan](DV.md) owns consumer
@@ -120,6 +121,36 @@ counter writes replace only the selected half and take precedence over that
 counter's automatic increment on the same edge. This engine carries no
 Linux privilege policy.
 
+The six-stage pipelined implementation `n2d_rv32im_pipe` implements the same
+RV32IM machine-mode contract behind an identical port list and identical
+observation, trap, CSR, and debug semantics, so it can replace
+`n2d_rv32im_core` by a file swap. The platform still instantiates
+`n2d_rv32im_core`; the pipeline is verified standalone against the same
+independent model. Its externally visible differences are limited to timing:
+
+- It keeps one instruction request and one data request outstanding at a
+  time, but uses the pipelined request extension of the [memory
+  architecture](../memory/HAS.md) and the [shared boundary](../../riscv/ownership.md):
+  the next request on a port may be accepted on the edge that samples the
+  previous response, and an instruction and a data transaction may be
+  outstanding together. An unaccepted instruction request may be withdrawn,
+  or its address changed, by a redirect, trap, halt, or resume. A data
+  request, once presented, is held until accepted.
+- Instruction requests are speculative along the predicted (sequential)
+  path and may be discarded; data requests are never speculative. A data
+  request, including any uncached device access, is issued only when every
+  older instruction can no longer trap.
+- A halt request stops new fetches and discards fetched instructions that
+  have not entered execute. Instructions already in execute or later
+  complete, including an iterating divide and any memory operation. Halt is
+  acknowledged only when nothing is in flight and no fetch response is owed.
+  The resume PC is the `next_pc` of the last observation, so a redirect or
+  trap during the drain is honored exactly.
+
+Retirement order, the observation record, `order`, `minstret`, and trap
+precision are unchanged: one observation per retirement or trap, in program
+order, with no observation for discarded work.
+
 `n2d_rv32i_program_smoke` is the first flat-memory composition. It adapts two
 64-word instances of the common synchronous RAM to the instruction and data
 response contracts. A host-only preload port writes owned program words while
@@ -142,11 +173,15 @@ stopped until SDRAM initialization and an explicit host resume.
 
 A halt request stops fetch, completes or cancels younger work without a side
 effect, drains the current memory operation, and reaches a precise instruction
-boundary. Core halt acknowledgement means its current operation has drained;
-the platform combines it with the cache-maintenance completion defined by the
-[memory architecture](../memory/HAS.md). Resume restarts from the preserved PC.
-While halted, `reset_pc_request_i` selects `0x0000_0000` without changing
-registers or CSRs; a simultaneous resume therefore fetches from the reset PC.
+boundary. Core halt acknowledgement means every started operation has drained
+and no instruction or data response is owed; the platform combines it with
+the cache-maintenance completion defined by the [memory
+architecture](../memory/HAS.md). Resume restarts from the preserved PC, which
+is the `next_pc` of the last observation. While halted, `reset_pc_request_i`
+selects `0x0000_0000` without changing registers or CSRs; a simultaneous
+resume therefore fetches from the reset PC. A halt request withdrawn before
+acknowledgement does not halt: the core continues from the architectural next
+PC without acknowledging.
 
 ## Consumers and verification
 
