@@ -527,8 +527,11 @@ The explicitly approved profile's roles select the shape; the third operation `m
 and performs load, entry and the report in one transaction. These are local
 provenance paths, not guest filenames. `LOADER_READY` explicitly
 asserts externally established **current** loader-ready state, not permission to
-discover a mode by sending P. BAUD is the explicitly admitted profile control or transfer rate; the current
-wire contract is 500000 only.
+discover a mode by sending P. BAUD is the explicitly admitted loader rate. The wire contract
+(`src/nand2linux/cfg/console_uart.json`) is single-rate: control, transfer and console baud are
+all 500000, and a profile that declares distinct rates is refused. The host codec has no
+rate-switch path. It never sends the ROM's `B` command and never changes host baud after
+the initial explicit selection.
 Opening a port, a receipt, silence, a Linux prompt or a failed operation cannot
 establish that admission. Existing Linux must never receive a loader command.
 The caller needs separate firstmate authorization for actual hardware use.
@@ -553,7 +556,11 @@ No initial passive drain is performed for loader commands. An existing pending
 tail forbids admission. Linux/live/boot-pending modes and unresolved guest
 quarantine forbid takeover. `load` identifies P (control and transfer rates
 are the same 500000, so no B or baud change occurs), then W/Z and full
-padded-byte R verification. It returns loader mode and never G.
+padded-byte R verification. It returns loader mode and never G. The plan's `action`
+names exactly the commands sent: `write-and-readback-only` (load),
+`full-readback-then-one-G-and-Linux-sync` (Linux go), and, for the monitor set,
+`full-readback-then-one-G-and-monitor-report` (go) and
+`write-and-readback-then-one-G-and-monitor-report` (monitor).
 `go` identifies anew and performs full R comparison—even after a successful load
 receipt—before one G. It never W/Z. G ACK means boot-pending, not Linux-ready.
 
