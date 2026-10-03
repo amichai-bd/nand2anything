@@ -1,20 +1,26 @@
 `include "src/common/rtl/macros.vh"
 
-// Hack UART debug bridge: host peek/poke of the data space over UART.
+// Hack UART debug bridge: host peek/poke/block read of the data space over
+// UART.
 //
 // Byte protocol (8-N-1, 16-bit fields big-endian):
-//   'R' addr_hi addr_lo                 -> data_hi data_lo
-//   'W' addr_hi addr_lo data_hi data_lo -> 'K'
+//   'R' addr_hi addr_lo                   -> data_hi data_lo
+//   'W' addr_hi addr_lo data_hi data_lo   -> 'K'
+//   'B' addr_hi addr_lo count_hi count_lo -> count words, data_hi data_lo each
 // The address field carries a 15-bit word address; its bit 15 is ignored.
-// Any byte other than 'R' or 'W' while waiting for a command is ignored.
-// A command whose next byte does not arrive within IDLE_LIMIT_BITS bit
-// periods is dropped and the bridge waits for a new command, so a host
-// resynchronises by pausing longer than that and sending a complete command.
+// A block read advances the address by one word per response, wrapping at
+// the end of the data space; a count of zero reads nothing and answers
+// nothing. Any byte other than 'R', 'W' or 'B' while waiting for a command
+// is ignored. A command whose next byte does not arrive within
+// IDLE_LIMIT_BITS bit periods is dropped and the bridge waits for a new
+// command, so a host resynchronises by pausing longer than that and sending
+// a complete command.
 //
-// Each command requests a CPU stall (stall_o), performs its one data-port
-// access in the first cycle the computer reports stalled_i, drops the stall
-// and then sends the response through the shared transmitter valid/ready
-// pair. The CPU loses exactly one phase-0 cycle per command.
+// Each access requests a CPU stall (stall_o), lands on the data port in the
+// first cycle the computer reports stalled_i, drops the stall and then sends
+// its response through the shared transmitter valid/ready pair. The CPU
+// loses exactly one phase-0 cycle per word accessed; a block read stalls it
+// once per word, between the words' transmissions.
 module hack_uart_bridge #(
     parameter int unsigned CLKS_PER_BIT = 217,
     parameter int unsigned IDLE_LIMIT_BITS = 32
@@ -34,6 +40,7 @@ module hack_uart_bridge #(
 );
     localparam logic [7:0] CMD_READ = 8'h52;   // 'R'
     localparam logic [7:0] CMD_WRITE = 8'h57;  // 'W'
+    localparam logic [7:0] CMD_BLOCK = 8'h42;  // 'B'
     localparam logic [7:0] ACK_WRITE = 8'h4B;  // 'K'
 
     // Idle clocks allowed between the bytes of one command.
@@ -45,31 +52,35 @@ module hack_uart_bridge #(
         "hack_uart_bridge idle limit must exceed one UART frame")
 
     typedef enum logic [3:0] {
-        IDLE,     // waiting for 'R' or 'W'
+        IDLE,     // waiting for 'R', 'W' or 'B'
         ADDR_HI,
         ADDR_LO,
-        DATA_HI,  // 'W' only
-        DATA_LO,  // 'W' only
+        DATA_HI,  // 'W' data or 'B' count
+        DATA_LO,  // 'W' data or 'B' count
         ACCESS,   // stall requested; the access lands once stalled
-        CAPTURE,  // peek only: the read word is on read_data_i
+        CAPTURE,  // read only: the read word is on read_data_i
         SEND_HI,  // data_hi, or 'K' for a write
-        SEND_LO
+        SEND_LO   // data_lo; a block then returns to ACCESS for the next word
     } state_t;
 
     // Whole bridge state: one struct register, one owner.
     typedef struct packed {
         state_t                state;
         logic                  is_write;
+        logic                  is_block;
         logic [14:0]           address;
-        logic [15:0]           word;  // write data, then the read word
-        logic [IDLE_WIDTH-1:0] idle;  // clocks since the last command byte
+        logic [15:0]           word;   // write data, then the read word
+        logic [15:0]           count;  // block words still to send
+        logic [IDLE_WIDTH-1:0] idle;   // clocks since the last command byte
     } bridge_t;
 
     localparam bridge_t BRIDGE_RESET = '{
         state: IDLE,
         is_write: 1'b0,
+        is_block: 1'b0,
         address: '0,
         word: '0,
+        count: '0,
         idle: '0
     };
 
@@ -108,11 +119,10 @@ module hack_uart_bridge #(
         bridge_d.idle = (collecting && !rx_valid) ? bridge_q.idle + 1'b1 : '0;
         unique case (bridge_q.state)
             IDLE: begin
-                if (rx_valid && rx_byte == CMD_READ) begin
-                    bridge_d.is_write = 1'b0;
-                    bridge_d.state = ADDR_HI;
-                end else if (rx_valid && rx_byte == CMD_WRITE) begin
-                    bridge_d.is_write = 1'b1;
+                if (rx_valid && (rx_byte == CMD_READ || rx_byte == CMD_WRITE ||
+                                 rx_byte == CMD_BLOCK)) begin
+                    bridge_d.is_write = rx_byte == CMD_WRITE;
+                    bridge_d.is_block = rx_byte == CMD_BLOCK;
                     bridge_d.state = ADDR_HI;
                 end
             end
@@ -125,19 +135,30 @@ module hack_uart_bridge #(
             ADDR_LO: begin
                 if (rx_valid) begin
                     bridge_d.address[7:0] = rx_byte;
-                    bridge_d.state = bridge_q.is_write ? DATA_HI : ACCESS;
+                    bridge_d.state = (bridge_q.is_write || bridge_q.is_block) ? DATA_HI : ACCESS;
                 end
             end
+            // The two bytes after the address are the poke data or the block
+            // count; a zero count completes without an access or a response.
             DATA_HI: begin
                 if (rx_valid) begin
-                    bridge_d.word[15:8] = rx_byte;
+                    if (bridge_q.is_block) begin
+                        bridge_d.count[15:8] = rx_byte;
+                    end else begin
+                        bridge_d.word[15:8] = rx_byte;
+                    end
                     bridge_d.state = DATA_LO;
                 end
             end
             DATA_LO: begin
                 if (rx_valid) begin
-                    bridge_d.word[7:0] = rx_byte;
-                    bridge_d.state = ACCESS;
+                    if (bridge_q.is_block) begin
+                        bridge_d.count[7:0] = rx_byte;
+                        bridge_d.state = (bridge_q.count[15:8] == 8'h00 && rx_byte == 8'h00) ? IDLE : ACCESS;
+                    end else begin
+                        bridge_d.word[7:0] = rx_byte;
+                        bridge_d.state = ACCESS;
+                    end
                 end
             end
             // A poke offers its 'K' in the cycle after the write lands, the
@@ -157,9 +178,19 @@ module hack_uart_bridge #(
                     bridge_d.state = bridge_q.is_write ? IDLE : SEND_LO;
                 end
             end
+            // After a block word's low byte is accepted the next word is
+            // fetched while that byte is still on the line, so the block's
+            // bytes are consecutive and a pending CPU print waits for all of
+            // them.
             SEND_LO: begin
                 if (tx_ready_i) begin
-                    bridge_d.state = IDLE;
+                    if (bridge_q.is_block && bridge_q.count != 16'd1) begin
+                        bridge_d.address = bridge_q.address + 1'b1;
+                        bridge_d.count = bridge_q.count - 1'b1;
+                        bridge_d.state = ACCESS;
+                    end else begin
+                        bridge_d.state = IDLE;
+                    end
                 end
             end
             default: begin
