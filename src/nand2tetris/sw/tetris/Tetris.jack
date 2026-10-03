@@ -16,6 +16,9 @@ class Tetris {
     static int piece, rot, mask, px, py;
     static int counter, lines, score, seed, lastKey, lastFrame;
     static boolean over;
+    static int scoreAt, linesAt;          // screen word of the first digit
+    static int shownScore, shownLines, shownNext;
+    static Array previewRow, previewOn;   // preview row addresses, 16 shown cells
 
     /** Initialize tables and the screen, then play forever. */
     function void run() {
@@ -57,6 +60,7 @@ class Tetris {
             let seed = 12345;
         }
         do Tetris.drawFrame();
+        do Tetris.initHud();
         do Sys.putc('T');
         do Sys.putc('E');
         do Sys.putc('T');
@@ -92,6 +96,92 @@ class Tetris {
         do Screen.fillColumn(Screen.wordAddress(336, 7), 1, 242);
         do Screen.fillRow(Screen.wordAddress(160, 7), -1, 12);
         do Screen.fillRow(Screen.wordAddress(160, 248), -1, 12);
+        return;
+    }
+
+    /** SCORE, LINES and the next-piece cells, to the left of the board.
+        Labels are drawn once; digits and the preview wait for refreshHud. */
+    function void initHud() {
+        var int i, y;
+        do Output.word(Screen.wordAddress(0, 8), 0);
+        do Output.word(Screen.wordAddress(0, 28), 1);
+        let scoreAt = Screen.wordAddress(0, 16);
+        let linesAt = Screen.wordAddress(0, 36);
+        let previewRow = Array.new(4);
+        let previewOn = Array.new(16);
+        let y = 56;
+        let i = 0;
+        while (i < 4) {
+            let previewRow[i] = Screen.wordAddress(0, y);
+            let y = y + 12;
+            let i = i + 1;
+        }
+        let i = 0;
+        while (i < 16) {
+            let previewOn[i] = 0;
+            let i = i + 1;
+        }
+        let shownScore = -1;
+        let shownLines = -1;
+        let shownNext = -1;
+        return;
+    }
+
+    /** Rewrite a digit field or the preview only when that value changed. */
+    function void refreshHud() {
+        var int upcoming;
+        if (~(shownScore = score)) {
+            let shownScore = score;
+            do Output.number(scoreAt, score);
+        }
+        if (~(shownLines = lines)) {
+            let shownLines = lines;
+            do Output.number(linesAt, lines);
+        }
+        let upcoming = Tetris.peekPiece();
+        if (~(shownNext = upcoming)) {
+            let shownNext = upcoming;
+            do Tetris.paintPreview(upcoming);
+        }
+        return;
+    }
+
+    /** Piece index the generator will produce next, without consuming seed. */
+    function int peekPiece() {
+        var int s, value, q;
+        let s = (seed * 25173) + 13849;
+        let value = s & 32767;
+        let q = value / 7;
+        return value - (((q + q) + (q + q)) + ((q + q) + q));
+    }
+
+    /** Draw rotation 0 of piece id in the 4x4 preview, changed cells only. */
+    function void paintPreview(int id) {
+        var int m, i, r, c, on;
+        let m = masks[id + id + id + id];
+        let i = 0;
+        let r = 0;
+        while (r < 4) {
+            let c = 0;
+            while (c < 4) {
+                if ((m & bits[i]) = 0) {
+                    let on = 0;
+                } else {
+                    let on = 1;
+                }
+                if (~(previewOn[i] = on)) {
+                    let previewOn[i] = on;
+                    if (on = 0) {
+                        do Cell.fill(previewRow[r] + c + 32, 0);
+                    } else {
+                        do Cell.fill(previewRow[r] + c + 32, 32766);
+                    }
+                }
+                let i = i + 1;
+                let c = c + 1;
+            }
+            let r = r + 1;
+        }
         return;
     }
 
@@ -198,6 +288,7 @@ class Tetris {
             do Sys.print(sOver);
             do Tetris.printScore();
         }
+        do Tetris.refreshHud();
         return;
     }
 

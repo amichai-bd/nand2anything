@@ -1,6 +1,7 @@
 """Tetris on the minimal Jack OS, run in the emulator: build the ROM, boot,
 check the deterministic spawn, gravity, keys, rotation, a line clear, game
-over with restart, and the per-frame instruction budget; frames go to PNG."""
+over with restart, the SCORE/LINES/next-piece HUD, and the per-frame
+instruction budget; frames go to PNG."""
 from pathlib import Path
 import unittest
 
@@ -22,6 +23,68 @@ BUDGET = FRAME_INSTRUCTIONS
 MASKS = [[15, 4369, 15, 4369], [51] * 4, [39, 562, 114, 305], [54, 561, 54, 561],
          [99, 306, 99, 306], [113, 275, 71, 802], [116, 785, 23, 547]]
 SPAWN_X, SPAWN_Y = 3, 0
+
+# HUD geometry and the Output glyph table (wiki/tools/n2t-sw/SPEC.md).
+SCORE_LABEL, SCORE_DIGITS = (0, 8), (0, 16)
+LINES_LABEL, LINES_DIGITS = (0, 28), (0, 36)
+PREVIEW_Y = 56
+GLYPHS = {
+    "0": (14, 25, 21, 17, 21, 19, 14),
+    "1": (4, 10, 4, 4, 4, 4, 14),
+    "2": (14, 17, 16, 8, 4, 2, 31),
+    "3": (14, 17, 16, 12, 16, 17, 14),
+    "4": (8, 12, 10, 9, 31, 8, 8),
+    "5": (31, 1, 15, 16, 16, 17, 14),
+    "6": (14, 1, 1, 15, 17, 17, 14),
+    "7": (31, 16, 8, 4, 2, 2, 2),
+    "8": (14, 17, 17, 14, 17, 17, 14),
+    "9": (14, 17, 17, 31, 16, 16, 14),
+    "C": (14, 17, 1, 1, 1, 17, 14),
+    "E": (31, 1, 1, 15, 1, 1, 31),
+    "I": (14, 4, 4, 4, 4, 4, 14),
+    "L": (1, 1, 1, 1, 1, 1, 31),
+    "N": (17, 19, 21, 25, 17, 17, 17),
+    "O": (14, 17, 17, 17, 17, 17, 14),
+    "R": (15, 17, 17, 15, 5, 9, 17),
+    "S": (31, 1, 1, 14, 16, 16, 15),
+    " ": (0, 0, 0, 0, 0, 0, 0),
+}
+BY_ROWS = {rows: char for char, rows in GLYPHS.items()}
+
+
+def glyph_at(game, x: int, y: int) -> str:
+    """Character of the 16x7 glyph whose top-left pixel is (x, y)."""
+    rows = []
+    for row in range(7):
+        value = 0
+        for bit in range(16):
+            if game.emu.pixel(x + bit, y + row):
+                value |= 1 << bit
+        rows.append(value)
+    key = tuple(rows)
+    if key not in BY_ROWS:
+        raise AssertionError(f"glyph at {x},{y} is not in the font: {key}")
+    return BY_ROWS[key]
+
+
+def hud_text(game, origin: tuple[int, int], count: int = 5) -> str:
+    x, y = origin
+    return "".join(glyph_at(game, x + 16 * i, y) for i in range(count))
+
+
+def preview_cells(game) -> set:
+    """Preview cells whose centre pixel is lit (same 16x12 cell as the board)."""
+    return {(r, c) for r in range(4) for c in range(4)
+            if game.emu.pixel(c * CELL_W + CELL_W // 2, PREVIEW_Y + r * CELL_H + CELL_H // 2)}
+
+
+def upcoming(seed: int, spawns: int) -> tuple[int, int]:
+    """Piece index on the board and the preview index after spawns from seed."""
+    current = None
+    for _ in range(spawns):
+        seed = next_seed(seed)
+        current = piece_of(seed)
+    return current, piece_of(next_seed(seed))
 
 
 def next_seed(seed: int) -> int:
@@ -155,6 +218,13 @@ class TetrisTests(unittest.TestCase):
         boot = game.boot()
         self.assertLess(boot, 6 * FRAME_INSTRUCTIONS, "boot takes under six frames")
         self.assertEqual("TETRIS\n", game.uart())
+        self.assertEqual("SCORE", hud_text(game, SCORE_LABEL))
+        self.assertEqual("LINES", hud_text(game, LINES_LABEL))
+        self.assertEqual("    0", hud_text(game, SCORE_DIGITS))
+        self.assertEqual("    0", hud_text(game, LINES_DIGITS))
+        _, preview = upcoming(12345, 1)
+        self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game),
+                         "preview is the second piece of the default seed")
         self.assertTrue(game.emu.pixel(175, 100) and game.emu.pixel(336, 100), "side borders")
         self.assertTrue(game.emu.pixel(200, 7) and game.emu.pixel(200, 248), "top and bottom borders")
         self.assertEqual(0, game.emu.pixel(200, 6), "nothing above the border")
@@ -181,6 +251,9 @@ class TetrisTests(unittest.TestCase):
             seed = next_seed(seed)
             expected = cells_of(MASKS[piece_of(seed)][0], SPAWN_X, SPAWN_Y)
             self.assertEqual(expected, game.cells() - self.locked(game), f"piece {index}")
+            preview = piece_of(next_seed(seed))
+            self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game),
+                             f"preview while piece {index} is active")
             self.drop_until_lock(game)
         self.assertEqual(12 + 10 * 9, sum(game.board()), "three pieces locked, no row completed")
 
@@ -208,6 +281,11 @@ class TetrisTests(unittest.TestCase):
         up rotates, down soft-drops one row per frame."""
         game = self.game(seed=15, gravity=100)     # first piece: I, horizontal at columns 3..6
         game.boot()
+        ones = 16384 + SCORE_DIGITS[1] * 32 + 4   # the '0', and gravity is parked
+        self.assertNotEqual(0, game.emu.ram[ones])
+        game.emu.ram[ones] = 0
+        game.frames(1)
+        self.assertEqual(0, game.emu.ram[ones], "digits are not redrawn while the score stays 0")
         start = game.cells()
         self.assertEqual({(0, 3), (0, 4), (0, 5), (0, 6)}, start)
         game.press(KEY_LEFT)
@@ -243,6 +321,11 @@ class TetrisTests(unittest.TestCase):
         self.assertEqual({(14 + r, 9) for r in range(4)}, game.cells(), "14 frames, one row each")
         busy = game.busy_frames(4)     # two more rows, the lock with the clear, one drop of the next piece
         self.assertIn("lines=1 score=100\n", game.uart())
+        self.assertEqual("  100", hud_text(game, SCORE_DIGITS))
+        self.assertEqual("    1", hud_text(game, LINES_DIGITS))
+        _, preview = upcoming(15, 2)
+        self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game),
+                         "preview after the line-clear spawn")
         self.assertEqual({(17, 9), (18, 9), (19, 9)}, game.cells() - self.spawned(game),
                          "the I's three upper cells shifted down into the cleared row")
         self.assertEqual(3, sum(game.board()))
@@ -282,6 +365,11 @@ class TetrisTests(unittest.TestCase):
                 break
         game.emu.set_key(0)
         self.assertIn("lines=4 score=800\n", game.uart())
+        self.assertEqual("  800", hud_text(game, SCORE_DIGITS))
+        self.assertEqual("    4", hud_text(game, LINES_DIGITS))
+        _, preview = upcoming(15, 2)
+        self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game),
+                         "preview after the four-line clear")
         self.assertEqual({(r, c) for r in range(5, ROWS) for c in range(COLS - 1)},
                          game.cells() - self.spawned(game), "the stack shifted down four rows and was redrawn")
         game.png("tetris")
