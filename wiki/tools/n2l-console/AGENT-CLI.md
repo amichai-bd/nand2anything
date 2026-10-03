@@ -3,6 +3,9 @@
 Use the attached CLI; the TUI keeps sole ownership of UART/FPGA resources.
 Run from the repository root. The [control contract](CONTROL.md) and
 [action reference](ACTIONS.md) own the full behavior and argument schemas.
+When no TUI is running, boot Linux or type one line with the one-shot
+[headless commands](SPEC.md#headless-board-actions). They print a plan
+unless given `--yes`, and refuse while a console owns the board.
 
 ## Attach once, inspect first
 

@@ -101,6 +101,40 @@ adapter uses the existing single owner. Generic reboot remains unsupported;
 the separate explicit warm-reset consumer below requires matched deployment.
 No guessed MMIO reset, JTAG, power, or reconfiguration fallback is permitted.
 
+### Headless board actions
+
+`python3 -m src.nand2linux.tools.n2l_headless` gives an agent two one-shot
+commands that need no TUI. Without `--yes` each command only validates its
+inputs and prints the offline plan (images and hashes, port and commands; or
+scan-code count and the target cable/device), and opens nothing. With `--yes`
+it acts on the real board, but first refuses while any console instance
+answers discovery or any native ownership record remains. An inconclusive
+discovery also refuses. A running TUI is driven through its own
+[control CLI](AGENT-CLI.md) instead.
+
+- `boot --firmware FW --kernel IMAGE --dtb DTB [--run CMD]... [--port DEV] [--yes]`
+  hashes the three files and runs the TUI's `/dma-load` + `/confirm` path:
+  the same `n2l_console_dma.read_plan`, then `Session.dma_load` with the plan's
+  own confirmation and loader-ready admission. It then runs `sync_linux` and
+  one `exec` per `--run` (default `uname -a`). The board must be freshly
+  programmed and waiting in its loader. The port is always released, and
+  plan, raw RX/TX, events and `result.json` go to `workdir/headless/<time>/`.
+- `type TEXT [--no-enter] [--cable NAME --device NAME --quartus-bin DIR] [--yes]`
+  translates the text plus Enter with `keys_to_scancodes`. It refuses any key
+  without a Set-2 code before opening anything. It then sends batches of up to
+  four codes through `n2l_jtag_keyboard.open_transport` and `Session.send`,
+  resubmitting only a proven refused suffix, with no replay after uncertainty,
+  bounded by `--seconds`.
+
+Both commands default the port, JTAG cable/device and Quartus directory to the
+console Settings (`workdir/launchers/n2l_tui.json` of the main repository), so
+the same command serves the DE10-Lite and the DE2-115. Neither discovers a
+device. Blank JTAG names refuse with exit 2, with or without `--yes`. A dry
+run or success exits 0. A device-side
+failure or an unconfirmed release exits 1 and is recorded.
+`tests/test_n2l_headless.py` checks both paths with fake sessions and
+transports.
+
 ## Once-only warm-reset consumer
 
 The once-only reset interface provides `Session.warm_reset` and TUI
