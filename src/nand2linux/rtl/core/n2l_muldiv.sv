@@ -16,6 +16,9 @@ module n2l_muldiv
     input  logic                         clk,
     input  logic                         rst,
     input  logic                         muldiv_req_valid_Q102H,
+    // The slot that started the run was killed (an older instruction's
+    // replay flushed it): the run is abandoned and the unit returns to idle
+    input  logic                         kill_Q102H,
     input  logic                         ready_Q102H,  // stage advance permission from rv_ctrl
     input  n2l_pkg::t_muldiv_op           muldiv_op_Q102H,
     input  logic [n2l_pkg::RV_XLEN-1:0]   rs1_data_Q102H,
@@ -94,6 +97,7 @@ module n2l_muldiv
             n2l_pkg::MULDIV_DONE: next_muldiv_state_Q102H = ready_Q102H ? n2l_pkg::MULDIV_IDLE : n2l_pkg::MULDIV_DONE;
             default:             next_muldiv_state_Q102H = n2l_pkg::MULDIV_IDLE;
         endcase
+        if (kill_Q102H) next_muldiv_state_Q102H = n2l_pkg::MULDIV_IDLE;
     end
 
     // The counter wraps to zero on the last iteration and rests at zero otherwise

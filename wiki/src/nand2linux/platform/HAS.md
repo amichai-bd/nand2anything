@@ -380,6 +380,15 @@ owns reservation, probe acceptance, response and invalidation timing.
 Interrupts are accepted between instructions from registered state only: the
 CPU samples the CLINT/PLIC lines into `mip` every edge and never consults the
 in-flight access's address, translation, fault or cache readiness to decide.
-Software observes device effects on the interrupt state exactly as with
-write-through lines; the [MAS](MAS.md#interrupt-acceptance) owns the rule,
-its replay and its latency.
+A CSR read observes device effects on the interrupt state exactly as with
+write-through lines; an interrupt a device store raises may land one
+instruction later than with them, which is legal for an asynchronous
+interrupt. The [MAS](MAS.md#interrupt-acceptance) owns the rule, its replay
+and its latency.
+
+Ordinary loads and stores are translated in Q103 with the 16 KiB caches'
+virtually indexed, physically tagged geometry: a D-TLB miss, page fault,
+access fault or misaligned address makes the instruction replay and then
+walk or trap precisely, with no memory or device side effect before the
+verdict. The [MAS](MAS.md#data-side-vipt-and-late-faults) owns the verdict,
+the replay record and the guard on younger irrevocable effects.

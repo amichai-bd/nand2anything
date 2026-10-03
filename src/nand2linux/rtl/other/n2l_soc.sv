@@ -269,6 +269,9 @@ module n2l_soc #(
     logic                         icache_any_valid;
     logic                         dcache_any_valid;
     logic [n2l_pkg::RV_ADDR_W-1:0] dmem_addr_Q102H;
+    // The address and write flag of the platform data check (n2l_cpu)
+    logic [n2l_pkg::RV_ADDR_W-1:0] dmem_check_addr_Q102H;
+    logic                         dmem_check_write_Q102H;
     logic                         dmem_access_fault_Q102H;
     n2l_pkg::t_core2mem_req        core2dmem_req_Q103H;
     logic                         core2dmem_req_valid_Q103H;
@@ -468,6 +471,8 @@ module n2l_soc #(
         .dmem_atomic_Q102H          (dmem_atomic_Q102H),
         .fence_i_Q102H              (fence_i_Q102H),
         .dmem_addr_Q102H            (dmem_addr_Q102H),
+        .dmem_check_addr_Q102H      (dmem_check_addr_Q102H),
+        .dmem_check_write_Q102H     (dmem_check_write_Q102H),
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
@@ -490,8 +495,8 @@ module n2l_soc #(
         .clk                 (clk),
         .rst                 (rst_func_i),
         .fetch_addr_Q100H    (fetch_byte_addr_Q100H),
-        .data_addr_Q102H     (dmem_addr_Q102H),
-        .data_write_Q102H    (dmem_lookup_write_Q102H),
+        .data_addr_Q102H     (dmem_check_addr_Q102H),
+        .data_write_Q102H    (dmem_check_write_Q102H),
         .data_word_Q102H     (dmem_word_Q102H),
         .data_wr_data_Q102H  (dmem_wr_data_check_Q102H),
         .data_atomic_Q102H   (dmem_atomic_Q102H),

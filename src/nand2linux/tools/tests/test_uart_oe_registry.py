@@ -12,7 +12,7 @@ CONTROL = 'src/nand2linux/dv/other/n2l_unit_lint.v'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '2397c6589f0202f49958763dc304292673cf43ca14bb3fe56941062383ba1e5a',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': 'f3f340d1533feb000ae1a6d860af7a0bed0b2777ee2c64fcb24265f79d5bba21',
     'src/nand2linux/rtl/other/n2l_uart16550.sv': 'eeb12b2d6d0fbf9e85cc634ac210731f32fcd17493ad9451b52cd22401ad1fb0',
     'src/nand2linux/dv/loader_host/n2l_uart_oe_fixture.sv': '2c4fb12d9a76862080161940df57029c50ec67b918494ccee4a396eda97cecc8',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',

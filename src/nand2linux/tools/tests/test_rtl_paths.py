@@ -443,6 +443,7 @@ HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_canonical_compiled_checkpoint'),
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_atomic_encoding_vectors'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_software_console'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_interrupt_take'),)
+HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_vipt_ipc'),)
 HALT_LINT_TARGET_NAMES = tuple(t for _, t in HALT_LINT_TARGETS)
 # The two declared warm-reset oracles use seed88; sharing HDL does not change
 # their deterministic stimulus seed to the halt oracle's seed85.

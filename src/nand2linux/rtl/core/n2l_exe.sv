@@ -4,14 +4,19 @@
 // 2. Select ALU operands from register, immediate, PC, or zero sources.
 // 3. Compute the ALU result and branch condition.
 // 4. Rank and qualify the synchronous exception of the Q102H instruction
-//    (fetch page/access fault, misalignment, page fault, access fault, ecall
-//    by privilege, ebreak) for rv_csr; an lr/sc/amo address is checked like
-//    a load/store word address. mret/sret/wfi/sfence.vma are forwarded for
-//    rv_csr's privilege check.
-// 5. Steer the data address of the slot: the effective address while
-//    translation is bypassed, the rv_mmu walker's PTE address while it walks
-//    (for the platform check), and the translated physical address once the
-//    walk is done.
+//    for rv_csr from registered state only: fetch page/access fault, ecall
+//    by privilege, ebreak, the fault a replay recorded for this instruction
+//    (rv_ctrl), and for a held lr/sc/amo slot the misalignment, page fault,
+//    and access fault of its registered translation. mret/sret/wfi/
+//    sfence.vma are forwarded for rv_csr's privilege check.
+// 4b. The data-dependent causes of an ordinary slot (load/store address
+//    misaligned, jump/branch target misaligned) do not trap in Q102H: the
+//    slot carries them to Q103H, where rv_ctrl replays it and the recorded
+//    fault traps the re-executed instruction precisely (VIPT, platform MAS
+//    "Data-side VIPT and late faults").
+// 5. Steer the data address the platform checks and the data cache warms:
+//    the rv_mmu walker's PTE address while it walks, otherwise the held
+//    slot's registered translation.
 // 6. Sequence the multi-cycle multiply/divide unit on the forwarded operands.
 // 7. Register execute payloads for the memory/writeback side.
 //----------------------------------------------------------
@@ -32,22 +37,24 @@ module n2l_exe
     input  logic [n2l_pkg::RV_XLEN-1:0]   wb_data_Q104H,
     input  logic [n2l_pkg::RV_XLEN-1:0]   wb_data_Q105H,
     input  n2l_pkg::t_csr_resp            csr_resp_Q102H,
-    // Translation context of the Q102H data access and the walker's status
-    input  n2l_pkg::t_csr_mmu             csr_mmu_Q102H,
+    // The walker's status and the held slot's registered translation
     input  n2l_pkg::t_mmu_status          mmu_Q102H,
-    // The platform's data-side PMA check of dmem_addr_Q102H (causes 5/7)
-    input  logic                 dmem_access_fault_Q102H,
 
     output logic                 branch_cond_met_Q102H,
+    // A taken jump/branch whose target is not word aligned: it does not
+    // redirect; the slot carries cause 0 to Q103H (rv_ctrl replays it)
+    output logic                 branch_target_misaligned_Q102H,
     output logic [n2l_pkg::RV_ADDR_W-1:0] branch_target_Q102H,
-    // Address of the Q102H data access the platform checks: the walker's PTE
-    // address during a walk, otherwise the physical address (translated, or
-    // the effective address itself under Bare/M); the atomic unit uses it too
+    // Address the platform checks and the data cache warms in Q102H: the
+    // walker's PTE address during a walk, otherwise the held slot's
+    // registered translation (the atomic unit uses it too)
     output logic [n2l_pkg::RV_ADDR_W-1:0] dmem_addr_Q102H,
     // Effective (virtual) address of the Q102H data access
     output logic [n2l_pkg::RV_ADDR_W-1:0] dmem_vaddr_Q102H,
-    // Physical address of the Q103H load/store for the bus request
-    output logic [n2l_pkg::RV_ADDR_W-1:0] dmem_paddr_Q103H,
+    // Data-dependent exception the Q103H slot carries (cause, mtval)
+    output logic                 exc_pending_Q103H,
+    output logic [n2l_pkg::RV_XLEN-1:0]   exc_cause_Q103H,
+    output logic [n2l_pkg::RV_XLEN-1:0]   exc_value_Q103H,
     output logic [n2l_pkg::RV_ADDR_W-1:0] pc_Q103H,
     output logic [n2l_pkg::RV_INSN_W-1:0] instruction_Q103H,
     output logic [n2l_pkg::RV_ADDR_W-1:0] pc_plus4_Q103H,
@@ -85,10 +92,9 @@ module n2l_exe
     logic                         fetch_fault_Q102H;
     logic                         data_access_Q102H;
     logic                         data_access_writes_Q102H;
-    logic                         translate_Q102H;
-    logic                         translated_Q102H;
-    logic [n2l_pkg::RV_ADDR_W-1:0] dmem_paddr_Q102H;
-    logic                         branch_target_misaligned_Q102H;
+    logic                         xs_result_Q102H;
+    logic                         branch_exception_Q102H;
+    logic                         data_misaligned_Q102H;
     logic                         memory_address_misaligned_Q102H;
     logic                         memory_page_fault_Q102H;
     logic                         memory_access_fault_Q102H;
@@ -229,18 +235,15 @@ module n2l_exe
         ((ctrl.atomic_op_Q102H != n2l_pkg::ATOMIC_NONE) &&
          (ctrl.atomic_op_Q102H != n2l_pkg::ATOMIC_LR));
 
-    // Sv32 applies to this access when rv_csr says so (satp.MODE = Sv32 and an
-    // effective privilege below M, "Memory Privilege in mstatus Register");
-    // the walker's result is the translated address once it is valid
-    assign translate_Q102H  = data_access_Q102H && csr_mmu_Q102H.enable;
-    assign translated_Q102H = translate_Q102H && mmu_Q102H.result_valid &&
-                              !mmu_Q102H.page_fault && !mmu_Q102H.access_fault;
-    assign dmem_paddr_Q102H = translate_Q102H ? mmu_Q102H.paddr : alu_out_Q102H;
+    // A held lr/sc/amo (or a load/store replayed after a D-TLB miss) is
+    // answered by rv_mmu's registered translation: the physical address
+    // (the captured effective address under Bare/M) or its fault
+    assign xs_result_Q102H = ctrl.xs_slot_Q102H && ctrl.xs_ready_Q102H && mmu_Q102H.result_valid;
     // Mux for the platform check address: the walker's PTE while it walks
     // (a PTE outside every window is the access fault of this access), then
-    // the physical address of the access itself. Checked before any request
-    // is issued in Q103H
-    assign dmem_addr_Q102H  = mmu_Q102H.check_valid ? mmu_Q102H.check_addr : dmem_paddr_Q102H;
+    // the held slot's physical address; both are registers. An ordinary
+    // load/store is checked in Q103H on its translated address instead
+    assign dmem_addr_Q102H  = mmu_Q102H.check_valid ? mmu_Q102H.check_addr : mmu_Q102H.paddr;
 
     // Only an accepted, non-replayed slot may raise an exception
     assign exception_slot_Q102H = ctrl.valid_Q102H && ctrl.ready_Q102H &&
@@ -249,41 +252,47 @@ module n2l_exe
     assign fetch_fault_Q102H = ctrl.instruction_page_fault_Q102H ||
                                ctrl.instruction_access_fault_Q102H;
     // RV32I without the compressed extension requires four-byte instruction
-    // alignment. Data alignment follows the decoded access width.
-    assign branch_target_misaligned_Q102H = exception_slot_Q102H &&
+    // alignment. Data alignment follows the decoded access width. Both are
+    // functions of the forwarded operands, so neither traps here: the slot
+    // carries the cause to Q103H (exc_pending_Q103H), never redirects, never
+    // accesses memory, and is replayed there (rv_ctrl)
+    assign branch_target_misaligned_Q102H =
         (ctrl.branch_kind_Q102H != n2l_pkg::BRANCH_NONE) &&
         branch_cond_met_Q102H && (branch_target_Q102H[1:0] != 2'b00);
-    assign memory_address_misaligned_Q102H = exception_slot_Q102H &&
-        data_access_Q102H &&
+    assign branch_exception_Q102H = exception_slot_Q102H && branch_target_misaligned_Q102H;
+    assign data_misaligned_Q102H = exception_slot_Q102H &&
+        data_access_Q102H && !ctrl.xs_slot_Q102H &&
         (((ctrl.mem_width_Q102H == n2l_pkg::MEM_ACCESS_HALF) ||
           (ctrl.mem_width_Q102H == n2l_pkg::MEM_ACCESS_HALF_U))
              ? alu_out_Q102H[0]
              : ((ctrl.mem_width_Q102H == n2l_pkg::MEM_ACCESS_WORD) &&
                 (alu_out_Q102H[1:0] != 2'b00)));
+    // A held lr/sc/amo checks the word alignment of its registered address
+    // (the page offset of the captured effective address)
+    assign memory_address_misaligned_Q102H = exception_slot_Q102H && xs_result_Q102H &&
+        (ctrl.atomic_op_Q102H != n2l_pkg::ATOMIC_NONE) && (mmu_Q102H.paddr[1:0] != 2'b00);
     assign memory_misaligned_cause_Q102H =
         data_access_writes_Q102H
             ? n2l_pkg::CSR_MCAUSE_STORE_ADDR_MISALIGNED
             : n2l_pkg::CSR_MCAUSE_LOAD_ADDR_MISALIGNED;
     // Misalignment is reported before the page fault and the access fault of
-    // the same access (the spec allows the misaligned-first order). A
-    // translated access raises the walker's page fault (13/15, "Machine
-    // Cause Register") once the walk is done; an aligned access whose
-    // physical address (or whose PTE) the platform flags is a load/store
-    // access fault (5/7). Both name the effective address in mtval ("the
-    // faulting virtual address")
-    assign memory_page_fault_Q102H = exception_slot_Q102H &&
-        translate_Q102H && !memory_address_misaligned_Q102H &&
-        mmu_Q102H.result_valid && mmu_Q102H.page_fault;
+    // the same access (the spec allows the misaligned-first order). The held
+    // slot's registered translation raises its page fault (13/15, "Machine
+    // Cause Register"); an aligned access whose physical address (or whose
+    // PTE) the platform flags is a load/store access fault (5/7). Both name
+    // the effective address in mtval ("the faulting virtual address")
+    assign memory_page_fault_Q102H = exception_slot_Q102H && xs_result_Q102H &&
+        !memory_address_misaligned_Q102H && mmu_Q102H.page_fault;
     assign memory_page_fault_cause_Q102H =
         data_access_writes_Q102H
             ? n2l_pkg::CSR_MCAUSE_STORE_PAGE_FAULT
             : n2l_pkg::CSR_MCAUSE_LOAD_PAGE_FAULT;
-    assign memory_access_fault_Q102H = exception_slot_Q102H &&
-        data_access_Q102H && !memory_address_misaligned_Q102H &&
-        (translate_Q102H
-            ? (mmu_Q102H.result_valid &&
-               (mmu_Q102H.access_fault || (!mmu_Q102H.page_fault && dmem_access_fault_Q102H)))
-            : dmem_access_fault_Q102H);
+    // (the platform check of an lr/sc/amo's address is registered by
+    // rv_ctrl; a replayed load/store is checked again in Q103H instead)
+    assign memory_access_fault_Q102H = exception_slot_Q102H && xs_result_Q102H &&
+        !memory_address_misaligned_Q102H && !mmu_Q102H.page_fault &&
+        (mmu_Q102H.access_fault ||
+         ((ctrl.atomic_op_Q102H != n2l_pkg::ATOMIC_NONE) && ctrl.xs_pma_fault_Q102H));
     assign memory_access_fault_cause_Q102H =
         data_access_writes_Q102H
             ? n2l_pkg::CSR_MCAUSE_STORE_ACCESS_FAULT
@@ -315,7 +324,7 @@ module n2l_exe
     assign csr_trap_req_Q102H.exception = exception_slot_Q102H &&
         (fetch_fault_Q102H ||
          (!ctrl.illegal_instruction_Q102H &&
-          (branch_target_misaligned_Q102H || environment_trap_Q102H ||
+          (environment_trap_Q102H || ctrl.hint_fault_Q102H ||
            memory_address_misaligned_Q102H || memory_page_fault_Q102H ||
            memory_access_fault_Q102H)));
     // Cause priority (spec "Synchronous exception priority"): instruction
@@ -323,10 +332,13 @@ module n2l_exe
     // misaligned / ecall / ebreak, then load/store misaligned, then
     // load/store page fault, then load/store access fault. ecall names the
     // privilege it executes in (8 from U, 9 from S, 11 from M)
+    // A replayed instruction re-executes with the fault its first execution
+    // found in Q103H (rv_ctrl's record, a register), ranked like the
+    // data/branch causes it stands for
     assign csr_trap_req_Q102H.exception_cause =
         ctrl.instruction_page_fault_Q102H   ? n2l_pkg::CSR_MCAUSE_INSTRUCTION_PAGE_FAULT :
         ctrl.instruction_access_fault_Q102H ? n2l_pkg::CSR_MCAUSE_INSTRUCTION_ACCESS_FAULT :
-        branch_target_misaligned_Q102H      ? n2l_pkg::CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED :
+        ctrl.hint_fault_Q102H               ? ctrl.hint_cause_Q102H :
         ctrl.is_ecall_Q102H                 ? n2l_pkg::csr_ecall_cause(csr_resp_Q102H.priv) :
         ctrl.is_ebreak_Q102H                ? n2l_pkg::CSR_MCAUSE_BREAKPOINT :
         memory_address_misaligned_Q102H     ? memory_misaligned_cause_Q102H :
@@ -338,7 +350,7 @@ module n2l_exe
     // the address), or the data effective (virtual) address
     assign csr_trap_req_Q102H.exception_value =
         fetch_fault_Q102H                   ? pc_Q102H :
-        branch_target_misaligned_Q102H      ? branch_target_Q102H :
+        ctrl.hint_fault_Q102H               ? ctrl.hint_value_Q102H :
         ctrl.is_ecall_Q102H                 ? '0 :
         ctrl.is_ebreak_Q102H                ? pc_Q102H :
                                               alu_out_Q102H;
@@ -369,6 +381,7 @@ module n2l_exe
         .clk                        (clk),
         .rst                        (rst),
         .muldiv_req_valid_Q102H     (ctrl.muldiv_req_valid_Q102H),
+        .kill_Q102H                 (ctrl.kill_Q102H),
         .ready_Q102H                (ctrl.ready_Q102H),
         .muldiv_op_Q102H            (ctrl.muldiv_op_Q102H),
         .rs1_data_Q102H             (fwd_rs1_data_Q102H),
@@ -388,8 +401,20 @@ module n2l_exe
     `N2A_DFF_RST_EN(instruction_Q103H, instruction_Q102H, clk, advance_Q102H, rst, '0)
     `N2A_DFF_RST_EN(pc_plus4_Q103H, pc_plus4_Q102H, clk, advance_Q102H, rst, '0)
     `N2A_DFF_RST_EN(alu_out_Q103H, alu_out_Q102H, clk, advance_Q102H, rst, '0)
-    // The bus address of the access: translated once the walker is done
-    `N2A_DFF_RST_EN(dmem_paddr_Q103H, dmem_paddr_Q102H, clk, advance_Q102H, rst, '0)
+    // The data-dependent exception the slot carries to Q103H (rv_ctrl
+    // qualifies it with the Q103H valid): load/store/AMO address misaligned
+    // (4/6, mtval = effective address) or jump/branch target misaligned
+    // (0, mtval = target)
+    logic                         next_exc_pending_Q103H;
+    logic [n2l_pkg::RV_XLEN-1:0]   next_exc_cause_Q103H;
+    logic [n2l_pkg::RV_XLEN-1:0]   next_exc_value_Q103H;
+    assign next_exc_pending_Q103H = branch_exception_Q102H || data_misaligned_Q102H;
+    assign next_exc_cause_Q103H   = branch_exception_Q102H ? n2l_pkg::CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED
+                                                           : memory_misaligned_cause_Q102H;
+    assign next_exc_value_Q103H   = branch_exception_Q102H ? branch_target_Q102H : alu_out_Q102H;
+    `N2A_DFF_RST_EN(exc_pending_Q103H, next_exc_pending_Q103H, clk, advance_Q102H, rst, 1'b0)
+    `N2A_DFF_RST_EN(exc_cause_Q103H, next_exc_cause_Q103H, clk, advance_Q102H, rst, '0)
+    `N2A_DFF_RST_EN(exc_value_Q103H, next_exc_value_Q103H, clk, advance_Q102H, rst, '0)
     `N2A_DFF_RST_EN(csr_trace_Q103H, csr_trace_Q102H, clk, advance_Q102H, rst, '0)
     logic [n2l_pkg::RV_XLEN-1:0] next_csr_rd_data_Q103H;
     assign next_csr_rd_data_Q103H = csr_resp_Q102H.rd_data;
@@ -412,12 +437,11 @@ module n2l_exe
     `N2A_ASSERT_ERROR_KNOWN(exe_muldiv_result_valid_known, clk, rst, muldiv_result_valid_Q102H)
     `N2A_ASSERT_ERROR_STABLE_WHEN(exe_muldiv_out_stable_when_held, clk, rst,
                              !ctrl.ready_Q102H, muldiv_out_Q103H)
-    `N2A_ASSERT_ERROR(exe_misaligned_branch_traps, clk, rst,
-                 branch_target_misaligned_Q102H |->
-                    (csr_trap_req_Q102H.exception &&
-                     (csr_trap_req_Q102H.exception_cause ==
-                      n2l_pkg::CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED) &&
-                     (csr_trap_req_Q102H.exception_value == branch_target_Q102H)))
+    // A data-dependent cause never traps in Q102H: it travels to Q103H
+    `N2A_ASSERT_ERROR_NEVER(exe_data_dependent_cause_never_traps_here, clk, rst,
+                       (branch_exception_Q102H || data_misaligned_Q102H) &&
+                       csr_trap_req_Q102H.exception && !fetch_fault_Q102H &&
+                       !ctrl.hint_fault_Q102H)
     `N2A_ASSERT_ERROR(exe_misaligned_memory_traps, clk, rst,
                  memory_address_misaligned_Q102H |->
                     (csr_trap_req_Q102H.exception &&
@@ -437,14 +461,12 @@ module n2l_exe
                      (csr_trap_req_Q102H.exception_value == alu_out_Q102H)))
     `N2A_ASSERT_ERROR_NEVER(exe_page_and_access_fault_collide, clk, rst,
                        memory_page_fault_Q102H && memory_access_fault_Q102H)
-    // A translated access is neither faulted nor issued before the walk ends
-    `N2A_ASSERT_ERROR(exe_translated_fault_needs_result, clk, rst,
-                 (translate_Q102H && (memory_page_fault_Q102H || memory_access_fault_Q102H)) |->
-                     mmu_Q102H.result_valid)
-    // A completed translation keeps the page offset of the effective address
+    // A held slot's registered translation keeps the page offset of its
+    // effective address (the slot's operands are unchanged while held)
     `N2A_ASSERT_ERROR(exe_translation_keeps_offset, clk, rst,
-                 translated_Q102H |->
-                     (dmem_paddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0] ==
+                 (xs_result_Q102H && !mmu_Q102H.page_fault && !mmu_Q102H.access_fault &&
+                  !ctrl.replay_stall_Q102H) |->
+                     (mmu_Q102H.paddr[n2l_pkg::SV32_PAGE_SHIFT-1:0] ==
                       alu_out_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]))
     `N2A_ASSERT_ERROR(exe_fetch_fault_outranks_causes, clk, rst,
                  (exception_slot_Q102H && fetch_fault_Q102H) |->

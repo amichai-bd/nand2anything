@@ -955,6 +955,23 @@ package n2l_pkg;
         // Control takes a machine interrupt on this slot: its CSR effect is
         // suppressed and it retires as the interrupt trap event
         logic                    irq_take_Q102H;
+        // The slot is translated by rv_mmu's registered held-slot answer (an
+        // lr/sc/amo, or a load/store replayed after its Q103H D-TLB miss)
+        logic                    xs_slot_Q102H;
+        // Its answer is ready for the slot (registered translation, and for
+        // an lr/sc/amo the registered platform check of that address) and
+        // whether the platform check found an access fault
+        logic                    xs_ready_Q102H;
+        logic                    xs_pma_fault_Q102H;
+        // The slot is the re-execution of an instruction whose Q103H access
+        // (or carried misalignment) faulted: it traps with the recorded cause
+        // and mtval (registers in rv_ctrl)
+        logic                    hint_fault_Q102H;
+        logic [RV_XLEN-1:0]      hint_cause_Q102H;
+        logic [RV_XLEN-1:0]      hint_value_Q102H;
+        // The slot is killed by an older instruction's replay: a multi-cycle
+        // multiply/divide it started is abandoned
+        logic                    kill_Q102H;
     } t_exe_ctrl;
 
     typedef struct packed {
@@ -979,6 +996,9 @@ package n2l_pkg;
         logic                    dmem_sign_ext_Q103H;
         // A valid, non-trapped lr/sc/amo occupies Q103H: publish its effect
         logic                    atomic_Q103H;
+        // A valid, non-trapped Q103H slot carries a data-dependent exception
+        // (misaligned address or jump target): it is replayed, never issued
+        logic                    exc_Q103H;
     } t_ma_ctrl;
 
     // The Q102H-level memory-stage controls travel in their own record
@@ -1014,6 +1034,10 @@ package n2l_pkg;
     typedef struct packed {
         logic                    data_slot_Q102H;
         logic                    data_write_Q102H;
+        // The pipeline is held this cycle (debug hold or a Q105H read held
+        // by the data cache): the slot's operands may not be final, so the
+        // held-slot translation neither captures nor steps
+        logic                    hold_Q102H;
         logic                    advance_Q102H;
         logic                    flush_Q102H;
     } t_mmu_ctrl;
@@ -1398,9 +1422,10 @@ package n2l_pkg;
 
     // Walker status (rv_mmu -> rv_exe/rv_ctrl). `busy` is any walk in
     // progress, `fetch_walk` one that serves the fetch (the data slot then
-    // waits for the walker); `result_valid` is the data answer for the Q102H
-    // slot: a D-TLB hit in the lookup cycle or the walk result held in
-    // DONE. `check_valid`/`check_addr` ask the platform's Q102H
+    // waits for the walker); `result_valid` is the registered answer of the
+    // held-slot translation (an lr/sc/amo slot, or a load/store replayed
+    // after its Q103H D-TLB miss): the D-TLB entry looked up on the captured
+    // virtual address, or the walk's outcome, held until the slot leaves. `check_valid`/`check_addr` ask the platform's Q102H
     // access check about the PTE the walker is about to read (a PTE outside
     // every window is an access fault of the original access type, not a bus
     // error); `paddr`, `page_fault`, and `access_fault` are valid with

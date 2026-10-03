@@ -122,8 +122,10 @@ async def pmon_control_events(dut):
         dut.clk.value=0;await Timer(20,unit='ns')
         ev=int(dut.events.value)
         for i in observed:observed[i]+=(ev>>(35-i))&1
+        # An ordinary load/store lookup carries no address (it is translated
+        # in Q103H, platform MAS "Data-side VIPT and late faults"): a refused
+        # lookup is counted, its address is not observable here
         if int(dut.data_lookup.value) and not int(dut.data_ready.value):
-            assert int(dut.data_address.value)==0x800
             refused+=1
         r=retire(dut) if int(dut.retire_valid.value) else None
         next_irq=int(dut.timer_irq.value)

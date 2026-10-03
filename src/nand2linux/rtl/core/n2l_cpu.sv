@@ -35,11 +35,13 @@ module n2l_cpu #(
 
     input  logic [n2l_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
     // Platform PMA checks, combinational in the requesting stage: the fetch
-    // word in Q101H (cause 1, on the translated address) and the load/store
-    // address in Q102H (5/7): the physical address of the access, or the
-    // page-table entry the Sv32 walker is about to read for the data slot or
-    // for the fetch. A faulting access is trapped before it is
-    // issued; a platform without faulting windows ties both to zero.
+    // word in Q101H (cause 1, on the translated address) and the data check
+    // of dmem_check_addr_Q102H (5/7): the translated address of the Q103H
+    // load/store while one is present, else the page-table entry the Sv32
+    // walker is about to read, or the held lr/sc/amo's registered physical
+    // address. A faulting access is never issued (a Q103H one is replayed,
+    // a held one traps); a platform without faulting windows ties both to
+    // zero.
     input  logic                 imem_access_fault_Q101H,
     input  logic                 dmem_access_fault_Q102H,
     input  logic [n2l_pkg::RV_XLEN-1:0]   dmem_rd_data_Q105H,
@@ -63,10 +65,12 @@ module n2l_cpu #(
     output logic                 dmem_lookup_write_Q102H,
     output logic                 dmem_lookup_pte_Q102H,
     output logic                 dmem_lookup_atomic_Q102H,
-    // Q102H request shape for the platform's PS/2 window check
-    // (n2l_pkg::ps2_access_is_legal): the decoded access is a full word, the
-    // forwarded store word, and the slot is an lr/sc/amo of any phase (the
-    // atomic lookup hint above covers only its first cycle)
+    // Shape of the checked access for the platform's PS/2 window check
+    // (n2l_pkg::ps2_access_is_legal): it writes, it is a full word, its
+    // store word, and it is an lr/sc/amo of any phase (the atomic lookup
+    // hint above covers only its first cycle)
+    output logic [n2l_pkg::RV_ADDR_W-1:0] dmem_check_addr_Q102H,
+    output logic                 dmem_check_write_Q102H,
     output logic                 dmem_word_Q102H,
     output logic [n2l_pkg::RV_XLEN-1:0]   dmem_wr_data_check_Q102H,
     output logic                 dmem_atomic_Q102H,
@@ -147,6 +151,28 @@ module n2l_cpu #(
     logic [n2l_pkg::RV_XLEN-1:0]   alu_out_Q103H;
     logic [n2l_pkg::RV_ADDR_W-1:0] dmem_vaddr_Q102H;
     logic [n2l_pkg::RV_ADDR_W-1:0] dmem_paddr_Q103H;
+    // VIPT: the D-TLB's answer for the Q103H access, the late verdict, and
+    // the data-dependent exception the slot carries
+    logic                          dtlb_match_Q103H;
+    logic                          dtlb_permitted_Q103H;
+    logic [n2l_pkg::RV_ADDR_W-1:0] dtlb_paddr_Q103H;
+    logic                          replay_Q103H;
+    logic                          replay_miss_Q103H;
+    logic [n2l_pkg::RV_XLEN-1:0]   replay_cause_Q103H;
+    logic [n2l_pkg::RV_XLEN-1:0]   replay_value_Q103H;
+    logic                          dtlb_issue_Q103H;
+    logic                          replay_walk_req;
+    logic [n2l_pkg::RV_ADDR_W-1:0] replay_walk_vaddr;
+    logic                          replay_walk_write;
+    logic                          replay_walk_end;
+    logic                          replay_walk_page_fault;
+    logic                          replay_walk_access_fault;
+    logic                          xs_answer;
+    logic [n2l_pkg::RV_ADDR_W-1:0] xs_check_addr;
+    logic                          branch_target_misaligned_Q102H;
+    logic                          exc_pending_Q103H;
+    logic [n2l_pkg::RV_XLEN-1:0]   exc_cause_Q103H;
+    logic [n2l_pkg::RV_XLEN-1:0]   exc_value_Q103H;
     logic                         muldiv_busy_Q102H;
     logic                         muldiv_result_valid_Q102H;
     logic [n2l_pkg::RV_XLEN-1:0]   muldiv_out_Q103H;
@@ -174,21 +200,27 @@ module n2l_cpu #(
     // the memory subsystem's response with it.
     assign core2dmem_ready_Q103H = ma_ctrl_Q103H.ready_Q103H;
 
-    // The Q102H access shape the platform check reads beside dmem_addr_Q102H:
-    // the same decoded width, store word and atomic class rv_exe uses
-    // for its own misalignment and cause selection
-    assign dmem_word_Q102H          = exe_ctrl_Q102H.mem_width_Q102H == n2l_pkg::MEM_ACCESS_WORD;
-    assign dmem_wr_data_check_Q102H = dmem_wr_data_Q102H;
-    assign dmem_atomic_Q102H        = exe_ctrl_Q102H.atomic_op_Q102H != n2l_pkg::ATOMIC_NONE;
+    // Mux for the platform data check (one checker, never two users in one
+    // cycle): the Q103H load/store while one is present (selected by its
+    // command flops; its translated address is the late verdict's input),
+    // else the walker's PTE, else the held lr/sc/amo's address in the cycle
+    // its translation is answered (registered with it by rv_ctrl). The
+    // shape is the same access's: write, full word, store word, atomic
+    // class
+    logic q103_check;
+    assign q103_check = ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H;
+    assign dmem_check_addr_Q102H    = q103_check ? dmem_paddr_Q103H :
+                                      mmu_Q102H.check_valid ? mmu_Q102H.check_addr : xs_check_addr;
+    assign dmem_check_write_Q102H   = q103_check ? ma_ctrl_Q103H.dmem_wr_en_Q103H : dmem_lookup_write_Q102H;
+    assign dmem_word_Q102H          = q103_check ? (ma_ctrl_Q103H.dmem_byte_en_Q103H == n2l_pkg::MEM_BYTE_EN_WORD)
+                                                 : (exe_ctrl_Q102H.mem_width_Q102H == n2l_pkg::MEM_ACCESS_WORD);
+    assign dmem_wr_data_check_Q102H = q103_check ? dmem_wr_data_Q103H : dmem_wr_data_Q102H;
+    assign dmem_atomic_Q102H        = !q103_check && (exe_ctrl_Q102H.atomic_op_Q102H != n2l_pkg::ATOMIC_NONE);
 
-    // Interrupt-line settle windows of the registered Q103H address (rv_ctrl
-    // irq_settle_hazard_Q102H): the interrupt controllers, whose
-    // write-through lines show an access in its Q103H cycle, and the devices
-    // whose own registered line shows it one cycle later
-    logic dmem_irq_ctrl_window_Q103H;
+    // Interrupt-line settle window of the Q103H physical address (rv_ctrl
+    // registers it into Q104H for irq_settle_hazard_Q102H): the devices
+    // whose own registered line shows an access one cycle after it
     logic dmem_irq_source_window_Q103H;
-    assign dmem_irq_ctrl_window_Q103H   = n2l_pkg::bus_addr_is_clint(dmem_paddr_Q103H) ||
-                                          n2l_pkg::bus_addr_is_plic(dmem_paddr_Q103H);
     assign dmem_irq_source_window_Q103H = n2l_pkg::bus_addr_is_uart(dmem_paddr_Q103H) ||
                                           n2l_pkg::bus_addr_is_ps2(dmem_paddr_Q103H) ||
                                           n2l_pkg::bus_addr_is_mailbox(dmem_paddr_Q103H);
@@ -238,7 +270,6 @@ module n2l_cpu #(
         .muldiv_result_valid_Q102H (muldiv_result_valid_Q102H),
         .atomic_busy_Q102H         (atomic_busy_Q102H),
         .atomic_result_valid_Q102H (atomic_result_valid_Q102H),
-        .mmu_enable_Q102H          (csr_mmu_Q102H.enable),
         .mmu_busy_Q102H            (mmu_Q102H.busy),
         .mmu_fetch_walk_Q102H      (mmu_Q102H.fetch_walk),
         .mmu_result_valid_Q102H    (mmu_Q102H.result_valid),
@@ -248,8 +279,23 @@ module n2l_cpu #(
         .dmem_busy_Q102H           (dmem_busy_Q102H),
         .mem_hold_Q105H            (mem_hold_Q105H),
         .dmem_pte_retry_Q105H      (dmem_pte_retry_Q105H),
-        .dmem_irq_ctrl_window_Q103H   (dmem_irq_ctrl_window_Q103H),
         .dmem_irq_source_window_Q103H (dmem_irq_source_window_Q103H),
+        .branch_target_misaligned_Q102H (branch_target_misaligned_Q102H),
+        .exc_pending_Q103H         (exc_pending_Q103H),
+        .q103_replay               (replay_Q103H),
+        .q103_replay_miss          (replay_miss_Q103H),
+        .q103_replay_cause         (replay_cause_Q103H),
+        .q103_replay_value         (replay_value_Q103H),
+        .pc_Q102H                  (pc_Q102H),
+        .pc_Q103H                  (pc_Q103H),
+        .dmem_access_fault_Q102H   (dmem_access_fault_Q102H),
+        .mmu_replay_walk_req       (replay_walk_req),
+        .mmu_replay_walk_vaddr     (replay_walk_vaddr),
+        .mmu_replay_walk_write     (replay_walk_write),
+        .mmu_replay_walk_end       (replay_walk_end),
+        .mmu_replay_walk_page_fault (replay_walk_page_fault),
+        .mmu_replay_walk_access_fault (replay_walk_access_fault),
+        .mmu_xs_answer             (xs_answer),
         .dec_ctrl_Q101H            (dec_ctrl_Q101H),
         .ctrl_valid_Q101H          (ctrl_valid_Q101H),
         .ready_Q101H               (ready_Q101H),
@@ -305,14 +351,15 @@ module n2l_cpu #(
         .wb_data_Q104H             (pre_wb_data_Q104H),
         .wb_data_Q105H             (wb2rf_req_Q105H.wb_data_Q105H),
         .csr_resp_Q102H            (csr_resp_Q102H),
-        .csr_mmu_Q102H             (csr_mmu_Q102H),
         .mmu_Q102H                 (mmu_Q102H),
-        .dmem_access_fault_Q102H   (dmem_access_fault_Q102H),
         .branch_cond_met_Q102H     (branch_cond_met_Q102H),
+        .branch_target_misaligned_Q102H (branch_target_misaligned_Q102H),
         .branch_target_Q102H       (branch_target_Q102H),
         .dmem_addr_Q102H           (dmem_addr_Q102H),
         .dmem_vaddr_Q102H          (dmem_vaddr_Q102H),
-        .dmem_paddr_Q103H          (dmem_paddr_Q103H),
+        .exc_pending_Q103H         (exc_pending_Q103H),
+        .exc_cause_Q103H           (exc_cause_Q103H),
+        .exc_value_Q103H           (exc_value_Q103H),
         .pc_Q103H                  (pc_Q103H),
         .instruction_Q103H         (instruction_Q103H),
         .pc_plus4_Q103H            (pc_plus4_Q103H),
@@ -367,6 +414,12 @@ module n2l_cpu #(
         .mmu_fetch_req_valid_Q100H (mmu_fetch_req_valid_Q100H),
         .mmu_pte_retry_Q102H     (mmu_pte_retry_Q102H),
         .vaddr_Q102H             (dmem_vaddr_Q102H),
+        .vaddr_Q103H             (alu_out_Q103H),
+        .write_Q103H             (ma_ctrl_Q103H.dmem_wr_en_Q103H),
+        .lookup_event_Q103H      (dtlb_issue_Q103H),
+        .replay_walk_req         (replay_walk_req),
+        .replay_walk_vaddr       (replay_walk_vaddr),
+        .replay_walk_write       (replay_walk_write),
         .csr_mmu_Q102H           (csr_mmu_Q102H),
         .pte_access_fault_Q102H  (dmem_access_fault_Q102H),
         .mem_rd_data_Q105H       (dmem_rd_data_Q105H),
@@ -375,6 +428,14 @@ module n2l_cpu #(
         .fetch_redirect_Q100H    (fetch_redirect_Q100H),
         .fetch_Q100H             (fetch_xlate_Q100H),
         .mmu_Q102H               (mmu_Q102H),
+        .dtlb_match_Q103H        (dtlb_match_Q103H),
+        .dtlb_permitted_Q103H    (dtlb_permitted_Q103H),
+        .dtlb_paddr_Q103H        (dtlb_paddr_Q103H),
+        .replay_walk_end         (replay_walk_end),
+        .replay_walk_page_fault  (replay_walk_page_fault),
+        .replay_walk_access_fault (replay_walk_access_fault),
+        .xs_answer               (xs_answer),
+        .xs_check_addr           (xs_check_addr),
         .mmu_mem_req_Q103H       (mmu_mem_req_Q103H),
         .mmu_mem_req_valid_Q103H (mmu_mem_req_valid_Q103H)
     );
@@ -394,7 +455,13 @@ module n2l_cpu #(
         .instruction_Q103H          (instruction_Q103H),
         .pc_plus4_Q103H             (pc_plus4_Q103H),
         .alu_out_Q103H              (alu_out_Q103H),
-        .dmem_paddr_Q103H           (dmem_paddr_Q103H),
+        .translate_Q103H            (csr_mmu_Q102H.enable),
+        .dtlb_match_Q103H           (dtlb_match_Q103H),
+        .dtlb_permitted_Q103H       (dtlb_permitted_Q103H),
+        .dtlb_paddr_Q103H           (dtlb_paddr_Q103H),
+        .platform_fault_Q103H       (dmem_access_fault_Q102H),
+        .exc_cause_Q103H            (exc_cause_Q103H),
+        .exc_value_Q103H            (exc_value_Q103H),
         .csr_trace_Q103H            (csr_trace_Q103H),
         .csr_rd_data_Q103H          (csr_rd_data_Q103H),
         .dmem_wr_data_Q103H         (dmem_wr_data_Q103H),
@@ -407,6 +474,12 @@ module n2l_cpu #(
         .mmu_mem_req_valid_Q103H    (mmu_mem_req_valid_Q103H),
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
+        .dmem_paddr_Q103H           (dmem_paddr_Q103H),
+        .replay_Q103H               (replay_Q103H),
+        .replay_miss_Q103H          (replay_miss_Q103H),
+        .replay_cause_Q103H         (replay_cause_Q103H),
+        .replay_value_Q103H         (replay_value_Q103H),
+        .dtlb_issue_Q103H           (dtlb_issue_Q103H),
         .wb_data_Q103H              (wb_data_Q103H),
         .atomic_busy_Q102H          (atomic_busy_Q102H),
         .atomic_result_valid_Q102H  (atomic_result_valid_Q102H),

@@ -1,10 +1,20 @@
 // Sv32 page-table walker behind an I-TLB and a D-TLB
 //----------------------------------------------------------
-// 1. Data side: the Q102H load/store/lr/sc/amo slot rv_ctrl holds is looked
-//    up in the D-TLB (u_rv_tlb_data) in its first cycle; a hit answers the
-//    physical address, or the page fault its cached PTE bits imply under the
-//    current privilege state, without a walk. A miss captures the access and
-//    walks.
+// 1. Data side, Q103H: an ordinary load/store is looked up in the D-TLB
+//    (u_rv_tlb_data) on its registered Q103H virtual address; the match,
+//    the permission verdict of the cached PTE bits under the current
+//    privilege state, and the physical address go to rv_ma, which issues the
+//    access only on a permitted hit (VIPT: the cache set index is VA[11:4]).
+//    A miss or fault there is replayed by rv_ctrl.
+// 1b. Data side, held Q102H slot (an lr/sc/amo): the slot's virtual address
+//    is captured once its operands are final; the next cycle looks it up in
+//    the D-TLB from that register, walks on a miss, and the answer
+//    (physical address, page or access fault) is registered and held until
+//    the slot leaves Q102H.
+// 1c. Data side, replayed miss: the walk for a load/store whose Q103H
+//    lookup missed starts from rv_ctrl's replay record (its virtual address
+//    and write flag) while the pipeline refetches the instruction; its end
+//    (D-TLB filled, or the fault) is reported to rv_ctrl.
 // 2. Fetch side: the Q100H PC is looked up in the I-TLB (u_rv_tlb_fetch)
 //    every cycle; a hit answers the fetch address (or page fault 12 when the
 //    entry's X/A/U bits deny the current privilege), a miss asks rv_ctrl for
@@ -13,12 +23,11 @@
 //    on the Q103H bus request slot. The data slot has priority; the fetch is
 //    served only while rv_ctrl guarantees no data access can reach the bus.
 //    The side that requested the walk is captured for its whole duration.
-// 4. DONE: a data walk that faulted holds its fault until control advances
-//    the slot; a data walk that translated filled the D-TLB, and DONE is the
-//    retry: the held slot is answered by the D-TLB entry it just filled. A
-//    fetch walk ends without DONE: it fills the I-TLB (the held PC hits it
-//    in the next cycle), or records the fault for that PC until the fetch is
-//    consumed or the PC is redirected.
+// 4. A data walk ends straight into IDLE: its outcome (the translated
+//    address, after filling the D-TLB, or its fault) becomes the held
+//    slot's registered answer. A fetch walk fills the I-TLB (the held PC
+//    hits it in the next cycle), or records the fault for that PC until the
+//    fetch is consumed or the PC is redirected.
 // 5. sfence.vma and satp accesses flush both TLBs and drop a walk in flight
 //    (its context predates the fence; the held request walks again); a PC
 //    redirect drops a fetch walk in flight (its translation was speculative).
@@ -49,7 +58,17 @@ module n2l_mmu
     input  logic                         mmu_data_req_valid_Q102H,
     input  logic                         mmu_fetch_req_valid_Q100H,
     input  logic                         mmu_pte_retry_Q102H,
-    input  logic [n2l_pkg::RV_ADDR_W-1:0] vaddr_Q102H,     // effective address of the data slot
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] vaddr_Q102H,     // effective address of the held data slot
+    // The Q103H load/store: its registered virtual address, whether it
+    // writes, and the cycle it issues on a translated D-TLB hit (PMON/DV
+    // lookup count only)
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] vaddr_Q103H,
+    input  logic                         write_Q103H,
+    input  logic                         lookup_event_Q103H,
+    // Walk request of a replayed D-TLB miss (rv_ctrl's record, registers)
+    input  logic                         replay_walk_req,
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] replay_walk_vaddr,
+    input  logic                         replay_walk_write,
     // satp.PPN, SUM, MXR, effective privilege (data), fetch enable/user
     input  n2l_pkg::t_csr_mmu             csr_mmu_Q102H,
     // The platform's access check of mmu_Q102H.check_addr (a PTE outside
@@ -65,6 +84,20 @@ module n2l_mmu
 
     output n2l_pkg::t_mmu_fetch           fetch_Q100H,
     output n2l_pkg::t_mmu_status          mmu_Q102H,
+    // The D-TLB's answer for the Q103H access (combinational on its flops)
+    output logic                         dtlb_match_Q103H,
+    output logic                         dtlb_permitted_Q103H,
+    output logic [n2l_pkg::RV_ADDR_W-1:0] dtlb_paddr_Q103H,
+    // The replayed miss's walk ended: the D-TLB holds the translation, or
+    // the walk found a page or access fault
+    output logic                         replay_walk_end,
+    output logic                         replay_walk_page_fault,
+    output logic                         replay_walk_access_fault,
+    // The held slot's answer is formed this cycle, and the physical address
+    // the platform checks with it (the answer being formed, else the held
+    // one), so the check is registered together with the answer
+    output logic                         xs_answer,
+    output logic [n2l_pkg::RV_ADDR_W-1:0] xs_check_addr,
     // PTE load for the Q103H request slot (a bubble while a data slot is
     // held; free by construction during a fetch walk)
     output n2l_pkg::t_core2mem_req        mmu_mem_req_Q103H,
@@ -130,9 +163,24 @@ module n2l_mmu
     logic                                next_access_fault_Q102H;
     logic                                next_fault_Q102H;
     logic [n2l_pkg::RV_ADDR_W-1:0]        next_paddr_Q102H;
-    logic                                result_page_fault_Q102H;
-    logic                                result_access_fault_Q102H;
-    logic                                done_fault_Q102H;
+    // Held-slot translation (registered answer for the Q102H slot)
+    localparam logic [1:0] XS_IDLE   = 2'd0;
+    localparam logic [1:0] XS_LOOKUP = 2'd1;
+    localparam logic [1:0] XS_WALK   = 2'd2;
+    localparam logic [1:0] XS_RESULT = 2'd3;
+    logic [1:0]                          xs_state_Q102H;
+    logic [1:0]                          next_xs_state_Q102H;
+    logic                                xs_capture_Q102H;
+    logic                                xs_lookup_Q102H;
+    logic [n2l_pkg::RV_ADDR_W-1:0]        xs_vaddr_Q102H;
+    logic                                xs_write_Q102H;
+    logic                                xs_answer_Q102H;
+    logic                                next_xs_page_fault_Q102H;
+    logic                                next_xs_access_fault_Q102H;
+    logic [n2l_pkg::RV_ADDR_W-1:0]        next_xs_paddr_Q102H;
+    logic                                xs_page_fault_Q102H;
+    logic                                xs_access_fault_Q102H;
+    logic [n2l_pkg::RV_ADDR_W-1:0]        xs_paddr_Q102H;
 
     logic                                pte1_issue_Q102H;
     logic                                pte0_issue_Q102H;
@@ -144,6 +192,7 @@ module n2l_mmu
     // D-TLB by the Q102H data slot, each filled by the walk it requested
     logic [n2l_pkg::SV32_VPN_W-1:0]       itlb_lookup_vpn_Q100H;
     logic [n2l_pkg::SV32_VPN_W-1:0]       dtlb_lookup_vpn_Q102H;
+    logic                                dtlb_lookup_write_Q102H;
     n2l_pkg::t_tlb_result                 itlb_Q100H;
     n2l_pkg::t_tlb_result                 dtlb_Q102H;
     n2l_pkg::t_tlb_entry                  fill_entry_Q102H;
@@ -156,11 +205,8 @@ module n2l_mmu
     logic                                itlb_permitted_Q100H;
     logic                                dtlb_permitted_Q102H;
     logic                                fetch_hit_Q100H;
-    logic                                data_hit_Q102H;
     logic                                data_walk_start_Q102H;
-    logic                                walk_done_Q102H;
     logic [n2l_pkg::RV_ADDR_W-1:0]        itlb_paddr_Q100H;
-    logic [n2l_pkg::RV_ADDR_W-1:0]        dtlb_paddr_Q102H;
 
     // The pending fetch fault
     logic                                fetch_fault_valid_Q100H;
@@ -175,9 +221,14 @@ module n2l_mmu
     //----------------------------------------------------------
 
     // A fetch walk starts only when the PC is not being redirected this
-    // cycle; a data slot walks only when the D-TLB has no entry for its page
+    // cycle; the held data slot walks once its captured address missed the
+    // D-TLB (looked up from the register, or known from its Q103H replay)
     assign fetch_request_Q102H = mmu_fetch_req_valid_Q100H && !fetch_redirect_Q100H;
-    assign data_walk_start_Q102H = mmu_data_req_valid_Q102H && !dtlb_Q102H.match;
+    logic replay_walk_start_Q102H;
+    logic captured_replay_Q102H;
+    assign replay_walk_start_Q102H = replay_walk_req && (xs_state_Q102H != XS_WALK);
+    assign data_walk_start_Q102H = (mmu_data_req_valid_Q102H && (xs_state_Q102H == XS_WALK)) ||
+                                   replay_walk_start_Q102H;
     // A walk never starts in a flush cycle: satp may change at its edge
     assign mmu_start_Q102H = (mmu_state_Q102H == n2l_pkg::MMU_IDLE) && !mmu_ctrl.flush_Q102H &&
                              (data_walk_start_Q102H || fetch_request_Q102H);
@@ -186,9 +237,9 @@ module n2l_mmu
     assign pte0_check_Q102H = mmu_state_Q102H == n2l_pkg::MMU_PTE0_CHECK;
     assign fetch_walk_Q102H = (mmu_state_Q102H != n2l_pkg::MMU_IDLE) && captured_fetch_Q102H;
     // A redirected PC drops the fetch walk in flight, and a flush drops any
-    // walk in flight or held in DONE (its root and PTEs predate the fence: no
-    // fill, no result, the still-held request looks up and walks again): the
-    // PTE loads have no side effect and their responses are ignored
+    // walk in flight (its root and PTEs predate the fence: no fill, no
+    // result): the PTE loads have no side effect and their responses are
+    // ignored
     assign fetch_kill_Q102H = fetch_walk_Q102H && fetch_redirect_Q100H;
     // A PTE the data cache cannot answer next cycle drops the walk the same
     // way (mmu_pte_retry_Q102H): the held request walks again once
@@ -204,33 +255,24 @@ module n2l_mmu
     // interrupt loop (Verilator UNOPTFLAT)
     assign issue_withdraw_Q102H = (mmu_state_Q102H != n2l_pkg::MMU_IDLE) &&
                                   (mmu_ctrl.flush_Q102H || mmu_pte_retry_Q102H);
-    // DONE presents its answer except in a flush cycle, which drops it with
-    // the entries (rv_ctrl's flush has no redirect term, so no loop through
-    // the page-fault trap this answer feeds)
-    assign walk_done_Q102H  = (mmu_state_Q102H == n2l_pkg::MMU_DONE) && !mmu_ctrl.flush_Q102H;
-
     // Next state: every fault and every leaf ends the walk; only a valid,
-    // reachable pointer PTE goes one level down. A fetch walk ends straight
-    // into IDLE (its result is consumed by the fill or the fault record); a
-    // dropped walk returns to IDLE at once
+    // reachable pointer PTE goes one level down. Every walk ends straight
+    // into IDLE (a fetch walk's result is consumed by the fill or the fault
+    // record, a data walk's by the held-slot answer); a dropped walk returns
+    // to IDLE at once
     always_comb begin
         unique case (mmu_state_Q102H)
             n2l_pkg::MMU_IDLE:       next_mmu_state_Q102H = mmu_start_Q102H ? n2l_pkg::MMU_PTE1_READ
                                                                            : n2l_pkg::MMU_IDLE;
             n2l_pkg::MMU_PTE1_READ:  next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE :
                                                            pte1_issue_Q102H ? n2l_pkg::MMU_PTE1_WAIT :
-                                                           captured_fetch_Q102H ? n2l_pkg::MMU_IDLE :
-                                                                                  n2l_pkg::MMU_DONE;
+                                                                              n2l_pkg::MMU_IDLE;
             n2l_pkg::MMU_PTE1_WAIT: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_PTE1_CHECK;
             n2l_pkg::MMU_PTE0_WAIT: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_PTE0_CHECK;
             n2l_pkg::MMU_PTE1_CHECK: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE :
                                                            pte0_issue_Q102H ? n2l_pkg::MMU_PTE0_WAIT :
-                                                           captured_fetch_Q102H ? n2l_pkg::MMU_IDLE :
-                                                                                  n2l_pkg::MMU_DONE;
-            n2l_pkg::MMU_PTE0_CHECK: next_mmu_state_Q102H = (walk_drop_Q102H || captured_fetch_Q102H)
-                                                               ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_DONE;
-            n2l_pkg::MMU_DONE:       next_mmu_state_Q102H = (walk_drop_Q102H || mmu_ctrl.advance_Q102H)
-                                                               ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_DONE;
+                                                                              n2l_pkg::MMU_IDLE;
+            n2l_pkg::MMU_PTE0_CHECK: next_mmu_state_Q102H = n2l_pkg::MMU_IDLE;
             default:                next_mmu_state_Q102H = n2l_pkg::MMU_IDLE;
         endcase
     end
@@ -249,17 +291,21 @@ module n2l_mmu
 
     // Captured at acceptance: the data slot is held, so satp/mstatus cannot
     // change under its walk; the fetch context is the current privilege (MPRV
-    // never applies to a fetch). The data slot wins when both request
+    // never applies to a fetch). The data slot wins when both request; its
+    // address and write flag come from the held-slot capture registers
     logic next_captured_fetch_Q102H;
     assign next_captured_fetch_Q102H = !data_walk_start_Q102H;
     `N2A_DFF_RST_EN(captured_fetch_Q102H, next_captured_fetch_Q102H, clk, mmu_start_Q102H, rst, 1'b0)
     logic [n2l_pkg::RV_ADDR_W-1:0] next_captured_vaddr_Q102H;
-    assign next_captured_vaddr_Q102H = data_walk_start_Q102H ? vaddr_Q102H : fetch_vaddr_Q100H;
+    assign next_captured_vaddr_Q102H = replay_walk_start_Q102H ? replay_walk_vaddr :
+                                       data_walk_start_Q102H   ? xs_vaddr_Q102H : fetch_vaddr_Q100H;
+    `N2A_DFF_RST_EN(captured_replay_Q102H, replay_walk_start_Q102H, clk, mmu_start_Q102H, rst, 1'b0)
     `N2A_DFF_RST_EN(captured_vaddr_Q102H,
                 next_captured_vaddr_Q102H,
                 clk, mmu_start_Q102H, rst, '0)
     logic next_captured_write_Q102H;
-    assign next_captured_write_Q102H = data_walk_start_Q102H && mmu_ctrl.data_write_Q102H;
+    assign next_captured_write_Q102H = replay_walk_start_Q102H ? replay_walk_write :
+                                       (data_walk_start_Q102H && xs_write_Q102H);
     `N2A_DFF_RST_EN(captured_write_Q102H, next_captured_write_Q102H,
                 clk, mmu_start_Q102H, rst, 1'b0)
     logic [n2l_pkg::SV32_PTE_PPN_W-1:0] next_captured_root_ppn_Q102H;
@@ -385,11 +431,64 @@ module n2l_mmu
     end
     assign next_fault_Q102H = next_page_fault_Q102H || next_access_fault_Q102H;
 
-    // The fault of a data walk is held through DONE for rv_exe and rv_ctrl;
-    // a translation is not held: DONE answers it from the D-TLB it filled
-    `N2A_DFF_RST_EN(result_page_fault_Q102H, next_page_fault_Q102H, clk, data_walk_ends_Q102H, rst, 1'b0)
-    `N2A_DFF_RST_EN(result_access_fault_Q102H, next_access_fault_Q102H, clk, data_walk_ends_Q102H, rst, 1'b0)
-    assign done_fault_Q102H = walk_done_Q102H && (result_page_fault_Q102H || result_access_fault_Q102H);
+    //----------------------------------------------------------
+    // Held-slot translation (Q102H lr/sc/amo, or a replayed miss)
+    //----------------------------------------------------------
+
+    // Capture: the slot's operands are final (no hold, no replay) and no
+    // answer is pending. Under Bare/M the captured address is the answer.
+    // LOOKUP looks the captured address up in the D-TLB from the register;
+    // a miss (or a replay that already knows it misses) walks; the walk's
+    // end or the hit is the registered answer, held until the slot leaves
+    // or is killed (the slot leaving drops every state; a data walk is
+    // never in flight then, asserted below)
+    assign xs_capture_Q102H = mmu_ctrl.data_slot_Q102H && (xs_state_Q102H == XS_IDLE) &&
+                              !mmu_ctrl.hold_Q102H;
+    assign xs_lookup_Q102H  = (xs_state_Q102H == XS_LOOKUP) && !mmu_ctrl.hold_Q102H;
+    always_comb begin
+        next_xs_state_Q102H = xs_state_Q102H;
+        if (!mmu_ctrl.data_slot_Q102H) begin
+            next_xs_state_Q102H = XS_IDLE;
+        end else begin
+            unique case (xs_state_Q102H)
+                XS_IDLE:   if (xs_capture_Q102H)
+                               next_xs_state_Q102H = !csr_mmu_Q102H.enable ? XS_RESULT : XS_LOOKUP;
+                XS_LOOKUP: if (xs_lookup_Q102H)
+                               next_xs_state_Q102H = dtlb_Q102H.match ? XS_RESULT : XS_WALK;
+                XS_WALK:   if (data_walk_ends_Q102H && !captured_replay_Q102H)
+                               next_xs_state_Q102H = XS_RESULT;
+                XS_RESULT: if (mmu_ctrl.advance_Q102H)
+                               next_xs_state_Q102H = XS_IDLE;
+                default:   next_xs_state_Q102H = XS_IDLE;
+            endcase
+        end
+    end
+    `N2A_DFF_RST_VAL(xs_state_Q102H, next_xs_state_Q102H, clk, rst, XS_IDLE)
+    `N2A_DFF_RST_EN(xs_vaddr_Q102H, vaddr_Q102H, clk, xs_capture_Q102H, rst, '0)
+    `N2A_DFF_RST_EN(xs_write_Q102H, mmu_ctrl.data_write_Q102H, clk, xs_capture_Q102H, rst, 1'b0)
+
+    // Mux for the registered answer: the untranslated address (capture
+    // under Bare/M), the permitted or denied D-TLB hit (LOOKUP), or the
+    // outcome of the data walk
+    assign xs_answer_Q102H = (xs_capture_Q102H && !csr_mmu_Q102H.enable) ||
+                             (xs_lookup_Q102H && dtlb_Q102H.match) ||
+                             (data_walk_ends_Q102H && !captured_replay_Q102H);
+    always_comb begin
+        next_xs_page_fault_Q102H   = 1'b0;
+        next_xs_access_fault_Q102H = 1'b0;
+        next_xs_paddr_Q102H        = vaddr_Q102H;
+        if (xs_lookup_Q102H) begin
+            next_xs_page_fault_Q102H = !dtlb_permitted_Q102H;
+            next_xs_paddr_Q102H      = {dtlb_Q102H.ppn, xs_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]};
+        end else if (data_walk_ends_Q102H && !captured_replay_Q102H) begin
+            next_xs_page_fault_Q102H   = next_page_fault_Q102H;
+            next_xs_access_fault_Q102H = next_access_fault_Q102H;
+            next_xs_paddr_Q102H        = next_paddr_Q102H;
+        end
+    end
+    `N2A_DFF_RST_EN(xs_page_fault_Q102H, next_xs_page_fault_Q102H, clk, xs_answer_Q102H, rst, 1'b0)
+    `N2A_DFF_RST_EN(xs_access_fault_Q102H, next_xs_access_fault_Q102H, clk, xs_answer_Q102H, rst, 1'b0)
+    `N2A_DFF_RST_EN(xs_paddr_Q102H, next_xs_paddr_Q102H, clk, xs_answer_Q102H, rst, '0)
 
     //----------------------------------------------------------
     // Translation caches (I-TLB and D-TLB)
@@ -423,12 +522,16 @@ module n2l_mmu
     `N2A_DFF_RST(fetch_retry_pending_Q100H, next_fetch_retry_pending_Q100H, clk, rst)
     assign itlb_lookup_event_Q100H = (fetch_advance_Q100H && fetch_hit_Q100H && !fetch_retry_pending_Q100H) ||
                                      (mmu_start_Q102H && !data_walk_start_Q102H);
-    assign dtlb_lookup_event_Q102H = (mmu_ctrl.advance_Q102H && data_hit_Q102H &&
-                                      (mmu_state_Q102H == n2l_pkg::MMU_IDLE)) ||
+    assign dtlb_lookup_event_Q102H = (xs_lookup_Q102H && dtlb_Q102H.match) || lookup_event_Q103H ||
                                      (mmu_start_Q102H && data_walk_start_Q102H);
 
     assign itlb_lookup_vpn_Q100H = fetch_vaddr_Q100H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
-    assign dtlb_lookup_vpn_Q102H = vaddr_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
+    // One D-TLB lookup port: the held slot's captured address in its LOOKUP
+    // cycle (Q103H is a bubble behind a held slot), else the Q103H access
+    assign dtlb_lookup_vpn_Q102H = (xs_state_Q102H == XS_LOOKUP)
+        ? xs_vaddr_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT]
+        : vaddr_Q103H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
+    assign dtlb_lookup_write_Q102H = (xs_state_Q102H == XS_LOOKUP) ? xs_write_Q102H : write_Q103H;
 
     n2l_tlb #(
         .ENTRIES (n2l_pkg::TLB_ENTRIES)
@@ -464,20 +567,19 @@ module n2l_mmu
                                                               csr_mmu_Q102H.fetch_user, 1'b0, 1'b0);
     assign itlb_paddr_Q100H     = {itlb_Q100H.ppn, fetch_vaddr_Q100H[n2l_pkg::SV32_PAGE_SHIFT-1:0]};
 
-    // Data hit: a matching entry for the held slot while the walker is idle
-    // (a walk in flight serves an older request whose PTE loads own the bus
-    // slot) or in the DONE retry of its own successful walk; R/W/X with MXR,
-    // U with SUM against the effective privilege, A, and D for a write
-    // decide between the physical address and the page fault (13/15),
-    // raised without a walk and without a refill
-    assign data_hit_Q102H       = mmu_ctrl.data_slot_Q102H && dtlb_Q102H.match &&
-                                  ((mmu_state_Q102H == n2l_pkg::MMU_IDLE) ||
-                                   (walk_done_Q102H && !done_fault_Q102H));
+    // Data permission: R/W/X with MXR, U with SUM against the effective
+    // privilege, A, and D for a write decide between the physical address
+    // and the page fault (13/15) of the looked-up access, without a walk.
+    // The privilege state is current: no instruction younger than the
+    // looked-up access has changed it (rv_ctrl holds CSR, xRET and fence
+    // instructions while a Q103H access is unverified)
     assign dtlb_permitted_Q102H = n2l_pkg::sv32_leaf_permitted(dtlb_Q102H.pte_flags, 1'b0,
-                                                              mmu_ctrl.data_write_Q102H,
+                                                              dtlb_lookup_write_Q102H,
                                                               csr_mmu_Q102H.eff_priv == n2l_pkg::PRIV_USER,
                                                               csr_mmu_Q102H.sum, csr_mmu_Q102H.mxr);
-    assign dtlb_paddr_Q102H     = {dtlb_Q102H.ppn, vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]};
+    assign dtlb_match_Q103H     = dtlb_Q102H.match;
+    assign dtlb_permitted_Q103H = dtlb_permitted_Q102H;
+    assign dtlb_paddr_Q103H     = {dtlb_Q102H.ppn, vaddr_Q103H[n2l_pkg::SV32_PAGE_SHIFT-1:0]};
 
     // Pending fetch fault: recorded with the PC the walk faulted for, presented
     // while that PC is still the fetch, cleared when the faulting fetch enters
@@ -530,15 +632,35 @@ module n2l_mmu
     // Status
     //----------------------------------------------------------
 
-    // Mux for the data answer: the fault of a walk held in DONE, else the
-    // D-TLB entry (the hit of the lookup cycle, or the retry in DONE)
+    // Platform check of the held slot's physical address, registered with
+    // its answer by rv_ctrl: in the answering cycle for a D-TLB hit (or the
+    // untranslated capture), one cycle after the walk's end otherwise (the
+    // answer is not ready meanwhile); the checked address never depends on
+    // the walker's own PTE check
+    logic xs_check_pending_Q102H;
+    logic next_xs_check_pending_Q102H;
+    assign next_xs_check_pending_Q102H = mmu_ctrl.data_slot_Q102H &&
+        ((data_walk_ends_Q102H && !captured_replay_Q102H && (xs_state_Q102H == XS_WALK)) ||
+         (xs_check_pending_Q102H && mmu_ctrl.hold_Q102H));
+    `N2A_DFF_RST(xs_check_pending_Q102H, next_xs_check_pending_Q102H, clk, rst)
+    assign xs_answer     = (xs_capture_Q102H && !csr_mmu_Q102H.enable) ||
+                           (xs_lookup_Q102H && dtlb_Q102H.match) ||
+                           (xs_check_pending_Q102H && !mmu_ctrl.hold_Q102H);
+    assign xs_check_addr = xs_lookup_Q102H ? {dtlb_Q102H.ppn, xs_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]} :
+                           xs_capture_Q102H ? vaddr_Q102H : xs_paddr_Q102H;
+
+    // The replayed miss's walk outcome
+    assign replay_walk_end          = data_walk_ends_Q102H && captured_replay_Q102H;
+    assign replay_walk_page_fault   = next_page_fault_Q102H;
+    assign replay_walk_access_fault = next_access_fault_Q102H;
+
+    // The held slot's registered answer
     assign mmu_Q102H.busy         = mmu_state_Q102H != n2l_pkg::MMU_IDLE;
     assign mmu_Q102H.fetch_walk   = fetch_walk_Q102H;
-    assign mmu_Q102H.result_valid = walk_done_Q102H || data_hit_Q102H;
-    assign mmu_Q102H.page_fault   = done_fault_Q102H ? result_page_fault_Q102H
-                                                     : (data_hit_Q102H && !dtlb_permitted_Q102H);
-    assign mmu_Q102H.access_fault = done_fault_Q102H && result_access_fault_Q102H;
-    assign mmu_Q102H.paddr        = dtlb_paddr_Q102H;
+    assign mmu_Q102H.result_valid = (xs_state_Q102H == XS_RESULT) && !xs_check_pending_Q102H;
+    assign mmu_Q102H.page_fault   = xs_page_fault_Q102H;
+    assign mmu_Q102H.access_fault = xs_access_fault_Q102H;
+    assign mmu_Q102H.paddr        = xs_paddr_Q102H;
 
     //----------------------------------------------------------
     // Sequential state
@@ -582,7 +704,7 @@ module n2l_mmu
                       (mmu_mem_req_Q103H.address == mmu_Q102H.check_addr) &&
                       (mmu_mem_req_Q103H.cmd == n2l_pkg::MEM_CMD_READ)))
     `N2A_ASSERT_ERROR(mmu_read_only_while_walking, clk, rst,
-                 mmu_mem_req_valid_Q103H |-> (mmu_Q102H.busy && !mmu_Q102H.result_valid))
+                 mmu_mem_req_valid_Q103H |-> mmu_Q102H.busy)
     // An accepted request starts the walk at the root, and level 0 is only
     // reached through a loaded level-1 pointer.
     `N2A_ASSERT_ERROR(mmu_start_enters_walk, clk, rst,
@@ -614,38 +736,34 @@ module n2l_mmu
                  $past(mmu_ctrl.flush_Q102H) |-> (mmu_state_Q102H == n2l_pkg::MMU_IDLE))
     `N2A_ASSERT_ERROR_NEVER(mmu_fill_in_flush_cycle, clk, rst,
                        mmu_ctrl.flush_Q102H && (itlb_fill_Q100H || dtlb_fill_Q102H))
+    // The held-slot answer is the data side's only: never during a fetch
+    // walk, at most one fault, held unchanged until the slot leaves, and a
+    // translation keeps the page offset of the captured address.
     `N2A_ASSERT_ERROR(mmu_done_is_data_only, clk, rst,
                  mmu_Q102H.result_valid |-> !mmu_Q102H.fetch_walk)
-    // A data walk ends with exactly one outcome and holds it until the slot
-    // leaves (a flush drops it instead). The promise holds while the slot is
-    // presented: rv_ctrl withdraws data_slot_Q102H while a read held in
-    // Q105H freezes the pipeline (the slot's forwarded operand is not
-    // there yet), and the D-TLB answers again, possibly for another
-    // address, once the hold ends.
     `N2A_ASSERT_ERROR_NEVER(mmu_both_faults, clk, rst,
                        mmu_Q102H.result_valid && mmu_Q102H.page_fault && mmu_Q102H.access_fault)
-    `N2A_ASSERT_ERROR(mmu_result_holds_until_advance, clk, rst,
-                 ($past(mmu_Q102H.result_valid && !mmu_ctrl.advance_Q102H && !mmu_ctrl.flush_Q102H &&
-                        mmu_ctrl.data_slot_Q102H) && mmu_ctrl.data_slot_Q102H) |->
-                     mmu_Q102H.result_valid)
     `N2A_ASSERT_ERROR(mmu_result_stable_until_advance, clk, rst,
-                 ($past(mmu_Q102H.result_valid && !mmu_ctrl.advance_Q102H && !mmu_ctrl.flush_Q102H &&
-                        mmu_ctrl.data_slot_Q102H) && mmu_ctrl.data_slot_Q102H) |->
+                 ($past(mmu_Q102H.result_valid && !mmu_ctrl.advance_Q102H) && mmu_Q102H.result_valid) |->
                      $stable({mmu_Q102H.page_fault, mmu_Q102H.access_fault, mmu_Q102H.paddr}))
-    // A successful translation keeps the page offset of the virtual address.
     `N2A_ASSERT_ERROR(mmu_paddr_keeps_page_offset, clk, rst,
                  (mmu_Q102H.result_valid && !mmu_Q102H.page_fault && !mmu_Q102H.access_fault) |->
                      (mmu_Q102H.paddr[n2l_pkg::SV32_PAGE_SHIFT-1:0] ==
-                      vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]))
-    // Fill then retry: in the DONE cycle of a translated data walk the held
-    // slot hits the entry the walk filled, permitted, at the address the
-    // walk produced; a translated fetch walk answers its PC the same way
-    `N2A_ASSERT_ERROR(mmu_done_retries_through_dtlb, clk, rst,
-                 (walk_done_Q102H && !done_fault_Q102H) |->
-                     (data_hit_Q102H && dtlb_permitted_Q102H))
+                      xs_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]))
+    // A held slot's data walk is only ever in flight for the held slot that
+    // requested it: the slot cannot leave (or be killed) while its walk runs
+    `N2A_ASSERT_ERROR_NEVER(mmu_data_walk_outlives_slot, clk, rst,
+                       mmu_Q102H.busy && !captured_fetch_Q102H && !captured_replay_Q102H &&
+                       !mmu_ctrl.data_slot_Q102H)
+    // A data walk starts for a held slot that missed or for a replayed miss,
+    // and a held slot's filled entry answers the walked address at once
+    `N2A_ASSERT_ERROR(mmu_data_walk_needs_slot, clk, rst,
+                 (mmu_start_Q102H && data_walk_start_Q102H) |->
+                     ((xs_state_Q102H == XS_WALK) || replay_walk_req))
     `N2A_ASSERT_ERROR(mmu_dtlb_fill_answers_walk_address, clk, rst,
-                 $past(!rst && dtlb_fill_Q102H) |->
-                     (dtlb_Q102H.match && (dtlb_paddr_Q102H == $past(next_paddr_Q102H))))
+                 ($past(!rst && dtlb_fill_Q102H) && !$past(captured_replay_Q102H)) |->
+                     ((xs_state_Q102H == XS_RESULT) &&
+                      (xs_paddr_Q102H == $past(next_paddr_Q102H))))
     `N2A_ASSERT_ERROR(mmu_itlb_fill_answers_walk_address, clk, rst,
                  ($past(!rst && itlb_fill_Q100H) && (fetch_vaddr_Q100H == captured_vaddr_Q102H)) |->
                      (itlb_paddr_Q100H == $past(next_paddr_Q102H)))
@@ -690,7 +808,15 @@ module n2l_mmu
     logic next_pmon_fetch_pending, next_pmon_data_pending;
     assign next_pmon_fetch_pending = (mmu_ctrl.flush_Q102H || fetch_redirect_Q100H || fetch_advance_Q100H)
         ? 1'b0 : (pmon_events.itlb_miss || pmon_fetch_pending);
-    assign next_pmon_data_pending = (mmu_ctrl.flush_Q102H || mmu_ctrl.advance_Q102H)
+    // A data miss stays pending until its access is answered: the replayed
+    // access's own D-TLB issue in Q103H (or its walk's fault), or the held
+    // lr/sc/amo leaving, so the walk-filled entry is not a second hit and a
+    // restarted walk is not a second miss
+    assign next_pmon_data_pending =
+        (mmu_ctrl.flush_Q102H || lookup_event_Q103H ||
+         (replay_walk_end && (next_page_fault_Q102H || next_access_fault_Q102H)) ||
+         ((xs_state_Q102H != XS_IDLE) && (!mmu_ctrl.data_slot_Q102H ||
+                                          ((xs_state_Q102H == XS_RESULT) && mmu_ctrl.advance_Q102H))))
         ? 1'b0 : (pmon_events.dtlb_miss || pmon_data_pending);
     `N2A_DFF_RST(pmon_fetch_pending, next_pmon_fetch_pending, clk, rst)
     `N2A_DFF_RST(pmon_data_pending, next_pmon_data_pending, clk, rst)
@@ -700,8 +826,8 @@ module n2l_mmu
         pmon_events.dtlb_miss = mmu_start_Q102H && data_walk_start_Q102H && !pmon_data_pending;
         pmon_events.itlb_access = pmon_events.itlb_miss || (fetch_advance_Q100H && fetch_hit_Q100H &&
             !fetch_retry_pending_Q100H && !pmon_fetch_pending);
-        pmon_events.dtlb_access = pmon_events.dtlb_miss || (mmu_ctrl.advance_Q102H && data_hit_Q102H &&
-            (mmu_state_Q102H == n2l_pkg::MMU_IDLE) && !pmon_data_pending);
+        pmon_events.dtlb_access = pmon_events.dtlb_miss ||
+            (((xs_lookup_Q102H && dtlb_Q102H.match) || lookup_event_Q103H) && !pmon_data_pending);
         pmon_events.walk_attempt = mmu_start_Q102H;
         // PTE response alignment is part of the active walk, not DONE/idle.
         pmon_events.walk_active = pte1_read_Q102H || pte1_check_Q102H || pte0_check_Q102H ||
