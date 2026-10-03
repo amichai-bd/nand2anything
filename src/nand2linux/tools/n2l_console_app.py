@@ -592,6 +592,9 @@ def build_app(controller, workbench, show_setup=False):
                         Static(setup.HINTS['wsl_distro'], classes='hint', markup=False),
                         Static('Boot ROM directory (Synthesize)', classes='label', markup=False), Input(value=d.get('boot_dir', ''), id='setup-boot_dir'),
                         Static(setup.HINTS['boot_dir'], classes='hint', markup=False),
+                        Static('FPGA board (Synthesize / Program)', classes='label', markup=False),
+                        RadioSet(*[RadioButton(b, value=b == (d.get('board') or 'auto')) for b in setup.BOARDS], id='setup-board'),
+                        Static(setup.HINTS['board'], classes='hint', markup=False),
                         Static('Linux loader profile (Monitor)', classes='label', markup=False), Input(value=d.get('loader_profile', ''), id='setup-loader_profile'),
                         Static(setup.HINTS['loader_profile'], classes='hint', markup=False),
                         Static('Loader profile SHA256', classes='label', markup=False), Input(value=d.get('loader_profile_sha256', ''), id='setup-loader_profile_sha256'),
@@ -629,6 +632,8 @@ def build_app(controller, workbench, show_setup=False):
             data['console_input'] = str(contract.label) if contract else 'legacy'
             harness = self.query_one('#setup-doctor_harness', RadioSet).pressed_button
             data['doctor_harness'] = str(harness.label) if harness else 'codex'
+            board = self.query_one('#setup-board', RadioSet).pressed_button
+            data['board'] = str(board.label) if board else 'auto'
             return data
 
         def action_cancel(self):
@@ -898,7 +903,7 @@ def build_app(controller, workbench, show_setup=False):
             self._send = None             # drop-box send state machine (see host_send/host_compile/advance_send)
             self._highlight = None        # guest name to select in the FPGA table once its listing arrives
             self._focus_pending = None    # (selector, ticks) — a just-expanded section's primary widget
-            self._sof, self._sof_checked, self._cable = None, 0.0, ''   # SOF scan cache (5 s) and the detected JTAG cable
+            self._sof, self._sof_checked, self._cable, self._idcode = None, 0.0, '', ''   # SOF scan cache (5 s), detected JTAG cable and IDCODE
             self._boot = None             # configured boot ROM directory vs the checkout (rescanned with the SOF)
             self.history = pipeline.History()
             self.step = None              # the one background StepRun (verify-sdk or a Quartus step)
@@ -1249,9 +1254,14 @@ def build_app(controller, workbench, show_setup=False):
             if force or now - self._sof_checked > 5.0:
                 self._sof_checked = now
                 try:
-                    self._sof = quartus.sof_status()
-                except (OSError, ValueError) as exc:
-                    self._sof = {'path': None, 'stale': None, 'detail': 'SOF scan failed: ' + str(exc)}
+                    board = self.selected_board()
+                except ValueError as exc:      # auto with no detection yet: the chip names the fix
+                    board, self._sof = None, {'path': None, 'stale': None, 'detail': str(exc)}
+                if board:
+                    try:
+                        self._sof = quartus.sof_status(board=board)
+                    except (OSError, ValueError) as exc:
+                        self._sof = {'path': None, 'stale': None, 'detail': 'SOF scan failed: ' + str(exc)}
                 try:
                     self._boot = quartus.boot_dir_status(boot_dir)
                 except OSError as exc:
@@ -1319,6 +1329,18 @@ def build_app(controller, workbench, show_setup=False):
             return (data.get('quartus_bin') or quartus.QUARTUS_BIN, data.get('wsl_distro') or 'Ubuntu',
                     data.get('boot_dir') or '')          # blank: Synthesize builds a fresh boot ROM directory
 
+        def selected_board(self):
+            """The effective board (N2L_BOARD, else the Settings choice, else the detected device);
+            ValueError names what to do when it is unknown."""
+            return quartus.resolve_board(self.current_settings_cached().get('board') or 'auto', self.detected_idcode())
+
+        def detected_idcode(self):
+            """The first device's IDCODE from the last successful detection: this run's, or the stored one."""
+            if self._idcode:
+                return self._idcode
+            last = self.history.last('fpga')
+            return last.get('idcode', '') if last and last['ok'] else ''
+
         def detected_cable(self):
             """The cable of the last successful detection: this run's, or the one stored with the last result."""
             if self._cable:
@@ -1334,11 +1356,16 @@ def build_app(controller, workbench, show_setup=False):
             if action == 'detect':
                 def detect(step):
                     found = quartus.detect_fpga(qbin, note=step.note)
-                    self._cable = found['cable']
-                    step.extra = {'cable': found['cable']}
+                    self._cable, self._idcode = found['cable'], found['idcode']
+                    step.extra = {'cable': found['cable'], 'idcode': found['idcode']}
+                    self._sof_checked = 0.0          # the board may follow the device: rescan its SOF
                     return f"{found['cable']}: {found['device']} ({found['idcode']})"
                 self.start_step('fpga', detect)
             elif action == 'synth':
+                try:
+                    board = self.selected_board()
+                except ValueError as exc:
+                    self.note_error(str(exc)); return
                 def report(result):
                     return f"{Path(result['sof']).name} built in {result['seconds']} s ({result['warnings']} warnings) — {result['sof']}"
                 status = quartus.boot_dir_status(boot) if boot else None
@@ -1352,7 +1379,7 @@ def build_app(controller, workbench, show_setup=False):
                         def rebuild_then_synth(step):
                             updated = quartus.rebuild_boot_dir(step, settings)
                             self._settings_cache = (0.0, updated)          # the next settings read reloads the saved file
-                            return report(quartus.synthesize(step, boot_dir=updated['boot_dir'], quartus_bin=qbin))
+                            return report(quartus.synthesize(step, board=board, boot_dir=updated['boot_dir'], quartus_bin=qbin))
                         self.start_step('sof', rebuild_then_synth)
                     self.push_screen(ConfirmScreen(
                         'Boot ROM directory is stale — rebuild it and synthesize?',
@@ -1362,7 +1389,7 @@ def build_app(controller, workbench, show_setup=False):
                         start, confirm_label='Rebuild boot dir and synthesize', cancel_label='Close'))
                     return
                 def synth(step):   # blank boot directory: the run builds the boot ROM from the current sources first
-                    return report(quartus.synthesize(step, boot_dir=boot, quartus_bin=qbin))
+                    return report(quartus.synthesize(step, board=board, boot_dir=boot, quartus_bin=qbin))
                 self.start_step('sof', synth)
             elif action == 'program':
                 if self.controller.model.status.connection == 'connected':
@@ -1372,10 +1399,16 @@ def build_app(controller, workbench, show_setup=False):
                     self.note_error('no SOF to program — Synthesize first'); return
                 if not cable:
                     self.note_error('detect the JTAG cable first (FPGA chip)'); return
+                idcode = self.detected_idcode()
+                try:
+                    board = self.selected_board()
+                    quartus.check_device(board, idcode)       # a mismatch refuses before the confirmation
+                except ValueError as exc:
+                    self.note_error(str(exc)); return
                 estimate = self.history.estimate('programmed')
                 def start():
                     def prog(step):
-                        result = quartus.program(step, sof=sof, cable=cable, quartus_bin=qbin, distro=distro)
+                        result = quartus.program(step, sof=sof, cable=cable, board=board, idcode=idcode, quartus_bin=qbin, distro=distro)
                         return f"{Path(sof).name} programmed over {cable} ({result['seconds']} s, sha {result['sof_sha256'][:12]}…)"
                     self.start_step('programmed', prog)
                 self.push_screen(ConfirmScreen(

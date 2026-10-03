@@ -66,18 +66,18 @@ class FakeToolTests(unittest.TestCase):
         sof = Path(self.temp.name) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
         with self.assertRaisesRegex(ValueError, 'n2l_de10_lite.sof required'):
             other = Path(self.temp.name) / 'design.sof'; other.write_bytes(b'x')
-            q.program(step(), sof=other, cable='c', quartus_bin=self.bin, output=Path(self.temp.name) / 'run0')
+            q.program(step(), sof=other, cable='c', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run0')
         out = Path(self.temp.name) / 'run1'
         s = step()
-        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=self.bin, distro='Ubuntu', output=out)
+        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, distro='Ubuntu', output=out)
         self.assertEqual((result['status'], result['sof_sha256']), ('ok', q.sha256(sof)))
         self.assertTrue(any('-c USB-Blaster [USB-0] -m jtag -o p;\\\\wsl.localhost\\Ubuntu' in line and '@1' in line for line in s.log))
         self.assertTrue((out / 'program.log').is_file() and json.loads((out / 'result.json').read_text())['status'] == 'ok')
         fake_tool(self.bin, 'quartus_pgm', 'echo "Error (213019): Can not access JTAG chain"\nexit 3\n')
         with self.assertRaisesRegex(RuntimeError, 'exited 3'):
-            q.program(step(), sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=self.bin, output=Path(self.temp.name) / 'run2')
+            q.program(step(), sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run2')
         with self.assertRaisesRegex(ValueError, 'detect the cable'):
-            q.program(step(), sof=sof, cable='', quartus_bin=self.bin, output=Path(self.temp.name) / 'run3')
+            q.program(step(), sof=sof, cable='', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run3')
 
     def test_native_linux_tools_take_the_linux_sof_path(self):
         """Without `.exe` files the runners use the native binaries and pass the Linux path."""
@@ -88,9 +88,9 @@ class FakeToolTests(unittest.TestCase):
         self.assertEqual({k: v.name for k, v in q.tools(native).items()},
                          {'jtagconfig': 'jtagconfig', 'quartus_sh': 'quartus_sh', 'quartus_pgm': 'quartus_pgm'})
         self.assertEqual(q.tools(self.bin)['quartus_pgm'].name, 'quartus_pgm.exe')
-        sof = Path(self.temp.name) / q.SOF_NAME; sof.write_bytes(b'sof')
+        sof = Path(self.temp.name) / q.sof_name('de10_lite'); sof.write_bytes(b'sof')
         s = step()
-        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=native, output=Path(self.temp.name) / 'nrun')
+        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=native, output=Path(self.temp.name) / 'nrun')
         self.assertEqual(result['status'], 'ok')
         self.assertTrue(any(f'-o p;{sof.resolve()}@1' in line for line in s.log))
 
@@ -98,7 +98,7 @@ class FakeToolTests(unittest.TestCase):
         fake_tool(self.bin, 'quartus_pgm', 'sleep 30\n')
         sof = Path(self.temp.name) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
         with self.assertRaisesRegex(RuntimeError, 'timeout'):
-            q.program(step(), sof=sof, cable='c', quartus_bin=self.bin, output=Path(self.temp.name) / 'run4', timeout=0.5)
+            q.program(step(), sof=sof, cable='c', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run4', timeout=0.5)
 
     def test_sof_status_reads_the_snapshot_and_flags_changed_sources(self):
         root = Path(self.temp.name) / 'root'
@@ -208,23 +208,68 @@ class BootDirTests(unittest.TestCase):
             fake_tool(bin_dir, name, 'echo never\n')
         self.header.write_text('changed\n')
         with self.assertRaisesRegex(ValueError, r'boot inputs stale: memory_map\.h .* — Rebuild boot dir and synthesize'):
-            q.synthesize(step(), boot_dir=str(self.old), quartus_bin=bin_dir, output=Path(self.temp.name) / 'run', checkout=self.checkout)
+            q.synthesize(step(), board='de10_lite', boot_dir=str(self.old), quartus_bin=bin_dir, output=Path(self.temp.name) / 'run', checkout=self.checkout)
         self.assertFalse((Path(self.temp.name) / 'run/stage').exists())            # nothing staged, quartus_sh never ran
 
 
 class SynthTimeoutTests(unittest.TestCase):
     def test_compile_cap_is_per_board_and_covers_the_de2_115_compile(self):
-        import inspect, subprocess, sys
         self.assertEqual(q.SYNTH_TIMEOUTS, {'de10_lite': 1800, 'de2_115': 5400})
-        self.assertEqual(inspect.signature(q.synthesize).parameters['timeout'].default, q.SYNTH_TIMEOUT_S)
-        probe = ('import inspect; from src.nand2linux.tools import n2l_console_quartus as q;'
-                 "print(q.PROJECT, q.SYNTH_TIMEOUT_S, inspect.signature(q.synthesize).parameters['timeout'].default)")
-        for board, expected in (('de10_lite', 'n2l_de10_lite 1800 1800'), ('de2_115', 'n2l_de2_115 5400 5400')):
-            with self.subTest(board=board):
-                out = subprocess.run([sys.executable, '-c', probe],
-                                     cwd=str(q.CHECKOUT), env=dict(os.environ, N2L_BOARD=board),
-                                     capture_output=True, text=True, timeout=60)
-                self.assertEqual(out.stdout.strip(), expected, out.stderr)
+        self.assertEqual({b: q.project(b) for b in q.BOARD_PROJECTS}, {'de10_lite': 'n2l_de10_lite', 'de2_115': 'n2l_de2_115'})
+
+
+class BoardSelectionTests(unittest.TestCase):
+    """The board is a setting or the detected device, N2L_BOARD overrides, and programming refuses a mismatch."""
+    DE10, DE2 = '031050DD', '020F70DD'
+
+    def test_resolution_order_setting_detection_and_override(self):
+        self.assertEqual(q.resolve_board('auto', self.DE2, env={}), 'de2_115')
+        self.assertEqual(q.resolve_board('', self.DE10.lower(), env={}), 'de10_lite')
+        self.assertEqual(q.resolve_board('de10_lite', self.DE2, env={}), 'de10_lite')     # explicit setting wins over detection
+        self.assertEqual(q.resolve_board('de10_lite', self.DE10, env={'N2L_BOARD': 'de2_115'}), 'de2_115')
+        with self.assertRaisesRegex(ValueError, 'board unknown: detect the FPGA'):
+            q.resolve_board('auto', '', env={})
+        with self.assertRaisesRegex(ValueError, 'IDCODE 12345678 is neither board'):
+            q.resolve_board('auto', '12345678', env={})
+        with self.assertRaisesRegex(ValueError, "N2L_BOARD='de0'"):
+            q.resolve_board('auto', self.DE10, env={'N2L_BOARD': 'de0'})
+        with self.assertRaisesRegex(ValueError, 'board setting'):
+            q.resolve_board('de1', self.DE10, env={})
+
+    def test_each_board_has_its_project_sof_and_idcode(self):
+        self.assertEqual((q.board_for_idcode(self.DE10), q.board_for_idcode(self.DE2), q.board_for_idcode('0')),
+                         ('de10_lite', 'de2_115', None))
+        self.assertEqual((q.board_for_idcode('0x020f70dd'), q.normal_idcode(' 0x031050dd ')), ('de2_115', self.DE10))
+        self.assertEqual(q.sof_name('de2_115'), 'n2l_de2_115.sof')
+        self.assertTrue(all(p.endswith('/n2l_de2_115.sof') for p in q.sof_patterns('de2_115')))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / '.git').mkdir()
+            out = root / 'workdir/run/output_files'; out.mkdir(parents=True)
+            (out / 'n2l_de10_lite.sof').write_bytes(b'de10')
+            self.assertIsNone(q.newest_sof(root, 'de2_115'))           # the other board's bitstream never qualifies
+            self.assertIn('no n2l_de2_115.sof found', q.sof_status(root, board='de2_115')['detail'])
+            self.assertEqual(q.sof_status(root, board='de10_lite')['board'], 'de10_lite')
+
+    def test_mismatch_refuses_programming_before_any_tool_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / 'bin'; bin_dir.mkdir()
+            marker = Path(tmp) / 'ran'
+            for name in ('jtagconfig', 'quartus_sh', 'quartus_pgm'):
+                fake_tool(bin_dir, name, f'touch {marker}\necho "Info (209011): Successfully performed operation(s)"\n')
+            sof = Path(tmp) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
+            for idcode, reason in ((self.DE2, 'board mismatch: selected de10_lite .031050DD. but the cable reports de2_115 .020F70DD.'),
+                                   ('0BADF00D', 'reports an unknown device'), ('', 'detect the FPGA first')):
+                with self.subTest(idcode=idcode), self.assertRaisesRegex(ValueError, reason):
+                    q.program(step(), sof=sof, cable='USB-Blaster [1-1]', board='de10_lite', idcode=idcode, quartus_bin=bin_dir,
+                              output=Path(tmp) / f'run-{idcode or "none"}')
+            with self.assertRaisesRegex(ValueError, 'n2l_de2_115.sof required'):
+                q.program(step(), sof=sof, cable='USB-Blaster [1-1]', board='de2_115', idcode=self.DE2, quartus_bin=bin_dir,
+                          output=Path(tmp) / 'run-wrong-sof')
+            self.assertFalse(marker.exists())
+            result = q.program(step(), sof=sof, cable='USB-Blaster [1-1]', board='de10_lite', idcode=self.DE10.lower(),
+                               quartus_bin=bin_dir, output=Path(tmp) / 'run-ok')
+            self.assertEqual((result['status'], result['board'], result['idcode']), ('ok', 'de10_lite', self.DE10))
+            self.assertTrue(marker.exists())
 
 
 class SettingsTests(unittest.TestCase):
@@ -241,6 +286,19 @@ class SettingsTests(unittest.TestCase):
                     setup.validate({**base, key: value}, root=Path(d))
             (Path(d) / 'boot_loader.bin').write_bytes(b'rom')
             self.assertEqual(setup.validate({**base, 'boot_dir': d, 'quartus_bin': d}, root=Path(d))['boot_dir'], str(Path(d).absolute()))
+
+    def test_board_setting_is_persisted_and_validated(self):
+        from src.nand2linux.tools import n2l_console_setup as setup
+        self.assertEqual((setup.DEFAULTS['board'], setup.BOARDS), ('auto', q.BOARD_SETTINGS))
+        self.assertIn('board', setup.KEYS)
+        with tempfile.TemporaryDirectory(dir=host.WORKDIR) as d:
+            base = {'transport': 'Start disconnected', 'port': 'COM7', 'host_directory': d, 'sdk_manifest': '', 'prompt': '# ',
+                    'helper': '', 'console_input': 'legacy', 'quartus_bin': '', 'wsl_distro': '', 'boot_dir': ''}
+            self.assertEqual(setup.validate(base, root=Path(d))['board'], 'auto')
+            for board in q.BOARD_SETTINGS:
+                self.assertEqual(setup.validate({**base, 'board': board}, root=Path(d))['board'], board)
+            with self.assertRaisesRegex(ValueError, 'board: auto, de10_lite or de2_115'):
+                setup.validate({**base, 'board': 'de0_nano'}, root=Path(d))
 
 
 class EvaluateTests(unittest.TestCase):

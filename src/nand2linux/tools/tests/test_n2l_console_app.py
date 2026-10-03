@@ -1748,7 +1748,7 @@ class ConsoleAppTests(unittest.TestCase):
                     await until(pilot, lambda: app._mounted_ok, 'the app to mount')
                     def configure(directory):
                         app.settings_done(dict(app_module.setup.DEFAULTS, transport='Direct serial (/dev/tty...)', port='COM9',
-                                               host_directory=str(self.root), boot_dir=str(directory)), False)
+                                               host_directory=str(self.root), boot_dir=str(directory), board='de10_lite'), False)
                         app._settings_cache = (0.0, {}); app._sof_checked = 0.0          # drop the 2 s / 5 s caches
                     boot_name = lambda: (app._boot or {}).get('name')
                     configure(stale_dir)
@@ -1955,10 +1955,10 @@ class ConsoleAppTests(unittest.TestCase):
         sof = {'path': str(self.root / 'n2l_de10_lite.sof'), 'name': 'n2l_de10_lite.sof', 'mtime': 1.0, 'sha256': 'ab' * 32,
                'stale': True, 'detail': 'STALE: 1 of 3 recorded sources changed'}
         calls = []
-        def synthesize(step, boot_dir='', quartus_bin=''):
+        def synthesize(step, boot_dir='', quartus_bin='', **board):
             calls.append('synth'); sof.update(stale=False, detail='fresh', mtime=2.0)
             return {'sof': sof['path'], 'seconds': 1, 'warnings': 0}
-        def program(step, sof=None, cable=None, quartus_bin=None, distro=None):
+        def program(step, sof=None, cable=None, quartus_bin=None, distro=None, **board):
             calls.append(('program', cable)); return {'seconds': 1, 'sof_sha256': 'ab' * 32}
         def no_port(port):
             raise OSError('no device in tests')
