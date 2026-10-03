@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "label": "Hack emulator simulation; not a physical board capture or webcam photograph",
+  "acquisition": "software Hack emulator screen-memory PNG (1 bpp, 512x256)",
+  "source_commit": "0754bdbb6b818c927dcee4f57e66b71f94927ff1",
+  "seed": 15,
+  "gravity_parked": 100,
+  "width": 512,
+  "height": 256,
+  "playback": "3 samples, 1000ms each, loop=0; sampled animation, not measured FPS or physical VGA sync",
+  "command": "python3 -B src/nand2tetris/tools/tetris_showcase_capture.py --output workdir/n2t/tetris-showcase/capture --seed 15",
+  "rom_words": 14196,
+  "rom_sha256": "d8a1479e3b60d180dd2b174c3aaf2b799379a9991a1cb170cb4d4abed38486d1",
+  "tool": "src/nand2tetris/tools/tetris_showcase_capture.py",
+  "tool_sha256": "79ba74b1ed605b0cf31d6c5045ef8a336011f229fe36107f0e9324855209bb8a",
+  "emulator": "src/nand2tetris/tools/hack_emu.py",
+  "pillow_note": "GIF pixels verified against source PNGs; encoded bytes depend on Pillow",
+  "frames": [
+    {
+      "png": "frame-001.png",
+      "label": "spawn: horizontal I at columns 3..6 (simulation)",
+      "emulator_frame": 5,
+      "instructions": 1050000,
+      "png_sha256": "2f1355883801d710971ba77271caf8b6add0230846dc49e7588b4769a3b156f2",
+      "duration_ms": 1000
+    },
+    {
+      "png": "frame-002.png",
+      "label": "after gravity: piece dropped three rows (simulation)",
+      "emulator_frame": 11,
+      "instructions": 2310000,
+      "png_sha256": "e7e6e5a1363bf7684a03e6f2c70716ff683005d6cc4f61c5d9ad2e0fe42ea8e1",
+      "duration_ms": 1000
+    },
+    {
+      "png": "frame-003.png",
+      "label": "after left: I at columns 2..5 (simulation)",
+      "emulator_frame": 13,
+      "instructions": 2730000,
+      "png_sha256": "d0533a55e0276e964050fc79910ff74302f12e362dfa1bf512f53053e60c10ef",
+      "duration_ms": 1000
+    }
+  ],
+  "gif": "sampled.gif",
+  "gif_sha256": "5194d3e19d333b3b64201591bee7ebca6c89c53124baa8201995cca17eb8617d",
+  "total_media_bytes": 2127
+}
