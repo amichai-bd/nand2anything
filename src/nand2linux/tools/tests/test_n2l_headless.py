@@ -332,6 +332,27 @@ class GuardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ownership inconclusive.*PermissionError'):
                 headless.hardware_free(runtime=self.runtime, owners=self.owners)
 
+    def test_only_a_plainly_missing_ownership_directory_counts_as_absent(self):
+        import os
+        free = lambda owners, runtime=None: headless.hardware_free(runtime=runtime or self.runtime, owners=owners,
+                                                                  rpc=lambda *a, **k: self.fail('no RPC'))
+        self.assertIsNone(free(self.owners / 'absent'))                       # missing, readable parent: absent
+        loop = Path(self.temp.name) / 'loop'; loop.symlink_to(loop)           # symlink loop
+        link = Path(self.temp.name) / 'link'; link.symlink_to(self.owners)    # even a symlink to a real directory
+        holder = Path(self.temp.name) / 'holder'; holder.mkdir()
+        behind_file = Path(self.temp.name) / 'plainfile'; behind_file.write_text('')
+        cases = [('owner symlink loop', loop, None), ('owner symlink', link, None),
+                 ('runtime symlink loop', self.owners / 'absent', loop),
+                 ('parent is a file', behind_file / 'owners', None)]
+        if os.geteuid() != 0:   # an unreadable parent hides an existing record from lexists()
+            (holder / 'owners').mkdir(); (holder / 'owners' / 'COM7.json').write_text('{}')
+            holder.chmod(0)
+            self.addCleanup(holder.chmod, 0o700)
+            cases.append(('unreadable parent', holder / 'owners', None))
+        for name, owners, runtime in cases:
+            with self.subTest(name), self.assertRaisesRegex(ValueError, 'ownership inconclusive.*nothing opened'):
+                free(owners, runtime)
+
     def test_unreadable_runtime_directory_refuses(self):
         from unittest.mock import patch
         with patch.object(control, 'runtime_directory', side_effect=control.ControlError('unsafe_path', 'not private')), \
