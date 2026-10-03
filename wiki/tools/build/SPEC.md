@@ -148,8 +148,11 @@ python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
 
 ```text
+python3 src/nand2doom/tools/n2d_perf.py --backend fast --sample
 python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image
 ```
+
+`--sample` is the standing IPC check: the first 1,000,000 cycles after Resume on the fast line model. It writes `workdir/perf/fast/report.txt` and `workdir/perf/fast/summary.json` with `ipc`, `cycles`, `retired`, and `stall_pipeline`, `stall_memory`, `stall_divide`, `stall_halted`.
 
 The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness) owns its backends, outputs and checks.
 

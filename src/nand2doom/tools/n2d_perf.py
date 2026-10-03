@@ -60,7 +60,7 @@ def _fields(line: str) -> tuple[str, dict[str, str]]:
 def parse_report(text: str) -> dict:
     """Parse the harness key=value report into a structured summary."""
     result: dict = {"markers": [], "frames": [], "vga": {}, "scene": None,
-                    "done": None, "trap": None, "resumed": None}
+                    "done": None, "trap": None, "resumed": None, "stall": None}
     for line in text.splitlines():
         kind, values = _fields(line.strip())
         if kind == "marker":
@@ -78,6 +78,10 @@ def parse_report(text: str) -> dict:
                                "dmiss": int(values["dmiss"])}
         elif kind == "vga":
             result["vga"][values["label"]] = values["crc"]
+        elif kind == "stall":
+            result["stall"] = {k: int(values[k], 0) for k in (
+                "run_cycles", "retired", "pipeline", "memory", "divide", "halted",
+                "ihit", "imiss", "dhit", "dmiss", "line_read", "line_write")}
         elif kind == "done":
             result["done"] = {"status": values["status"], "run_cycles": int(values["run_cycles"]),
                               "retired": int(values["retired"]), "ihit": int(values["ihit"]),
@@ -111,6 +115,17 @@ def summarize(result: dict) -> dict:
             summary["cycles_per_frame"] = round(mean)
             summary["fps_at_25mhz"] = round(CLOCK_HZ / mean, 3)
             summary["gameplay_ipc"] = round(sum(retired) / sum(intervals), 4)
+    stall = result["stall"]
+    if stall and stall["run_cycles"]:
+        summary["cycles"] = stall["run_cycles"]
+        summary["retired"] = stall["retired"]
+        summary["ipc"] = round(stall["retired"] / stall["run_cycles"], 4)
+        summary["stall_pipeline"] = stall["pipeline"]
+        summary["stall_memory"] = stall["memory"]
+        summary["stall_divide"] = stall["divide"]
+        summary["stall_halted"] = stall["halted"]
+        summary["line_read"] = stall["line_read"]
+        summary["line_write"] = stall["line_write"]
     done = result["done"]
     if done:
         summary["icache_hit_ratio"] = (round(done["ihit"] / (done["ihit"] + done["imiss"]), 5)
@@ -125,8 +140,16 @@ def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) 
     errors = []
     if result["trap"]:
         errors.append(f"trap: {result['trap']}")
-    if not result["done"] or result["done"]["status"] != "pass":
+    status = result["done"]["status"] if result["done"] else None
+    if status not in ("pass", "sample"):
         errors.append(f"run did not pass: {result['done']}")
+    if status == "sample" and (expect_scene or expect_scene_vga):
+        errors.append("sample run has no scene CRC to check")
+    stall = result["stall"]
+    if stall is not None:
+        accounted = stall["pipeline"] + stall["memory"] + stall["divide"] + stall["halted"]
+        if accounted != stall["run_cycles"]:
+            errors.append(f"stall buckets {accounted} != run_cycles {stall['run_cycles']}")
     if expect_scene and (not result["scene"] or int(result["scene"]["crc"], 16) != int(expect_scene, 16)):
         errors.append(f"scene CRC {result['scene'] and result['scene']['crc']} != {expect_scene}")
     if expect_scene_vga and int(result["vga"].get("scene", "0x0"), 16) != int(expect_scene_vga, 16):
@@ -148,7 +171,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backend", choices=sorted(BACKENDS), default="fast")
     parser.add_argument("--frames", type=int, default=2,
                         help="gameplay frames to record after the first completed scene")
-    parser.add_argument("--max-cycles", type=int, default=400_000_000)
+    parser.add_argument("--sample", action="store_true",
+                        help="stop after --max-cycles (default 1000000) post-resume "
+                             "and treat that bound as success; prints IPC and stall buckets")
+    parser.add_argument("--max-cycles", type=int, default=None,
+                        help="cycle bound after Resume (default 400000000, or 1000000 with --sample)")
     parser.add_argument("--image-dir", default="workdir/software/n2d_doom")
     parser.add_argument("--reuse-image", action="store_true",
                         help="use an existing manifest instead of rebuilding the image")
@@ -160,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=6 * 3600)
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
+    if args.max_cycles is None:
+        args.max_cycles = 1_000_000 if args.sample else 400_000_000
 
     target = BACKENDS[args.backend]
     image_dir = (REPO_ROOT / args.image_dir).resolve()
@@ -172,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(json.dumps({"target": target, "image_dir": str(image_dir), "output": str(output),
                           "binary": str(binary), "frames": args.frames,
-                          "max_cycles": args.max_cycles}, indent=2))
+                          "max_cycles": args.max_cycles, "sample": args.sample}, indent=2))
         return 0
 
     manifest_path = image_dir / "manifest.json"
@@ -189,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     plusargs = [f"+preload={output / 'preload.txt'}", f"+uart={output / 'uart.txt'}",
                 f"+report={report}", f"+frames={args.frames}", f"+max_cycles={args.max_cycles}",
                 f"+ppm_dir={output}"]
+    if args.sample:
+        plusargs.append("+sample=1")
     if args.trace_cycles:
         start, _, end = args.trace_cycles.partition(":")
         plusargs += [f"+trace={output / 'trace.txt'}", f"+trace_start={int(start)}",

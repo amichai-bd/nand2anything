@@ -52,6 +52,25 @@ class N2dPerfTests(unittest.TestCase):
         self.assertTrue(any(e.startswith("trap") for e in errors))
         self.assertTrue(any("did not pass" in e for e in errors))
 
+    def test_sample_stall_buckets_are_exclusive_and_accepted(self) -> None:
+        report = (REPORT + (
+            "stall run_cycles=1000 retired=160 pipeline=800 memory=150 "
+            "divide=50 halted=0 ihit=10 imiss=2 dhit=8 dmiss=1 "
+            "line_read=3 line_write=1\n"
+        )).replace("status=pass", "status=sample")
+        result = n2d_perf.parse_report(report)
+        self.assertEqual(result["stall"]["pipeline"], 800)
+        self.assertEqual(result["stall"]["memory"] + result["stall"]["divide"], 200)
+        summary = n2d_perf.summarize(result)
+        self.assertEqual(summary["cycles"], 1000)
+        self.assertEqual(summary["retired"], 160)
+        self.assertEqual(summary["ipc"], 0.16)
+        self.assertEqual(summary["status"], "sample")
+        self.assertEqual(n2d_perf.check(result, None, None), [])
+        self.assertTrue(any("no scene" in e for e in n2d_perf.check(result, "9da80229", None)))
+        broken = n2d_perf.parse_report(report.replace("pipeline=800", "pipeline=1"))
+        self.assertTrue(any("stall buckets" in e for e in n2d_perf.check(broken, None, None)))
+
     def test_preload_lines_verify_segment_sizes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -78,6 +78,15 @@ module n2d_perf_tb;
     bit frame_open;
     longint unsigned ihit, imiss, dhit, dmiss;
     longint unsigned frame_ihit, frame_imiss, frame_dhit, frame_dmiss;
+    // Exclusive post-resume cycle buckets. They sum to stall_accounted.
+    // memory: an I-cache line refill or a D-cache writeback/refill is in progress
+    // (the fast model or the SDRAM controller is on the critical path).
+    // divide: the iterative divider. pipeline: the non-pipelined hit path
+    // (fetch request/response, execute, and data response while caches are not
+    // servicing a line). halted: debug halt.
+    longint unsigned stall_pipeline, stall_memory, stall_divide, stall_halted;
+    longint unsigned stall_accounted, line_read, line_write;
+    int sample_mode;
     bit [31:0] last_marker;
     // VGA raster capture state.
     bit vga_armed, vga_active;
@@ -159,6 +168,7 @@ module n2d_perf_tb;
         if (!$value$plusargs("report=%s", report_path)) $fatal(1, "+report=<path> is required");
         void'($value$plusargs("frames=%d", frames_wanted));
         void'($value$plusargs("max_cycles=%d", max_cycles));
+        void'($value$plusargs("sample=%d", sample_mode));
         void'($value$plusargs("ppm_dir=%s", ppm_dir));
         report_fd = $fopen(report_path, "w");
         if (report_fd == 0) $fatal(1, "cannot open report %s", report_path);
@@ -203,17 +213,50 @@ module n2d_perf_tb;
     /* verilator lint_off BLKSEQ */
     always @(posedge clk_i) cycle <= cycle + 1;
 
+    // I-cache LINE_REQUEST/LINE_RESPONSE are 3 and 4. D-cache writeback and
+    // refill are 3..6. Integer compares avoid depending on the enum types.
+    function automatic bit memory_wait();
+        logic [2:0] istate;
+        logic [3:0] dstate;
+        istate = u_dut.u_system.u_icache.regs_q.state;
+        dstate = u_dut.u_system.u_dcache.regs_q.state;
+        return (istate == 3'd3) || (istate == 3'd4) ||
+            ((dstate >= 4'd3) && (dstate <= 4'd6));
+    endfunction
+
     task automatic finish_run(input string status);
+        $fdisplay(report_fd, "stall run_cycles=%0d retired=%0d pipeline=%0d memory=%0d divide=%0d halted=%0d ihit=%0d imiss=%0d dhit=%0d dmiss=%0d line_read=%0d line_write=%0d",
+                  stall_accounted, retired() - resume_retired, stall_pipeline, stall_memory,
+                  stall_divide, stall_halted, ihit, imiss, dhit, dmiss, line_read, line_write);
         $fdisplay(report_fd, "done status=%s cycle=%0d run_cycles=%0d retired=%0d ihit=%0d imiss=%0d dhit=%0d dmiss=%0d",
                   status, cycle, cycle - resume_cycle, retired(), ihit, imiss, dhit, dmiss);
         $fclose(report_fd);
         if (trace_fd != 0) $fclose(trace_fd);
-        if (status != "pass") $fatal(1, "nand2doom perf harness: %s", status);
+        if (status != "pass" && status != "sample") $fatal(1, "nand2doom perf harness: %s", status);
         $finish;
     endtask
 
     always @(negedge clk_i) begin
         if (running) begin
+            // Stop before accounting the edge where the bound is already met,
+            // so stall_accounted equals the done-line run_cycles.
+            if (cycle - resume_cycle >= max_cycles)
+                finish_run(sample_mode != 0 ? "sample" : "cycle-limit");
+            begin
+                logic [2:0] core_state;
+                core_state = u_dut.u_system.u_core.regs_q.state;
+                stall_accounted++;
+                if (core_state == 3'd4) stall_divide++;
+                else if (core_state == 3'd5) stall_halted++;
+                else if (memory_wait()) stall_memory++;
+                else stall_pipeline++;
+            end
+            for (int owner = 0; owner < 3; owner++) begin
+                if (u_dut.memory_request_valid[owner] && u_dut.memory_request_ready[owner]) begin
+                    if (u_dut.memory_request_write[owner]) line_write++;
+                    else line_read++;
+                end
+            end
             if (instruction_hit_event_o) ihit++;
             if (instruction_miss_event_o) imiss++;
             if (data_hit_event_o) dhit++;
@@ -274,7 +317,6 @@ module n2d_perf_tb;
                 vga_armed = 1; vga_label = "scene";
                 finish_after_vga = (frames_wanted == 0);
             end
-            if (cycle - resume_cycle >= max_cycles) finish_run("cycle-limit");
         end
 
         // VGA raster capture: same CRC definition as the cocotb gate (RGB444 as
