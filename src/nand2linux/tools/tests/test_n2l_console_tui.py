@@ -194,6 +194,25 @@ class TuiTests(PrivateGuestOwnership):
             self.assertFalse(self.ctl.thread.is_alive())
         self.ctl.poll()
 
+    def test_finished_worker_status_is_mirrored_when_collected(self):
+        """A fault the worker sets after the tick's status snapshot but before the tick
+        collects it is mirrored together with the finished result, not one tick later."""
+        self.ctl.command('/connect'); self.finish()
+        session = self.ctl.session
+        self.assertEqual(self.ctl.model.status.health, 'ok')
+        class EndsBetweenSnapshotAndCollection:
+            def is_alive(self):
+                session.status.health = 'faulted'   # the worker's last act, after the snapshot
+                return False
+            def join(self, timeout=None):
+                pass
+        self.ctl.messages.put(('exec', None, 'injected worker failure', b''))
+        self.ctl.thread = EndsBetweenSnapshotAndCollection()
+        self.ctl.poll()
+        self.assertEqual(self.ctl.results['exec']['error'], 'injected worker failure')
+        self.assertIsNone(self.ctl.thread)
+        self.assertEqual(self.ctl.model.status.health, 'faulted')
+
     def test_bridge_probe_and_bridge_mode_plumbing(self):
         """/bridge-probe records presence; /bridge runs the Session's bridge mode with the live controls and
         its grid/text/ready/exited publications drive the model like the relay's."""

@@ -367,17 +367,18 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             button.focus()
             button.scroll_visible(animate=False, force=True)
             previous = current = None
+            stable = False
             deadline = time.monotonic() + WAIT_SECONDS
             while time.monotonic() < deadline:
                 await pilot.pause(0.05)
                 current = hittable()
                 if current is not None and current == previous:
+                    stable = True    # two consecutive hit-tested geometries match
                     break
                 if current is None:
                     button.scroll_visible(animate=False, force=True)
                 previous = current
-            self.assertTrue(current is not None and current == previous,
-                            f'Run is not stably laid out/hittable: {button.region}, disabled={button.disabled}')
+            self.assertTrue(stable, f'Run is not stably laid out/hittable: {button.region}, disabled={button.disabled}')
             offset = current[1]
             before = len(self.shell.writes)
             self.assertTrue(await pilot.click('#build-run', offset=offset))
