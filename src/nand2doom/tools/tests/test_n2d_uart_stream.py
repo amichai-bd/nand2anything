@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zlib
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -306,6 +307,32 @@ class BaudOptionTests(unittest.TestCase):
         self.assertEqual(args.baud, 3_000_000)
         self.assertEqual(capture.parser().parse_args(
             ["--manifest", "m", "--output", "o", "--hardware-image", "h"]).baud, 1_000_000)
+
+
+class OwnedHandleTests(unittest.TestCase):
+    """The CLI closes its handle once; a close failure exits 3."""
+
+    def run_ping(self, device):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            return host.main(["--port", "FAKE", "ping"], opener=lambda *args: device)
+
+    def test_close_failure_overrides_success_and_interrupt_propagates(self):
+        device = StreamDevice()
+        self.assertEqual(self.run_ping(device), 0)
+        self.assertTrue(device.closed)
+        device = StreamDevice()
+        device.close = unittest.mock.Mock(side_effect=OSError("close fixture"))
+        self.assertEqual(self.run_ping(device), 3)
+        device.close.assert_called_once()
+        device = StreamDevice()
+        device.write = unittest.mock.Mock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_ping(device)
+        self.assertTrue(device.closed)
+        device = StreamDevice()
+        device.write = unittest.mock.Mock(side_effect=KeyboardInterrupt)
+        device.close = unittest.mock.Mock(side_effect=OSError("close fixture"))
+        self.assertEqual(self.run_ping(device), 3)
 
 
 if __name__ == "__main__":

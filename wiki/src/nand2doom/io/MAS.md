@@ -240,29 +240,69 @@ individual bits by one clock from a per-frame remainder (see the
 [common PHY](../../common/uart/MAS.md#fractional-period)), so the average rate
 is exact and no error accumulates across a frame.
 
-### 3 Mbaud bit-timing error budget
+### Bit-timing error budget
 
-One bit is 333.3 ns; one 25 MHz clock is 40 ns (12% of a bit). Both ends use
-crystal references, whose combined drift over a ten-bit frame is below 0.1%
-of a bit, so the budget is set by quantization.
+**Clock tolerances.** The FT232R's default clock source is its internal
+12 MHz oscillator, specified at 11.98-12.02 MHz, which is +/-1667 ppm
+([FT232R datasheet](https://ftdichip.com/wp-content/uploads/2020/08/DS_FT232R.pdf),
+sections 5.4-5.5). Its 3 Mbaud and 2 Mbaud rates derive from the 48 MHz clock
+that oscillator generates. The TTL-232R cable uses that default; no external
+reference is assumed. The device side runs from the DE2-115 50 MHz oscillator
+through the board PLL. The board manual does not give that oscillator's
+tolerance in the material this budget uses. The budget assumes +/-100 ppm,
+which is generous for a crystal oscillator. Even at that value the FPGA term
+moves a stop sample by less than 0.4 ns, so the result does not depend on it.
 
-| Path | Contributor | Worst case |
-| --- | --- | ---: |
-| Device transmit | Bit `k` starts at `floor(25k/3)` clocks, against the ideal `8 1/3 k` | -27 ns |
-| Device transmit | FT232R start-edge detection at 48 MHz, centre sample at 8/16 bit | +/-21 ns |
-| Device transmit | Total offset of the FT232R sample from the bit centre | 48 ns (14%) |
-| Device receive | Start-edge quantization at the first synchronizer flop | 0..+40 ns |
-| Device receive | Schedule `4, 12, 20, 29, 37, 45, 54, 62, 70, 79` clocks after the edge against ideal centres `(k + 1/2) 8 1/3` | -33..-7 ns |
-| Device receive | Total offset of each sample from the host bit centre | +/-33 ns (10%) |
+**Model.** One host bit is `T_h = T / (1 + e_h)`, where `T` is the nominal bit
+and `e_h` is within +/-1667 ppm. One device clock is `40 ns / (1 + e_f)`, with
+`e_f` within +/-100 ppm. Every frame resynchronizes on its start edge, so the
+error accumulates over one ten-bit frame (start, eight data bits, stop) and
+never across frames. All four corner combinations of `e_h` and `e_f` are
+evaluated.
 
-Each path therefore keeps at least 36% of a bit, 120 ns, of margin on either
-side of the sample for cable edge rate and noise. The two-flop synchronizer
-delays every sample equally, so it adds no error. The serial-pin test drives
-the device at exactly 3 Mbaud in absolute time. It requires every device bit
-to be stable from 100 ns before its ideal centre to 100 ns after, which
-checks the transmit budget with 30% of a bit on each side. The fallback is
-exactly 2 Mbaud (`CLKS_PER_BIT=12`, half a clock of remainder), which halves
-every relative error; it is selected by changing `N2D_UART_LOAD_BAUD` alone.
+- *Device receive.* The host start edge is captured by the first
+  synchronizer flop 0..40 ns later. The receiver then samples bit `k` (start
+  is 0, stop is 9) a fixed number of clocks after that capture. The
+  synchronizer latency and the half-bit wait are already inside these
+  offsets: `4, 12, 20, 29, 37, 45, 54, 62, 70, 79` clocks at 3 Mbaud
+  (`8 + 1/3`) and `6, 18, 31, 43, 56, 68, 81, 93, 106, 118` at 2 Mbaud
+  (`12 + 1/2`). Margin is the distance from each sample to the nearer edge of
+  host bit `k`, which spans `[k T_h, (k + 1) T_h)`.
+- *Host receive (device transmit).* Device bit `k` starts after
+  `0, 8, 16, 25, 33, 41, 50, 58, 66, 75` clocks and the frame ends at 83
+  (3 Mbaud); at 2 Mbaud it starts after `0, 12, 25, ..., 112` and ends at 125.
+  FTDI does not document the FT232R's receive sampler. The model assumes a
+  start-edge detection delay of 0..20.8 ns (one 48 MHz tick), a sample at bit
+  centre `(k + 1/2) T_h` after detection, and a +/-20.8 ns majority-vote
+  window around it. Margin is the distance from that window to the nearer
+  device bit edge.
+
+**Result.** Worst case over all corners, bits and quantization phases:
+
+| Rate | Path | Margin, ideal clocks | Margin with tolerances | Share of a bit |
+| --- | --- | ---: | ---: | ---: |
+| 3 Mbaud (333.3 ns) | Device receive | 133.3 ns | 127.5 ns | 38% |
+| 3 Mbaud | Host receive | 98.3 ns | **93.9 ns** | **28%** |
+| 2 Mbaud (500 ns) | Device receive | 220.0 ns | 212.0 ns | 42% |
+| 2 Mbaud | Host receive | 188.3 ns | 180.8 ns | 36% |
+
+At 3 Mbaud the FT232R tolerance costs about 5.6 ns (1.7% of a bit) by the
+stop sample. The binding path is the host sampling the device's late data
+bits. There the device's fractional schedule runs up to 27 ns early and the
+assumed vote window takes another 21 ns. That leaves 94 ns, 28% of a bit, for
+cable edge rate, threshold skew and the undocumented details of the FT232R
+sampler. This is positive and adequate for a short TTL cable, but it is not a
+wide margin. 2 Mbaud raises the binding margin to 181 ns (36%). Because its
+schedule error stays near one 40 ns clock while its bit is 1.5 times longer,
+it does not simply halve every error.
+
+**Decision.** The load rate stays at 3 Mbaud. If physical bring-up shows
+framing or CRC errors that resends cannot absorb, the fallback is exactly
+2 Mbaud, selected by changing `N2D_UART_LOAD_BAUD` alone. 2 Mbaud raises the
+Doom wire time to 148 s. The serial-pin stream test drives and samples at
+exactly 3 Mbaud and repeats a stream load with the host clock skewed to
++1667 ppm and -1667 ppm in both directions. The test samples every device bit
+at its ideal centre and +/-100 ns (30% of a bit), and the samples must agree.
 
 At 3 Mbaud the Doom manifest's wire time is 98.9 s. The remaining time of a
 load is host USB scheduling and one stored-SDRAM digest scan of 7.3 million

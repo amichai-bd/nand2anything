@@ -162,7 +162,10 @@ The deterministic contract covers:
 - a host killed after 200 bytes of a Write: after the gap bound, a restarted
   host's End is answered and a Ping succeeds at once; and the same truncation
   with no further host traffic, after which a Ping succeeds once the gap and
-  idle bounds have passed, with no memory written by either truncated frame.
+  idle bounds have passed, with no memory written by either truncated frame;
+- the FT232R's oscillator tolerance: Hello, two back-to-back Writes, a
+  Digest and End repeated with the host bit period skewed to +1667 ppm and
+  -1667 ppm in both directions, still with the +/-100 ns sampling check.
 
 The bound is 3,000,000 clocks and 900 seconds. The `n2d_de2_115` board target
 drives its JP5 UART at exactly 3 Mbaud in absolute time and also streams two

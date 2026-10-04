@@ -199,7 +199,8 @@ faster typed-transaction test may diagnose the debug bridge but cannot replace
 one bounded serial load/peek/poke test.
 
 Streaming tests drive the serial pin at exactly 3 Mbaud against the
-8 1/3-clock PHY and sample the device's replies at each bit centre and
+8 1/3-clock PHY, and again with the host clock at the FT232R's +/-1667 ppm
+oscillator limits. They sample the device's replies at each bit centre and
 +/-100 ns. They stream several segments back to back with a corrupt payload,
 a dropped byte, a corrupt header, a truncated last frame and a memory error,
 recover them by resend, and compare every stored byte, sentinel and the

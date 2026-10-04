@@ -656,6 +656,48 @@ def plan(args):
     return command, kwargs, manifest
 
 
+def _close(handle):
+    """Close the owned transport once; False only when close itself failed."""
+    if not handle:
+        return True
+    try:
+        handle[0].close()
+    except OSError as error:
+        print(f"transport close failed: {error}", file=sys.stderr)
+        return False
+    return True
+
+
+def _live(args, opener, handle, command, kwargs, manifest):
+    """Run one live invocation; `handle` receives the opened transport."""
+    try:
+        connection = opener(args.port, args.timeout, args.baud)
+        handle.append(connection)
+        client = Client(connection, args.timeout)
+        client.operation_deadline = client.clock() + args.budget
+        identity = client.command(wire.CMD_PING)
+        if manifest and args.stream:
+            stream_load(client, manifest, baud=args.baud, resume=args.resume)
+        elif manifest:
+            load(client, manifest, verify=args.verify, resume=args.resume, bulk=args.bulk)
+        elif args.command == "dump":
+            data = dump(client, args.address, args.length)
+            target = output_file(args.output)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as stream:
+                stream.write(data)
+            print(f"complete dump: bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()}; CPU remains halted")
+        elif args.command == "caps":
+            print("OK capabilities", client.capabilities())
+        else:
+            words = identity if command == wire.CMD_PING else client.command(command, **kwargs)
+            print("OK" + "".join(f" 0x{word:08x}" for word in words))
+        return 0
+    except (HostError, OSError, ValueError) as error:
+        print(f"transport/device error: {error}; inspect endpoint state before another invocation", file=sys.stderr)
+        return 3
+
+
 def main(argv=None, *, opener=open_serial):
     args = parser().parse_args(argv)
     try:
@@ -686,39 +728,16 @@ def main(argv=None, *, opener=open_serial):
         print(f"request sequence 0: {wire.request(command, 0, **kwargs).hex()}")
     if args.dry_run:
         return 0
-    connection = None
+    # The owned handle is closed exactly once after the invocation, whatever
+    # its outcome. A close failure exits 3 and takes precedence over the result.
+    handle = []
     try:
-        connection = opener(args.port, args.timeout, args.baud)
-        client = Client(connection, args.timeout)
-        client.operation_deadline = client.clock() + args.budget
-        identity = client.command(wire.CMD_PING)
-        if manifest and args.stream:
-            stream_load(client, manifest, baud=args.baud, resume=args.resume)
-        elif manifest:
-            load(client, manifest, verify=args.verify, resume=args.resume, bulk=args.bulk)
-        elif args.command == "dump":
-            data = dump(client, args.address, args.length)
-            target = output_file(args.output)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("xb") as stream:
-                stream.write(data)
-            print(f"complete dump: bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()}; CPU remains halted")
-        elif args.command == "caps":
-            print("OK capabilities", client.capabilities())
-        else:
-            words = identity if command == wire.CMD_PING else client.command(command, **kwargs)
-            print("OK" + "".join(f" 0x{word:08x}" for word in words))
-        return 0
-    except (HostError, OSError, ValueError) as error:
-        print(f"transport/device error: {error}; inspect endpoint state before another invocation", file=sys.stderr)
-        return 3
-    finally:
-        if connection is not None:
-            try:
-                connection.close()
-            except OSError as error:
-                print(f"transport close failed: {error}", file=sys.stderr)
-                return 3
+        status = _live(args, opener, handle, command, kwargs, manifest)
+    except BaseException:
+        if not _close(handle):
+            return 3
+        raise
+    return status if _close(handle) else 3
 
 
 if __name__ == "__main__":

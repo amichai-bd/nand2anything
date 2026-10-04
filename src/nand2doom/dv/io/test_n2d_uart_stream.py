@@ -37,6 +37,7 @@ class Host:
 
     def __init__(self, dut):
         self.dut = dut
+        self.bit_ps = BIT_PS  # skewed by the FT232R oscillator-tolerance case
         self.rx = bytearray()
         self.cursor = 0
 
@@ -47,7 +48,7 @@ class Host:
             for level in [0] + [(byte >> bit) & 1 for bit in range(8)] + [1]:
                 self.dut.uart_rx_i.value = level
                 index += 1
-                await Timer(start + round(index * BIT_PS) - get_sim_time(unit="ps"), unit="ps")
+                await Timer(start + round(index * self.bit_ps) - get_sim_time(unit="ps"), unit="ps")
 
     async def receive_loop(self) -> None:
         while True:
@@ -55,7 +56,7 @@ class Host:
             start = get_sim_time(unit="ps")
             value = 0
             for bit in range(10):
-                centre = start + round((bit + 0.5) * BIT_PS)
+                centre = start + round((bit + 0.5) * self.bit_ps)
                 samples = []
                 for offset in (-SAMPLE_WINDOW_PS, 0, SAMPLE_WINDOW_PS):
                     await Timer(centre + offset - get_sim_time(unit="ps"), unit="ps")
@@ -316,5 +317,27 @@ async def stream_load_contract(dut):
     ping = wire.decode_response(await host.take(15, 20000))
     assert ping.status == wire.ST_OK and ping.sequence == 9
     assert read_bytes(0x1000, len(segments[0][1])) == segments[0][1], "truncated frame wrote memory"
+    # --- FT232R oscillator tolerance: host clock +/-1667 ppm -----------------
+    # The FT232R's internal 12 MHz oscillator is specified at 11.98-12.02 MHz.
+    # The host sends and samples with a skewed bit period in both directions.
+    for ppm in (+1667, -1667):
+        host.bit_ps = BIT_PS / (1 + ppm * 1e-6)
+        skewed = bytes((i * 11 + ppm) & 0xFF for i in range(130))
+        hello = await host.exchange(wire.stream_frame(wire.STREAM_HELLO, next_sequence()))
+        assert hello.value == wire.STREAM_IDENTITY, (ppm, hello)
+        frames = (wire.stream_write_frame(next_sequence(), 0x6000, skewed[:64]) +
+                  wire.stream_write_frame(next_sequence(), 0x6040, skewed[64:]))
+        await host.send(frames)
+        replies = await host.settle(6000)
+        assert [(r.kind, r.status) for r in replies] == [(wire.STREAM_WRITE, wire.ST_OK)] * 2, (ppm, replies)
+        digest = await host.exchange(wire.stream_digest_frame(next_sequence(), 0x6000, len(skewed),
+                                                              0xFFFFFFFF), limit=40000)
+        assert digest.value ^ 0xFFFFFFFF == zlib.crc32(skewed), ppm
+        assert read_bytes(0x6000, len(skewed)) == skewed, ppm
+        done = await host.exchange(wire.stream_frame(wire.STREAM_END, next_sequence()))
+        assert done.status == wire.ST_OK and done.value == 2, (ppm, done)
+        await ClockCycles(dut.clk_i, 200)
+    host.bit_ps = BIT_PS
+
     cocotb.log.info("PASS stream: %d frames committed, digest 0x%08x, %d cycles",
                     committed, zlib.crc32(image), control["cycles"])
