@@ -199,10 +199,28 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   that never reaches a counter, and a per-cycle check that `pmon_events_o`
   shows the previous clock's legal events.
 
-The platform IDs derived in `n2d_system` are compiled and exercised by every
-platform target, but their counts have no focused check yet. The performance
-baseline cross-checks them against the platform's cache hit/miss outputs and
-line-memory traffic.
+- the `n2d_pmon.h` configure sequence, compiled from
+  `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
+  is driven on every fetch inside the configure function before its inhibit
+  restore, and the counter must read exactly zero with the event selected
+  and the mask restored; a counter the caller stopped stays stopped.
+
+The `n2d_pmon_platform_events` target composes the event derivation with the
+real `n2d_memory_arbiter` (`dv/platform/n2d_pmon_events_fixture.sv`). Every
+cycle compares MEM_BACKPRESSURE with the arbiter's downstream request
+valid-and-not-ready and MEM_MASTER_WAIT with any master valid-and-not-ready.
+Directed phases contrast two-master contention with a ready backend and a
+master waiting behind an outstanding transaction (77 only) with real
+downstream refusal (33). Then 3,000 randomized cycles of three-master traffic,
+random readiness, latency and response errors check events 14, 18, 19, 29,
+30, 32 and 34 against an independent transaction model. The seed defaults to
+71. The cache hit/miss and uncached events are not yet covered by a focused
+test; the performance baseline cross-checks them against the platform's cache
+outputs and traffic.
+
+```text
+python3 tools/build/build.py test n2d_pmon_platform_events
+```
 
 Protocol checks hold both request types under backpressure, apply three-cycle
 instruction and five-cycle data response latency, assert that halt is not

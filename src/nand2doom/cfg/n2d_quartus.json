@@ -45,6 +45,7 @@
     "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
     "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
     "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+    "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
     "src/nand2doom/rtl/other/n2d_system.sv",
     "src/common/rtl/n2a_reset_sync.sv",
     "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",

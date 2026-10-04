@@ -38,7 +38,8 @@ enum n2d_pmon_event {
     N2D_PMON_UNCACHED_WAIT = 67,
     N2D_PMON_SYSTEM_SERIALIZE_HOLD = 68,
     N2D_PMON_MUL_USE_HOLD = 69,
-    N2D_PMON_DEBUG_HALTED = 76
+    N2D_PMON_DEBUG_HALTED = 76,
+    N2D_PMON_MEM_MASTER_WAIT = 77
 };
 
 /* mcountinhibit bits: CY = 0, IR = 2, HPM3..6 = 3..6. */
@@ -69,16 +70,24 @@ static inline uint32_t n2d_pmon_inhibit(uint32_t mask)
     return previous;
 }
 
-/* Select an event for counter 3..6 and clear it; other counters run on. */
+/* Select an event for counter 3..6 and clear it. The counter is stopped
+ * while its selector and both halves are written, so no event can land
+ * between the half writes; the previous inhibit mask is then restored, so
+ * the counter resumes only if it was running and other counters are not
+ * affected. */
 static inline void n2d_pmon_configure(unsigned counter, enum n2d_pmon_event event)
 {
+    if (counter < 3 || counter > 6)
+        return;
+    uint32_t previous = N2D_CSR_READ(0x320);
+    N2D_CSR_WRITE(0x320, previous | N2D_PMON_INHIBIT_HPM(counter));
     switch (counter) {
     case 3: N2D_CSR_WRITE(0x323, event); N2D_CSR_WRITE(0xB03, 0); N2D_CSR_WRITE(0xB83, 0); break;
     case 4: N2D_CSR_WRITE(0x324, event); N2D_CSR_WRITE(0xB04, 0); N2D_CSR_WRITE(0xB84, 0); break;
     case 5: N2D_CSR_WRITE(0x325, event); N2D_CSR_WRITE(0xB05, 0); N2D_CSR_WRITE(0xB85, 0); break;
-    case 6: N2D_CSR_WRITE(0x326, event); N2D_CSR_WRITE(0xB06, 0); N2D_CSR_WRITE(0xB86, 0); break;
-    default: break;
+    default: N2D_CSR_WRITE(0x326, event); N2D_CSR_WRITE(0xB06, 0); N2D_CSR_WRITE(0xB86, 0); break;
     }
+    N2D_CSR_WRITE(0x320, previous);
 }
 
 static inline uint64_t n2d_pmon_read(unsigned counter)

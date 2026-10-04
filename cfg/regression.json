@@ -375,7 +375,7 @@
         "src/nand2doom/dv/core/programs/rv32im_signature_start.S",
         "src/nand2doom/dv/core/programs/rv32im_signature.ld"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_rv32im_core:test",
         "run_id": "9b76fde7863644c29ca2ebfdc594832c",
@@ -1986,7 +1986,7 @@
       }
     },
     "registry:n2d_system_product_synthesis:compile": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_system_product_synthesis:compile",
         "run_id": "354b1e7146364c7291438d317c09fecc",
@@ -1999,7 +1999,7 @@
       }
     },
     "registry:n2d_system_product:compile": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_system_product:compile",
         "run_id": "09d11f84d6154981bf9a0de49f91bcd8",
@@ -2012,7 +2012,7 @@
       }
     },
     "registry:n2d_cached_rv32im:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_cached_rv32im:test",
         "run_id": "a8c6bd0a5d4146348e68fe6149ebe273",

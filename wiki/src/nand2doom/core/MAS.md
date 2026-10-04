@@ -194,9 +194,13 @@ that already includes the previous pending increment, which reproduces
 nand2linux counter values one edge later. A separate register holds all legal
 events for `pmon_events_o`; synthesis removes it when nothing observes it.
 
-`n2d_system` derives the platform IDs combinationally from the I-cache and
-D-cache hit/miss pulses, the line-request and line-response handshakes, the
-uncached address decode, and the uncached owner register. Three flops track
-the information those pulses lack: whether the D-cache request in flight is a
-store, and whether an I or D line read is outstanding. The caches are not
-modified. `n2d_cached_rv32im` ties the platform input to zero.
+`n2d_pmon_platform_events`, instantiated in `n2d_system`, derives the platform
+IDs combinationally from the I-cache and D-cache hit/miss pulses, the
+line-request and line-response handshakes, the uncached address decode, and
+the uncached owner register. Four flops track what those pulses lack: whether
+the D-cache request in flight is a store, whether an I or D line read is
+outstanding, and whether any line transaction is outstanding. The last one
+mirrors the arbiter's busy state from its public accept and response edges,
+which turns master-side signals into the downstream valid-and-not-ready
+condition of MEM_BACKPRESSURE. MEM_MASTER_WAIT keeps the master-side wait.
+The caches and arbiter are not modified. `n2d_cached_rv32im` ties the platform input to zero.

@@ -175,7 +175,7 @@ platform supplies its event sources through `pmon_platform_events_i`, indexed
 the same way; IDs owned by the core are generated inside it.
 
 Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
-Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 76)
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 77)
 read back as 0 when written. Events overlap: wait events are not an exclusive
 cycle partition, and a CPI stack is derived by a priority classifier over
 `pmon_events_o`, not by summing counters.
@@ -202,7 +202,7 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
 | 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read |
 | 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
-| 33 | MEM_BACKPRESSURE | clocks | platform | Any line master valid without `ready` |
+| 33 | MEM_BACKPRESSURE | clocks | platform | Downstream memory request valid without `ready`, as in nand2linux; never arbitration contention |
 | 34 | MEM_READ_SERVICE | clocks | platform | An accepted I or D line read awaits its response |
 | 64 | DCACHE_WRITE_ACCESS | occurrences | platform | D-cache lookup for a store |
 | 65 | UNCACHED_FB_STORE | occurrences | platform | Accepted framebuffer store |
@@ -211,13 +211,19 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | SYSTEM-instruction drain stall; always 0 on the non-pipelined core |
 | 69 | MUL_USE_HOLD | clocks | core | Multiply-use stall; always 0 on the non-pipelined core |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
+| 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
 refresh) are reserved for their owning blocks and are unsupported until those
-blocks supply a source. Platform events are derived in
-[`n2d_system`](../../../../src/nand2doom/rtl/other/n2d_system.sv) from the
-existing cache, line-memory and uncached handshakes; compositions without the
-platform supply none.
+blocks supply a source. Platform events are derived by
+[`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
+inside `n2d_system` from the existing cache, line-memory and uncached
+handshakes; compositions without the platform supply none. The downstream
+memory request lies outside `n2d_system`, so MEM_BACKPRESSURE is reconstructed
+from the one-outstanding [line-memory contract](../memory/HAS.md#memory-controller-and-sdram):
+no line transaction is outstanding, some master is valid, and no master is
+accepted. A controller that admits more than one outstanding transaction must
+supply this event directly.
 
 ## Reset and debug behavior
 

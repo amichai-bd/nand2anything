@@ -345,73 +345,33 @@ module n2d_system
     `N2A_DFF_RST_VAL(data_owner_q, data_owner_d, clk_i, reset_i, DATA_NONE)
     `N2A_DFF_RST(invalid_response_q, invalid_response_d, clk_i, reset_i)
 
-    // Platform PMON event sources by event ID (core/HAS.md "Performance
-    // monitor"), derived from existing handshakes without cache changes. The
-    // core registers them before counting. pmon_events is the registered
+    // Platform PMON event sources (core/HAS.md "Performance monitor"),
+    // derived from existing handshakes. pmon_events is the core's registered
     // vector of all events, observed hierarchically by simulation harnesses.
-    typedef struct packed {
-        logic dcache_write;
-        logic icache_line_read_pending;
-        logic dcache_line_read_pending;
-    } pmon_track_t;
-    pmon_track_t pmon_track_q, pmon_track_d;
     logic [127:0] pmon_platform_events;
     /* verilator lint_off UNUSEDSIGNAL */
     logic [127:0] pmon_events;
     /* verilator lint_on UNUSEDSIGNAL */
-    logic icache_line_accept, dcache_line_accept, debug_line_accept;
-    logic uncached_accept;
 
-    assign icache_line_accept = icache_line_valid && icache_line_ready;
-    assign dcache_line_accept = dcache_line_valid && dcache_line_ready;
-    assign debug_line_accept = debug_line_valid && debug_line_ready;
-    assign uncached_accept = data_request_valid && data_request_ready &&
-        !sdram_address_selected;
-
-    always_comb begin
-        pmon_track_d = pmon_track_q;
-        if (dcache_cpu_valid && dcache_cpu_ready)
-            pmon_track_d.dcache_write = data_request_write;
-        if (icache_line_response_valid)
-            pmon_track_d.icache_line_read_pending = 1'b0;
-        if (icache_line_accept)
-            pmon_track_d.icache_line_read_pending = 1'b1;
-        if (dcache_line_response_valid)
-            pmon_track_d.dcache_line_read_pending = 1'b0;
-        if (dcache_line_accept && !dcache_line_write)
-            pmon_track_d.dcache_line_read_pending = 1'b1;
-    end
-
-    `N2A_DFF_RST(pmon_track_q, pmon_track_d, clk_i, reset_i)
-
-    always_comb begin
-        pmon_platform_events = 128'b0;
-        pmon_platform_events[12] = instruction_hit_event_o || instruction_miss_event_o;
-        pmon_platform_events[13] = instruction_miss_event_o;
-        pmon_platform_events[14] = icache_line_response_valid && !icache_line_response_error;
-        pmon_platform_events[15] = (data_hit_event_o || data_miss_event_o) &&
-            !pmon_track_q.dcache_write;
-        pmon_platform_events[16] = data_miss_event_o && !pmon_track_q.dcache_write;
-        pmon_platform_events[17] = data_miss_event_o && pmon_track_q.dcache_write;
-        pmon_platform_events[18] = dcache_line_response_valid && !dcache_line_response_error &&
-            pmon_track_q.dcache_line_read_pending;
-        pmon_platform_events[19] = dcache_line_accept && dcache_line_write;
-        pmon_platform_events[29] = icache_line_accept;
-        pmon_platform_events[30] = dcache_line_accept && !dcache_line_write;
-        pmon_platform_events[32] = (dcache_line_accept && dcache_line_write) ||
-            (debug_line_accept && debug_line_write);
-        pmon_platform_events[33] = |(memory_request_valid_o & ~memory_request_ready_i);
-        pmon_platform_events[34] = pmon_track_q.icache_line_read_pending ||
-            pmon_track_q.dcache_line_read_pending;
-        pmon_platform_events[64] = (data_hit_event_o || data_miss_event_o) &&
-            pmon_track_q.dcache_write;
-        pmon_platform_events[65] = uncached_accept && framebuffer_address_selected &&
-            data_request_write;
-        pmon_platform_events[66] = uncached_accept &&
-            !(framebuffer_address_selected && data_request_write);
-        pmon_platform_events[67] = (data_owner_q != DATA_NONE) &&
-            (data_owner_q != DATA_SDRAM) && !data_response_valid;
-    end
+    n2d_pmon_platform_events u_pmon_events (
+        .clk_i, .rst_i(reset_i),
+        .instruction_hit_event_i(instruction_hit_event_o),
+        .instruction_miss_event_i(instruction_miss_event_o),
+        .data_hit_event_i(data_hit_event_o),
+        .data_miss_event_i(data_miss_event_o),
+        .line_request_valid_i(memory_request_valid_o),
+        .line_request_ready_i(memory_request_ready_i),
+        .line_request_write_i(memory_request_write_o),
+        .line_response_valid_i(memory_response_valid_i),
+        .line_response_error_i(memory_response_error_i),
+        .data_accept_i(data_request_valid && data_request_ready),
+        .data_write_i(data_request_write),
+        .data_sdram_i(sdram_address_selected),
+        .data_framebuffer_i(framebuffer_address_selected),
+        .uncached_wait_i((data_owner_q != DATA_NONE) &&
+            (data_owner_q != DATA_SDRAM) && !data_response_valid),
+        .events_o(pmon_platform_events)
+    );
 
     n2d_rv32im_core u_core (
         .clk_i, .rst_i(reset_i), .enable_i(1'b1),

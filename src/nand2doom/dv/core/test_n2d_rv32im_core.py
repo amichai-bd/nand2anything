@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import os
 import random
+import re
+import shutil
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
 from .observation import read_observation
-from .c_signature import compile_signature_program
+from .c_signature import compile_c_program, compile_signature_program
 from .rv32im_model import (
     MASK32,
     c_like_signature_program,
@@ -84,6 +88,7 @@ async def _run(
     platform_events: dict[int, int] | None = None,
     platform_observe_mask: int = 0,
     platform_observe_legal: int = 0,
+    platform_fetch_window: tuple[int, int, int] | None = None,
 ) -> RunResult:
     memory = bytearray(256)
     if initial_memory is not None:
@@ -150,6 +155,10 @@ async def _run(
         ]
         dut.data_request_ready_i.value = data_ready_pattern[cycle % len(data_ready_pattern)]
         platform_now = (platform_events or {}).get(cycle, 0)
+        if platform_fetch_window is not None and int(dut.instruction_request_valid_o.value):
+            window_low, window_high, window_events = platform_fetch_window
+            if window_low <= int(dut.instruction_request_address_o.value) < window_high:
+                platform_now |= window_events
         dut.pmon_platform_events_i.value = platform_now
         if halt_drain_seen and not resume_pulsed:
             dut.halt_request_i.value = 0
@@ -852,6 +861,47 @@ async def _check_pmon(dut) -> None:
     assert reads == {1: 70, 3: 10, 4: 0, 5: 0}, reads
 
 
+def _configure_window(elf_path: Path) -> tuple[int, int]:
+    """Fetch range of pmon_configure_under_test before its inhibit restore."""
+    objdump = shutil.which(os.environ.get("N2D_RISCV_OBJDUMP", "riscv64-unknown-elf-objdump"))
+    assert objdump is not None, "riscv64-unknown-elf-objdump (or N2D_RISCV_OBJDUMP) required"
+    listing = subprocess.run([objdump, "-d", str(elf_path)], check=True,
+                             capture_output=True, text=True, timeout=20).stdout
+    start = None
+    restores = []
+    for line in listing.splitlines():
+        symbol = re.match(r"([0-9a-f]+) <(\w+)>:", line)
+        if symbol:
+            if start is not None and symbol.group(2) != "pmon_configure_under_test":
+                break
+            if symbol.group(2) == "pmon_configure_under_test":
+                start = int(symbol.group(1), 16)
+            continue
+        instruction = re.match(r"\s+([0-9a-f]+):\s+[0-9a-f]+\s+(.*)", line)
+        if start is not None and instruction and re.search(
+                r"csrw\s+(mcountinhibit|0x320),", instruction.group(2)):
+            restores.append(int(instruction.group(1), 16))
+    assert start is not None and len(restores) == 2, (start, restores)
+    return start, restores[-1]
+
+
+async def _check_pmon_accessor(dut) -> None:
+    """n2d_pmon.h configure stops the counter across its selector and half
+    writes, then restores the previous inhibit mask."""
+    sw_dir = Path(__file__).resolve().parents[2] / "sw"
+    words, provenance, elf_path = compile_c_program(
+        "c_pmon_configure", "pmon_configure", (sw_dir,))
+    low, high = _configure_window(elf_path)
+    cocotb.log.info("PMON accessor image words=%d window=[%#x,%#x) provenance=%s",
+                    len(words), low, high, provenance)
+    result = await _run(dut, words, stop_cause=3, max_cycles=2048,
+                        platform_fetch_window=(low, high, 1 << 12))
+    out = [_word(result.memory, 0x80 + 4 * index) for index in range(7)]
+    assert out[6] > 0, out          # counter 3 had a count to clear
+    assert out[0:4] == [0, 0, 12, 0], out
+    assert out[4] == 0x10 and out[5] == 0, out
+
+
 async def _check_variable_latency_halt_drain(dut) -> None:
     words = (
         encode_i(0x55, 0, 0, 1),
@@ -889,6 +939,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_control_memory_system(dut)
     await _check_csr_trap_state(dut)
     await _check_pmon(dut)
+    await _check_pmon_accessor(dut)
     await _check_generated_signature(dut)
     await _check_compiled_c_signature(dut)
     await _check_variable_latency_halt_drain(dut)
