@@ -236,9 +236,9 @@ throughput. Each test module is a `level0` entry of the `tetris` area in
 `test_tetris_emulator.py` builds the Jack OS and Tetris ROM into
 `workdir/n2t/tetris/`, boots it in the emulator and checks, through screen
 pixels, the board debug word and the UART bytes: the title and border, the
-predicted first piece of the default seed and the first two pieces of a seed
+predicted first piece of the default seed and the first three shapes of a seed
 override (a Python replica of the generator and the mask table is the
-reference; a third piece is the same step again), gravity at the configured
+reference; the first two are locked and the third is checked at spawn), gravity at the configured
 period (period 2: one row per period and no drop on the in-between frame),
 one move per key press with a second frame of the same key proving that
 holding does not repeat, rotation with a wall kick, soft drop, a single line

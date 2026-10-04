@@ -217,17 +217,18 @@ class TetrisTests(unittest.TestCase):
 
     def test_seed_override_and_sequence(self):
         """The seed word selects the sequence; the reference generator predicts
-        the first two pieces as they are soft-dropped and locked. A third
-        piece would be the same generator step again."""
+        the first three shapes (I, J, L for seed 15). The first two are
+        soft-dropped and locked; the third is checked at spawn."""
         game = self.game(seed=15, gravity=100)
         game.boot()
         game.poke_board({(r, c) for r in range(10, ROWS) for c in range(COLS - 1)})  # a stack keeps drops short
         seed = 15
-        for index in range(2):
+        for index in range(3):
             seed = next_seed(seed)
             expected = cells_of(MASKS[piece_of(seed)][0], SPAWN_X, SPAWN_Y)
             self.assertEqual(expected, game.cells() - self.locked(game), f"piece {index}")
-            self.drop_until_lock(game)
+            if index < 2:
+                self.drop_until_lock(game)
         self.assertEqual(8 + 10 * 9, sum(game.board()), "two pieces locked, no row completed")
 
     @staticmethod
