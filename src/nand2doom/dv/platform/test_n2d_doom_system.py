@@ -217,10 +217,8 @@ async def doom_boot_render_contract(dut) -> None:
 async def _run_doom_contract(dut, evidence, artifact) -> None:
     seed = int(os.environ["DV_SEED"])
     maximum = int(os.environ["DV_MAX_CYCLES"])
-    # The deterministic-time image makes the pinned CRCs independent of CPU
-    # and memory timing (software MAS "Deterministic-time verification build").
-    output = REPO_ROOT / "workdir/software/n2d_doom_deterministic"
-    manifest = build_doom(output, REPO_ROOT, None, "deterministic")
+    output = REPO_ROOT / "workdir/software/n2d_doom"
+    manifest = build_doom(output, REPO_ROOT, None)
     assert json.loads((output / "manifest.json").read_text()) == manifest
     gameplay = GameplayTrace(elf_symbols(output / "n2d_doom.elf"))
     evidence["gameplay"] = gameplay

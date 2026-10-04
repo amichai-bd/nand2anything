@@ -152,8 +152,8 @@ deterministic-time variant in `workdir/software/n2d_doom_deterministic`.
 records its variant name, compiler defines and time source. The deterministic
 variant's behavior is owned by the
 [software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build);
-the Doom gate and the performance harness use it for their CRC oracles, and
-board loading uses the production image.
+the performance harness uses it for its CRC oracle. The cocotb Doom gate and
+board loading use the production image.
 
 Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
 
