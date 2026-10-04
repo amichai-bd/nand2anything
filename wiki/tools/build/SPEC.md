@@ -148,7 +148,11 @@ python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 `build` produces both firmware variants by default, each in its own
 directory: production in `workdir/software/n2d_doom` and the verification-only
 deterministic-time variant in `workdir/software/n2d_doom_deterministic`.
-`--output` selects the directory of a single `--variant`. Each manifest
+`--output` selects the directory of one variant, production unless
+`--variant` names another; `--variant all` cannot take an `--output`. A
+non-production output first hard-links the production output's pinned
+downloads and unpacked toolchain when they exist, instead of fetching and
+extracting about 1.3 GB again; every input is still digest-verified. Each manifest
 records its variant name, compiler defines and time source. The deterministic
 variant's behavior is owned by the
 [software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build);

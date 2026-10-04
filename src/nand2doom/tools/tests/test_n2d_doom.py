@@ -221,14 +221,64 @@ class N2dDoomToolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown Doom firmware variant"):
             n2d_doom.build(REPO_ROOT / "workdir/software/x", REPO_ROOT, None, "fast")
 
+    def test_variant_selection(self) -> None:
+        select = n2d_doom.selected_variants
+        self.assertEqual(select("build", None, None), ["production", "deterministic"])
+        self.assertEqual(select("build", "all", None), ["production", "deterministic"])
+        self.assertEqual(select("build", "deterministic", None), ["deterministic"])
+        # An explicit output without a variant keeps meaning the production image.
+        self.assertEqual(select("build", None, "workdir/software/x"), ["production"])
+        self.assertEqual(select("build", "deterministic", "workdir/software/x"),
+                         ["deterministic"])
+        self.assertEqual(select("prepare", None, None), ["production"])
+        with self.assertRaisesRegex(ValueError, "--output requires a single --variant"):
+            select("build", "all", "workdir/software/x")
+
     def test_variant_cli_rejects_one_output_for_all_variants(self) -> None:
         result = subprocess.run(
             [sys.executable, str(REPO_ROOT / "src/nand2doom/tools/n2d_doom.py"),
-             "build", "--output", "workdir/software/x"],
+             "build", "--variant", "all", "--output", "workdir/software/x"],
             capture_output=True, text=True, check=False,
         )
         self.assertNotEqual(0, result.returncode)
         self.assertIn("--output requires a single --variant", result.stderr)
+
+    def test_seed_inputs_hard_links_production_downloads_and_toolchain(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir") as temporary:
+            repository = Path(temporary)
+            (repository / "workdir/software").mkdir(parents=True)
+            source = repository / n2d_doom.VARIANTS["production"]["output"]
+            (source / "downloads").mkdir(parents=True)
+            (source / "downloads/archive.zip").write_bytes(b"pinned")
+            (source / "downloads/partial.zip.part").write_bytes(b"x")
+            (source / "toolchain/usr/lib").mkdir(parents=True)
+            (source / "toolchain/usr/lib/libc.a").write_bytes(b"libc")
+            target = repository / n2d_doom.VARIANTS["deterministic"]["output"]
+            n2d_doom._seed_inputs(target.resolve(), repository)
+            self.assertEqual((target / "downloads/archive.zip").read_bytes(), b"pinned")
+            self.assertFalse((target / "downloads/partial.zip.part").exists())
+            self.assertEqual((target / "toolchain/usr/lib/libc.a").read_bytes(), b"libc")
+            self.assertEqual((target / "downloads/archive.zip").stat().st_ino,
+                             (source / "downloads/archive.zip").stat().st_ino)
+            # Production itself and an already-populated tree are left alone.
+            n2d_doom._seed_inputs(source.resolve(), repository)
+            (source / "downloads/new.zip").write_bytes(b"new")
+            n2d_doom._seed_inputs(target.resolve(), repository)
+            self.assertFalse((target / "downloads/new.zip").exists())
+
+    @staticmethod
+    def _guarded(source: str, line: str) -> bool:
+        """True when `line` sits inside an #ifdef N2D_DETERMINISTIC_TIME block."""
+        guarded = []
+        for text in source.splitlines():
+            stripped = text.strip()
+            if stripped.startswith("#if"):
+                guarded.append(stripped == "#ifdef N2D_DETERMINISTIC_TIME")
+            elif stripped.startswith("#endif"):
+                guarded.pop()
+            if text == line:
+                return any(guarded)
+        return False
 
     def test_deterministic_time_is_compiled_out_of_production(self) -> None:
         doom = REPO_ROOT / "src/nand2doom/sw/doom"
@@ -238,8 +288,13 @@ class N2dDoomToolTests(unittest.TestCase):
             clock.split("#else\nstatic uint32_t n2d_clock_read_tick")[1]
         self.assertNotIn("minstret", production)
         self.assertIn("csrr %0, minstret", clock)
+        # The production binary's byte identity is the real guarantee; this
+        # only checks that the frame-seam waits are compiled out of it.
         platform = (doom / "platform.c").read_text()
-        self.assertEqual(platform.count("#ifdef N2D_DETERMINISTIC_TIME"), 5)
+        for symbol in ("video_wait(", "video_mark("):
+            for line in platform.splitlines():
+                if symbol in line and not line.startswith(("static", "/*")):
+                    self.assertTrue(self._guarded(platform, line), line)
         capture = (doom / "capture.c").read_text()
         self.assertIn("#define N2D_WAIT_BEGIN() ((void)0)", capture)
         # Production capture.c must not need clock.h: host probes copy only

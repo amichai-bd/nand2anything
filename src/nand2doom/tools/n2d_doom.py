@@ -158,6 +158,35 @@ def _download(url: str, destination: Path, expected: str) -> None:
         temporary.replace(destination)
 
 
+def _seed_inputs(output: Path, repository: Path) -> None:
+    """Hard-link the production output's pinned downloads and toolchain.
+
+    Another variant's output then skips about 1.3 GB of fetching and
+    extraction. Nothing is trusted: every download is digest-checked again
+    and the toolchain's consumed artifacts and headers are verified as usual.
+    """
+    source = _confined_output(
+        repository, repository / VARIANTS["production"]["output"])
+    if source == output or not source.is_dir():
+        return
+    for tree in ("downloads", "toolchain"):
+        root = source / tree
+        if not root.is_dir() or (output / tree).exists():
+            continue
+        for path in sorted(root.rglob("*")):
+            if path.is_symlink():
+                raise ValueError(f"seed input is a symbolic link: {path}")
+            target = output / tree / path.relative_to(root)
+            if path.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif path.is_file() and not path.name.endswith(".part"):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.link(path, target)
+                except OSError:
+                    shutil.copy2(path, target)
+
+
 def _adapt_scene(text: str) -> str:
     # Upgrade exactly the older seam declaration, then verify one occurrence.
     old_declaration = "extern void N2D_RecordSceneReady(void);\n"
@@ -508,6 +537,7 @@ def build(output: Path, repository: Path,
     defines = list(VARIANTS[variant]["defines"])
     output = _confined_output(repository, output)
     _validate_output_tree(output)
+    _seed_inputs(output, repository)
     inputs = prepare(output, repository)
     _validate_output_tree(output)
     picolibc_prefix = _picolibc(output, picolibc_override)
@@ -663,25 +693,37 @@ def build(output: Path, repository: Path,
     return manifest
 
 
-def main() -> int:
+def selected_variants(command: str, variant: str | None,
+                      output: str | None) -> list[str]:
+    """Variants a command builds. A single --output without --variant keeps
+    the historical meaning: the production image in that directory."""
+    if command == "prepare" or output is not None:
+        # Inputs are variant-independent; one directory is prepared or built.
+        if variant == "all":
+            if output is not None:
+                raise ValueError("--output requires a single --variant")
+            return ["production"]
+        return [variant or "production"]
+    return list(VARIANTS) if variant in (None, "all") else [variant]
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "build"))
-    parser.add_argument("--variant", choices=(*VARIANTS, "all"), default="all",
-                        help="firmware variant to build (default: all, each into "
-                             "its own output directory; prepare uses one)")
+    parser.add_argument("--variant", choices=(*VARIANTS, "all"), default=None,
+                        help="firmware variant to build: all (default, each into "
+                             "its own output directory), or production when "
+                             "--output is given; prepare uses one directory")
     parser.add_argument("--output",
                         help="output directory for one variant (default: "
                              "workdir/software/n2d_doom or n2d_doom_deterministic)")
     parser.add_argument("--picolibc-prefix")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     repository = Path(__file__).resolve().parents[3]
-    if args.command == "prepare":
-        # Inputs are variant-independent: prepare one output directory.
-        variants = ["production" if args.variant == "all" else args.variant]
-    else:
-        variants = list(VARIANTS) if args.variant == "all" else [args.variant]
-    if args.output is not None and len(variants) != 1:
-        parser.error("--output requires a single --variant")
+    try:
+        variants = selected_variants(args.command, args.variant, args.output)
+    except ValueError as error:
+        parser.error(str(error))
     manifests = {}
     for variant in variants:
         requested = Path(args.output or VARIANTS[variant]["output"])
