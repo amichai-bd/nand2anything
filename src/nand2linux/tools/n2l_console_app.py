@@ -1335,7 +1335,10 @@ def build_app(controller, workbench, show_setup=False):
             return quartus.resolve_board(self.current_settings_cached().get('board') or 'auto', self.detected_idcode())
 
         def detected_idcode(self):
-            """The first device's IDCODE from the last successful detection: this run's, or the stored one."""
+            """The device's IDCODE from the last successful detection: this run's, or the stored one.
+            A detection started in this run invalidates both (None) until it succeeds."""
+            if self._idcode is None:
+                return ''
             if self._idcode:
                 return self._idcode
             last = self.history.last('fpga')
@@ -1343,6 +1346,8 @@ def build_app(controller, workbench, show_setup=False):
 
         def detected_cable(self):
             """The cable of the last successful detection: this run's, or the one stored with the last result."""
+            if self._cable is None:
+                return ''
             if self._cable:
                 return self._cable
             last = self.history.last('fpga')
@@ -1355,6 +1360,10 @@ def build_app(controller, workbench, show_setup=False):
             qbin, distro, boot = self.quartus_settings()
             if action == 'detect':
                 def detect(step):
+                    # Fail closed: a failed or ambiguous detection must not leave an older
+                    # identity usable for board resolution or programming.
+                    self._cable = self._idcode = None
+                    self._sof_checked = 0.0
                     found = quartus.detect_fpga(qbin, note=step.note)
                     self._cable, self._idcode = found['cable'], found['idcode']
                     step.extra = {'cable': found['cable'], 'idcode': found['idcode']}
@@ -1403,6 +1412,7 @@ def build_app(controller, workbench, show_setup=False):
                 try:
                     board = self.selected_board()
                     quartus.check_device(board, idcode)       # a mismatch refuses before the confirmation
+                    quartus.check_sof(board, sof)             # so does another board's bitstream
                 except ValueError as exc:
                     self.note_error(str(exc)); return
                 estimate = self.history.estimate('programmed')

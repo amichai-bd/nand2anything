@@ -205,9 +205,17 @@ def detect_fpga(quartus_bin=QUARTUS_BIN, *, timeout=DETECT_TIMEOUT_S, note=lambd
     if rc != 0:
         raise ValueError(f'jtagconfig exited {rc}: {text.strip()[:160] or "no output"}')
     chains = parse_chain(text)
+    # Enumeration order must never choose the synthesis/programming target: exactly one cable
+    # with exactly one device identifies it, anything else is refused.
+    if len(chains) != 1:
+        raise ValueError(f'ambiguous JTAG target: {len(chains)} cables ('
+                         + ', '.join(item['cable'] for item in chains) + '); connect exactly one board')
     first = chains[0]
+    if len(first['chain']) != 1:
+        raise ValueError(f"ambiguous JTAG target: {len(first['chain'])} devices on {first['cable']}; "
+                         'the board chain must hold exactly its FPGA')
     return {'cable': first['cable'], 'chain': first['chain'], 'device': first['chain'][0]['name'],
-            'idcode': first['chain'][0]['idcode'], 'cables': len(chains), 'text': text}
+            'idcode': first['chain'][0]['idcode'], 'cables': 1, 'text': text}
 
 
 def newest_sof(root=None, board='de10_lite'):
@@ -423,19 +431,43 @@ def synthesize(step, *, board, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, 
     return result
 
 
+def check_sof(board, sof):
+    """The SOF must be the selected board's own project bitstream."""
+    sof = Path(sof)
+    if sof.name != sof_name(board):
+        raise ValueError(f'{sof_name(board)} required: {sof}')
+    return sof
+
+
+def verify_target(found, *, cable, board, idcode, position=1):
+    """A fresh detection must name exactly the confirmed target: the same cable, its one device at
+    `position`, the same IDCODE, and that IDCODE is the board's FPGA."""
+    if found['cable'] != cable:
+        raise ValueError(f"JTAG cable changed: confirmed {cable!r}, now {found['cable']!r}; detect again")
+    if int(position) != 1 or len(found['chain']) != 1:
+        raise ValueError(f'JTAG position {position} is not the one device on {cable}')
+    if normal_idcode(found['idcode']) != normal_idcode(idcode):
+        raise ValueError(f"JTAG device changed: confirmed {normal_idcode(idcode)}, now "
+                         f"{normal_idcode(found['idcode'])}; detect again")
+    check_device(board, found['idcode'])
+
+
 def program(step, *, sof, cable, board, idcode, quartus_bin=QUARTUS_BIN, position=1, distro='Ubuntu', root=None,
             output=None, timeout=PROGRAM_TIMEOUT_S):
     """Exactly one `quartus_pgm -c CABLE -m jtag -o p;SOF@POS`; success needs exit 0 and the tool's own
     success line. Refused before any tool runs unless the SOF is the selected board's project and the
-    detected device (`idcode`) is that board's FPGA. Resets the CPU: the caller confirms and disconnects
-    the UART first."""
+    confirmed device (`idcode`) is that board's FPGA; then a fresh `jtagconfig` must show that same
+    cable, device and IDCODE before the programmer runs. Resets the CPU: the caller confirms and
+    disconnects the UART first."""
     check_device(board, idcode)
-    sof = Path(sof)
-    if not sof.is_file() or sof.name != sof_name(board):
+    sof = check_sof(board, sof)
+    if not sof.is_file():
         raise ValueError(f'{sof_name(board)} required: {sof}')
     exe = tools(quartus_bin)['quartus_pgm']
     if not cable:
         raise ValueError('detect the cable first (FPGA chip)')
+    # The confirmed identity may be stale (board swapped, cable replugged): re-establish it now.
+    verify_target(detect_fpga(quartus_bin, note=step.note), cable=cable, board=board, idcode=idcode, position=position)
     out = Path(output) if output else run_dir()
     out.mkdir(parents=True, exist_ok=False)
     digest = sha256(sof)
