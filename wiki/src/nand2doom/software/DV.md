@@ -57,11 +57,17 @@ printable Set-2 codes from the common JTAG keyboard host's independent table.
 It checks break events equal their make, every local-control action maps, the
 named Y/N/Tab/weapon bindings, and that E0 multimedia keys are not letters.
 
-Gameplay consumption uses the native harness's `--input` events (queued in
-the input FIFO before Resume): `1`, Escape, Up, Enter and `y` must produce the
-`DG_GetKey` markers `0xd00d3931` and `0xd00d3979`, a ticcmd button marker,
-and the engine's `exit(0)` marker `0xd00de000` from the confirmed quit prompt.
-A run without input must still pass the pinned first-scene CRCs.
+Gameplay consumption uses the native harness's `--input` events, queued in
+the input FIFO before Resume and consumed on Doom's first tic. `--input 0x016`
+(`1` held) must produce the `DG_GetKey` marker `0xd00d3931` and the ticcmd
+button marker `0xd00d4008` (weapon change), then switch to the fist in
+gameplay; the scene and first two gameplay frames still match the pinned CRCs
+because the pistol lowers over later tics. `1`, Escape, Up, Enter and `y`
+(`0x016 0x076 0x275 0x05a 0x035`) must produce the five key markers
+(`0xd00d3931`, `391b`, `39ad`, `390d`, `3979`), with Up wrapping the main menu
+to Quit Game, then the engine's `exit(0)` marker `0xd00de000` from the
+confirmed quit prompt. A run without input must pass the pinned first-scene
+CRCs.
 
 ## Focused Doom firmware clock
 
