@@ -2,10 +2,11 @@
 
 ## Purpose
 
-nand2doom presents a true 320x200 framebuffer with one eight-bit palette index
-per pixel. It does not use character cells, glyph RAM, a text renderer, or a
-font path. A programmable palette converts each index to the DE10-Lite's
-four-bit red, green, and blue VGA outputs.
+nand2doom presents a 320x200 framebuffer with one eight-bit palette index
+per pixel, stored at half horizontal resolution on the DE10-Lite. It does not
+use character cells, glyph RAM, a text renderer, or a font path. A
+programmable palette converts each index to four-bit red, green, and blue VGA
+outputs.
 
 The video block consumes the common VGA raster timing contract but owns all
 nand2doom image geometry, framebuffer storage, palette state, scaling, border
@@ -13,24 +14,49 @@ policy, and software-visible video control.
 
 ## Framebuffer and palette
 
-The first implementation has one 64 KiB on-chip dual-port framebuffer. The
-first 64,000 byte addresses map row-major pixels as `address = y * 320 + x`;
-the remaining 1,536 bytes are reserved and read as zero. CPU and halted-host
-accesses support byte, halfword, and word operations with byte enables. The
-scan port is read-only.
+The framebuffer is double-buffered: two on-chip banks each hold a complete
+image. Software draws a frame into the back bank while VGA scans the front
+bank, then requests a swap. The swap takes effect at the next vertical-blank
+boundary, so a displayed frame never mixes two images and never tears. The
+CPU and host address one 320x200 row-major index image, `address = y * 320 +
+x`, through a 64 KiB window; offsets 64,000 through 65,535 are reserved and
+read as zero.
 
-The framebuffer request presents a 16-bit byte offset, 32-bit write data, and
-four byte strobes. It is always ready and returns exactly one response on the
-clock after every accepted request. Reads are read-first relative to writes on
-the same request. Each lane whose offset is below 64,000 accesses its row-major
-pixel; lanes in the 1,536-byte reserved tail read zero and ignore writes.
+| Geometry | Bank contents | Board | Embedded RAM |
+| --- | --- | --- | --- |
+| Full width | 320x200 indices per bank | DE2-115 | two 64,000-byte banks |
+| Half width | 160x200 indices per bank | DE10-Lite | two 32,000-byte banks, the size of one full-width image |
 
-One framebuffer is intentionally selected by the
-[memory-resource budget](../memory/HAS.md#de10-lite-embedded-memory-budget).
-Software may write while scanout is active, so a partially updated frame may
-tear. This is defined first-milestone behavior, not an underrun. A same-address
-CPU write and scan read may show either the old or new byte for that one pixel;
-all other accesses retain their specified order.
+A geometry parameter on each board top selects the bank geometry; the
+portable platform defaults to full width. At half width a bank stores only
+even-x pixels: a write to an odd-x byte is dropped and a write to an even-x
+byte stores the pixel that is displayed for both `x` and `x + 1`. Within a
+32-bit word that is bytes 0 and 2, each under its own byte enable. A read of
+any byte returns the stored pixel displayed at that position, so reads always
+see a 320-wide image with each half-width pixel doubled. Scanout shows each
+stored pixel for two source pixels, keeping the same 640x400 centered display.
+
+The framebuffer request presents a word-aligned 16-bit byte offset, 32-bit
+write data, four byte strobes, and a front-view select. It is always ready and
+returns exactly one response on the clock after every accepted request. Writes
+and ordinary reads use the back bank; reads are read-first relative to writes
+on the same request. A front-view request reads the bank being scanned and
+never writes. The front bank therefore cannot change while it is displayed.
+
+A swap request is a one-clock pulse. It is retained until horizontal
+coordinate zero of line 480, the first vertical-blank line, where the banks
+exchange roles; a request on that exact clock also swaps. Status exposes the
+front bank and whether a swap is pending. A write accepted before the swap
+takes effect belongs to the bank that becomes visible; software waits for the
+pending flag to clear before drawing the next frame.
+
+Software stores complete without waiting: the port is always ready and its
+one-clock response lands in the core's memory-completion slot, so the core
+never holds for a framebuffer store and no write buffer is needed. Stores,
+reads and swap requests take effect in program order.
+
+The [memory-resource budget](../memory/HAS.md#de10-lite-embedded-memory-budget)
+selects half width on the DE10-Lite, where two full-width banks do not fit.
 
 Palette indices select twelve-bit RGB444 values. Software writes the inactive
 256-entry palette bank through 32-bit entries whose low twelve bits are
@@ -44,6 +70,8 @@ ready, and returns one response on the following clock. Byte strobes zero and
 one update the stored twelve bits; strobes two and three have no stored bits.
 Readback always names the inactive bank. `palette_commit_i` is a one-clock
 request pulse. Status exposes the active bank and whether a commit is pending.
+A palette commit and a framebuffer swap requested before the same vertical
+blank take effect together.
 
 ## VGA timing and scaling
 
@@ -67,7 +95,7 @@ duplicated output line; all of that traffic stays in embedded RAM and consumes
 no SDRAM bandwidth. An implementation pipeline delays RGB, active indication,
 and sync together so the externally observed coordinates remain aligned.
 The implemented pipeline is exactly two 25 MHz clocks: one synchronous
-framebuffer read followed by one synchronous palette lookup. Coordinates,
+front-bank read followed by one synchronous palette lookup. Coordinates,
 visibility, syncs, and frame events carry that same delay. There is no derived
 pixel clock or pixel enable; each 25 MHz rising edge advances one VGA raster
 position.
@@ -76,7 +104,8 @@ position.
 
 | Interface | Direction from video | Contract |
 | --- | --- | --- |
-| CPU/host framebuffer port | input/output | Uncached word request with byte enables and one completion. |
+| CPU/host framebuffer port | input/output | Uncached back-bank word request with byte enables, front-bank read view, and one completion. |
+| Bank control | input/output | Swap request pulse, front bank, and swap pending. |
 | Palette/control port | input/output | Inactive-bank entries, palette commit, status, and frame counter. |
 | VGA | output | RGB444, active-low HSYNC, and active-low VSYNC. |
 | Frame observation | output | Frame-start/frame-complete pulse and displayed-frame sequence for DV. |
@@ -87,16 +116,19 @@ or palette policy.
 
 ## Verification obligations
 
-Focused Python/Verilator tests check linear address boundaries, every byte lane,
-palette bank isolation and frame-boundary commit, representative palette
-values, 2x horizontal/vertical mapping, black borders, sync edges, pipeline
-alignment, frame sequencing, and reset-black output. A complete actual-geometry
-frame test computes a deterministic RGB frame hash. Smaller parameterized
-timings may accelerate development but cannot replace the actual 800x525 gate.
+Focused Python/Verilator tests cover both geometries: linear address
+boundaries, every byte lane, half-width odd-byte dropping and read doubling,
+reserved-tail zero/ignore behavior, the read-only front view, palette bank
+isolation and frame-boundary commit, representative palette values, 2x
+horizontal/vertical mapping, black borders, sync edges, pipeline alignment,
+frame sequencing, and reset-black output. Actual-geometry frame tests prove a
+swap only at vertical blank, posted-write ordering against the swap request,
+back-bank invisibility until the swap, and a deterministic RGB frame hash for
+each geometry. Smaller parameterized timings may accelerate development but
+cannot replace the actual 800x525 gate.
 
-System tests capture only after the software completion marker and a subsequent
-frame boundary, avoiding an accidental hash of a partially written permitted-
-tearing frame.
+System tests take a frame at a bank swap: the front bank after the swap is
+the complete frame software submitted.
 
 ## Owned implementation documents
 

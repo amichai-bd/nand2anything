@@ -1,17 +1,34 @@
 `include "src/common/rtl/macros.vh"
 
-module n2d_framebuffer_vga (
+// Double-buffered indexed framebuffer, palette and 2x VGA scanout. Two
+// banks hold complete images: the CPU/host port writes and reads the back
+// bank, VGA scans the front bank, and a swap request flips them at the next
+// vertical blank. FULL_WIDTH selects 320x200 banks; otherwise each bank holds
+// 160x200 pixels, stores only even-x bytes and scans each stored pixel as two
+// source pixels (video/HAS.md).
+module n2d_framebuffer_vga #(
+  parameter bit FULL_WIDTH = 1'b1
+) (
   input  logic        clk_i,
   input  logic        reset_i,
 
   input  logic        framebuffer_request_valid_i,
   output logic        framebuffer_request_ready_o,
   input  logic        framebuffer_request_write_i,
+  // Read-only view of the front bank instead of the back bank.
+  input  logic        framebuffer_request_front_i,
+  // Word-aligned byte offset; bits 1:0 are zero by contract.
   input  logic [15:0] framebuffer_request_address_i,
+  // Half width stores only bytes 0 and 2; bytes 1 and 3 (odd x) are dropped.
+  /* verilator lint_off UNUSEDSIGNAL */
   input  logic [31:0] framebuffer_request_write_data_i,
   input  logic [3:0]  framebuffer_request_write_strobe_i,
+  /* verilator lint_on UNUSEDSIGNAL */
   output logic        framebuffer_response_valid_o,
   output logic [31:0] framebuffer_response_read_data_o,
+  input  logic        swap_request_i,
+  output logic        swap_pending_o,
+  output logic        front_bank_o,
 
   input  logic        palette_request_valid_i,
   output logic        palette_request_ready_o,
@@ -41,21 +58,25 @@ module n2d_framebuffer_vga (
   output logic        frame_end_o,
   output logic [31:0] frame_sequence_o
 );
-  localparam int unsigned ACTIVE_PIXEL_COUNT = 320 * 200;
+  localparam int unsigned ACTIVE_WORD_COUNT = (320 * 200) / 4;
   localparam int unsigned TOP_BORDER_LINES = 40;
   localparam int unsigned BOTTOM_IMAGE_LINE = TOP_BORDER_LINES + (200 * 2);
+  // Stored bytes per framebuffer word: all four at full width, bytes 0 and 2
+  // (the even-x pixels) at half width.
+  localparam int unsigned LANES = FULL_WIDTH ? 4 : 2;
+  localparam int unsigned LANE_BITS = FULL_WIDTH ? 2 : 1;
 
-  logic [7:0] cpu_bank_q [0:3], scan_bank_q [0:3];
+  logic [7:0] cpu_lane_q [0:1][0:LANES-1], scan_lane_q [0:1][0:LANES-1];
   typedef struct packed {
     logic       response_valid;
-    logic [1:0] offset;
-    logic [3:0] lane_valid;
-    logic [1:0] scan_bank_select;
-    logic       scan_fetch;
-    logic [7:0] scan_index_hold;
+    logic       in_range;
+    logic       bank;
+    logic [LANE_BITS-1:0] scan_lane;
+    logic       front_bank;
+    logic       swap_pending;
   } cpu_t;
-  localparam cpu_t CPU_RESET = '{response_valid: 1'b0, offset: '0, lane_valid: '0,
-                                 scan_bank_select: '0, scan_fetch: 1'b0, scan_index_hold: '0};
+  localparam cpu_t CPU_RESET = '{response_valid: 1'b0, in_range: 1'b0, bank: 1'b0,
+                                 scan_lane: '0, front_bank: 1'b0, swap_pending: 1'b0};
   cpu_t cpu_q, cpu_d;
   logic [11:0] palette [0:1][0:255];
 
@@ -72,8 +93,11 @@ module n2d_framebuffer_vga (
   logic [15:0] scan_address;
   logic [8:0]  source_x;
   logic [7:0]  source_y;
-  logic [7:0]  scan_index_q;
-  logic        scan_fetch_active;
+  logic [7:0]  scan_index;
+  logic [13:0] cpu_word;
+  logic        cpu_in_range;
+  logic        cpu_bank;
+  logic        vertical_blank_start;
 
   // Two-stage pixel pipeline: timing/event delays plus the palette lookup.
   typedef struct packed {
@@ -107,6 +131,8 @@ module n2d_framebuffer_vga (
   assign framebuffer_request_ready_o = 1'b1;
   assign palette_request_ready_o = 1'b1;
   assign frame_sequence_o = frame_sequence_q;
+  assign swap_pending_o = cpu_q.swap_pending;
+  assign front_bank_o = cpu_q.front_bank;
 
   n2a_vga_timing u_timing (
     .clk_i(clk_i),
@@ -123,86 +149,81 @@ module n2d_framebuffer_vga (
   );
 
   always_comb begin
-    scan_fetch_active = timing_visible &&
-        (timing_y >= 10'(TOP_BORDER_LINES)) &&
-        (timing_y < 10'(BOTTOM_IMAGE_LINE)) &&
-        !timing_x[0];
     source_x = timing_x[9:1];
     source_y = 8'((timing_y - 10'd40) >> 1);
+    // Row-major source pixel offset; its word holds the stored pixel at both
+    // widths because a half-width word stores source pixels x and x+2.
     scan_address = (16'(source_y) * 16'd320) + 16'(source_x);
+    cpu_word = framebuffer_request_address_i[15:2];
+    cpu_in_range = 32'(cpu_word) < ACTIVE_WORD_COUNT;
+    // Writes and ordinary reads use the back bank; the front view reads the
+    // scanned bank.
+    cpu_bank = framebuffer_request_front_i ? cpu_q.front_bank : ~cpu_q.front_bank;
+    // First vertical-blank line: every active pixel of the frame has been
+    // fetched, so a bank or palette flip here is frame-atomic.
+    vertical_blank_start = timing_line_start && (timing_y == 10'd480);
   end
 
-  // Four interleaved byte banks provide arbitrary unaligned four-byte
-  // accesses using exactly one read/write port per bank. The scan port reads
-  // the same row from all four banks and selects one byte after the edge.
-  genvar bank;
-  generate
-  for (bank = 0; bank < 4; bank = bank + 1) begin : g_framebuffer
-    // Two copies of each bank preserve software OLD_DATA while giving the
-    // software and scan read ports independent, predictable RAM ports: the
-    // software copy reads at its write address (single port), the scan copy
-    // reads at the raster address (simple dual port).
-    logic [1:0] lane_index;
-    assign lane_index = 2'(bank) - framebuffer_request_address_i[1:0];
-    logic [16:0] byte_address;
-    assign byte_address = {1'b0, framebuffer_request_address_i} +
-                               {15'b0, lane_index};
+  // Each bank has LANES byte RAMs indexed by framebuffer word; RAM index
+  // k holds bank k / LANES, lane k % LANES. Two copies of each lane give the
+  // software port and the scan port independent read addresses: the
+  // software copy reads at its request word (single port), the scan copy
+  // reads at the raster word (simple dual port). Reads are unconditional;
+  // response validity masks cycles without a request.
+  for (genvar ram = 0; ram < 2 * LANES; ram++) begin : g_framebuffer
+    localparam int unsigned BANK = ram / LANES;
+    localparam int unsigned LANE = ram % LANES;
+    localparam int unsigned BYTE = FULL_WIDTH ? LANE : 2 * LANE;
     logic write_enable;
     assign write_enable = !reset_i && framebuffer_request_valid_i &&
-        framebuffer_request_write_i && framebuffer_request_write_strobe_i[lane_index] &&
-        byte_address < 17'(ACTIVE_PIXEL_COUNT);
-    logic [7:0] write_byte;
-    assign write_byte = framebuffer_request_write_data_i[lane_index * 8 +: 8];
-    // Unconditional reads keep both ports on the same physical clock,
-    // including OLD_DATA on a software read/write collision. Response
-    // validity masks cycles without a CPU request.
+        framebuffer_request_write_i && !framebuffer_request_front_i &&
+        (cpu_bank == 1'(BANK)) && framebuffer_request_write_strobe_i[BYTE] &&
+        cpu_in_range;
     n2a_sync_ram #(.DATA_WIDTH(8), .DEPTH(16384)) u_cpu_ram (
       .clk_i(clk_i),
       .write_enable_i(write_enable),
-      .address_i(byte_address[15:2]),
-      .write_data_i(write_byte),
-      .read_data_o(cpu_bank_q[bank])
+      .address_i(cpu_word),
+      .write_data_i(framebuffer_request_write_data_i[BYTE * 8 +: 8]),
+      .read_data_o(cpu_lane_q[BANK][LANE])
     );
-    // Each source address lasts two pixel clocks; border data is masked by
-    // the timing pipeline. No independently enabled RAM read clock is needed.
     n2a_sdp_ram #(.DATA_WIDTH(8), .DEPTH(16384)) u_scan_ram (
       .clk_i(clk_i),
       .write_enable_i(write_enable),
-      .write_address_i(byte_address[15:2]),
-      .write_data_i(write_byte),
+      .write_address_i(cpu_word),
+      .write_data_i(framebuffer_request_write_data_i[BYTE * 8 +: 8]),
       .read_address_i(scan_address[15:2]),
-      .read_data_o(scan_bank_q[bank])
+      .read_data_o(scan_lane_q[BANK][LANE])
     );
   end
-  endgenerate
 
-  // Software port bookkeeping: response pulse, unaligned lane rotation and
-  // the held even-column scan index.
+  // Software port bookkeeping and bank control. The swap request is retained
+  // until the first vertical-blank line; a request on that clock also swaps.
   always_comb begin
     cpu_d = cpu_q;
     cpu_d.response_valid = framebuffer_request_valid_i;
     if (framebuffer_request_valid_i) begin
-      cpu_d.offset = framebuffer_request_address_i[1:0];
-      for (int lane = 0; lane < 4; lane++)
-        cpu_d.lane_valid[lane] = ({1'b0, framebuffer_request_address_i} + 17'(lane)) <
-            17'(ACTIVE_PIXEL_COUNT);
+      cpu_d.in_range = cpu_in_range;
+      cpu_d.bank = cpu_bank;
     end
-    cpu_d.scan_fetch = scan_fetch_active;
-    if (scan_fetch_active) cpu_d.scan_bank_select = scan_address[1:0];
-    // Retain the selected even-column fetch for the second pixel. Physical
-    // RAM reads remain unconditional; a coincident CPU write cannot change
-    // the second member of the pair through the following RAM read.
-    if (cpu_q.scan_fetch) cpu_d.scan_index_hold = scan_index_q;
+    cpu_d.scan_lane = LANE_BITS'(FULL_WIDTH ? scan_address[1:0] : {1'b0, scan_address[1]});
+    if (vertical_blank_start && (cpu_q.swap_pending || swap_request_i)) begin
+      cpu_d.front_bank = ~cpu_q.front_bank;
+      cpu_d.swap_pending = 1'b0;
+    end else if (swap_request_i) begin
+      cpu_d.swap_pending = 1'b1;
+    end
   end
 
   `N2A_DFF_RST_VAL(cpu_q, cpu_d, clk_i, reset_i, CPU_RESET)
   assign framebuffer_response_valid_o = cpu_q.response_valid;
 
+  // A half-width read returns each stored byte for both source pixels it
+  // represents, so every read sees the displayed 320-wide image.
   always_comb begin
-    for (int lane = 0; lane < 4; lane++)
-      framebuffer_response_read_data_o[lane * 8 +: 8] =
-          cpu_q.lane_valid[lane] ? cpu_bank_q[2'(cpu_q.offset + 2'(lane))] : 8'b0;
-    scan_index_q = cpu_q.scan_fetch ? scan_bank_q[cpu_q.scan_bank_select] : cpu_q.scan_index_hold;
+    for (int index = 0; index < 4; index++)
+      framebuffer_response_read_data_o[index * 8 +: 8] = cpu_q.in_range ?
+          cpu_lane_q[cpu_q.bank][FULL_WIDTH ? index : index / 2] : 8'b0;
+    scan_index = scan_lane_q[cpu_q.front_bank][cpu_q.scan_lane];
   end
 
   // The inactive palette is software-visible. Both banks reset black; the
@@ -218,8 +239,7 @@ module n2d_framebuffer_vga (
       };
     end
 
-    if (timing_line_start && (timing_y == 10'd480) &&
-        (pal_q.commit_pending || palette_commit_i)) begin
+    if (vertical_blank_start && (pal_q.commit_pending || palette_commit_i)) begin
       pal_d.active_bank = ~pal_q.active_bank;
       pal_d.commit_pending = 1'b0;
     end else if (palette_commit_i) begin
@@ -276,7 +296,7 @@ module n2d_framebuffer_vga (
     pipe_d.frame_start_qq = pipe_q.frame_start_q;
     pipe_d.frame_end_q = timing_frame_end;
     pipe_d.frame_end_qq = pipe_q.frame_end_q;
-    pipe_d.scan_rgb = palette[pal_q.active_bank][scan_index_q];
+    pipe_d.scan_rgb = palette[pal_q.active_bank][scan_index];
   end
 
   `N2A_DFF_RST_VAL(pipe_q, pipe_d, clk_i, reset_i, PIPE_RESET)
@@ -285,6 +305,8 @@ module n2d_framebuffer_vga (
   // scanout coupled to the shared timing definition rather than re-deriving it.
   `N2A_ASSERT_CLOCKED_FATAL_WHEN_UNGUARDED(clk_i, reset_i, timing_frame_end, timing_line_end,
       "n2d framebuffer frame end must coincide with line end")
+  `N2A_ASSERT_CLOCKED_FATAL_WHEN_UNGUARDED(clk_i, reset_i, framebuffer_request_valid_i,
+      framebuffer_request_address_i[1:0] == 2'b00, "n2d framebuffer requests are word aligned")
 
   logic [31:0] frame_sequence_next;
   logic frame_sequence_enable;

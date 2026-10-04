@@ -41,6 +41,8 @@ module n2d_halt_sdram (
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0]  framebuffer_write_strobe_o,
+    output logic framebuffer_front_bank_o,
+    output logic framebuffer_swap_pending_o,
     output logic        instruction_hit_event_o,
     output logic        instruction_miss_event_o,
     output logic        data_hit_event_o,

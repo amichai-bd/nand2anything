@@ -26,7 +26,9 @@ completes. UART loading starts with the CPU halted at PC zero.
 LEDR bits are: 0 PLL locked, 1 SDRAM initialized, 2 CPU halted, 3 platform
 reset. VGA retains RGB444 and the existing 800x525 raster. Cache geometry,
 address map, palette semantics, serial protocol, and unified Set-2 FIFO retain
-their subsystem contracts. There is one framebuffer.
+their subsystem contracts. The framebuffer is double-buffered at half
+horizontal resolution (`FRAMEBUFFER_FULL_WIDTH=0`), within the embedded
+memory of one full-width image.
 
 ## DE10-Lite electrical interfaces
 

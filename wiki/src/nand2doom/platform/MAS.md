@@ -4,7 +4,13 @@
 
 `n2d_system` is a single-clock 25 MHz composition. Instruction
 traffic always enters the I-cache. Data addresses select exactly one of SDRAM
-through the D-cache, framebuffer, palette, system/video control, or PS/2.
+through the D-cache, the framebuffer back-bank window, the read-only
+framebuffer front view, palette, system/video control, or PS/2. A write to
+the front view decodes as unmapped. Both framebuffer windows share one
+always-ready port with a one-clock response, which lands in the core's
+memory-completion slot: framebuffer stores and reads complete without a hold
+(UNCACHED_WAIT stays zero for them), so stores are effectively posted with no
+write buffer, and program order is preserved against swap requests.
 One registered owner routes the single outstanding data response back to the
 core; a request accepted on the edge that samples the current response takes
 ownership on that edge, so the pipelined core can issue back-to-back data
@@ -44,7 +50,12 @@ System offsets are identity `0x000`, completion `0x004`, tick `0x008`, and
 halt/maintenance status `0x00c`. Completion supports byte strobes; the other
 system words are read-only. Video-control offset `0x000` accepts a lane-zero
 commit bit and offset `0x004` reports active palette bank, pending commit, and
-frame sequence. Palette entries remain in their dedicated aperture.
+frame sequence. Offset `0x008` accepts a lane-zero swap-request bit and reads
+`{30'b0, swap_pending, front_bank}`. Palette entries remain in their dedicated
+aperture. The observation outputs `framebuffer_front_bank_o` and
+`framebuffer_swap_pending_o` let monitors attribute each observed
+framebuffer write to the back bank and take frames at swaps; debug
+framebuffer requests always use the back bank.
 
 Local assertions enforce one-hot decode, framebuffer bounds, debug exclusion
 after maintenance failure, and reset-only use in the simulation wrapper.

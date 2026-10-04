@@ -74,24 +74,26 @@ array. This preserves reset and maintenance semantics while avoiding multiple
 independent indexed write networks. The core uses the
 [shared iterative RV32 divider](../core/MAS.md#rv32im-product-core) for DIV/REM.
 
-The logical framebuffer has four 16,384x8 banks interleaved by byte address
-modulo four. Each bank has two synchronized physical copies, one for software
-read-first access and one for scanout: a single-port `n2a_sync_ram` and a
+The DE10-Lite framebuffer uses the half-width geometry: two banks of two
+16,384x8 byte lanes indexed by framebuffer word, holding word bytes 0 and 2.
+Each lane has two synchronized physical copies, one for software read-first
+access and one for scanout: a single-port `n2a_sync_ram` and a
 simple-dual-port `n2a_sdp_ram` from the
 [common memory contracts](../../common/memory/SHARED_CONTRACTS.md), each
 realized by the explicit Intel `altsyncram` backend in the Quartus source list
-and by the portable backend under Verilator. Both copies
-receive identical writes; this is not software-visible double buffering.
-Every software request accesses each bank once. Address rotation and a
-registered lane-valid mask preserve unaligned read-first accesses, partial
-writes, reserved-tail zeros, and one-cycle responses. Scanout reads one row
-from all banks, selects the registered byte lane, and retains the two-cycle
-VGA pipeline without external-memory traffic.
+and by the portable backend under Verilator. Both copies receive identical
+writes. The four lanes are `g_framebuffer[0..3]` (bank 0 lanes 0 and 1, then
+bank 1), so the arrays, their geometry and the RAM accounting below match a
+single full-width framebuffer. Every software request accesses each lane of
+its bank once; a registered bank and range bit preserve read-first accesses,
+partial writes, reserved-tail zeros, and one-cycle responses. Scanout reads
+the front bank's lanes at the raster word, selects the registered lane, and
+retains the two-cycle VGA pipeline without external-memory traffic.
 
 Fitter RAM accounting must include all 16 physical arrays: two combined
 512x141 I-cache data/tag banks (eight M9Ks each), two 512x128 D-cache data
 banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
-16,384x8 framebuffer CPU/scan banks (16 each), the bulk UART's 4096x8
+16,384x8 framebuffer CPU/scan lane copies (16 each), the bulk UART's 4096x8
 synchronous single-port staging array (four M9Ks) and the stream loader's
 512x32 simple-dual-port payload array (two M9Ks). Required allocation is
 168/182 M9Ks, leaving 14; actual new-image fit must establish these counts.
