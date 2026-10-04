@@ -69,7 +69,11 @@ matching requester obligations.
   no effect. A data request may not be withdrawn: once presented, it and its
   payload stay stable until accepted, so no uncached device access is
   speculative.
-- Response valid is exactly one cycle wide and has no ready.
+- Response valid has no ready. Each edge on which response valid is sampled high
+  completes exactly one accepted request: the oldest pending one, carrying that
+  cycle's data and error. Under back-to-back hits, response valid therefore stays
+  high across consecutive cycles with a new completion on every edge. It never
+  holds one response for longer than one cycle or repeats it.
 
 The cache holds every line request payload while line-valid is high and
 line-ready is low. A line response is accepted only after the matching

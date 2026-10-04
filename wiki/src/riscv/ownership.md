@@ -92,13 +92,18 @@ able to sample a response for its pending request. Their exact accounting is:
 - a responder must not assert response `valid` in the cycle in which the
   request is accepted; the earliest permitted response pulse is the following
   clock cycle;
-- response `valid` is exactly one clock cycle wide, and its data/error payload
-  is valid for that pulse; it is never held or repeated awaiting acceptance;
+- each response is valid for exactly one clock cycle, and its data/error
+  payload is valid in that cycle; it is never held or repeated awaiting
+  acceptance. Where the n2d port timing extension below allows acceptance on
+  the response-sampling edge, `valid` may stay high across consecutive cycles,
+  and each such edge carries a distinct completion;
 - every accepted request receives exactly one response pulse unless reset
   cancels it, and a response pulse is illegal when that port has no pending
   request; and
-- the candidate samples the pulse on its rising edge and clears the pending
-  state on that same edge.
+- the candidate samples the response on its rising edge and clears the
+  pending state on that same edge, unless it accepts a new request on that
+  edge (n2d port timing extension). In that case the new request becomes the
+  pending one: acceptance takes priority over the clear.
 
 Reset starts a new transaction epoch. On a rising edge with reset high, both
 candidate and responder cancel every accepted request that has not yet produced
