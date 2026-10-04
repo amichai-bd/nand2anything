@@ -1,5 +1,7 @@
 module n2a_uart_loopback_fixture #(
-    parameter int unsigned CLKS_PER_BIT = 217
+    parameter int unsigned CLKS_PER_BIT = 217,
+    parameter int unsigned FRAC_NUM = 0,
+    parameter int unsigned FRAC_DEN = 1
 ) (
     input  logic       clk_i,
     input  logic       reset_i,
@@ -14,7 +16,7 @@ module n2a_uart_loopback_fixture #(
     output logic       rx_framing_error_o
 );
     n2a_uart_tx #(
-        .CLKS_PER_BIT(CLKS_PER_BIT)
+        .CLKS_PER_BIT(CLKS_PER_BIT), .FRAC_NUM(FRAC_NUM), .FRAC_DEN(FRAC_DEN)
     ) transmitter (
         .clk_i(clk_i),
         .reset_i(reset_i),
@@ -26,7 +28,7 @@ module n2a_uart_loopback_fixture #(
     );
 
     n2a_uart_rx #(
-        .CLKS_PER_BIT(CLKS_PER_BIT)
+        .CLKS_PER_BIT(CLKS_PER_BIT), .FRAC_NUM(FRAC_NUM), .FRAC_DEN(FRAC_DEN)
     ) receiver (
         .clk_i(clk_i),
         .reset_i(reset_i),

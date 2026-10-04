@@ -3,6 +3,9 @@
 // Complete Hack computer: CPU, 32Kx16 ROM, 16Kx16 RAM, 8Kx16 screen RAM
 // scanned out as VGA, PS/2 keyboard, UART_TX register, FRAME counter and
 // the UART debug bridge (host peek/poke over uart_rx_i / uart_tx_o).
+// scan_inject_* offers one PS/2 set-2 scan byte per cycle into the keyboard
+// decoder beside the physical receiver (the board top drives it from the
+// JTAG keyboard endpoint); a simulation top may tie it off.
 //
 // Address map (data space, 15-bit word address):
 //   0x0000-0x3FFF RAM      0x4000-0x5FFF SCREEN
@@ -40,6 +43,9 @@ module hack_computer #(
     input  logic        rst_i,
     input  logic        ps2_clk_i,
     input  logic        ps2_data_i,
+    input  logic        scan_inject_valid_i,
+    input  logic [7:0]  scan_inject_byte_i,
+    output logic        scan_inject_ready_o,
     input  logic        uart_rx_i,
     output logic        uart_tx_o,
     output logic [7:0]  vga_r_o,
@@ -271,6 +277,9 @@ module hack_computer #(
         .rst_i     (rst_i),
         .ps2_clk_i (ps2_clk_i),
         .ps2_data_i(ps2_data_i),
+        .inject_valid_i(scan_inject_valid_i),
+        .inject_byte_i (scan_inject_byte_i),
+        .inject_ready_o(scan_inject_ready_o),
         .key_code_o(key_code)
     );
 

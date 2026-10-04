@@ -9,7 +9,7 @@ import unittest
 
 from src.nand2linux.tools import n2l_headless as headless
 from src.nand2linux.tools import n2l_console_control as control
-from src.nand2linux.tools import n2l_jtag_keyboard as real_jtag
+from tools.jtag import n2a_jtag_keyboard as real_jtag
 from src.nand2linux.tools.n2l_hostbridge_client import keys_to_scancodes as real_jtag_translate
 
 ROOT = Path(__file__).resolve().parents[4]

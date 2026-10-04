@@ -124,7 +124,8 @@ any error while looking. A running TUI is driven through its own
 - `type TEXT [--no-enter] [--cable NAME --device NAME --quartus-bin DIR] [--yes]`
   translates the text plus Enter with `keys_to_scancodes`. It refuses any key
   without a Set-2 code before opening anything. It then sends batches of up to
-  four codes through `n2l_jtag_keyboard.open_transport` and `Session.send`,
+  four codes through the common `tools/jtag` host (`n2a_jtag_keyboard.open_transport`
+  and `Session.send`, [contract](../jtag/SPEC.md)),
   resubmitting only a proven refused suffix, with no replay after uncertainty,
   bounded by `--seconds`.
 
@@ -527,8 +528,11 @@ The explicitly approved profile's roles select the shape; the third operation `m
 and performs load, entry and the report in one transaction. These are local
 provenance paths, not guest filenames. `LOADER_READY` explicitly
 asserts externally established **current** loader-ready state, not permission to
-discover a mode by sending P. BAUD is the explicitly admitted profile control or transfer rate; the current
-wire contract is 500000 only.
+discover a mode by sending P. BAUD is the explicitly admitted loader rate. The wire contract
+(`src/nand2linux/cfg/console_uart.json`) is single-rate: control, transfer and console baud are
+all 500000, and a profile that declares distinct rates is refused. The host codec has no
+rate-switch path. It never sends the ROM's `B` command and never changes host baud after
+the initial explicit selection.
 Opening a port, a receipt, silence, a Linux prompt or a failed operation cannot
 establish that admission. Existing Linux must never receive a loader command.
 The caller needs separate firstmate authorization for actual hardware use.
@@ -553,7 +557,11 @@ No initial passive drain is performed for loader commands. An existing pending
 tail forbids admission. Linux/live/boot-pending modes and unresolved guest
 quarantine forbid takeover. `load` identifies P (control and transfer rates
 are the same 500000, so no B or baud change occurs), then W/Z and full
-padded-byte R verification. It returns loader mode and never G.
+padded-byte R verification. It returns loader mode and never G. The plan's `action`
+names exactly the commands sent: `write-and-readback-only` (load),
+`full-readback-then-one-G-and-Linux-sync` (Linux go), and, for the monitor set,
+`full-readback-then-one-G-and-monitor-report` (go) and
+`write-and-readback-then-one-G-and-monitor-report` (monitor).
 `go` identifies anew and performs full R comparison—even after a successful load
 receipt—before one G. It never W/Z. G ACK means boot-pending, not Linux-ready.
 
@@ -2415,9 +2423,28 @@ On a native Linux host the runners use the Quartus binaries without `.exe`
 `quartus_pgm`; the `.exe` names and Windows paths apply only when the
 configured directory holds the Windows tools. The machine default directory is
 `~/intelFPGA_lite/25.1/quartus/bin` when it exists, else the WSL install. The
-environment variable `N2L_BOARD` selects the board (`de10_lite`, the default,
-or `de2_115`): Synthesize stages with `--board`, compiles that board's project,
-and only that project's SOF (`n2l_de2_115.sof` for the DE2-115) is a candidate.
+board is the persisted setting `board` (Settings → Advanced): `auto` (the
+default) takes it from the last successful FPGA detection, the device's IDCODE
+(`031050DD` MAX 10 10M50 = `de10_lite`, `020F70DD` EP4CE115 = `de2_115`).
+A detection succeeds only for exactly one cable with exactly one device; more
+cables (including duplicate adapter names) or a multi-device chain are refused
+as an ambiguous JTAG target, and enumeration order never chooses the board.
+Starting a detection invalidates the remembered cable and IDCODE, so a failed or
+ambiguous one leaves the board unknown rather than an older identity in force;
+`de10_lite` or `de2_115` fixes it. The environment variable `N2L_BOARD`, when
+set, is an explicit per-process override of the setting. With `auto` and no
+detection yet (or another device), the SOF chip says the board is unknown and
+Synthesize and Program refuse, naming the fix. Synthesize stages with `--board`
+and compiles that board's project; only that project's SOF
+(`n2l_de2_115.sof` for the DE2-115) is a candidate. Program refuses, before
+its confirmation and again before `quartus_pgm` runs, unless the last detected
+IDCODE is the selected board's FPGA and the SOF is that board's project
+bitstream. Immediately before `quartus_pgm`, Program runs `jtagconfig` again
+and requires the same single cable, its one device at the programmed position
+and the confirmed IDCODE; a failed or changed detection (board swapped, cable
+replugged, a second board added) refuses without running the programmer. A
+fixed `de10_lite` setting on a cable that reports the EP4CE115 is therefore
+never programmed, and the result records the board and IDCODE.
 
 **Monitor** ([monitor HAS](../../src/nand2linux/monitor/HAS.md)) sits
 between UART and Linux because that is where it runs: through the boot ROM,
@@ -2614,11 +2641,12 @@ and host log line, and the 4096-byte `R` bound. The Stop cancel reply, error
 terminals after a loss, a `BUSY` probe reply, duplicate or backward chunks,
 an unsolicited `FRAME_CANCELLED` and a late probe reply with another identity
 stay fail-closed (`test_n2l_bridge_readout_loss`, `StrictAfterLossTests`).
-`test_n2l_jtag_keyboard` covers status attachment/wrap, prefix refusal, bounded
-backpressure, open/close/EOF failure, unknown delivery/no replay, ownership and
+`test_n2l_jtag_keyboard` covers the console settings round trip, bounded
+backpressure, open/close failure, unknown delivery/no replay, ownership and
 held-escape cancellation, source offsets and frame progress during a stalled
-JTAG scan. Its Linux Tcl stub exercises the actual persistent stderr protocol
-without loading the vendor package or accessing devices. Native process cleanup
+JTAG scan; the wire protocol, status attachment/wrap, prefix refusal and the
+persistent Tcl stderr protocol (a Linux Tcl stub, no vendor package or device)
+are covered by the common `tools/jtag/tests/test_n2a_jtag_keyboard.py`. Native process cleanup
 has a separate hardware-free Windows fixture. These tests do not establish
 physical input latency or cable behavior.
 Controller and mounted TUI tests cover bounded latest-frame delivery and distinct

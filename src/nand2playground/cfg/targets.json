@@ -137,6 +137,49 @@
       "default_seed": 102,
       "max_cycles": 20000,
       "public_depth": 1
+    },
+    "n2p_c2c_link": {
+      "kind": "cocotb",
+      "description": "Two crossed c2c GPIO links on unequal clocks: full-duplex random streams, peer reset and absent peer",
+      "top": "n2p_c2c_link_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
+        "src/nand2playground/dv/c2c/n2p_c2c_wires.sv",
+        "src/nand2playground/dv/c2c/n2p_c2c_link_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 120,
+      "test_module": "src.nand2playground.dv.c2c.test_c2c_link",
+      "testcase": "link_stress",
+      "default_seed": 1,
+      "max_cycles": 1000000,
+      "public_depth": 1
+    },
+    "n2p_c2c_pair": {
+      "kind": "cocotb",
+      "description": "Two c2c nodes on unequal clocks: host UART peek/poke and M9K bursts, local and one hop over the link",
+      "top": "n2p_c2c_pair_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_pkg.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_node.sv",
+        "src/nand2playground/dv/c2c/n2p_c2c_wires.sv",
+        "src/nand2playground/dv/c2c/n2p_c2c_pair_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 180,
+      "test_module": "src.nand2playground.dv.c2c.test_c2c_node",
+      "testcase": "node_pair",
+      "default_seed": 1,
+      "max_cycles": 3000000,
+      "public_depth": 1
     }
   }
 }

@@ -15,10 +15,16 @@ reference UARTs provide behavior evidence only and are not copied.
 ## Common configuration
 
 Both modules use one functional clock and active-high reset. The repository
-default is 25 MHz. Parameter `CLKS_PER_BIT` is the integer number of clock
-cycles per serial bit, defaults to 217 for approximately 115200 baud at 25 MHz,
-and must be at least two. TX and RX instances communicating on one link use the
-same configured value.
+default is 25 MHz. The serial bit period is `CLKS_PER_BIT + FRAC_NUM / FRAC_DEN`
+clock cycles. `CLKS_PER_BIT` defaults to 217 for approximately 115200 baud at
+25 MHz and must be at least two. The optional fraction defaults to zero
+(`FRAC_NUM=0`, `FRAC_DEN=1`), which is the plain integer divisor;
+`FRAC_NUM < FRAC_DEN` is required. A nonzero fraction gives an exact average
+rate whose individual bits are `CLKS_PER_BIT` or `CLKS_PER_BIT + 1` clocks, for
+example 3 Mbaud from 25 MHz as `CLKS_PER_BIT=8`, `FRAC_NUM=1_000_000`,
+`FRAC_DEN=3_000_000`. A consumer may pass the clock remainder and baud
+directly. TX and RX instances communicating on one link use the same
+configured values.
 
 Frames contain one low start bit, eight data bits least-significant bit first,
 no parity, and one high stop bit. The serial line is high while idle.
@@ -65,7 +71,8 @@ byte or error pulse. Reset clears receiver state, output data, and pulses.
 
 ## Exclusions and compatibility
 
-This contract has no flow control, oversampling vote, autobaud, parity,
+This contract has no flow control, oversampling vote, autobaud, runtime rate
+selection, parity,
 multiple stop bits, FIFO, packet, interrupt, register bus, DMA, or host command
 behavior. Project wrappers may add those policies without changing the byte
 PHY. Any change to frame format, handshake, pulse timing, or error treatment

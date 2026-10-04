@@ -2306,7 +2306,7 @@
           "n2l_soc:u_n2l_soc|n2l_boot_sdram_mux:gen_boot_dma_owner.u_n2l_boot_sdram_mux|owner_Q1H.BOOT_CPU"
         ],
         "destinations": [
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_scan_reset|stages_q[1]"
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_scan_reset|stages_q[1]"
         ]
       },
       {
@@ -2324,7 +2324,7 @@
           "n2l_soc:u_n2l_soc|n2l_boot_sdram_mux:gen_boot_dma_owner.u_n2l_boot_sdram_mux|owner_Q1H.BOOT_CPU"
         ],
         "destinations": [
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_sys_reset|stages_q[1]"
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_sys_reset|stages_q[1]"
         ]
       },
       {
@@ -2335,11 +2335,11 @@
         "launch": "jtag_tck",
         "latch": "jtag_tck",
         "sources": [
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_scan_reset|stages_q[1]"
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_scan_reset|stages_q[1]"
         ],
         "destination_groups": [
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard",
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard|n2a_cdc_bit_sync:u_ack"
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard",
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard|n2a_cdc_bit_sync:u_ack"
         ]
       },
       {
@@ -2350,11 +2350,11 @@
         "launch": "u_n2l_de10_pll|u_altpll|auto_generated|pll1|clk[0]",
         "latch": "u_n2l_de10_pll|u_altpll|auto_generated|pll1|clk[0]",
         "sources": [
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_sys_reset|stages_q[1]"
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard|n2a_reset_sync:u_sys_reset|stages_q[1]"
         ],
         "destination_groups": [
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard",
-          "n2l_soc:u_n2l_soc|n2l_jtag_keyboard:u_jtag_keyboard|n2a_cdc_bit_sync:u_req"
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard",
+          "n2l_soc:u_n2l_soc|n2a_jtag_keyboard:u_jtag_keyboard|n2a_cdc_bit_sync:u_req"
         ]
       },
       {

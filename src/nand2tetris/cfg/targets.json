@@ -202,6 +202,26 @@
       "testcase": "tetris_plays",
       "default_seed": 7,
       "max_cycles": 16000000
+    },
+    "hack_jtag_keys": {
+      "kind": "cocotb",
+      "description": "nand2tetris JTAG keyboard endpoint into the Hack key decoder: host make/break/E0 strokes reach KBD, hub-padded scans",
+      "top": "hack_jtag_keys_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/common/rtl/n2a_jtag_keyboard.sv",
+        "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+        "src/nand2tetris/dv/system/hack_jtag_keys_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "timescale": "1ns/1ps",
+      "test_module": "src.nand2tetris.dv.system.test_hack_jtag_keys",
+      "testcase": "jtag_keys_reach_kbd",
+      "default_seed": 7,
+      "max_cycles": 500000
     }
   }
 }

@@ -23,6 +23,14 @@ from src.nand2linux.tools import n2l_console as core
 from src.nand2linux.tools import n2l_mailbox_session as service
 from src.nand2linux.tools.tests.test_n2l_console import Clock, Shell
 
+# Durable guard/record files live below the repository's own workdir, never
+# below whatever directory the runner happens to start from.
+MAILBOX = Path(__file__).resolve().parents[4] / 'workdir/mailbox'
+
+
+def setUpModule():
+    MAILBOX.mkdir(parents=True, exist_ok=True)
+
 
 def readiness_body(epoch=123, *, start=456, actual_start=456, state=b'S'):
     return (f'n2l-mailbox-files-v2 123 {start} {epoch:016x}\n'.encode()+
@@ -72,7 +80,7 @@ class ReadinessTests(unittest.TestCase):
 
     def test_checked_refusal_keeps_linux_and_controller_healthy_without_claim(self):
         from src.nand2linux.tools.n2l_console_tui import Controller
-        with tempfile.TemporaryDirectory(dir='workdir/mailbox') as directory:
+        with tempfile.TemporaryDirectory(dir=MAILBOX) as directory:
             for body in (b'', readiness_body(start=455), readiness_body(state=b'Z')):
                 clock = Clock(); target = ReadyShell(clock, prompt=b'# ')
                 target.port = 'FAKE-MB02'
@@ -106,7 +114,7 @@ class ReadinessTests(unittest.TestCase):
     def test_shell_rechecks_inbox_and_marker_metadata_each_interval(self):
         # Run the actual readonly shell expression against private paths and our
         # live process; map only expected root UID to the native test user's UID.
-        with tempfile.TemporaryDirectory(dir='workdir/mailbox') as directory:
+        with tempfile.TemporaryDirectory(dir=MAILBOX) as directory:
             root = Path(directory).resolve(); inbox = root/'inbox'; marker = root/'ready'
             inbox.mkdir(mode=0o700)
             start = Path('/proc/self/stat').read_bytes().rpartition(b') ')[2].split()[19]
@@ -212,7 +220,7 @@ class FilesBridgeProofTests(unittest.TestCase):
     def closed_session(self, failure=None):
         from src.nand2linux.tools.tests.test_n2l_mailbox_native import PacketBridge
         from src.nand2linux.tools.n2l_console_tui import Controller
-        directory = tempfile.TemporaryDirectory(dir='workdir/mailbox')
+        directory = tempfile.TemporaryDirectory(dir=MAILBOX)
         self.addCleanup(directory.cleanup)
         memory = Memory()
         if failure == 'close':
@@ -311,7 +319,7 @@ class FilesBridgeProofTests(unittest.TestCase):
         from src.nand2linux.tools.tests import test_n2l_dma_transfer as wire_test
         session, controller = self.closed_session()
         self.assertEqual(session.mailbox_version(), 2)
-        with tempfile.TemporaryDirectory(dir='workdir/mailbox') as directory:
+        with tempfile.TemporaryDirectory(dir=MAILBOX) as directory:
             args = []
             for role, payload in wire_test.IMAGES.items():
                 path = Path(directory) / role
@@ -354,7 +362,7 @@ class FilesBridgeProofTests(unittest.TestCase):
             self.assertIsNone(session.mailbox_version())
 
     def other_session_has_no_proof(self, session):
-        directory = tempfile.TemporaryDirectory(dir='workdir/mailbox')
+        directory = tempfile.TemporaryDirectory(dir=MAILBOX)
         self.addCleanup(directory.cleanup)
         other = core.Session(session.t, rx=io.BytesIO(), tx=io.BytesIO(), events=io.BytesIO(),
                              clock=session.clock, sleep=session.sleep, guest_directory=directory.name)
@@ -365,7 +373,7 @@ class FilesBridgeProofTests(unittest.TestCase):
 class HelloDiagnosticTests(unittest.TestCase):
     def make_session(self, *, reply=None, release_failure=False):
         from src.nand2linux.tools.tests.test_n2l_mailbox_native import PacketBridge
-        directory = tempfile.TemporaryDirectory(dir='workdir/mailbox')
+        directory = tempfile.TemporaryDirectory(dir=MAILBOX)
         self.addCleanup(directory.cleanup)
         memory = Memory()
         if reply is not None:
@@ -501,7 +509,7 @@ class CodecTests(unittest.TestCase):
 
 class MailboxTests(unittest.TestCase):
     def setUp(self):
-        root = Path('workdir/mailbox'); root.mkdir(parents=True, exist_ok=True)
+        root = MAILBOX
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)
         self.guard = GuestQuarantine(self.temp.name, 'COM99')

@@ -69,6 +69,12 @@ class ControlError(ValueError):
         self.code = code
 
 
+# Linux sun_path is 108 bytes including the terminating NUL. The socket name is
+# '/' + a 32-hex instance + '.sock'.
+SOCKET_PATH_LIMIT = 107
+SOCKET_NAME_BYTES = 1 + 32 + len('.sock')
+
+
 def private_directory(path):
     path = Path(path).absolute()
     if any(p.is_symlink() for p in (path, *path.parents)):
@@ -80,12 +86,17 @@ def private_directory(path):
     return path
 
 
-def runtime_directory():
+def runtime_path():
+    """The selected runtime directory, not yet created or checked."""
     configured = os.environ.get('N2L_CONSOLE_RUNTIME')
     if configured:
-        return private_directory(configured)
+        return Path(configured).absolute()
     base = os.environ.get('XDG_RUNTIME_DIR')
-    return private_directory(Path(base) / 'n2l-console' if base else Path('/tmp') / f'n2l-console-{os.getuid()}')
+    return (Path(base) / 'n2l-console' if base else Path('/tmp') / f'n2l-console-{os.getuid()}').absolute()
+
+
+def runtime_directory():
+    return private_directory(runtime_path())
 
 
 def encode(value):
@@ -194,6 +205,13 @@ class LocalControl:
         self.request_id = None
 
     async def start(self):
+        # Refuse an over-long socket path before any directory is created: bind()
+        # would otherwise fail with an opaque OSError deep inside asyncio.
+        size = len(os.fsencode(runtime_path() / (self.instance + '.sock')))
+        if size > SOCKET_PATH_LIMIT:
+            raise ControlError('unsafe_path', f'control socket path is {size} bytes; AF_UNIX allows at most '
+                               f'{SOCKET_PATH_LIMIT}. Set N2L_CONSOLE_RUNTIME to a directory of at most '
+                               f'{SOCKET_PATH_LIMIT - SOCKET_NAME_BYTES} bytes')
         self.directory = runtime_directory()
         self.path = self.directory / (self.instance + '.sock')
         logdir = private_directory(self.root / 'workdir' / 'console-control' / 'instances' / self.instance)

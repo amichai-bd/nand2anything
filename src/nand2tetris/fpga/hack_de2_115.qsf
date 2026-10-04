@@ -31,6 +31,9 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_b
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_rx.sv
+# JTAG keyboard endpoint and its board-only Virtual JTAG wrapper (lint uses a port stub)
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_keyboard.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_virtual.sv
 
 # Cyclone IV E for the common Intel memory backends, which default to the
 # DE10-Lite's MAX 10 (wiki/src/common/memory/SHARED_CONTRACTS.md): the board

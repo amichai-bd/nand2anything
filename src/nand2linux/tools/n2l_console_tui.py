@@ -408,6 +408,11 @@ class Controller:
         if self.busy and not self.thread.is_alive():
             self.thread.join()
             self.thread = None
+            # The snapshot above can predate the worker's last status change (for
+            # example a fault just before it returned). Observers of the finished
+            # operation must see its final status, not the previous tick's.
+            if self.session:
+                self.model.status = core.Status(**self.session.status.as_dict())
             op, result, error, transcript = self.messages.get_nowait()
             self.results[op] = {'result': result, 'error': error, 'at': time.monotonic()}
             if self.lifecycle:

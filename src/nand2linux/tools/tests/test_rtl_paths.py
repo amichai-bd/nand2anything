@@ -75,7 +75,7 @@ class LinuxPathsTests(unittest.TestCase):
             self.assertNotIn('n2l_cached_', entry, 'product sources carry no cached qualifier')
         targets = build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT)
         registry = [s for s in targets['n2l_loader_smoke'].sources if s.startswith('src/nand2linux/rtl/')]
-        board_only = set(CACHED_QSF_ONLY)
+        board_only = {s for s in CACHED_QSF_ONLY if s.startswith('src/nand2linux/')}
         project_qsf = [s for s in qsf if s.startswith('src/nand2linux/')]
         self.assertEqual(set(project_qsf) - set(registry), board_only)
         self.assertEqual(set(registry) - set(project_qsf), set())
@@ -453,7 +453,9 @@ WARM_SOC_LINT_SHA256 = '46fabd7ea38174ebb898008e8e1afb5852079773e9e1ec7666041fa2
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
 WARM_SOC_CLOSURE_SHA256 = '39e117dd4074642901b04ce535a9462081880026db19b7dfa81b19d48d8e5cff'
-CACHED_QSF_ONLY += ('src/nand2linux/rtl/other/n2l_jtag_virtual.sv',)
+# The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
+# common QSF extra, so the project-only comparison below filters it out.
+CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
 
 
 def check_halt_peer_contract(name, target, halt):
