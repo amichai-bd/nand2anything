@@ -170,7 +170,10 @@ module n2d_framebuffer_vga #(
   // software copy reads at its request word (single port), the scan copy
   // reads at the raster word (simple dual port). Reads are unconditional;
   // response validity masks cycles without a request.
-  for (genvar ram = 0; ram < 2 * LANES; ram++) begin : g_framebuffer
+  // Explicit generate block and genvar: Quartus rejects the inline form.
+  genvar ram;
+  generate
+  for (ram = 0; ram < 2 * LANES; ram = ram + 1) begin : g_framebuffer
     localparam int unsigned BANK = ram / LANES;
     localparam int unsigned LANE = ram % LANES;
     localparam int unsigned BYTE = FULL_WIDTH ? LANE : 2 * LANE;
@@ -195,6 +198,7 @@ module n2d_framebuffer_vga #(
       .read_data_o(scan_lane_q[BANK][LANE])
     );
   end
+  endgenerate
 
   // Software port bookkeeping and bank control. The swap request is retained
   // until the first vertical-blank line; a request on that clock also swaps.
