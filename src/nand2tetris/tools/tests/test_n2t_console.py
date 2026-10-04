@@ -382,12 +382,13 @@ class ConsoleTests(unittest.TestCase):
                 time.sleep(min(self.timeout, 0.001))
                 return b"x" * n
         serial = Continuous()
+        serial.timeout = None  # an originally blocking transport must also be bounded
         console = Console(transport=serial)
         start = time.monotonic()
         text = console.uart_log(0.02)
         self.assertLess(time.monotonic() - start, 0.1)
         self.assertLessEqual(len(text), 65536)
-        self.assertEqual(serial.timeout, 2.0)
+        self.assertIsNone(serial.timeout)
         # Polling cannot enter the transport while another serial owner holds it.
         with console._lock:
             thread = threading.Thread(target=console.poll_prints)

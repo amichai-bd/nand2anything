@@ -425,12 +425,12 @@ class Console:
     def _with_timeout(self, timeout: float):
         transport = self.transport
         old = getattr(transport, "timeout", None)
-        if old is not None:
+        if hasattr(transport, "timeout"):
             transport.timeout = timeout
         return old
 
     def _restore_timeout(self, old) -> None:
-        if old is not None and self.transport is not None:
+        if self.transport is not None and hasattr(self.transport, "timeout"):
             self.transport.timeout = old
 
     @property
