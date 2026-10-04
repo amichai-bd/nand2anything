@@ -235,7 +235,9 @@ module n2d_perf_tb;
     /* verilator lint_off BLKSEQ */
     always @(posedge clk_i) cycle <= cycle + 1;
 
-    // Exclusive per-clock class: the first matching rule wins.
+    // Exclusive per-clock class: the first matching rule wins. Only the
+    // classified event bits are read from the full vector.
+    /* verilator lint_off UNUSEDSIGNAL */
     function automatic int cpi_class(input logic [127:0] e, input bit fetch_accept,
                                      input bit fetch_response, input bit data_accept);
         if (e[2]) return 0;              // INSTRET
@@ -250,6 +252,7 @@ module n2d_perf_tb;
         if (data_accept) return 9;       // data request accepted
         return 10;
     endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
 
     task automatic report_pmon(input string scope, input int index, input bit delta);
         string line;
