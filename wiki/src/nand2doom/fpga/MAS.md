@@ -97,7 +97,11 @@ banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
 synchronous single-port staging array (four M9Ks) and the stream loader's
 512x32 simple-dual-port payload array (two M9Ks). Required allocation is
 168/182 M9Ks, leaving 14; actual new-image fit must establish these counts.
-The DE2-115 fit holds the same 16 arrays in 168 of its 432 M9Ks, leaving 264.
+The DE2-115 uses the full-width framebuffer geometry: two banks of four lanes
+are `g_framebuffer[0..7]` (bank 0 lanes 0 to 3, then bank 1), sixteen
+16,384x8 CPU/scan lane copies of 16 M9Ks each. Its 24 arrays need 296 of its
+432 M9Ks, leaving 136; its board entry in `n2d_quartus.json` overrides the RAM
+requirements with these counts.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
 the implementation. Rows are matched by the explicit instance paths named in
