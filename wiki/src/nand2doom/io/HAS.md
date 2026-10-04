@@ -2,15 +2,18 @@
 
 ## Purpose
 
-The platform has two external transport paths:
+The platform has three external transport paths:
 
 - one 25 MHz UART endpoint for deterministic host control, image loading,
   memory peek/poke, and bounded debug;
-- one receive-only PS/2 Set-2 keyboard endpoint for game input.
+- one receive-only PS/2 Set-2 keyboard endpoint for game input;
+- one host keyboard over the USB-Blaster Virtual JTAG cable, so the game is
+  playable without a PS/2 keyboard attached.
 
-PS/2 and the bounded UART input command converge before software: both produce
-the same ten-bit Set-2 event stream in one eight-entry FIFO. UART injection is
-a verification/control transport, not a second software input device.
+PS/2, the bounded UART input command and the JTAG keyboard converge before
+software: all produce the same ten-bit Set-2 event stream in one eight-entry
+FIFO. UART and JTAG injection are host transports, not further software input
+devices.
 
 Neither path changes the CPU ISA. Address decode and CPU-visible registers are
 owned by the [platform](../platform/HAS.md#address-map).
@@ -129,6 +132,28 @@ PS/2 transmit, layout translation, typematic policy, interrupts, and hot-plug
 recovery are excluded from the first Doom milestone. Software maps qualified
 Set-2 events to Doom controls.
 
+## JTAG keyboard
+
+The common [Virtual JTAG keyboard endpoint](../../common/jtag/HAS.md) gives
+a host on the USB-Blaster a held command mailbox that offers raw Set-2 bytes,
+up to four per command, exactly as a keyboard would send them. The input
+block folds `E0` and `F0` bytes into qualifiers of the next byte with its own
+prefix state, so a host stream forms the same `{extended, break, scan_code}`
+events as physical input and enters the same FIFO. It is the lowest-priority
+producer: CONTROL, a completed physical event, UART injection and a CPU INJECT
+write each own the edge first, and no completing byte is taken without a free
+slot. A prefix byte is always taken. A refused byte is never lost: the
+endpoint reports the accepted prefix of the command and the host resubmits
+only the refused suffix. The JTAG prefix state is cleared only by reset and by
+the byte that completes its event; CONTROL operations do not touch it.
+
+The [host tool](../../../tools/n2d-jtag-keyboard/SPEC.md) sends Doom actions,
+raw events or text through the shared
+[JTAG keyboard host transport](../../../tools/jtag/SPEC.md). The vendor
+`sld_virtual_jtag` primitive is selected by the Quartus source list; Verilator
+targets select an idle portable TAP, so simulated systems behave as with the
+cable unused.
+
 ## Verification obligations
 
 Python drives UART at the serial-pin level and independently constructs/checks
@@ -149,3 +174,8 @@ Unified-input tests serialize good, bad-start, bad-parity, and bad-stop frames
 with non-harmonic pin timing. They check FIFO order, every count boundary, overflow,
 simultaneous pop/receive, PS/2/UART/MMIO source priority, UART backpressure,
 disable, clear priority, malformed INJECT writes, and MMIO read side effects.
+JTAG-input tests drive the endpoint's scan ports, including the Intel hub's
+late-TDI padding, and prove that JTAG make/break events interleave with
+physical, UART and CPU INJECT events without loss, duplication or per-source
+reordering, that each higher-priority source wins a coincident edge, and that
+prefix state survives a refused completing byte.

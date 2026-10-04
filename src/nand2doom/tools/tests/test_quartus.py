@@ -21,6 +21,7 @@ SYSTEM_CLOCK = "u_clock|u_pll|auto_generated|pll1|clk[0]"
 # Sanitized Quartus 25.1 Clocks table, retaining its actual field ordering.
 CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle ; Divide by ; Multiply by ; Phase ; Offset ; Edge List ; Edge Shift ; Inverted ; Master ; Source ; Targets ;
 ; reference ; Base ; 20.000 ; 50.0 MHz ; 0.000 ; 10.000 ; ; ; ; ; ; ; ; ; ; ; { MAX10_CLK1_50 } ;
+; jtag_tck ; Base ; 100.000 ; 10.0 MHz ; 0.000 ; 50.000 ; ; ; ; ; ; ; ; ; ; ; { altera_reserved_tck } ;
 ; sdram_clock ; Generated ; 40.000 ; 25.0 MHz ; 20.000 ; 40.000 ; ; 1 ; 1 ; ; ; ; ; true ; SYSTEM ; SYSTEM ; { DRAM_CLK } ;
 ; SYSTEM ; Generated ; 40.000 ; 25.0 MHz ; 0.000 ; 20.000 ; 50.00 ; 2 ; 1 ; ; ; ; ; false ; reference ; u_clock|u_pll|auto_generated|pll1|inclk[0] ; { SYSTEM } ;
 """.replace("SYSTEM", SYSTEM_CLOCK)
@@ -69,12 +70,18 @@ class QuartusTests(unittest.TestCase):
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de10_lite"]["sources"]
         # The hardware list equals the board simulation list minus its fixture,
         # with each common memory contract's Intel backend in place of the
-        # portable backend (never both files of a pair).
+        # portable backend (never both files of a pair). The Intel JTAG TAP
+        # additionally needs the common sld_virtual_jtag board wrapper.
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
                      "src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv":
-                         "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"}
-        expected_sources = {intel_for.get(source, source) for source in simulation[:-1]}
+                         "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv",
+                     "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv":
+                         "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"}
+        # Verilator lint-waiver companions under dv/ are simulation-only.
+        hardware_only = {"src/common/rtl/n2a_jtag_virtual.sv"}
+        expected_sources = {intel_for.get(source, source) for source in simulation[:-1]
+                            if "/dv/" not in source} | hardware_only
         self.assertEqual(set(self.config["sources"]), expected_sources)
         for portable, intel in intel_for.items():
             self.assertIn(intel, self.config["sources"])
@@ -128,8 +135,11 @@ class QuartusTests(unittest.TestCase):
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
-                     f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv"}
-        self.assertEqual(set(config["sources"]), {intel_for.get(name, name) for name in simulation[:-1]})
+                     f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv",
+                     f"{other}/n2d_jtag_tap_portable.sv": f"{other}/n2d_jtag_tap_intel.sv"}
+        hardware_only = {"src/common/rtl/n2a_jtag_virtual.sv"}
+        self.assertEqual(set(config["sources"]), {intel_for.get(name, name) for name in simulation[:-1]
+                                                  if "/dv/" not in name} | hardware_only)
 
     def test_de2_115_plan_and_generated_project(self):
         with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
@@ -191,7 +201,7 @@ class QuartusTests(unittest.TestCase):
         reports = self.reports(config)
         result = quartus.verify_reports(self.output, config)
         self.assertEqual(set(result["clock_relationships"]),
-                         {"reference", SYSTEM_CLOCK, "sdram_clock", "vga_dac_clock"})
+                         {"reference", SYSTEM_CLOCK, "jtag_tck", "sdram_clock", "vga_dac_clock"})
         self.assertEqual(result["clock_relationships"]["vga_dac_clock"]["Targets"], "{ VGA_CLK }")
         table = reports / "n2d_de2_115.sta.rpt"
         check = reports / "check_timing.rpt"
@@ -398,7 +408,7 @@ class QuartusTests(unittest.TestCase):
                       "Unconstrained Input Port Paths", "Unconstrained Output Ports",
                       "Unconstrained Output Port Paths")
         (reports / "unconstrained.rpt").write_text("\n".join(f"; {c} ; 0 ; 0 ;" for c in categories))
-        (reports / "clocks.tsv").write_text(f"reference\t20\n{SYSTEM_CLOCK}\t40\n" + "".join(
+        (reports / "clocks.tsv").write_text(f"reference\t20\njtag_tck\t100\n{SYSTEM_CLOCK}\t40\n" + "".join(
             f"{name}\t40\n" for name in config["forwarded_clocks"]))
         for name in ("setup.rpt", "hold.rpt"):
             (reports / name).write_text("fixture\n")
@@ -517,7 +527,10 @@ class QuartusTests(unittest.TestCase):
                 quartus.verify_reports(self.output, self.config)
         for bad in (CLOCKS.replace(row, ""), CLOCKS + row + "\n",
                     CLOCKS.replace("|inclk[0]", "|inclk[1]"),
-                    CLOCKS.replace("MAX10_CLK1_50", "UART_RXD")):
+                    CLOCKS.replace("MAX10_CLK1_50", "UART_RXD"),
+                    CLOCKS.replace("; jtag_tck ;", "; other_tck ;"),
+                    CLOCKS.replace("{ altera_reserved_tck }", "{ UART_RXD }"),
+                    CLOCKS.replace("; jtag_tck ; Base ; 100.000", "; jtag_tck ; Base ; 40.000")):
             file.write_text(bad)
             with self.assertRaisesRegex(RuntimeError, "fitted clock"):
                 quartus.verify_reports(self.output, self.config)
@@ -606,7 +619,9 @@ class QuartusTests(unittest.TestCase):
         pairs = (("src/common/rtl/n2a_sync_ram.sv", "src/common/rtl/n2a_sync_ram_intel.sv"),
                  ("src/common/rtl/n2a_sdp_ram_portable.sv", "src/common/rtl/n2a_sdp_ram_intel.sv"),
                  ("src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv",
-                  "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"))
+                  "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"),
+                 ("src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
+                  "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"))
         sources = self.config["sources"]
         for portable, intel in pairs:
             with self.subTest(pair=intel):
@@ -617,6 +632,25 @@ class QuartusTests(unittest.TestCase):
                     [source for source in sources if "n2d_de10_lite_clock" not in source]):
             with self.subTest(bad=len(bad)):
                 self.assertNotEqual(1, sum(source in bad for source in pairs[2]))
+
+    @unittest.skipUnless(shutil.which("verilator"), "verilator not installed")
+    def test_intel_jtag_tap_lints_against_vendor_port_stub(self):
+        # The Intel TAP backend is only in the Quartus list; lint it with the
+        # common sld_virtual_jtag port stub so its wiring is checked here.
+        sources = ["src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv",
+                   "src/common/rtl/n2a_jtag_virtual.sv",
+                   "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"]
+        with tempfile.TemporaryDirectory() as directory:
+            # Only the stub's file name differs from its vendor module name.
+            waiver = Path(directory) / "stub.vlt"
+            waiver.write_text('`verilator_config\n'
+                              'lint_off -rule DECLFILENAME -file "*/sld_virtual_jtag_lint_stub.sv"\n')
+            result = subprocess.run(
+                ["verilator", "--lint-only", "-Wall", "--top-module", "n2d_jtag_tap",
+                 str(waiver), *sources],
+                cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("%Warning", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

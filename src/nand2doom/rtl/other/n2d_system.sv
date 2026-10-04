@@ -178,6 +178,11 @@ module n2d_system
     logic [31:0] ps2_response_data;
     logic uart_input_valid, uart_input_ready;
     logic [9:0] uart_input_event;
+    logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift;
+    logic jtag_update, jtag_update_ir;
+    logic [1:0] jtag_ir;
+    logic scan_inject_valid, scan_inject_ready;
+    logic [7:0] scan_inject_byte;
     logic system_request_valid;
     // Uncached system/video-control register file and its response.
     typedef struct packed {
@@ -494,6 +499,9 @@ module n2d_system
         .inject_valid_i(uart_input_valid),
         .inject_ready_o(uart_input_ready),
         .inject_event_i(uart_input_event),
+        .scan_inject_valid_i(scan_inject_valid),
+        .scan_inject_ready_o(scan_inject_ready),
+        .scan_inject_byte_i(scan_inject_byte),
         .mmio_request_valid_i(ps2_request_valid),
         .mmio_request_ready_o(ps2_request_ready),
         .mmio_request_write_i(data_request_write),
@@ -504,6 +512,22 @@ module n2d_system
         .mmio_response_ready_i(1'b1),
         .mmio_response_read_data_o(ps2_response_data),
         .mmio_response_error_o(ps2_response_error)
+    );
+
+    // Host keyboard over Virtual JTAG (io/MAS.md): the common mailbox endpoint
+    // offers raw Set-2 bytes as the input FIFO's lowest-priority producer. The
+    // scan backend is selected by source list (idle portable TAP in simulation).
+    n2d_jtag_tap u_jtag_tap (
+        .tck_o(jtag_tck), .tdi_o(jtag_tdi), .capture_o(jtag_capture),
+        .shift_o(jtag_shift), .update_o(jtag_update),
+        .update_ir_o(jtag_update_ir), .ir_o(jtag_ir), .tdo_i(jtag_tdo)
+    );
+    n2a_jtag_keyboard u_jtag_keyboard (
+        .clk_i, .reset_i, .tck_i(jtag_tck), .ir_i(jtag_ir),
+        .capture_i(jtag_capture), .shift_i(jtag_shift), .update_i(jtag_update),
+        .update_ir_i(jtag_update_ir), .tdi_i(jtag_tdi), .tdo_o(jtag_tdo),
+        .inject_valid_o(scan_inject_valid), .inject_byte_o(scan_inject_byte),
+        .inject_ready_i(scan_inject_ready)
     );
 
     // Small system and video-control registers stay uncached. The completion

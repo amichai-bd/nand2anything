@@ -33,6 +33,12 @@ Available entry points:
   [PRD](../wiki/tools/n2d-control/PRD.md) and [SPEC](../wiki/tools/n2d-control/SPEC.md)
   own input mapping, healthy release, bounded queues and fail-closed behavior.
 
+- [`nand2doom JTAG keyboard`](../src/nand2doom/tools/n2d_jtag_keyboard.py) sends
+  Doom actions, raw Set-2 events or text over the USB-Blaster through the shared
+  JTAG keyboard host; its [PRD](../wiki/tools/n2d-jtag-keyboard/PRD.md) and
+  [SPEC](../wiki/tools/n2d-jtag-keyboard/SPEC.md) own translation, dry run and
+  delivery failures.
+
 - [`nand2doom coherent capture`](../src/nand2doom/tools/n2d_capture.py) acquires
   a completed framebuffer and matching palette through the existing UART Client;
   its [PRD](../wiki/tools/n2d-capture/PRD.md) and

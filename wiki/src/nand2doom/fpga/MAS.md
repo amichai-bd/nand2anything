@@ -128,6 +128,16 @@ and require exactly one clock, one target and one DRAM clock port. Generated
 clock creation and all SDRAM delays must bind before fitting. An STA-only
 probe diagnoses constraints; acceptance requires fitting with those constraints.
 
+The JTAG keyboard endpoint inside `n2d_system` adds the Virtual JTAG hub
+TCK. Both board SDCs carry the same JTAG block: it removes the vendor hub's asynchronous TCK group and its clock,
+creates `jtag_tck` (100 ns) on `altera_reserved_tck`, keeps the endpoint's
+command and response mailbox buses timed (80 ns and 100 ns maximum, 0 ns
+minimum), cuts only the first stages of its request, acknowledge and two reset
+synchronizers, and bounds `altera_reserved_tdi/tms/tdo` against TCK. Every
+named collection must exist after synthesis; a missing one fails the timing
+analysis rather than silently constraining nothing
+([io MAS](../io/MAS.md#jtag-keyboard-composition)).
+
 ### DE2-115 timing
 
 [`n2d_de2_115.sdc`](../../../../src/nand2doom/fpga/n2d_de2_115.sdc) is the
@@ -162,7 +172,8 @@ The generated QSF explicitly defines `SYNTHESIS=1` so the common assertion
 headers select their synthesis configuration; the build structure test checks
 that definition and excludes simulation models. No Doom product file carries
 a synthesis conditional. The Quartus source list selects the Intel backends
-(`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2d_de10_lite_clock_intel.sv`)
+(`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2d_de10_lite_clock_intel.sv`,
+`n2d_jtag_tap_intel.sv` with the common `n2a_jtag_virtual.sv` it wraps)
 in place of the portable files; never both of a pair.
 The build retains all diagnostics. Generated `db/altsyncram_*.tdf` discovery
 warnings identify Quartus-created implementation files of the explicit
@@ -221,7 +232,9 @@ path margins, controller/DRAM endpoints and the expected launch/latch clocks.
 Record each path and the worst of each of the four direction/check margins.
 The fitted Clocks table must identify the 20 ns board reference, divide-two
 40 ns PLL clock and generated SDRAM clock with that PLL as master and source,
-DRAM_CLK as its sole target, inversion true and rise/fall at 20/40 ns.
+DRAM_CLK as its sole target, inversion true and rise/fall at 20/40 ns, plus
+the 100 ns base `jtag_tck` on `altera_reserved_tck`; no clock other than these
+and the board's forwarded clocks may exist.
 Matching periods alone do not establish the required phase or pin binding.
 On the DE2-115 the reference is `CLOCK_50` and the gate additionally requires
 `vga_dac_clock` with the same inverted relationship and `VGA_CLK` as its sole

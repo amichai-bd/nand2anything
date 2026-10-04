@@ -3,7 +3,9 @@
 Consumers: nand2linux [`n2l_soc`](../../nand2linux/input/HAS.md#jtag-keyboard-wire-contract)
 (injecting into the `n2l_ps2` FIFO; `n2l_de2_115` and `n2l_de10_lite` bind
 the primitive) and nand2tetris [`hack_de2_115`](../../nand2tetris/fpga/DE2-115.md)
-(injecting into `hack_ps2_keys` beside the physical receiver). The host side
+(injecting into `hack_ps2_keys` beside the physical receiver) and nand2doom
+[`n2d_system`](../../nand2doom/io/HAS.md#jtag-keyboard) (the lowest-priority
+producer of the unified Set-2 input FIFO). The host side
 is the shared [JTAG keyboard tool](../../../tools/jtag/SPEC.md).
 
 `n2a_jtag_keyboard` is one held command/response mailbox between a host on the

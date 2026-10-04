@@ -42,4 +42,5 @@ session refuses further sends and the caller must reattach explicitly, since
 keys may remain pressed on the target. Consumers: nand2linux
 `n2l_console_setup` (settings), `n2l_jtag_session` (bridge keyboard worker),
 `n2l_headless type`, `n2l_hostbridge_client` (re-exports the translation);
-nand2tetris console (issue 85).
+nand2tetris console (issue 85); the nand2doom
+[JTAG keyboard CLI](../n2d-jtag-keyboard/SPEC.md).

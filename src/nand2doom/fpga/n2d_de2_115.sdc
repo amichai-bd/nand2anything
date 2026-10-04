@@ -1,5 +1,39 @@
 create_clock -name reference -period 20.000 [get_ports CLOCK_50]
 derive_pll_clocks
+# JTAG keyboard endpoint (n2a_jtag_keyboard in n2d_system, io/MAS.md): the
+# Virtual JTAG hub's TCK is the endpoint's scan clock. The command/response
+# mailbox buses between the TCK and system domains stay timed (the budget of
+# the other projects' JTAG keyboards); only the first stages of the explicitly
+# named scalar/reset synchronizers are cut. Every collection must exist in the
+# fitter and timing analyzer; only synthesis (quartus_map) evaluates this file
+# before the debug fabric exists.
+proc n2d_jtag_required {collection description} {
+    set synthesis [expr {[info exists ::TimeQuestInfo(nameofexecutable)] &&
+                         $::TimeQuestInfo(nameofexecutable) eq "quartus_map"}]
+    if {[get_collection_size $collection] == 0 && !$synthesis} {
+        error "Missing JTAG timing collection: $description"
+    }
+    return $collection
+}
+# The vendor hub SDC makes TCK a separate asynchronous group; drop that so the
+# mailbox bus constraints below are honoured (no other groups exist here).
+remove_clock_groups -all
+remove_clock [n2d_jtag_required [get_clocks {altera_reserved_tck}] vendor_tck]
+create_clock -name jtag_tck -period 100.000 [n2d_jtag_required [get_ports {altera_reserved_tck}] tck]
+set_max_delay 80.000 -from [n2d_jtag_required [get_registers {*u_jtag_keyboard*|scan_q.command[*]}] command_hold] -to [n2d_jtag_required [get_registers {*u_jtag_keyboard*|q.command[*]}] command_capture]
+set_min_delay 0.000 -from [n2d_jtag_required [get_registers {*u_jtag_keyboard*|scan_q.command[*]}] command_hold] -to [n2d_jtag_required [get_registers {*u_jtag_keyboard*|q.command[*]}] command_capture]
+set_max_delay 100.000 -from [n2d_jtag_required [get_registers {*u_jtag_keyboard*|q.response[*]}] response_hold] -to [n2d_jtag_required [get_registers {*u_jtag_keyboard*|scan_q.response[*]}] response_capture]
+set_min_delay 0.000 -from [n2d_jtag_required [get_registers {*u_jtag_keyboard*|q.response[*]}] response_hold] -to [n2d_jtag_required [get_registers {*u_jtag_keyboard*|scan_q.response[*]}] response_capture]
+foreach instance {u_req u_ack u_sys_reset u_scan_reset} {
+    set_false_path -to [n2d_jtag_required [get_registers "*u_jtag_keyboard*|${instance}|stages_q\[0\]"] "$instance first stage"]
+    n2d_jtag_required [get_registers "*u_jtag_keyboard*|${instance}|stages_q\[1\]"] "$instance second stage"
+}
+set jtag_inputs [n2d_jtag_required [get_ports {altera_reserved_tdi altera_reserved_tms}] jtag_inputs]
+set_input_delay -clock jtag_tck -clock_fall -max 10.000 $jtag_inputs
+set_input_delay -clock jtag_tck -clock_fall -min 0.000 $jtag_inputs
+set jtag_output [n2d_jtag_required [get_ports {altera_reserved_tdo}] jtag_output]
+set_output_delay -clock jtag_tck -max 10.000 $jtag_output
+set_output_delay -clock jtag_tck -min 0.000 $jtag_output
 derive_clock_uncertainty
 set system_clock [get_clocks {*u_pll*|clk[0]}]
 if {[get_collection_size $system_clock] != 1} {error "expected one 25 MHz PLL clock"}

@@ -15,8 +15,8 @@ their published uncached ports. Thus an aborted multiword device command has
 no side effect, while commit snapshots original lines before publication and
 retains rollback behavior. VGA scanout uses the framebuffer's independent read
 port, and the unified Set-2 FIFO connects through its public MMIO channel. The
-physical PS/2 receiver and UART `CMD_INPUT` ready/valid path meet only at that
-FIFO; input injection never enters either debug-memory adapter or cache-
+physical PS/2 receiver, UART `CMD_INPUT` ready/valid path and JTAG keyboard
+byte stream meet only at that FIFO; input injection never enters either debug-memory adapter or cache-
 maintenance control.
 
 ## Debug and boot
