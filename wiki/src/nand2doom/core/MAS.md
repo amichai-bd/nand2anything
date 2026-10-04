@@ -280,7 +280,8 @@ instruction's CSR field. A legal CSR write commits to the PMON on the
 serialized Q102H commit edge, the same edge as every other CSR write.
 
 Events travel as one 128-bit vector indexed by event ID. `n2d_ctrl` drives the
-core IDs from its stage terms: Q102H starved by fetch (IFETCH_WAIT), the
+core IDs from its stage terms: Q102H left empty for the next clock because no
+instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
 Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
 a hold, divider iterations, data admission, a committed taken branch or jump,
 a committed or Q103H trap, a serialization wait outside a hold, and the

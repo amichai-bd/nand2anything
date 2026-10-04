@@ -98,6 +98,9 @@ module n2d_ctrl (
     logic drain_abandon;
     logic drained;
 
+    // Hazards and the data request never depend on data ready, so they live
+    // in their own process: a device whose ready depends on valid forms no
+    // false combinational loop through the advance logic below.
     always_comb begin
         slot_valid = slot_Q102H_i.valid;
         memory_op = (dec_Q102H_i.is_load || dec_Q102H_i.is_store) && !exception_Q102H_i;
@@ -113,7 +116,9 @@ module n2d_ctrl (
 
         data_request_valid_o = !rst_i && enable_i && slot_valid && memory_op &&
             !source_hazard_Q102H && !hold_Q103H_i && !trap_Q103H_i;
+    end
 
+    always_comb begin
         div_issue_o = slot_valid && divide_op && !source_hazard_Q102H && !trap_Q103H_i &&
             !div_busy_i && !div_result_valid_i;
         div_kill_o = trap_Q103H_i;
@@ -185,8 +190,10 @@ module n2d_ctrl (
     always_comb begin
         pmon_events_o = 128'b0;
         pmon_events_o[1] = 1'b1;
-        pmon_events_o[3] = fetch_allow_o && !slot_Q101H_i.valid &&
-            (!slot_valid || advance_Q102H_o);
+        // Execute will be empty next clock for lack of a fetched instruction:
+        // nothing arrived, or a flush discarded what had (redirect refill).
+        pmon_events_o[3] = fetch_allow_o && (!slot_valid || advance_Q102H_o) &&
+            !take_Q101H_o;
         pmon_events_o[4] = hold_Q103H_i;
         pmon_events_o[5] = source_hazard_Q102H && q103_i.is_load && !hold_Q103H_i;
         pmon_events_o[6] = div_busy_i;

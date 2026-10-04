@@ -221,7 +221,7 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | -- | -- | -- | -- | -- |
 | 1 | CYCLES | clocks | core | Every clock |
 | 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
-| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none has arrived from fetch |
+| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones |
 | 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
 | 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
 | 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
