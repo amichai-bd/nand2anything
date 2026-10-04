@@ -71,7 +71,10 @@ incremented, decremented, or combined with a constant (`M=M+1`, `M=M-1`).
 A comparison followed by `not` and `if-goto` becomes one conditional jump.
 A label, goto, call, return, or indirect `pop this`/`pop that` ends the
 run, and a `push` reads the segment at that command, so a later write
-cannot change the value already pushed. R13-R15
+cannot change the value already pushed. Delayed `this`/`that` reads are
+spilled before every segment store because their addresses may alias direct
+segments or pointer registers. Expression runs spill after at most 32
+operators, bounding recursive lowering for arbitrarily long VM input. R13-R15
 are translator scratch. The bootstrap
 sets SP = 256, calls `Sys.init` with no arguments and halts if it returns.
 Without bootstrap, execution starts at the first unit's first command and the

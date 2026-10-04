@@ -350,6 +350,44 @@ class PeepholeTests(unittest.TestCase):
         self.assertEqual([1], stack(emulator))
         self.assertEqual(9, emulator.ram[5])
 
+    def test_indirect_push_is_a_snapshot_across_direct_segment_writes(self):
+        # THIS/THAT may point to any writable segment, including base registers.
+        cases = [("temp", 5, {}), ("local", 300, {1: 300}),
+                 ("argument", 400, {2: 400}), ("static", 16, {}),
+                 ("pointer", 3, {})]
+        for reader in ("this", "that"):
+            reader_pointer = 0 if reader == "this" else 1
+            for destination, address, setup in cases:
+                with self.subTest(reader=reader, destination=destination):
+                    destination_index = 0
+                    program = f"""
+                        push constant {address}
+                        pop pointer {reader_pointer}
+                        push constant 1
+                        pop {destination} {destination_index}
+                        push {reader} 0
+                        push constant 2
+                        add
+                        push constant 9
+                        pop {destination} {destination_index}
+                    """
+                    # A pointer write may change the reader's own base; choose
+                    # the other base for initializing pointer 0's aliased word.
+                    if destination == "pointer" and reader == "this":
+                        program = program.replace("pop pointer 0\n", "pop pointer 1\n", 1)
+                        program = program.replace("push this 0", "push that 0")
+                    self.assertEqual([3], stack(run(program, setup=setup)))
+
+    def test_long_runtime_expressions_preserve_stack_semantics(self):
+        # Both previously valid programs fit in Hack ROM. Expression lowering
+        # must not depend on Python's recursion limit.
+        for tail, expected in [("push temp 0\nadd\n" * 1100, 1101),
+                               ("neg\n" * 1101, 65535)]:
+            with self.subTest(expected=expected):
+                emulator = run("push temp 0\n" + tail, setup={5: 1})
+                self.assertTrue(emulator.halted)
+                self.assertEqual([expected], stack(emulator))
+
     def test_straight_line_programs_match_a_direct_interpreter(self):
         import random
         segments = ["local", "argument", "this", "that", "temp"]

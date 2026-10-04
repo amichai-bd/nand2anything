@@ -44,6 +44,7 @@ class Translator:
         self.called: set[str] = set()
         self.cmds: list[tuple] = []
         self.vstack: list[tuple] = []
+        self.expr_ops = 0
         # world / loc_ver / base_gen stamp every segment read. A write bumps
         # the stamp so a delayed read cannot see memory from before the write.
         self.world = 0
@@ -217,7 +218,8 @@ class Translator:
         """A write invalidates delayed reads of that word. Indirect writes
         (`pop this` / `pop that`) can land on any RAM word, so they invalidate
         every delayed read. Distinct local/argument/temp/static slots do not
-        alias each other."""
+        alias each other in a valid VM frame. THIS/THAT reads are spilled
+        before every write because their addresses can alias any segment."""
         if seg in ("this", "that"):
             self.world += 1
             return
@@ -255,6 +257,7 @@ class Translator:
         """Spill delayed values to the real stack, oldest first."""
         pending = self.vstack
         self.vstack = []
+        self.expr_ops = 0
         for node in pending:
             self.emit_push_value(node)
 
@@ -502,6 +505,8 @@ class Translator:
             sensitive = bool(self.vstack)
         else:
             sensitive = any(self.contains_loc(v, seg, idx) for v in self.vstack)
+        sensitive |= any(self.contains_indirect(v, "this") or
+                         self.contains_indirect(v, "that") for v in self.vstack)
         if sensitive:
             self.flush()
         if self.try_inplace(value, seg, idx):
@@ -702,6 +707,11 @@ class Translator:
         return index + 1
 
     def do_op(self, op: str, index: int) -> int:
+        # Bound recursive expression lowering, independently of input length.
+        # Spill before the next operator so its operands become real stack words.
+        self.expr_ops += 1
+        if self.expr_ops >= 32:
+            self.flush()
         if op in ("neg", "not"):
             if not self.vstack:
                 self.arithmetic(op)
