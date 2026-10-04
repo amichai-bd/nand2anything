@@ -48,8 +48,32 @@ resume, reset-PC request, and halt acknowledgement; it does not alter or add
 fields to the shared observation record. Machine CSR observations, when a test
 needs them, are a separate nand2doom sideband keyed by the shared `order`.
 
-All payloads remain stable under backpressure. Reset is synchronous and active
-high at the core boundary; the platform synchronizes its release.
+All data payloads remain stable under backpressure. Reset is synchronous and
+active high at the core boundary; the platform synchronizes its release.
+
+### Pipelined memory handshake
+
+nand2doom extends the shared one-outstanding instruction and data ports so a
+pipelined core can issue one access per cycle on cache hits. The
+[memory architecture](../memory/HAS.md#cache-and-line-contracts) owns the
+responder side; the core obligations are:
+
+- At most one request is outstanding per port. The core may present its next
+  request in the cycle in which the current response is valid; the edge that
+  samples that response may accept the next request.
+- The core samples every response on the rising edge after the response
+  becomes valid. A cache hit arrives in the cycle after the accept edge, so a
+  hit is sampled exactly one edge after acceptance.
+- An instruction request may be withdrawn, or replaced by a different
+  address, before acceptance, for example on a branch redirect or a halt
+  request. Once accepted it must be consumed or discarded on response.
+- A data request may not be withdrawn: once presented, it and its payload
+  stay stable until accepted. The core therefore never presents a data
+  request it might cancel, and no uncached device access is speculative.
+
+The sequential core uses a subset of this contract: it never overlaps a new
+request with a response and withdraws only an instruction request, when a
+halt request arrives before acceptance.
 
 The register file is the promoted common
 [`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv),
