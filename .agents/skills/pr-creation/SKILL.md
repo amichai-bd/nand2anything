@@ -58,7 +58,13 @@ the repository. Fill each section from the issue and the final validation run:
 - **Risk and follow-up**: remaining risks and limitations, each deferred item
   linked to an issue, or `None`.
 
-Title the PR with the issue's action-oriented outcome.
+Title the PR with the issue's action-oriented outcome. Give it the closing
+issue's project labels, plus a label for any further area the diff touches,
+per the [issue-creation label rule](../issue-creation/SKILL.md#label-the-project):
+
+```text
+gh issue view <issue> --repo amichai-bd/nand2anything --json labels --jq '[.labels[].name] | join(",")'
+```
 
 ## Open the draft PR
 
@@ -69,7 +75,7 @@ the body file and the accountable assignee set explicitly:
 gh pr create --repo amichai-bd/nand2anything \
   --base main --head <issue>-<short-slug> \
   --title '<outcome title>' --body-file workdir/pr-<issue>.md \
-  --draft --assignee <login>
+  --draft --assignee <login> --label <project-label>[,<project-label>...]
 ```
 
 Do not use `--fill`; it rewrites the body from commit messages. The branch is
@@ -85,7 +91,7 @@ Fetch the PR from GitHub and compare every field against what was intended:
 
 ```text
 gh pr view <number> --repo amichai-bd/nand2anything \
-  --json number,url,state,isDraft,headRefName,baseRefName,headRefOid,body,assignees,closingIssuesReferences
+  --json number,url,state,isDraft,headRefName,baseRefName,headRefOid,body,assignees,labels,closingIssuesReferences
 ```
 
 Verify in the JSON:
@@ -97,10 +103,11 @@ Verify in the JSON:
   composed body;
 - `closingIssuesReferences` lists exactly the issue;
 - `assignees` names the accountable user;
+- `labels` holds at least the closing issue's project labels;
 - `url` points at `amichai-bd/nand2anything`.
 
 Correct any mismatch with `gh pr edit <number> --repo amichai-bd/nand2anything`
-using the matching flag (`--add-assignee`, `--base`, `--body-file`, `--title`),
+using the matching flag (`--add-assignee`, `--add-label`, `--base`, `--body-file`, `--title`),
 or `gh pr ready <number> --repo amichai-bd/nand2anything --undo` to return it
 to draft, then read the PR back again. If `headRefOid` differs from the local
 head, the branch moved; re-run the readiness checks and update the body's head
