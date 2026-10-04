@@ -354,6 +354,36 @@ and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
 not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
 is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
 
+### Data-cache transaction queue
+
+The data-side transaction queue (`n2l_dcache_tq`, four `n2l_dcache_tq_entry`
+entries) admits each core lookup in the cache pipe's Q2, from the pipe's
+registered lookup, never from the live Q1 request. In that cycle the lookup
+either joins the entry that already serves its line (a read or write merge:
+one outstanding fill per line, write bytes into the entry's merge buffer, a
+read's context replaces the entry's) or allocates the first free entry. The
+chosen entry and the merge flag return to the pipe's Q2 and travel to the Q3
+response and far-memory request; a merged lookup's own response is ignored
+and requests no fill. Every term of the merge and allocation cone starts at a
+flop, so the request's Q1 address/data path (TLB, PMA, bus decode) ends at the
+pipe's Q2 registers and the tag-RAM address. The I-side queue admits in Q1
+and leaves the Q2 admission port tied off.
+
+Admission in Q2 keeps one request per cycle against registered entry state
+that already includes the previous request, so back-to-back requests to one
+line merge as before. A fill lookup takes the pipe only when no core request
+is in Q1; it also waits one cycle when the Q2 lookup merges into that fill's
+own entry, because the merge lands at the edge after the fill lookup would
+read the merge buffer and read context (a rare race, no data bypass). A
+fill landing in the merge cycle fills only the unmodified bytes. The
+queue's ready, free count (`tq_free_count`) and idle count the Q2 lookup as
+allocating, so a request accepted in Q1 always finds an entry in its Q2; the
+D-cache's admission thresholds (two free entries for the core, three for
+warm-up, I-cache and host probes) keep their meaning. `req_merged` is a Q2
+signal. Assertions check that a Q2 lookup always finds an entry, that a fill
+never issues past a merge into its own entry, and that the early Q2 answer
+names the entry the lookup joined or allocates.
+
 ### Data-side VIPT and late faults
 
 An ordinary load or store is translated in Q103, not Q102. The D-TLB

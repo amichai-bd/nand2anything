@@ -18,6 +18,11 @@ class Transactions:
         self.d = dut
         self.cycle = 0
         self.oracle = ByteMemory()
+        # Stores a victim line can hold: a dirty eviction in Q3 at cycle t
+        # carries stores accepted by t-2; a store accepted at t-1 is in Q2,
+        # misses on the evicted line and waits for its own refill
+        self.settled = ByteMemory()
+        self.inflight_stores = deque()
         self.far_memory = {}
         self.pending = []
         self.trace = []
@@ -28,6 +33,8 @@ class Transactions:
         self.latency = 12
         self.strict_writes = False
         self.expected_writes = deque()
+        self.observers = []   # called with each settled pre-edge row
+        self.cycle_bound = 10000
 
     async def tick(self, request=None):
         d = self.d
@@ -41,10 +48,11 @@ class Transactions:
                 getattr(d, name).value = value
         d.fill_valid.value = 0
         if self.pending and self.pending[0][0] <= self.cycle:
-            _, address, line = self.pending.pop(0)
+            # (own names: an accepted request's address is still in use below)
+            _, fill_address, fill_line = self.pending.pop(0)
             d.fill_valid.value = 1
-            d.fill_address.value = address
-            d.fill_data.value = line
+            d.fill_address.value = fill_address
+            d.fill_data.value = fill_line
         await Timer(20, unit='ns')
         ready = int(d.ready.value)
         row = dict(cycle=self.cycle, request=request, ready=ready,
@@ -53,11 +61,14 @@ class Transactions:
                    data_line=int(d.data_write_line.value), fill_valid=int(d.fill_valid.value),
                    fill_address=int(d.fill_address.value))
         self.trace.append(row)
+        for observe in self.observers:
+            observe(row)
         if not int(d.rst.value):
             if request is not None and ready:
                 self.accepted.append((self.cycle, request))
                 if write:
                     self.oracle.store(address, data, mask)
+                    self.inflight_stores.append((self.cycle, address, data, mask))
                     if self.strict_writes:
                         self.expected_writes.append((self.cycle,address,self.oracle.line(address)))
             if row['data_write']:
@@ -68,6 +79,9 @@ class Transactions:
                     assert row['data_line'] == expected_line, (row,accepted_cycle,hex(address),expected_line)
                     geometry = CacheGeometry.from_port(d.set_bits)
                     assert row['data_address'] >> 2 == geometry.set_of(address), (row,address,geometry)
+            while self.inflight_stores and self.inflight_stores[0][0] <= self.cycle-2:
+                _, store_address, store_data, store_mask = self.inflight_stores.popleft()
+                self.settled.store(store_address, store_data, store_mask)
             mem = int(d.memory_request.value)
             # t_cache_fm_req: valid, tq_id2, address32, data128, opcode2.
             if mem >> 164:
@@ -78,7 +92,7 @@ class Transactions:
                     self.pending.append((self.cycle+self.latency, address,
                                          self.far_memory.get(address & ~15, default)))
                 elif op == 1:
-                    assert line == self.oracle.line(address), (self.cycle,hex(address),line,self.oracle.line(address))
+                    assert line == self.settled.line(address), (self.cycle,hex(address),line,self.settled.line(address))
                     self.far_memory[address & ~15] = line
                     self.evictions.append((self.cycle,address,line))
                 else:
@@ -93,7 +107,7 @@ class Transactions:
         d.clk.value = 1
         await Timer(20, unit='ns')
         self.cycle += 1
-        assert self.cycle < 10000, 'transaction cycle bound'
+        assert self.cycle < self.cycle_bound, 'transaction cycle bound'
         return ready
 
     async def send(self, address, data=0, mask=15, write=False, probe=False):
@@ -191,6 +205,9 @@ async def pipeline_tq(dut):
             await b.send(address,0x01234567,mask,write=True)
             await b.send(address,0x89abcdef,15^mask,write=True)
             assert b.accepted[-1][0]-b.accepted[start][0] == 1
+            # The TQ admits the registered lookup: the merge is reported in
+            # the accepted request's following (Q2) cycle
+            await b.tick()
             assert b.trace[-1]['merged'], ('complementary store did not merge',mask)
             await b.drain()
             await b.read(address)

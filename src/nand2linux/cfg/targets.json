@@ -4364,6 +4364,59 @@
         "CACHE_SET_ADRS_WIDTH": 6
       }
     },
+    "n2l_dcache_tq_admission": {
+      "kind": "cocotb",
+      "description": "D-cache TQ Q2H admission: back-to-back same-line merges, the fill/merge hold, credit, merged dirty evictions, random store/load/fill stress vs a byte memory and the live-request merge-cone perturbation check",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 240,
+      "test_module": "src.nand2linux.dv.cache.test_dcache_tq_admission",
+      "testcase": "dcache_tq_admission",
+      "default_seed": 391,
+      "max_cycles": 40000
+    },
+    "n2l_dcache_tq_admission_4k": {
+      "kind": "cocotb",
+      "description": "D-cache TQ Q2H admission: back-to-back same-line merges, the fill/merge hold, credit, merged dirty evictions, random store/load/fill stress vs a byte memory and the live-request merge-cone perturbation check; DE10-Lite 4 KiB cache geometry (64 sets)",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 240,
+      "test_module": "src.nand2linux.dv.cache.test_dcache_tq_admission",
+      "testcase": "dcache_tq_admission",
+      "default_seed": 391,
+      "max_cycles": 40000,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
     "n2l_pipeline_composed": {
       "kind": "cocotb",
       "description": "CPU six-stage/cache admission, held MMIO and precise older-load boundary",
