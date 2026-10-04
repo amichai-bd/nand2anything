@@ -248,7 +248,8 @@ async def stream_load_contract(dut):
             sent[seq] = index
             resend += wire.stream_write_frame(seq, *chunks[index])
         await host.send(bytes(resend))
-        replies = await host.settle(6000)
+        # A full 1 KiB frame commits 256 words after its last byte arrives.
+        replies = await host.settle(20000)
         status = {reply.sequence: reply.status for reply in replies}
         assert [r.sequence for r in replies] == sorted(sent), (round_index, replies)
         memory_error_seen |= wire.ST_MEMORY in status.values()
