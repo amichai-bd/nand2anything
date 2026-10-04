@@ -7,7 +7,7 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT))
 from src.nand2doom.tools import n2d_perf  # noqa: E402
 from src.nand2doom.tools.n2d_uart_debug_host import (  # noqa: E402
-    CMD_RESET_PC, CMD_RESUME, request,
+    CMD_RESET_PC, CMD_RESUME, input_request, request,
 )
 
 REPORT = """start backend=fast frames=1 max_cycles=1000
@@ -28,6 +28,17 @@ class N2dPerfTests(unittest.TestCase):
         first = list(request(CMD_RESET_PC, 1, address=0))
         second = list(request(CMD_RESUME, 2))
         self.assertEqual(tokens, first + [0x100] + second + [0x100])
+
+    def test_input_events_are_queued_between_reset_pc_and_resume(self) -> None:
+        tokens = n2d_perf.uart_tokens((0x016, 0x375))
+        expected = (list(request(CMD_RESET_PC, 1, address=0)) + [0x100]
+                    + list(input_request(2, 0x016)) + [0x100]
+                    + list(input_request(3, 0x375)) + [0x100]
+                    + list(request(CMD_RESUME, 4)) + [0x100])
+        self.assertEqual(tokens, expected)
+        for bad in ((0x400,), (-1,), (0x16,) * 9):
+            with self.assertRaises(ValueError):
+                n2d_perf.uart_tokens(bad)
 
     def test_report_parsing_and_summary(self) -> None:
         result = n2d_perf.parse_report(REPORT)

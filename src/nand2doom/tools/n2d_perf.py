@@ -20,11 +20,12 @@ import time
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 from src.nand2doom.tools.n2d_uart_debug_host import (  # noqa: E402
-    CMD_RESET_PC, CMD_RESUME, request,
+    CMD_RESET_PC, CMD_RESUME, input_request, request,
 )
 
 BACKENDS = {"fast": "n2d_perf_fast", "sdram": "n2d_perf_sdram"}
 PACKET_GAP = 0x100  # list token: wait before the next packet
+INPUT_LIMIT = 8     # the unified input FIFO depth; nothing drains it while halted
 CLOCK_HZ = 25_000_000
 
 # PMON event names by ID (wiki/src/nand2doom/core/HAS.md "Performance monitor").
@@ -46,10 +47,16 @@ CYCLE_CLASSES = ("retire", "divide", "uncached_wait", "dmiss_wait", "ifetch_wait
                "data_issue", "other")
 
 
-def uart_tokens() -> list[int]:
-    """Byte tokens for Reset-PC to zero then Resume, with response gaps."""
+def uart_tokens(inputs: tuple[int, ...] = ()) -> list[int]:
+    """Byte tokens for Reset-PC to zero, optional queued Set-2 input events,
+    then Resume, with response gaps."""
+    if len(inputs) > INPUT_LIMIT or any(not 0 <= e <= 0x3FF for e in inputs):
+        raise ValueError(f"at most {INPUT_LIMIT} input events, each 0..0x3ff")
+    packets = [request(CMD_RESET_PC, 1, address=0)]
+    packets += [input_request(2 + index, event) for index, event in enumerate(inputs)]
+    packets.append(request(CMD_RESUME, 2 + len(inputs)))
     tokens: list[int] = []
-    for packet in (request(CMD_RESET_PC, 1, address=0), request(CMD_RESUME, 2)):
+    for packet in packets:
         tokens.extend(packet)
         tokens.append(PACKET_GAP)
     return tokens
@@ -260,6 +267,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="START:END absolute cycles for an FST waveform window; the FST run ends at END")
     parser.add_argument("--expect-scene-crc", default=None)
     parser.add_argument("--expect-scene-vga-crc", default=None)
+    parser.add_argument("--input", type=lambda text: int(text, 0), action="append", default=[],
+                        metavar="EVENT", help="Set-2 event queued before Resume (repeatable, at most 8); "
+                                              "Doom consumes them on its first tics")
     parser.add_argument("--timeout", type=int, default=6 * 3600)
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
@@ -272,8 +282,12 @@ def main(argv: list[str] | None = None) -> int:
         if workdir not in path.parents and path != workdir:
             raise SystemExit(f"error: {path} must be below {workdir}")
     binary = REPO_ROOT / f"workdir/verilator/{target}/obj/{target}_sim"
+    try:
+        uart_tokens(tuple(args.input))
+    except ValueError as error:
+        parser.error(str(error))
     if args.dry_run:
-        print(json.dumps({"target": target, "image_dir": str(image_dir), "output": str(output),
+        print(json.dumps({"target": target, "input": args.input, "image_dir": str(image_dir), "output": str(output),
                           "binary": str(binary), "frames": args.frames,
                           "max_cycles": args.max_cycles}, indent=2))
         return 0
@@ -287,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
                    cwd=REPO_ROOT, check=True)
     output.mkdir(parents=True, exist_ok=True)
     (output / "preload.txt").write_text("\n".join(preload_lines(image_dir, manifest)) + "\n")
-    (output / "uart.txt").write_text("".join(f"{token:x}\n" for token in uart_tokens()))
+    (output / "uart.txt").write_text("".join(f"{token:x}\n" for token in uart_tokens(tuple(args.input))))
     report = output / "report.txt"
     plusargs = [f"+preload={output / 'preload.txt'}", f"+uart={output / 'uart.txt'}",
                 f"+report={report}", f"+frames={args.frames}", f"+max_cycles={args.max_cycles}",

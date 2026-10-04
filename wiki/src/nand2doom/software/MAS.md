@@ -62,6 +62,38 @@ software timestamp source instead of the MMIO read. It changes neither
 production RTL nor its counter. Both callbacks and the exact production helper
 are compiled into that probe; the normal Doom builder never sets this define.
 
+## Doom keyboard map
+
+[`doom/keymap.h`](../../../../src/nand2doom/sw/doom/keymap.h) owns the single
+table from Set-2 input events to DoomGeneric key codes. `DG_GetKey` pops one
+ten-bit event `{extended, break, scan_code}` from the
+[input FIFO](../io/MAS.md#ps2-keyboard-receiver), looks up
+`{extended, scan_code}` in a 512-entry byte table (plain keys first, then
+`E0`-prefixed keys), reports press when the break bit is clear, and returns
+no key for a zero entry, which consumes and ignores the event. Values are the
+pinned engine's `doomkeys.h` constants and lowercase ASCII, which the engine's
+default bindings use.
+
+| Keys | Set-2 (plain unless E0) | Doom key | Default use |
+| --- | --- | --- | --- |
+| Arrows | E0 75/72/6b/74, keypad 75/72/6b/74 | `KEY_UP/DOWN/LEFT/RIGHTARROW` | move, turn, menu |
+| Ctrl left/right | 14, E0 14 | `KEY_FIRE` | fire |
+| Space | 29 | `KEY_USE` | use |
+| Shift left/right | 12, 59, E0 12 | `KEY_RSHIFT` | run |
+| Alt left/right | 11, E0 11 | `KEY_LALT` | strafe |
+| Enter, keypad Enter | 5a, E0 5a | `KEY_ENTER` | menu select |
+| Escape | 76 | `KEY_ESCAPE` | menu |
+| Tab | 0d | `KEY_TAB` | automap |
+| Backspace | 66 | `KEY_BACKSPACE` | menu back |
+| `-`, `=` | 4e, 55 | `KEY_MINUS`, `KEY_EQUALS` | automap zoom, view size |
+| `0`-`9` | 45, 16, 1e, 26, 25, 2e, 36, 3d, 3e, 46 | `'0'`-`'9'` | weapons 1-7, automap max zoom |
+| `a`-`z` | standard Set-2 letter codes | `'a'`-`'z'` | Y/N prompts, automap f/g/m/c, cheats |
+
+Other E0 keys, including multimedia keys that share a letter's low byte, map
+to nothing. Every action of the [local controls](../../../tools/n2d-control/SPEC.md)
+has a non-zero entry. The table is static read-only data, so the per-event cost
+is one indexed load.
+
 ## Validation image behavior
 
 The validation program makes non-inlined calls with stack locals, reads copied

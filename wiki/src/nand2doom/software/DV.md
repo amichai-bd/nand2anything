@@ -47,6 +47,22 @@ The fast SDRAM model is used because this is a software/platform behavioral
 test. Pin-level SDRAM timing remains independently covered by the memory DV
 plan; the DE10-Lite Quartus issue owns FPGA fitting and timing evidence.
 
+## Doom keyboard map
+
+[test_n2d_doom_keymap.py](../../../../src/nand2doom/tools/tests/test_n2d_doom_keymap.py)
+compiles the production `keymap.h` with the host C compiler and the
+`doomkeys.h` of the vendored engine archive (SHA-256 checked) and probes all
+1,024 ten-bit events. The oracle takes Doom key values from that header and
+printable Set-2 codes from the common JTAG keyboard host's independent table.
+It checks break events equal their make, every local-control action maps, the
+named Y/N/Tab/weapon bindings, and that E0 multimedia keys are not letters.
+
+Gameplay consumption uses the native harness's `--input` events (queued in
+the input FIFO before Resume): `1`, Escape, Up, Enter and `y` must produce the
+`DG_GetKey` markers `0xd00d3931` and `0xd00d3979`, a ticcmd button marker,
+and the engine's `exit(0)` marker `0xd00de000` from the confirmed quit prompt.
+A run without input must still pass the pinned first-scene CRCs.
+
 ## Focused Doom firmware clock
 
 `n2d_doom_clock`, seed 67, compiles the production helper and callbacks as

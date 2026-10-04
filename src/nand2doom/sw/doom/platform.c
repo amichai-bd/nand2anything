@@ -9,6 +9,7 @@
 #include "doomkeys.h"
 #include "clock.h"
 #include "capture.h"
+#include "keymap.h"
 
 enum {
     FRAMEBUFFER_ADDRESS = 0x10000000u,
@@ -39,23 +40,6 @@ static uint32_t pending_palette[256];
 static int palette_dirty;
 static uint32_t player_angle;
 static int player_state_valid;
-
-static unsigned char doom_key(uint32_t event) {
-    switch (event & 0xffu) {
-    case 0x75: return KEY_UPARROW;
-    case 0x72: return KEY_DOWNARROW;
-    case 0x6b: return KEY_LEFTARROW;
-    case 0x74: return KEY_RIGHTARROW;
-    case 0x14: return KEY_FIRE;
-    case 0x29: return KEY_USE;
-    case 0x12: return KEY_RSHIFT;
-    case 0x59: return KEY_RSHIFT;
-    case 0x11: return KEY_LALT;
-    case 0x5a: return KEY_ENTER;
-    case 0x76: return KEY_ESCAPE;
-    default: return 0;
-    }
-}
 
 void DG_Init(void) {
     N2D_ClockInit();
@@ -103,7 +87,7 @@ int DG_GetKey(int *pressed, unsigned char *key) {
         event = *ps2_data;
     }
     if (event == 0u) return 0;
-    *key = doom_key(event);
+    *key = n2d_doom_key(event);
     if (*key == 0u) return 0;
     *pressed = ((event >> 8) & 1u) == 0u;
     *completion = 0xd00d3800u | ((uint32_t)(*pressed) << 8) | *key;
