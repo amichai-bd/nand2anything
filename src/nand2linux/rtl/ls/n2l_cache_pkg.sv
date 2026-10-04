@@ -170,6 +170,15 @@ package n2l_cache_pkg;
         logic             probe;
     } t_cache_lu_req;
 
+    // The data-side TQ's Q2H admission of the pipe's registered core lookup:
+    // the entry it allocated or joined, and whether it joined (merged into)
+    // a waiting entry. Overrides the lookup's Q1H tq_id/mb_hit_cancel.
+    typedef struct packed {
+        logic         valid;
+        t_cache_tq_id tq_id;
+        logic         mb_hit_cancel;
+    } t_cache_lu_admit;
+
     // Tag-stage classification, before the selected synchronous data read.
     // Admission uses registered lookup identity, never live request readiness.
     typedef struct packed {

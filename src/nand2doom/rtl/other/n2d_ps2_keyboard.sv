@@ -10,6 +10,12 @@ module n2d_ps2_keyboard #(
   input  logic        inject_valid_i,
   output logic        inject_ready_o,
   input  logic [9:0]  inject_event_i,
+  // Raw Set-2 byte stream (Virtual JTAG keyboard endpoint): one-cycle offer,
+  // accepted only on the edge where ready is high; the producer retries a
+  // refused byte (wiki/src/nand2doom/io/MAS.md#ps2-keyboard-receiver).
+  input  logic        scan_inject_valid_i,
+  output logic        scan_inject_ready_o,
+  input  logic [7:0]  scan_inject_byte_i,
   input  logic        mmio_request_valid_i,
   output logic        mmio_request_ready_o,
   input  logic        mmio_request_write_i,
@@ -80,6 +86,14 @@ module n2d_ps2_keyboard #(
     fifo_count: 4'b0,
     overflow_error: 1'b0};
   fifo_t fifo_q, fifo_d;
+  // Byte-stream prefix qualifiers, independent of the physical receiver's:
+  // only reset or the byte that completes the event clears them.
+  typedef struct packed {
+    logic extended_prefix;
+    logic break_prefix;
+  } scan_inject_t;
+  localparam scan_inject_t SCAN_INJECT_RESET = '{extended_prefix: 1'b0, break_prefix: 1'b0};
+  scan_inject_t scan_inject_q, scan_inject_d;
   logic fifo_write;
   logic mmio_response_valid_q;
   logic [31:0] mmio_response_read_data_q;
@@ -105,6 +119,9 @@ module n2d_ps2_keyboard #(
   logic mmio_inject_request;
   logic mmio_inject_legal;
   logic mmio_inject_accept;
+  logic scan_inject_prefix;
+  logic scan_inject_accept;
+  logic [9:0] scan_inject_event;
   logic fifo_push_accept;
   logic [9:0] fifo_push_data;
   logic control_write_accept;
@@ -170,11 +187,25 @@ module n2d_ps2_keyboard #(
   assign uart_push_accept = inject_valid_i && inject_ready_o;
   assign mmio_inject_accept = request_accept && mmio_inject_request &&
                               mmio_inject_legal;
+  // The byte stream is the lowest-priority producer: a prefix byte only
+  // updates its qualifiers and is always taken; a completing byte owns a slot
+  // only when no other source pushes on this edge.
+  assign scan_inject_prefix = (scan_inject_byte_i == 8'he0) ||
+                              (scan_inject_byte_i == 8'hf0);
+  assign scan_inject_ready_o = scan_inject_prefix ||
+                               (!control_write_accept && !physical_event_push &&
+                                !inject_valid_i && !mmio_inject_accept &&
+                                fifo_has_push_space);
+  assign scan_inject_accept = scan_inject_valid_i && scan_inject_ready_o &&
+                              !scan_inject_prefix;
+  assign scan_inject_event = {scan_inject_q.extended_prefix,
+                              scan_inject_q.break_prefix, scan_inject_byte_i};
   assign fifo_push_accept = physical_push_accept || uart_push_accept ||
-                            mmio_inject_accept;
+                            mmio_inject_accept || scan_inject_accept;
   assign fifo_push_data = physical_push_accept ? physical_event_data :
                           (uart_push_accept ? inject_event_i :
-                           mmio_request_write_data_i[9:0]);
+                           (mmio_inject_accept ? mmio_request_write_data_i[9:0] :
+                            scan_inject_event));
 
   always_comb begin
     status_word = 32'b0;
@@ -290,6 +321,18 @@ module n2d_ps2_keyboard #(
   `N2A_DFF_ARST_VAL(rx_q, rx_d, clk_i, reset_i, RX_RESET)
 
   always_comb begin
+    scan_inject_d = scan_inject_q;
+    if (scan_inject_valid_i && scan_inject_prefix) begin
+      if (scan_inject_byte_i == 8'he0) scan_inject_d.extended_prefix = 1'b1;
+      else scan_inject_d.break_prefix = 1'b1;
+    end else if (scan_inject_accept) begin
+      scan_inject_d = SCAN_INJECT_RESET;
+    end
+  end
+
+  `N2A_DFF_ARST_VAL(scan_inject_q, scan_inject_d, clk_i, reset_i, SCAN_INJECT_RESET)
+
+  always_comb begin
     fifo_d = fifo_q;
     fifo_write = 1'b0;
     if (clear_fifo) begin
@@ -348,7 +391,8 @@ module n2d_ps2_keyboard #(
       fifo_q.fifo_count <= FIFO_COUNT_LIMIT,
       "n2d_ps2_keyboard FIFO count exceeded depth")
   `N2A_ASSERT_CLOCKED_ARST_FATAL_UNGUARDED(clk_i, reset_i,
-      ($onehot0({physical_push_accept, uart_push_accept, mmio_inject_accept})),
+      ($onehot0({physical_push_accept, uart_push_accept, mmio_inject_accept,
+                 scan_inject_accept})),
       "n2d_ps2_keyboard accepted multiple event sources")
   `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN_UNGUARDED(clk_i, reset_i, response_stalled_q,
       $stable(mmio_response_read_data_q) && $stable(mmio_response_error_q),

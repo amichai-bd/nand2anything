@@ -15,8 +15,8 @@ module n2d_uart_bulk_limits (
     output logic engine_rx_error_o,
     input  logic [7:0] engine_tx_byte_i,
     input  logic engine_tx_valid_i,
-    output logic engine_tx_ready_o
-
+    output logic engine_tx_ready_o,
+    output logic idle_o
 );
     n2d_uart_bulk #(
         .INTERBYTE_TIMEOUT_CYCLES(1024), .FRAME_TIMEOUT_CYCLES(70000)
@@ -37,6 +37,7 @@ module n2d_uart_bulk_limits (
         .engine_rx_error_o(engine_rx_error_o),
         .engine_tx_byte_i(engine_tx_byte_i),
         .engine_tx_valid_i(engine_tx_valid_i),
-        .engine_tx_ready_o(engine_tx_ready_o)
+        .engine_tx_ready_o(engine_tx_ready_o),
+        .idle_o(idle_o)
     );
 endmodule

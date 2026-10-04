@@ -5,8 +5,12 @@
 `n2d_system` is a single-clock 25 MHz composition. Instruction
 traffic always enters the I-cache. Data addresses select exactly one of SDRAM
 through the D-cache, framebuffer, palette, system/video control, or PS/2.
-One registered owner routes the single outstanding response back to the core;
-unmapped requests return an access error without a side effect.
+One registered owner routes the single outstanding data response back to the
+core; a request accepted on the edge that samples the current response takes
+ownership on that edge, so the pipelined core can issue back-to-back data
+accesses across devices. Unmapped requests return an access error without a
+side effect. The core's instruction and data transactions may be outstanding
+together; the line arbiter serializes their misses.
 
 The I-cache, D-cache, and halted UART SDRAM adapter leave the product top on a
 three-master line boundary. Framebuffer and palette debug transactions pass
@@ -15,8 +19,8 @@ their published uncached ports. Thus an aborted multiword device command has
 no side effect, while commit snapshots original lines before publication and
 retains rollback behavior. VGA scanout uses the framebuffer's independent read
 port, and the unified Set-2 FIFO connects through its public MMIO channel. The
-physical PS/2 receiver and UART `CMD_INPUT` ready/valid path meet only at that
-FIFO; input injection never enters either debug-memory adapter or cache-
+physical PS/2 receiver, UART `CMD_INPUT` ready/valid path and JTAG keyboard
+byte stream meet only at that FIFO; input injection never enters either debug-memory adapter or cache-
 maintenance control.
 
 ## Debug and boot

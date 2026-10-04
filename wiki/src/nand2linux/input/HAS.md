@@ -165,7 +165,10 @@ boot ROM, host RAM/CLINT/PLIC/UART/VGA paths and the debug ports are unchanged.
 
 ## JTAG keyboard wire contract
 
-Manual Virtual JTAG instance 0 uses a two-bit IR. IR1 submits a 64-bit command;
+The endpoint is the common [`n2a_jtag_keyboard`](../../common/jtag/HAS.md),
+whose HAS owns the wire contract below for every consumer; this section keeps
+the nand2linux binding (the `n2l_ps2` FIFO as the sink, the host console as
+the user). Manual Virtual JTAG instance 0 uses a two-bit IR. IR1 submits a 64-bit command;
 IR2 captures status and never submits on Update-DR. IR0/3 are one-bit bypass.
 Changing IR aborts a partial scan. Commands shift least significant bit first:
 `63:56=A3`, `55:48=count 1..4`, `47:40=sequence`, `39:32=0`, and

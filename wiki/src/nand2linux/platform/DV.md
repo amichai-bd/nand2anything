@@ -3034,7 +3034,7 @@ The [cache geometry](MAS.md#cache-geometry) is a parameter, so the cache DV
 runs in both configurations. Default targets build the product 16 KiB geometry
 (256 sets, tag = Sv32 physical page number); each `_4k` twin
 (`n2l_selected_cache_4k`, `n2l_pipeline_dcache_4k`, `n2l_pipeline_icache_4k`,
-`n2l_pipeline_tq_4k`, `n2l_pipeline_composed_4k`) overrides the fixture's
+`n2l_pipeline_tq_4k`, `n2l_dcache_tq_admission_4k`, `n2l_pipeline_composed_4k`) overrides the fixture's
 `CACHE_SET_ADRS_WIDTH` to 6 through the builder's `parameters` field and
 compiles the DE10-Lite 4 KiB geometry with the same oracle. Fixtures export the
 configured set width on a constant port; the

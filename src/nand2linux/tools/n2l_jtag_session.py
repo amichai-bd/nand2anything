@@ -3,7 +3,7 @@ import threading
 import time
 
 from . import n2l_hostbridge_client as hb
-from . import n2l_jtag_keyboard as jtag
+from tools.jtag import n2a_jtag_keyboard as jtag
 
 
 class Keyboard:

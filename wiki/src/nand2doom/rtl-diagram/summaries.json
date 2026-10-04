@@ -1,6 +1,8 @@
 {
   "n2d_system": "Synthesizable nand2doom platform boundary: RV32IM core with two-way instruction and data caches, uncached system/video-control registers, indexed framebuffer VGA, PS/2 keyboard, UART debug path with bulk framing and two debug memory adapters plus a device line bridge, presenting three 128-bit line request channels (instruction, data, debug) to the memory controller.",
+  "n2d_pmon_platform_events": "Derives the platform PMON event sources (cache, line-memory and uncached events) from existing n2d_system handshakes.",
   "n2d_rv32im_core": "Machine-mode RV32IM core with instruction/data request-response ports, halt/resume/reset-PC debug control, retirement observation and the M-extension multiplier/divider.",
+  "n2d_pmon": "Machine-mode performance monitor: four programmable 64-bit event counters, their event selectors and mcountinhibit, with a registered per-event-ID vector for harness observation.",
   "n2d_rv32i_decode_alu": "Combinational RV32I decoder and ALU: register indices, immediate generation, OP/OP-IMM results and illegal-instruction detection.",
   "n2d_rv32i_core_step": "Retained RV32I composed step core (fetch, decode/ALU, branch, word memory) using the common RV32 register file directly.",
   "n2d_cached_rv32im": "RV32IM core composed with the instruction and data caches, exposing 128-bit line request/response ports.",
@@ -8,7 +10,7 @@
   "n2d_dcache": "16 KiB two-way write-back data cache: 512 sets, 13-bit tags, pseudo-LRU victim bit per set; each way uses two common simple-dual-port RAMs, a 128-bit data array and a 13-bit tag array of 512 entries, with byte-enable writes, dirty-line write-back, maintenance flush/invalidate walk and 128-bit line traffic.",
   "n2d_memory_controller": "Memory controller: funnels the instruction, data and debug line channels through the fair arbiter into one SDRAM controller and exposes the controller's initialization-done flag and SDRAM command, address, mask and DQ out/enable/in signals to the board top.",
   "n2d_memory_arbiter": "Fair three-master arbiter for 128-bit line requests toward one memory backend with per-master response routing.",
-  "n2d_sdram_controller": "25 MHz DE10-Lite x16 SDRAM controller: power-up sequence, refresh scheduling, row activation and 128-bit line reads/writes with byte masks.",
+  "n2d_sdram_controller": "25 MHz DE10-Lite x16 SDRAM controller: power-up sequence, refresh scheduling, per-bank open rows and 128-bit lines as burst-eight reads/writes with per-beat byte masks.",
   "n2d_debug_memory_adapter": "Atomic debug adapter that stages up to MAX_WORDS word accesses and commits or rolls them back as 128-bit line operations.",
   "n2d_debug_device_line_bridge": "Bridges debug line requests to the framebuffer and palette device ports so host tools can read and write video memory.",
   "n2d_uart_debug": "Serial-pin UART debug front end: common RX/TX byte PHYs, bulk framing and the transactional debug engine, wired through the n2d_pkg port-group structs behind the halt and cache-maintenance handshakes.",

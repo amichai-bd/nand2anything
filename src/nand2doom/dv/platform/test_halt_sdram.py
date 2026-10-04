@@ -9,14 +9,13 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
 from cocotb.utils import get_sim_time
 
 from src.nand2doom.dv.core.rv32i_smoke_model import encode_i, encode_s, encode_b
+from src.nand2doom.dv.memory.sdram_pin_model import SdramPinModel
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_PING, CMD_LOAD, CMD_PEEK, CMD_RESUME, CMD_HALT,
     request, decode_response,
 )
 
 BASE = 0x10000
-NOP, ACTIVE, READ, WRITE = (1, 1, 1), (0, 1, 1), (1, 0, 1), (1, 0, 0)
-PRE, REFRESH, MRS = (0, 1, 0), (0, 0, 1), (0, 0, 0)
 
 
 def cycle():
@@ -39,31 +38,35 @@ def fill_program(lines, outstanding=False):
 
 
 class PinMemory:
-    """CL2 halfword model with independent command/timing/storage checks."""
+    """Strict burst-eight CL2 SDRAM pins plus independent CPU observation."""
 
     def __init__(self, dut):
         self.dut = dut
-        self.words = {}
-        self.writes = []
-        self.refresh = []
+        self.sdram = SdramPinModel()
+        self.words = self.sdram.words
+        self.writes = self.sdram.writes
+        self.refresh = self.sdram.refresh
         self.retired_stores = []
         self.counter = []
         self.marker = False
+        # Stall the controller port on the first line response after the
+        # marker (the outstanding loop's first data refill), so the next
+        # request, the loop's instruction refill, is the blocked one
+        # independent of SDRAM latency.
+        self.stall_after_marker_response = False
         self.errors = 0
         self.retired = 0
         self.tx_starts = 0
         self.tx_previous = 1
 
     def word(self, address):
-        return self.words.get(address, 0) | self.words.get(address + 2, 0) << 16
+        return self.sdram.word(address)
 
     async def run(self):
         d = self.dut
-        rows, due = {}, {}
-        active, pre, ref, wr, mrs = {}, -100, -100, -100, -100
         while True:
             await FallingEdge(d.clk_i)
-            d.sdram_dq_i.value = due.pop(cycle() + 1, 0xdead)
+            d.sdram_dq_i.value = self.sdram.due.pop(cycle() + 1, 0xdead)
             await RisingEdge(d.clk_i)
             now = cycle()
             if int(d.reset_i.value):
@@ -73,43 +76,13 @@ class PinMemory:
             self.tx_previous = tx
             cmd = tuple(int(x.value) for x in
                         (d.sdram_ras_n_o, d.sdram_cas_n_o, d.sdram_we_n_o))
-            bank, addr = int(d.sdram_bank_o.value), int(d.sdram_address_o.value)
             assert int(d.sdram_cke_o.value) and not int(d.sdram_cs_n_o.value)
-            if cmd == ACTIVE:
-                assert not rows and now - pre >= 2 and now - ref >= 2
-                assert now - mrs >= 2 and now - active.get(bank, -100) >= 2
-                rows[bank], active[bank] = addr, now
-            elif cmd in (READ, WRITE):
-                assert bank in rows and now - active[bank] >= 2
-                address = (bank << 24) | (rows[bank] << 11) | ((addr & 1023) << 1)
-                if cmd == READ:
-                    due[now + 2] = self.words.get(address, 0)
-                else:
-                    assert int(d.sdram_dq_oe_o.value)
-                    value, mask = int(d.sdram_dq_o.value), int(d.sdram_dqm_o.value)
-                    old = self.words.get(address, 0)
-                    if not mask & 1:
-                        old = (old & 0xff00) | (value & 255)
-                    if not mask & 2:
-                        old = (old & 255) | (value & 0xff00)
-                    self.words[address] = old
-                    self.writes.append((now, address, old))
-                    wr = now
-            elif cmd == PRE:
-                assert addr & 1024 and now - wr >= 2
-                rows.clear()
-                pre = now
-            elif cmd == REFRESH:
-                assert not rows and now - pre >= 2 and now - ref >= 2
-                self.refresh.append(now)
-                if len(self.refresh) > 2:
-                    assert now - ref <= 195
-                ref = now
-            elif cmd == MRS:
-                assert addr == 0x20 and bank == 0
-                mrs = now
-            else:
-                assert cmd == NOP
+            refreshes = len(self.refresh)
+            self.sdram.edge(now, cmd, int(d.sdram_bank_o.value), int(d.sdram_address_o.value),
+                            int(d.sdram_dq_o.value), int(d.sdram_dqm_o.value),
+                            int(d.sdram_dq_oe_o.value))
+            if len(self.refresh) > max(refreshes, 2):
+                assert self.refresh[-1] - self.refresh[-2] <= 195
             if int(d.observation_valid_o.value):
                 self.retired += 1
                 assert not int(d.observation_trap_o.value)
@@ -126,6 +99,9 @@ class PinMemory:
                 self.marker = True
             if int(d.line_response_o.value) and int(d.line_error_o.value):
                 self.errors += 1
+            if self.stall_after_marker_response and self.marker and int(d.line_response_o.value):
+                d.stall_i.value = 1
+                self.stall_after_marker_response = False
 
 
 class SerialHost:
@@ -245,7 +221,7 @@ async def full_dirty_halt_contract(dut):
     assert response.status == 0, f"maintained Halt deadline failure: {result}"
     assert writes_at_reply == 8192, "success before complete backing-store publication"
     assert at_start["halfwords"] == 8192, "ACK started before complete publication"
-    assert wait < 65536
+    assert wait < 25362, "full dirty Halt exceeded the maintained budget"
 
 
 @cocotb.test(timeout_time=60, timeout_unit="ms")
@@ -279,13 +255,14 @@ async def halt_boundaries_contract(dut):
             reply, _ = await host.exchange(CMD_LOAD, address=offset * 4,
                                            words=program[offset:offset + 8], byte_enable=15)
             assert reply.status == 0
+        memory.stall_after_marker_response = fault == "stall" and outstanding
         reply, _ = await host.exchange(CMD_RESUME)
         assert reply.status == 0
         for _ in range(2000):
-            if memory.marker:
+            if memory.marker and not memory.stall_after_marker_response:
                 break
             await Timer(2, unit="us")
-        assert memory.marker, label
+        assert memory.marker and not memory.stall_after_marker_response, label
         assert memory.retired_stores == [(BASE + 16 * i, BASE + 16 * i) for i in range(lines)]
         assert not [x for x in memory.writes if BASE <= x[1] < BASE + 16384]
         if fault == "stall":
@@ -338,11 +315,16 @@ async def halt_boundaries_contract(dut):
             tx_edges = memory.tx_starts
             # Removing the simulated fault is not another Halt command.
             await Timer(100, unit="us")
-            assert memory.retired == frozen + int(outstanding)
+            # The permanent stall holds an instruction refill (master 1) with
+            # nothing in execute. Under the drain contract (core/HAS.md "Reset
+            # and debug behavior") a fetched instruction that has not entered
+            # execute is discarded: releasing the refill completes the drain
+            # with no retirement, and Resume refetches it from the retained PC.
+            assert memory.retired == frozen
             assert int(dut.halt_ack_o.value)
             assert memory.tx_starts == tx_edges, "late completion must not emit an unsolicited reply"
         else:
-            assert reply.status == 0 and wait < 41746, (label, reply, wait)
+            assert reply.status == 0 and wait < 25362, (label, reply, wait)
             assert first["halfwords"] == lines * 8, "premature success at first ACK byte"
         writes = [x for x in memory.writes if BASE <= x[1] < BASE + 16384]
         assert len(writes) == lines * 8

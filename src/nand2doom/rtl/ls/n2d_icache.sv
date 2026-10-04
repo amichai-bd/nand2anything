@@ -1,5 +1,14 @@
 `include "src/common/rtl/macros.vh"
 
+// Blocking 16 KiB two-way instruction cache with a one-edge hit.
+//
+// The accept edge reads both ways' packed {tag, line} words at the set taken
+// directly from the request address. The following cycle (LOOKUP) compares
+// tags and drives a hit response combinationally from the RAM outputs; on a
+// hit, ready stays high so the next request may be accepted on the edge that
+// samples this response. A miss drops ready, refills one line and returns the
+// word through a registered response; a locally failed request (outside the
+// 26-bit space or unaligned) also responds through that register.
 module n2d_icache (
     input  logic         clk_i,
     input  logic         rst_i,
@@ -33,15 +42,14 @@ module n2d_icache (
 
     typedef enum logic [2:0] {
         STATE_IDLE,
-        STATE_READ,
         STATE_LOOKUP,
         STATE_LINE_REQUEST,
         STATE_LINE_RESPONSE,
         STATE_INVALIDATE
     } state_t;
 
-    // Control state, captured request and registered CPU/maintenance
-    // outputs (pulses reset low like every other field).
+    // Control state, captured request and registered (miss/error) CPU and
+    // maintenance outputs (pulses reset low like every other field).
     typedef struct packed {
         state_t                state;
         logic [31:0]           request_address;
@@ -78,14 +86,50 @@ module n2d_icache (
     logic                 hit_way0;
     logic                 hit_way1;
     logic                 selected_hit_way;
-    logic refill_ok;
+    logic                 lookup;
+    logic                 lookup_hit;
+    logic                 lookup_miss;
+    logic [31:0]          hit_word;
+    logic                 request_accept;
+    logic                 request_address_error;
+    logic                 refill_ok;
+    logic                 invalidate;
+    logic [SET_WIDTH-1:0] ram_set;
+
+    assign request_set = regs_q.request_address[12:4];
+    assign request_tag = regs_q.request_address[25:13];
+    assign request_word = regs_q.request_address[3:2];
+    assign hit_way0 = valid_q[0][request_set] && (tag_read_q[0] == request_tag);
+    assign hit_way1 = valid_q[1][request_set] && (tag_read_q[1] == request_tag);
+    assign selected_hit_way = hit_way1;
+    assign lookup = regs_q.state == STATE_LOOKUP;
+    assign lookup_hit = lookup && (hit_way0 || hit_way1);
+    assign lookup_miss = lookup && !(hit_way0 || hit_way1);
+    assign hit_word = data_read_q[selected_hit_way][request_word * 32 +: 32];
     assign refill_ok = regs_q.state == STATE_LINE_RESPONSE &&
         line_response_valid_i && !line_response_error_i;
-    logic lookup_hit;
-    assign lookup_hit = regs_q.state == STATE_LOOKUP && regs_q.request_address[31:26] == 0 &&
-        regs_q.request_address[1:0] == 0 && (hit_way0 || hit_way1);
-    logic invalidate;
     assign invalidate = regs_q.state == STATE_INVALIDATE;
+
+    // A request is accepted from idle, or on the edge that samples a hit.
+    // Ready never depends on request valid, so withdrawing an unaccepted
+    // instruction request has no effect.
+    assign cpu_request_ready_o = !maintenance_valid_i &&
+        ((regs_q.state == STATE_IDLE) || lookup_hit);
+    assign request_accept = cpu_request_valid_i && cpu_request_ready_o;
+    assign request_address_error = (cpu_request_address_i[31:26] != 6'b0) ||
+        (cpu_request_address_i[1:0] != 2'b0);
+    assign maintenance_ready_o = regs_q.state == STATE_IDLE;
+    assign line_request_valid_o = regs_q.state == STATE_LINE_REQUEST;
+    assign line_request_write_o = 1'b0;
+    assign line_request_address_o = {regs_q.request_address[25:4], 4'b0000};
+    assign line_request_write_data_o = 128'b0;
+    assign line_request_byte_enable_o = 16'b0;
+
+    // The RAM address comes straight from the request address so the accept
+    // edge performs the read; only a refill write addresses the captured set.
+    assign ram_set = (regs_q.state == STATE_LINE_RESPONSE) ? request_set :
+        cpu_request_address_i[12:4];
+
     logic [SET_WIDTH-1:0] metadata_set;
     assign metadata_set = invalidate ? regs_q.invalidate_set : request_set;
     // Pseudo-LRU bit per set: points at the way to victimize next.
@@ -98,21 +142,6 @@ module n2d_icache (
     assign replacement_update = invalidate || refill_ok || lookup_hit;
     `N2A_DFF_RST_EN(replacement_q, replacement_d, clk_i,
                     replacement_update, rst_i, '0)
-
-    assign request_set = regs_q.request_address[12:4];
-    assign request_tag = regs_q.request_address[25:13];
-    assign request_word = regs_q.request_address[3:2];
-    assign hit_way0 = valid_q[0][request_set] && (tag_read_q[0] == request_tag);
-    assign hit_way1 = valid_q[1][request_set] && (tag_read_q[1] == request_tag);
-    assign selected_hit_way = hit_way1;
-
-    assign cpu_request_ready_o = (regs_q.state == STATE_IDLE) && !maintenance_valid_i;
-    assign maintenance_ready_o = regs_q.state == STATE_IDLE;
-    assign line_request_valid_o = regs_q.state == STATE_LINE_REQUEST;
-    assign line_request_write_o = 1'b0;
-    assign line_request_address_o = {regs_q.request_address[25:4], 4'b0000};
-    assign line_request_write_data_o = 128'b0;
-    assign line_request_byte_enable_o = 16'b0;
 
     // One synchronous read and one full-line write per way: infer simple
     // dual-port M9Ks. Only validity/control state resets, never RAM contents.
@@ -134,14 +163,15 @@ module n2d_icache (
         // write address, so one packed {tag, line} word per set keeps the
         // single-port shape (common memory contract, SHARED_CONTRACTS.md).
         logic refill_write;
-        assign refill_write = !rst_i && regs_q.state == STATE_LINE_RESPONSE &&
-            line_response_valid_i && !line_response_error_i && regs_q.victim_way == 1'(way);
+        assign refill_write = !rst_i && refill_ok && regs_q.victim_way == 1'(way);
+        logic [TAG_WIDTH+127:0] way_write;
+        assign way_write = {request_tag, line_response_data_i};
         logic [TAG_WIDTH+127:0] way_read;
         n2a_sync_ram #(.DATA_WIDTH(TAG_WIDTH + 128), .DEPTH(SET_COUNT)) u_way_ram (
             .clk_i(clk_i),
             .write_enable_i(refill_write),
-            .address_i(request_set),
-            .write_data_i({request_tag, line_response_data_i}),
+            .address_i(ram_set),
+            .write_data_i(way_write),
             .read_data_o(way_read)
         );
         assign tag_read_q[way] = way_read[TAG_WIDTH+127:128];
@@ -157,40 +187,31 @@ module n2d_icache (
         regs_d.cpu_response_valid = 1'b0;
         regs_d.cpu_response_error = 1'b0;
         regs_d.maintenance_done = 1'b0;
-        regs_d.hit_event = 1'b0;
-        regs_d.miss_event = 1'b0;
+        regs_d.hit_event = lookup_hit;
+        regs_d.miss_event = lookup_miss;
         case (regs_q.state)
-            STATE_IDLE: begin
-                if (maintenance_valid_i) begin
-                    regs_d.invalidate_set = '0;
-                    regs_d.state = STATE_INVALIDATE;
-                end else if (cpu_request_valid_i) begin
-                    regs_d.request_address = cpu_request_address_i;
-                    regs_d.state = STATE_READ;
-                end
-            end
-
-            STATE_READ: regs_d.state = STATE_LOOKUP;
-
-            STATE_LOOKUP: begin
-                if ((regs_q.request_address[31:26] != 6'b0) ||
-                    (regs_q.request_address[1:0] != 2'b0)) begin
-                    regs_d.cpu_response_data = 32'b0;
-                    regs_d.cpu_response_error = 1'b1;
-                    regs_d.cpu_response_valid = 1'b1;
-                    regs_d.state = STATE_IDLE;
-                end else if (hit_way0 || hit_way1) begin
-                    regs_d.cpu_response_data = data_read_q[selected_hit_way]
-                        [request_word * 32 +: 32];
-                    regs_d.cpu_response_valid = 1'b1;
-                    regs_d.hit_event = 1'b1;
-                    regs_d.state = STATE_IDLE;
-                end else begin
+            STATE_IDLE, STATE_LOOKUP: begin
+                if (lookup_miss) begin
                     if (!valid_q[0][request_set]) regs_d.victim_way = 1'b0;
                     else if (!valid_q[1][request_set]) regs_d.victim_way = 1'b1;
                     else regs_d.victim_way = replacement_q[request_set];
-                    regs_d.miss_event = 1'b1;
                     regs_d.state = STATE_LINE_REQUEST;
+                end else if (lookup && !request_accept) begin
+                    regs_d.state = STATE_IDLE;
+                end else if (!lookup && maintenance_valid_i) begin
+                    regs_d.invalidate_set = '0;
+                    regs_d.state = STATE_INVALIDATE;
+                end
+                if (request_accept) begin
+                    regs_d.request_address = cpu_request_address_i;
+                    if (request_address_error) begin
+                        regs_d.cpu_response_data = 32'b0;
+                        regs_d.cpu_response_error = 1'b1;
+                        regs_d.cpu_response_valid = 1'b1;
+                        regs_d.state = STATE_IDLE;
+                    end else begin
+                        regs_d.state = STATE_LOOKUP;
+                    end
                 end
             end
 
@@ -225,10 +246,16 @@ module n2d_icache (
     end
 
     `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, rst_i, REGS_RESET)
-    assign cpu_response_valid_o = regs_q.cpu_response_valid;
-    assign cpu_response_data_o = regs_q.cpu_response_data;
+    // A hit responds combinationally in LOOKUP; a refill or local error
+    // responds from the registered fields. They never coincide.
+    assign cpu_response_valid_o = lookup_hit || regs_q.cpu_response_valid;
+    assign cpu_response_data_o = lookup_hit ? hit_word : regs_q.cpu_response_data;
     assign cpu_response_error_o = regs_q.cpu_response_error;
     assign maintenance_done_o = regs_q.maintenance_done;
     assign hit_event_o = regs_q.hit_event;
     assign miss_event_o = regs_q.miss_event;
+
+    `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
+        !(lookup_hit && regs_q.cpu_response_valid),
+        "I-cache hit and registered response coincide")
 endmodule
