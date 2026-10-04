@@ -435,7 +435,8 @@ module n2d_perf_tb;
 
     // Optional binary memory-stream trace for offline cache studies. Each
     // record is 20 little-endian bytes after the 8-byte "N2DMST01" header:
-    // kind, aux, two zero bytes, then 32-bit cycle (relative to resume),
+    // kind, aux, the low 16 bits of the retired-instruction count (valid on
+    // retired load/store records), then 32-bit cycle (relative to resume),
     // address, pc and data. Kinds: 1 retired load (aux = read mask, data =
     // loaded word), 2 retired store (aux = write mask, data = store data), 3 accepted
     // I-cache request whose 16-byte line differs from the previous one
@@ -449,8 +450,10 @@ module n2d_perf_tb;
                                  input logic [31:0] address, input logic [31:0] pc,
                                  input logic [31:0] data);
         logic [31:0] when;
+        logic [15:0] count;
         when = 32'(cycle - resume_cycle);
-        $fwrite(stream_fd, "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c", kind, aux, 8'h0, 8'h0,
+        count = 16'(retired());
+        $fwrite(stream_fd, "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c", kind, aux, count[7:0], count[15:8],
                 when[7:0], when[15:8], when[23:16], when[31:24],
                 address[7:0], address[15:8], address[23:16], address[31:24],
                 pc[7:0], pc[15:8], pc[23:16], pc[31:24],

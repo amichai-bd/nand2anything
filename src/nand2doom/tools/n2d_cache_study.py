@@ -63,7 +63,11 @@ BURST = {"read_base": 13.0, "write_base": 11.0, "read_per_16b": 8.0, "write_per_
 # Stream reading and ELF symbols.
 
 def read_stream(path: Path):
-    """Yield (kind, aux, cycle, address, pc, data) from a harness stream."""
+    """Yield (kind, aux, cycle, address, pc, data, retired16) from a stream.
+
+    ``retired16`` is the low 16 bits of the retired-instruction count when
+    the record was written.
+    """
     opener = gzip.open if path.read_bytes()[:2] == b"\x1f\x8b" else open
     with opener(path, "rb") as source:
         if source.read(len(STREAM_MAGIC)) != STREAM_MAGIC:
@@ -72,8 +76,8 @@ def read_stream(path: Path):
         while chunk := source.read(STREAM_RECORD.size * 65536):
             data = tail + chunk
             usable = len(data) - len(data) % STREAM_RECORD.size
-            for kind, aux, _zero, cycle, address, pc, value in STREAM_RECORD.iter_unpack(data[:usable]):
-                yield kind, aux, cycle, address, pc, value
+            for kind, aux, count, cycle, address, pc, value in STREAM_RECORD.iter_unpack(data[:usable]):
+                yield kind, aux, cycle, address, pc, value, count
             tail = data[usable:]
         if tail:
             raise ValueError(f"{path}: truncated stream record")
@@ -184,12 +188,12 @@ def scan_stream(path: Path, pointer_addresses: dict[int, str]) -> dict:
     latency = {"d_read": [], "d_write": [], "i_read": []}
     d_stall = {"clean": [], "dirty": []}
     i_stall: list[int] = []
-    intervals: list[tuple[int, int]] = []
+    intervals: dict[str, list[tuple[int, int]]] = {"d": [], "i": []}
     pointers: dict[str, int] = {}
     fb_source = None
     previous_load = None
     windows = [new_window()]
-    for kind, aux, cycle, address, pc, data in read_stream(path):
+    for kind, aux, cycle, address, pc, data, _count in read_stream(path):
         window = windows[-1]
         if kind == K_LOAD or kind == K_STORE:
             if address < SDRAM_END:
@@ -232,12 +236,12 @@ def scan_stream(path: Path, pointer_addresses: dict[int, str]) -> dict:
             if owner == OWNER_D and pending_d is not None and d_read_seen and start is not None \
                     and write == 0:
                 d_stall["dirty" if d_write_seen else "clean"].append(cycle - pending_d)
-                intervals.append((pending_d, cycle))
+                intervals["d"].append((pending_d, cycle))
                 window["d_interval_cycles"] += cycle - pending_d
                 pending_d = None
             if owner == OWNER_I and pending_i is not None and i_req_seen:
                 i_stall.append(cycle - pending_i)
-                intervals.append((pending_i, cycle))
+                intervals["i"].append((pending_i, cycle))
                 window["i_interval_cycles"] += cycle - pending_i
                 pending_i = None
         elif kind == K_FRAME:
@@ -261,25 +265,45 @@ def new_window() -> dict:
             "i_interval_cycles": 0}
 
 
-def convert(stream: Path, symbols: dict[str, tuple[int, int]], output: Path) -> dict:
-    """Write ``output/trace.bin.gz`` and ``output/meta.json`` from a stream."""
+def convert(stream: Path, symbols: dict[str, tuple[int, int]], output: Path,
+            pmon: dict[int, dict] | None = None) -> dict:
+    """Write ``output/trace.bin.gz`` and ``output/meta.json`` from a stream.
+
+    With the run's ``pmon`` frames, the clocks each miss costs the pipeline
+    outside its measured interval (detection and restart, see
+    :func:`stall_residuals`) are removed from the timeline too, by extending
+    every recorded miss interval, so the replay schedules prefetches and
+    buffered writes on gaps free of all recorded miss stalls.
+    """
     pointer_addresses = {symbols[name][0]: name for name in POINTER_REGIONS if name in symbols}
     scan = scan_stream(stream, pointer_addresses)
     if "DG_ScreenBuffer" not in scan["pointers"] and scan["fb_source"] is not None:
         scan["pointers"]["DG_ScreenBuffer"] = scan["fb_source"]
     regions = doom_regions(symbols, scan["pointers"])
     screen = scan["pointers"].get("DG_ScreenBuffer")
-    clock = StallClock(scan["intervals"])
     windows = scan["windows"]
-    state = {"index": 0, "copy_start": None, "last_time": 0}
+    residual = {"d": 0.0, "i": 0.0}
+    if pmon:
+        gameplay = [i for i, w in enumerate(windows) if w.get("gameplay")
+                    and w.get("frame") in pmon]
+        residual = stall_residuals({"windows": windows}, pmon, gameplay)
+    clock = StallClock([(a, b + residual["d"]) for a, b in scan["intervals"]["d"]]
+                       + [(a, b + residual["i"]) for a, b in scan["intervals"]["i"]])
+    state = {"index": 0, "copy_start": None, "copy_retired": 0, "retired": None}
     first_time = [None]
 
     def records():
-        for kind, aux, cycle, address, pc, data in read_stream(stream):
-            time = clock(cycle)
+        for kind, aux, cycle, address, pc, data, count in read_stream(stream):
+            time = round(clock(cycle))
             if first_time[0] is None:
                 first_time[0] = time
-            state["last_time"] = time
+            # Full retired count from the 16-bit field. It is only valid on
+            # retirement records (loads and stores); streams without it
+            # (start count not matching) leave copy instructions unknown.
+            if kind == K_START:
+                state["retired"] = pc if (pc & 0xFFFF) == count else None
+            elif state["retired"] is not None and kind in (K_LOAD, K_STORE):
+                state["retired"] += (count - state["retired"]) & 0xFFFF
             if kind == K_LOAD or kind == K_STORE:
                 # The frame copy phase starts with the first store to the
                 # screen buffer's first byte (I_FinishUpdate's memcpy).
@@ -287,6 +311,7 @@ def convert(stream: Path, symbols: dict[str, tuple[int, int]], output: Path) -> 
                     if (kind == K_STORE and screen is not None and address == screen
                             and state["copy_start"] is None):
                         state["copy_start"] = time
+                        state["copy_retired"] = state["retired"]
                     yield Record(time, address, pc, OP_WRITE if kind == K_STORE else OP_READ,
                                  bin(aux).count("1"))
             elif kind == K_ILINE:
@@ -296,6 +321,12 @@ def convert(stream: Path, symbols: dict[str, tuple[int, int]], output: Path) -> 
                 window["end_time"] = time
                 window["copy_time"] = (time - state["copy_start"]
                                        if state["copy_start"] is not None else None)
+                # Instructions from the copy's first store to the last
+                # framebuffer store (the last memory retirement).
+                window["copy_instructions"] = (
+                    state["retired"] - state["copy_retired"] if state["copy_start"] is not None
+                    and state["copy_retired"] is not None and state["retired"] is not None
+                    else None)
                 state["copy_start"] = None
                 state["index"] += 1
                 yield Record(time, address, 0, OP_MARKER, 0, aux & 0xFF)
@@ -316,7 +347,7 @@ def convert(stream: Path, symbols: dict[str, tuple[int, int]], output: Path) -> 
     meta = {key: scan[key] for key in ("pointers", "latency", "latency_samples",
                                         "dmiss_interval", "dmiss_interval_samples",
                                         "imiss_interval")}
-    meta.update(records=count, regions=regions, windows=windows,
+    meta.update(records=count, regions=regions, windows=windows, stall_residual=residual,
                 stream=str(stream))
     (output / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
@@ -470,17 +501,16 @@ def stall_residuals(meta: dict, pmon: dict[int, dict], indices: list[int]) -> di
 
 
 def summarize_config(config: dict, replays: dict[str, dict], meta: dict,
-                     indices: list[int], residual: dict) -> dict:
+                     indices: list[int]) -> dict:
     """Per-frame means: misses, stalls and projected cycles/IPC per profile."""
     n = len(indices)
     first = next(iter(replays.values()))["windows"]
     def mean(key, windows=first):
         return sum(windows[i][key] for i in indices) / n
     instructions = sum(meta["windows"][i]["instructions"] for i in indices) / n
-    base = mean("base_time") - sum(
-        residual["d"] * meta["windows"][i]["d_misses"]
-        + residual["i"] * meta["windows"][i]["i_misses"] for i in indices) / n
+    base = mean("base_time")
     copy = [meta["windows"][i].get("copy_time") for i in indices]
+    copy_instructions = [meta["windows"][i].get("copy_instructions") for i in indices]
     out = {"name": config["name"], "complexity": config["complexity"],
            "m9k": m9k_cost(config), "instructions": instructions,
            "read_misses": mean("read_misses"), "write_misses": mean("write_misses"),
@@ -490,8 +520,11 @@ def summarize_config(config: dict, replays: dict[str, dict], meta: dict,
            "prefetch_useful": mean("prefetch_useful"),
            "write_buffer_enqueued": mean("write_buffer_enqueued"),
            "base_cycles": base, "profiles": {}}
-    if not config["screen"] and all(c is not None for c in copy):
+    # Direct framebuffer rendering also removes the two copy loops: their
+    # stall-free cycles and their retired instructions.
+    if not config["screen"] and all(c is not None for c in copy + copy_instructions):
         out["copy_cycles"] = sum(copy) / n
+        out["copy_instructions"] = sum(copy_instructions) / n
     regions: dict[str, dict] = {}
     for i in indices:
         for name, entry in first[i]["regions"].items():
@@ -508,7 +541,8 @@ def summarize_config(config: dict, replays: dict[str, dict], meta: dict,
                  "ipc": instructions / cycles, "fps": 25e6 / cycles}
         if "copy_cycles" in out:
             reduced = cycles - out["copy_cycles"]
-            entry.update(cycles_no_copy=reduced, ipc_no_copy=instructions / reduced,
+            retired = instructions - out["copy_instructions"]
+            entry.update(cycles_no_copy=reduced, ipc_no_copy=retired / reduced,
                          fps_no_copy=25e6 / reduced)
         out["profiles"][profile] = entry
     return out
@@ -549,7 +583,7 @@ def study(fast_dir: Path, sdram_dir: Path, fast_report: Path, sdram_report: Path
     sdram_meta = json.loads((sdram_dir / "meta.json").read_text())
     indices = gameplay_windows(meta, skip)
     fast_pmon = pmon_frames(fast_report)
-    residual = stall_residuals(meta, fast_pmon, indices)
+    residual = meta.get("stall_residual") or {"d": 0.0, "i": 0.0}
     profiles = memory_profiles(sdram_meta, residual)
     configs = configurations()
     if only:
@@ -565,11 +599,11 @@ def study(fast_dir: Path, sdram_dir: Path, fast_report: Path, sdram_report: Path
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(replay_one, jobs))
     fast_check = summarize_config(configurations()[0], {"fast": results.pop()}, meta,
-                                  indices, residual)["profiles"]["fast"]
+                                  indices)["profiles"]["fast"]
     rows = []
     for k, config in enumerate(configs):
         replays = {p: results[k * len(profiles) + j] for j, p in enumerate(profiles)}
-        rows.append(summarize_config(config, replays, meta, indices, residual))
+        rows.append(summarize_config(config, replays, meta, indices))
         if k == 0:
             validation = validate(meta, replays["current"], fast_pmon, indices)
             current_replay = replays["current"]
@@ -599,28 +633,45 @@ def study(fast_dir: Path, sdram_dir: Path, fast_report: Path, sdram_report: Path
     return result
 
 
+def frame_figures(row: dict, profile: str) -> tuple[float, float]:
+    """(cycles per frame, IPC) of the program the configuration runs.
+
+    Direct framebuffer rendering ("no screen buffer") runs a program without
+    the two copy loops, so its figures use the reduced cycles and the
+    reduced retired-instruction count.
+    """
+    entry = row["profiles"][profile]
+    if "cycles_no_copy" in entry:
+        return entry["cycles_no_copy"], entry["ipc_no_copy"]
+    return entry["cycles"], entry["ipc"]
+
+
 def markdown(result: dict) -> str:
-    """Ranked table (by burst-controller IPC) as published in the roadmap."""
-    rows = sorted(result["configs"], key=lambda r: -r["profiles"]["burst"]["ipc"])
+    """Ranked table (by burst-controller cycles per frame) for the roadmap."""
+    rows = sorted(result["configs"], key=lambda r: frame_figures(r, "burst")[0])
     base = result["configs"][0]
-    lines = ["| Rank | Configuration | IPC, current SDRAM | IPC, burst SDRAM | "
-             "Cycles/frame, burst | D-miss stall, burst | D misses/frame: read / write / "
+    lines = ["| Rank | Configuration | Cycles/frame, burst SDRAM | FPS, burst | IPC, burst | "
+             "IPC, current SDRAM | D-miss stall, burst | D misses/frame: read / write / "
              "writeback | I+D M9K | Complexity |",
-             "| ---: | --- | ---: | ---: | ---: | ---: | --- | ---: | --- |"]
+             "| ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |"]
     for rank, r in enumerate(rows, 1):
-        cur, bur = r["profiles"]["current"], r["profiles"]["burst"]
-        ipc_cur, ipc_bur = f"{cur['ipc']:.3f}", f"{bur['ipc']:.3f}"
-        cycles = f"{bur['cycles'] / 1e6:.2f} M"
-        if "ipc_no_copy" in bur:
-            ipc_cur += f" ({cur['ipc_no_copy']:.3f})"
-            ipc_bur += f" ({bur['ipc_no_copy']:.3f})"
-            cycles += f" ({bur['cycles_no_copy'] / 1e6:.2f} M)"
+        cycles, ipc = frame_figures(r, "burst")
+        _, ipc_cur = frame_figures(r, "current")
+        bur = r["profiles"]["burst"]
+        name = r["name"] + (" \\*" if "cycles_no_copy" in bur else "")
         lines.append(
-            f"| {rank} | {r['name']} | {ipc_cur} | {ipc_bur} | {cycles} | "
-            f"{100 * bur['d_stall'] / bur['cycles']:.1f}% | "
+            f"| {rank} | {name} | {cycles / 1e6:.2f} M | {25e6 / cycles:.2f} | {ipc:.3f} | "
+            f"{ipc_cur:.3f} | {100 * bur['d_stall'] / cycles:.1f}% | "
             f"{r['read_misses'] / 1e3:.1f}k / {r['write_misses'] / 1e3:.1f}k / "
             f"{r['writebacks'] / 1e3:.1f}k | {r['m9k']['total']} | {r['complexity']} |")
     lines.append("")
+    copy = next((r for r in result["configs"] if "copy_instructions" in r), None)
+    if copy:
+        lines.append(f"\\* Direct framebuffer rendering: the program also drops the two copy "
+                     f"loops, {copy['copy_instructions'] / 1e3:.0f} k instructions and "
+                     f"{copy['copy_cycles'] / 1e6:.2f} M stall-free cycles per frame; its "
+                     f"IPC counts only the instructions that remain.")
+        lines.append("")
     lines.append(f"Baseline instructions per frame: {base['instructions'] / 1e6:.3f} M; "
                  f"stall-free cycles per frame: {base['base_cycles'] / 1e6:.3f} M.")
     return "\n".join(lines) + "\n"
@@ -634,6 +685,9 @@ def main(argv: list[str] | None = None) -> int:
     p_convert.add_argument("--stream", type=Path, required=True)
     p_convert.add_argument("--elf", type=Path, default=REPO_ROOT / "workdir/software/n2d_doom/n2d_doom.elf")
     p_convert.add_argument("--output", type=Path, required=True)
+    p_convert.add_argument("--report", type=Path, default=None,
+                           help="the run's report.txt: also remove per-miss detection/restart "
+                                "clocks from the timeline")
     p_study = sub.add_parser("study", help="replay the configuration matrix")
     p_study.add_argument("--fast", type=Path, required=True, help="converted fast-backend directory")
     p_study.add_argument("--sdram", type=Path, required=True, help="converted sdram-backend directory")
@@ -648,8 +702,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="print the configuration matrix with M9K costs")
     args = parser.parse_args(argv)
     if args.command == "convert":
-        meta = convert(args.stream, elf_symbols(args.elf), args.output)
-        print(json.dumps({k: meta[k] for k in ("records", "pointers", "latency",
+        meta = convert(args.stream, elf_symbols(args.elf), args.output,
+                       pmon_frames(args.report) if args.report else None)
+        print(json.dumps({k: meta[k] for k in ("records", "pointers", "latency", "stall_residual",
                                                 "dmiss_interval", "imiss_interval")}, indent=2))
     elif args.command == "study":
         result = study(args.fast, args.sdram, args.fast_report, args.sdram_report,

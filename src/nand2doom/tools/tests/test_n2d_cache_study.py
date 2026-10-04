@@ -27,14 +27,15 @@ VIDEO = 0x0090_0000
 
 
 def stream_bytes(records):
-    return b"N2DMST01" + b"".join(REC.pack(k, a, 0, c, addr, pc, d)
-                                  for k, a, c, addr, pc, d in records)
+    """Pack (kind, aux, cycle, address, pc, data, retired) records."""
+    return b"N2DMST01" + b"".join(REC.pack(k, a, r & 0xFFFF, c, addr, pc, d)
+                                  for k, a, c, addr, pc, d, r in records)
 
 
 def synthetic():
     """Start, pointer loads, one clean D miss, one I miss, two frames."""
     L, S, I, DM, IM, RQ, RS, FR, ST = range(1, 10)
-    return [
+    records = [
         (ST, 0, 0, 0, 1000, 0),
         (L, 0xF, 1, 0x0009_0000, 0x100, SCREEN),     # load DG_ScreenBuffer pointer
         (L, 0xF, 2, 0x0009_0004, 0x104, VIDEO),      # load I_VideoBuffer pointer
@@ -51,6 +52,11 @@ def synthetic():
         (RQ, 0x01, 109, 0x01E0_0100, 0, 0), (RS, 1, 141, 0, 0, 0),
         (FR, 1, 150, 6, 2600, 0),
     ]
+    # Retired count: 1000 at start, 1500 at the screen-buffer copy's first
+    # store, 2000 at the last framebuffer store before the frame end.
+    # Non-retirement records carry a meaningless count (here 1).
+    retired = {0: 1000, 60: 1500, 61: 1501, 62: 2000, 70: 2000, 150: 2600}
+    return [record + (retired.get(record[2], 1),) for record in records]
 
 
 class StreamConversionTests(unittest.TestCase):
@@ -85,12 +91,34 @@ class StreamConversionTests(unittest.TestCase):
         self.assertEqual((frame["frame"], frame["instructions"], frame["cycles"]), (5, 1000, 70))
         self.assertEqual(frame["stall_free_cycles"], 70 - 42)
         self.assertEqual(frame["copy_time"], 70 - 42 - 18)
+        self.assertEqual(frame["copy_instructions"], 2000 - 1500)
+        self.assertEqual(meta["stall_residual"], {"d": 0.0, "i": 0.0})
         second = meta["windows"][1]
         self.assertTrue(second["gameplay"])
         self.assertEqual((second["d_misses"], second["d_line_writes"]), (1, 1))
         names = [r["name"] for r in meta["regions"]]
         self.assertLess(names.index("screen:I_VideoBuffer"), names.index("zone:flats"))
         self.assertLess(names.index("zone:flats"), names.index("zone:other"))
+
+    def test_residual_stalls_leave_the_timeline(self):
+        # PMON charges 3 more clocks per D miss than the measured interval
+        # and 1 more per I miss: the extended intervals are removed before
+        # any record time is assigned, so replay gaps are already corrected.
+        pmon = {6: {"class:dmiss_wait": 60 + 3, "IFETCH_WAIT": 0, "BRANCH_REDIRECT": 0}}
+        meta = study.convert(self.stream, SYMBOLS, self.dir / "out", pmon)
+        self.assertEqual(meta["stall_residual"], {"d": 3.0, "i": 0.0})
+        store = next(r for r in read_trace(self.dir / "out/trace.bin.gz") if r.op == OP_WRITE)
+        self.assertEqual(store.time, 60 - 11 - (31 + 3))
+
+    def test_retired_count_wraps(self):
+        L, ST, S, FR = 1, 9, 2, 8
+        records = [(ST, 0, 0, 0, 65530, 0, 65530), (L, 0xF, 1, 0x0009_0000, 0, SCREEN, 65531),
+                   (S, 0xF, 2, SCREEN, 0, 0, 65540), (5, 0, 3, 0, 0, 0, 1),
+                   (S, 0xF, 4, 0x1000_0000, 0, 0, 70000), (FR, 1, 5, 0, 70001, 0, 1)]
+        path = self.dir / "wrap.bin"
+        path.write_bytes(stream_bytes(records))
+        meta = study.convert(path, SYMBOLS, self.dir / "wrap")
+        self.assertEqual(meta["windows"][0]["copy_instructions"], 70000 - 65540)
 
     def test_bad_stream_is_rejected(self):
         bad = self.dir / "bad.bin"
@@ -138,6 +166,20 @@ class HelperTests(unittest.TestCase):
              "dmiss_interval": {"clean": 40.0}, "imiss_interval": 35.0}, {"d": 2.0, "i": 1.0})
         self.assertEqual((profiles["burst"]["dmiss_overhead"],
                           profiles["burst"]["imiss_overhead"]), (10.0, 4.0))
+
+    def test_no_copy_ipc_removes_copy_instructions(self):
+        config = [c for c in study.configurations() if not c["screen"]][0]
+        meta = {"windows": [{"instructions": 1000, "copy_time": 100,
+                             "copy_instructions": 200}]}
+        window = {k: 0 for k in ("read_misses", "write_misses", "writebacks",
+                                 "fetch_misses", "reads", "writes", "prefetch_issued",
+                                 "prefetch_useful", "write_buffer_enqueued")}
+        window.update(base_time=1500, d_stall=400, i_stall=100, regions={})
+        row = study.summarize_config(config, {"burst": {"windows": [window]}}, meta, [0])
+        burst = row["profiles"]["burst"]
+        self.assertEqual(burst["cycles"], 2000)
+        self.assertEqual(burst["cycles_no_copy"], 1900)
+        self.assertAlmostEqual(burst["ipc_no_copy"], 800 / 1900)
 
 if __name__ == "__main__":
     unittest.main()

@@ -91,8 +91,9 @@ is next idle.
 - **Write-no-allocate store miss:** the line is queued in a coalescing FIFO
   write buffer (a store to a queued line merges). A store finding the buffer
   full waits for its oldest entry to be written. A read miss to a queued line
-  first drains the buffer through that entry. Buffered writes drain whenever
-  the channel would otherwise be idle before the next access.
+  first drains the buffer through that entry. Buffered writes drain in
+  order whenever the channel would otherwise be idle before the next access,
+  each starting no earlier than the time its entry was enqueued.
 - **Next-line prefetch:** after any data miss, lines `+1..+degree` that are
   absent from the cache, the prefetch buffer and the write buffer are read
   into a FIFO prefetch buffer, occupying the channel but not the CPU. With
@@ -131,7 +132,8 @@ in bits and assumed to be registers. The estimate is not a fitter result.
 trips (plain and gzip), bad headers and truncation, two-way LRU and tree-PLRU
 victims, invalid-way fill order, geometry validation, write-back counting
 and miss costs, time gaps, write-buffer coalescing, full-buffer stalls and
-idle draining, prefetch usefulness, lateness and the page restriction,
+idle draining, no drain before enqueue, prefetch usefulness, lateness as a
+function of the trace gap, and the page restriction,
 uncached ranges and fetches, line-size cost scaling, PC-refined attribution,
 marker windows, M9K shapes (including the 18-block and 16-block 16 KiB
 two-way caches) and the CLI.

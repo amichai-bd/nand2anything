@@ -125,6 +125,24 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(w.write_buffer_drained, 1)
         self.assertEqual(w.d_stall, 12)  # the drain finished long before the load
 
+    def test_write_buffer_never_drains_before_enqueue(self):
+        # A store enqueued at 100 cannot be written before 100, even though
+        # the channel has been idle since time 0; the read at 101 waits for
+        # the write (100-106), then refills (106-116), plus overhead.
+        dcache = CacheConfig(64, 2, 16, write_allocate=False, write_buffer=2)
+        records = [Record(0, 0, 0, OP_MARKER, 0, 1), wr(0x00, time=100), rd(0x40, time=101)]
+        w = run(records, dcache)[1]
+        self.assertEqual(w.write_buffer_drained, 1)
+        self.assertEqual(w.d_stall, 17)
+
+    def test_prefetch_wait_follows_gaps(self):
+        # The prefetch of line 1 is issued when the first miss ends (12) and
+        # is ready at 22: a gap of 10 hides it, a gap of 8 waits 2 clocks.
+        dcache = CacheConfig(256, 2, 16, prefetch_degree=1, prefetch_buffer=1)
+        for gap, wait in ((10, 0), (8, 2)):
+            w = run([rd(0x00, time=0), rd(0x10, time=gap)], dcache)[0]
+            self.assertEqual((w.prefetch_useful, w.prefetch_wait), (1, wait))
+
     def test_next_line_prefetch(self):
         dcache = CacheConfig(256, 2, 16, prefetch_degree=1, prefetch_buffer=1)
         records = [rd(16 * n, time=100 * n) for n in range(8)]

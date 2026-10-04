@@ -291,7 +291,8 @@ class System:
         self.write_cost = memory.write_cost(dcache.line)
         self.iread_cost = memory.read_cost(icache.line) if icache else 0.0
         self.prefetch: OrderedDict[int, float] = OrderedDict()   # line -> ready time
-        self.write_buffer: OrderedDict[int, None] = OrderedDict()  # line, oldest first
+        # line -> enqueue time, oldest first; an entry cannot drain earlier.
+        self.write_buffer: OrderedDict[int, float] = OrderedDict()
         self.page_lines = (dcache.prefetch_page >> self.dshift) if dcache.prefetch_page else 0
         self.now = 0.0
         self.channel_free = 0.0
@@ -312,17 +313,25 @@ class System:
         return end
 
     def _drain_idle(self, until: float, stats: WindowStats) -> None:
-        """Drain buffered writes that can start before ``until``."""
-        while self.write_buffer and self.channel_free < until:
+        """Drain buffered writes that can start before ``until``.
+
+        Each write starts when the channel is free and not before its entry
+        was enqueued, so draining is causal across gaps and windows.
+        """
+        while self.write_buffer:
+            enqueued = next(iter(self.write_buffer.values()))
+            start = max(self.channel_free, enqueued)
+            if start >= until:
+                break
             self.write_buffer.popitem(last=False)
-            self._channel(self.channel_free, self.write_cost, stats)
+            self._channel(start, self.write_cost, stats)
             stats.write_buffer_drained += 1
 
     def _drain_through(self, line: int | None, stats: WindowStats) -> None:
         """Drain the oldest entries now, through ``line`` (or just one)."""
         while self.write_buffer:
-            oldest, _ = self.write_buffer.popitem(last=False)
-            self._channel(max(self.now, self.channel_free), self.write_cost, stats)
+            oldest, enqueued = self.write_buffer.popitem(last=False)
+            self._channel(max(self.now, self.channel_free, enqueued), self.write_cost, stats)
             stats.write_buffer_drained += 1
             if line is None or oldest == line:
                 break
@@ -371,7 +380,7 @@ class System:
                     self._drain_through(None, stats)
                     self.now = max(self.now, self.channel_free)
                     stats.write_buffer_stall += self.now - before
-                self.write_buffer[line] = None
+                self.write_buffer[line] = self.now
                 stats.write_buffer_enqueued += 1
         else:
             if line in self.write_buffer:
