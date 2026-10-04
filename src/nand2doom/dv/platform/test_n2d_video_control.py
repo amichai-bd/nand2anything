@@ -75,6 +75,10 @@ async def _observe(dut, state: dict) -> None:
                 state["traps"].append((pc, int(dut.observation_cause_o.value),
                                        int(dut.observation_trap_value_o.value)))
             state["retired"].append(pc)
+            if pc == 40:
+                # The lane-less store's handler: that store requested no swap.
+                state["after_byte_store"] = (int(dut.framebuffer_swap_pending_o.value),
+                                             int(dut.framebuffer_front_bank_o.value))
         if int(dut.framebuffer_swap_pending_o.value):
             state["pending_seen"] = True
         state["front"].append(int(dut.framebuffer_front_bank_o.value))
@@ -124,6 +128,7 @@ async def video_control_decode_contract(dut) -> None:
         if 52 in state["retired"] and int(dut.framebuffer_front_bank_o.value) == 1:
             break
     assert state["traps"] == EXPECTED_TRAPS, state["traps"]
+    assert state.get("after_byte_store") == (0, 0), state.get("after_byte_store")
     assert 12 in state["retired"], "front-view read did not retire"
     assert 48 in state["retired"], "swap write did not retire"
     assert state["pending_seen"], "the swap was never pending"
