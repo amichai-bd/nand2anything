@@ -155,6 +155,31 @@ class ConsoleTests(unittest.TestCase):
         console.type_text("a1 \n")
         self.assertEqual(keyboard.codes, [0x1C, 0xF0, 0x1C, 0x16, 0xF0, 0x16, 0x29, 0xF0, 0x29, 0x5A, 0xF0, 0x5A])
 
+    def test_named_keys_map_and_unsupported_keys_never_send(self):
+        keyboard = FakeKeyboard()
+        console = Console(keyboard=keyboard)
+        for name, expected in (("home", [0xE0, 0x6C, 0xE0, 0xF0, 0x6C]),
+                               ("end", [0xE0, 0x69, 0xE0, 0xF0, 0x69]),
+                               ("delete", [0xE0, 0x71, 0xE0, 0xF0, 0x71]),
+                               ("backspace", [0x66, 0xF0, 0x66]),
+                               ("tab", [0x0D, 0xF0, 0x0D])):
+            keyboard.codes.clear()
+            self.assertEqual(console.send_key(name), expected)
+            self.assertEqual(keyboard.codes, expected)
+        keyboard.codes.clear()
+        for name in ("f1", "ctrl+home", "unknown", "ab", ""):
+            with self.assertRaisesRegex(ConsoleError, "unsupported key"):
+                console.send_key(name)
+            self.assertEqual(keyboard.codes, [])
+        # Text remains text even when it spells a supported key name.
+        self.assertEqual(console.type_text("home"), [0x33, 0xF0, 0x33, 0x44, 0xF0, 0x44,
+                                                    0x3A, 0xF0, 0x3A, 0x24, 0xF0, 0x24])
+        # Rejection also occurs before the real adapter opens any JTAG session.
+        with mock.patch.object(n2t_console.jtag, "open_transport") as opened:
+            with self.assertRaisesRegex(ConsoleError, "unsupported key"):
+                Console().send_key("f1")
+            opened.assert_not_called()
+
     def test_keyboard_requires_exact_configuration(self):
         with mock.patch.object(n2t_console.jtag, "open_transport", side_effect=RuntimeError("configure exact cable/device")):
             with self.assertRaisesRegex(ConsoleError, "exact cable/device"):

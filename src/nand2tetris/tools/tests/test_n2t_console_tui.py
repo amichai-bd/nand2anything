@@ -42,6 +42,36 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(app.keyboard_mode)
         self.assertEqual(keyboard.codes, [0x1C, 0xF0, 0x1C, 0xE0, 0x6B, 0xE0, 0xF0, 0x6B])
 
+    async def test_uart_and_job_markup_is_literal_through_log_timer(self):
+        from src.nand2tetris.tools.tests.test_n2t_console import ScriptedSerial
+        serial = ScriptedSerial()
+        serial.preload(b"literal [/red] UART [bold]output[/bold]")
+        console = Console(transport=serial)
+        console.note("job [/green] [red]error[/red]")
+        app = N2tConsoleApp(console)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(0.7)  # exercises the actual 0.5 s periodic callback
+            text = str(app.base_widget("#log").render())
+            self.assertIn("literal [/red] UART [bold]output[/bold]", text)
+            self.assertIn("job [/green] [red]error[/red]", text)
+            app.set_status("error: [/yellow] bracket-containing failure")
+            await pilot.pause(0.6)
+            self.assertIn("error: [/yellow] bracket-containing failure", str(app.base_widget("#log").render()))
+
+    async def test_keyboard_home_maps_and_f1_is_rejected(self):
+        keyboard = FakeKeyboard()
+        app = N2tConsoleApp(Console(keyboard=keyboard))
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.click("#keyboard")
+            await pilot.press("home")
+            await app.workers.wait_for_complete()
+            self.assertEqual(keyboard.codes, [0xE0, 0x6C, 0xE0, 0xF0, 0x6C])
+            keyboard.codes.clear()
+            await pilot.press("f1")
+            await app.workers.wait_for_complete()
+            self.assertEqual(keyboard.codes, [])
+            self.assertIn("unsupported key 'f1'", str(app.base_widget("#log").render()))
+
     async def test_modal_timers_and_entire_frame_access_at_120x40(self):
         rows = [[0] * SCREEN_WIDTH for _ in range(SCREEN_HEIGHT)]
         rows[-1][-1] = 1

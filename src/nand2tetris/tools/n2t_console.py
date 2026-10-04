@@ -188,8 +188,17 @@ def build_program(name: str, output: Path | str, sw: Path | None = None) -> dict
 
 
 def key_bytes(name: str) -> bytes:
-    return {"left": b"\x1b[D", "right": b"\x1b[C", "up": b"\x1b[A",
-            "down": b"\x1b[B", "enter": b"\n", "return": b"\n", "space": b" "}.get(name, name.encode())
+    """Translate one key; only type_text accepts arbitrary multi-character text."""
+    named = {"left": b"\x1b[D", "right": b"\x1b[C", "up": b"\x1b[A",
+             "down": b"\x1b[B", "home": b"\x1b[H", "end": b"\x1b[F",
+             "pageup": b"\x1b[5~", "pagedown": b"\x1b[6~", "insert": b"\x1b[2~",
+             "delete": b"\x1b[3~", "backspace": b"\x7f", "tab": b"\t",
+             "enter": b"\n", "return": b"\n", "space": b" "}
+    if name in named:
+        return named[name]
+    if len(name) == 1:
+        return name.encode()
+    raise ConsoleError(f"unsupported key {name!r}")
 
 
 def scan_codes(name: str) -> list[int]:

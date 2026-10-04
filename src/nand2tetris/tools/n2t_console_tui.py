@@ -12,6 +12,8 @@ import argparse
 from pathlib import Path
 import sys
 
+from rich.text import Text
+
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, ScrollableContainer
@@ -113,7 +115,7 @@ class N2tConsoleApp(App):
         yield Checkbox("CPU emits no UART prints (quiet program)", value=self.backend.quiet_program, id="mode")
         with ScrollableContainer(id="frame-view"):
             yield Static("frame: (not read)", id="frame", markup=False)
-        yield Static("log:", id="log")
+        yield Static("log:", id="log", markup=False)
         yield KeyCatcher("keyboard mode off — Keys or k to enter, Esc to leave", id="keys")
         yield Horizontal(
             Checkbox(f"Auto-refresh ({DEFAULT_INTERVAL:g}s, frame ~1.5s)", value=False, id="auto"),
@@ -148,7 +150,7 @@ class N2tConsoleApp(App):
         prints = "".join(self.backend.prints)[-400:]
         lines = "\n".join(self.backend.tail(8))
         widget = self.base_widget("#log", Static)
-        widget.update(f"{lines}\n{prints}".rstrip() or "log:")
+        widget.update(Text(f"{lines}\n{prints}".rstrip() or "log:"))
 
     def selected_program(self) -> str:
         widget = self.base_widget("#programs", OptionList)

@@ -90,7 +90,13 @@ Hack KBD polling), and `send_all` for raw byte batches. `KeyboardTransport`
 opens and closes a session per action; it holds only the shared Quartus lock,
 with a 30 s lock-acquisition bound, so programming cannot overlap input.
 Transport cleanup must report `closed`; uncertain delivery is not replayed.
-Escape leaves keyboard mode and is not sent. Tests inject fake transports.
+Escape leaves keyboard mode and is not sent. Single characters and explicit
+named keys (arrows, Home, End, PageUp, PageDown, Insert, Delete, Backspace,
+Tab, Enter/Return and Space) translate through the common Set-2 sender.
+Unsupported named keys, including F1 and unknown modifier combinations, fail
+visibly without opening a session or sending any bytes. `send_key` never
+converts a multi-character key name to literal typing; arbitrary strings belong
+to `type_text` / CLI `type TEXT`. Tests inject fake transports.
 
 Exact keyboard configuration is a `keyboard` object in `--config` JSON,
 using the common sender's `jtag_cable`, `jtag_device`, `quartus_bin` and optional
@@ -126,7 +132,10 @@ status: 0 success, 1 failure, 2 usage, 3 not available on this branch,
 4 confirmation or quiet-program acknowledgement required, 5 serial port busy.
 Argument errors, bridge parsing/protocol failures, Quartus runtime failures,
 serial I/O and file errors become JSON failures at the backend boundary. The
-TUI shows them in the job log. All base-screen lookups stay on the base screen
+TUI shows them in the job log. UART bytes and job/error strings render as
+literal text, including brackets and Rich markup-looking sequences; the log
+never interprets their contents as markup. All base-screen lookups stay on the
+base screen
 while a confirmation screen is active; timers and worker completions continue.
 Queued log/frame timers return once the app stops, before looking up widgets.
 
@@ -154,5 +163,8 @@ clean-environment direct CLI subprocesses, argument/I/O errors, continuous
 printing deadlines, bounded retained logs, held-key JTAG API calls and cleanup,
 120×40 control visibility, both frame scroll axes and the far corner, one
 outstanding frame worker, and a confirmation modal with timers running for at
-least two seconds. Missing dependencies are mocked rather than inferred from
+least two seconds. Timer-driven literal UART/job markup and actual Home/F1
+keyboard events must demonstrate literal log rendering, supported-key mapping
+and unsupported-key rejection with zero transmitted bytes. Missing dependencies
+are mocked rather than inferred from
 the current checkout. Physical acceptance remains a separate firstmate action.
