@@ -322,16 +322,35 @@ back below is the acceptance for full v3 blocks.
 hash deadlines. They build the native guest with the host-test seams: its
 worker clock runs 50 times faster than real time, and the identity rehash
 sleeps to match the board's measured rate of about 56 µs per byte. The
-production v3 client sends the board's 1 MiB Copy order: optional
-destination STAT (setup chain), its CANCEL, the upload setup chain, two
-CHUNKs then receipt+CHUNK records, a final receipt, and the SEAL>MODE>PUBLISH
-chain. The polls between them are not compared. At the board rate, all four
+production v3 client runs the board's 1 MiB Copy: optional destination STAT
+(setup chain), its CANCEL, the upload setup chain, the 17 CHUNKs, final
+receipts, and the SEAL>MODE>PUBLISH chain. Whether a CHUNK's event is back
+before the host builds its next record is a race between host and guest
+worker, so the exact interleaving of bare CHUNK and receipt+CHUNK records is
+one valid schedule, not a guarantee. The board's run showed two bare CHUNKs
+and then receipt+CHUNK throughout. The tests assert only what holds on every
+valid schedule (`assert_copy_order`), and the polls between records are not
+compared:
+
+- the setup prefix exactly, each step's final receipt alone;
+- every CHUNK sent exactly once, the first with nothing to receipt yet;
+- never more than the credit of 2 CHUNK records without an intervening
+  receipt, and no receipt alone before the last CHUNK;
+- after the last CHUNK only receipts, then exactly one publish chain, then
+  only receipts.
+
+`CopyOrderOracleTests` feeds the oracle the board's schedule and other valid
+schedules, which pass. It also feeds it broken ones, which must each fail: a
+duplicated or dropped CHUNK, a credit overflow, a receipt before any event, a
+missing final receipt, a receipt alone mid-stream, a missing or second
+publish chain, and setup out of order. At the board rate, all four
 rehashes (SEAL, MODE and PUBLISH twice) must fit their size-scaled deadlines,
 and the file must go up and back byte-exact. The fixed 55 s deadline failed
 this test with the board's status 7. At four times the board rate, SEAL
 misses even the scaled deadline. The chain's receipt must then fail with
 "status 7; 1 leading frames applied", publish nothing, repeat no SEQ, and
-write nothing afterwards.
+write nothing afterwards. The record order before it obeys the same
+invariants, with exactly one receipt after the chain.
 
 `OneCpuV3Tests` and `OneCpuSlowerV3Tests` in the same file cover the
 worker's CHUNK and NEXT deadlines
@@ -349,16 +368,29 @@ NONE, then a receipt with status 7 and `applied` 1. In some failing runs a
 second UNKNOWN (`EPIPE`) follows for the queued final CHUNK. That is still
 fail-closed, with status 7 and no replay. A fixed 5 s NEXT, and also a NEXT
 term of only 100 µs per byte, failed the download in most runs. With the
-per-byte terms, the order must match the board through the CHUNK records.
-After that, only receipts and exactly one SEAL chain may follow, in any
-timing. All 17 CHUNK events must be OK, and the file must go up and back
+per-byte terms, the record order must obey the same invariants. All 17
+CHUNK events must be OK, and the file must go up and back
 byte-exact. The host-test guest reports each streaming kind's worst worker
 elapsed time against its deadline, which must stay below 75%. Over 20
-consecutive runs the worst CHUNK was 52% and the worst NEXT 65%. At four
-times the board
-block cost, even the first CHUNK misses the scaled deadline. It must fail
-closed as UNKNOWN with `ECANCELED`, with status 7, no repeated SEQ, and no
-later window write.
+consecutive runs the worst CHUNK was 52% and the worst NEXT 65%. Those
+margins are idle-host figures. Every clock here is wall time scaled 50
+times, so other processes running on the pinned CPU stretch guest time
+50-fold. On a loaded shared host the margin check, and sometimes a CHUNK
+deadline, therefore fail; `OneCpuV3Tests` and `OneCpuV4Tests` are not yet
+load-independent. At four
+times the board block cost, a single full block misses its scaled deadline
+even with the CPU to itself. It must fail closed as UNKNOWN with
+`ECANCELED`, with status 7, no repeated SEQ, and no later window write. The
+test copies one block on purpose. A second CHUNK record races the first
+block's expiry. Arriving after it, that record meets the halted adapter
+and is refused whole: PROTOCOL, `applied` 0, no event delivered. That is a
+specified fail-closed outcome
+([failure and uncertainty outcomes](FILES.md#failure-and-uncertainty-outcomes)).
+`ExpiredAdmissionV3Tests` and `ExpiredAdmissionV4Tests` cover it without the
+race. While the worker is busy with the first CHUNK, the harness kills the
+worker (SIGUSR1), and the test waits for it to be reaped before the second
+CHUNK record goes out. The record must be refused whole, with no CHUNK event
+delivered, nothing published, no repeated SEQ and no later window write.
 
 The existing v2 native, host and relay adapter tests
 ([`wire_test.c`](../../../../src/nand2linux/sw/workbench/wire_test.c) through
