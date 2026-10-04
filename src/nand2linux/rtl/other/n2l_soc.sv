@@ -21,6 +21,10 @@ module n2l_soc #(
     // CLINT mtime source; the DV harness selects the retire-indexed source for
     // Spike compare runs, everything else keeps the clock-driven default
     parameter int  CLINT_MTIME_SOURCE = n2l_pkg::CLINT_MTIME_SOURCE_CLOCK,
+    // SoC clocks per clock-driven mtime tick: the SoC clock over the
+    // 12.5 MHz timebase (1 on the DE10-Lite and in simulation, 2 on the
+    // 25 MHz DE2-115)
+    parameter int  CLINT_MTIME_DIVIDE = 1,
     // 16550 console TX: immediate drain (default) or the programmed baud
     parameter bit  UART16550_SIM_FAST_TX = 1'b1,
     // Static cache-retention control for the existing bypass contract; no
@@ -31,10 +35,13 @@ module n2l_soc #(
     // (DE2-115); the DE10-Lite top passes 6 (64 sets, 4 KiB)
     parameter int  CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
     // 16550 clocks per bit per divisor unit (MAS_uart16550.md): 16 in
-    // simulation, 1 on the board
+    // simulation; on the board the SoC clock over 12.5 MHz (1 on the
+    // DE10-Lite, 2 on the 25 MHz DE2-115), so every divisor keeps its baud
     parameter int  UART16550_DIVISOR_PRESCALE = 16,
-    // Board-only divisor-6 meaning: 6.25 clocks/bit at the unchanged 12.5 MHz clock.
+    // Board-only exact 2 Mbaud for divisor 6: EXACT_2M_QUARTERS quarter-clocks
+    // per bit (25 = 6.25 clocks at 12.5 MHz, 50 = 12.5 clocks at 25 MHz)
     parameter bit  UART_EXACT_2M_DIVISOR6 = 1'b0,
+    parameter int  UART_EXACT_2M_QUARTERS = 25,
     // Boot ROM overlay uses only the explicitly staged fixed image.
     parameter bit  BOOT_ROM_ENABLE = 1'b0,
     // When selected, a cold-reset DMA owner loads SDRAM before CPU release.
@@ -56,8 +63,9 @@ module n2l_soc #(
     parameter bit  VGA_ENABLE = 1'b1,
     // The frequency of `clk`, the domain the PS/2 receiver times its 200 us
     // frame timeout in (common/ps2/MAS.md): the repository's 25 MHz
-    // default in simulation (5000 clocks), the board passes its 12.5 MHz
-    // (2500 clocks). Never the pixel or SDRAM clock.
+    // default in simulation (5000 clocks); each board passes its own clock
+    // (DE10-Lite 12.5 MHz, 2500 clocks; DE2-115 25 MHz). Never the pixel or
+    // SDRAM clock.
     parameter int  SOC_CLK_HZ = 25_000_000
 )
 (
@@ -944,7 +952,7 @@ module n2l_soc #(
     );
 
     // SiFive-compatible CLINT at N2L_CLINT_BASE_ADDR (MAS_clint.md)
-    n2l_clint #(.MTIME_SOURCE (CLINT_MTIME_SOURCE)) u_rv_clint (
+    n2l_clint #(.MTIME_SOURCE (CLINT_MTIME_SOURCE), .MTIME_DIVIDE (CLINT_MTIME_DIVIDE)) u_rv_clint (
         .clk           (clk),
         .rst           (rst_func_i),
         .ready_Q103H   (core2dmem_ready_Q103H),
@@ -978,7 +986,8 @@ module n2l_soc #(
     n2l_uart16550 #(
         .SIM_FAST_TX      (UART16550_SIM_FAST_TX),
         .DIVISOR_PRESCALE (UART16550_DIVISOR_PRESCALE),
-        .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6)
+        .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6),
+        .EXACT_2M_QUARTERS (UART_EXACT_2M_QUARTERS)
     ) u_rv_uart16550 (
         .clk           (clk),
         .rst           (rst_func_i),
@@ -1003,7 +1012,8 @@ module n2l_soc #(
     // 16550 bytes and 0xA5-framed host packets; the bridge reads vga_text and
     // accesses run-mode memory through the SoC's own host port
     n2l_uart_mux #(.FAST (UART16550_SIM_FAST_TX),
-                   .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6)) u_n2l_uart_mux (
+                   .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6),
+                   .EXACT_2M_QUARTERS (UART_EXACT_2M_QUARTERS)) u_n2l_uart_mux (
         .clk            (clk),
         .rst            (rst_func_i),
         .bit_clks       (console_bit_clks),

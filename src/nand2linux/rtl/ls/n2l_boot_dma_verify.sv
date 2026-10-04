@@ -61,16 +61,16 @@ module n2l_boot_dma_verify #(
     logic [31:0] complete_crc, final_tx_crc;
 
     `N2A_ASSERT_PARAM(g_verify_rx_gap,
-        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 16_777_215,
+        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 33_554_431,
         "verify RX gap must fit 24 bits")
     `N2A_ASSERT_PARAM(g_verify_drain,
-        DRAIN_TIMEOUT_CYCLES >= 2 && DRAIN_TIMEOUT_CYCLES <= 16_777_215,
+        DRAIN_TIMEOUT_CYCLES >= 2 && DRAIN_TIMEOUT_CYCLES <= 33_554_431,
         "verify drain timeout must fit 24 bits")
     `N2A_ASSERT_PARAM(g_verify_scan,
         SCAN_TIMEOUT_CYCLES >= 2 && SCAN_TIMEOUT_CYCLES <= 2_147_483_647,
         "verify scan timeout must fit signed parameter")
     `N2A_ASSERT_PARAM(g_verify_tx,
-        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 16_777_215,
+        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 33_554_431,
         "verify TX stall must fit 24 bits")
 
     assign complete_crc = {rx_byte, state_q.received_crc[23:0]};

@@ -287,6 +287,44 @@ and checks that the real PLIC source 1 follows the UART line on the receive
 acceptance edge and clears after the RBR pop. All-corner Quartus timing remains
 a separate requirement.
 
+### DE2-115 25 MHz clock-derived checks
+
+The [DE2-115 port](../fpga/DE2-115.md) doubles the SoC clock and keeps every
+software- and host-visible rate through `CLK_SCALE`. The DE10-Lite 12.5 MHz
+targets above are unchanged and keep proving the 25-quarter (6.25-clock)
+mode; these twins run the DE2-115 parameters at a 40 ns clock against
+host models that know only wall-clock time:
+
+- `n2l_uart_exact_2m_25mhz` (seed 301, `EXACT_2M_QUARTERS` 50): sixteen
+  contiguous 0x55 frames give exactly 12, 13 alternating bit intervals and a
+  2000-clock (80 us) burst; a host at 500 ns bits from two clock phases
+  delivers 512 bytes with no frame error; a low stop bit publishes nothing;
+  bit_clks 50 is the integer 500 kbaud path and the return to 12 restarts
+  the phase; a seeded 512-byte duplex stream crosses a back-to-back TX burst.
+- `n2l_uart_exact_2m_16550_25mhz` (seed 302, prescale 2): the unchanged
+  software divisor 6 paces one character every 125 clocks (5 us), divisor
+  25 every 500 clocks (500 kbaud).
+- `n2l_uart_exact_2m_mux_25mhz` (seed 303): mux TX pacing at 125 clocks per
+  character, a bounded 64-byte RX drain and 500-clock pacing at bit_clks 50.
+- `n2l_boot_uart_handoff_25mhz` (seed 305): bit_clks 12 in every state and
+  the four-character (500-clock, 20 us) quiet guard before `FAST`.
+- `n2l_boot_dma_pin_25mhz` (seed 307): the pin-level boot path at
+  `EXACT_2M_QUARTERS` 50 and `CLK_SCALE` 2 with exact 500 ns host bits
+  (12/13 clocks) and replies sampled at 12.5 clocks per bit: identification,
+  manifest, three CRC-framed writes, verification, readback and `G`/`C`
+  release to `cpu_run`, through the board SDRAM device model whose refresh
+  deadline is derived from the clock (195 cycles, 160 earliest periodic).
+- `n2l_boot_dma_rx_gap_25m` (seed 306): an open W frame with a
+  25,000,000-cycle receive gap (one second at 25 MHz, above the former
+  24-bit counters) does not fault before the gap and faults at it.
+- `n2l_clint_divide` (seed 304, `MTIME_DIVIDE` 2): `mtime` advances once per
+  two clocks, a software write replaces the count, and a compare 50 ticks
+  ahead fires after about 100 clocks.
+
+Removing the 12/13 alternation fails the PHY interval check; removing the
+CLINT divide fails the tick check; reverting the handoff quiet guard to
+250 clocks fails the guard check.
+
 ## Unsupported host RAM write boundary
 
 `n2l_host_write_rejection` uses the existing public halt fixture at25MHz,

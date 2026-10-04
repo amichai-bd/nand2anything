@@ -6784,6 +6784,174 @@
       "max_cycles": 30000,
       "public_depth": 1,
       "timescale": "1ns/1ps"
+    },
+    "n2l_uart_exact_2m_25mhz": {
+      "kind": "cocotb",
+      "description": "25 MHz (DE2-115) exact 2 Mbaud PHY: 12/13-clock bits, host RX at two phases, framing errors, 500 kbaud and a seeded duplex stream",
+      "top": "n2l_uart_2m_fixture",
+      "sources": [
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2linux/dv/fpga/n2l_uart_2m_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 180,
+      "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
+      "testcase": "exact_2m_phy_25mhz",
+      "default_seed": 301,
+      "max_cycles": 120000,
+      "public_depth": 1,
+      "parameters": {
+        "EXACT_2M_QUARTERS": 50
+      }
+    },
+    "n2l_uart_exact_2m_16550_25mhz": {
+      "kind": "cocotb",
+      "description": "25 MHz (DE2-115) 16550 at prescale 2: divisor 6 paces 125-clock (2 Mbaud) characters, divisor 25 paces 500-clock (500 kbaud) characters",
+      "top": "n2l_uart_2m_16550_fixture",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_uart16550.sv",
+        "src/nand2linux/dv/fpga/n2l_uart_2m_16550_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
+      "testcase": "exact_2m_16550_25mhz",
+      "default_seed": 302,
+      "max_cycles": 20000,
+      "public_depth": 1,
+      "parameters": {
+        "DIVISOR_PRESCALE": 2,
+        "EXACT_2M_QUARTERS": 50
+      }
+    },
+    "n2l_uart_exact_2m_mux_25mhz": {
+      "kind": "cocotb",
+      "description": "25 MHz (DE2-115) UART mux pacing at 125 clocks per exact 2 Mbaud character, bounded RX drain and 500 kbaud pacing",
+      "top": "n2l_uart_2m_mux_fixture",
+      "sources": [
+        "src/nand2linux/dv/fpga/n2l_uart_2m_mux_lint.v",
+        "src/nand2linux/dv/hostbridge/n2l_hostbridge_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_uart_mux.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2linux/dv/fpga/n2l_uart_2m_mux_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
+      "testcase": "exact_2m_mux_25mhz",
+      "default_seed": 303,
+      "max_cycles": 30000,
+      "public_depth": 1,
+      "parameters": {
+        "EXACT_2M_QUARTERS": 50
+      }
+    },
+    "n2l_boot_uart_handoff_25mhz": {
+      "kind": "cocotb",
+      "description": "25 MHz (DE2-115) cold-boot handoff: bit_clks 12 and a 500-clock (four-character) quiet guard",
+      "top": "n2l_boot_uart_handoff",
+      "sources": [
+        "src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2linux.dv.other.test_boot_uart_handoff_25mhz",
+      "testcase": "boot_rate_handoff_25mhz",
+      "default_seed": 305,
+      "max_cycles": 1200,
+      "public_depth": 1,
+      "parameters": {
+        "EXACT_2M_QUARTERS": 50
+      }
+    },
+    "n2l_boot_dma_rx_gap_25m": {
+      "kind": "cocotb",
+      "description": "Boot DMA receive gap of 25,000,000 clocks (the DE2-115 one second) round-trips through the 25-bit gap counter",
+      "top": "n2l_boot_dma_rx",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_write_check.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_rx.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "test_module": "src.nand2linux.dv.memory.test_boot_dma_rx_gap",
+      "testcase": "boot_dma_rx_gap_25m",
+      "default_seed": 306,
+      "max_cycles": 25001000,
+      "public_depth": 1,
+      "parameters": {
+        "RX_GAP_CYCLES": 25000000
+      }
+    },
+    "n2l_boot_dma_pin_25mhz": {
+      "kind": "cocotb",
+      "description": "25 MHz (DE2-115) pin-level exact 2 Mbaud handoff, verified DMA, release and SDRAM refresh at 160/195",
+      "top": "n2l_boot_dma_pin_fixture",
+      "sources": [
+        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_manifest_check.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_epoch.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_manifest_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_dispatch.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_status.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_replies.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_verify.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_readback.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_release.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_write_check.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_writer.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_scan.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_engine.sv",
+        "src/nand2linux/rtl/other/n2l_uart_phy.sv",
+        "src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv",
+        "src/nand2linux/rtl/other/n2l_boot_dma_board.sv",
+        "src/nand2linux/dv/memory/n2l_boot_dma_pin_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2linux.dv.memory.test_boot_dma_pin_25mhz",
+      "testcase": "boot_dma_pin_verified_handoff_25mhz",
+      "default_seed": 307,
+      "max_cycles": 200000,
+      "public_depth": 1,
+      "parameters": {
+        "EXACT_2M_QUARTERS": 50,
+        "CLK_SCALE": 2
+      }
+    },
+    "n2l_clint_divide": {
+      "kind": "cocotb",
+      "description": "CLINT mtime at the DE2-115 timebase divide 2: one tick per two clocks, software writes and the timer compare",
+      "top": "n2l_clint_divide_fixture",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_clint.sv",
+        "src/nand2linux/dv/other/n2l_clint_divide_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.other.test_clint_divide",
+      "testcase": "clint_mtime_divide",
+      "default_seed": 304,
+      "max_cycles": 2000,
+      "public_depth": 1
     }
   }
 }
