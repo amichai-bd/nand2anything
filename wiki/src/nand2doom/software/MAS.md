@@ -145,7 +145,7 @@ spinning. Each wait on video or host hardware runs paused: `N2D_ClockPause`
 freezes the tick and `N2D_ClockResume` subtracts the instructions retired
 during the wait, so a variable number of polling iterations never reaches game
 time. Pauses nest. The paused waits are the capture palette settle, the
-capture PREPARING-to-release sequence, and the two video waits below. Their
+capture PREPARING-to-release sequence, and the three video waits below. Their
 100-millisecond timeouts use real milliseconds from the cycle counter
 (`N2D_ClockRealMs`), so a hung display still fails finitely.
 
@@ -153,15 +153,20 @@ The variant also makes the displayed raster independent of CPU speed. Video
 status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
 (bit 1) and a frame-start sequence (bits 31:2):
 
-- After uploading a palette, `DG_DrawFrame` waits until the commit is no
-  longer pending. A commit issued during vertical blank otherwise applies one
-  frame later, so the raster after the frame marker could show the old
+- After uploading a palette and requesting the framebuffer swap,
+  `DG_DrawFrame` waits until neither the palette commit nor the swap is
+  pending. A request issued during vertical blank otherwise applies one frame
+  later, so the raster after the frame marker could show the old frame or
   palette.
 - The end of every frame and scene seam records the video sequence. Before
-  the next framebuffer copy, `DG_DrawFrame` waits for two frame starts after
+  requesting the next swap, `DG_DrawFrame` waits for two frame starts after
   that record, so at least one complete raster shows the finished frame before
-  it is overwritten. When rendering takes longer than two rasters, as it does
+  it is replaced. When rendering takes longer than two rasters, as it does
   on current designs, this wait ends immediately.
+- `N2D_FramebufferAcquire` polls the swap status as a paused video wait. In
+  this variant the swap has already completed in `DG_DrawFrame`, so the poll
+  ends at once; the front-to-back copy that follows is ordinary instruction
+  work and is the same on every design.
 
 Input is outside this contract: a key's arrival time relative to the
 instruction stream is set by the test bench, so frames after injected input
