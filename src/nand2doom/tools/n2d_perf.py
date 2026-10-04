@@ -11,6 +11,7 @@ tool, runs it, parses its report and checks optional expected CRCs.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 from pathlib import Path
 import subprocess
@@ -278,6 +279,16 @@ def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) 
     return errors
 
 
+def compress_stream(path: Path) -> Path:
+    """Gzip the raw binary stream in place and return the .gz path."""
+    target = path.with_name(path.name + ".gz")
+    with path.open("rb") as source, gzip.open(target, "wb", compresslevel=6) as sink:
+        while chunk := source.read(1 << 20):
+            sink.write(chunk)
+    path.unlink()
+    return target
+
+
 def _png(ppm_dir: Path) -> None:
     try:
         from PIL import Image
@@ -304,6 +315,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default=None, help="run directory below workdir/")
     parser.add_argument("--trace-cycles", default=None,
                         help="START:END absolute cycles for the text event trace")
+    parser.add_argument("--stream", action="store_true",
+                        help="record the binary memory stream to stream.bin.gz for offline cache studies")
+    parser.add_argument("--stream-start", type=int, default=None,
+                        help="stream start in cycles after resume (default: the first-scene marker)")
     parser.add_argument("--fst", default=None,
                         help="START:END absolute cycles for an FST waveform window; the FST run ends at END")
     parser.add_argument("--expect-scene-crc", default=None)
@@ -361,6 +376,10 @@ def main(argv: list[str] | None = None) -> int:
         start, _, end = args.trace_cycles.partition(":")
         plusargs += [f"+trace={output / 'trace.txt'}", f"+trace_start={int(start)}",
                      f"+trace_end={int(end)}"]
+    if args.stream:
+        plusargs.append(f"+stream={output / 'stream.bin'}")
+        if args.stream_start is not None:
+            plusargs.append(f"+stream_start={args.stream_start}")
     if args.fst:
         start, _, end = args.fst.partition(":")
         if not (start.isdigit() and end.isdigit() and int(end) > int(start)):
@@ -380,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     summary["image_variant"] = args.variant
     summary["image_sha256"] = manifest["segments"][0]["sha256"]
     summary["oracle"] = oracle(result)
+    if args.stream and (output / "stream.bin").is_file():
+        compress_stream(output / "stream.bin")
     _png(output)
     errors = check(result, args.expect_scene_crc, args.expect_scene_vga_crc)
     if args.check_pins:

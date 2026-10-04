@@ -63,6 +63,15 @@ Available entry points:
   [PRD](../wiki/tools/n2d-uart/PRD.md) and [SPEC](../wiki/tools/n2d-uart/SPEC.md)
   own hardware-free planning and the optional native Windows serial transport.
 
+- [`cache_model/cache_model.py`](cache_model/cache_model.py) replays a
+  documented binary access trace through parametrized I/D caches (geometry,
+  LRU/PLRU, write allocation or a write buffer, next-line prefetch) on one
+  memory channel, attributes misses to configured address regions and
+  estimates M9K cost; its [PRD](../wiki/tools/cache-model/PRD.md) and
+  [SPEC](../wiki/tools/cache-model/SPEC.md) own the trace format and model.
+  The nand2doom [cache study](../src/nand2doom/tools/n2d_cache_study.py) is
+  its first consumer.
+
 - [`jtag/n2a_jtag_keyboard.py`](jtag/n2a_jtag_keyboard.py) is the host side of
   the common Virtual JTAG keyboard endpoint: explicit-configuration persistent
   `quartus_stp` transport, exactly-once scan-code delivery, the shared Set-2

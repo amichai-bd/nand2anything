@@ -153,7 +153,7 @@ serial C target independently retains end-to-end proof of the real load path.
 
 The first controller profile uses a 26-bit byte address. At 25 MHz it waits
 5,000 clocks (200 us) at power-up, precharges all banks, emits two auto-refresh
-commands, programs sequential burst-length-one/CAS-two mode, and keeps every
+commands, programs sequential burst-length-eight/CAS-two mode, and keeps every
 refresh-command gap at or below 195 clocks (7.8 us), including continuous
 worst-case traffic. Exact state timing and address
 mapping are in the MAS. Board pin constraints and clock-generation proof remain
