@@ -1,5 +1,5 @@
 """No hardware: real Client bytes, bounded worker and Tk-independent events."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 import queue
@@ -14,8 +14,13 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src/nand2doom/tools"))
 import n2d_control as control
+import n2d_control_terminal as terminal
 import n2d_uart as uart
 import n2d_uart_debug_host as wire
+if str(ROOT) not in sys.path:
+    sys.path.insert(1, str(ROOT))
+from tools.jtag import n2a_jtag_keyboard as jtag  # noqa: E402
+from tools.jtag.tests.test_n2a_jtag_keyboard import Device  # noqa: E402
 
 
 def reply(command, sequence, words=(), status=0):
@@ -66,7 +71,8 @@ class SessionTests(unittest.TestCase):
 
     def test_exact_all_make_break_packets_real_client(self):
         session, fake, opener = self.session()
-        expected = [0x275, 0x272, 0x26B, 0x274, 0x14, 0x29, 0x12, 0x11, 0x5A, 0x76]
+        expected = [0x275, 0x272, 0x26B, 0x274, 0x14, 0x29, 0x12, 0x11, 0x5A, 0x76,
+                    0x35, 0x31, 0x0D, 0x16, 0x1E, 0x26, 0x25, 0x2E, 0x36, 0x3D]
         self.assertEqual(list(control.ACTIONS.values()), expected)
         seq = 1
         for action, make in zip(control.ACTIONS, expected):
@@ -105,7 +111,7 @@ class SessionTests(unittest.TestCase):
         session.release_all()
         session.close()
         session.close()
-        self.assertEqual(len(fake.packets), 21)
+        self.assertEqual(len(fake.packets), 1 + 2 * len(control.ACTIONS))
         self.assertEqual(fake.close_count, 1)
         self.assertFalse(session.sources)
 
@@ -418,6 +424,213 @@ class CliTests(unittest.TestCase):
         app.worker_factory = Mock(side_effect=AssertionError("no smoke serial"))
         app.connect()
         app.worker_factory.assert_not_called()
+
+
+def decode_set2(stream):
+    """Independent Set-2 fold: E0/F0 qualify the next byte."""
+    events, extended, release = [], 0, 0
+    for byte in stream:
+        if byte == 0xE0:
+            extended = 1
+        elif byte == 0xF0:
+            release = 1
+        else:
+            events.append(extended << 9 | release << 8 | byte)
+            extended = release = 0
+    return events
+
+
+class FakeJtag:
+    """jtag module stand-in: real Session/send_all against the common wire peer."""
+
+    def __init__(self, peer=None):
+        self.peer, self.opened = peer or Device(), []
+        self.Session, self.send_all, self.TransferError = jtag.Session, jtag.send_all, jtag.TransferError
+
+    def open_transport(self, data):
+        self.opened.append(data)
+        return self.peer
+
+
+SETTINGS = {"jtag_cable": "USB-Blaster [1-1]", "jtag_device": "@1: EP4CE115 (0x020F70DD)"}
+
+
+class JtagSessionTests(unittest.TestCase):
+    def session(self, peer=None):
+        fake = FakeJtag(peer)
+        session = control.Session("USB-Blaster [1-1]", .01, jtag=SETTINGS, jtag_module=fake)
+        session.connect()
+        return session, fake
+
+    def test_every_action_make_and_break_reach_the_endpoint(self):
+        session, fake = self.session()
+        for action in control.ACTIONS:
+            session.press("key", action)
+            session.release("key")
+        session.close()
+        expected = [e for event in control.ACTIONS.values() for e in (event, event | 0x100)]
+        self.assertEqual(decode_set2(fake.peer.injected), expected)
+        self.assertEqual(fake.opened, [SETTINGS])
+        self.assertTrue(fake.peer.closed)
+
+    def test_close_releases_held_keys_once(self):
+        session, fake = self.session()
+        session.press("up", "Forward")
+        session.press("ctrl", "Fire")
+        session.press("w", "Forward")
+        session.close()
+        session.close()
+        self.assertEqual(decode_set2(fake.peer.injected), [0x275, 0x014, 0x375, 0x114])
+
+    def test_uncertain_delivery_latches_without_release(self):
+        session, fake = self.session(Device(defect="lost"))
+        with self.assertRaises(control.ControlError):
+            session.press("k", "Fire")
+        self.assertTrue(session.failed)
+        before = len(fake.peer.commands)
+        session.close()
+        self.assertEqual(len(fake.peer.commands), before)
+        with self.assertRaises(control.ControlError):
+            session.press("k", "Use")
+
+    def test_unconfirmed_jtag_close_is_a_fault(self):
+        session, _ = self.session(Device(defect="close"))
+        with self.assertRaisesRegex(control.ControlError, "JTAG release"):
+            session.close()
+
+    def test_open_failure_is_a_fault(self):
+        fake = FakeJtag()
+        fake.open_transport = Mock(side_effect=jtag.TransferError("no cable"))
+        session = control.Session("USB-Blaster [1-1]", .01, jtag=SETTINGS, jtag_module=fake)
+        with self.assertRaisesRegex(control.ControlError, "no cable"):
+            session.connect()
+        self.assertTrue(session.failed)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+class TerminalParserTests(unittest.TestCase):
+    def test_kitty_press_repeat_release_modifiers_arrows_focus_and_quit(self):
+        parser = terminal.KittyParser()
+        stream = (b"\x1b[119u" b"\x1b[119;1:2u" b"\x1b[119;1:3u" b"\x1b[1;1:1A" b"\x1b[1;1:3A"
+                  b"\x1b[57442;5u" b"\x1b[57441;2:3u" b"\x1b[9u" b"\x1b[13u" b"\x1b[27u" b"\x1b[32;1:3u"
+                  b"\x1b[O" b"\x1b[I" b"\x1b[?11u" b"\x1b[99;5u" b"\x1b[21~")
+        events = []
+        for index in range(0, len(stream), 5):  # sequences split across reads
+            events += parser.feed(stream[index:index + 5])
+        self.assertEqual(events, [
+            ("press", "w"), ("repeat", "w"), ("release", "w"), ("press", "Up"), ("release", "Up"),
+            ("press", "Control_L"), ("release", "Shift_L"), ("press", "Tab"), ("press", "Return"), ("press", "Escape"),
+            ("release", "space"), ("focus-out", None), ("focus-in", None), ("quit", None), ("quit", None)])
+
+    def test_tap_parser_legacy_bytes_and_lone_escape(self):
+        parser = terminal.TapParser()
+        self.assertEqual(parser.feed(b"w\x1b[Ay 1\r\t"),
+                         [("tap", "w"), ("tap", "Up"), ("tap", "y"), ("tap", "space"),
+                          ("tap", "1"), ("tap", "Return"), ("tap", "Tab")])
+        self.assertEqual(parser.feed(b"\x1b"), [])
+        self.assertEqual(parser.feed(b"", flush=True), [("tap", "Escape")])
+        self.assertEqual(parser.feed(b"\x1b[O\x03"), [("focus-out", None), ("quit", None)])
+
+    def test_kitty_detection(self):
+        replies = [b"\x1b[?0u\x1b[?62c"]
+        self.assertTrue(terminal.detect_kitty(lambda t: replies.pop(0) if replies else b"", lambda d: None))
+        replies = [b"\x1b[?62;22c"]
+        self.assertFalse(terminal.detect_kitty(lambda t: replies.pop(0) if replies else b"", lambda d: None))
+        clock = Clock()
+
+        def silent(timeout):
+            clock.now += timeout
+            return b""
+        self.assertFalse(terminal.detect_kitty(silent, lambda d: None, clock=clock))
+
+
+class TerminalLoopTests(unittest.TestCase):
+    def setUp(self):
+        self.fake = Transport()
+        self.session = control.Session("PORT", .01, opener=lambda *a: self.fake)
+        self.session.connect()
+        self.clock = Clock()
+
+    def events(self):
+        decoded = []
+        for packet in self.fake.packets[1:]:
+            match = [e for e in range(1024) if wire.input_request(packet[3], e) == packet]
+            self.assertEqual(len(match), 1)
+            decoded += match
+        return decoded
+
+    def run_loop(self, chunks, *, kitty):
+        def read(timeout):
+            self.clock.now += timeout
+            return chunks.pop(0) if chunks else b"\x03" if not kitty else b"\x1b[21~"
+        written = []
+        code = terminal.run(self.session, read, written.append, kitty=kitty, clock=self.clock)
+        return code, b"".join(written)
+
+    def test_kitty_holds_are_make_until_release_and_quit_releases_the_rest(self):
+        chunks = [b"\x1b[1;1:1A", b"\x1b[57442u", b"\x1b[1;1:2A", b"\x1b[1;1:3A", b"\x1b[100u", b"\x1b[21~"]
+        code, output = self.run_loop(chunks, kitty=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.events(), [0x275, 0x014, 0x375, 0x274, 0x114, 0x374])
+        self.assertEqual(self.fake.close_count, 1)
+        self.assertIn(b"held: Fire, Forward", output)
+
+    def test_focus_loss_releases_everything(self):
+        chunks = [b"\x1b[1;1:1C", b"\x1b[57441u", b"\x1b[O", b"\x1b[21~"]
+        self.run_loop(chunks, kitty=True)
+        self.assertEqual(self.events(), [0x274, 0x012, 0x374, 0x112])
+
+    def test_tap_mode_auto_repeat_extends_then_releases(self):
+        chunks = [b"\x1b[A"] + [b""] * 10 + [b"\x1b[A"] * 5 + [b""] * 30 + [b"\x03"]
+        self.run_loop(chunks, kitty=False)
+        self.assertEqual(self.events(), [0x275, 0x375])
+
+    def test_device_failure_reports_fault(self):
+        self.fake.fault = "status"
+        code, output = self.run_loop([b"\x1b[1;1:1A"], kitty=True)
+        self.assertEqual(code, 1)
+        self.assertIn(b"FAULT", output)
+
+    def test_interrupt_still_releases(self):
+        def read(timeout):
+            if not self.session.sources:
+                return b"\x1b[1;1:1B"
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            terminal.run(self.session, read, lambda d: None, kitty=True, clock=self.clock)
+        self.assertEqual(self.events(), [0x272, 0x372])
+        self.assertEqual(self.fake.close_count, 1)
+
+
+class TransportCliTests(unittest.TestCase):
+    def test_plan_reports_transport(self):
+        with redirect_stdout(io.StringIO()) as stream:
+            self.assertEqual(control.main(["--plan", "--transport", "jtag", "--cable", "USB-Blaster [1-1]",
+                                           "--device", "@1: EP4CE115 (0x020F70DD)", "--connect"]), 0)
+        plan = json.loads(stream.getvalue())
+        self.assertEqual((plan["transport"], plan["auto_connect"]), ("jtag", True))
+        self.assertEqual(plan["make"]["Map"], 0x00D)
+        self.assertNotIn("firmware_ignored", plan)
+
+    def test_terminal_requires_a_link(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exit_:
+            control.main(["--terminal"])
+        self.assertEqual(exit_.exception.code, 2)
+
+    def test_terminal_mode_dispatches_a_jtag_session(self):
+        captured = []
+        with patch.object(terminal, "main_loop", side_effect=lambda s: captured.append(s) or 0):
+            self.assertEqual(control.main(["--terminal", "--transport", "jtag", "--cable", "USB-Blaster [1-1]",
+                                           "--device", "@1: EP4CE115 (0x020F70DD)"]), 0)
+        self.assertEqual(captured[0].port, "USB-Blaster [1-1]")
+        self.assertEqual(captured[0].jtag["jtag_device"], "@1: EP4CE115 (0x020F70DD)")
 
 
 if __name__ == "__main__":

@@ -116,6 +116,9 @@ def prepare(name, ui, root):
             return ['--verify', path('Staged snapshot directory', 'directory'), '--expected-manifest-sha256', ui.text('Manifest sha256 pinned at stage time')]
         argv = ['--' + op, '--boot', path('Boot artifacts directory', 'directory'), '--output', output()]
         return argv if op == 'plan' else confirm(argv, 'Stage Quartus inputs only; no Quartus/device launch')
+    if name == 'n2d_play':
+        # Plan only: programming, loading and controls are physical and stay explicit CLI.
+        return ['--plan', '--port', ui.text('Board UART port (not opened)')]
     if name == 'n2d_uart':
         op = action('ping', 'caps', 'peek', 'load', 'reset-pc', 'poke', 'input', 'halt', 'resume')
         argv = ['--plan', op]

@@ -28,8 +28,15 @@ Available entry points:
   [PRD](../wiki/tools/style/PRD.md) and [SPEC](../wiki/tools/style/SPEC.md)
   own the file classes, rules, and resolved-net inventory.
 
+- [`nand2doom play`](../src/nand2doom/tools/n2d_play.py) takes the DE2-115 from
+  board check through programming, digest-skipping 3 Mbaud stream load and
+  Resume to real-time controls in one command; its
+  [PRD](../wiki/tools/n2d-play/PRD.md) and [SPEC](../wiki/tools/n2d-play/SPEC.md)
+  own the steps, exclusive-use refusal, skip rules and interrupt recovery.
+
 - [`nand2doom local controls`](../src/nand2doom/tools/n2d_control.py) provides
-  explicit-connect Tkinter buttons and keyboard holds for a running game; its
+  explicit-connect Tkinter buttons and keyboard holds for a running game over
+  UART or the JTAG keyboard, with terminal controls where Tk is missing; its
   [PRD](../wiki/tools/n2d-control/PRD.md) and [SPEC](../wiki/tools/n2d-control/SPEC.md)
   own input mapping, healthy release, bounded queues and fail-closed behavior.
 
