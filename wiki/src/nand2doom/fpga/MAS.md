@@ -158,8 +158,11 @@ datasheet and board assumptions; the fitted design reports the margins.
 
 The DE2-115 image is built by `quartus.py --board de2_115` with Quartus Prime
 25.1std.0 Build 1129 Lite Edition, fitter seed 1, at the 25 MHz system clock.
-It passes the full hardware gate: every check below is non-negative at all
-three corners. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
+The results below are from the most recent fitted image, which passes the
+full hardware gate: every check is non-negative at all three corners. That
+image does not include the stream loader's 512x32 payload array or the
+3 Mbaud load UART, so it is not the current design; the next fit must
+re-establish these tables and the 168-block M9K allocation. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
 workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
 
 | Resource (EP4CE115F29C7) | Used | Available | Use |
@@ -173,7 +176,8 @@ workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
 | PLLs | 1 | 4 | 25% |
 | Pins | 159 | 529 | 30% |
 
-The M9K count is the required 166-block allocation of the memory section; the
+The fitted M9K count of 166 is the memory section's allocation without the
+two-block stream payload array; the current design requires 168. The
 24 multiplier elements are the three multipliers Quartus infers in the core's
 RV32M product logic, eight elements each.
 
