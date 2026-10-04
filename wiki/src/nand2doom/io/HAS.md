@@ -24,9 +24,13 @@ The [host CLI](../../../tools/n2d-uart/SPEC.md) owns optional serial transport,
 identity gating, pre-open manifest validation, acknowledged loading, and explicit
 resume. Its dry-run and mock tests require no hardware or serial dependency.
 
-The physical UART is 8-N-1, LSB first, at 1 Mbaud, exactly 25 system clocks per
-bit. The byte PHY belongs in `src/common/` once its common issue provides a
-project-neutral test. Packet framing and debug policy remain nand2doom-owned.
+The physical UART is 8-N-1, LSB first. Its rate is a build parameter whose
+bit period follows the system clock: the default is 1 Mbaud, exactly 25 system
+clocks per bit, and a load-rate build runs the whole link at 3 Mbaud, the
+FTDI FT232R maximum, as 8 1/3 clocks per bit
+([link rate](MAS.md#link-rate)). The byte PHY is the common
+`n2a_uart_rx`/`n2a_uart_tx`. Packet framing and debug policy remain
+nand2doom-owned.
 
 The packet protocol carries a version, command, sequence number, 32-bit byte
 address, 32-bit data words, four byte enables, a bounded word count, response
@@ -97,6 +101,30 @@ received-packet CRC alone does not establish memory correctness.
 Bulk readout does not itself establish a completed gameplay frame or matching
 active palette. The capture owner retains frame/sequence/palette and clock
 history handshakes, reading its SDRAM palette shadow rather than inactive MMIO.
+
+## Streaming load
+
+A [stream session](MAS.md#streaming-load-session) loads an image into SDRAM at
+close to wire speed while the CPU is held in maintained Halt. The host opens it
+with a stream frame at an idle legacy boundary; until the session ends, every
+received byte belongs to the stream, so no legacy command can be formed from
+image data. Each frame carries an absolute SDRAM address, a CRC-8 header and a
+CRC-32 over the whole frame, and only a frame whose CRC passes is stored, as
+ascending atomic eight-word transactions through the same debug memory port.
+Frames are sent back to back with no per-frame stop-and-wait; two receive
+slots let one frame commit while the next arrives. Replies return in frame
+order with a status per frame.
+
+Recovery is resynchronizing: a corrupt header, a dropped or corrupt byte, a
+UART framing error or a stalled frame loses only the affected frames, after
+which the receiver hunts for the next start byte. Because writes are
+idempotent, the host resends every frame that was rejected, lost, or not
+answered in time. A digest frame returns a CRC-32 of stored SDRAM bytes that
+chains across segments into one whole-image digest, which the host compares
+with the image before it selects the reset PC. The session ends with an End
+frame or after two seconds of silence, returning the link to the bulk and
+version-1 protocols. Physical board loads are a later acceptance step; the
+simulation evidence is in the [DV plan](DV.md#streaming-load).
 
 ## PS/2 keyboard
 
@@ -169,6 +197,13 @@ checks that no response starts and grant remains requested until reverse
 rollback completes, proves the original line is intact, and then recovers. A
 faster typed-transaction test may diagnose the debug bridge but cannot replace
 one bounded serial load/peek/poke test.
+
+Streaming tests drive the serial pin at exactly 3 Mbaud against the
+8 1/3-clock PHY and sample the device's replies at each bit centre and
++/-100 ns. They stream several segments back to back with a corrupt payload,
+a dropped byte, a corrupt header, a truncated last frame and a memory error,
+recover them by resend, and compare every stored byte, sentinel and the
+chained digest, including a stored-memory fault the receive path never saw.
 
 Unified-input tests serialize good, bad-start, bad-parity, and bad-stop frames
 with non-harmonic pin timing. They check FIFO order, every count boundary, overflow,

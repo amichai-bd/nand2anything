@@ -123,6 +123,54 @@ snapshot publication, all masked tail sizes, poisoned mismatch handling,
 confinement and whole-operation reservation. The deterministic model charges
 16 ms per response plus 1 Mbaud wire time; physical throughput is a later gate.
 
+## Streaming load
+
+The seed-125 `n2d_uart_stream` target composes the product `n2d_uart_debug`
+at `BAUD=N2D_UART_LOAD_BAUD` (3 Mbaud, 8 1/3 clocks per bit) with the actual
+`n2d_debug_memory_adapter` in `src/nand2doom/dv/io/n2d_uart_stream_memory.sv`,
+which also exposes the halt acknowledgement and scales the stream bounds to a
+4,000-clock frame gap and a 40,000-clock idle session. A Python 16-byte line
+model with seeded 4..13-clock response latency backs SDRAM; every untouched
+line holds a sentinel. The host side is independent of the RTL: it drives the
+serial pin on absolute 333.33 ns bit edges (exact 3 Mbaud, not clock-aligned)
+and samples every device bit at its ideal centre and +/-100 ns, all three of
+which must agree. Frames are built by the host codec, and malformed frames by
+a separate encoder in the test.
+
+The deterministic contract covers:
+
+- session open by Hello with the `N2S1` identity, then a Write before Halt
+  answered not-halted with no memory traffic;
+- range, alignment, unknown-kind and illegal-length frames answered in order
+  with their statuses and no memory traffic;
+- three segments (2,500 bytes, 3,075 bytes with a three-byte tail word, and
+  1,024 bytes ending exactly at 64 MiB) streamed as one continuous burst of
+  frames with a corrupt payload byte (checksum reply), a dropped payload byte
+  (checksum reply for that frame, no reply for the next), a corrupt header
+  (no reply) and a truncated last frame (no reply after the gap bound);
+  replies must arrive in increasing sequence order;
+- resend of every unacknowledged frame in pipelined rounds, with an injected
+  line-publication error in the first round answered memory status after the
+  adapter's rollback, until all frames commit;
+- exact stored bytes of every segment, unchanged sentinels around the
+  segments and in the tail lane, and no line written outside the segments;
+- a chained Digest per segment, each equal to the CRC-32 continuation of the
+  model's stored bytes and together equal to the image CRC-32, and a digest
+  that detects a byte flipped directly in stored memory;
+- End returning the committed-frame count, after which a version-1 Ping
+  succeeds at the same rate; and a session abandoned after Hello that returns
+  to the version-1 engine after the idle bound.
+
+The bound is 3,000,000 clocks and 900 seconds. `common_uart_fractional`
+separately checks the fractional PHY's edge grid. The host loader's resend
+policy is covered by hardware-free unit tests in
+`src/nand2doom/tools/tests/test_n2d_uart_stream.py`
+([host contract](../../../tools/n2d-uart/SPEC.md#streaming-load)).
+
+```text
+python3 tools/build/build.py test n2d_uart_stream --verilator VERILATOR_PATH --seed 125
+```
+
 ## Unified PS/2 and host input
 
 The `n2d_ps2_keyboard` target serializes Set-2 frames on the asynchronous pins

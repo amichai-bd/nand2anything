@@ -357,7 +357,7 @@ class QuartusTests(unittest.TestCase):
                         f"; From Node ; {source} ;\n; To Node ; {target} ;\n"
                         f"; Launch Clock ; {launch} ;\n; Latch Clock ; {latch} ;\n"
                         "; Slack ; 3.870 ;\n")
-        fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 166 / 182 ;",
+        fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 168 / 182 ;",
                "; Total PLLs ; 1 / 4 ;",
                "; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; M9Ks ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ;"]
         for requirement in config["ram_requirements"]:
@@ -403,11 +403,11 @@ class QuartusTests(unittest.TestCase):
         reports = self.reports()
         report = (reports / f'{self.config["project"]}.fit.rpt').read_text()
         result = quartus.fitted_resources(report, self.config)
-        self.assertEqual(result["M9Ks"]["remaining"], 16)
-        self.assertEqual(len(result["ram_summary"]), 15)
+        self.assertEqual(result["M9Ks"]["remaining"], 14)
+        self.assertEqual(len(result["ram_summary"]), 16)
         for bad in (report.replace("g_framebuffer[3].u_scan_ram", "missing_bank"),
                     report.replace("Total PLLs ; 1 / 4", "Total PLLs ; 0 / 4"),
-                    report.replace("166 / 182", "183 / 182"),
+                    report.replace("168 / 182", "183 / 182"),
                     report.replace("; 16384 ; 8 ;", "; 8192 ; 8 ;")):
             with self.assertRaises(RuntimeError):
                 quartus.fitted_resources(bad, self.config)

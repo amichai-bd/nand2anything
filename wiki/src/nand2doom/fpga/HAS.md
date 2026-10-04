@@ -110,13 +110,13 @@ inputs.
 ## Embedded-memory budget
 
 Both boards hold the same arrays. The M9K block is identical on MAX 10 and
-Cyclone IV E, so the required allocation is the same 166 blocks
+Cyclone IV E, so the required allocation is the same 168 blocks
 ([packing](MAS.md#memory-implementation)):
 
 | Board | Device | M9K blocks | Embedded bits | Required | Used | Remaining |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 166 | 91.2% | 16 |
-| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 166 | 38.4% | 266 |
+| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 168 | 92.3% | 14 |
+| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 168 | 38.9% | 264 |
 
 The DE2-115 removes the DE10-Lite memory-block pressure. Any capacity change
 updates both boards' fitted RAM requirements, which are written once.

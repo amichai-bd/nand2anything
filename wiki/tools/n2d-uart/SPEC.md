@@ -41,6 +41,42 @@ for normal work must not prevent its authorized release cleanup through 120.
 only a fully CRC-checked device error supplies a diagnostic completed prefix.
 No caller may treat that prefix as an accepted partial image.
 
+## Streaming load
+
+The stream wire format is owned by
+[I/O MAS](../../src/nand2doom/io/MAS.md#streaming-load-session).
+`load MANIFEST --stream [--resume]` runs: identity Ping, maintained Halt,
+stream Hello (identity `N2S1`), all segment bytes as windowed Write frames,
+one chained stored-SDRAM Digest per segment, End, reset-PC, and optional
+explicit Resume. It cannot be combined with `--bulk` or `--verify`: the
+chained digest of stored SDRAM, compared with the snapshot before reset-PC,
+is its verification. Frames are at most 1024 bytes at 1024-byte offsets inside
+each segment; a segment's final partial word is a short last frame, so no
+masked Poke is needed.
+
+`StreamSession` keeps up to eight frames in flight without waiting for each
+reply. Each frame carries its absolute address, so a resend is idempotent and
+a different sequence number identifies each transmission. Replies arrive in
+frame order: a reply for a later frame marks every earlier unanswered frame
+lost. Lost frames, frames answered checksum, memory, timeout, grant or busy,
+and frames still unanswered after the window timeout (the larger of 0.2 s and
+three window wire times, plus 50 ms latency) are resent, each at most eight
+times. Any other status, an unexpected reply kind, a wrong identity, a digest
+mismatch, a short write, an exhausted retry budget or the whole-operation
+budget stops the load with `StreamError`, poisons the client and sends no
+reset-PC or Resume; the endpoint stays halted. Hello is resent up to three
+times. A Digest waits for its reply with a timeout scaled to its length.
+Stale replies (for transmissions already resent) are ignored, and reply
+parsing resynchronizes on the `0x7a` start byte and CRC-8.
+
+The link rate is a property of the loaded image. `--baud` (default
+`uart.json` `baudrate`, 1 Mbaud) selects the port rate for every command; a
+load-rate image runs at 3,000,000 baud, the FT232R maximum. The plan prints
+the stream frame count and the wire time at that rate; for the pinned Doom
+manifest (29,172,220 bytes, 28,490 frames) that is 98.9 s at 3 Mbaud and
+296.6 s at 1 Mbaud, plus the device-bound stored-SDRAM digest scans and no
+per-frame turnaround. Modelled timing is not physical transfer-rate evidence.
+
 ## Existing command interface
 
 [`n2d_uart.py`](../../../src/nand2doom/tools/n2d_uart.py) preserves the legacy API of the
@@ -63,6 +99,7 @@ python src/nand2doom/tools/n2d_uart.py --dry-run load workdir/software/n2d_valid
 python src/nand2doom/tools/n2d_uart.py --dry-run caps
 python src/nand2doom/tools/n2d_uart.py --dry-run load workdir/software/n2d_validation/manifest.json --bulk --verify
 python src/nand2doom/tools/n2d_uart.py --dry-run dump 0x10000000 64000 --bulk --output workdir/frame.bin
+python src/nand2doom/tools/n2d_uart.py --baud 3000000 --dry-run load workdir/software/n2d_doom/manifest.json --stream
 ```
 
 | Command | Contract |
@@ -76,6 +113,7 @@ python src/nand2doom/tools/n2d_uart.py --dry-run dump 0x10000000 64000 --bulk --
 | `input EVENT` | One ten-bit `{extended, break, scan_code}` event, no CPU halt required. |
 | `load MANIFEST [--verify] [--resume]` | Validate all segments, Ping, Halt, acknowledged writes, optional chunk readback, reset-PC, optional Resume. |
 | `load MANIFEST --bulk --verify [--resume]` | Capability check, maintained Halt, bulk writes/full readback and verified masked tails; explicit final Resume only. |
+| `load MANIFEST --stream [--resume]` | Maintained Halt, windowed CRC-protected stream frames with idempotent resend, chained stored-SDRAM digest, reset-PC; explicit final Resume only. |
 | `dump ADDRESS LENGTH --bulk --output workdir/FILE` | Require already maintained Halt; exact aligned SDRAM/framebuffer bytes, publish fresh file only after complete validation; no frame-ready claim. |
 
 `--plan` aliases `--dry-run`. Plans never import serial, open a port, write an
@@ -91,8 +129,7 @@ must not be probed to determine ownership.
 
 Pyserial is an optional live-only dependency (`python -m pip install pyserial`
 in the intended host environment; native Windows pyserial 3.5 is supported).
-The tool does not install it. One owned handle is configured for the protocol's
-baud and 8-N-1, no software/hardware flow control, DTR/RTS false before open,
+The tool does not install it. One owned handle is configured for `--baud` and 8-N-1, no software/hardware flow control, DTR/RTS false before open,
 nonblocking reads, and bounded writes. It neither purges buffers nor toggles
 reset lines. OS/adapter behavior during open still requires bench coordination.
 Timeout properties are not changed mid-packet, avoiding Windows line-state
@@ -189,9 +226,21 @@ help/dry-run checks disable site packages to prove pyserial is unnecessary.
 
 ```text
 python -B -m unittest discover -s src/nand2doom/tools/tests -p test_n2d_uart.py -v
+python -B -m unittest discover -s src/nand2doom/tools/tests -p test_n2d_uart_stream.py -v
 python tools/build/build.py test n2d_uart_debug --verilator VERILATOR_PATH --seed 33
 python tools/build/build.py test n2d_uart_debug_memory --verilator VERILATOR_PATH --seed 31
+python tools/build/build.py test n2d_uart_stream --verilator VERILATOR_PATH --seed 125
 ```
+
+[`test_n2d_uart_stream.py`](../../../src/nand2doom/tools/tests/test_n2d_uart_stream.py)
+uses an independent in-order device model with fragmented reads and a fake
+clock. It checks frame alignment and coverage, the clean command order,
+recovery from a silently dropped frame, a checksum reply, a lost reply, reply
+noise, a memory status and a lost final reply (window timeout), stopping on a
+protocol rejection, the retry bound, a stored-digest mismatch, a wrong
+identity, codec rejection of malformed frames and replies, the chained digest
+identity, the Doom wire-time model, and the dry-run plan and live CLI through
+an injected opener.
 
 The latter tests preserve the existing serial-pin [DV contract](../../src/nand2doom/io/DV.md).
 Mock and Verilator results are not physical Windows/USB/FPGA acceptance.

@@ -1,7 +1,11 @@
 `include "src/common/rtl/macros.vh"
 
+// The bit period is CLKS_PER_BIT + FRAC_NUM/FRAC_DEN clocks; see
+// n2a_uart_rx. The default zero fraction is the integer divisor.
 module n2a_uart_tx #(
-    parameter int unsigned CLKS_PER_BIT = 217
+    parameter int unsigned CLKS_PER_BIT = 217,
+    parameter int unsigned FRAC_NUM = 0,
+    parameter int unsigned FRAC_DEN = 1
 ) (
     input  logic       clk_i,
     input  logic       reset_i,
@@ -11,8 +15,8 @@ module n2a_uart_tx #(
     output logic       busy_o,
     output logic       tx_o
 );
-    localparam int unsigned COUNTER_WIDTH =
-        (CLKS_PER_BIT <= 2) ? 1 : $clog2(CLKS_PER_BIT);
+    localparam int unsigned COUNTER_WIDTH = $clog2(CLKS_PER_BIT + 1);
+    localparam int unsigned ACC_WIDTH = (FRAC_DEN < 2) ? 1 : $clog2(2 * FRAC_DEN);
     localparam logic [COUNTER_WIDTH-1:0] BIT_CLOCK_LAST =
         COUNTER_WIDTH'(CLKS_PER_BIT - 1);
 
@@ -29,20 +33,32 @@ module n2a_uart_tx #(
         logic [COUNTER_WIDTH-1:0] bit_clock;
         logic [2:0]               bit_index;
         logic [7:0]               shift;
+        logic [ACC_WIDTH-1:0]     frac_acc;
+        logic                     extra;
     } protocol_t;
 
     localparam protocol_t PROTOCOL_RESET = '{
         state: IDLE,
         bit_clock: '0,
         bit_index: '0,
-        shift: '0
+        shift: '0,
+        frac_acc: '0,
+        extra: 1'b0
     };
 
     protocol_t protocol_q;
     protocol_t protocol_d;
+    logic bit_done;
+    logic [ACC_WIDTH:0] frac_sum;
 
     `N2A_ASSERT_PARAM(g_invalid_clks_per_bit, CLKS_PER_BIT >= 2,
         "n2a_uart_tx CLKS_PER_BIT must be at least 2")
+    `N2A_ASSERT_PARAM(g_invalid_fraction, (FRAC_DEN >= 1) && (FRAC_NUM < FRAC_DEN),
+        "n2a_uart_tx FRAC_NUM must be below FRAC_DEN")
+
+    assign bit_done = (protocol_q.bit_clock ==
+                       (BIT_CLOCK_LAST + COUNTER_WIDTH'(protocol_q.extra)));
+    assign frac_sum = (ACC_WIDTH+1)'(protocol_q.frac_acc) + (ACC_WIDTH+1)'(FRAC_NUM);
 
     always_comb begin
         byte_ready_o = (protocol_q.state == IDLE);
@@ -64,22 +80,31 @@ module n2a_uart_tx #(
             IDLE: begin
                 protocol_d.bit_clock = '0;
                 protocol_d.bit_index = '0;
+                // The start bit is never stretched; its share seeds the remainder.
+                protocol_d.frac_acc = ACC_WIDTH'(FRAC_NUM);
+                protocol_d.extra = 1'b0;
                 if (byte_valid_i) begin
                     protocol_d.shift = byte_i;
                     protocol_d.state = START;
                 end
             end
             START: begin
-                if (protocol_q.bit_clock == BIT_CLOCK_LAST) begin
+                if (bit_done) begin
                     protocol_d.bit_clock = '0;
+                    protocol_d.extra = (frac_sum >= (ACC_WIDTH+1)'(FRAC_DEN));
+                    protocol_d.frac_acc = protocol_d.extra ?
+                        ACC_WIDTH'(frac_sum - (ACC_WIDTH+1)'(FRAC_DEN)) : ACC_WIDTH'(frac_sum);
                     protocol_d.state = DATA;
                 end else begin
                     protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
                 end
             end
             DATA: begin
-                if (protocol_q.bit_clock == BIT_CLOCK_LAST) begin
+                if (bit_done) begin
                     protocol_d.bit_clock = '0;
+                    protocol_d.extra = (frac_sum >= (ACC_WIDTH+1)'(FRAC_DEN));
+                    protocol_d.frac_acc = protocol_d.extra ?
+                        ACC_WIDTH'(frac_sum - (ACC_WIDTH+1)'(FRAC_DEN)) : ACC_WIDTH'(frac_sum);
                     if (protocol_q.bit_index == 3'd7) begin
                         protocol_d.state = STOP;
                     end else begin
@@ -90,7 +115,7 @@ module n2a_uart_tx #(
                 end
             end
             STOP: begin
-                if (protocol_q.bit_clock == BIT_CLOCK_LAST) begin
+                if (bit_done) begin
                     protocol_d.bit_clock = '0;
                     protocol_d.state = IDLE;
                 end else begin
@@ -101,6 +126,8 @@ module n2a_uart_tx #(
                 protocol_d.state = IDLE;
                 protocol_d.bit_clock = '0;
                 protocol_d.bit_index = '0;
+                protocol_d.frac_acc = '0;
+                protocol_d.extra = 1'b0;
             end
         endcase
     end

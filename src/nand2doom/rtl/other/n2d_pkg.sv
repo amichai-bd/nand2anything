@@ -173,4 +173,49 @@ package n2d_pkg;
                (command == N2D_CMD_INPUT);
     endfunction
 
+    // ---------------------------------------------------------------------
+    // Streaming image-load session (io/MAS.md "Streaming load session").
+    // Compositions without n2d_uart_stream (the bulk-router fixture) use none
+    // of these values, so they share the unused-parameter exemption above.
+    // ---------------------------------------------------------------------
+    /* verilator lint_off UNUSEDPARAM */
+    localparam logic [7:0]  N2D_STREAM_REQUEST_SOF  = 8'ha7;
+    localparam logic [7:0]  N2D_STREAM_RESPONSE_SOF = 8'h7a;
+    localparam logic [7:0]  N2D_STREAM_HELLO        = 8'h48;
+    localparam logic [7:0]  N2D_STREAM_WRITE        = 8'h57;
+    localparam logic [7:0]  N2D_STREAM_DIGEST       = 8'h56;
+    localparam logic [7:0]  N2D_STREAM_END          = 8'h45;
+    localparam logic [31:0] N2D_STREAM_IDENTITY     = 32'h3153_324e;
+    localparam logic [31:0] N2D_STREAM_MAX_PAYLOAD  = 32'd1024;
+    localparam logic [31:0] N2D_SDRAM_BYTES         = 32'h0400_0000;
+    // Debug UART link rates (io/MAS.md "Link rate"). The bit period is
+    // N2D_SYSTEM_CLOCK_HZ / baud clocks. The default link is 1 Mbaud
+    // (25 clocks); the load rate is the FTDI FT232R maximum, 3 Mbaud
+    // (8 1/3 clocks through the PHY's fractional accumulator).
+    localparam int unsigned N2D_SYSTEM_CLOCK_HZ     = 25_000_000;
+    localparam int unsigned N2D_UART_BAUD           = 1_000_000;
+    localparam int unsigned N2D_UART_LOAD_BAUD      = 3_000_000;
+    /* verilator lint_on UNUSEDPARAM */
+
+    // Stream write/digest window: SDRAM only, 33-bit end arithmetic.
+    function automatic logic n2d_stream_range_valid(
+        input logic [31:0] address, input logic [31:0] length
+    );
+        logic [32:0] end_address;
+        end_address = {1'b0, address} + {1'b0, length};
+        return (address < N2D_SDRAM_BYTES) && (end_address <= {1'b0, N2D_SDRAM_BYTES});
+    endfunction
+
+    // Reflected CRC-32 continued over the low `count` (1..4) little-endian
+    // bytes of `word`; caller owns the initial value and final inversion.
+    function automatic logic [31:0] n2d_crc32_word(
+        input logic [31:0] crc, input logic [31:0] word, input logic [2:0] count
+    );
+        logic [31:0] value;
+        value = crc;
+        for (int lane = 0; lane < 4; lane++)
+            if (3'(lane) < count) value = n2d_crc32_byte(value, word[8*lane +: 8]);
+        return value;
+    endfunction
+
 endpackage
