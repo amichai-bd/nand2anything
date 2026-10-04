@@ -273,6 +273,9 @@ module n2l_soc #(
     logic [n2l_pkg::RV_ADDR_W-1:0] dmem_check_addr_Q102H;
     logic                         dmem_check_write_Q102H;
     logic                         dmem_access_fault_Q102H;
+    // The walker's PTE address and its platform check (n2l_bus)
+    logic [n2l_pkg::RV_ADDR_W-1:0] dmem_pte_check_addr_Q102H;
+    logic                         dmem_pte_access_fault_Q102H;
     n2l_pkg::t_core2mem_req        core2dmem_req_Q103H;
     logic                         core2dmem_req_valid_Q103H;
     logic                         core2dmem_ready_Q103H;
@@ -451,6 +454,7 @@ module n2l_soc #(
         // traps precisely (causes 1/5/7) and the Q104H error is never seen
         .imem_access_fault_Q101H    (imem_access_fault_Q101H),
         .dmem_access_fault_Q102H    (dmem_access_fault_Q102H),
+        .dmem_pte_access_fault_Q102H(dmem_pte_access_fault_Q102H),
         .dmem_rd_data_Q105H         (mem_resp_Q105H.rd_data),
         // The caches answer the fetch word and the data access one cycle
         // ahead (MAS_cache.md); the core holds while they refill
@@ -472,6 +476,7 @@ module n2l_soc #(
         .fence_i_Q102H              (fence_i_Q102H),
         .dmem_addr_Q102H            (dmem_addr_Q102H),
         .dmem_check_addr_Q102H      (dmem_check_addr_Q102H),
+        .dmem_pte_check_addr_Q102H  (dmem_pte_check_addr_Q102H),
         .dmem_check_write_Q102H     (dmem_check_write_Q102H),
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
@@ -503,6 +508,8 @@ module n2l_soc #(
         .data_pte_Q102H      (dmem_lookup_pte_Q102H),
         .fetch_access_fault_Q101H (imem_access_fault_Q101H),
         .data_access_fault_Q102H  (dmem_access_fault_Q102H),
+        .pte_addr_Q102H           (dmem_pte_check_addr_Q102H),
+        .pte_access_fault_Q102H   (dmem_pte_access_fault_Q102H),
         .ready_Q103H         (core2dmem_ready_Q103H),
         .mem_req_Q103H       (core2dmem_req_Q103H),
         .mem_req_valid_Q103H (core2dmem_req_valid_Q103H),

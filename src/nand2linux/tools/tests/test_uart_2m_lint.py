@@ -14,7 +14,7 @@ CONTROL_SHA = '662f9939c2f3ca61d7abfcc06e5f4a6ef7ae3ac1999529c87f13f22a723aba71'
 # n2l_hostbridge_pkg.sv has no hb_input_byte_en_legal (keyboard injection is over JTAG, not UART);
 # NAMES is the complete waived parameter set.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': 'f3f340d1533feb000ae1a6d860af7a0bed0b2777ee2c64fcb24265f79d5bba21',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486',
     'src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv': 'bfe1bf8003661fa75385bd8b3b0f5e587c329c703f2e13fb7634ab48c1476df0',
     'src/nand2linux/rtl/other/n2l_uart_mux.sv': '398fa991e4abafd073cd93f10e26aa91981df991c71819d797a3931eb21b7f44',
     'src/nand2linux/dv/fpga/n2l_uart_2m_mux_fixture.sv': '57c38729a59f4668b96bf0c6c9ba12911977ba5c9e853d8b3d7d677913118ad8',

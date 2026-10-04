@@ -1035,7 +1035,7 @@
       "test_module": "src.nand2linux.dv.memory.test_mmu_epoch",
       "testcase": "canonical_mmu_epoch",
       "default_seed": 102,
-      "max_cycles": 512,
+      "max_cycles": 640,
       "public_depth": 1
     },
     "n2l_loader_r_observed_oe": {

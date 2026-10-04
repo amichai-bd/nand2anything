@@ -702,10 +702,9 @@ package n2l_pkg;
 
     // Sv32 page-table walk (rv_mmu) on the single-master bus, shared
     // by the held Q102H data slot and the Q100H fetch: PTE1_READ issues the
-    // level-1 PTE load, PTE1_CHECK consumes it and issues the level-0 load for
-    // a pointer PTE, PTE0_CHECK consumes that one, DONE holds the physical
-    // address or the fault until control releases the data slot (a fetch
-    // result is consumed in its single DONE cycle).
+    // level-1 PTE load, PTE1_CHECK registers the returned word, PTE1_EVAL
+    // decodes it and issues the level-0 load for a pointer PTE, PTE0_CHECK
+    // and PTE0_EVAL do the same for that one; a walk ends straight into IDLE.
     typedef enum logic [2:0] {
         MMU_IDLE,
         MMU_PTE1_READ,
@@ -713,7 +712,8 @@ package n2l_pkg;
         MMU_PTE1_CHECK,
         MMU_PTE0_WAIT,
         MMU_PTE0_CHECK,
-        MMU_DONE
+        MMU_PTE1_EVAL,
+        MMU_PTE0_EVAL
     } t_mmu_state;
 
     typedef enum logic [2:0] {
