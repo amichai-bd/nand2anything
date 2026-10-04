@@ -131,7 +131,9 @@ contract defines an error response as having no write side effect. This gives
 the UART bridge an all-or-original-image result, including failures after an
 earlier word was published.
 
-External memory is the DE10-Lite 64 MiB, x16 SDRAM. The SDRAM controller runs
+External memory is a 64 MiB, x16 SDRAM: the DE10-Lite chip, or the low chip
+of the DE2-115 32-bit bus ([board contract](../fpga/HAS.md#de2-115-board-contract)).
+The SDRAM controller runs
 at the 25 MHz system rate, performs initialization and refresh, and converts one
 128-bit line into eight 16-bit beats. It uses 13 row bits, two bank bits, and
 ten x16 column bits. The vendor-independent fast model implements the same
@@ -158,6 +160,10 @@ mapping are in the MAS. Board pin constraints and clock-generation proof remain
 owned by the DE10-Lite Quartus delivery issue.
 
 ## DE10-Lite embedded-memory budget
+
+The [FPGA specification](../fpga/HAS.md#embedded-memory-budget) compares the
+DE10-Lite and DE2-115 M9K budgets. The DE10-Lite is the tighter board.
+
 
 The board provides 1,638 Kbit of M9K memory and 64 MiB of external SDRAM. The
 following logical-bit budget must be considered before Quartus packing and

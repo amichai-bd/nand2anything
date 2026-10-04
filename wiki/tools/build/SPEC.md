@@ -197,13 +197,18 @@ configuration code. Every other upstream warning remains fatal.
 ## Quartus hardware build
 
 ```text
-python3 src/nand2doom/tools/quartus.py --plan
-python3 src/nand2doom/tools/quartus.py --quartus /path/to/quartus_sh
+python3 src/nand2doom/tools/quartus.py --plan [--board de2_115]
+python3 src/nand2doom/tools/quartus.py --board de2_115 --quartus /path/to/quartus_sh
 ```
 
 The separate standard-library companion reads `src/nand2doom/cfg/n2d_quartus.json`
 (`--config` overrides it). The manifest owns device, top, sources, headers,
-pins, clock, timeout, settings, and SDC paths. Tool precedence is `--quartus`,
+pins, clock, timeout, settings, and SDC paths. `--board` selects `de10_lite`
+(default: the manifest's top level) or an entry of its `boards` object, which
+overrides only board facts (project, top, device, settings, constraints, pins,
+per-pin I/O standards, reference and forwarded clock pins, reviewed warnings)
+and swaps named board sources. The shared source list and RAM requirements
+are written once. The output is `workdir/quartus/<board project>/`. Tool precedence is `--quartus`,
 `QUARTUS_SH`, then `quartus_sh` on PATH; WSL may select a Windows `.exe`.
 No local installation path is checked in. Planning validates inputs without
 discovering tools or writing files.

@@ -342,7 +342,7 @@ stable under backpressure. All defined words are naturally aligned.
 Writes to DATA or STATUS, unmapped offsets, or CONTROL writes selecting upper
 byte lanes return an error with no side effect. A CONTROL write with no active
 byte lane is accepted and has no side effect.
-The DE10-Lite top `n2d_de10_lite` connects the `PS2_CLK`/`PS2_DAT` connector
-input levels directly to this portable receiver through `n2d_system`; there is
+The board tops `n2d_de10_lite` and `n2d_de2_115` (on-board connector) connect the
+`PS2_CLK`/`PS2_DAT` input levels directly to this portable receiver through `n2d_system`; there is
 no pin adapter module. Electrical pin constraints stay with the Quartus top; no
 vendor simulation library enters this block.

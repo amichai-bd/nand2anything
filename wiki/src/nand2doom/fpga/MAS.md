@@ -1,4 +1,7 @@
-# nand2doom DE10-Lite microarchitecture
+# nand2doom FPGA microarchitecture
+
+The DE10-Lite sections below define the shared composition, memory
+implementation and report gate. The DE2-115 sections give only its deltas.
 
 ## Composition
 
@@ -27,6 +30,29 @@ bus, driven from the controller's data only while its output enable is high
 and sampled back into the controller otherwise. There is no pin adapter
 module. Controller states and address mapping retain the
 [memory contract](../memory/MAS.md#sdram-controller).
+
+## DE2-115 composition
+
+`n2d_de2_115_clock` follows the same two-backend contract:
+`n2d_de2_115_clock_intel.sv` (Quartus list only) instantiates the same
+`altpll` `u_pll` ratio for `intended_device_family` Cyclone IV E, and
+`n2d_de2_115_clock_portable.sv` (Verilator targets) is the same behavioral
+divider. The board top `n2d_de2_115` repeats the DE10-Lite composition:
+`n2a_reset_sync` from `KEY[0]` and lock, `n2d_system` held in reset until
+SDRAM initialization completes, and `n2d_memory_controller` on the same three
+owner ports. It differs only in pin binding:
+
+- `DRAM_DQM` is `{2'b11, dqm}`: the controller's two masks drive the low chip
+  and the high chip stays masked;
+- `VGA_R/G/B` are `{c, c}` of the platform's 4-bit channels, `VGA_CLK` is the
+  inverted 25 MHz clock (the same 180-degree relationship as `DRAM_CLK`),
+  `VGA_BLANK_N` is 1 and `VGA_SYNC_N` is 0;
+- `LEDR[3:0]` are the DE10-Lite status bits; `LEDR[17:4]` and `LEDG` are 0
+  and the active-low `HEX0`-`HEX7` are all 1.
+
+`DRAM_DQ` is the top's single resolved bus, as on the DE10-Lite. The Quartus
+tool resolves this board from the shared manifest by swapping
+`n2d_de10_lite_clock_intel.sv` and `n2d_de10_lite.sv` for their DE2-115 files.
 
 ## Memory implementation
 
@@ -68,6 +94,7 @@ banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
 16,384x8 framebuffer CPU/scan banks (16 each), and the bulk UART's 4096x8
 synchronous single-port staging array (four M9Ks). Required allocation is
 166/182 M9Ks, leaving 16; actual new-image fit must establish these counts.
+The DE2-115 holds the same 15 arrays in 166 of its 432 M9Ks, leaving 266.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
 the implementation. Rows are matched by the explicit instance paths named in
@@ -100,6 +127,22 @@ After deriving the PLL clocks, resolve its target with `get_clock_info -targets`
 and require exactly one clock, one target and one DRAM clock port. Generated
 clock creation and all SDRAM delays must bind before fitting. An STA-only
 probe diagnoses constraints; acceptance requires fitting with those constraints.
+
+### DE2-115 timing
+
+[`n2d_de2_115.sdc`](../../../../src/nand2doom/fpga/n2d_de2_115.sdc) is the
+DE10-Lite constraint set on `CLOCK_50` with one more forwarded clock. Both
+`sdram_clock` on `DRAM_CLK` and `vga_dac_clock` on `VGA_CLK` are generated as
+the inverted PLL `clk[0]` at their pins. The SDRAM delays are the DE10-Lite
+IS42S16320D budget, applied to `DRAM_DQM[*]` in place of LDQM/UDQM. The RGB
+outputs are timed against `vga_dac_clock` with the ADV7123 3.3 V input budget:
+0.2 ns setup and 1.5 ns hold, each with 0.5 ns of board skew (max 0.7 ns,
+min -2.0 ns). HS/VS, the constant DAC controls, LEDs, 7-segment digits and
+UART TX take the DE10-Lite 10 ns budget against the system clock. `KEY[0]`,
+UART RX and PS/2 are asynchronous inputs, as on the DE10-Lite. These are
+datasheet and board assumptions; the fitted design reports the margins.
+
+### Asynchronous inputs and slow outputs
 
 UART RX, PS/2, and KEY0 are asynchronous inputs terminating in synchronizers.
 Their input false paths do not cut synchronizer stage-to-stage paths. VGA,
@@ -135,6 +178,18 @@ The following additional diagnostics have narrow ownership:
 | 169177, 21 pins | MAX 10 AN447 electrical advisory for the specified 3.3 V interfaces; compilation does not establish electrical/physical acceptance. |
 | 15064 | Only this board PLL `clk[0]` to `DRAM_CLK` through the fixed L14 fabric route described above. Other PLL/pin routing warnings fail. |
 
+The DE2-115 project owns its reviewed diagnostics in its board entry. The
+shared 12125 and 292013 rows apply unchanged. It adds:
+
+| Diagnostic | Required interpretation |
+| --- | --- |
+| 13024/13410 | Constant outputs by design: `DRAM_CKE=1`, `DRAM_CS_N=0`, `DRAM_DQM[3:2]=1` (high chip masked), `VGA_BLANK_N=1`, `VGA_SYNC_N=0`, `LEDR[17:4]=0`, `LEDG=0`, `HEX0`-`HEX7=1` (off). Other constant outputs fail. |
+| 15064 | Only the board PLL `clk[0]` to `DRAM_CLK` and to `VGA_CLK` through fabric. Both paths sit inside their generated clocks, so setup/hold is timed at every corner. |
+
+The Cyclone IV E electrical advisory and any other new diagnostic must be
+reviewed against the first actual DE2-115 compile and added here before it is
+accepted; none is pre-approved.
+
 Timing acceptance requires setup/hold/recovery/removal and minimum pulse width
 for the system clock, setup/hold for the forwarded SDRAM clock, and reference
 minimum pulse width, at Slow 1200 mV 85 C, Slow 1200 mV 0 C and Fast 1200 mV
@@ -168,3 +223,9 @@ The fitted Clocks table must identify the 20 ns board reference, divide-two
 40 ns PLL clock and generated SDRAM clock with that PLL as master and source,
 DRAM_CLK as its sole target, inversion true and rise/fall at 20/40 ns.
 Matching periods alone do not establish the required phase or pin binding.
+On the DE2-115 the reference is `CLOCK_50` and the gate additionally requires
+`vga_dac_clock` with the same inverted relationship and `VGA_CLK` as its sole
+target, its setup/hold at every corner, and exactly the two forwarded clock
+pins as `check_timing` output-with-clock entries. The vendor no-clock entry
+names `n2d_de2_115_clock`. The RAM and SDRAM path gates are unchanged; a
+DE2-115 write path may end on `DRAM_DQM[*]`.
