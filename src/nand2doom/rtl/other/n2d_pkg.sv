@@ -63,8 +63,13 @@ package n2d_pkg;
     } n2d_debug_mem_rsp_t;
 
     // ---------------------------------------------------------------------
-    // Host debug protocol constants (io/MAS.md).
+    // Host debug protocol constants (io/MAS.md). Compositions that elaborate
+    // n2d_uart_bulk without the debug engine (the bulk-router fixture) use
+    // none of the engine-only framing/status values, so they are exempt from
+    // the unused-parameter rule here; their values are still checked by the
+    // engine's own tests.
     // ---------------------------------------------------------------------
+    /* verilator lint_off UNUSEDPARAM */
     localparam logic [7:0] N2D_DEBUG_REQUEST_SOF  = 8'ha5;
     localparam logic [7:0] N2D_DEBUG_RESPONSE_SOF = 8'h5a;
     localparam logic [7:0] N2D_DEBUG_VERSION      = 8'h01;
@@ -93,6 +98,7 @@ package n2d_pkg;
     localparam logic [7:0] N2D_ST_FRAMING     = 8'h0a;
     localparam logic [7:0] N2D_ST_GRANT       = 8'h0b;
     localparam logic [7:0] N2D_ST_BUSY        = 8'h0c;
+    /* verilator lint_on UNUSEDPARAM */
 
     // ---------------------------------------------------------------------
     // Pure combinational helpers shared by n2d_uart_bulk and

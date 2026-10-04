@@ -33,7 +33,10 @@ Field widths and meanings equal the flat scalar pins of the simulation view.
 `n2d_pkg` also owns the version-1 command and status codes, the request and
 response start bytes, the MMIO input-inject address, and the pure CRC-8,
 CRC-32, range and command-classification helpers used by the engine and the
-bulk framer. The engine's request parser, discard-only parser and executor
+bulk framer. The engine-only start, version, input-address and status constants
+are exempt from Verilator's unused-parameter rule inside the package, because a
+composition that elaborates the bulk framer without the engine (the bulk-router
+fixture) legitimately uses none of them. The engine's request parser, discard-only parser and executor
 each keep their registers in one packed struct with asynchronous reset; the
 request and response payload images are packed byte vectors inside those
 structs. The response start bundle is applied last in the executor's
