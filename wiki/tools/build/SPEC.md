@@ -145,6 +145,14 @@ python3 src/nand2doom/tools/n2d_doom.py build
 python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 ```
 
+Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
+
+```text
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image
+```
+
+The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness) owns its backends, outputs and checks.
+
 It pins DoomGeneric, Freedoom, and Picolibc by URL, version/revision, and full
 SHA-256. Downloads, notices, extracted source, compiler objects, ELF/map/binary,
 WAD, and manifests stay below `workdir/software/n2d_doom`. `build` obtains the
@@ -258,6 +266,8 @@ exactly these base fields:
 | `sources` | Ordered, non-empty list of existing repository-relative `.sv` or `.v` files; absolute paths and `..` are rejected. |
 | `clock_hz` | Positive integer; system targets use `25000000`. |
 | `timeout_seconds` | Positive wall-clock bound for the complete compile or test action. |
+
+A native target may declare `trace_fst: true`. It adds `--trace-fst` to the Verilator compile command only, so the testbench can dump FST waveforms; dumping itself stays under the testbench's control. Any other value, or the field on a cocotb target, is rejected, and leaving it out preserves the previous target identity.
 
 A native target may declare `native_plusargs`, an ordered list of unique,
 nonempty `+arguments` without whitespace/control characters. They are appended

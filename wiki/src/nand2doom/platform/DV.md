@@ -69,3 +69,22 @@ is incomplete evidence. Full Doom execution, firmware rebuild, and Quartus are
 not required solely to revalidate path relocation. Macro primitive behavior is
 covered by the [common DV owner](../../common/clock_reset/DV.md); any changed
 functional behavior still requires its own focused consumer test.
+
+## Native performance harness
+
+`n2d_perf_tb` is a self-contained SystemVerilog harness built as native Verilator targets. It measures Doom performance on the unchanged `n2d_system` product top. It preloads the pinned Doom manifest's sparse segments while reset is held. It starts the CPU with real UART Reset-PC and Resume packets. It then records boot and scene markers, per-frame cycles and retirements, I/D cache hit and miss events, framebuffer CRCs and VGA rasters, using the same CRC definitions as the cocotb gate. A trap, a runtime-failure marker or the cycle bound ends the run with a nonzero status.
+
+| Target | Memory backend |
+| --- | --- |
+| `n2d_perf_fast` | `n2d_integrated_system`: the arbiter plus the fast line model, three-cycle latency |
+| `n2d_perf_sdram` | `n2d_sdram_system`: the product `n2d_memory_controller` (arbiter plus `n2d_sdram_controller`) driving `n2d_sdram_device_model` |
+
+`n2d_sdram_device_model` is a cycle-level x16 SDRAM with the same command semantics as the controller pin-contract test:
+- CAS-two read data is sampled on the second edge after READ.
+- WRITE applies the DQM byte masks.
+- Each bank tracks one open row.
+- Protocol violations are fatal.
+
+Its flat word index `{bank, row, column}` equals byte address `[25:1]`. As on the board, `n2d_sdram_system` holds the system in reset until SDRAM initialization completes. In the harness trace, every line read takes 32 cycles from arbiter acceptance to response: the controller's 31-clock read service plus one handoff cycle.
+
+`src/nand2doom/tools/n2d_perf.py` builds or reuses the image, compiles the selected target, runs it, and writes `report.txt`, `summary.json` and VGA PPM and PNG images below `workdir/perf/<backend>/`. The summary reports scene and gameplay IPC, cycles per gameplay frame, frames per second at 25 MHz, cache hit ratios and simulation speed. `--expect-scene-crc` and `--expect-scene-vga-crc` turn the pinned first-scene CRCs into pass/fail checks. `--trace-cycles START:END` writes a text trace of retirements, cache events and line-request and response traffic. `--fst START:END` builds the FST variant of the backend, `n2d_perf_fast_fst` or `n2d_perf_sdram_fst`, and writes `window.fst`. Tracing starts with `$dumpvars` on the first sampled cycle at or after START, for every signal below the system under test, and an FST run ends at the first sampled cycle at or after END. A run that ends before the window opens fails with status `fst-window-not-reached`. This Verilator does not act on `$dumpon` or `$dumpoff`, so the window is bounded by when tracing starts and when the run ends. The file's value-change blocks then cover exactly that window; a 500-cycle window is about 60 kB. The harness captures the VGA raster that follows the first scene, and one more for each requested gameplay frame. Each raster is reported with its CRC and written as `doom-scene-vga.ppm` or `doom-frame-NNN-vga.ppm`. The harness runs about 30,000 cycles per second on a loaded 4-core host. Its purpose is RTL performance measurement; it does not replace the cocotb functional gate.
