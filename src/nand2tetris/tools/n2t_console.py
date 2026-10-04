@@ -8,7 +8,7 @@ priority on the board, but an in-flight CPU print can corrupt a response.
 Bridge operations require explicit quiet-program acknowledgement. Programs
 land in the ROM MIF inside the SOF; nothing is loaded over UART.
 
-Quartus (``n2t_quartus``) is lazy until integrated. The common JTAG sender
+Quartus (``n2t_quartus``) is available and imported lazily on first use. The common JTAG sender
 requires exact cable/device settings; it performs no discovery.
 See wiki/tools/n2t-tui/SPEC.md.
 """
@@ -273,7 +273,7 @@ def load_uart():
 
 
 def load_quartus():
-    """Import n2t_quartus. Absent on a branch that does not have the Quartus flow."""
+    """Load the landed helper on demand; older checkouts may omit the flow."""
     name = "src.nand2tetris.tools.n2t_quartus"
     if importlib.util.find_spec(name) is None:
         raise Unavailable()

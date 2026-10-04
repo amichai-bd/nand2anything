@@ -7,8 +7,10 @@
 [TUI test](../../../src/nand2tetris/tools/tests/test_n2t_console_tui.py).
 Lab defaults: [cfg/console.json](../../../src/nand2tetris/cfg/console.json).
 The Hack screen and bridge are
-[hack_uart.py](../../../src/nand2tetris/tools/hack_uart.py). The Quartus flow
-this console calls, when that module is on the branch, is `n2t_quartus`.
+[hack_uart.py](../../../src/nand2tetris/tools/hack_uart.py). The integrated Quartus flow is
+[n2t_quartus.py](../../../src/nand2tetris/tools/n2t_quartus.py); its owning
+[board build specification](../../src/nand2tetris/fpga/DE2-115.md#build-flow)
+defines the transaction and lock contracts.
 
 ## Ownership
 
@@ -58,7 +60,11 @@ call `write_mif` or `detect_cable` independently. Timeouts are
 the module defaults unless `--timeout SECONDS` is set on that command.
 Quartus is not invoked by this console itself; `n2t_quartus` holds
 `/tmp/n2l-heavy.lock` and `/tmp/n2l-quartus.lock` for compile/update;
-programming holds only `/tmp/n2l-quartus.lock`. If `n2t_quartus` is absent, those commands fail with `not available on this branch` (status 3).
+programming holds only `/tmp/n2l-quartus.lock`. The helper is integrated and
+loads lazily on the first FPGA action, so software builds and fake transports
+do not require vendor tools. Older checkouts that omit the helper return
+`not available on this branch` (status 3); installed import failures retain
+their actual error.
 
 MIF update, programming and poke change the board or Hack memory. The TUI
 asks first. The CLI requires `--yes` or it exits 4 and does not perform the
@@ -150,7 +156,7 @@ python3 -m unittest src.nand2tetris.tools.tests.test_n2t_console \
   src.nand2tetris.tools.tests.test_n2t_console_tui
 ```
 
-Physical checks (firstmate, once `n2t_quartus` is on the tree being run):
+Physical checks (firstmate, under separate board authorization):
 build Tetris, update the MIF, program the board, read a frame and compare it
 with the webcam, and move a piece from keyboard mode. Those steps are not run
 by the unit tests.

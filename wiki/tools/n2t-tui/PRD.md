@@ -28,7 +28,8 @@ SOF. Nothing is loaded over UART.
 - List buildable programs (directories under `src/nand2tetris/sw/` that contain
   Jack, VM or asm sources). `sw/os` is not a program; it is added to every build.
 - Build writes a ROM hex under `workdir/`.
-- FPGA build, MIF update and programming delegate to `n2t_quartus`. An
+- FPGA build, MIF update and programming delegate to the integrated
+  `n2t_quartus` helper, imported lazily on first FPGA use. An
   absent module returns `not available on this branch`. Compile/update own
   the heavy and Quartus locks; programming owns only the Quartus lock.
 - The screen is the Hack 512x256 frame from `hack_uart.read_frame`, drawn

@@ -254,7 +254,37 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(direct["cable"], "1")
         self.assertIn("sw/os", str(fake.calls[0][1][1]))
 
-    def test_quartus_missing_on_this_branch(self):
+    def test_landed_quartus_helper_loads_lazily_with_mocked_actions(self):
+        from src.nand2tetris.tools import n2t_quartus
+        out = self.tree / "landed"
+        project = out / "src/nand2tetris/fpga"
+        rom = out / "rom.hex"
+        result = {"sof": str(project / "output_files/hack_de2_115.sof")}
+        with mock.patch.object(n2t_console, "load_quartus", wraps=n2t_console.load_quartus) as load, \
+                mock.patch.object(n2t_quartus, "build_rom", return_value=rom), \
+                mock.patch.object(n2t_quartus, "stage", return_value={"project_dir": str(project)}), \
+                mock.patch.object(n2t_quartus, "compile", return_value=result), \
+                mock.patch.object(n2t_quartus, "update_mif", return_value=result) as update, \
+                mock.patch.object(n2t_quartus, "program", return_value=result) as program, \
+                mock.patch.object(n2t_quartus, "write_mif") as write, \
+                mock.patch.object(n2t_quartus, "detect_cable") as detect, \
+                mock.patch.object(subprocess, "run", side_effect=AssertionError("vendor tool invoked")):
+            console = Console()
+            load.assert_not_called()
+            console.fpga_build("tetris", out)
+            self.assertIs(console._module(), n2t_quartus)
+            console.mif_update(project, rom)
+            console.program(result["sof"], detect=True)
+            load.assert_called_once_with()
+            update.assert_called_once_with(project, rom, timeout=n2t_quartus.UPDATE_TIMEOUT)
+            program.assert_called_once_with(result["sof"], cable=None, timeout=n2t_quartus.PROGRAM_TIMEOUT)
+            write.assert_not_called()
+            detect.assert_not_called()
+            update.side_effect = n2t_quartus.QuartusError("landed helper failure")
+            with self.assertRaisesRegex(ConsoleError, "landed helper failure"):
+                console.mif_update(project, rom)
+
+    def test_quartus_missing_is_mocked(self):
         with self.assertRaises(Unavailable) as caught:
             Console(quartus=None).fpga_build("tetris", self.tree / "fpga")
         self.assertEqual(str(caught.exception), NOT_AVAILABLE)
