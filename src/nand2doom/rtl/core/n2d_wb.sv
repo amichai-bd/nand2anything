@@ -31,31 +31,37 @@ module n2d_wb (
     output logic [31:0] observation_cause_o,
     output logic [31:0] observation_trap_value_o
 );
-    always_comb begin
-        rf_write_enable_o = q105_i.valid && q105_i.rd_write;
-        rf_write_index_o = q105_i.rd_address;
-        rf_write_data_o = q105_i.rd_write_data;
+    n2d_core_pkg::t_retire record;
 
-        observation_valid_o = q105_i.valid;
-        observation_order_o = q105_i.order;
-        observation_pc_o = q105_i.pc;
-        observation_instruction_o = q105_i.instruction;
-        observation_next_pc_o = q105_i.next_pc;
-        observation_rd_address_o = q105_i.rd_address;
-        observation_rd_write_o = q105_i.rd_write;
-        observation_rd_write_data_o = q105_i.rd_write_data;
-        observation_memory_valid_o = q105_i.memory_valid;
-        observation_memory_write_o = q105_i.memory_write;
-        observation_memory_address_o = q105_i.memory_address;
-        observation_memory_read_data_o = q105_i.memory_read_data;
-        observation_memory_write_data_o = q105_i.memory_write_data;
-        observation_memory_read_mask_o = q105_i.memory_read_mask;
-        observation_memory_write_mask_o = q105_i.memory_write_mask;
-        observation_trap_o = q105_i.trap;
-        observation_cause_o = q105_i.cause;
-        observation_trap_value_o = q105_i.trap_value;
+    // Every observation field is zero outside a valid pulse, so consumers
+    // that sample a field without valid see no stale or bubble payload.
+    always_comb begin
+        record = q105_i.valid ? q105_i : '0;
+
+        rf_write_enable_o = record.valid && record.rd_write;
+        rf_write_index_o = record.rd_address;
+        rf_write_data_o = record.rd_write_data;
+
+        observation_valid_o = record.valid;
+        observation_order_o = record.order;
+        observation_pc_o = record.pc;
+        observation_instruction_o = record.instruction;
+        observation_next_pc_o = record.next_pc;
+        observation_rd_address_o = record.rd_address;
+        observation_rd_write_o = record.rd_write;
+        observation_rd_write_data_o = record.rd_write_data;
+        observation_memory_valid_o = record.memory_valid;
+        observation_memory_write_o = record.memory_write;
+        observation_memory_address_o = record.memory_address;
+        observation_memory_read_data_o = record.memory_read_data;
+        observation_memory_write_data_o = record.memory_write_data;
+        observation_memory_read_mask_o = record.memory_read_mask;
+        observation_memory_write_mask_o = record.memory_write_mask;
+        observation_trap_o = record.trap;
+        observation_cause_o = record.cause;
+        observation_trap_value_o = record.trap_value;
     end
 
     logic unused_wb;
-    assign unused_wb = q105_i.suppress_instret;
+    assign unused_wb = record.counted_at_commit;
 endmodule

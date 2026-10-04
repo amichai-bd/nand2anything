@@ -387,17 +387,6 @@
         "revision": "b64eb2a70c1eb5214486a062e11670776f93cdd2"
       }
     },
-    "registry:n2d_rv32im_pipe:test": {
-      "tools": {
-        "N2D_RISCV_GCC": "riscv64-unknown-elf-gcc",
-        "N2D_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy"
-      },
-      "inputs": [
-        "src/nand2doom/dv/core/programs/rv32im_signature.c",
-        "src/nand2doom/dv/core/programs/rv32im_signature_start.S",
-        "src/nand2doom/dv/core/programs/rv32im_signature.ld"
-      ]
-    },
     "registry:n2l_canonical_compiled_checkpoint:test": {
       "argv": [
         "python3",

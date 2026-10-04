@@ -68,6 +68,10 @@ module n2d_ctrl (
     output logic                      div_consume_o,
     output logic                      div_kill_o,
 
+    // Core-owned performance-monitor events by ID (INSTRET is formed by the
+    // top level from the retirement and commit terms)
+    output logic [127:0]              pmon_events_o,
+
     output logic                      halt_ack_o
 );
     import n2d_core_pkg::*;
@@ -175,6 +179,26 @@ module n2d_ctrl (
     end
 
     `N2A_DFF_RST_VAL(ctrl_q, ctrl_d, clk_i, rst_i, CTRL_RESET)
+
+    // Passive PMON observations; no event feeds functional control. Hold
+    // events exclude clocks already explained by a Q103H memory hold.
+    always_comb begin
+        pmon_events_o = 128'b0;
+        pmon_events_o[1] = 1'b1;
+        pmon_events_o[3] = fetch_allow_o && !slot_Q101H_i.valid &&
+            (!slot_valid || advance_Q102H_o);
+        pmon_events_o[4] = hold_Q103H_i;
+        pmon_events_o[5] = source_hazard_Q102H && q103_i.is_load && !hold_Q103H_i;
+        pmon_events_o[6] = div_busy_i;
+        pmon_events_o[8] = data_request_valid_o && !data_request_ready_i;
+        pmon_events_o[9] = advance_Q102H_o && !exception_Q102H_i && redirect_Q102H_i &&
+            !dec_Q102H_i.is_mret;
+        pmon_events_o[10] = trap_commit_Q102H_o || trap_Q103H_i;
+        pmon_events_o[68] = slot_valid && serialize_Q102H && !younger_empty &&
+            !hold_Q103H_i && !trap_Q103H_i;
+        pmon_events_o[69] = source_hazard_Q102H && q103_i.is_mul && !hold_Q103H_i;
+        pmon_events_o[76] = ctrl_q.state == RUN_STATE_HALTED;
+    end
 
     // Halted means drained: nothing in flight and no observation owed.
     `N2A_ASSERT(ctrl_halted_is_drained, clk_i, rst_i,

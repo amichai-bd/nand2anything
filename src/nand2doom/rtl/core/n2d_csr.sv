@@ -5,13 +5,12 @@
 // 2. Apply the CSR write, trap entry or MRET on the Q102H commit edge, or a
 //    data-access trap entry on the Q103H response edge. Serialization makes
 //    those sources mutually exclusive.
-// 3. Advance mcycle every clock and minstret per ordinary retirement; a
-//    write to either counter half replaces that edge's increment.
-//----------------------------------------------------------
-// PMON hook: machine performance counters (mhpmcounter3..6, mhpmevent3..6,
-// mcountinhibit) decode beside the counters below, read through the same
-// read multiplexer and write on the same commit edge, with events supplied
-// by n2d_ctrl. No PMON register is implemented in this module yet.
+// 3. Advance mcycle every clock and minstret per ordinary retirement unless
+//    mcountinhibit stops them; a write to either counter half replaces that
+//    edge's increment.
+// 4. Own the performance monitor n2d_pmon: CSR addresses this module does
+//    not decode go to it, its writes commit on the same Q102H edge, and it
+//    counts the core events from n2d_ctrl ORed with the platform events.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"
@@ -36,8 +35,12 @@ module n2d_csr (
     input  logic [31:0] trap_value_i,
     input  logic        mret_commit_i,
 
-    // One ordinary retirement entering Q105H
+    // One ordinary retirement: entering Q105H, or a CSR/MRET Q102H commit
     input  logic        instret_increment_i,
+
+    // Performance monitor event vectors, one bit per event ID
+    input  logic [127:0] pmon_events_i,
+    output logic [127:0] pmon_events_o,
 
     output logic [31:0] mtvec_o,
     output logic [31:0] mepc_o
@@ -68,6 +71,24 @@ module n2d_csr (
     logic        csr_exists;
     logic [31:0] csr_write_data;
     logic        csr_write;
+    logic        pmon_csr_hit;
+    logic [31:0] pmon_csr_read_data;
+    logic        inhibit_cycle;
+    logic        inhibit_instret;
+
+    n2d_pmon u_pmon (
+        .clk_i(clk_i),
+        .rst_i(rst_i),
+        .events_i(pmon_events_i),
+        .csr_address_i(csr_address_i),
+        .csr_hit_o(pmon_csr_hit),
+        .csr_read_data_o(pmon_csr_read_data),
+        .csr_write_i(csr_write),
+        .csr_write_data_i(csr_write_data),
+        .inhibit_cycle_o(inhibit_cycle),
+        .inhibit_instret_o(inhibit_instret),
+        .events_o(pmon_events_o)
+    );
 
     always_comb begin
         csr_exists = 1'b1;
@@ -84,8 +105,8 @@ module n2d_csr (
             12'hB80: csr_read_data_o = csr_q.mcycle[63:32];
             12'hB82: csr_read_data_o = csr_q.minstret[63:32];
             default: begin
-                csr_exists = 1'b0;
-                csr_read_data_o = 32'b0;
+                csr_exists = pmon_csr_hit;
+                csr_read_data_o = pmon_csr_read_data;
             end
         endcase
         csr_legal_o = csr_exists && !((csr_address_i == 12'h301) && csr_write_intent_i);
@@ -102,8 +123,8 @@ module n2d_csr (
         csr_write = csr_commit_i && csr_write_intent_i && csr_legal_o;
 
         csr_d = csr_q;
-        csr_d.mcycle = csr_q.mcycle + 64'd1;
-        if (instret_increment_i) csr_d.minstret = csr_q.minstret + 64'd1;
+        if (!inhibit_cycle) csr_d.mcycle = csr_q.mcycle + 64'd1;
+        if (instret_increment_i && !inhibit_instret) csr_d.minstret = csr_q.minstret + 64'd1;
 
         if (csr_write) begin
             case (csr_address_i)

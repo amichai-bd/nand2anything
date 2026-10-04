@@ -116,6 +116,14 @@ def c_like_signature_program() -> tuple[int, ...]:
 DEFAULT_INSTRUCTION = 0x0010_0073  # EBREAK beyond the program image
 COUNTER_CYCLE = (0xB00, 0xB80)
 COUNTER_INSTRET = (0xB02, 0xB82)
+# Event counters whose values depend on timing: reads adopt the observed value.
+COUNTER_HPM = tuple(range(0xB03, 0xB07)) + tuple(range(0xB83, 0xB87))
+COUNTER_OBSERVED = COUNTER_CYCLE + COUNTER_HPM
+MCOUNTINHIBIT_MASK = 0x7D
+PMON_LEGAL_EVENTS = frozenset(
+    (1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 29, 30, 32, 33, 34,
+     64, 65, 66, 67, 68, 69, 76, 77)
+)
 
 
 def _sext(value: int, width: int) -> int:
@@ -129,9 +137,10 @@ class Rv32imModel:
     The model owns registers, PC, the bounded machine CSR set, a Harvard
     instruction image (out-of-image fetches return EBREAK), a byte-addressed
     data memory, and access-error address sets. ``step`` returns the expected
-    retirement/trap observation. mcycle reads cannot be predicted from the
-    architecture, so the caller passes the observed destination value for an
-    instruction that reads mcycle/mcycleh.
+    retirement/trap observation. mcycle and event-counter reads cannot be
+    predicted from the architecture, so the caller passes the observed
+    destination value for an instruction that reads one of them. PMON
+    selectors and mcountinhibit are modeled, including IR inhibit of minstret.
     """
 
     def __init__(
@@ -161,6 +170,8 @@ class Rv32imModel:
             0x343: 0,
         }
         self.minstret = 0
+        self.mcountinhibit = 0
+        self.mhpmevent = [0, 0, 0, 0]
 
     # -- helpers -----------------------------------------------------------
     def fetch(self, pc: int) -> int:
@@ -179,7 +190,7 @@ class Rv32imModel:
         return (
             (instruction & 0x7F) == 0x73
             and ((instruction >> 12) & 7) not in (0, 4)
-            and (instruction >> 20) in COUNTER_CYCLE
+            and (instruction >> 20) in COUNTER_OBSERVED
             and ((instruction >> 7) & 31) != 0
         )
 
@@ -210,8 +221,12 @@ class Rv32imModel:
             return self.minstret & MASK32
         if address == 0xB82:
             return (self.minstret >> 32) & MASK32
-        if address in COUNTER_CYCLE:
+        if address in COUNTER_OBSERVED:
             return 0 if cycle_value is None else cycle_value
+        if address == 0x320:
+            return self.mcountinhibit
+        if 0x323 <= address <= 0x326:
+            return self.mhpmevent[address - 0x323]
         return None
 
     # -- execution ---------------------------------------------------------
@@ -245,6 +260,7 @@ class Rv32imModel:
         result: int | None = None
         memory: dict[str, int] = {}
         suppress_instret = False
+        new_inhibit: int | None = None
         illegal = False
 
         def target(value: int) -> Observation | None:
@@ -397,6 +413,10 @@ class Rv32imModel:
                     elif address == 0xB82:
                         self.minstret = (self.minstret & MASK32) | (new << 32)
                         suppress_instret = True
+                    elif address == 0x320:
+                        new_inhibit = new & MCOUNTINHIBIT_MASK
+                    elif 0x323 <= address <= 0x326:
+                        self.mhpmevent[address - 0x323] = new if new in PMON_LEGAL_EVENTS else 0
         else:
             illegal = True
 
@@ -410,6 +430,9 @@ class Rv32imModel:
         observation = Observation(self.order, pc, insn, next_pc, **register, **memory)
         self.pc = next_pc
         self.order += 1
-        if not suppress_instret:
+        # The writer's own count uses the controls before its write.
+        if not suppress_instret and not self.mcountinhibit & 4:
             self.minstret += 1
+        if new_inhibit is not None:
+            self.mcountinhibit = new_inhibit
         return observation

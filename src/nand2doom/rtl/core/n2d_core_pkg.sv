@@ -1,7 +1,7 @@
 // nand2doom pipelined RV32IM core package
 //----------------------------------------------------------
 // Opcode constants, the Q102H decode record, and the stage payload records
-// of the six-stage n2d_rv32im_pipe (Q100H fetch .. Q105H writeback). Stage
+// of the six-stage n2d_rv32im_core (Q100H fetch .. Q105H writeback). Stage
 // naming follows the nand2linux pipeline; the records carry only machine-mode
 // RV32IM state.
 //----------------------------------------------------------
@@ -110,7 +110,7 @@ package n2d_core_pkg;
         logic        trap;
         logic [31:0] cause;
         logic [31:0] trap_value;
-        logic        suppress_instret; // a minstret CSR write replaces its own count
+        logic        counted_at_commit; // CSR/MRET: minstret and INSTRET counted in Q102H
     } t_q103;
 
     // Q104H/Q105H retirement record; field meanings follow the shared
@@ -134,7 +134,7 @@ package n2d_core_pkg;
         logic        trap;
         logic [31:0] cause;
         logic [31:0] trap_value;
-        logic        suppress_instret;
+        logic        counted_at_commit;
     } t_retire;
 
 endpackage

@@ -1,11 +1,10 @@
 # nand2doom RV32 core-slice design-verification plan
 
-The RV32IM regression also requests halt and reset during each of DIV, DIVU,
-REM, and REMU after variable-latency, backpressured operand setup. It requires
-exactly one correct retirement before halt acknowledgement, no duplicate
-retirement while halted, and no delayed retirement after reset cancellation.
-Arithmetic boundary vectors retain divide-by-zero and signed-overflow cases;
-the bounded per-vector watchdog includes the 32 iterative divide cycles.
+The RV32IM regression also sweeps halt across each of DIV, DIVU, REM, and
+REMU with backpressured fetch, and resets during an iterating divide. Every
+retirement is model-checked, no retirement appears while halted, and none
+appears after reset cancellation. Arithmetic boundary vectors retain
+divide-by-zero and signed-overflow cases.
 
 ## Register-file oracle and boundary
 
@@ -133,11 +132,9 @@ Its independent Python encoder and arithmetic model generate instruction bits
 and RV32M expected values. The cocotb responder supports independently stalled
 requests and one-, three-, or five-cycle responses over a separate
 byte-addressed little-endian memory; it does not inspect RTL hierarchy. It is
-the shared model-checked runner described under [pipelined RV32IM core
-regression](#pipelined-rv32im-core-regression): every directed program below
-is also compared observation by observation with the independent
-instruction-set model, and the pipeline cases listed there run on this core
-too.
+the model-checked runner described under [pipeline cases](#pipeline-cases):
+every directed program below is also compared observation by observation with
+the independent instruction-set model.
 
 Directed execution covers every RV32I operation class: LUI/AUIPC, JAL/JALR,
 all six taken branches plus a not-taken branch, every OP and OP-IMM operation,
@@ -198,8 +195,13 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
 - HPM inhibit, where a stopping writer counts and a resuming writer does not,
   and CY/IR inhibit of `mcycle` and `minstret`;
 - CYCLES advancing exactly with `mcycle`;
-- IFETCH_WAIT, DATA_HOLD, MULDIV_HOLD and BRANCH_REDIRECT under three-cycle
-  fetch and four-cycle data latency;
+- DATA_HOLD (exactly 3), MULDIV_HOLD (exactly 32) and BRANCH_REDIRECT
+  (exactly 2) under three-cycle fetch and four-cycle data latency, with
+  IFETCH_WAIT bounded between one and three clocks per straight-line
+  instruction;
+- LOAD_USE_HOLD and MUL_USE_HOLD of exactly one each for distance-one
+  consumers and none at distance two, BRANCH_REDIRECT of one taken branch,
+  and nonzero SYSTEM_SERIALIZE_HOLD behind serialized counter reads;
 - a platform event counted from exactly ten input pulses, an unsupported ID
   that never reaches a counter, and a per-cycle check that `pmon_events_o`
   shows the previous clock's legal events.
@@ -228,13 +230,11 @@ python3 tools/build/build.py test n2d_pmon_platform_events
 ```
 
 Protocol checks hold both request types under backpressure, apply three-cycle
-instruction and five-cycle data response latency, assert that halt is not
-acknowledged before an in-flight store response, then require bounded resume
-and post-resume retirement. Reset cancels an accepted fetch. A halt requested
-after fetch acceptance retires precisely, and reset-PC while halted restarts at
-zero without a full reset. The target records 25 MHz, seed 29, a 4,096-cycle
-logical budget, and a 30-second process timeout. The cocotb test has a
-20-millisecond simulated-time bound.
+instruction and five-cycle data response latency, and halt on the first
+accepted data request, requiring acknowledgement only at a drained boundary
+and model-equivalent retirement after resume. The target records 25 MHz, seed
+29, a 4,096-cycle logical budget, and a 60-second process timeout. The cocotb
+test has a 20-millisecond simulated-time bound.
 
 Run:
 
@@ -243,13 +243,11 @@ python3 tools/build/build.py plan n2d_rv32im_core --action test
 python3 tools/build/build.py test n2d_rv32im_core --verilator /path/to/verilator
 ```
 
-## Pipelined RV32IM core regression
+## Pipeline cases
 
-The `n2d_rv32im_pipe` target runs the same test module and testcase as
-`n2d_rv32im_core` against the six-stage pipeline. Both targets share one
-public-port runner (`dv/core/core_runner.py`) and one independent
-instruction-set model (`Rv32imModel` in `dv/core/rv32im_model.py`), so every
-program is checked identically on both cores.
+The `n2d_rv32im_core` regression uses one public-port runner
+(`dv/core/core_runner.py`) and one independent instruction-set model
+(`Rv32imModel` in `dv/core/rv32im_model.py`).
 
 The runner's responders are in order and pipelined: each port has at most one
 outstanding request, a response arrives one or more cycles after acceptance,
@@ -261,19 +259,19 @@ misaligned. Instruction requests may be withdrawn before acceptance.
 
 Every observation is compared field by field with the model in lockstep. The
 model owns registers, PC, the bounded CSR set, `minstret`, trap entry and MRET,
-a Harvard instruction image (fetches past the image return EBREAK), a 4 KiB
-data memory, and access-error address sets. `mcycle` is not architecturally
-predictable, so for an instruction that reads it the model adopts the observed
-value. A halt, stall, or flush therefore passes only if the architectural
-stream is unchanged.
+a Harvard instruction image (fetches past the image return EBREAK), a data
+memory of at least 4 KiB, and access-error address sets. `mcycle` is not
+architecturally predictable, so for an instruction that reads it the model
+adopts the observed value. A halt, stall, or flush therefore passes only if
+the architectural stream is unchanged. The compiled Doom-clock and capture
+targets run their programs through the same runner.
 
 Halt checks are boundary-based rather than cycle-exact: when `halt_ack_o`
 rises no instruction or data response may be owed and no request may be
 accepted, no observation may appear while halted, and after resume the first
-fetch must be the model's next PC (zero after Reset-PC). The non-pipelined
-core additionally keeps its exact-timing halt and divide checks.
+fetch must be the model's next PC (zero after Reset-PC).
 
-Directed cases common to both cores (`dv/core/pipeline_cases.py`):
+Directed cases (`dv/core/pipeline_cases.py`):
 
 - every producer class (ALU, LUI, word and byte load, MUL, MULH, DIV, CSR
   read, JAL link) feeding every consumer class (ALU rs1 and rs2, store data,
@@ -295,31 +293,16 @@ Directed cases common to both cores (`dv/core/pipeline_cases.py`):
 - halt and reset during DIV/DIVU/REM/REMU;
 - a halt swept across every cycle offset of a program with a load, store,
   multiply, divide, taken branch, misaligned-load trap, and JAL, then double
-  halts at random offsets under random port timing (stride 5 on the
-  non-pipelined core);
+  halts at random offsets under random port timing;
 - Reset-PC while halted at several offsets, after which execution restarts at
   zero with registers and CSRs preserved; and
 - seeded random 160-instruction streams over ALU, upper-immediate, load,
   store, multiply, divide, forward branch and jump, CSR, misaligned, ECALL,
   and illegal instructions with injected fetch and data access errors and a
-  trap handler that resumes past each trap (12 programs on the pipeline, 6 on
-  the non-pipelined core).
+  trap handler that resumes past each trap (12 programs).
 
-Finally both targets log IPC (observations per cycle from reset) under an
+Finally the regression logs IPC (observations per cycle from reset) under an
 always-ready, one-cycle responder for the compiled C signature, the generated
 signature, a 200-instruction random stream, and two Doom-shaped inner loops: a
 64-pixel column draw (texture byte load, colormap byte load, byte store,
 fixed-point step) and a 32-element multiply-accumulate dot product.
-
-Run:
-
-```text
-python3 tools/build/build.py plan n2d_rv32im_pipe --action test
-python3 tools/build/build.py test n2d_rv32im_pipe --verilator /path/to/verilator
-```
-
-The target records 25 MHz, seed 29, a 4,096-cycle logical budget for its
-directed vectors, and a 60-second process timeout covering its larger
-Verilator build; the cocotb test has a 20-millisecond simulated-time bound.
-The pipeline target is a pending regression-measurement candidate until a
-clean run is calibrated.

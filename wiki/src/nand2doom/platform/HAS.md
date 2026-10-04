@@ -18,7 +18,7 @@ The platform integrates these owners:
 
 | Owner | Responsibility | Primary interfaces |
 | --- | --- | --- |
-| [RV32IM core](../core/HAS.md) | In-order execution, traps, retirement, precise debug stop | instruction/data word ports, retirement, debug control |
+| [RV32IM core](../core/HAS.md) | Six-stage in-order pipelined execution, traps, retirement, precise debug stop by drain | instruction/data word ports, retirement, debug control |
 | [Memory](../memory/HAS.md) | I-cache, D-cache, line arbitration, SDRAM, coherence at debug halt | core word ports, 128-bit SDRAM lines, physical SDRAM pins |
 | [Video](../video/HAS.md) | 8bpp framebuffer, palette, 2x scanout, RGB/sync | uncached CPU/host port, VGA RGB444/HSYNC/VSYNC |
 | [I/O](../io/HAS.md) | UART packet debug and unified PS/2/host Set-2 input | serial pins, host-memory master, Virtual JTAG keyboard, input MMIO |

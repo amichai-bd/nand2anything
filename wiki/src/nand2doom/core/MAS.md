@@ -121,96 +121,11 @@ arbitrated: verification keeps host writes and `run_i` mutually exclusive.
 
 ## RV32IM product core
 
-`n2d_rv32im_core` is an in-order, non-pipelined controller with six states:
-instruction request, instruction response, execute, divide, data response,
-and debug halted. It keeps at most one transaction outstanding. Request payloads are
-pure functions of registered architectural state and remain stable while
-backpressured. Responses are consumed only in their matching response state.
-The core reuses `n2d_rv32i_decode_alu` for every base OP/OP-IMM result and
-adds only the M-extension operation path plus the remaining control classes.
-
-Most instructions execute and retire in the execute state. Loads and stores
-latch their function, destination, effective byte address, aligned bus write
-data, lane mask, and next PC, then retire only on a successful data response.
-The register-file write enable is asserted only on the same edge as ordinary
-retirement. A trap response never enables that write and never reports a
-memory effect. `order` counts both ordinary and trap observations;
-`minstret` counts only ordinary retirement; `mcycle` advances on every
-non-reset clock. The `mcountinhibit` CY and IR bits stop them, sampled before
-the writer's own edge. A CSR write to either half overrides that counter's increment
-on the writing edge and preserves the other half. CSR write qualification
-tests the encoded five-bit source, not the register value, so a zero-valued
-ordinary register still requests CSRRS/CSRRC writes.
-
-RV32M multiplication uses direct 32-by-32 arithmetic at the 25 MHz target.
-`MULH`, `MULHSU`, and `MULHU` form the explicitly signed/unsigned 64-bit product
-before selecting the high word. DIV/DIVU/REM/REMU share a restoring divider:
-execute captures unsigned operand magnitudes, 32 divide cycles compute one
-quotient bit per cycle, and execute then retires the sign-corrected result.
-No destination write, observation, or bus request occurs during those divide
-cycles. Halt waits for that retirement; reset cancels the operation. This adds
-33 clocks relative to ordinary execute retirement without changing interfaces.
-Divide-by-zero returns all ones for quotient and the dividend
-for remainder. Signed `0x80000000 / -1` returns `0x80000000` with zero
-remainder. Shift amounts use only five bits.
-
-The little-endian load path selects a byte or halfword from the returned
-aligned bus word and sign- or zero-extends it. The store path shifts the source
-into the addressed byte lanes. Halfword and word natural alignment is checked
-before issuing a request; taken branch and jump targets must be four-byte
-aligned because compressed instructions are absent.
-
-Machine traps are handled inside the same sequential retirement controller.
-Direct-mode `mtvec` is masked to four-byte alignment; `mepc` is likewise
-aligned on CSR writes. Trap entry saves the faulting PC/cause/value, copies
-`mstatus.MIE` to `MPIE`, clears `MIE`, emits one observation, and redirects.
-`mstatus.MPP` is reset, read, written, trapped, and returned as M because no
-lower privilege is implemented; writes requesting another value are coerced
-by this WARL field. `MRET` restores `MIE`, sets `MPIE`, preserves MPP=M, and
-retires normally. Debug halt requests stop new fetches and are acknowledged
-only in the halted state after any data response retires. While halted,
-`reset_pc_request_i` writes zero to the preserved PC without disturbing any
-other architectural state; resume fetches from that selected PC.
-
-## Performance monitor implementation
-
-`n2d_pmon` is instantiated inside `n2d_rv32im_core` and owns the four
-programmable counters, their selectors and `mcountinhibit` in one packed
-register. The core keeps `mcycle` and `minstret` and takes only the CY and IR
-inhibit bits back from it. The core's CSR decode forwards any address it does
-not own to the PMON, which returns a hit flag and read data combinationally
-from the instruction's CSR field. A legal CSR write commits to the PMON on the
-execute-state retirement edge, the same edge as every other CSR write.
-
-Events travel as one 128-bit vector indexed by event ID. The core drives its
-own IDs from state-machine conditions (fetch/data waits, divide state,
-retirement record next-state, taken control transfer, halted state) and ORs in
-`pmon_platform_events_i`. Each counter registers one pending bit, the
-selected and non-inhibited event of the current clock, and adds it on the next
-edge. The flop between the event sources and the 64-bit adders keeps the
-cache and memory handshake paths off the counter carry chain. A counter-half
-write clears that counter's pending bit and writes over the half of the value
-that already includes the previous pending increment, which reproduces
-nand2linux counter values one edge later. A separate register holds all legal
-events for `pmon_events_o`; synthesis removes it when nothing observes it.
-
-`n2d_pmon_platform_events`, instantiated in `n2d_system`, derives the platform
-IDs combinationally from the I-cache and D-cache hit/miss pulses, the
-line-request and line-response handshakes, the uncached address decode, and
-the uncached owner register. Four flops track what those pulses lack: whether
-the D-cache request in flight is a store, whether an I or D line read is
-outstanding, and whether any line transaction is outstanding. The last one
-mirrors the arbiter's busy state from its public accept and response edges,
-which turns master-side signals into the downstream valid-and-not-ready
-condition of MEM_BACKPRESSURE. MEM_MASTER_WAIT keeps the master-side wait.
-The caches and arbiter are not modified. `n2d_cached_rv32im` ties the platform input to zero.
-## Six-stage pipelined core
-
-`n2d_rv32im_pipe` is an in-order, single-issue pipeline modeled on the
-nand2linux Q100H..Q105H stage structure, reduced to machine-mode RV32IM: no
-MMU, TLB, privilege modes, interrupts, atomics, or replay. Its ports and
-architectural behavior are those of `n2d_rv32im_core` in the [core
-HAS](HAS.md); this section owns its decomposition and timing.
+`n2d_rv32im_core` is an in-order, single-issue, six-stage pipeline modeled on
+the nand2linux Q100H..Q105H stage structure, reduced to machine-mode RV32IM:
+no MMU, TLB, privilege modes, interrupts, atomics, or replay. The [core
+HAS](HAS.md) owns its ports and architectural behavior; this section owns its
+decomposition and timing.
 
 | Stage | Module | Responsibility |
 | --- | --- | --- |
@@ -301,8 +216,12 @@ one observation, in program order.
 Q102H-to-Q103H edge, which registers its operands; the product word is
 selected in Q103H and registered into Q104H. A divide issues while Q102H holds
 it, keeps `busy` for 32 restoring iterations, then holds `result_valid` until
-the instruction leaves Q102H; a Q103H trap kills it. The divide arithmetic,
-divide-by-zero, and overflow results are those of `n2d_rv32im_core`.
+the instruction leaves Q102H; a Q103H trap kills it. `MULH`, `MULHSU`, and
+`MULHU` form the explicitly signed/unsigned 64-bit product before selecting
+the high word. The restoring divider captures unsigned operand magnitudes and
+computes one quotient bit per clock, then sign-corrects. Divide-by-zero
+returns all ones for quotient and the dividend for remainder; signed
+`0x80000000 / -1` returns `0x80000000` with zero remainder.
 
 ### Debug drain
 
@@ -319,13 +238,27 @@ worst-case drain is a pending data miss with a dirty victim plus an
 instruction refill and a divide, well inside the 256-clock drain allowance
 of the [maintained Halt bound](../memory/MAS.md#maintained-halt-bound).
 
-### PMON hook
+### Architectural datapath details
 
-`n2d_csr` keeps the bounded machine CSR set in one read multiplexer and one
-commit-edge write. Machine performance counters attach there: they decode
-beside `mcycle`/`minstret`, read through the same multiplexer, and count
-events that `n2d_ctrl` derives from its hazard and flush terms (load-use,
-divide hold, data hold and admission, branch redirect, serialization).
+The little-endian load path in Q103H selects a byte or halfword from the
+returned aligned bus word and sign- or zero-extends it. The store path shifts
+the source into the addressed byte lanes in Q102H. Halfword and word natural
+alignment is checked before a request is presented; taken branch and jump
+targets must be four-byte aligned because compressed instructions are absent.
+Shift amounts use only five bits.
+
+`n2d_csr` holds the machine trap state. Direct-mode `mtvec` and `mepc` are
+masked to four-byte alignment on CSR writes. Trap entry saves the faulting
+PC/cause/value, copies `mstatus.MIE` to `MPIE`, clears `MIE`, and redirects.
+`mstatus.MPP` is reset, read, written, trapped, and returned as M because no
+lower privilege is implemented. `MRET` restores `MIE`, sets `MPIE`, and keeps
+MPP=M. `order` counts ordinary and trap observations as records enter Q105H.
+`mcycle` advances every clock and `minstret` per ordinary retirement unless
+the `mcountinhibit` CY or IR bit stops it. Ordinary instructions count as they
+enter Q105H; a CSR instruction or MRET counts on its Q102H commit edge, where
+a CSR write to either counter half overrides that edge's increment and keeps
+the other half. CSR write qualification tests the encoded five-bit source,
+not the register value.
 
 ### Timing intent
 
@@ -335,3 +268,39 @@ and data-request controls) and the response-dependent controls: the data
 response and data ready reach the Q102H advance, which reaches the
 instruction-queue take and the instruction request valid. The data request
 address is formed from the forwarded operands in Q102H.
+
+## Performance monitor implementation
+
+`n2d_pmon` is instantiated inside `n2d_csr` and owns the four programmable
+counters, their selectors and `mcountinhibit` in one packed register.
+`n2d_csr` keeps `mcycle` and `minstret` and takes only the CY and IR inhibit
+bits back from it. Its CSR decode forwards any address it does not own to the
+PMON, which returns a hit flag and read data combinationally from the Q102H
+instruction's CSR field. A legal CSR write commits to the PMON on the
+serialized Q102H commit edge, the same edge as every other CSR write.
+
+Events travel as one 128-bit vector indexed by event ID. `n2d_ctrl` drives the
+core IDs from its stage terms: Q102H starved by fetch (IFETCH_WAIT), the
+Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
+a hold, divider iterations, data admission, a committed taken branch or jump,
+a committed or Q103H trap, a serialization wait outside a hold, and the
+halted state. The top level forms INSTRET from the same term that advances
+`minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the
+selected and non-inhibited event of the current clock, and adds it on the next
+edge. The flop between the event sources and the 64-bit adders keeps the
+cache and memory handshake paths off the counter carry chain. A counter-half
+write clears that counter's pending bit and writes over the half of the value
+that already includes the previous pending increment, which reproduces
+nand2linux counter values one edge later. A separate register holds all legal
+events for `pmon_events_o`; synthesis removes it when nothing observes it.
+
+`n2d_pmon_platform_events`, instantiated in `n2d_system`, derives the platform
+IDs combinationally from the I-cache and D-cache hit/miss pulses, the
+line-request and line-response handshakes, the uncached address decode, and
+the uncached owner register. Four flops track what those pulses lack: whether
+the D-cache request in flight is a store, whether an I or D line read is
+outstanding, and whether any line transaction is outstanding. The last one
+mirrors the arbiter's busy state from its public accept and response edges,
+which turns master-side signals into the downstream valid-and-not-ready
+condition of MEM_BACKPRESSURE. MEM_MASTER_WAIT keeps the master-side wait.
+The caches and arbiter are not modified. `n2d_cached_rv32im` ties the platform input to zero.

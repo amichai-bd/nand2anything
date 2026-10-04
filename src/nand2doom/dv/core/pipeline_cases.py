@@ -1,11 +1,9 @@
 """Hazard, flush, serialization, halt and random-stream cases.
 
-Every case runs through the model-checked runner, so it applies unchanged to
-the non-pipelined ``n2d_rv32im_core`` and the six-stage ``n2d_rv32im_pipe``:
-a forwarding, stall, flush or drain defect shows up as an observation that
-differs from the independent instruction-set model. Cases that probe a
-pipeline timing window (distance, halt offset) are swept so each window is
-exercised on the pipeline regardless of how the FSM core times them.
+Every case runs through the model-checked runner against the six-stage
+``n2d_rv32im_core``: a forwarding, stall, flush or drain defect shows up as an
+observation that differs from the independent instruction-set model. Cases
+that probe a pipeline timing window (distance, halt offset) are swept.
 """
 
 from __future__ import annotations

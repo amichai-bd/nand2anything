@@ -1,7 +1,6 @@
 """Model-checked public-port runner for the nand2doom RV32IM cores.
 
-The runner drives only the public ports shared by ``n2d_rv32im_core`` and
-``n2d_rv32im_pipe``. Each port has an in-order responder that permits the
+The runner drives only the public ports of ``n2d_rv32im_core``. Each port has an in-order responder that permits the
 pipelined handshake: one outstanding request, a response no earlier than the
 cycle after acceptance, and acceptance of the next request on the edge that
 samples the previous response. Request holds, response latencies and access
@@ -151,7 +150,6 @@ async def run_program(
     seed: int = 0,
     halts: tuple[HaltPlan, ...] = (),
     halt_on_first_data: bool = False,
-    strict_fsm_halt: bool = False,
     reset: bool = True,
     platform_events: dict[int, int] | None = None,
     platform_observe_mask: int = 0,
@@ -201,7 +199,6 @@ async def run_program(
     resume_pending = False
     expect_fetch_at: int | None = None
     halt_on_data_armed = halt_on_first_data
-    strict_halt_waiting = False
 
     for cycle in range(max_cycles):
         # ---- drive responses and ready for this cycle --------------------
@@ -297,7 +294,6 @@ async def run_program(
                     active_halt = HaltPlan(cycle)
                     result.halts_requested += 1
                     halt_on_data_armed = False
-                    strict_halt_waiting = strict_fsm_halt
             else:
                 held_data = payload
         else:
@@ -343,14 +339,6 @@ async def run_program(
             )
 
         halt_ack = int(dut.halt_ack_o.value)
-        if strict_halt_waiting:
-            # The non-pipelined core acknowledges exactly at the retirement
-            # edge of the in-flight data operation.
-            if data_now:
-                assert halt_ack, "halt not acknowledged at drained retirement boundary"
-                strict_halt_waiting = False
-            else:
-                assert not halt_ack, "halt acknowledged before data response drained"
         if halt_ack:
             assert active_halt is not None or resume_pending, f"cycle {cycle}: unrequested halt ack"
             owed_instruction = pending_instruction is not None and not instruction_now

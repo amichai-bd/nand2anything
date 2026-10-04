@@ -64,7 +64,7 @@ module n2d_ma (
             retire_Q104H_o.trap = q103_i.trap;
             retire_Q104H_o.cause = q103_i.cause;
             retire_Q104H_o.trap_value = q103_i.trap_value;
-            retire_Q104H_o.suppress_instret = q103_i.suppress_instret;
+            retire_Q104H_o.counted_at_commit = q103_i.counted_at_commit;
             retire_Q104H_o.rd_write = q103_i.rd_write;
             retire_Q104H_o.rd_address = q103_i.rd_write ? q103_i.rd : 5'd0;
             if (q103_i.rd_write) begin
