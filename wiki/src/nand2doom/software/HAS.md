@@ -83,6 +83,13 @@ it is 2^31 cycles old. Sleep, like the engine clock, cannot recover time lost
 during an unobserved full counter period. No timer/MMIO interface changes are
 required.
 
+The deterministic-time verification build replaces the cycle tick with
+retired instructions at the same nominal 25,000 per millisecond, advances
+sleeps without waiting, and excludes hardware waits from elapsed time. Its
+frames are therefore the same on every microarchitecture; the
+[software MAS](MAS.md#deterministic-time-verification-build) owns the details.
+Production firmware always uses the cycle tick.
+
 ## Doom source and assets
 
 The selectable Doom gate uses `ozkl/doomgeneric` revision

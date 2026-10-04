@@ -19,10 +19,24 @@ instruction) with the 16 KiB two-way I- and D-caches with single-cycle hits,
 - **sdram:** the product memory controller driving a cycle-level SDRAM model.
   This is the timing-faithful number.
 
-Each run goes to the first completed scene, then two gameplay frames. Both
-runs pass the pinned first-scene framebuffer CRC `9da80229` and VGA CRC
-`516470a8`. The two gameplay-frame VGA CRCs (`d4cec909`, `3212b1fe`) are also
-identical across the two backends.
+Each run goes to the first completed scene, then two gameplay frames. The
+tables below were measured with the real-time (production) firmware image.
+Both runs pass the pinned first-scene framebuffer CRC `9da80229` and VGA CRC
+`516470a8`.
+
+Comparisons between designs use the deterministic-time image, the harness
+default, whose game time counts retired instructions rather than clock cycles
+([software MAS](software/MAS.md#deterministic-time-verification-build)). Every
+design then renders the same frames, so cycles per frame compare identical game
+states, and the frame CRCs are pinned in the
+[harness documentation](platform/DV.md#native-performance-harness). On the
+design measured here that image gives:
+
+| Gameplay, deterministic-time image | fast | sdram |
+| --- | --- | --- |
+| IPC | 0.277 | 0.233 |
+| Clock cycles per frame | 7.87 M | 9.36 M |
+| First scene, cycles | 125.1 M | 160.3 M |
 
 ### IPC
 
@@ -142,10 +156,12 @@ with a measured instruction-count reduction.
 
 ```text
 flock /tmp/n2l-heavy.lock env MAKEFLAGS=-j1 \
-  python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 \
-  --expect-scene-crc 9da80229 --expect-scene-vga-crc 516470a8
+  python3 tools/build/build.py compile n2d_perf_sdram
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --check-pins
 ```
 
-Use `--backend fast` for the ideal-memory figure. `summary.json` gives IPC
+The build runs under the shared heavy lock; the long simulation does not need
+it. Use `--backend fast` for the ideal-memory figure and `--variant production`
+to reproduce the real-time tables above. `summary.json` gives IPC
 first, then the cycle shares and memory measures under `pmon_gameplay` and
 `pmon_total`. On a loaded four-core host, each run takes about 20 minutes.

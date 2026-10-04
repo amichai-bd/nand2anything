@@ -94,6 +94,50 @@ to nothing. Every action of the [local controls](../../../tools/n2d-control/SPEC
 has a non-zero entry. The table is static read-only data, so the per-event cost
 is one indexed load.
 
+## Deterministic-time verification build
+
+`n2d_doom.py` builds two firmware variants from the same sources. Production
+(`workdir/software/n2d_doom`) is the real-time firmware described above. The
+deterministic-time variant (`workdir/software/n2d_doom_deterministic`) is
+compiled with `-DN2D_DETERMINISTIC_TIME=1` and is for verification only: its
+rendered frames depend only on the architectural instruction stream, so frame
+CRCs are identical on every core, cache and memory timing. The manifest's
+`variant` object records the name, defines and time source, and the define is
+part of the capture identity inputs. Production code is compiled exactly as
+before; the production binary differs only in the capture identity words,
+which hash the source files.
+
+In this variant the clock tick is `minstret` plus a software offset, at the
+nominal 25,000 ticks per millisecond of the production cycle counter, which
+is IPC 1 at 25 MHz. The existing accumulator converts ticks to milliseconds
+unchanged. `DG_SleepMs` advances the offset by the requested time instead of
+spinning. Each wait on video or host hardware runs paused: `N2D_ClockPause`
+freezes the tick and `N2D_ClockResume` subtracts the instructions retired
+during the wait, so a variable number of polling iterations never reaches game
+time. Pauses nest. The paused waits are the capture palette settle, the
+capture PREPARING-to-release sequence, and the two video waits below. Their
+100-millisecond timeouts use real milliseconds from the cycle counter
+(`N2D_ClockRealMs`), so a hung display still fails finitely.
+
+The variant also makes the displayed raster independent of CPU speed. Video
+status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
+(bit 1) and a frame-start sequence (bits 31:2):
+
+- After uploading a palette, `DG_DrawFrame` waits until the commit is no
+  longer pending. A commit issued during vertical blank otherwise applies one
+  frame later, so the raster after the frame marker could show the old
+  palette.
+- The end of every frame and scene seam records the video sequence. Before
+  the next framebuffer copy, `DG_DrawFrame` waits for two frame starts after
+  that record, so at least one complete raster shows the finished frame before
+  it is overwritten. When rendering takes longer than two rasters, as it does
+  on current designs, this wait ends immediately.
+
+Input is outside this contract: a key's arrival time relative to the
+instruction stream is set by the test bench, so frames after injected input
+remain timing-dependent. The cocotb Doom gate therefore still uses the
+production image.
+
 ## Validation image behavior
 
 The validation program makes non-inlined calls with stack locals, reads copied

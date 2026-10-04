@@ -78,6 +78,26 @@ class Recipes(unittest.TestCase):
                     self.assertEqual(child.returncode, 0, child.stderr)
                     self.assertIn('VALIDATED_BEFORE_ACTION', child.stdout)
 
+    def test_guided_doom_build_runs_past_n2d_doom_argument_checks(self):
+        """Parse-only validation stops before n2d_doom's post-parse variant
+        rules; run its real main with the build actions mocked instead."""
+        sys.path.insert(0, str(ROOT))
+        from src.nand2doom.tools import n2d_doom
+        for op in ('prepare', 'build'):
+            with self.subTest(op=op):
+                with patch('launch.input_path', return_value=str(ROOT / 'workdir/guided-doom')):
+                    argv = guided.prepare('n2d_doom', FakeUI((op, 'Execute this exact command'),
+                                                             ['1'] * 10), ROOT)
+                with patch.object(n2d_doom, 'build', return_value={}) as build, \
+                     patch.object(n2d_doom, 'prepare', return_value={}) as prepare, \
+                     patch('builtins.print'):
+                    self.assertEqual(n2d_doom.main(argv), 0)
+                if op == 'build':
+                    build.assert_called_once()
+                    self.assertEqual(build.call_args.args[3], 'production')
+                else:
+                    prepare.assert_called_once()
+
     def test_console_setup_dispatch_and_actual_parsers(self):
         """The console has no launcher recipe: with or without the catalog menu it starts --interactive and
         shows its own setup form; the argv is validated against the real parser."""
