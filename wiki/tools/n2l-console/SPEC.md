@@ -2422,9 +2422,28 @@ On a native Linux host the runners use the Quartus binaries without `.exe`
 `quartus_pgm`; the `.exe` names and Windows paths apply only when the
 configured directory holds the Windows tools. The machine default directory is
 `~/intelFPGA_lite/25.1/quartus/bin` when it exists, else the WSL install. The
-environment variable `N2L_BOARD` selects the board (`de10_lite`, the default,
-or `de2_115`): Synthesize stages with `--board`, compiles that board's project,
-and only that project's SOF (`n2l_de2_115.sof` for the DE2-115) is a candidate.
+board is the persisted setting `board` (Settings → Advanced): `auto` (the
+default) takes it from the last successful FPGA detection, the device's IDCODE
+(`031050DD` MAX 10 10M50 = `de10_lite`, `020F70DD` EP4CE115 = `de2_115`).
+A detection succeeds only for exactly one cable with exactly one device; more
+cables (including duplicate adapter names) or a multi-device chain are refused
+as an ambiguous JTAG target, and enumeration order never chooses the board.
+Starting a detection invalidates the remembered cable and IDCODE, so a failed or
+ambiguous one leaves the board unknown rather than an older identity in force;
+`de10_lite` or `de2_115` fixes it. The environment variable `N2L_BOARD`, when
+set, is an explicit per-process override of the setting. With `auto` and no
+detection yet (or another device), the SOF chip says the board is unknown and
+Synthesize and Program refuse, naming the fix. Synthesize stages with `--board`
+and compiles that board's project; only that project's SOF
+(`n2l_de2_115.sof` for the DE2-115) is a candidate. Program refuses, before
+its confirmation and again before `quartus_pgm` runs, unless the last detected
+IDCODE is the selected board's FPGA and the SOF is that board's project
+bitstream. Immediately before `quartus_pgm`, Program runs `jtagconfig` again
+and requires the same single cable, its one device at the programmed position
+and the confirmed IDCODE; a failed or changed detection (board swapped, cable
+replugged, a second board added) refuses without running the programmer. A
+fixed `de10_lite` setting on a cable that reports the EP4CE115 is therefore
+never programmed, and the result records the board and IDCODE.
 
 **Monitor** ([monitor HAS](../../src/nand2linux/monitor/HAS.md)) sits
 between UART and Linux because that is where it runs: through the boot ROM,
