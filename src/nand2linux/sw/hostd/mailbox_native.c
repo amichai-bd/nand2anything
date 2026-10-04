@@ -7,6 +7,7 @@
 #ifdef N2L_WORKBENCH_HOST_TEST
 #include "worker_files.h"
 #include "mailbox_native_clock.h"
+#include <pthread.h>
 #include <sched.h>
 #include <string.h>
 #include <time.h>
@@ -33,8 +34,13 @@ static uint64_t scaled_clock(void){
 }
 /* One emulated guest CPU: scaled time without other processes' time on that CPU
  * (mailbox_native_clock.h); the host reads the same clock from the same baseline. */
-static struct onecpu_base onecpu;static struct onecpu_state onecpu_state;
-static uint64_t onecpu_clock(void){return onecpu_ms(&onecpu,&onecpu_state);}
+static struct onecpu_shared *onecpu;
+static uint64_t onecpu_clock(void){return onecpu_ms(onecpu);}
+static void *onecpu_sampler(void *unused){
+    struct onecpu_state st={onecpu->base.start,0};struct timespec period={0,ONECPU_PERIOD_NS};(void)unused;
+    for(;;){nanosleep(&period,NULL);struct onecpu_reading r=onecpu_read(onecpu->base.cpu,onecpu->base.pid);onecpu_publish(onecpu,&st,&r);}
+    return NULL;
+}
 #endif
 static int send_all(const void *p,size_t n){
     const unsigned char *b=p;
@@ -60,8 +66,16 @@ int main(int argc,char **argv){
         CPU_ZERO(&cpus);CPU_SET(cpu,&cpus);if(sched_setaffinity(0,sizeof(cpus),&cpus)<0)return 2;
         if(scale>1){
             const char *base=getenv("N2L_MAILBOX_TEST_CLOCK_BASE");if(!base)return 2;
-            onecpu=onecpu_now_base(cpu,getpid(),scale);onecpu_state.last=onecpu.start;
-            FILE *f=fopen(base,"wb");if(!f||fwrite(&onecpu,sizeof onecpu,1,f)!=1||fclose(f))return 2;
+            char staged[4096];if(snprintf(staged,sizeof staged,"%s.new",base)>=(int)sizeof staged)return 2;
+            int fd=open(staged,O_RDWR|O_CREAT|O_TRUNC,0600);
+            if(fd<0||ftruncate(fd,sizeof *onecpu)<0)return 2;
+            void *m=mmap(NULL,sizeof *onecpu,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);close(fd);if(m==MAP_FAILED)return 2;
+            onecpu=m;onecpu->base=onecpu_now_base(cpu,getpid(),scale);onecpu->sampled=onecpu->base.start.wall;
+            if(rename(staged,base))return 2;   /* the host maps it only once it is complete */
+            /* The sampler may run on any CPU: it is not part of the emulated pair. */
+            pthread_t sampler;pthread_attr_t attr;cpu_set_t all;CPU_ZERO(&all);for(int c=0;c<CPU_SETSIZE;c++)CPU_SET(c,&all);
+            if(pthread_attr_init(&attr)||pthread_attr_setaffinity_np(&attr,sizeof all,&all)||
+               pthread_create(&sampler,&attr,onecpu_sampler,NULL))return 2;
             wb_test_clock=mq_test_clock=onecpu_clock;
         }
         mq_test_busy_hold=1;

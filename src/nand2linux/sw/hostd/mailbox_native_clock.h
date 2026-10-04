@@ -18,7 +18,9 @@
  * missing /proc fact is fatal: the clock never falls back to plain wall time. */
 #ifndef N2L_MAILBOX_NATIVE_CLOCK_H
 #define N2L_MAILBOX_NATIVE_CLOCK_H
+#include <fcntl.h>
 #include <setjmp.h>
+#include <sys/mman.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,8 +105,7 @@ static inline uint64_t onecpu_corrected_ns(uint64_t wall,uint64_t busy,uint64_t 
 static inline uint64_t onecpu_since(uint64_t now,uint64_t then){return now>then?now-then:0;}
 /* Charges the interval since the previous reading. Accounting per interval keeps
  * foreign time from one interval (say while the pair was idle) from being set
- * against run delay in another; it needs frequent readings, which the daemon's
- * 10 ms poll loop and holds and the host's 0.5 ms sleeps provide. */
+ * against run delay in another; only the sampler below calls it. */
 static inline void onecpu_advance(struct onecpu_state *s,const struct onecpu_reading *r){
     uint64_t waited=onecpu_since(r->delay,s->last.delay);
     uint64_t child=r->child==s->last.child?onecpu_since(r->child_delay,s->last.child_delay):r->child_delay;
@@ -113,25 +114,52 @@ static inline void onecpu_advance(struct onecpu_state *s,const struct onecpu_rea
                                   onecpu_since(r->pair,s->last.pair),waited);
     s->last=*r;
 }
-/* Board milliseconds since the baseline; never decreases. */
-static inline uint64_t onecpu_ms(const struct onecpu_base *b,struct onecpu_state *s){
-    struct onecpu_reading r=onecpu_read(b->cpu,b->pid);onecpu_advance(s,&r);
-    return s->model*b->scale/1000000u;
+/* One sampler (a harness thread, not pinned to the pair's CPU) reads the /proc
+ * facts every ONECPU_PERIOD_NS, accumulates, and publishes the corrected time in
+ * a shared mapping; the daemon and the host only read the published value, so
+ * the clock does not depend on who reads it or when. A sampling gap longer than
+ * ONECPU_STALE_NS latches `fault`, and a reader that finds the sample older than
+ * that or faulted fails loudly: the error bound is enforced, not assumed. */
+#define ONECPU_PERIOD_NS 1000000u
+#define ONECPU_STALE_NS (5u*ONECPU_PERIOD_NS)
+struct onecpu_shared { struct onecpu_base base; uint64_t seq, model, sampled, fault; };
+static inline void onecpu_publish(struct onecpu_shared *sh,struct onecpu_state *st,const struct onecpu_reading *r){
+    if(onecpu_since(r->wall,st->last.wall)>ONECPU_STALE_NS)__atomic_store_n(&sh->fault,1,__ATOMIC_RELEASE);
+    onecpu_advance(st,r);
+    __atomic_add_fetch(&sh->seq,1,__ATOMIC_ACQ_REL);         /* odd: a sample is being written */
+    __atomic_store_n(&sh->model,st->model,__ATOMIC_RELAXED);__atomic_store_n(&sh->sampled,r->wall,__ATOMIC_RELAXED);
+    __atomic_add_fetch(&sh->seq,1,__ATOMIC_ACQ_REL);
+}
+/* The published model ns as seen at wall time `now`; fatal if stale or faulted. */
+static inline uint64_t onecpu_published_ns(const struct onecpu_shared *sh,uint64_t now){
+    uint64_t seq,model,sampled;
+    do{seq=__atomic_load_n(&sh->seq,__ATOMIC_ACQUIRE);model=__atomic_load_n(&sh->model,__ATOMIC_RELAXED);
+       sampled=__atomic_load_n(&sh->sampled,__ATOMIC_RELAXED);}
+    while(seq&1||seq!=__atomic_load_n(&sh->seq,__ATOMIC_ACQUIRE));
+    if(__atomic_load_n(&sh->fault,__ATOMIC_ACQUIRE))onecpu_fatal("sampler gap beyond 5 periods");
+    if(onecpu_since(now,sampled)>ONECPU_STALE_NS)onecpu_fatal("published sample stale beyond 5 periods");
+    return model;
+}
+static inline uint64_t onecpu_ms(const struct onecpu_shared *sh){
+    return onecpu_published_ns(sh,onecpu_wall_ns())*sh->base.scale/1000000u;
 }
 #ifdef N2L_MAILBOX_NATIVE_CLOCK_LIBRARY
-/* The Python host's entry point: the same clock from the daemon's baseline file. */
-/* UINT64_MAX on failure; onecpu_error() names the missing fact. */
+/* The Python host's entry point: the published clock in the daemon's mapping.
+ * UINT64_MAX on failure; onecpu_error() names the missing fact. */
 uint64_t onecpu_clock_ms(const char *base_path){
-    static struct onecpu_base b;static struct onecpu_state state;static char loaded[1024];
+    static const struct onecpu_shared *sh;static char loaded[1024];
     if(setjmp(onecpu_failed))return UINT64_MAX;
-    if(strcmp(loaded,base_path)){                                   /* each daemon has its own baseline */
-        FILE *f=fopen(base_path,"rb");if(!f||strlen(base_path)>=sizeof loaded)onecpu_fatal("baseline file");
-        int ok=fread(&b,sizeof b,1,f)==1;fclose(f);if(!ok)onecpu_fatal("baseline file");
-        strcpy(loaded,base_path);state.last=b.start;state.model=0;
+    if(strcmp(loaded,base_path)){                                   /* each daemon has its own mapping */
+        if(sh)munmap((void *)sh,sizeof *sh);
+        sh=NULL;loaded[0]=0;
+        int fd=open(base_path,O_RDONLY);if(fd<0||strlen(base_path)>=sizeof loaded)onecpu_fatal("clock mapping");
+        void *m=mmap(NULL,sizeof *sh,PROT_READ,MAP_SHARED,fd,0);close(fd);
+        if(m==MAP_FAILED)onecpu_fatal("clock mapping");
+        sh=m;strcpy(loaded,base_path);
     }
-    return onecpu_ms(&b,&state);
+    return onecpu_ms(sh);
 }
-size_t onecpu_base_size(void){return sizeof(struct onecpu_base);}
+size_t onecpu_base_size(void){return sizeof(struct onecpu_shared);}
 /* Model ns after cumulative readings rows[0..n) (wall, busy, pair, delay,
  * child delay, child pid), starting from rows[0]: the accumulation itself. */
 uint64_t onecpu_trajectory(const uint64_t *rows,unsigned n){
@@ -141,6 +169,21 @@ uint64_t onecpu_trajectory(const uint64_t *rows,unsigned n){
         if(i)onecpu_advance(&s,&r);else s.last=r;
     }
     return s.model;
+}
+/* The sampler over rows[0..n), with reads at wall times reads[0..m) interleaved:
+ * the published model ns at the last row, or UINT64_MAX if a gap or a stale read
+ * failed. */
+uint64_t onecpu_sampled(const uint64_t *rows,unsigned n,const uint64_t *reads,unsigned m){
+    static struct onecpu_shared sh;struct onecpu_state st;memset(&sh,0,sizeof sh);memset(&st,0,sizeof st);
+    if(setjmp(onecpu_failed))return UINT64_MAX;
+    unsigned j=0;
+    for(unsigned i=0;i<n;i++){
+        const uint64_t *v=rows+6*i;struct onecpu_reading r={v[0],v[1],v[2],v[3],v[4],(int64_t)v[5]};
+        for(;j<m&&reads[j]<r.wall;j++)onecpu_published_ns(&sh,reads[j]);
+        if(i)onecpu_publish(&sh,&st,&r);else{st.last=r;sh.sampled=r.wall;}
+    }
+    for(;j<m;j++)onecpu_published_ns(&sh,reads[j]);
+    return onecpu_published_ns(&sh,rows[6*(n-1)]);
 }
 const char *onecpu_error(void){return onecpu_why;}
 uint64_t onecpu_correct(uint64_t wall,uint64_t busy,uint64_t pair,uint64_t waited){

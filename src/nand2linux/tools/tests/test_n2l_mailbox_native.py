@@ -940,6 +940,9 @@ def clock_library():
     loaded.onecpu_trajectory.argtypes = [ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint]
     loaded.onecpu_trajectory.restype = ctypes.c_uint64
     loaded.onecpu_base_size.restype = ctypes.c_size_t
+    loaded.onecpu_sampled.argtypes = [ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint,
+                                      ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint]
+    loaded.onecpu_sampled.restype = ctypes.c_uint64
     return loaded
 
 
@@ -975,6 +978,22 @@ class OneCpuClockArithmeticTests(unittest.TestCase):
         # a new worker (pid 7) whose own delay starts at 0.
         mixed = [start, idle_hog, (200, 200, 40, 70, 0, 0), (300, 280, 120, 70, 30, 7)]
         self.assertEqual(model(mixed), 100+40+100)    # 100; 100-60; 100 with no foreign time
+
+    def test_one_sampler_makes_the_clock_independent_of_its_readers(self):
+        """The sampler at a 1 ms period publishes; reads at any times, or none, see the
+        same accumulation, and a sampling gap beyond 5 periods fails instead of merging."""
+        import ctypes
+        library, ms = clock_library(), 1000000
+        def sampled(rows, reads=()):
+            flat = (ctypes.c_uint64*(6*len(rows)))(*[v for row in rows for v in row])
+            at = (ctypes.c_uint64*max(1, len(reads)))(*reads)
+            return library.onecpu_sampled(flat, len(rows), at, len(reads))
+        rows = [(0, 0, 0, 0, 0, 0), (ms, ms, 0, 0, 0, 0), (2*ms, 2*ms, ms, ms//2, 0, 0)]
+        none, interleaved = sampled(rows), sampled(rows, (ms//3, ms+1, ms+ms//2, 2*ms))
+        self.assertEqual((none, interleaved), (2*ms, 2*ms))    # idle hog then the pair alone: both charged in full
+        gap = [rows[0], (6*ms, 6*ms, 0, 0, 0, 0)]               # an omitted sample: 6 periods in one interval
+        self.assertEqual(sampled(gap), 2**64-1)
+        self.assertEqual(sampled(rows, (8*ms,)), 2**64-1)     # a read 6 periods after the last sample
 
 
 class OneCpuClock:
