@@ -37,13 +37,16 @@ module n2l_cpu #(
     // Platform PMA checks, combinational in the requesting stage: the fetch
     // word in Q101H (cause 1, on the translated address) and the data check
     // of dmem_check_addr_Q102H (5/7): the translated address of the Q103H
-    // load/store while one is present, else the page-table entry the Sv32
-    // walker is about to read, or the held lr/sc/amo's registered physical
-    // address. A faulting access is never issued (a Q103H one is replayed,
-    // a held one traps); a platform without faulting windows ties both to
-    // zero.
+    // load/store while one is present, else the held lr/sc/amo's registered
+    // physical address; and the walker's own check of the page-table entry
+    // address dmem_pte_check_addr_Q102H (a word read), on a separate port so
+    // the walker's PTE request never depends on the load/store check. A
+    // faulting access is never issued (a Q103H one is replayed, a held one
+    // traps, a PTE read ends the walk with an access fault); a platform
+    // without faulting windows ties all three to zero.
     input  logic                 imem_access_fault_Q101H,
     input  logic                 dmem_access_fault_Q102H,
+    input  logic                 dmem_pte_access_fault_Q102H,
     input  logic [n2l_pkg::RV_XLEN-1:0]   dmem_rd_data_Q105H,
     // Cache handshakes of the platform (MAS_cache.md): the fetch word
     // at imem_word_addr_Q100H is present this cycle; the data access at
@@ -70,6 +73,8 @@ module n2l_cpu #(
     // store word, and it is an lr/sc/amo of any phase (the atomic lookup
     // hint above covers only its first cycle)
     output logic [n2l_pkg::RV_ADDR_W-1:0] dmem_check_addr_Q102H,
+    // The PTE address the walker checks (registered state only)
+    output logic [n2l_pkg::RV_ADDR_W-1:0] dmem_pte_check_addr_Q102H,
     output logic                 dmem_check_write_Q102H,
     output logic                 dmem_word_Q102H,
     output logic [n2l_pkg::RV_XLEN-1:0]   dmem_wr_data_check_Q102H,
@@ -203,14 +208,14 @@ module n2l_cpu #(
     // Mux for the platform data check (one checker, never two users in one
     // cycle): the Q103H load/store while one is present (selected by its
     // command flops; its translated address is the late verdict's input),
-    // else the walker's PTE, else the held lr/sc/amo's address in the cycle
-    // its translation is answered (registered with it by rv_ctrl). The
-    // shape is the same access's: write, full word, store word, atomic
-    // class
+    // else the held lr/sc/amo's address in the cycle its translation is
+    // answered (registered with it by rv_ctrl). The shape is the same
+    // access's: write, full word, store word, atomic class. The walker's PTE
+    // check has its own port (dmem_pte_check_addr_Q102H)
     logic q103_check;
     assign q103_check = ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H;
-    assign dmem_check_addr_Q102H    = q103_check ? dmem_paddr_Q103H :
-                                      mmu_Q102H.check_valid ? mmu_Q102H.check_addr : xs_check_addr;
+    assign dmem_check_addr_Q102H    = q103_check ? dmem_paddr_Q103H : xs_check_addr;
+    assign dmem_pte_check_addr_Q102H = mmu_Q102H.check_addr;
     assign dmem_check_write_Q102H   = q103_check ? ma_ctrl_Q103H.dmem_wr_en_Q103H : dmem_lookup_write_Q102H;
     assign dmem_word_Q102H          = q103_check ? (ma_ctrl_Q103H.dmem_byte_en_Q103H == n2l_pkg::MEM_BYTE_EN_WORD)
                                                  : (exe_ctrl_Q102H.mem_width_Q102H == n2l_pkg::MEM_ACCESS_WORD);
@@ -421,7 +426,7 @@ module n2l_cpu #(
         .replay_walk_vaddr       (replay_walk_vaddr),
         .replay_walk_write       (replay_walk_write),
         .csr_mmu_Q102H           (csr_mmu_Q102H),
-        .pte_access_fault_Q102H  (dmem_access_fault_Q102H),
+        .pte_access_fault_Q102H  (dmem_pte_access_fault_Q102H),
         .mem_rd_data_Q105H       (dmem_rd_data_Q105H),
         .fetch_vaddr_Q100H       (fetch_vaddr_Q100H),
         .fetch_advance_Q100H     (fetch_advance_Q100H),
@@ -540,9 +545,8 @@ module n2l_cpu #(
                         ma_ctrl_Q102H.atomic_req_valid_Q102H || atomic_busy_Q102H))
     // The platform check port has one owner per cycle: the atomic's
     // registered answer (rv_ctrl samples the port's fault with it) is never
-    // taken while a Q103H load/store owns the port, nor while the walker
-    // checks a PTE
+    // taken while a Q103H load/store owns the port
     `N2A_ASSERT_ERROR_NEVER(cpu_xs_answer_owns_check_port, clk, rst,
-                       xs_answer && (q103_check || mmu_Q102H.check_valid))
+                       xs_answer && q103_check)
 
 endmodule

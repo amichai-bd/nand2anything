@@ -1887,7 +1887,7 @@ the existing CL2/160/195 profile, not board62/97/CL-1.
 ### Canonical MMU cancellation epoch subgate
 
 `n2l_mmu_epoch` composes only the unchanged canonical package, MMU and its
-two TLBs behind a public-port fixture:25MHz,seed102,512cycles,60s. No removed
+two TLBs behind a public-port fixture:25MHz,seed102,640cycles,60s. No removed
 `backend_wait` interface is reinstated. Retry cancels a walk; it does not
 delay an accepted backend transaction. The caller withholds fresh walk grants
 until it is ready to retry. A data walk is started the way a replayed
@@ -1897,18 +1897,23 @@ the answer is read from the Q103 D-TLB port the re-execution uses.
 At each of the root-response and leaf-response boundaries, data walks test
 retry/flush/cold reset; fetch walks also test redirect. Pointer/old-valid
 root responses and old-valid/invalid leaf responses are driven on the cancel
-edge and again afterward. The oracle requires no canceled translation,
+edge and again afterward. A returned PTE is registered in its response
+cycle and decoded in the next one, so the level-0 read is offered, and a
+fresh leaf answers, one cycle after the response. The oracle requires no canceled translation,
 fault or TLB-ready indication, then reissues the same VA and root with a
 different leaf PA. Both fresh PTE addresses must be observed, and only the
 fresh translation may answer. Held successful answers survive two cycles
 of changing response data without a new PTE request. Each scenario starts
-from a fresh reset;28cases require406cycles, leaving106cycles of guard margin.
+from a fresh reset; the 28 cases take 574 cycles (504 before the PTE was
+registered), leaving 66 cycles of guard margin.
 
 Inputs settle while clock low; request offers are sampled before the rising
 acceptance edge and outputs after its NBA updates. Flush/retry withdraw the
 request. A fetch redirect may still issue a harmless same-cycle PTE read;
 that read is witnessed rather than forbidden, but must never fill or report a
-canceled result/fault. Cold reset uses synchronous reset priority, not a
+canceled result/fault. At a response boundary no read is offered (the
+next level is issued from the registered PTE a cycle later), so the matrix
+witnesses none. Cold reset uses synchronous reset priority, not a
 combinational request-suppression claim. The test uses no hierarchy taps or
 generated simulator internals.
 

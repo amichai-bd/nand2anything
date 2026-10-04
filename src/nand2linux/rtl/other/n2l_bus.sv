@@ -51,6 +51,11 @@ module n2l_bus
     input  logic                       data_pte_Q102H,
     output logic                       fetch_access_fault_Q101H,
     output logic                       data_access_fault_Q102H,
+    // The Sv32 walker's own check of the PTE address it is about to read (a
+    // word load): separate from the load/store check above, so the walker's
+    // request never depends on that check's address mux
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] pte_addr_Q102H,
+    output logic                       pte_access_fault_Q102H,
 
     input  logic                       ready_Q103H,  // response advance enable
     input  n2l_pkg::t_core2mem_req      mem_req_Q103H,
@@ -134,6 +139,13 @@ module n2l_bus
          !n2l_pkg::mem_addr_in_region(data_addr_Q102H, n2l_pkg::N2L_N2L_WARM_RESET_BASE_ADDR,
                                     n2l_pkg::RV_ADDR_W'(n2l_pkg::N2L_N2L_WARM_RESET_SIZE_BYTES))) ||
         (data_ps2_Q102H && !data_ps2_legal_Q102H);
+    // A PTE read is the data check of a word load with the PTE shape: the
+    // PS/2 window rejects every PTE access (n2l_pkg::ps2_access_is_legal)
+    assign pte_access_fault_Q102H =
+        (n2l_pkg::bus_addr_is_unmapped(pte_addr_Q102H) &&
+         !n2l_pkg::mem_addr_in_region(pte_addr_Q102H, n2l_pkg::N2L_N2L_WARM_RESET_BASE_ADDR,
+                                    n2l_pkg::RV_ADDR_W'(n2l_pkg::N2L_N2L_WARM_RESET_SIZE_BYTES))) ||
+        n2l_pkg::bus_addr_is_ps2(pte_addr_Q102H);
 
     //----------------------------------------------------------
     // Core access

@@ -66,9 +66,10 @@ must exercise positive duration; warm and idle traffic check the zero cases.
 
 WALK_ACTIVE must include each PTE response-alignment wait edge. The retry
 sequence checks a root retry, leaf retry and successful two-level walk as
-separate attempts, including both wait states where visited. Count active
-cycles independently from PTE retry occurrences and logical TLB misses; held
-DONE and IDLE are negative cases.
+separate attempts, including both wait states and the decode cycle after
+each registered PTE where visited (3 + 6 + 7 = 16 active cycles). Count
+active cycles independently from PTE retry occurrences and logical TLB
+misses; IDLE is the negative case.
 
 
 The `n2l_pmon_icache_queue` campaign retains its 3000 seeded redirected demands,
