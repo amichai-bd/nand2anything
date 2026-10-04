@@ -57,5 +57,5 @@ module n2d_wb (
     end
 
     logic unused_wb;
-    assign unused_wb = q105_i.suppress_instret;
+    assign unused_wb = ^{q105_i.suppress_instret, q105_i.is_mul};
 endmodule

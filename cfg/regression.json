@@ -395,7 +395,9 @@
       "inputs": [
         "src/nand2doom/dv/core/programs/rv32im_signature.c",
         "src/nand2doom/dv/core/programs/rv32im_signature_start.S",
-        "src/nand2doom/dv/core/programs/rv32im_signature.ld"
+        "src/nand2doom/dv/core/programs/rv32im_signature.ld",
+        "src/nand2doom/dv/core/programs/doom_math.c",
+        "src/nand2doom/dv/core/programs/doom_math_start.S"
       ]
     },
     "registry:n2l_canonical_compiled_checkpoint:test": {

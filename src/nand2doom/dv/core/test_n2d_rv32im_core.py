@@ -7,7 +7,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
 from .observation import read_observation
-from .c_signature import compile_signature_program
+from .c_signature import compile_doom_math_program, compile_signature_program
 from .core_runner import PortTiming, RunResult, run_program, word as _word
 from . import pipeline_cases
 from .rv32im_model import (
@@ -27,6 +27,8 @@ from .rv32im_model import (
 
 CLOCK_HZ = 25_000_000
 CLOCK_PERIOD_NS = 40
+# Signature of programs/doom_math.c from the independent model.
+DOOM_MATH_SIGNATURE = 0xA174_19B9
 
 
 async def _run(
@@ -571,6 +573,12 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_divide_halt_and_reset(dut, rng)
     await pipeline_cases.check_raw_distances(dut, rng)
     await pipeline_cases.check_divide_under_hold(dut, rng)
+    if pipe:
+        # n2d_muldiv corner, reuse and kill cases; the non-pipelined core keeps
+        # its own divider and its 30-second bound.
+        await pipeline_cases.check_m_corners(dut, rng)
+        await pipeline_cases.check_divide_pairs(dut, rng)
+        await pipeline_cases.check_divide_killed_by_older_trap(dut, rng)
     await pipeline_cases.check_flush_suppresses_younger_store(dut, rng)
     await pipeline_cases.check_system_serialization(dut, rng)
     await pipeline_cases.check_data_error_precedes_younger_work(dut, rng)
@@ -592,5 +600,20 @@ async def _report_ipc(dut) -> None:
         dut, "doom_like_kernels", pipeline_cases.kernel_program(), stop_cause=3,
         initial_memory=kernel_memory, max_cycles=8000,
     )
+    if _is_pipe(dut):
+        await _measure_doom_math(dut)
     program, _, _ = pipeline_cases.random_program(random.Random(0x1D0), length=200)
     await pipeline_cases.measure_ipc(dut, "random_stream", program, stop_cause=3, max_cycles=8000)
+
+
+async def _measure_doom_math(dut) -> None:
+    """Compiled Doom fixed-point kernel (libgcc 64-bit divide), pipeline only."""
+    words, provenance = compile_doom_math_program()
+    cocotb.log.info("Doom fixed-point image words=%d provenance=%s", len(words), provenance)
+    image = b"".join(item.to_bytes(4, "little") for item in words)
+    result = await pipeline_cases.measure_ipc(
+        dut, "doom_fixed_math", words, stop_cause=3,
+        initial_memory=image + bytes(0x2000 - len(image)), max_cycles=40000,
+    )
+    assert result.observations[-1].cause == 3
+    assert _word(result.memory, 0x80) == DOOM_MATH_SIGNATURE

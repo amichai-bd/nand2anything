@@ -10,7 +10,32 @@ import subprocess
 
 
 def compile_signature_program() -> tuple[tuple[int, ...], str]:
-    """Compile the owned freestanding C source and return little-endian words."""
+    """Compile the owned freestanding C signature and return little-endian words."""
+    return compile_program(
+        "c_signature",
+        ("rv32im_signature_start.S", "rv32im_signature.c"),
+        optimization="-O1",
+    )
+
+
+def compile_doom_math_program() -> tuple[tuple[int, ...], str]:
+    """Compile the Doom fixed-point kernel with -Os and libgcc's 64-bit divide."""
+    return compile_program(
+        "doom_math",
+        ("doom_math_start.S", "doom_math.c"),
+        optimization="-Os",
+        libgcc=True,
+    )
+
+
+def compile_program(
+    name: str,
+    sources: tuple[str, ...],
+    *,
+    optimization: str,
+    libgcc: bool = False,
+) -> tuple[tuple[int, ...], str]:
+    """Compile owned freestanding sources at address zero into little-endian words."""
     compiler = shutil.which(
         os.environ.get("N2D_RISCV_GCC", "riscv64-unknown-elf-gcc")
     )
@@ -24,16 +49,17 @@ def compile_signature_program() -> tuple[tuple[int, ...], str]:
         )
 
     source_dir = Path(__file__).resolve().parent / "programs"
-    output_dir = Path.cwd() / "c_signature"
+    output_dir = Path.cwd() / name
     output_dir.mkdir(parents=True, exist_ok=False)
-    elf_path = output_dir / "rv32im_signature.elf"
-    binary_path = output_dir / "rv32im_signature.bin"
-    map_path = output_dir / "rv32im_signature.map"
+    stem = "rv32im_signature" if name == "c_signature" else name
+    elf_path = output_dir / f"{stem}.elf"
+    binary_path = output_dir / f"{stem}.bin"
+    map_path = output_dir / f"{stem}.map"
     command = [
         compiler,
         "-march=rv32im",
         "-mabi=ilp32",
-        "-O1",
+        optimization,
         "-ffreestanding",
         "-fno-builtin",
         "-fno-pic",
@@ -43,8 +69,8 @@ def compile_signature_program() -> tuple[tuple[int, ...], str]:
         f"-Wl,-T,{source_dir / 'rv32im_signature.ld'}",
         "-Wl,--build-id=none",
         f"-Wl,-Map,{map_path}",
-        str(source_dir / "rv32im_signature_start.S"),
-        str(source_dir / "rv32im_signature.c"),
+        *(str(source_dir / source) for source in sources),
+        *(("-lgcc",) if libgcc else ()),
         "-o",
         str(elf_path),
     ]

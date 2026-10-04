@@ -201,6 +201,41 @@ python3 tools/build/build.py plan n2d_rv32im_core --action test
 python3 tools/build/build.py test n2d_rv32im_core --verilator /path/to/verilator
 ```
 
+## Multiply/divide unit
+
+The `n2d_muldiv` target drives the unit's issue interface exactly as
+`n2d_ctrl` does and checks results against `m_result` in `rv32im_model.py`.
+An independent latency model of the documented early-out rules gives the
+exact edge on which each divide result becomes valid, and a model of the
+reuse rule says which divides must finish at issue.
+
+- 400 operand pairs (the 144 ordered corner pairs above plus 256 seeded
+  random pairs, a third with short divisors) through MUL, MULH, MULHSU and
+  MULHU in one shuffled stream with up to one issue per cycle and random
+  idle gaps; every product word must appear exactly two edges after its
+  issue edge.
+- The same pairs through DIV, REM, DIVU, REMU, REM, DIV, so each signedness
+  is first computed and then reused, with exact latency, results held
+  for zero to three cycles before consume, and operand ports scribbled
+  after issue.
+- Kill on every edge from issue to after completion for five operand
+  classes (long, signed small, overflow, quotient zero, divide by zero) and
+  both signednesses, then the paired REM/REMU and a repeat: only a divide
+  that completed before the kill may be reused. Kill on the issue edge
+  wins over the issue.
+- Reset during iterations cancels the divide and forgets the reusable
+  result; multiplies issue back to back while a divide iterates.
+
+The target records 25 MHz, seed 70, a 60,000-cycle bound and a 120-second
+process timeout.
+
+Run:
+
+```text
+python3 tools/build/build.py plan n2d_muldiv --action test
+python3 tools/build/build.py test n2d_muldiv --verilator /path/to/verilator
+```
+
 ## Pipelined RV32IM core regression
 
 The `n2d_rv32im_pipe` target runs the same test module and testcase as
@@ -250,7 +285,26 @@ Directed cases common to both cores (`dv/core/pipeline_cases.py`):
   access trap first and no younger effect;
 - pin-level reset, halt, resume and Reset-PC without core-specific timing,
   including a halt requested while a fetch is owed;
-- halt and reset during DIV/DIVU/REM/REMU;
+- halt and reset during DIV/DIVU/REM/REMU over operands that need about 30
+  divider iterations even with the early out;
+- on the pipeline target, which uses `n2d_muldiv`: RV32M corner vectors:
+  every ordered pair of twelve corner operands (zero,
+  one, minus one, two, minus two, `INT_MIN`, `INT_MAX`, `INT_MIN + 1`,
+  `0xFFFF`, `0x10000`, a mixed pattern, minus seven) plus 48 seeded random
+  pairs, a third with 4- to 16-bit divisors, run through all eight M
+  operations in one stream per 24 pairs. DIV is followed by REM and DIVU by
+  REMU over the same operands; each pair's MUL feeds a MUL and that
+  MULH an ADD at distance one, so MUL-to-MUL and MUL-use are crossed with
+  every corner. This covers divide by zero and `INT_MIN / -1` overflow;
+- on the pipeline target, quotient/remainder pairs that may share one division (adjacent, after an
+  independent instruction, after a multiply, after an operand rewritten with
+  its own value) and that must not (signedness change, changed operand,
+  intervening divide over other operands), plus divide by zero and signed
+  overflow pairs, under random port timing;
+- on the pipeline target, an older load that faults while the younger DIVU is in flight, with the
+  data latency swept so the kill lands in each divide phase; the handler
+  resumes after the load and the re-executed DIVU and its REMU must match
+  the model;
 - a halt swept across every cycle offset of a program with a load, store,
   multiply, divide, taken branch, misaligned-load trap, and JAL, then double
   halts at random offsets under random port timing (stride 5 on the
@@ -265,9 +319,36 @@ Directed cases common to both cores (`dv/core/pipeline_cases.py`):
 
 Finally both targets log IPC (observations per cycle from reset) under an
 always-ready, one-cycle responder for the compiled C signature, the generated
-signature, a 200-instruction random stream, and two Doom-shaped inner loops: a
-64-pixel column draw (texture byte load, colormap byte load, byte store,
-fixed-point step) and a 32-element multiply-accumulate dot product.
+signature, a 200-instruction random stream, two Doom-shaped inner loops (a
+64-pixel column draw with texture byte load, colormap byte load, byte store
+and fixed-point step, and a 32-element multiply-accumulate dot product), and, on
+the pipeline target, the compiled Doom fixed-point kernel.
+
+The Doom fixed-point kernel `programs/doom_math.c` (with
+`doom_math_start.S`, stack at `0x2000`) is compiled with the Doom image's
+`-Os` and linked with libgcc, so `FixedMul` is MUL plus MULH, `FixedDiv`
+calls libgcc's `__divdi3` (DIVU/REMU pairs over 16-bit normalized divisor
+halves, and the `__clz_tab` table), and `SlopeDiv` is one DIVU, the
+sequences the Doom image executes. Its loop applies the per-seg and per-span
+arithmetic of `R_ScaleFromGlobalAngle`, `R_PointToAngle` and `R_MapPlane` to
+24 pseudo-random distances and angles. The image is also loaded as data
+memory so the table loads read it. Every observation is model checked and
+the stored signature must equal the model's `0xA17419B9`.
+
+IPC on `n2d_rv32im_pipe` under this responder (seed 29):
+
+| Program | Observations | Cycles | IPC |
+| --- | ---: | ---: | ---: |
+| `c_signature` | 47 | 80 | 0.588 |
+| `generated_signature` | 21 | 36 | 0.583 |
+| `doom_like_kernels` | 974 | 1,361 | 0.716 |
+| `doom_fixed_math` | 4,339 | 6,676 | 0.650 |
+| `random_stream` | 215 | 388 | 0.554 |
+
+A fixed 32-iteration divider without quotient/remainder reuse would make
+the same `doom_fixed_math` and `random_stream` runs take 9,842 and 608 cycles (IPC
+0.441 and 0.354); the multiply-only programs are unchanged because the
+multiply keeps its one-bubble MUL-use cost.
 
 Run:
 
@@ -277,7 +358,7 @@ python3 tools/build/build.py test n2d_rv32im_pipe --verilator /path/to/verilator
 ```
 
 The target records 25 MHz, seed 29, a 4,096-cycle logical budget for its
-directed vectors, and a 60-second process timeout covering its larger
-Verilator build; the cocotb test has a 20-millisecond simulated-time bound.
+directed vectors, and a 180-second process timeout covering its larger
+Verilator build and the M corner and Doom fixed-point programs; the cocotb test has a 20-millisecond simulated-time bound.
 The pipeline target is a pending regression-measurement candidate until a
 clean run is calibrated.

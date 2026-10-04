@@ -4,7 +4,9 @@
 //    in-flight value: Q103H (results already formed in Q102H), then Q104H,
 //    then Q105H. Q105H forwarding is required because the common register
 //    file has no write-through. A Q103H load or multiply result is not
-//    forwardable; n2d_ctrl stalls its consumer for one cycle instead.
+//    forwardable; n2d_ctrl stalls its consumer for one cycle instead. The
+//    Q104H record arrives with a multiply's product already substituted
+//    from the n2d_muldiv product register.
 // 2. Form the Q102H result: base OP/OP-IMM through n2d_rv32i_decode_alu,
 //    upper immediates, link value, CSR read value or divide result.
 // 3. Resolve branches, JAL, JALR and MRET (predict not-taken) and report a

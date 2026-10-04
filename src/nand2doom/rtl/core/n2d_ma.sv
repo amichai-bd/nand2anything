@@ -5,8 +5,8 @@
 //    halfword of a load, or record the completed store.
 // 3. Turn an error response into the precise access trap (cause 5 or 7)
 //    whose record carries no register or memory effect.
-// 4. Select the multiply product for a Q103H multiply.
-// 5. Build the Q104H retirement record.
+// 4. Build the Q104H retirement record. A multiply's product is registered
+//    in n2d_muldiv on the same edge; the record only marks it.
 //----------------------------------------------------------
 
 module n2d_ma (
@@ -14,7 +14,6 @@ module n2d_ma (
     input  logic                  data_response_valid_i,
     input  logic [31:0]           data_response_read_data_i,
     input  logic                  data_response_error_i,
-    input  logic [31:0]           mul_result_i,
     input  logic [31:0]           mtvec_i,
 
     // The owed response has not arrived: Q103H and older stages hold
@@ -66,11 +65,11 @@ module n2d_ma (
             retire_Q104H_o.trap_value = q103_i.trap_value;
             retire_Q104H_o.suppress_instret = q103_i.suppress_instret;
             retire_Q104H_o.rd_write = q103_i.rd_write;
+            retire_Q104H_o.is_mul = q103_i.is_mul;
             retire_Q104H_o.rd_address = q103_i.rd_write ? q103_i.rd : 5'd0;
             if (q103_i.rd_write) begin
                 if (q103_i.is_load) retire_Q104H_o.rd_write_data = loaded_value;
-                else if (q103_i.is_mul) retire_Q104H_o.rd_write_data = mul_result_i;
-                else retire_Q104H_o.rd_write_data = q103_i.result;
+                else if (!q103_i.is_mul) retire_Q104H_o.rd_write_data = q103_i.result;
             end
             if (memory_op) begin
                 retire_Q104H_o.memory_valid = 1'b1;
