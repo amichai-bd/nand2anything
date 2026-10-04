@@ -60,44 +60,79 @@ def fresh_output(value: Path) -> Path:
     return path
 
 
-def boot(emu: HackEmulator) -> None:
-    """Run until the title is sent and the first piece is on screen at a frame boundary."""
-    while b"TETRIS\n" not in emu.uart:
-        if emu.run(256) == 0 or emu.instructions > 20 * FRAME_INSTRUCTIONS:
-            raise RuntimeError(
-                f"Tetris did not boot after {emu.instructions} instructions"
-            )
+def wait_range(asm: Path) -> tuple[int, int]:
+    """Locate the real frame-wait function in this ROM's assembly listing."""
+    address, labels = 0, {}
+    for raw in asm.read_text().splitlines():
+        line = raw.split("//", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("("):
+            labels[line[1:-1]] = address
+        else:
+            address += 1
+    start = labels["Tetris.waitFrame"]
+    following = [a for name, a in labels.items() if "." in name and "$" not in name and a > start]
+    return start, min(following, default=address)
+
+
+def wait_for_loop(emu: HackEmulator, bounds: tuple[int, int]) -> None:
+    """Observe completion, rather than assuming a UART title means boot finished."""
+    deadline = emu.instructions + 20 * FRAME_INSTRUCTIONS
+    while not (bounds[0] <= emu.pc < bounds[1] and b"TETRIS\n" in emu.uart):
+        if emu.run(64) == 0 or emu.instructions > deadline:
+            raise RuntimeError("Tetris did not reach its frame-wait loop")
+
+
+def step(emu: HackEmulator, bounds: tuple[int, int]) -> None:
+    """Advance a frame and wait for the new game step to finish drawing."""
     emu.run_until_frame(emu.frame + 1, FRAME_INSTRUCTIONS + 1)
+    deadline = emu.instructions + FRAME_INSTRUCTIONS
+    while bounds[0] <= emu.pc < bounds[1]:
+        if emu.run(64) == 0 or emu.instructions > deadline:
+            raise RuntimeError("Tetris did not leave its frame-wait loop")
+    wait_for_loop(emu, bounds)
 
 
-def capture_frames(emu: HackEmulator, out: Path) -> list[dict]:
-    """Drive a short deterministic sequence and write three stills."""
+def cells(emu: HackEmulator) -> set[tuple[int, int]]:
+    """Independent visible-cell oracle from the owning screen geometry."""
+    return {(r, c) for r in range(20) for c in range(10)
+            if emu.pixel(176 + c * 16 + 8, 8 + r * 12 + 6)}
+
+
+def capture_frames(emu: HackEmulator, out: Path, bounds: tuple[int, int]) -> list[dict]:
+    """Capture the initialized piece, three gravity drops, then one left move."""
     frames: list[dict] = []
+    spawn = cells(emu)
+    if len(spawn) != 4:
+        raise RuntimeError(f"expected four initialized spawn cells, observed {sorted(spawn)}")
 
-    def snap(name: str, label: str) -> None:
+    def snap(name: str, label: str, expected: set[tuple[int, int]]) -> None:
+        observed = cells(emu)
+        if observed != expected:
+            raise RuntimeError(f"{label}: expected {sorted(expected)}, observed {sorted(observed)}")
         path = out / name
         emu.screen_png(path)
-        frames.append(
-            {
-                "png": name,
-                "label": label,
-                "emulator_frame": emu.frame,
-                "instructions": emu.instructions,
-                "png_sha256": sha256(path),
-                "duration_ms": DURATION_MS,
-            }
-        )
+        frames.append({"png": name, "label": label, "occupied_cells": sorted(observed),
+                       "emulator_frame": emu.frame, "instructions": emu.instructions,
+                       "png_sha256": sha256(path), "duration_ms": DURATION_MS})
 
-    snap(FRAME_NAMES[0], "spawn: horizontal I at columns 3..6 (simulation)")
-    emu.ram[GRAVITY_WORD] = 2
-    emu.run_until_frame(emu.frame + 6, 6 * FRAME_INSTRUCTIONS + 1)
+    snap(FRAME_NAMES[0], "initialized spawn (simulation)", spawn)
+    emu.ram[GRAVITY_WORD] = 1
+    # First step clamps the old parked counter to the new period.
+    step(emu, bounds)
+    for _ in range(3):
+        step(emu, bounds)
     emu.ram[GRAVITY_WORD] = 100
-    snap(FRAME_NAMES[1], "after gravity: piece dropped three rows (simulation)")
+    fell = {(r + 3, c) for r, c in spawn}
+    snap(FRAME_NAMES[1], "after three gravity drops (simulation)", fell)
+    # The previous period was one, so the next step still drops once while
+    # adopting the parked period. Label and assert both movements.
     emu.set_key(KEY_LEFT)
-    emu.run_until_frame(emu.frame + 1, FRAME_INSTRUCTIONS + 1)
+    step(emu, bounds)
     emu.set_key(0)
-    emu.run_until_frame(emu.frame + 1, FRAME_INSTRUCTIONS + 1)
-    snap(FRAME_NAMES[2], "after left: I at columns 2..5 (simulation)")
+    snap(FRAME_NAMES[2], "one left move and the next gravity drop (simulation)",
+         {(r + 1, c - 1) for r, c in fell})
     return frames
 
 
@@ -150,8 +185,9 @@ def run(output: Path, seed: int) -> dict:
     emu = HackEmulator(rom)
     emu.ram[SEED_WORD] = seed
     emu.ram[GRAVITY_WORD] = 100
-    boot(emu)
-    frames = capture_frames(emu, output)
+    bounds = wait_range(summary["asm"])
+    wait_for_loop(emu, bounds)
+    frames = capture_frames(emu, output, bounds)
     png_paths = [output / frame["png"] for frame in frames]
     gif_path = output / "sampled.gif"
     write_gif(png_paths, gif_path)

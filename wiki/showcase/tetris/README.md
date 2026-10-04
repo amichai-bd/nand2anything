@@ -1,4 +1,4 @@
-# Tetris: emulator simulation evidence
+# Tetris: simulation samples and a physical photograph
 
 ## Simulation screen samples
 
@@ -6,14 +6,14 @@ These three images are **Hack emulator simulation** stills, not a physical
 board capture or webcam photograph. They show the original nand2tetris Tetris
 Jack program rendered from the 512x256 1-bit screen memory by
 [`hack_emu.py`](../../../src/nand2tetris/tools/hack_emu.py). No game pixels were
-traced, drawn or AI-generated. The separately labelled webcam photograph of the
-DE2-115 run is added by the firstmate and is not part of this directory yet.
+traced, drawn or AI-generated. The separately labelled historical webcam photograph below shows the
+DE2-115 first board run; it is a different acquisition.
 
 | Sequence | Simulation still | PNG |
 | --- | --- | --- |
 | 1 | Spawn: horizontal I at columns 3..6 | ![Simulation frame 1 spawn](frame-001.png) |
 | 2 | After gravity: piece dropped three rows | ![Simulation frame 2 fell](frame-002.png) |
-| 3 | After left: I at columns 2..5 | ![Simulation frame 3 left](frame-003.png) |
+| 3 | One left move and the next gravity drop: I at row 4, columns 2..5 | ![Simulation frame 3 left](frame-003.png) |
 
 ![Three sampled Tetris simulation frames](sampled.gif)
 
@@ -54,3 +54,16 @@ that the PNG/GIF SHA256 values match [provenance.json](provenance.json). The GIF
 pixels are verified against the source PNGs by the capture tool; encoded GIF
 bytes can vary with the Pillow version even when decoded pixels match.
 Pillow 12.3.0 produced the committed GIF bytes recorded here.
+
+## Historical webcam photograph
+
+![Physical first Tetris board run](webcam-vga.jpg)
+
+This unmodified DV20 USB still shows a physical VGA monitor with a Tetris
+well, a falling piece and landed cells, with the bench board's LEDs visible
+above. It is retained from the [first DE2-115 run in PR #97](https://github.com/amichai-bd/nand2anything/pull/97),
+not a capture of today's software or a UART framebuffer read.
+The image supports visible output only; it does not prove keyboard input.
+The programmed SOF SHA-256 and original photo hash are in
+[webcam-provenance.json](webcam-provenance.json). The evidence bundle did not
+retain the original UTC capture timestamp, so it is explicitly unknown.

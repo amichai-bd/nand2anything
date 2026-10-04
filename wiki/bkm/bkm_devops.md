@@ -144,8 +144,12 @@ and `wiki/showcase/tetris/sampled.gif`: three lossless Hack-emulator screen stil
 owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
 These images are **simulation** media from the software emulator screen memory,
 not physical VGA readback or a webcam photograph. Raw emulator build trees,
-ROMs, logs and other captures remain ignored. The webcam photograph is added
-separately by the firstmate and requires its own policy line when committed.
+ROMs, logs and other captures remain ignored. It separately permits exactly
+`wiki/showcase/tetris/webcam-vga.jpg`, an unmodified 1280x720 DV20 USB still
+retained from the first DE2-115 Tetris board run (63694 bytes), with sanitized
+`webcam-provenance.json`. The [physical entry](../showcase/tetris/README.md#historical-webcam-photograph)
+distinguishes that historical photograph from simulation and current software.
+No other raw captures or vendor output are allowed.
 
 Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not

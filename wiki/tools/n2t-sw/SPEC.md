@@ -225,7 +225,13 @@ builds the Tetris ROM, boots it in the Hack emulator with a recorded seed
 (default 15), writes three 512x256 1-bit screen PNGs and a sampled GIF
 (1000 ms/frame, loop=0), and records provenance (commit, seed, command,
 hashes) under a fresh directory strictly below `workdir/`. It reuses
-`hack_emu.screen_png`; it does not run RTL or touch a board. Output is
+`hack_emu.screen_png`; it does not run RTL or touch a board. Boot waits for
+the real `Tetris.waitFrame` function, after initialization. Each sample waits
+for drawing to finish: initialized spawn, three gravity drops (after one
+counter-clamp step), then a left move with the next pending gravity drop.
+An independent cell-center oracle asserts four spawn cells and the expected
+translations. Labels are generic across accepted 16-bit seeds; provenance
+records each sample's actual occupied cells. Output is
 **simulation** media for [`wiki/showcase/tetris/`](../../showcase/tetris/README.md).
 Only the curated stills, GIF and provenance named by the DevOps output policy
 may be promoted; ROMs, build trees and logs stay ignored.
