@@ -26,6 +26,9 @@ These pages are the canonical architecture contract for nand2doom:
   validated manifest loading, and hardware-free planning.
 - [Software](software/HAS.md) defines the RV32IM C ABI, freestanding runtime,
   image format, Doom platform boundary, and asset policy.
+- [Performance roadmap](performance-roadmap.md) records the measured Doom IPC
+  and cycle breakdown, the playable-frame-rate target, and the ranked
+  bottlenecks and levers.
 
 The repository-wide [ownership map](../../ownership.md) and engineering
 [BKMs](../../bkm/) remain authoritative for material not specialized here.

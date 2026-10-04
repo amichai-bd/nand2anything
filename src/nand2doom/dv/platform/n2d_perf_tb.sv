@@ -83,6 +83,23 @@ module n2d_perf_tb;
     longint unsigned ihit, imiss, dhit, dmiss;
     longint unsigned frame_ihit, frame_imiss, frame_dhit, frame_dmiss;
     bit [31:0] last_marker;
+    // PMON event totals from the core's registered per-ID event vector, and
+    // the exclusive per-clock cycle classification. Both read only the event vector and the core's
+    // request/response handshakes, never core state encodings.
+    localparam int PMON_IDS [29] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
+                                     19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77};
+    localparam int CYCLE_CLASSES = 11;
+    localparam string CYCLE_NAMES [CYCLE_CLASSES] = '{"retire", "divide", "uncached_wait",
+        "dmiss_wait", "ifetch_wait", "data_admission", "halted", "fetch_issue",
+        "fetch_response", "data_issue", "other"};
+    longint unsigned pmon_count [128];
+    longint unsigned pmon_frame_base [128];
+    longint unsigned cycle_count [CYCLE_CLASSES];
+    longint unsigned cycle_frame_base [CYCLE_CLASSES];
+    bit frame_end_seen;
+    // Core-boundary handshakes of the previous clock, aligned with the
+    // registered event vector, which shows the previous clock's events.
+    bit prev_fetch_accept, prev_fetch_response, prev_data_accept;
     // VGA raster capture state.
     bit vga_armed, vga_active;
     string vga_label;
@@ -218,7 +235,41 @@ module n2d_perf_tb;
     /* verilator lint_off BLKSEQ */
     always @(posedge clk_i) cycle <= cycle + 1;
 
+    // Exclusive per-clock class: the first matching rule wins. Only the
+    // classified event bits are read from the full vector.
+    /* verilator lint_off UNUSEDSIGNAL */
+    function automatic int cycle_class(input logic [127:0] e, input bit fetch_accept,
+                                     input bit fetch_response, input bit data_accept);
+        if (e[2]) return 0;              // INSTRET
+        if (e[6]) return 1;              // MULDIV_HOLD
+        if (e[67]) return 2;             // UNCACHED_WAIT (subset of DATA_HOLD)
+        if (e[4]) return 3;              // DATA_HOLD on a D-cache line
+        if (e[3]) return 4;              // IFETCH_WAIT
+        if (e[8]) return 5;              // DATA_ADMISSION_HOLD
+        if (e[76]) return 6;             // DEBUG_HALTED
+        if (fetch_accept) return 7;      // instruction request accepted
+        if (fetch_response) return 8;    // instruction response, not yet retired
+        if (data_accept) return 9;       // data request accepted
+        return 10;
+    endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
+
+    task automatic report_pmon(input string scope, input int index, input bit delta);
+        string line;
+        line = $sformatf("pmon scope=%s index=%0d", scope, index);
+        foreach (PMON_IDS[k])
+            line = {line, $sformatf(" e%0d=%0d", PMON_IDS[k],
+                pmon_count[PMON_IDS[k]] - (delta ? pmon_frame_base[PMON_IDS[k]] : 0))};
+        $fdisplay(report_fd, "%s", line);
+        line = $sformatf("cycles scope=%s index=%0d", scope, index);
+        for (int k = 0; k < CYCLE_CLASSES; k++)
+            line = {line, $sformatf(" %s=%0d", CYCLE_NAMES[k],
+                cycle_count[k] - (delta ? cycle_frame_base[k] : 0))};
+        $fdisplay(report_fd, "%s", line);
+    endtask
+
     task automatic finish_run(input string status);
+        report_pmon("total", 0, 0);
 `ifdef N2D_PERF_FST
         if (fst_end != 0 && !fst_started) status = "fst-window-not-reached";
 `endif
@@ -236,6 +287,13 @@ module n2d_perf_tb;
             if (instruction_miss_event_o) imiss++;
             if (data_hit_event_o) dhit++;
             if (data_miss_event_o) dmiss++;
+            begin
+                logic [127:0] events;
+                events = u_dut.u_system.pmon_events;
+                foreach (PMON_IDS[k]) if (events[PMON_IDS[k]]) pmon_count[PMON_IDS[k]]++;
+                cycle_count[cycle_class(events, prev_fetch_accept, prev_fetch_response,
+                                    prev_data_accept)]++;
+            end
             if (observation_trap_o) begin
                 $fdisplay(report_fd, "trap cycle=%0d pc=0x%08h cause=0x%08h value=0x%08h",
                           cycle, observation_pc_o, observation_cause_o, observation_trap_value_o);
@@ -276,6 +334,13 @@ module n2d_perf_tb;
                         frame_index, frame_start_cycle - resume_cycle, cycle - resume_cycle,
                         frame_start_retire, retired(), shadow_crc(), ihit - frame_ihit,
                         imiss - frame_imiss, dhit - frame_dhit, dmiss - frame_dmiss, scene_done);
+                    // Per-frame PMON deltas run end to end between completed
+                    // copies, matching the cycles-per-frame interval.
+                    if (frame_end_seen)
+                        report_pmon(scene_done ? "gameplay" : "frame", frame_index, 1);
+                    frame_end_seen = 1;
+                    foreach (pmon_count[k]) pmon_frame_base[k] = pmon_count[k];
+                    foreach (cycle_count[k]) cycle_frame_base[k] = cycle_count[k];
                     frame_index++;
                     if (scene_done) begin
                         // Capture every gameplay frame's next raster; a frame
@@ -298,6 +363,11 @@ module n2d_perf_tb;
             end
             if (cycle - resume_cycle >= max_cycles) finish_run("cycle-limit");
         end
+        prev_fetch_accept = u_dut.u_system.instruction_request_valid
+            && u_dut.u_system.instruction_request_ready;
+        prev_fetch_response = u_dut.u_system.instruction_response_valid;
+        prev_data_accept = u_dut.u_system.data_request_valid
+            && u_dut.u_system.data_request_ready;
 
         // VGA raster capture: same CRC definition as the cocotb gate (RGB444 as
         // two big-endian bytes per clock over one 800x525 raster from frame start).

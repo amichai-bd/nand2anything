@@ -27,6 +27,24 @@ BACKENDS = {"fast": "n2d_perf_fast", "sdram": "n2d_perf_sdram"}
 PACKET_GAP = 0x100  # list token: wait before the next packet
 CLOCK_HZ = 25_000_000
 
+# PMON event names by ID (wiki/src/nand2doom/core/HAS.md "Performance monitor").
+PMON_EVENTS = {
+    1: "CYCLES", 2: "INSTRET", 3: "IFETCH_WAIT", 4: "DATA_HOLD", 5: "LOAD_USE_HOLD",
+    6: "MULDIV_HOLD", 8: "DATA_ADMISSION_HOLD", 9: "BRANCH_REDIRECT", 10: "TRAP_ENTRY",
+    12: "ICACHE_DEMAND_ACCESS", 13: "ICACHE_DEMAND_MISS", 14: "ICACHE_REFILL",
+    15: "DCACHE_READ_ACCESS", 16: "DCACHE_READ_MISS", 17: "DCACHE_WRITE_MISS",
+    18: "DCACHE_REFILL", 19: "DCACHE_WRITEBACK", 29: "MEM_FETCH_READ", 30: "MEM_DATA_READ",
+    32: "MEM_WRITE", 33: "MEM_BACKPRESSURE", 34: "MEM_READ_SERVICE",
+    64: "DCACHE_WRITE_ACCESS", 65: "UNCACHED_FB_STORE", 66: "UNCACHED_MMIO_ACCESS",
+    67: "UNCACHED_WAIT", 68: "SYSTEM_SERIALIZE_HOLD", 69: "MUL_USE_HOLD",
+    76: "DEBUG_HALTED", 77: "MEM_MASTER_WAIT",
+}
+# Exclusive per-clock cycle classes in harness priority order; "other" is
+# the unattributed remainder.
+CYCLE_CLASSES = ("retire", "divide", "uncached_wait", "dmiss_wait", "ifetch_wait",
+               "data_admission", "halted", "fetch_issue", "fetch_response",
+               "data_issue", "other")
+
 
 def uart_tokens() -> list[int]:
     """Byte tokens for Reset-PC to zero then Resume, with response gaps."""
@@ -57,13 +75,38 @@ def _fields(line: str) -> tuple[str, dict[str, str]]:
     return kind, values
 
 
+def _pmon_events(values: dict[str, str]) -> dict[str, int]:
+    """Map e<ID>=count fields to event names; unknown IDs keep their number."""
+    events = {}
+    for key, value in values.items():
+        if key.startswith("e") and key[1:].isdigit():
+            event_id = int(key[1:])
+            events[PMON_EVENTS.get(event_id, f"EVENT_{event_id}")] = int(value)
+    return events
+
+
 def parse_report(text: str) -> dict:
     """Parse the harness key=value report into a structured summary."""
     result: dict = {"markers": [], "frames": [], "vga": {}, "scene": None,
-                    "done": None, "trap": None, "resumed": None}
+                    "done": None, "trap": None, "resumed": None,
+                    "pmon": {"total": None, "intervals": []}}
     for line in text.splitlines():
         kind, values = _fields(line.strip())
-        if kind == "marker":
+        if kind in ("pmon", "cycles"):
+            scope, index = values["scope"], int(values["index"])
+            if kind == "pmon":
+                data = _pmon_events(values)
+            else:
+                data = {name: int(values[name]) for name in CYCLE_CLASSES if name in values}
+            if scope == "total":
+                result["pmon"]["total"] = result["pmon"]["total"] or {}
+                result["pmon"]["total"]["events" if kind == "pmon" else "cycles"] = data
+            else:
+                intervals = result["pmon"]["intervals"]
+                if not intervals or intervals[-1]["index"] != index:
+                    intervals.append({"index": index, "gameplay": scope == "gameplay"})
+                intervals[-1]["events" if kind == "pmon" else "cycles"] = data
+        elif kind == "marker":
             result["markers"].append({k: values[k] for k in ("cycle", "value", "retired")})
         elif kind == "frame":
             frame = {k: int(values[k], 0) for k in (
@@ -88,6 +131,40 @@ def parse_report(text: str) -> dict:
         elif kind == "resumed":
             result["resumed"] = int(values["cycle"])
     return result
+
+
+def cycle_breakdown(events: dict[str, int], classes: dict[str, int]) -> dict:
+    """IPC first, then the exclusive cycle classes as percentages of all
+    cycles, their coverage, and derived hit ratios and miss latencies."""
+    cycles = sum(classes.values())
+    retired = events.get("INSTRET", 0)
+    stack: dict = {"ipc": round(retired / cycles, 4) if cycles else None,
+                   "cycles": cycles, "retired": retired}
+    if cycles:
+        stack["coverage_percent"] = round(100 * (1 - classes.get("other", 0) / cycles), 3)
+        stack["cycle_percent"] = {name: round(100 * classes.get(name, 0) / cycles, 3)
+                                  for name in CYCLE_CLASSES}
+
+    def ratio(numerator: int, denominator: int, digits: int = 5):
+        return round(numerator / denominator, digits) if denominator else None
+
+    i_access, i_miss = events.get("ICACHE_DEMAND_ACCESS", 0), events.get("ICACHE_DEMAND_MISS", 0)
+    d_read, d_write = events.get("DCACHE_READ_ACCESS", 0), events.get("DCACHE_WRITE_ACCESS", 0)
+    d_miss = events.get("DCACHE_READ_MISS", 0) + events.get("DCACHE_WRITE_MISS", 0)
+    stack["icache_hit_ratio"] = ratio(i_access - i_miss, i_access)
+    stack["dcache_hit_ratio"] = ratio(d_read + d_write - d_miss, d_read + d_write)
+    stack["dcache_read_hit_ratio"] = ratio(d_read - events.get("DCACHE_READ_MISS", 0), d_read)
+    stack["dcache_write_hit_ratio"] = ratio(d_write - events.get("DCACHE_WRITE_MISS", 0), d_write)
+    stack["imiss_penalty_cycles"] = ratio(events.get("IFETCH_WAIT", 0), i_miss, 2)
+    stack["dmiss_penalty_cycles"] = ratio(classes.get("dmiss_wait", 0), d_miss, 2)
+    stack["dcache_writebacks_per_miss"] = ratio(events.get("DCACHE_WRITEBACK", 0), d_miss, 3)
+    stack["line_read_latency_cycles"] = ratio(
+        events.get("MEM_READ_SERVICE", 0),
+        events.get("MEM_FETCH_READ", 0) + events.get("MEM_DATA_READ", 0), 2)
+    stack["uncached_wait_per_access"] = ratio(
+        events.get("UNCACHED_WAIT", 0),
+        events.get("UNCACHED_FB_STORE", 0) + events.get("UNCACHED_MMIO_ACCESS", 0), 2)
+    return stack
 
 
 def summarize(result: dict) -> dict:
@@ -118,6 +195,30 @@ def summarize(result: dict) -> dict:
         summary["dcache_hit_ratio"] = (round(done["dhit"] / (done["dhit"] + done["dmiss"]), 5)
                                        if done["dhit"] + done["dmiss"] else None)
         summary["status"] = done["status"]
+    pmon = result.get("pmon") or {}
+    total = pmon.get("total")
+    if total and "events" in total and "cycles" in total:
+        summary["pmon_total"] = cycle_breakdown(total["events"], total["cycles"])
+    gameplay = [i for i in pmon.get("intervals", []) if i.get("gameplay")
+                and "events" in i and "cycles" in i]
+    if gameplay:
+        events: dict[str, int] = {}
+        classes: dict[str, int] = {}
+        for interval in gameplay:
+            for name, value in interval["events"].items():
+                events[name] = events.get(name, 0) + value
+            for name, value in interval["cycles"].items():
+                classes[name] = classes.get(name, 0) + value
+        summary["pmon_gameplay"] = cycle_breakdown(events, classes)
+        summary["pmon_gameplay"]["frames"] = len(gameplay)
+        summary["gameplay_frame_ipc"] = [
+            round(i["events"].get("INSTRET", 0) / sum(i["cycles"].values()), 4)
+            for i in gameplay if sum(i["cycles"].values())]
+    lead = ("overall_ipc", "scene_ipc", "gameplay_ipc", "gameplay_frame_ipc")
+    if total and "pmon_total" in summary:
+        summary["overall_ipc"] = summary["pmon_total"]["ipc"]
+    summary = {**{k: summary[k] for k in lead if k in summary},
+               **{k: v for k, v in summary.items() if k not in lead}}
     return summary
 
 
