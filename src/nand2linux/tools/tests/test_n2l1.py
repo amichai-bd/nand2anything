@@ -66,7 +66,7 @@ class Peer:
         self.io_hook = None
         self.after_hook = None
         self.go = (0x80200000, 0x83ff0000)   # the Linux `G <firmware> <dtb>`; monitor tests expect (0x80200000, 0)
-        self.baud = 115200                    # the ROM's current rate (follows B); a baud-aware transport reads it
+        self.baud = 500000                    # the ROM's one rate; a baud-aware transport reads it
         self.go_baud = None                   # the ROM's rate when G arrived
 
     def _event(self, kind, count, deadline):
@@ -97,7 +97,8 @@ class Peer:
     def _dispatch(self):
         while self.pending:
             op = chr(self.pending[0])
-            header_len = {'P': 1, 'B': 3, 'W': 9, 'Z': 9, 'R': 9, 'G': 9}[op]
+            assert op != 'B', 'the single-rate host codec never sends B'
+            header_len = {'P': 1, 'W': 9, 'Z': 9, 'R': 9, 'G': 9}[op]
             if len(self.pending) < header_len:
                 return
             address = length = None
@@ -113,12 +114,6 @@ class Peer:
             self.commands.append((op, address, length, frame, self.clock()))
             if op == 'P':
                 reply = b'\x06N2L1'
-            elif op == 'B':
-                # 25 = 500 kbaud (the Linux flow's only B); 108 = back to 115200 (monitor set, before G).
-                # Like the ROM, the ACK leaves at the old rate; the rate changes after it.
-                assert frame in (b'B\x19\x00', b'B\x6c\x00')
-                new_baud = 500000 if frame == b'B\x19\x00' else 115200
-                reply = b'\x06'
             elif op == 'W':
                 assert address % 4 == 0 and length % 4 == 0 and 4 <= length <= 65536
                 data = frame[9:-4]
@@ -140,8 +135,6 @@ class Peer:
                 self.go_baud = self.baud
                 reply = b'\x06'
             self.rx.extend(self.reply_hook(op, reply))
-            if op == 'B':
-                self.baud = new_baud
 
 
 class Tests(unittest.TestCase):
@@ -153,13 +146,11 @@ class Tests(unittest.TestCase):
         return client, peer, clock
 
     def fast(self, c, clock):
-        c.ping()
-        c.switch_to_500k(set_baud=clock.baud, sleep=clock.sleep)
+        c.identify(500000)
 
     def no_more(self, c, peer):
         before = bytes(peer.tx)
-        for action in (c.ping, c.load_verified, c.go,
-                       lambda: c.switch_to_500k(set_baud=peer.clock.baud, sleep=peer.clock.sleep)):
+        for action in (c.ping, c.load_verified, c.go, lambda: c.identify(500000)):
             with self.assertRaises(Error):
                 action()
             self.assertEqual(bytes(peer.tx), before)
@@ -169,7 +160,7 @@ class Tests(unittest.TestCase):
         self.fast(c, t)
         result = c.load_verified()
         self.assertEqual(result['verified_bytes'], 4116)
-        self.assertEqual([r[0] for r in p.commands], list('PBPWRZRZRWR'))
+        self.assertEqual([r[0] for r in p.commands], list('PWRZRZRWR'))
         for seg in c.image.segments:
             padded = seg.data + bytes(-len(seg.data) % 4)
             self.assertEqual(bytes(p.memory[seg.address+i] for i in range(len(padded))), padded)
@@ -180,21 +171,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(p.rx, b'boot\x00')
         self.no_more(c, p)
 
-    def test_guard_order_and_elapsed(self):
-        c, p, t = self.client()
-        self.fast(c, t)
-        b_time = p.commands[1][4]
-        self.assertEqual([e[0] for e in t.events], ['sleep', 'baud', 'sleep'])
-        self.assertGreaterEqual(t.events[1][2], b_time + .05)
-        self.assertGreaterEqual(p.commands[2][4], t.events[1][2] + .05)
-
     def test_short_positive_IO_no_command_retry(self):
         c, p, t = self.client()
         p.write_limit, p.read_limit = 3, 2
         self.fast(c, t)
         c.load_verified()
         c.go()
-        self.assertEqual([r[0] for r in p.commands], list('PBPWRZRZRWRG'))
+        self.assertEqual([r[0] for r in p.commands], list('PWRZRZRWRG'))
         self.assertFalse(p.pending)
 
     def test_manual_wire_vector_and_independent_bitwise_crc(self):
@@ -211,12 +194,11 @@ class Tests(unittest.TestCase):
         c.load_verified()
         c.go()
         self.assertEqual(p.commands[0][3], b'P')
-        self.assertEqual(p.commands[1][3], b'B\x19\x00')
-        self.assertEqual(p.commands[3][3], b'W\x00\x00\x20\x80\x08\x00\x00\x00' + data + crc.to_bytes(4, 'little'))
-        self.assertEqual(p.commands[4][3], b'R\x00\x00\x20\x80\x08\x00\x00\x00')
-        self.assertEqual(p.commands[5][3], b'Z\x00\x00\x40\x80\x04\x00\x00\x00')
+        self.assertEqual(p.commands[1][3], b'W\x00\x00\x20\x80\x08\x00\x00\x00' + data + crc.to_bytes(4, 'little'))
+        self.assertEqual(p.commands[2][3], b'R\x00\x00\x20\x80\x08\x00\x00\x00')
+        self.assertEqual(p.commands[3][3], b'Z\x00\x00\x40\x80\x04\x00\x00\x00')
         self.assertEqual(p.commands[-1][3], b'G\x00\x00\x20\x80\x00\x00\xff\x83')
-        self.assertEqual([r[0] for r in p.commands], list('PBPWRZRWRG'))
+        self.assertEqual([r[0] for r in p.commands], list('PWRZRWRG'))
 
     def test_explicit_long_read_budget_and_no_hidden_five_second_limit(self):
         c, p, t = self.client(image(b'F', b'K', b'D'))
@@ -228,23 +210,6 @@ class Tests(unittest.TestCase):
         c.load_verified()  # Each R takes 18 seconds within its declared 20.
         self.assertGreater(t.now, 60)
         self.assertEqual(c.state, 'verified')
-
-    def test_second_guard_early_and_posttransition_identity_failure(self):
-        for mode in ('second_early', 'post_identity'):
-            c, p, t = self.client()
-            c.ping()
-            sleeps = 0
-            def sleep(seconds, *, deadline):
-                nonlocal sleeps
-                sleeps += 1
-                if mode != 'second_early' or sleeps == 1:
-                    t.sleep(seconds, deadline=deadline)
-            if mode == 'post_identity':
-                p.reply_hook = lambda op, reply: b'\x06N2A1' if op == 'P' else reply
-            with self.assertRaises(Error):
-                c.switch_to_500k(set_baud=t.baud, sleep=sleep)
-            self.assertEqual(sum(e[0] == 'baud' for e in t.events), 1)
-            self.no_more(c, p)
 
     def test_max_chunk_and_large_artifact(self):
         c, p, t = self.client(image(bytes(range(256))*257, b'K', b'D'), chunk_size=65536)
@@ -328,7 +293,7 @@ class Tests(unittest.TestCase):
         self.assertNotIn('G', [r[0] for r in p.commands])
 
     def test_each_command_NAK_stops_and_preserves_tail(self):
-        for bad in 'PBWZRG':
+        for bad in 'PWZRG':
             with self.subTest(command=bad):
                 c, p, t = self.client()
                 p.reply_hook = lambda op, reply: b'\x15\x02TAIL' if op == bad else reply
@@ -345,7 +310,7 @@ class Tests(unittest.TestCase):
         c, p, t = self.client()
         p.reply_hook = lambda op, reply: b'\x06N2A1'
         with self.assertRaises(Error):
-            c.ping()
+            c.identify(500000)
         self.no_more(c, p)
 
     def test_terminal_loader_truncation_never_grants_retry_or_G(self):
@@ -367,7 +332,7 @@ class Tests(unittest.TestCase):
         c, p, t = self.client()
         p.rx.extend(b'n2l-boot N2L1\r\n')
         with self.assertRaises(Error):
-            c.ping()
+            c.identify(500000)
         self.assertEqual(p.tx, b'P')
         self.assertEqual(p.raw_rx, b'n')
         self.assertEqual(p.rx, b'2l-boot N2L1\r\n\x06N2L1')
@@ -417,7 +382,7 @@ class Tests(unittest.TestCase):
             c, p, t = self.client()
             setattr(p, kind+'_limit', 0)
             with self.assertRaises(Error):
-                c.ping()
+                c.identify(500000)
             self.no_more(c, p)
 
     def test_invalid_return_types_and_overlong_IO(self):
@@ -426,7 +391,7 @@ class Tests(unittest.TestCase):
             c, p, t = self.client()
             setattr(p, kind, lambda *a, **k: value)
             with self.assertRaises(Error):
-                c.ping()
+                c.identify(500000)
             self.no_more(c, p)
 
     def test_every_IO_exception_in_full_small_flow_is_terminal(self):
@@ -466,26 +431,12 @@ class Tests(unittest.TestCase):
             self.assertTrue(p.tx)
             self.no_more(c, p)
 
-    def test_callback_failure_early_guard_and_guard_budget(self):
-        for mode in ('sleep_error', 'baud_error', 'early', 'budget'):
-            c, p, t = self.client()
-            c.ping()
-            def fail(*a, **kw):
-                raise OSError('callback failure')
-            sleep = fail if mode == 'sleep_error' else ((lambda *a, **kw: None) if mode == 'early' else t.sleep)
-            if mode == 'budget':
-                t.now = 999.96
-            with self.assertRaises((Error, OSError)):
-                c.switch_to_500k(set_baud=fail if mode == 'baud_error' else t.baud, sleep=sleep)
-            self.assertEqual([r[0] for r in p.commands], ['P', 'B'])
-            self.no_more(c, p)
-
     def test_clock_regression_and_expired_before_command_no_IO(self):
         for now in (9, 1000, float('nan')):
             c, p, t = self.client()
             t.now = now
             with self.assertRaises(Error):
-                c.ping()
+                c.identify(500000)
             self.assertEqual(p.calls, [])
             self.no_more(c, p)
 
@@ -521,9 +472,8 @@ class IndependentPeer:
         assert not self.reply, 'host transmitted before consuming previous reply'
         self.tx += len(data); self.now += len(data) / 50000
         op = chr(data[0]); self.ops.append(op)
+        assert op != 'B', 'the single-rate host codec never sends B'
         if op == 'P': self.reply = b'\x06N2L1'
-        elif op == 'B':
-            assert data == b'B\x19\x00'; self.reply = b'\x06'
         elif op == 'G':
             assert data == b'G\x00\x00\x20\x80\x00\x00\xff\x83'
             self.reply = b'\x06BOOT'
@@ -566,7 +516,8 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'approved'):
                 n.load_profile(path, approved_sha256=None)
         regions = n.n2l_boot.pinned_layout()
-        self.assertEqual((p['control_divisor'], p['fast_divisor']), (25, 25))
+        self.assertEqual(p['fast_divisor'], 25)
+        self.assertNotIn('control_divisor', p)
         for role, (start, end) in p['reservations'].items():
             self.assertEqual((start, end-start), (regions[role]['base'], regions[role]['size']))
         with self.assertRaises(TypeError): p['uart']['control_baud'] = 1
@@ -773,7 +724,7 @@ class IndependentHostCases(unittest.TestCase):
         return client, peer
 
     def fast(self, client, peer):
-        client.ping(); client.switch_to_500k(set_baud=peer.baud, sleep=peer.sleep)
+        client.identify(500000)
 
     def test_valid_crc_wrong_bytes_each_role_stops_before_G(self):
         for address, _ in RESERVATIONS.values():
