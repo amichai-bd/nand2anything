@@ -8,15 +8,16 @@
   "timing_corners": ["Slow 1200mV 85C", "Slow 1200mV 0C", "Fast 1200mV 0C"],
   "ram_requirements": [
     {"prefix": "u_icache|n2a_sync_ram:g_way", "array": "u_way_ram|altsyncram:u_ram", "single_port": true, "count": 2, "depth": 512, "width": 141, "m9ks_each": 8},
-    {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_data_ram|altsyncram:u_ram", "single_port": false, "count": 2, "depth": 512, "width": 128, "m9ks_each": 8},
-    {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_tag_ram|altsyncram:u_ram", "single_port": false, "count": 2, "depth": 512, "width": 13, "m9ks_each": 1},
+    {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_data_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 2, "depth": 512, "width": 128, "m9ks_each": 8},
+    {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_tag_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 2, "depth": 512, "width": 13, "m9ks_each": 1},
     {"prefix": "u_framebuffer|n2a_sync_ram:g_framebuffer", "array": "u_cpu_ram|altsyncram:u_ram", "single_port": true, "count": 4, "depth": 16384, "width": 8, "m9ks_each": 16},
-    {"prefix": "u_framebuffer|n2a_sdp_ram:g_framebuffer", "array": "u_scan_ram|altsyncram:u_ram", "single_port": false, "count": 4, "depth": 16384, "width": 8, "m9ks_each": 16},
+    {"prefix": "u_framebuffer|n2a_sdp_ram:g_framebuffer", "array": "u_scan_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 4, "depth": 16384, "width": 8, "m9ks_each": 16},
     {"name": "n2a_sync_ram:u_staging|altsyncram:u_ram", "single_port": true, "count": 1, "depth": 4096, "width": 8, "m9ks_each": 4}
   ],
   "reviewed_warnings": [
     "Warning \\(12125\\): Using design file db/(?:altpll|altsyncram|decode|mux)_[A-Za-z0-9]+\\.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
     "Warning \\(13024\\): Output pins are stuck at VCC or GND",
+    "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_dcache\\.sv\\([0-9]+\\): object \"data_request_held_held_prev\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/ls/n2d_dcache\\.sv Line: [0-9]+",
     "Warning \\(13410\\): Pin \"DRAM_CKE\" is stuck at VCC File: [^\\r\\n]+/src/nand2doom/rtl/other/n2d_de10_lite\\.sv Line: 11",
     "Warning \\(13410\\): Pin \"DRAM_CS_N\" is stuck at GND File: [^\\r\\n]+/src/nand2doom/rtl/other/n2d_de10_lite\\.sv Line: 11",
     "Warning \\(292013\\): Feature LogicLock is only available with a valid subscription license\\. You can purchase a software subscription to gain full access to this feature\\.",
@@ -140,6 +141,8 @@
       "reviewed_warnings": [
         "Warning \\(12125\\): Using design file db/(?:altpll|altsyncram|decode|mux)_[A-Za-z0-9]+\\.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
         "Warning \\(13024\\): Output pins are stuck at VCC or GND",
+        "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_dcache\\.sv\\([0-9]+\\): object \"data_request_held_held_prev\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/ls/n2d_dcache\\.sv Line: [0-9]+",
+        "Warning \\(169177\\): 20 pins must meet Intel FPGA requirements for 3\\.3-, 3\\.0-, and 2\\.5-V interfaces\\. For more information, refer to AN 447: Interfacing Cyclone IV E Devices with 3\\.3/3\\.0/2\\.5-V LVTTL/LVCMOS I/O Systems\\.",
         "Warning \\(13410\\): Pin \"(?:DRAM_CKE|DRAM_DQM\\[[23]\\]|VGA_BLANK_N|HEX[0-7]\\[[0-6]\\])\" is stuck at VCC File: [^\\r\\n]+/src/nand2doom/rtl/other/n2d_de2_115\\.sv Line: [0-9]+",
         "Warning \\(13410\\): Pin \"(?:DRAM_CS_N|VGA_SYNC_N|LEDR\\[(?:[4-9]|1[0-7])\\]|LEDG\\[[0-8]\\])\" is stuck at GND File: [^\\r\\n]+/src/nand2doom/rtl/other/n2d_de2_115\\.sv Line: [0-9]+",
         "Warning \\(292013\\): Feature LogicLock is only available with a valid subscription license\\. You can purchase a software subscription to gain full access to this feature\\.",
