@@ -50,6 +50,13 @@ Available entry points:
   [PRD](../wiki/tools/n2d-uart/PRD.md) and [SPEC](../wiki/tools/n2d-uart/SPEC.md)
   own hardware-free planning and the optional native Windows serial transport.
 
+- [`jtag/n2a_jtag_keyboard.py`](jtag/n2a_jtag_keyboard.py) is the host side of
+  the common Virtual JTAG keyboard endpoint: explicit-configuration persistent
+  `quartus_stp` transport, exactly-once scan-code delivery, the shared Set-2
+  translation and `type_text` for polling keyboards; its
+  [PRD](../wiki/tools/jtag/PRD.md) and [SPEC](../wiki/tools/jtag/SPEC.md) own
+  the contract. Library only; the nand2linux and nand2tetris consoles call it.
+
 - [`build/build.py`](build/build.py) provides deterministic list, plan,
   compile, native Verilator smoke, and pinned Python/cocotb test actions. Its
   [PRD](../wiki/tools/build/PRD.md) and

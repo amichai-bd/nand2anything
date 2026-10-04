@@ -259,55 +259,8 @@ class Splitter:
 
 
 # ----------------------------------------------------------------------------------------------
-# Keyboard: host bytes -> Set-2 scancode sequences the PS/2 driver (n2l_ps2_kbd) understands
+# Keyboard: host bytes -> Set-2 scancode sequences the PS/2 driver (n2l_ps2_kbd) understands;
+# the translation is the common JTAG keyboard's (tools/jtag), shared with nand2tetris.
 # ----------------------------------------------------------------------------------------------
-SET2 = {'a': 0x1C, 'b': 0x32, 'c': 0x21, 'd': 0x23, 'e': 0x24, 'f': 0x2B, 'g': 0x34, 'h': 0x33, 'i': 0x43, 'j': 0x3B,
-        'k': 0x42, 'l': 0x4B, 'm': 0x3A, 'n': 0x31, 'o': 0x44, 'p': 0x4D, 'q': 0x15, 'r': 0x2D, 's': 0x1B, 't': 0x2C,
-        'u': 0x3C, 'v': 0x2A, 'w': 0x1D, 'x': 0x22, 'y': 0x35, 'z': 0x1A,
-        '1': 0x16, '2': 0x1E, '3': 0x26, '4': 0x25, '5': 0x2E, '6': 0x36, '7': 0x3D, '8': 0x3E, '9': 0x46, '0': 0x45,
-        ' ': 0x29, '\r': 0x5A, '\n': 0x5A, '\t': 0x0D, '\x1b': 0x76, '\x7f': 0x66, '\x08': 0x66,
-        '-': 0x4E, '=': 0x55, '[': 0x54, ']': 0x5B, '\\': 0x5D, ';': 0x4C, "'": 0x52, '`': 0x0E, ',': 0x41, '.': 0x49, '/': 0x4A}
-SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
-           '_': '-', '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '~': '`', '<': ',', '>': '.', '?': '/'}
-SHIFT, CTRL, RELEASE, EXTENDED = 0x12, 0x14, 0xF0, 0xE0
-EXTENDED_KEYS = {b'\x1b[A': 0x75, b'\x1b[B': 0x72, b'\x1b[C': 0x74, b'\x1b[D': 0x6B,   # arrows
-             b'\x1b[H': 0x6C, b'\x1b[F': 0x69, b'\x1b[5~': 0x7D, b'\x1b[6~': 0x7A,  # home end pgup pgdn
-             b'\x1b[2~': 0x70, b'\x1b[3~': 0x71}                                    # insert delete
-
-def _press(code, extended=False):
-    make = ([EXTENDED] if extended else []) + [code]
-    brk = ([EXTENDED] if extended else []) + [RELEASE, code]
-    return make + brk
-
-
-def keys_to_scancodes(data: bytes) -> tuple[bytes, bytes]:
-    """Translate host key bytes (the console's TERM=linux stream) into Set-2 make/break sequences.
-    Returns (scancodes, unsupported) where `unsupported` holds the bytes that have no key."""
-    out, rest, i = [], bytearray(), 0
-    while i < len(data):
-        for seq, code in EXTENDED_KEYS.items():
-            if data.startswith(seq, i):
-                out += _press(code, extended=True); i += len(seq); break
-        else:
-            ch = chr(data[i]); i += 1
-            if ch in SET2:
-                out += _press(SET2[ch])
-            elif ch.isupper() and ch.lower() in SET2:
-                out += [SHIFT] + _press(SET2[ch.lower()]) + [RELEASE, SHIFT]
-            elif ch in SHIFTED:
-                out += [SHIFT] + _press(SET2[SHIFTED[ch]]) + [RELEASE, SHIFT]
-            elif 1 <= ord(ch) <= 26 and chr(ord(ch) + 96) in SET2:              # Ctrl-A .. Ctrl-Z
-                out += [CTRL] + _press(SET2[chr(ord(ch) + 96)]) + [RELEASE, CTRL]
-            else:
-                rest.append(ord(ch))
-    return bytes(out), bytes(rest)
-
-
-def split_trailing_escape(data: bytes) -> tuple[bytes, bytes]:
-    """(data, held): a trailing prefix of an extended-key escape (ESC, ESC [, ESC [ 5) is held back so a
-    sequence split over two reads is translated whole; a lone ESC is a key only when nothing follows."""
-    for n in (3, 2, 1):
-        tail = data[-n:]
-        if len(tail) == n and any(seq.startswith(tail) and len(seq) > n for seq in EXTENDED_KEYS):
-            return data[:-n], tail
-    return data, b''
+from tools.jtag.n2a_jtag_keyboard import (  # noqa: E402,F401  re-exported for the console and its tests
+    SET2, SHIFTED, SHIFT, CTRL, RELEASE, EXTENDED, EXTENDED_KEYS, keys_to_scancodes, split_trailing_escape)

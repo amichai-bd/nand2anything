@@ -157,8 +157,9 @@ def boot(args, settings, *, open_port=None, session=None, read_plan=None, out=No
 def type_line(args, settings, *, jtag=None, translate=None, clock=time.monotonic, sleep=time.sleep, guard=hardware_free):
     """Send one line (plus Enter) as Set-2 scan codes; refuse keys with no scan code.
     Without --yes only the translation and the target cable/device are shown."""
-    from src.nand2linux.tools import n2l_jtag_keyboard, n2l_hostbridge_client
-    jtag = jtag or n2l_jtag_keyboard
+    from src.nand2linux.tools import n2l_hostbridge_client
+    from tools.jtag import n2a_jtag_keyboard
+    jtag = jtag or n2a_jtag_keyboard
     translate = translate or n2l_hostbridge_client.keys_to_scancodes
     data = {k: settings[k] for k in JTAG_SETTING_KEYS if k in settings}
     for key, value in (('jtag_cable', args.cable), ('jtag_device', args.device), ('quartus_bin', args.quartus_bin)):

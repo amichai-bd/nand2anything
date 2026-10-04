@@ -73,9 +73,12 @@ pulse, so it increments once per complete raster.
 
 ## hack_ps2_keys
 
-The decoder is one packed struct: `break_pending`, `extended_pending`, two
-shift flags, and the held key identity `{held_extended, held_scan}`. On an
-accepted byte: `F0` sets break, `E0` sets extended, any other byte consumes
+The decoder consumes one byte stream merged from two sources: a complete
+error-free frame from `n2a_ps2_rx`, or the injected byte when `inject_valid_i`
+is high and no frame event lands that cycle (`inject_ready_o = !rx_valid`;
+a malformed frame also owns its cycle and is dropped). The decoder is one
+packed struct: `break_pending`, `extended_pending`, two shift flags, and the
+held key identity `{held_extended, held_scan}`. On an accepted byte: `F0` sets break, `E0` sets extended, any other byte consumes
 both flags. A shift scan (without `E0`) sets or clears its flag on make or
 break. Any other make stores the raw identity; a break clears the identity
 only when it matches. The key code is a combinational table from the held

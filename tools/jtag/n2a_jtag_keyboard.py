@@ -1,8 +1,11 @@
-"""Persistent product keyboard transport; explicit configuration, no discovery.
+"""Host side of the common Virtual JTAG keyboard endpoint (n2a_jtag_keyboard).
 
-The framing and persistent Tcl concept follow the repository-owned playground
-experiment. Product IR1/IR2 only; no experiment configuration or telemetry.
-This file also runs under native Windows Python as the bounded Quartus owner.
+Persistent quartus_stp transport with explicit configuration and no discovery,
+the IR1/IR2 command/status protocol (wiki/src/common/jtag/HAS.md), and the
+Set-2 scan-code translation shared by every consumer (nand2linux console and
+headless `type`, the nand2tetris console). This file is self-contained: it also
+runs under native Windows Python as the bounded Quartus owner, so it imports
+nothing from the repository. Contract: wiki/tools/jtag/SPEC.md.
 """
 from __future__ import annotations
 
@@ -115,6 +118,110 @@ class Session:
         except Exception as exc:
             self.poisoned = True
             raise TransferError(f'JTAG delivery uncertain; no replay: {exc}') from exc
+
+
+def send_all(session, codes, *, deadline, sleep=time.sleep):
+    """Deliver every scan code through `session` in batches of at most four,
+    resubmitting only a proven refused suffix until `deadline`. Returns the
+    number of codes accepted; raises TransferError (and poisons the session)
+    on uncertainty or when the bound expires with codes still unsent."""
+    codes, sent = bytes(codes), 0
+    while codes:
+        if time.monotonic() >= deadline:
+            raise TransferError(f'{len(codes)} scan codes unsent at the delivery bound; no replay')
+        accepted = session.send(codes[:4], deadline=min(deadline, time.monotonic() + BATCH_SECONDS))
+        sent += accepted
+        codes = codes[accepted:]
+        if not accepted:
+            sleep(0.01)
+    return sent
+
+
+# ----------------------------------------------------------------------------------------------
+# Keyboard: host bytes -> Set-2 scancode sequences a PS/2 set-2 decoder understands
+# ----------------------------------------------------------------------------------------------
+SET2 = {'a': 0x1C, 'b': 0x32, 'c': 0x21, 'd': 0x23, 'e': 0x24, 'f': 0x2B, 'g': 0x34, 'h': 0x33, 'i': 0x43, 'j': 0x3B,
+        'k': 0x42, 'l': 0x4B, 'm': 0x3A, 'n': 0x31, 'o': 0x44, 'p': 0x4D, 'q': 0x15, 'r': 0x2D, 's': 0x1B, 't': 0x2C,
+        'u': 0x3C, 'v': 0x2A, 'w': 0x1D, 'x': 0x22, 'y': 0x35, 'z': 0x1A,
+        '1': 0x16, '2': 0x1E, '3': 0x26, '4': 0x25, '5': 0x2E, '6': 0x36, '7': 0x3D, '8': 0x3E, '9': 0x46, '0': 0x45,
+        ' ': 0x29, '\r': 0x5A, '\n': 0x5A, '\t': 0x0D, '\x1b': 0x76, '\x7f': 0x66, '\x08': 0x66,
+        '-': 0x4E, '=': 0x55, '[': 0x54, ']': 0x5B, '\\': 0x5D, ';': 0x4C, "'": 0x52, '`': 0x0E, ',': 0x41, '.': 0x49, '/': 0x4A}
+SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
+           '_': '-', '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '~': '`', '<': ',', '>': '.', '?': '/'}
+SHIFT, CTRL, RELEASE, EXTENDED = 0x12, 0x14, 0xF0, 0xE0
+EXTENDED_KEYS = {b'\x1b[A': 0x75, b'\x1b[B': 0x72, b'\x1b[C': 0x74, b'\x1b[D': 0x6B,   # arrows
+             b'\x1b[H': 0x6C, b'\x1b[F': 0x69, b'\x1b[5~': 0x7D, b'\x1b[6~': 0x7A,  # home end pgup pgdn
+             b'\x1b[2~': 0x70, b'\x1b[3~': 0x71}                                    # insert delete
+
+
+def _press(code, extended=False):
+    make = ([EXTENDED] if extended else []) + [code]
+    brk = ([EXTENDED] if extended else []) + [RELEASE, code]
+    return make + brk
+
+
+def keys_to_scancodes(data: bytes) -> tuple[bytes, bytes]:
+    """Translate host key bytes (a TERM=linux stream) into Set-2 make/break sequences.
+    Returns (scancodes, unsupported) where `unsupported` holds the bytes that have no key."""
+    out, rest, i = [], bytearray(), 0
+    while i < len(data):
+        for seq, code in EXTENDED_KEYS.items():
+            if data.startswith(seq, i):
+                out += _press(code, extended=True); i += len(seq); break
+        else:
+            ch = chr(data[i]); i += 1
+            if ch in SET2:
+                out += _press(SET2[ch])
+            elif ch.isupper() and ch.lower() in SET2:
+                out += [SHIFT] + _press(SET2[ch.lower()]) + [RELEASE, SHIFT]
+            elif ch in SHIFTED:
+                out += [SHIFT] + _press(SET2[SHIFTED[ch]]) + [RELEASE, SHIFT]
+            elif 1 <= ord(ch) <= 26 and chr(ord(ch) + 96) in SET2:              # Ctrl-A .. Ctrl-Z
+                out += [CTRL] + _press(SET2[chr(ord(ch) + 96)]) + [RELEASE, CTRL]
+            else:
+                rest.append(ord(ch))
+    return bytes(out), bytes(rest)
+
+
+def split_trailing_escape(data: bytes) -> tuple[bytes, bytes]:
+    """(data, held): a trailing prefix of an extended-key escape (ESC, ESC [, ESC [ 5) is held back so a
+    sequence split over two reads is translated whole; a lone ESC is a key only when nothing follows."""
+    for n in (3, 2, 1):
+        tail = data[-n:]
+        if len(tail) == n and any(seq.startswith(tail) and len(seq) > n for seq in EXTENDED_KEYS):
+            return data[:-n], tail
+    return data, b''
+
+
+def key_strokes(data: bytes) -> list[tuple[bytes, bytes]]:
+    """One (make, break) pair per key in `data`, in order: the codes that press
+    the key (with its shift/ctrl modifier made first) and the codes that release
+    it. Raises ValueError for a byte without a scan code."""
+    strokes, i = [], 0
+    while i < len(data):
+        step = next((len(seq) for seq in EXTENDED_KEYS if data.startswith(seq, i)), 1)
+        codes, unsupported = keys_to_scancodes(data[i:i + step])
+        if unsupported:
+            raise ValueError(f'no scan code for {unsupported!r}')
+        first_break = codes.index(RELEASE)
+        split = first_break - 1 if first_break and codes[first_break - 1] == EXTENDED else first_break
+        strokes.append((codes[:split], codes[split:]))
+        i += step
+    return strokes
+
+
+def type_text(session, text, *, hold=0.05, seconds=20.0, sleep=time.sleep):
+    """Type `text` (str or key bytes) as held keys: each key's make codes, a `hold`
+    pause so a polling program (the Hack KBD register) observes the key, then its
+    break codes. Returns the number of keys typed; raises TransferError on
+    uncertainty, leaving the session poisoned (keys may remain pressed)."""
+    strokes = key_strokes(text.encode() if isinstance(text, str) else bytes(text))
+    deadline = time.monotonic() + seconds
+    for make, brk in strokes:
+        send_all(session, make, deadline=deadline, sleep=sleep)
+        sleep(hold)
+        send_all(session, brk, deadline=deadline, sleep=sleep)
+    return len(strokes)
 
 
 class WindowsJob:
@@ -239,7 +346,7 @@ class ProcessTransport:
         self.reader.start()
         try:
             opened = self._event(time.monotonic() + startup_timeout, limit=startup_timeout)
-            if opened != 'N2L READY':
+            if opened != 'N2A READY':
                 raise TransferError('JTAG open/lock/TCK failed: ' + opened)
         except BaseException:
             self.abort()
@@ -250,7 +357,7 @@ class ProcessTransport:
             for line in iter(lambda: self.process.stdout.readline(2048), ''):
                 if not line.endswith('\n'):
                     break
-                if line.startswith('N2L '):
+                if line.startswith('N2A '):
                     try:
                         self.events.put_nowait(line.strip())
                     except queue.Full:
@@ -286,7 +393,7 @@ class ProcessTransport:
             self.process.stdin.write(f'SCAN {self.counter} {ir} {value:016x}\n')
             self.process.stdin.flush()
             reply = self._event(deadline or time.monotonic() + self.timeout)
-            match = re.fullmatch(r'N2L OK ([0-9]+) ([0-9a-fA-F]{1,16})', reply)
+            match = re.fullmatch(r'N2A OK ([0-9]+) ([0-9a-fA-F]{1,16})', reply)
             if not match or int(match[1]) != self.counter:
                 raise TransferError('JTAG response mismatch: ' + reply)
             return int(match[2], 16)
@@ -331,7 +438,7 @@ class ProcessTransport:
         try:
             self.process.stdin.write('QUIT\n')
             self.process.stdin.flush()
-            if self._event(time.monotonic() + self.timeout) != 'N2L CLOSED':
+            if self._event(time.monotonic() + self.timeout) != 'N2A CLOSED':
                 raise TransferError('JTAG unlock/close unconfirmed')
             self.process.wait(timeout=self.timeout)
             if self.process.returncode:
@@ -382,7 +489,7 @@ def native_worker(argv):
     transport = None
     try:
         transport = ProcessTransport([argv[0], '-t', *argv[1:]])
-        print('N2L READY', flush=True)
+        print('N2A READY', flush=True)
         for line in sys.stdin:
             if line.strip() == 'QUIT':
                 break
@@ -390,13 +497,13 @@ def native_worker(argv):
             if not match:
                 raise TransferError('invalid native worker request')
             result = transport.scan(int(match[2]), int(match[3], 16))
-            print(f'N2L OK {match[1]} {result:016x}', flush=True)
+            print(f'N2A OK {match[1]} {result:016x}', flush=True)
         if transport.close() != 'closed':
             raise TransferError('native Quartus cleanup unconfirmed')
-        print('N2L CLOSED', flush=True)
+        print('N2A CLOSED', flush=True)
         return 0
     except Exception as exc:
-        print('N2L ERROR ' + str(exc), flush=True)
+        print('N2A ERROR ' + str(exc), flush=True)
         return 1
     finally:
         if transport is not None:

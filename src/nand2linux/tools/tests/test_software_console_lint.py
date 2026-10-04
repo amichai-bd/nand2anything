@@ -11,11 +11,11 @@ ROOT=Path(__file__).resolve().parents[4]
 NAME='n2l_software_console'
 CONTROL='src/nand2linux/dv/input/n2l_software_console_lint.v'
 WRAPPER='src/nand2linux/dv/input/n2l_software_console_fixture.sv'
-JTAG_KEYBOARD='src/nand2linux/rtl/other/n2l_jtag_keyboard.sv'
+JTAG_KEYBOARD='src/common/rtl/n2a_jtag_keyboard.sv'
 JTAG_LINT='src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
 META={'kind': 'cocotb', 'description': 'CPU software VGA text/font byte lanes and six physical PS2 frames through source-2 PLIC with full retirement and coherent signature', 'top': 'n2l_software_console_fixture', 'clock_hz': 25000000, 'timeout_seconds': 120, 'test_module': 'src.nand2linux.dv.input.test_software_console', 'testcase': 'software_console', 'default_seed': 74, 'max_cycles': 147053, 'public_depth': 1}
 # The closure includes the UART host bridge sources, the shared host window (n2l_hostwin.sv right
-# after n2l_hostbridge.sv) and the JTAG keyboard sources (n2a_reset_sync.sv, n2l_jtag_keyboard.sv,
+# after n2l_hostbridge.sv) and the JTAG keyboard sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv,
 # n2l_jtag_soc_lint.v) after n2l_soc.sv; the control carries their TIMESCALEMOD waiver pairs.
 CLOSURE_SHA = 'ffd60b0d017800ced6f77e0e56e75056d4bc717c968835d70f0828446e6d7fdf'
 CONTROL_SHA='0ee7f971e1ab8df3c5ea159a30361183bf59e28cfee9ccb91cb3bc11aacdad5a'

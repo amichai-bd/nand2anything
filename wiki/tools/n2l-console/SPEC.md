@@ -124,7 +124,8 @@ any error while looking. A running TUI is driven through its own
 - `type TEXT [--no-enter] [--cable NAME --device NAME --quartus-bin DIR] [--yes]`
   translates the text plus Enter with `keys_to_scancodes`. It refuses any key
   without a Set-2 code before opening anything. It then sends batches of up to
-  four codes through `n2l_jtag_keyboard.open_transport` and `Session.send`,
+  four codes through the common `tools/jtag` host (`n2a_jtag_keyboard.open_transport`
+  and `Session.send`, [contract](../jtag/SPEC.md)),
   resubmitting only a proven refused suffix, with no replay after uncertainty,
   bounded by `--seconds`.
 
@@ -2640,11 +2641,12 @@ and host log line, and the 4096-byte `R` bound. The Stop cancel reply, error
 terminals after a loss, a `BUSY` probe reply, duplicate or backward chunks,
 an unsolicited `FRAME_CANCELLED` and a late probe reply with another identity
 stay fail-closed (`test_n2l_bridge_readout_loss`, `StrictAfterLossTests`).
-`test_n2l_jtag_keyboard` covers status attachment/wrap, prefix refusal, bounded
-backpressure, open/close/EOF failure, unknown delivery/no replay, ownership and
+`test_n2l_jtag_keyboard` covers the console settings round trip, bounded
+backpressure, open/close failure, unknown delivery/no replay, ownership and
 held-escape cancellation, source offsets and frame progress during a stalled
-JTAG scan. Its Linux Tcl stub exercises the actual persistent stderr protocol
-without loading the vendor package or accessing devices. Native process cleanup
+JTAG scan; the wire protocol, status attachment/wrap, prefix refusal and the
+persistent Tcl stderr protocol (a Linux Tcl stub, no vendor package or device)
+are covered by the common `tools/jtag/tests/test_n2a_jtag_keyboard.py`. Native process cleanup
 has a separate hardware-free Windows fixture. These tests do not establish
 physical input latency or cable behavior.
 Controller and mounted TUI tests cover bounded latest-frame delivery and distinct

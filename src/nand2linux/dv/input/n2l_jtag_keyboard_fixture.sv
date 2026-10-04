@@ -18,7 +18,7 @@ module n2l_jtag_keyboard_fixture #(
   output logic inject_valid_o, inject_ready_o,
   output logic [7:0] inject_byte_o
 );
-  n2l_jtag_keyboard u_endpoint (
+  n2a_jtag_keyboard u_endpoint (
     .clk_i(clk_i), .reset_i(reset_i), .tck_i(tck_i), .ir_i(ir_i),
     .capture_i(capture_i), .shift_i(shift_i), .update_i(update_i),
     .update_ir_i(update_ir_i), .tdi_i(tdi_i), .tdo_o(tdo_o),
