@@ -348,6 +348,7 @@ def convert(stream: Path, symbols: dict[str, tuple[int, int]], output: Path,
                                         "dmiss_interval", "dmiss_interval_samples",
                                         "imiss_interval")}
     meta.update(records=count, regions=regions, windows=windows, stall_residual=residual,
+                residual_from_report=bool(pmon),
                 stream=str(stream))
     (output / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
@@ -483,8 +484,19 @@ def stall_residuals(meta: dict, pmon: dict[int, dict], indices: list[int]) -> di
 
     The interval runs from the miss event to the refill response; the
     pipeline also loses the clocks before the event and after the response
-    (detection and restart). They are identical on every backend, so they
-    are removed from the stall-free base and added to the modeled overhead.
+    (detection and restart). For D misses this residual is a property of the
+    pipeline and is the same on both backends (2.0 clocks per miss on fast
+    and sdram). For I misses it is not: fetch starvation is estimated as
+    IFETCH_WAIT less two refill clocks per redirect, and on sdram that
+    estimate falls below the measured intervals (about -1.65 clocks per
+    miss before the clamp at zero, against +1.02 on fast). The study
+    therefore takes both residuals from the fast run. They are removed from
+    the stall-free base and added to the modeled overhead.
+
+    A D-miss and an I-miss interval can overlap. The harness charges such a
+    clock to one cycle class, but both intervals count it, so the residuals
+    are understated by the overlap. That overlap is about 2.4 k clocks per
+    gameplay frame (0.08% of cycles) and is left in.
     """
     d_extra = d_misses = i_extra = i_misses = 0
     for i in indices:
@@ -577,10 +589,27 @@ def validate(meta: dict, replay: dict, pmon: dict[int, dict], indices: list[int]
     return rows
 
 
+def report_warning(name: str, meta: dict) -> str | None:
+    """Warn when a trace was converted without ``--report``.
+
+    Its timeline then still holds the per-miss detection and restart clocks,
+    so the replay schedules prefetches and buffered writes on gaps that are
+    too long, and the modeled overhead omits those clocks.
+    """
+    if meta.get("residual_from_report"):
+        return None
+    return (f"warning: the {name} trace was converted without --report; its timeline "
+            "keeps the per-miss detection/restart clocks and the projections omit them")
+
+
 def study(fast_dir: Path, sdram_dir: Path, fast_report: Path, sdram_report: Path,
           output: Path, skip: int, workers: int, only: list[str] | None = None) -> dict:
     meta = json.loads((fast_dir / "meta.json").read_text())
     sdram_meta = json.loads((sdram_dir / "meta.json").read_text())
+    for name, data in (("fast", meta), ("sdram", sdram_meta)):
+        warning = report_warning(name, data)
+        if warning:
+            print(warning, file=sys.stderr)
     indices = gameplay_windows(meta, skip)
     fast_pmon = pmon_frames(fast_report)
     residual = meta.get("stall_residual") or {"d": 0.0, "i": 0.0}

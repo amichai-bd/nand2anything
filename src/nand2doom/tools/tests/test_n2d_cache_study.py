@@ -110,6 +110,15 @@ class StreamConversionTests(unittest.TestCase):
         store = next(r for r in read_trace(self.dir / "out/trace.bin.gz") if r.op == OP_WRITE)
         self.assertEqual(store.time, 60 - 11 - (31 + 3))
 
+    def test_report_flag_and_warning(self):
+        meta = study.convert(self.stream, SYMBOLS, self.dir / "plain")
+        self.assertFalse(meta["residual_from_report"])
+        self.assertIn("without --report", study.report_warning("fast", meta))
+        pmon = {6: {"class:dmiss_wait": 63, "IFETCH_WAIT": 0, "BRANCH_REDIRECT": 0}}
+        meta = study.convert(self.stream, SYMBOLS, self.dir / "reported", pmon)
+        self.assertTrue(meta["residual_from_report"])
+        self.assertIsNone(study.report_warning("fast", meta))
+
     def test_retired_count_wraps(self):
         L, ST, S, FR = 1, 9, 2, 8
         records = [(ST, 0, 0, 0, 65530, 0, 65530), (L, 0xF, 1, 0x0009_0000, 0, SCREEN, 65531),

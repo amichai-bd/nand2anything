@@ -128,11 +128,11 @@ with the same harness once implemented.
 
 | Lever | What changes | Expected effect (sdram gameplay) |
 | --- | --- | --- |
-| SDRAM burst and open row (implemented, not yet measured with this core) | Burst-of-8 line transfers and per-bank open rows; line read about 15 clocks closed-row, about 11 on a row hit | Roughly halves D-miss stalls, saving about 0.9 M cycles per frame: about 4.0 M cycles, IPC about 0.55 |
+| SDRAM burst and open row (implemented, not yet measured with this core) | Burst-of-8 line transfers and per-bank open rows; line read 13 clocks to a closed bank, 11 on a row hit and 15 on a row miss, including the arbiter clock | The [cache study](#cache-study) projects 3.87 M cycles per frame for the current caches, IPC 0.57 |
 | M-extension unit | Two-stage multiply; early-out divider | Divide cycles fall from 3.2% toward a few tenths of a percent, about 0.15 M cycles per frame |
 | Static branch prediction | Backward-taken/forward-not-taken plus an early JAL redirect | Removes part of the 0.49 M refill clocks per frame |
 | Cache geometry and prefetch | D-cache 32 or 64 KiB four-way and next-line prefetch into a two-line buffer; see the [cache study](#cache-study) | With the burst controller and direct framebuffer rendering, about 3.0 M cycles per frame (8.3 to 8.4 FPS) |
-| Direct framebuffer rendering | Doom draws straight into the uncached framebuffer instead of two SDRAM screen buffers | Removes 41% of D misses and the two copy loops (216 k instructions); with the burst controller 3.87 M to 3.19 M cycles per frame |
+| Direct framebuffer rendering | Doom draws straight into the uncached framebuffer instead of two SDRAM screen buffers | Removes 43% of D misses (the screen buffers' own 41% share plus the conflict misses they cause) and the two copy loops (216 k instructions); with the burst controller 3.87 M to 3.19 M cycles per frame |
 | Instruction prefetch | Next-line I-cache prefetch while the data side is idle | I-cache misses are a small share of fetch starvation; small gain |
 | Compiler flags | Image built with `-O2` or tuned flags instead of `-Os` | Unmeasured. It changes the instruction count and code size, and so I-cache behavior; it must be measured |
 | 50 MHz system clock | Doubles clocks per second | At the measured 0.44 IPC, about 10 FPS; with the SDRAM lever about 12 FPS |
@@ -153,7 +153,9 @@ implemented.
 
 ### Method
 
-- **Stream:** the fast backend's `--stream` capture from the first-scene
+- **Stream:** the fast backend's `--stream` capture of the real-time
+  (production) image, the image the tables above were measured with, from
+  the first-scene
   marker through three gameplay frames: every retired load and store
   (address, byte mask, PC, retired-instruction count), every I-cache request
   that enters a new 16-byte line, the hardware miss events and line traffic.
@@ -163,7 +165,10 @@ implemented.
   recorded memory stall: the measured D- and I-miss intervals (miss event to
   refill response) plus the clocks the pipeline loses around each miss
   outside that interval, 2.0 per D miss and 1.0 per I miss (harness cycle
-  classes less the intervals). This gives a stall-free base of 3.00 M cycles
+  classes less the intervals, both from the fast run). Where a D-miss and an
+  I-miss interval overlap, the clock is charged to one class but counted in
+  both intervals; that overlap, about 2.4 k clocks per frame (0.08%), is left
+  in the residuals. This gives a stall-free base of 3.00 M cycles
   per frame for 2.211 M instructions. The model adds its own stalls to that
   base, so prefetch timeliness and write-buffer draining follow the real,
   stall-free access spacing.
@@ -225,8 +230,9 @@ its lines misses every frame and most are written back.
 Ranked by projected cycles per frame with the burst/open-row controller;
 frames per second are at 25 MHz. M9K counts are the I- plus D-cache estimate
 (data and tag RAMs per way; the 16 KiB caches use 34). The DE2-115 has 432
-M9K blocks, of which the current design uses about 166, so every option
-fits. Write misses for write-no-allocate count every store that misses,
+M9K blocks, of which the current design uses 168 and leaves 264 (see the
+[FPGA embedded-memory budget](fpga/HAS.md#embedded-memory-budget)), so every
+option fits. Write misses for write-no-allocate count every store that misses,
 since none allocates. D-miss stall is the share of cycles.
 
 | Rank | Configuration | Cycles/frame, burst SDRAM | FPS, burst | IPC, burst | IPC, current SDRAM | D-miss stall, burst | D misses/frame: read / write / writeback | I+D M9K | Complexity |
@@ -267,7 +273,9 @@ since none allocates. D-miss stall is the share of cycles.
 ### Findings
 
 - **Screen-buffer traffic is the largest single cost.** Direct framebuffer
-  rendering removes 41% of D misses, 70% of writebacks and the copy loops:
+  rendering removes 43% of D misses (the screen buffers' 41% share plus the
+  conflict misses they cause to other data), 70% of writebacks and the copy
+  loops:
   3.87 M to 3.19 M cycles per frame (-18%, 6.5 to 7.9 FPS) with no hardware
   change.
 - **Capacity and associativity give steady gains** once the screen buffers
