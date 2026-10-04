@@ -1018,7 +1018,7 @@ module n2l_soc #(
     // below); DATA pops at that edge, the registered response answers the
     // Q104H slot and holds with it through a stall. The receiver times its
     // 200 us frame timeout at SOC_CLK_HZ.
-    n2l_jtag_keyboard u_jtag_keyboard (
+    n2a_jtag_keyboard u_jtag_keyboard (
         .clk_i(clk), .reset_i(rst_func_i), .tck_i(jtag_tck), .ir_i(jtag_ir),
         .capture_i(jtag_capture), .shift_i(jtag_shift), .update_i(jtag_update),
         .update_ir_i(jtag_update_ir), .tdi_i(jtag_tdi), .tdo_o(jtag_tdo),

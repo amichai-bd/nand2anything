@@ -83,7 +83,7 @@ class GuidedTests(unittest.IsolatedAsyncioTestCase):
                   patch.object(self.app, 'current_settings', return_value={'files_backend': 'mailbox'})):
             p.start(); self.addCleanup(p.stop)
         from .test_n2l_jtag_keyboard import Device
-        from src.nand2linux.tools import n2l_jtag_keyboard as jtag
+        from tools.jtag import n2a_jtag_keyboard as jtag
         self.controller.jtag_settings = dict(jtag_cable='test', jtag_device='test')
         keyboard_patch = patch.object(jtag, 'open_transport', side_effect=lambda _: Device())
         keyboard_patch.start(); self.addCleanup(keyboard_patch.stop)

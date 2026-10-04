@@ -26,7 +26,10 @@ module n2d_uart_bulk
     output logic engine_rx_error_o,
     input  logic [7:0] engine_tx_byte_i,
     input  logic engine_tx_valid_i,
-    output logic engine_tx_ready_o
+    output logic engine_tx_ready_o,
+    // Router idle: no bulk frame, execution, response or quarantine. The
+    // stream router claims the link only while this is high.
+    output logic idle_o
 );
     localparam logic [7:0] WRITE = 8'h31, READ = 8'h32;
     localparam int unsigned CHUNK_BYTES = 4 * ((MAX_WORDS < 8) ? MAX_WORDS : 8);
@@ -100,6 +103,7 @@ module n2d_uart_bulk
     logic [7:0] ram_read_q, ram_write_data;
     logic ram_write;
 
+    assign idle_o = (regs_q.state == IDLE);
     assign receiving = (regs_q.state == RX_HEADER) || (regs_q.state == RX_BODY) ||
                        (regs_q.state == RX_CRC);
     assign start_bulk = (regs_q.state == IDLE) && engine_frame_idle_i &&

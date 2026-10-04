@@ -74,13 +74,13 @@ Neither classification bypasses resource conflicts or domain validation.
 | `console.command.console-input` | `{arguments: string}` | Control | legacy\|persistent-v1; must match the deployed console contract |
 | `console.command.disconnect` | `{}` | Control | No arguments; existing safe disconnect rules |
 | `console.command.exec` | `{arguments: string}` | Control | One printable ASCII Linux shell line, maximum 2048 characters; existing checked guest-shell operation |
-| `console.command.go` | `{arguments: string}` | Control | [PROFILE SHA] BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; creates a plan |
+| `console.command.go` | `{arguments: string}` | Control | PROFILE SHA BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; creates a plan |
 | `console.command.help` | `{}` | Inspect | No arguments; inspect supported commands |
 | `console.command.input` | `{arguments: string}` | Control | ASCII LINE; appends newline, invalidates verified shell mode |
 | `console.command.key` | `{arguments: string}` | Control | HEX encoded input bytes |
 | `console.command.listen` | `{arguments: string}` | Control | SECONDS (0,60], passive bounded observation |
 | `console.command.live` | `{arguments: string}` | Control | ELF SHA GUEST; creates a foreground relay plan |
-| `console.command.load` | `{arguments: string}` | Control | [PROFILE SHA] BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; creates a plan |
+| `console.command.load` | `{arguments: string}` | Control | PROFILE SHA BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; creates a plan |
 | `console.command.monitor` | `{arguments: string}` | Control | PROFILE SHA BINDING MONITOR_BIN BAUD LOADER_READY; creates a plan |
 | `console.command.readtext` | `{}` | Control | No arguments; sample with the configured helper |
 | `console.command.refresh` | `{arguments: string}` | Control | COUNT integer 1..30 |

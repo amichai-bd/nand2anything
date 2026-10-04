@@ -1,10 +1,22 @@
 {
-  "legacy_source_head": "4c09751c9d3a75027a24a8bd1e2c1ded0eb89ff7",
+  "codec_prototype_sha256": "ea94e1e08fd97b9d1cb679fa289dc4ee574ceccad1d2a4e82a2c408059dbac5e",
   "uart": {
     "clock_source": "src/nand2linux/cfg/platform.json",
     "control_baud": 500000,
     "fast_baud": 500000,
     "console_baud": 500000,
     "guard_seconds": 0.05
+  },
+  "limits": {
+    "chunk_bytes": 4096,
+    "whole_seconds": 3600,
+    "command_seconds": {
+      "P": 2,
+      "B": 3,
+      "W": 5,
+      "Z": 3,
+      "R": 5,
+      "G": 2
+    }
   }
 }

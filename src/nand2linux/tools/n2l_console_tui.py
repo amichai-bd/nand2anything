@@ -408,6 +408,11 @@ class Controller:
         if self.busy and not self.thread.is_alive():
             self.thread.join()
             self.thread = None
+            # The snapshot above can predate the worker's last status change (for
+            # example a fault just before it returned). Observers of the finished
+            # operation must see its final status, not the previous tick's.
+            if self.session:
+                self.model.status = core.Status(**self.session.status.as_dict())
             op, result, error, transcript = self.messages.get_nowait()
             self.results[op] = {'result': result, 'error': error, 'at': time.monotonic()}
             if self.lifecycle:
@@ -613,7 +618,7 @@ class Controller:
             self.model.log.append('/warm-reset DEPLOYMENT_JSON APPROVED_SHA256 HELPER_ELF; /confirm DIGEST (one request, no reload)')
             self.model.log.append('/connect /connect-passive /sync /listen /readtext /refresh N /input LINE /key HEX /cancel /disconnect /quit')
             self.model.log.append('/upload-program ELF SHA GUEST; /run-program ELF SHA GUEST [ARGS]; /confirm DIGEST')
-            self.model.log.append('/load or /go [PROFILE SHA] BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; /confirm DIGEST (external loader only)')
+            self.model.log.append('/load or /go PROFILE SHA BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; /confirm DIGEST (external loader only)')
             self.model.log.append('/dma-load FW SHA KERNEL SHA DTB SHA LOADER_READY [READBACK]; /confirm DIGEST (selected N2DMA production image)')
             self.model.log.append('/dma-probe BAD_CRC_RETRY|WRONG_DIGEST FW SHA KERNEL SHA DTB SHA LOADER_READY [READBACK]; /confirm DIGEST')
             self.model.log.append('/uart-qual /tmp/NAME/uart_qual SHA256 rx|tx|duplex COUNT SEED (direct Linux ttyS0 bytes)')

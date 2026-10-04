@@ -3,7 +3,7 @@ import cocotb
 from cocotb.task import bridge, resume
 
 from src.nand2linux.dv.input.test_jtag_keyboard import Bench
-from src.nand2linux.tools import n2l_jtag_keyboard as host
+from tools.jtag import n2a_jtag_keyboard as host
 
 
 @cocotb.test()

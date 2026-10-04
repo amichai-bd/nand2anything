@@ -453,7 +453,8 @@ module n2l_dcache #(
     assign next_iss_word_Q2H = core2cache_req.address[3:2];
     `N2A_DFF_RST(iss_word_Q2H, next_iss_word_Q2H, clk, rst)
     `N2A_DFF_RST(iss_word_Q3H, iss_word_Q2H, clk, rst)
-    `N2A_DFF_RST(iss_merged_Q2H, req_merged, clk, rst)
+    // The TQ admits (allocates or merges) the pipe's registered Q2H lookup
+    assign iss_merged_Q2H = req_merged;
     `N2A_DFF_RST(iss_merged_Q3H, iss_merged_Q2H, clk, rst)
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_iss_line_Q2H;
     assign next_iss_line_Q2H = core2cache_req.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];

@@ -87,22 +87,20 @@ above continues to compile the normal DTS. `test_n2l_runtime_dtb` checks the
 two compiled trees and the fresh-output/provenance contract. Selecting this
 source is not a production-rate or board-boot qualification.
 
-`cfg/console_loader.json` remains a frozen legacy qualification (115200 reset
-and console, 500000 transfer). Its protocol and DTS are validated against the
-exact git snapshot named by `cfg/console_uart.json`, including the original
-protocol hash. An unavailable snapshot fails admission. New approved v2
-profiles may select that legacy policy or the current all-500000 policy;
-mixed policies are rejected. The current policy requires current protocol
-source and qualified ROM source hashes to agree. Old artifact hashes are
-never reclassified as a current deployment. Current profiles still require
-all existing hardware and payload binding checks.
+`cfg/console_uart.json` is the one loader wire contract: the all-500000 UART
+policy, the command limits and the codec prototype digest every approved v2
+loader profile declares. Mixed or other policies are rejected. Profiles must
+name the current protocol source, and its hash must equal the qualified ROM
+source hash; old artifact hashes are never reclassified as a current
+deployment. The retired 115200 v1 loader profile and its git-snapshot sources
+no longer exist. Profiles still require all hardware and payload binding
+checks.
 
 The ROM's explicit B command remains available after known loader admission.
 B108 selects approximately 115200 on this board; reset restores 500000.
-Legacy hardware that resets at 115200 requires its matching qualified
-bitstream. There is no baud sweep or automatic recovery fallback.
+There is no baud sweep or automatic recovery fallback.
 
 Validation includes the native actual-source ROM overrun test, ROM/DTS
-compiler and DTB roundtrip, frozen legacy profile checks, and current/mixed
-policy rejection tests in `test_uart_policy.py`. Hardware qualification and
+compiler and DTB roundtrip, and current-policy, mixed and retired-policy
+rejection tests in `test_uart_policy.py`. Hardware qualification and
 physical UART observation remain separate from these build checks.

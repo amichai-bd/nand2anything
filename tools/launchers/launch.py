@@ -50,7 +50,7 @@ def read_settings(root=ROOT):
     # serial_backend is an obsolete key (the D2XX backend does not exist): read so an older
     # file still loads; the console app drops it once on start.
     keys = {'jtag_clock_mode', 'jtag_cable_index', 'jtag_cable', 'jtag_device', 'jtag_tck_hz', 'jtag_instance', 'port', 'transport', 'windows_python', 'host_directory', 'sdk_manifest', 'prompt', 'helper', 'console_input', 'files_backend',
-            'serial_backend', 'quartus_bin', 'wsl_distro', 'boot_dir', 'loader_profile', 'loader_profile_sha256', 'loader_binding', 'doctor_harness'}
+            'serial_backend', 'quartus_bin', 'wsl_distro', 'boot_dir', 'board', 'loader_profile', 'loader_profile_sha256', 'loader_binding', 'doctor_harness'}
     if not isinstance(data, dict) or set(data) - keys or any(not isinstance(v, str) for v in data.values()):
         raise ValueError('Invalid launcher settings schema')
     return data

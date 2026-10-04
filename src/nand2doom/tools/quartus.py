@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the configured FPGA in workdir, using native or WSL-hosted Quartus."""
+"""Build the configured FPGA in workdir with the native Linux Quartus tools."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -15,6 +15,25 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
+# Board selection: the configuration's top level is the DE10-Lite board; each
+# entry of its "boards" object overrides only the board facts (project, top,
+# device, settings, constraints, pins, I/O standards, clock wiring, reviewed
+# warnings) and swaps board-specific sources by "source_replacements". The
+# shared source closure and RAM requirements are written once.
+BASE_BOARD = "de10_lite"
+BOARDS = (BASE_BOARD, "de2_115")
+DEFAULT_IO_STANDARD = "3.3-V LVTTL"
+# DE10-Lite defaults of the board-specific report-gate facts.
+BOARD_DEFAULTS = {
+    "reference_port": "MAX10_CLK1_50",
+    "clock_module": "n2d_de10_lite_clock",
+    # Generated clocks forwarded to output pins as the inverted system clock.
+    "forwarded_clocks": {"sdram_clock": "DRAM_CLK"},
+    # The settings fragment owns KEY0's Schmitt-trigger standard.
+    "io_standards": {"RESET_N": None},
+}
+BOARD_KEYS = {"project", "top", "family", "device", "settings", "constraints", "pins",
+              "reviewed_warnings", "source_replacements", *BOARD_DEFAULTS}
 
 
 @contextmanager
@@ -41,9 +60,38 @@ def confined(root: Path, path: Path) -> Path:
     return path
 
 
-def load_config(root: Path, filename: str) -> dict:
-    config = json.loads((root / filename).read_text())
-    for key in ("project", "top", "device"):
+def select_board(config: dict, board: str) -> dict:
+    """Resolve one board: the top level for the base board, else its overrides."""
+    boards = config.pop("boards", {})
+    if board == BASE_BOARD:
+        resolved = config
+    elif board in boards:
+        overrides = dict(boards[board])
+        unknown = set(overrides) - BOARD_KEYS
+        if unknown:
+            raise ValueError(f"unsupported board keys: {sorted(unknown)}")
+        replacements = overrides.pop("source_replacements", {})
+        if not set(replacements) <= set(config["sources"]):
+            raise ValueError("board source replacement names no shared source")
+        resolved = {**config, **overrides,
+                    "sources": [replacements.get(name, name) for name in config["sources"]]}
+    else:
+        raise ValueError(f"unknown board: {board}")
+    resolved["board"] = board
+    for key, value in BOARD_DEFAULTS.items():
+        resolved.setdefault(key, value)
+    return resolved
+
+
+def io_standard(config: dict, port: str):
+    """A pin's generated IO_STANDARD; None when the settings fragment owns it."""
+    standards = config["io_standards"]
+    return standards.get(port, standards.get(port.split("[")[0], DEFAULT_IO_STANDARD))
+
+
+def load_config(root: Path, filename: str, board: str = BASE_BOARD) -> dict:
+    config = select_board(json.loads((root / filename).read_text()), board)
+    for key in ("project", "top", "device", "clock_module", "reference_port"):
         if not re.fullmatch(r"[A-Za-z0-9_]+", config[key]):
             raise ValueError(f"invalid {key}")
     if config["clock_hz"] != 25_000_000:
@@ -60,6 +108,16 @@ def load_config(root: Path, filename: str) -> dict:
     for port, pin in pins.items():
         if not re.fullmatch(r"\w+(?:\[\d+\])?", port) or not re.fullmatch(r"[A-Z]+\d+", pin):
             raise ValueError("invalid pin assignment")
+    buses = {port.split("[")[0] for port in pins}
+    for port, standard in config["io_standards"].items():
+        if (port not in pins and port not in buses) or not (
+                standard is None or re.fullmatch(r"[\w .-]+", standard)):
+            raise ValueError(f"invalid I/O standard assignment: {port}")
+    clocks = config["forwarded_clocks"]
+    if ("sdram_clock" not in clocks or config["reference_port"] not in pins or
+            any(not re.fullmatch(r"[a-z_]+", name) or port not in pins
+                for name, port in clocks.items())):
+        raise ValueError("invalid board clock wiring")
     return config
 
 
@@ -84,8 +142,9 @@ def stage(root: Path, output: Path, config: dict) -> None:
             for name in config["sources"]]
     for port, pin in config["pins"].items():
         qsf.append(f'set_location_assignment PIN_{pin} -to {port}')
-        if port != "RESET_N":
-            qsf.append(f'set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to {port}')
+        standard = io_standard(config, port)
+        if standard:
+            qsf.append(f'set_instance_assignment -name IO_STANDARD "{standard}" -to {port}')
     project = config["project"]
     (output / f"{project}.qsf").write_text("\n".join(qsf) + "\n")
     (output / f"{project}.qpf").write_text(f'PROJECT_REVISION = "{project}"\n')
@@ -224,7 +283,7 @@ def sdram_timing(reports: Path, config: dict, system_clock: str) -> dict:
     return {"paths": paths, "worst_margin_ns": worst}
 
 
-def fitted_clocks(report: str, system_clock: str) -> dict:
+def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
     clocks, header = {}, None
     for line in report.splitlines():
         cells = [value.strip() for value in line.split(";")[1:-1]]
@@ -235,18 +294,23 @@ def fitted_clocks(report: str, system_clock: str) -> dict:
             if row["Clock Name"] in clocks:
                 raise RuntimeError("duplicate fitted clock")
             clocks[row["Clock Name"]] = row
-    if set(clocks) != {"reference", system_clock, "sdram_clock"}:
+    forwarded = config["forwarded_clocks"]
+    if set(clocks) != {"reference", system_clock, "jtag_tck", *forwarded}:
         raise RuntimeError("missing or unexpected fitted clocks")
     expected = {
         "reference": {"Type": "Base", "Period": 20, "Rise": 0, "Fall": 10,
-                      "Targets": "MAX10_CLK1_50", "Master": "", "Source": ""},
+                      "Targets": config["reference_port"], "Master": "", "Source": ""},
+        # Virtual JTAG hub TCK of the keyboard endpoint in n2d_system (SDC-owned).
+        "jtag_tck": {"Type": "Base", "Period": 100, "Rise": 0, "Fall": 50,
+                     "Targets": "altera_reserved_tck", "Master": "", "Source": ""},
         system_clock: {"Type": "Generated", "Period": 40, "Rise": 0, "Fall": 20,
                        "Divide by": 2, "Multiply by": 1, "Inverted": "false", "Master": "reference",
                        "Source": system_clock.rsplit("|", 1)[0] + "|inclk[0]", "Targets": system_clock},
-        "sdram_clock": {"Type": "Generated", "Period": 40, "Rise": 20, "Fall": 40,
-                        "Divide by": 1, "Multiply by": 1, "Inverted": "true", "Master": system_clock,
-                        "Source": system_clock, "Targets": "DRAM_CLK"},
     }
+    for name, port in forwarded.items():
+        expected[name] = {"Type": "Generated", "Period": 40, "Rise": 20, "Fall": 40,
+                          "Divide by": 1, "Multiply by": 1, "Inverted": "true", "Master": system_clock,
+                          "Source": system_clock, "Targets": port}
     for name, fields in expected.items():
         for key, value in fields.items():
             actual = clocks[name].get(key, "")
@@ -272,8 +336,8 @@ def verify_reports(output: Path, config: dict) -> dict:
     for name in ("unconstrained.rpt", "check_timing.rpt", "ignored.rpt", "setup.rpt", "hold.rpt", "clocks.tsv"):
         if not (reports / name).is_file():
             raise RuntimeError(f"missing timing audit: {name}")
-    # Windows Quartus reports use the local ANSI encoding (e.g. degree signs).
-    # The report fields parsed here are ASCII; preserve remaining bytes losslessly.
+    # Report fields parsed here are ASCII; latin-1 preserves any other byte
+    # (for example a degree sign) losslessly.
     timing = (reports / f"{project}.sta.summary").read_text(encoding="latin-1")
     entries = re.findall(r"^Type\s*:\s*(.+?) Model (.+?) '([^']+)'\s*"
                          r"Slack\s*:\s*(-?\d+(?:\.\d+)?)\s*"
@@ -287,11 +351,12 @@ def verify_reports(output: Path, config: dict) -> dict:
     if len(keys) != len(entries) or len(system_clocks) != 1:
         raise RuntimeError("ambiguous timing summary")
     system_clock = next(iter(system_clocks))
-    clock_relationships = fitted_clocks((reports / f"{project}.sta.rpt").read_text(encoding="latin-1"), system_clock)
+    clock_relationships = fitted_clocks((reports / f"{project}.sta.rpt").read_text(encoding="latin-1"),
+                                        system_clock, config)
     required = {(corner, kind, system_clock) for corner in config["timing_corners"]
                 for kind in ("Setup", "Hold", "Recovery", "Removal", "Minimum Pulse Width")}
-    required |= {(corner, kind, "sdram_clock") for corner in config["timing_corners"]
-                 for kind in ("Setup", "Hold")}
+    required |= {(corner, kind, clock) for corner in config["timing_corners"]
+                 for kind in ("Setup", "Hold") for clock in config["forwarded_clocks"]}
     required |= {(corner, "Minimum Pulse Width", "reference") for corner in config["timing_corners"]}
     if not required <= keys:
         raise RuntimeError(f"incomplete timing summary: {sorted(required - keys)}")
@@ -304,14 +369,16 @@ def verify_reports(output: Path, config: dict) -> dict:
                           "generated_io_delay latency_override partial_multicycle multicycle_consistency "
                           "loops latches pll_cross_check uncertainty partial_min_max_delay "
                           "clock_assignments_on_output_ports input_delay_assigned_to_clock".split())
-    # All I/O is related to real clocks. DRAM_CLK is the generated clock's
-    # target, not a data output requiring set_output_delay (FPGA MAS).
-    if (set(counts) != expected_checks or any(int(count) !=
-            (1 if name in ("no_clock", "virtual_clock", "no_output_delay") else 0)
-            for name, count in counts.items()) or
-            not re.search(r";\s*DRAM_CLK\s*;\s*No output delay was set on output port\. "
-                          r"This port has clock assignments\.\s*;", check) or
-            not re.search(r";\s*n2d_de10_lite_clock:u_clock\|altpll:u_pll\|altpll_[A-Za-z0-9]+:"
+    # All I/O is related to real clocks. Each forwarded clock pin is its
+    # generated clock's target, not a data output requiring set_output_delay
+    # (FPGA MAS).
+    forwarded_ports = config["forwarded_clocks"].values()
+    allowed = {"no_clock": 1, "virtual_clock": 1, "no_output_delay": len(forwarded_ports)}
+    if (set(counts) != expected_checks or any(int(count) != allowed.get(name, 0)
+                                              for name, count in counts.items()) or
+            not all(re.search(r";\s*" + re.escape(port) + r"\s*;\s*No output delay was set on output port\. "
+                              r"This port has clock assignments\.\s*;", check) for port in forwarded_ports) or
+            not re.search(r";\s*" + re.escape(config["clock_module"]) + r":u_clock\|altpll:u_pll\|altpll_[A-Za-z0-9]+:"
                           r"auto_generated\|pll_lock_sync\s*;\s*No clock feeds this register's clock port\.\s*;", check) or
             not re.search(r";\s*;\s*No virtual clock was found\.\s*;", check)):
         raise RuntimeError("unreviewed check_timing findings")
@@ -354,46 +421,11 @@ def verify_reports(output: Path, config: dict) -> dict:
     return result
 
 
-def windows_wrapper_script(executable: str, arguments: str, timeout: int) -> str:
-    """PowerShell wrapper that owns the actual Windows tool process.
-
-    WSL's subprocess PID identifies an interop shim, not the Windows tool. The
-    wrapper starts the tool and, once Start-Process has returned a process,
-    immediately writes one flushed machine-readable ownership record (PID and
-    start time) on the normal path so an outer watchdog does not depend on the
-    timeout branch to learn the real child; it then waits with the tool's
-    timeout, kills only that owned process tree on timeout (exit 124), and
-    otherwise exits with the tool's exit code. If Start-Process itself fails
-    no record exists; the launcher's sidecar still identifies the wrapper.
-    """
-    quote = lambda value: "'" + value.replace("'", "''") + "'"
-    return (
-        f"$ErrorActionPreference = 'Stop'; $p = Start-Process -FilePath {quote(executable)} "
-        f"-ArgumentList {quote(arguments)} -NoNewWindow -PassThru; "
-        # Retain the handle before waiting: Start-Process can otherwise
-        # lose ExitCode when a short-lived child is reaped.
-        "$handle = $p.Handle; "
-        "$start = 'unknown'; try { $start = $p.StartTime.ToUniversalTime().ToString('o') } catch {}; "
-        "Write-Output ('OWNED_WINDOWS_PROCESS {\"pid\": ' + $p.Id + ', \"start_time_utc\": \"' + $start + '\"}'); "
-        "[Console]::Out.Flush(); "
-        f"if (-not $p.WaitForExit({timeout * 1000})) {{ "
-        "Write-Output ('Tool timeout; stopping owned Windows PID ' + $p.Id); "
-        "& taskkill.exe /PID $p.Id /T /F; exit 124 }; "
-        "$p.WaitForExit(); exit $p.ExitCode"
-    )
-
-
-def record_launcher_child(sidecar: Path, process, windows_wrapper: bool, timeout: int) -> None:
-    """Write the launcher-side identity of the owned child to its own file.
-
-    This is the WSL/host view (the shim or PowerShell wrapper it started); the
-    wrapper's OWNED_WINDOWS_PROCESS line in the log is the Windows view and
-    only appears once Start-Process itself succeeded.
-    """
+def record_launcher_child(sidecar: Path, process, timeout: int) -> None:
+    """Write the identity of the owned child process group to its own file."""
     sidecar.write_text(json.dumps({"launcher_child": {
         "pid": process.pid,
-        "pgid": os.getpgid(process.pid) if os.name != "nt" else None,
-        "windows_wrapper": windows_wrapper,
+        "pgid": os.getpgid(process.pid),
         "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "timeout_seconds": timeout}}, indent=1) + "\n")
 
@@ -401,38 +433,27 @@ def record_launcher_child(sidecar: Path, process, windows_wrapper: bool, timeout
 def run(command: list[str], output: Path, log: str, timeout: int) -> None:
     print("$ " + shlex.join(command), flush=True)
     environment = os.environ.copy()
-    # Quartus 25.1 Windows allocator interposition can fail before compilation.
+    # Quartus 25.1 TBB allocator interposition can fail before compilation;
+    # this process-local setting does not change synthesis.
     environment["TBB_MALLOC_DISABLE_REPLACEMENT"] = "1"
-    windows_tool = command[0].endswith(".exe")
-    if os.name != "nt" and windows_tool:
-        environment["WSLENV"] = environment.get("WSLENV", "") + ":TBB_MALLOC_DISABLE_REPLACEMENT"
-    if windows_tool:
-        # A Windows parent owns the actual PID and kills only its process tree
-        # on timeout, including fitter children of quartus_sh.
-        executable = command[0] if os.name == "nt" else subprocess.check_output(
-            ["wslpath", "-w", command[0]], text=True).strip()
-        script = windows_wrapper_script(executable, subprocess.list2cmdline(command[1:]), timeout)
-        command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
     with (output / log).open("w") as stream:
+        # A new session lets a timeout kill the whole tool process group,
+        # including fitter children of quartus_sh.
         process = subprocess.Popen(command, cwd=output, env=environment,
                                    stdout=stream, stderr=subprocess.STDOUT,
-                                   start_new_session=os.name != "nt")
+                                   start_new_session=True)
         # The child may already be writing to the log, so the launcher's own
         # identity record goes to a separate sidecar it alone owns. Recording
         # failures never skip the wait/cleanup of the launched child.
         try:
-            record_launcher_child(output / f"{log}.owner.json", process, windows_tool, timeout)
+            record_launcher_child(output / f"{log}.owner.json", process, timeout)
         except OSError as error:  # pragma: no cover - environment specific
             print(f"warning: could not record launcher child identity: {error}",
                   file=sys.stderr, flush=True)
         try:
-            status = process.wait(timeout=timeout + 30 if windows_tool else timeout)
+            status = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                               stdout=stream, stderr=subprocess.STDOUT, check=False)
-            else:
-                os.killpg(process.pid, signal.SIGKILL)
+            os.killpg(process.pid, signal.SIGKILL)
             process.wait()
             raise
     if status:
@@ -442,13 +463,15 @@ def run(command: list[str], output: Path, log: str, timeout: int) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="src/nand2doom/cfg/n2d_quartus.json")
+    parser.add_argument("--board", choices=BOARDS, default=BASE_BOARD,
+                        help=f"board whose top, pins and constraints to build (default {BASE_BOARD})")
     parser.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
     parser.add_argument("--plan", action="store_true", help="validate and show inputs without writing")
     args = parser.parse_args(argv)
     try:
-        config = load_config(ROOT, args.config)
+        config = load_config(ROOT, args.config, args.board)
         output = ROOT / "workdir" / "quartus" / config["project"]
-        print(f'{config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, '
+        print(f'{config["board"]} {config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, '
               f'{len(config["sources"])} sources; output {output.relative_to(ROOT)}')
         if args.plan:
             return 0
@@ -463,8 +486,7 @@ def main(argv=None) -> int:
             stage(ROOT, output, config)
             run([executable, "--flow", "compile", config["project"]], output,
                 "compile.log", config["timeout_seconds"])
-            suffix = ".exe" if executable.endswith(".exe") else ""
-            sta = str(Path(executable).with_name("quartus_sta" + suffix))
+            sta = str(Path(executable).with_name("quartus_sta"))
             run([sta, "-t", "audit.tcl"], output, "audit.log", config["timeout_seconds"])
             result = verify_reports(output, config)
         print(f"Full hardware gate passed; minimum slack {result['minimum_slack_ns']} ns; "

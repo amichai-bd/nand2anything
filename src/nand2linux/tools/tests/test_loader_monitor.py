@@ -16,12 +16,13 @@ from src.nand2linux.tools import n2l1 as n, n2l_console as core, n2l_console_loa
 from src.nand2linux.tools import n2l_monitor_build as mb, n2l_monitor_report as rep
 from src.nand2linux.tools.tests import test_n2l1 as linux_tests
 from src.nand2linux.tools.tests import test_loader_replay_binding as replay_tests
+from src.nand2linux.tools.tests import loader_profile_fixture as fixture
 from src.nand2linux.tools.tests.test_n2l_console_loader import Transport
 from src.nand2linux.tools.tests.test_n2l_console import PROMPT
 
 FIRMWARE, FIRMWARE_END = 0x80200000, 0x80400000
 NO_DTB = 0
-MONITOR_BAUD, CONTROL_DIVISOR = 115200, 108   # the monitor's console rate; the ROM's truncated divisor for it
+MONITOR_BAUD = 500000    # the one loader and monitor console rate
 
 
 def digest(data):
@@ -46,15 +47,9 @@ def canned_report(digest8, *, echo=True, fail=(), trap=None, tail=b''):
 
 
 def monitor_profile_value(image_sha256, **edits):
-    """A v2 monitor profile that shares the default profile's hardware block (no binding files needed to load it)."""
-    value = json.loads(n.CONFIG.read_text())
-    value['layout_sha256'] = digest(n.n2l_boot.MAP.read_bytes())
-    value.update(schema='n2l.console-loader.v2', id='synthetic-monitor', roles=['monitor'], entry_role='monitor',
-                 dtb_role=None, payloads={'monitor': image_sha256})
-    value['hardware'].update(replay_sha256='0' * 64, fit_sha256='0' * 64)
-    value['provenance']['qualified_protocol']['path'] = value['provenance']['current_protocol']['path']
-    value['binding'] = dict(project='project', snapshot='project/inputs.json', record='acceptance-run-record.json',
-                            replay='replay.json', fit='fit.json')
+    """A synthetic v2 monitor profile (no binding files needed to load it)."""
+    value = fixture.value('monitor')
+    value.update(id='synthetic-monitor', payloads={'monitor': image_sha256})
     value.update(edits)
     return value
 
@@ -75,6 +70,7 @@ class MonitorPeer(linux_tests.Peer):
         super()._dispatch()
         if self.commands and self.commands[-1][0] == 'G' and not self.entered:
             self.entered = True
+            self.go_time = self.clock.now
             self.monitor_rate = self.banner_baud        # independent of ROM/host rate
             self.rx.extend(self.report)
             self.monitor_rate = None
@@ -101,7 +97,7 @@ class BaudPeer(MonitorPeer):
         self.monitor_rate = None
         self.tags = []
         self.rx = TaggedRx(self)
-        self.host_baud = 115200
+        self.host_baud = 500000
         self.dropped = bytearray()
 
     def read(self, count, *, deadline):
@@ -148,8 +144,6 @@ class ProfileShapeTests(unittest.TestCase):
         self.assertEqual(set(profile['payloads']), {'monitor'})
         regions = n.n2l_boot.pinned_layout()
         self.assertEqual((regions['firmware']['base'], regions['firmware']['size']), (FIRMWARE, FIRMWARE_END - FIRMWARE))
-        self.assertEqual(n.PROFILE['payload_set'], 'linux')                 # the default profile is unchanged
-        self.assertEqual(n.PROFILE['roles'], ('firmware', 'kernel', 'dtb'))
         with self.assertRaises(TypeError):
             profile['roles'] = ['monitor']
 
@@ -163,19 +157,19 @@ class ProfileShapeTests(unittest.TestCase):
             'single kernel': dict(roles=['kernel'], entry_role='kernel', payloads={'kernel': sha}),
             'single firmware': dict(roles=['firmware'], entry_role='firmware', payloads={'firmware': sha}),
             'monitor payload missing': dict(payloads={}),
-            'monitor wire policy changed': dict(limits={**json.loads(n.CONFIG.read_text())['limits'], 'chunk_bytes': 8}),
+            'monitor wire policy changed': dict(limits={**n.current_limits(), 'chunk_bytes': 8}),
             'monitor with authorization': dict(authorization=True),
         }
         for name, edits in cases.items():
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.load(monitor_profile_value(sha, **edits))
-        linux = json.loads(n.CONFIG.read_text())
+        linux = fixture.value()
         for name, edits in {'linux with a monitor payload': dict(payloads={**linux['payloads'], 'monitor': sha}),
                             'linux without a dtb role': dict(dtb_role=None),
                             'linux roles entered at monitor': dict(entry_role='monitor')}.items():
             with self.subTest(name=name), self.assertRaises(ValueError):
                 value = copy.deepcopy(linux); value.update(edits)
-                self.load(value, approved=False)
+                self.load(value)
         with self.subTest(name='monitor as v1'), self.assertRaises(ValueError):
             value = monitor_profile_value(sha, schema='n2l.console-loader.v1')
             for key in ('replay_sha256', 'fit_sha256'):
@@ -202,21 +196,23 @@ class ProfileShapeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 n.prepare_image(bad, profile=profile)
         with self.assertRaises(ValueError):
-            n.prepare_image(rows)                                   # the default (Linux) profile refuses a monitor segment
+            n.prepare_image(rows, profile=fixture.PROFILE)          # a Linux profile refuses a monitor segment
         with self.assertRaises(ValueError):
             n.prepare_image(linux_tests.image().segments, profile=profile)   # and the monitor profile refuses the Linux three
+        with self.assertRaisesRegex(ValueError, 'approved'):
+            n.prepare_image(rows)                                   # there is no default profile
         clock = linux_tests.Clock(); peer = MonitorPeer(clock)
         codec = n.N2L1(image, peer, clock=clock, deadline=1000, profile=profile)
-        codec.ping(); codec.switch_to_500k(set_baud=clock.baud, sleep=clock.sleep)
+        codec.identify(500000)
         result = codec.load_verified()
         self.assertEqual(result['verified_bytes'], len(self.image))
         codec.go()
-        self.assertEqual([row[0] for row in peer.commands], list('PBPWRG'))
+        self.assertEqual([row[0] for row in peer.commands], list('PWRG'))
         self.assertEqual(peer.commands[-1][3], b'G' + struct.pack('<II', FIRMWARE, NO_DTB))
         self.assertEqual(bytes(peer.memory[FIRMWARE + i] for i in range(len(self.image))), self.image)
         self.assertEqual(codec.state, 'boot-pending')
         with self.assertRaises(ValueError):
-            n.N2L1(image, MonitorPeer(clock), clock=clock, deadline=1000)   # the default profile refuses the monitor image
+            n.N2L1(image, MonitorPeer(clock), clock=clock, deadline=1000, profile=fixture.PROFILE)   # a Linux profile refuses it
 
 
 class ReadPlanShapeTests(unittest.TestCase):
@@ -238,20 +234,18 @@ class ReadPlanShapeTests(unittest.TestCase):
 
     def test_monitor_profile_selects_the_monitor_shape(self):
         profile, sha = self.monitor_profile()
-        args = [profile, sha, str(self.root), str(self.bin), '115200', 'LOADER_READY']
-        before = n.PROFILE
+        args = [profile, sha, str(self.root), str(self.bin), '500000', 'LOADER_READY']
         prepared, plan = loader.read_plan('monitor', args)
-        self.assertIs(n.PROFILE, before)
         self.assertEqual((plan['op'], plan['payload_set'], plan['build_digest8'], plan['action'], plan['checks']),
-                         ('monitor', 'monitor', self.build_digest[:8], 'write-and-readback-then-B-115200-one-G-and-monitor-report', list(rep.CHECKS)))
+                         ('monitor', 'monitor', self.build_digest[:8], 'write-and-readback-then-one-G-and-monitor-report', list(rep.CHECKS)))
         self.assertEqual(plan['segments'], [{'role': 'monitor', 'address': FIRMWARE, 'bytes': len(self.image), 'sha256': digest(self.image)}])
         self.assertEqual(plan['provenance']['artifacts'], {'monitor': {'sha256': digest(self.image), 'bytes': len(self.image)}})
         self.assertEqual(plan['provenance']['binding']['profile_sha256'], sha)
         self.assertEqual(loader.read_plan('load', args)[1]['action'], 'write-and-readback-only')
-        self.assertEqual(loader.read_plan('go', args)[1]['action'], 'full-readback-then-B-115200-one-G-and-monitor-report')
+        self.assertEqual(loader.read_plan('go', args)[1]['action'], 'full-readback-then-one-G-and-monitor-report')
         self.assertNotEqual(loader.read_plan('load', args)[1]['confirmation'], plan['confirmation'])
         # Wrong shapes for this profile, wrong bytes, no profile, a Linux profile for /monitor
-        linux_shape = [profile, sha, str(self.root), str(self.bin), str(self.bin), str(self.bin), str(self.bin), '115200', 'LOADER_READY']
+        linux_shape = [profile, sha, str(self.root), str(self.bin), str(self.bin), str(self.bin), str(self.bin), '500000', 'LOADER_READY']
         for name, bad in {'linux shape with monitor profile': ('monitor', linux_shape),
                           'monitor shape without profile': ('monitor', args[2:]),
                           'missing LOADER_READY': ('monitor', args[:-1] + ['READY']),
@@ -260,18 +254,19 @@ class ReadPlanShapeTests(unittest.TestCase):
                 loader.read_plan(*bad)
         (self.root / 'other.bin').write_bytes(b'\x13\0\0\0' * 4)
         with self.assertRaises(ValueError):
-            loader.read_plan('monitor', [profile, sha, str(self.root), str(self.root / 'other.bin'), '115200', 'LOADER_READY'])
+            loader.read_plan('monitor', [profile, sha, str(self.root), str(self.root / 'other.bin'), '500000', 'LOADER_READY'])
         self.fixture.value = copy.deepcopy(self.linux_value); self.fixture.save()
         linux_sha = digest(self.fixture.profile_path.read_bytes())
         with self.assertRaises(ValueError):    # a Linux profile cannot take the monitor shape or the monitor op
-            loader.read_plan('load', [str(self.fixture.profile_path), linux_sha, str(self.root), str(self.bin), '115200', 'LOADER_READY'])
+            loader.read_plan('load', [str(self.fixture.profile_path), linux_sha, str(self.root), str(self.bin), '500000', 'LOADER_READY'])
         paths = {}
+        dtb = (self.root / 'project/boot/nand2linux.dtb').read_bytes()   # the DTB the bound boot build produced
         for role in ('firmware', 'kernel', 'dtb', 'rootfs_provenance_only'):
-            p = self.root / role; p.write_bytes(role.encode()); paths[role] = str(p)
+            p = self.root / role; p.write_bytes(dtb if role == 'dtb' else role.encode()); paths[role] = str(p)
             self.fixture.value['payloads'][role] = digest(p.read_bytes())
         self.fixture.save(); linux_sha = digest(self.fixture.profile_path.read_bytes())
         linux_args = [str(self.fixture.profile_path), linux_sha, str(self.root), paths['firmware'], paths['kernel'], paths['dtb'],
-                      paths['rootfs_provenance_only'], '115200', 'LOADER_READY']
+                      paths['rootfs_provenance_only'], '500000', 'LOADER_READY']
         self.assertEqual(loader.read_plan('load', linux_args)[1]['payload_set'], 'linux')
         with self.assertRaises(ValueError):
             loader.read_plan('monitor', linux_args)
@@ -284,11 +279,11 @@ class ReadPlanShapeTests(unittest.TestCase):
         self.fixture.save()
         sha = digest(self.fixture.profile_path.read_bytes())
         with self.assertRaisesRegex(ValueError, 'not a monitor image'):
-            loader.read_plan('monitor', [str(self.fixture.profile_path), sha, str(self.root), str(plain), '115200', 'LOADER_READY'])
+            loader.read_plan('monitor', [str(self.fixture.profile_path), sha, str(self.root), str(plain), '500000', 'LOADER_READY'])
 
 
 class MonitorSessionTests(unittest.TestCase):
-    """The Session transaction on the fake wire: load, one G with dtb 0, 115200 hand-over, the echo byte, the report."""
+    """The Session transaction on the fake wire: load, one G with dtb 0 at the single loader rate, the echo byte, the report."""
     def setUp(self):
         (n.ROOT / 'workdir').mkdir(exist_ok=True)
         self.tmp = tempfile.TemporaryDirectory(dir=n.ROOT / 'workdir'); self.addCleanup(self.tmp.cleanup)
@@ -303,9 +298,12 @@ class MonitorSessionTests(unittest.TestCase):
         self.rx, self.tx, self.events = io.BytesIO(), io.BytesIO(), io.BytesIO()
         self.s = core.Session(self.t, rx=self.rx, tx=self.tx, events=self.events, clock=self.clock,
                               sleep=lambda seconds: setattr(self.clock, 'now', self.clock.now + seconds), prompt=PROMPT)
+        # One rate end to end: ROM, host and monitor banner all at the current 500000 contract.
+        self.t.peer.baud = self.t.peer.host_baud = self.t.peer.banner_baud = MONITOR_BAUD
+        self.t.baudrate = self.s.status.baud = MONITOR_BAUD
         self.published = []
 
-    def run_op(self, op='monitor', baud=115200):
+    def run_op(self, op='monitor', baud=500000):
         plan = loader.plan(self.prepared, op, baud, PROMPT.decode())
         return self.s.loader(self.prepared, op, baud, confirmation=plan['confirmation'], loader_ready=True,
                              publish=self.published.append)
@@ -313,28 +311,14 @@ class MonitorSessionTests(unittest.TestCase):
     def preload(self):
         self.t.peer.memory.update((FIRMWARE + i, b) for i, b in enumerate(self.image))
 
-    def test_current_monitor_banner_500k_requires_no_B_or_post_G_rate_change(self):
-        profile = dict(self.profile, uart=n.current_uart(), control_divisor=25)
-        self.prepared = loader.Prepared(self.img, '{}', profile)
-        self.t.peer.baud = self.t.peer.host_baud = self.t.peer.banner_baud = 500000
-        self.t.baudrate = self.s.status.baud = 500000
-        result = self.run_op('monitor', 500000)
-        self.assertEqual(result['mode'], 'monitor')
-        self.assertEqual(self.t.bauds, [500000])
-        self.assertEqual(self.t.peer.go_baud, 500000)
-        self.assertEqual(bytes(self.t.peer.dropped), b'')
-        self.assertNotIn('B', [row[0] for row in self.t.peer.commands])
-        self.assertTrue(result['report']['ok'])
-
-    def test_monitor_transaction_load_G_115200_echo_and_report(self):
+    def test_monitor_transaction_load_G_echo_and_report_without_rate_change(self):
         result = self.run_op()
         self.assertEqual((result['mode'], result['entry_sent'], result['payload_set']), ('monitor', True, 'monitor'))
         self.assertEqual(self.s.status.mode, 'monitor'); self.assertEqual(self.s.status.health, 'ok')
-        self.assertEqual([row[0] for row in self.t.peer.commands], list('PBPWRBPG'))   # ... B 108 P before the one G
-        self.assertEqual(self.t.peer.commands[5][3], b'B' + struct.pack('<H', CONTROL_DIVISOR))
+        self.assertEqual([row[0] for row in self.t.peer.commands], list('PWRG'))   # no B: one rate throughout
         self.assertEqual(self.t.peer.commands[-1][3], b'G' + struct.pack('<II', FIRMWARE, NO_DTB))
-        self.assertEqual(self.t.bauds, [115200, 500000, 115200])                 # control, fast load, back to control before G
-        self.assertEqual((self.t.peer.go_baud, self.t.peer.host_baud), (115200, 115200))   # G, ACK, jump and banner all at 115200
+        self.assertEqual(self.t.bauds, [MONITOR_BAUD])                                 # set once, never changed
+        self.assertEqual((self.t.peer.go_baud, self.t.peer.host_baud), (MONITOR_BAUD, MONITOR_BAUD))   # G, ACK, jump, banner
         self.assertEqual(bytes(self.t.peer.dropped), b'')                          # nothing was on the wire at a foreign rate
         events = [json.loads(line) for line in self.events.getvalue().splitlines()]
         kinds = [e['kind'] for e in events]
@@ -346,7 +330,7 @@ class MonitorSessionTests(unittest.TestCase):
         self.assertEqual(result['report_lines'][0], f'MONITOR 1 {self.build_digest[:8]}')
         self.assertEqual(result['report_lines'][1], chr(rep.ECHO_BYTE))
         self.assertEqual(self.published, result['report_lines'])
-        self.assertGreater(result['seconds'], 0)
+        self.assertIsInstance(result['seconds'], float); self.assertGreaterEqual(result['seconds'], 0)   # the fake wire takes no time
         self.assertTrue(self.rx.getvalue().endswith(b'\r\n'))
         self.assertEqual(self.s._pending, b'')
         modes = [e for e in events if e['kind'] == 'mode']
@@ -372,13 +356,12 @@ class MonitorSessionTests(unittest.TestCase):
 
     def test_go_on_a_monitor_profile_reads_back_then_reports(self):
         self.preload()
-        self.t.peer.baud = 500000                     # the ROM already runs at the fast rate (continuity lost after a load)
         result = self.run_op('go', 500000)
         ops = [row[0] for row in self.t.peer.commands]
-        self.assertEqual((ops[0], ops[-4:], ops.count('G'), ops.count('B')), ('P', ['R', 'B', 'P', 'G'], 1, 1))
+        self.assertEqual((ops[0], ops[-2:], ops.count('G'), ops.count('B')), ('P', ['R', 'G'], 1, 0))
         self.assertNotIn('W', ops); self.assertNotIn('Z', ops)
-        self.assertEqual((result['mode'], result['action']), ('monitor', 'full-readback-then-B-115200-one-G-and-monitor-report'))
-        self.assertEqual(self.t.bauds, [500000, 115200]); self.assertEqual(self.t.peer.go_baud, 115200)
+        self.assertEqual((result['mode'], result['action']), ('monitor', 'full-readback-then-one-G-and-monitor-report'))
+        self.assertEqual(self.t.bauds, [MONITOR_BAUD]); self.assertEqual(self.t.peer.go_baud, MONITOR_BAUD)
 
     def test_load_only_never_enters(self):
         result = self.run_op('load')
@@ -415,53 +398,17 @@ class MonitorSessionTests(unittest.TestCase):
                     self.assertIn('monitor halted', self.s.status.fault)
                 if name == 'silence':
                     self.assertIn('no complete monitor report within', self.s.status.fault)
-                    self.assertGreaterEqual(self.clock.now, 10 + loader.MONITOR_SECONDS)
-
-    def test_baud_model_a_host_switch_after_G_loses_the_banner_and_B_108_before_G_keeps_it(self):
-        """The codec alone: the ROM ACKs G and jumps at 500 kbaud, the monitor prints
-        its banner at 115200 within microseconds; a host that changes baud only after the ACK never receives
-        those bytes (they are garbage at 500 k and gone by the time the host listens at 115200). Returning
-        the ROM to 115200 with B before G delivers every byte."""
-        def flow(peer, *, control_before_go):
-            clock = peer.clock
-            set_baud = lambda baud, *, deadline: setattr(peer, 'host_baud', baud)
-            codec = n.N2L1(self.img, peer, clock=clock, deadline=1000, profile=self.profile)
-            codec.identify(115200); codec.switch_to_500k(set_baud=set_baud, sleep=clock.sleep)
-            codec.load_verified()
-            if control_before_go:
-                codec.switch_to_control(set_baud=set_baud, sleep=clock.sleep)
-            codec.go()                                   # the G ACK arrives at the host's current rate
-            peer.host_baud = 115200                      # the (old) post-G host switch, or a no-op
-            got = bytearray()
-            while peer.rx:
-                got.extend(peer.read(256, deadline=1000))
-            return codec, bytes(got)
-        report = canned_report(self.build_digest[:8])
-        old = BaudPeer(linux_tests.Clock(), report)
-        codec, got = flow(old, control_before_go=False)
-        self.assertEqual((codec.state, old.go_baud), ('boot-pending', 500000))
-        self.assertEqual(got, b'')                                          # the whole report was garbage at 500 k
-        self.assertEqual(bytes(old.dropped), report)
-        self.assertNotIn(b'MONITOR', got)
-        new = BaudPeer(linux_tests.Clock(), report)
-        codec, got = flow(new, control_before_go=True)
-        self.assertEqual((codec.state, new.go_baud), ('boot-pending', 115200))
-        self.assertEqual(got, report)                                       # banner first, nothing dropped
-        self.assertTrue(got.startswith(b'\r\nMONITOR 1 ' + self.build_digest[:8].encode()))
-        self.assertEqual(bytes(new.dropped), b'')
-        self.assertEqual([row[0] for row in new.commands], list('PBPWRBPG'))
-        self.assertEqual(new.commands[5][3], b'B' + struct.pack('<H', CONTROL_DIVISOR))
-        self.assertEqual(self.profile['control_divisor'], CONTROL_DIVISOR)
-        with self.assertRaises(n.Error):
-            codec.switch_to_control(set_baud=lambda *a, **k: None, sleep=new.clock.sleep)   # only from `verified`
+                    # The wait faults 10 ms before its deadline (the 1 ms poll guard), counted from the G ACK.
+                    self.assertGreaterEqual(self.clock.now, self.t.peer.go_time + loader.MONITOR_SECONDS - 0.01)
 
     def test_monitor_operation_needs_a_monitor_profile_and_linux_plans_are_unchanged(self):
-        linux = loader.Prepared(linux_tests.image(), '{}')
-        payloads = {s.role: s.sha256 for s in linux.image.segments}
-        with patch.object(n, 'PROFILE', dict(n.PROFILE, payloads=payloads)):
-            with self.assertRaises(ValueError):
-                loader.plan(linux, 'monitor', 115200, PROMPT.decode())
-            plan = loader.plan(linux, 'go', 115200, PROMPT.decode())
+        image = linux_tests.image()
+        value = fixture.value()
+        value['payloads'].update({s.role: s.sha256 for s in image.segments})
+        linux = loader.Prepared(image, '{}', fixture.admit(value))
+        with self.assertRaises(ValueError):
+            loader.plan(linux, 'monitor', 500000, PROMPT.decode())
+        plan = loader.plan(linux, 'go', 500000, PROMPT.decode())
         self.assertEqual((plan['payload_set'], plan['action']), ('linux', 'full-readback-then-one-G-and-Linux-sync'))
         self.assertNotIn('build_digest8', plan)
         with self.assertRaises(ValueError):

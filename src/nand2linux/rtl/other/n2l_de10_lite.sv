@@ -170,7 +170,7 @@ module n2l_de10_lite #(
 
     logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift, jtag_update, jtag_update_ir;
     logic [1:0] jtag_ir;
-    n2l_jtag_virtual u_jtag_virtual (
+    n2a_jtag_virtual u_jtag_virtual (
         .tck_o(jtag_tck), .tdi_o(jtag_tdi), .tdo_i(jtag_tdo), .ir_o(jtag_ir),
         .capture_o(jtag_capture), .shift_o(jtag_shift), .update_o(jtag_update),
         .update_ir_o(jtag_update_ir));

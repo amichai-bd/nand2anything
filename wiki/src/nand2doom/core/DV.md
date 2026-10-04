@@ -1,11 +1,10 @@
 # nand2doom RV32 core-slice design-verification plan
 
-The RV32IM regression also requests halt and reset during each of DIV, DIVU,
-REM, and REMU after variable-latency, backpressured operand setup. It requires
-exactly one correct retirement before halt acknowledgement, no duplicate
-retirement while halted, and no delayed retirement after reset cancellation.
-Arithmetic boundary vectors retain divide-by-zero and signed-overflow cases;
-the bounded per-vector watchdog includes the 32 iterative divide cycles.
+The RV32IM regression also sweeps halt across each of DIV, DIVU, REM, and
+REMU with backpressured fetch, and resets during an iterating divide. Every
+retirement is model-checked, no retirement appears while halted, and none
+appears after reset cancellation. Arithmetic boundary vectors retain
+divide-by-zero and signed-overflow cases.
 
 ## Register-file oracle and boundary
 
@@ -132,7 +131,10 @@ The `n2d_rv32im_core` target drives only the cache/debug-facing public ports.
 Its independent Python encoder and arithmetic model generate instruction bits
 and RV32M expected values. The cocotb responder supports independently stalled
 requests and one-, three-, or five-cycle responses over a separate
-byte-addressed little-endian memory; it does not inspect RTL hierarchy.
+byte-addressed little-endian memory; it does not inspect RTL hierarchy. It is
+the model-checked runner described under [pipeline cases](#pipeline-cases):
+every directed program below is also compared observation by observation with
+the independent instruction-set model.
 
 Directed execution covers every RV32I operation class: LUI/AUIPC, JAL/JALR,
 all six taken branches plus a not-taken branch, every OP and OP-IMM operation,
@@ -180,14 +182,59 @@ byte address `0x80` before EBREAK. GCC and objcopy paths can be selected with
 `N2D_RISCV_GCC` and `N2D_RISCV_OBJCOPY`; missing tools fail explicitly.
 Compiler outputs remain below the target `workdir`.
 
+PMON checks drive programs through the same public ports and
+`pmon_platform_events_i`, and compare CSR reads with expected values derived
+from the [HAS](HAS.md#performance-monitor) rules. They cover:
+
+- selector legalization for supported, unsupported, reserved and out-of-range
+  IDs on all four selectors, and the `mcountinhibit` write mask `0x7d`;
+- INSTRET counting that starts the cycle after the selector writer, low/high
+  reads, a low-half write that drops its own event, a carry from the written
+  low half into the high half, and a high-half write that preserves the
+  up-to-date low half;
+- HPM inhibit, where a stopping writer counts and a resuming writer does not,
+  and CY/IR inhibit of `mcycle` and `minstret`;
+- CYCLES advancing exactly with `mcycle`;
+- DATA_HOLD (exactly 3), MULDIV_HOLD (exactly 32) and BRANCH_REDIRECT
+  (exactly 2) under three-cycle fetch and four-cycle data latency, with
+  IFETCH_WAIT bounded between one and three clocks per straight-line
+  instruction;
+- LOAD_USE_HOLD and MUL_USE_HOLD of exactly one each for distance-one
+  consumers and none at distance two, BRANCH_REDIRECT of one taken branch,
+  and nonzero SYSTEM_SERIALIZE_HOLD behind serialized counter reads;
+- a platform event counted from exactly ten input pulses, an unsupported ID
+  that never reaches a counter, and a per-cycle check that `pmon_events_o`
+  shows the previous clock's legal events.
+
+- the `n2d_pmon.h` configure sequence, compiled from
+  `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
+  is driven on every fetch inside the configure function before its inhibit
+  restore, and the counter must read exactly zero with the event selected
+  and the mask restored; a counter the caller stopped stays stopped.
+
+The `n2d_pmon_platform_events` target composes the event derivation with the
+real `n2d_memory_arbiter` (`dv/platform/n2d_pmon_events_fixture.sv`). Every
+cycle compares MEM_BACKPRESSURE with the arbiter's downstream request
+valid-and-not-ready and MEM_MASTER_WAIT with any master valid-and-not-ready.
+Directed phases contrast two-master contention with a ready backend and a
+master waiting behind an outstanding transaction (77 only) with real
+downstream refusal (33). Then 3,000 randomized cycles of three-master traffic,
+random readiness, latency and response errors check events 14, 18, 19, 29,
+30, 32 and 34 against an independent transaction model. The seed defaults to
+71. The cache hit/miss and uncached events are not yet covered by a focused
+test; the performance baseline cross-checks them against the platform's cache
+outputs and traffic.
+
+```text
+python3 tools/build/build.py test n2d_pmon_platform_events
+```
+
 Protocol checks hold both request types under backpressure, apply three-cycle
-instruction and five-cycle data response latency, assert that halt is not
-acknowledged before an in-flight store response, then require bounded resume
-and post-resume retirement. Reset cancels an accepted fetch. A halt requested
-after fetch acceptance retires precisely, and reset-PC while halted restarts at
-zero without a full reset. The target records 25 MHz, seed 29, a 4,096-cycle
-logical budget, and a 30-second process timeout. The cocotb test has a
-400-microsecond bound.
+instruction and five-cycle data response latency, and halt on the first
+accepted data request, requiring acknowledgement only at a drained boundary
+and model-equivalent retirement after resume. The target records 25 MHz, seed
+29, a 4,096-cycle logical budget, and a 60-second process timeout. The cocotb
+test has a 20-millisecond simulated-time bound.
 
 Run:
 
@@ -195,3 +242,67 @@ Run:
 python3 tools/build/build.py plan n2d_rv32im_core --action test
 python3 tools/build/build.py test n2d_rv32im_core --verilator /path/to/verilator
 ```
+
+## Pipeline cases
+
+The `n2d_rv32im_core` regression uses one public-port runner
+(`dv/core/core_runner.py`) and one independent instruction-set model
+(`Rv32imModel` in `dv/core/rv32im_model.py`).
+
+The runner's responders are in order and pipelined: each port has at most one
+outstanding request, a response arrives one or more cycles after acceptance,
+and the next request may be accepted on the edge that samples the previous
+response. Request ready and response latency are fixed patterns or seeded
+random choices. The runner fails if a request is presented while a response is
+still owed, if a held data request changes or is withdrawn, or if a fetch is
+misaligned. Instruction requests may be withdrawn before acceptance.
+
+Every observation is compared field by field with the model in lockstep. The
+model owns registers, PC, the bounded CSR set, `minstret`, trap entry and MRET,
+a Harvard instruction image (fetches past the image return EBREAK), a data
+memory of at least 4 KiB, and access-error address sets. `mcycle` is not
+architecturally predictable, so for an instruction that reads it the model
+adopts the observed value. A halt, stall, or flush therefore passes only if
+the architectural stream is unchanged. The compiled Doom-clock and capture
+targets run their programs through the same runner.
+
+Halt checks are boundary-based rather than cycle-exact: when `halt_ack_o`
+rises no instruction or data response may be owed and no request may be
+accepted, no observation may appear while halted, and after resume the first
+fetch must be the model's next PC (zero after Reset-PC).
+
+Directed cases (`dv/core/pipeline_cases.py`):
+
+- every producer class (ALU, LUI, word and byte load, MUL, MULH, DIV, CSR
+  read, JAL link) feeding every consumer class (ALU rs1 and rs2, store data,
+  store address, branch compare, multiply operand, CSR operand) at
+  instruction distances 1 to 4, covering load-use and MUL-use;
+- a divide surrounded by held and slow loads and stores, with an immediate
+  consumer of its result;
+- taken BEQ, BNE, JAL, and JALR over three younger stores under random port
+  timing, requiring that none reaches memory, and a not-taken branch whose
+  store must;
+- serialized CSR access behind an in-flight load, multiply and store, exact
+  `minstret` reads, a `minstret` write overriding its own count, an `mcycle`
+  read, and ECALL through a trap handler;
+- a load or store access error followed by each of ECALL, a store, a CSR
+  write, an illegal word, a misaligned load, and a branch, requiring the
+  access trap first and no younger effect;
+- pin-level reset, halt, resume and Reset-PC without core-specific timing,
+  including a halt requested while a fetch is owed;
+- halt and reset during DIV/DIVU/REM/REMU;
+- a halt swept across every cycle offset of a program with a load, store,
+  multiply, divide, taken branch, misaligned-load trap, and JAL, then double
+  halts at random offsets under random port timing;
+- Reset-PC while halted at several offsets, after which execution restarts at
+  zero with registers and CSRs preserved; and
+- seeded random 160-instruction streams over ALU, upper-immediate, load,
+  store, multiply, divide, forward branch and jump, CSR, misaligned, ECALL,
+  and illegal instructions with injected fetch and data access errors and a
+  trap handler that resumes past each trap (12 programs).
+
+Finally the regression logs IPC (observations per cycle from reset) under an
+always-ready, one-cycle responder for the compiled C signature, the generated
+signature, a 200-instruction random stream, and two Doom-shaped inner loops: a
+64-pixel column draw (texture byte load, colormap byte load, byte store,
+fixed-point step) and a 32-element multiply-accumulate dot product.

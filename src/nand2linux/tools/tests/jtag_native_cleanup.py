@@ -16,7 +16,7 @@ import time
 def main():
     if sys.platform != 'win32':
         raise SystemExit('requires native Windows Python (no devices used)')
-    path = Path(__file__).resolve().parents[1] / 'n2l_jtag_keyboard.py'
+    path = Path(__file__).resolve().parents[4] / 'tools/jtag/n2a_jtag_keyboard.py'
     spec = importlib.util.spec_from_file_location('jtag', path)
     jtag = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(jtag)
@@ -30,18 +30,18 @@ from pathlib import Path
 child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(120)'],
     stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 Path(sys.argv[1]).write_text(str(child.pid))
-print('N2L READY',file=sys.stderr,flush=True)
+print('N2A READY',file=sys.stderr,flush=True)
 for line in sys.stdin:
     if line.strip()=='QUIT':
         if sys.argv[2]=='close':
-            print('N2L CLOSE_ERROR test',file=sys.stderr,flush=True)
+            print('N2A CLOSE_ERROR test',file=sys.stderr,flush=True)
         else:
-            print('N2L CLOSED',file=sys.stderr,flush=True)
+            print('N2A CLOSED',file=sys.stderr,flush=True)
         break
     if sys.argv[2]=='timeout':time.sleep(120)
     if sys.argv[2]=='eof':sys.exit(1)
     fields=line.split()
-    print('N2L OK '+fields[1]+' 5a00000000000000',file=sys.stderr,flush=True)
+    print('N2A OK '+fields[1]+' 5a00000000000000',file=sys.stderr,flush=True)
 ''')
         api = ctypes.WinDLL('kernel32', use_last_error=True)
         api.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]

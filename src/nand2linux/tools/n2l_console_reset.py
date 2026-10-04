@@ -44,6 +44,12 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+# The last bitstream qualified before the warm-reset supervisor existed (its retired N2L1 v1
+# loader profile is gone); it has no warm-reset consumer, so a deployment naming it is refused.
+PRE_RESET_SOF_SHA256 = '330f9ba2e71d6ee9fc932fce5967fdf98d9f071f13f89295137a5cc3792e6de3'
+PRE_RESET_SOURCE_HEAD = '053f9c504287e6c647ad9d8e5efb9dcc103b7c82'
+
+
 def read_plan(arguments):
     """Explicit externally reviewed deployment attestation, never inferred from CAP."""
     if len(arguments) != 3:
@@ -96,8 +102,7 @@ def read_plan(arguments):
     for key, value in profile.items():
         if key.endswith('_sha256') and (not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)):
             raise ValueError('invalid deployment hash: ' + key)
-    old = json.loads((ROOT/'src/nand2linux/cfg/console_loader.json').read_text())['hardware']
-    if profile['sof_sha256'] == old['sof_sha256'] or profile['source_head'] == old['source_head']:
+    if profile['sof_sha256'] == PRE_RESET_SOF_SHA256 or profile['source_head'] == PRE_RESET_SOURCE_HEAD:
         raise ValueError('old qualified hardware has no admitted warm-reset consumer')
     with Path(helper).open('rb') as stream:
         image = stream.read(32769)

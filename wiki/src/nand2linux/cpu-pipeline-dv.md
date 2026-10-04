@@ -75,6 +75,32 @@ bytes through a pending refill, and the public full-line response checks them.
 An accepted store must coincide with a returned fill, not merely be offered
 then retried. Two identical requests must produce two warm writes. Drain waits
 through the final Q3 write and eviction after the TQ releases its entry.
+The complementary store's merge is checked in its Q2 cycle, where the TQ
+admits it ([data-cache transaction queue](platform/MAS.md#data-cache-transaction-queue)).
+A dirty eviction is checked against the stores accepted at least two cycles
+earlier: a store accepted in the eviction's preceding cycle is in Q2, misses
+on the evicted line and waits in a merge buffer for its own refill.
+
+`n2l_dcache_tq_admission` (and `_4k`) drives the same cache/TQ fixture with
+the Q2 admission obligations: consecutive stores to one cold line join one
+entry with one fill and report the merge in each later store's Q2; a store and
+a load that merge into the entry whose fill is ready with Q1 empty fire the
+one-cycle fill hold and keep their bytes and response; a fill landing in a
+store's merge cycle keeps the store's bytes; stores merging into an entry whose
+lookup hits each write the array once; more cold lines than entries make
+admission wait without loss; merged stores to six lines of one set reach far
+memory through dirty evictions, checked by drained probes. A seeded random
+stream of stores, held loads, gaps and random fill latency (0-16) over six
+same-set and two other lines is checked against the byte memory, with a
+drained probe every 200 operations and a final read of every word. On every
+other cycle (every cycle in the directed part) the live Q1 request is
+randomized six times between settles while the registered state and fill
+input are held; every entry's merge-buffer next value, modified mask and
+enable, the allocation and merge-hit vectors, the Q2 admission and
+`req_merged` must not change. Removing the fill hold fails the fill-past-merge
+assertion (and, without it, the race read-back); not counting the Q2 lookup
+in the credit fails the admission assertion; feeding the entries the live
+request fails the cone check.
 
 `n2l_pipeline_composed` uses the real CPU, caches, SDRAM model and simulated
 console. It checks the full instruction order and every accepted memory request,

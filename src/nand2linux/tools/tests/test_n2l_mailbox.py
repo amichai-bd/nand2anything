@@ -30,11 +30,19 @@ def batch(frames):
     return struct.pack('<H', len(data)) + b''.join(struct.pack('<H', len(f))+f for f in data)
 
 
+def guest_environment(**extra):
+    """The small environment the guest init gives the daemon. A PTY child
+    inherits it and the daemon refuses more than 127 entries (E2BIG), so the
+    host's own environment, which can be far larger, must not leak in."""
+    return dict(PATH=os.environ.get('PATH', '/usr/bin:/bin'), **extra)
+
+
 class Endpoint:
     def __init__(self, executable, epoch=1234, io_limit=None):
         self.proc = subprocess.Popen([str(executable), str(epoch)], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
-                                     env=None if io_limit is None else dict(os.environ,N2L_MAILBOX_TEST_IO=str(io_limit)))
+                                     env=guest_environment() if io_limit is None else
+                                     guest_environment(N2L_MAILBOX_TEST_IO=str(io_limit)))
         self.epoch, self.nonce, self.tx, self.req, self.job = epoch, 42, 0, 0, 0
         self.events = []
 

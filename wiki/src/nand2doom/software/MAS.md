@@ -7,6 +7,7 @@
 | [`crt0.S`](../../../../src/nand2doom/sw/crt0.S) | Reset stack, initialized-data copy, BSS clear, and `main` entry. |
 | [`n2d_runtime.ld`](../../../../src/nand2doom/sw/n2d_runtime.ld) | SDRAM load/run addresses, heap, stack, and overlap assertions. |
 | [`runtime.c`](../../../../src/nand2doom/sw/runtime.c) | Byte-exact memory primitives and a 16-byte-aligned bounded bump allocator. |
+| [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) | Header-only access to the machine-mode [performance monitor](../core/HAS.md#performance-monitor): event IDs, counter configuration, 64-bit reads and a stopped-group snapshot. |
 | [`validation.c`](../../../../src/nand2doom/sw/validation.c) | Owned ABI, RV32M, memory, and indexed-framebuffer acceptance workload. |
 | [`doom/`](../../../../src/nand2doom/sw/doom/) | Actual-Doom startup/link layout, fixed-memory WAD, platform callbacks, and fail-closed host calls. |
 
@@ -60,6 +61,82 @@ Only the focused verification build defines `N2D_CLOCK_TRACE` to link a
 software timestamp source instead of the MMIO read. It changes neither
 production RTL nor its counter. Both callbacks and the exact production helper
 are compiled into that probe; the normal Doom builder never sets this define.
+
+## Doom keyboard map
+
+[`doom/keymap.h`](../../../../src/nand2doom/sw/doom/keymap.h) owns the single
+table from Set-2 input events to DoomGeneric key codes. `DG_GetKey` pops one
+ten-bit event `{extended, break, scan_code}` from the
+[input FIFO](../io/MAS.md#ps2-keyboard-receiver), looks up
+`{extended, scan_code}` in a 512-entry byte table (plain keys first, then
+`E0`-prefixed keys), reports press when the break bit is clear, and returns
+no key for a zero entry, which consumes and ignores the event. Values are the
+pinned engine's `doomkeys.h` constants and lowercase ASCII, which the engine's
+default bindings use.
+
+| Keys | Set-2 (plain unless E0) | Doom key | Default use |
+| --- | --- | --- | --- |
+| Arrows | E0 75/72/6b/74, keypad 75/72/6b/74 | `KEY_UP/DOWN/LEFT/RIGHTARROW` | move, turn, menu |
+| Ctrl left/right | 14, E0 14 | `KEY_FIRE` | fire |
+| Space | 29 | `KEY_USE` | use |
+| Shift left/right | 12, 59, E0 12 | `KEY_RSHIFT` | run |
+| Alt left/right | 11, E0 11 | `KEY_LALT` | strafe |
+| Enter, keypad Enter | 5a, E0 5a | `KEY_ENTER` | menu select |
+| Escape | 76 | `KEY_ESCAPE` | menu |
+| Tab | 0d | `KEY_TAB` | automap |
+| Backspace | 66 | `KEY_BACKSPACE` | menu back |
+| `-`, `=` | 4e, 55 | `KEY_MINUS`, `KEY_EQUALS` | automap zoom, view size |
+| `0`-`9` | 45, 16, 1e, 26, 25, 2e, 36, 3d, 3e, 46 | `'0'`-`'9'` | weapons 1-7, automap max zoom |
+| `a`-`z` | standard Set-2 letter codes | `'a'`-`'z'` | Y/N prompts, automap f/g/m/c, cheats |
+
+Other E0 keys, including multimedia keys that share a letter's low byte, map
+to nothing. Every action of the [local controls](../../../tools/n2d-control/SPEC.md)
+has a non-zero entry. The table is static read-only data, so the per-event cost
+is one indexed load.
+
+## Deterministic-time verification build
+
+`n2d_doom.py` builds two firmware variants from the same sources. Production
+(`workdir/software/n2d_doom`) is the real-time firmware described above. The
+deterministic-time variant (`workdir/software/n2d_doom_deterministic`) is
+compiled with `-DN2D_DETERMINISTIC_TIME=1` and is for verification only: its
+rendered frames depend only on the architectural instruction stream, so frame
+CRCs are identical on every core, cache and memory timing. The manifest's
+`variant` object records the name, defines and time source, and the define is
+part of the capture identity inputs. Production code is compiled exactly as
+before; the production binary differs only in the capture identity words,
+which hash the source files.
+
+In this variant the clock tick is `minstret` plus a software offset, at the
+nominal 25,000 ticks per millisecond of the production cycle counter, which
+is IPC 1 at 25 MHz. The existing accumulator converts ticks to milliseconds
+unchanged. `DG_SleepMs` advances the offset by the requested time instead of
+spinning. Each wait on video or host hardware runs paused: `N2D_ClockPause`
+freezes the tick and `N2D_ClockResume` subtracts the instructions retired
+during the wait, so a variable number of polling iterations never reaches game
+time. Pauses nest. The paused waits are the capture palette settle, the
+capture PREPARING-to-release sequence, and the two video waits below. Their
+100-millisecond timeouts use real milliseconds from the cycle counter
+(`N2D_ClockRealMs`), so a hung display still fails finitely.
+
+The variant also makes the displayed raster independent of CPU speed. Video
+status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
+(bit 1) and a frame-start sequence (bits 31:2):
+
+- After uploading a palette, `DG_DrawFrame` waits until the commit is no
+  longer pending. A commit issued during vertical blank otherwise applies one
+  frame later, so the raster after the frame marker could show the old
+  palette.
+- The end of every frame and scene seam records the video sequence. Before
+  the next framebuffer copy, `DG_DrawFrame` waits for two frame starts after
+  that record, so at least one complete raster shows the finished frame before
+  it is overwritten. When rendering takes longer than two rasters, as it does
+  on current designs, this wait ends immediately.
+
+Input is outside this contract: a key's arrival time relative to the
+instruction stream is set by the test bench, so frames after injected input
+remain timing-dependent. The cocotb Doom gate therefore still uses the
+production image.
 
 ## Validation image behavior
 

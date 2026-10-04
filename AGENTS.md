@@ -166,7 +166,9 @@ Read that skill before mutating issues, branches, worktrees, or PRs. The
 firstmate owns the flow end to end and the normal path needs no human checkpoint:
 
 1. Align owner intent with current specs, then select or create one scoped
-   GitHub issue with explicit acceptance criteria.
+   GitHub issue with explicit acceptance criteria. Every issue and PR carries
+   its project label(s) per the
+   [issue-creation label rule](.agents/skills/issue-creation/SKILL.md#label-the-project).
 2. Create branch `<issue>-<short-slug>` from current `origin/main` and worktree
    `worktrees/<issue>-<short-slug>/`. Never implement on the root checkout.
 3. Identify affected consumers, specs, and verification before editing.
