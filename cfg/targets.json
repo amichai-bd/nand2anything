@@ -260,6 +260,24 @@
       "default_seed": 8,
       "max_cycles": 2304
     },
+    "common_uart_fractional": {
+      "kind": "cocotb",
+      "description": "Common UART byte PHY fractional bit period: 3 Mbaud from 25 MHz edge grid and loopback",
+      "top": "n2a_uart_loopback_frac_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/dv/uart/n2a_uart_loopback_fixture.sv",
+        "src/common/dv/uart/n2a_uart_loopback_frac_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.uart.test_uart_byte_phy",
+      "testcase": "uart_fractional_period_loopback",
+      "default_seed": 9,
+      "max_cycles": 1000
+    },
     "common_vga_timing": {
       "kind": "cocotb",
       "description": "Common VGA raster timing exact shortened-frame contract",

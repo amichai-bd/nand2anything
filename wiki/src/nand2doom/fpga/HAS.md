@@ -101,8 +101,9 @@ unit test compares every shared pin and standard against that QSF.
 | `HEX3[6:2]`, `HEX4`-`HEX7` | manual tables | 3.3-V LVTTL |
 
 The JP5 I/O voltage jumper must select 3.3 V; GND is JP5 pin 12. The host
-serial link is a 3.3 V TTL-232R cable at the same 1 Mbaud, 8-N-1 as the
-DE10-Lite. Host tools take the cable's port explicitly
+serial link is a 3.3 V TTL-232R cable at 3 Mbaud, 8-N-1, the FT232R maximum
+and the nand2doom [load rate](../io/MAS.md#link-rate); the DE10-Lite stays at
+1 Mbaud. Host tools take the cable's port explicitly and `--baud de2_115`
 ([UART tools](../../../tools/n2d-uart/SPEC.md)). SDRAM and VGA outputs use
 8 mA drive; UART TX, LEDs and 7-segment digits use 4 mA. Unused pins are
 inputs.
@@ -110,13 +111,13 @@ inputs.
 ## Embedded-memory budget
 
 Both boards hold the same arrays. The M9K block is identical on MAX 10 and
-Cyclone IV E, so the required allocation is the same 166 blocks
+Cyclone IV E, so the required allocation is the same 168 blocks
 ([packing](MAS.md#memory-implementation)):
 
 | Board | Device | M9K blocks | Embedded bits | Required | Used | Remaining |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 166 | 91.2% | 16 |
-| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 166 | 38.4% | 266 |
+| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 168 | 92.3% | 14 |
+| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 168 | 38.9% | 264 |
 
 The DE2-115 removes the DE10-Lite memory-block pressure. Any capacity change
 updates both boards' fitted RAM requirements, which are written once.
@@ -137,8 +138,9 @@ wiring/reset/division; fitted PLL and timing reports establish hardware clock
 evidence. Simulation and compilation do not claim physical operation.
 Programming requires separate authorization.
 
-The [bulk UART](../io/MAS.md#bulk-wire-extension) retains each board's pins and
-1 Mbaud, requires no driver latency change and uses no external staging memory.
+The [bulk UART](../io/MAS.md#bulk-wire-extension) and the
+[stream session](../io/MAS.md#streaming-load-session) use each board's pins and
+link rate (DE10-Lite 1 Mbaud, DE2-115 3 Mbaud), require no driver latency change and uses no external staging memory.
 Every RTL change requires a new fitted source closure and SOF; an older retained
 image is not bulk support evidence. Compile workers are capped at two.
 

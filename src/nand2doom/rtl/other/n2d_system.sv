@@ -6,7 +6,11 @@
 /* verilator lint_off SYNCASYNCNET */
 module n2d_system
     import n2d_pkg::*;
-(
+#(
+    // Debug/load UART rate; a board top selects N2D_UART_LOAD_BAUD for fast
+    // streaming loads (io/MAS.md "Link rate").
+    parameter int unsigned UART_BAUD = N2D_UART_BAUD
+) (
     input  logic        clk_i,
     input  logic        reset_i,
     input  logic        uart_rx_i,
@@ -636,7 +640,7 @@ module n2d_system
 
     // Full-cache writeback uses a separately derived bound; short memory
     // transactions retain their original watchdog (memory/MAS.md).
-    n2d_uart_debug #(.OP_TIMEOUT_CYCLES(4096),
+    n2d_uart_debug #(.BAUD(UART_BAUD), .OP_TIMEOUT_CYCLES(4096),
                      .HALT_TIMEOUT_CYCLES(65536)) u_debug (
         .clk_i, .reset_i, .uart_rx_i, .uart_tx_o,
         .debug_control_o(debug_control),

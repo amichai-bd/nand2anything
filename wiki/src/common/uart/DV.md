@@ -27,6 +27,22 @@ python3 tools/build/build.py plan common_uart_byte_phy --action test
 python3 tools/build/build.py test common_uart_byte_phy --verilator /path/to/verilator
 ```
 
-False starts, malformed stops, back-to-back traffic, baud mismatch, randomized
+## Fractional period
+
+The `common_uart_fractional` target instantiates the same loopback through
+`n2a_uart_loopback_frac_fixture` at `CLKS_PER_BIT=8`, `FRAC_NUM=1_000_000`,
+`FRAC_DEN=3_000_000`: 3 Mbaud from 25 MHz. Seed `9` sends five back-to-back
+bytes with mixed and constant bit patterns. Every clock of every frame must
+match bit `k` on `[floor(25k/3), floor(25(k+1)/3))`, each frame must end after
+exactly 83 clocks with TX ready, and the receiver must return all five bytes in
+order without a framing error. The bound is 1,000 clocks. The nand2doom
+streaming target separately drives and samples the same PHY against an
+exact-3 Mbaud host on absolute time.
+
+```text
+python3 tools/build/build.py test common_uart_fractional --verilator /path/to/verilator
+```
+
+False starts, malformed stops, baud mismatch, randomized
 streams, and long-run project integration are follow-up coverage rather than
 claims of this minimal smoke.

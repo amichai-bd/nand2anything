@@ -3,11 +3,21 @@
 module n2d_uart_debug
     import n2d_pkg::*;
 #(
-    parameter int unsigned CLKS_PER_BIT = 25,
+    // The bit period follows the system clock: CLOCK_HZ / BAUD clocks, with
+    // any remainder spread by the PHY's fractional accumulator (io/MAS.md
+    // "Link rate"). CLKS_PER_BIT alone selects an integer divisor.
+    parameter int unsigned CLOCK_HZ = N2D_SYSTEM_CLOCK_HZ,
+    parameter int unsigned BAUD = N2D_UART_BAUD,
+    parameter int unsigned CLKS_PER_BIT = CLOCK_HZ / BAUD,
+    parameter int unsigned FRAC_NUM = CLOCK_HZ % BAUD,
+    parameter int unsigned FRAC_DEN = ((CLOCK_HZ % BAUD) == 0) ? 1 : BAUD,
     parameter int unsigned INTERBYTE_TIMEOUT_CYCLES = 512,
     parameter int unsigned OP_TIMEOUT_CYCLES = 1024,
     parameter int unsigned HALT_TIMEOUT_CYCLES = OP_TIMEOUT_CYCLES,
-    parameter int unsigned MAX_WORDS = 8
+    parameter int unsigned MAX_WORDS = 8,
+    // Stream session bounds: 40 ms within a frame, 2 s idle session.
+    parameter int unsigned STREAM_GAP_TIMEOUT_CYCLES = CLOCK_HZ / 25,
+    parameter int unsigned STREAM_IDLE_CYCLES = 2 * CLOCK_HZ
 ) (
     input  logic                  clk_i,
     input  logic                  reset_i,
@@ -25,33 +35,57 @@ module n2d_uart_debug
     input  n2d_debug_mem_rsp_t    mem_rsp_i
 );
     logic [7:0] rx_byte, tx_byte, engine_rx_byte, engine_tx_byte;
-    logic rx_valid, rx_error, tx_valid, tx_ready, tx_busy;
-    // rx_busy feeds only the simulation-only PHY observation below.
-    /* verilator lint_off UNUSEDSIGNAL */
-    logic rx_busy;
-    /* verilator lint_on UNUSEDSIGNAL */
+    logic [7:0] bulk_rx_byte, bulk_tx_byte;
+    logic rx_valid, rx_error, rx_busy, tx_valid, tx_ready, tx_busy;
+    logic bulk_rx_valid, bulk_rx_error, bulk_tx_valid, bulk_tx_ready, bulk_idle;
     logic engine_rx_valid, engine_rx_error, engine_tx_valid, engine_tx_ready;
-    logic engine_idle, engine_frame_idle;
+    logic engine_idle, engine_frame_idle, stream_session;
+    n2d_debug_txn_req_t    engine_txn_req, stream_txn_req;
+    n2d_debug_txn_status_t engine_txn_status;
+    n2d_debug_mem_req_t    engine_mem_req, stream_mem_req;
+    n2d_debug_mem_rsp_t    engine_mem_rsp;
 
-    n2a_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) uart_rx (
+    n2a_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT), .FRAC_NUM(FRAC_NUM),
+                  .FRAC_DEN(FRAC_DEN)) uart_rx (
         .clk_i(clk_i), .reset_i(reset_i), .rx_i(uart_rx_i),
         .byte_o(rx_byte), .byte_valid_o(rx_valid), .busy_o(rx_busy),
         .framing_error_o(rx_error)
     );
-    n2a_uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT)) uart_tx (
+    n2a_uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT), .FRAC_NUM(FRAC_NUM),
+                  .FRAC_DEN(FRAC_DEN)) uart_tx (
         .clk_i(clk_i), .reset_i(reset_i), .byte_valid_i(tx_valid),
         .byte_ready_o(tx_ready), .byte_i(tx_byte), .busy_o(tx_busy),
         .tx_o(uart_tx_o)
     );
+    // The stream router is first on the shared PHY: it claims the link only
+    // at an idle bulk/legacy boundary and owns memory only during a session.
+    n2d_uart_stream #(
+        .GAP_TIMEOUT_CYCLES(STREAM_GAP_TIMEOUT_CYCLES),
+        .SESSION_IDLE_CYCLES(STREAM_IDLE_CYCLES),
+        .OP_TIMEOUT_CYCLES(OP_TIMEOUT_CYCLES)
+    ) u_stream (
+        .clk_i(clk_i), .reset_i(reset_i),
+        .rx_byte_i(rx_byte), .rx_valid_i(rx_valid), .rx_error_i(rx_error),
+        .rx_busy_i(rx_busy), .tx_byte_o(tx_byte), .tx_valid_o(tx_valid),
+        .tx_ready_i(tx_ready), .tx_busy_i(tx_busy),
+        .down_rx_byte_o(bulk_rx_byte), .down_rx_valid_o(bulk_rx_valid),
+        .down_rx_error_o(bulk_rx_error), .down_tx_byte_i(bulk_tx_byte),
+        .down_tx_valid_i(bulk_tx_valid), .down_tx_ready_o(bulk_tx_ready),
+        .legacy_idle_i(bulk_idle && engine_idle && engine_frame_idle),
+        .session_o(stream_session), .debug_status_i(debug_status_i),
+        .txn_req_o(stream_txn_req), .txn_status_i(txn_status_i),
+        .mem_req_o(stream_mem_req), .mem_rsp_i(mem_rsp_i)
+    );
     n2d_uart_bulk #(.MAX_WORDS(MAX_WORDS)) u_bulk (
-        .clk_i(clk_i), .reset_i(reset_i), .rx_byte_i(rx_byte),
-        .rx_valid_i(rx_valid), .rx_error_i(rx_error),
-        .tx_byte_o(tx_byte), .tx_valid_o(tx_valid), .tx_ready_i(tx_ready),
+        .clk_i(clk_i), .reset_i(reset_i), .rx_byte_i(bulk_rx_byte),
+        .rx_valid_i(bulk_rx_valid), .rx_error_i(bulk_rx_error),
+        .tx_byte_o(bulk_tx_byte), .tx_valid_o(bulk_tx_valid), .tx_ready_i(bulk_tx_ready),
         .tx_busy_i(tx_busy), .engine_idle_i(engine_idle),
         .engine_frame_idle_i(engine_frame_idle),
         .engine_rx_byte_o(engine_rx_byte), .engine_rx_valid_o(engine_rx_valid),
         .engine_rx_error_o(engine_rx_error), .engine_tx_byte_i(engine_tx_byte),
-        .engine_tx_valid_i(engine_tx_valid), .engine_tx_ready_o(engine_tx_ready)
+        .engine_tx_valid_i(engine_tx_valid), .engine_tx_ready_o(engine_tx_ready),
+        .idle_o(bulk_idle)
     );
     n2d_uart_debug_engine #(
         .CLKS_PER_BIT(CLKS_PER_BIT),
@@ -69,11 +103,22 @@ module n2d_uart_debug
         .debug_status_i(debug_status_i),
         .input_event_o(input_event_o),
         .input_event_ready_i(input_event_ready_i),
-        .txn_req_o(txn_req_o),
-        .txn_status_i(txn_status_i),
-        .mem_req_o(mem_req_o),
-        .mem_rsp_i(mem_rsp_i)
+        .txn_req_o(engine_txn_req),
+        .txn_status_i(engine_txn_status),
+        .mem_req_o(engine_mem_req),
+        .mem_rsp_i(engine_mem_rsp)
     );
+
+    // One memory owner: the idle engine sees no completions during a session.
+    assign txn_req_o = stream_session ? stream_txn_req : engine_txn_req;
+    assign mem_req_o = stream_session ? stream_mem_req : engine_mem_req;
+    assign engine_txn_status = stream_session ?
+        '{arb_grant: txn_status_i.arb_grant, txn_done: 1'b0, txn_error: 1'b0} : txn_status_i;
+    assign engine_mem_rsp = stream_session ? '0 : mem_rsp_i;
+
     `N2A_ASSERT_CLOCKED_FATAL(clk_i, reset_i, (!$isunknown({rx_busy, tx_busy})),
         "UART PHY busy status is unknown")
+    `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, stream_session,
+        ((engine_txn_req == '0) && !engine_mem_req.valid),
+        "legacy engine requested memory during a stream session")
 endmodule

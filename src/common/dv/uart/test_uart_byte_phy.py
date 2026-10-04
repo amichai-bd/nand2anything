@@ -107,3 +107,57 @@ async def uart_byte_loopback_smoke(dut) -> None:
         cycles,
         CLKS_PER_BIT,
     )
+
+
+FRACTIONAL_BYTES = (0xA6, 0x00, 0xFF, 0x55, 0x3C)
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def uart_fractional_period_loopback(dut) -> None:
+    """3 Mbaud at 25 MHz: every bit edge at floor(k * 25 / 3) clocks."""
+    max_cycles = _required_nonnegative_integer("DV_MAX_CYCLES")
+    seed = _required_nonnegative_integer("DV_SEED")
+    cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit="ns").start())
+    dut.reset_i.value = 1
+    dut.tx_byte_valid_i.value = 0
+    dut.tx_byte_i.value = 0
+    for _ in range(2):
+        await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.reset_i.value = 0
+
+    received: list[int] = []
+    cycle = 0
+    for value in FRACTIONAL_BYTES:
+        bits = [0] + [(value >> index) & 1 for index in range(8)] + [1]
+        while not int(dut.tx_byte_ready_o.value):
+            await RisingEdge(dut.clk_i)
+            await FallingEdge(dut.clk_i)
+        dut.tx_byte_i.value = value
+        dut.tx_byte_valid_i.value = 1
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        await FallingEdge(dut.clk_i)
+        dut.tx_byte_valid_i.value = 0
+        # Frame cycle zero is the acceptance edge; bit k occupies
+        # [floor(k*25/3), floor((k+1)*25/3)) clocks, so no edge drifts by a
+        # whole clock from the ideal 333.33 ns grid.
+        for frame_cycle in range(83):
+            bit = next(k for k in range(10) if frame_cycle < ((k + 1) * 25) // 3)
+            assert int(dut.serial_o.value) == bits[bit], (
+                f"byte 0x{value:02x} frame_cycle={frame_cycle} bit={bit}")
+            if int(dut.rx_byte_valid_o.value):
+                received.append(int(dut.rx_byte_o.value))
+            assert not int(dut.rx_framing_error_o.value)
+            await RisingEdge(dut.clk_i)
+            await FallingEdge(dut.clk_i)
+            cycle += 1
+            assert cycle <= max_cycles
+        assert int(dut.tx_byte_ready_o.value), "frame must last exactly 83 clocks"
+    for _ in range(16):
+        if int(dut.rx_byte_valid_o.value):
+            received.append(int(dut.rx_byte_o.value))
+        await RisingEdge(dut.clk_i)
+        await FallingEdge(dut.clk_i)
+    assert received == list(FRACTIONAL_BYTES), received
+    cocotb.log.info("fractional UART passed seed=%d bytes=%d", seed, len(received))

@@ -4,6 +4,9 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
 from cocotb.utils import get_sim_time
 
+import zlib
+
+import src.nand2doom.tools.n2d_uart_debug_host as wire
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_HALT, CMD_PING, CMD_POKE, CMD_PEEK, CMD_RESUME, request, decode_response,
 )
@@ -15,6 +18,11 @@ FRAMEBUFFER = 0x1000_0000
 RESULT = 0x100
 COLOR = 0x96c  # RGB444 palette entry 0: red 9, green 6, blue 12
 SCAN_CODE = 0x1c
+# The board top runs the whole debug link at the 3 Mbaud load rate. The host
+# side uses exact absolute-time bit edges, not 25 MHz clock multiples.
+BAUD = 3_000_000
+BIT_PS = 10**12 / BAUD
+STREAM_ADDRESS = 0x0004_0000
 
 
 def _i(opcode, rd, funct3, rs1, imm):
@@ -131,31 +139,49 @@ async def board_serial_sdram_video_contract(dut):
     check_constant_pins()
     assert initial == [(0, 1, 0), (0, 0, 1), (0, 0, 1), (0, 0, 0)]
 
+    async def uart_byte():
+        await FallingEdge(dut.UART_TX)
+        start = get_sim_time(unit="ps")
+        value = 0
+        for bit in range(9):
+            await Timer(start + round((bit + 1.5) * BIT_PS) - get_sim_time(unit="ps"), unit="ps")
+            if bit < 8:
+                value |= int(dut.UART_TX.value) << bit
+        assert int(dut.UART_TX.value), "UART stop bit"
+        return value
+
     async def receive():
         packet = bytearray()
         length = 7
         while len(packet) < length:
-            await FallingEdge(dut.UART_TX)
-            await Timer(1500, unit="ns")
-            value = 0
-            for bit in range(8):
-                value |= int(dut.UART_TX.value) << bit
-                await Timer(1000, unit="ns")
-            assert int(dut.UART_TX.value), "UART stop bit"
-            packet.append(value)
+            packet.append(await uart_byte())
             if len(packet) == 6:
                 length += packet[5] * 4
         return decode_response(bytes(packet))
 
-    async def exchange(command, sequence, timeout_us=500, **kwargs):
-        receiver = cocotb.start_soon(receive())
-        for value in request(command, sequence, **kwargs):
+    async def send(data):
+        start, index = get_sim_time(unit="ps"), 0
+        for value in data:
             for bit in (0, *((value >> i) & 1 for i in range(8)), 1):
                 dut.UART_RX.value = bit
-                await Timer(1000, unit="ns")
+                index += 1
+                await Timer(start + round(index * BIT_PS) - get_sim_time(unit="ps"), unit="ps")
+
+    async def exchange(command, sequence, timeout_us=500, **kwargs):
+        receiver = cocotb.start_soon(receive())
+        await send(request(command, sequence, **kwargs))
         response = await with_timeout(receiver, timeout_us, "us")
         assert response.sequence == sequence and response.status == 0, response
         return response.words
+
+    async def stream(frame, timeout_us=500):
+        async def reply():
+            return wire.decode_stream_reply(bytes([await uart_byte() for _ in range(10)]))
+        receiver = cocotb.start_soon(reply())
+        await send(frame)
+        result = await with_timeout(receiver, timeout_us, "us")
+        assert result.status == 0, result
+        return result
 
     # Low-chip SDRAM through the JP5 UART: all four banks, a row crossing and
     # byte masks on DQM[1:0].
@@ -170,6 +196,29 @@ async def board_serial_sdram_video_contract(dut):
                        words=(0xdeadbeef,), byte_enable=5)
         assert memory[(bank, 0, 1022)] == ((value & 0xff00) | 0xef)
         assert memory[(bank, 0, 1023)] == (((value >> 16) & 0xff00) | 0xad)
+
+    # Streaming load through the board top at 3 Mbaud: Hello, two back-to-back
+    # Write frames (one with a three-byte tail), a stored-SDRAM digest, End,
+    # then legacy Peek of the stored words.
+    image = bytes((i * 29 + 7) & 0xff for i in range(67))
+    hello = await stream(wire.stream_frame(wire.STREAM_HELLO, 1))
+    assert hello.value == wire.STREAM_IDENTITY
+    replies = []
+
+    async def two_replies():
+        for _ in range(2):
+            replies.append(wire.decode_stream_reply(bytes([await uart_byte() for _ in range(10)])))
+    collector = cocotb.start_soon(two_replies())
+    await send(wire.stream_write_frame(2, STREAM_ADDRESS, image[:32]) +
+               wire.stream_write_frame(3, STREAM_ADDRESS + 32, image[32:]))
+    await with_timeout(collector, 500, "us")
+    assert [(r.sequence, r.status) for r in replies] == [(2, 0), (3, 0)], replies
+    digest = await stream(wire.stream_digest_frame(4, STREAM_ADDRESS, len(image), 0xffffffff))
+    assert digest.value ^ 0xffffffff == zlib.crc32(image), "stored digest mismatch"
+    done = await stream(wire.stream_frame(wire.STREAM_END, 5))
+    assert done.value == 2
+    words = await exchange(CMD_PEEK, 19, address=STREAM_ADDRESS + 64, count=1)
+    assert words[0] & 0xffffff == int.from_bytes(image[64:], "little")
 
     # Video and input setup while halted: palette entry 0 of the inactive
     # bank, the first 16 source pixels of row 0 at index 0, then the program.
@@ -229,4 +278,4 @@ async def board_serial_sdram_video_contract(dut):
     assert all(rgb == (0, 0, 0) for rgb in samples[:first]), "border must be black"
     assert samples[first:first + 16] == [expected] * 16, "first 16 scaled pixels"
     check_constant_pins()
-    cocotb.log.info("PASS low-chip SDRAM, DQM[3:2] high, JP5 UART, PS/2, VGA DAC replication/phase")
+    cocotb.log.info("PASS low-chip SDRAM, DQM[3:2] high, 3 Mbaud JP5 UART and stream load, PS/2, VGA DAC replication/phase")

@@ -88,13 +88,14 @@ writes, reserved-tail zeros, and one-cycle responses. Scanout reads one row
 from all banks, selects the registered byte lane, and retains the two-cycle
 VGA pipeline without external-memory traffic.
 
-Fitter RAM accounting must include all 15 physical arrays: two combined
+Fitter RAM accounting must include all 16 physical arrays: two combined
 512x141 I-cache data/tag banks (eight M9Ks each), two 512x128 D-cache data
 banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
-16,384x8 framebuffer CPU/scan banks (16 each), and the bulk UART's 4096x8
-synchronous single-port staging array (four M9Ks). Required allocation is
-166/182 M9Ks, leaving 16; actual new-image fit must establish these counts.
-The DE2-115 fit holds the same 15 arrays in 166 of its 432 M9Ks, leaving 266.
+16,384x8 framebuffer CPU/scan banks (16 each), the bulk UART's 4096x8
+synchronous single-port staging array (four M9Ks) and the stream loader's
+512x32 simple-dual-port payload array (two M9Ks). Required allocation is
+168/182 M9Ks, leaving 14; actual new-image fit must establish these counts.
+The DE2-115 fit holds the same 16 arrays in 168 of its 432 M9Ks, leaving 264.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
 the implementation. Rows are matched by the explicit instance paths named in
@@ -157,8 +158,11 @@ datasheet and board assumptions; the fitted design reports the margins.
 
 The DE2-115 image is built by `quartus.py --board de2_115` with Quartus Prime
 25.1std.0 Build 1129 Lite Edition, fitter seed 1, at the 25 MHz system clock.
-It passes the full hardware gate: every check below is non-negative at all
-three corners. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
+The results below are from the most recent fitted image, which passes the
+full hardware gate: every check is non-negative at all three corners. That
+image does not include the stream loader's 512x32 payload array or the
+3 Mbaud load UART, so it is not the current design; the next fit must
+re-establish these tables and the 168-block M9K allocation. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
 workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
 
 | Resource (EP4CE115F29C7) | Used | Available | Use |
@@ -172,7 +176,8 @@ workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
 | PLLs | 1 | 4 | 25% |
 | Pins | 159 | 529 | 30% |
 
-The M9K count is the required 166-block allocation of the memory section; the
+The fitted M9K count of 166 is the memory section's allocation without the
+two-block stream payload array; the current design requires 168. The
 24 multiplier elements are the three multipliers Quartus infers in the core's
 RV32M product logic, eight elements each.
 
@@ -278,11 +283,12 @@ must be zero. Unconstrained-path setup/hold counts
 must all be zero. Unsupported attributes, incomplete pin assignments and
 unused dynamic-phase constraints are fixed, not classified as safe warnings.
 
-The fitted RAM table must account for all 166 M9Ks: I-cache 16, D-cache 18,
-framebuffer CPU/scan copies 64 each, and bulk staging four, leaving 16 of 182 blocks. Validate
+The fitted RAM table must account for all 168 M9Ks: I-cache 16, D-cache 18,
+framebuffer CPU/scan copies 64 each, bulk staging four and stream payload two,
+leaving 14 of 182 blocks. Validate
 each array's count, both used port geometries, mode and Single Clock setting.
 I-cache, framebuffer CPU, and bulk staging arrays require Single Port with Port A RDW
-`Old data`; D-cache and framebuffer scan arrays require Simple Dual Port with
+`Old data`; D-cache, framebuffer scan and stream payload arrays require Simple Dual Port with
 Mixed Width RDW `Old data`. Unused RDW fields may report `Don't care` or
 `New data with NBE Read`; they do not describe the used read/write relationship.
 
