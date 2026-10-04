@@ -1,7 +1,8 @@
 """Headless Textual pilot: keyboard mode and a fake frame. No serial port and no Quartus."""
 import unittest
 
-from textual.widgets import Checkbox
+from textual.widgets import Checkbox, Input
+from src.nand2tetris.tools.n2t_console_tui import Confirm
 
 from src.nand2tetris.tools.n2t_console import SCREEN_WIDTH, SCREEN_HEIGHT, Console
 from src.nand2tetris.tools.n2t_console_tui import N2tConsoleApp
@@ -20,7 +21,7 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
         keyboard = FakeKeyboard()
         rows = [[0] * SCREEN_WIDTH for _ in range(SCREEN_HEIGHT)]
         rows[0][0] = 1
-        console = Console(keyboard=keyboard, frame_source=lambda: rows, quartus=None, port=None)
+        console = Console(keyboard=keyboard, frame_source=lambda: rows, quartus=None, port=None, quiet_program=True)
         app = N2tConsoleApp(console)
         async with app.run_test(size=(120, 40)) as pilot:
             self.assertFalse(app.frame_auto)
@@ -40,6 +41,61 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
             await pilot.press("escape")
             self.assertFalse(app.keyboard_mode)
         self.assertEqual(keyboard.codes, [0x1C, 0xF0, 0x1C, 0xE0, 0x6B, 0xE0, 0xF0, 0x6B])
+
+    async def test_modal_timers_and_entire_frame_access_at_120x40(self):
+        rows = [[0] * SCREEN_WIDTH for _ in range(SCREEN_HEIGHT)]
+        rows[-1][-1] = 1
+        console = Console(frame_source=lambda: rows, quiet_program=True)
+        app = N2tConsoleApp(console)
+        async with app.run_test(size=(120, 40)) as pilot:
+            for selector in ("#build", "#fpga", "#mif", "#program", "#refresh", "#png", "#keyboard", "#mode", "#auto", "#interval", "#address", "#value", "#peek", "#poke"):
+                region = app.base_widget(selector).region
+                self.assertGreater(region.width, 0, selector)
+                self.assertGreaterEqual(region.x, 0, selector)
+                self.assertLessEqual(region.right, 120, selector)
+                self.assertLessEqual(region.bottom, 39, selector)
+            app._show_frame(rows)
+            await pilot.pause()
+            viewport = app.base_widget("#frame-view")
+            self.assertGreater(viewport.max_scroll_x, 0)
+            self.assertGreater(viewport.max_scroll_y, 0)
+            viewport.scroll_to(x=viewport.max_scroll_x, y=viewport.max_scroll_y, animate=False)
+            await pilot.pause()
+            self.assertEqual(viewport.scroll_x, viewport.max_scroll_x)
+            self.assertEqual(viewport.scroll_y, viewport.max_scroll_y)
+            frame = app.base_widget("#frame")
+            self.assertTrue(viewport.region.contains(frame.region.right - 1, frame.region.bottom - 1))
+            self.assertEqual(app.frame_text.splitlines()[-1][-1], "▄")
+            app.base_widget("#auto", Checkbox).value = True
+            app.push_screen(Confirm("Test confirmation"))
+            await pilot.pause(2.1)
+            self.assertIsInstance(app.screen, Confirm)
+            app.set_status("timer survived modal")
+            self.assertIn("timer survived modal", str(app.base_widget("#log").render()))
+            await pilot.click("#no")
+            await pilot.pause()
+            self.assertNotIsInstance(app.screen, Confirm)
+
+    async def test_workers_show_errors_and_only_one_frame_is_pending(self):
+        import threading
+        gate = threading.Event()
+        def frame():
+            gate.wait(2)
+            raise OSError("frame disconnected")
+        console = Console(frame_source=frame, quiet_program=True)
+        app = N2tConsoleApp(console)
+        async with app.run_test(size=(120, 40)) as pilot:
+            app.action_refresh()
+            app.action_refresh()
+            self.assertTrue(app._frame_pending)
+            gate.set()
+            await app.workers.wait_for_complete()
+            self.assertFalse(app._frame_pending)
+            self.assertIn("frame disconnected", str(app.base_widget("#log").render()))
+            app.base_widget("#address", Input).value = "bad"
+            await pilot.click("#peek")
+            await app.workers.wait_for_complete()
+            self.assertIn("bad address", str(app.base_widget("#log").render()))
 
 
 if __name__ == "__main__":

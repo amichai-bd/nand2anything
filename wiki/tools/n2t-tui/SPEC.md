@@ -20,14 +20,27 @@ port fails with `serial port busy: <path>` and exit status 5. A missing port
 does not open some other device. The TUI still starts when the configured
 port is absent; a busy port refuses to start.
 
-The CPU's UART prints and the debug bridge share one transmitter. Bridge
-responses have TX priority over program prints. Before every peek, poke or
-frame read the host stops print streaming and drains until the line is idle
-(or 50 ms), sends the command, reads the response, then resumes streaming.
-Bytes drained during that pause are prints, not the response. A print that
-starts during a command can still corrupt that response; peek and poke stay
-reliable only while the program is not printing. `uart-log` is
-`Bridge.stream` and sends no bridge command.
+The CPU's UART prints and the debug bridge share one unframed transmitter.
+A CPU print already in flight can precede a bridge response despite bridge TX
+priority. Host pausing or draining cannot demultiplex these bytes. The default
+mode is print-streaming. Every peek, poke and frame read (including PNG and
+auto-refresh) requires an explicit assertion that the **running CPU emits no
+UART prints**: CLI `--quiet-program`, or the TUI's "CPU emits no UART prints
+(quiet program)" checkbox. Stopping the host print view or entering keyboard
+mode does not satisfy this precondition. Programming clears the assertion;
+the operator must acknowledge the newly running program again. A false
+assertion can still corrupt responses: there is no framing redesign or
+hardware quiet detector. Choose a program known to be quiet before asserting.
+
+The backend enforces the assertion before opening serial or writing a bridge
+command. In quiet mode it holds the serial lock, drains stale bytes for at most
+50 ms, and performs the bridge transaction. Print polling is disabled in this
+mode. `uart-log` requires print-streaming mode and sends no command. Each read
+requests at most 4096 bytes with a timeout at most 20 ms and the remaining
+deadline; the deadline is checked between reads even under continuous output.
+Reads and timeout changes hold the serial lock. Retained prints are at most
+256 chunks of 4096 bytes, jobs at most 512 lines of at most 4096 characters, and CLI log output at most
+the latest 64 KiB. Dependency log tails read at most the last 64 KiB.
 
 ## Programs and the FPGA
 
@@ -37,13 +50,15 @@ directory plus `sw/os` with `n2t_build` into `workdir/` (default
 `workdir/n2t/console/NAME`). Output paths must stay under `workdir/`.
 
 `fpga-build NAME -o RUN` calls `build_rom`, `stage` (which writes the MIF)
-and `compile` in `RUN`. `mif-update -o RUN --rom HEX --yes` calls `write_mif`
-then `update_mif` on `RUN/src/nand2tetris/fpga`. `program --sof PATH --yes`
-calls `program`. `--detect-cable` calls `detect_cable` first. Timeouts are
+and `compile` in `RUN`. `mif-update -o RUN --rom HEX --yes` calls
+`update_mif` (which writes the MIF inside its own transaction) on `RUN/src/nand2tetris/fpga`. `program --sof PATH --yes`
+calls `program`. `--detect-cable` passes `cable=None` to that helper, which
+owns cable detection inside the programming transaction. The console does not
+call `write_mif` or `detect_cable` independently. Timeouts are
 the module defaults unless `--timeout SECONDS` is set on that command.
 Quartus is not invoked by this console itself; `n2t_quartus` holds
-`/tmp/n2l-heavy.lock` and `/tmp/n2l-quartus.lock`. If `n2t_quartus` cannot be
-imported, those commands fail with `not available on this branch` (status 3).
+`/tmp/n2l-heavy.lock` and `/tmp/n2l-quartus.lock` for compile/update;
+programming holds only `/tmp/n2l-quartus.lock`. If `n2t_quartus` is absent, those commands fail with `not available on this branch` (status 3).
 
 MIF update, programming and poke change the board or Hack memory. The TUI
 asks first. The CLI requires `--yes` or it exits 4 and does not perform the
@@ -55,7 +70,9 @@ action. A full compile does not program the board.
 import). The result is 256 rows of 512 pixels, 1 = white. The terminal view
 OR-reduces each 2x2 block to 256x128, then packs two rows into one
 half-block character (` ` blank, `▀` upper, `▄` lower, `█` both): 256 columns
-by 64 rows. PNG save is the full 512x256 image. Auto-refresh is off by
+by 64 rows inside a viewport with horizontal and vertical scrollbars. Every
+control fits at 120×40; scrolling reaches the bottom-right pixel. At most one
+frame worker is pending, including auto-refresh. PNG save is the full 512x256 image. Auto-refresh is off by
 default. The interval control defaults to 2 seconds. If `read_frame` is
 missing, the action is `not available on this branch`. On this tree the
 function is present.
@@ -66,9 +83,25 @@ function is present.
 `hack_ps2_keys.sv`: `a` is `1C F0 1C`, `1` is `16 F0 16`, space is `29 F0 29`,
 Enter is `5A F0 5A`. A shifted letter holds left shift (`12`) around the
 letter. Arrows are extended: left `E0 6B E0 F0 6B`, up `E0 75`, right `E0 74`,
-down `E0 72`. `KeyboardTransport.send` takes the byte list. The default
-transport has no JTAG cable driver and reports `not available on this branch`.
-Tests supply a fake. Escape leaves keyboard mode and is not sent.
+down `E0 72`. The console uses the common
+[JTAG sender](../../../tools/jtag/n2a_jtag_keyboard.py): `keys_to_scancodes`
+for translation, `type_text` for make/hold/break delivery (50 ms hold allows
+Hack KBD polling), and `send_all` for raw byte batches. `KeyboardTransport`
+opens and closes a session per action; it holds only the shared Quartus lock,
+with a 30 s lock-acquisition bound, so programming cannot overlap input.
+Transport cleanup must report `closed`; uncertain delivery is not replayed.
+Escape leaves keyboard mode and is not sent. Tests inject fake transports.
+
+Exact keyboard configuration is a `keyboard` object in `--config` JSON,
+using the common sender's `jtag_cable`, `jtag_device`, `quartus_bin` and optional
+TCK/native-Windows settings described in the
+[JTAG specification](../jtag/SPEC.md). Cable and device must be the exact
+configured names; no keyboard cable discovery occurs. The top-level
+`jtag_cable` / `--cable` remains the programming cable index/name. The default
+configuration leaves keyboard cable/device empty, producing a visible
+configuration error until the operator supplies them. Installed helper import
+failures report their actual error; only an absent Quartus module returns
+`not available on this branch`.
 
 ## CLI
 
@@ -82,15 +115,19 @@ the subcommand. `--timeout` belongs to `fpga-build`, `mif-update` and `program`.
 | `fpga-build NAME -o RUN [--timeout S]` | compile record and log tail |
 | `mif-update -o RUN --rom HEX --yes [--timeout S]` | update record |
 | `program --sof PATH --yes [--detect-cable] [--timeout S]` | program record |
-| `frame --png PATH` | PNG path and white-pixel count |
-| `peek ADDRESS` | address and value |
-| `poke ADDRESS VALUE --yes` | address and value |
+| `frame --png PATH --quiet-program` | PNG path and white-pixel count |
+| `peek ADDRESS --quiet-program` | address and value |
+| `poke ADDRESS VALUE --yes --quiet-program` | address and value |
 | `type TEXT` | scan codes that were sent |
 | `uart-log --seconds N` | text read |
 
-Stdout is one JSON object (`ok`, `command`, and the fields above). Exit
+Help prints argparse help and exits 0. Otherwise stdout is one JSON object (`ok`, `command`, and the fields above). Exit
 status: 0 success, 1 failure, 2 usage, 3 not available on this branch,
-4 confirmation required, 5 serial port busy.
+4 confirmation or quiet-program acknowledgement required, 5 serial port busy.
+Argument errors, bridge parsing/protocol failures, Quartus runtime failures,
+serial I/O and file errors become JSON failures at the backend boundary. The
+TUI shows them in the job log. All base-screen lookups stay on the base screen
+while a confirmation screen is active; timers and worker completions continue.
 
 ```sh
 python3 src/nand2tetris/tools/n2t_console.py programs
@@ -107,3 +144,14 @@ Physical checks (firstmate, once `n2t_quartus` is on the tree being run):
 build Tetris, update the MIF, program the board, read a frame and compare it
 with the webcam, and move a piece from keyboard mode. Those steps are not run
 by the unit tests.
+
+Verification must cover an in-flight print injected after command write:
+without CPU-quiet acknowledgement no bridge write occurs, and a falsely
+asserted quiet mode demonstrates the unframed protocol's corruption risk.
+Fake-only tests also cover exact dependency calls, installed-import failures,
+clean-environment direct CLI subprocesses, argument/I/O errors, continuous
+printing deadlines, bounded retained logs, held-key JTAG API calls and cleanup,
+120×40 control visibility, both frame scroll axes and the far corner, one
+outstanding frame worker, and a confirmation modal with timers running for at
+least two seconds. Missing dependencies are mocked rather than inferred from
+the current checkout. Physical acceptance remains a separate firstmate action.

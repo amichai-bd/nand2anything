@@ -1,5 +1,10 @@
 {
   "uart_port": "/dev/serial/by-id/usb-FTDI_TTL232R-3V3_FTATQ14W-if00-port0",
   "baud": 115200,
-  "jtag_cable": "1"
+  "jtag_cable": "1",
+  "keyboard": {
+    "jtag_cable": "",
+    "jtag_device": "",
+    "quartus_bin": ""
+  }
 }

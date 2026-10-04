@@ -28,23 +28,20 @@ SOF. Nothing is loaded over UART.
 - List buildable programs (directories under `src/nand2tetris/sw/` that contain
   Jack, VM or asm sources). `sw/os` is not a program; it is added to every build.
 - Build writes a ROM hex under `workdir/`.
-- FPGA build, MIF update and programming call `n2t_quartus` (`build_rom`,
-  `write_mif`, `stage`, `compile`, `update_mif`, `detect_cable`, `program`).
-  If that module cannot be imported, the action fails with
-  `not available on this branch`. The vendor tools keep their own
-  `flock` on `/tmp/n2l-heavy.lock` and `/tmp/n2l-quartus.lock`.
-- The screen is the Hack 512x256 frame from `hack_uart.read_frame`, drawn in
-  the terminal at 2x downscale with Unicode half-blocks. Refresh is manual.
-  Auto-refresh is off until enabled; the interval defaults to 2 s because a
-  frame takes about 1.5 s at 115200 baud. PNG save writes the full frame.
-- UART prints use `Bridge.stream`. The serial line is shared with bridge
-  responses, and bridge responses have transmitter priority. The host pauses
-  print streaming and drains the line before every bridge command, then resumes.
-- Keyboard mode translates terminal keys to PS/2 scan-code set 2 make/break
-  codes (arrows are `E0`-prefixed) and sends them through `KeyboardTransport`.
-  Escape or the Keys control leaves the mode. The JTAG sender is not in this
-  console; without an injected transport the action is
-  `not available on this branch`.
+- FPGA build, MIF update and programming delegate to `n2t_quartus`. An
+  absent module returns `not available on this branch`. Compile/update own
+  the heavy and Quartus locks; programming owns only the Quartus lock.
+- The screen is the Hack 512x256 frame from `hack_uart.read_frame`, drawn
+  at 2x downscale with Unicode half-blocks in a scrollable viewport. Every
+  control and the full frame must be accessible at 120×40. Refresh is manual;
+  auto-refresh defaults off, with a 2 s interval and one pending frame worker.
+  PNG save writes the full frame.
+- UART print reads have bounded deadlines and retained logs. Bridge operations
+  require explicit CPU-quiet program acknowledgement in both front ends.
+  Pausing a host reader does not stop CPU prints and is insufficient.
+- Keyboard mode uses the common JTAG sender and exact configured cable/device
+  names, holding keys briefly so Hack KBD polling observes them. Escape or
+  Keys leaves the mode. Missing configuration produces a visible error.
 - Peek and poke are bridge operations. Poke, MIF update and programming ask
   for confirmation in the TUI and require `--yes` on the CLI.
 - The CLI prints one JSON object and returns a non-zero status on failure.
