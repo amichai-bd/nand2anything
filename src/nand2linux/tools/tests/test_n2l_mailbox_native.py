@@ -937,6 +937,9 @@ def clock_library():
     loaded.onecpu_error.restype = ctypes.c_char_p
     loaded.onecpu_correct.argtypes = [ctypes.c_uint64]*4
     loaded.onecpu_correct.restype = ctypes.c_uint64
+    loaded.onecpu_trajectory.argtypes = [ctypes.POINTER(ctypes.c_uint64), ctypes.c_uint]
+    loaded.onecpu_trajectory.restype = ctypes.c_uint64
+    loaded.onecpu_base_size.restype = ctypes.c_size_t
     return loaded
 
 
@@ -955,6 +958,24 @@ class OneCpuClockArithmeticTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(correct(wall, busy, pair, waited), expected)
 
+    def test_each_interval_is_charged_on_its_own_readings(self):
+        """Cumulative readings (wall, busy, pair, daemon delay, worker delay, worker pid):
+        foreign time saved while the pair was idle must not offset later self-contention."""
+        import ctypes
+        library = clock_library()
+        def model(rows):
+            flat = (ctypes.c_uint64*(6*len(rows)))(*[v for row in rows for v in row])
+            return library.onecpu_trajectory(flat, len(rows))
+        start = (0, 0, 0, 0, 0, 0)
+        idle_hog = (100, 100, 0, 0, 0, 0)            # 100 foreign while the pair is idle
+        alone = (200, 200, 100, 50, 0, 0)            # then the pair alone, 50 of self-wait
+        self.assertEqual(model([start, idle_hog]), 100)
+        self.assertEqual(model([start, idle_hog, alone]), 200)        # the second interval is charged 100
+        # Mixed: idle with a hog, the pair sharing with a hog (60 foreign, 70 waited), then
+        # a new worker (pid 7) whose own delay starts at 0.
+        mixed = [start, idle_hog, (200, 200, 40, 70, 0, 0), (300, 280, 120, 70, 30, 7)]
+        self.assertEqual(model(mixed), 100+40+100)    # 100; 100-60; 100 with no foreign time
+
 
 class OneCpuClock:
     """The daemon's one-CPU clock (mailbox_native_clock.h, loaded as a library): scaled
@@ -964,7 +985,7 @@ class OneCpuClock:
 
     def __call__(self):
         deadline = time.monotonic()+10
-        while not (self.base.exists() and self.base.stat().st_size == 48):   # the daemon's baseline record
+        while not (self.base.exists() and self.base.stat().st_size == self.library.onecpu_base_size()):
             if time.monotonic() > deadline:
                 raise RuntimeError('one-CPU clock baseline was never written')
             time.sleep(.001)

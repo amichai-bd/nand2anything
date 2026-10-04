@@ -369,7 +369,13 @@ the time other processes ran on the pinned CPU and held the pair back:
   `cutime`/`cstime`);
 - the subtraction is capped at the longest run delay of a pair task, so
   foreign time while the pair is idle is not taken and the model's time keeps
-  flowing while the guest waits for the host.
+  flowing while the guest waits for the host;
+- both terms are taken over the same reading interval and the intervals are
+  summed. Foreign time from an idle interval therefore never offsets the
+  pair's self-contention later. The daemon reads the clock at least every
+  10 ms (its poll loop and holds), and the host every 0.5 ms while it waits,
+  so the intervals stay short. Each side accumulates from its own readings of
+  the shared baseline.
 
 Without that correction, a busy shared host stretched every guest and host
 deadline 50 times. A slowed guest stays slow, because the pair's own CPU and
@@ -380,9 +386,14 @@ correction over injected readings:
 - the pair idle while a hog holds the CPU;
 - foreign time beyond the run delay;
 - the pair's own run time growing, which must never be taken;
-- a partly idle CPU.
+- a partly idle CPU;
+- sequential readings: 100 ns of foreign time while the pair is idle, then the
+  pair alone for 100 ns with 50 ns of self-wait, must charge the second
+  interval the full 100. A mixed trajectory includes a new worker whose delay
+  starts at 0.
 
-Counting the pair's own run time as foreign, or dropping the cap, fails it. A
+Counting the pair's own run time as foreign, dropping the cap, or capping the
+cumulative totals instead of each interval fails it. A
 missing `/proc` fact fails the test, and a clock that stops advancing fails
 after 30 s; the clock never falls back to plain wall time. The host sees 32 ms per 256-byte
 window burst on the same clock. The last full upload block then

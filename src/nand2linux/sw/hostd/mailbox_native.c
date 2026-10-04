@@ -33,8 +33,8 @@ static uint64_t scaled_clock(void){
 }
 /* One emulated guest CPU: scaled time without other processes' time on that CPU
  * (mailbox_native_clock.h); the host reads the same clock from the same baseline. */
-static struct onecpu_base onecpu;static uint64_t onecpu_last;
-static uint64_t onecpu_clock(void){return onecpu_ms(&onecpu,&onecpu_last);}
+static struct onecpu_base onecpu;static struct onecpu_state onecpu_state;
+static uint64_t onecpu_clock(void){return onecpu_ms(&onecpu,&onecpu_state);}
 #endif
 static int send_all(const void *p,size_t n){
     const unsigned char *b=p;
@@ -60,7 +60,7 @@ int main(int argc,char **argv){
         CPU_ZERO(&cpus);CPU_SET(cpu,&cpus);if(sched_setaffinity(0,sizeof(cpus),&cpus)<0)return 2;
         if(scale>1){
             const char *base=getenv("N2L_MAILBOX_TEST_CLOCK_BASE");if(!base)return 2;
-            onecpu=onecpu_now_base(cpu,getpid(),scale);
+            onecpu=onecpu_now_base(cpu,getpid(),scale);onecpu_state.last=onecpu.start;
             FILE *f=fopen(base,"wb");if(!f||fwrite(&onecpu,sizeof onecpu,1,f)!=1||fclose(f))return 2;
             wb_test_clock=mq_test_clock=onecpu_clock;
         }
