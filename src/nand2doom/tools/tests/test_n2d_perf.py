@@ -52,6 +52,13 @@ class N2dPerfTests(unittest.TestCase):
         self.assertTrue(any(e.startswith("trap") for e in errors))
         self.assertTrue(any("did not pass" in e for e in errors))
 
+    def test_fst_window_end_is_a_successful_run(self) -> None:
+        result = n2d_perf.parse_report(
+            "fst on cycle=200000\nfst off cycle=200500\n"
+            "done status=fst-window cycle=200500 run_cycles=70013 retired=1 ihit=1 imiss=0 dhit=0 dmiss=0\n")
+        self.assertEqual(n2d_perf.check(result, None, None), [])
+        self.assertTrue(n2d_perf.check(result, "9da80229", None))
+
     def test_preload_lines_verify_segment_sizes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

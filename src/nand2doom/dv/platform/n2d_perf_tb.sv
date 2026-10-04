@@ -179,8 +179,6 @@ module n2d_perf_tb;
                     || fst_end <= fst_start)
                 $fatal(1, "+fst requires +fst_start < +fst_end absolute cycles");
             $dumpfile(fst_path);
-            $dumpvars(0, u_dut);
-            $dumpoff;
         end
 `endif
         $fdisplay(report_fd, "start backend=%s frames=%0d max_cycles=%0d", BACKEND, frames_wanted, max_cycles);
@@ -224,7 +222,7 @@ module n2d_perf_tb;
                   status, cycle, cycle - resume_cycle, retired(), ihit, imiss, dhit, dmiss);
         $fclose(report_fd);
         if (trace_fd != 0) $fclose(trace_fd);
-        if (status != "pass") $fatal(1, "nand2doom perf harness: %s", status);
+        if (status != "pass" && status != "fst-window") $fatal(1, "nand2doom perf harness: %s", status);
         $finish;
     endtask
 
@@ -327,17 +325,18 @@ module n2d_perf_tb;
     end
 
 `ifdef N2D_PERF_FST
-    // Bounded waveform window in absolute cycles; dumping is off elsewhere.
+    // Bounded waveform window in absolute cycles. Verilator does not act on
+    // $dumpon/$dumpoff, so tracing starts with $dumpvars at the window start
+    // and an FST run ends the simulation at the window end.
     always @(negedge clk_i) begin
         if (fst_end != 0) begin
             if (cycle == fst_start) begin
-                $dumpon;
+                $dumpvars(0, u_dut);
                 $fdisplay(report_fd, "fst on cycle=%0d", cycle);
             end
             if (cycle == fst_end) begin
-                $dumpoff;
-                $dumpflush;
                 $fdisplay(report_fd, "fst off cycle=%0d", cycle);
+                finish_run("fst-window");
             end
         end
     end

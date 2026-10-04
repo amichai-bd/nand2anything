@@ -125,7 +125,7 @@ def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) 
     errors = []
     if result["trap"]:
         errors.append(f"trap: {result['trap']}")
-    if not result["done"] or result["done"]["status"] != "pass":
+    if not result["done"] or result["done"]["status"] not in ("pass", "fst-window"):
         errors.append(f"run did not pass: {result['done']}")
     if expect_scene and (not result["scene"] or int(result["scene"]["crc"], 16) != int(expect_scene, 16)):
         errors.append(f"scene CRC {result['scene'] and result['scene']['crc']} != {expect_scene}")
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--trace-cycles", default=None,
                         help="START:END absolute cycles for the text event trace")
     parser.add_argument("--fst", default=None,
-                        help="START:END absolute cycles for an FST waveform window (FST target)")
+                        help="START:END absolute cycles for an FST waveform window; the FST run ends at END")
     parser.add_argument("--expect-scene-crc", default=None)
     parser.add_argument("--expect-scene-vga-crc", default=None)
     parser.add_argument("--timeout", type=int, default=6 * 3600)
