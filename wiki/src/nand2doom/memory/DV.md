@@ -109,7 +109,7 @@ per-bank row-open legality, single-bank versus all-bank precharge, refresh
 with every bank closed, uninterrupted eight-beat bursts, DQ drive only on
 write beats and one idle clock after read data. Read beats are returned on
 the second edge after READ and each following edge. The `n2d_halt_sdram`
-fixtures and the board test reuse the same model.
+fixtures and the DE10-Lite and DE2-115 board tests reuse the same model.
 
 The test first checks directed bursts: a full write and its read-back, the
 beat order at the mapped bank/row/column, per-beat DQM for middle and edge

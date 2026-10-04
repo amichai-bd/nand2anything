@@ -6,6 +6,7 @@ from cocotb.utils import get_sim_time
 
 import zlib
 
+from src.nand2doom.dv.memory.sdram_pin_model import NOP, WRITE, SdramPinModel, join
 import src.nand2doom.tools.n2d_uart_debug_host as wire
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_HALT, CMD_PING, CMD_POKE, CMD_PEEK, CMD_RESUME, request, decode_response,
@@ -70,9 +71,7 @@ async def board_serial_sdram_video_contract(dut):
     await Timer(100, unit="ns")
     assert int(dut.LEDR.value) & 8
     dut.KEY.value = 1
-    memory, rows, initial = {}, {}, []
-    refresh_edges = []
-    writes = []
+    model, initial = SdramPinModel(), []
 
     def check_constant_pins():
         assert int(dut.LEDR.value) >> 4 == 0 and int(dut.LEDG.value) == 0
@@ -80,12 +79,14 @@ async def board_serial_sdram_video_contract(dut):
             assert int(getattr(dut, f"HEX{digit}").value) == 0x7f, "7-segment digit lit"
         assert int(dut.VGA_BLANK_N.value) == 1 and int(dut.VGA_SYNC_N.value) == 0
 
-    async def read_return(value):
-        # CL2 from the external rising edge, then the datasheet's max tAC.
+    async def read_return(beats):
+        # CL2 from the external rising edge, then the datasheet's max tAC;
+        # each later beat follows one device clock after the previous one.
         await Timer(86, unit="ns")
-        dut.dram_data_i.value = value
-        dut.dram_drive_i.value = 1
-        await Timer(34, unit="ns")
+        for index, value in enumerate(beats):
+            dut.dram_data_i.value = value
+            dut.dram_drive_i.value = 1
+            await Timer(34 if index == len(beats) - 1 else 40, unit="ns")
         dut.dram_drive_i.value = 0
 
     async def sdram():
@@ -100,35 +101,13 @@ async def board_serial_sdram_video_contract(dut):
             assert int(dut.DRAM_CKE.value) and not int(dut.DRAM_CS_N.value)
             # The high chip shares every command but must never drive DQ[31:16].
             assert dqm >> 2 == 3, "high SDRAM chip unmasked"
-            if cmd != (1, 1, 1) and len(initial) < 4:
+            if cmd != NOP and len(initial) < 4:
                 initial.append(cmd)
-            if cmd == (0, 1, 0):
-                assert address & 1024
-                rows.clear()
-            elif cmd == (0, 0, 1):
-                assert not rows
-                refresh_edges.append(edge)
-            elif cmd == (0, 0, 0):
-                assert address == 0x20 and bank == 0
-            elif cmd == (0, 1, 1):
-                assert not rows
-                rows[bank] = address
-            elif cmd in ((1, 0, 0), (1, 0, 1)):
-                key = (bank, rows[bank], address & 1023)
-                if cmd == (1, 0, 1):
-                    cocotb.start_soon(read_return(memory.get(key, 0)))
-                else:
-                    assert not int(dut.dram_drive_i.value), "DQ bus contention"
-                    value = int(dut.dram_data_o.value)
-                    old = memory.get(key, 0)
-                    if not dqm & 1:
-                        old = (old & 0xff00) | (value & 0xff)
-                    if not dqm & 2:
-                        old = (old & 0xff) | (value & 0xff00)
-                    memory[key] = old
-                    writes.append(key)
-            else:
-                assert cmd == (1, 1, 1)
+            if cmd == WRITE or model.write_burst is not None:
+                assert not int(dut.dram_drive_i.value), "DQ bus contention"
+            beats = model.edge(edge, cmd, bank, address, int(dut.dram_data_o.value), dqm & 3)
+            if beats is not None:
+                cocotb.start_soon(read_return(beats))
 
     task = cocotb.start_soon(sdram())
     await Timer(190, unit="us")
@@ -183,19 +162,21 @@ async def board_serial_sdram_video_contract(dut):
         assert result.status == 0, result
         return result
 
-    # Low-chip SDRAM through the JP5 UART: all four banks, a row crossing and
-    # byte masks on DQM[1:0].
+    # Low-chip SDRAM through the JP5 UART: burst-eight lines in all four
+    # banks, a row crossing and byte masks on DQM[1:0].
     assert await exchange(CMD_PING, 1) == (0x3144324e, 1)
     for bank in range(4):
-        address = (bank << 24) | 0x7fc
+        # The last word of each bank's row 0; the two-word poke crosses into
+        # the next bank (or into row 1 after bank 3).
+        address = join(bank, 0, 1022)
         value = 0x12345678 ^ (bank * 0x11111111)
         await exchange(CMD_POKE, 2 + bank * 3, address=address,
                        words=(value, 0xabcdef01), byte_enable=15)
         assert await exchange(CMD_PEEK, 3 + bank * 3, address=address, count=2) == (value, 0xabcdef01)
         await exchange(CMD_POKE, 4 + bank * 3, address=address,
                        words=(0xdeadbeef,), byte_enable=5)
-        assert memory[(bank, 0, 1022)] == ((value & 0xff00) | 0xef)
-        assert memory[(bank, 0, 1023)] == (((value >> 16) & 0xff00) | 0xad)
+        assert model.words[address] == ((value & 0xff00) | 0xef)
+        assert model.words[address + 2] == (((value >> 16) & 0xff00) | 0xad)
 
     # Streaming load through the board top at 3 Mbaud: Hello, two back-to-back
     # Write frames (one with a three-byte tail), a stored-SDRAM digest, End,
@@ -240,8 +221,8 @@ async def board_serial_sdram_video_contract(dut):
     await exchange(CMD_HALT, 24, timeout_us=3000)
     assert await exchange(CMD_PEEK, 25, address=RESULT, count=1) == ((1 << 31) | SCAN_CODE,), \
         "PS/2 event did not reach the program"
-    assert writes and len(refresh_edges) > 5
-    assert max(b - a for a, b in zip(refresh_edges, refresh_edges[1:])) <= 195
+    assert model.writes and model.bursts and len(model.refresh) > 5
+    assert max(b - a for a, b in zip(model.refresh, model.refresh[1:])) <= 195
     task.cancel()
 
     # The committed palette becomes active at the vertical-blank boundary
@@ -278,4 +259,4 @@ async def board_serial_sdram_video_contract(dut):
     assert all(rgb == (0, 0, 0) for rgb in samples[:first]), "border must be black"
     assert samples[first:first + 16] == [expected] * 16, "first 16 scaled pixels"
     check_constant_pins()
-    cocotb.log.info("PASS low-chip SDRAM, DQM[3:2] high, 3 Mbaud JP5 UART and stream load, PS/2, VGA DAC replication/phase")
+    cocotb.log.info("PASS low-chip burst-eight SDRAM, DQM[3:2] high, 3 Mbaud JP5 UART and stream load, PS/2, VGA DAC replication/phase")
