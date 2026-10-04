@@ -70,8 +70,10 @@ ready, and returns one response on the following clock. Byte strobes zero and
 one update the stored twelve bits; strobes two and three have no stored bits.
 Readback always names the inactive bank. `palette_commit_i` is a one-clock
 request pulse. Status exposes the active bank and whether a commit is pending.
-A palette commit and a framebuffer swap requested before the same vertical
-blank take effect together.
+A palette commit and a framebuffer swap pending at the same vertical-blank
+boundary take effect on the same clock. Requests armed on the same clock are
+therefore always taken at the same vertical blank; the platform arms both
+from one register write so a frame and its palette are never shown apart.
 
 ## VGA timing and scaling
 

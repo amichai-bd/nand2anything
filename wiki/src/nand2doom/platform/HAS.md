@@ -77,7 +77,8 @@ registers provide identity at offset `0x000`, software completion at `0x004`,
 a wrapping 25 MHz tick at `0x008`, and halt/maintenance status at `0x00c`.
 Video-control offset `0x000` requests a palette commit, offset `0x004`
 reports palette and frame status, and offset `0x008` requests a framebuffer
-swap and reports the front bank and swap pending. The
+swap, optionally together with a palette commit, and reports the front bank
+and swap pending. The
 `FRAMEBUFFER_FULL_WIDTH` parameter selects the [bank geometry](../video/HAS.md#framebuffer-and-palette):
 full width by default and on the DE2-115, half width on the DE10-Lite.
 
@@ -99,8 +100,11 @@ arbitration is starvation-free, and no block silently drops backpressure.
 Software draws each frame directly into the back framebuffer bank with
 uncached embedded-RAM stores that never wait, so screen writes neither miss in
 nor evict from the D-cache. VGA reads the front bank on independent RAM
-ports. Framebuffer and palette swaps are frame-atomic, so the display never
-tears.
+ports. A framebuffer swap takes effect only at a vertical-blank boundary, so
+the display never tears. A swap and a palette commit requested by the same
+video-control write take effect at the same vertical blank, so no raster
+shows a frame with another frame's palette; a palette commit requested alone
+applies at the next vertical blank on its own.
 
 A precise debug halt is not complete merely because both maintenance engines
 pulse done. I-cache invalidation and D-cache maintenance must both succeed.

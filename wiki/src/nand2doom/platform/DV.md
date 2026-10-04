@@ -27,6 +27,16 @@ bytes, and computes CRC-32 over one actual 800x525 RGB444 frame. After the
 authorized UART framebuffer Poke, seed 36 expects framebuffer write-stream
 CRC `0x8f603e6e` and displayed-frame CRC `0xc1e70079` (the unpoked image).
 
+## Video-control decode target
+
+Target `n2d_video_control`, seed 37, preloads a 14-instruction program into
+the integrated system and checks the architectural trap observation: a front
+view read at `0x1002_0000` retires without a trap, a store there is a store
+access fault, a byte store to video control `0x2000_1009` (no byte lane 0) is
+a store access fault and requests no swap, and one word write of 3 to
+`0x2000_1008` sets swap pending and swaps the front bank at the next vertical
+blank. It is bounded to 1,000,000 clocks.
+
 ## Serial-load target
 
 Target `n2d_c_runtime_system`, seed 35, disables preload and sends the same

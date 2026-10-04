@@ -50,8 +50,11 @@ System offsets are identity `0x000`, completion `0x004`, tick `0x008`, and
 halt/maintenance status `0x00c`. Completion supports byte strobes; the other
 system words are read-only. Video-control offset `0x000` accepts a lane-zero
 commit bit and offset `0x004` reports active palette bank, pending commit, and
-frame sequence. Offset `0x008` accepts a lane-zero swap-request bit and reads
-`{30'b0, swap_pending, front_bank}`. Palette entries remain in their dedicated
+frame sequence. Offset `0x008` accepts a lane-zero write whose bit 0
+requests a framebuffer swap and whose bit 1 commits the palette; both arm on
+the same clock and therefore flip at the same vertical blank. It reads
+`{30'b0, swap_pending, front_bank}`; a write without byte lane 0 is an access
+error. Palette entries remain in their dedicated
 aperture. The observation outputs `framebuffer_front_bank_o` and
 `framebuffer_swap_pending_o` let monitors attribute each observed
 framebuffer write to the back bank and take frames at swaps; debug

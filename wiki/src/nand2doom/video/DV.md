@@ -54,6 +54,14 @@ back bank are then rewritten; back reads return the new values, front-view
 reads return the old ones, and a second complete frame must reproduce the
 same CRC. A final swap exposes the rewritten bank through the front view.
 
+## Swap and palette vertical-blank contract
+
+`n2d_framebuffer_vga_vblank` and `n2d_framebuffer_vga_half_vblank` (seed `32`,
+1,800,000 cycles) arm a swap and a palette commit on the same clock one clock
+before, exactly on, and one clock after the first vertical-blank clock. Both
+must stay pending together and flip on the same edge: one clock later, on
+that clock, and one raster later respectively.
+
 ## Limits
 
 These tests prove portable RTL behavior and embedded-memory isolation, not

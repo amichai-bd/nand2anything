@@ -400,3 +400,61 @@ async def framebuffer_actual_frame_crc_contract(dut) -> None:
 @cocotb.test(timeout_time=100, timeout_unit="ms")
 async def framebuffer_half_actual_frame_crc_contract(dut) -> None:
     await _actual_frame_contract(dut, full=False)
+
+
+async def _swap_palette_vblank_contract(dut, full: bool) -> None:
+    """A swap and a palette commit armed on the same clock flip together.
+
+    The platform arms both from one video-control write. Arming them one
+    clock before, on, and one clock after the first vertical-blank clock
+    (raster (0, 480)) flips both on the same edge: at that vblank in the first
+    two cases and one raster later in the third.
+    """
+    seed = int(os.environ["DV_SEED"])
+    maximum = int(os.environ["DV_MAX_CYCLES"])
+    assert maximum >= 4 * FRAME_CYCLES
+    cocotb.log.info("n2d framebuffer swap/palette vblank full_width=%d seed=%d", full, seed)
+    await _start(dut)
+    vblank_offset = 480 * H_TOTAL
+    for delta, expected_wait in ((-1, 1), (0, 0), (1, FRAME_CYCLES - 1)):
+        await FallingEdge(dut.clk_i)
+        while True:
+            raster = (int(dut.pixel_y_o.value) * H_TOTAL + int(dut.pixel_x_o.value) + 2) % FRAME_CYCLES
+            if raster == (vblank_offset + delta) % FRAME_CYCLES:
+                break
+            await FallingEdge(dut.clk_i)
+        # The timing raster is the public coordinate plus two; the request is
+        # sampled on the next rising edge, at raster vblank_offset + delta.
+        front = int(dut.front_bank_o.value)
+        palette = int(dut.active_palette_bank_o.value)
+        dut.swap_request_i.value = 1
+        dut.palette_commit_i.value = 1
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        waited = 0
+        while int(dut.front_bank_o.value) == front:
+            assert int(dut.active_palette_bank_o.value) == palette, "palette flipped before the swap"
+            assert int(dut.swap_pending_o.value) and int(dut.palette_commit_pending_o.value)
+            await FallingEdge(dut.clk_i)
+            dut.swap_request_i.value = 0
+            dut.palette_commit_i.value = 0
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+            waited += 1
+            assert waited <= FRAME_CYCLES, "swap never taken"
+        assert int(dut.active_palette_bank_o.value) != palette, "swap without its palette"
+        assert not int(dut.swap_pending_o.value) and not int(dut.palette_commit_pending_o.value)
+        assert waited == expected_wait, (delta, waited, expected_wait)
+        await FallingEdge(dut.clk_i)
+        dut.swap_request_i.value = 0
+        dut.palette_commit_i.value = 0
+
+
+@cocotb.test(timeout_time=100, timeout_unit="ms")
+async def framebuffer_swap_palette_vblank_contract(dut) -> None:
+    await _swap_palette_vblank_contract(dut, full=True)
+
+
+@cocotb.test(timeout_time=100, timeout_unit="ms")
+async def framebuffer_half_swap_palette_vblank_contract(dut) -> None:
+    await _swap_palette_vblank_contract(dut, full=False)

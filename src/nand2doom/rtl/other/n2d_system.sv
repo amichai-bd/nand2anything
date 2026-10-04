@@ -555,15 +555,19 @@ module n2d_system
     // Small system and video-control registers stay uncached. The completion
     // marker is an observable software handshake; the durable result signature
     // remains in SDRAM and is checked after a precise UART halt.
-    assign palette_commit = system_request_valid && data_request_ready &&
+    // Offset 0x000 bit 0 commits the palette alone. Offset 0x008 bit 0
+    // requests a framebuffer swap and bit 1 commits the palette with it: one
+    // write arms both on the same clock, so they flip at the same vertical
+    // blank (video/HAS.md).
+    logic video_control_write_lane0;
+    assign video_control_write_lane0 = system_request_valid && data_request_ready &&
         data_request_write && video_control_address_selected &&
-        (data_request_address[11:0] == 12'h000) && data_request_byte_enable[0] &&
-        data_request_write_data[0];
-    // Offset 0x008 bit 0 requests a framebuffer swap at the next vertical blank.
-    assign framebuffer_swap_request = system_request_valid && data_request_ready &&
-        data_request_write && video_control_address_selected &&
-        (data_request_address[11:0] == 12'h008) && data_request_byte_enable[0] &&
-        data_request_write_data[0];
+        data_request_byte_enable[0];
+    assign palette_commit = video_control_write_lane0 &&
+        (((data_request_address[11:0] == 12'h000) && data_request_write_data[0]) ||
+         ((data_request_address[11:0] == 12'h008) && data_request_write_data[1]));
+    assign framebuffer_swap_request = video_control_write_lane0 &&
+        (data_request_address[11:0] == 12'h008) && data_request_write_data[0];
     assign system_completion_o = sys_q.completion;
     assign system_tick_o = sys_q.tick;
     assign ps2_event_consumed_o = ps2_response_valid &&

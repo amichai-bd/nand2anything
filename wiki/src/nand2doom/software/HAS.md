@@ -135,9 +135,9 @@ The engine uses `CMAP256` at 320x200 and draws directly into the back
 and through it the engine's `I_VideoBuffer` (`screens[0]`), is the uncached
 back-bank window `0x1000_0000`. The same image runs on both boards; the
 half-width DE10-Lite banks simply keep even-x pixels. A completed engine frame
-converts the pending Doom palette to RGB444, commits it, and requests a
-framebuffer swap without waiting, so both flip at the same vertical blank
-while game logic runs. Before the next frame's first screen access the
+converts the pending Doom palette to RGB444, uploads it, and requests the
+framebuffer swap and the palette commit in one write without waiting, so both
+flip at the same vertical blank while game logic runs. Before the next frame's first screen access the
 platform waits for the swap and copies the displayed bank into the back bank
 through the read-only front view. The back bank therefore always starts as
 the displayed image, which Doom relies on: the status bar, view border and

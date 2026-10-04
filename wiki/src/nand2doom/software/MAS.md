@@ -50,8 +50,11 @@ Each patch checks its exact pinned seam and unique count, is idempotent, and
 fails the build on an ambiguous seam.
 
 In [`doom/platform.c`](../../../../src/nand2doom/sw/doom/platform.c),
-`DG_DrawFrame` uploads and commits a changed palette, writes the swap request
-to video control `0x2000_1008`, records an outstanding swap and returns.
+`DG_DrawFrame` uploads a changed palette, writes the swap request to video
+control `0x2000_1008` with bit 1 set when a palette was uploaded, records an
+outstanding swap and returns. The capture upload's commit hook
+`N2D_CaptureCommit` only marks the commit for that write, so a frame and its
+palette always flip at the same vertical blank.
 `N2D_FramebufferAcquire` does nothing without an outstanding swap; otherwise
 it polls the swap-pending bit, copies the 16,000 words of the front view
 `0x1002_0000` into the back window in four-word groups, and clears the

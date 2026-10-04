@@ -17,9 +17,10 @@ enum {
     FRAMEBUFFER_WORDS = (320u * 200u) / 4u,
     PALETTE_ADDRESS = 0x10010000u,
     SYSTEM_COMPLETION_ADDRESS = 0x20000004u,
-    VIDEO_COMMIT_ADDRESS = 0x20001000u,
     VIDEO_SWAP_ADDRESS = 0x20001008u,
     VIDEO_SWAP_PENDING = 2u,
+    VIDEO_SWAP_REQUEST = 1u,
+    VIDEO_SWAP_COMMIT_PALETTE = 2u,
     PS2_DATA_ADDRESS = 0x20002000u,
     PS2_STATUS_ADDRESS = 0x20002004u,
     DOOM_BOOT_MARKER = 0xd00d3701u,
@@ -39,8 +40,6 @@ static volatile uint32_t *const video_swap =
 static volatile uint32_t *const palette = (volatile uint32_t *)PALETTE_ADDRESS;
 static volatile uint32_t *const completion =
     (volatile uint32_t *)SYSTEM_COMPLETION_ADDRESS;
-static volatile uint32_t *const video_commit =
-    (volatile uint32_t *)VIDEO_COMMIT_ADDRESS;
 static volatile uint32_t *const ps2_data =
     (volatile uint32_t *)PS2_DATA_ADDRESS;
 static volatile uint32_t *const ps2_status =
@@ -51,6 +50,7 @@ static int palette_dirty;
 static uint32_t player_angle;
 static int player_state_valid;
 static int swap_outstanding;
+static int palette_commit_deferred;
 
 void DG_Init(void) {
     N2D_ClockInit();
@@ -137,7 +137,11 @@ void DG_DrawFrame(void) {
     if (palette_dirty) {
         if (N2D_CaptureUpload(pending_palette)) palette_dirty = 0;
     }
-    *video_swap = 1u;
+    /* One write requests the swap and commits an uploaded palette, so the
+       image and its palette flip at the same vertical blank. */
+    *video_swap = VIDEO_SWAP_REQUEST |
+        (palette_commit_deferred ? VIDEO_SWAP_COMMIT_PALETTE : 0u);
+    palette_commit_deferred = 0;
     swap_outstanding = 1;
 #ifdef N2D_DETERMINISTIC_TIME
     /* A request in vertical blank applies only at the next one; wait so the
@@ -175,7 +179,8 @@ uint32_t N2D_CaptureVideo(void) {
     return *(volatile uint32_t *)0x20001004u;
 }
 void N2D_CaptureColor(uint32_t index, uint32_t value) { palette[index] = value; }
-void N2D_CaptureCommit(void) { *video_commit = 1; }
+/* The capture upload's commit rides on the frame's swap write. */
+void N2D_CaptureCommit(void) { palette_commit_deferred = 1; }
 uint32_t N2D_CaptureTime(void) { return DG_GetTicksMs(); }
 
 int DG_GetKey(int *pressed, unsigned char *key) {
