@@ -107,26 +107,26 @@ The conservative healthy-path calculation is:
 | Contribution | Maximum budget, clocks | Reason |
 | --- | ---: | --- |
 | CPU drain | 256 | At most one outstanding instruction; allow an instruction refill, dirty data victim and data refill, plus core/cache response stages. An iterative divide needs only 32 iterations plus dispatch/retirement. |
-| D-cache walk | 1024 x 40 = 40,960 | One slot for each way/set, including scan, request, writeback response, and refresh. |
+| D-cache walk | 1024 x 24 = 24,576 | One slot for each way/set, including scan, request, writeback response, and refresh. |
 | I-cache walk | 514 | 512 invalidation steps plus acceptance/completion; conservatively added although concurrent with the D-cache walk. |
 | Coordination | 16 | Request-edge detection, synchronous RAM startup and completion propagation. |
-| **Total** | **41,746** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
+| **Total** | **25,362** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
 
-For a write, the controller takes 25 clocks from line acceptance to registered
-response: ACTIVE 1, RCD wait 2, eight WRITE/NEXT pairs 16, write recovery 2,
-PRECHARGE 1, precharge wait 2, RESPOND 1. A read takes 31 clocks (eight
-READ/WAIT/CAPTURE triples and no write recovery). Allow four clocks for a
-refresh before acceptance and five for request/response/cache sequencing;
-40 clocks covers either line service and the dirty-entry walk. Refresh runs
-immediately when due, rather than withholding a request until age 195.
-After core acknowledgement there are no CPU requests competing for the
+The slot uses the slowest line service in the
+[SDRAM latency table](#sdram-controller): a row-miss read takes 14 clocks
+from acceptance to registered response and a row-miss write 12. Allow four
+clocks for a refresh before acceptance and five for request/response/cache
+sequencing; 24 clocks covers either line service and the dirty-entry walk.
+Refresh runs immediately when due, rather than withholding a request until
+age 195. After core acknowledgement there are no CPU requests competing for the
 arbiter, and debug requests remain closed until maintenance succeeds.
 Before acknowledgement the single-instruction core cannot issue concurrent
 instruction and data transactions; the 256-clock drain budget covers the
 possible sequential line services, not arbitrary external backpressure.
 
-Even without these overheads, 1,024 dirty writes require at least 25,600
-controller clocks. A 4,096-clock Halt allowance cannot cover this case.
+Even without these overheads, 1,024 dirty writes require at least 8,192
+controller clocks of write bursts. A 4,096-clock Halt allowance cannot cover
+this case.
 Ping reports core acknowledgement only, not completion of this walk. An
 executor timeout leaves Halt requested and maintenance active; late internal
 completion emits no unsolicited success response. Host recovery is explicit
@@ -170,39 +170,74 @@ exclusive grant through that pulse.
 
 ## SDRAM controller
 
-`n2d_sdram_controller` is a closed-row, one-transaction controller clocked at
-25 MHz. Its byte-address mapping is:
+`n2d_sdram_controller` is a one-transaction, open-row controller clocked at
+25 MHz. Every 128-bit line is one burst of eight x16 beats. Its byte-address
+mapping is:
 
 | SDRAM field | Byte-address bits |
 | --- | --- |
-| bank | `[25:24]` |
-| row | `[23:11]` |
-| x16 column | `[10:1]` |
+| row | `[25:13]` |
+| bank | `[12:11]` XOR `[14:13]` |
+| x16 column | `[10:1]`; a line starts at column `[2:0]=0` |
 | byte lane | `[0]`, represented by DQM |
 
+The map is a bijection on the 64 MiB space and is invisible to software.
+Placing the bank below the row spreads neighbouring 2 KiB regions over all
+four banks, so independent instruction and data streams can keep their rows
+open. XOR with the two lowest row bits sends a cache victim and its refill,
+which share a set but differ in tag, to different banks in three of four
+cases; with the bank in plain `[12:11]` that pair always shares a bank and
+row-misses.
+
 Initialization holds NOP for 5,000 cycles, then issues precharge-all, two
-auto-refresh commands, and mode-register set with sequential burst length one
-and CAS latency two. Two idle clocks separate initialization commands.
+auto-refresh commands, and mode-register set (`0x023`: burst length eight,
+sequential burst, CAS latency two). Two idle clocks separate initialization
+commands.
 
 The initialization-done output is registered and remains high through all
 normal transactions until reset. The board uses it to release the platform;
 therefore it must not be a combinational decode of changing controller state.
 
-The refresh-age counter reserves 64 clocks for the bounded in-flight line path. It
-blocks new requests and schedules refresh once age reaches 131 clocks, then
-resets age on the refresh command. The line path is shorter than the reserve;
-a simulation assertion enforces the hard 195-clock maximum even under
-continuous traffic.
+Each bank records whether a row is open and which one. On acceptance the
+controller compares the request's bank and row with that table:
 
-Every line opens its bank/row, waits two clocks, and emits eight x16 READ or
-WRITE commands. Reads sample each beat after CAS-two delay. The controller
-enforces at least two clocks for tRCD, tRP, tRFC, tWR, tMRD, and same-bank tRC
-in this conservative 40 ns profile. Writes drive DQ
-only with the WRITE command and derive lower/upper DQM from the corresponding
-two byte enables. The controller then observes two write-recovery clocks when
-needed, precharges all banks, waits two clocks, and pulses one response. This
-deliberately simple closed-row policy trades peak bandwidth for deterministic
-behavior and comfortable 25 MHz timing.
+- **Row hit:** the READ or WRITE command is issued on the next clock.
+- **Closed bank:** ACTIVE, one idle clock (tRCD), then the column command.
+- **Row miss:** PRECHARGE of that bank only (A10 low), one idle clock (tRP),
+  ACTIVE, one idle clock, then the column command. Other banks stay open.
+
+A READ is followed by one CAS-latency clock; beats are then captured into the
+`read_data` register on eight consecutive edges, and the response pulses on
+the edge that captures the last beat. A WRITE command carries beat zero and
+the following seven clocks carry beats one to seven; every beat drives DQ and
+its own DQM pair from the corresponding two byte enables, and the response
+pulses on the edge after the last beat. Auto-precharge is never used.
+
+Latency from line acceptance to registered response, in 25 MHz clocks:
+
+| Line | Closed bank | Row hit | Row miss |
+| --- | ---: | ---: | ---: |
+| Read | 12 | 10 | 14 |
+| Write | 10 | 8 | 12 |
+
+A refresh that is due when a request arrives adds up to four clocks before
+acceptance. Behind the arbiter each response reaches its owner one clock
+later.
+
+All command spacings (tRCD, tRP, tRC, tRAS, tWR, tRFC and tMRD) are at least
+two clocks, 80 ns, which satisfies the IS42S16320 values at 25 MHz. After a
+write burst the controller returns to IDLE, so a following precharge is at
+least two clocks after the last data beat (tWR). After a read burst, IDLE
+gives at least one idle clock before the controller drives DQ again.
+
+The refresh-age counter reserves 32 clocks for the bounded in-flight line
+path. It blocks new requests and schedules refresh once age reaches 163
+clocks, precharges all banks if any row is open, waits one clock, issues
+auto-refresh and resets age. The worst path, a row-miss read accepted at age
+162, reaches the REFRESH command 18 clocks later; a parameter check requires
+the reserve to cover it, and a simulation assertion enforces the hard
+195-clock maximum even under continuous traffic. Refresh therefore also
+bounds how long a row stays open.
 
 Every controller in this block keeps its registers in one packed struct
 (`regs_q`), computes the next value in a blocking `always_comb` block and

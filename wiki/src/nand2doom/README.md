@@ -85,5 +85,5 @@ it records; changed-source acceptance requires new evidence.
 | Reset and CDC | Common reset and bit synchronizers; preserve asynchronous PHY reset, synchronized board release and the 25 MHz system clock. |
 | Register file and staging RAM | Common RV32 register file and synchronous RAM; preserve reset, old-data latency, masks and staging capacity. |
 | PS/2 | Doom currently combines physical filtering/receive with keyboard FIFO and MMIO/UART injection policy. A common receiver extraction requires its own contract and consumer tests; retain FIFO timing and arbitration. |
-| SDRAM | Doom currently owns its controller and board adapter. Any common promotion must retain its command/beat, refresh and read-capture contract, separately from Linux BL8/CL2. |
+| SDRAM | Doom currently owns its controller and board adapter. Both Doom and Linux use burst-eight CAS-two lines, but Doom's open-row policy, bank map, refresh reserve and read-capture contract differ; any common promotion must retain each contract. |
 | Cache/framebuffer arrays | Doom owns cache policy and framebuffer banking/inference. Shared wrapper adoption requires identical latency, enables, masks, collision and initialization behavior plus synthesis evidence. |

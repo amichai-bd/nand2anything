@@ -51,13 +51,16 @@ error-localizing UART target.
 ## Full-cache maintained Halt
 
 `n2d_halt_sdram` uses the product system, RV32IM core, both caches, retained-owner
-arbiter and real SDRAM controller. Its independent Python CAS-two pin BFM
-checks commands, masks, refresh and stored bytes. Ordinary UART-loaded RV32
+arbiter and real SDRAM controller. Its independent Python burst-eight CAS-two
+pin model (shared with the controller test) checks commands, timing, masks,
+refresh and stored bytes. Ordinary UART-loaded RV32
 stores dirty all 1,024 cache lines, with every store retirement checked and
 no earlier eviction permitted. A public serial Halt must succeed only after
 all 8,192 halfword publications; all 16 KiB, including untouched word lanes,
 are compared against address-derived expectations. Checks at the first reply
 byte prevent a premature ACK from being hidden by later UART serialization.
+The reply must start within the 25,362-clock maintained Halt budget of the
+[memory MAS](../memory/MAS.md#maintained-halt-bound).
 An old-code negative control must fail specifically for Halt timeout while
 retaining the request, eventually completing writeback and emitting no late
 success response. Generated evidence records request start, end of wire
@@ -66,7 +69,10 @@ time. The test uses seed82, 500,000 cycles/20 ms and180s wall cap.
 
 `n2d_halt_boundaries` reuses the same public-port fixture for clean and partially
 dirty caches, an outstanding CPU data request held across Halt, and stalled or
-repeatedly failing maintenance. Its DV-only fault boundary rejects a write
+repeatedly failing maintenance. The fetch-stall case blocks the controller
+port on the first line response after the program marker, so the blocked
+request is the loop's instruction refill regardless of SDRAM latency. Its
+DV-only fault boundary rejects a write
 before controller acceptance, with no write side effect; it never forces
 cache state or supplies a fake successful maintenance response. Failures must
 timeout finitely, keep Peek and Resume closed, and retain dirty data until the
