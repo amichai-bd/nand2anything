@@ -146,7 +146,7 @@
         "Warning \\(13410\\): Pin \"(?:DRAM_CKE|DRAM_DQM\\[[23]\\]|VGA_BLANK_N|HEX[0-7]\\[[0-6]\\])\" is stuck at VCC File: [^\\r\\n]+/src/nand2doom/rtl/other/n2d_de2_115\\.sv Line: [0-9]+",
         "Warning \\(13410\\): Pin \"(?:DRAM_CS_N|VGA_SYNC_N|LEDR\\[(?:[4-9]|1[0-7])\\]|LEDG\\[[0-8]\\])\" is stuck at GND File: [^\\r\\n]+/src/nand2doom/rtl/other/n2d_de2_115\\.sv Line: [0-9]+",
         "Warning \\(292013\\): Feature LogicLock is only available with a valid subscription license\\. You can purchase a software subscription to gain full access to this feature\\.",
-        "Warning \\(15064\\): PLL \"n2d_de2_115_clock:u_clock\\|altpll:u_pll\\|altpll_[A-Za-z0-9]+:auto_generated\\|pll1\" output port clk\\[0\\] feeds output pin \"(?:DRAM_CLK|VGA_CLK)~output\" via non-dedicated routing -- jitter performance depends on switching rate of other design elements\\. Use PLL dedicated clock outputs to ensure jitter performance File: [^\\r\\n]+/db/altpll_[A-Za-z0-9]+\\.tdf Line: [0-9]+"
+        "Warning \\(15064\\): PLL \"n2d_de2_115_clock:u_clock\\|altpll:u_pll\\|altpll_[A-Za-z0-9]+:auto_generated\\|pll1\" output port clk\\[0\\] feeds output pin \"VGA_CLK~output\" via non-dedicated routing -- jitter performance depends on switching rate of other design elements\\. Use PLL dedicated clock outputs to ensure jitter performance File: [^\\r\\n]+/db/altpll_[A-Za-z0-9]+\\.tdf Line: [0-9]+"
       ],
       "pins": {
         "CLOCK_50": "Y2",

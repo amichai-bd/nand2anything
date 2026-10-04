@@ -28,7 +28,10 @@ TSV = "\n".join([
     record("path", SLOW, 2, "-1.0", "DRAM_DQ[3]",
            "n2d_memory_controller:u_memory|n2d_sdram_controller:u_sdram|regs_q.read_data[3]",
            "sdram_clock", CLOCK, "10.0", "8.0", "1", ""),
-    record("fmax", FAST, CLOCK, "70.0", "70.0"),
+    record("corepath", SLOW, 1, "9.1", "n2d_system:u_system|n2d_rv32im_core:u_core|regs_q.a[0]",
+           "n2d_system:u_system|n2d_rv32im_core:u_core|regs_q.pc[9]", CLOCK, CLOCK, "40.0", "30.5", "21",
+           "u_system|u_core|lpm_mult:Mult0|mult_core~7"),
+    record("fmax", FAST, CLOCK, "70.0", "70.0", ""),  # Quartus 25.1 appends the note cell
     record("domain", FAST, "setup", CLOCK, "4.0", "0.0"),
     record("path", FAST, 1, "4.0", "a", "b", CLOCK, CLOCK, "20.0", "12.0", "3", "a b"),
 ]) + "\n"
@@ -77,6 +80,10 @@ class TimingTests(unittest.TestCase):
         self.assertIn("| 2 | -1.000 | 1 | `DRAM_DQ[3]` |", table)
         self.assertNotIn("| `a` |", table)  # other corners stay in the JSON only
         self.assertIn(f"| {SLOW} | setup | `{CLOCK}` | -3.500 | -120.000 |", table)
+        self.assertEqual(1, len(result["core_paths"]))
+        self.assertEqual("Multiply", result["core_paths"][0]["class"])
+        self.assertIn("launched and latched by the system clock", table)
+        self.assertIn("| 1 | 9.100 | 21 | `u_system|u_core|regs_q.a[0]` |", table)
 
     def test_parse_rejects_unknown_or_incomplete_records(self):
         with self.assertRaises(ValueError):

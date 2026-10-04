@@ -58,8 +58,12 @@ foreach_in_collection corner [get_available_operating_conditions] {{
             puts $out [join [list domain $label $check [lindex $row 0] [lindex $row 1] [lindex $row 2]] "\t"]
         }}
     }}
+    # "path": worst paths over all clocks, I/O included. "corepath": only
+    # paths launched and latched by the system clock, the ones a faster clock must fix.
+    set system [get_clock_info -name [get_clocks {{*u_pll*|clk[0]}}]]
+    foreach {{kind filter}} [list path {{}} corepath [list -from_clock $system -to_clock $system]] {{
     set rank 0
-    foreach_in_collection path [get_timing_paths -setup -npaths {paths} -nworst 1] {{
+    foreach_in_collection path [get_timing_paths -setup -npaths {paths} -nworst 1 {{*}}$filter] {{
         incr rank
         set from_clock [get_path_info $path -from_clock]
         set to_clock [get_path_info $path -to_clock]
@@ -73,7 +77,7 @@ foreach_in_collection corner [get_available_operating_conditions] {{
                 if {{[lsearch -exact $through $name] < 0}} {{lappend through $name}}
             }}
         }}
-        puts $out [join [list path $label $rank \
+        puts $out [join [list $kind $label $rank \
             [get_path_info $path -slack] \
             [get_node_info -name [get_path_info $path -from]] \
             [get_node_info -name [get_path_info $path -to]] \
@@ -82,6 +86,7 @@ foreach_in_collection corner [get_available_operating_conditions] {{
             [get_path_info $path -data_delay] \
             [get_path_info $path -num_logic_levels] \
             [join $through " "]] "\t"]
+    }}
     }}
 }}
 close $out
@@ -116,21 +121,22 @@ def classify(source: str, target: str, through: str = "") -> tuple[str, str]:
 
 
 def parse(tsv: str) -> dict:
-    result = {"fmax": [], "domains": [], "paths": []}
+    result = {"fmax": [], "domains": [], "paths": [], "core_paths": []}
     for line in tsv.splitlines():
         kind, corner, *cells = line.split("\t")
         if kind == "fmax":
-            clock, fmax, restricted = cells
+            # get_clock_fmax_info rows end with the report's (often empty) note.
+            clock, fmax, restricted, *_ = cells
             result["fmax"].append({"corner": corner, "clock": clock,
                                    "fmax_mhz": float(fmax), "restricted_mhz": float(restricted)})
         elif kind == "domain":
             check, clock, slack, tns = cells
             result["domains"].append({"corner": corner, "check": check, "clock": clock,
                                       "slack_ns": float(slack), "tns_ns": float(tns)})
-        elif kind == "path":
+        elif kind in ("path", "corepath"):
             rank, slack, source, target, launch, latch, relationship, delay, levels, through = cells
             name, owner = classify(source, target, through)
-            result["paths"].append({"corner": corner, "rank": int(rank), "slack_ns": float(slack),
+            result["paths" if kind == "path" else "core_paths"].append({"corner": corner, "rank": int(rank), "slack_ns": float(slack),
                                     "from": source, "to": target, "launch": launch, "latch": latch,
                                     "relationship_ns": float(relationship),
                                     "data_delay_ns": float(delay), "levels": int(levels),
@@ -166,9 +172,15 @@ def markdown(result: dict, mhz: int) -> str:
     lines += ["", f"Top setup paths, one per endpoint, at {corner}:", "",
               "| # | Slack (ns) | Levels | From | To | Class | Owner |",
               "| ---: | ---: | ---: | --- | --- | --- | --- |"]
-    lines += [f"| {p['rank']} | {p['slack_ns']:.3f} | {p['levels']} | `{short(p['from'])}` | "
-              f"`{short(p['to'])}` | {p['class']} | {p['owner']} |"
-              for p in result["paths"] if p["corner"] == corner]
+    rows = lambda paths: [f"| {p['rank']} | {p['slack_ns']:.3f} | {p['levels']} | `{short(p['from'])}` | "
+                          f"`{short(p['to'])}` | {p['class']} | {p['owner']} |"
+                          for p in paths if p["corner"] == corner]
+    lines += rows(result["paths"])
+    if any(p["corner"] == corner for p in result["core_paths"]):
+        lines += ["", f"Top setup paths launched and latched by the system clock at {corner}:", "",
+                  "| # | Slack (ns) | Levels | From | To | Class | Owner |",
+                  "| ---: | ---: | ---: | --- | --- | --- | --- |"]
+        lines += rows(result["core_paths"])
     return "\n".join(lines) + "\n"
 
 
