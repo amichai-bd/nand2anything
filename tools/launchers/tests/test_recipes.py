@@ -57,6 +57,7 @@ class Recipes(unittest.TestCase):
             'n2l_boot': [()],
             'n2l_quartus': [('plan',), ('stage', 'Execute this exact command'), ('verify',)],
             'n2d_uart': [(op,) for op in ('ping', 'caps', 'peek', 'load', 'reset-pc', 'poke', 'input', 'halt', 'resume')],
+            'n2d_play': [()],
             'n2d_capture': [()],
             'n2d_frame_decode': [('plan', 'Finish frames'), ('decode', 'Finish frames', 'Execute this exact command')],
             'n2d_image': [('plan',), ('build', 'Execute this exact command')],
@@ -128,6 +129,8 @@ class Recipes(unittest.TestCase):
                 self.assertIn('--plan', argv)
                 self.assertNotIn('--execute', argv)
                 self.assertNotIn('--port', argv)
+            argv = guided.prepare('n2d_play', FakeUI(texts=['/dev/ttyUSB0']), ROOT)
+            self.assertEqual(argv, ['--plan', '--port', '/dev/ttyUSB0'])
             argv = guided.prepare('n2d_frame_decode', FakeUI(texts=['100']), ROOT)
             self.assertEqual(argv[argv.index('--output') + 1], 'workdir/fresh')
 

@@ -108,6 +108,36 @@ and the nand2doom [load rate](../io/MAS.md#link-rate); the DE10-Lite stays at
 8 mA drive; UART TX, LEDs and 7-segment digits use 4 mA. Unused pins are
 inputs.
 
+## DE2-115 bring-up
+
+The [play command](../../../tools/n2d-play/SPEC.md) automates the bring-up
+sequence; each step is also available on its own:
+
+1. `jtagconfig` lists exactly one cable, `USB-Blaster [1-1]`, whose chain is
+   the one device `020F70DD` (EP4CE115).
+2. `quartus_pgm -c "USB-Blaster [1-1]" -m jtag -o "p;n2d_de2_115.sof@1"`
+   configures the FPGA from the
+   [Quartus build](../../../tools/build/SPEC.md#quartus-hardware-build). The
+   image must contain the streaming loader and the JTAG keyboard endpoint.
+3. `n2d_uart.py --baud de2_115 --port PORT ping` answers the N2D1 identity;
+   `halt` must follow before any load.
+4. `n2d_uart.py --baud de2_115 --port PORT load MANIFEST --stream --resume`
+   streams the image, checks every segment's stored SDRAM digest, sets the PC
+   to the entry and resumes. The play command skips segments whose stored
+   digest already matches, so a reload sends only the program segment.
+5. Input reaches Doom as ten-bit Set-2 events: Right is make `0x274`, break
+   `0x374`. The [local controls](../../../tools/n2d-control/SPEC.md) send them
+   from held host keys over UART `CMD_INPUT` or the JTAG keyboard.
+
+Programming resets the design and SDRAM refresh stops while the FPGA
+configures, so a programmed board always needs a full load. A stream load
+interrupted on the host needs no reprogramming: the device drops a partial
+frame after 40 ms and closes the session after 2 s idle; the play command also
+ends the session itself on Ctrl-C. The CPU stays halted until a complete load
+resumes it. A killed legacy bulk transfer can latch the bulk framer's quarantine until a
+hardware reset (`KEY[0]` or reprogramming), which is why loading uses the stream
+session.
+
 ## Embedded-memory budget
 
 Both boards hold the same arrays. The M9K block is identical on MAX 10 and

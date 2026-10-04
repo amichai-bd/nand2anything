@@ -91,6 +91,7 @@ contract. Unsupported operations are never invented.
 | n2l_boot | read-only ROM/DT preparation plan | [boot](../n2l-boot/SPEC.md) |
 | n2l_quartus | boot/output plan, confirmed stage, staged-snapshot verify | [Quartus prep](../n2l-quartus/SPEC.md) |
 | n2d_control | disconnected controls, optional port | [controls](../n2d-control/SPEC.md) |
+| n2d_play | plan for a given port only; programming, loading and play explicit CLI only | [play](../n2d-play/SPEC.md) |
 | n2d_uart | plans for ping/caps/peek/load/reset-pc/poke/input/halt/resume; physical operations explicit CLI only | [UART](../n2d-uart/SPEC.md) |
 | n2d_capture | manifest/SOF/output plan only, no fabricated clock attestation | [capture](../n2d-capture/SPEC.md) |
 | n2d_frame_decode | frame/palette/duration/output plan, confirmed decode; up to 16 frames | [decode](../n2d-frame-decode/SPEC.md) |
