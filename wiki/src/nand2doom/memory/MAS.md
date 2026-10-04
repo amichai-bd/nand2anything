@@ -158,7 +158,10 @@ contract in fixed owner order: instruction, data, then debug/loader. A
 round-robin pointer names the first candidate after the last completed owner.
 The chosen request handshakes directly with the downstream controller; its
 owner index is captured and all new requests are backpressured until the one
-response is routed. The bounded-progress proof assumes the SDRAM controller
+response is routed. A chosen request that the controller stalls stays chosen
+until accepted, so a higher-priority master that raises its request later
+cannot change a stalled downstream payload; this matters because the
+pipelined core can have instruction and data misses requesting together. The bounded-progress proof assumes the SDRAM controller
 eventually completes every accepted legal request.
 
 `n2d_debug_memory_adapter` converts aligned UART-debug words to line traffic.

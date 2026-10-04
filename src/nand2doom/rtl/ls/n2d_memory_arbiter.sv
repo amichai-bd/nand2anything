@@ -32,11 +32,21 @@ module n2d_memory_arbiter (
     logic [1:0] next_owner_d;
     logic [1:0] owner_d;
     logic       busy_d;
+    // A presented request that the controller stalls keeps its selection,
+    // so a higher-priority master arriving later cannot change the stalled
+    // downstream payload (masters hold their requests until accepted).
+    logic       stalled_q;
+    logic       stalled_d;
+    logic [1:0] stalled_owner_q;
+    logic [1:0] stalled_owner_d;
 
     always_comb begin
         selected_valid = 1'b0;
         selected_owner = next_owner_q;
-        case (next_owner_q)
+        if (stalled_q) begin
+            selected_valid = master_request_valid_i[stalled_owner_q];
+            selected_owner = stalled_owner_q;
+        end else case (next_owner_q)
             2'd0: begin
                 if (master_request_valid_i[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
                 else if (master_request_valid_i[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
@@ -81,6 +91,8 @@ module n2d_memory_arbiter (
         next_owner_d = next_owner_q;
         owner_d = owner_q;
         busy_d = busy_q;
+        stalled_d = !busy_q && memory_request_valid_o && !memory_request_ready_i;
+        stalled_owner_d = selected_owner;
         if (!busy_q && memory_request_valid_o && memory_request_ready_i) begin
             owner_d = selected_owner;
             busy_d = 1'b1;
@@ -94,8 +106,11 @@ module n2d_memory_arbiter (
     `N2A_DFF_RST(next_owner_q, next_owner_d, clk_i, reset_i)
     `N2A_DFF_RST(owner_q, owner_d, clk_i, reset_i)
     `N2A_DFF_RST(busy_q, busy_d, clk_i, reset_i)
+    `N2A_DFF_RST(stalled_q, stalled_d, clk_i, reset_i)
+    `N2A_DFF_RST(stalled_owner_q, stalled_owner_d, clk_i, reset_i)
 
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, $onehot0(master_request_ready_o))
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, $onehot0(master_response_valid_o))
     `N2A_ASSERT_CLOCKED_WHEN(clk_i, reset_i, busy_q, !memory_request_valid_o)
+    `N2A_ASSERT_CLOCKED_WHEN(clk_i, reset_i, stalled_q, master_request_valid_i[stalled_owner_q])
 endmodule
