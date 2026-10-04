@@ -194,6 +194,32 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn('display = engine_dir / "d_main.c"', source)
         self.assertIn("N2D_RecordSceneReady", source)
 
+    def test_direct_render_hooks_are_generated_patches(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn("text = _adapt_framebuffer_acquire(text)", source)
+        self.assertIn("text = _adapt_direct_video(text)", source)
+        self.assertIn('f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"', source)
+        display = ('#include "doomstat.h"\n' + n2d_doom.DISPLAY_SEAM
+                   + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM)
+        adapted = n2d_doom._adapt_framebuffer_acquire(display)
+        self.assertEqual(adapted, n2d_doom._adapt_framebuffer_acquire(adapted))
+        self.assertIn(n2d_doom.DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n", adapted)
+        self.assertIn(n2d_doom.WIPE_SEAM + "\tN2D_FramebufferAcquire();\n", adapted)
+        for invalid in (display.replace("nodrawers", "other"), display + display):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_framebuffer_acquire(invalid)
+        video = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, PU_STATIC, "
+                 "NULL);  // For DOOM to draw on\n\tZ_Free (I_VideoBuffer);\n"
+                 "void I_FinishUpdate (void)\n{\n    int y;\n    memcpy(a, b, c);\n\n"
+                 "\tDG_DrawFrame();\n}\n")
+        direct = n2d_doom._adapt_direct_video(video)
+        self.assertEqual(direct, n2d_doom._adapt_direct_video(direct))
+        self.assertIn("I_VideoBuffer = (byte *)DG_ScreenBuffer;", direct)
+        self.assertNotIn("Z_Free", direct)
+        self.assertNotIn("memcpy", direct)
+        with self.assertRaises(RuntimeError):
+            n2d_doom._adapt_direct_video(video.replace("Z_Malloc", "malloc"))
+
     def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
         source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
         self.assertIn("-ffile-prefix-map={output.resolve()}=/n2d-doom-build", source)

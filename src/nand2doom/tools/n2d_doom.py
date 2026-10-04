@@ -223,6 +223,61 @@ def _adapt_scene(text: str) -> str:
     return text
 
 
+# Doom draws straight into the back framebuffer bank (video/HAS.md); the
+# platform requests a bank swap at frame end and, before the next frame's first
+# screen access, waits for it and copies the displayed bank into the back bank.
+BACK_FRAMEBUFFER = "(pixel_t *)0x10000000u"
+ACQUIRE_DECLARATION = "extern void N2D_FramebufferAcquire(void);\n"
+DISPLAY_SEAM = ("    if (nodrawers)\n"
+                "    \treturn;                    // for comparative timing / profiling\n")
+WIPE_SEAM = "\twipestart = nowtime;\n"
+
+
+def _adapt_framebuffer_acquire(text: str) -> str:
+    """Acquire the back bank before D_Display and before each wipe step draws."""
+    if ACQUIRE_DECLARATION not in text:
+        seam = '#include "doomstat.h"\n'
+        if text.count(seam) != 1:
+            raise RuntimeError("pinned d_main.c declaration seam changed")
+        text = text.replace(seam, seam + ACQUIRE_DECLARATION, 1)
+    for seam, hook in ((DISPLAY_SEAM, "    N2D_FramebufferAcquire();\n"),
+                       (WIPE_SEAM, "\tN2D_FramebufferAcquire();\n")):
+        if seam + hook not in text:
+            if text.count(seam) != 1:
+                raise RuntimeError("pinned d_main.c framebuffer-acquire seam changed")
+            text = text.replace(seam, seam + hook, 1)
+    if (text.count(ACQUIRE_DECLARATION) != 1
+            or text.count("N2D_FramebufferAcquire();") != 2):
+        raise RuntimeError("ambiguous framebuffer-acquire hooks")
+    return text
+
+
+def _adapt_direct_video(text: str) -> str:
+    """Point I_VideoBuffer at DG_ScreenBuffer and make I_FinishUpdate a swap."""
+    allocation = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, "
+                  "PU_STATIC, NULL);  // For DOOM to draw on\n")
+    direct = "\tI_VideoBuffer = (byte *)DG_ScreenBuffer;  // back framebuffer bank\n"
+    if direct not in text:
+        if text.count(allocation) != 1:
+            raise RuntimeError("pinned i_video.c screen allocation seam changed")
+        text = text.replace(allocation, direct, 1)
+    release = "\tZ_Free (I_VideoBuffer);\n"
+    if release in text:
+        if text.count(release) != 1:
+            raise RuntimeError("pinned i_video.c screen release seam changed")
+        text = text.replace(release, "", 1)
+    finish = ("void I_FinishUpdate (void)\n{\n"
+              "    /* The frame is already in the back framebuffer bank. */\n"
+              "\tDG_DrawFrame();\n}\n")
+    if finish not in text:
+        text, count = re.subn(
+            r"void I_FinishUpdate \(void\)\n\{.*?\n\tDG_DrawFrame\(\);\n\}\n",
+            lambda _: finish, text, count=1, flags=re.DOTALL)
+        if count != 1:
+            raise RuntimeError("pinned i_video.c finish-update seam changed")
+    return text
+
+
 def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     repository = (Path(__file__).resolve().parents[3]
                   if repository is None else repository)
@@ -282,16 +337,22 @@ def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
         if needle not in text:
             raise RuntimeError("pinned i_video.c palette seam changed")
         text = text.replace(needle, replacement)
+    text = _adapt_direct_video(text)
     video.write_text(text, encoding="utf-8")
 
     generic = engine_dir / "doomgeneric.c"
     text = generic.read_text(encoding="utf-8")
-    old = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4)"
-    new = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * sizeof(pixel_t))"
+    new = f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"
     if new not in text:
-        if old not in text:
+        for old in ("DG_ScreenBuffer = malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4);",
+                    "DG_ScreenBuffer = malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY"
+                    " * sizeof(pixel_t));"):
+            if text.count(old) == 1:
+                text = text.replace(old, new)
+                break
+        else:
             raise RuntimeError("pinned doomgeneric.c allocation seam changed")
-        generic.write_text(text.replace(old, new), encoding="utf-8")
+        generic.write_text(text, encoding="utf-8")
 
     game = engine_dir / "g_game.c"
     text = game.read_text(encoding="utf-8")
@@ -329,6 +390,7 @@ def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     display = engine_dir / "d_main.c"
     text = display.read_text(encoding="utf-8")
     text = _adapt_scene(text)
+    text = _adapt_framebuffer_acquire(text)
     display.write_text(text, encoding="utf-8")
 
     misc = engine_dir / "m_misc.c"

@@ -32,6 +32,36 @@ deterministic zero WAD-directory checksum instead of performing network peer
 compatibility hashing; it does not bypass WAD parsing, texture initialization,
 level setup, rendering, or gameplay.
 
+## Direct framebuffer rendering
+
+`n2d_doom.py` generates the direct-render adaptation in the disposable
+extracted engine source, like the other upstream patches, so the build stays
+reproducible from the pinned archive:
+
+- `doomgeneric.c` sets `DG_ScreenBuffer` to the back framebuffer window
+  `0x1000_0000` instead of allocating it.
+- `i_video.c` points `I_VideoBuffer` at `DG_ScreenBuffer`, drops its zone
+  allocation and release, and reduces `I_FinishUpdate` to `DG_DrawFrame`; the
+  engine-to-`DG_ScreenBuffer` copy is gone.
+- `d_main.c` calls `N2D_FramebufferAcquire` right after the `nodrawers`
+  return at the start of `D_Display`, and before each melt-wipe step draws.
+
+Each patch checks its exact pinned seam and unique count, is idempotent, and
+fails the build on an ambiguous seam.
+
+In [`doom/platform.c`](../../../../src/nand2doom/sw/doom/platform.c),
+`DG_DrawFrame` uploads and commits a changed palette, writes the swap request
+to video control `0x2000_1008`, records an outstanding swap and returns.
+`N2D_FramebufferAcquire` does nothing without an outstanding swap; otherwise
+it polls the swap-pending bit, copies the 16,000 words of the front view
+`0x1002_0000` into the back window in four-word groups, and clears the
+outstanding flag. Game ticks between the request and the acquire never draw,
+so nothing writes the back bank while the swap is pending; the native harness
+fails a run that does. A pending host capture request also acquires before
+the capture seam, so the host reads the displayed frame from the back window.
+The screenshot path reads the back bank too, but writes only to files, which
+this platform does not have.
+
 Startup copies and clears one byte at a time, so linker symbols need not hide
 padding or impose word-sized section ends. The validation link deliberately
 ends initialized data and BSS at odd addresses. One-byte guard sections follow

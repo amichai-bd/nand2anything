@@ -17,6 +17,10 @@ extracts and checks the Phase 1 WAD. Commercial Doom WADs are excluded.
 
 The adaptation retains real WAD parsing, rendering, and gameplay. Because the
 platform deliberately has no networking, its generated upstream-source patch
-replaces only the multiplayer compatibility WAD checksum with a deterministic
-zero digest. The linker also owns explicit, asserted libc heap, static TLS,
+replaces the multiplayer compatibility WAD checksum with a deterministic zero
+digest. The generated patch also makes Doom draw directly into the back
+framebuffer bank: `DG_ScreenBuffer` and `I_VideoBuffer` point at the
+framebuffer, `I_FinishUpdate` only requests the bank swap through
+`DG_DrawFrame`, and `D_Display` and the melt-wipe loop call
+`N2D_FramebufferAcquire` before drawing. The linker also owns explicit, asserted libc heap, static TLS,
 16 MiB Doom zone, stack, and fixed-memory WAD regions.

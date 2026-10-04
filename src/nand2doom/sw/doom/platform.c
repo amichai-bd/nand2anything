@@ -13,9 +13,13 @@
 
 enum {
     FRAMEBUFFER_ADDRESS = 0x10000000u,
+    FRONT_FRAMEBUFFER_ADDRESS = 0x10020000u,
+    FRAMEBUFFER_WORDS = (320u * 200u) / 4u,
     PALETTE_ADDRESS = 0x10010000u,
     SYSTEM_COMPLETION_ADDRESS = 0x20000004u,
     VIDEO_COMMIT_ADDRESS = 0x20001000u,
+    VIDEO_SWAP_ADDRESS = 0x20001008u,
+    VIDEO_SWAP_PENDING = 2u,
     PS2_DATA_ADDRESS = 0x20002000u,
     PS2_STATUS_ADDRESS = 0x20002004u,
     DOOM_BOOT_MARKER = 0xd00d3701u,
@@ -24,8 +28,14 @@ enum {
     DOOM_RUNTIME_FAILURE = 0xd00d37eeu,
 };
 
+/* Doom draws into the back bank through DG_ScreenBuffer; the front view is
+   the read-only image being scanned out. */
 static volatile uint32_t *const framebuffer =
     (volatile uint32_t *)FRAMEBUFFER_ADDRESS;
+static const volatile uint32_t *const front_framebuffer =
+    (const volatile uint32_t *)FRONT_FRAMEBUFFER_ADDRESS;
+static volatile uint32_t *const video_swap =
+    (volatile uint32_t *)VIDEO_SWAP_ADDRESS;
 static volatile uint32_t *const palette = (volatile uint32_t *)PALETTE_ADDRESS;
 static volatile uint32_t *const completion =
     (volatile uint32_t *)SYSTEM_COMPLETION_ADDRESS;
@@ -40,6 +50,7 @@ static uint32_t pending_palette[256];
 static int palette_dirty;
 static uint32_t player_angle;
 static int player_state_valid;
+static int swap_outstanding;
 
 void DG_Init(void) {
     N2D_ClockInit();
@@ -65,7 +76,16 @@ static void video_wait(int (*done)(uint32_t video)) {
     N2D_ClockResume();
 }
 
-static int commit_applied(uint32_t video) { return (video & 2u) == 0u; }
+/* The palette commit and the framebuffer swap requested for a frame take
+   effect at the same vertical blank. */
+static int frame_applied(uint32_t video) {
+    return (video & 2u) == 0u && (*video_swap & VIDEO_SWAP_PENDING) == 0u;
+}
+
+static int swap_done(uint32_t video) {
+    (void)video;
+    return (*video_swap & VIDEO_SWAP_PENDING) == 0u;
+}
 
 static int raster_shown(uint32_t video) {
     return (((video >> 2) - (video_reference >> 2)) & 0x3fffffffu) >= 2u;
@@ -79,22 +99,50 @@ static void video_mark(void) {
 }
 #endif
 
-void DG_DrawFrame(void) {
-    const uint32_t *source = (const uint32_t *)(const void *)DG_ScreenBuffer;
+/* Called before the next frame's first screen access. Waits for the
+   requested swap, then copies the newly displayed bank into the back bank so
+   the back bank always starts as the displayed image: Doom redraws only what
+   changed (status bar, borders, wipe columns) and reads the screen back. */
+void N2D_FramebufferAcquire(void) {
+    if (!swap_outstanding) return;
 #ifdef N2D_DETERMINISTIC_TIME
-    /* Two frame starts after the last marker: one whole raster showed it. */
+    /* A hardware wait: game time does not advance while polling. */
+    video_wait(swap_done);
+#else
+    while ((*video_swap & VIDEO_SWAP_PENDING) != 0u) {
+    }
+#endif
+    for (size_t word = 0; word < FRAMEBUFFER_WORDS; word += 4u) {
+        uint32_t a = front_framebuffer[word];
+        uint32_t b = front_framebuffer[word + 1u];
+        uint32_t c = front_framebuffer[word + 2u];
+        uint32_t d = front_framebuffer[word + 3u];
+        framebuffer[word] = a;
+        framebuffer[word + 1u] = b;
+        framebuffer[word + 2u] = c;
+        framebuffer[word + 3u] = d;
+    }
+    swap_outstanding = 0;
+}
+
+/* The frame is complete in the back bank: commit its palette and request the
+   swap; both take effect at the same vertical blank. Rendering continues with
+   game logic and waits only in N2D_FramebufferAcquire. */
+void DG_DrawFrame(void) {
+#ifdef N2D_DETERMINISTIC_TIME
+    /* Two frame starts after the last marker: one whole raster showed the
+       previous frame before this swap replaces it. */
     if (video_reference_valid) video_wait(raster_shown);
 #endif
-    for (size_t word = 0; word < (320u * 200u) / 4u; ++word) {
-        framebuffer[word] = source[word];
-    }
     if (palette_dirty) {
         if (N2D_CaptureUpload(pending_palette)) palette_dirty = 0;
     }
+    *video_swap = 1u;
+    swap_outstanding = 1;
 #ifdef N2D_DETERMINISTIC_TIME
-    /* A commit issued in vertical blank applies only at the next one; wait
-       so the next raster always uses this frame's palette. */
-    video_wait(commit_applied);
+    /* A request in vertical blank applies only at the next one; wait so the
+       next raster always shows this frame with its palette. */
+    video_wait(frame_applied);
 #endif
     N2D_CaptureFrame();
     *completion = DOOM_FRAME_MARKER;
@@ -115,6 +163,8 @@ void N2D_SetPalette(const uint32_t *colors) {
 
 void N2D_RecordSceneReady(int gameplay) {
     *completion = DOOM_SCENE_MARKER;
+    /* A pending host capture reads the back bank: make it the displayed frame. */
+    if (n2d_capture.request != 0u) N2D_FramebufferAcquire();
 #ifdef N2D_DETERMINISTIC_TIME
     video_mark();
 #endif
