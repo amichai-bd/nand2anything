@@ -102,22 +102,22 @@ These pins were produced identically by the FSM core on the fast and SDRAM backe
 
 The harness also counts every supported PMON event from the core's registered per-ID event vector, `u_system.pmon_events` (see [core HAS](../core/HAS.md#performance-monitor)). It needs no firmware support and uses no core state encodings. `report.txt` gets one `pmon` line (event totals) and one `cycles` line (cycle classes) for the whole run (`scope=total`) and for each interval between consecutive completed frame copies (`scope=frame` or `scope=gameplay`). These are the same intervals used for cycles per frame.
 
-`summary.json` leads with IPC: `overall_ipc`, `scene_ipc`, `gameplay_ipc` and `gameplay_frame_ipc` (one value per gameplay frame). It then adds `pmon_total` and `pmon_gameplay`, each with IPC, event totals, the share of cycles in each class as `cycle_percent`, the classification's `coverage_percent`, I/D hit ratios and derived latencies. The latencies are cycles per I-miss and per D-miss, line-read service cycles, and uncached wait per access. The raw totals and per-interval values are kept under `result.pmon`.
+`summary.json` leads with IPC: `overall_ipc`, `scene_ipc`, `gameplay_ipc` and `gameplay_frame_ipc` (one value per gameplay frame). It then adds `pmon_total` and `pmon_gameplay`, each with IPC, event totals, the share of cycles in each class as `cycle_percent`, the classification's `coverage_percent`, I/D hit ratios and derived latencies. The latencies are cycles per I-miss (IFETCH_WAIT less two refill clocks per BRANCH_REDIRECT) and per D-miss, line-read service cycles, and uncached wait per access. The raw totals and per-interval values are kept under `result.pmon`.
 
-The classification assigns every clock to exactly one class, the first rule that matches (an exclusive CPI stack, reported as cycle shares). Because the event vector is registered, a clock is classified with its own events and with the core-boundary handshakes of the same clock, delayed one register in the harness.
+The classification assigns every clock to exactly one class, the first rule that matches (an exclusive CPI stack, reported as cycle shares). A clock that retires an instruction is `retire`. A clock without a retirement is attributed to the stall that removed an instruction from that retirement slot of the six-stage core: a memory-stage hold one clock earlier, an execute-stage stall two clocks earlier, or execute starved by fetch three clocks earlier. Delays are counted in samples of the registered event vector.
 
 | Class | Rule |
 | --- | --- |
 | `retire` | INSTRET (an instruction retired) |
-| `divide` | MULDIV_HOLD |
-| `uncached_wait` | UNCACHED_WAIT, an accepted framebuffer or MMIO access awaiting its response |
-| `dmiss_wait` | DATA_HOLD otherwise, a cacheable access awaiting its D-cache response |
-| `ifetch_wait` | IFETCH_WAIT |
-| `data_admission` | DATA_ADMISSION_HOLD |
+| `divide` | MULDIV_HOLD two clocks earlier |
+| `uncached_wait` | UNCACHED_WAIT one clock earlier: an accepted framebuffer or MMIO access awaiting its response |
+| `dmiss_wait` | DATA_HOLD one clock earlier otherwise: a cacheable access awaiting its D-cache response |
+| `load_use` | LOAD_USE_HOLD two clocks earlier |
+| `mul_use` | MUL_USE_HOLD two clocks earlier |
+| `data_admission` | DATA_ADMISSION_HOLD two clocks earlier |
+| `serialize` | SYSTEM_SERIALIZE_HOLD two clocks earlier |
+| `ifetch_wait` | IFETCH_WAIT three clocks earlier, including the refill bubbles after a taken branch or jump |
 | `halted` | DEBUG_HALTED |
-| `fetch_issue` | the core's instruction request was accepted |
-| `fetch_response` | an instruction response arrived but nothing retired |
-| `data_issue` | the core's data request was accepted |
 | `other` | none of the above; this is the unattributed remainder |
 
-Coverage is 100% minus the `other` share. The priority resolves the event overlaps: UNCACHED_WAIT is a subset of DATA_HOLD, and a retiring clock never counts as a stall. Occurrence events such as accesses, misses, refills and line traffic, and the memory-side cycle events MEM_READ_SERVICE, MEM_BACKPRESSURE and MEM_MASTER_WAIT, overlap the core wait classes. They are reported as totals, never added into the classification. The rules use only PMON events and request/response handshakes, so they apply unchanged to a pipelined core, where `retire` dominates and the issue classes shrink.
+Coverage is 100% minus the `other` share. The priority resolves the event overlaps: UNCACHED_WAIT is a subset of DATA_HOLD, and a retiring clock never counts as a stall. Occurrence events such as accesses, misses, refills and line traffic, and the memory-side cycle events MEM_READ_SERVICE, MEM_BACKPRESSURE and MEM_MASTER_WAIT, overlap the core wait classes. They are reported as totals, never added into the classification. The rules use only PMON events. The unattributed remainder holds the issue clock of each divide, serialized SYSTEM commits, and traps.

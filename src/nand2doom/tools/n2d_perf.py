@@ -50,9 +50,9 @@ PMON_EVENTS = {
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
 # the unattributed remainder.
-CYCLE_CLASSES = ("retire", "divide", "uncached_wait", "dmiss_wait", "ifetch_wait",
-               "data_admission", "halted", "fetch_issue", "fetch_response",
-               "data_issue", "other")
+CYCLE_CLASSES = ("retire", "divide", "uncached_wait", "dmiss_wait", "load_use",
+               "mul_use", "data_admission", "serialize", "ifetch_wait", "halted",
+               "other")
 
 
 def uart_tokens(inputs: tuple[int, ...] = ()) -> list[int]:
@@ -170,7 +170,10 @@ def cycle_breakdown(events: dict[str, int], classes: dict[str, int]) -> dict:
     stack["dcache_hit_ratio"] = ratio(d_read + d_write - d_miss, d_read + d_write)
     stack["dcache_read_hit_ratio"] = ratio(d_read - events.get("DCACHE_READ_MISS", 0), d_read)
     stack["dcache_write_hit_ratio"] = ratio(d_write - events.get("DCACHE_WRITE_MISS", 0), d_write)
-    stack["imiss_penalty_cycles"] = ratio(events.get("IFETCH_WAIT", 0), i_miss, 2)
+    # IFETCH_WAIT also holds the two refill clocks of every taken branch or
+    # jump; the remainder is charged to I-cache misses.
+    fetch_miss_wait = max(0, events.get("IFETCH_WAIT", 0) - 2 * events.get("BRANCH_REDIRECT", 0))
+    stack["imiss_penalty_cycles"] = ratio(fetch_miss_wait, i_miss, 2)
     stack["dmiss_penalty_cycles"] = ratio(classes.get("dmiss_wait", 0), d_miss, 2)
     stack["dcache_writebacks_per_miss"] = ratio(events.get("DCACHE_WRITEBACK", 0), d_miss, 3)
     stack["line_read_latency_cycles"] = ratio(
