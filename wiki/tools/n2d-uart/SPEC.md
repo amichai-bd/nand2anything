@@ -69,6 +69,13 @@ times. A Digest waits for its reply with a timeout scaled to its length.
 Stale replies (for transmissions already resent) are ignored, and reply
 parsing resynchronizes on the `0x7a` start byte and CRC-8.
 
+A stream load interrupted mid-frame (killed host, cable fault) needs no reset.
+The device drops the partial frame after its 40 ms frame gap and closes the
+session after 2 s of silence. Every invocation begins with legacy Ping and
+Halt, and inside a session those bytes are treated as stream data. The
+operator therefore waits at least 2 s after an interrupted stream before the
+next invocation. No reset, reprogram or recovery command is needed.
+
 The link rate is a property of the loaded image. `--baud` (default
 `uart.json` `baudrate`, 1 Mbaud) selects the port rate for every command; a
 load-rate image runs at 3,000,000 baud, the FT232R maximum. The plan prints

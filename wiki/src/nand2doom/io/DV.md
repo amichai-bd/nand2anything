@@ -158,8 +158,11 @@ The deterministic contract covers:
   model's stored bytes and together equal to the image CRC-32, and a digest
   that detects a byte flipped directly in stored memory;
 - End returning the committed-frame count, after which a version-1 Ping
-  succeeds at the same rate; and a session abandoned after Hello that returns
-  to the version-1 engine after the idle bound.
+  succeeds at the same rate;
+- a host killed after 200 bytes of a Write: after the gap bound, a restarted
+  host's End is answered and a Ping succeeds at once; and the same truncation
+  with no further host traffic, after which a Ping succeeds once the gap and
+  idle bounds have passed, with no memory written by either truncated frame.
 
 The bound is 3,000,000 clocks and 900 seconds. `common_uart_fractional`
 separately checks the fractional PHY's edge grid. The host loader's resend

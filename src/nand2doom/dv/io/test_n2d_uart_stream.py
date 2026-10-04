@@ -292,12 +292,29 @@ async def stream_load_contract(dut):
     ping = wire.decode_response(await host.take(15, 20000))
     assert ping.status == wire.ST_OK and ping.sequence == 7 and ping.words[0] == 0x3144324E
 
-    # --- An abandoned session returns to legacy after the idle bound -------
+    # --- A host killed mid-frame: a restarted host's End recovers at once --
+    junk = b"\xee" * 512
     reopened = await host.exchange(wire.stream_frame(wire.STREAM_HELLO, next_sequence()))
     assert reopened.value == wire.STREAM_IDENTITY
-    await ClockCycles(dut.clk_i, IDLE_CYCLES + 100)
+    await host.send(wire.stream_write_frame(next_sequence(), 0x1000, junk)[:200])
+    # A restarted host is slower than the frame gap bound; the abandoned
+    # frame is dropped before its first byte arrives.
+    await ClockCycles(dut.clk_i, GAP_CYCLES + 100)
+    restart = await host.exchange(wire.stream_frame(wire.STREAM_END, next_sequence()))
+    assert restart.kind == wire.STREAM_END and restart.status == wire.ST_OK
+    await ClockCycles(dut.clk_i, 200)
     await host.send(wire.request(wire.CMD_PING, 8))
     ping = wire.decode_response(await host.take(15, 20000))
     assert ping.status == wire.ST_OK and ping.sequence == 8
+
+    # --- ... and with no host at all, the gap and idle bounds recover -------
+    reopened = await host.exchange(wire.stream_frame(wire.STREAM_HELLO, next_sequence()))
+    assert reopened.value == wire.STREAM_IDENTITY
+    await host.send(wire.stream_write_frame(next_sequence(), 0x1000, junk)[:200])
+    await ClockCycles(dut.clk_i, GAP_CYCLES + IDLE_CYCLES + 100)
+    await host.send(wire.request(wire.CMD_PING, 9))
+    ping = wire.decode_response(await host.take(15, 20000))
+    assert ping.status == wire.ST_OK and ping.sequence == 9
+    assert read_bytes(0x1000, len(segments[0][1])) == segments[0][1], "truncated frame wrote memory"
     cocotb.log.info("PASS stream: %d frames committed, digest 0x%08x, %d cycles",
                     committed, zlib.crc32(image), control["cycles"])
