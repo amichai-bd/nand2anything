@@ -17,6 +17,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+from src.nand2linux.tools import n2l_live as live
 from src.nand2linux.tools import n2l_mailbox_transport as transport
 from src.nand2linux.tools import n2l_workbench_wire as files
 from src.nand2linux.tools import n2l_workbench_child_wire as child
@@ -735,10 +736,7 @@ class SlowHashFixture(NativeFixture):
     DEFINES = ('-DN2L_WORKBENCH_HOST_TEST',)
     CLOCK_SCALE, HASH_SECONDS_PER_BYTE = 50, 56e-6
     HASH_FACTOR = 1  # multiple of the board rehash rate
-    # Board events.jsonl request labels without polls (their count follows timing).
-    BOARD_ORDER = (['file-begin+file-path+file-commit', 'file-ack', 'file-cancel', 'file-ack',
-                    'file-begin+file-path+file-commit', 'file-ack', 'file-chunk', 'file-chunk'] +
-                   ['file-ack+file-chunk']*15 + ['file-ack', 'file-seal+file-mode+file-publish', 'file-ack'])
+    CHUNKS_1MIB = 17  # 16 full 65,400-byte CHUNKs and one short one
 
     @property
     def ENV(self):
@@ -769,6 +767,87 @@ class SlowHashFixture(NativeFixture):
     def labels(self):
         return [r['label'] for r in self.requests if r['label'] != 'poll']
 
+    def assert_copy_order(self, labels, chunks, *, receipts=(1, 3)):
+        assert_copy_order(self, labels, chunks, receipts=receipts)
+
+
+# Request labels (polls excluded) of the console Copy that the host client fixes on
+# every schedule (FILES.md "Request identity, credit and chains"): STAT setup chain,
+# its receipt alone, CANCEL, its receipt alone, the upload setup chain, its receipt alone.
+COPY_SETUP = ['file-begin+file-path+file-commit', 'file-ack', 'file-cancel', 'file-ack',
+              'file-begin+file-path+file-commit', 'file-ack']
+PUBLISH_CHAIN = 'file-seal+file-mode+file-publish'
+CREDIT = 2  # v3/v4 streaming credit
+
+
+def assert_copy_order(test, labels, chunks, *, receipts=(1, 3)):
+    """The Copy's request order as invariants that hold on every valid schedule.
+
+    Whether a CHUNK's event is back before the host builds its next record is a race
+    between the host and the guest worker; the board's run happened to show two bare
+    CHUNKs and then receipt+CHUNK throughout, but a bare CHUNK later, or two receipts
+    after the last CHUNK, is an equally valid schedule. What the spec fixes:
+    - the setup prefix (each step's final receipt alone);
+    - every CHUNK sent exactly once (`chunks` CHUNK frames), the first with nothing to
+      receipt yet;
+    - credit: never more than CREDIT CHUNK requests without an intervening receipt;
+    - after the last CHUNK only receipts, at least one, then exactly one publish chain;
+    - after the chain only receipts, `receipts` = (fewest, most) of them.
+    """
+    message = f'request labels: {labels}'
+    test.assertEqual(labels[:len(COPY_SETUP)], COPY_SETUP, message)
+    test.assertEqual(labels.count(PUBLISH_CHAIN), 1, message)
+    chain = labels.index(PUBLISH_CHAIN)
+    stream = labels[len(COPY_SETUP):chain]
+    carrying = [i for i, label in enumerate(stream) if 'file-chunk' in label]
+    test.assertTrue(carrying, message)
+    test.assertEqual(stream[0], 'file-chunk', message)
+    test.assertTrue(set(stream[:carrying[-1]+1]) <= {'file-chunk', 'file-ack+file-chunk'}, message)
+    test.assertEqual(sum(label.split('+').count('file-chunk') for label in stream), chunks, message)
+    bare = 0
+    for label in stream[:carrying[-1]+1]:
+        bare = bare+1 if label == 'file-chunk' else 1
+        test.assertLessEqual(bare, CREDIT, message)
+    tail = stream[carrying[-1]+1:]
+    test.assertTrue(tail and set(tail) == {'file-ack'}, message)
+    after = labels[chain+1:]
+    test.assertTrue(set(after) <= {'file-ack'} and receipts[0] <= len(after) <= receipts[1], message)
+
+
+class CopyOrderOracleTests(unittest.TestCase):
+    """The schedule invariants accept every valid schedule and catch each broken one."""
+    BOARD = COPY_SETUP + ['file-chunk', 'file-chunk'] + ['file-ack+file-chunk']*15 + ['file-ack', PUBLISH_CHAIN, 'file-ack']
+
+    def check(self, labels, receipts=(1, 3)):
+        assert_copy_order(self, labels, 17, receipts=receipts)
+
+    def test_valid_schedules_pass(self):
+        stream = self.BOARD[len(COPY_SETUP):-3]
+        for labels in (self.BOARD,                                                       # the board's run
+                       COPY_SETUP + ['file-chunk', 'file-ack+file-chunk', 'file-chunk'] + stream[3:] + self.BOARD[-3:],
+                       self.BOARD[:-3] + ['file-ack', 'file-ack', PUBLISH_CHAIN, 'file-ack', 'file-ack', 'file-ack']):
+            with self.subTest(labels=labels):
+                self.check(labels)
+
+    def test_each_broken_schedule_fails(self):
+        board, setup = self.BOARD, len(COPY_SETUP)
+        for name, labels in (
+                ('duplicated CHUNK', board[:-3] + ['file-ack+file-chunk'] + board[-3:]),
+                ('dropped CHUNK', board[:setup+2] + board[setup+3:]),
+                ('credit overflow', COPY_SETUP + ['file-chunk']*3 + board[setup+3:]),
+                ('receipt before any event', COPY_SETUP + ['file-ack+file-chunk'] + board[setup+1:]),
+                ('missing final receipt', board[:-3] + [PUBLISH_CHAIN, 'file-ack']),
+                ('receipt alone mid-stream', board[:setup+4] + ['file-ack'] + board[setup+4:]),
+                ('no publish chain', board[:-2]),
+                ('second publish chain', board[:-1] + [PUBLISH_CHAIN, 'file-ack']),
+                ('setup out of order', [board[2], board[1], board[0]] + board[3:]),
+                ('no receipt after the chain', board[:-1]),
+                ('request after the chain', board + ['file-chunk'])):
+            with self.subTest(name), self.assertRaises(AssertionError):
+                self.check(labels)
+        with self.assertRaises(AssertionError):     # a failing chain receipt is exactly one record
+            self.check(board[:-1] + ['file-ack', 'file-ack'], receipts=(1, 1))
+
 
 @NATIVE_GUEST
 class SlowHashV3Tests(SlowHashFixture):
@@ -779,10 +858,7 @@ class SlowHashV3Tests(SlowHashFixture):
         started = time.monotonic()
         destination = self.copy_to_fpga('board-1mib', data)
         # Each rehash outlasts the 1 s hold, so each chain event may get its own receipt.
-        labels = self.labels()
-        self.assertEqual(labels[:len(self.BOARD_ORDER)], self.BOARD_ORDER)
-        self.assertLessEqual(len(labels), len(self.BOARD_ORDER)+2)
-        self.assertEqual(set(labels[len(self.BOARD_ORDER)-1:]), {'file-ack'})
+        self.assert_copy_order(self.labels(), self.CHUNKS_1MIB)
         self.assertEqual(destination.read_bytes(), data)
         self.assertEqual(self.remote.uploaded['bytes'], size)
         chain = [v for k, v in self.events if k == 'file-event' and v.operation in
@@ -806,7 +882,8 @@ class SlowerHashV3Tests(SlowHashFixture):
         with self.assertRaisesRegex(transport.ProtocolError,
                                     r'status 7; 1 leading frames applied; no fallback or replay'):
             self.copy_to_fpga('too-slow', bytes(mailbox_wire.FILE_LIMIT_V3))
-        self.assertEqual(self.labels(), self.BOARD_ORDER)
+        # The chain's receipt (the UNKNOWN SEAL event) is the one failing record.
+        self.assert_copy_order(self.labels(), self.CHUNKS_1MIB, receipts=(1, 1))
         self.assertEqual(self.requests[-1]['outcome'], 'failed')
         self.assertTrue(self.mailbox.failed)
         self.assertFalse((self.inbox/'too-slow').exists())
@@ -843,16 +920,65 @@ class SlowerHashV4Tests(SlowerHashV3Tests):
     HASH_FACTOR = 6  # 121.4 s per 1 MiB rehash
 
 
-class ScaledClock:
-    """Real time, reported `scale` times faster: host deadlines keep board lengths."""
-    def __init__(self, scale):
-        self.scale = scale
+def clock_library():
+    """mailbox_native_clock.h built as the host's shared library."""
+    import ctypes
+    output = ROOT/'workdir/mailbox/native'; output.mkdir(parents=True, exist_ok=True)
+    library = output/'mailbox-native-clock.so'
+    command = ['cc', '-std=c11', '-D_GNU_SOURCE', '-DN2L_MAILBOX_NATIVE_CLOCK_LIBRARY', '-O2', '-Wall', '-Wextra',
+               '-Werror', '-shared', '-fPIC', '-x', 'c', str(GUEST/'src/nand2linux/sw/hostd/mailbox_native_clock.h'),
+               '-o', str(library)]
+    compiled = subprocess.run(command, capture_output=True, text=True, timeout=45)
+    if compiled.returncode:
+        raise RuntimeError(compiled.stderr)
+    loaded = ctypes.CDLL(str(library))
+    loaded.onecpu_clock_ms.argtypes = [ctypes.c_char_p]
+    loaded.onecpu_clock_ms.restype = ctypes.c_uint64
+    loaded.onecpu_error.restype = ctypes.c_char_p
+    loaded.onecpu_correct.argtypes = [ctypes.c_uint64]*4
+    loaded.onecpu_correct.restype = ctypes.c_uint64
+    return loaded
+
+
+@NATIVE_GUEST
+class OneCpuClockArithmeticTests(unittest.TestCase):
+    """The one-CPU correction over injected readings (ns since the baseline: wall, all
+    run time on the CPU, the pair's own run time, the longest pair run delay)."""
+    def test_only_foreign_time_that_held_the_pair_back_is_taken(self):
+        correct = clock_library().onecpu_correct
+        for name, (wall, busy, pair, waited), expected in (
+                ('pair busy, no foreign time', (100, 100, 100, 40), 100),        # its own contention counts
+                ('pair idle, a hog holds the CPU', (100, 100, 0, 0), 100),       # the model's time keeps flowing
+                ('foreign time beyond the run delay', (100, 100, 40, 30), 70),   # the cap: only 30 held it back
+                ('the pair\'s own run time grows', (100, 100, 70, 50), 70),     # 30 foreign, never the pair's 70
+                ('CPU partly idle', (100, 60, 20, 25), 75)):                    # idle time is not foreign
+            with self.subTest(name):
+                self.assertEqual(correct(wall, busy, pair, waited), expected)
+
+
+class OneCpuClock:
+    """The daemon's one-CPU clock (mailbox_native_clock.h, loaded as a library): scaled
+    time without other processes' time on the pinned CPU. Board seconds."""
+    def __init__(self, library, base):
+        self.library, self.base = library, base
 
     def __call__(self):
-        return time.monotonic()*self.scale
+        deadline = time.monotonic()+10
+        while not (self.base.exists() and self.base.stat().st_size == 48):   # the daemon's baseline record
+            if time.monotonic() > deadline:
+                raise RuntimeError('one-CPU clock baseline was never written')
+            time.sleep(.001)
+        ms = self.library.onecpu_clock_ms(str(self.base).encode())
+        if ms == 2**64-1:
+            raise RuntimeError('one-CPU clock unavailable: '+self.library.onecpu_error().decode())
+        return ms/1000
 
     def sleep(self, seconds):
-        time.sleep(max(0, seconds)/self.scale)
+        target, deadline = self()+max(0, seconds), time.monotonic()+30
+        while self() < target:
+            if time.monotonic() > deadline:   # a clock that stops would otherwise hang the host
+                raise RuntimeError('one-CPU clock stopped advancing')
+            time.sleep(.0005)
 
 
 class BridgeOnlyGuest(SlowGuest):
@@ -880,12 +1006,18 @@ class OneCpuFixture(SlowHashFixture):
     def ENV(self):
         def ns(seconds):
             return str(round(seconds*1e9/self.CLOCK_SCALE))
-        return dict(super().ENV, N2L_MAILBOX_TEST_ONE_CPU='1',
+        return dict(super().ENV, N2L_MAILBOX_TEST_ONE_CPU='1', N2L_MAILBOX_TEST_CLOCK_BASE=str(self.clock_base),
                     N2L_MAILBOX_TEST_BLOCK_NS_PER_BYTE=ns(self.BLOCK_FACTOR*self.BLOCK_SECONDS_PER_BYTE),
                     N2L_MAILBOX_TEST_RECORD_NS_PER_BYTE=ns(self.RECORD_SECONDS_PER_BYTE))
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.clock_library = clock_library()
+
     def guest_memory(self):
-        clock = ScaledClock(self.CLOCK_SCALE)
+        self.clock_base = self.root/'onecpu-clock.bin'
+        clock = OneCpuClock(self.clock_library, self.clock_base)
         return BridgeOnlyGuest(clock, byte_seconds=0), clock
 
     def chunk_events(self):
@@ -901,11 +1033,7 @@ class OneCpuV3Tests(OneCpuFixture):
         size = mailbox_wire.FILE_LIMIT_V3
         data = bytes((i*131+9) % 251 for i in range(size))
         destination = self.copy_to_fpga('one-cpu-1mib', data)
-        # Board order through the CHUNK records; receipts around the one chain follow timing.
-        labels, chunks = self.labels(), len(self.BOARD_ORDER)-3
-        self.assertEqual(labels[:chunks], self.BOARD_ORDER[:chunks])
-        self.assertEqual(sorted(set(labels[chunks:])), ['file-ack', 'file-seal+file-mode+file-publish'])
-        self.assertEqual(labels[chunks:].count('file-seal+file-mode+file-publish'), 1)
+        self.assert_copy_order(self.labels(), self.CHUNKS_1MIB)
         self.assertEqual([(v.outcome, v.sequence) for v in self.chunk_events()], [(1, n) for n in range(1, 18)])
         self.assertEqual(destination.read_bytes(), data)
         result = self.host/'one-cpu-1mib-down'
@@ -937,11 +1065,18 @@ class OneCpuSlowerV3Tests(OneCpuFixture):
     BLOCK_FACTOR = 4  # past the size-scaled block deadline even with the CPU to itself
 
     def test_a_block_beyond_the_scaled_deadline_still_fails_closed(self):
+        # One full block: a second CHUNK record would race the expiry of the first. Arriving
+        # after it, that record meets the halted adapter and is refused whole (status 6,
+        # nothing applied), a specified outcome that ExpiredAdmissionV3Tests covers on its own.
         with self.assertRaisesRegex(transport.ProtocolError,
                                     r'status 7; 1 leading frames applied; no fallback or replay'):
-            self.copy_to_fpga('too-slow', bytes(2*65400))
+            self.copy_to_fpga('too-slow', bytes(65400))
+        # The block's own event is UNKNOWN for its deadline. Whether the worker's broken pipe
+        # also surfaces as an asynchronous job-loss UNKNOWN before the failing receipt is a
+        # race; that loss event (outcome 3, state 10, cleanup 3) is the only kind allowed after.
         chunks = self.chunk_events()
-        self.assertEqual([(v.outcome, v.error) for v in chunks], [(3, errno.ECANCELED)])
+        self.assertEqual((chunks[0].outcome, chunks[0].error), (3, errno.ECANCELED), chunks)
+        self.assertTrue(len(chunks) <= 2 and all((v.outcome, v.state, v.cleanup) == (3, 10, 3) for v in chunks[1:]), chunks)
         self.assertEqual(self.requests[-1]['outcome'], 'failed')
         self.assertTrue(self.mailbox.failed)
         self.assertFalse((self.inbox/'too-slow').exists())
@@ -951,6 +1086,54 @@ class OneCpuSlowerV3Tests(OneCpuFixture):
         with self.assertRaisesRegex(transport.ProtocolError, 'no window reuse or replay'):
             self.pump.step()
         self.assertEqual(len(self.memory.writes), writes, 'nothing written after the failure')
+
+
+@NATIVE_GUEST
+class ExpiredAdmissionV3Tests(SlowHashFixture):
+    """A record that reaches the guest strictly after its busy worker was lost is refused
+    whole: the UNKNOWN CHUNK halted admission, so nothing in the record is dispatched."""
+    @property
+    def ENV(self):
+        return dict(N2L_MAILBOX_TEST_BLOCK_NS_PER_BYTE='100000')   # 6.5 s per full block: the worker stays busy
+
+    def test_a_record_after_worker_loss_is_refused_whole_without_dispatch(self):
+        import signal
+        exchange, chunks = self.mailbox.exchange, []
+        pid = self.native.process.pid
+        def children():
+            return Path(f'/proc/{pid}/task/{pid}/children').read_text().split()
+        def lose_the_worker_first(frames=(), **kwargs):
+            if any(f.kind == live.FILE_REQUEST and f.data[:1] == bytes([files.Operation.CHUNK]) for f in frames):
+                chunks.append(len(frames))
+                if len(chunks) == 2:
+                    worker = children()
+                    self.assertEqual(len(worker), 1, 'the worker is busy with the first CHUNK')
+                    self.native.process.send_signal(signal.SIGUSR1)   # the harness kills the worker
+                    deadline = time.monotonic()+10
+                    while worker[0] in children():                   # reaped: CHUNK UNKNOWN, admission halted
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.001)
+            return exchange(frames, **kwargs)
+        self.mailbox.exchange = lose_the_worker_first
+        with self.assertRaisesRegex(transport.ProtocolError, r'status 6; 0 leading frames applied; no fallback or replay'):
+            self.copy_to_fpga('lost', bytes(2*65400))
+        self.assertEqual(len(chunks), 2)
+        self.assertEqual(self.labels()[-2:], ['file-chunk', 'file-chunk'])
+        self.assertEqual(self.requests[-1]['outcome'], 'failed')
+        self.assertEqual([v for k, v in self.events if k == 'file-event' and v.operation == files.Operation.CHUNK], [])
+        self.assertTrue(self.mailbox.failed)
+        self.assertFalse((self.inbox/'lost').exists())
+        sequences = [value for address, value in self.memory.writes if address == transport.MAILBOX+8]
+        self.assertEqual(len(sequences), len(set(sequences)), 'no SEQ replayed')
+        writes = len(self.memory.writes)
+        with self.assertRaisesRegex(transport.ProtocolError, 'no window reuse or replay'):
+            self.pump.step()
+        self.assertEqual(len(self.memory.writes), writes, 'nothing written after the refusal')
+
+
+@NATIVE_GUEST
+class ExpiredAdmissionV4Tests(ExpiredAdmissionV3Tests):
+    OFFER_V4 = True
 
 
 @NATIVE_GUEST

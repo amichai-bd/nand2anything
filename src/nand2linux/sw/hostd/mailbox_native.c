@@ -6,6 +6,7 @@
 #include "mailbox.h"
 #ifdef N2L_WORKBENCH_HOST_TEST
 #include "worker_files.h"
+#include "mailbox_native_clock.h"
 #include <sched.h>
 #include <string.h>
 #include <time.h>
@@ -30,6 +31,10 @@ static uint64_t scaled_clock(void){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t)<0)return UINT64_MAX;
     return ((uint64_t)t.tv_sec*1000u+(uint64_t)t.tv_nsec/1000000u)*scale;
 }
+/* One emulated guest CPU: scaled time without other processes' time on that CPU
+ * (mailbox_native_clock.h); the host reads the same clock from the same baseline. */
+static struct onecpu_base onecpu;static uint64_t onecpu_last;
+static uint64_t onecpu_clock(void){return onecpu_ms(&onecpu,&onecpu_last);}
 #endif
 static int send_all(const void *p,size_t n){
     const unsigned char *b=p;
@@ -53,7 +58,12 @@ int main(int argc,char **argv){
     if(one&&strcmp(one,"0")){
         cpu_set_t cpus;int cpu=sched_getcpu();if(cpu<0)return 2;
         CPU_ZERO(&cpus);CPU_SET(cpu,&cpus);if(sched_setaffinity(0,sizeof(cpus),&cpus)<0)return 2;
-        if(scale>1)mq_test_clock=scaled_clock;
+        if(scale>1){
+            const char *base=getenv("N2L_MAILBOX_TEST_CLOCK_BASE");if(!base)return 2;
+            onecpu=onecpu_now_base(cpu,getpid(),scale);
+            FILE *f=fopen(base,"wb");if(!f||fwrite(&onecpu,sizeof onecpu,1,f)!=1||fclose(f))return 2;
+            wb_test_clock=mq_test_clock=onecpu_clock;
+        }
         mq_test_busy_hold=1;
     }
     if(block)wf_test_block_ns_per_byte=strtoul(block,NULL,10);
