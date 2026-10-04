@@ -36,7 +36,10 @@ host transfer, 16-byte SDRAM line operations, and exact backing-memory readout
 from any CPU or OS. Standalone simulation results bound an architecture option;
 they do not claim nand2linux integration, fit timing, or physical throughput.
 Its first 12.5 MHz memory clock is an explicit comparison with nand2linux's
-approved SDRAM profile, not a change to the default 25 MHz rule.
+approved SDRAM profile, not a change to the default 25 MHz rule. The
+[chip-to-chip bridge experiment](../src/nand2playground/c2c/HAS.md) defines a
+symmetric GPIO link and hop-routed peek/poke/burst protocol between two boards
+before any destination adopts it.
 
 ## Clocks and board profiles
 
