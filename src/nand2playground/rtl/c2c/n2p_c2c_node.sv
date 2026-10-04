@@ -447,6 +447,13 @@ module n2p_c2c_node #(
         end else begin
             timer_d = timer_q + 1'b1;
         end
+
+        // A request that arrived over the link dies with the link: its
+        // requester has reset or gone, and the bytes it would still send or
+        // expect must never resume as a new frame after the link recovers.
+        if ((state_q != E_IDLE) && (src_q == PORT_C2C) && !link_up) begin
+            state_d = E_IDLE;
+        end
     end
 
     always_comb begin

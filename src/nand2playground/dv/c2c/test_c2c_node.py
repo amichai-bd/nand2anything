@@ -116,7 +116,7 @@ async def node_pair(dut):
     tasks = [cocotb.start_soon(Clock(dut.clk_a, 40_000, unit="ps").start())]
     await Timer(17_000, unit="ps")
     tasks.append(cocotb.start_soon(Clock(dut.clk_b, 41_334, unit="ps").start()))
-    tasks.append(cocotb.start_soon(host.monitor()))
+    monitor = cocotb.start_soon(host.monitor())
     try:
         await ClockCycles(dut.clk_a, 5)
         dut.rst_a.value = 0
@@ -209,6 +209,34 @@ async def node_pair(dut):
         await host.mem_read_check(NODE_B, 768, 256, "remote memory kept over reset")
         requests = (await host.peek(f.CR_REQUESTS, hops=1, label="remote requests"))[0]
         assert requests == 3, f"remote request counter {requests}"
+
+        # Resetting the requesting node in the middle of a remote read must
+        # abort B's response: once the link recovers, no tail byte may reach
+        # A as a request. The read data is shaped as a CR write of A's LED at
+        # every byte alignment, so a resumed tail would execute it.
+        for prefix in range(4):
+            payload = bytes([0xAA] * prefix) + f.request(f.OP_CR_WRITE, f.CR_LED,
+                                                         words=[0x12345678])
+            payload = payload.ljust(64, b"\x00")
+            words = [int.from_bytes(payload[i:i + 4], "little")
+                     for i in range(0, len(payload), 4)]
+            await host.mem_write(NODE_B, 0, words, f"LED-shaped data {prefix}")
+            await host.send(f.request(f.OP_MEM_READ, 0, hops=1, count=len(words)))
+            assert await host.receive(1, "read status") == bytes((f.STATUS_OK,))
+            monitor.cancel()
+            await FallingEdge(dut.clk_a)
+            dut.rst_a.value = 1
+            await ClockCycles(dut.clk_a, 8)
+            dut.rst_a.value = 0
+            await wait_link(dut, 1)
+            await ClockCycles(dut.clk_a, 40_000)
+            assert int(dut.led_a.value) == 0, f"read tail executed on A (prefix {prefix})"
+            host.received.clear()
+            monitor = cocotb.start_soon(host.monitor())
+            assert f.node_id((await host.peek(f.CR_ID, hops=1,
+                                              label="remote ID after abort"))[0]) == NODE_B
+        await host.mem_read_check(NODE_B, 0, 16, "remote read after aborts")
     finally:
+        monitor.cancel()
         for task in tasks:
             task.cancel()

@@ -31,6 +31,7 @@ class Side:
         self.to_send = []
         self.received = []
         self.running = False
+        self.hold_rx = False
 
     def idle(self):
         self.tx_valid.value = 0
@@ -44,7 +45,7 @@ class Side:
             offer = bool(self.to_send) and self.rng.random() < 0.7
             self.tx_valid.value = int(offer)
             self.tx_byte.value = self.to_send[0] if offer else 0
-            self.rx_ready.value = int(self.rng.random() < 0.6)
+            self.rx_ready.value = int(not self.hold_rx and self.rng.random() < 0.6)
             await ReadOnly()
             if offer and int(self.tx_ready.value):
                 self.to_send.pop(0)
@@ -83,6 +84,41 @@ async def transfer(dut, a, b, rng, label):
     assert a.received == b_data, f"{label}: B->A stream corrupted"
     dut._log.info("%s: %d bytes each way in %d A-cycles (%.1f cycles/byte)",
                   label, BYTES_PER_DIRECTION, cycles, cycles / BYTES_PER_DIRECTION)
+
+
+async def interrupted(dut, a, b, rng, label, victim, stall):
+    """Reset one side while bytes are in flight, then require a clean restart.
+
+    With ``stall`` set, B stops accepting, so A holds a back-pressured high
+    nibble (REQ toggled, ACK withheld) and B a full byte register at reset.
+    Without it the reset lands at a random point of a running full-duplex
+    stream, between nibbles, with a buffered low nibble or a pending toggle.
+    """
+    a.to_send = [rng.randrange(256) for _ in range(BYTES_PER_DIRECTION)]
+    b.to_send = [rng.randrange(256) for _ in range(BYTES_PER_DIRECTION)]
+    a.received, b.received = [], []
+    b.hold_rx = stall
+    a.running = b.running = True
+    tasks = [cocotb.start_soon(a.run()), cocotb.start_soon(b.run())]
+    await ClockCycles(dut.clk_a, rng.randrange(40, 4000))
+    assert a.to_send and b.to_send, f"{label}: stream ended before the reset"
+    hit, other = (a, b) if victim == "a" else (b, a)
+    await FallingEdge(hit.clk)
+    hit.rst.value = 1
+    for _ in range(UP_TIMEOUT_CYCLES):
+        await RisingEdge(other.clk)
+        if not int(other.link_up.value):
+            break
+    else:
+        raise AssertionError(f"{label}: peer kept the link up through a reset")
+    a.running = b.running = False
+    for task in tasks:
+        await task
+    b.hold_rx = False
+    await ClockCycles(hit.clk, rng.randrange(1, 6))
+    hit.rst.value = 0
+    await wait_up(a, b)
+    await transfer(dut, a, b, rng, label)
 
 
 @cocotb.test()
@@ -136,6 +172,12 @@ async def link_stress(dut):
         dut.rst_b.value = 0
         await wait_up(a, b)
         await transfer(dut, a, b, rng, label + " after B absent")
+
+        for victim, stall in (("b", False), ("a", False), ("a", True), ("b", True)):
+            await interrupted(dut, a, b, rng,
+                              f"{label} after {victim.upper()} reset mid-stream"
+                              f"{' with stalled receiver' if stall else ''}",
+                              victim, stall)
 
         for clock in clocks:
             clock.cancel()

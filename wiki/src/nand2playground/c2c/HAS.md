@@ -105,6 +105,12 @@ is down, or drops before the far status arrives, the near node returns
 NO_ROUTE. If it drops after part of a read response has been sent, the host
 sees a short response and detects it with its own timeout.
 
+A request that arrived over the link is aborted the moment the link goes
+down: the node drops it, sends nothing more for it, and returns to idle. The
+link's own reset discards bytes in flight. So when the requesting node resets
+or disappears mid-transaction, no remaining response or data byte can reach
+it as a new frame after the link recovers.
+
 A frame that makes no progress for `TIMEOUT_CYCLES` (2^20, about 42 ms at
 25 MHz) returns the engine to idle. The host sends a frame without gaps and
 waits at least this long after a failed or partial exchange before resending.

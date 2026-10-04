@@ -12,7 +12,12 @@ it sends 600 random bytes each way at once with random valid gaps and random
 receive back-pressure, and requires exact, ordered delivery. It then resets B
 and requires A's link to drop, the link to recover and a new stream to be
 exact; then it makes B absent and requires the link to stay down until B
-returns. The random stream uses the recorded `DV_SEED`. Increasing the data
+returns. Four more cases per clock plan reset A or B at a random point of a
+running full-duplex stream, or while B refuses to accept (so A holds a
+back-pressured high nibble with its request toggled and B a full byte
+register); each requires the peer's link to drop and a fresh stream to be
+exact after recovery. The random stream and reset points use the recorded
+`DV_SEED`. Increasing the data
 skew to 130 ns makes the stream comparison fail, which shows the test can see
 a handshake margin violation.
 
@@ -30,7 +35,10 @@ pin-level host and a word-memory model cover:
 - recovery from a partial frame after the inter-byte timeout;
 - NO_ROUTE for remote read and write while B is absent, local work meanwhile,
   link status bits clear, then recovery with B's CRs reset and its memory
-  kept, and B's request counter.
+  kept, and B's request counter;
+- a reset of A after the status of a hop-1, 16-word read: B's read data is a
+  CR write of A's `LED` at byte offsets 0-3, and A's `LED` must stay zero
+  40,000 cycles after the link recovers, with B answering normally next.
 
 ```sh
 python3 tools/build/build.py test n2p_c2c_link --verilator /path/to/verilator
