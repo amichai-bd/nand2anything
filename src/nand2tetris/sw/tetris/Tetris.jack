@@ -18,7 +18,7 @@ class Tetris {
     static boolean over;
     static int scoreAt, linesAt;          // screen word of the first digit
     static int shownScore, shownLines, shownNext;
-    static Array previewRow, previewOn;   // preview row addresses, 16 shown cells
+    static Array previewAt, previewOn;    // 16 cell word addresses, shown flags
 
     /** Initialize tables and the screen, then play forever. */
     function void run() {
@@ -102,19 +102,24 @@ class Tetris {
     /** SCORE, LINES and the next-piece cells, to the left of the board.
         Labels are drawn once; digits and the preview wait for refreshHud. */
     function void initHud() {
-        var int i, y;
+        var int i, y, c;
         do Output.word(Screen.wordAddress(0, 8), 0);
         do Output.word(Screen.wordAddress(0, 28), 1);
         let scoreAt = Screen.wordAddress(0, 16);
         let linesAt = Screen.wordAddress(0, 36);
-        let previewRow = Array.new(4);
+        let previewAt = Array.new(16);
         let previewOn = Array.new(16);
-        let y = 56;
+        let y = Screen.wordAddress(0, 56) + 32;
         let i = 0;
-        while (i < 4) {
-            let previewRow[i] = Screen.wordAddress(0, y);
-            let y = y + 12;
+        let c = 0;
+        while (i < 16) {
+            let previewAt[i] = y + c;
             let i = i + 1;
+            let c = c + 1;
+            if (c = 4) {
+                let c = 0;
+                let y = y + 384;
+            }
         }
         let i = 0;
         while (i < 16) {
@@ -157,31 +162,7 @@ class Tetris {
 
     /** Draw rotation 0 of piece id in the 4x4 preview, changed cells only. */
     function void paintPreview(int id) {
-        var int m, i, r, c, on;
-        let m = masks[id + id + id + id];
-        let i = 0;
-        let r = 0;
-        while (r < 4) {
-            let c = 0;
-            while (c < 4) {
-                if ((m & bits[i]) = 0) {
-                    let on = 0;
-                } else {
-                    let on = 1;
-                }
-                if (~(previewOn[i] = on)) {
-                    let previewOn[i] = on;
-                    if (on = 0) {
-                        do Cell.fill(previewRow[r] + c + 32, 0);
-                    } else {
-                        do Cell.fill(previewRow[r] + c + 32, 32766);
-                    }
-                }
-                let i = i + 1;
-                let c = c + 1;
-            }
-            let r = r + 1;
-        }
+        do Cell.preview(previewAt, previewOn, masks[id + id + id + id], bits);
         return;
     }
 

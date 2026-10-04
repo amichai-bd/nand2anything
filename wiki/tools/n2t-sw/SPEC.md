@@ -196,6 +196,12 @@ several times a direct `pop that` word write.
 hand-written VM function `Cell.fill(address, value)` that writes one cell's
 ten pixel rows with `pop that <row>` (17 instructions per word against
 about 60 for a compiled Jack array store), the hot path of a line clear.
+`Cell.preview(addresses, shown, mask, bits)` scans exactly 16 preview cells,
+compares each 0/1 cached flag with the mask, and writes the same ten pixel
+rows only for changed cells. `Tetris.initHud` caches the 16 first-lit-row
+addresses; `Tetris.paintPreview` passes the rotation-zero mask to this local
+VM helper. The helper changes drawing costs without consuming RNG state or
+altering the sequence, board rules, colors, geometry or unchanged-cell policy.
 
 ```sh
 python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/sw/tetris src/nand2tetris/sw/os \
@@ -235,21 +241,25 @@ existing, nested or outside path, or an unknown target, exits 1 with
 `tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
 Boot (OS initialization including the screen clear, the font and cached
-row addresses, the game tables, the HUD labels, the title line and the first
-spawn) takes about 1.252 million instructions, under six frames; the first
-step runs at the first frame change after it. Ordinary directed steps use
-well under half of the 210000-instruction frame budget. A stressful boundary
-case combines a failed UP rotation with gravity due, a vertical I at rows
-16–19 in column 9, and a four-row clear from a 19-row stack: fifteen rows
-shift and redraw, and the score, lines and preview update on the same step.
-With initial score 29100 and lines 195, that step takes 209705 instructions
-through first re-entry into `Tetris.waitFrame`, including the visible
-29900/199 fields and next-piece preview (295 instructions of headroom).
-This is the largest directed case measured by the emulator test, not an
-exhaustive measurement of every reachable state. The zero-counter soft-drop
-fixture alone does not establish the worst case. The budget remains 210000;
-future drawing changes must preserve the simultaneous input/clear boundary.
-The emulator test prints the measured values.
+row addresses, the game tables, the HUD labels, the preview cell addresses,
+and the first spawn) takes about 1.226 million instructions, under six
+frames; the first step runs at the first frame change after it. Ordinary
+directed steps use well under half of the 210000-instruction frame budget.
+A stressful boundary combines a failed UP rotation with gravity due, a
+vertical I at rows 16–19 in column 9, and a four-row clear from a 19-row
+stack: fifteen rows shift and redraw, and score, lines and preview update
+on the same step. Initial score 29100 and lines 195 become visible
+29900/199 before the first return to `Tetris.waitFrame`.
+
+Seed-dependent RNG arithmetic and the number of changed preview cells both
+contribute to this cost. The committed boundary coverage includes seed 15
+(J→L preview, two changed cells: 207629 instructions) and seed 351 (J→I,
+six changed cells: 209254 instructions, 746 instructions of headroom).
+These are directed measurements, not an exhaustive proof over every reachable
+state; neither zero-counter soft drop nor a single preview transition
+establishes the worst case. The budget remains 210000. Future drawing changes
+must preserve simultaneous input/clear coverage with differing preview
+transitions. The emulator test prints the measured values.
 
 ## Tests and regression
 
@@ -279,15 +289,20 @@ matching the next piece of the seeded sequence, and a digit left dark when
 a frame does not change the score), and the per-frame instruction
 counts (ordinary frames below half the budget, the tall-stack four-row clear
 within one frame). The nonzero-counter simultaneous UP/gravity/four-clear
-case measures the exact instructions from the frame boundary through first
+cases with two and six changed preview cells measure the exact instructions from the frame boundary through first
 re-entry into the game's frame-wait loop, even if that crosses another frame
 boundary; it asserts the UART, resulting board, both numeric fields and
-preview before enforcing the budget. A separate Output fixture checks decimal
+preview before enforcing the budget. A deliberate edge-bit marker checks
+that an unchanged preview cell is not rewritten. An independent specification
+model then compares all 8192 screen words, including all ten lit pixel rows,
+cell gaps, numeric glyphs and unchanged words outside the drawing regions.
+A separate Output fixture checks decimal
 carry boundaries and every digit across 0–32767 against Python decimal
 strings. Ordinary and zero-counter tall-stack counts use chunked sampling.
 Screens are written to `workdir/n2t/tetris/png/`
 (`spawn`, `fell`, `left`, `right`, `rotated`, `cleared`, `game_over`,
-`restarted`, `tetris`, `simultaneous_clear`). The test runs about 200 emulated
+`restarted`, `tetris`, `simultaneous_clear_15`, `simultaneous_clear_351`).
+The test runs about 250 emulated
 frames plus the numeric-field fixture, so it is a `level1` entry of the `tetris` area.
 
 `registry:hack_tetris:test` declares both `Output.jack` and `Font.vm` as

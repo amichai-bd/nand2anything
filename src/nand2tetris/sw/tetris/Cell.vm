@@ -28,3 +28,80 @@ push argument 1
 pop that 288
 push constant 0
 return
+
+// Cell.preview(addresses, shown, mask, bits): scan the 16 preview cells,
+// rewriting only changed flags with the same ten-row pattern as Cell.fill.
+// Addresses already point at each cell's first lit row. This bounded local
+// HUD path avoids Jack array-store and per-cell call costs during a clear.
+function Cell.preview 3
+label LOOP
+push local 0
+push constant 16
+eq
+if-goto DONE
+push argument 3
+push local 0
+add
+pop pointer 0
+push this 0
+push argument 2
+and
+push constant 0
+eq
+not
+neg
+pop local 1
+push argument 1
+push local 0
+add
+pop pointer 1
+push that 0
+push local 1
+eq
+if-goto NEXT
+push local 1
+pop that 0
+push argument 0
+push local 0
+add
+pop pointer 0
+push this 0
+pop pointer 1
+push local 1
+if-goto LIT
+push constant 0
+pop local 2
+goto COPY
+label LIT
+push constant 32766
+pop local 2
+label COPY
+push local 2
+pop that 0
+push local 2
+pop that 32
+push local 2
+pop that 64
+push local 2
+pop that 96
+push local 2
+pop that 128
+push local 2
+pop that 160
+push local 2
+pop that 192
+push local 2
+pop that 224
+push local 2
+pop that 256
+push local 2
+pop that 288
+label NEXT
+push local 0
+push constant 1
+add
+pop local 0
+goto LOOP
+label DONE
+push constant 0
+return

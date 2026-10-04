@@ -412,47 +412,92 @@ class TetrisTests(unittest.TestCase):
     def test_simultaneous_rotation_gravity_clear_budget(self):
         """Failed rotation and gravity lock with high counters must complete
         the four-clear and the visible HUD refresh before the next frame."""
-        game = self.game(seed=15, gravity=100)
-        game.boot()
-        game.emu.ram[self.statics["Tetris.17"]] = 29100  # score
-        game.emu.ram[self.statics["Tetris.16"]] = 195    # lines
-        game.poke_board({(r, c) for r in range(1, ROWS) for c in range(COLS - 1)})
-        for _ in range(6):
-            game.press(KEY_RIGHT)
-        game.press(KEY_UP)
-        game.emu.set_key(KEY_DOWN)
-        game.frames(16)
-        self.assertEqual({(r, 9) for r in range(16, 20)}, game.cells())
-        game.emu.ram[GRAVITY_WORD] = 1
-        game.emu.ram[self.statics["Tetris.15"]] = 1     # countdown due
-        game.emu.set_key(KEY_UP)
-        start = game.emu.instructions
-        self.assertEqual(0, start % BUDGET, "measurement begins at the frame boundary")
-        lo, hi = game.wait_range
-        working = False
-        # Single-step to first re-entry: a frame-capped measurement would hide
-        # an overrun, and a fixed initial jump could skip an optimized return.
-        for _ in range(2 * BUDGET):
-            self.assertEqual(1, game.emu.run(1))
-            waiting = lo <= game.emu.pc < hi
-            if not waiting:
-                working = True
-            elif working:
-                break
-        else:
-            self.fail("clear step did not return to frame wait within two frames")
-        busy = game.emu.instructions - start
-        self.assertIn("lines=199 score=29900\n", game.uart())
-        self.assertEqual("29900", hud_text(game, SCORE_DIGITS))
-        self.assertEqual("  199", hud_text(game, LINES_DIGITS))
-        _, preview = upcoming(15, 2)
-        self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game))
-        self.assertEqual({(r, c) for r in range(5, ROWS) for c in range(COLS - 1)},
-                         self.locked(game), "four rows cleared after the failed rotation")
-        game.png("simultaneous_clear")
-        print(f"\nsimultaneous UP + gravity four-clear: {busy} instructions; "
-              f"budget {BUDGET}; headroom {BUDGET - busy}")
-        self.assertLess(busy, BUDGET, "input, clear and HUD refresh fit the same frame")
+        for seed, expected_changes in ((15, 2), (351, 6)):
+            with self.subTest(seed=seed):
+                _, before = upcoming(seed, 1)
+                _, after = upcoming(seed, 2)
+                changed = cells_of(MASKS[before][0], 0, 0) ^ cells_of(MASKS[after][0], 0, 0)
+                self.assertEqual(expected_changes, len(changed), "distinct preview transition coverage")
+                game = self.game(seed=seed, gravity=100)
+                game.boot()
+                game.emu.ram[self.statics["Tetris.17"]] = 29100  # score
+                game.emu.ram[self.statics["Tetris.16"]] = 195    # lines
+                game.poke_board({(r, c) for r in range(1, ROWS) for c in range(COLS - 1)})
+                for _ in range(6):
+                    game.press(KEY_RIGHT)
+                game.press(KEY_UP)
+                game.emu.set_key(KEY_DOWN)
+                game.frames(16)
+                self.assertEqual({(r, 9) for r in range(16, 20)}, game.cells())
+                # An unchanged dark cell must retain a deliberately altered
+                # edge bit; the center-pixel oracle still sees it as empty.
+                stable = sorted({(r, c) for r in range(4) for c in range(4)} -
+                                (cells_of(MASKS[before][0], 0, 0) |
+                                 cells_of(MASKS[after][0], 0, 0)))[0]
+                r, c = stable
+                untouched = 16384 + (PREVIEW_Y + r * CELL_H + 1) * 32 + c
+                self.assertEqual(0, game.emu.ram[untouched])
+                game.emu.ram[untouched] = 1
+                game.emu.ram[GRAVITY_WORD] = 1
+                game.emu.ram[self.statics["Tetris.15"]] = 1     # countdown due
+                game.emu.set_key(KEY_UP)
+                screen_before = game.emu.ram[16384:24576].copy()
+                start = game.emu.instructions
+                self.assertEqual(0, start % BUDGET, "measurement begins at the frame boundary")
+                lo, hi = game.wait_range
+                working = False
+                # Single-step to first re-entry: a frame-capped measurement would hide
+                # an overrun, and a fixed initial jump could skip an optimized return.
+                for _ in range(2 * BUDGET):
+                    self.assertEqual(1, game.emu.run(1))
+                    waiting = lo <= game.emu.pc < hi
+                    if not waiting:
+                        working = True
+                    elif working:
+                        break
+                else:
+                    self.fail("clear step did not return to frame wait within two frames")
+                busy = game.emu.instructions - start
+                self.assertIn("lines=199 score=29900\n", game.uart())
+                self.assertEqual("29900", hud_text(game, SCORE_DIGITS))
+                self.assertEqual("  199", hud_text(game, LINES_DIGITS))
+                _, preview = upcoming(seed, 2)
+                self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game))
+                self.assertEqual({(r, c) for r in range(5, ROWS) for c in range(COLS - 1)},
+                                 self.locked(game), "four rows cleared after the failed rotation")
+                # Construct the entire screen independently from the public
+                # board, font and preview geometry; all other words stay as
+                # they were before the step, including our unchanged marker.
+                expected = screen_before.copy()
+                piece, preview = upcoming(seed, 2)
+                board_cells = {(r, c) for r in range(5, ROWS) for c in range(COLS - 1)}
+                board_cells |= cells_of(MASKS[piece][0], SPAWN_X, SPAWN_Y)
+                for r in range(ROWS):
+                    for c in range(COLS):
+                        for y in range(CELL_H):
+                            at = (BOARD_Y + r * CELL_H + y) * 32 + BOARD_X // 16 + c
+                            expected[at] = 32766 if (r, c) in board_cells and 1 <= y <= 10 else 0
+                for origin, text in ((SCORE_DIGITS, "29900"), (LINES_DIGITS, "  199")):
+                    x, y = origin
+                    for c, char in enumerate(text):
+                        for row, word in enumerate(GLYPHS[char]):
+                            expected[(y + row) * 32 + x // 16 + c] = word
+                next_cells = cells_of(MASKS[preview][0], 0, 0)
+                for r in range(4):
+                    for c in range(4):
+                        for y in range(CELL_H):
+                            at = (PREVIEW_Y + r * CELL_H + y) * 32 + c
+                            expected[at] = 32766 if (r, c) in next_cells and 1 <= y <= 10 else 0
+                expected[untouched - 16384] = 1
+                differences = [(16384 + i, want, got) for i, (want, got) in
+                               enumerate(zip(expected, game.emu.ram[16384:24576])) if want != got]
+                self.assertEqual([], differences[:20], "full screen differs from the specification model")
+                self.assertEqual(1, game.emu.ram[untouched], "unchanged preview cell was not rewritten")
+                game.emu.ram[untouched] = 0  # restore the oracle marker for the PNG
+                game.png(f"simultaneous_clear_{seed}")
+                print(f"\nsimultaneous UP + gravity four-clear seed {seed}: {busy} instructions; "
+                      f"budget {BUDGET}; headroom {BUDGET - busy}")
+                self.assertLess(busy, BUDGET, "input, clear and HUD refresh fit the same frame")
 
     @staticmethod
     def spawned(game: Game) -> set:
