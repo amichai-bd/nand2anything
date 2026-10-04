@@ -244,21 +244,25 @@ The exact electrical and clock assumptions are owned by the
 
 ```text
 python3 src/nand2doom/tools/n2d_timing.py --plan
-flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py [--mhz 25 50] [--paths 20] [--sta-only]
+flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
+flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
 ```
 
-`n2d_timing.py` is analysis only; it neither gates nor programs. For each
+`n2d_timing.py` is analysis only; it neither gates nor programs. `--board`
+resolves the same manifest board as `quartus.py`. For each
 requested system clock (default 25 and 50 MHz) it stages the same manifest
 inputs as the hardware build under `workdir/timing/PROJECT_<MHz>mhz/`, runs
 `quartus_sh --flow compile`, then a `quartus_sta` script that records, per
-corner, Fmax per clock, worst setup/hold slack and TNS per clock domain, and the
+corner, Fmax per clock, worst setup/hold/recovery/removal slack and TNS per clock domain, and the
 worst setup paths with one path per endpoint. A clock other than 25 MHz adds a
 scratch override after `derive_pll_clocks` in the staged SDC copy, redefining
 the PLL system clock period; the fitter then optimizes against that period.
 The shipped SDC and QSF are never modified. Results are `timing.json` and a
 `timing.md` table whose path rows are classified by source/destination
 hierarchy and mapped to the owning roadmap work item. `--sta-only` reruns the
-analysis on an existing compiled project. Serialize Quartus on a shared host
+analysis on an existing compiled project; with `--build-dir` and one `--mhz`
+it analyzes another compiled project below `workdir/`, such as the
+`quartus.py` hardware build, and writes its tables there. Serialize Quartus on a shared host
 with the `flock` wrapper shown.
 
 ## Verilator registry schema

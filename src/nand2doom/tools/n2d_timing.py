@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Compile the DE10-Lite image at a target system clock and tabulate its timing.
+"""Compile a board image at a target system clock and tabulate its timing.
 
 Analysis only: this never gates or programs a board. The shipped 25 MHz
 constraints are staged unchanged; any other --mhz value adds a scratch
 override of the PLL system-clock period to the staged copy below workdir/.
+--sta-only --build-dir analyzes an existing compiled project instead, for
+example the quartus.py hardware build, without compiling again.
 """
 import argparse
 import importlib.util
@@ -51,7 +53,7 @@ foreach_in_collection corner [get_available_operating_conditions] {{
     foreach row [get_clock_fmax_info] {{
         puts $out [join [list fmax $label {{*}}$row] "\t"]
     }}
-    foreach check {{setup hold}} {{
+    foreach check {{setup hold recovery removal}} {{
         foreach row [get_clock_domain_info -$check] {{
             puts $out [join [list domain $label $check [lindex $row 0] [lindex $row 1] [lindex $row 2]] "\t"]
         }}
@@ -197,20 +199,30 @@ def analyze(config: dict, output: Path, mhz: int, paths: int, executable: str, s
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="src/nand2doom/cfg/n2d_quartus.json")
+    parser.add_argument("--board", choices=quartus.BOARDS, default=quartus.BASE_BOARD,
+                        help=f"board to analyze (default {quartus.BASE_BOARD})")
     parser.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
     parser.add_argument("--mhz", type=int, nargs="+", default=[BOARD_MHZ, 50],
                         help="system clocks to analyze (default: 25 50)")
     parser.add_argument("--paths", type=int, default=20, help="setup paths per corner (default 20)")
     parser.add_argument("--sta-only", action="store_true",
                         help="rerun only the analysis on an already compiled project")
+    parser.add_argument("--build-dir",
+                        help="with --sta-only and one --mhz: the compiled project directory "
+                             "below workdir/ (for example workdir/quartus/n2d_de2_115)")
     parser.add_argument("--plan", action="store_true", help="validate and show outputs without writing")
     args = parser.parse_args(argv)
     try:
-        config = quartus.load_config(ROOT, args.config)
+        config = quartus.load_config(ROOT, args.config, args.board)
         if not 1 <= args.paths <= 200:
             raise ValueError("--paths must be 1..200")
         outputs = {mhz: ROOT / "workdir" / "timing" / f'{config["project"]}_{mhz}mhz'
                    for mhz in dict.fromkeys(args.mhz)}
+        if args.build_dir:
+            if not args.sta_only or len(outputs) != 1:
+                raise ValueError("--build-dir requires --sta-only and exactly one --mhz")
+            outputs = {mhz: quartus.confined(ROOT, (ROOT / args.build_dir).resolve())
+                       for mhz in outputs}
         sdc = (ROOT / config["constraints"]).read_text()
         for mhz, output in outputs.items():
             if mhz != BOARD_MHZ:

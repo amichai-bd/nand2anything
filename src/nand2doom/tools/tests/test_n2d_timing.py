@@ -92,6 +92,25 @@ class TimingTests(unittest.TestCase):
         after = sorted((ROOT / "workdir").rglob("timing.tcl")) if (ROOT / "workdir").exists() else []
         self.assertEqual(before, after)
 
+    def test_board_selection_and_build_dir(self):
+        de2_115 = (ROOT / "src/nand2doom/fpga/n2d_de2_115.sdc").read_text()
+        self.assertIn("-multiply_by 50 -divide_by 50", timing.what_if_sdc(de2_115, 50))
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(0, timing.main(["--plan", "--board", "de2_115", "--mhz", "25"]))
+        self.assertIn("25 MHz: workdir/timing/n2d_de2_115_25mhz", stdout.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(0, timing.main(["--plan", "--board", "de2_115", "--mhz", "25", "--sta-only",
+                                             "--build-dir", "workdir/quartus/n2d_de2_115"]))
+        self.assertIn("25 MHz: workdir/quartus/n2d_de2_115", stdout.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            # The build directory is analysis input only: one clock, no compile, inside workdir.
+            self.assertEqual(1, timing.main(["--plan", "--board", "de2_115", "--sta-only",
+                                             "--build-dir", "workdir/quartus/n2d_de2_115"]))
+            self.assertEqual(1, timing.main(["--plan", "--mhz", "25",
+                                             "--build-dir", "workdir/quartus/n2d_de2_115"]))
+            self.assertEqual(1, timing.main(["--plan", "--mhz", "25", "--sta-only",
+                                             "--build-dir", "src/nand2doom"]))
+
 
 if __name__ == "__main__":
     unittest.main()
