@@ -3,9 +3,10 @@
 
 The harness (`n2d_perf_tb`) preloads the pinned Doom image into the product
 system, starts the CPU over real UART packets and records per-frame cycles,
-retirements, cache events, framebuffer CRCs and VGA rasters. This tool builds
-or reuses the image, compiles the selected backend target with the build
-tool, runs it, parses its report and checks optional expected CRCs.
+retirements, cache events, framebuffer CRCs and VGA rasters. A frame ends at
+a framebuffer bank swap. This tool builds or reuses the image, compiles the
+selected backend and framebuffer-geometry target with the build tool, runs
+it, parses its report and checks optional expected CRCs.
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ DETERMINISTIC_PINS = {
     "gameplay": ["53dfbd59", "a4c3aa79"],
     "gameplay_vga": ["d4cec909", "855eb305"],
 }
+# Framebuffer geometry target suffix: full width (DE2-115) or half width
+# (DE10-Lite).
+GEOMETRIES = {"full": "", "half": "_half"}
 PACKET_GAP = 0x100  # list token: wait before the next packet
 INPUT_LIMIT = 8     # the unified input FIFO depth; nothing drains it while halted
 CLOCK_HZ = 25_000_000
@@ -103,7 +107,7 @@ def _pmon_events(values: dict[str, str]) -> dict[str, int]:
 def parse_report(text: str) -> dict:
     """Parse the harness key=value report into a structured summary."""
     result: dict = {"markers": [], "frames": [], "vga": {}, "scene": None,
-                    "done": None, "trap": None, "resumed": None,
+                    "done": None, "trap": None, "resumed": None, "swap": None,
                     "pmon": {"total": None, "intervals": []}}
     for line in text.splitlines():
         kind, values = _fields(line.strip())
@@ -127,6 +131,9 @@ def parse_report(text: str) -> dict:
             frame = {k: int(values[k], 0) for k in (
                 "index", "start", "end", "retired_start", "retired_end",
                 "ihit", "imiss", "dhit", "dmiss", "after_scene")}
+            for key in ("wait", "spin"):
+                if key in values:
+                    frame[key] = int(values[key])
             frame["crc"] = values["crc"]
             result["frames"].append(frame)
         elif kind == "scene":
@@ -141,6 +148,10 @@ def parse_report(text: str) -> dict:
                               "retired": int(values["retired"]), "ihit": int(values["ihit"]),
                               "imiss": int(values["imiss"]), "dhit": int(values["dhit"]),
                               "dmiss": int(values["dmiss"])}
+        elif kind == "swap":
+            result["swap"] = {"geometry": values["geometry"],
+                              **{k: int(values[k]) for k in (
+                                  "count", "wait", "spin", "guard_violations")}}
         elif kind == "trap":
             result["trap"] = values
         elif kind == "resumed":
@@ -193,7 +204,7 @@ def summarize(result: dict) -> dict:
         summary["scene_cycles"] = scene["cycle"]
         summary["scene_ipc"] = round(scene["retired"] / scene["cycle"], 4) if scene["cycle"] else None
     gameplay = [f for f in result["frames"] if f["after_scene"]]
-    # A gameplay frame interval is end-to-end between consecutive completed copies.
+    # A gameplay frame interval is end-to-end between consecutive bank swaps.
     ends = [f["end"] for f in result["frames"]]
     retires = [f["retired_end"] for f in result["frames"]]
     if len(gameplay) >= 1 and len(ends) >= 2:
@@ -206,6 +217,14 @@ def summarize(result: dict) -> dict:
             summary["cycles_per_frame"] = round(mean)
             summary["fps_at_25mhz"] = round(CLOCK_HZ / mean, 3)
             summary["gameplay_ipc"] = round(sum(retired) / sum(intervals), 4)
+    # Swap request to swap completion is what a frame-end blocking wait would
+    # spend; spin is what the deferred wait actually spends polling.
+    timed = [f for f in gameplay if "wait" in f]
+    if timed:
+        summary["swap_wait_cycles_per_frame"] = round(sum(f["wait"] for f in timed) / len(timed))
+        summary["swap_spin_cycles_per_frame"] = round(sum(f["spin"] for f in timed) / len(timed))
+    if result.get("swap"):
+        summary["swap"] = result["swap"]
     done = result["done"]
     if done:
         summary["icache_hit_ratio"] = (round(done["ihit"] / (done["ihit"] + done["imiss"]), 5)
@@ -269,6 +288,8 @@ def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) 
     errors = []
     if result["trap"]:
         errors.append(f"trap: {result['trap']}")
+    if result.get("swap") and result["swap"]["guard_violations"]:
+        errors.append(f"framebuffer writes while a swap was pending: {result['swap']}")
     if not result["done"] or result["done"]["status"] not in ("pass", "fst-window"):
         errors.append(f"run did not pass: {result['done']}")
     if expect_scene and (not result["scene"] or int(result["scene"]["crc"], 16) != int(expect_scene, 16)):
@@ -290,6 +311,8 @@ def _png(ppm_dir: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", choices=sorted(BACKENDS), default="fast")
+    parser.add_argument("--geometry", choices=sorted(GEOMETRIES), default="full",
+                        help="framebuffer geometry: full (DE2-115, the IPC measurement) or half (DE10-Lite)")
     parser.add_argument("--frames", type=int, default=2,
                         help="gameplay frames to record after the first completed scene")
     parser.add_argument("--max-cycles", type=int, default=400_000_000)
@@ -320,9 +343,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--check-pins applies to the deterministic variant only")
 
     from src.nand2doom.tools.n2d_doom import VARIANTS
-    target = BACKENDS[args.backend] + ("_fst" if args.fst else "")
+    if args.fst and args.geometry != "full":
+        raise SystemExit("error: --fst builds only the full-width geometry")
+    if args.check_pins and args.geometry != "full":
+        parser.error("--check-pins pins the full-width geometry only")
+    target = BACKENDS[args.backend] + GEOMETRIES[args.geometry] + ("_fst" if args.fst else "")
     image_dir = (REPO_ROOT / (args.image_dir or VARIANTS[args.variant]["output"])).resolve()
-    output = (REPO_ROOT / (args.output or f"workdir/perf/{args.backend}")).resolve()
+    default_output = f"workdir/perf/{args.backend}" + ("" if args.geometry == "full" else "-half")
+    output = (REPO_ROOT / (args.output or default_output)).resolve()
     workdir = (REPO_ROOT / "workdir").resolve()
     for path in (image_dir, output):
         if workdir not in path.parents and path != workdir:
@@ -334,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
     if args.dry_run:
         print(json.dumps({"target": target, "variant": args.variant, "input": args.input,
+                          "geometry": args.geometry,
                           "image_dir": str(image_dir), "output": str(output),
                           "binary": str(binary), "frames": args.frames,
                           "max_cycles": args.max_cycles}, indent=2))
@@ -373,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     result = parse_report(report.read_text())
     summary = summarize(result)
     summary["backend"] = args.backend
+    summary["geometry"] = args.geometry
     summary["wall_seconds"] = round(wall, 1)
     if result["done"]:
         total = result["done"]["run_cycles"]

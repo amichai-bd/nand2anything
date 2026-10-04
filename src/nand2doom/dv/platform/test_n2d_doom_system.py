@@ -11,7 +11,7 @@ import zlib
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
+from cocotb.triggers import ClockCycles, FallingEdge, First, ReadOnly, RisingEdge, Timer
 
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_HALT, CMD_RESET_PC, CMD_RESUME, ST_OK, input_request, request,
@@ -19,8 +19,8 @@ from src.nand2doom.tools.n2d_uart_debug_host import (
 from src.nand2doom.dv.io.test_n2d_ps2_keyboard import send_frame
 from src.nand2doom.dv.io.test_n2d_uart_debug import _exchange
 from src.nand2doom.dv.platform.event_monitors import (
-    observe_completion_events, observe_framebuffer_events, observe_trap_events,
-    observe_retired_stores,
+    FramebufferBanks, observe_completion_events, observe_framebuffer_events,
+    observe_trap_events, observe_retired_stores,
 )
 from src.nand2doom.dv.software.doom_gameplay import GameplayTrace, elf_symbols
 
@@ -113,35 +113,29 @@ async def _observe_gameplay_frames(dut, trace: GameplayTrace) -> None:
 
 
 async def _gameplay_frame_loop(dut, trace: GameplayTrace) -> None:
+    """A gameplay frame completes at a bank swap; its start is the last
+    back-bank write before the swap, the end of that frame's drawing."""
     framebuffer = bytearray(FRAME_BYTES)
     written = bytearray(FRAME_BYTES)
-    start = None
+    banks = FramebufferBanks(dut, framebuffer, written)
+    last_write = None
     while True:
-        await RisingEdge(dut.framebuffer_write_valid_o)
+        await First(RisingEdge(dut.framebuffer_write_valid_o),
+                    dut.framebuffer_front_bank_o.value_change)
         while True:
             await ReadOnly()
-            if not int(dut.framebuffer_write_valid_o.value):
-                break
-            address = int(dut.framebuffer_write_address_o.value)
-            if address == 0:
-                assert start is None, "new frame started before previous completion"
-                start = int(dut.system_tick_o.value)
-                written[:] = bytes(FRAME_BYTES)
-            data = int(dut.framebuffer_write_data_o.value)
-            strobes = int(dut.framebuffer_write_strobe_o.value)
-            for lane in range(4):
-                if strobes & (1 << lane) and address + lane < FRAME_BYTES:
-                    framebuffer[address + lane] = (data >> (lane * 8)) & 0xff
-                    written[address + lane] = 1
-            if address == FRAME_BYTES - 4:
-                assert start is not None and all(written), "incomplete gameplay frame"
+            writing = int(dut.framebuffer_write_valid_o.value)
+            if banks.sample(dut):
+                assert last_write is not None and all(written), "incomplete gameplay frame"
                 crc = zlib.crc32(framebuffer) & 0xffffffff
-                trace.frame(start, int(dut.system_tick_o.value), crc)
+                trace.frame(last_write, int(dut.system_tick_o.value), crc)
                 artifact = REPO_ROOT / "workdir/cocotb/n2d_doom_system"
                 (artifact / f"gameplay-frame-{len(trace.frames):03d}.bin").write_bytes(framebuffer)
                 cocotb.log.info("gameplay frame=%s angles=%s barriers=%s",
                                 trace.frames[-1], trace.angles, trace.barriers)
-                start = None
+            if not writing:
+                break
+            last_write = int(dut.system_tick_o.value)
             await RisingEdge(dut.clk_i)
 
 
@@ -170,6 +164,7 @@ async def _wait_gameplay(dut, trace: GameplayTrace, key: str, phase: int,
 async def _shadow_cycle_monitor(dut, state: dict[str, object],
                                 framebuffer: bytearray,
                                 written: bytearray) -> None:
+    banks = FramebufferBanks(dut, framebuffer, written)
     previous_marker = int(dut.system_completion_o.value)
     state["baseline_retirements"] = int(dut.observation_order_o.value) + 1
     while True:
@@ -189,13 +184,7 @@ async def _shadow_cycle_monitor(dut, state: dict[str, object],
             state["framebuffer_transactions"] = (
                 int(state["framebuffer_transactions"]) + 1
             )
-            address = int(dut.framebuffer_write_address_o.value)
-            data = int(dut.framebuffer_write_data_o.value)
-            strobes = int(dut.framebuffer_write_strobe_o.value)
-            for lane in range(4):
-                if strobes & (1 << lane) and address + lane < FRAME_BYTES:
-                    framebuffer[address + lane] = (data >> (lane * 8)) & 0xff
-                    written[address + lane] = 1
+        banks.sample(dut)
 
 
 @cocotb.test(timeout_time=3_600_000, timeout_unit="ms")
@@ -307,7 +296,10 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
             or marker & 0xfffff000 == 0xd00de000
         ]
         assert not failures, f"Doom runtime failure/exit markers={failures}"
-        if SCENE_MARKER in health["markers"] and all(written):
+        # The scene marker follows the scene's swap request; once that swap
+        # completes, the front bank holds the scene until the next request.
+        if (SCENE_MARKER in health["markers"] and all(written)
+                and not int(dut.framebuffer_swap_pending_o.value)):
             break
         if cycle >= maximum:
             if shadow_state is not None:

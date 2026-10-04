@@ -16,8 +16,9 @@ marker cycle=10 value=0xd00d3701 retired=5
 frame index=0 start=100 end=200 retired_start=10 retired_end=40 crc=0x0000000a ihit=1 imiss=1 dhit=1 dmiss=1 after_scene=0
 scene cycle=210 retired=50 crc=0x9da80229 boot_seen=1 ihit=90 imiss=10 dhit=40 dmiss=10
 vga label=scene crc=0x516470a8 cycle=300
-frame index=1 start=900 end=1000 retired_start=100 retired_end=250 crc=0x0000000b ihit=2 imiss=0 dhit=2 dmiss=0 after_scene=1
-frame index=2 start=1900 end=2000 retired_start=300 retired_end=450 crc=0x0000000c ihit=2 imiss=0 dhit=2 dmiss=0 after_scene=1
+frame index=1 start=900 end=1000 retired_start=100 retired_end=250 crc=0x0000000b ihit=2 imiss=0 dhit=2 dmiss=0 after_scene=1 wait=60 spin=10
+frame index=2 start=1900 end=2000 retired_start=300 retired_end=450 crc=0x0000000c ihit=2 imiss=0 dhit=2 dmiss=0 after_scene=1 wait=40 spin=0
+swap geometry=full count=3 wait=150 spin=10 guard_violations=0
 done status=pass cycle=2100 run_cycles=2000 retired=500 ihit=300 imiss=100 dhit=150 dmiss=50
 """
 
@@ -53,6 +54,13 @@ class N2dPerfTests(unittest.TestCase):
         self.assertEqual(summary["icache_hit_ratio"], 0.75)
         self.assertEqual(summary["dcache_hit_ratio"], 0.75)
         self.assertEqual(n2d_perf.check(result, "9da80229", "516470a8"), [])
+        self.assertEqual(summary["swap_wait_cycles_per_frame"], 50)
+        self.assertEqual(summary["swap_spin_cycles_per_frame"], 5)
+        self.assertEqual(summary["swap"]["count"], 3)
+
+    def test_check_rejects_writes_while_swap_pending(self) -> None:
+        result = n2d_perf.parse_report(REPORT.replace("guard_violations=0", "guard_violations=1"))
+        self.assertTrue(any("swap was pending" in e for e in n2d_perf.check(result, None, None)))
 
     def test_oracle_and_pins(self) -> None:
         result = n2d_perf.parse_report(REPORT + "vga label=frame-001 crc=0x00000011 cycle=1100\n"
@@ -153,6 +161,9 @@ class N2dPerfTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             n2d_perf.main(["--dry-run", "--output", "../outside"])
         self.assertEqual(n2d_perf.main(["--dry-run", "--backend", "sdram"]), 0)
+        self.assertEqual(n2d_perf.main(["--dry-run", "--geometry", "half"]), 0)
+        with self.assertRaises(SystemExit):
+            n2d_perf.main(["--dry-run", "--geometry", "half", "--fst", "1:2"])
 
 
 if __name__ == "__main__":

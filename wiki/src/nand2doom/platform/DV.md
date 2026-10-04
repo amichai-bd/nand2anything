@@ -17,12 +17,15 @@ The test checks the ten-word durable signature using bounded UART Peek,
 including system identity and advancing-tick evidence. It modifies the input
 word using UART Poke and verifies readback. Real serialized UART commands also
 Peek and byte-enable Poke two framebuffer words and one inactive palette entry
-through their public ports. The framebuffer update is checked in the displayed
-frame. The target requires I/D
-cache hits and misses, checks all 64,000 framebuffer bytes, and computes CRC-32
-over one actual 800x525 RGB444 frame. After the authorized UART framebuffer
-Poke, seed 36 expects framebuffer CRC `0x8f603e6e` and displayed-frame CRC
-`0x6f8b57c5`.
+through their public ports. The software requests a framebuffer swap after
+drawing, waits for it, and copies the displayed bank back into the back bank
+through the read-only front view, as the Doom platform does. The UART
+framebuffer Peek and Poke therefore address the back bank, which equals the
+displayed image, and the poked bytes stay invisible in the displayed frame.
+The target requires I/D cache hits and misses, checks all 64,000 framebuffer
+bytes, and computes CRC-32 over one actual 800x525 RGB444 frame. After the
+authorized UART framebuffer Poke, seed 36 expects framebuffer write-stream
+CRC `0x8f603e6e` and displayed-frame CRC `0xc1e70079` (the unpoked image).
 
 ## Serial-load target
 
@@ -34,7 +37,7 @@ framebuffer result. Actual
 frame geometry remains in the fast target so serial transport cost is not
 multiplied by another complete raster.
 
-Both targets use Verilator 5.052, are warning-fatal and bounded to 1,600,000
+Both targets use Verilator 5.052, are warning-fatal and bounded to 2,400,000
 execution clocks with a 240-second wall timeout. Generated images and logs stay
 below `workdir/`. Focused core, cache, memory, UART, PS/2, and video targets
 remain independently runnable for failure localization.
@@ -74,10 +77,27 @@ functional behavior still requires its own focused consumer test.
 
 `n2d_perf_tb` is a self-contained SystemVerilog harness built as native Verilator targets. It measures Doom performance on the unchanged `n2d_system` product top. It preloads the pinned Doom manifest's sparse segments while reset is held. It starts the CPU with real UART Reset-PC and Resume packets. It then records boot and scene markers, per-frame cycles and retirements, I/D cache hit and miss events, framebuffer CRCs and VGA rasters, using the same CRC definitions as the cocotb gate. A trap, a runtime-failure marker or the cycle bound ends the run with a nonzero status.
 
-| Target | Memory backend |
-| --- | --- |
-| `n2d_perf_fast` | `n2d_integrated_system`: the arbiter plus the fast line model, three-cycle latency |
-| `n2d_perf_sdram` | `n2d_sdram_system`: the product `n2d_memory_controller` (arbiter plus `n2d_sdram_controller`) driving `n2d_sdram_device_model` |
+| Target | Memory backend | Framebuffer geometry |
+| --- | --- | --- |
+| `n2d_perf_fast` | `n2d_integrated_system`: the arbiter plus the fast line model, three-cycle latency | full width (DE2-115) |
+| `n2d_perf_sdram` | `n2d_sdram_system`: the product `n2d_memory_controller` (arbiter plus `n2d_sdram_controller`) driving `n2d_sdram_device_model` | full width (DE2-115) |
+| `n2d_perf_fast_half`, `n2d_perf_sdram_half` | as above | half width (DE10-Lite), selected by the `N2D_PERF_HALF_WIDTH` define |
+
+Both geometries run the same Doom image with the same CPU timing; the
+full-width targets are the IPC measurement and match the pinned scene CRCs,
+and the half-width targets prove the DE10-Lite image.
+
+A frame ends at a framebuffer bank swap. The harness shadows both banks as
+displayed 320x200 index images: each observed framebuffer write goes to the
+bank opposite `framebuffer_front_bank_o`, and a half-width write fills both
+source pixels of an even-x byte. At each swap it reports the frame with the
+CRC of the new front bank, the cycles from the swap request to the swap
+(`wait`, what a blocking wait at frame end would spend) and the cycles the
+software actually spent polling the swap status (`spin`). The first scene is
+taken once the scene marker has been seen, no swap is requested or pending,
+and the front bank is fully written. A framebuffer write accepted while a swap
+is requested or pending ends the run with status `write-while-swap-pending`:
+the software must not draw before the swap completes.
 
 `n2d_sdram_device_model` is a cycle-level x16 SDRAM with the same command semantics as the controller pin-contract model:
 - The mode register must select burst length eight, sequential, CAS latency two.
@@ -88,7 +108,7 @@ functional behavior still requires its own focused consumer test.
 
 Its storage is indexed by byte address `[25:1]` and it inverts the controller's bank map from the [memory MAS](../memory/MAS.md#sdram-controller), so preload and line traffic agree. As on the board, `n2d_sdram_system` holds the system in reset until SDRAM initialization completes. In the harness trace, a line read takes the controller's closed-bank, row-hit or row-miss read service (12, 10 or 14 clocks) plus one arbiter handoff cycle.
 
-`src/nand2doom/tools/n2d_perf.py` builds or reuses the image, compiles the selected target, runs it, and writes `report.txt`, `summary.json` and VGA PPM and PNG images below `workdir/perf/<backend>/`. The summary reports scene and gameplay IPC, cycles per gameplay frame, frames per second at 25 MHz, cache hit ratios and simulation speed. `--variant` selects the firmware: `deterministic` (the default) or `production`. The deterministic-time image ([software MAS](../software/MAS.md#deterministic-time-verification-build)) renders the same frames on every core and memory backend, so its CRCs are a functional oracle and its cycles per frame compare the same game states across designs. The production image runs on real time, so its frames depend on timing. The tool refuses an `--image-dir` whose manifest is the other variant. `summary.json` records `image_variant` and an `oracle` object with the scene and gameplay-frame CRCs. `--check-pins` (deterministic only) compares that oracle with the pins below, up to the number of gameplay frames recorded. `--expect-scene-crc` and `--expect-scene-vga-crc` check one scene pair explicitly, for either variant. `--input EVENT` (repeatable, at most eight, the input FIFO depth) queues Set-2 events with UART Input packets between Reset-PC and Resume, so Doom consumes them on its first tics. `--trace-cycles START:END` writes a text trace of retirements, cache events and line-request and response traffic. `--fst START:END` builds the FST variant of the backend, `n2d_perf_fast_fst` or `n2d_perf_sdram_fst`, and writes `window.fst`. Tracing starts with `$dumpvars` on the first sampled cycle at or after START, for every signal below the system under test, and an FST run ends at the first sampled cycle at or after END. A run that ends before the window opens fails with status `fst-window-not-reached`. This Verilator does not act on `$dumpon` or `$dumpoff`, so the window is bounded by when tracing starts and when the run ends. The file's value-change blocks then cover exactly that window; a 500-cycle window is about 60 kB. The harness captures the VGA raster that follows the first scene, and one more for each requested gameplay frame. Each raster is reported with its CRC and written as `doom-scene-vga.ppm` or `doom-frame-NNN-vga.ppm`. The harness runs about 30,000 cycles per second on a loaded 4-core host. Its purpose is RTL performance measurement; it does not replace the cocotb functional gate.
+`src/nand2doom/tools/n2d_perf.py` builds or reuses the image, compiles the target for `--backend` and `--geometry` (`full` by default, or `half`), runs it, and writes `report.txt`, `summary.json` and VGA PPM and PNG images below `workdir/perf/<backend>/` (`workdir/perf/<backend>-half/` at half width). The summary reports scene and gameplay IPC, cycles per gameplay frame, frames per second at 25 MHz, cache hit ratios and simulation speed. `--variant` selects the firmware: `deterministic` (the default) or `production`. The deterministic-time image ([software MAS](../software/MAS.md#deterministic-time-verification-build)) renders the same frames on every core and memory backend, so its CRCs are a functional oracle and its cycles per frame compare the same game states across designs. The production image runs on real time, so its frames depend on timing. The tool refuses an `--image-dir` whose manifest is the other variant. `summary.json` records `image_variant` and an `oracle` object with the scene and gameplay-frame CRCs. `--check-pins` (deterministic image, full width only) compares that oracle with the pins below, up to the number of gameplay frames recorded. `--expect-scene-crc` and `--expect-scene-vga-crc` check one scene pair explicitly, for either variant. `--input EVENT` (repeatable, at most eight, the input FIFO depth) queues Set-2 events with UART Input packets between Reset-PC and Resume, so Doom consumes them on its first tics. `--trace-cycles START:END` writes a text trace of retirements, cache events and line-request and response traffic. `--fst START:END` builds the full-width FST variant of the backend, `n2d_perf_fast_fst` or `n2d_perf_sdram_fst`, and writes `window.fst`. Tracing starts with `$dumpvars` on the first sampled cycle at or after START, for every signal below the system under test, and an FST run ends at the first sampled cycle at or after END. A run that ends before the window opens fails with status `fst-window-not-reached`. This Verilator does not act on `$dumpon` or `$dumpoff`, so the window is bounded by when tracing starts and when the run ends. The file's value-change blocks then cover exactly that window; a 500-cycle window is about 60 kB. The harness captures the VGA raster that follows the first scene, and one more for each requested gameplay frame. Each raster is reported with its CRC and written as `doom-scene-vga.ppm` or `doom-frame-NNN-vga.ppm`. The harness runs about 30,000 cycles per second on a loaded 4-core host. Its purpose is RTL performance measurement; it does not replace the cocotb functional gate.
 
 Deterministic-image CRC pins:
 
@@ -100,9 +120,9 @@ Deterministic-image CRC pins:
 
 These pins were produced identically by the FSM core on the fast and SDRAM backends, by the burst/open-row SDRAM controller, and by the six-stage pipelined core.
 
-The harness also counts every supported PMON event from the core's registered per-ID event vector, `u_system.pmon_events` (see [core HAS](../core/HAS.md#performance-monitor)). It needs no firmware support and uses no core state encodings. `report.txt` gets one `pmon` line (event totals) and one `cycles` line (cycle classes) for the whole run (`scope=total`) and for each interval between consecutive completed frame copies (`scope=frame` or `scope=gameplay`). These are the same intervals used for cycles per frame.
+The harness also counts every supported PMON event from the core's registered per-ID event vector, `u_system.pmon_events` (see [core HAS](../core/HAS.md#performance-monitor)). It needs no firmware support and uses no core state encodings. `report.txt` gets one `pmon` line (event totals) and one `cycles` line (cycle classes) for the whole run (`scope=total`) and for each interval between consecutive bank swaps (`scope=frame` or `scope=gameplay`). These are the same intervals used for cycles per frame.
 
-`summary.json` leads with IPC: `overall_ipc`, `scene_ipc`, `gameplay_ipc` and `gameplay_frame_ipc` (one value per gameplay frame). It then adds `pmon_total` and `pmon_gameplay`, each with IPC, event totals, the share of cycles in each class as `cycle_percent`, the classification's `coverage_percent`, I/D hit ratios and derived latencies. The latencies are cycles per I-miss (IFETCH_WAIT less two refill clocks per BRANCH_REDIRECT) and per D-miss, line-read service cycles, and uncached wait per access. The raw totals and per-interval values are kept under `result.pmon`.
+A final `swap` line reports the geometry, swap count, total `wait` and `spin` cycles and guard violations; the summary adds `swap_wait_cycles_per_frame` and `swap_spin_cycles_per_frame` for gameplay frames, and a guard violation is a check failure. `summary.json` leads with IPC: `overall_ipc`, `scene_ipc`, `gameplay_ipc` and `gameplay_frame_ipc` (one value per gameplay frame). It then adds `pmon_total` and `pmon_gameplay`, each with IPC, event totals, the share of cycles in each class as `cycle_percent`, the classification's `coverage_percent`, I/D hit ratios and derived latencies. The latencies are cycles per I-miss (IFETCH_WAIT less two refill clocks per BRANCH_REDIRECT) and per D-miss, line-read service cycles, and uncached wait per access. The raw totals and per-interval values are kept under `result.pmon`.
 
 The classification assigns every clock to exactly one class, the first rule that matches (an exclusive CPI stack, reported as cycle shares). A clock that retires an instruction is `retire`. A clock without a retirement is attributed to the stall that removed an instruction from that retirement slot of the six-stage core: a memory-stage hold one clock earlier, an execute-stage stall two clocks earlier, or execute starved by fetch three clocks earlier. Delays are counted in samples of the registered event vector.
 
