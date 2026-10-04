@@ -17,8 +17,11 @@ one load-use or multiply-use bubble, a 32-step restoring divider) with the
 `-Os` Doom image. Two memory backends were run:
 
 - **fast:** a three-cycle line model, i.e. ideal memory.
-- **sdram:** the product memory controller driving a cycle-level SDRAM model.
-  This is the timing-faithful number.
+- **sdram:** the memory controller driving a cycle-level SDRAM model. These
+  measurements used the earlier single-beat controller (one closed-row
+  32-clock line read); the current burst-8, open-row controller has not been
+  measured with the pipelined core, so the sdram figures below are an upper
+  bound on its miss cost, not its result.
 
 Each run goes to the first completed scene, then two gameplay frames. The
 tables below were measured with the real-time (production) firmware image.
@@ -125,7 +128,7 @@ with the same harness once implemented.
 
 | Lever | What changes | Expected effect (sdram gameplay) |
 | --- | --- | --- |
-| SDRAM burst and open row | Burst-of-8 line transfers and per-bank open rows; line read about 15 clocks closed-row, about 11 on a row hit | Roughly halves D-miss stalls, saving about 0.9 M cycles per frame: about 4.0 M cycles, IPC about 0.55 |
+| SDRAM burst and open row (implemented, not yet measured with this core) | Burst-of-8 line transfers and per-bank open rows; line read about 15 clocks closed-row, about 11 on a row hit | Roughly halves D-miss stalls, saving about 0.9 M cycles per frame: about 4.0 M cycles, IPC about 0.55 |
 | M-extension unit | Two-stage multiply; early-out divider | Divide cycles fall from 3.2% toward a few tenths of a percent, about 0.15 M cycles per frame |
 | Static branch prediction | Backward-taken/forward-not-taken plus an early JAL redirect | Removes part of the 0.49 M refill clocks per frame |
 | Cache geometry | More D-cache associativity or capacity within the M9K budget | Each 10% fewer D misses saves about 0.19 M cycles per frame at the current miss cost |
@@ -133,8 +136,8 @@ with the same harness once implemented.
 | Compiler flags | Image built with `-O2` or tuned flags instead of `-Os` | Unmeasured. It changes the instruction count and code size, and so I-cache behavior; it must be measured |
 | 50 MHz system clock | Doubles clocks per second | At the measured 0.44 IPC, about 10 FPS; with the SDRAM lever about 12 FPS |
 
-SDRAM burst and open-row access attack the largest remaining stall and come
-next. Reaching 10 FPS at 25 MHz needs about 0.88 IPC, which is beyond these
+SDRAM burst and open-row access attack the largest remaining stall; they are
+implemented and are the next measurement. Reaching 10 FPS at 25 MHz needs about 0.88 IPC, which is beyond these
 projections, so the planned path combines the memory levers with the 50 MHz
 clock or a measured instruction-count reduction.
 
