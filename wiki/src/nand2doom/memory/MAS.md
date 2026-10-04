@@ -213,7 +213,8 @@ struct fields defaulted low each clock, so they pulse for exactly one cycle
 and are low under reset.
 
 `n2d_memory_controller` connects the explicit I-cache, D-cache, and debug line
-ports to the arbiter and controller. The board top `n2d_de10_lite` binds the
+ports to the arbiter and controller. Each board top (`n2d_de10_lite`,
+`n2d_de2_115`) binds the
 controller's command signals, DQ output-enable and inverted 25 MHz clock
 directly to the DRAM pins with continuous assignments; `DRAM_DQ` is the only
 resolved (`tri`) net. `n2d_sdram_fast_model` replaces the controller in fast

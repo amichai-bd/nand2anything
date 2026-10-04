@@ -1,4 +1,4 @@
-# nand2doom DE10-Lite verification
+# nand2doom FPGA verification
 
 ## Behavior
 
@@ -9,6 +9,27 @@ reset hold, UART Poke/Peek in all four banks, a row crossing, masked writes,
 and the 195-clock refresh deadline. CAS-two data appears 86 ns after the
 external command edge (two clocks plus 6 ns tAC), so wrong clock phase or
 capture timing fails readback. No Quartus simulation model is used.
+
+`n2d_de2_115` (seed 59, 25 ms simulation timeout, 300 s wall timeout) runs
+the DE2-115 board top through
+[`n2d_de2_115_fixture`](../../../../src/nand2doom/dv/fpga/n2d_de2_115_fixture.sv)
+with its portable clock model and the same SDRAM BFM on the low chip. It
+repeats the DE10-Lite initialization, reset-hold, four-bank Poke/Peek, row
+crossing, `DQM[1:0]` byte-mask and refresh-deadline checks over the JP5 UART
+pins, and adds:
+
+- `DQM[3:2]` high on every SDRAM command edge, so the high chip never drives;
+- `LEDR[17:4]`, `LEDG` and all 7-segment digits off, `VGA_BLANK_N` high and
+  `VGA_SYNC_N` low;
+- PS/2: with a halted-loaded program running, one Set-2 make code driven on
+  the on-board `PS2_CLK`/`PS2_DAT` pins reaches the input FIFO. The program
+  stores the popped DATA word, and a UART Halt and Peek read it back;
+- VGA: a palette entry and framebuffer pixels poked over UART, and a commit
+  by the program, reach the DAC pins on the next frame. Every sample has each
+  8-bit channel equal to its replicated 4-bit value. The border line before
+  output line 40 stays black, and the first 16 scaled pixels show the exact
+  replicated color. RGB never changes at a rising `VGA_CLK` edge (it launches
+  on the falling DAC clock edge).
 
 Existing cache targets cover synchronous RAM reads, dirty eviction, partial
 stores, maintenance, delayed memory, and retry. Their maintenance watchdog
@@ -24,6 +45,15 @@ compatibility changes.
 
 Builder unit tests check confinement, exact pin coverage, duplicate pins,
 source exclusions, planning, failed tool runs, and missing/stale artifacts.
+Board-selection tests check that the DE10-Lite resolution is exactly the
+manifest's top level, with generated I/O standards unchanged. They check that
+the DE2-115 board covers every top-level bit once and matches the nand2linux
+DE2-115 pin and I/O-standard assignments. Its closure must swap only the clock
+backend and board top, with the RAM requirements shared. `--plan --board
+de2_115` must stay tool- and write-free, and the generated DE2-115 project
+must select the Cyclone IV E device, the Intel clock backend and the 2.5 V
+banks. Unknown boards and invalid overrides are rejected, and the report gate
+requires the forwarded `vga_dac_clock` relationship and its check entries.
 Board simulation compiles warning-fatally. A synthesis-defined Verilator
 compile never counts as FPGA evidence.
 

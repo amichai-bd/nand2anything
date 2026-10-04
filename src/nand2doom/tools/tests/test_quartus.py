@@ -26,6 +26,31 @@ CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle 
 """.replace("SYSTEM", SYSTEM_CLOCK)
 
 
+def clocks_table(config):
+    """The sanitized Clocks table for a board: one inverted row per forwarded pin."""
+    if config["board"] == "de10_lite":
+        return CLOCKS
+    row = next(line for line in CLOCKS.splitlines() if line.startswith("; sdram_clock ;"))
+    extra = [row.replace("sdram_clock", name).replace("DRAM_CLK", port)
+             for name, port in config["forwarded_clocks"].items() if name != "sdram_clock"]
+    return CLOCKS.replace("MAX10_CLK1_50", config["reference_port"]) + "\n".join(extra) + "\n"
+
+
+def top_ports(path):
+    """Every bit of a board top's port list, as the pin map names them."""
+    source = re.sub(r"//[^\n]*", "", path.read_text())
+    ports = source.split("(", 1)[1].split(");", 1)[0]
+    expected, bus = set(), None
+    for declaration in ports.split(","):
+        declaration = declaration.strip()
+        if re.match(r"(?:input|output|inout)\b", declaration):
+            match = re.search(r"\[(\d+):0\]", declaration)
+            bus = int(match[1]) + 1 if match else None
+        name = declaration.split()[-1]
+        expected.update([name] if bus is None else [f"{name}[{i}]" for i in range(bus)])
+    return expected
+
+
 class QuartusTests(unittest.TestCase):
     def setUp(self):
         (ROOT / "workdir").mkdir(exist_ok=True)
@@ -36,17 +61,7 @@ class QuartusTests(unittest.TestCase):
         self.config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json")
 
     def test_board_pins_cover_every_bit_once(self):
-        source = (ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv").read_text()
-        ports = source.split("(", 1)[1].split(");", 1)[0]
-        expected = set()
-        width = 1
-        for declaration in ports.split(","):
-            declaration = declaration.strip()
-            if re.match(r"(?:input|output|inout)\b", declaration):
-                match = re.search(r"\[(\d+):0\]", declaration)
-                width = int(match[1]) + 1 if match else 1
-            name = declaration.split()[-1]
-            expected.update([name] if width == 1 else [f"{name}[{i}]" for i in range(width)])
+        expected = top_ports(ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv")
         self.assertEqual(set(self.config["pins"]), expected)
         self.assertEqual(len(set(self.config["pins"].values())), len(expected))
         self.assertEqual(self.config["device"], "10M50DAF484C7G")
@@ -68,6 +83,131 @@ class QuartusTests(unittest.TestCase):
             self.assertNotIn(intel, simulation)
         for requirement in self.config["ram_requirements"]:
             self.assertIn(requirement["single_port"], (True, False))
+
+    def test_de10_lite_resolution_is_the_unchanged_top_level(self):
+        raw = json.loads((ROOT / "src/nand2doom/cfg/n2d_quartus.json").read_text())
+        raw.pop("boards")
+        resolved = {key: value for key, value in self.config.items()
+                    if key != "board" and key not in quartus.BOARD_DEFAULTS}
+        self.assertEqual(resolved, raw)
+        self.assertEqual(self.config["board"], "de10_lite")
+        output = self.root / "workdir" / "de10"
+        quartus.stage(ROOT, output, self.config)
+        qsf = (output / "n2d_de10_lite.qsf").read_text()
+        # Every pin except KEY0 (owned by the settings fragment) is 3.3-V LVTTL.
+        standards = re.findall(r'IO_STANDARD "([^"]+)" -to (\S+)', qsf)
+        self.assertEqual({port for _, port in standards}, set(self.config["pins"]) - {"RESET_N"})
+        self.assertEqual({standard for standard, _ in standards}, {"3.3-V LVTTL"})
+
+    def test_de2_115_pins_cover_every_bit_and_match_the_nand2linux_board(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
+        self.assertEqual(set(config["pins"]), top_ports(ROOT / "src/nand2doom/rtl/other/n2d_de2_115.sv"))
+        self.assertEqual((config["family"], config["device"]), ("Cyclone IV E", "EP4CE115F29C7"))
+        # The nand2linux DE2-115 QSF is the cross-checked board pin authority
+        # (DE2-115 manual tables); every shared name must agree on pin and standard.
+        n2l = (ROOT / "src/nand2linux/fpga/n2l_de2_115.qsf").read_text()
+        locations = {port: pin for pin, port in re.findall(r"set_location_assignment PIN_(\w+) -to (\S+)", n2l)}
+        standards = {port: value for value, port in
+                     re.findall(r'set_instance_assignment -name IO_STANDARD "([^"]+)" -to (\S+)', n2l)}
+        for port, pin in config["pins"].items():
+            with self.subTest(port=port):
+                self.assertEqual(locations[port], pin)
+                expected = standards.get(port, standards.get(port.split("[")[0] + "[*]"))
+                self.assertEqual(quartus.io_standard(config, port), expected)
+        # JP5 UART (GPIO[0] RX, GPIO[1] TX) and the on-board PS/2 connector.
+        self.assertEqual([config["pins"][p] for p in ("UART_RX", "UART_TX", "PS2_CLK", "PS2_DAT")],
+                         ["AB22", "AC15", "G6", "H5"])
+
+    def test_de2_115_closure_swaps_only_the_board_files(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
+        other = "src/nand2doom/rtl/other"
+        swapped = {f"{other}/n2d_de10_lite_clock_intel.sv": f"{other}/n2d_de2_115_clock_intel.sv",
+                   f"{other}/n2d_de10_lite.sv": f"{other}/n2d_de2_115.sv"}
+        self.assertEqual(config["sources"], [swapped.get(name, name) for name in self.config["sources"]])
+        self.assertEqual(config["ram_requirements"], self.config["ram_requirements"])
+        simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
+        intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
+                     "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
+                     f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv"}
+        self.assertEqual(set(config["sources"]), {intel_for.get(name, name) for name in simulation[:-1]})
+
+    def test_de2_115_plan_and_generated_project(self):
+        with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(quartus.main(["--plan", "--board", "de2_115"]), 0)
+            stage.assert_not_called()
+            which.assert_not_called()
+        self.assertIn("de2_115 n2d_de2_115: EP4CE115F29C7, 25000000 Hz", stdout.getvalue())
+        self.assertIn("workdir/quartus/n2d_de2_115", stdout.getvalue())
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
+        output = self.root / "workdir" / "de2_115"
+        quartus.stage(ROOT, output, config)
+        qsf = (output / "n2d_de2_115.qsf").read_text()
+        for line in ('set_global_assignment -name FAMILY "Cyclone IV E"',
+                     "set_global_assignment -name DEVICE EP4CE115F29C7",
+                     "set_global_assignment -name TOP_LEVEL_ENTITY n2d_de2_115",
+                     'set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"',
+                     'source "src/nand2doom/fpga/n2d_de2_115.qsf"',
+                     'set_global_assignment -name SDC_FILE "src/nand2doom/fpga/n2d_de2_115.sdc"',
+                     "set_location_assignment PIN_Y2 -to CLOCK_50",
+                     'set_instance_assignment -name IO_STANDARD "2.5 V" -to KEY[0]',
+                     'set_instance_assignment -name IO_STANDARD "2.5 V" -to HEX3[1]',
+                     'set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HEX3[2]',
+                     'set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RX'):
+            self.assertIn(line, qsf)
+        self.assertEqual(len(re.findall("IO_STANDARD", qsf)), len(config["pins"]))
+        self.assertEqual((output / "n2d_de2_115.qpf").read_text(), 'PROJECT_REVISION = "n2d_de2_115"\n')
+        hardware = (output / "src/nand2doom/rtl/other/n2d_de2_115_clock_intel.sv").read_text()
+        self.assertIn('.intended_device_family("Cyclone IV E")', hardware)
+        self.assertNotIn("de10_lite", "\n".join(path.name for path in output.rglob("*.sv")))
+        self.assertFalse((output / "src/nand2doom/rtl/other/n2d_de2_115_clock_portable.sv").exists())
+        settings = (output / config["settings"]).read_text()
+        for port in ("UART_RX", "PS2_CLK", "PS2_DAT"):
+            self.assertIn(f"WEAK_PULL_UP_RESISTOR ON -to {port}", settings)
+        for pattern, strength in (("DRAM*", "8MA"), ("VGA_*", "8MA"), ("LEDR*", "4MA"),
+                                  ("LEDG*", "4MA"), ("HEX*", "4MA"), ("UART_TX", "4MA")):
+            self.assertIn(f'CURRENT_STRENGTH_NEW "{strength}" -to {pattern}', settings)
+        sdc = (output / config["constraints"]).read_text()
+        self.assertIn("create_generated_clock -name vga_dac_clock -source $pll_target -invert $vga_clock_port", sdc)
+        self.assertIn("[get_ports CLOCK_50]", sdc)
+
+    def test_board_selection_rejects_unknown_boards_and_overrides(self):
+        raw = json.loads((ROOT / "src/nand2doom/cfg/n2d_quartus.json").read_text())
+        with self.assertRaises(ValueError):
+            quartus.select_board(dict(raw), "de0_nano")
+        for change in ({"clock_hz": 50_000_000}, {"source_replacements": {"missing.sv": "x.sv"}},
+                       {"io_standards": {"NOT_A_PIN": "2.5 V"}},
+                       {"forwarded_clocks": {"vga_dac_clock": "VGA_CLK"}}):
+            config = json.loads(json.dumps(raw))
+            config["boards"]["de2_115"].update(change)
+            path = self.root / "board.json"
+            path.write_text(json.dumps(config))
+            with self.subTest(change=change), self.assertRaises((ValueError, KeyError)):
+                quartus.load_config(ROOT, str(path), "de2_115")
+
+    def test_de2_115_report_gate_requires_the_forwarded_vga_clock(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
+        reports = self.reports(config)
+        result = quartus.verify_reports(self.output, config)
+        self.assertEqual(set(result["clock_relationships"]),
+                         {"reference", SYSTEM_CLOCK, "sdram_clock", "vga_dac_clock"})
+        self.assertEqual(result["clock_relationships"]["vga_dac_clock"]["Targets"], "{ VGA_CLK }")
+        table = reports / "n2d_de2_115.sta.rpt"
+        check = reports / "check_timing.rpt"
+        summary = reports / "n2d_de2_115.sta.summary"
+        originals = {path: path.read_text() for path in (table, check, summary)}
+        vga_row = next(line for line in originals[table].splitlines() if line.startswith("; vga_dac_clock ;"))
+        for path, bad in ((table, originals[table].replace(vga_row + "\n", "")),
+                          (table, originals[table].replace("{ VGA_CLK }", "{ VGA_HS }")),
+                          (table, originals[table].replace("CLOCK_50", "MAX10_CLK1_50")),
+                          (check, originals[check].replace("; VGA_CLK ;", "; VGA_HS ;")),
+                          (check, originals[check].replace("n2d_de2_115_clock:", "n2d_de10_lite_clock:")),
+                          (summary, originals[summary].replace("Setup 'vga_dac_clock'", "Setup 'other'"))):
+            path.write_text(bad)
+            with self.subTest(path=path.name), self.assertRaises(RuntimeError):
+                quartus.verify_reports(self.output, config)
+            path.write_text(originals[path])
 
     def test_plan_writes_nothing_and_needs_no_tool(self):
         with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
@@ -204,21 +344,22 @@ class QuartusTests(unittest.TestCase):
             quartus.run([shutil.which("cmd.exe"), "/d", "/c", "exit 7"],
                         self.output, "windows-failure.log", 10)
 
-    def reports(self):
+    def reports(self, config=None):
+        config = config or self.config
         reports = self.output / "output_files"
         reports.mkdir(parents=True)
         for name in ("map.rpt", "fit.rpt", "sta.rpt", "sta.summary", "asm.rpt", "sof"):
-            (reports / f'{self.config["project"]}.{name}').write_text("fixture\n")
+            (reports / f'{config["project"]}.{name}').write_text("fixture\n")
         timing = []
-        for corner in self.config["timing_corners"]:
+        for corner in config["timing_corners"]:
             for clock, kinds in (("u_clock|u_pll|auto_generated|pll1|clk[0]",
                                    ("Setup", "Hold", "Recovery", "Removal", "Minimum Pulse Width")),
-                                  ("sdram_clock", ("Setup", "Hold")),
+                                  *((name, ("Setup", "Hold")) for name in config["forwarded_clocks"]),
                                   ("reference", ("Minimum Pulse Width",))):
                 for kind in kinds:
                     timing.append(f"Type : {corner} Model {kind} '{clock}'\nSlack : 0.125\nTNS : 0.000\n")
-        (reports / f'{self.config["project"]}.sta.summary').write_text("\n".join(timing))
-        (reports / f'{self.config["project"]}.sta.rpt').write_text(CLOCKS)
+        (reports / f'{config["project"]}.sta.summary').write_text("\n".join(timing))
+        (reports / f'{config["project"]}.sta.rpt').write_text(clocks_table(config))
         for corner, label in (("Slow 1200mV 85C", "slow_85"),
                               ("Slow 1200mV 0C", "slow_0"), ("Fast 1200mV 0C", "fast_0")):
             for direction in ("read", "write"):
@@ -227,7 +368,8 @@ class QuartusTests(unittest.TestCase):
                     source, target, launch, latch = (
                         ("DRAM_DQ[14]", controller + "regs_q.read_data[78]", "sdram_clock", SYSTEM_CLOCK)
                         if direction == "read" else
-                        (controller + "beat_q[2]", "DRAM_LDQM", SYSTEM_CLOCK, "sdram_clock"))
+                        (controller + "beat_q[2]", "DRAM_LDQM" if "DRAM_LDQM" in config["pins"]
+                         else "DRAM_DQM[0]", SYSTEM_CLOCK, "sdram_clock"))
                     # Actual report sections/rows with irrelevant path-delay rows omitted.
                     (reports / f"sdram_{direction}_{label}_{kind}.rpt").write_text(
                         f"Report Timing: Found 1 {kind} paths (0 violated). Worst case slack is 3.870\n"
@@ -240,7 +382,7 @@ class QuartusTests(unittest.TestCase):
         fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 166 / 182 ;",
                "; Total PLLs ; 1 / 4 ;",
                "; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; M9Ks ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ;"]
-        for requirement in self.config["ram_requirements"]:
+        for requirement in config["ram_requirements"]:
             for index in range(requirement["count"]):
                 name = (requirement["name"] if "name" in requirement else
                         f'{requirement["prefix"]}[{index}].{requirement["array"]}')
@@ -251,12 +393,13 @@ class QuartusTests(unittest.TestCase):
                 fit.append(f'; {name} ; AUTO ; {mode} ; Single Clock ; '
                            f'{requirement["depth"]} ; {requirement["width"]} ; {port_b} ; '
                            f'{requirement["m9ks_each"]} ; {rdw} ; New data with NBE Read ;')
-        (reports / f'{self.config["project"]}.fit.rpt').write_text("\n".join(fit))
+        (reports / f'{config["project"]}.fit.rpt').write_text("\n".join(fit))
         categories = ("Illegal Clocks", "Unconstrained Clocks", "Unconstrained Input Ports",
                       "Unconstrained Input Port Paths", "Unconstrained Output Ports",
                       "Unconstrained Output Port Paths")
         (reports / "unconstrained.rpt").write_text("\n".join(f"; {c} ; 0 ; 0 ;" for c in categories))
-        (reports / "clocks.tsv").write_text(f"reference\t20\nsdram_clock\t40\n{SYSTEM_CLOCK}\t40\n")
+        (reports / "clocks.tsv").write_text(f"reference\t20\n{SYSTEM_CLOCK}\t40\n" + "".join(
+            f"{name}\t40\n" for name in config["forwarded_clocks"]))
         for name in ("setup.rpt", "hold.rpt"):
             (reports / name).write_text("fixture\n")
         checks = """no_clock multiple_clock pos_neg_clock_domain generated_clock virtual_clock
@@ -264,10 +407,13 @@ class QuartusTests(unittest.TestCase):
             io_min_max_delay_consistency reference_pin generated_io_delay latency_override
             partial_multicycle multicycle_consistency loops latches pll_cross_check uncertainty
             partial_min_max_delay clock_assignments_on_output_ports input_delay_assigned_to_clock""".split()
+        forwarded = list(config["forwarded_clocks"].values())
+        counts = {"no_clock": 1, "virtual_clock": 1, "no_output_delay": len(forwarded)}
         (reports / "check_timing.rpt").write_text("\n".join(
-            f'; {name} ; {int(name in ("no_clock", "virtual_clock", "no_output_delay"))} ;' for name in checks) +
-            '\n; DRAM_CLK ; No output delay was set on output port. This port has clock assignments. ;\n'
-            "; n2d_de10_lite_clock:u_clock|altpll:u_pll|altpll_example:auto_generated|pll_lock_sync ; No clock feeds this register's clock port. ;\n"
+            f'; {name} ; {counts.get(name, 0)} ;' for name in checks) + "\n" + "".join(
+            f'; {port} ; No output delay was set on output port. This port has clock assignments. ;\n'
+            for port in forwarded) +
+            f"; {config['clock_module']}:u_clock|altpll:u_pll|altpll_example:auto_generated|pll_lock_sync ; No clock feeds this register's clock port. ;\n"
             '; ; No virtual clock was found. ;\n')
         (reports / "ignored.rpt").write_text("-------------------\n; SDC Assignments ;\n"
                                              "-------------------\nNo constraints were ignored.\n")
