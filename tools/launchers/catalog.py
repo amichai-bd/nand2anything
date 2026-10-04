@@ -15,6 +15,7 @@ TOOLS = {
     'n2l_boot': ('src/nand2linux/tools/n2l_boot.py', 'Read-only N2L1 boot ROM/DT preparation plan'),
     'n2l_quartus': ('src/nand2linux/tools/n2l_quartus.py', 'Select boot artifacts and show synthesis preparation plan'),
     'n2d_control': ('src/nand2doom/tools/n2d_control.py', 'Disconnected Doom controls; Connect remains explicit'),
+    'n2d_play': ('src/nand2doom/tools/n2d_play.py', 'Plan the one-command DE2-115 Doom play flow; playing is explicit CLI only'),
     'n2d_uart': ('src/nand2doom/tools/n2d_uart.py', 'Select and plan UART command; never open a port'),
     'n2d_capture': ('src/nand2doom/tools/n2d_capture.py', 'Select provenance inputs and show capture plan'),
     'n2d_frame_decode': ('src/nand2doom/tools/n2d_frame_decode.py', 'Select frame/palette and duration for offline decode plan'),

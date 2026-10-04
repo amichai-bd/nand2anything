@@ -28,10 +28,23 @@ Available entry points:
   [PRD](../wiki/tools/style/PRD.md) and [SPEC](../wiki/tools/style/SPEC.md)
   own the file classes, rules, and resolved-net inventory.
 
+- [`nand2doom play`](../src/nand2doom/tools/n2d_play.py) takes the DE2-115 from
+  board check through programming, digest-skipping 3 Mbaud stream load and
+  Resume to real-time controls in one command; its
+  [PRD](../wiki/tools/n2d-play/PRD.md) and [SPEC](../wiki/tools/n2d-play/SPEC.md)
+  own the steps, exclusive-use refusal, skip rules and interrupt recovery.
+
 - [`nand2doom local controls`](../src/nand2doom/tools/n2d_control.py) provides
-  explicit-connect Tkinter buttons and keyboard holds for a running game; its
+  explicit-connect Tkinter buttons and keyboard holds for a running game over
+  UART or the JTAG keyboard, with terminal controls where Tk is missing; its
   [PRD](../wiki/tools/n2d-control/PRD.md) and [SPEC](../wiki/tools/n2d-control/SPEC.md)
   own input mapping, healthy release, bounded queues and fail-closed behavior.
+
+- [`nand2doom JTAG keyboard`](../src/nand2doom/tools/n2d_jtag_keyboard.py) sends
+  Doom actions, raw Set-2 events or text over the USB-Blaster through the shared
+  JTAG keyboard host; its [PRD](../wiki/tools/n2d-jtag-keyboard/PRD.md) and
+  [SPEC](../wiki/tools/n2d-jtag-keyboard/SPEC.md) own translation, dry run and
+  delivery failures.
 
 - [`nand2doom coherent capture`](../src/nand2doom/tools/n2d_capture.py) acquires
   a completed framebuffer and matching palette through the existing UART Client;
@@ -49,6 +62,22 @@ Available entry points:
   debug commands and validated manifest loading; its
   [PRD](../wiki/tools/n2d-uart/PRD.md) and [SPEC](../wiki/tools/n2d-uart/SPEC.md)
   own hardware-free planning and the optional native Windows serial transport.
+
+- [`cache_model/cache_model.py`](cache_model/cache_model.py) replays a
+  documented binary access trace through parametrized I/D caches (geometry,
+  LRU/PLRU, write allocation or a write buffer, next-line prefetch) on one
+  memory channel, attributes misses to configured address regions and
+  estimates M9K cost; its [PRD](../wiki/tools/cache-model/PRD.md) and
+  [SPEC](../wiki/tools/cache-model/SPEC.md) own the trace format and model.
+  The nand2doom [cache study](../src/nand2doom/tools/n2d_cache_study.py) is
+  its first consumer.
+
+- [`jtag/n2a_jtag_keyboard.py`](jtag/n2a_jtag_keyboard.py) is the host side of
+  the common Virtual JTAG keyboard endpoint: explicit-configuration persistent
+  `quartus_stp` transport, exactly-once scan-code delivery, the shared Set-2
+  translation and `type_text` for polling keyboards; its
+  [PRD](../wiki/tools/jtag/PRD.md) and [SPEC](../wiki/tools/jtag/SPEC.md) own
+  the contract. Library only; the nand2linux and nand2tetris consoles call it.
 
 - [`build/build.py`](build/build.py) provides deterministic list, plan,
   compile, native Verilator smoke, and pinned Python/cocotb test actions. Its

@@ -141,13 +141,35 @@ The separately selectable actual-Doom flow is:
 
 ```text
 python3 src/nand2doom/tools/n2d_doom.py prepare
-python3 src/nand2doom/tools/n2d_doom.py build
+python3 src/nand2doom/tools/n2d_doom.py build [--variant production|deterministic|all]
 python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 ```
 
+`build` produces both firmware variants by default, each in its own
+directory: production in `workdir/software/n2d_doom` and the verification-only
+deterministic-time variant in `workdir/software/n2d_doom_deterministic`.
+`--output` selects the directory of one variant, production unless
+`--variant` names another; `--variant all` cannot take an `--output`. A
+non-production output first hard-links the production output's pinned
+downloads and unpacked toolchain when they exist, instead of fetching and
+extracting about 1.3 GB again; every input is still digest-verified. Each manifest
+records its variant name, compiler defines and time source. The deterministic
+variant's behavior is owned by the
+[software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build);
+the performance harness uses it for its CRC oracle. The cocotb Doom gate and
+board loading use the production image.
+
+Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
+
+```text
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image --check-pins
+```
+
+The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness) owns its backends, outputs and checks.
+
 It pins DoomGeneric, Freedoom, and Picolibc by URL, version/revision, and full
 SHA-256. Downloads, notices, extracted source, compiler objects, ELF/map/binary,
-WAD, and manifests stay below `workdir/software/n2d_doom`. `build` obtains the
+WAD, and manifests stay below each variant's output directory. `build` obtains the
 pinned Picolibc package there and unpacks its data tarball with the Python
 standard library (ar container, zstd via Python 3.14 `compression.zstd`,
 `data` extraction filter), so no host packaging tool such as `dpkg-deb` is
@@ -189,14 +211,20 @@ configuration code. Every other upstream warning remains fatal.
 ## Quartus hardware build
 
 ```text
-python3 src/nand2doom/tools/quartus.py --plan
-python3 src/nand2doom/tools/quartus.py --quartus /path/to/quartus_sh
+python3 src/nand2doom/tools/quartus.py --plan [--board de2_115]
+python3 src/nand2doom/tools/quartus.py --board de2_115 --quartus /path/to/quartus_sh
 ```
 
 The separate standard-library companion reads `src/nand2doom/cfg/n2d_quartus.json`
 (`--config` overrides it). The manifest owns device, top, sources, headers,
-pins, clock, timeout, settings, and SDC paths. Tool precedence is `--quartus`,
-`QUARTUS_SH`, then `quartus_sh` on PATH; WSL may select a Windows `.exe`.
+pins, clock, timeout, settings, and SDC paths. `--board` selects `de10_lite`
+(default: the manifest's top level) or an entry of its `boards` object, which
+overrides only board facts (project, top, device, settings, constraints, pins,
+per-pin I/O standards, reference and forwarded clock pins, reviewed warnings)
+and swaps named board sources. The shared source list and RAM requirements
+are written once. The output is `workdir/quartus/<board project>/`. Tool precedence is `--quartus`,
+`QUARTUS_SH`, then `quartus_sh` on PATH; `quartus_sta` is taken from the same
+directory. The supported host is native Linux Quartus.
 No local installation path is checked in. Planning validates inputs without
 discovering tools or writing files.
 
@@ -214,18 +242,46 @@ the bulk staging scalar is explicitly single-port, synchronous 4096x8/four
 M9Ks, with the same required OLD_DATA/Single Clock checks. No unaccounted
 fitted memory is accepted. The board settings cap Quartus workers at two.
 Quartus databases and SOF/POF remain generated output.
-The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids the
-Quartus Windows allocator interposition failure; it does not change synthesis.
-Each hardware invocation is bounded by the manifest timeout.
-Native processes run in their own process group. Windows tools run under a
-Windows parent that owns the real tool PID and terminates only that process
-tree on timeout, including when launched from WSL. A per-project exclusive
+The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids a Quartus
+allocator interposition failure; it does not change synthesis.
+Each hardware invocation is bounded by the manifest timeout. Tool processes
+run in their own process group, which a timeout kills as a whole, and a
+sidecar records the launched PID and group. A per-project exclusive
 lock prevents a concurrent invocation from replacing a live database. After
 an interrupted launcher, verify its recorded PID and child processes have
 exited before removing a stale `workdir/quartus/<project>.lock`.
 
 The exact electrical and clock assumptions are owned by the
 [nand2doom FPGA specification](../../src/nand2doom/fpga/HAS.md).
+
+### Timing analysis
+
+```text
+python3 src/nand2doom/tools/n2d_timing.py --plan
+flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
+flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
+```
+
+`n2d_timing.py` is analysis only; it neither gates nor programs. `--board`
+resolves the same manifest board as `quartus.py`. For each
+requested system clock (default 25 and 50 MHz) it stages the same manifest
+inputs as the hardware build under `workdir/timing/PROJECT_<MHz>mhz/`, runs
+`quartus_sh --flow compile`, then a `quartus_sta` script that records, per
+corner, Fmax per clock, worst setup/hold/recovery/removal slack and TNS per clock domain, and the
+worst setup paths with one path per endpoint. A clock other than 25 MHz adds a
+scratch override after `derive_pll_clocks` in the staged SDC copy, redefining
+the PLL system clock period; the fitter then optimizes against that period.
+The shipped SDC and QSF are never modified. Results are `timing.json` and a
+`timing.md` table whose path rows are classified by source/destination
+hierarchy and mapped to the owning roadmap work item. `--sta-only` reruns the
+analysis on an existing compiled project; with `--build-dir` and one `--mhz`
+it analyzes another compiled project below `workdir/`, such as the
+`quartus.py` hardware build, and writes its tables there. Every run records
+the period of the system clock actually analyzed and fails, writing no
+tables, when it differs from the requested `--mhz`; a 25 MHz database is
+never labeled as a what-if. Table cells escape hierarchy pipes (`\|`) so
+GitHub-flavored Markdown keeps one cell per column. Serialize Quartus on a shared host
+with the `flock` wrapper shown.
 
 ## Verilator registry schema
 
@@ -258,6 +314,8 @@ exactly these base fields:
 | `sources` | Ordered, non-empty list of existing repository-relative `.sv` or `.v` files; absolute paths and `..` are rejected. |
 | `clock_hz` | Positive integer; system targets use `25000000`. |
 | `timeout_seconds` | Positive wall-clock bound for the complete compile or test action. |
+
+A native target may declare `trace_fst: true`. It adds `--trace-fst` to the Verilator compile command only, so the testbench can dump FST waveforms; dumping itself stays under the testbench's control. Any other value, or the field on a cocotb target, is rejected, and leaving it out preserves the previous target identity.
 
 A native target may declare `native_plusargs`, an ordered list of unique,
 nonempty `+arguments` without whitespace/control characters. They are appended

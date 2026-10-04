@@ -1,0 +1,604 @@
+"""Hazard, flush, serialization, halt and random-stream cases.
+
+Every case runs through the model-checked runner against the six-stage
+``n2d_rv32im_core``: a forwarding, stall, flush or drain defect shows up as an
+observation that differs from the independent instruction-set model. Cases
+that probe a pipeline timing window (distance, halt offset) are swept.
+"""
+
+from __future__ import annotations
+
+import random
+
+import cocotb
+
+from .core_runner import HaltPlan, PortTiming, RunResult, run_program, word
+from .rv32im_model import (
+    encode_b,
+    encode_csr,
+    encode_i,
+    encode_j,
+    encode_r,
+    encode_s,
+    encode_u,
+    load_immediate,
+)
+
+NOP = encode_i(0, 0, 0, 0)
+EBREAK = 0x0010_0073
+ECALL = 0x0000_0073
+MRET = 0x3020_0073
+
+# Trap handler at word 1..4 (mtvec = 4): resume after the faulting word.
+HANDLER = (
+    encode_csr(0x341, 0, 2, 9),  # x9 = mepc
+    encode_i(4, 9, 0, 9),
+    encode_csr(0x341, 9, 1, 0),  # mepc = x9
+    MRET,
+)
+
+
+def with_handler(body: list[int]) -> list[int]:
+    """Word 0 skips the handler; the body starts by setting mtvec = 4."""
+    prologue = [encode_j(4 * (1 + len(HANDLER)), 0), *HANDLER]
+    setup = [encode_i(4, 0, 0, 9), encode_csr(0x305, 9, 1, 0)]
+    return prologue + setup + body + [EBREAK]
+
+
+def _random_timing(rng: random.Random) -> tuple[PortTiming, PortTiming]:
+    return (
+        PortTiming(ready_probability=rng.choice((1.0, 0.8, 0.5)), latency=rng.choice((1, (1, 3), (1, 6)))),
+        PortTiming(ready_probability=rng.choice((1.0, 0.8, 0.5)), latency=rng.choice((1, (1, 3), (1, 6)))),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Producer/consumer distance sweep
+# ---------------------------------------------------------------------------
+
+def _producers() -> dict[str, list[int]]:
+    """Each producer writes x5 from x1/x2 (x1=0x40, x2=7, x3=data base)."""
+    return {
+        "alu": [encode_r(0, 2, 1, 0, 5)],
+        "lui": [encode_u(0x0000_4000, 5, 0x37)],
+        "load": [encode_i(0, 3, 2, 5, 0x03)],
+        "load_byte": [encode_i(1, 3, 4, 5, 0x03)],
+        "mul": [encode_r(1, 2, 1, 0, 5)],
+        "mulh": [encode_r(1, 1, 1, 3, 5)],
+        "div": [encode_r(1, 2, 1, 4, 5)],
+        "csr": [encode_csr(0x340, 0, 2, 5)],
+        "jal_link": [encode_j(4, 5)],
+    }
+
+
+def _consumers() -> dict[str, list[int]]:
+    """Each consumer reads x5 at the instruction distance being swept."""
+    return {
+        "alu_rs1": [encode_i(3, 5, 0, 6)],
+        "alu_rs2": [encode_r(0x20, 5, 1, 0, 6)],
+        "store_data": [encode_s(8, 5, 3, 2)],
+        "store_address": [encode_s(0, 2, 5, 0)],  # SB: never misaligned
+        "branch": [encode_b(8, 5, 1, 1), encode_i(1, 0, 0, 6)],
+        "mul_operand": [encode_r(1, 5, 2, 0, 6)],
+        "csr_operand": [encode_csr(0x340, 5, 1, 6)],
+    }
+
+
+async def check_raw_distances(dut, rng: random.Random) -> None:
+    initial = bytes(range(0x00, 0x80))
+    base = [
+        *load_immediate(1, 0x40),
+        encode_i(7, 0, 0, 2),
+        encode_i(0x20, 0, 0, 3),
+        encode_csr(0x340, 1, 1, 0),  # mscratch = 0x40
+    ]
+    count = 0
+    for producer_name, producer in _producers().items():
+        for distance in range(1, 5):
+            body = list(base)
+            for consumer in _consumers().values():
+                body += producer + [NOP] * (distance - 1) + consumer
+            timing = PortTiming() if distance % 2 else PortTiming(latency=(1, 3), ready_probability=0.7)
+            result = await run_program(
+                dut, with_handler(body), stop_cause=3, initial_memory=initial,
+                max_cycles=1200, instruction=PortTiming(), data=timing,
+                seed=rng.getrandbits(32),
+            )
+            assert result.observations[-1].cause == 3, producer_name
+            count += 1
+    cocotb.log.info("RAW distance sweep: %d model-checked programs", count)
+
+
+# ---------------------------------------------------------------------------
+# Divide under memory holds
+# ---------------------------------------------------------------------------
+
+async def check_divide_under_hold(dut, rng: random.Random) -> None:
+    program = [
+        *load_immediate(1, -1000),
+        encode_i(7, 0, 0, 2),
+        encode_i(0x40, 0, 0, 3),
+        encode_s(0, 1, 3, 2),             # store under a long data hold
+        encode_r(1, 2, 1, 4, 4),          # DIV x4 = x1 / x2
+        encode_i(0, 3, 2, 5, 0x03),       # independent load behind the divide
+        encode_r(1, 4, 5, 6, 6),          # REM depends on both
+        encode_r(0, 6, 4, 0, 7),          # immediate consumer of the REM
+        encode_s(4, 7, 3, 2),
+    ]
+    for seed in range(4):
+        await run_program(
+            dut, program + [EBREAK], stop_cause=3, max_cycles=600,
+            instruction=PortTiming(ready_probability=0.7, latency=(1, 4)),
+            data=PortTiming(ready_probability=0.5, latency=(2, 8)),
+            seed=rng.getrandbits(32) ^ seed,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Control-transfer flush: younger stores must never reach memory
+# ---------------------------------------------------------------------------
+
+async def check_flush_suppresses_younger_store(dut, rng: random.Random) -> None:
+    poison = [encode_s(0x40, 1, 0, 2), encode_s(0x44, 1, 0, 2), encode_s(0x48, 1, 0, 2)]
+    transfers = {
+        "beq_taken": encode_b(16, 0, 0, 0),
+        "bne_taken": encode_b(16, 2, 0, 1),
+        "jal": encode_j(16, 0),
+        "jalr": encode_i(0, 3, 0, 0, 0x67),
+    }
+    for name, transfer in transfers.items():
+        prefix = [*load_immediate(1, 0x5555_AAAA), encode_i(1, 0, 0, 2)]
+        target = 4 * (len(prefix) + 2 + 4)
+        prefix.append(encode_i(target, 0, 0, 3))
+        program = prefix + [transfer] + poison + [encode_i(9, 0, 0, 4)]
+        assert len(program) * 4 == target, name
+        program += [encode_s(0x4C, 1, 0, 2), EBREAK]
+        for timing_seed in range(3):
+            instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ timing_seed))
+            result = await run_program(
+                dut, program, stop_cause=3, max_cycles=300,
+                instruction=instruction, data=data, seed=timing_seed,
+            )
+            for address in (0x40, 0x44, 0x48):
+                assert word(result.memory, address) == 0, f"{name}: squashed store reached memory"
+            assert word(result.memory, 0x4C) == 0x5555_AAAA
+    # Not-taken branch: the younger store must happen.
+    program = [*load_immediate(1, 0x1234_5678), encode_b(8, 0, 1, 0), encode_s(0x40, 1, 0, 2), EBREAK]
+    result = await run_program(dut, program, stop_cause=3, max_cycles=100)
+    assert word(result.memory, 0x40) == 0x1234_5678
+
+
+# ---------------------------------------------------------------------------
+# SYSTEM serialization and exact counters
+# ---------------------------------------------------------------------------
+
+async def check_system_serialization(dut, rng: random.Random) -> None:
+    initial = (0x0BAD_F00D).to_bytes(4, "little")
+    body = [
+        encode_i(0, 0, 2, 1, 0x03),      # long-latency load
+        encode_csr(0x340, 1, 1, 2),      # CSRRW consumes it immediately
+        encode_csr(0xB02, 0, 2, 3),      # exact minstret after the load and CSR
+        encode_r(1, 1, 1, 0, 4),         # MUL in flight
+        encode_csr(0xB02, 0, 2, 5),      # minstret behind a multiply
+        encode_s(8, 1, 0, 2),            # store in flight
+        encode_csr(0x340, 0, 2, 6),      # CSR read behind a store
+        encode_csr(0xB02, 6, 1, 0),      # minstret write overrides its own count
+        encode_csr(0xB02, 0, 2, 7),
+        encode_csr(0xB00, 0, 2, 8),      # mcycle: value taken from the DUT
+        ECALL,                            # handler returns past it
+        encode_csr(0x342, 0, 2, 10),     # mcause of the ECALL
+        encode_csr(0x341, 0, 2, 11),     # mepc returned past by the handler
+    ]
+    for seed in range(3):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        await run_program(
+            dut, with_handler(body), stop_cause=3, initial_memory=initial,
+            max_cycles=600, instruction=instruction, data=data, seed=seed,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Precise data-access trap ahead of younger trapping or effectful work
+# ---------------------------------------------------------------------------
+
+async def check_data_error_precedes_younger_work(dut, rng: random.Random) -> None:
+    error_address = 0x80
+    youngers = {
+        "ecall": [ECALL],
+        "store": [encode_s(0x40, 1, 0, 2)],
+        "csr_write": [encode_csr(0x340, 1, 1, 0)],
+        "illegal": [0x0000_0000],
+        "misaligned_load": [encode_i(2, 0, 2, 6, 0x03)],
+        "branch": [encode_b(8, 0, 0, 0), encode_s(0x44, 1, 0, 2)],
+    }
+    for kind in ("load", "store"):
+        access = (encode_i(error_address, 0, 2, 5, 0x03) if kind == "load"
+                  else encode_s(error_address, 1, 0, 2))
+        for name, younger in youngers.items():
+            body = [*load_immediate(1, 0x7777_1111), access, *younger, encode_csr(0x340, 0, 2, 12)]
+            for seed in range(2):
+                instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+                result = await run_program(
+                    dut, with_handler(body), stop_cause=3, max_cycles=400,
+                    data_error_addresses=(error_address,),
+                    instruction=instruction, data=data, seed=seed,
+                )
+                causes = [item.cause for item in result.observations if item.trap]
+                assert causes[0] == (5 if kind == "load" else 7), (kind, name, causes)
+
+
+# ---------------------------------------------------------------------------
+# Debug halt swept over every cycle offset, resume equivalence, Reset-PC
+# ---------------------------------------------------------------------------
+
+def _halt_program() -> list[int]:
+    return with_handler([
+        *load_immediate(1, -77),
+        encode_i(9, 0, 0, 2),
+        encode_i(0x40, 0, 0, 3),
+        encode_s(0, 1, 3, 2),
+        encode_i(0, 3, 2, 4, 0x03),
+        encode_r(1, 2, 4, 0, 5),
+        encode_r(1, 2, 1, 4, 6),          # divide
+        encode_b(8, 2, 1, 1),             # taken
+        encode_s(4, 1, 3, 2),             # squashed
+        encode_r(0, 6, 5, 0, 7),
+        encode_csr(0x340, 7, 1, 0),
+        encode_i(1, 0, 2, 8, 0x03),       # misaligned load trap and return
+        encode_s(8, 7, 3, 2),
+        encode_j(8, 1),
+        NOP,
+        encode_i(1, 7, 0, 7),
+    ])
+
+
+async def check_halt_sweep(dut, rng: random.Random, stride: int = 1) -> int:
+    program = _halt_program()
+    reference = await run_program(dut, program, stop_cause=3, max_cycles=800)
+    span = reference.cycles
+    count = 0
+    acknowledged = 0
+    for offset in range(0, span, stride):
+        result = await run_program(
+            dut, program, stop_cause=3, max_cycles=1600, halts=(HaltPlan(offset),),
+        )
+        assert result.halts_requested == 1
+        acknowledged += result.halts_acknowledged
+        count += 1
+    # A halt requested while the final EBREAK is already in flight ends with
+    # that stop observation during the drain; at most a pipeline's depth of
+    # trailing offsets (plus the reset cycles) can do so.
+    assert acknowledged >= count - 10 // stride - 1, (acknowledged, count)
+    timing_rng = random.Random(rng.getrandbits(32))
+    for offset in range(0, 2 * span, 3 * stride):
+        instruction, data = _random_timing(timing_rng)
+        result = await run_program(
+            dut, program, stop_cause=3, max_cycles=4000,
+            halts=(HaltPlan(offset, hold=timing_rng.randint(1, 4)),
+                   HaltPlan(offset + timing_rng.randint(5, 40))),
+            instruction=instruction, data=data, seed=offset,
+        )
+        acknowledged += result.halts_acknowledged
+        count += 1
+    cocotb.log.info(
+        "halt sweep: %d runs, %d halts acknowledged, reference %d cycles",
+        count, acknowledged, reference.cycles,
+    )
+    return count
+
+
+async def check_reset_pc(dut, rng: random.Random) -> None:
+    # A halted Reset-PC restarts at zero with registers and CSRs preserved;
+    # the second pass therefore differs, and the model follows it exactly.
+    program = with_handler([
+        encode_csr(0x340, 0, 2, 1),
+        encode_i(1, 1, 0, 1),
+        encode_csr(0x340, 1, 1, 0),
+        encode_i(3, 0, 0, 2),
+        encode_b(8, 1, 2, 4),             # stop looping once mscratch >= 3
+        encode_j(-20, 0),
+    ])
+    for offset in (2, 9, 17, 30):
+        result = await run_program(
+            dut, program, stop_cause=3, max_cycles=1200,
+            halts=(HaltPlan(offset, reset_pc=True),),
+        )
+        assert result.halts_acknowledged == 1
+        assert sum(item.pc == 0 for item in result.observations) == 2
+
+
+async def check_divide_halt_and_reset(dut, rng: random.Random) -> None:
+    """Halt swept across a divide, and reset cancelling an in-flight divide."""
+    from cocotb.triggers import FallingEdge, RisingEdge
+
+    for funct3 in range(4, 8):
+        program = [encode_i(-13, 0, 0, 1), encode_i(5, 0, 0, 2), encode_r(1, 2, 1, funct3, 3),
+                   encode_i(1, 3, 0, 4), EBREAK]
+        acknowledged = 0
+        for offset in range(0, 48, 2):
+            result = await run_program(
+                dut, program, stop_cause=3, max_cycles=400, halts=(HaltPlan(offset),),
+                instruction=PortTiming((0, 1), latency=2),
+            )
+            acknowledged += result.halts_acknowledged
+        assert acknowledged >= 12, f"divide halt sweep acknowledged only {acknowledged}"
+
+        # Reset with the divide in flight: nothing from the old epoch retires.
+        await run_program(dut, program, stop_pc=4, max_cycles=64)
+        for _ in range(4):
+            await RisingEdge(dut.clk_i)
+        await FallingEdge(dut.clk_i)
+        dut.rst_i.value = 1
+        dut.enable_i.value = 0
+        await RisingEdge(dut.clk_i)
+        await FallingEdge(dut.clk_i)
+        dut.rst_i.value = 0
+        dut.instruction_response_valid_i.value = 0
+        dut.data_response_valid_i.value = 0
+        for _ in range(36):
+            await RisingEdge(dut.clk_i)
+            await FallingEdge(dut.clk_i)
+            assert not int(dut.observation_valid_o.value), "reset failed to cancel divide"
+            assert not int(dut.halt_ack_o.value)
+            assert not int(dut.instruction_request_valid_o.value)
+            assert not int(dut.data_request_valid_o.value)
+        dut.enable_i.value = 1
+
+
+async def check_reset_and_halt_ports(dut) -> None:
+    """Pin-level reset, halt, resume and Reset-PC without core timing."""
+    from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+
+    from .core_runner import reset_core
+    from .observation import read_observation
+
+    async def tick() -> None:
+        await RisingEdge(dut.clk_i)
+        await FallingEdge(dut.clk_i)
+
+    async def wait_ack(limit: int) -> list:
+        retired = []
+        for _ in range(limit):
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+            if int(dut.observation_valid_o.value):
+                retired.append(read_observation(dut))
+            ack = int(dut.halt_ack_o.value)
+            await FallingEdge(dut.clk_i)
+            dut.instruction_response_valid_i.value = 0
+            if ack:
+                return retired
+        raise AssertionError("halt not acknowledged")
+
+    dut.rst_i.value = 1
+    await reset_core(dut)  # leaves ready low
+    dut.rst_i.value = 1
+    await tick()
+    assert not int(dut.instruction_request_valid_o.value)
+    dut.rst_i.value = 0
+    for _ in range(3):
+        await tick()
+        assert int(dut.instruction_request_valid_o.value)
+        assert int(dut.instruction_request_address_o.value) == 0
+
+    # Accept one request, then reset its transaction epoch before any response.
+    dut.instruction_request_ready_i.value = 1
+    await tick()
+    dut.instruction_request_ready_i.value = 0
+    dut.rst_i.value = 1
+    await tick()
+    assert not int(dut.observation_valid_o.value)
+    assert not int(dut.instruction_request_valid_o.value)
+    dut.rst_i.value = 0
+    dut.halt_request_i.value = 1
+    assert not await wait_ack(8)
+    for _ in range(3):
+        await tick()
+        assert int(dut.halt_ack_o.value)
+        assert not int(dut.instruction_request_valid_o.value)
+    dut.halt_request_i.value = 0
+    dut.resume_i.value = 1
+    await tick()
+    dut.resume_i.value = 0
+    assert not int(dut.halt_ack_o.value)
+    assert int(dut.instruction_request_valid_o.value)
+    assert int(dut.instruction_request_address_o.value) == 0
+
+    # Accept a fetch, request halt while its response is owed, then answer
+    # it. The core may retire it or discard it, but resume must fetch the
+    # architectural next PC of whatever retired.
+    dut.instruction_request_ready_i.value = 1
+    await tick()
+    dut.instruction_request_ready_i.value = 0
+    dut.halt_request_i.value = 1
+    dut.instruction_response_data_i.value = encode_i(1, 0, 0, 1)
+    dut.instruction_response_valid_i.value = 1
+    retired = await wait_ack(16)
+    if retired:
+        assert len(retired) == 1
+        assert retired[0].pc == 0 and retired[0].next_pc == 4 and retired[0].rd_write_data == 1
+    resume_pc = 4 if retired else 0
+    dut.halt_request_i.value = 0
+    dut.resume_i.value = 1
+    await tick()
+    dut.resume_i.value = 0
+    assert int(dut.instruction_request_valid_o.value)
+    assert int(dut.instruction_request_address_o.value) == resume_pc
+
+    # Halt again, Reset-PC while halted, then resume at zero.
+    dut.halt_request_i.value = 1
+    await wait_ack(8)
+    dut.halt_request_i.value = 0
+    dut.reset_pc_request_i.value = 1
+    await tick()
+    dut.reset_pc_request_i.value = 0
+    dut.resume_i.value = 1
+    await tick()
+    dut.resume_i.value = 0
+    assert int(dut.instruction_request_valid_o.value)
+    assert int(dut.instruction_request_address_o.value) == 0
+
+
+# ---------------------------------------------------------------------------
+# Seeded random instruction streams
+# ---------------------------------------------------------------------------
+
+DATA_BASE = 0x200
+
+
+def random_program(rng: random.Random, length: int = 160) -> tuple[list[int], set[int], set[int]]:
+    """Forward-only random RV32IM stream with traps resumed by the handler.
+
+    x8 holds the data base and x9 belongs to the handler; destinations are
+    x0..x7. Some data words and one body word are access-error addresses.
+    """
+    regs = range(1, 8)
+    body: list[int] = []
+    for register in regs:
+        body += load_immediate(register, rng.getrandbits(32))
+    body += load_immediate(8, DATA_BASE)
+    while len(body) < length:
+        kind = rng.choices(
+            ("alu", "alui", "lui", "load", "store", "mul", "div", "branch", "jal",
+             "csr", "misaligned", "ecall", "illegal"),
+            weights=(20, 14, 3, 14, 12, 8, 3, 8, 3, 4, 2, 1, 1),
+        )[0]
+        rd = rng.choice((0, *regs, *regs))
+        rs1 = rng.choice((0, *regs, *regs))
+        rs2 = rng.choice((0, *regs, *regs))
+        if kind == "alu":
+            funct3 = rng.randrange(8)
+            funct7 = 0x20 if funct3 in (0, 5) and rng.random() < 0.4 else 0
+            body.append(encode_r(funct7, rs2, rs1, funct3, rd))
+        elif kind == "alui":
+            funct3 = rng.choice((0, 2, 3, 4, 6, 7, 1, 5))
+            if funct3 in (1, 5):
+                imm = rng.randrange(32) | (0x400 if funct3 == 5 and rng.random() < 0.5 else 0)
+            else:
+                imm = rng.randrange(-2048, 2048)
+            body.append(encode_i(imm, rs1, funct3, rd))
+        elif kind == "lui":
+            body.append(encode_u(rng.getrandbits(32), rd, rng.choice((0x37, 0x17))))
+        elif kind == "load":
+            funct3 = rng.choice((0, 1, 2, 4, 5))
+            size = 1 << (funct3 & 3)
+            body.append(encode_i(rng.randrange(0, 64, size), 8, funct3, rd, 0x03))
+        elif kind == "store":
+            funct3 = rng.randrange(3)
+            body.append(encode_s(rng.randrange(0, 64, 1 << funct3), rs2, 8, funct3))
+        elif kind == "mul":
+            body.append(encode_r(1, rs2, rs1, rng.randrange(4), rd))
+        elif kind == "div":
+            body.append(encode_r(1, rs2, rs1, rng.randrange(4, 8), rd))
+        elif kind == "branch":
+            skip = rng.randint(1, 3)
+            body.append(encode_b(4 * (skip + 1), rs2, rs1, rng.choice((0, 1, 4, 5, 6, 7))))
+        elif kind == "jal":
+            body.append(encode_j(4 * rng.randint(1, 3), rd))
+        elif kind == "csr":
+            body.append(rng.choice((
+                encode_csr(0x340, rs1, rng.choice((1, 2, 3)), rd),
+                encode_csr(0x340, rng.randrange(32), rng.choice((5, 6, 7)), rd),
+                encode_csr(0xB02, 0, 2, rd),
+                encode_csr(0xB00, 0, 2, rd),
+            )))
+        elif kind == "misaligned":
+            body.append(rng.choice((
+                encode_i(1, 8, 2, rd, 0x03),
+                encode_s(2, rs2, 8, 2),
+                encode_i(3, 8, 1, rd, 0x03),
+            )))
+        elif kind == "ecall":
+            body.append(ECALL)
+        else:
+            body.append(0xFFFF_FFFF)
+    program = with_handler(body + [NOP] * 4)
+    data_errors = {DATA_BASE + 4 * rng.randrange(16) for _ in range(2)}
+    prologue = 1 + len(HANDLER) + 2
+    fetch_errors = {4 * rng.randrange(prologue + 40, len(program) - 2)}
+    return program, data_errors, fetch_errors
+
+
+async def check_random_streams(dut, seed: int, count: int) -> int:
+    retired = 0
+    for index in range(count):
+        rng = random.Random((seed << 16) ^ index)
+        program, data_errors, fetch_errors = random_program(rng)
+        initial = bytes(rng.getrandbits(8) for _ in range(DATA_BASE + 0x80))
+        instruction, data = _random_timing(rng)
+        result = await run_program(
+            dut, program, stop_cause=3, initial_memory=initial, max_cycles=12000,
+            instruction_error_addresses=fetch_errors, data_error_addresses=data_errors,
+            instruction=instruction, data=data, seed=rng.getrandbits(32),
+        )
+        retired += len(result.observations)
+    cocotb.log.info("random streams: seed=%d programs=%d observations=%d", seed, count, retired)
+    return retired
+
+
+# ---------------------------------------------------------------------------
+# Doom-like inner loops for IPC
+# ---------------------------------------------------------------------------
+
+def kernel_program() -> list[int]:
+    """A column-draw loop and a dot product, the shapes of Doom's hot loops.
+
+    Column draw (64 pixels): texel = src[(frac >> 16) & 127]; dest = cmap[texel];
+    frac += step. Dot product (32 words): sum += a[i] * b[i]. Registers x10 and
+    up; data lives in the 4 KiB model memory.
+    """
+    column = [
+        encode_i(16, 11, 5, 15) | (0x20 << 25),  # srai x15, x11(frac), 16
+        encode_i(127, 15, 7, 15),                # andi x15, x15, 127
+        encode_r(0, 15, 12, 0, 15),              # add x15, x12(src), x15
+        encode_i(0, 15, 4, 16, 0x03),            # lbu x16, 0(x15)
+        encode_r(0, 16, 13, 0, 16),              # add x16, x13(cmap), x16
+        encode_i(0, 16, 4, 16, 0x03),            # lbu x16, 0(x16)
+        encode_s(0, 16, 14, 0),                  # sb x16, 0(x14 dest)
+        encode_i(4, 14, 0, 14),                  # dest += 4
+        encode_r(0, 17, 11, 0, 11),              # frac += step
+        encode_i(-1, 10, 0, 10),                 # count -= 1
+    ]
+    column.append(encode_b(-4 * len(column), 0, 10, 1))  # bnez count, loop
+    dot = [
+        encode_i(0, 20, 2, 23, 0x03),            # lw x23, 0(x20)
+        encode_i(0, 21, 2, 24, 0x03),            # lw x24, 0(x21)
+        encode_r(1, 24, 23, 0, 25),              # mul x25, x23, x24
+        encode_r(0, 25, 22, 0, 22),              # sum += x25
+        encode_i(4, 20, 0, 20),
+        encode_i(4, 21, 0, 21),
+        encode_i(-1, 10, 0, 10),
+    ]
+    dot.append(encode_b(-4 * len(dot), 0, 10, 1))
+    return [
+        encode_i(64, 0, 0, 10),
+        *load_immediate(11, 0x0003_8000),        # frac
+        encode_i(0x100, 0, 0, 12),               # src texture column
+        encode_i(0x200, 0, 0, 13),               # colormap
+        encode_i(0x400, 0, 0, 14),               # dest
+        *load_immediate(17, 0x0001_9000),        # step
+        *column,
+        encode_i(32, 0, 0, 10),
+        encode_i(0x600, 0, 0, 20),
+        encode_i(0x700, 0, 0, 21),
+        encode_i(0, 0, 0, 22),
+        *dot,
+        encode_s(0x7FC, 22, 0, 2),
+        EBREAK,
+    ]
+
+
+# ---------------------------------------------------------------------------
+# IPC under the one-cycle-hit responder
+# ---------------------------------------------------------------------------
+
+async def measure_ipc(dut, name: str, words, **kwargs) -> RunResult:
+    result = await run_program(
+        dut, words, instruction=PortTiming(), data=PortTiming(), **kwargs,
+    )
+    cocotb.log.info(
+        "IPC core=%s program=%s observations=%d cycles=%d ipc=%.3f",
+        dut._name, name, len(result.observations), result.cycles,
+        len(result.observations) / result.cycles,
+    )
+    return result

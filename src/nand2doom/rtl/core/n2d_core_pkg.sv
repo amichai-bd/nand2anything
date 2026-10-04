@@ -1,0 +1,140 @@
+// nand2doom pipelined RV32IM core package
+//----------------------------------------------------------
+// Opcode constants, the Q102H decode record, and the stage payload records
+// of the six-stage n2d_rv32im_core (Q100H fetch .. Q105H writeback). Stage
+// naming follows the nand2linux pipeline; the records carry only machine-mode
+// RV32IM state.
+//----------------------------------------------------------
+
+package n2d_core_pkg;
+
+    localparam logic [6:0] OPCODE_LOAD     = 7'b0000011;
+    localparam logic [6:0] OPCODE_MISC_MEM = 7'b0001111;
+    localparam logic [6:0] OPCODE_OP_IMM   = 7'b0010011;
+    localparam logic [6:0] OPCODE_AUIPC    = 7'b0010111;
+    localparam logic [6:0] OPCODE_STORE    = 7'b0100011;
+    localparam logic [6:0] OPCODE_OP       = 7'b0110011;
+    localparam logic [6:0] OPCODE_LUI      = 7'b0110111;
+    localparam logic [6:0] OPCODE_BRANCH   = 7'b1100011;
+    localparam logic [6:0] OPCODE_JALR     = 7'b1100111;
+    localparam logic [6:0] OPCODE_JAL      = 7'b1101111;
+    localparam logic [6:0] OPCODE_SYSTEM   = 7'b1110011;
+
+    localparam logic [31:0] INSN_ECALL  = 32'h0000_0073;
+    localparam logic [31:0] INSN_EBREAK = 32'h0010_0073;
+    localparam logic [31:0] INSN_MRET   = 32'h3020_0073;
+
+    localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;
+
+    // Architectural trap causes used by the machine-mode adapter.
+    localparam logic [31:0] CAUSE_INSN_MISALIGNED  = 32'd0;
+    localparam logic [31:0] CAUSE_INSN_ACCESS      = 32'd1;
+    localparam logic [31:0] CAUSE_ILLEGAL          = 32'd2;
+    localparam logic [31:0] CAUSE_BREAKPOINT       = 32'd3;
+    localparam logic [31:0] CAUSE_LOAD_MISALIGNED  = 32'd4;
+    localparam logic [31:0] CAUSE_LOAD_ACCESS      = 32'd5;
+    localparam logic [31:0] CAUSE_STORE_MISALIGNED = 32'd6;
+    localparam logic [31:0] CAUSE_STORE_ACCESS     = 32'd7;
+    localparam logic [31:0] CAUSE_ECALL_M          = 32'd11;
+
+    // Debug run state: RUN fetches; DRAIN stops fetch and lets Q102H..Q105H
+    // and any owed fetch response finish; HALTED acknowledges the halt.
+    typedef enum logic [1:0] {
+        RUN_STATE_RUN    = 2'd0,
+        RUN_STATE_DRAIN  = 2'd1,
+        RUN_STATE_HALTED = 2'd2
+    } t_run_state;
+
+    // Q101H instruction slot (the instruction-queue head or the bypassed
+    // fetch response) and the Q102H instruction register.
+    typedef struct packed {
+        logic        valid;
+        logic [31:0] pc;
+        logic [31:0] instruction;
+        logic        fetch_error;
+    } t_fetch_slot;
+
+    // Q102H decode of the instruction register. Base OP/OP-IMM legality comes
+    // from n2d_rv32i_decode_alu in n2d_exe; every other class is decided here.
+    typedef struct packed {
+        logic [4:0]  rs1;
+        logic [4:0]  rs2;
+        logic [4:0]  rd;
+        logic        uses_rs1;
+        logic        uses_rs2;
+        logic        rd_write;       // writes a nonzero rd when it retires
+        logic        is_lui;
+        logic        is_auipc;
+        logic        is_jal;
+        logic        is_jalr;
+        logic        is_branch;
+        logic        is_load;
+        logic        is_store;
+        logic        is_base_alu;    // OP/OP-IMM through n2d_rv32i_decode_alu
+        logic        is_mul;         // MUL/MULH/MULHSU/MULHU
+        logic        is_div;         // DIV/DIVU/REM/REMU
+        logic        is_fence;
+        logic        is_csr;
+        logic        is_ecall;
+        logic        is_ebreak;
+        logic        is_mret;
+        logic        class_legal;    // legal class; base ALU legality is separate
+        logic [2:0]  funct3;
+        logic [11:0] csr_address;
+        logic        csr_write;      // CSR write intent from the encoded operand
+        logic [31:0] imm_i;
+        logic [31:0] imm_s;
+        logic [31:0] imm_b;
+        logic [31:0] imm_u;
+        logic [31:0] imm_j;
+    } t_dec;
+
+    // Q103H record: an instruction that left Q102H. A memory operation's
+    // request was accepted on the Q102H-to-Q103H edge and its response is
+    // owed to this stage; a multiply's product forms in this stage.
+    typedef struct packed {
+        logic        valid;
+        logic [31:0] pc;
+        logic [31:0] instruction;
+        logic [31:0] next_pc;
+        logic [4:0]  rd;
+        logic        rd_write;
+        logic [31:0] result;           // ALU, link, CSR or divide result
+        logic        is_load;
+        logic        is_store;
+        logic        is_mul;
+        logic [2:0]  funct3;
+        logic [31:0] mem_address;
+        logic [31:0] mem_write_data;   // aligned bus word
+        logic [3:0]  mem_mask;
+        logic        trap;
+        logic [31:0] cause;
+        logic [31:0] trap_value;
+        logic        counted_at_commit; // CSR/MRET: minstret and INSTRET counted in Q102H
+    } t_q103;
+
+    // Q104H/Q105H retirement record; field meanings follow the shared
+    // observation contract and every field without an effect is zero.
+    typedef struct packed {
+        logic        valid;
+        logic [63:0] order;
+        logic [31:0] pc;
+        logic [31:0] instruction;
+        logic [31:0] next_pc;
+        logic [4:0]  rd_address;
+        logic        rd_write;
+        logic [31:0] rd_write_data;
+        logic        memory_valid;
+        logic        memory_write;
+        logic [31:0] memory_address;
+        logic [31:0] memory_read_data;
+        logic [31:0] memory_write_data;
+        logic [3:0]  memory_read_mask;
+        logic [3:0]  memory_write_mask;
+        logic        trap;
+        logic [31:0] cause;
+        logic [31:0] trap_value;
+        logic        counted_at_commit;
+    } t_retire;
+
+endpackage

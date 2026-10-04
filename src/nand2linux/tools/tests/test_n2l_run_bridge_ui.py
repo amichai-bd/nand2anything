@@ -15,7 +15,7 @@ class RunBridgeUiTests(unittest.IsolatedAsyncioTestCase):
     async def prepare(self, *, keyboard=True):
         if keyboard:
             from unittest.mock import patch
-            from src.nand2linux.tools import n2l_jtag_keyboard as jtag
+            from tools.jtag import n2a_jtag_keyboard as jtag
             from .test_n2l_jtag_keyboard import Device
             self.keyboard_peer = Device()
             self.controller.jtag_settings = dict(jtag_cable='USB-Blaster [TEST]', jtag_device='test')

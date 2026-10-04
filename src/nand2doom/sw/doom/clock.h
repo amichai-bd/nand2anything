@@ -35,4 +35,14 @@ void N2D_ClockInit(void);
 uint32_t DG_GetTicksMs(void);
 void DG_SleepMs(uint32_t milliseconds);
 
+#ifdef N2D_DETERMINISTIC_TIME
+/* Deterministic-time verification build only: hardware waits run paused
+   (nestable), and their timeouts use real milliseconds from the cycle counter. */
+void N2D_ClockPause(void);
+void N2D_ClockResume(void);
+uint32_t N2D_ClockRealMs(void);
+#define N2D_WAIT_BEGIN() N2D_ClockPause()
+#define N2D_WAIT_END() N2D_ClockResume()
+#endif
+
 #endif

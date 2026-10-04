@@ -5,7 +5,6 @@ import dataclasses
 import hashlib
 import copy
 import json
-import os
 from pathlib import Path
 import tempfile
 from unittest.mock import patch
@@ -13,8 +12,18 @@ import struct
 import unittest
 import zlib
 
-from src.nand2linux.tools.n2l1 import Error, Image, N2L1, RESERVATIONS, Segment, prepare_image
+from src.nand2linux.tools.n2l1 import Error, Image, Segment
 from src.nand2linux.tools import n2l1 as n
+from src.nand2linux.tools.tests import loader_profile_fixture as fixture
+from src.nand2linux.tools.tests.loader_profile_fixture import PROFILE, RESERVATIONS
+
+
+def prepare_image(segments, profile=PROFILE):
+    return n.prepare_image(segments, profile=profile)
+
+
+def N2L1(*args, profile=PROFILE, **kwargs):
+    return n.N2L1(*args, profile=profile, **kwargs)
 
 
 class Clock:
@@ -57,7 +66,7 @@ class Peer:
         self.io_hook = None
         self.after_hook = None
         self.go = (0x80200000, 0x83ff0000)   # the Linux `G <firmware> <dtb>`; monitor tests expect (0x80200000, 0)
-        self.baud = 115200                    # the ROM's current rate (follows B); a baud-aware transport reads it
+        self.baud = 500000                    # the ROM's one rate; a baud-aware transport reads it
         self.go_baud = None                   # the ROM's rate when G arrived
 
     def _event(self, kind, count, deadline):
@@ -88,7 +97,8 @@ class Peer:
     def _dispatch(self):
         while self.pending:
             op = chr(self.pending[0])
-            header_len = {'P': 1, 'B': 3, 'W': 9, 'Z': 9, 'R': 9, 'G': 9}[op]
+            assert op != 'B', 'the single-rate host codec never sends B'
+            header_len = {'P': 1, 'W': 9, 'Z': 9, 'R': 9, 'G': 9}[op]
             if len(self.pending) < header_len:
                 return
             address = length = None
@@ -104,12 +114,6 @@ class Peer:
             self.commands.append((op, address, length, frame, self.clock()))
             if op == 'P':
                 reply = b'\x06N2L1'
-            elif op == 'B':
-                # 25 = 500 kbaud (the Linux flow's only B); 108 = back to 115200 (monitor set, before G).
-                # Like the ROM, the ACK leaves at the old rate; the rate changes after it.
-                assert frame in (b'B\x19\x00', b'B\x6c\x00')
-                new_baud = 500000 if frame == b'B\x19\x00' else 115200
-                reply = b'\x06'
             elif op == 'W':
                 assert address % 4 == 0 and length % 4 == 0 and 4 <= length <= 65536
                 data = frame[9:-4]
@@ -131,8 +135,6 @@ class Peer:
                 self.go_baud = self.baud
                 reply = b'\x06'
             self.rx.extend(self.reply_hook(op, reply))
-            if op == 'B':
-                self.baud = new_baud
 
 
 class Tests(unittest.TestCase):
@@ -144,13 +146,11 @@ class Tests(unittest.TestCase):
         return client, peer, clock
 
     def fast(self, c, clock):
-        c.ping()
-        c.switch_to_500k(set_baud=clock.baud, sleep=clock.sleep)
+        c.identify(500000)
 
     def no_more(self, c, peer):
         before = bytes(peer.tx)
-        for action in (c.ping, c.load_verified, c.go,
-                       lambda: c.switch_to_500k(set_baud=peer.clock.baud, sleep=peer.clock.sleep)):
+        for action in (c.ping, c.load_verified, c.go, lambda: c.identify(500000)):
             with self.assertRaises(Error):
                 action()
             self.assertEqual(bytes(peer.tx), before)
@@ -160,7 +160,7 @@ class Tests(unittest.TestCase):
         self.fast(c, t)
         result = c.load_verified()
         self.assertEqual(result['verified_bytes'], 4116)
-        self.assertEqual([r[0] for r in p.commands], list('PBPWRZRZRWR'))
+        self.assertEqual([r[0] for r in p.commands], list('PWRZRZRWR'))
         for seg in c.image.segments:
             padded = seg.data + bytes(-len(seg.data) % 4)
             self.assertEqual(bytes(p.memory[seg.address+i] for i in range(len(padded))), padded)
@@ -171,21 +171,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(p.rx, b'boot\x00')
         self.no_more(c, p)
 
-    def test_guard_order_and_elapsed(self):
-        c, p, t = self.client()
-        self.fast(c, t)
-        b_time = p.commands[1][4]
-        self.assertEqual([e[0] for e in t.events], ['sleep', 'baud', 'sleep'])
-        self.assertGreaterEqual(t.events[1][2], b_time + .05)
-        self.assertGreaterEqual(p.commands[2][4], t.events[1][2] + .05)
-
     def test_short_positive_IO_no_command_retry(self):
         c, p, t = self.client()
         p.write_limit, p.read_limit = 3, 2
         self.fast(c, t)
         c.load_verified()
         c.go()
-        self.assertEqual([r[0] for r in p.commands], list('PBPWRZRZRWRG'))
+        self.assertEqual([r[0] for r in p.commands], list('PWRZRZRWRG'))
         self.assertFalse(p.pending)
 
     def test_manual_wire_vector_and_independent_bitwise_crc(self):
@@ -202,12 +194,11 @@ class Tests(unittest.TestCase):
         c.load_verified()
         c.go()
         self.assertEqual(p.commands[0][3], b'P')
-        self.assertEqual(p.commands[1][3], b'B\x19\x00')
-        self.assertEqual(p.commands[3][3], b'W\x00\x00\x20\x80\x08\x00\x00\x00' + data + crc.to_bytes(4, 'little'))
-        self.assertEqual(p.commands[4][3], b'R\x00\x00\x20\x80\x08\x00\x00\x00')
-        self.assertEqual(p.commands[5][3], b'Z\x00\x00\x40\x80\x04\x00\x00\x00')
+        self.assertEqual(p.commands[1][3], b'W\x00\x00\x20\x80\x08\x00\x00\x00' + data + crc.to_bytes(4, 'little'))
+        self.assertEqual(p.commands[2][3], b'R\x00\x00\x20\x80\x08\x00\x00\x00')
+        self.assertEqual(p.commands[3][3], b'Z\x00\x00\x40\x80\x04\x00\x00\x00')
         self.assertEqual(p.commands[-1][3], b'G\x00\x00\x20\x80\x00\x00\xff\x83')
-        self.assertEqual([r[0] for r in p.commands], list('PBPWRZRWRG'))
+        self.assertEqual([r[0] for r in p.commands], list('PWRZRWRG'))
 
     def test_explicit_long_read_budget_and_no_hidden_five_second_limit(self):
         c, p, t = self.client(image(b'F', b'K', b'D'))
@@ -219,23 +210,6 @@ class Tests(unittest.TestCase):
         c.load_verified()  # Each R takes 18 seconds within its declared 20.
         self.assertGreater(t.now, 60)
         self.assertEqual(c.state, 'verified')
-
-    def test_second_guard_early_and_posttransition_identity_failure(self):
-        for mode in ('second_early', 'post_identity'):
-            c, p, t = self.client()
-            c.ping()
-            sleeps = 0
-            def sleep(seconds, *, deadline):
-                nonlocal sleeps
-                sleeps += 1
-                if mode != 'second_early' or sleeps == 1:
-                    t.sleep(seconds, deadline=deadline)
-            if mode == 'post_identity':
-                p.reply_hook = lambda op, reply: b'\x06N2A1' if op == 'P' else reply
-            with self.assertRaises(Error):
-                c.switch_to_500k(set_baud=t.baud, sleep=sleep)
-            self.assertEqual(sum(e[0] == 'baud' for e in t.events), 1)
-            self.no_more(c, p)
 
     def test_max_chunk_and_large_artifact(self):
         c, p, t = self.client(image(bytes(range(256))*257, b'K', b'D'), chunk_size=65536)
@@ -319,7 +293,7 @@ class Tests(unittest.TestCase):
         self.assertNotIn('G', [r[0] for r in p.commands])
 
     def test_each_command_NAK_stops_and_preserves_tail(self):
-        for bad in 'PBWZRG':
+        for bad in 'PWZRG':
             with self.subTest(command=bad):
                 c, p, t = self.client()
                 p.reply_hook = lambda op, reply: b'\x15\x02TAIL' if op == bad else reply
@@ -336,7 +310,7 @@ class Tests(unittest.TestCase):
         c, p, t = self.client()
         p.reply_hook = lambda op, reply: b'\x06N2A1'
         with self.assertRaises(Error):
-            c.ping()
+            c.identify(500000)
         self.no_more(c, p)
 
     def test_terminal_loader_truncation_never_grants_retry_or_G(self):
@@ -358,7 +332,7 @@ class Tests(unittest.TestCase):
         c, p, t = self.client()
         p.rx.extend(b'n2l-boot N2L1\r\n')
         with self.assertRaises(Error):
-            c.ping()
+            c.identify(500000)
         self.assertEqual(p.tx, b'P')
         self.assertEqual(p.raw_rx, b'n')
         self.assertEqual(p.rx, b'2l-boot N2L1\r\n\x06N2L1')
@@ -408,7 +382,7 @@ class Tests(unittest.TestCase):
             c, p, t = self.client()
             setattr(p, kind+'_limit', 0)
             with self.assertRaises(Error):
-                c.ping()
+                c.identify(500000)
             self.no_more(c, p)
 
     def test_invalid_return_types_and_overlong_IO(self):
@@ -417,7 +391,7 @@ class Tests(unittest.TestCase):
             c, p, t = self.client()
             setattr(p, kind, lambda *a, **k: value)
             with self.assertRaises(Error):
-                c.ping()
+                c.identify(500000)
             self.no_more(c, p)
 
     def test_every_IO_exception_in_full_small_flow_is_terminal(self):
@@ -457,26 +431,12 @@ class Tests(unittest.TestCase):
             self.assertTrue(p.tx)
             self.no_more(c, p)
 
-    def test_callback_failure_early_guard_and_guard_budget(self):
-        for mode in ('sleep_error', 'baud_error', 'early', 'budget'):
-            c, p, t = self.client()
-            c.ping()
-            def fail(*a, **kw):
-                raise OSError('callback failure')
-            sleep = fail if mode == 'sleep_error' else ((lambda *a, **kw: None) if mode == 'early' else t.sleep)
-            if mode == 'budget':
-                t.now = 999.96
-            with self.assertRaises((Error, OSError)):
-                c.switch_to_500k(set_baud=fail if mode == 'baud_error' else t.baud, sleep=sleep)
-            self.assertEqual([r[0] for r in p.commands], ['P', 'B'])
-            self.no_more(c, p)
-
     def test_clock_regression_and_expired_before_command_no_IO(self):
         for now in (9, 1000, float('nan')):
             c, p, t = self.client()
             t.now = now
             with self.assertRaises(Error):
-                c.ping()
+                c.identify(500000)
             self.assertEqual(p.calls, [])
             self.no_more(c, p)
 
@@ -512,9 +472,8 @@ class IndependentPeer:
         assert not self.reply, 'host transmitted before consuming previous reply'
         self.tx += len(data); self.now += len(data) / 50000
         op = chr(data[0]); self.ops.append(op)
+        assert op != 'B', 'the single-rate host codec never sends B'
         if op == 'P': self.reply = b'\x06N2L1'
-        elif op == 'B':
-            assert data == b'B\x19\x00'; self.reply = b'\x06'
         elif op == 'G':
             assert data == b'G\x00\x00\x20\x80\x00\x00\xff\x83'
             self.reply = b'\x06BOOT'
@@ -545,26 +504,40 @@ class IndependentPeer:
 
 
 class ProfileTests(unittest.TestCase):
+    def write(self, directory, value):
+        path = Path(directory)/'profile.json'
+        path.write_text(json.dumps(value))
+        return path, hashlib.sha256(path.read_bytes()).hexdigest()
+
     def test_profile_geometry_clock_and_immutability(self):
-        p = n.load_profile()
+        with tempfile.TemporaryDirectory(dir=n.ROOT/'workdir') as directory:
+            path, digest = self.write(directory, fixture.value())
+            p = n.load_profile(path, approved_sha256=digest)
+            with self.assertRaisesRegex(ValueError, 'approved'):
+                n.load_profile(path, approved_sha256=None)
         regions = n.n2l_boot.pinned_layout()
         self.assertEqual(p['fast_divisor'], 25)
+        self.assertNotIn('control_divisor', p)
         for role, (start, end) in p['reservations'].items():
             self.assertEqual((start, end-start), (regions[role]['base'], regions[role]['size']))
         with self.assertRaises(TypeError): p['uart']['control_baud'] = 1
         self.assertFalse(any('authoriz' in key or 'eligible' in key for key in p))
 
     def test_profile_bad_fields_hashes_bauds_and_geometry_fail_closed(self):
-        original = json.loads(n.CONFIG.read_text())
+        original = fixture.value()
         edits = [lambda p: p.update(authorization=True),
+                 lambda p: p.update(schema='n2l.console-loader.v1'),      # the retired v1 profile
+                 lambda p: p.pop('binding'),
+                 lambda p: p['limits']['command_seconds'].update(G=3),     # not the current wire contract
+                 lambda p: p['provenance'].update(codec_prototype_sha256='e'*64),   # not the canonical codec
                  lambda p: p.pop('hardware'),
                  lambda p: p['hardware'].update(rom_mif_sha256=''),
                  lambda p: p['provenance']['current_protocol'].update(sha256='0'*64),
                  lambda p: p['provenance']['current_protocol'].update(path='src/other.c'),
                  lambda p: p['provenance']['qualified_protocol'].update(source_head='0'*40),
                  lambda p: p['provenance']['qualified_protocol'].update(path='../escape'),
-                 lambda p: p['uart'].update(control_baud=500000),
-                 lambda p: p['uart'].update(console_baud=500000),
+                 lambda p: p['uart'].update(control_baud=115200),        # the retired v1 rates
+                 lambda p: p['uart'].update(console_baud=115200),
                  lambda p: p['uart'].update(fast_baud=499999),
                  lambda p: p['uart'].update(fast_baud=True),
                  lambda p: p['uart'].update(guard_seconds=0),
@@ -575,18 +548,24 @@ class ProfileTests(unittest.TestCase):
                  lambda p: p.update(layout_sha256='0'*64),
                  lambda p: p['uart'].update(clock_source='../escape')]
         with tempfile.TemporaryDirectory(dir=n.ROOT/'workdir') as directory:
-            path = Path(directory)/'profile.json'
             for edit in edits:
                 value = copy.deepcopy(original); edit(value)
-                path.write_text(json.dumps(value))
-                with self.assertRaises(ValueError): n.load_profile(path)
-        for bad in ('workspace', 'overlap', 'ram'):
-            regions = n.n2l_boot.pinned_layout()
-            if bad == 'workspace': regions['firmware']['base'] = regions['n2l_data']['base']
-            elif bad == 'overlap': regions['kernel']['base'] = regions['firmware']['base']
-            else: regions['dtb']['base'] = 1 << 32
-            with patch.object(n.n2l_boot, 'pinned_layout', return_value=regions):
-                with self.assertRaises(ValueError): n.load_profile()
+                path, digest = self.write(directory, value)
+                with self.subTest(edit=edit), self.assertRaises(ValueError):
+                    n.load_profile(path, approved_sha256=digest)
+            value = copy.deepcopy(original); value['provenance']['codec_prototype_sha256'] = 'e'*64
+            path, digest = self.write(directory, value)
+            with self.assertRaisesRegex(ValueError, 'canonical codec prototype'):
+                n.load_profile(path, approved_sha256=digest)
+            path, digest = self.write(directory, original)
+            n.load_profile(path, approved_sha256=digest)                   # the unedited fixture admits
+            for bad in ('workspace', 'overlap', 'ram'):
+                regions = n.n2l_boot.pinned_layout()
+                if bad == 'workspace': regions['firmware']['base'] = regions['n2l_data']['base']
+                elif bad == 'overlap': regions['kernel']['base'] = regions['firmware']['base']
+                else: regions['dtb']['base'] = 1 << 32
+                with patch.object(n.n2l_boot, 'pinned_layout', return_value=regions):
+                    with self.assertRaises(ValueError): n.load_profile(path, approved_sha256=digest)
 
     def binding_fixture(self, root, protocol_manifest=None):
         """Synthetic immutable compile closure; no tool execution/real identity."""
@@ -601,10 +580,14 @@ class ProfileTests(unittest.TestCase):
         old_qsf = (select+'\n').encode()
         mif = ('WIDTH=128;\nDEPTH=256;\nADDRESS_RADIX=HEX;\nDATA_RADIX=HEX;\nCONTENT BEGIN\n'+
                ''.join(f'{i:02x} : {row};\n' for i, row in enumerate(hex_data.decode().splitlines()))+'END;\n').encode()
-        qualified = n.PROFILE['provenance']['qualified_protocol']
+        qualified = fixture.value()['provenance']['qualified_protocol']
+        dts = 'src/nand2linux/sw/platform/nand2linux.dts'
+        dtb = b'synthetic DTB'
         manifest = json.dumps(protocol_manifest if protocol_manifest is not None else
-                              {'protocol':'N2L1', 'inputs':{qualified['path']:qualified['sha256']}}).encode()
-        files = {'boot/boot_loader.bin': binary, 'boot/n2l_boot_rom.hex': hex_data,
+                              {'protocol':'N2L1', 'inputs':{qualified['path']:qualified['sha256'],
+                                                           dts: hashlib.sha256((n.ROOT/dts).read_bytes()).hexdigest()},
+                               'outputs':{'nand2linux.dtb': hashlib.sha256(dtb).hexdigest()}}).encode()
+        files = {'boot/boot_loader.bin': binary, 'boot/n2l_boot_rom.hex': hex_data, 'boot/nand2linux.dtb': dtb,
                  'boot/manifest.json': manifest, 'fpga/rom.mif': mif,
                  'fpga/design.qsf': old_qsf+b'# known recorded tool addition\n'}
         for name, data in files.items(): (project/name).write_bytes(data)
@@ -618,32 +601,43 @@ class ProfileTests(unittest.TestCase):
                     'mif_sha256': hashes['fpga/rom.mif'], 'depth': 256, 'data_width': 128,
                     'line_count': 256, 'mif': 'rom.mif', 'qsf_parameter_line': select}}}
         (project/'inputs.json').write_text(json.dumps(inputs))
-        hw = dict(n.PROFILE['hardware'])
+        value = fixture.value()
+        value['payloads']['dtb'] = hashlib.sha256(dtb).hexdigest()      # the DTB the bound boot build produced
+        hw = value['hardware']
         hw.update(snapshot_sha256=hashlib.sha256((project/'inputs.json').read_bytes()).hexdigest(),
                   sof_sha256=hashlib.sha256(sof).hexdigest(), rom_hex_sha256=hashes['boot/n2l_boot_rom.hex'],
                   rom_mif_sha256=hashes['fpga/rom.mif'], rom_bin_sha256=hashes['boot/boot_loader.bin'],
                   boot_manifest_sha256=hashes['boot/manifest.json'], compiled_qsf_sha256=hashes['fpga/design.qsf'])
+        # The retained-replay form: an original record whose failure was adjudicated by an accepted
+        # offline replay that changed only the decoded version text.
+        step = lambda phase: {'phase': phase, 'exit_code': 0, 'start': 1, 'end': 2, 'timeout_seconds': 3,
+                              'native_remaining': []}
         record = {'snapshot_manifest_sha256': hw['snapshot_sha256'], 'commit': hw['source_head'],
-                  'steps': [{'phase': 'full_compile', 'exit_code': 0}],
+                  'status': 'FAIL', 'error': 'synthetic decode failure', 'quartus_version': None,
+                  'native_remaining': [], 'steps': [step('full_compile'), step('timing_audit')],
                   'mutated_files': {'fpga/design.qsf': {'before': before, 'after': hw['compiled_qsf_sha256']}},
                   'reports': {'design.sof': hw['sof_sha256']}}
         (root/'acceptance-run-record.json').write_text(json.dumps(record))
         hw['record_sha256'] = hashlib.sha256((root/'acceptance-run-record.json').read_bytes()).hexdigest()
-        return dict(n.PROFILE, hardware=hw)
+        provenance = dict(original_record_sha256=hw['record_sha256'], source_commit=hw['source_head'],
+                          original_status='FAIL', native_rerun=False,
+                          original_error_sha256=hashlib.sha256(record['error'].encode()).hexdigest(),
+                          acceptance_commit='a'*40, acceptance_verifier_sha256='b'*64, acceptance_config_sha256='c'*64)
+        replay = dict(record, quartus_version='synthetic version', offline_replay_provenance=provenance)
+        for name, data, key in (('replay.json', replay, 'replay_sha256'),
+                                ('fit.json', dict(status='PASS', failures=[], blocked=[]), 'fit_sha256')):
+            (root/name).write_text(json.dumps(data)); hw[key] = hashlib.sha256((root/name).read_bytes()).hexdigest()
+        return fixture.admit(value)
 
     def test_qualified_protocol_requires_exact_bound_manifest(self):
         for key,value in (('path','src/other.c'),('sha256','0'*64),('source_head','0'*40)):
-            with tempfile.TemporaryDirectory(dir=n.ROOT/'workdir') as directory:
-                root=Path(directory);profile=self.binding_fixture(root)
-                profile['provenance']=json.loads(n.CONFIG.read_text())['provenance']
-                profile['provenance']['qualified_protocol'][key]=value
-                with patch.object(n,'PROFILE',profile):
-                    with self.assertRaisesRegex(ValueError,'qualified protocol'):n.verify_binding(root)
+            profile=fixture.value()
+            profile['provenance']['qualified_protocol'][key]=value
+            with self.assertRaisesRegex(ValueError,'qualified protocol'):fixture.admit(profile)
         for manifest in ({'protocol':'N2L1','inputs':{}},{'protocol':'other','inputs':{}}):
             with tempfile.TemporaryDirectory(dir=n.ROOT/'workdir') as directory:
                 root=Path(directory);profile=self.binding_fixture(root,manifest)
-                with patch.object(n,'PROFILE',profile):
-                    with self.assertRaisesRegex(ValueError,'qualified protocol'):n.verify_binding(root)
+                with self.assertRaisesRegex(ValueError,'qualified protocol'):n.verify_binding(root,profile=profile)
 
     def test_binding_missing_altered_symlink_or_unsafe_path(self):
         for target in ('project/inputs.json', 'acceptance-run-record.json',
@@ -653,34 +647,19 @@ class ProfileTests(unittest.TestCase):
             with self.subTest(target=target), tempfile.TemporaryDirectory(dir=n.ROOT/'workdir') as directory:
                 root = Path(directory)
                 profile = self.binding_fixture(root)
-                with patch.object(n, 'PROFILE', profile):
-                    result = n.verify_binding(root)
-                    self.assertIn('no live identity', result['meaning'])
-                    original = (root/target).read_bytes()
-                    (root/target).write_bytes(original+b'changed')
-                    with self.assertRaises(ValueError): n.verify_binding(root)
-                    (root/target).unlink()
-                    with self.assertRaises(ValueError): n.verify_binding(root)
-                    (root/'alias').write_bytes(original)
-                    (root/target).symlink_to(root/'alias')
-                    with self.assertRaises(ValueError): n.verify_binding(root)
+                verify = lambda: n.verify_binding(root, profile=profile)
+                result = verify()
+                self.assertIn('no live identity', result['meaning'])
+                original = (root/target).read_bytes()
+                (root/target).write_bytes(original+b'changed')
+                with self.assertRaises(ValueError): verify()
+                (root/target).unlink()
+                with self.assertRaises(ValueError): verify()
+                (root/'alias').write_bytes(original)
+                (root/target).symlink_to(root/'alias')
+                with self.assertRaises(ValueError): verify()
         for path in ('../outside', '/absolute', None):
             with self.assertRaises(ValueError): n._under('/evidence', path)
-
-    @unittest.skipUnless(os.environ.get('N2L1_BINDING_ROOT') and os.environ.get('N2L1_INPUTS'),
-                         'explicit retained binding and same-hash artifact paths required')
-    def test_actual_retained_hardware_preflight(self):
-        paths = json.loads(Path(os.environ['N2L1_INPUTS']).read_text())
-        image, evidence = n.prepare_hardware_image(paths, os.environ['N2L1_BINDING_ROOT'])
-        self.assertEqual(image.padded_bytes, 21750432)
-        self.assertEqual(len(image.segments), 3)
-        self.assertIn('rootfs_provenance_only', evidence['artifacts'])
-        with self.assertRaises(ValueError): n.prepare_hardware_image({}, os.environ['N2L1_BINDING_ROOT'])
-        with tempfile.TemporaryDirectory(dir=n.ROOT/'workdir') as directory:
-            wrong = Path(directory)/'wrong.bin'; wrong.write_bytes(b'wrong')
-            for role in paths:
-                bad = dict(paths); bad[role] = str(wrong)
-                with self.assertRaises(ValueError): n.prepare_hardware_image(bad, os.environ['N2L1_BINDING_ROOT'])
 
     def test_fast_identify_full_read_only_verification_and_boot_pending(self):
         img = image()
@@ -689,7 +668,7 @@ class ProfileTests(unittest.TestCase):
             padded = segment.data+bytes(-len(segment.data)%4)
             peer.memory.update((segment.address+i, value) for i, value in enumerate(padded))
         client = N2L1(img, peer, clock=clock, deadline=1000)
-        client.identify(n.PROFILE['uart']['fast_baud'])
+        client.identify(PROFILE['uart']['fast_baud'])
         self.assertEqual(client.state, 'fast')
         result = client.verify_existing()
         self.assertEqual(result['verified_bytes'], img.padded_bytes)
@@ -709,7 +688,7 @@ class ProfileTests(unittest.TestCase):
             client = N2L1(image(), peer, clock=clock, deadline=1000)
             with self.assertRaises(ValueError): client.identify(12345)
             self.assertEqual(peer.calls, [])
-            client.identify(n.PROFILE['uart']['fast_baud'])
+            client.identify(PROFILE['uart']['fast_baud'])
             if poisoned: client.poison()
             with self.assertRaises(Error): client.verify_existing()
             self.assertTrue(client.poisoned)
@@ -721,7 +700,7 @@ class ProfileTests(unittest.TestCase):
         clock = Clock(); peer = Peer(clock)
         client = N2L1(image(), peer, clock=clock, deadline=1000)
         peer.after_hook = lambda *args: client.poison()
-        with self.assertRaises(Error): client.identify(n.PROFILE['uart']['control_baud'])
+        with self.assertRaises(Error): client.identify(PROFILE['uart']['control_baud'])
         self.assertEqual(peer.tx, b'P')
         self.assertEqual(len(peer.calls), 1)
         self.assertEqual(client.state, 'poisoned')
@@ -733,42 +712,19 @@ class IndependentHostCases(unittest.TestCase):
     """Adapted independent host cases.
     Source test_host_independent.py SHA256
     68dd84b59a689fa4432d238b65f6f5c4d3db44934ed5f08f9c0fc76c747fa4a5.
-    Actual artifact paths are explicitly rebound and checked by original hashes.
     """
-    def make(self, real=False):
+    def make(self):
         rows = []
-        for role in n.PROFILE['roles']:
-            address, digest = n.RESERVATIONS[role][0], n.PROFILE['payloads'][role]
-            paths = json.loads(Path(os.environ['N2L1_INPUTS']).read_text()) if real else {}
-            relative = paths.get(role)
-            data = Path(relative).read_bytes() if real else (bytes(4096) if role == 'kernel' else role.encode())
-            if real:
-                self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
-            rows.append(Segment(role, address, data, hashlib.sha256(data).hexdigest()))
+        for role in PROFILE['roles']:
+            data = bytes(4096) if role == 'kernel' else role.encode()
+            rows.append(Segment(role, RESERVATIONS[role][0], data, hashlib.sha256(data).hexdigest()))
         peer = IndependentPeer()
         client = N2L1(prepare_image(rows), peer, clock=peer.clock, deadline=3600,
                       command_seconds={o: 10 for o in 'PBWZRG'})
         return client, peer
 
     def fast(self, client, peer):
-        client.ping(); client.switch_to_500k(set_baud=peer.baud, sleep=peer.sleep)
-
-    @unittest.skipUnless(os.environ.get('N2L1_INPUTS'), 'explicit same-hash retained input paths required')
-    def test_complete_actual_artifacts_fake_flow_and_wire_counts(self):
-        c,p=self.make(real=True); self.fast(c,p)
-        result=c.load_verified()
-        for segment in c.image.segments:
-            padded=segment.data+bytes(-len(segment.data)%4)
-            rebuilt=b''.join(p.mem[segment.address+i] for i in range(0,len(padded),4096))
-            self.assertEqual(rebuilt,padded)
-        self.assertEqual(result['verified_bytes'], c.image.padded_bytes)
-        self.assertEqual(p.ops.count('R'), p.ops.count('W')+p.ops.count('Z'))
-        c.go(); self.assertEqual(p.reply,b'BOOT')
-        before=(p.tx,p.rx)
-        with self.assertRaises(Error): c.go()
-        self.assertEqual((p.tx,p.rx),before)
-        self.assertEqual(result['verified_bytes'], 21750432)
-        self.assertEqual(c.state, 'boot-pending')
+        client.identify(500000)
 
     def test_valid_crc_wrong_bytes_each_role_stops_before_G(self):
         for address, _ in RESERVATIONS.values():

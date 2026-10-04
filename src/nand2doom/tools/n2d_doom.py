@@ -54,6 +54,22 @@ PICOLIBC_COPYRIGHT_PATH = "share/doc/picolibc-riscv64-unknown-elf/copyright"
 PICOLIBC_INCLUDE_TREE_SHA256 = (
     "cd4d0ba9175675b6cf8c62f527502304cd0bc0c58a89e685360877c17f96ee1d"
 )
+# Firmware variants. Production keeps the real-time cycle clock. The
+# verification-only deterministic variant derives Doom time from retired
+# instructions (minstret) and pauses it across video waits, so frames and
+# their CRCs are identical on every microarchitecture.
+VARIANTS = {
+    "production": {
+        "defines": [],
+        "time_source": "mmio_cycle_counter_0x20000008",
+        "output": "workdir/software/n2d_doom",
+    },
+    "deterministic": {
+        "defines": ["-DN2D_DETERMINISTIC_TIME=1"],
+        "time_source": "minstret_25000_per_ms_video_waits_paused",
+        "output": "workdir/software/n2d_doom_deterministic",
+    },
+}
 UPSTREAM_WARNING_EXCEPTIONS = (
     "-Wno-missing-field-initializers", "-Wno-sign-compare",
     "-Wno-implicit-fallthrough", "-Wno-unused-parameter",
@@ -140,6 +156,37 @@ def _download(url: str, destination: Path, expected: str) -> None:
             temporary.unlink(missing_ok=True)
             raise RuntimeError(f"digest mismatch for {url}")
         temporary.replace(destination)
+
+
+def _seed_inputs(output: Path, repository: Path) -> None:
+    """Hard-link the production output's pinned downloads and toolchain.
+
+    Another variant's output then skips about 1.3 GB of fetching and
+    extraction. Nothing is trusted: every download is digest-checked again
+    and the toolchain's consumed artifacts and headers are verified as usual.
+    """
+    source = _confined_output(
+        repository, repository / VARIANTS["production"]["output"])
+    if source == output or not source.is_dir():
+        return
+    for tree in ("downloads", "toolchain"):
+        root = source / tree
+        if not root.is_dir() or (output / tree).exists():
+            continue
+        if tree == "toolchain" and not (root / TOOLCHAIN_LIBC).is_file():
+            continue  # a partial extraction is never shared
+        for path in sorted(root.rglob("*")):
+            if path.is_symlink():
+                raise ValueError(f"seed input is a symbolic link: {path}")
+            target = output / tree / path.relative_to(root)
+            if path.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif path.is_file() and not path.name.endswith(".part"):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.link(path, target)
+                except OSError:
+                    shutil.copy2(path, target)
 
 
 def _adapt_scene(text: str) -> str:
@@ -376,15 +423,22 @@ def _version(tool: str) -> str:
     return lines[0]
 
 
+TOOLCHAIN_LIBC = "usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a"
+
+
 def _picolibc(output: Path, override: Path | None) -> Path:
     if override is not None:
         return override
     package = output / "downloads" / f"picolibc-{PICOLIBC_VERSION}.deb"
     _download(PICOLIBC_URL, package, PICOLIBC_SHA256)
     root = output / "toolchain"
-    libc = root / "usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a"
-    if not libc.is_file():
-        root.mkdir(parents=True, exist_ok=True)
+    if not (root / TOOLCHAIN_LIBC).is_file():
+        # Re-extract a partial tree from scratch. Removing it only unlinks
+        # these names, so files hard-linked from another output are never
+        # overwritten in place.
+        if root.exists():
+            shutil.rmtree(root)
+        root.mkdir(parents=True)
         _extract_deb_data(package, root)
     return root / "usr"
 
@@ -485,9 +539,14 @@ def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
 
 
 def build(output: Path, repository: Path,
-          picolibc_override: Path | None) -> dict[str, object]:
+          picolibc_override: Path | None,
+          variant: str = "production") -> dict[str, object]:
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown Doom firmware variant: {variant}")
+    defines = list(VARIANTS[variant]["defines"])
     output = _confined_output(repository, output)
     _validate_output_tree(output)
+    _seed_inputs(output, repository)
     inputs = prepare(output, repository)
     _validate_output_tree(output)
     picolibc_prefix = _picolibc(output, picolibc_override)
@@ -512,10 +571,10 @@ def build(output: Path, repository: Path,
         raise RuntimeError("riscv64-unknown-elf GCC/binutils are required")
     common = _compiler_flags(
         gcc, engine, include, output, repository, upstream=False
-    )
+    ) + defines
     upstream = _compiler_flags(
         gcc, engine, include, output, repository, upstream=True
-    )
+    ) + defines
     # Input identity is computed BEFORE linking, so there is no self-hash cycle.
     # The final manifest binds this recipe identity to full ELF and binary hashes.
     source_hashes = {
@@ -530,6 +589,9 @@ def build(output: Path, repository: Path,
         "libc": picolibc_hashes, "compiler": _version(gcc),
         "engine_archive": ENGINE_SHA256, "wad": WAD_SHA256,
     }
+    if defines:
+        # Production identity is unchanged; other variants are distinct.
+        identity_inputs["variant_defines"] = defines
     identity = hashlib.sha256(json.dumps(
         identity_inputs, sort_keys=True, separators=(",", ":")
     ).encode()).hexdigest()
@@ -592,6 +654,10 @@ def build(output: Path, repository: Path,
     wad = output / "freedoom1.wad"
     manifest = {
         **inputs, "schema_version": 1, "architecture": "rv32im",
+        "variant": {
+            "name": variant, "defines": defines,
+            "time_source": VARIANTS[variant]["time_source"],
+        },
         "capture": {
             "abi": 1, "words": 280, "address": mailbox,
             "identity_address": identity_address, "identity": identity,
@@ -636,23 +702,52 @@ def build(output: Path, repository: Path,
     return manifest
 
 
-def main() -> int:
+def selected_variants(command: str, variant: str | None,
+                      output: str | None) -> list[str]:
+    """Variants a command builds. A single --output without --variant keeps
+    the historical meaning: the production image in that directory."""
+    if command == "prepare" or output is not None:
+        # Inputs are variant-independent; one directory is prepared or built.
+        if variant == "all":
+            if output is not None:
+                raise ValueError("--output requires a single --variant")
+            return ["production"]
+        return [variant or "production"]
+    return list(VARIANTS) if variant in (None, "all") else [variant]
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "build"))
-    parser.add_argument("--output", default="workdir/software/n2d_doom")
+    parser.add_argument("--variant", choices=(*VARIANTS, "all"), default=None,
+                        help="firmware variant to build: all (default, each into "
+                             "its own output directory), or production when "
+                             "--output is given; prepare uses one directory")
+    parser.add_argument("--output",
+                        help="output directory for one variant (default: "
+                             "workdir/software/n2d_doom or n2d_doom_deterministic)")
     parser.add_argument("--picolibc-prefix")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     repository = Path(__file__).resolve().parents[3]
     try:
-        output = _confined_output(repository, Path(args.output))
+        variants = selected_variants(args.command, args.variant, args.output)
     except ValueError as error:
         parser.error(str(error))
-    if args.command == "prepare":
-        manifest = prepare(output, repository)
-    else:
-        prefix = Path(args.picolibc_prefix).resolve() if args.picolibc_prefix else None
-        manifest = build(output, repository, prefix)
-    print(json.dumps(manifest, indent=2, sort_keys=True))
+    manifests = {}
+    for variant in variants:
+        requested = Path(args.output or VARIANTS[variant]["output"])
+        try:
+            output = _confined_output(repository, requested)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.command == "prepare":
+            manifests[variant] = prepare(output, repository)
+        else:
+            prefix = (Path(args.picolibc_prefix).resolve()
+                      if args.picolibc_prefix else None)
+            manifests[variant] = build(output, repository, prefix, variant)
+    result = manifests[variants[0]] if len(variants) == 1 else manifests
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
 

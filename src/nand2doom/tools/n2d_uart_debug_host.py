@@ -171,3 +171,95 @@ def decode_bulk_response(packet: bytes) -> BulkResponse:
     return BulkResponse(packet[2], packet[3], packet[4],
                         int.from_bytes(packet[5:9], "little"),
                         int.from_bytes(packet[11:13], "little"), packet[13:-4])
+
+
+# ---------------------------------------------------------------------------
+# Streaming load session (io/MAS.md "Streaming load session").
+# ---------------------------------------------------------------------------
+STREAM_SOF = 0xA7
+STREAM_REPLY_SOF = 0x7A
+STREAM_HELLO = 0x48
+STREAM_WRITE = 0x57
+STREAM_DIGEST = 0x56
+STREAM_END = 0x45
+STREAM_IDENTITY = 0x3153324E
+STREAM_MAX_PAYLOAD = 1024
+STREAM_SLOTS = 2
+STREAM_HEADER_BYTES = 13
+STREAM_OVERHEAD_BYTES = STREAM_HEADER_BYTES + 4
+STREAM_REPLY_BYTES = 10
+SDRAM_BYTES = 0x04000000
+
+
+def stream_frame(kind: int, sequence: int, *, address: int = 0, length: int = 0,
+                 payload: bytes = b"") -> bytes:
+    """Encode one stream frame: SOF, CRC-8-protected header, payload, CRC-32."""
+
+    if type(sequence) is not int or not 0 <= sequence <= 0xFFFF:
+        raise ValueError("stream sequence must be a u16")
+    if type(address) is not int or type(length) is not int:
+        raise ValueError("stream address and length must be integers")
+    if kind == STREAM_WRITE:
+        if not 1 <= len(payload) <= STREAM_MAX_PAYLOAD or length != len(payload):
+            raise ValueError("stream write carries 1..1024 payload bytes")
+    elif kind == STREAM_DIGEST:
+        if len(payload) != 4 or not 1 <= length <= SDRAM_BYTES:
+            raise ValueError("stream digest carries a 4-byte seed and 1..64 MiB length")
+    elif kind in (STREAM_HELLO, STREAM_END):
+        if length or payload:
+            raise ValueError("hello/end frames carry no length or payload")
+    else:
+        raise ValueError("unknown stream frame kind")
+    if kind in (STREAM_WRITE, STREAM_DIGEST) and (
+            address % 4 or address + length > SDRAM_BYTES or address < 0):
+        raise ValueError("stream write/digest must be aligned and inside SDRAM")
+    header = bytes((kind,)) + sequence.to_bytes(2, "little")
+    header += (address & 0xFFFFFFFF).to_bytes(4, "little") + (length & 0xFFFFFFFF).to_bytes(4, "little")
+    body = header + bytes((crc8(header),)) + payload
+    return bytes((STREAM_SOF,)) + body + zlib.crc32(body).to_bytes(4, "little")
+
+
+def stream_write_frame(sequence: int, address: int, data: bytes) -> bytes:
+    return stream_frame(STREAM_WRITE, sequence, address=address, length=len(data), payload=data)
+
+
+def stream_digest_frame(sequence: int, address: int, length: int, seed: int) -> bytes:
+    return stream_frame(STREAM_DIGEST, sequence, address=address, length=length,
+                        payload=(seed & 0xFFFFFFFF).to_bytes(4, "little"))
+
+
+def stream_digest(data: bytes, seed: int = 0xFFFFFFFF) -> int:
+    """Raw (non-inverted) reflected CRC-32 register after `data` from `seed`.
+
+    Chaining segment digests with the previous raw value as the next seed
+    yields ``~zlib.crc32(concatenated image)`` for the whole image.
+    """
+
+    return zlib.crc32(data, seed ^ 0xFFFFFFFF) ^ 0xFFFFFFFF
+
+
+@dataclass(frozen=True)
+class StreamReply:
+    kind: int
+    sequence: int
+    status: int
+    value: int
+
+
+def decode_stream_reply(packet: bytes) -> StreamReply:
+    if len(packet) != STREAM_REPLY_BYTES or packet[0] != STREAM_REPLY_SOF:
+        raise ValueError("invalid stream reply framing")
+    if crc8(packet[1:-1]) != packet[-1]:
+        raise ValueError("stream reply checksum mismatch")
+    if not packet[1] & 0x80:
+        raise ValueError("stream reply lacks the response bit")
+    return StreamReply(packet[1] & 0x7F, int.from_bytes(packet[2:4], "little"), packet[4],
+                       int.from_bytes(packet[5:9], "little"))
+
+
+def stream_wire_seconds(payload_bytes: int, baud: int, *, frames: int | None = None) -> float:
+    """8-N-1 host-to-device wire time for streaming `payload_bytes`."""
+
+    if frames is None:
+        frames = -(-payload_bytes // STREAM_MAX_PAYLOAD)
+    return (payload_bytes + frames * STREAM_OVERHEAD_BYTES) * 10 / baud

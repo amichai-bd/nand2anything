@@ -47,6 +47,28 @@ The fast SDRAM model is used because this is a software/platform behavioral
 test. Pin-level SDRAM timing remains independently covered by the memory DV
 plan; the DE10-Lite Quartus issue owns FPGA fitting and timing evidence.
 
+## Doom keyboard map
+
+[test_n2d_doom_keymap.py](../../../../src/nand2doom/tools/tests/test_n2d_doom_keymap.py)
+compiles the production `keymap.h` with the host C compiler and the
+`doomkeys.h` of the vendored engine archive (SHA-256 checked) and probes all
+1,024 ten-bit events. The oracle takes Doom key values from that header and
+printable Set-2 codes from the common JTAG keyboard host's independent table.
+It checks break events equal their make, every local-control action maps, the
+named Y/N/Tab/weapon bindings, and that E0 multimedia keys are not letters.
+
+Gameplay consumption uses the native harness's `--input` events, queued in
+the input FIFO before Resume and consumed on Doom's first tic. `--input 0x016`
+(`1` held) must produce the `DG_GetKey` marker `0xd00d3931` and the ticcmd
+button marker `0xd00d4008` (weapon change), then switch to the fist in
+gameplay; the scene and first two gameplay frames still match the pinned CRCs
+because the pistol lowers over later tics. `1`, Escape, Up, Enter and `y`
+(`0x016 0x076 0x275 0x05a 0x035`) must produce the five key markers
+(`0xd00d3931`, `391b`, `39ad`, `390d`, `3979`), with Up wrapping the main menu
+to Quit Game, then the engine's `exit(0)` marker `0xd00de000` from the
+confirmed quit prompt. A run without input must pass the pinned first-scene
+CRCs.
+
 ## Focused Doom firmware clock
 
 `n2d_doom_clock`, seed 67, compiles the production helper and callbacks as
@@ -83,7 +105,8 @@ the complete opt-in Doom gate below.
 ## Actual Doom selectable gate
 
 `n2d_doom_system`, seed 37, stays outside the normal fast regression. It
-rebuilds the pinned engine/WAD manifest, preloads its two sparse segments only
+rebuilds the pinned engine/WAD manifest of the real-time production image,
+preloads its two sparse segments only
 while reset is asserted, and runs the product CPU/cache/device path. Acceptance
 requires trap-free boot, the runtime/TLS self-check, an engine boot marker, all
 64,000 framebuffer bytes, an explicit `D_Display` completed-scene marker after
@@ -123,6 +146,9 @@ bounded run; counter wrap is a failure. Each accepted frame must START after
 its phase's angle, consumed break, and neutral barrier. The cumulative angle
 sequence is never cleared and remains checked through final halt/VGA capture.
 
+Cycle and IPC measurement of the same image uses the
+[native performance harness](../platform/DV.md#native-performance-harness), not this gate.
+
 Target `n2d_doom_observer`, seed 67, tests the actual public-port monitor with
 byte initialization, contiguous valid stores, repeated equal values, and
 invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Host
@@ -154,7 +180,12 @@ at least 102,400 nonblack visible pixels across at least 320 rows. After both
 input transports turn the actual player, the pinned indexed-frame CRC is
 `d0ac473a` and the turned VGA-raster CRC is `ffd8f329`. These pins describe
 the exact two-turn, phase-separated scenario above; the initial scene pins
-are independent of the input sequence.
+are independent of the input sequence. The gate keeps the real-time image
+because its input arrives at a test-bench cycle, which makes post-input frames
+depend on CPU timing. The deterministic-time image renders the same scene
+(`9da80229`/`516470a8`) on every core and backend; the
+[native performance harness](../platform/DV.md#native-performance-harness)
+owns those microarchitecture-independent pins.
 Cache acceptance latches the presence of at least one instruction hit, one
 instruction miss, one data hit, and one data miss; it does not count every
 per-access pulse in Python during this long simulation.

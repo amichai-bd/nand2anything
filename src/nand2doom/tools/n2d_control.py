@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Local controls for running Doom; never automatically open a serial port."""
+"""Local controls for running Doom over UART or JTAG; never open a link without Connect.
+
+Without --connect the window starts disconnected. --terminal (or a Python without
+Tk) uses the terminal controls instead. Contract: wiki/tools/n2d-control/SPEC.md.
+"""
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import queue
 import sys
 import threading
 
-# Firmware doom_key consumes scan codes; extended arrows retain Set-2 identity.
+# Make events; the firmware keyboard map (sw/doom/keymap.h) maps every one.
 ACTIONS = {
     "Forward": 0x275, "Backward": 0x272, "Turn left": 0x26B,
     "Turn right": 0x274, "Fire": 0x014, "Use": 0x029,
     "Run": 0x012, "Strafe": 0x011, "Enter": 0x05A, "Escape": 0x076,
+    "Yes": 0x035, "No": 0x031, "Map": 0x00D,
+    "Weapon 1": 0x016, "Weapon 2": 0x01E, "Weapon 3": 0x026, "Weapon 4": 0x025,
+    "Weapon 5": 0x02E, "Weapon 6": 0x036, "Weapon 7": 0x03D,
 }
 BINDINGS = {
     "Up": "Forward", "w": "Forward", "Down": "Backward", "s": "Backward",
@@ -22,24 +30,55 @@ BINDINGS = {
     "space": "Use", "e": "Use", "Shift_L": "Run", "Shift_R": "Run", "r": "Run",
     "Alt_L": "Strafe", "Alt_R": "Strafe", "q": "Strafe",
     "Return": "Enter", "KP_Enter": "Enter", "Escape": "Escape",
+    "y": "Yes", "n": "No", "Tab": "Map",
+    **{str(number): f"Weapon {number}" for number in range(1, 8)},
 }
+JTAG_EVENT_SECONDS = 3.0  # Per-event delivery bound over the JTAG keyboard.
 
 
 class ControlError(Exception):
     """Control has stopped; endpoint input state may be uncertain."""
 
 
+class JtagClient:
+    """One event per call through the common JTAG keyboard Session; `failed` once uncertain."""
+
+    def __init__(self, jtag, transport, *, clock=None):
+        import time
+        self.jtag, self.clock = jtag, clock or time.monotonic
+        self.session = jtag.Session(transport)  # Reads the endpoint status identity.
+
+    @property
+    def failed(self):
+        return self.session.poisoned
+
+    def send(self, event):
+        from n2d_jtag_keyboard import event_codes
+        codes = event_codes(event)
+        sent = self.jtag.send_all(self.session, codes, deadline=self.clock() + JTAG_EVENT_SECONDS)
+        if sent != len(codes):
+            self.session.poisoned = True
+            raise ControlError("JTAG event only partly accepted")
+
+
 class Session:
     """Worker-owned single Client/handle; no GUI calls or protocol duplication."""
 
-    def __init__(self, port, timeout=1.0, *, opener=None):
-        import n2d_uart as uart
+    def __init__(self, port, timeout=1.0, baud=None, *, opener=None, jtag=None, jtag_module=None):
         if not isinstance(port, str) or not port.strip():
             raise ValueError("an explicit port is required")
         if not math.isfinite(timeout) or not .01 <= timeout <= 1:
             raise ValueError("timeout must be finite and in 0.01..1 seconds")
-        self.uart, self.port, self.timeout = uart, port.strip(), timeout
-        self.opener = opener or uart.open_serial
+        self.port, self.timeout = port.strip(), timeout
+        # jtag: validated settings of the common JTAG keyboard transport; None selects UART.
+        self.jtag, self.jtag_module = jtag, jtag_module
+        if jtag is None:
+            import n2d_uart as uart
+            self.uart = uart
+            self.baud = uart.CONFIG["baudrate"] if baud is None else baud
+            self.opener = opener or uart.open_serial
+        else:
+            self.uart, self.baud, self.opener = None, baud, None
         self.transport = self.client = None
         self.sources = {}
         self.failed = self.closed = self.started = False
@@ -48,7 +87,9 @@ class Session:
         transport, self.transport = self.transport, None
         self.closed = True
         if transport is not None:
-            transport.close()  # One attempt only, even if close raises.
+            result = transport.close()  # One attempt only, even if close raises.
+            if self.jtag is not None and result != "closed":
+                raise ControlError(f"JTAG release: {result}")
 
     def abort(self, reason):
         self.failed = True
@@ -63,8 +104,19 @@ class Session:
         if self.started:
             raise ControlError("this session cannot reconnect")
         self.started = True
+        if self.jtag is not None:
+            try:
+                jtag = self.jtag_module
+                if jtag is None:
+                    import n2d_jtag_keyboard  # noqa: F401  (puts the checkout on sys.path)
+                    from tools.jtag import n2a_jtag_keyboard as jtag
+                self.transport = jtag.open_transport(self.jtag)
+                self.client = JtagClient(jtag, self.transport)
+            except Exception as error:
+                raise ControlError(self.abort(error)) from error
+            return
         try:
-            self.transport = self.opener(self.port, self.timeout)
+            self.transport = self.opener(self.port, self.timeout, self.baud)
             self.client = self.uart.Client(self.transport, self.timeout)
             identity = self.client.command(self.uart.wire.CMD_PING)
             if identity != (self.uart.CONFIG["identity"], 0):
@@ -78,11 +130,14 @@ class Session:
 
     def _send(self, action, release):
         self._require()
+        event = ACTIONS[action] | (0x100 if release else 0)
         try:
-            self.client.command(self.uart.wire.CMD_INPUT,
-                                address=self.uart.wire.INPUT_ADDRESS,
-                                words=(ACTIONS[action] | (0x100 if release else 0),),
-                                byte_enable=15)
+            if self.jtag is not None:
+                self.client.send(event)
+            else:
+                self.client.command(self.uart.wire.CMD_INPUT,
+                                    address=self.uart.wire.INPUT_ADDRESS,
+                                    words=(event,), byte_enable=15)
         except Exception as error:
             raise ControlError(self.abort(error)) from error
 
@@ -129,8 +184,9 @@ class Session:
 class Worker:
     """One serialized worker, bounded input FIFO, priority stop/abort flags."""
 
-    def __init__(self, port, timeout=1.0, *, factory=Session):
+    def __init__(self, port, timeout=1.0, baud=None, *, factory=Session):
         self.port, self.timeout, self.factory = port, timeout, factory
+        self.baud = baud
         self.commands = queue.Queue(maxsize=32)
         self.notices = queue.SimpleQueue()  # Only connected and terminal notices.
         self.stopping, self.aborting, self.ready = (threading.Event() for _ in range(3))
@@ -169,11 +225,11 @@ class Worker:
             if self.stopping.is_set():
                 self._finish("closed", "Connection cancelled before opening transport")
                 return
-            session = self.factory(self.port, self.timeout)
+            session = self.factory(self.port, self.timeout, self.baud)
             session.connect()
             if not self.stopping.is_set():
                 self.ready.set()
-                self.notices.put(("connected", f"Running N2D1 on {self.port}"))
+                self.notices.put(("connected", f"Connected on {self.port}; input enabled"))
             while True:
                 if self.aborting.is_set():
                     raise ControlError(self.reason)
@@ -251,18 +307,20 @@ class InputEvents:
 class App:
     """All Tk calls stay on the creating/UI thread."""
 
-    def __init__(self, root, tk, *, port="", timeout=1., smoke=False, worker_factory=Worker):
+    def __init__(self, root, tk, *, port="", timeout=1., baud=None, smoke=False, worker_factory=Worker,
+                 link="Port", connect_now=False):
         self.root, self.tk, self.timeout, self.smoke = root, tk, timeout, smoke
+        self.baud = baud
         self.worker_factory, self.worker = worker_factory, None
         self.closing = self.faulted = False
         self.grabbed = None
         root.title("nand2doom — local controls")
         root.geometry("640x460")
         self.port = tk.StringVar(value=port)
-        self.status = tk.StringVar(value="Disconnected — select the known port, then Connect")
+        self.status = tk.StringVar(value=f"Disconnected — select the known {link.lower()}, then Connect")
         bar = tk.Frame(root, padx=12, pady=12)
         bar.pack(fill="x")
-        tk.Label(bar, text="Port:").pack(side="left")
+        tk.Label(bar, text=f"{link}:").pack(side="left")
         self.entry = tk.Entry(bar, textvariable=self.port, width=16)
         self.entry.pack(side="left", padx=6)
         self.connect_button = tk.Button(bar, text="Connect", command=self.connect, takefocus=False)
@@ -284,7 +342,7 @@ class App:
             button.bind("<ButtonPress-1>", lambda event, a=action: self.mouse_down(event, a))
             self.buttons.append(button)
         tk.Label(root, text="Arrows / WASD: move & turn   Ctrl/F: Fire   Space/E: Use\n"
-                 "Shift/R: Run   Alt/Q + turn: Strafe   Enter / Esc\n"
+                 "Shift/R: Run   Alt/Q + turn: Strafe   Enter / Esc   Y / N   1-7: weapons   Tab: map\n"
                  "Hold controls; Release All or leave this window to release.").pack(pady=8)
         self.events = InputEvents(self.submit, root.after_idle, root.after_cancel)
         root.bind("<KeyPress>", self.key_down)
@@ -294,6 +352,8 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.render()
         root.after(20, self.poll)
+        if connect_now and not smoke:
+            root.after_idle(self.connect)
 
     def enabled(self):
         return bool(self.worker and self.worker.ready.is_set() and not self.worker.aborting.is_set()
@@ -317,8 +377,8 @@ class App:
         if not self.port.get().strip():
             self.status.set("Enter the explicitly identified port; no port scanning is performed")
             return
-        self.worker = self.worker_factory(self.port.get().strip(), self.timeout)
-        self.status.set("Connecting: checking N2D1 identity and running state…")
+        self.worker = self.worker_factory(self.port.get().strip(), self.timeout, self.baud)
+        self.status.set("Connecting: checking the endpoint before any input…")
         self.render()
         self.worker.start()
         self.root.focus_set()
@@ -405,32 +465,85 @@ class App:
             self.ungrab()
 
 
+def jtag_settings(args):
+    """Validated common JTAG settings, or None for the UART transport."""
+    if args.transport != "jtag":
+        return None
+    import n2d_jtag_keyboard  # noqa: F401  (puts the checkout on sys.path)
+    from tools.jtag import n2a_jtag_keyboard as jtag
+    return jtag.settings({"jtag_cable": args.cable or "", "jtag_device": args.device or "",
+                          "jtag_tck_hz": "6000000", "jtag_instance": "0",
+                          "jtag_clock_mode": "fixed-original-6mhz", "jtag_cable_index": "",
+                          "quartus_bin": args.quartus_bin or ""})
+
+
+def parser():
+    result = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    result.add_argument("--transport", choices=("uart", "jtag"), default="uart",
+                        help="UART CMD_INPUT (default) or the USB-Blaster JTAG keyboard")
+    result.add_argument("--port", default="", help="UART port; prefills the window, Connect is still required")
+    result.add_argument("--cable", help="JTAG: exact cable name, e.g. 'USB-Blaster [1-1]'")
+    result.add_argument("--device", help="JTAG: exact device name, e.g. '@1: EP4CE115 (0x020F70DD)'")
+    result.add_argument("--quartus-bin", help="JTAG: directory holding quartus_stp (default: PATH)")
+    result.add_argument("--timeout", type=float, default=1., help="UART transaction timeout, 0.01..1 seconds")
+    import n2d_uart as uart
+    uart.add_baud_option(result)
+    result.add_argument("--connect", action="store_true",
+                        help="connect at start instead of waiting for the Connect button")
+    result.add_argument("--terminal", action="store_true",
+                        help="terminal controls instead of the Tk window (also used when Tk is missing)")
+    result.add_argument("--plan", "--dry-run", action="store_true", help="print bindings without Tk/serial")
+    result.add_argument("--smoke-test", action="store_true", help="open disconnected GUI for 300ms; never serial")
+    return result
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", default="", help="prefill explicit port; Connect is still required")
-    parser.add_argument("--timeout", type=float, default=1., help="transaction timeout, 0.01..1 seconds")
-    parser.add_argument("--plan", "--dry-run", action="store_true", help="print bindings without Tk/serial")
-    parser.add_argument("--smoke-test", action="store_true", help="open disconnected GUI for 300ms; never serial")
-    args = parser.parse_args(argv)
+    p = parser()
+    args = p.parse_args(argv)
     if not math.isfinite(args.timeout) or not .01 <= args.timeout <= 1:
-        parser.error("timeout must be finite and in 0.01..1 seconds")
+        p.error("timeout must be finite and in 0.01..1 seconds")
+    link = args.cable if args.transport == "jtag" else args.port
     if args.plan:
-        print(json.dumps({"port": args.port, "auto_connect": False, "timeout": args.timeout,
-                          "make": ACTIONS, "bindings": BINDINGS, "queue_limit": 32}, indent=2))
+        print(json.dumps({"transport": args.transport, "port": args.port, "cable": args.cable or "",
+                          "device": args.device or "", "auto_connect": args.connect or args.terminal,
+                          "timeout": args.timeout, "baud": args.baud, "terminal": args.terminal,
+                          "make": ACTIONS, "bindings": BINDINGS,
+                          "queue_limit": 32}, indent=2))
         return 0
     try:
-        import tkinter as tk
-        root = tk.Tk()
-    except (ImportError, RuntimeError) as error:
-        print(f"GUI unavailable: {error}; use a Python installation with Tk and a desktop", file=sys.stderr)
-        return 3
-    except Exception as error:
-        print(f"Cannot open Tk window: {error}; --plan needs no display", file=sys.stderr)
-        return 3
-    app = App(root, tk, port=args.port, timeout=args.timeout, smoke=args.smoke_test)
+        settings = jtag_settings(args)
+    except ValueError as error:
+        p.error(str(error))
+    factory = Session if settings is None else functools.partial(Session, jtag=settings)
+    tk = root = None
+    if not args.terminal:
+        try:
+            import tkinter as tk
+            root = tk.Tk()
+        except (ImportError, RuntimeError) as error:
+            if args.smoke_test:
+                print(f"GUI unavailable: {error}; use a Python installation with Tk and a desktop", file=sys.stderr)
+                return 3
+            print(f"GUI unavailable ({error}); using terminal controls", file=sys.stderr)
+        except Exception as error:
+            print(f"Cannot open Tk window: {error}; --plan needs no display", file=sys.stderr)
+            return 3
+    if root is None:
+        if not link:
+            p.error("terminal controls connect at once: give --port (UART) or --cable/--device (JTAG)")
+        import n2d_control_terminal as terminal
+        return terminal.main_loop(factory(link, args.timeout, args.baud))
+    app = App(root, tk, port=link or "", timeout=args.timeout, baud=args.baud, smoke=args.smoke_test,
+              worker_factory=functools.partial(Worker, factory=factory),
+              link="JTAG cable" if settings else "Port", connect_now=args.connect)
     if args.smoke_test:
         root.after(300, app.close)
-    root.mainloop()
+    try:
+        root.mainloop()
+    except KeyboardInterrupt:
+        # Ctrl-C in the launching terminal: release acknowledged holds, then close.
+        app.close()
+        root.mainloop()
     if args.smoke_test:
         print(json.dumps({"smoke": "PASS", "tk": tk.TkVersion, "serial_opened": False}))
     return 0

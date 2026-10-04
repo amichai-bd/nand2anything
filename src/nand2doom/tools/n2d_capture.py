@@ -282,6 +282,7 @@ def parser():
     result.add_argument('--hardware-image',type=Path,required=True,help='local validated SOF for provenance only')
     result.add_argument('--port')
     result.add_argument('--timeout',type=float,default=0.5)
+    uart.add_baud_option(result)
     result.add_argument('--clock-history-attested',action='store_true',
                         help='operator attests no prior lost period and current sample age <=10s')
     result.add_argument('--dry-run','--plan',action='store_true')
@@ -311,7 +312,7 @@ def main(argv=None, *, opener=uart.open_serial):
         return 2
     operation=None
     try:
-        with opener(args.port,args.timeout) as transport:
+        with opener(args.port,args.timeout,args.baud) as transport:
             operation=Capture(uart.Client(transport,args.timeout),layout)
             report=operation.run(continuity_attested=args.clock_history_attested)
         indices,palette=bytes(operation.partial_indices),bytes(operation.partial_palette)

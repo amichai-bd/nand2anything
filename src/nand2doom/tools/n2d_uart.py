@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 import hashlib
 import json
@@ -137,12 +138,34 @@ def validate_manifest(path: Path) -> Manifest:
     return Manifest(entry, tuple(sorted(segments, key=lambda s: s.address)))
 
 
-def open_serial(port, timeout):
+def baud_value(text):
+    """Parse --baud: an integer rate or a board name from uart.json board_baudrates."""
+    if text in CONFIG["board_baudrates"]:
+        return CONFIG["board_baudrates"][text]
+    try:
+        value = int(text, 0)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"baud must be an integer or one of {sorted(CONFIG['board_baudrates'])}") from None
+    if not 9600 <= value <= 12_000_000:
+        raise argparse.ArgumentTypeError("baud must be in 9600..12000000")
+    return value
+
+
+def add_baud_option(parser):
+    """The link rate is a property of the loaded image; shared by every n2d host tool."""
+    boards = ", ".join(f"{name}={rate}" for name, rate in CONFIG["board_baudrates"].items())
+    parser.add_argument("--baud", type=baud_value, default=CONFIG["baudrate"],
+                        help=f"link rate of the loaded image or a board name ({boards}); "
+                             "default %(default)s")
+
+
+def open_serial(port, timeout, baud=None):
     try:
         import serial
     except ImportError as error:
         raise HostError("live serial requires optional pyserial; install pyserial in the host Python environment") from error
-    connection = serial.Serial(port=None, baudrate=CONFIG["baudrate"], bytesize=8,
+    connection = serial.Serial(port=None, baudrate=baud or CONFIG["baudrate"], bytesize=8,
                                parity="N", stopbits=1, timeout=0, write_timeout=timeout,
                                xonxoff=False, rtscts=False, dsrdtr=False)
     try:
@@ -338,6 +361,188 @@ def load(client, manifest, *, verify=False, resume=False, report=print, bulk=Fal
         raise HostError(f"load stopped after {acknowledged}/{total} acknowledged bytes: {error}; no further commands sent") from error
 
 
+class StreamError(HostError):
+    """A streaming load could not complete; earlier frames may be committed."""
+
+
+# Statuses a resend of the same idempotent frame can cure.
+STREAM_RETRYABLE = {wire.ST_CHECKSUM, wire.ST_MEMORY, wire.ST_TIMEOUT, wire.ST_GRANT, wire.ST_BUSY}
+
+
+def stream_chunks(manifest):
+    """Split every segment into aligned frames of at most 1024 bytes."""
+    return [(segment.address + offset, segment.data[offset:offset + wire.STREAM_MAX_PAYLOAD])
+            for segment in manifest.segments
+            for offset in range(0, len(segment.data), wire.STREAM_MAX_PAYLOAD)]
+
+
+class StreamSession:
+    """Windowed streaming load over one owned transport.
+
+    Frames carry absolute addresses, so a resend is idempotent. Replies come in
+    frame order: a reply for a later frame proves every earlier unanswered
+    frame was lost, and those are resent. A frame without a reply within the
+    window timeout is resent. Only link-level failures are retried, each frame
+    a bounded number of times; a protocol rejection stops the load.
+    """
+
+    def __init__(self, transport, baud, *, window=8, retries=8, latency=0.05,
+                 clock=time.monotonic, sleep=time.sleep, deadline=None):
+        if type(baud) is not int or not 9600 <= baud <= 12_000_000:
+            raise ValueError("baud must be an integer in 9600..12000000")
+        if type(window) is not int or not 1 <= window <= 64:
+            raise ValueError("window must be 1..64 frames")
+        self.transport, self.baud, self.window, self.retries = transport, baud, window, retries
+        self.clock, self.sleep, self.deadline = clock, sleep, deadline
+        frame_seconds = (wire.STREAM_MAX_PAYLOAD + wire.STREAM_OVERHEAD_BYTES) * 10 / baud
+        self.frame_timeout = latency + max(0.2, 3 * window * frame_seconds)
+        self.sequence = 0
+        self.buffer = bytearray()
+        self.retransmissions = 0
+
+    def _next_sequence(self):
+        self.sequence = (self.sequence + 1) & 0xFFFF
+        return self.sequence
+
+    def _check_deadline(self):
+        if self.deadline is not None and self.clock() >= self.deadline:
+            raise StreamError("whole-operation budget exhausted during streaming load")
+
+    def _send(self, frame):
+        if self.transport.write(frame) != len(frame):
+            raise StreamError("short stream write")
+
+    def _poll(self):
+        """Return every complete CRC-valid reply now available (resynchronizing)."""
+        part = self.transport.read(4096)
+        if part:
+            self.buffer.extend(part)
+        replies = []
+        while True:
+            start = self.buffer.find(wire.STREAM_REPLY_SOF)
+            if start < 0:
+                self.buffer.clear()
+                return replies
+            del self.buffer[:start]
+            if len(self.buffer) < wire.STREAM_REPLY_BYTES:
+                return replies
+            try:
+                replies.append(wire.decode_stream_reply(bytes(self.buffer[:wire.STREAM_REPLY_BYTES])))
+                del self.buffer[:wire.STREAM_REPLY_BYTES]
+            except ValueError:
+                del self.buffer[:1]
+
+    def _exchange(self, frame_for, kind, timeout, attempts=1):
+        """Stop-and-wait for one control frame, ignoring stale replies."""
+        for _ in range(attempts):
+            sequence = self._next_sequence()
+            self._send(frame_for(sequence))
+            limit = self.clock() + timeout
+            while self.clock() < limit:
+                self._check_deadline()
+                for reply in self._poll():
+                    if reply.sequence == sequence and reply.kind == kind:
+                        if reply.status:
+                            raise StreamError(f"stream frame 0x{kind:02x} status 0x{reply.status:02x}")
+                        return reply.value
+                self.sleep(0.0005)
+        raise StreamError(f"no reply to stream frame 0x{kind:02x}")
+
+    def hello(self):
+        value = self._exchange(lambda seq: wire.stream_frame(wire.STREAM_HELLO, seq),
+                               wire.STREAM_HELLO, self.frame_timeout, attempts=3)
+        if value != wire.STREAM_IDENTITY:
+            raise StreamError("device is not the expected N2S1 stream endpoint")
+
+    def write(self, chunks, report=lambda message: None):
+        queue = deque(range(len(chunks)))
+        attempts = [0] * len(chunks)
+        inflight = OrderedDict()
+        done = 0
+        total = sum(len(data) for _, data in chunks)
+        next_report = 1 << 20
+        while queue or inflight:
+            self._check_deadline()
+            while queue and len(inflight) < self.window:
+                index = queue.popleft()
+                attempts[index] += 1
+                if attempts[index] > self.retries:
+                    raise StreamError(f"frame 0x{chunks[index][0]:08x} failed {self.retries} times")
+                if attempts[index] > 1:
+                    self.retransmissions += 1
+                sequence = self._next_sequence()
+                self._send(wire.stream_write_frame(sequence, *chunks[index]))
+                inflight[sequence] = (index, self.clock())
+            progressed = False
+            for reply in self._poll():
+                if reply.kind != wire.STREAM_WRITE:
+                    raise StreamError(f"unexpected stream reply kind 0x{reply.kind:02x}")
+                if reply.sequence not in inflight:
+                    continue  # stale reply for a frame already resent
+                lost = []
+                for sequence in list(inflight):
+                    if sequence == reply.sequence:
+                        break
+                    lost.append(inflight.pop(sequence)[0])
+                queue.extendleft(reversed(lost))
+                index, _ = inflight.pop(reply.sequence)
+                progressed = True
+                if reply.status == wire.ST_OK:
+                    done += len(chunks[index][1])
+                elif reply.status in STREAM_RETRYABLE:
+                    queue.appendleft(index)
+                else:
+                    raise StreamError(f"frame 0x{chunks[index][0]:08x} rejected with status 0x{reply.status:02x}")
+            if inflight and self.clock() - next(iter(inflight.values()))[1] > self.frame_timeout:
+                queue.extendleft(reversed([index for index, _ in inflight.values()]))
+                inflight.clear()
+                progressed = True
+            if done >= next_report or (done == total and progressed and not queue and not inflight):
+                report(f"streamed {done}/{total} bytes; {self.retransmissions} retransmissions")
+                next_report = done + (1 << 20)
+            if not progressed:
+                self.sleep(0.0005)
+        return done
+
+    def digest(self, address, length, seed):
+        # Generous device-scan allowance: 100 system clocks per word at 25 MHz.
+        timeout = self.frame_timeout + 2 + (length / 4) * 100 / 25e6
+        return self._exchange(lambda seq: wire.stream_digest_frame(seq, address, length, seed),
+                              wire.STREAM_DIGEST, timeout)
+
+    def end(self):
+        return self._exchange(lambda seq: wire.stream_frame(wire.STREAM_END, seq),
+                              wire.STREAM_END, self.frame_timeout)
+
+
+def stream_load(client, manifest, *, baud, resume=False, report=print, window=8):
+    """Halt, stream every segment, verify the chained stored-SDRAM digest, set PC."""
+    client.command(wire.CMD_HALT)
+    session = StreamSession(client.transport, baud, window=window, clock=client.clock,
+                            sleep=client.sleep, deadline=client.operation_deadline)
+    try:
+        session.hello()
+        chunks = stream_chunks(manifest)
+        session.write(chunks, report)
+        seed = 0xFFFFFFFF
+        for segment in manifest.segments:
+            value = session.digest(segment.address, len(segment.data), seed)
+            if value != wire.stream_digest(segment.data, seed):
+                raise StreamError(f"stored digest mismatch in segment {segment.name}")
+            seed = value
+        committed = session.end()
+        if committed < len(chunks):
+            raise StreamError("device committed fewer frames than the image contains")
+    except Exception as error:
+        client.failed = True
+        raise StreamError(f"streaming load stopped: {error}; endpoint remains halted") from error
+    report(f"whole-image CRC32 0x{seed ^ 0xFFFFFFFF:08x} verified in stored SDRAM; "
+           f"{session.retransmissions} retransmissions")
+    client.command(wire.CMD_RESET_PC, address=manifest.entry)
+    if resume:
+        client.command(wire.CMD_RESUME)
+
+
 def output_file(name, root=ROOT):
     relative = Path(name)
     if (relative.is_absolute() or "\\" in str(name) or ":" in str(name) or
@@ -371,6 +576,7 @@ def parser():
     result.add_argument("--timeout", type=float, default=1.0, help="whole transaction seconds (0.01..60)")
     result.add_argument("--budget", type=float, default=1800.0,
                         help="finite whole-operation seconds, reserving each complete transaction")
+    add_baud_option(result)
     result.add_argument("--dry-run", "--plan", action="store_true", help="validate and plan without serial import/open")
     commands = result.add_subparsers(dest="command", required=True)
     number = lambda value: int(value, 0)
@@ -392,6 +598,8 @@ def parser():
     loader.add_argument("--verify", action="store_true", help="read back each <=32-byte chunk")
     loader.add_argument("--resume", action="store_true", help="resume only after the complete load/reset-PC succeeds")
     loader.add_argument("--bulk", action="store_true", help="CRC32 blocks, requires --verify and capabilities")
+    loader.add_argument("--stream", action="store_true",
+                        help="windowed streaming session with stored-SDRAM digest verification")
     reader = commands.add_parser("dump")
     reader.add_argument("address", type=number)
     reader.add_argument("length", type=number)
@@ -405,6 +613,8 @@ def plan(args):
         raise ValueError("timeout must be finite and in 0.01..60 seconds")
     if not math.isfinite(args.budget) or not args.timeout <= args.budget <= 86400:
         raise ValueError("budget must be finite, at least one timeout, and at most 86400 seconds")
+    if type(args.baud) is not int or not 9600 <= args.baud <= 12_000_000:
+        raise ValueError("baud must be an integer in 9600..12000000")
     if args.port is not None and not args.port.strip():
         raise ValueError("port must not be empty")
     if not args.dry_run and not args.port:
@@ -432,6 +642,8 @@ def plan(args):
     elif args.command == "load":
         if args.bulk and not args.verify:
             raise ValueError("bulk load requires --verify")
+        if args.stream and (args.bulk or args.verify):
+            raise ValueError("stream load verifies by stored digest; do not combine with --bulk/--verify")
         manifest = validate_manifest(args.manifest)
     elif args.command == "dump":
         integer(args.address, "dump address")
@@ -444,34 +656,29 @@ def plan(args):
     return command, kwargs, manifest
 
 
-def main(argv=None, *, opener=open_serial):
-    args = parser().parse_args(argv)
+def _close(handle):
+    """Close the owned transport once; False only when close itself failed."""
+    if not handle:
+        return True
     try:
-        command, kwargs, manifest = plan(args)
-    except (ValueError, OSError) as error:
-        print(f"validation error: {error}", file=sys.stderr)
-        return 2
-    print(f"N2D1 {args.command}: {CONFIG['baudrate']} baud 8-N-1; deadline={args.timeout}s; no retries")
-    if manifest:
-        size = sum(len(s.data) for s in manifest.segments)
-        block = wire.BULK_LIMIT if args.bulk else 32
-        packets = sum((len(s.data)//4*4 + block-1)//block + bool(len(s.data)%4)
-                      for s in manifest.segments)
-        print(f"validated {len(manifest.segments)} segments, {size} bytes; at least {packets} write acknowledgements")
-        print(f"wire-only lower bound {(size + packets * 18) * 10 / CONFIG['baudrate']:.1f}s; USB/device latency adds one round trip per packet; verify={args.verify}; resume={args.resume}")
-    elif args.command == "dump":
-        print(f"validated {args.length} dump bytes in {(args.length+4095)//4096} bulk reads; no frame coherence claim")
-    else:
-        print(f"request sequence 0: {wire.request(command, 0, **kwargs).hex()}")
-    if args.dry_run:
-        return 0
-    connection = None
+        handle[0].close()
+    except OSError as error:
+        print(f"transport close failed: {error}", file=sys.stderr)
+        return False
+    return True
+
+
+def _live(args, opener, handle, command, kwargs, manifest):
+    """Run one live invocation; `handle` receives the opened transport."""
     try:
-        connection = opener(args.port, args.timeout)
+        connection = opener(args.port, args.timeout, args.baud)
+        handle.append(connection)
         client = Client(connection, args.timeout)
         client.operation_deadline = client.clock() + args.budget
         identity = client.command(wire.CMD_PING)
-        if manifest:
+        if manifest and args.stream:
+            stream_load(client, manifest, baud=args.baud, resume=args.resume)
+        elif manifest:
             load(client, manifest, verify=args.verify, resume=args.resume, bulk=args.bulk)
         elif args.command == "dump":
             data = dump(client, args.address, args.length)
@@ -489,13 +696,48 @@ def main(argv=None, *, opener=open_serial):
     except (HostError, OSError, ValueError) as error:
         print(f"transport/device error: {error}; inspect endpoint state before another invocation", file=sys.stderr)
         return 3
-    finally:
-        if connection is not None:
-            try:
-                connection.close()
-            except OSError as error:
-                print(f"transport close failed: {error}", file=sys.stderr)
-                return 3
+
+
+def main(argv=None, *, opener=open_serial):
+    args = parser().parse_args(argv)
+    try:
+        command, kwargs, manifest = plan(args)
+    except (ValueError, OSError) as error:
+        print(f"validation error: {error}", file=sys.stderr)
+        return 2
+    stream = args.command == "load" and args.stream
+    policy = "idempotent resend of failed stream frames" if stream else "no retries"
+    print(f"N2D1 {args.command}: {args.baud} baud 8-N-1; deadline={args.timeout}s; {policy}")
+    if manifest and stream:
+        size = sum(len(s.data) for s in manifest.segments)
+        frames = len(stream_chunks(manifest))
+        print(f"validated {len(manifest.segments)} segments, {size} bytes; {frames} stream frames of at most {wire.STREAM_MAX_PAYLOAD} bytes")
+        print(f"stream wire time {wire.stream_wire_seconds(size, args.baud, frames=frames):.1f}s at {args.baud} baud "
+              f"({(size + frames * wire.STREAM_OVERHEAD_BYTES) * 10} bits, no per-frame turnaround); "
+              f"plus {len(manifest.segments)} stored-SDRAM digest scans of {(size + 3) // 4} words; resume={args.resume}")
+    elif manifest:
+        size = sum(len(s.data) for s in manifest.segments)
+        block = wire.BULK_LIMIT if args.bulk else 32
+        packets = sum((len(s.data)//4*4 + block-1)//block + bool(len(s.data)%4)
+                      for s in manifest.segments)
+        print(f"validated {len(manifest.segments)} segments, {size} bytes; at least {packets} write acknowledgements")
+        print(f"wire-only lower bound {(size + packets * 18) * 10 / args.baud:.1f}s; USB/device latency adds one round trip per packet; verify={args.verify}; resume={args.resume}")
+    elif args.command == "dump":
+        print(f"validated {args.length} dump bytes in {(args.length+4095)//4096} bulk reads; no frame coherence claim")
+    else:
+        print(f"request sequence 0: {wire.request(command, 0, **kwargs).hex()}")
+    if args.dry_run:
+        return 0
+    # The owned handle is closed exactly once after the invocation, whatever
+    # its outcome. A close failure exits 3 and takes precedence over the result.
+    handle = []
+    try:
+        status = _live(args, opener, handle, command, kwargs, manifest)
+    except BaseException:
+        if not _close(handle):
+            return 3
+        raise
+    return status if _close(handle) else 3
 
 
 if __name__ == "__main__":
