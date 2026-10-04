@@ -6,7 +6,7 @@ and dedicated VGA frame display, our own Python toolchain, a minimal Jack OS
 and Tetris written in Jack. The ISA is standard Hack and the language is
 Jack; no self-hosting or RTOS is planned. The complete computer RTL runs in
 simulation and the Jack OS and Tetris run on it and in the emulator; the
-DE2-115 board top is prepared but not synthesized. The
+DE2-115 board top is synthesized by the project's Quartus flow. The
 [showcase](../../showcase/README.md#replacement-ownership) keeps a pending
 actual VGA screenshot/GIF slot; existing cards are placeholders.
 
@@ -24,8 +24,9 @@ Implemented specifications:
   memory-map, key-code, FRAME and ROM-image contract, the
   [minimal Jack OS](../../tools/n2t-sw/SPEC.md#jack-os) and
   [Tetris](../../tools/n2t-sw/SPEC.md#tetris).
-- [DE2-115 board port](fpga/DE2-115.md): board top and Quartus project,
-  prepared and lint-checked but not synthesized.
+- [DE2-115 board port](fpga/DE2-115.md): board top, Quartus project and the
+  `n2t_quartus.py` build, fast MIF update and program flow, with the first
+  synthesis results.
 
 The repository-wide [ownership map](../../ownership.md) and engineering
 [BKMs](../../bkm/) remain authoritative for common rules.
