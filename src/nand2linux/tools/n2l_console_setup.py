@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from .n2l_jtag_keyboard import JTAG_KEYS, settings as jtag_settings
+from tools.jtag.n2a_jtag_keyboard import JTAG_KEYS, settings as jtag_settings
 
 CHECKOUT = Path(__file__).resolve().parents[3]   # where tools/launchers lives
 ROOT = CHECKOUT                                    # where the settings file and defaults live (tests point it elsewhere)
