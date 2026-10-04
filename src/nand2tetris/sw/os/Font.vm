@@ -24,3 +24,37 @@ push this 6
 pop that 192
 push constant 0
 return
+
+// Font.put(address, digit, show, glyphs): select a digit or leading blank and
+// copy its seven rows directly. Avoid two nested Jack wrappers per position
+// in a numeric HUD refresh, including the simultaneous rotation/clear frame.
+function Font.put 0
+push argument 2
+if-goto DIGIT
+push constant 18
+pop argument 1
+label DIGIT
+push argument 3
+push argument 1
+add
+pop pointer 0
+push this 0
+pop pointer 0
+push argument 0
+pop pointer 1
+push this 0
+pop that 0
+push this 1
+pop that 32
+push this 2
+pop that 64
+push this 3
+pop that 96
+push this 4
+pop that 128
+push this 5
+pop that 160
+push this 6
+pop that 192
+push constant 0
+return

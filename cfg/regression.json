@@ -4092,9 +4092,11 @@
       "stage": null,
       "inputs": [
         "src/nand2tetris/sw/os/Array.jack",
+        "src/nand2tetris/sw/os/Font.vm",
         "src/nand2tetris/sw/os/Keyboard.jack",
         "src/nand2tetris/sw/os/Math.jack",
         "src/nand2tetris/sw/os/Memory.jack",
+        "src/nand2tetris/sw/os/Output.jack",
         "src/nand2tetris/sw/os/Screen.jack",
         "src/nand2tetris/sw/os/String.jack",
         "src/nand2tetris/sw/os/Sys.jack",
@@ -4109,7 +4111,7 @@
         "registry.json"
       ],
       "tools": {},
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_tetris:test",
         "run_id": "ec4186f2d6db4baa8c05ee6dfb6c4acf",

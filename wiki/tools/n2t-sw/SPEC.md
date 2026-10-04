@@ -170,7 +170,13 @@ Error codes: 1 heap exhausted, 2 division by zero.
 `Font.paint(address, rows)` copies seven words from `rows` to the screen
 words `address`, `address + 32`, ... . Each glyph is those seven words, a
 5-pixel shape in bits 0-4 (bit 0 is the leftmost pixel) and the rest dark,
-one screen word wide. Glyphs are stored eight words apart. Indices 0-9 are
+one screen word wide. Glyphs are stored eight words apart; initialization
+also caches their row addresses in a 19-entry table. `Font.put(address, digit, show, glyphs)`
+selects a digit or the leading blank through that table and copies the seven
+rows directly, avoiding nested Jack calls and repeated offset arithmetic.
+`Output.number` extracts thousands, hundreds and tens with four bounded
+comparisons (8, 4, 2 and 1 units) rather than up to nine single subtractions;
+its five positions and leading-blank behavior are unchanged. Indices 0-9 are
 the digits, then C E I L N O R S, then a blank. Rows, top to bottom: 0
 `14 25 21 17 21 19 14` (slashed, so it is not O), 1 `4 10 4 4 4 4 14`, 2
 `14 17 16 8 4 2 31`, 3 `14 17 16 12 16 17 14`, 4 `8 12 10 9 31 8 8`, 5
@@ -228,14 +234,22 @@ Both directories must not exist yet and must lie below `workdir/`; an
 existing, nested or outside path, or an unknown target, exits 1 with
 `tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
-Boot (OS initialization including the screen clear, the font, the game
-tables, the HUD labels, the title line and the first spawn) takes about
-1.25 million instructions, under six frames; the first step runs at the
-first frame change after it. Ordinary steps use well under half of the
-210000-instruction frame; the worst case, four rows cleared from a 19-row
-stack with fifteen rows shifted and redrawn and the score, lines and
-next-piece HUD updated on that same frame, stays inside one frame. The
-emulator test prints the measured values.
+Boot (OS initialization including the screen clear, the font and cached
+row addresses, the game tables, the HUD labels, the title line and the first
+spawn) takes about 1.252 million instructions, under six frames; the first
+step runs at the first frame change after it. Ordinary directed steps use
+well under half of the 210000-instruction frame budget. A stressful boundary
+case combines a failed UP rotation with gravity due, a vertical I at rows
+16–19 in column 9, and a four-row clear from a 19-row stack: fifteen rows
+shift and redraw, and the score, lines and preview update on the same step.
+With initial score 29100 and lines 195, that step takes 209705 instructions
+through first re-entry into `Tetris.waitFrame`, including the visible
+29900/199 fields and next-piece preview (295 instructions of headroom).
+This is the largest directed case measured by the emulator test, not an
+exhaustive measurement of every reachable state. The zero-counter soft-drop
+fixture alone does not establish the worst case. The budget remains 210000;
+future drawing changes must preserve the simultaneous input/clear boundary.
+The emulator test prints the measured values.
 
 ## Tests and regression
 
@@ -264,8 +278,23 @@ the digit fields after a one-line and a four-line clear, the preview
 matching the next piece of the seeded sequence, and a digit left dark when
 a frame does not change the score), and the per-frame instruction
 counts (ordinary frames below half the budget, the tall-stack four-row clear
-within one frame), measured as the instructions each frame spends outside
-the game's frame-wait loop. Screens are written to `workdir/n2t/tetris/png/`
+within one frame). The nonzero-counter simultaneous UP/gravity/four-clear
+case measures the exact instructions from the frame boundary through first
+re-entry into the game's frame-wait loop, even if that crosses another frame
+boundary; it asserts the UART, resulting board, both numeric fields and
+preview before enforcing the budget. A separate Output fixture checks decimal
+carry boundaries and every digit across 0–32767 against Python decimal
+strings. Ordinary and zero-counter tall-stack counts use chunked sampling.
+Screens are written to `workdir/n2t/tetris/png/`
 (`spawn`, `fell`, `left`, `right`, `rotated`, `cleared`, `game_over`,
-`restarted`, `tetris`). The test runs about 160 emulated frames, so it is a
-`level1` entry of the `tetris` area.
+`restarted`, `tetris`, `simultaneous_clear`). The test runs about 200 emulated
+frames plus the numeric-field fixture, so it is a `level1` entry of the `tetris` area.
+
+`registry:hack_tetris:test` declares both `Output.jack` and `Font.vm` as
+ROM build inputs. Adding them changes its execution recipe, so its historical
+measurement is retained and its classification is pending (`level: null`)
+until a new clean measurement is reviewed under the
+[build SPEC](../build/SPEC.md#execution-and-bounded-calibration).
+While pending, level1 selects the other classified entries; explicitly run
+`python3 tools/build/regress.py calibrate --entry registry:hack_tetris:test`
+to exercise the affected RTL consumer without claiming runtime qualification.

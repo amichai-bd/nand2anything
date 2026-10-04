@@ -4,10 +4,11 @@
 // here; they are not a course font. Font.paint copies a glyph in one column.
 class Output {
     static Array font;   // 19 glyphs, 8 words apart (7 rows used)
-    static int blank;    // address of the blank glyph's first row
+    static Array glyphs; // addresses, avoiding repeated offset arithmetic
 
     /** Glyph indices: 0-9 digits, then C E I L N O R S, then blank. */
     function void init() {
+        var int i;
         let font = Array.new(152);
         do Output.rows(0, 14, 25, 21, 17, 21, 19, 14);  // slashed, distinct from O
         do Output.rows(1, 4, 10, 4, 4, 4, 4, 14);
@@ -28,7 +29,12 @@ class Output {
         do Output.rows(16, 15, 17, 17, 15, 5, 9, 17);         // R
         do Output.rows(17, 31, 1, 1, 14, 16, 16, 15);         // S
         do Output.rows(18, 0, 0, 0, 0, 0, 0, 0);
-        let blank = Output.glyphAddress(18);
+        let glyphs = Array.new(19);
+        let i = 0;
+        while (i < 19) {
+            let glyphs[i] = Output.glyphAddress(i);
+            let i = i + 1;
+        }
         return;
     }
 
@@ -81,16 +87,6 @@ class Output {
         return;
     }
 
-    /** One digit position: the digit once the number has started, else blank. */
-    function void put(int address, int digit, boolean show) {
-        if (show) {
-            do Font.paint(address, Output.glyphAddress(digit));
-        } else {
-            do Font.paint(address, blank);
-        }
-        return;
-    }
-
     /** value >= 0 in five positions at address, leading blanks, ones place shown. */
     function void number(int address, int value) {
         var int digit;
@@ -102,33 +98,72 @@ class Output {
             let digit = digit + 1;
         }
         if (digit > 0) { let started = true; }
-        do Output.put(address, digit, started);
+        do Font.put(address, digit, started, glyphs);
         let address = address + 1;
         let digit = 0;
-        while (~(value < 1000)) {
+        // Four bounded comparisons replace up to nine subtractions.
+        if (~(value < 8000)) {
+            let value = value - 8000;
+            let digit = digit + 8;
+        }
+        if (~(value < 4000)) {
+            let value = value - 4000;
+            let digit = digit + 4;
+        }
+        if (~(value < 2000)) {
+            let value = value - 2000;
+            let digit = digit + 2;
+        }
+        if (~(value < 1000)) {
             let value = value - 1000;
             let digit = digit + 1;
         }
         if (digit > 0) { let started = true; }
-        do Output.put(address, digit, started);
+        do Font.put(address, digit, started, glyphs);
         let address = address + 1;
         let digit = 0;
-        while (~(value < 100)) {
+        // Four bounded comparisons replace up to nine subtractions.
+        if (~(value < 800)) {
+            let value = value - 800;
+            let digit = digit + 8;
+        }
+        if (~(value < 400)) {
+            let value = value - 400;
+            let digit = digit + 4;
+        }
+        if (~(value < 200)) {
+            let value = value - 200;
+            let digit = digit + 2;
+        }
+        if (~(value < 100)) {
             let value = value - 100;
             let digit = digit + 1;
         }
         if (digit > 0) { let started = true; }
-        do Output.put(address, digit, started);
+        do Font.put(address, digit, started, glyphs);
         let address = address + 1;
         let digit = 0;
-        while (~(value < 10)) {
+        // Four bounded comparisons replace up to nine subtractions.
+        if (~(value < 80)) {
+            let value = value - 80;
+            let digit = digit + 8;
+        }
+        if (~(value < 40)) {
+            let value = value - 40;
+            let digit = digit + 4;
+        }
+        if (~(value < 20)) {
+            let value = value - 20;
+            let digit = digit + 2;
+        }
+        if (~(value < 10)) {
             let value = value - 10;
             let digit = digit + 1;
         }
         if (digit > 0) { let started = true; }
-        do Output.put(address, digit, started);
+        do Font.put(address, digit, started, glyphs);
         let address = address + 1;
-        do Output.put(address, value, true);
+        do Font.put(address, value, true, glyphs);
         return;
     }
 }

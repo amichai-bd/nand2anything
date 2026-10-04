@@ -205,6 +205,13 @@ class TetrisTests(unittest.TestCase):
         cls.words = summary["words"]
         cls.rom = [int(line, 16) for line in summary["rom"].read_text().splitlines()]
         cls.wait_range = function_range(summary["asm"], "Tetris.waitFrame")
+        # Resolve VM statics through emitted A-instructions, never assume RAM
+        # allocation addresses. These slots are counter, lines and score in
+        # Tetris.jack's static declaration order, used only for this fixture.
+        instructions = [line for raw in summary["asm"].read_text().splitlines()
+                        if (line := raw.split("//")[0].strip()) and not line.startswith("(")]
+        cls.statics = {line[1:]: cls.rom[i] for i, line in enumerate(instructions)
+                       if line.startswith("@Tetris.") and line[8:].isdigit()}
 
     def game(self, seed: int = 0, gravity: int = 0) -> Game:
         game = Game(self.rom, seed, gravity)
@@ -311,7 +318,7 @@ class TetrisTests(unittest.TestCase):
     def test_line_clear_game_over_and_budget(self):
         """A vertical I dropped into a prepared gap clears the bottom row and the
         rows above shift down; a blocked spawn ends the game over UART and any
-        key restarts it; no frame exceeds half the instruction budget."""
+        key restarts it; ordinary frames keep half the instruction budget free."""
         game = self.game(seed=15, gravity=1)
         game.boot()
         game.poke_board({(ROWS - 1, c) for c in range(COLS - 1)})      # bottom row, column 9 open
@@ -348,7 +355,7 @@ class TetrisTests(unittest.TestCase):
         worst = max(busy)
         self.assertLess(worst, BUDGET // 2, "ordinary frames keep at least half the budget free")
 
-        # Worst case: a 19-row stack with one open column, cleared four rows at
+        # Directed zero-counter case: a 19-row stack with one open column, cleared four rows at
         # once by a vertical I, which shifts and redraws fifteen rows.
         game = self.game(seed=15, gravity=100)
         game.boot()
@@ -375,8 +382,77 @@ class TetrisTests(unittest.TestCase):
         game.png("tetris")
         print(f"\nper-frame busy instructions: ordinary max {worst}, min {min(busy)}; "
               f"tall-stack tetris frame {max(tall)}; budget {BUDGET}; "
-              f"headroom {BUDGET / worst:.1f}x ordinary, {BUDGET / max(tall):.1f}x worst")
+              f"headroom {BUDGET / worst:.1f}x ordinary, {BUDGET / max(tall):.1f}x tall-stack")
         self.assertLess(max(tall), BUDGET)
+
+    def test_numeric_hud_boundaries(self):
+        """Independent decimal strings check all glyphs and carry boundaries
+        across Output's non-negative signed range, including leading blanks."""
+        values = (0, 9, 10, 49, 50, 99, 100, 499, 500, 999, 1000,
+                  4999, 5000, 9999, 10000, 32767)
+        source = OUT / "number-source"
+        source.mkdir(parents=True, exist_ok=True)
+        calls = "\n".join(f"do Output.number({16384 + i * 256}, {value});"
+                          for i, value in enumerate(values))
+        (source / "Main.jack").write_text(
+            "class Main { function void main() {\n" + calls +
+            "\ndo Memory.poke(16368, 1); return; } }\n")
+        summary = build([source, SW / "os"], OUT / "numbers")
+        game = Game([int(line, 16) for line in summary["rom"].read_text().splitlines()])
+        for _ in range(20000):
+            game.emu.run(128)
+            if game.emu.ram[16368] == 1:
+                break
+        else:
+            self.fail("numeric field fixture did not finish within 2560000 instructions")
+        for i, value in enumerate(values):
+            with self.subTest(value=value):
+                self.assertEqual(str(value).rjust(5), hud_text(game, (0, i * 8)))
+
+    def test_simultaneous_rotation_gravity_clear_budget(self):
+        """Failed rotation and gravity lock with high counters must complete
+        the four-clear and the visible HUD refresh before the next frame."""
+        game = self.game(seed=15, gravity=100)
+        game.boot()
+        game.emu.ram[self.statics["Tetris.17"]] = 29100  # score
+        game.emu.ram[self.statics["Tetris.16"]] = 195    # lines
+        game.poke_board({(r, c) for r in range(1, ROWS) for c in range(COLS - 1)})
+        for _ in range(6):
+            game.press(KEY_RIGHT)
+        game.press(KEY_UP)
+        game.emu.set_key(KEY_DOWN)
+        game.frames(16)
+        self.assertEqual({(r, 9) for r in range(16, 20)}, game.cells())
+        game.emu.ram[GRAVITY_WORD] = 1
+        game.emu.ram[self.statics["Tetris.15"]] = 1     # countdown due
+        game.emu.set_key(KEY_UP)
+        start = game.emu.instructions
+        self.assertEqual(0, start % BUDGET, "measurement begins at the frame boundary")
+        lo, hi = game.wait_range
+        working = False
+        # Single-step to first re-entry: a frame-capped measurement would hide
+        # an overrun, and a fixed initial jump could skip an optimized return.
+        for _ in range(2 * BUDGET):
+            self.assertEqual(1, game.emu.run(1))
+            waiting = lo <= game.emu.pc < hi
+            if not waiting:
+                working = True
+            elif working:
+                break
+        else:
+            self.fail("clear step did not return to frame wait within two frames")
+        busy = game.emu.instructions - start
+        self.assertIn("lines=199 score=29900\n", game.uart())
+        self.assertEqual("29900", hud_text(game, SCORE_DIGITS))
+        self.assertEqual("  199", hud_text(game, LINES_DIGITS))
+        _, preview = upcoming(15, 2)
+        self.assertEqual(cells_of(MASKS[preview][0], 0, 0), preview_cells(game))
+        self.assertEqual({(r, c) for r in range(5, ROWS) for c in range(COLS - 1)},
+                         self.locked(game), "four rows cleared after the failed rotation")
+        game.png("simultaneous_clear")
+        print(f"\nsimultaneous UP + gravity four-clear: {busy} instructions; "
+              f"budget {BUDGET}; headroom {BUDGET - busy}")
+        self.assertLess(busy, BUDGET, "input, clear and HUD refresh fit the same frame")
 
     @staticmethod
     def spawned(game: Game) -> set:
