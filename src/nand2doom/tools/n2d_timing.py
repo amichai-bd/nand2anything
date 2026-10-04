@@ -50,6 +50,11 @@ foreach_in_collection corner [get_available_operating_conditions] {{
     set_operating_conditions $corner
     update_timing_netlist
     set label [get_operating_conditions_info -display_name $corner]
+    # The analyzed system clock, so results are labeled by what was timed.
+    set system_clock [get_clocks {{*u_pll*|clk[0]}}]
+    if {{[get_collection_size $system_clock] != 1}} {{error "expected one PLL system clock"}}
+    set system [get_clock_info -name $system_clock]
+    puts $out [join [list clock $label $system [get_clock_info -period $system_clock]] "\t"]
     foreach row [get_clock_fmax_info] {{
         puts $out [join [list fmax $label {{*}}$row] "\t"]
     }}
@@ -60,7 +65,6 @@ foreach_in_collection corner [get_available_operating_conditions] {{
     }}
     # "path": worst paths over all clocks, I/O included. "corepath": only
     # paths launched and latched by the system clock, the ones a faster clock must fix.
-    set system [get_clock_info -name [get_clocks {{*u_pll*|clk[0]}}]]
     foreach {{kind filter}} [list path {{}} corepath [list -from_clock $system -to_clock $system]] {{
     set rank 0
     foreach_in_collection path [get_timing_paths -setup -npaths {paths} -nworst 1 {{*}}$filter] {{
@@ -121,10 +125,16 @@ def classify(source: str, target: str, through: str = "") -> tuple[str, str]:
 
 
 def parse(tsv: str) -> dict:
-    result = {"fmax": [], "domains": [], "paths": [], "core_paths": []}
+    result = {"clock": None, "fmax": [], "domains": [], "paths": [], "core_paths": []}
     for line in tsv.splitlines():
         kind, corner, *cells = line.split("\t")
-        if kind == "fmax":
+        if kind == "clock":
+            name, period = cells
+            clock = {"name": name, "period_ns": float(period)}
+            if result["clock"] not in (None, clock):
+                raise ValueError("inconsistent system clock across corners")
+            result["clock"] = clock
+        elif kind == "fmax":
             # get_clock_fmax_info rows end with the report's (often empty) note.
             clock, fmax, restricted, *_ = cells
             result["fmax"].append({"corner": corner, "clock": clock,
@@ -144,9 +154,17 @@ def parse(tsv: str) -> dict:
                                     "class": name, "owner": owner})
         else:
             raise ValueError(f"unknown timing record: {kind}")
-    if not result["fmax"] or not result["domains"] or not result["paths"]:
+    if not result["clock"] or not result["fmax"] or not result["domains"] or not result["paths"]:
         raise ValueError("incomplete timing records")
     return result
+
+
+def check_clock(result: dict, mhz: int) -> None:
+    """Refuse to label results with a clock other than the one analyzed."""
+    analyzed = 1000.0 / result["clock"]["period_ns"]
+    if abs(analyzed - mhz) > 0.01:
+        raise ValueError(f"analyzed system clock is {analyzed:g} MHz "
+                         f"({result['clock']['period_ns']:g} ns), not the requested {mhz} MHz")
 
 
 def worst_corner(result: dict) -> str:
@@ -159,21 +177,26 @@ def short(node: str) -> str:
     return re.sub(r"[A-Za-z0-9_]+:", "", node)
 
 
+def code(text: str) -> str:
+    """A GFM table code cell; hierarchy pipes are escaped, as backticks do not protect them."""
+    return "`" + text.replace("|", "\\|") + "`"
+
+
 def markdown(result: dict, mhz: int) -> str:
     corner = worst_corner(result)
     lines = [f"System clock {mhz} MHz.", "",
              "| Corner | Clock | Fmax (MHz) | Restricted Fmax (MHz) |", "| --- | --- | ---: | ---: |"]
-    lines += [f"| {r['corner']} | `{r['clock']}` | {r['fmax_mhz']:.2f} | {r['restricted_mhz']:.2f} |"
+    lines += [f"| {r['corner']} | {code(r['clock'])} | {r['fmax_mhz']:.2f} | {r['restricted_mhz']:.2f} |"
               for r in result["fmax"]]
     lines += ["", "| Corner | Check | Clock | Worst slack (ns) | TNS (ns) |",
               "| --- | --- | --- | ---: | ---: |"]
-    lines += [f"| {r['corner']} | {r['check']} | `{r['clock']}` | {r['slack_ns']:.3f} | {r['tns_ns']:.3f} |"
+    lines += [f"| {r['corner']} | {r['check']} | {code(r['clock'])} | {r['slack_ns']:.3f} | {r['tns_ns']:.3f} |"
               for r in result["domains"]]
     lines += ["", f"Top setup paths, one per endpoint, at {corner}:", "",
               "| # | Slack (ns) | Levels | From | To | Class | Owner |",
               "| ---: | ---: | ---: | --- | --- | --- | --- |"]
-    rows = lambda paths: [f"| {p['rank']} | {p['slack_ns']:.3f} | {p['levels']} | `{short(p['from'])}` | "
-                          f"`{short(p['to'])}` | {p['class']} | {p['owner']} |"
+    rows = lambda paths: [f"| {p['rank']} | {p['slack_ns']:.3f} | {p['levels']} | {code(short(p['from']))} | "
+                          f"{code(short(p['to']))} | {p['class']} | {p['owner']} |"
                           for p in paths if p["corner"] == corner]
     lines += rows(result["paths"])
     if any(p["corner"] == corner for p in result["core_paths"]):
@@ -202,6 +225,7 @@ def analyze(config: dict, output: Path, mhz: int, paths: int, executable: str, s
         sta = str(Path(executable).with_name("quartus_sta"))
         quartus.run([sta, "-t", "timing.tcl"], output, "timing.log", config["timeout_seconds"])
         result = parse((output / "output_files" / "timing.tsv").read_text(encoding="latin-1"))
+        check_clock(result, mhz)
         result["mhz"] = mhz
         (output / "timing.json").write_text(json.dumps(result, indent=2) + "\n")
         (output / "timing.md").write_text(markdown(result, mhz))

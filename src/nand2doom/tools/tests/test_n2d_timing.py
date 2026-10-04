@@ -3,7 +3,16 @@ import contextlib
 import importlib.util
 import io
 from pathlib import Path
+import re
+import shutil
+import tempfile
 import unittest
+from unittest import mock
+
+try:
+    from markdown_it import MarkdownIt
+except ImportError:  # pragma: no cover - optional renderer
+    MarkdownIt = None
 
 ROOT = Path(__file__).resolve().parents[4]
 spec = importlib.util.spec_from_file_location("n2d_timing", ROOT / "src/nand2doom/tools/n2d_timing.py")
@@ -18,7 +27,21 @@ def record(*cells):
     return "\t".join(str(cell) for cell in cells)
 
 
-TSV = "\n".join([
+def table_rows(markdown, header):
+    """GFM table rows (cells split on unescaped pipes) following a header row."""
+    lines = markdown.splitlines()
+    start = lines.index(header)
+    rows = []
+    for line in lines[start + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = re.split(r"(?<!\\)\|", line.strip())[1:-1]
+        rows.append([cell.strip().replace("\\|", "|") for cell in cells])
+    return rows
+
+
+CLOCK_25 = [record("clock", corner, CLOCK, "40.000") for corner in (SLOW, FAST)]
+TSV = "\n".join(CLOCK_25 + [
     record("fmax", SLOW, CLOCK, "41.2", "41.2"),
     record("domain", SLOW, "setup", CLOCK, "-3.5", "-120.0"),
     record("domain", SLOW, "hold", CLOCK, "0.3", "0.0"),
@@ -75,21 +98,87 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(SLOW, timing.worst_corner(result))
         self.assertEqual(3, len(result["paths"]))
         table = timing.markdown(result, 50)
-        self.assertIn("| 1 | -3.500 | 17 | `u_system|u_core|state_q.pc[3]` | "
-                      "`u_system|u_icache|regs_q.state[1]` | I-cache lookup to state | cache front end |", table)
+        self.assertIn("| 1 | -3.500 | 17 | `u_system\\|u_core\\|state_q.pc[3]` | "
+                      "`u_system\\|u_icache\\|regs_q.state[1]` | I-cache lookup to state | cache front end |", table)
         self.assertIn("| 2 | -1.000 | 1 | `DRAM_DQ[3]` |", table)
         self.assertNotIn("| `a` |", table)  # other corners stay in the JSON only
-        self.assertIn(f"| {SLOW} | setup | `{CLOCK}` | -3.500 | -120.000 |", table)
+        escaped = CLOCK.replace("|", "\\|")
+        self.assertIn(f"| {SLOW} | setup | `{escaped}` | -3.500 | -120.000 |", table)
         self.assertEqual(1, len(result["core_paths"]))
         self.assertEqual("Multiply", result["core_paths"][0]["class"])
         self.assertIn("launched and latched by the system clock", table)
-        self.assertIn("| 1 | 9.100 | 21 | `u_system|u_core|regs_q.a[0]` |", table)
+        self.assertIn("| 1 | 9.100 | 21 | `u_system\\|u_core\\|regs_q.a[0]` |", table)
+
+    def test_table_cells_survive_hierarchy_pipes(self):
+        table = timing.markdown(timing.parse(TSV), 25)
+        header = "| # | Slack (ns) | Levels | From | To | Class | Owner |"
+        rows = table_rows(table, header)
+        self.assertEqual(["1", "-3.500", "17", "`u_system|u_core|state_q.pc[3]`",
+                          "`u_system|u_icache|regs_q.state[1]`", "I-cache lookup to state",
+                          "cache front end"], rows[0])
+        self.assertTrue(all(len(row) == 7 for row in rows))
+        fmax = table_rows(table, "| Corner | Clock | Fmax (MHz) | Restricted Fmax (MHz) |")
+        self.assertEqual([SLOW, f"`{CLOCK}`", "41.20", "41.20"], fmax[0])
+
+    @unittest.skipUnless(MarkdownIt, "markdown-it-py is not installed")
+    def test_rendered_gfm_table_cells(self):
+        rendered = MarkdownIt().enable("table").render(timing.markdown(timing.parse(TSV), 25))
+        self.assertIn(f"<td><code>{CLOCK}</code></td>\n<td style=\"text-align:right\">41.20</td>", rendered)
+        self.assertIn("<td><code>u_system|u_icache|regs_q.state[1]</code></td>\n"
+                      "<td>I-cache lookup to state</td>", rendered)
+
+    def test_mas_table_rows_match_their_headers(self):
+        # GFM splits table cells on every unescaped pipe, inside backticks too.
+        mas = (ROOT / "wiki/src/nand2doom/fpga/MAS.md").read_text().splitlines()
+        width = None
+        for line in mas:
+            if not line.startswith("|"):
+                width = None
+                continue
+            cells = len(re.split(r"(?<!\\)\|", line.strip())) - 2
+            width = width or cells
+            self.assertEqual(width, cells, line)
+
+    def test_mas_tables_render_hierarchy_cells(self):
+        if MarkdownIt is None:
+            self.skipTest("markdown-it-py is not installed")
+        mas = (ROOT / "wiki/src/nand2doom/fpga/MAS.md").read_text()
+        rendered = MarkdownIt().enable("table").render(mas)
+        self.assertIn("<td><code>u_core|regs_q.instruction[23]</code> through <code>Mult2</code> to "
+                      "<code>u_register_file|registers_q</code></td>\n"
+                      "<td>RV32M multiply result to register write</td>", rendered)
+
+    def test_sta_only_refuses_a_clock_other_than_the_analyzed_one(self):
+        workdir = ROOT / "workdir"
+        workdir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=workdir) as scratch:
+            output = Path(scratch) / "fitted"
+            (output / "db").mkdir(parents=True)
+
+            def fake_sta(command, cwd, log, timeout):
+                (cwd / "output_files").mkdir(exist_ok=True)
+                (cwd / "output_files" / "timing.tsv").write_text(TSV)
+
+            config = {"project": "n2d_de2_115", "timeout_seconds": 10}
+            with mock.patch.object(timing.quartus, "run", side_effect=fake_sta):
+                # A 25 MHz (40 ns) database requested as the 50 MHz what-if.
+                with self.assertRaisesRegex(ValueError, "analyzed system clock is 25 MHz"):
+                    timing.analyze(config, output, 50, 20, "/q/quartus_sh", sta_only=True)
+                self.assertFalse((output / "timing.json").exists())
+                self.assertFalse((output / "timing.md").exists())
+                result = timing.analyze(config, output, 25, 20, "/q/quartus_sh", sta_only=True)
+            self.assertEqual({"name": CLOCK, "period_ns": 40.0}, result["clock"])
+            self.assertTrue((output / "timing.md").read_text().startswith("System clock 25 MHz."))
 
     def test_parse_rejects_unknown_or_incomplete_records(self):
         with self.assertRaises(ValueError):
             timing.parse(TSV + record("bogus", SLOW, "x") + "\n")
         with self.assertRaises(ValueError):
             timing.parse(record("fmax", SLOW, CLOCK, "41.2", "41.2") + "\n")
+        with self.assertRaises(ValueError):  # no analyzed clock record
+            timing.parse("\n".join(TSV.splitlines()[len(CLOCK_25):]) + "\n")
+        with self.assertRaises(ValueError):  # corners disagree on the clock
+            timing.parse(TSV + record("clock", FAST, CLOCK, "20.000") + "\n")
 
     def test_plan_writes_nothing_and_needs_no_tool(self):
         before = sorted((ROOT / "workdir").rglob("timing.tcl")) if (ROOT / "workdir").exists() else []

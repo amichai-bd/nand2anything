@@ -191,9 +191,9 @@ The full-cycle system-clock paths, which set Fmax, start at the core's
 
 | Slack | Levels | Path | Class |
 | ---: | ---: | --- | --- |
-| 9.105 ns | 13 | `u_core|regs_q.instruction[16]` to `u_framebuffer|g_palette[1].entries_q` | Core register read and store data into the palette write |
-| 9.299 ns | 17 | `u_core|regs_q.instruction[23]` through `Mult2` to `u_register_file|registers_q` | RV32M multiply result to register write |
-| 9.406 ns | 17 | `u_core|regs_q.instruction[16]` to `u_framebuffer|pal_q.response_read_data` | Core register read into the palette response |
+| 9.105 ns | 13 | `u_core\|regs_q.instruction[16]` to `u_framebuffer\|g_palette[1].entries_q` | Core register read and store data into the palette write |
+| 9.299 ns | 17 | `u_core\|regs_q.instruction[23]` through `Mult2` to `u_register_file\|registers_q` | RV32M multiply result to register write |
+| 9.406 ns | 17 | `u_core\|regs_q.instruction[16]` to `u_framebuffer\|pal_q.response_read_data` | Core register read into the palette response |
 
 Of the top 20 system-clock paths, 17 are the multiply-to-register-file class
 and 3 end in the framebuffer palette. At the slow 0 C and fast corners the

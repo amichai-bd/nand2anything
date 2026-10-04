@@ -262,7 +262,11 @@ The shipped SDC and QSF are never modified. Results are `timing.json` and a
 hierarchy and mapped to the owning roadmap work item. `--sta-only` reruns the
 analysis on an existing compiled project; with `--build-dir` and one `--mhz`
 it analyzes another compiled project below `workdir/`, such as the
-`quartus.py` hardware build, and writes its tables there. Serialize Quartus on a shared host
+`quartus.py` hardware build, and writes its tables there. Every run records
+the period of the system clock actually analyzed and fails, writing no
+tables, when it differs from the requested `--mhz`; a 25 MHz database is
+never labeled as a what-if. Table cells escape hierarchy pipes (`\|`) so
+GitHub-flavored Markdown keeps one cell per column. Serialize Quartus on a shared host
 with the `flock` wrapper shown.
 
 ## Verilator registry schema
