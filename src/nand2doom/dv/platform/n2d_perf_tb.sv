@@ -84,22 +84,25 @@ module n2d_perf_tb;
     longint unsigned frame_ihit, frame_imiss, frame_dhit, frame_dmiss;
     bit [31:0] last_marker;
     // PMON event totals from the core's registered per-ID event vector, and
-    // the exclusive per-clock cycle classification. Both read only the event vector and the core's
-    // request/response handshakes, never core state encodings.
+    // the exclusive per-clock cycle classification. Both read only the event
+    // vector, never core state encodings.
     localparam int PMON_IDS [29] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
                                      19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77};
     localparam int CYCLE_CLASSES = 11;
     localparam string CYCLE_NAMES [CYCLE_CLASSES] = '{"retire", "divide", "uncached_wait",
-        "dmiss_wait", "ifetch_wait", "data_admission", "halted", "fetch_issue",
-        "fetch_response", "data_issue", "other"};
+        "dmiss_wait", "load_use", "mul_use", "data_admission", "serialize", "ifetch_wait",
+        "halted", "other"};
     longint unsigned pmon_count [128];
     longint unsigned pmon_frame_base [128];
     longint unsigned cycle_count [CYCLE_CLASSES];
     longint unsigned cycle_frame_base [CYCLE_CLASSES];
     bit frame_end_seen;
-    // Core-boundary handshakes of the previous clock, aligned with the
-    // registered event vector, which shows the previous clock's events.
-    bit prev_fetch_accept, prev_fetch_response, prev_data_accept;
+    // Event vectors of the previous three clocks. A clock without a
+    // retirement is attributed to the stall that removed an instruction
+    // from that retirement slot: a memory-stage hold one clock earlier, an
+    // execute-stage stall two clocks earlier, or execute starved by fetch
+    // three clocks earlier.
+    logic [127:0] events_d1, events_d2, events_d3;
     // VGA raster capture state.
     bit vga_armed, vga_active;
     string vga_label;
@@ -236,20 +239,20 @@ module n2d_perf_tb;
     always @(posedge clk_i) cycle <= cycle + 1;
 
     // Exclusive per-clock class: the first matching rule wins. Only the
-    // classified event bits are read from the full vector.
+    // classified event bits are read from the full vectors.
     /* verilator lint_off UNUSEDSIGNAL */
-    function automatic int cycle_class(input logic [127:0] e, input bit fetch_accept,
-                                     input bit fetch_response, input bit data_accept);
+    function automatic int cycle_class(input logic [127:0] e, input logic [127:0] d1,
+                                       input logic [127:0] d2, input logic [127:0] d3);
         if (e[2]) return 0;              // INSTRET
-        if (e[6]) return 1;              // MULDIV_HOLD
-        if (e[67]) return 2;             // UNCACHED_WAIT (subset of DATA_HOLD)
-        if (e[4]) return 3;              // DATA_HOLD on a D-cache line
-        if (e[3]) return 4;              // IFETCH_WAIT
-        if (e[8]) return 5;              // DATA_ADMISSION_HOLD
-        if (e[76]) return 6;             // DEBUG_HALTED
-        if (fetch_accept) return 7;      // instruction request accepted
-        if (fetch_response) return 8;    // instruction response, not yet retired
-        if (data_accept) return 9;       // data request accepted
+        if (d2[6]) return 1;             // MULDIV_HOLD in execute
+        if (d1[67]) return 2;            // UNCACHED_WAIT (subset of DATA_HOLD)
+        if (d1[4]) return 3;             // DATA_HOLD on a D-cache line
+        if (d2[5]) return 4;             // LOAD_USE_HOLD
+        if (d2[69]) return 5;            // MUL_USE_HOLD
+        if (d2[8]) return 6;             // DATA_ADMISSION_HOLD
+        if (d2[68]) return 7;            // SYSTEM_SERIALIZE_HOLD
+        if (d3[3]) return 8;             // IFETCH_WAIT (includes redirect refill)
+        if (e[76]) return 9;             // DEBUG_HALTED
         return 10;
     endfunction
     /* verilator lint_on UNUSEDSIGNAL */
@@ -291,10 +294,12 @@ module n2d_perf_tb;
                 logic [127:0] events;
                 events = u_dut.u_system.pmon_events;
                 foreach (PMON_IDS[k]) if (events[PMON_IDS[k]]) pmon_count[PMON_IDS[k]]++;
-                cycle_count[cycle_class(events, prev_fetch_accept, prev_fetch_response,
-                                    prev_data_accept)]++;
+                cycle_count[cycle_class(events, events_d1, events_d2, events_d3)]++;
+                events_d3 = events_d2;
+                events_d2 = events_d1;
+                events_d1 = events;
             end
-            if (observation_trap_o) begin
+            if (observation_valid_o && observation_trap_o) begin
                 $fdisplay(report_fd, "trap cycle=%0d pc=0x%08h cause=0x%08h value=0x%08h",
                           cycle, observation_pc_o, observation_cause_o, observation_trap_value_o);
                 finish_run("trap");
@@ -363,11 +368,6 @@ module n2d_perf_tb;
             end
             if (cycle - resume_cycle >= max_cycles) finish_run("cycle-limit");
         end
-        prev_fetch_accept = u_dut.u_system.instruction_request_valid
-            && u_dut.u_system.instruction_request_ready;
-        prev_fetch_response = u_dut.u_system.instruction_response_valid;
-        prev_data_accept = u_dut.u_system.data_request_valid
-            && u_dut.u_system.data_request_ready;
 
         // VGA raster capture: same CRC definition as the cocotb gate (RGB444 as
         // two big-endian bytes per clock over one 800x525 raster from frame start).

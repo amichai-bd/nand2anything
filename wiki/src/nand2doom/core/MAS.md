@@ -2,7 +2,7 @@
 
 ## Register file
 
-Both Doom cores instantiate the common `n2a_rv32_regfile` directly as
+Every Doom core instantiates the common `n2a_rv32_regfile` directly as
 `u_register_file`; there is no nand2doom wrapper, so no state, bypass, reset
 adaptation, clock logic, or project policy sits between the cores and the
 common storage. The [common HAS](../../common/riscv/HAS.md) owns observable
@@ -121,71 +121,172 @@ arbitrated: verification keeps host writes and `run_i` mutually exclusive.
 
 ## RV32IM product core
 
-`n2d_rv32im_core` is an in-order, non-pipelined controller with six states:
-instruction request, instruction response, execute, divide, data response,
-and debug halted. It keeps at most one transaction outstanding. Request payloads are
-pure functions of registered architectural state and remain stable while
-backpressured. Responses are consumed only in their matching response state.
-The core reuses `n2d_rv32i_decode_alu` for every base OP/OP-IMM result and
-adds only the M-extension operation path plus the remaining control classes.
+`n2d_rv32im_core` is an in-order, single-issue, six-stage pipeline modeled on
+the nand2linux Q100H..Q105H stage structure, reduced to machine-mode RV32IM:
+no MMU, TLB, privilege modes, interrupts, atomics, or replay. The [core
+HAS](HAS.md) owns its ports and architectural behavior; this section owns its
+decomposition and timing.
 
-Most instructions execute and retire in the execute state. Loads and stores
-latch their function, destination, effective byte address, aligned bus write
-data, lane mask, and next PC, then retire only on a successful data response.
-The register-file write enable is asserted only on the same edge as ordinary
-retirement. A trap response never enables that write and never reports a
-memory effect. `order` counts both ordinary and trap observations;
-`minstret` counts only ordinary retirement; `mcycle` advances on every
-non-reset clock. The `mcountinhibit` CY and IR bits stop them, sampled before
-the writer's own edge. A CSR write to either half overrides that counter's increment
-on the writing edge and preserves the other half. CSR write qualification
-tests the encoded five-bit source, not the register value, so a zero-valued
-ordinary register still requests CSRRS/CSRRC writes.
+| Stage | Module | Responsibility |
+| --- | --- | --- |
+| Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
+| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; fetch epoch. |
+| Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, divide, serialized SYSTEM work. |
+| Q103H | `n2d_ma` | Data response, load lane select and extension, multiply product, data-access trap. |
+| Q104H | — | Registered result. |
+| Q105H | `n2d_wb` | Register-file write and the registered observation record. |
 
-RV32M multiplication uses direct 32-by-32 arithmetic at the 25 MHz target.
-`MULH`, `MULHSU`, and `MULHU` form the explicitly signed/unsigned 64-bit product
-before selecting the high word. DIV/DIVU/REM/REMU share a restoring divider:
-execute captures unsigned operand magnitudes, 32 divide cycles compute one
-quotient bit per cycle, and execute then retires the sign-corrected result.
-No destination write, observation, or bus request occurs during those divide
-cycles. Halt waits for that retirement; reset cancels the operation. This adds
-33 clocks relative to ordinary execute retirement without changing interfaces.
-Divide-by-zero returns all ones for quotient and the dividend
-for remainder. Signed `0x80000000 / -1` returns `0x80000000` with zero
-remainder. Shift amounts use only five bits.
+`n2d_ctrl` owns every valid, stall, flush, redirect, and halt decision;
+the datapath modules own values. `n2d_core_pkg` holds the stage records:
+the fetch slot, the Q102H decode, the Q103H record, and the Q104H/Q105H
+retirement record whose fields are the observation fields. The top level
+registers all stage records with one canonical register macro and
+instantiates the common `n2a_rv32_regfile` as `u_register_file`.
 
-The little-endian load path selects a byte or halfword from the returned
-aligned bus word and sign- or zero-extends it. The store path shifts the source
-into the addressed byte lanes. Halfword and word natural alignment is checked
-before issuing a request; taken branch and jump targets must be four-byte
-aligned because compressed instructions are absent.
+### Fetch and instruction queue
 
-Machine traps are handled inside the same sequential retirement controller.
-Direct-mode `mtvec` is masked to four-byte alignment; `mepc` is likewise
-aligned on CSR writes. Trap entry saves the faulting PC/cause/value, copies
-`mstatus.MIE` to `MPIE`, clears `MIE`, emits one observation, and redirects.
+`n2d_if` issues a word request from the fetch PC and advances it by four on
+acceptance. A response is the head of the Q101H slot directly when the queue
+is empty, so a hit accepted on one edge is in Q102H on the next; otherwise it
+enters the queue. Responses have no ready, so a new request is issued only when
+no response is owed (or the owed one arrives on this edge) and at most one
+queue entry will remain occupied after this edge without counting on a later
+take. That rule keeps one instruction per cycle with one-edge hits and makes
+overflow impossible. Every flush (Q102H redirect, Q103H trap, halt entry,
+resume) empties the queue and flips a one-bit fetch epoch; a response whose
+recorded epoch differs is dropped. One bit suffices because a second
+redirect needs a current-epoch instruction, which cannot arrive before the
+single owed stale response. A request is suppressed in the cycle of a flush,
+so a redirect never spends the outstanding slot on the wrong path.
+
+### Forwarding and hazards
+
+Q102H reads the register file and forwards the newest in-flight value: Q103H
+results formed in Q102H (ALU, link, upper immediate, CSR read, divide), then
+Q104H, then Q105H. The Q105H path is required because the common register
+file has no write-through.
+
+| Hazard | Condition | Cost |
+| --- | --- | --- |
+| Load-use / MUL-use | A Q102H source is the destination of a Q103H load or multiply. | One bubble; the value forwards from Q104H. |
+| Divide | Q102H holds DIV/DIVU/REM/REMU. | Start plus 32 iterations in Q102H, then advance with the result. |
+| D admission | The data request is valid and not ready. | Q102H holds; Q103H receives a bubble. |
+| Memory hold | Q103H owes a data response. | Q100H..Q103H hold; Q104H and Q105H drain. |
+| Serialization | CSR access, ECALL, EBREAK, MRET, an illegal or fetch-faulted instruction, or a misaligned access or jump target. | Waits in Q102H until Q103H..Q105H are empty, then commits. |
+
+Serialization keeps traps precise and makes CSR and counter reads exact
+without counter-hazard logic; Doom code executes these classes rarely. A
+committed Q102H trap or MRET updates the machine trap state on its commit
+edge and redirects; a CSR write is applied on that edge. A `minstret` write
+marks its record so its own retirement does not increment the counter,
+reproducing the write-over-increment rule. `mcycle` advances every clock and
+`minstret` advances as an ordinary retirement enters Q105H.
+
+### Data requests
+
+Q102H presents a data request only when its operands are available, its
+access is aligned, and Q103H owes no response or receives an error-free
+response on this edge. Acceptance therefore can coincide with the previous
+completion, the request is never withdrawn once presented, and no data
+request (including a destructive device read) is issued behind an older
+instruction that may still trap. The request moves the instruction to Q103H;
+`n2d_ma` completes it on the response, selects and extends the load lanes,
+and registers the result into Q104H.
+
+### Control transfer
+
+Branches are predicted not taken and resolve in Q102H together with JAL,
+JALR, and MRET. A taken transfer flushes the queue and loads the fetch PC on
+its commit edge: with one-edge hits the target reaches Q102H two cycles later
+(two bubbles). Younger instructions never reach Q102H before the flush, so
+they produce no data request or other effect.
+
+### Traps
+
+Q102H exceptions are serialized as above. A data-access error in Q103H
+completes the faulting instruction as a cause 5 or 7 trap record, updates the
+machine trap state on the response edge, flushes Q102H and the queue, and
+redirects to `mtvec`. Because younger data requests wait for an error-free
+response, no younger effect precedes the trap. Both sources produce exactly
+one observation, in program order.
+
+### Multiply and divide
+
+`n2d_muldiv` has a small issue interface. A multiply issues on the
+Q102H-to-Q103H edge, which registers its operands; the product word is
+selected in Q103H and registered into Q104H. A divide issues while Q102H holds
+it, keeps `busy` for 32 restoring iterations, then holds `result_valid` until
+the instruction leaves Q102H; a Q103H trap kills it. `MULH`, `MULHSU`, and
+`MULHU` form the explicitly signed/unsigned 64-bit product before selecting
+the high word. The restoring divider captures unsigned operand magnitudes and
+computes one quotient bit per clock, then sign-corrects. Divide-by-zero
+returns all ones for quotient and the dividend for remainder; signed
+`0x80000000 / -1` returns `0x80000000` with zero remainder.
+
+### Debug drain
+
+A halt request in the run state stops issue, discards the queue and any
+unaccepted fetch, and enters a drain. Instructions already in Q102H..Q105H
+complete, including a divide, a pending memory operation, and any redirect or
+trap; the owed fetch response, if any, is received and dropped. When
+Q102H..Q105H are empty and no fetch response is owed the core enters the
+halted state and asserts `halt_ack_o`. An architectural PC register follows
+the `next_pc` of every Q105H record and is the resume PC; Reset-PC while
+halted sets it to zero. Resume (or a halt request withdrawn before the drain
+finishes) flushes, loads the fetch PC from it, and returns to run. The
+worst-case drain is a pending data miss with a dirty victim plus an
+instruction refill and a divide, well inside the 256-clock drain allowance
+of the [maintained Halt bound](../memory/MAS.md#maintained-halt-bound).
+
+### Architectural datapath details
+
+The little-endian load path in Q103H selects a byte or halfword from the
+returned aligned bus word and sign- or zero-extends it. The store path shifts
+the source into the addressed byte lanes in Q102H. Halfword and word natural
+alignment is checked before a request is presented; taken branch and jump
+targets must be four-byte aligned because compressed instructions are absent.
+Shift amounts use only five bits.
+
+`n2d_csr` holds the machine trap state. Direct-mode `mtvec` and `mepc` are
+masked to four-byte alignment on CSR writes. Trap entry saves the faulting
+PC/cause/value, copies `mstatus.MIE` to `MPIE`, clears `MIE`, and redirects.
 `mstatus.MPP` is reset, read, written, trapped, and returned as M because no
-lower privilege is implemented; writes requesting another value are coerced
-by this WARL field. `MRET` restores `MIE`, sets `MPIE`, preserves MPP=M, and
-retires normally. Debug halt requests stop new fetches and are acknowledged
-only in the halted state after any data response retires. While halted,
-`reset_pc_request_i` writes zero to the preserved PC without disturbing any
-other architectural state; resume fetches from that selected PC.
+lower privilege is implemented. `MRET` restores `MIE`, sets `MPIE`, and keeps
+MPP=M. `order` counts ordinary and trap observations as records enter Q105H.
+`mcycle` advances every clock and `minstret` per ordinary retirement unless
+the `mcountinhibit` CY or IR bit stops it. Ordinary instructions count as they
+enter Q105H; a CSR instruction or MRET counts on its Q102H commit edge, where
+a CSR write to either counter half overrides that edge's increment and keeps
+the other half. CSR write qualification tests the encoded five-bit source,
+not the register value.
+
+### Timing intent
+
+Every stage register is a flop. The longest intended paths at 25 MHz are the
+Q102H operand path (forwarding multiplexer, ALU or branch compare, redirect
+and data-request controls) and the response-dependent controls: the data
+response and data ready reach the Q102H advance, which reaches the
+instruction-queue take and the instruction request valid. The data request
+address is formed from the forwarded operands in Q102H.
 
 ## Performance monitor implementation
 
-`n2d_pmon` is instantiated inside `n2d_rv32im_core` and owns the four
-programmable counters, their selectors and `mcountinhibit` in one packed
-register. The core keeps `mcycle` and `minstret` and takes only the CY and IR
-inhibit bits back from it. The core's CSR decode forwards any address it does
-not own to the PMON, which returns a hit flag and read data combinationally
-from the instruction's CSR field. A legal CSR write commits to the PMON on the
-execute-state retirement edge, the same edge as every other CSR write.
+`n2d_pmon` is instantiated inside `n2d_csr` and owns the four programmable
+counters, their selectors and `mcountinhibit` in one packed register.
+`n2d_csr` keeps `mcycle` and `minstret` and takes only the CY and IR inhibit
+bits back from it. Its CSR decode forwards any address it does not own to the
+PMON, which returns a hit flag and read data combinationally from the Q102H
+instruction's CSR field. A legal CSR write commits to the PMON on the
+serialized Q102H commit edge, the same edge as every other CSR write.
 
-Events travel as one 128-bit vector indexed by event ID. The core drives its
-own IDs from state-machine conditions (fetch/data waits, divide state,
-retirement record next-state, taken control transfer, halted state) and ORs in
-`pmon_platform_events_i`. Each counter registers one pending bit, the
+Events travel as one 128-bit vector indexed by event ID. `n2d_ctrl` drives the
+core IDs from its stage terms: Q102H left empty for the next clock because no
+instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
+Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
+a hold, divider iterations, data admission, a committed taken branch or jump,
+a committed or Q103H trap, a serialization wait outside a hold, and the
+halted state. The top level forms INSTRET from the same term that advances
+`minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the
 selected and non-inhibited event of the current clock, and adds it on the next
 edge. The flop between the event sources and the 64-bit adders keeps the
 cache and memory handshake paths off the counter carry chain. A counter-half

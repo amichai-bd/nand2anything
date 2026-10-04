@@ -81,8 +81,8 @@ class N2dPerfTests(unittest.TestCase):
     def test_pmon_and_cycle_lines(self) -> None:
         events = ("e2=100 e3=20 e4=60 e12=200 e13=2 e15=40 e16=4 e17=1 e19=1 e29=2 e30=5 "
                   "e34=70 e64=10 e65=3 e66=1 e67=6 e99=7")
-        classes = ("retire=100 divide=10 uncached_wait=6 dmiss_wait=54 ifetch_wait=20 "
-                   "data_admission=0 halted=0 fetch_issue=100 fetch_response=100 data_issue=5 other=5")
+        classes = ("retire=100 divide=10 uncached_wait=6 dmiss_wait=54 load_use=100 "
+                   "mul_use=100 data_admission=0 serialize=5 ifetch_wait=20 halted=0 other=5")
         frame_classes = classes.replace("retire=100", "retire=50")
         report = (REPORT
                   + f"pmon scope=gameplay index=1 {events}\ncycles scope=gameplay index=1 {frame_classes}\n"

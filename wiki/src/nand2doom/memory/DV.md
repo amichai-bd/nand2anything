@@ -73,7 +73,7 @@ must finish within its bounded scan. Separate instruction and data line
 responders with seeded random readiness and latency preserve the future
 arbiter boundary. Monitors on the internal cache CPU ports require that the
 number of one-edge completions equals each cache's hit-event count, proving
-that the sequential core sees one-edge hits through the composition. The
+that the core sees one-edge hits through the composition. The
 target uses seed 30 and a 4,096-cycle bound.
 
 Run:

@@ -106,7 +106,7 @@ The conservative healthy-path calculation is:
 
 | Contribution | Maximum budget, clocks | Reason |
 | --- | ---: | --- |
-| CPU drain | 256 | At most one outstanding instruction; allow an instruction refill, dirty data victim and data refill, plus core/cache response stages. An iterative divide needs only 32 iterations plus dispatch/retirement. |
+| CPU drain | 256 | The pipelined core drains its execute stage and one owed data operation and receives one owed fetch: worst case five 24-clock line services (an instruction refill, plus a dirty victim and refill for the owed data operation and again for the execute-stage access) and 16 clocks of pipeline stages, 136 clocks. An executing divide (34 clocks) excludes the second data access. |
 | D-cache walk | 1024 x 24 = 24,576 | One slot for each way/set, including scan, request, writeback response, and refresh. |
 | I-cache walk | 514 | 512 invalidation steps plus acceptance/completion; conservatively added although concurrent with the D-cache walk. |
 | Coordination | 16 | Request-edge detection, synchronous RAM startup and completion propagation. |
@@ -120,9 +120,12 @@ sequencing; 24 clocks covers either line service and the dirty-entry walk.
 Refresh runs immediately when due, rather than withholding a request until
 age 195. After core acknowledgement there are no CPU requests competing for the
 arbiter, and debug requests remain closed until maintenance succeeds.
-Before acknowledgement the single-instruction core cannot issue concurrent
-instruction and data transactions; the 256-clock drain budget covers the
-possible sequential line services, not arbitrary external backpressure.
+Before acknowledgement the pipelined core may have one instruction and one
+data transaction outstanding together. A halt request stops new fetches and
+discards instructions that have not entered execute, so at most the owed
+fetch, the owed data operation and one execute-stage access remain; the
+arbiter serializes their line services. The 256-clock drain budget covers
+those services, not arbitrary external backpressure.
 
 Even without these overheads, 1,024 dirty writes require at least 8,192
 controller clocks of write bursts. A 4,096-clock Halt allowance cannot cover
@@ -155,7 +158,10 @@ contract in fixed owner order: instruction, data, then debug/loader. A
 round-robin pointer names the first candidate after the last completed owner.
 The chosen request handshakes directly with the downstream controller; its
 owner index is captured and all new requests are backpressured until the one
-response is routed. The bounded-progress proof assumes the SDRAM controller
+response is routed. A chosen request that the controller stalls stays chosen
+until accepted, so a higher-priority master that raises its request later
+cannot change a stalled downstream payload; this matters because the
+pipelined core can have instruction and data misses requesting together. The bounded-progress proof assumes the SDRAM controller
 eventually completes every accepted legal request.
 
 `n2d_debug_memory_adapter` converts aligned UART-debug words to line traffic.

@@ -76,7 +76,10 @@ DV-only fault boundary rejects a write
 before controller acceptance, with no write side effect; it never forces
 cache state or supplies a fake successful maintenance response. Failures must
 timeout finitely, keep Peek and Resume closed, and retain dirty data until the
-explicitly removed simulated fault permits completion. Successful Resume
+explicitly removed simulated fault permits completion. When the stalled
+fault holds an instruction refill, removing it completes the core drain with
+no retirement, because a fetched instruction that has not entered execute is
+discarded and refetched on Resume. Successful Resume
 continues from retained PC/register state without replaying the filling stores.
 The target is seed82, 1,500,000 cycles/60 ms and180s wall cap.
 

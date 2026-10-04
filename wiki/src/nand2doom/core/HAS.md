@@ -72,9 +72,10 @@ responder side; the core obligations are:
   stay stable until accepted. The core therefore never presents a data
   request it might cancel, and no uncached device access is speculative.
 
-The sequential core uses a subset of this contract: it never overlaps a new
-request with a response and withdraws only an instruction request, when a
-halt request arrives before acceptance.
+`n2d_rv32im_core` uses the full contract: an instruction and a data
+transaction may be outstanding together, and each port issues back to back on
+hits. The bounded `n2d_rv32i_core_step` uses a subset and never overlaps a
+new request with a response.
 
 The register file is the promoted common
 [`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv),
@@ -111,14 +112,25 @@ integer ALU operation, signed and unsigned byte/halfword/word loads, byte/
 halfword/word stores, `FENCE`, and the machine-mode system behavior below.
 `FENCE.I` is outside RV32I and remains platform-owned as specified above.
 
-The core directly consumes the common RV32 register file and retains the
-shared one-outstanding instruction and data request/response ports. Loads and
-stores publish the effective byte address plus aligned-word data and byte-lane
-masks, making the boundary suitable for the later I/D caches without changing
-architectural execution. `halt_request_i`, `reset_pc_request_i`, `resume_i`,
-and `halt_ack_o` expose a precise instruction-boundary debug stop and restart.
-An in-flight data operation drains before acknowledgement; reset cancels either
-transaction epoch.
+It is a six-stage, in-order, single-issue pipeline (stages Q100H..Q105H,
+owned by the [core MAS](MAS.md)) that sustains one instruction per clock on
+cache hits. It directly consumes the common RV32 register file and uses the
+[pipelined memory handshake](#pipelined-memory-handshake) on its instruction
+and data ports. Loads and stores publish the effective byte address plus
+aligned-word data and byte-lane masks. `halt_request_i`, `reset_pc_request_i`,
+`resume_i`, and `halt_ack_o` expose a precise instruction-boundary debug stop
+and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
+cancels either transaction epoch.
+
+Instruction requests are speculative along the predicted sequential path and
+may be discarded. Data requests are never speculative: a data request,
+including any uncached device access, is presented only when no older
+instruction can still trap, and a younger instruction behind a taken branch,
+jump, or trap never produces one. Taken branches, JAL, JALR, and MRET cost two
+clocks; load-use and multiply-use cost one; a divide costs its iterations.
+Retirement order, the observation record, `order`, and `minstret` are
+independent of this timing: one observation per retirement or trap, in
+program order, and no observation for discarded work.
 
 Synchronous exceptions are precise: the faulting operation changes neither an
 integer register nor memory, emits one trap observation, saves `mepc`,
@@ -137,7 +149,7 @@ is WARL with the sole legal value M: software cannot persist another encoding,
 trap entry records M, and MRET leaves MPP=M while applying the MIE/MPIE stack.
 The core is permanently in machine mode; it contains no
 interrupt input, privilege transition, MMU, TLB, atomics, compressed,
-floating-point, or speculative execution.
+floating-point, or speculative architectural effect.
 
 CSRRS/CSRRC write intent depends on the encoded source register index, even
 when a nonzero register contains zero. Immediate forms use their five-bit
@@ -183,11 +195,12 @@ controls current in the cycle it occurs. CSR writes commit when the writer
 retires. A counter-half write replaces that half, preserves the other half of
 the up-to-date value, and drops that counter's event from the writer's cycle.
 Inhibit and selector writes take effect from the next cycle, so a stopping
-writer is counted and a resuming writer is not. For timing, each counter
-registers its selected event and adds it one clock later: a read observes
-events up to two clocks before the reading instruction executes. On this
-non-pipelined core every earlier retirement and every earlier stall of the
-reader's own fetch is visible. Software takes a coherent group snapshot by
+writer is counted and a resuming writer is not. A CSR instruction retires
+architecturally when it commits in execute, so its own INSTRET and `minstret`
+count use the controls of that edge. For timing, each counter registers its
+selected event and adds it one clock later. CSR access is serialized behind
+every older instruction, so a counter read observes every earlier retirement
+and every earlier event of older instructions. Software takes a coherent group snapshot by
 setting the group's inhibit bits, reading the stopped pairs, and restoring the
 mask. [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) is the
 bare-metal accessor.
@@ -208,9 +221,9 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | -- | -- | -- | -- | -- |
 | 1 | CYCLES | clocks | core | Every clock |
 | 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
-| 3 | IFETCH_WAIT | clocks | core | Instruction request held without `ready`, or accepted fetch without its response |
-| 4 | DATA_HOLD | clocks | core | Accepted data request without its response |
-| 5 | LOAD_USE_HOLD | clocks | core | Load-use stall; always 0 on the non-pipelined core |
+| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones |
+| 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
+| 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
 | 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
 | 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
 | 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
@@ -232,8 +245,8 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 65 | UNCACHED_FB_STORE | occurrences | platform | Accepted framebuffer store |
 | 66 | UNCACHED_MMIO_ACCESS | occurrences | platform | Any other accepted non-SDRAM data request |
 | 67 | UNCACHED_WAIT | clocks | platform | Accepted non-SDRAM data request without its response |
-| 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | SYSTEM-instruction drain stall; always 0 on the non-pipelined core |
-| 69 | MUL_USE_HOLD | clocks | core | Multiply-use stall; always 0 on the non-pipelined core |
+| 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | Serialized SYSTEM instruction or exception waiting for older instructions to drain, outside a data hold |
+| 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
 
@@ -258,13 +271,19 @@ Core and memory wrappers must use its transaction-epoch reset rule without a
 nand2doom-specific response convention. The platform holds the processor
 stopped until SDRAM initialization and an explicit host resume.
 
-A halt request stops fetch, completes or cancels younger work without a side
-effect, drains the current memory operation, and reaches a precise instruction
-boundary. Core halt acknowledgement means its current operation has drained;
-the platform combines it with the cache-maintenance completion defined by the
-[memory architecture](../memory/HAS.md). Resume restarts from the preserved PC.
-While halted, `reset_pc_request_i` selects `0x0000_0000` without changing
-registers or CSRs; a simultaneous resume therefore fetches from the reset PC.
+A halt request stops fetch and discards fetched instructions that have not
+entered execute, without a side effect. Instructions already executing
+complete, including an iterating divide, any memory operation, and any
+redirect or trap they cause, so the core reaches a precise instruction
+boundary. Core halt acknowledgement means every started operation has drained
+and no instruction or data response is owed; the platform combines it with
+the cache-maintenance completion defined by the [memory
+architecture](../memory/HAS.md). Resume restarts from the preserved PC, which
+is the `next_pc` of the last observation. While halted, `reset_pc_request_i`
+selects `0x0000_0000` without changing registers or CSRs; a simultaneous
+resume therefore fetches from the reset PC. A halt request withdrawn before
+acknowledgement does not halt: the core continues from the architectural next
+PC without acknowledging.
 
 ## Consumers and verification
 
