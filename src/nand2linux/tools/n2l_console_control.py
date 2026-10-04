@@ -86,12 +86,17 @@ def private_directory(path):
     return path
 
 
-def runtime_directory():
+def runtime_path():
+    """The selected runtime directory, not yet created or checked."""
     configured = os.environ.get('N2L_CONSOLE_RUNTIME')
     if configured:
-        return private_directory(configured)
+        return Path(configured).absolute()
     base = os.environ.get('XDG_RUNTIME_DIR')
-    return private_directory(Path(base) / 'n2l-console' if base else Path('/tmp') / f'n2l-console-{os.getuid()}')
+    return (Path(base) / 'n2l-console' if base else Path('/tmp') / f'n2l-console-{os.getuid()}').absolute()
+
+
+def runtime_directory():
+    return private_directory(runtime_path())
 
 
 def encode(value):
@@ -200,15 +205,15 @@ class LocalControl:
         self.request_id = None
 
     async def start(self):
-        self.directory = runtime_directory()
-        self.path = self.directory / (self.instance + '.sock')
-        size = len(os.fsencode(self.path))
+        # Refuse an over-long socket path before any directory is created: bind()
+        # would otherwise fail with an opaque OSError deep inside asyncio.
+        size = len(os.fsencode(runtime_path() / (self.instance + '.sock')))
         if size > SOCKET_PATH_LIMIT:
-            # Refuse before any side effect: bind() would otherwise fail with an
-            # opaque OSError deep inside asyncio.
             raise ControlError('unsafe_path', f'control socket path is {size} bytes; AF_UNIX allows at most '
                                f'{SOCKET_PATH_LIMIT}. Set N2L_CONSOLE_RUNTIME to a directory of at most '
                                f'{SOCKET_PATH_LIMIT - SOCKET_NAME_BYTES} bytes')
+        self.directory = runtime_directory()
+        self.path = self.directory / (self.instance + '.sock')
         logdir = private_directory(self.root / 'workdir' / 'console-control' / 'instances' / self.instance)
         self.log_path = logdir / 'actions.jsonl'
         self.server = await asyncio.start_unix_server(self.connection, path=str(self.path), limit=FRAME_LIMIT)

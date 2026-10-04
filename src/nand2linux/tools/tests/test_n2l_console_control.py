@@ -78,7 +78,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(protocol.ControlError, f'{socket_bytes} bytes; AF_UNIX allows at most 107') as raised:
                 await control.start()
             self.assertEqual(raised.exception.code, 'unsafe_path')
-            self.assertEqual(list(runtime.iterdir()), [])
+            self.assertFalse(runtime.exists())
             self.assertFalse((self.root / 'workdir' / 'console-control').exists())
             # The mounted app reports that refusal, not a secondary unmount error.
             with self.assertRaisesRegex(protocol.ControlError, 'AF_UNIX'):
