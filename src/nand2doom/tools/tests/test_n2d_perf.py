@@ -43,6 +43,45 @@ class N2dPerfTests(unittest.TestCase):
         self.assertEqual(summary["dcache_hit_ratio"], 0.75)
         self.assertEqual(n2d_perf.check(result, "9da80229", "516470a8"), [])
 
+    def test_pmon_and_cpi_lines(self) -> None:
+        events = ("e2=100 e3=20 e4=60 e12=200 e13=2 e15=40 e16=4 e17=1 e19=1 e29=2 e30=5 "
+                  "e34=70 e64=10 e65=3 e66=1 e67=6 e99=7")
+        cpi = ("retire=100 divide=10 uncached_wait=6 dmiss_wait=54 ifetch_wait=20 data_admission=0 "
+               "halted=0 fetch_issue=100 fetch_response=100 data_issue=5 other=5")
+        frame_cpi = cpi.replace("retire=100", "retire=50")
+        report = (REPORT
+                  + f"pmon scope=gameplay index=1 {events}\ncpi scope=gameplay index=1 {frame_cpi}\n"
+                  + f"pmon scope=frame index=0 {events}\ncpi scope=frame index=0 {cpi}\n"
+                  + f"pmon scope=total index=0 {events}\ncpi scope=total index=0 {cpi}\n")
+        result = n2d_perf.parse_report(report)
+        total = result["pmon"]["total"]
+        self.assertEqual(total["events"]["INSTRET"], 100)
+        self.assertEqual(total["events"]["EVENT_99"], 7)
+        self.assertEqual(total["cpi"]["other"], 5)
+        self.assertEqual([(i["index"], i["gameplay"]) for i in result["pmon"]["intervals"]],
+                         [(1, True), (0, False)])
+        summary = n2d_perf.summarize(result)
+        stack = summary["pmon_total"]
+        self.assertEqual(stack["cycles"], 400)
+        self.assertEqual(stack["coverage"], round(1 - 5 / 400, 5))
+        self.assertEqual(stack["cpi_total"], 4.0)
+        self.assertEqual(stack["cpi"]["dmiss_wait"], 0.54)
+        self.assertEqual(stack["icache_hit_ratio"], 0.99)
+        self.assertEqual(stack["dcache_hit_ratio"], 0.9)          # (40+10-5)/50
+        self.assertEqual(stack["dmiss_penalty_cycles"], 10.8)     # 54 / 5
+        self.assertEqual(stack["imiss_penalty_cycles"], 10.0)     # 20 / 2
+        self.assertEqual(stack["line_read_latency_cycles"], 10.0)  # 70 / 7
+        self.assertEqual(stack["uncached_wait_per_access"], 1.5)
+        gameplay = summary["pmon_gameplay"]
+        self.assertEqual(gameplay["frames"], 1)
+        self.assertEqual(gameplay["cycles"], 350)
+        self.assertEqual(gameplay["cpi_total"], 3.5)
+
+    def test_report_without_pmon_lines_has_no_stack(self) -> None:
+        summary = n2d_perf.summarize(n2d_perf.parse_report(REPORT))
+        self.assertNotIn("pmon_total", summary)
+        self.assertNotIn("pmon_gameplay", summary)
+
     def test_check_rejects_crc_mismatch_trap_and_failure(self) -> None:
         result = n2d_perf.parse_report(REPORT.replace("crc=0x9da80229", "crc=0x00000001"))
         self.assertTrue(any("scene CRC" in e for e in n2d_perf.check(result, "9da80229", None)))
