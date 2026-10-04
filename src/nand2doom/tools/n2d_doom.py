@@ -54,6 +54,22 @@ PICOLIBC_COPYRIGHT_PATH = "share/doc/picolibc-riscv64-unknown-elf/copyright"
 PICOLIBC_INCLUDE_TREE_SHA256 = (
     "cd4d0ba9175675b6cf8c62f527502304cd0bc0c58a89e685360877c17f96ee1d"
 )
+# Firmware variants. Production keeps the real-time cycle clock. The
+# verification-only deterministic variant derives Doom time from retired
+# instructions (minstret) and pauses it across video waits, so frames and
+# their CRCs are identical on every microarchitecture.
+VARIANTS = {
+    "production": {
+        "defines": [],
+        "time_source": "mmio_cycle_counter_0x20000008",
+        "output": "workdir/software/n2d_doom",
+    },
+    "deterministic": {
+        "defines": ["-DN2D_DETERMINISTIC_TIME=1"],
+        "time_source": "minstret_25000_per_ms_video_waits_paused",
+        "output": "workdir/software/n2d_doom_deterministic",
+    },
+}
 UPSTREAM_WARNING_EXCEPTIONS = (
     "-Wno-missing-field-initializers", "-Wno-sign-compare",
     "-Wno-implicit-fallthrough", "-Wno-unused-parameter",
@@ -485,7 +501,11 @@ def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
 
 
 def build(output: Path, repository: Path,
-          picolibc_override: Path | None) -> dict[str, object]:
+          picolibc_override: Path | None,
+          variant: str = "production") -> dict[str, object]:
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown Doom firmware variant: {variant}")
+    defines = list(VARIANTS[variant]["defines"])
     output = _confined_output(repository, output)
     _validate_output_tree(output)
     inputs = prepare(output, repository)
@@ -512,10 +532,10 @@ def build(output: Path, repository: Path,
         raise RuntimeError("riscv64-unknown-elf GCC/binutils are required")
     common = _compiler_flags(
         gcc, engine, include, output, repository, upstream=False
-    )
+    ) + defines
     upstream = _compiler_flags(
         gcc, engine, include, output, repository, upstream=True
-    )
+    ) + defines
     # Input identity is computed BEFORE linking, so there is no self-hash cycle.
     # The final manifest binds this recipe identity to full ELF and binary hashes.
     source_hashes = {
@@ -530,6 +550,9 @@ def build(output: Path, repository: Path,
         "libc": picolibc_hashes, "compiler": _version(gcc),
         "engine_archive": ENGINE_SHA256, "wad": WAD_SHA256,
     }
+    if defines:
+        # Production identity is unchanged; other variants are distinct.
+        identity_inputs["variant_defines"] = defines
     identity = hashlib.sha256(json.dumps(
         identity_inputs, sort_keys=True, separators=(",", ":")
     ).encode()).hexdigest()
@@ -592,6 +615,10 @@ def build(output: Path, repository: Path,
     wad = output / "freedoom1.wad"
     manifest = {
         **inputs, "schema_version": 1, "architecture": "rv32im",
+        "variant": {
+            "name": variant, "defines": defines,
+            "time_source": VARIANTS[variant]["time_source"],
+        },
         "capture": {
             "abi": 1, "words": 280, "address": mailbox,
             "identity_address": identity_address, "identity": identity,
@@ -639,20 +666,37 @@ def build(output: Path, repository: Path,
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "build"))
-    parser.add_argument("--output", default="workdir/software/n2d_doom")
+    parser.add_argument("--variant", choices=(*VARIANTS, "all"), default="all",
+                        help="firmware variant to build (default: all, each into "
+                             "its own output directory; prepare uses one)")
+    parser.add_argument("--output",
+                        help="output directory for one variant (default: "
+                             "workdir/software/n2d_doom or n2d_doom_deterministic)")
     parser.add_argument("--picolibc-prefix")
     args = parser.parse_args()
     repository = Path(__file__).resolve().parents[3]
-    try:
-        output = _confined_output(repository, Path(args.output))
-    except ValueError as error:
-        parser.error(str(error))
     if args.command == "prepare":
-        manifest = prepare(output, repository)
+        # Inputs are variant-independent: prepare one output directory.
+        variants = ["production" if args.variant == "all" else args.variant]
     else:
-        prefix = Path(args.picolibc_prefix).resolve() if args.picolibc_prefix else None
-        manifest = build(output, repository, prefix)
-    print(json.dumps(manifest, indent=2, sort_keys=True))
+        variants = list(VARIANTS) if args.variant == "all" else [args.variant]
+    if args.output is not None and len(variants) != 1:
+        parser.error("--output requires a single --variant")
+    manifests = {}
+    for variant in variants:
+        requested = Path(args.output or VARIANTS[variant]["output"])
+        try:
+            output = _confined_output(repository, requested)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.command == "prepare":
+            manifests[variant] = prepare(output, repository)
+        else:
+            prefix = (Path(args.picolibc_prefix).resolve()
+                      if args.picolibc_prefix else None)
+            manifests[variant] = build(output, repository, prefix, variant)
+    result = manifests[variants[0]] if len(variants) == 1 else manifests
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
 

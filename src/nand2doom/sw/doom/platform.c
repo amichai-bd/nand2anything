@@ -47,16 +47,60 @@ void DG_Init(void) {
     *completion = DOOM_BOOT_MARKER;
 }
 
+#ifdef N2D_DETERMINISTIC_TIME
+/* Deterministic-time verification build: make every VGA raster that follows a
+   frame or scene marker show exactly that frame, independent of CPU speed.
+   The video status word holds the active palette bank (bit 0), a pending
+   commit (bit 1) and the frame-start sequence (bits 31:2). Both waits run with
+   game time paused; their timeouts use real time and only bound a hang. */
+static uint32_t video_reference;
+static int video_reference_valid;
+
+static void video_wait(int (*done)(uint32_t video)) {
+    N2D_ClockPause();
+    uint32_t start = N2D_ClockRealMs();
+    while (!done(N2D_CaptureVideo()) &&
+           (uint32_t)(N2D_ClockRealMs() - start) < 100u) {
+    }
+    N2D_ClockResume();
+}
+
+static int commit_applied(uint32_t video) { return (video & 2u) == 0u; }
+
+static int raster_shown(uint32_t video) {
+    return (((video >> 2) - (video_reference >> 2)) & 0x3fffffffu) >= 2u;
+}
+
+/* Called at the end of each frame and scene seam: the raster that starts
+   next must complete before the framebuffer is written again. */
+static void video_mark(void) {
+    video_reference = N2D_CaptureVideo();
+    video_reference_valid = 1;
+}
+#endif
+
 void DG_DrawFrame(void) {
     const uint32_t *source = (const uint32_t *)(const void *)DG_ScreenBuffer;
+#ifdef N2D_DETERMINISTIC_TIME
+    /* Two frame starts after the last marker: one whole raster showed it. */
+    if (video_reference_valid) video_wait(raster_shown);
+#endif
     for (size_t word = 0; word < (320u * 200u) / 4u; ++word) {
         framebuffer[word] = source[word];
     }
     if (palette_dirty) {
         if (N2D_CaptureUpload(pending_palette)) palette_dirty = 0;
     }
+#ifdef N2D_DETERMINISTIC_TIME
+    /* A commit issued in vertical blank applies only at the next one; wait
+       so the next raster always uses this frame's palette. */
+    video_wait(commit_applied);
+#endif
     N2D_CaptureFrame();
     *completion = DOOM_FRAME_MARKER;
+#ifdef N2D_DETERMINISTIC_TIME
+    video_mark();
+#endif
 }
 
 void N2D_SetPalette(const uint32_t *colors) {
@@ -71,6 +115,9 @@ void N2D_SetPalette(const uint32_t *colors) {
 
 void N2D_RecordSceneReady(int gameplay) {
     *completion = DOOM_SCENE_MARKER;
+#ifdef N2D_DETERMINISTIC_TIME
+    video_mark();
+#endif
     N2D_CaptureScene(gameplay);
 }
 

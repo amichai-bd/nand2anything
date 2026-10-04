@@ -24,6 +24,14 @@ from src.nand2doom.tools.n2d_uart_debug_host import (  # noqa: E402
 )
 
 BACKENDS = {"fast": "n2d_perf_fast", "sdram": "n2d_perf_sdram"}
+# CRC oracle of the deterministic-time image (wiki/src/nand2doom/platform/DV.md
+# "Native performance harness"): identical on every backend and core.
+DETERMINISTIC_PINS = {
+    "scene": "9da80229",
+    "scene_vga": "516470a8",
+    "gameplay": ["53dfbd59", "a4c3aa79"],
+    "gameplay_vga": ["d4cec909", "855eb305"],
+}
 PACKET_GAP = 0x100  # list token: wait before the next packet
 INPUT_LIMIT = 8     # the unified input FIFO depth; nothing drains it while halted
 CLOCK_HZ = 25_000_000
@@ -229,6 +237,31 @@ def summarize(result: dict) -> dict:
     return summary
 
 
+def oracle(result: dict) -> dict:
+    """The CRCs that the deterministic image pins: scene and gameplay frames."""
+    gameplay = [f for f in result["frames"] if f["after_scene"]]
+    vga = result["vga"]
+    return {
+        "scene": result["scene"]["crc"] if result["scene"] else None,
+        "scene_vga": vga.get("scene"),
+        "gameplay": [f["crc"] for f in gameplay],
+        "gameplay_vga": [vga.get(f"frame-{i:03d}") for i in range(1, len(gameplay) + 1)],
+    }
+
+
+def check_pins(observed: dict, pins: dict = DETERMINISTIC_PINS) -> list[str]:
+    """Compare an oracle against the pins, up to the gameplay frames recorded."""
+    errors = []
+    for key in ("scene", "scene_vga"):
+        if observed[key] is None or int(observed[key], 16) != int(pins[key], 16):
+            errors.append(f"{key} CRC {observed[key]} != pinned {pins[key]}")
+    for key in ("gameplay", "gameplay_vga"):
+        for index, value in enumerate(observed[key][:len(pins[key])]):
+            if value is None or int(value, 16) != int(pins[key][index], 16):
+                errors.append(f"{key}[{index}] CRC {value} != pinned {pins[key][index]}")
+    return errors
+
+
 def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) -> list[str]:
     errors = []
     if result["trap"]:
@@ -257,7 +290,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frames", type=int, default=2,
                         help="gameplay frames to record after the first completed scene")
     parser.add_argument("--max-cycles", type=int, default=400_000_000)
-    parser.add_argument("--image-dir", default="workdir/software/n2d_doom")
+    parser.add_argument("--variant", choices=("deterministic", "production"),
+                        default="deterministic",
+                        help="Doom firmware variant (default: deterministic time, "
+                             "which the CRC pins apply to)")
+    parser.add_argument("--image-dir", default=None,
+                        help="image directory (default: the variant's n2d_doom.py output)")
     parser.add_argument("--reuse-image", action="store_true",
                         help="use an existing manifest instead of rebuilding the image")
     parser.add_argument("--output", default=None, help="run directory below workdir/")
@@ -270,12 +308,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--input", type=lambda text: int(text, 0), action="append", default=[],
                         metavar="EVENT", help="Set-2 event queued before Resume (repeatable, at most 8); "
                                               "Doom consumes them on its first tics")
+    parser.add_argument("--check-pins", action="store_true",
+                        help="check the deterministic image's pinned scene and gameplay CRCs")
     parser.add_argument("--timeout", type=int, default=6 * 3600)
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
+    if args.check_pins and args.variant != "deterministic":
+        parser.error("--check-pins applies to the deterministic variant only")
 
+    from src.nand2doom.tools.n2d_doom import VARIANTS
     target = BACKENDS[args.backend] + ("_fst" if args.fst else "")
-    image_dir = (REPO_ROOT / args.image_dir).resolve()
+    image_dir = (REPO_ROOT / (args.image_dir or VARIANTS[args.variant]["output"])).resolve()
     output = (REPO_ROOT / (args.output or f"workdir/perf/{args.backend}")).resolve()
     workdir = (REPO_ROOT / "workdir").resolve()
     for path in (image_dir, output):
@@ -287,7 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         parser.error(str(error))
     if args.dry_run:
-        print(json.dumps({"target": target, "input": args.input, "image_dir": str(image_dir), "output": str(output),
+        print(json.dumps({"target": target, "variant": args.variant, "input": args.input,
+                          "image_dir": str(image_dir), "output": str(output),
                           "binary": str(binary), "frames": args.frames,
                           "max_cycles": args.max_cycles}, indent=2))
         return 0
@@ -295,8 +339,12 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = image_dir / "manifest.json"
     if not (args.reuse_image and manifest_path.is_file()):
         from src.nand2doom.tools.n2d_doom import build
-        build(image_dir, REPO_ROOT, None)
+        build(image_dir, REPO_ROOT, None, args.variant)
     manifest = json.loads(manifest_path.read_text())
+    built_variant = manifest.get("variant", {}).get("name", "production")
+    if built_variant != args.variant:
+        raise SystemExit(f"error: {manifest_path} is the {built_variant} image, "
+                         f"not {args.variant}")
     subprocess.run([sys.executable, "tools/build/build.py", "compile", target],
                    cwd=REPO_ROOT, check=True)
     output.mkdir(parents=True, exist_ok=True)
@@ -326,9 +374,13 @@ def main(argv: list[str] | None = None) -> int:
     if result["done"]:
         total = result["done"]["run_cycles"]
         summary["sim_cycles_per_second"] = round(total / wall) if wall else None
+    summary["image_variant"] = args.variant
     summary["image_sha256"] = manifest["segments"][0]["sha256"]
+    summary["oracle"] = oracle(result)
     _png(output)
     errors = check(result, args.expect_scene_crc, args.expect_scene_vga_crc)
+    if args.check_pins:
+        errors += check_pins(summary["oracle"])
     if run.returncode != 0:
         errors.append(f"simulator exit status {run.returncode}")
     (output / "summary.json").write_text(json.dumps(

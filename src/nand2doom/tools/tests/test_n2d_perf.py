@@ -54,6 +54,30 @@ class N2dPerfTests(unittest.TestCase):
         self.assertEqual(summary["dcache_hit_ratio"], 0.75)
         self.assertEqual(n2d_perf.check(result, "9da80229", "516470a8"), [])
 
+    def test_oracle_and_pins(self) -> None:
+        result = n2d_perf.parse_report(REPORT + "vga label=frame-001 crc=0x00000011 cycle=1100\n"
+                                       "vga label=frame-002 crc=0x00000012 cycle=2050\n")
+        observed = n2d_perf.oracle(result)
+        self.assertEqual(observed, {
+            "scene": "0x9da80229", "scene_vga": "0x516470a8",
+            "gameplay": ["0x0000000b", "0x0000000c"],
+            "gameplay_vga": ["0x00000011", "0x00000012"]})
+        pins = {"scene": "9da80229", "scene_vga": "516470a8",
+                "gameplay": ["0b", "0c"], "gameplay_vga": ["11", "12"]}
+        self.assertEqual(n2d_perf.check_pins(observed, pins), [])
+        wrong = dict(pins, gameplay=["0b", "0d"])
+        self.assertEqual(n2d_perf.check_pins(observed, wrong),
+                         ["gameplay[1] CRC 0x0000000c != pinned 0d"])
+        one_frame = dict(observed, gameplay=observed["gameplay"][:1],
+                         gameplay_vga=observed["gameplay_vga"][:1])
+        self.assertEqual(n2d_perf.check_pins(one_frame, pins), [])
+        for key in ("scene", "scene_vga"):
+            self.assertNotIn("PENDING", n2d_perf.DETERMINISTIC_PINS[key])
+
+    def test_production_variant_rejects_pin_check(self) -> None:
+        with self.assertRaises(SystemExit):
+            n2d_perf.main(["--variant", "production", "--check-pins", "--dry-run"])
+
     def test_pmon_and_cycle_lines(self) -> None:
         events = ("e2=100 e3=20 e4=60 e12=200 e13=2 e15=40 e16=4 e17=1 e19=1 e29=2 e30=5 "
                   "e34=70 e64=10 e65=3 e66=1 e67=6 e99=7")

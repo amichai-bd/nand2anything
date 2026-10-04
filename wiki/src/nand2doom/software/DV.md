@@ -105,7 +105,8 @@ the complete opt-in Doom gate below.
 ## Actual Doom selectable gate
 
 `n2d_doom_system`, seed 37, stays outside the normal fast regression. It
-rebuilds the pinned engine/WAD manifest, preloads its two sparse segments only
+rebuilds the pinned engine/WAD manifest as the deterministic-time image
+([software MAS](MAS.md#deterministic-time-verification-build)), preloads its two sparse segments only
 while reset is asserted, and runs the product CPU/cache/device path. Acceptance
 requires trap-free boot, the runtime/TLS self-check, an engine boot marker, all
 64,000 framebuffer bytes, an explicit `D_Display` completed-scene marker after
@@ -173,13 +174,17 @@ the artifact is evidence, never checked-in source.
 The post-input raster is captured and its spatial checks and observed CRCs are
 reported before strict expected-CRC assertions, so a failing timing-sensitive
 run retains inspectable image evidence without relaxing acceptance.
-The deterministic seed-37 completed scene is pinned to indexed-frame CRC
-`9da80229` and VGA-raster CRC `516470a8`; the spatial gates additionally require
+The completed scene of the deterministic-time image is pinned to indexed-frame
+CRC `9da80229` and VGA-raster CRC `516470a8`. These pins do not depend on CPU or
+memory timing; the [native performance harness](../platform/DV.md#native-performance-harness)
+reproduces them on every core and backend. The spatial gates additionally require
 at least 102,400 nonblack visible pixels across at least 320 rows. After both
 input transports turn the actual player, the pinned indexed-frame CRC is
 `d0ac473a` and the turned VGA-raster CRC is `ffd8f329`. These pins describe
-the exact two-turn, phase-separated scenario above; the initial scene pins
-are independent of the input sequence.
+the exact two-turn, phase-separated scenario above and were measured with the
+real-time image. Input arrives at a test-bench cycle, not at an instruction
+count, so these post-input frames remain timing-dependent even with the
+deterministic-time image.
 Cache acceptance latches the presence of at least one instruction hit, one
 instruction miss, one data hit, and one data miss; it does not count every
 per-access pulse in Python during this long simulation.

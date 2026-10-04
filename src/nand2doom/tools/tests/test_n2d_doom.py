@@ -209,6 +209,44 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn("__wad_end = 0x03b760c4", script)
         self.assertIn("ASSERT(__tls_end <= __bss_start", script)
 
+    def test_variants_are_production_and_deterministic(self) -> None:
+        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic"})
+        self.assertEqual(n2d_doom.VARIANTS["production"]["defines"], [])
+        self.assertEqual(n2d_doom.VARIANTS["production"]["output"],
+                         "workdir/software/n2d_doom")
+        self.assertEqual(n2d_doom.VARIANTS["deterministic"]["defines"],
+                         ["-DN2D_DETERMINISTIC_TIME=1"])
+        self.assertNotEqual(n2d_doom.VARIANTS["deterministic"]["output"],
+                            n2d_doom.VARIANTS["production"]["output"])
+        with self.assertRaisesRegex(ValueError, "unknown Doom firmware variant"):
+            n2d_doom.build(REPO_ROOT / "workdir/software/x", REPO_ROOT, None, "fast")
+
+    def test_variant_cli_rejects_one_output_for_all_variants(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "src/nand2doom/tools/n2d_doom.py"),
+             "build", "--output", "workdir/software/x"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("--output requires a single --variant", result.stderr)
+
+    def test_deterministic_time_is_compiled_out_of_production(self) -> None:
+        doom = REPO_ROOT / "src/nand2doom/sw/doom"
+        clock = (doom / "clock.c").read_text()
+        # Production reads only the cycle counter; minstret is variant-only.
+        production = clock.split("#elif defined(N2D_DETERMINISTIC_TIME)")[0] + \
+            clock.split("#else\nstatic uint32_t n2d_clock_read_tick")[1]
+        self.assertNotIn("minstret", production)
+        self.assertIn("csrr %0, minstret", clock)
+        platform = (doom / "platform.c").read_text()
+        self.assertEqual(platform.count("#ifdef N2D_DETERMINISTIC_TIME"), 5)
+        capture = (doom / "capture.c").read_text()
+        self.assertIn("#define N2D_WAIT_BEGIN() ((void)0)", capture)
+        # Production capture.c must not need clock.h: host probes copy only
+        # capture.c and capture.h.
+        self.assertTrue(capture.index('#include "clock.h"') > capture.index(
+            "#ifdef N2D_DETERMINISTIC_TIME"))
+
 
 if __name__ == "__main__":
     unittest.main()

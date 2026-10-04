@@ -141,21 +141,31 @@ The separately selectable actual-Doom flow is:
 
 ```text
 python3 src/nand2doom/tools/n2d_doom.py prepare
-python3 src/nand2doom/tools/n2d_doom.py build
+python3 src/nand2doom/tools/n2d_doom.py build [--variant production|deterministic|all]
 python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
 ```
+
+`build` produces both firmware variants by default, each in its own
+directory: production in `workdir/software/n2d_doom` and the verification-only
+deterministic-time variant in `workdir/software/n2d_doom_deterministic`.
+`--output` selects the directory of a single `--variant`. Each manifest
+records its variant name, compiler defines and time source. The deterministic
+variant's behavior is owned by the
+[software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build);
+the Doom gate and the performance harness use it for their CRC oracles, and
+board loading uses the production image.
 
 Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
 
 ```text
-python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image --check-pins
 ```
 
 The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness) owns its backends, outputs and checks.
 
 It pins DoomGeneric, Freedoom, and Picolibc by URL, version/revision, and full
 SHA-256. Downloads, notices, extracted source, compiler objects, ELF/map/binary,
-WAD, and manifests stay below `workdir/software/n2d_doom`. `build` obtains the
+WAD, and manifests stay below each variant's output directory. `build` obtains the
 pinned Picolibc package there and unpacks its data tarball with the Python
 standard library (ar container, zstd via Python 3.14 `compression.zstd`,
 `data` extraction filter), so no host packaging tool such as `dpkg-deb` is
