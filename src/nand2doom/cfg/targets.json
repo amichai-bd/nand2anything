@@ -262,7 +262,7 @@
         "src/nand2doom/dv/platform/n2d_c_runtime_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 240,
+      "timeout_seconds": 480,
       "test_module": "src.nand2doom.dv.platform.test_n2d_c_runtime_system",
       "testcase": "uart_loaded_c_runtime_contract",
       "default_seed": 35,
@@ -315,7 +315,7 @@
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 240,
+      "timeout_seconds": 480,
       "test_module": "src.nand2doom.dv.platform.test_n2d_c_runtime_system",
       "testcase": "preloaded_integrated_system_contract",
       "default_seed": 36,

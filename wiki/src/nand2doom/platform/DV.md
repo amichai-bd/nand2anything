@@ -38,7 +38,8 @@ frame geometry remains in the fast target so serial transport cost is not
 multiplied by another complete raster.
 
 Both targets use Verilator 5.052, are warning-fatal and bounded to 2,400,000
-execution clocks with a 240-second wall timeout. Generated images and logs stay
+execution clocks with a 480-second wall timeout; the software waits up to one
+raster for its framebuffer swap. Generated images and logs stay
 below `workdir/`. Focused core, cache, memory, UART, PS/2, and video targets
 remain independently runnable for failure localization.
 Native target `n2d_system_product` warning-clean compiles the synthesizable
@@ -84,8 +85,10 @@ functional behavior still requires its own focused consumer test.
 | `n2d_perf_fast_half`, `n2d_perf_sdram_half` | as above | half width (DE10-Lite), selected by the `N2D_PERF_HALF_WIDTH` define |
 
 Both geometries run the same Doom image with the same CPU timing; the
-full-width targets are the IPC measurement and match the pinned scene CRCs,
-and the half-width targets prove the DE10-Lite image.
+full-width targets are the IPC measurement. The pinned first-scene CRCs are
+framebuffer `9da80229` and VGA `516470a8` at full width, and framebuffer
+`78ddab35` and VGA `98f7169b` at half width, where the framebuffer CRC covers
+the 320x200 image with each stored pixel doubled.
 
 A frame ends at a framebuffer bank swap. The harness shadows both banks as
 displayed 320x200 index images: each observed framebuffer write goes to the

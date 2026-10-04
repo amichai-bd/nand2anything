@@ -141,8 +141,11 @@ module n2d_perf_tb;
         return ~c;
     endfunction
 
+    // Observation fields are zero outside a valid retirement, so the count
+    // is the order of the last valid retirement plus one.
+    longint unsigned last_order_plus_one;
     function automatic longint unsigned retired();
-        return observation_order_o + 64'd1;
+        return last_order_plus_one;
     endfunction
 
     // ------------------------------------------------------------------
@@ -305,6 +308,7 @@ module n2d_perf_tb;
     endtask
 
     always @(negedge clk_i) begin
+        if (observation_valid_o) last_order_plus_one = observation_order_o + 64'd1;
         if (running) begin
             if (instruction_hit_event_o) ihit++;
             if (instruction_miss_event_o) imiss++;
