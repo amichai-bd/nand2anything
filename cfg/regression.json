@@ -1688,13 +1688,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2d_uart_bulk_router:test",
-        "run_id": "29cf4f5647a94410994d348fe4073fbc",
+        "run_id": "9d178c49e8634d1ca90b71da261987aa",
         "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
         "cache": "clean",
-        "elapsed": 57.93,
+        "elapsed": 37.41738920798525,
         "result": "PASS",
-        "recipe_sha256": "2202672d6d1bfd4b5a03e0d96a7654658059240d78cf3538d347dc536e9f2e13",
-        "revision": "74cfb69b2c01324b2d08f5a534eacbd448cdc287"
+        "recipe_sha256": "7dbc1614a0abf6d6ea66fa0a55119650b1d81dd8d32066df749f3049ce6a5ea7",
+        "revision": "e95161693bd94dd1c389f8a8837458a9cb0aa11e"
       }
     },
     "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py": {
