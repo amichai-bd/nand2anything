@@ -11,7 +11,7 @@ is supported. `--transport uart` (default) or `jtag` selects the link.
 or a board name (`de2_115` is 3,000,000) as in the
 [UART tools](../n2d-uart/SPEC.md). `--timeout` is a finite0.01..1 seconds,
 default1, per UART transaction. `--plan`/`--dry-run` prints JSON bindings,
-transport, connection policy and the firmware-ignored actions without importing
+transport and connection policy without importing
 Tk, serial or Quartus, creating output or opening any handle. `--help` is
 equally inert. `--smoke-test` opens a disconnected window and closes it
 after300ms, with Connect disabled; no device access is possible in that mode.
@@ -39,8 +39,9 @@ window. The [play command](../n2d-play/SPEC.md) runs this tool with
 
 ## Supported logical actions
 
-This table is the GUI's binding policy; supported scan codes come from
-[firmware doom_key](../../../src/nand2doom/sw/doom/platform.c).
+This table is the GUI's binding policy. The firmware
+[keyboard map](../../src/nand2doom/software/MAS.md) maps
+every listed make code to a Doom key.
 Events use the existing [ten-bit Set-2 contract](../../src/nand2doom/io/MAS.md#ps2-keyboard-receiver).
 Make is the listed value; break ORs0x100, preserving extended bit0x200.
 
@@ -58,12 +59,8 @@ Make is the listed value; break ORs0x100, preserving extended bit0x200.
 | Escape | Escape | 0x076 | 0x176 |
 | Yes | Y | 0x035 | 0x135 |
 | No | N | 0x031 | 0x131 |
+| Map | Tab | 0x00d | 0x10d |
 | Weapon 1..7 | 1..7 | 0x016, 0x01e, 0x026, 0x025, 0x02e, 0x036, 0x03d | make OR 0x100 |
-
-The current firmware `doom_key` maps only the scan codes of the first ten rows
-(and 0x59, right Shift). Yes, No and the weapons are delivered as ordinary
-Set-2 events, acknowledged by the input FIFO, and ignored by that firmware;
-`--plan` lists them as `firmware_ignored`.
 
 WASD means forward/back/turn, not independent strafe; hold Strafe with a turn
 arrow for sideways movement. Keys apply only inside this application's focused
@@ -115,7 +112,7 @@ Internal focus movement is distinguished from leaving the application.
 Disconnect/close sets a stop flag immediately, disables submissions and discards
 not-yet-executed queued input. A currently issued transaction may finish once;
 if stop was already requested before worker startup, it never opens a transport.
-then healthy Session releases at most one break per actually owned action (19
+then healthy Session releases at most one break per actually owned action (20
 actions) and closes its handle. At worst one active command plus those releases
 each consume the transaction bound (the UART timeout, 1s at default, or 3s per
 JTAG event); the UI remains responsive while closing. Ctrl-C in the launching

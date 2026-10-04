@@ -14,18 +14,15 @@ import queue
 import sys
 import threading
 
-# Firmware doom_key consumes scan codes; extended arrows retain Set-2 identity.
+# Make events; the firmware keyboard map (sw/doom/keymap.h) maps every one.
 ACTIONS = {
     "Forward": 0x275, "Backward": 0x272, "Turn left": 0x26B,
     "Turn right": 0x274, "Fire": 0x014, "Use": 0x029,
     "Run": 0x012, "Strafe": 0x011, "Enter": 0x05A, "Escape": 0x076,
-    "Yes": 0x035, "No": 0x031,
+    "Yes": 0x035, "No": 0x031, "Map": 0x00D,
     "Weapon 1": 0x016, "Weapon 2": 0x01E, "Weapon 3": 0x026, "Weapon 4": 0x025,
     "Weapon 5": 0x02E, "Weapon 6": 0x036, "Weapon 7": 0x03D,
 }
-# Scan codes the current firmware doom_key maps (src/nand2doom/sw/doom/platform.c).
-# The other actions are delivered as ordinary Set-2 events that firmware ignores.
-FIRMWARE_KEYS = frozenset({0x75, 0x72, 0x6B, 0x74, 0x14, 0x29, 0x12, 0x59, 0x11, 0x5A, 0x76})
 BINDINGS = {
     "Up": "Forward", "w": "Forward", "Down": "Backward", "s": "Backward",
     "Left": "Turn left", "a": "Turn left", "Right": "Turn right", "d": "Turn right",
@@ -33,14 +30,10 @@ BINDINGS = {
     "space": "Use", "e": "Use", "Shift_L": "Run", "Shift_R": "Run", "r": "Run",
     "Alt_L": "Strafe", "Alt_R": "Strafe", "q": "Strafe",
     "Return": "Enter", "KP_Enter": "Enter", "Escape": "Escape",
-    "y": "Yes", "n": "No",
+    "y": "Yes", "n": "No", "Tab": "Map",
     **{str(number): f"Weapon {number}" for number in range(1, 8)},
 }
 JTAG_EVENT_SECONDS = 3.0  # Per-event delivery bound over the JTAG keyboard.
-
-
-def firmware_ignored():
-    return [action for action, event in ACTIONS.items() if event & 0xFF not in FIRMWARE_KEYS]
 
 
 class ControlError(Exception):
@@ -349,7 +342,7 @@ class App:
             button.bind("<ButtonPress-1>", lambda event, a=action: self.mouse_down(event, a))
             self.buttons.append(button)
         tk.Label(root, text="Arrows / WASD: move & turn   Ctrl/F: Fire   Space/E: Use\n"
-                 "Shift/R: Run   Alt/Q + turn: Strafe   Enter / Esc   Y / N   1-7: weapons\n"
+                 "Shift/R: Run   Alt/Q + turn: Strafe   Enter / Esc   Y / N   1-7: weapons   Tab: map\n"
                  "Hold controls; Release All or leave this window to release.").pack(pady=8)
         self.events = InputEvents(self.submit, root.after_idle, root.after_cancel)
         root.bind("<KeyPress>", self.key_down)
@@ -514,7 +507,7 @@ def main(argv=None):
         print(json.dumps({"transport": args.transport, "port": args.port, "cable": args.cable or "",
                           "device": args.device or "", "auto_connect": args.connect or args.terminal,
                           "timeout": args.timeout, "baud": args.baud, "terminal": args.terminal,
-                          "make": ACTIONS, "bindings": BINDINGS, "firmware_ignored": firmware_ignored(),
+                          "make": ACTIONS, "bindings": BINDINGS,
                           "queue_limit": 32}, indent=2))
         return 0
     try:

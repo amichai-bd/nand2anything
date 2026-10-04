@@ -23,7 +23,7 @@ FOCUS_ON, FOCUS_OFF = b"\x1b[?1004h", b"\x1b[?1004l"
 CSI = re.compile(rb"\x1b\[([0-9:;?<>=]*)([A-Za-z~])")
 
 # Kitty functional key codes and the Tk keysyms BINDINGS already uses.
-KITTY_KEYS = {13: "Return", 27: "Escape", 32: "space", 57414: "KP_Enter",
+KITTY_KEYS = {9: "Tab", 13: "Return", 27: "Escape", 32: "space", 57414: "KP_Enter",
               57441: "Shift_L", 57442: "Control_L", 57443: "Alt_L",
               57447: "Shift_R", 57448: "Control_R", 57449: "Alt_R"}
 ARROWS = {b"A": "Up", b"B": "Down", b"C": "Right", b"D": "Left"}
@@ -128,6 +128,8 @@ class TapParser:
             byte, self.buffer = self.buffer[0], self.buffer[1:]
             if byte == 3:
                 events.append(("quit", None))
+            elif byte == 9:
+                events.append(("tap", "Tab"))
             elif byte in (10, 13):
                 events.append(("tap", "Return"))
             elif byte == 32:
@@ -269,7 +271,7 @@ def main_loop(session, *, stdin=None, stdout=None):
                 "TAP mode: this terminal reports no key release; keys are taps that auto-repeat extends")
         write((f"Doom controls on {session.port}: {mode}\r\n"
                "Arrows/WASD move and turn, Ctrl/F fire, Space/E use, Shift/R run, Alt/Q strafe,\r\n"
-               "Enter, Esc, Y/N, 1-7 weapons. Quit: F10 or Ctrl-C (releases every held key).\r\n").encode())
+               "Enter, Esc, Y/N, 1-7 weapons, Tab map. Quit: F10 or Ctrl-C (releases every held key).\r\n").encode())
         return run(session, read, write, kitty=kitty)
     finally:
         if kitty:

@@ -72,7 +72,7 @@ class SessionTests(unittest.TestCase):
     def test_exact_all_make_break_packets_real_client(self):
         session, fake, opener = self.session()
         expected = [0x275, 0x272, 0x26B, 0x274, 0x14, 0x29, 0x12, 0x11, 0x5A, 0x76,
-                    0x35, 0x31, 0x16, 0x1E, 0x26, 0x25, 0x2E, 0x36, 0x3D]
+                    0x35, 0x31, 0x0D, 0x16, 0x1E, 0x26, 0x25, 0x2E, 0x36, 0x3D]
         self.assertEqual(list(control.ACTIONS.values()), expected)
         seq = 1
         for action, make in zip(control.ACTIONS, expected):
@@ -506,10 +506,6 @@ class JtagSessionTests(unittest.TestCase):
             session.connect()
         self.assertTrue(session.failed)
 
-    def test_firmware_ignored_actions_are_reported(self):
-        self.assertEqual(control.firmware_ignored(),
-                         ["Yes", "No"] + [f"Weapon {n}" for n in range(1, 8)])
-
 
 class Clock:
     def __init__(self):
@@ -523,21 +519,21 @@ class TerminalParserTests(unittest.TestCase):
     def test_kitty_press_repeat_release_modifiers_arrows_focus_and_quit(self):
         parser = terminal.KittyParser()
         stream = (b"\x1b[119u" b"\x1b[119;1:2u" b"\x1b[119;1:3u" b"\x1b[1;1:1A" b"\x1b[1;1:3A"
-                  b"\x1b[57442;5u" b"\x1b[57441;2:3u" b"\x1b[13u" b"\x1b[27u" b"\x1b[32;1:3u"
+                  b"\x1b[57442;5u" b"\x1b[57441;2:3u" b"\x1b[9u" b"\x1b[13u" b"\x1b[27u" b"\x1b[32;1:3u"
                   b"\x1b[O" b"\x1b[I" b"\x1b[?11u" b"\x1b[99;5u" b"\x1b[21~")
         events = []
         for index in range(0, len(stream), 5):  # sequences split across reads
             events += parser.feed(stream[index:index + 5])
         self.assertEqual(events, [
             ("press", "w"), ("repeat", "w"), ("release", "w"), ("press", "Up"), ("release", "Up"),
-            ("press", "Control_L"), ("release", "Shift_L"), ("press", "Return"), ("press", "Escape"),
+            ("press", "Control_L"), ("release", "Shift_L"), ("press", "Tab"), ("press", "Return"), ("press", "Escape"),
             ("release", "space"), ("focus-out", None), ("focus-in", None), ("quit", None), ("quit", None)])
 
     def test_tap_parser_legacy_bytes_and_lone_escape(self):
         parser = terminal.TapParser()
-        self.assertEqual(parser.feed(b"w\x1b[Ay 1\r"),
+        self.assertEqual(parser.feed(b"w\x1b[Ay 1\r\t"),
                          [("tap", "w"), ("tap", "Up"), ("tap", "y"), ("tap", "space"),
-                          ("tap", "1"), ("tap", "Return")])
+                          ("tap", "1"), ("tap", "Return"), ("tap", "Tab")])
         self.assertEqual(parser.feed(b"\x1b"), [])
         self.assertEqual(parser.feed(b"", flush=True), [("tap", "Escape")])
         self.assertEqual(parser.feed(b"\x1b[O\x03"), [("focus-out", None), ("quit", None)])
@@ -614,13 +610,14 @@ class TerminalLoopTests(unittest.TestCase):
 
 
 class TransportCliTests(unittest.TestCase):
-    def test_plan_reports_transport_and_firmware_ignored(self):
+    def test_plan_reports_transport(self):
         with redirect_stdout(io.StringIO()) as stream:
             self.assertEqual(control.main(["--plan", "--transport", "jtag", "--cable", "USB-Blaster [1-1]",
                                            "--device", "@1: EP4CE115 (0x020F70DD)", "--connect"]), 0)
         plan = json.loads(stream.getvalue())
         self.assertEqual((plan["transport"], plan["auto_connect"]), ("jtag", True))
-        self.assertIn("Weapon 1", plan["firmware_ignored"])
+        self.assertEqual(plan["make"]["Map"], 0x00D)
+        self.assertNotIn("firmware_ignored", plan)
 
     def test_terminal_requires_a_link(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exit_:
