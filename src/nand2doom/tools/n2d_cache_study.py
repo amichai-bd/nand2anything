@@ -10,8 +10,9 @@ intervals) for the trace's time field.
 
 ``study`` replays the fast-backend trace through the configuration matrix,
 costs each configuration with the SDRAM latencies measured on the sdram
-backend (current closed-row controller) and with the burst/open-row
-controller's latencies, validates the current configuration against the
+backend (the ``current`` profile; the published study's sdram run used the
+earlier single-beat, closed-row controller) and with the burst/open-row
+controller's MAS latencies, validates the current caches against the
 harness PMON counts, and writes JSON plus a ranked Markdown table.
 """
 
@@ -50,11 +51,12 @@ SPAN_DRAWERS = ("R_DrawSpan", "R_DrawSpanLow")
 PATCH_DRAWERS = ("V_DrawPatch", "V_DrawPatchFlipped", "V_DrawPatchDirect")
 SCREEN_REGIONS = ("screen:I_VideoBuffer", "screen:DG_ScreenBuffer")
 
-# Line-service shape of each controller in clocks, from the memory MAS: the
-# closed-row controller spends three clocks per read beat and two per write
-# beat; the burst controller one per beat. Base values for the current
-# controller are measured; burst values are its closed-bank latency plus the
-# arbiter's response clock (row hit two less, row miss two more).
+# Line-service shape of each controller in clocks: the earlier single-beat,
+# closed-row controller spent three clocks per read beat and two per write
+# beat; the burst controller one per beat. Base values of the ``current``
+# profile are measured from the sdram run; burst values are the memory MAS
+# closed-bank latency plus the arbiter's response clock (row hit two less,
+# row miss two more).
 CURRENT_PER_16B = {"read_per_16b": 24.0, "write_per_16b": 16.0}
 BURST = {"read_base": 13.0, "write_base": 11.0, "read_per_16b": 8.0, "write_per_16b": 8.0}
 
@@ -430,7 +432,10 @@ def configurations() -> list[dict]:
 
 
 def memory_profiles(sdram_meta: dict, residual: dict | None = None) -> dict[str, dict]:
-    """Current controller from measured sdram latencies; burst from the MAS.
+    """``current`` from the sdram run's measured latencies; burst from the MAS.
+
+    ``current`` keeps the single-beat controller's per-16-byte line shape; it
+    describes that controller only when the sdram run used it.
 
     Overheads are the measured sdram miss interval (miss event to refill
     response) less the measured line services inside it, so the model's
@@ -680,7 +685,7 @@ def markdown(result: dict) -> str:
     rows = sorted(result["configs"], key=lambda r: frame_figures(r, "burst")[0])
     base = result["configs"][0]
     lines = ["| Rank | Configuration | Cycles/frame, burst SDRAM | FPS, burst | IPC, burst | "
-             "IPC, current SDRAM | D-miss stall, burst | D misses/frame: read / write / "
+             "IPC, single-beat SDRAM | D-miss stall, burst | D misses/frame: read / write / "
              "writeback | I+D M9K | Complexity |",
              "| ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |"]
     for rank, r in enumerate(rows, 1):

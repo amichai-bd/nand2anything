@@ -101,7 +101,8 @@ measured 2.2 M instructions per gameplay frame, that requires:
 | 25 MHz | 2.5 M | 0.88 |
 | 50 MHz | 5.0 M | 0.44 |
 
-The current SDRAM figure is 0.44 IPC, so the gap is 2.0x at 25 MHz; at 50 MHz
+The measured SDRAM figure, with the earlier single-beat controller, is 0.44
+IPC, so the gap is 2.0x at 25 MHz; at 50 MHz
 the measured IPC meets the requirement. A lever that reduces the instruction
 count lowers the required IPC in proportion.
 
@@ -155,8 +156,7 @@ implemented.
 
 - **Stream:** the fast backend's `--stream` capture of the real-time
   (production) image, the image the tables above were measured with, from
-  the first-scene
-  marker through three gameplay frames: every retired load and store
+  the first-scene marker through three gameplay frames: every retired load and store
   (address, byte mask, PC, retired-instruction count), every I-cache request
   that enters a new 16-byte line, the hardware miss events and line traffic.
   The first gameplay frame warms the caches; the figures are the mean of the
@@ -172,12 +172,18 @@ implemented.
   per frame for 2.211 M instructions. The model adds its own stalls to that
   base, so prefetch timeliness and write-buffer draining follow the real,
   stall-free access spacing.
-- **Costing:** the current closed-row controller is costed with the sdram
-  run's measured line services, 32 clocks per read and 26 per write, plus
+- **Costing:** two SDRAM profiles. The **single-beat** profile is the
+  earlier single-beat, closed-row controller that the measured baseline
+  above used. It is calibrated from an sdram `--stream` run recorded with
+  that controller: measured line services of 32 clocks per read and 26 per
+  write, plus
   2.4 clocks of D-miss and 2.8 of I-miss sequencing and restart (a 32-byte
-  line costs 24 read or 16 write clocks more). The burst/open-row controller
-  is costed at 13 clocks per read and 11 per write (its closed-bank latency
-  plus the arbiter clock) and 8 clocks more per extra 16 bytes. Its row-hit
+  line costs 24 read or 16 write clocks more). The **burst** profile is the
+  current burst-8, open-row controller, costed from the
+  [memory MAS](memory/MAS.md#sdram-controller) latency table rather than
+  measured: 13 clocks per read and 11 per write (closed-bank latency plus
+  the arbiter clock) and 8 clocks more per extra 16 bytes, with the same
+  per-miss sequencing. Its row-hit
   and row-miss latencies are two clocks less and more, which moves the
   current configuration's burst cycles per frame by about 2% and the
   recommended configuration's by about 1%.
@@ -198,13 +204,21 @@ implemented.
 
 ### Model validation
 
-For the current configuration, the model's per-frame read misses, write
+For the current 16 KiB caches, the model's per-frame read misses, write
 misses, writebacks and I-cache misses equal the fast run's PMON events 16,
 17, 19 and 13 exactly for both measured frames, and are within 0.1% (D) and
-1.4% (I) of the sdram run's. D-cache read and write accesses (events 15 and
-64) are within 0.3%. Costed with each backend's own measured latencies, the
-current configuration projects 4.96 M cycles per frame against the measured
-4.97 M on sdram (-0.2%) and 3.39 M against 3.40 M on fast (-0.3%).
+1.4% (I) of the single-beat sdram run's. D-cache read and write accesses
+(events 15 and 64) are within 0.3%. Costed with each run's own measured
+latencies, the current caches project 4.96 M cycles per frame against the
+4.97 M measured with the single-beat controller (-0.2%) and 3.39 M against
+3.40 M on fast (-0.3%).
+
+The burst profile has no such cycle validation yet. The single-beat
+calibration cannot be reproduced on the current RTL, because an sdram run
+now uses the burst controller. Such a run would measure the burst line
+services, which depend on its row-hit rate, and would validate the burst
+column of the table below; the miss counts would not change, since they do
+not depend on memory timing.
 
 ### Where the D misses are
 
@@ -235,7 +249,7 @@ M9K blocks, of which the current design uses 168 and leaves 264 (see the
 option fits. Write misses for write-no-allocate count every store that misses,
 since none allocates. D-miss stall is the share of cycles.
 
-| Rank | Configuration | Cycles/frame, burst SDRAM | FPS, burst | IPC, burst | IPC, current SDRAM | D-miss stall, burst | D misses/frame: read / write / writeback | I+D M9K | Complexity |
+| Rank | Configuration | Cycles/frame, burst SDRAM | FPS, burst | IPC, burst | IPC, single-beat SDRAM | D-miss stall, burst | D misses/frame: read / write / writeback | I+D M9K | Complexity |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
 | 1 | D 64K/4w + prefetch + no-allocate/4 + no screen buffer \* | 2.94 M | 8.51 | 0.679 | 0.611 | 6.0% | 13.5k / 11.8k / 1.2k | 84 | high+software |
 | 2 | D 64K/4w + prefetch (2-line) + no screen buffer \* | 2.97 M | 8.43 | 0.673 | 0.601 | 6.8% | 12.8k / 2.5k / 3.0k | 84 | medium+software |
@@ -293,7 +307,7 @@ since none allocates. D-miss stall is the share of cycles.
   two entries capture nearly all of the benefit.
 - **32-byte lines do not pay** without critical-word-first: misses fall by a
   third but each line costs 62% more with the burst controller (neutral)
-  and 75% more with the closed-row controller (worse).
+  and 75% more with the single-beat controller (worse).
 - **The I-cache is not the bottleneck:** I-miss stall is about 1.2% of
   cycles. Shrinking it to 8 KiB to fund D capacity quadruples I misses and
   loses; doubling it gains 0.7%.
@@ -337,7 +351,13 @@ first, then the cycle shares and memory measures under `pmon_gameplay` and
 
 The cache study records a stream of the production image on each backend
 (`--variant production --frames 3 --stream`, output to
-`workdir/perf/fast-stream` and `workdir/perf/sdram-stream`), then:
+`workdir/perf/fast-stream` and `workdir/perf/sdram-stream`), then runs the
+commands below. The sdram stream behind the published single-beat profile
+and its -0.2% validation was recorded with the earlier single-beat
+controller. An sdram stream recorded on the current RTL uses the burst
+controller instead: `memory_profiles` then calibrates the first profile
+from burst-controller latencies, so the single-beat column is not
+reproduced.
 
 ```text
 python3 src/nand2doom/tools/n2d_cache_study.py convert \
