@@ -209,7 +209,10 @@ The host variant and exact scene-adaptation checks live in
 
 `n2d_capture_system`, seed 68, uses the existing integrated product core/caches,
 UART endpoint and real-geometry video, with fast simulation SDRAM. Its small
-renderer links production `capture.c` and `clock.c`, loads the executable via
+renderer links production `capture.c` and `clock.c`; like the Doom platform it
+draws each frame into the back framebuffer bank, requests the swap, waits for
+it and copies the displayed bank back through the front view before the
+capture seam. It loads the executable via
 physical UART pins, warms the cached mailbox, requests/cancels during partial
 frame writes, and performs two subsequent captures through production
 `n2d_capture.Capture` and the same production `n2d_uart.Client`. Each capture
@@ -219,7 +222,7 @@ block through maintained Halt, compares every byte
 to independent `(3*x+5*y+frame)&255` / `(13*index+frame)&4095` models, rechecks the
 header, compares every public RGB and sync sample over 800x525 clocks including
 borders and scaling, and verifies release plus a new clock generation. Bounds
-are 62,500,000 cycles/1200 seconds. No product RTL or internal-array observation
+are 62,500,000 cycles/2400 seconds. No product RTL or internal-array observation
 is introduced. Existing UART-loaded C runtime coverage continues to own failed
 Halt/no-debug-access and dirty-cache writeback error/retry behavior.
 
