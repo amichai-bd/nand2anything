@@ -69,6 +69,7 @@ module n2d_perf_tb;
     longint unsigned trace_start, trace_end;
 `ifdef N2D_PERF_FST
     longint unsigned fst_start, fst_end;
+    bit fst_started;
 `endif
     string ppm_dir;
     bit running;
@@ -218,6 +219,9 @@ module n2d_perf_tb;
     always @(posedge clk_i) cycle <= cycle + 1;
 
     task automatic finish_run(input string status);
+`ifdef N2D_PERF_FST
+        if (fst_end != 0 && !fst_started) status = "fst-window-not-reached";
+`endif
         $fdisplay(report_fd, "done status=%s cycle=%0d run_cycles=%0d retired=%0d ihit=%0d imiss=%0d dhit=%0d dmiss=%0d",
                   status, cycle, cycle - resume_cycle, retired(), ihit, imiss, dhit, dmiss);
         $fclose(report_fd);
@@ -330,11 +334,12 @@ module n2d_perf_tb;
     // and an FST run ends the simulation at the window end.
     always @(negedge clk_i) begin
         if (fst_end != 0) begin
-            if (cycle == fst_start) begin
+            if (!fst_started && cycle >= fst_start) begin
+                fst_started = 1;
                 $dumpvars(0, u_dut);
                 $fdisplay(report_fd, "fst on cycle=%0d", cycle);
             end
-            if (cycle == fst_end) begin
+            if (fst_started && cycle >= fst_end) begin
                 $fdisplay(report_fd, "fst off cycle=%0d", cycle);
                 finish_run("fst-window");
             end
