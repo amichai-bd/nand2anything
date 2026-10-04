@@ -94,12 +94,13 @@ banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
 16,384x8 framebuffer CPU/scan banks (16 each), and the bulk UART's 4096x8
 synchronous single-port staging array (four M9Ks). Required allocation is
 166/182 M9Ks, leaving 16; actual new-image fit must establish these counts.
-The DE2-115 holds the same 15 arrays in 166 of its 432 M9Ks, leaving 266.
+The DE2-115 fit holds the same 15 arrays in 166 of its 432 M9Ks, leaving 266.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
 the implementation. Rows are matched by the explicit instance paths named in
-`ram_requirements` (`<consumer>|n2a_sync_ram:<instance>|altsyncram:u_ram`
-or the `n2a_sdp_ram` form) and each requirement states `single_port`
+`ram_requirements` (`<consumer>|n2a_sync_ram:<instance>|altsyncram:u_ram`, or
+`<consumer>|n2a_sdp_ram:<instance>|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram`
+for the simple-dual-port backend's selection level) and each requirement states `single_port`
 explicitly. Logical
 capacity and byte-write/read-first semantics remain unchanged.
 
@@ -152,6 +153,62 @@ UART TX take the DE10-Lite 10 ns budget against the system clock. `KEY[0]`,
 UART RX and PS/2 are asynchronous inputs, as on the DE10-Lite. These are
 datasheet and board assumptions; the fitted design reports the margins.
 
+### DE2-115 fitted results
+
+The DE2-115 image is built by `quartus.py --board de2_115` with Quartus Prime
+25.1std.0 Build 1129 Lite Edition, fitter seed 1, at the 25 MHz system clock.
+It passes the full hardware gate: every check below is non-negative at all
+three corners. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
+workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
+
+| Resource (EP4CE115F29C7) | Used | Available | Use |
+| --- | ---: | ---: | ---: |
+| Logic elements | 38,302 | 114,480 | 33% |
+| Combinational functions | 35,557 | 114,480 | 31% |
+| Dedicated logic registers | 17,818 | 114,480 | 16% |
+| M9K blocks | 166 | 432 | 38% |
+| Memory bits | 1,370,112 | 3,981,312 | 34% |
+| Embedded 9-bit multipliers | 24 | 532 | 5% |
+| PLLs | 1 | 4 | 25% |
+| Pins | 159 | 529 | 30% |
+
+The M9K count is the required 166-block allocation of the memory section; the
+24 multiplier elements are the three multipliers Quartus infers in the core's
+RV32M product logic, eight elements each.
+
+| Corner | System clock Fmax | Setup | Hold | Recovery | Removal |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Slow 1200 mV 85 C | 32.37 MHz | 5.883 ns | 0.354 ns | 31.614 ns | 5.997 ns |
+| Slow 1200 mV 0 C | 34.83 MHz | 6.515 ns | 0.352 ns | 32.428 ns | 5.393 ns |
+| Fast 1200 mV 0 C | 59.74 MHz | 8.536 ns | 0.140 ns | 35.528 ns | 3.086 ns |
+
+Setup and hold are the worst over the system clock, `sdram_clock` and
+`vga_dac_clock`; recovery and removal exist only on the system clock. Fmax
+is reported for the system clock alone, the only clock with same-clock
+register paths. Minimum pulse width slack is at least 9.4 ns for the
+reference and 19.7 ns for the system clock. The worst SDRAM margins over all
+corners are read setup 5.883 ns, read hold 22.839 ns, write setup 6.539 ns
+and write hold 20.568 ns; the worst VGA DAC setup is 9.859 ns.
+
+The overall worst setup paths are the SDRAM pin paths, which have a half-cycle
+(20 ns) relationship to the inverted forwarded clock: `DRAM_DQ` into
+`u_sdram|regs_q.read_data` (5.883 ns), and `u_sdram|regs_q.beat` or
+`regs_q.state` out to `DRAM_DQ`/`DRAM_DQM` (6.539 ns and up). All top 20
+overall paths at the slow 85 C corner are this class.
+
+The full-cycle system-clock paths, which set Fmax, start at the core's
+`regs_q.instruction` register. At the slow 85 C corner they are:
+
+| Slack | Levels | Path | Class |
+| ---: | ---: | --- | --- |
+| 9.105 ns | 13 | `u_core\|regs_q.instruction[16]` to `u_framebuffer\|g_palette[1].entries_q` | Core register read and store data into the palette write |
+| 9.299 ns | 17 | `u_core\|regs_q.instruction[23]` through `Mult2` to `u_register_file\|registers_q` | RV32M multiply result to register write |
+| 9.406 ns | 17 | `u_core\|regs_q.instruction[16]` to `u_framebuffer\|pal_q.response_read_data` | Core register read into the palette response |
+
+Of the top 20 system-clock paths, 17 are the multiply-to-register-file class
+and 3 end in the framebuffer palette. At the slow 0 C and fast corners the
+palette-store class leads, with 11.288 ns and 23.261 ns of slack.
+
 ### Asynchronous inputs and slow outputs
 
 UART RX, PS/2, and KEY0 are asynchronous inputs terminating in synchronizers.
@@ -184,22 +241,25 @@ The following additional diagnostics have narrow ownership:
 | Diagnostic | Required interpretation |
 | --- | --- |
 | 12125, `altpll_*.tdf` | Quartus-generated implementation of the board PLL, staged only in workdir. |
+| 10036, `data_request_held_held_prev` in `n2d_dcache.sv` | The flop that `N2A_ASSERT_ERROR_STABLE_WHEN` declares for the D-cache stable-request assertion. Quartus ignores the concurrent assertion, so the flop is unread and removed; it is assertion state, not design state. Other unread objects fail. |
 | 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
 | 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
 | 169177, 21 pins | MAX 10 AN447 electrical advisory for the specified 3.3 V interfaces; compilation does not establish electrical/physical acceptance. |
 | 15064 | Only this board PLL `clk[0]` to `DRAM_CLK` through the fixed L14 fabric route described above. Other PLL/pin routing warnings fail. |
 
 The DE2-115 project owns its reviewed diagnostics in its board entry. The
-shared 12125 and 292013 rows apply unchanged. It adds:
+shared 10036, 12125 and 292013 rows apply unchanged. It adds:
 
 | Diagnostic | Required interpretation |
 | --- | --- |
 | 13024/13410 | Constant outputs by design: `DRAM_CKE=1`, `DRAM_CS_N=0`, `DRAM_DQM[3:2]=1` (high chip masked), `VGA_BLANK_N=1`, `VGA_SYNC_N=0`, `LEDR[17:4]=0`, `LEDG=0`, `HEX0`-`HEX7=1` (off). Other constant outputs fail. |
-| 15064 | Only the board PLL `clk[0]` to `DRAM_CLK` and to `VGA_CLK` through fabric. Both paths sit inside their generated clocks, so setup/hold is timed at every corner. |
+| 15064 | Only the board PLL `clk[0]` to `VGA_CLK` through fabric. The fitted image reports no such route for `DRAM_CLK`. Both forwarded clocks sit inside their generated clocks, so setup/hold is timed at every corner. |
+| 169177, 20 pins | Cyclone IV E AN 447 advisory for the 20 3.3 V LVTTL input and bidirectional pins: `DRAM_DQ[15:0]`, `CLOCK_50`, `UART_RX`, `PS2_CLK` and `PS2_DAT`. These are the board's 3.3 V connections; compilation does not establish electrical or physical acceptance. |
 
-The Cyclone IV E electrical advisory and any other new diagnostic must be
-reviewed against the first actual DE2-115 compile and added here before it is
-accepted; none is pre-approved.
+The settings fragment gives every output an explicit drive: 8 mA for SDRAM and
+VGA, 4 mA for the rest, and the default slew rate 2 stated explicitly on the
+2.5 V LED and 7-segment outputs, so the fitter reports no incomplete I/O
+assignment (15714). Any other new diagnostic fails until it is reviewed here.
 
 Timing acceptance requires setup/hold/recovery/removal and minimum pulse width
 for the system clock, setup/hold for the forwarded SDRAM clock, and reference

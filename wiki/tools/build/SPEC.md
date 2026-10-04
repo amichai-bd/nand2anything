@@ -209,7 +209,8 @@ overrides only board facts (project, top, device, settings, constraints, pins,
 per-pin I/O standards, reference and forwarded clock pins, reviewed warnings)
 and swaps named board sources. The shared source list and RAM requirements
 are written once. The output is `workdir/quartus/<board project>/`. Tool precedence is `--quartus`,
-`QUARTUS_SH`, then `quartus_sh` on PATH; WSL may select a Windows `.exe`.
+`QUARTUS_SH`, then `quartus_sh` on PATH; `quartus_sta` is taken from the same
+directory. The supported host is native Linux Quartus.
 No local installation path is checked in. Planning validates inputs without
 discovering tools or writing files.
 
@@ -227,18 +228,46 @@ the bulk staging scalar is explicitly single-port, synchronous 4096x8/four
 M9Ks, with the same required OLD_DATA/Single Clock checks. No unaccounted
 fitted memory is accepted. The board settings cap Quartus workers at two.
 Quartus databases and SOF/POF remain generated output.
-The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids the
-Quartus Windows allocator interposition failure; it does not change synthesis.
-Each hardware invocation is bounded by the manifest timeout.
-Native processes run in their own process group. Windows tools run under a
-Windows parent that owns the real tool PID and terminates only that process
-tree on timeout, including when launched from WSL. A per-project exclusive
+The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids a Quartus
+allocator interposition failure; it does not change synthesis.
+Each hardware invocation is bounded by the manifest timeout. Tool processes
+run in their own process group, which a timeout kills as a whole, and a
+sidecar records the launched PID and group. A per-project exclusive
 lock prevents a concurrent invocation from replacing a live database. After
 an interrupted launcher, verify its recorded PID and child processes have
 exited before removing a stale `workdir/quartus/<project>.lock`.
 
 The exact electrical and clock assumptions are owned by the
 [nand2doom FPGA specification](../../src/nand2doom/fpga/HAS.md).
+
+### Timing analysis
+
+```text
+python3 src/nand2doom/tools/n2d_timing.py --plan
+flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
+flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
+```
+
+`n2d_timing.py` is analysis only; it neither gates nor programs. `--board`
+resolves the same manifest board as `quartus.py`. For each
+requested system clock (default 25 and 50 MHz) it stages the same manifest
+inputs as the hardware build under `workdir/timing/PROJECT_<MHz>mhz/`, runs
+`quartus_sh --flow compile`, then a `quartus_sta` script that records, per
+corner, Fmax per clock, worst setup/hold/recovery/removal slack and TNS per clock domain, and the
+worst setup paths with one path per endpoint. A clock other than 25 MHz adds a
+scratch override after `derive_pll_clocks` in the staged SDC copy, redefining
+the PLL system clock period; the fitter then optimizes against that period.
+The shipped SDC and QSF are never modified. Results are `timing.json` and a
+`timing.md` table whose path rows are classified by source/destination
+hierarchy and mapped to the owning roadmap work item. `--sta-only` reruns the
+analysis on an existing compiled project; with `--build-dir` and one `--mhz`
+it analyzes another compiled project below `workdir/`, such as the
+`quartus.py` hardware build, and writes its tables there. Every run records
+the period of the system clock actually analyzed and fails, writing no
+tables, when it differs from the requested `--mhz`; a 25 MHz database is
+never labeled as a what-if. Table cells escape hierarchy pipes (`\|`) so
+GitHub-flavored Markdown keeps one cell per column. Serialize Quartus on a shared host
+with the `flock` wrapper shown.
 
 ## Verilator registry schema
 

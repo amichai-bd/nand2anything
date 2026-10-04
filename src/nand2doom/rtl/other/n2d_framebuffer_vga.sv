@@ -230,10 +230,12 @@ module n2d_framebuffer_vga (
   `N2A_DFF_RST_VAL(pal_q, pal_d, clk_i, reset_i, PAL_RESET)
   // Actual resettable palette storage belongs to each bank. The outer
   // palette array is a read-only view for variable-bank CPU and pixel reads.
-  for (genvar palette_bank = 0; palette_bank < 2; palette_bank++) begin : g_palette
+  genvar palette_bank, entry;
+  generate
+  for (palette_bank = 0; palette_bank < 2; palette_bank = palette_bank + 1) begin : g_palette
     logic [11:0] entries_q [0:255];
     logic [11:0] entries_d [0:255];
-    for (genvar entry = 0; entry < 256; entry++) begin : g_read_view
+    for (entry = 0; entry < 256; entry = entry + 1) begin : g_read_view
       assign palette[palette_bank][entry] = entries_q[entry];
     end
     always_comb begin
@@ -251,6 +253,7 @@ module n2d_framebuffer_vga (
     end
     `N2A_DFF_ARRAY_RST_RANGE(entries_q, entries_d, clk_i, reset_i, 0, 255)
   end
+  endgenerate
   assign palette_response_valid_o = pal_q.response_valid;
   assign palette_response_read_data_o = pal_q.response_read_data;
   assign palette_commit_pending_o = pal_q.commit_pending;

@@ -18,3 +18,8 @@ set_instance_assignment -name CURRENT_STRENGTH_NEW "4MA" -to LEDR*
 set_instance_assignment -name CURRENT_STRENGTH_NEW "4MA" -to LEDG*
 set_instance_assignment -name CURRENT_STRENGTH_NEW "4MA" -to HEX*
 set_instance_assignment -name CURRENT_STRENGTH_NEW "4MA" -to UART_TX
+# The 2.5 V status outputs take the explicit default slew rate 2 so every
+# output carries a complete drive assignment (no fitter I/O assignment gaps).
+set_instance_assignment -name SLEW_RATE 2 -to LEDR*
+set_instance_assignment -name SLEW_RATE 2 -to LEDG*
+set_instance_assignment -name SLEW_RATE 2 -to HEX*

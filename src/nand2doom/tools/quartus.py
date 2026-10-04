@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the configured FPGA in workdir, using native or WSL-hosted Quartus."""
+"""Build the configured FPGA in workdir with the native Linux Quartus tools."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -336,8 +336,8 @@ def verify_reports(output: Path, config: dict) -> dict:
     for name in ("unconstrained.rpt", "check_timing.rpt", "ignored.rpt", "setup.rpt", "hold.rpt", "clocks.tsv"):
         if not (reports / name).is_file():
             raise RuntimeError(f"missing timing audit: {name}")
-    # Windows Quartus reports use the local ANSI encoding (e.g. degree signs).
-    # The report fields parsed here are ASCII; preserve remaining bytes losslessly.
+    # Report fields parsed here are ASCII; latin-1 preserves any other byte
+    # (for example a degree sign) losslessly.
     timing = (reports / f"{project}.sta.summary").read_text(encoding="latin-1")
     entries = re.findall(r"^Type\s*:\s*(.+?) Model (.+?) '([^']+)'\s*"
                          r"Slack\s*:\s*(-?\d+(?:\.\d+)?)\s*"
@@ -421,46 +421,11 @@ def verify_reports(output: Path, config: dict) -> dict:
     return result
 
 
-def windows_wrapper_script(executable: str, arguments: str, timeout: int) -> str:
-    """PowerShell wrapper that owns the actual Windows tool process.
-
-    WSL's subprocess PID identifies an interop shim, not the Windows tool. The
-    wrapper starts the tool and, once Start-Process has returned a process,
-    immediately writes one flushed machine-readable ownership record (PID and
-    start time) on the normal path so an outer watchdog does not depend on the
-    timeout branch to learn the real child; it then waits with the tool's
-    timeout, kills only that owned process tree on timeout (exit 124), and
-    otherwise exits with the tool's exit code. If Start-Process itself fails
-    no record exists; the launcher's sidecar still identifies the wrapper.
-    """
-    quote = lambda value: "'" + value.replace("'", "''") + "'"
-    return (
-        f"$ErrorActionPreference = 'Stop'; $p = Start-Process -FilePath {quote(executable)} "
-        f"-ArgumentList {quote(arguments)} -NoNewWindow -PassThru; "
-        # Retain the handle before waiting: Start-Process can otherwise
-        # lose ExitCode when a short-lived child is reaped.
-        "$handle = $p.Handle; "
-        "$start = 'unknown'; try { $start = $p.StartTime.ToUniversalTime().ToString('o') } catch {}; "
-        "Write-Output ('OWNED_WINDOWS_PROCESS {\"pid\": ' + $p.Id + ', \"start_time_utc\": \"' + $start + '\"}'); "
-        "[Console]::Out.Flush(); "
-        f"if (-not $p.WaitForExit({timeout * 1000})) {{ "
-        "Write-Output ('Tool timeout; stopping owned Windows PID ' + $p.Id); "
-        "& taskkill.exe /PID $p.Id /T /F; exit 124 }; "
-        "$p.WaitForExit(); exit $p.ExitCode"
-    )
-
-
-def record_launcher_child(sidecar: Path, process, windows_wrapper: bool, timeout: int) -> None:
-    """Write the launcher-side identity of the owned child to its own file.
-
-    This is the WSL/host view (the shim or PowerShell wrapper it started); the
-    wrapper's OWNED_WINDOWS_PROCESS line in the log is the Windows view and
-    only appears once Start-Process itself succeeded.
-    """
+def record_launcher_child(sidecar: Path, process, timeout: int) -> None:
+    """Write the identity of the owned child process group to its own file."""
     sidecar.write_text(json.dumps({"launcher_child": {
         "pid": process.pid,
-        "pgid": os.getpgid(process.pid) if os.name != "nt" else None,
-        "windows_wrapper": windows_wrapper,
+        "pgid": os.getpgid(process.pid),
         "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "timeout_seconds": timeout}}, indent=1) + "\n")
 
@@ -468,38 +433,27 @@ def record_launcher_child(sidecar: Path, process, windows_wrapper: bool, timeout
 def run(command: list[str], output: Path, log: str, timeout: int) -> None:
     print("$ " + shlex.join(command), flush=True)
     environment = os.environ.copy()
-    # Quartus 25.1 Windows allocator interposition can fail before compilation.
+    # Quartus 25.1 TBB allocator interposition can fail before compilation;
+    # this process-local setting does not change synthesis.
     environment["TBB_MALLOC_DISABLE_REPLACEMENT"] = "1"
-    windows_tool = command[0].endswith(".exe")
-    if os.name != "nt" and windows_tool:
-        environment["WSLENV"] = environment.get("WSLENV", "") + ":TBB_MALLOC_DISABLE_REPLACEMENT"
-    if windows_tool:
-        # A Windows parent owns the actual PID and kills only its process tree
-        # on timeout, including fitter children of quartus_sh.
-        executable = command[0] if os.name == "nt" else subprocess.check_output(
-            ["wslpath", "-w", command[0]], text=True).strip()
-        script = windows_wrapper_script(executable, subprocess.list2cmdline(command[1:]), timeout)
-        command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
     with (output / log).open("w") as stream:
+        # A new session lets a timeout kill the whole tool process group,
+        # including fitter children of quartus_sh.
         process = subprocess.Popen(command, cwd=output, env=environment,
                                    stdout=stream, stderr=subprocess.STDOUT,
-                                   start_new_session=os.name != "nt")
+                                   start_new_session=True)
         # The child may already be writing to the log, so the launcher's own
         # identity record goes to a separate sidecar it alone owns. Recording
         # failures never skip the wait/cleanup of the launched child.
         try:
-            record_launcher_child(output / f"{log}.owner.json", process, windows_tool, timeout)
+            record_launcher_child(output / f"{log}.owner.json", process, timeout)
         except OSError as error:  # pragma: no cover - environment specific
             print(f"warning: could not record launcher child identity: {error}",
                   file=sys.stderr, flush=True)
         try:
-            status = process.wait(timeout=timeout + 30 if windows_tool else timeout)
+            status = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                               stdout=stream, stderr=subprocess.STDOUT, check=False)
-            else:
-                os.killpg(process.pid, signal.SIGKILL)
+            os.killpg(process.pid, signal.SIGKILL)
             process.wait()
             raise
     if status:
@@ -532,8 +486,7 @@ def main(argv=None) -> int:
             stage(ROOT, output, config)
             run([executable, "--flow", "compile", config["project"]], output,
                 "compile.log", config["timeout_seconds"])
-            suffix = ".exe" if executable.endswith(".exe") else ""
-            sta = str(Path(executable).with_name("quartus_sta" + suffix))
+            sta = str(Path(executable).with_name("quartus_sta"))
             run([sta, "-t", "audit.tcl"], output, "audit.log", config["timeout_seconds"])
             result = verify_reports(output, config)
         print(f"Full hardware gate passed; minimum slack {result['minimum_slack_ns']} ns; "
