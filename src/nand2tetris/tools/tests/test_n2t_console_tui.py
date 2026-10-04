@@ -75,6 +75,10 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
             await pilot.click("#no")
             await pilot.pause()
             self.assertNotIsInstance(app.screen, Confirm)
+        # Timers may already be queued when Textual removes the base widgets.
+        app.refresh_log()
+        app.action_refresh()
+        app._show_frame(rows)
 
     async def test_workers_show_errors_and_only_one_frame_is_pending(self):
         import threading

@@ -128,6 +128,7 @@ Argument errors, bridge parsing/protocol failures, Quartus runtime failures,
 serial I/O and file errors become JSON failures at the backend boundary. The
 TUI shows them in the job log. All base-screen lookups stay on the base screen
 while a confirmation screen is active; timers and worker completions continue.
+Queued log/frame timers return once the app stops, before looking up widgets.
 
 ```sh
 python3 src/nand2tetris/tools/n2t_console.py programs

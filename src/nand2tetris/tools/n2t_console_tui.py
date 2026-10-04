@@ -138,6 +138,8 @@ class N2tConsoleApp(App):
         self.refresh_log()
 
     def refresh_log(self) -> None:
+        if not self.is_running:
+            return
         if self.backend.transport is not None and self.backend.streaming and not self.keyboard_mode:
             try:
                 self.backend.poll_prints()
@@ -217,11 +219,15 @@ class N2tConsoleApp(App):
         self.set_status("keyboard mode off")
 
     def action_refresh(self) -> None:
+        if not self.is_running:
+            return
         if not self._frame_pending:
             self._frame_pending = True
             self.run_worker(self._frame, thread=True)
 
     def _show_frame(self, rows) -> None:
+        if not self.is_running:
+            return
         self.frame_text = self.console_render(rows)
         self.base_widget("#frame", Static).update(self.frame_text)
 
