@@ -36,7 +36,7 @@ the existing emulator `screen_png` path.
 command, ROM and curated-media SHA256 values. Raw build trees and temporary
 workdir outputs remain ignored evidence; they are not repository assets.
 
-Label for every asset in this directory: **simulation** (software emulator),
+Label for the screen PNGs and sampled GIF: **simulation** (software emulator),
 not Verilator RTL raster capture, not a photograph.
 
 ## Reconstructing the media
