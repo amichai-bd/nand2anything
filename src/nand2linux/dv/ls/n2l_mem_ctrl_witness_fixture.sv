@@ -89,7 +89,7 @@ module n2l_mem_ctrl_witness_fixture;
     assign unused_responses = ^{fetch_line_resp, data_line_resp, fill_line_resp, fetch_late, data_late, fill_late,
                                 fetch_late_line, data_late_line, fill_late_line, resp_same_cycle, unused_drained};
 
-    always #40ns clk = ~clk;
+    always #40ns clk <= ~clk;
 
     int slot;
     localparam int DEFAULT_SLOT = -1;

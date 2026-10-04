@@ -375,7 +375,7 @@
         "src/nand2doom/dv/core/programs/rv32im_signature_start.S",
         "src/nand2doom/dv/core/programs/rv32im_signature.ld"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_rv32im_core:test",
         "run_id": "9b76fde7863644c29ca2ebfdc594832c",
@@ -1685,19 +1685,17 @@
       }
     },
     "registry:n2d_uart_bulk_router:test": {
-      "level": "levelfail",
+      "level": "level1",
       "measurement": {
         "entry": "registry:n2d_uart_bulk_router:test",
-        "run_id": "99c29b0ce89842719eb005a40110a527",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "9d178c49e8634d1ca90b71da261987aa",
+        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
         "cache": "clean",
-        "elapsed": 0.9513962430064566,
-        "result": "FAIL",
-        "recipe_sha256": "f22644b6af6927c9206227a08b753eaf0dc3870236b6c7be8818e68bc211a6f4",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      },
-      "failure_issue": "#23",
-      "owner": "abendavid"
+        "elapsed": 37.41738920798525,
+        "result": "PASS",
+        "recipe_sha256": "7dbc1614a0abf6d6ea66fa0a55119650b1d81dd8d32066df749f3049ce6a5ea7",
+        "revision": "e95161693bd94dd1c389f8a8837458a9cb0aa11e"
+      }
     },
     "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py": {
       "level": "level0",
@@ -1986,7 +1984,7 @@
       }
     },
     "registry:n2d_system_product_synthesis:compile": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_system_product_synthesis:compile",
         "run_id": "354b1e7146364c7291438d317c09fecc",
@@ -1999,7 +1997,7 @@
       }
     },
     "registry:n2d_system_product:compile": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_system_product:compile",
         "run_id": "09d11f84d6154981bf9a0de49f91bcd8",
@@ -2012,7 +2010,7 @@
       }
     },
     "registry:n2d_cached_rv32im:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_cached_rv32im:test",
         "run_id": "a8c6bd0a5d4146348e68fe6149ebe273",
@@ -2502,19 +2500,6 @@
         "elapsed": 0.43406941305147484,
         "result": "PASS",
         "recipe_sha256": "2a02245cff15e4194ddb5f7f639a71c7c4095687a6b4f3c26418fe2470ff7af9",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
-    "python:src/nand2linux/tools/tests/test_reset_map_provenance.py": {
-      "level": "level0",
-      "measurement": {
-        "entry": "python:src/nand2linux/tools/tests/test_reset_map_provenance.py",
-        "run_id": "64076b1f1aca4930b153cade2e58f844",
-        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.43443239701446146,
-        "result": "PASS",
-        "recipe_sha256": "bd50843c94085aa227b985c41e0f37bccba283dbfbe3f4825b27c0dfca4de540",
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
@@ -4160,6 +4145,45 @@
         "result": "PASS",
         "recipe_sha256": "642b87aa4990b967df7ae3ea618119c62b2cff7c44723dfdcea8313dded2ddf8",
         "revision": "e3f2e146ffb033f71b018b533eee155d2ebd71af"
+      }
+    },
+    "registry:n2a_jtag_keyboard_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2a_jtag_keyboard_contract:test",
+        "run_id": "0daf25c8c1884120b96d5963a7fa2cb8",
+        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 71.68044117302634,
+        "result": "PASS",
+        "recipe_sha256": "515b77b2e1cd7fcf7f6a71e3ce3a995d39a1173aceb927adcf83a358f4247863",
+        "revision": "0088be8e546d2c718986c625413c68166f6d0c99"
+      }
+    },
+    "registry:hack_jtag_keys:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:hack_jtag_keys:test",
+        "run_id": "4ef1d0fe92f140218a8ba3d2dc891403",
+        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 57.52240674197674,
+        "result": "PASS",
+        "recipe_sha256": "5dc21a5a3de7cdafef3476092bf7675c249bb9d3a917fcb05491e2a48b723ed8",
+        "revision": "0088be8e546d2c718986c625413c68166f6d0c99"
+      }
+    },
+    "python:tools/jtag/tests/test_n2a_jtag_keyboard.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/jtag/tests/test_n2a_jtag_keyboard.py",
+        "run_id": "aab6bec313a34195bbfbaf47a121ac64",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 2.729144447017461,
+        "result": "PASS",
+        "recipe_sha256": "fb9cc5d4427feac5d3b2c606bdd8e4f7f41837b8302e2ba8a5165c78a06e5192",
+        "revision": "0088be8e546d2c718986c625413c68166f6d0c99"
       }
     }
   }

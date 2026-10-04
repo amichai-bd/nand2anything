@@ -553,8 +553,7 @@ Only the UART-loader N2L1 path changes rate at run time, through its ROM `B`
 divisor command below. The boot-DMA path has no rate handoff.
 N2L1 UART loader only: the CPU ROM loader resets at 500 kbaud. Its ROM `B`
 command ACKs at the reset rate, drains the UART and writes the requested
-divisor (`B6` for exact 2 Mbaud). A 115200 reset profile belongs only to a
-bitstream built for it. The DMA production image does not use
+divisor (`B6` for exact 2 Mbaud). The DMA production image does not use
 this route: its hardware handoff below runs at exact 2 Mbaud from reset and
 never changes rate.
 
@@ -934,6 +933,6 @@ The SoC exposes vendor-neutral JTAG scan ports (`jtag_tck`, `jtag_ir`,
 `jtag_capture`, `jtag_shift`, `jtag_update`, `jtag_update_ir`, `jtag_tdi`,
 `jtag_tdo`). `u_jtag_keyboard` drives `u_n2l_ps2` injection on the functional
 reset epoch; UART hostbridge has no keyboard ports. Board binding is the
-manual instance0 `n2l_jtag_virtual`; unrelated simulation fixtures tie scan
+manual instance0 `n2a_jtag_virtual` (common); unrelated simulation fixtures tie scan
 inputs idle and leave TDO open. [Input MAS](../input/MAS.md#jtag-endpoint)
 owns handshake, pipeline and reset behavior.

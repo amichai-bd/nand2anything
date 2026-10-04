@@ -589,6 +589,8 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*P
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'CSR_STATE_RESET_VALUE'*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of function variable are not used: 'access'[67:36,31:0]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of function variable are not used: 'access'[67:36,31:0]*"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of signal are not used: 'access'[67:36,31:0]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of signal are not used: 'access'[67:36,31:0]*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_PS2_PLIC_SOURCE'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_PS2_PLIC_SOURCE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_N2L_WARM_RESET_BASE_ADDR'*"

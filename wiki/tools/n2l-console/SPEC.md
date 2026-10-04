@@ -124,7 +124,8 @@ any error while looking. A running TUI is driven through its own
 - `type TEXT [--no-enter] [--cable NAME --device NAME --quartus-bin DIR] [--yes]`
   translates the text plus Enter with `keys_to_scancodes`. It refuses any key
   without a Set-2 code before opening anything. It then sends batches of up to
-  four codes through `n2l_jtag_keyboard.open_transport` and `Session.send`,
+  four codes through the common `tools/jtag` host (`n2a_jtag_keyboard.open_transport`
+  and `Session.send`, [contract](../jtag/SPEC.md)),
   resubmitting only a proven refused suffix, with no replay after uncertainty,
   bounded by `--seconds`.
 
@@ -262,30 +263,31 @@ once-only warm reset remain separately qualified reset obligations.
 
 ### Explicit accepted-replay binding
 
-The default `n2l.console-loader.v1` profile remains unchanged and admits only
-its original qualified tuple. The optional loader form is
+There is no default loader profile. The loader form is
 `/load V2_PROFILE APPROVED_SHA256 BINDING_ROOT FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY`
 (and `/go` with the same arguments). CLI load/go use the same argument list.
-The caller supplies the externally reviewed exact profile SHA256; it is not
+Without the profile and its SHA256 the command refuses, naming them. The
+caller supplies the externally reviewed exact profile SHA256; it is not
 discovered from a device or inferred from a successful build. The selected
 profile is read once, validated, recursively frozen and retained in Prepared;
 its digest is included in the provenance covered by plan confirmation. No
-global profile replacement or automatic fallback occurs. The original seven
-arguments retain their existing behavior.
+global profile or automatic fallback exists.
 
-`n2l.console-loader.v2` adds only retained native/replay admission. It preserves
-the default canonical layout, UART and deadline/chunk policies exactly, and its
-roles are exactly one of the two [loader payload sets](../n2l-linux/SPEC.md#loader-payload-sets)
-(the Linux tuple of the default profile, or the single `monitor` role with the
+`n2l.console-loader.v2` is the only profile schema. Its layout is the canonical
+pinned map at its current digest, and its UART, deadline/chunk limits and codec
+prototype digest are exactly the current wire contract in
+`src/nand2linux/cfg/console_uart.json` (admission refuses any other value). Its roles are exactly one of the two
+[loader payload sets](../n2l-linux/SPEC.md#loader-payload-sets)
+(the Linux tuple, or the single `monitor` role with the
 shape `V2_PROFILE APPROVED_SHA256 BINDING_ROOT MONITOR BAUD LOADER_READY`).
 All payload hashes must be actual, approved SHA256 values; missing/pending
 kernel, DTB or rootfs identity refuses admission. Rootfs remains provenance-only
 for the embedded initramfs, not another writable segment. Existing exact
 payload/size/alignment/readback/no-replay controls and sole Session owner apply.
 
-The v2 `binding` object has exactly five confined relative paths: `project`
-(compiled input/output tree), `snapshot`, `record` (original native run),
-`replay` and `fit`. Hardware retains its existing exact fields and adds
+The retained-replay `binding` object has exactly five confined relative paths:
+`project` (compiled input/output tree), `snapshot`, `record` (original native
+run), `replay` and `fit`. Hardware carries the retained build digests,
 `replay_sha256` and `fit_sha256`. The profile hashes bind all three records;
 no renamed/fabricated old-layout metadata is required. Original compile and
 timing-audit steps must have successful exits observed within their recorded
@@ -314,9 +316,9 @@ once-only warm reset remain separately authorized reset obligations.
 Host tests in `test_loader_replay_binding.py` cover original/replay cross-pairs,
 changed execution facts, failed/late/uncleared steps, failed or blocked fit,
 protocol mismatch, missing payload identity, paths/symlinks, stale confirmation
-and the actual fake-transport load path without G. Existing v1 codec/Session
-tests remain mandatory. An exact new payload profile must be reviewed after
-the new image/DTB artifacts exist; this source slice ships no activated tuple.
+and the actual fake-transport load path without G. The codec/Session fake
+tests remain mandatory. An exact payload profile must be reviewed after the
+image/DTB artifacts exist; the repository ships no activated profile.
 
 The retained-replay form above is one of two hardware binding forms; a v2
 profile whose `hardware.binding_form` is `console-synth-v1` binds a bitstream
@@ -326,41 +328,36 @@ directory's `result.json` and `stage` instead of the five retained build records
 forms: what each proves, the console form's admission list, the layout
 re-pin rule and the `n2l_console_binding.py` builder.
 
-[Profile](../../../src/nand2linux/cfg/console_loader.json),
+[Wire contract](../../../src/nand2linux/cfg/console_uart.json),
 [pure codec](../../../src/nand2linux/tools/n2l1.py), and
 [fake tests](../../../src/nand2linux/tools/tests/test_n2l1.py) own the reusable
-matched N2L1 contract. The codec itself never opens a port. N2L1 is the only
-loader backend.
+matched N2L1 contract; tests build their synthetic profile with
+`tests/loader_profile_fixture.py`. The codec itself never opens a port. N2L1 is
+the only UART loader backend (the boot-only N2DMA transfer below is separate).
 
-Profile `n2l1-linux-load01-v1` declares role names, entry roles, baud policy,
-deadlines and exact retained hardware/software compatibility. Region starts,
-sizes and exclusions come exclusively from n2l_boot.pinned_layout; the profile
-also pins that map hash to the reviewed hardware binding, so a later map change
-cannot silently redefine this retained image's addresses. The UART
-reference clock must agree between the pinned map, canonical `cfg/platform.json` and
-the matching DTS (current source for current policy, frozen source for legacy). Fast divisor derives from reference_clock/(16*fast_baud), with exact
-integer/u16 checks. No clock or address-map change. The profile pins protocol
-source, ROM binary/hex/MIF, snapshot, compile record, compiled QSF and SOF hashes;
-missing/mismatched linkage fails closed in `verify_binding`/`prepare_hardware_image`.
+A v2 profile declares role names, entry roles, baud policy, deadlines and the
+exact hardware binding. Region starts, sizes and exclusions come exclusively
+from n2l_boot.pinned_layout; the profile pins the current map digest, so a map
+change is a new qualification, never a silent redefinition of addresses. The
+UART reference clock must agree between the pinned map, canonical
+`cfg/platform.json` and the current DTS. Fast divisor derives from
+reference_clock/(16*fast_baud), with exact integer/u16 checks. The profile pins
+protocol source, ROM binary/hex/MIF, snapshot, compile record, compiled QSF and
+SOF hashes; missing/mismatched linkage fails closed in
+`verify_binding`/`prepare_hardware_image`.
 
 The profile's clock-source path must name the canonical platform facts owner;
-`cfg/software.json` contains recipe/download pins, not duplicate clocks. The
-clock-source path does not qualify a different ROM or change hardware
-identity. `provenance.current_protocol` binds the canonical source path/hash
-and its control baud. Frozen legacy policy validates those bytes from the exact
-git snapshot named in `cfg/console_uart.json`; current v2 policy validates the
-current file and requires its hash to equal the qualified ROM source hash. `provenance.qualified_protocol` separately
-records the qualified hardware source head and historical source path/hash;
-its head must equal `hardware.source_head`. At hardware admission,
-`verify_binding` authenticates the already-pinned boot manifest and requires
-its N2L1 protocol and exact historical input path/hash to agree. A missing or
-mismatched historical input rejects admission before transport use. Qualified
-source bytes must also initialize the declared control baud: a distinct legacy
-hash is checked against its exact git source head/path (the original frozen
-cached path is retained for that exact reviewed legacy hash/head). Missing git
-objects, mismatched source hashes and cross-policy ROMs fail closed. A current
-profile's boot manifest must name the current DTS source; its loaded DTB must
-match the DTB output built with that ROM.
+`cfg/software.json` contains recipe/download pins, not duplicate clocks.
+`provenance.current_protocol` binds the canonical ROM source path and hash, and
+that source must initialize the declared control baud. `provenance.qualified_protocol`
+records the qualified hardware source head and must name the same current source
+path and hash; its head must equal `hardware.source_head`. At hardware
+admission, `verify_binding` authenticates the pinned boot manifest and requires
+its N2L1 protocol and exact input path/hash to agree, the current DTS source to
+be its input and the loaded DTB to match the DTB built with that ROM. Any
+mismatch rejects admission before transport use. Nothing is read from git
+history: a profile whose sources are not the current ones is re-qualified, not
+admitted.
 
 These identities are not equivalent firmware: current observed-OE terminal
 parking does not imply it was physically loaded into the older qualified
@@ -401,9 +398,9 @@ performs W/Z followed by R for every chunk. `go` requires full verified bytes,
 sends G exactly once — `G <entry> <dtb>` from the profile's reservations, `dtb`
 0 for a payload set without a dtb role (the monitor) — and reports
 **boot-pending** after ACK, never Linux-ready. The codec takes the explicitly
-loaded profile (`N2L1(..., profile=)`, `prepare_image(..., profile=)`) so the
-payload set, reservations and wire policy are the selected profile's, the
-default profile's otherwise. No bytes after G ACK are consumed by the codec.
+loaded profile (`N2L1(..., profile=)`, `prepare_image(..., profile=)`, both
+required) so the payload set, reservations and wire policy are the selected
+profile's. No bytes after G ACK are consumed by the codec.
 The Session adapter below owns post-G baud, boot acquisition and strict Linux
 sync, or the monitor report.
 Readback means CPU/cache-visible, not isolated SDRAM persistence/coherence proof.
@@ -522,18 +519,20 @@ codec under the same Session lock, native port owner and raw evidence streams.
 CLI `load` and `go`, or TUI `/load` and `/go`, take exactly:
 
 ```text
-[V2_PROFILE APPROVED_SHA256] BINDING_ROOT FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY   # Linux payload set
+V2_PROFILE APPROVED_SHA256 BINDING_ROOT FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY     # Linux payload set
 V2_PROFILE APPROVED_SHA256 BINDING_ROOT MONITOR BAUD LOADER_READY                       # monitor payload set
 ```
 
-The explicitly approved profile's roles select the shape (the seven-argument
-form is the default Linux profile); the third operation `monitor` (TUI
+The explicitly approved profile's roles select the shape; the third operation `monitor` (TUI
 `/monitor`, same monitor-set arguments) is admitted only for a monitor profile
 and performs load, entry and the report in one transaction. These are local
 provenance paths, not guest filenames. `LOADER_READY` explicitly
 asserts externally established **current** loader-ready state, not permission to
-discover a mode by sending P. BAUD is the explicitly admitted profile control or transfer rate. Current
-all-500000 profiles accept500000 only; frozen legacy profiles accept115200 or500000.
+discover a mode by sending P. BAUD is the explicitly admitted loader rate. The wire contract
+(`src/nand2linux/cfg/console_uart.json`) is single-rate: control, transfer and console baud are
+all 500000, and a profile that declares distinct rates is refused. The host codec has no
+rate-switch path. It never sends the ROM's `B` command and never changes host baud after
+the initial explicit selection.
 Opening a port, a receipt, silence, a Linux prompt or a failed operation cannot
 establish that admission. Existing Linux must never receive a loader command.
 The caller needs separate firstmate authorization for actual hardware use.
@@ -556,16 +555,18 @@ python3 -B src/nand2linux/tools/n2l_console.py --plan load PROFILE APPROVED_SHA2
 
 No initial passive drain is performed for loader commands. An existing pending
 tail forbids admission. Linux/live/boot-pending modes and unresolved guest
-quarantine forbid takeover. `load` identifies P, performs the specified B/ACK,
-two50ms guards and same-owner baud change/P when the admitted rate differs
-from the profile transfer rate, then
-W/Z and full padded-byte R verification. It returns loader mode and never G.
+quarantine forbid takeover. `load` identifies P (control and transfer rates
+are the same 500000, so no B or baud change occurs), then W/Z and full
+padded-byte R verification. It returns loader mode and never G. The plan's `action`
+names exactly the commands sent: `write-and-readback-only` (load),
+`full-readback-then-one-G-and-Linux-sync` (Linux go), and, for the monitor set,
+`full-readback-then-one-G-and-monitor-report` (go) and
+`write-and-readback-then-one-G-and-monitor-report` (monitor).
 `go` identifies anew and performs full R comparison—even after a successful load
 receipt—before one G. It never W/Z. G ACK means boot-pending, not Linux-ready.
 
-Post-G uses the profile console baud on the same open owner (500000 for
-current builds,115200 for frozen legacy); no rate change occurs when already
-matched. It retains all RX and
+Post-G uses the profile console baud (500000) on the same open owner; no rate
+change occurs. It retains all RX and
 passively acquires the configured initial prompt at a line boundary, within
 120seconds and the unchanged whole-operation bound. Acquisition reads <=256-byte
 chunks, not one IPC call per character. Any coalesced bytes after that candidate
@@ -577,12 +578,9 @@ both codec and Session; no G retry, purge, reset or recovery command is implicit
 
 **Monitor payload set.** For a monitor profile, `go` (full R comparison) and
 `monitor` (W/Z + R) end differently from Linux because the entered image
-prints its banner immediately at its profile console rate. Current ROM and
-monitor both use500000: no B or post-G rate transition is needed. Explicit
-legacy profiles retain the pre-G `B108`, old-rate ACK, two50ms guards,
-same-owner115200 selection and P before G. The legacy load sequence is
-`P B(25) P W/Z+R… B(108) P G`; current is `P W/Z+R… G`.
-No host baud change happens after monitor G.
+prints its banner immediately at its profile console rate. ROM and monitor
+both use 500000: no B or rate transition is needed, and the sequence is
+`P W/Z+R… G`. No host baud change happens after monitor G.
 Then the [monitor](../../src/nand2linux/monitor/HAS.md)'s report replaces the
 Linux boot: the one byte `0x21` the `uart` check echoes is written once right
 after the G ACK (informative: `echo` in the result says whether the monitor saw
@@ -633,10 +631,8 @@ binding is not new Session acceptance. Focused
 cover admission, ownership, image checks, short/late writes, baud, immutable
 plans, lost G, chunked boot/tail acquisition, strict sync and shared UI routing;
 [`test_loader_monitor.py`](../../../src/nand2linux/tools/tests/test_loader_monitor.py)
-covers the monitor shapes, `G <monitor> 0`, the `B 108` return to 115200
-before G (with a baud-aware transport model showing a post-G host switch
-loses the banner), the echo
-byte, the canned report (PASS, FAIL lines, missing echo, idle tail), the
+covers the monitor shapes, `G <monitor> 0`, the one-rate transaction with no
+B or baud change (on a baud-aware transport model), the echo byte, the canned report (PASS, FAIL lines, missing echo, idle tail), the
 foreign-banner/TRAP/silence faults and the mode-`monitor` refusals.
 
 ## Small Linux program profile
@@ -2427,9 +2423,28 @@ On a native Linux host the runners use the Quartus binaries without `.exe`
 `quartus_pgm`; the `.exe` names and Windows paths apply only when the
 configured directory holds the Windows tools. The machine default directory is
 `~/intelFPGA_lite/25.1/quartus/bin` when it exists, else the WSL install. The
-environment variable `N2L_BOARD` selects the board (`de10_lite`, the default,
-or `de2_115`): Synthesize stages with `--board`, compiles that board's project,
-and only that project's SOF (`n2l_de2_115.sof` for the DE2-115) is a candidate.
+board is the persisted setting `board` (Settings → Advanced): `auto` (the
+default) takes it from the last successful FPGA detection, the device's IDCODE
+(`031050DD` MAX 10 10M50 = `de10_lite`, `020F70DD` EP4CE115 = `de2_115`).
+A detection succeeds only for exactly one cable with exactly one device; more
+cables (including duplicate adapter names) or a multi-device chain are refused
+as an ambiguous JTAG target, and enumeration order never chooses the board.
+Starting a detection invalidates the remembered cable and IDCODE, so a failed or
+ambiguous one leaves the board unknown rather than an older identity in force;
+`de10_lite` or `de2_115` fixes it. The environment variable `N2L_BOARD`, when
+set, is an explicit per-process override of the setting. With `auto` and no
+detection yet (or another device), the SOF chip says the board is unknown and
+Synthesize and Program refuse, naming the fix. Synthesize stages with `--board`
+and compiles that board's project; only that project's SOF
+(`n2l_de2_115.sof` for the DE2-115) is a candidate. Program refuses, before
+its confirmation and again before `quartus_pgm` runs, unless the last detected
+IDCODE is the selected board's FPGA and the SOF is that board's project
+bitstream. Immediately before `quartus_pgm`, Program runs `jtagconfig` again
+and requires the same single cable, its one device at the programmed position
+and the confirmed IDCODE; a failed or changed detection (board swapped, cable
+replugged, a second board added) refuses without running the programmer. A
+fixed `de10_lite` setting on a cable that reports the EP4CE115 is therefore
+never programmed, and the result records the board and IDCODE.
 
 **Monitor** ([monitor HAS](../../src/nand2linux/monitor/HAS.md)) sits
 between UART and Linux because that is where it runs: through the boot ROM,
@@ -2626,11 +2641,12 @@ and host log line, and the 4096-byte `R` bound. The Stop cancel reply, error
 terminals after a loss, a `BUSY` probe reply, duplicate or backward chunks,
 an unsolicited `FRAME_CANCELLED` and a late probe reply with another identity
 stay fail-closed (`test_n2l_bridge_readout_loss`, `StrictAfterLossTests`).
-`test_n2l_jtag_keyboard` covers status attachment/wrap, prefix refusal, bounded
-backpressure, open/close/EOF failure, unknown delivery/no replay, ownership and
+`test_n2l_jtag_keyboard` covers the console settings round trip, bounded
+backpressure, open/close failure, unknown delivery/no replay, ownership and
 held-escape cancellation, source offsets and frame progress during a stalled
-JTAG scan. Its Linux Tcl stub exercises the actual persistent stderr protocol
-without loading the vendor package or accessing devices. Native process cleanup
+JTAG scan; the wire protocol, status attachment/wrap, prefix refusal and the
+persistent Tcl stderr protocol (a Linux Tcl stub, no vendor package or device)
+are covered by the common `tools/jtag/tests/test_n2a_jtag_keyboard.py`. Native process cleanup
 has a separate hardware-free Windows fixture. These tests do not establish
 physical input latency or cable behavior.
 Controller and mounted TUI tests cover bounded latest-frame delivery and distinct

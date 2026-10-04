@@ -3,8 +3,11 @@
 // PS/2 scan-code set 2 to Hack keyboard code.
 //
 // key_code_o is the Hack code of the key currently held (0 when none).
-// Frames come from the common n2a_ps2_rx; F0 marks a break, E0 an extended
-// key. The decoder remembers the raw identity {extended, scan} of the last
+// Scan bytes come from the common n2a_ps2_rx or from the inject port (the
+// board's JTAG keyboard endpoint, n2a_jtag_keyboard), merged into one stream:
+// a physical frame owns its cycle and the offer is refused (inject_ready_o
+// low) only in that cycle, so the host endpoint retries exactly that byte.
+// F0 marks a break, E0 an extended key. The decoder remembers the raw identity {extended, scan} of the last
 // key made and clears it when that same key breaks, so a release always
 // matches its press even when shift changed in between. Shift keys only set
 // the shift flags and never become the held key. Unmapped keys are held as
@@ -16,6 +19,9 @@ module hack_ps2_keys #(
     input  logic       rst_i,
     input  logic       ps2_clk_i,
     input  logic       ps2_data_i,
+    input  logic       inject_valid_i,
+    input  logic [7:0] inject_byte_i,
+    output logic       inject_ready_o,
     output logic [7:0] key_code_o
 );
     localparam logic [7:0] SCAN_BREAK = 8'hF0;
@@ -36,11 +42,13 @@ module hack_ps2_keys #(
 
     decoder_t   q;
     decoder_t   d;
-    logic       byte_valid;
-    logic [7:0] byte_value;
+    logic       rx_valid;
+    logic [7:0] rx_byte;
     logic       parity_error;
     logic       frame_error;
+    logic       inject_accepted;
     logic       byte_accepted;
+    logic [7:0] byte_value;
     logic       byte_is_shift;
     logic       shift_held;
     logic       held_any;
@@ -60,8 +68,8 @@ module hack_ps2_keys #(
         .abort_i       (1'b0),
         .ps2_clk_i     (ps2_clk_i),
         .ps2_data_i    (ps2_data_i),
-        .byte_valid_o  (byte_valid),
-        .byte_o        (byte_value),
+        .byte_valid_o  (rx_valid),
+        .byte_o        (rx_byte),
         .parity_error_o(parity_error),
         .frame_error_o (frame_error),
         .timeout_o     (),
@@ -69,7 +77,13 @@ module hack_ps2_keys #(
     );
     /* verilator lint_on PINCONNECTEMPTY */
 
-    assign byte_accepted = byte_valid && !parity_error && !frame_error;
+    // Any physical frame event (good or malformed) owns the cycle; an injected
+    // byte is accepted in every other cycle and never alters a physical frame.
+    assign inject_ready_o = !rx_valid;
+    assign inject_accepted = inject_valid_i && inject_ready_o;
+    assign byte_accepted =
+        (rx_valid && !parity_error && !frame_error) || inject_accepted;
+    assign byte_value = rx_valid ? rx_byte : inject_byte_i;
     assign byte_is_shift =
         byte_value == SCAN_SHIFT_LEFT || byte_value == SCAN_SHIFT_RIGHT;
 

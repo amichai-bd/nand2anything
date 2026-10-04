@@ -1,5 +1,18 @@
 `include "src/common/rtl/macros.vh"
 
+// Blocking 16 KiB two-way write-back, write-allocate data cache with a
+// one-edge hit.
+//
+// The accept edge reads both ways' tag and data RAMs at the set taken
+// directly from the request address. The following cycle (LOOKUP) compares
+// tags and drives a hit response combinationally; on a hit, ready stays high
+// so the next request may be accepted on the edge that samples this response.
+// A store hit merges its bytes into the line already read and writes the full
+// line on that same edge, so there is no read-modify-write bubble. Because a
+// request accepted on that edge reads the old RAM word, a one-entry forward
+// record substitutes the written line in the immediately following lookup.
+// A miss drops ready, writes back a dirty victim, refills, and completes
+// through a registered response, as does a request outside the SDRAM space.
 module n2d_dcache (
     input  logic         clk_i,
     input  logic         rst_i,
@@ -35,9 +48,10 @@ module n2d_dcache (
     localparam int unsigned SET_WIDTH = 9;
     localparam int unsigned TAG_WIDTH = 13;
 
+    // The maintenance states stay last: the RAM read address selects the
+    // walk set for every state at or after STATE_MAINTENANCE_READ.
     typedef enum logic [3:0] {
         STATE_IDLE,
-        STATE_READ,
         STATE_LOOKUP,
         STATE_WRITEBACK_REQUEST,
         STATE_WRITEBACK_RESPONSE,
@@ -49,8 +63,12 @@ module n2d_dcache (
         STATE_MAINTENANCE_WRITEBACK_RESPONSE
     } state_t;
 
-    // Control state, captured request, victim capture, maintenance walk and
-    // registered CPU/maintenance outputs (pulses reset low like every field).
+    // Control state, captured request, victim capture, the store-hit forward
+    // record, the maintenance walk and registered (miss/error) CPU and
+    // maintenance outputs (pulses reset low like every field).
+    // line_buffer holds the dirty victim on a miss; after a store hit it holds
+    // the written line for the forward record. The two uses never overlap: a
+    // miss captures its victim on the edge that ends the forwarded lookup.
     typedef struct packed {
         state_t                state;
         logic [31:2]           request_address;
@@ -59,7 +77,10 @@ module n2d_dcache (
         logic [3:0]            request_byte_enable;
         logic                  victim_way;
         logic [TAG_WIDTH-1:0]  victim_tag;
-        logic [127:0]          victim_data;
+        logic [127:0]          line_buffer;
+        logic                  forward_valid;
+        logic                  forward_way;
+        logic [SET_WIDTH-1:0]  forward_set;
         logic [SET_WIDTH-1:0]  maintenance_set;
         logic                  maintenance_way;
         logic                  cpu_response_valid;
@@ -78,7 +99,10 @@ module n2d_dcache (
         request_byte_enable: 4'b0,
         victim_way: 1'b0,
         victim_tag: '0,
-        victim_data: '0,
+        line_buffer: '0,
+        forward_valid: 1'b0,
+        forward_way: 1'b0,
+        forward_set: '0,
         maintenance_set: '0,
         maintenance_way: 1'b0,
         cpu_response_valid: 1'b0,
@@ -94,6 +118,7 @@ module n2d_dcache (
     logic [SET_COUNT-1:0] valid_q [0:1];
     logic [SET_COUNT-1:0] dirty_q [0:1];
     logic [127:0] data_read_q [0:1];
+    logic [127:0] lookup_line [0:1];
     logic [SET_COUNT-1:0] replacement_q, replacement_d;
 
     logic [SET_WIDTH-1:0] request_set;
@@ -106,10 +131,45 @@ module n2d_dcache (
     logic [127:0] merged_refill_line;
     integer refill_lane;
     logic [127:0] merged_hit_line;
+    logic [31:0] hit_word;
     logic maintenance_advance_set;
+    logic lookup;
     logic lookup_hit;
-    assign lookup_hit = regs_q.state == STATE_LOOKUP && regs_q.request_address[31:26] == 0 &&
-        (hit_way0 || hit_way1);
+    logic lookup_miss;
+    logic store_hit;
+    logic request_accept;
+    logic request_address_error;
+    logic [SET_WIDTH-1:0] accept_set;
+
+    assign request_set = regs_q.request_address[12:4];
+    assign request_tag = regs_q.request_address[25:13];
+    assign request_word = regs_q.request_address[3:2];
+    assign accept_set = cpu_request_address_i[12:4];
+    assign hit_way0 = valid_q[0][request_set] && (tag_read_q[0] == request_tag);
+    assign hit_way1 = valid_q[1][request_set] && (tag_read_q[1] == request_tag);
+    assign selected_hit_way = hit_way1;
+    assign selected_victim_way = !valid_q[0][request_set] ? 1'b0 :
+                                 !valid_q[1][request_set] ? 1'b1 :
+                                 replacement_q[request_set];
+    assign lookup = regs_q.state == STATE_LOOKUP;
+    assign lookup_hit = lookup && (hit_way0 || hit_way1);
+    assign lookup_miss = lookup && !(hit_way0 || hit_way1);
+    assign store_hit = lookup_hit && regs_q.request_write;
+
+    // Store-hit write forward: the line written on the previous edge replaces
+    // the old RAM word that this lookup read for the same set and way.
+    genvar fwd_way;
+    generate
+    for (fwd_way = 0; fwd_way < 2; fwd_way = fwd_way + 1) begin : g_forward
+        logic forward_match;
+        assign forward_match = regs_q.forward_valid &&
+            (regs_q.forward_set == request_set) && (regs_q.forward_way == 1'(fwd_way));
+        assign lookup_line[fwd_way] = forward_match ? regs_q.line_buffer :
+            data_read_q[fwd_way];
+    end
+    endgenerate
+    assign hit_word = lookup_line[selected_hit_way][request_word * 32 +: 32];
+
     logic refill_ok;
     assign refill_ok = regs_q.state == STATE_REFILL_RESPONSE &&
         line_response_valid_i && !line_response_error_i;
@@ -130,9 +190,9 @@ module n2d_dcache (
     logic valid_write;
     assign valid_write = refill_ok || maintenance_clear;
     logic dirty_write;
-    assign dirty_write = valid_write || writeback_ok || (lookup_hit && regs_q.request_write);
+    assign dirty_write = valid_write || writeback_ok || store_hit;
     logic dirty_value;
-    assign dirty_value = (refill_ok && regs_q.request_write) || (lookup_hit && regs_q.request_write);
+    assign dirty_value = (refill_ok && regs_q.request_write) || store_hit;
 
     // Pseudo-LRU bit per set: points at the way to victimize next.
     always_comb begin
@@ -151,16 +211,6 @@ module n2d_dcache (
          (regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE &&
           line_response_valid_i && !line_response_error_i));
 
-    assign request_set = regs_q.request_address[12:4];
-    assign request_tag = regs_q.request_address[25:13];
-    assign request_word = regs_q.request_address[3:2];
-    assign hit_way0 = valid_q[0][request_set] && (tag_read_q[0] == request_tag);
-    assign hit_way1 = valid_q[1][request_set] && (tag_read_q[1] == request_tag);
-    assign selected_hit_way = hit_way1;
-    assign selected_victim_way = !valid_q[0][request_set] ? 1'b0 :
-                                 !valid_q[1][request_set] ? 1'b1 :
-                                 replacement_q[request_set];
-
     always_comb begin
         merged_refill_line = line_response_data_i;
         for (refill_lane = 0; refill_lane < 4; refill_lane = refill_lane + 1) begin
@@ -172,7 +222,7 @@ module n2d_dcache (
     end
 
     always_comb begin
-        merged_hit_line = data_read_q[selected_hit_way];
+        merged_hit_line = lookup_line[selected_hit_way];
         for (int lane = 0; lane < 4; lane++) begin
             if (regs_q.request_byte_enable[lane])
                 merged_hit_line[request_word * 32 + lane * 8 +: 8] =
@@ -180,7 +230,11 @@ module n2d_dcache (
         end
     end
 
-    assign cpu_request_ready_o = (regs_q.state == STATE_IDLE) && !maintenance_valid_i;
+    // A request is accepted from idle, or on the edge that samples a hit.
+    assign cpu_request_ready_o = !maintenance_valid_i &&
+        ((regs_q.state == STATE_IDLE) || lookup_hit);
+    assign request_accept = cpu_request_valid_i && cpu_request_ready_o;
+    assign request_address_error = cpu_request_address_i[31:26] != 6'b0;
     assign maintenance_ready_o = regs_q.state == STATE_IDLE;
     assign line_request_valid_o = (regs_q.state == STATE_WRITEBACK_REQUEST) ||
                                   (regs_q.state == STATE_REFILL_REQUEST) ||
@@ -194,8 +248,17 @@ module n2d_dcache (
         {regs_q.victim_tag[12:0], request_set, 4'b0000};
     assign line_request_write_data_o = !line_request_write_o ? 128'b0 :
         (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST) ?
-        data_read_q[regs_q.maintenance_way] : regs_q.victim_data;
+        data_read_q[regs_q.maintenance_way] : regs_q.line_buffer;
     assign line_request_byte_enable_o = line_request_write_o ? 16'hffff : 16'h0000;
+
+    // The CPU-side read address comes straight from the request address so
+    // the accept edge performs the read. The maintenance walk reads its own
+    // set; refill and store-hit writes use the captured request set.
+    logic [SET_WIDTH-1:0] maintenance_read_set;
+    assign maintenance_read_set = regs_q.maintenance_set + 9'(maintenance_advance_set);
+    logic [SET_WIDTH-1:0] read_set;
+    assign read_set = (regs_q.state >= STATE_MAINTENANCE_READ) ?
+        maintenance_read_set : accept_set;
 
     // One synchronous read and one full-line write per way: infer simple
     // dual-port M9Ks. Only validity/control state resets, never RAM contents.
@@ -223,23 +286,19 @@ module n2d_dcache (
                         valid_update, rst_i, '0)
         `N2A_DFF_RST_EN(dirty_state_q, dirty_state_d, clk_i,
                         dirty_update, rst_i, '0)
-        logic [SET_WIDTH-1:0] read_set;
-        assign read_set = (regs_q.state >= STATE_MAINTENANCE_READ) ?
-            regs_q.maintenance_set + 9'(maintenance_advance_set) : request_set;
         logic refill_write;
-        assign refill_write = !rst_i && regs_q.state == STATE_REFILL_RESPONSE &&
-            line_response_valid_i && !line_response_error_i && regs_q.victim_way == 1'(way);
+        assign refill_write = !rst_i && refill_ok && regs_q.victim_way == 1'(way);
         logic hit_write;
-        assign hit_write = !rst_i && regs_q.state == STATE_LOOKUP && regs_q.request_write &&
-            regs_q.request_address[31:26] == 0 && (hit_way0 || hit_way1) &&
-            selected_hit_way == 1'(way);
+        assign hit_write = !rst_i && store_hit && selected_hit_way == 1'(way);
+        logic data_write;
+        assign data_write = refill_write || hit_write;
         logic [127:0] write_line;
         assign write_line = refill_write ? merged_refill_line : merged_hit_line;
-        // The maintenance walk reads a different set than the one being
-        // written, so data and tag are simple dual-port instances.
+        // The maintenance walk and the next request read a different set
+        // than the one being written, so data and tag are simple dual-port.
         n2a_sdp_ram #(.DATA_WIDTH(128), .DEPTH(SET_COUNT)) u_data_ram (
             .clk_i(clk_i),
-            .write_enable_i(refill_write || hit_write),
+            .write_enable_i(data_write),
             .write_address_i(request_set),
             .write_data_i(write_line),
             .read_address_i(read_set),
@@ -265,51 +324,48 @@ module n2d_dcache (
         regs_d.cpu_response_error = 1'b0;
         regs_d.maintenance_done = 1'b0;
         regs_d.maintenance_error = 1'b0;
-        regs_d.hit_event = 1'b0;
-        regs_d.miss_event = 1'b0;
+        regs_d.hit_event = lookup_hit;
+        regs_d.miss_event = lookup_miss;
+        regs_d.forward_valid = 1'b0;
         case (regs_q.state)
-            STATE_IDLE: begin
-                if (maintenance_valid_i) begin
-                    regs_d.maintenance_set = '0;
-                    regs_d.maintenance_way = 1'b0;
-                    regs_d.state = STATE_MAINTENANCE_READ;
-                end else if (cpu_request_valid_i) begin
-                    regs_d.request_address = cpu_request_address_i[31:2];
-                    regs_d.request_write = cpu_request_write_i;
-                    regs_d.request_write_data = cpu_request_write_data_i;
-                    regs_d.request_byte_enable = cpu_request_byte_enable_i;
-                    regs_d.state = STATE_READ;
-                end
-            end
-
-            STATE_READ: regs_d.state = STATE_LOOKUP;
-
-            STATE_LOOKUP: begin
-                if (regs_q.request_address[31:26] != 6'b0) begin
-                    regs_d.cpu_response_data = 32'b0;
-                    regs_d.cpu_response_error = 1'b1;
-                    regs_d.cpu_response_valid = 1'b1;
-                    regs_d.state = STATE_IDLE;
-                end else if (hit_way0 || hit_way1) begin
-                    if (regs_q.request_write) begin
-                        regs_d.cpu_response_data = 32'b0;
-                    end else begin
-                        regs_d.cpu_response_data = data_read_q[selected_hit_way]
-                            [request_word * 32 +: 32];
-                    end
-                    regs_d.cpu_response_valid = 1'b1;
-                    regs_d.hit_event = 1'b1;
-                    regs_d.state = STATE_IDLE;
-                end else begin
+            STATE_IDLE, STATE_LOOKUP: begin
+                if (lookup_miss) begin
                     regs_d.victim_way = selected_victim_way;
                     regs_d.victim_tag = tag_read_q[selected_victim_way];
-                    regs_d.victim_data = data_read_q[selected_victim_way];
-                    regs_d.miss_event = 1'b1;
+                    regs_d.line_buffer = lookup_line[selected_victim_way];
                     if (valid_q[selected_victim_way][request_set] &&
                         dirty_q[selected_victim_way][request_set]) begin
                         regs_d.state = STATE_WRITEBACK_REQUEST;
                     end else begin
                         regs_d.state = STATE_REFILL_REQUEST;
+                    end
+                end else begin
+                    if (store_hit) begin
+                        regs_d.line_buffer = merged_hit_line;
+                        regs_d.forward_valid = 1'b1;
+                        regs_d.forward_way = selected_hit_way;
+                        regs_d.forward_set = request_set;
+                    end
+                    if (lookup && !request_accept) begin
+                        regs_d.state = STATE_IDLE;
+                    end else if (!lookup && maintenance_valid_i) begin
+                        regs_d.maintenance_set = '0;
+                        regs_d.maintenance_way = 1'b0;
+                        regs_d.state = STATE_MAINTENANCE_READ;
+                    end
+                end
+                if (request_accept) begin
+                    regs_d.request_address = cpu_request_address_i[31:2];
+                    regs_d.request_write = cpu_request_write_i;
+                    regs_d.request_write_data = cpu_request_write_data_i;
+                    regs_d.request_byte_enable = cpu_request_byte_enable_i;
+                    if (request_address_error) begin
+                        regs_d.cpu_response_data = 32'b0;
+                        regs_d.cpu_response_error = 1'b1;
+                        regs_d.cpu_response_valid = 1'b1;
+                        regs_d.state = STATE_IDLE;
+                    end else begin
+                        regs_d.state = STATE_LOOKUP;
                     end
                 end
             end
@@ -404,18 +460,30 @@ module n2d_dcache (
     end
 
     `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, rst_i, REGS_RESET)
-    assign cpu_response_valid_o = regs_q.cpu_response_valid;
-    assign cpu_response_data_o = regs_q.cpu_response_data;
+    // A hit responds combinationally in LOOKUP (stores return zero data); a
+    // refill or local error responds from the registered fields. They never
+    // coincide.
+    assign cpu_response_valid_o = lookup_hit || regs_q.cpu_response_valid;
+    assign cpu_response_data_o = lookup_hit ?
+        (regs_q.request_write ? 32'b0 : hit_word) : regs_q.cpu_response_data;
     assign cpu_response_error_o = regs_q.cpu_response_error;
     assign maintenance_done_o = regs_q.maintenance_done;
     assign maintenance_error_o = regs_q.maintenance_error;
     assign hit_event_o = regs_q.hit_event;
     assign miss_event_o = regs_q.miss_event;
 
-    // Diagnostic at the IDLE request capture: request clock, unguarded by
-    // reset, $error action, always present.
-    `N2A_ASSERT_CLOCKED_ERROR_WHEN_UNGUARDED(clk_i, rst_i,
-        (regs_q.state == STATE_IDLE) && !maintenance_valid_i && cpu_request_valid_i,
+    // Diagnostic at the request capture: request clock, unguarded by reset,
+    // $error action, always present.
+    `N2A_ASSERT_CLOCKED_ERROR_WHEN_UNGUARDED(clk_i, rst_i, request_accept,
         !$isunknown(cpu_request_address_i[1:0]),
         "D-cache request byte offset is unknown")
+    `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
+        !(lookup_hit && regs_q.cpu_response_valid),
+        "D-cache hit and registered response coincide")
+    // Data requests are never withdrawn: an unaccepted request and its
+    // payload stay presented until ready.
+    `N2A_ASSERT_ERROR_STABLE_WHEN(data_request_held, clk_i, rst_i,
+        cpu_request_valid_i && !cpu_request_ready_o,
+        {cpu_request_valid_i, cpu_request_write_i, cpu_request_address_i,
+         cpu_request_write_data_i, cpu_request_byte_enable_i})
 endmodule

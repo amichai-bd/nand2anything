@@ -75,7 +75,7 @@ class LinuxPathsTests(unittest.TestCase):
             self.assertNotIn('n2l_cached_', entry, 'product sources carry no cached qualifier')
         targets = build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT)
         registry = [s for s in targets['n2l_loader_smoke'].sources if s.startswith('src/nand2linux/rtl/')]
-        board_only = set(CACHED_QSF_ONLY)
+        board_only = {s for s in CACHED_QSF_ONLY if s.startswith('src/nand2linux/')}
         project_qsf = [s for s in qsf if s.startswith('src/nand2linux/')]
         self.assertEqual(set(project_qsf) - set(registry), board_only)
         self.assertEqual(set(registry) - set(project_qsf), set())
@@ -282,7 +282,7 @@ class LinuxPathsTests(unittest.TestCase):
             'widened file on UNUSEDPARAM': text.replace(f'lint_off -rule UNUSEDPARAM -file {rel}', 'lint_off -rule UNUSEDPARAM -file "*"'),
             'file dropped on UNUSEDPARAM': text.replace(f'lint_off -rule UNUSEDPARAM -file {rel}', 'lint_off -rule UNUSEDPARAM'),
             'widened file on UNUSEDSIGNAL': text.replace(f'lint_off -rule UNUSEDSIGNAL -file {absolute}', 'lint_off -rule UNUSEDSIGNAL -file "*"'),
-            'message differs between path forms': text.replace(f'-file {absolute} -match {CACHED_UNUSEDSIGNAL_MATCH}', f'-file {absolute} -match "*"'),
+            'message differs between path forms': text.replace(f'-file {absolute} -match {CACHED_UNUSEDSIGNAL_MATCHES[0]}', f'-file {absolute} -match "*"'),
             'widened message': re.sub(r'-match "[^"]*"', '-match "*"', text),
             'message dropped': re.sub(r' -match "[^"]*"', '', text),
             'wrong subject in message': text.replace("'access'[67:36,31:0]", "'access'[67:0]"),
@@ -453,7 +453,9 @@ WARM_SOC_LINT_SHA256 = '46fabd7ea38174ebb898008e8e1afb5852079773e9e1ec7666041fa2
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
 WARM_SOC_CLOSURE_SHA256 = '39e117dd4074642901b04ce535a9462081880026db19b7dfa81b19d48d8e5cff'
-CACHED_QSF_ONLY += ('src/nand2linux/rtl/other/n2l_jtag_virtual.sv',)
+# The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
+# common QSF extra, so the project-only comparison below filters it out.
+CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
 
 
 def check_halt_peer_contract(name, target, halt):
@@ -584,24 +586,28 @@ CACHED_PKG_FILE_RELATIVE = '"src/nand2linux/rtl/core/n2l_pkg.sv"'
 CACHED_PKG_FILE_ABSOLUTE = '"*/src/nand2linux/rtl/core/n2l_pkg.sv"'
 CACHED_PKG_FILE_PATTERNS = (CACHED_PKG_FILE_RELATIVE, CACHED_PKG_FILE_ABSOLUTE)
 CACHED_SDRAM_PKG_FILE_PATTERNS = ('"src/nand2linux/rtl/ls/n2l_sdram_pkg.sv"', '"*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv"')
-CACHED_UNUSEDSIGNAL_MATCH = '"*Bits of function variable are not used: \'access\'[67:36,31:0]*"'
+CACHED_UNUSEDSIGNAL_MATCHES = (
+    '"*Bits of function variable are not used: \'access\'[67:36,31:0]*"',
+    '"*Bits of signal are not used: \'access\'[67:36,31:0]*"',
+)
 
 
 def check_cached_lint_control(text):
     """Fail closed unless the control file is `verilator_config followed by
-    exactly four lint_off rules: UNUSEDPARAM confined to the cached package
+    exactly eight lint_off rules: UNUSEDPARAM confined to the cached package
     file (relative pattern, then slash-bound absolute pattern), and
-    UNUSEDSIGNAL confined to that file AND to the one exact message, again for
-    both path forms. No other directive, no lint_on, no wider file or message,
-    no single-glob shortcut."""
+    UNUSEDSIGNAL confined to that file AND to the two Verilator wordings of
+    the one exact subject/bit-range, again for both path forms. No other
+    directive, no lint_on, no wider file or message, no single-glob shortcut."""
     lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith('//')]
     assert lines and lines[0] == '`verilator_config', 'control file must start with `verilator_config'
     rules = lines[1:]
-    expected = [f'lint_off -rule UNUSEDPARAM -file {pattern}' for pattern in CACHED_PKG_FILE_PATTERNS] + \
-               [f'lint_off -rule UNUSEDSIGNAL -file {pattern} -match {CACHED_UNUSEDSIGNAL_MATCH}'
-                for pattern in CACHED_PKG_FILE_PATTERNS] + \
-               [f'lint_off -rule UNUSEDPARAM -file {pattern}' for pattern in CACHED_SDRAM_PKG_FILE_PATTERNS]
-    assert rules == expected, f'control rules differ from the six exact exemptions:\n{rules}\n{expected}'
+    expected = [f'lint_off -rule UNUSEDPARAM -file {pattern}' for pattern in CACHED_PKG_FILE_PATTERNS]
+    for pattern in CACHED_PKG_FILE_PATTERNS:
+        for match in CACHED_UNUSEDSIGNAL_MATCHES:
+            expected.append(f'lint_off -rule UNUSEDSIGNAL -file {pattern} -match {match}')
+    expected += [f'lint_off -rule UNUSEDPARAM -file {pattern}' for pattern in CACHED_SDRAM_PKG_FILE_PATTERNS]
+    assert rules == expected, f'control rules differ from the eight exact exemptions:\n{rules}\n{expected}'
     assert not any(l.startswith('lint_on') for l in rules)
     # Path-form coverage: together the -file patterns match the package path
     # exactly as each builder flow hands it to Verilator (native: repository-

@@ -82,7 +82,9 @@ reset. A request payload remains stable from `valid` assertion through the
 edge where `ready` accepts it. A request is accepted only on a rising edge with
 reset low and both request `valid` and `ready` high. Each port has at most one
 outstanding request and accepts no next request until the current transaction
-completes or reset cancels it.
+completes or reset cancels it. A transaction completes on the rising edge that
+samples its response pulse; the next request may be accepted on that same
+edge.
 
 Instruction and data responses have no `ready` because the candidate is always
 able to sample a response for its pending request. Their exact accounting is:
@@ -90,13 +92,18 @@ able to sample a response for its pending request. Their exact accounting is:
 - a responder must not assert response `valid` in the cycle in which the
   request is accepted; the earliest permitted response pulse is the following
   clock cycle;
-- response `valid` is exactly one clock cycle wide, and its data/error payload
-  is valid for that pulse; it is never held or repeated awaiting acceptance;
+- each response is valid for exactly one clock cycle, and its data/error
+  payload is valid in that cycle; it is never held or repeated awaiting
+  acceptance. Where the n2d port timing extension below allows acceptance on
+  the response-sampling edge, `valid` may stay high across consecutive cycles,
+  and each such edge carries a distinct completion;
 - every accepted request receives exactly one response pulse unless reset
   cancels it, and a response pulse is illegal when that port has no pending
   request; and
-- the candidate samples the pulse on its rising edge and clears the pending
-  state on that same edge.
+- the candidate samples the response on its rising edge and clears the
+  pending state on that same edge, unless it accepts a new request on that
+  edge (n2d port timing extension). In that case the new request becomes the
+  pending one: acceptance takes priority over the clear.
 
 Reset starts a new transaction epoch. On a rising edge with reset high, both
 candidate and responder cancel every accepted request that has not yet produced
@@ -167,6 +174,7 @@ observe machine CSRs outside this record.
 | Memory system | Project I/D caches, memory controller, SDRAM, framebuffer, and debug coherence. | Linux-owned I/D caches, MMU/TLBs, memory controller and SDRAM. |
 | Interrupts and devices | Polled PS/2 and Doom platform devices; asynchronous CPU interrupts are not required initially. | CLINT, PLIC, 16550, Linux devices, firmware, and boot policy. |
 | Debug | Doom precise halt/resume and host peek/poke policy. | Project-specific console, host bridge and debug policy. |
+| Port timing extension | One-edge cache hits and acceptance on the response-sampling edge; instruction requests may be withdrawn before acceptance, data requests may not ([core HAS](../nand2doom/core/HAS.md#pipelined-memory-handshake)). | Pipeline memory ports owned by the Linux platform HAS/MAS. |
 
 No nand2linux requirement may enter the nand2doom candidate merely to avoid a
 wrapper. No nand2doom address, cache, framebuffer, or debug rule may enter the

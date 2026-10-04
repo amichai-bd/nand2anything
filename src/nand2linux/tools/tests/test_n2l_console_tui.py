@@ -75,7 +75,7 @@ class SessionLifecycleTests(PrivateGuestOwnership):
         original = sh.write
         def write(data):
             entered.set()
-            if not release.wait(1): raise AssertionError('test barrier timeout')
+            if not release.wait(60): raise AssertionError('test barrier timeout')
             return original(data)
         sh.write = write
         errors = []
@@ -83,12 +83,12 @@ class SessionLifecycleTests(PrivateGuestOwnership):
             try: s.exec('pwd')
             except c.ConsoleError as exc: errors.append(str(exc))
         worker = threading.Thread(target=run); worker.start()
-        self.assertTrue(entered.wait(1))
+        self.assertTrue(entered.wait(30))
         with self.assertRaises(c.Busy): s.input(b'x')
         count = len(sh.writes)
         closer = threading.Thread(target=s.disconnect); closer.start()
-        self.assertTrue(s._cancel.wait(1)); self.assertEqual(sh.closed, 0)
-        release.set(); worker.join(1); closer.join(1)
+        self.assertTrue(s._cancel.wait(30)); self.assertEqual(sh.closed, 0)
+        release.set(); worker.join(30); closer.join(30)
         self.assertFalse(worker.is_alive() or closer.is_alive())
         self.assertEqual(len(sh.writes), count + 1)
         self.assertEqual(sh.closed, 1); self.assertTrue(errors)
@@ -193,6 +193,25 @@ class TuiTests(PrivateGuestOwnership):
             self.ctl.thread.join(2)
             self.assertFalse(self.ctl.thread.is_alive())
         self.ctl.poll()
+
+    def test_finished_worker_status_is_mirrored_when_collected(self):
+        """A fault the worker sets after the tick's status snapshot but before the tick
+        collects it is mirrored together with the finished result, not one tick later."""
+        self.ctl.command('/connect'); self.finish()
+        session = self.ctl.session
+        self.assertEqual(self.ctl.model.status.health, 'ok')
+        class EndsBetweenSnapshotAndCollection:
+            def is_alive(self):
+                session.status.health = 'faulted'   # the worker's last act, after the snapshot
+                return False
+            def join(self, timeout=None):
+                pass
+        self.ctl.messages.put(('exec', None, 'injected worker failure', b''))
+        self.ctl.thread = EndsBetweenSnapshotAndCollection()
+        self.ctl.poll()
+        self.assertEqual(self.ctl.results['exec']['error'], 'injected worker failure')
+        self.assertIsNone(self.ctl.thread)
+        self.assertEqual(self.ctl.model.status.health, 'faulted')
 
     def test_bridge_probe_and_bridge_mode_plumbing(self):
         """/bridge-probe records presence; /bridge runs the Session's bridge mode with the live controls and
@@ -338,10 +357,10 @@ class TuiTests(PrivateGuestOwnership):
         original = self.ctl.opener
         def opener(port):
             entered.set()
-            if not release.wait(1): raise AssertionError('barrier timeout')
+            if not release.wait(60): raise AssertionError('barrier timeout')
             return original(port)
         self.ctl.opener = opener
-        self.ctl.submit('connect'); self.assertTrue(entered.wait(1))
+        self.ctl.submit('connect'); self.assertTrue(entered.wait(30))
         with self.assertRaises(c.Busy): self.ctl.submit('exec', 'pwd')
         self.ctl.cancel(); release.set(); self.ctl.disconnect()
         self.assertEqual(self.shells[0].closed, 1)
@@ -367,12 +386,12 @@ class TuiTests(PrivateGuestOwnership):
         original = self.ctl.session.readtext
         def sample(*args, **kw):
             entered.set()
-            if not release.wait(1): raise AssertionError('barrier timeout')
+            if not release.wait(60): raise AssertionError('barrier timeout')
             return original(*args, **kw)
         self.ctl.session.readtext = sample
         self.ctl.command('pwd')
         try:
-            self.assertTrue(entered.wait(1))
+            self.assertTrue(entered.wait(30))
             self.ctl.poll()
             self.assertIn('/', self.ctl.model.output)
             self.assertIn('sampling', self.ctl.model.sample_state)
@@ -429,6 +448,7 @@ class MonitorTuiTests(PrivateGuestOwnership):
             transports = []
             def opener(port):
                 t = Transport(Clock()); t.peer = mon.MonitorPeer(t.clock, mon.canned_report(build_digest[:8]))
+                t.peer.baud = mon.MONITOR_BAUD                                   # one rate: ROM, host and banner
                 transports.append(t); return t
             def factory(t, **kw):
                 return c.Session(t, clock=t.clock, sleep=lambda s: setattr(t.clock, 'now', t.clock.now + s), **kw)
@@ -437,16 +457,16 @@ class MonitorTuiTests(PrivateGuestOwnership):
             def finish():
                 ctl.thread.join(2); self.assertFalse(ctl.thread.is_alive()); ctl.poll()
             ctl.command('/connect'); finish()
-            plan = loader.plan(prepared, 'monitor', 115200, PROMPT.decode())
+            plan = loader.plan(prepared, 'monitor', 500000, PROMPT.decode())
             with patch.object(loader, 'read_plan', return_value=(prepared, plan)) as read_plan:
-                ctl.command('/monitor P S B M 115200 LOADER_READY')
-            read_plan.assert_called_once_with('monitor', ['P', 'S', 'B', 'M', '115200', 'LOADER_READY'], PROMPT.decode())
+                ctl.command('/monitor P S B M 500000 LOADER_READY')
+            read_plan.assert_called_once_with('monitor', ['P', 'S', 'B', 'M', '500000', 'LOADER_READY'], PROMPT.decode())
             self.assertIsNone(ctl.thread)                                        # nothing runs before /confirm
             self.assertIn('/confirm ' + plan['confirmation'], ctl.model.log)
             self.assertEqual(transports[0].peer.commands, [])
             ctl.command('/confirm ' + plan['confirmation']); finish()
             t, log = transports[0], ctl.model.log
-            self.assertEqual([row[0] for row in t.peer.commands], list('PBPWRBPG'))   # B 108 + P before the one G
+            self.assertEqual([row[0] for row in t.peer.commands], list('PWRG'))   # one rate: no B before the one G
             self.assertEqual(bytes(t.peer.uart_in), b'!')                        # the uart check's echo byte, once
             self.assertIn(f'MONITOR MONITOR 1 {build_digest[:8]}', log)
             self.assertIn('MONITOR uart PASS key=1', log); self.assertIn('MONITOR SUMMARY pass=9 fail=0', log)

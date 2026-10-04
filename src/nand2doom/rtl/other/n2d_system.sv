@@ -314,12 +314,16 @@ module n2d_system
         endcase
     end
 
-    // One outstanding uncached data transaction owner; an unmapped address
-    // returns a one-cycle error response.
+    // One outstanding data transaction owner; an unmapped address returns a
+    // one-cycle error response. A request accepted on the edge that samples
+    // the current owner's response takes ownership, so the response clear
+    // comes first and a same-cycle acceptance overrides it.
     always_comb begin
         data_owner_d = data_owner_q;
-        invalid_response_d = invalid_response_q;
         invalid_response_d = 1'b0;
+        if (data_response_valid) begin
+            data_owner_d = DATA_NONE;
+        end
         if (data_request_valid && data_request_ready) begin
             if (sdram_address_selected) begin
                 data_owner_d = DATA_SDRAM;
@@ -337,13 +341,38 @@ module n2d_system
                 invalid_response_d = 1'b1;
             end
         end
-        if (data_response_valid) begin
-            data_owner_d = DATA_NONE;
-        end
     end
 
     `N2A_DFF_RST_VAL(data_owner_q, data_owner_d, clk_i, reset_i, DATA_NONE)
     `N2A_DFF_RST(invalid_response_q, invalid_response_d, clk_i, reset_i)
+
+    // Platform PMON event sources (core/HAS.md "Performance monitor"),
+    // derived from existing handshakes. pmon_events is the core's registered
+    // vector of all events, observed hierarchically by simulation harnesses.
+    logic [127:0] pmon_platform_events;
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic [127:0] pmon_events;
+    /* verilator lint_on UNUSEDSIGNAL */
+
+    n2d_pmon_platform_events u_pmon_events (
+        .clk_i, .rst_i(reset_i),
+        .instruction_hit_event_i(instruction_hit_event_o),
+        .instruction_miss_event_i(instruction_miss_event_o),
+        .data_hit_event_i(data_hit_event_o),
+        .data_miss_event_i(data_miss_event_o),
+        .line_request_valid_i(memory_request_valid_o),
+        .line_request_ready_i(memory_request_ready_i),
+        .line_request_write_i(memory_request_write_o),
+        .line_response_valid_i(memory_response_valid_i),
+        .line_response_error_i(memory_response_error_i),
+        .data_accept_i(data_request_valid && data_request_ready),
+        .data_write_i(data_request_write),
+        .data_sdram_i(sdram_address_selected),
+        .data_framebuffer_i(framebuffer_address_selected),
+        .uncached_wait_i((data_owner_q != DATA_NONE) &&
+            (data_owner_q != DATA_SDRAM) && !data_response_valid),
+        .events_o(pmon_platform_events)
+    );
 
     n2d_rv32im_core u_core (
         .clk_i, .rst_i(reset_i), .enable_i(1'b1),
@@ -372,7 +401,9 @@ module n2d_system
         .observation_memory_read_data_o, .observation_memory_write_data_o,
         .observation_memory_read_mask_o, .observation_memory_write_mask_o,
         .observation_trap_o, .observation_cause_o, .observation_trap_value_o,
-        .halt_ack_o
+        .halt_ack_o,
+        .pmon_platform_events_i(pmon_platform_events),
+        .pmon_events_o(pmon_events)
     );
 
     n2d_icache u_icache (

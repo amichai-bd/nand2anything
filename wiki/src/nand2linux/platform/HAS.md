@@ -124,7 +124,7 @@ baud at the 12.5 MHz SoC / 25 MHz VGA board clocks. The 200 MHz
 `current-speed` from the DTB; Linux uses `stdout-path` and serial bootargs;
 the boot PTY and relay preserve termios. The
 [boot build policy](../../../tools/n2l-boot/SPEC.md#uart-build-policy) owns
-qualification and explicit 115200 compatibility. Reset never selects a
+qualification. Reset never selects a
 fallback rate. This source contract does not replace recorded physical
 results or qualify a newly compiled image. These UART-loader images are selected
 only explicitly (`--baud 500000` or `115200`).

@@ -123,6 +123,9 @@ bounded run; counter wrap is a failure. Each accepted frame must START after
 its phase's angle, consumed break, and neutral barrier. The cumulative angle
 sequence is never cleared and remains checked through final halt/VGA capture.
 
+Cycle and IPC measurement of the same image uses the
+[native performance harness](../platform/DV.md#native-performance-harness), not this gate.
+
 Target `n2d_doom_observer`, seed 67, tests the actual public-port monitor with
 byte initialization, contiguous valid stores, repeated equal values, and
 invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Host

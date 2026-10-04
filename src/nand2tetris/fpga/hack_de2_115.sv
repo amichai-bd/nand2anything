@@ -13,6 +13,10 @@
 // 4. PS/2 from the on-board connector; hack_computer synchronises it.
 // 5. VGA: the ADV7123 takes hack_computer's 8-bit channels directly;
 //    VGA_BLANK_N follows the raster blank and VGA_SYNC_N is low.
+// 6. JTAG keyboard: the common Virtual JTAG endpoint (n2a_jtag_virtual on the
+//    USB-Blaster cable, n2a_jtag_keyboard mailbox) offers host scan codes to
+//    hack_computer's scan_inject port, beside the physical PS/2 receiver
+//    (wiki/src/common/jtag/HAS.md; host side tools/jtag).
 // The ROM image is a Quartus .mif staged next to the project
 // (tools/build/rom_image.py converts the build's hex image).
 //----------------------------------------------------------
@@ -39,6 +43,17 @@ module hack_de2_115 #(
     logic        pll_locked;
     logic        rst;
     logic        vga_blank;
+    logic        jtag_tck;
+    logic        jtag_tdi;
+    logic        jtag_tdo;
+    logic        jtag_capture;
+    logic        jtag_shift;
+    logic        jtag_update;
+    logic        jtag_update_ir;
+    logic [1:0]  jtag_ir;
+    logic        scan_inject_valid;
+    logic [7:0]  scan_inject_byte;
+    logic        scan_inject_ready;
     logic [14:0] unused_pc;
     logic        unused_dbg_stalled;
     logic [15:0] unused_dbg_read_data;
@@ -58,6 +73,34 @@ module hack_de2_115 #(
         .reset_o      (rst)
     );
 
+    n2a_jtag_virtual u_jtag_virtual (
+        .tck_o        (jtag_tck),
+        .tdi_o        (jtag_tdi),
+        .tdo_i        (jtag_tdo),
+        .ir_o         (jtag_ir),
+        .capture_o    (jtag_capture),
+        .shift_o      (jtag_shift),
+        .update_o     (jtag_update),
+        .update_ir_o  (jtag_update_ir)
+    );
+
+    // The endpoint resynchronises rst into its own system and TCK domains.
+    n2a_jtag_keyboard u_jtag_keyboard (
+        .clk_i         (clk_sys),
+        .reset_i       (rst),
+        .tck_i         (jtag_tck),
+        .ir_i          (jtag_ir),
+        .capture_i     (jtag_capture),
+        .shift_i       (jtag_shift),
+        .update_i      (jtag_update),
+        .update_ir_i   (jtag_update_ir),
+        .tdi_i         (jtag_tdi),
+        .tdo_o         (jtag_tdo),
+        .inject_valid_o(scan_inject_valid),
+        .inject_byte_o (scan_inject_byte),
+        .inject_ready_i(scan_inject_ready)
+    );
+
     hack_computer #(
         .ROM_INIT_FILE(ROM_INIT_FILE)
     ) u_hack_computer (
@@ -65,6 +108,9 @@ module hack_de2_115 #(
         .rst_i           (rst),
         .ps2_clk_i       (PS2_CLK),
         .ps2_data_i      (PS2_DAT),
+        .scan_inject_valid_i(scan_inject_valid),
+        .scan_inject_byte_i (scan_inject_byte),
+        .scan_inject_ready_o(scan_inject_ready),
         .uart_rx_i       (UART_RX),
         .uart_tx_o       (UART_TX),
         .vga_r_o         (VGA_R),

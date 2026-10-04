@@ -1087,12 +1087,19 @@ Its source list begins with the DV-only Verilator control file
 [`n2l_unit_lint.v`](../../../../src/nand2linux/dv/other/n2l_unit_lint.v),
 which exempts exactly two diagnostics, both confined to the unchanged
 `n2l_pkg.sv` compiled after it: `UNUSEDPARAM` for the platform
-constants this unit does not reference, and `UNUSEDSIGNAL` only for the message
-`Bits of function variable are not used: 'access'[67:36,31:0]` on the
-package function `mmio_read_data_from_word`, which intentionally consumes
-`byte_en` and the low `local_addr` bits of its aggregate argument. Every
-other file, rule and message stays warning-fatal; the full SoC closure and
-the cached QSF do not list the control file. The same control file is first
+constants this unit does not reference, and `UNUSEDSIGNAL` only for the
+exact subject and bit range `'access'[67:36,31:0]` on the package function
+`mmio_read_data_from_word`, which intentionally consumes `byte_en` and the
+low `local_addr` bits of its aggregate argument. The control file states
+two `-match` strings for that bit range (`Bits of function variable are
+not used` on Verilator 5.052, `Bits of signal are not used` on 5.032) so
+pinned-profile and apt 5.032 hosts share the same exemption without
+widening the bit range. The twenty other n2l Verilator control files that
+exempt this subject (the SoC, platform, memory, display, input, hostbridge,
+pmon and reset targets' controls) state the same two wordings, each as a
+relative/absolute path pair. Every other file, rule and message stays
+warning-fatal; the full SoC closure and the cached QSF do not list the
+control file. The same control file is first
 in `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`, the memory-controller witness
 and the nine explicitly enumerated G5 targets above, and in no other target.
 Each exemption is stated with two exact `-file`
@@ -1149,6 +1156,10 @@ fixture with `PLUSARG_INIT=1` whose `INIT_PLUSARG_FORMAT` becomes
 tracked image>` and the fixture checks the first and last rows against
 constants that `test_rtl_paths.py` pins to the tracked image's generator.
 Without the plusarg the run must end in the `n2a_rom` time-zero fatal.
+The fixture free-running clock uses non-blocking `clk <= ~clk` under
+`always #40ns` so Verilator 5.032 does not treat it as `%Warning-BLKSEQ`
+(5.052 hosts remain compatible). The memory-controller witness fixture uses
+the same NBA clock form for the same reason.
 
 ## G3 directed SDRAM controller boundary
 
@@ -1432,11 +1443,10 @@ The ROM-only `cfg/rom_shell.json` selects the new1424-byte source7054 loader,
 independently reviewed for ELF/packing,257-word BSS initialization (including
 the sticky byte) and unchanged jump/fences. This is compile/pack qualification,
 not new ROM behavior. Recorded ROM and smoke/residual results remain separate.
-The physical `console_loader.json` tuple is deliberately unchanged: its old
-SOF/snapshot/QSF/ROM identity cannot be replaced by a compile-only artifact.
-Its source-hash guard consequently rejects imports against changed firmware;
-host profile tests remain blocked until coherent hardware/profile qualification.
-No hash bypass or implied synthesis/deployment is permitted.
+No loader profile is shipped: a compile-only artifact never replaces a
+qualified SOF/snapshot/QSF/ROM identity, and each approved v2 profile binds the
+exact build it names. No hash bypass or implied synthesis/deployment is
+permitted.
 
 `src/nand2linux/dv/loader_host/loader_host.c` compiles the actual loader against
 scripted MMIO on the host only. The clean P/B/W/R/Z/unknown/G transcript and

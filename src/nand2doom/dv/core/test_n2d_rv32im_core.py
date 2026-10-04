@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import os
 import random
+import re
+import shutil
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
 from .observation import read_observation
-from .c_signature import compile_signature_program
+from .c_signature import compile_c_program, compile_signature_program
 from .rv32im_model import (
     MASK32,
     c_like_signature_program,
@@ -81,6 +85,10 @@ async def _run(
     instruction_ready_pattern: tuple[int, ...] = (1,),
     data_ready_pattern: tuple[int, ...] = (1,),
     halt_on_first_data: bool = False,
+    platform_events: dict[int, int] | None = None,
+    platform_observe_mask: int = 0,
+    platform_observe_legal: int = 0,
+    platform_fetch_window: tuple[int, int, int] | None = None,
 ) -> RunResult:
     memory = bytearray(256)
     if initial_memory is not None:
@@ -99,6 +107,7 @@ async def _run(
     dut.data_response_valid_i.value = 0
     dut.data_response_read_data_i.value = 0
     dut.data_response_error_i.value = 0
+    dut.pmon_platform_events_i.value = 0
     await RisingEdge(dut.clk_i)
     await RisingEdge(dut.clk_i)
     await FallingEdge(dut.clk_i)
@@ -145,6 +154,12 @@ async def _run(
             cycle % len(instruction_ready_pattern)
         ]
         dut.data_request_ready_i.value = data_ready_pattern[cycle % len(data_ready_pattern)]
+        platform_now = (platform_events or {}).get(cycle, 0)
+        if platform_fetch_window is not None and int(dut.instruction_request_valid_o.value):
+            window_low, window_high, window_events = platform_fetch_window
+            if window_low <= int(dut.instruction_request_address_o.value) < window_high:
+                platform_now |= window_events
+        dut.pmon_platform_events_i.value = platform_now
         if halt_drain_seen and not resume_pulsed:
             dut.halt_request_i.value = 0
             dut.resume_i.value = 1
@@ -188,6 +203,12 @@ async def _run(
 
         await RisingEdge(dut.clk_i)
         await ReadOnly()
+        if platform_observe_mask:
+            # The registered PMON vector shows this cycle's legal events.
+            observed_events = int(dut.pmon_events_o.value) & platform_observe_mask
+            assert observed_events == platform_now & platform_observe_legal, (
+                f"cycle {cycle}: pmon_events_o {observed_events:#x}"
+            )
         if data_response_now and pending_data is not None:
             write, address, data, mask, _ = pending_data
             if write and address != data_error_address:
@@ -693,6 +714,194 @@ async def _check_csr_trap_state(dut) -> None:
             assert result.observations[1].rd_write_data == 0
 
 
+def _pmon_program(steps: list[tuple[list[int], int | None]]) -> tuple[list[int], dict[int, int]]:
+    """Concatenate (instructions, expected rd value of the last one) steps."""
+    words: list[int] = []
+    expected: dict[int, int] = {}
+    for instructions, value in steps:
+        words += instructions
+        if value is not None:
+            expected[(len(words) - 1) * 4] = value
+    return words + [0x0010_0073], expected
+
+
+def _check_pmon_results(result: RunResult, expected: dict[int, int]) -> None:
+    by_pc = {item.pc: item for item in result.observations if not item.trap}
+    for pc, value in expected.items():
+        assert by_pc[pc].rd_write_data == value, (
+            f"pc {pc:#x}: read {by_pc[pc].rd_write_data:#x}, expected {value:#x}"
+        )
+
+
+async def _check_pmon(dut) -> None:
+    nop = encode_i(0, 0, 0, 0)
+    csrrw, csrrs = 1, 2
+
+    def read(csr: int, rd: int = 3) -> list[int]:
+        return [encode_csr(csr, 0, csrrs, rd)]
+
+    def write(csr: int, value: int) -> list[int]:
+        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
+
+    # Selector legalization (unsupported IDs read back NONE) and the
+    # writable mcountinhibit mask 0x7d.
+    steps = [(write(0x320, MASK32), None), (read(0x320), 0x7D),
+             (write(0x320, 0), None), (read(0x320), 0)]
+    for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
+                         (70, 0), (75, 0), (76, 76), (77, 77), (78, 0), (130, 0),
+                         (0x8000_0002, 0)):
+        steps += [(write(0x323, value), None), (read(0x323), legal)]
+    for index in range(4):
+        steps += [(write(0x323 + index, 64 + index), None), (read(0x323 + index), 64 + index)]
+    words, expected = _pmon_program(steps)
+    _check_pmon_results(await _run(dut, words, stop_trap=True, max_cycles=600), expected)
+
+    # INSTRET counts nontrap retirements selected from the cycle after the
+    # selector writer; a counter-half write replaces that half, keeps the
+    # other (including a pending carry) and drops its writer's own event;
+    # inhibit applies from the cycle after its writer.
+    words = [
+        encode_i(2, 0, 0, 1),                 # 0
+        encode_csr(0x323, 1, csrrw, 0),       # 4  select INSTRET
+        nop,                                  # 8   count 1
+        nop,                                  # 12  count 2
+        encode_csr(0xB03, 0, csrrs, 3),       # 16  reads 2
+        encode_csr(0xB03, 0, csrrs, 4),       # 20  reads 3
+        encode_csr(0xB03, 0, csrrw, 5),       # 24  reads 4, writes 0
+        encode_csr(0xB03, 0, csrrs, 6),       # 28  reads 0
+        encode_i(-1, 0, 0, 7),                # 32
+        encode_csr(0xB03, 7, csrrw, 0),       # 36  low = 0xffffffff
+        encode_csr(0xB83, 0, csrrs, 8),       # 40  reads high 0, then carries
+        encode_csr(0xB83, 0, csrrs, 9),       # 44  reads high 1
+        encode_csr(0xB03, 0, csrrs, 10),      # 48  reads low 1
+        encode_i(5, 0, 0, 11),                # 52  low 3 after this retires
+        encode_csr(0xB83, 11, csrrw, 0),      # 56  high = 5, low kept
+        encode_csr(0xB83, 0, csrrs, 12),      # 60  reads 5
+        encode_csr(0xB03, 0, csrrs, 13),      # 64  reads 4
+        encode_i(8, 0, 0, 14),                # 68  low 5
+        encode_csr(0x320, 14, csrrw, 0),      # 72  inhibit HPM3; counted (old)
+        nop,                                  # 76  not counted
+        encode_csr(0xB03, 0, csrrs, 15),      # 80  reads 7
+        encode_csr(0x320, 0, csrrw, 0),       # 84  resume; not counted (old)
+        encode_csr(0xB03, 0, csrrs, 16),      # 88  reads 7
+        encode_csr(0xB03, 0, csrrs, 17),      # 92  reads 8
+        0x0010_0073,
+    ]
+    expected = {16: 2, 20: 3, 24: 4, 28: 0, 40: 0, 44: 1, 48: 1, 60: 5, 64: 4,
+                80: 7, 88: 7, 92: 8}
+    _check_pmon_results(await _run(dut, words, stop_trap=True, max_cycles=400), expected)
+
+    # CY/IR inhibit stop mcycle and minstret; the stopping writer retires
+    # under the old (counting) controls.
+    words = [
+        encode_i(5, 0, 0, 1),
+        encode_csr(0x320, 1, csrrw, 0),
+        encode_csr(0xB00, 0, csrrs, 3),
+        encode_csr(0xB02, 0, csrrs, 4),
+        nop,
+        encode_csr(0xB00, 0, csrrs, 5),
+        encode_csr(0xB02, 0, csrrs, 6),
+        0x0010_0073,
+    ]
+    result = await _run(dut, words, stop_trap=True, max_cycles=128)
+    by_pc = {item.pc: item.rd_write_data for item in result.observations}
+    assert by_pc[12] == 2 and by_pc[24] == 2
+    assert by_pc[20] == by_pc[8]
+
+    # A CYCLES counter advances exactly with mcycle between reads.
+    steps = [(write(0x324, 1), None)]
+    steps += [(read(0xB00, 3), None), (read(0xB04, 4), None), ([nop, nop], None),
+              (read(0xB00, 5), None), (read(0xB04, 6), None)]
+    words, _ = _pmon_program(steps)
+    result = await _run(dut, words, stop_trap=True, max_cycles=128,
+                        instruction_latency=2)
+    reads = [item.rd_write_data for item in result.observations if item.rd_write][-4:]
+    assert reads[3] - reads[1] == reads[2] - reads[0] > 0
+
+    # Core stall and redirect events with variable fetch and data latency.
+    words, _ = _pmon_program([
+        (write(0x323, 3), None),                # IFETCH_WAIT
+        (write(0x324, 4), None),                # DATA_HOLD
+        (write(0x325, 6), None),                # MULDIV_HOLD
+        (write(0x326, 9), None),                # BRANCH_REDIRECT
+    ])
+    words = words[:-1]
+    first_counted = 2  # fetches after the IFETCH_WAIT selector writer
+    words += [
+        encode_i(0, 0, 2, 2, opcode=0x03),    # lw x2, 0(x0)
+        encode_r(1, 1, 1, 4, 3),              # div x3, x1, x1
+        encode_b(8, 0, 0, 0),                 # beq x0, x0, +8
+        nop,                                  # skipped
+        encode_j(4, 0),                       # jal x0, +4
+        encode_csr(0xB03, 0, csrrs, 10),
+        encode_csr(0xB04, 0, csrrs, 11),
+        encode_csr(0xB05, 0, csrrs, 12),
+        encode_csr(0xB06, 0, csrrs, 13),
+        0x0010_0073,
+    ]
+    fetched = (len(words) - 5) - first_counted  # through the first reader, less the skip
+    result = await _run(dut, words, stop_trap=True, max_cycles=600,
+                        instruction_latency=3, data_latency=4)
+    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+    assert reads[10] == 2 * fetched, reads
+    assert reads[11] == 3 and reads[12] == 32 and reads[13] == 2, reads
+
+    # Platform events are counted from the input vector; unsupported IDs are
+    # neither selectable nor visible on the registered pmon_events_o vector.
+    words, _ = _pmon_program([(write(0x325, 12), None), (write(0x326, 70), None),
+                              ([nop] * 24, None), (read(0xB05, 3), None),
+                              (read(0x326, 4), None), (read(0xB06, 5), None)])
+    pulses = {cycle: (1 << 12) | (1 << 70) for cycle in range(40, 50)}
+    pulses.update({cycle: 1 << 70 for cycle in range(50, 54)})
+    result = await _run(dut, words, stop_trap=True, max_cycles=256,
+                        platform_events=pulses,
+                        platform_observe_mask=(1 << 12) | (1 << 70),
+                        platform_observe_legal=1 << 12)
+    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+    assert reads == {1: 70, 3: 10, 4: 0, 5: 0}, reads
+
+
+def _configure_window(elf_path: Path) -> tuple[int, int]:
+    """Fetch range of pmon_configure_under_test before its inhibit restore."""
+    objdump = shutil.which(os.environ.get("N2D_RISCV_OBJDUMP", "riscv64-unknown-elf-objdump"))
+    assert objdump is not None, "riscv64-unknown-elf-objdump (or N2D_RISCV_OBJDUMP) required"
+    listing = subprocess.run([objdump, "-d", str(elf_path)], check=True,
+                             capture_output=True, text=True, timeout=20).stdout
+    start = None
+    restores = []
+    for line in listing.splitlines():
+        symbol = re.match(r"([0-9a-f]+) <(\w+)>:", line)
+        if symbol:
+            if start is not None and symbol.group(2) != "pmon_configure_under_test":
+                break
+            if symbol.group(2) == "pmon_configure_under_test":
+                start = int(symbol.group(1), 16)
+            continue
+        instruction = re.match(r"\s+([0-9a-f]+):\s+[0-9a-f]+\s+(.*)", line)
+        if start is not None and instruction and re.search(
+                r"csrw\s+(mcountinhibit|0x320),", instruction.group(2)):
+            restores.append(int(instruction.group(1), 16))
+    assert start is not None and len(restores) == 2, (start, restores)
+    return start, restores[-1]
+
+
+async def _check_pmon_accessor(dut) -> None:
+    """n2d_pmon.h configure stops the counter across its selector and half
+    writes, then restores the previous inhibit mask."""
+    sw_dir = Path(__file__).resolve().parents[2] / "sw"
+    words, provenance, elf_path = compile_c_program(
+        "c_pmon_configure", "pmon_configure", (sw_dir,))
+    low, high = _configure_window(elf_path)
+    cocotb.log.info("PMON accessor image words=%d window=[%#x,%#x) provenance=%s",
+                    len(words), low, high, provenance)
+    result = await _run(dut, words, stop_cause=3, max_cycles=2048,
+                        platform_fetch_window=(low, high, 1 << 12))
+    out = [_word(result.memory, 0x80 + 4 * index) for index in range(7)]
+    assert out[6] > 0, out          # counter 3 had a count to clear
+    assert out[0:4] == [0, 0, 12, 0], out
+    assert out[4] == 0x10 and out[5] == 0, out
+
+
 async def _check_variable_latency_halt_drain(dut) -> None:
     words = (
         encode_i(0x55, 0, 0, 1),
@@ -729,6 +938,8 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_integer_operations(dut)
     await _check_control_memory_system(dut)
     await _check_csr_trap_state(dut)
+    await _check_pmon(dut)
+    await _check_pmon_accessor(dut)
     await _check_generated_signature(dut)
     await _check_compiled_c_signature(dut)
     await _check_variable_latency_halt_drain(dut)

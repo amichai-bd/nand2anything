@@ -71,6 +71,11 @@ module n2d_cached_rv32im (
     logic data_response_valid;
     logic [31:0] data_response_data;
     logic data_response_error;
+    // Core-owned PMON events only; this composition supplies no platform
+    // events and exposes no PMON port.
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic [127:0] pmon_events;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     n2d_rv32im_core u_core (
         .clk_i(clk_i), .rst_i(rst_i), .enable_i(enable_i),
@@ -108,7 +113,9 @@ module n2d_cached_rv32im (
         .observation_trap_o(observation_trap_o),
         .observation_cause_o(observation_cause_o),
         .observation_trap_value_o(observation_trap_value_o),
-        .halt_ack_o(halt_ack_o)
+        .halt_ack_o(halt_ack_o),
+        .pmon_platform_events_i(128'b0),
+        .pmon_events_o(pmon_events)
     );
 
     n2d_icache u_icache (

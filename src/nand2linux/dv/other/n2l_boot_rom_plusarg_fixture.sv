@@ -43,7 +43,7 @@ module n2l_boot_rom_plusarg_fixture;
         .fill_late(fill_late), .fill_late_line(fill_late_line)
     );
 
-    always #40ns clk = ~clk;
+    always #40ns clk <= ~clk;
 
     task automatic read_row(input logic [27:0] line, output logic [127:0] row);
         @(negedge clk);

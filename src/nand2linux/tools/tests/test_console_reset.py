@@ -572,8 +572,8 @@ class ResetTests(unittest.TestCase):
                 self.s.guest_guard.path.unlink()
 
     def test_bad_profile_and_changed_artifact_refuse(self):
-        old = json.loads((reset.ROOT/'src/nand2linux/cfg/console_loader.json').read_text())['hardware']
-        for key, value in [('sof_sha256', old['sof_sha256']), ('baud', 500000),
+        for key, value in [('sof_sha256', reset.PRE_RESET_SOF_SHA256), ('source_head', reset.PRE_RESET_SOURCE_HEAD),
+                           ('baud', 500000),
                            ('capability', 0), ('helper_source_sha256', 'f'*64)]:
             previous = self.profile[key]
             self.profile[key] = value

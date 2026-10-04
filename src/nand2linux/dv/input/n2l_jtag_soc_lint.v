@@ -10,8 +10,8 @@
 `verilator_config
 lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_reset_sync.sv" -match "Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)"
 lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_reset_sync.sv" -match "Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/other/n2l_jtag_keyboard.sv" -match "Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/other/n2l_jtag_keyboard.sv" -match "Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)"
+lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_jtag_keyboard.sv" -match "Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)"
+lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_jtag_keyboard.sv" -match "Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)"
 lint_off -rule SYNCASYNCNET -file "src/common/rtl/n2a_reset_sync.sv" -match "Signal flopped as both synchronous and async: 'n2l_halt_fixture.u_n2l_soc.u_jtag_keyboard.u_sys_reset.stages_q'"
 lint_off -rule SYNCASYNCNET -file "*/src/common/rtl/n2a_reset_sync.sv" -match "Signal flopped as both synchronous and async: 'n2l_halt_fixture.u_n2l_soc.u_jtag_keyboard.u_sys_reset.stages_q'"
 lint_off -rule SYNCASYNCNET -file "src/common/rtl/n2a_reset_sync.sv" -match "Signal flopped as both synchronous and async: 'n2l_halt_fixture.u_n2l_soc.u_jtag_keyboard.u_scan_reset.stages_q'"

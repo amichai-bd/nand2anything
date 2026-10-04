@@ -15,7 +15,7 @@ CONTROL_SHA = 'cd7338931ca1a7a46afe1b846cd9a4e68fbfb130af22b851b3ef5b33dcdc0813'
 # Inert consumer-port bindings preserve all 220 raw subjects (193 unique).
 # Only the loader fixture's unused retirement projection moves three lines.
 # The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard
-# sources (n2a_reset_sync.sv, n2l_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
+# sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
 CLOSURE_SHA = 'ff6caaab696075fec1b7c96e39191ad94d9a648a55a8d0500aa4d739060fbcf4'
 EXPECTED = {
   "kind": "cocotb",
@@ -76,7 +76,7 @@ EXPECTED = {
     "src/nand2linux/rtl/other/n2l_hostwin.sv",
     "src/nand2linux/rtl/other/n2l_soc.sv",
     "src/common/rtl/n2a_reset_sync.sv",
-    "src/nand2linux/rtl/other/n2l_jtag_keyboard.sv",
+    "src/common/rtl/n2a_jtag_keyboard.sv",
     "src/nand2linux/dv/input/n2l_jtag_soc_lint.v",
     "src/nand2linux/dv/memory/n2l_sdram_model.sv",
     "src/nand2linux/dv/fpga/n2l_loader_fixture.sv",
@@ -104,8 +104,8 @@ def check(targets, read):
     body = read(CONTROL)
     assert hashlib.sha256(body).hexdigest() == CONTROL_SHA
     rules = [shlex.split(line) for line in body.decode().splitlines() if line.startswith('lint_off')]
-    assert len(rules) == 396
-    assert len({tuple(r) for r in rules}) == 396
+    assert len(rules) == 398
+    assert len({tuple(r) for r in rules}) == 398
     for a, b in zip(rules[::2], rules[1::2]):
         assert len(a) == 7 and a[1::2] == ['-rule', '-file', '-match']
         assert a[4].startswith('src/') and b == a[:4] + ['*/' + a[4]] + a[5:]

@@ -11,7 +11,7 @@ CONTROL = 'src/nand2linux/dv/display/n2l_vga_bus_lint.v'
 # The control has UNUSEDPARAM pairs for the ten N2L_MAILBOX_* package parameters the fixture never
 # decodes and UNOPTFLAT pairs for the four hostwin/mailbox decode sentinels (608 rows); the fixture
 # ties off the eight hostwin/mailbox n2l_bus arms.
-CONTROL_SHA = '17bb6e40568f8389631c2a7e0054e8bde2aec9331c808ef63f7e53506e01878b'
+CONTROL_SHA = '978fef4205afc6db373248ddb664920a3ed29aa95a5191316d18716457e88d03'
 # PINS bind the bus admission arbitration, the VGA sources and the memory primitives.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
@@ -46,7 +46,7 @@ def rules(text):
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest()==CONTROL_SHA
     rows=rules(text)
-    assert len(rows)==len(set(rows))==612
+    assert len(rows)==len(set(rows))==614
     aliases=set()
     for a,b in zip(rows[::2],rows[1::2]):
         assert b==(a[0],'*/'+a[1],a[2])

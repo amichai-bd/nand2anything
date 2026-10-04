@@ -1,6 +1,8 @@
 {
   "n2d_system": "Synthesizable nand2doom platform boundary: RV32IM core with two-way instruction and data caches, uncached system/video-control registers, indexed framebuffer VGA, PS/2 keyboard, UART debug path with bulk framing and two debug memory adapters plus a device line bridge, presenting three 128-bit line request channels (instruction, data, debug) to the memory controller.",
+  "n2d_pmon_platform_events": "Derives the platform PMON event sources (cache, line-memory and uncached events) from existing n2d_system handshakes.",
   "n2d_rv32im_core": "Machine-mode RV32IM core with instruction/data request-response ports, halt/resume/reset-PC debug control, retirement observation and the M-extension multiplier/divider.",
+  "n2d_pmon": "Machine-mode performance monitor: four programmable 64-bit event counters, their event selectors and mcountinhibit, with a registered per-event-ID vector for harness observation.",
   "n2d_rv32i_decode_alu": "Combinational RV32I decoder and ALU: register indices, immediate generation, OP/OP-IMM results and illegal-instruction detection.",
   "n2d_rv32i_core_step": "Retained RV32I composed step core (fetch, decode/ALU, branch, word memory) using the common RV32 register file directly.",
   "n2d_cached_rv32im": "RV32IM core composed with the instruction and data caches, exposing 128-bit line request/response ports.",

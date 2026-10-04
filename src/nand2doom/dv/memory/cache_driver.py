@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 
 import cocotb
@@ -19,6 +20,23 @@ class LineResponder:
     transactions: list[tuple[bool, int, int, int]] = field(default_factory=list)
     fail_read_addresses: set[int] = field(default_factory=set)
     fail_write_addresses: set[int] = field(default_factory=set)
+    # When set, request readiness and response latency (two edges minimum,
+    # like the fixed default) are drawn from this
+    # seeded generator instead of the fixed pattern.
+    rng: random.Random | None = None
+    max_latency: int = 6
+
+    def _ready(self) -> bool:
+        if self.pending is not None:
+            return False
+        if self.rng is None:
+            return self.cycle % 4 != 1
+        return self.rng.random() < 0.6
+
+    def _latency(self) -> int:
+        if self.rng is None:
+            return self.latency
+        return self.rng.randint(2, self.max_latency)
 
     async def run(self) -> None:
         self.dut.line_request_ready_i.value = 0
@@ -27,7 +45,7 @@ class LineResponder:
         self.dut.line_response_error_i.value = 0
         while True:
             await FallingEdge(self.dut.clk_i)
-            ready = int(self.cycle % 4 != 1 and self.pending is None)
+            ready = int(self._ready())
             self.dut.line_request_ready_i.value = ready
             response_now = self.pending is not None and self.pending[4] == 0
             self.dut.line_response_valid_i.value = int(response_now)
@@ -50,7 +68,7 @@ class LineResponder:
                 if ready:
                     assert self.pending is None
                     self.transactions.append((bool(payload[0]), payload[1], payload[2], payload[3]))
-                    self.pending = (*payload, self.latency - 1)
+                    self.pending = (*payload, self._latency() - 1)
                     self.held = None
                 else:
                     self.held = payload
@@ -92,6 +110,11 @@ async def cpu_access(
     limit: int = 80,
     expected_cycles: int | None = None,
 ) -> tuple[int, bool]:
+    """Issue one request and return (data, error).
+
+    expected_cycles counts rising edges from the accept edge to the edge that
+    samples the response; a hit is exactly one.
+    """
     await FallingEdge(dut.clk_i)
     dut.cpu_request_valid_i.value = 1
     dut.cpu_request_address_i.value = address
@@ -102,18 +125,15 @@ async def cpu_access(
     accepted = False
     for _ in range(limit):
         await ReadOnly()
-        if int(dut.cpu_request_ready_o.value):
-            accepted = True
+        accepted = bool(int(dut.cpu_request_ready_o.value))
         await RisingEdge(dut.clk_i)
-        await ReadOnly()
         if accepted:
             break
         await FallingEdge(dut.clk_i)
     assert accepted, f"CPU request was not accepted: address={address:#x}"
-    await FallingEdge(dut.clk_i)
-    dut.cpu_request_valid_i.value = 0
+    # The cycle after the accept edge may already carry a hit response; the
+    # request is withdrawn at the falling edge, before the next sampling edge.
     for cycle in range(limit):
-        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.cpu_response_valid_o.value):
             if expected_cycles is not None:
@@ -121,9 +141,96 @@ async def cpu_access(
                     f"address={address:#x} response latency expected={expected_cycles} "
                     f"observed={cycle + 1}"
                 )
-            return int(dut.cpu_response_data_o.value), bool(dut.cpu_response_error_o.value)
+            result = int(dut.cpu_response_data_o.value), bool(dut.cpu_response_error_o.value)
+            await FallingEdge(dut.clk_i)
+            dut.cpu_request_valid_i.value = 0
+            return result
         await FallingEdge(dut.clk_i)
+        dut.cpu_request_valid_i.value = 0
+        await RisingEdge(dut.clk_i)
     raise AssertionError(f"CPU response timeout: address={address:#x} limit={limit}")
+
+
+@dataclass
+class Op:
+    address: int
+    write: bool = False
+    write_data: int = 0
+    byte_enable: int = 0
+
+
+@dataclass
+class Completion:
+    op: Op
+    data: int
+    error: bool
+    latency: int
+
+
+async def run_stream(
+    dut,
+    ops: list[Op],
+    *,
+    rng: random.Random | None = None,
+    gap_probability: float = 0.0,
+    limit: int = 200,
+) -> list[Completion]:
+    """Pipelined requester obeying the one-outstanding contract.
+
+    A new request is presented when nothing is outstanding or when the
+    outstanding response is valid in the current cycle, so hits run
+    back-to-back. Response valid and request ready depend only on registered
+    cache state, so both are settled at the falling edge. Each completion
+    records the accept-to-response edge count.
+    """
+    completions: list[Completion] = []
+    outstanding: Op | None = None
+    accepted_cycle = 0
+    presented: Op | None = None
+    cycle = 0
+    stalled = 0
+    index = 0
+    while index < len(ops) or outstanding is not None or presented is not None:
+        await FallingEdge(dut.clk_i)
+        response_valid = bool(int(dut.cpu_response_valid_o.value))
+        if response_valid:
+            assert outstanding is not None, "response pulse without an outstanding request"
+            completions.append(Completion(
+                outstanding,
+                int(dut.cpu_response_data_o.value),
+                bool(int(dut.cpu_response_error_o.value)),
+                cycle - accepted_cycle,
+            ))
+            outstanding = None
+            stalled = 0
+        if presented is None and outstanding is None and index < len(ops):
+            if rng is None or rng.random() >= gap_probability:
+                presented = ops[index]
+                index += 1
+        dut.cpu_request_valid_i.value = int(presented is not None)
+        if presented is not None:
+            dut.cpu_request_address_i.value = presented.address
+            if hasattr(dut, "cpu_request_write_i"):
+                dut.cpu_request_write_i.value = int(presented.write)
+                dut.cpu_request_write_data_i.value = presented.write_data
+                dut.cpu_request_byte_enable_i.value = presented.byte_enable
+        await ReadOnly()
+        if presented is not None and int(dut.cpu_request_ready_o.value):
+            outstanding = presented
+            presented = None
+            accepted_cycle = cycle
+        await RisingEdge(dut.clk_i)
+        cycle += 1
+        stalled += 1
+        assert stalled < limit, (
+            f"stream made no progress for {limit} cycles: outstanding={outstanding} "
+            f"presented={presented} index={index} "
+            f"line_valid={int(dut.line_request_valid_o.value)} "
+            f"line_ready={int(dut.line_request_ready_i.value)}"
+        )
+    await FallingEdge(dut.clk_i)
+    dut.cpu_request_valid_i.value = 0
+    return completions
 
 
 async def maintain(dut, *, limit: int = 1400) -> bool:
