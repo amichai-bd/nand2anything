@@ -173,6 +173,8 @@ def _seed_inputs(output: Path, repository: Path) -> None:
         root = source / tree
         if not root.is_dir() or (output / tree).exists():
             continue
+        if tree == "toolchain" and not (root / TOOLCHAIN_LIBC).is_file():
+            continue  # a partial extraction is never shared
         for path in sorted(root.rglob("*")):
             if path.is_symlink():
                 raise ValueError(f"seed input is a symbolic link: {path}")
@@ -421,15 +423,22 @@ def _version(tool: str) -> str:
     return lines[0]
 
 
+TOOLCHAIN_LIBC = "usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a"
+
+
 def _picolibc(output: Path, override: Path | None) -> Path:
     if override is not None:
         return override
     package = output / "downloads" / f"picolibc-{PICOLIBC_VERSION}.deb"
     _download(PICOLIBC_URL, package, PICOLIBC_SHA256)
     root = output / "toolchain"
-    libc = root / "usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a"
-    if not libc.is_file():
-        root.mkdir(parents=True, exist_ok=True)
+    if not (root / TOOLCHAIN_LIBC).is_file():
+        # Re-extract a partial tree from scratch. Removing it only unlinks
+        # these names, so files hard-linked from another output are never
+        # overwritten in place.
+        if root.exists():
+            shutil.rmtree(root)
+        root.mkdir(parents=True)
         _extract_deb_data(package, root)
     return root / "usr"
 

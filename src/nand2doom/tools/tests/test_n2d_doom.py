@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -251,13 +252,15 @@ class N2dDoomToolTests(unittest.TestCase):
             (source / "downloads").mkdir(parents=True)
             (source / "downloads/archive.zip").write_bytes(b"pinned")
             (source / "downloads/partial.zip.part").write_bytes(b"x")
-            (source / "toolchain/usr/lib").mkdir(parents=True)
-            (source / "toolchain/usr/lib/libc.a").write_bytes(b"libc")
+            libc = source / "toolchain" / n2d_doom.TOOLCHAIN_LIBC
+            libc.parent.mkdir(parents=True)
+            libc.write_bytes(b"libc")
             target = repository / n2d_doom.VARIANTS["deterministic"]["output"]
             n2d_doom._seed_inputs(target.resolve(), repository)
             self.assertEqual((target / "downloads/archive.zip").read_bytes(), b"pinned")
             self.assertFalse((target / "downloads/partial.zip.part").exists())
-            self.assertEqual((target / "toolchain/usr/lib/libc.a").read_bytes(), b"libc")
+            self.assertEqual((target / "toolchain" / n2d_doom.TOOLCHAIN_LIBC).read_bytes(),
+                             b"libc")
             self.assertEqual((target / "downloads/archive.zip").stat().st_ino,
                              (source / "downloads/archive.zip").stat().st_ino)
             # Production itself and an already-populated tree are left alone.
@@ -265,6 +268,36 @@ class N2dDoomToolTests(unittest.TestCase):
             (source / "downloads/new.zip").write_bytes(b"new")
             n2d_doom._seed_inputs(target.resolve(), repository)
             self.assertFalse((target / "downloads/new.zip").exists())
+    def test_partial_production_toolchain_is_never_shared_or_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir") as temporary:
+            repository = Path(temporary)
+            source = repository / n2d_doom.VARIANTS["production"]["output"]
+            # Interrupted production extraction: some files, no libc.a.
+            partial = source / "toolchain/usr/include/stdio.h"
+            partial.parent.mkdir(parents=True)
+            partial.write_bytes(b"production")
+            target = (repository / n2d_doom.VARIANTS["deterministic"]["output"]).resolve()
+            n2d_doom._seed_inputs(target, repository)
+            self.assertFalse((target / "toolchain").exists())
+            # A partial tree that does share a link is re-extracted from
+            # scratch: the link is removed, never written through.
+            shared = target / "toolchain/usr/include/stdio.h"
+            shared.parent.mkdir(parents=True)
+            os.link(partial, shared)
+            package = target / "downloads" / f"picolibc-{n2d_doom.PICOLIBC_VERSION}.deb"
+
+            def extract(_package, root):
+                (root / "usr/include").mkdir(parents=True)
+                (root / "usr/include/stdio.h").write_bytes(b"extracted")
+                (root / n2d_doom.TOOLCHAIN_LIBC).parent.mkdir(parents=True)
+                (root / n2d_doom.TOOLCHAIN_LIBC).write_bytes(b"libc")
+
+            with mock.patch.object(n2d_doom, "_download"), \
+                 mock.patch.object(n2d_doom, "_extract_deb_data", side_effect=extract):
+                n2d_doom._picolibc(target, None)
+            self.assertFalse(package.exists())  # download mocked
+            self.assertEqual(shared.read_bytes(), b"extracted")
+            self.assertEqual(partial.read_bytes(), b"production")
 
     @staticmethod
     def _guarded(source: str, line: str) -> bool:
