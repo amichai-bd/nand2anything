@@ -136,7 +136,8 @@ The register-file write enable is asserted only on the same edge as ordinary
 retirement. A trap response never enables that write and never reports a
 memory effect. `order` counts both ordinary and trap observations;
 `minstret` counts only ordinary retirement; `mcycle` advances on every
-non-reset clock. A CSR write to either half overrides that counter's increment
+non-reset clock. The `mcountinhibit` CY and IR bits stop them, sampled before
+the writer's own edge. A CSR write to either half overrides that counter's increment
 on the writing edge and preserves the other half. CSR write qualification
 tests the encoded five-bit source, not the register value, so a zero-valued
 ordinary register still requests CSRRS/CSRRC writes.
@@ -170,3 +171,36 @@ retires normally. Debug halt requests stop new fetches and are acknowledged
 only in the halted state after any data response retires. While halted,
 `reset_pc_request_i` writes zero to the preserved PC without disturbing any
 other architectural state; resume fetches from that selected PC.
+
+## Performance monitor implementation
+
+`n2d_pmon` is instantiated inside `n2d_rv32im_core` and owns the four
+programmable counters, their selectors and `mcountinhibit` in one packed
+register. The core keeps `mcycle` and `minstret` and takes only the CY and IR
+inhibit bits back from it. The core's CSR decode forwards any address it does
+not own to the PMON, which returns a hit flag and read data combinationally
+from the instruction's CSR field. A legal CSR write commits to the PMON on the
+execute-state retirement edge, the same edge as every other CSR write.
+
+Events travel as one 128-bit vector indexed by event ID. The core drives its
+own IDs from state-machine conditions (fetch/data waits, divide state,
+retirement record next-state, taken control transfer, halted state) and ORs in
+`pmon_platform_events_i`. Each counter registers one pending bit, the
+selected and non-inhibited event of the current clock, and adds it on the next
+edge. The flop between the event sources and the 64-bit adders keeps the
+cache and memory handshake paths off the counter carry chain. A counter-half
+write clears that counter's pending bit and writes over the half of the value
+that already includes the previous pending increment, which reproduces
+nand2linux counter values one edge later. A separate register holds all legal
+events for `pmon_events_o`; synthesis removes it when nothing observes it.
+
+`n2d_pmon_platform_events`, instantiated in `n2d_system`, derives the platform
+IDs combinationally from the I-cache and D-cache hit/miss pulses, the
+line-request and line-response handshakes, the uncached address decode, and
+the uncached owner register. Four flops track what those pulses lack: whether
+the D-cache request in flight is a store, whether an I or D line read is
+outstanding, and whether any line transaction is outstanding. The last one
+mirrors the arbiter's busy state from its public accept and response edges,
+which turns master-side signals into the downstream valid-and-not-ready
+condition of MEM_BACKPRESSURE. MEM_MASTER_WAIT keeps the master-side wait.
+The caches and arbiter are not modified. `n2d_cached_rv32im` ties the platform input to zero.

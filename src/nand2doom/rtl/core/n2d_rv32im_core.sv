@@ -43,7 +43,13 @@ module n2d_rv32im_core (
     output logic        observation_trap_o,
     output logic [31:0] observation_cause_o,
     output logic [31:0] observation_trap_value_o,
-    output logic        halt_ack_o
+    output logic        halt_ack_o,
+
+    // Performance monitor: platform event sources, one bit per event ID
+    // (core/HAS.md "Performance monitor"), and the registered vector of all
+    // events for direct observation by simulation harnesses.
+    input  logic [127:0] pmon_platform_events_i,
+    output logic [127:0] pmon_events_o
 );
     typedef enum logic [2:0] {
         STATE_FETCH_REQUEST,
@@ -226,6 +232,12 @@ module n2d_rv32im_core (
     logic [63:0] multiply_result;
     logic [31:0] loaded_value;
     logic [15:0] shifted_read_data;
+    logic        pmon_csr_hit;
+    logic [31:0] pmon_csr_read_data;
+    logic        pmon_csr_commit;
+    logic        inhibit_cycle;
+    logic        inhibit_instret;
+    logic [127:0] pmon_core_events;
 
     n2a_rv32_regfile u_register_file (
         .clk_i(clk_i),
@@ -304,7 +316,10 @@ module n2d_rv32im_core (
             12'hB02: begin csr_legal = 1'b1; csr_read_data = regs_q.minstret[31:0]; end
             12'hB80: begin csr_legal = 1'b1; csr_read_data = regs_q.mcycle[63:32]; end
             12'hB82: begin csr_legal = 1'b1; csr_read_data = regs_q.minstret[63:32]; end
-            default: begin end
+            default: begin
+                csr_legal = pmon_csr_hit;
+                csr_read_data = pmon_csr_read_data;
+            end
         endcase
 
         // CSRRS/CSRRC suppress writes by encoded source index, not its value.
@@ -523,7 +538,7 @@ module n2d_rv32im_core (
 
     always_comb begin
         regs_d = regs_q;
-        regs_d.mcycle = regs_q.mcycle + 64'd1;
+        if (!inhibit_cycle) regs_d.mcycle = regs_q.mcycle + 64'd1;
         regs_d.observation_valid = 1'b0;
         regs_d.observation_rd_address = 5'b0;
         regs_d.observation_rd_write = 1'b0;
@@ -641,7 +656,7 @@ module n2d_rv32im_core (
                     end else if ((opcode == OPCODE_SYSTEM) && csr_write &&
                                  (csr_address == 12'hB82)) begin
                         regs_d.minstret = {csr_write_data, regs_q.minstret[31:0]};
-                    end else begin
+                    end else if (!inhibit_instret) begin
                         regs_d.minstret = regs_q.minstret + 64'd1;
                     end
                     regs_d.state = halt_request_i ? STATE_HALTED : STATE_FETCH_REQUEST;
@@ -696,7 +711,7 @@ module n2d_rv32im_core (
                         regs_d.observation_memory_read_mask = regs_q.memory_is_load ? regs_q.memory_mask : 4'b0;
                         regs_d.observation_memory_write_mask = regs_q.memory_is_load ? 4'b0 : regs_q.memory_mask;
                         regs_d.pc = regs_q.memory_next_pc;
-                        regs_d.minstret = regs_q.minstret + 64'd1;
+                        if (!inhibit_instret) regs_d.minstret = regs_q.minstret + 64'd1;
                     end
                     regs_d.order = regs_q.order + 64'd1;
                     regs_d.state = halt_request_i ? STATE_HALTED : STATE_FETCH_REQUEST;
@@ -711,6 +726,42 @@ module n2d_rv32im_core (
     end
 
     `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, rst_i, REGS_RESET)
+
+    // Core-owned PMON events by ID; the platform supplies the cache, memory
+    // and uncached-access events. A CSR write commits on its retirement edge.
+    always_comb begin
+        pmon_csr_commit = (regs_q.state == STATE_EXECUTE) && !synchronous_trap &&
+            (opcode == OPCODE_SYSTEM) && (funct3 != 3'b000) && csr_write;
+        pmon_core_events = 128'b0;
+        pmon_core_events[1] = 1'b1;
+        pmon_core_events[2] = regs_d.observation_valid && !regs_d.observation_trap;
+        pmon_core_events[3] =
+            ((regs_q.state == STATE_FETCH_REQUEST) && instruction_request_valid_o &&
+             !instruction_request_ready_i) ||
+            ((regs_q.state == STATE_FETCH_RESPONSE) && !instruction_response_valid_i);
+        pmon_core_events[4] = (regs_q.state == STATE_DATA_RESPONSE) && !data_response_valid_i;
+        pmon_core_events[6] = regs_q.state == STATE_DIVIDE;
+        pmon_core_events[8] = data_request_valid_o && !data_request_ready_i;
+        pmon_core_events[9] = (regs_q.state == STATE_EXECUTE) && !synchronous_trap &&
+            (((opcode == OPCODE_BRANCH) && branch_taken) ||
+             (opcode == OPCODE_JAL) || (opcode == OPCODE_JALR));
+        pmon_core_events[10] = regs_d.observation_valid && regs_d.observation_trap;
+        pmon_core_events[76] = regs_q.state == STATE_HALTED;
+    end
+
+    n2d_pmon u_pmon (
+        .clk_i(clk_i),
+        .rst_i(rst_i),
+        .events_i(pmon_core_events | pmon_platform_events_i),
+        .csr_address_i(regs_q.instruction[31:20]),
+        .csr_hit_o(pmon_csr_hit),
+        .csr_read_data_o(pmon_csr_read_data),
+        .csr_write_i(pmon_csr_commit),
+        .csr_write_data_i(csr_write_data),
+        .inhibit_cycle_o(inhibit_cycle),
+        .inhibit_instret_o(inhibit_instret),
+        .events_o(pmon_events_o)
+    );
     assign observation_valid_o = regs_q.observation_valid;
     assign observation_order_o = regs_q.observation_order;
     assign observation_pc_o = regs_q.observation_pc;

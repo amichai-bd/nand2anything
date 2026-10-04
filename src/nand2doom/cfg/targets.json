@@ -14,6 +14,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -25,6 +26,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
         "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
@@ -50,6 +52,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -61,6 +64,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
         "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
@@ -87,6 +91,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -98,6 +103,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
         "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
@@ -126,6 +132,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -140,6 +147,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/dv/platform/n2d_c_runtime_system.sv"
       ],
@@ -163,6 +171,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -176,6 +185,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/dv/platform/n2d_memory_fast_preload_subsystem.sv",
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
@@ -200,6 +210,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -213,6 +224,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/dv/platform/n2d_memory_fast_preload_subsystem.sv",
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
@@ -237,6 +249,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -250,6 +263,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/dv/platform/n2d_memory_fast_preload_subsystem.sv",
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
@@ -275,6 +289,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -286,6 +301,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv"
       ],
       "clock_hz": 25000000,
@@ -308,6 +324,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -319,6 +336,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv"
       ],
       "clock_hz": 25000000,
@@ -445,6 +463,7 @@
         "src/common/rtl/n2a_sync_ram.sv",
         "src/common/rtl/n2a_rv32_regfile.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -456,6 +475,22 @@
       "testcase": "cached_rv32im_memory_traffic",
       "default_seed": 30,
       "max_cycles": 4096
+    },
+    "n2d_pmon_platform_events": {
+      "kind": "cocotb",
+      "description": "nand2doom platform PMON line-memory events against the real memory arbiter",
+      "top": "n2d_pmon_events_fixture",
+      "sources": [
+        "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
+        "src/nand2doom/dv/platform/n2d_pmon_events_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2doom.dv.platform.test_n2d_pmon_events",
+      "testcase": "pmon_platform_line_events",
+      "default_seed": 71,
+      "max_cycles": 8192
     },
     "n2d_uart_debug": {
       "kind": "cocotb",
@@ -670,6 +705,7 @@
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
       ],
       "clock_hz": 25000000,
@@ -700,6 +736,7 @@
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
       ],
       "clock_hz": 25000000,
@@ -716,6 +753,7 @@
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
       ],
       "clock_hz": 25000000,
@@ -738,6 +776,7 @@
         "src/common/rtl/n2a_vga_timing.sv",
         "src/nand2doom/rtl/other/n2d_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
         "src/nand2doom/rtl/ls/n2d_icache.sv",
         "src/nand2doom/rtl/ls/n2d_dcache.sv",
@@ -751,6 +790,7 @@
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
         "src/nand2doom/rtl/other/n2d_system.sv",
         "src/nand2doom/dv/platform/n2d_memory_fast_preload_subsystem.sv",
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
