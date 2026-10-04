@@ -299,11 +299,18 @@ host models that know only wall-clock time:
   contiguous 0x55 frames give exactly 12, 13 alternating bit intervals and a
   2000-clock (80 us) burst; a host at 500 ns bits from two clock phases
   delivers 512 bytes with no frame error; a low stop bit publishes nothing;
-  bit_clks 50 is the integer 500 kbaud path and the return to 12 restarts
-  the phase; a seeded 512-byte duplex stream crosses a back-to-back TX burst.
+  bit_clks 50 is the integer 500 kbaud path (two queued frames: nineteen
+  exact 50-clock bit intervals, no inter-frame gap) and the return to 12
+  restarts the phase; a seeded 512-byte duplex stream crosses a back-to-back TX burst.
 - `n2l_uart_exact_2m_16550_25mhz` (seed 302, prescale 2): the unchanged
-  software divisor 6 paces one character every 125 clocks (5 us), divisor
-  25 every 500 clocks (500 kbaud).
+  software divisor 6 paces one character every 125 clocks (5 us); divisor
+  25 hands the PHY a byte every 501 clocks.
+- `n2l_uart_16550_500k` (12.5 MHz, seed 309) and
+  `n2l_uart_16550_500k_25mhz` (seed 308) run one cadence test at both
+  clocks: the integer-mode scheduler loads the character time and pops at
+  zero, so divisor 25 gives 251 and 501 clocks per byte, 10 x 25 x prescale
+  plus the same one-clock pop at both clocks. The wire bits stay exact
+  (the PHY check above).
 - `n2l_uart_exact_2m_mux_25mhz` (seed 303): mux TX pacing at 125 clocks per
   character, a bounded 64-byte RX drain and 500-clock pacing at bit_clks 50.
 - `n2l_boot_uart_handoff_25mhz` (seed 305): bit_clks 12 in every state and

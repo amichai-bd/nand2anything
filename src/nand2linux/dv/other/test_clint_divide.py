@@ -47,7 +47,10 @@ async def clint_mtime_divide(dut):
     steps = [b - a for a, b in zip(samples, samples[1:])]
     assert set(steps) == {0, 1}, steps[:16]
     assert all(steps[i] != steps[i + 1] for i in range(len(steps) - 1)), steps[:16]
-    assert samples[-1] - samples[0] == (len(samples) - 1) // divide, (samples[0], samples[-1])
+    # 399 clock intervals at one tick per two clocks: 199 or 200 ticks,
+    # depending on the phase the first sample sees
+    assert samples[-1] - samples[0] in ((len(samples) - 1) // divide,
+                                        (len(samples) - 1) // divide + 1), (samples[0], samples[-1])
 
     # A software write replaces the count; ticks continue every other clock
     await write(MTIME_LO_WORD, 1000)

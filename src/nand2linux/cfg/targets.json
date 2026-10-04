@@ -6798,7 +6798,7 @@
       "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
       "testcase": "exact_2m_phy_25mhz",
       "default_seed": 301,
-      "max_cycles": 120000,
+      "max_cycles": 200000,
       "public_depth": 1,
       "parameters": {
         "EXACT_2M_QUARTERS": 50
@@ -6952,6 +6952,46 @@
       "default_seed": 304,
       "max_cycles": 2000,
       "public_depth": 1
+    },
+    "n2l_uart_16550_500k": {
+      "kind": "cocotb",
+      "description": "16550 integer-mode 500 kbaud character cadence at the DE10-Lite 12.5 MHz (251 clocks per byte)",
+      "top": "n2l_uart_2m_16550_fixture",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_uart16550.sv",
+        "src/nand2linux/dv/fpga/n2l_uart_2m_16550_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
+      "testcase": "integer_500k_16550_cadence",
+      "default_seed": 309,
+      "max_cycles": 4000,
+      "public_depth": 1
+    },
+    "n2l_uart_16550_500k_25mhz": {
+      "kind": "cocotb",
+      "description": "16550 integer-mode 500 kbaud character cadence at the DE2-115 25 MHz, prescale 2 (501 clocks per byte)",
+      "top": "n2l_uart_2m_16550_fixture",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_uart16550.sv",
+        "src/nand2linux/dv/fpga/n2l_uart_2m_16550_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
+      "testcase": "integer_500k_16550_cadence",
+      "default_seed": 308,
+      "max_cycles": 4000,
+      "public_depth": 1,
+      "parameters": {
+        "DIVISOR_PRESCALE": 2,
+        "EXACT_2M_QUARTERS": 50
+      }
     }
   }
 }
