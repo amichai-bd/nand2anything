@@ -84,18 +84,18 @@ module n2d_perf_tb;
     longint unsigned frame_ihit, frame_imiss, frame_dhit, frame_dmiss;
     bit [31:0] last_marker;
     // PMON event totals from the core's registered per-ID event vector, and
-    // the exclusive CPI stack. Both read only the event vector and the core's
+    // the exclusive per-clock cycle classification. Both read only the event vector and the core's
     // request/response handshakes, never core state encodings.
     localparam int PMON_IDS [29] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
                                      19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77};
-    localparam int CPI_CLASSES = 11;
-    localparam string CPI_NAMES [CPI_CLASSES] = '{"retire", "divide", "uncached_wait",
+    localparam int CYCLE_CLASSES = 11;
+    localparam string CYCLE_NAMES [CYCLE_CLASSES] = '{"retire", "divide", "uncached_wait",
         "dmiss_wait", "ifetch_wait", "data_admission", "halted", "fetch_issue",
         "fetch_response", "data_issue", "other"};
     longint unsigned pmon_count [128];
     longint unsigned pmon_frame_base [128];
-    longint unsigned cpi_count [CPI_CLASSES];
-    longint unsigned cpi_frame_base [CPI_CLASSES];
+    longint unsigned cycle_count [CYCLE_CLASSES];
+    longint unsigned cycle_frame_base [CYCLE_CLASSES];
     bit frame_end_seen;
     // Core-boundary handshakes of the previous clock, aligned with the
     // registered event vector, which shows the previous clock's events.
@@ -238,7 +238,7 @@ module n2d_perf_tb;
     // Exclusive per-clock class: the first matching rule wins. Only the
     // classified event bits are read from the full vector.
     /* verilator lint_off UNUSEDSIGNAL */
-    function automatic int cpi_class(input logic [127:0] e, input bit fetch_accept,
+    function automatic int cycle_class(input logic [127:0] e, input bit fetch_accept,
                                      input bit fetch_response, input bit data_accept);
         if (e[2]) return 0;              // INSTRET
         if (e[6]) return 1;              // MULDIV_HOLD
@@ -261,10 +261,10 @@ module n2d_perf_tb;
             line = {line, $sformatf(" e%0d=%0d", PMON_IDS[k],
                 pmon_count[PMON_IDS[k]] - (delta ? pmon_frame_base[PMON_IDS[k]] : 0))};
         $fdisplay(report_fd, "%s", line);
-        line = $sformatf("cpi scope=%s index=%0d", scope, index);
-        for (int k = 0; k < CPI_CLASSES; k++)
-            line = {line, $sformatf(" %s=%0d", CPI_NAMES[k],
-                cpi_count[k] - (delta ? cpi_frame_base[k] : 0))};
+        line = $sformatf("cycles scope=%s index=%0d", scope, index);
+        for (int k = 0; k < CYCLE_CLASSES; k++)
+            line = {line, $sformatf(" %s=%0d", CYCLE_NAMES[k],
+                cycle_count[k] - (delta ? cycle_frame_base[k] : 0))};
         $fdisplay(report_fd, "%s", line);
     endtask
 
@@ -291,7 +291,7 @@ module n2d_perf_tb;
                 logic [127:0] events;
                 events = u_dut.u_system.pmon_events;
                 foreach (PMON_IDS[k]) if (events[PMON_IDS[k]]) pmon_count[PMON_IDS[k]]++;
-                cpi_count[cpi_class(events, prev_fetch_accept, prev_fetch_response,
+                cycle_count[cycle_class(events, prev_fetch_accept, prev_fetch_response,
                                     prev_data_accept)]++;
             end
             if (observation_trap_o) begin
@@ -340,7 +340,7 @@ module n2d_perf_tb;
                         report_pmon(scene_done ? "gameplay" : "frame", frame_index, 1);
                     frame_end_seen = 1;
                     foreach (pmon_count[k]) pmon_frame_base[k] = pmon_count[k];
-                    foreach (cpi_count[k]) cpi_frame_base[k] = cpi_count[k];
+                    foreach (cycle_count[k]) cycle_frame_base[k] = cycle_count[k];
                     frame_index++;
                     if (scene_done) begin
                         // Capture every gameplay frame's next raster; a frame
