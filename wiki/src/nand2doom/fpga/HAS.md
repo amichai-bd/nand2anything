@@ -101,8 +101,9 @@ unit test compares every shared pin and standard against that QSF.
 | `HEX3[6:2]`, `HEX4`-`HEX7` | manual tables | 3.3-V LVTTL |
 
 The JP5 I/O voltage jumper must select 3.3 V; GND is JP5 pin 12. The host
-serial link is a 3.3 V TTL-232R cable at the same 1 Mbaud, 8-N-1 as the
-DE10-Lite. Host tools take the cable's port explicitly
+serial link is a 3.3 V TTL-232R cable at 3 Mbaud, 8-N-1, the FT232R maximum
+and the nand2doom [load rate](../io/MAS.md#link-rate); the DE10-Lite stays at
+1 Mbaud. Host tools take the cable's port explicitly and `--baud de2_115`
 ([UART tools](../../../tools/n2d-uart/SPEC.md)). SDRAM and VGA outputs use
 8 mA drive; UART TX, LEDs and 7-segment digits use 4 mA. Unused pins are
 inputs.
@@ -137,8 +138,9 @@ wiring/reset/division; fitted PLL and timing reports establish hardware clock
 evidence. Simulation and compilation do not claim physical operation.
 Programming requires separate authorization.
 
-The [bulk UART](../io/MAS.md#bulk-wire-extension) retains each board's pins and
-1 Mbaud, requires no driver latency change and uses no external staging memory.
+The [bulk UART](../io/MAS.md#bulk-wire-extension) and the
+[stream session](../io/MAS.md#streaming-load-session) use each board's pins and
+link rate (DE10-Lite 1 Mbaud, DE2-115 3 Mbaud), require no driver latency change and uses no external staging memory.
 Every RTL change requires a new fitted source closure and SOF; an older retained
 image is not bulk support evidence. Compile workers are capped at two.
 

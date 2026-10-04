@@ -77,8 +77,11 @@ operator therefore waits at least 2 s after an interrupted stream before the
 next invocation. No reset, reprogram or recovery command is needed.
 
 The link rate is a property of the loaded image. `--baud` (default
-`uart.json` `baudrate`, 1 Mbaud) selects the port rate for every command; a
-load-rate image runs at 3,000,000 baud, the FT232R maximum. The plan prints
+`uart.json` `baudrate`, 1 Mbaud) selects the port rate for every command. It
+accepts an integer or a board name from `uart.json` `board_baudrates`:
+`de10_lite` is 1,000,000 and `de2_115` is 3,000,000, the FT232R maximum.
+`n2d_capture.py` and `n2d_control.py` take the same option, and pass the
+rate to the shared `open_serial`. The plan prints
 the stream frame count and the wire time at that rate; for the pinned Doom
 manifest (29,172,220 bytes, 28,490 frames) that is 98.9 s at 3 Mbaud and
 296.6 s at 1 Mbaud, plus the device-bound stored-SDRAM digest scans and no
@@ -106,7 +109,7 @@ python src/nand2doom/tools/n2d_uart.py --dry-run load workdir/software/n2d_valid
 python src/nand2doom/tools/n2d_uart.py --dry-run caps
 python src/nand2doom/tools/n2d_uart.py --dry-run load workdir/software/n2d_validation/manifest.json --bulk --verify
 python src/nand2doom/tools/n2d_uart.py --dry-run dump 0x10000000 64000 --bulk --output workdir/frame.bin
-python src/nand2doom/tools/n2d_uart.py --baud 3000000 --dry-run load workdir/software/n2d_doom/manifest.json --stream
+python src/nand2doom/tools/n2d_uart.py --baud de2_115 --dry-run load workdir/software/n2d_doom/manifest.json --stream
 ```
 
 | Command | Contract |
@@ -246,8 +249,9 @@ recovery from a silently dropped frame, a checksum reply, a lost reply, reply
 noise, a memory status and a lost final reply (window timeout), stopping on a
 protocol rejection, the retry bound, a stored-digest mismatch, a wrong
 identity, codec rejection of malformed frames and replies, the chained digest
-identity, the Doom wire-time model, and the dry-run plan and live CLI through
-an injected opener.
+identity, the Doom wire-time model, the dry-run plan and live CLI through an
+injected opener, and `--baud` parsing plus its delivery to the opener in
+`n2d_control` and `n2d_capture`.
 
 The latter tests preserve the existing serial-pin [DV contract](../../src/nand2doom/io/DV.md).
 Mock and Verilator results are not physical Windows/USB/FPGA acceptance.

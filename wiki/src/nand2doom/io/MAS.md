@@ -222,10 +222,11 @@ but hardware retains ownership until restoration actually completes.
 `N2D_SYSTEM_CLOCK_HZ`, 25 MHz) and `BAUD` (default `N2D_UART_BAUD`, 1 Mbaud):
 `CLOCK_HZ / BAUD` whole clocks plus the remainder fraction, passed to the
 common PHYs' fractional accumulator. `n2d_system` exposes `UART_BAUD`
-(default 1 Mbaud, so every existing serial fixture is unchanged). A board top
-that is used for fast loads selects `N2D_UART_LOAD_BAUD`, **3 Mbaud**, which
-is 8 1/3 clocks per bit at 25 MHz; the whole link (version 1, bulk and stream)
-then runs at that rate and the host passes the same `--baud`.
+(default 1 Mbaud, which the DE10-Lite top and the simulation fixtures keep).
+The DE2-115 top selects `N2D_UART_LOAD_BAUD`, **3 Mbaud**, which is 8 1/3
+clocks per bit at 25 MHz; the whole link (version 1, bulk and stream) then runs
+at that rate. `src/nand2doom/cfg/uart.json` records each board's rate under
+`board_baudrates`, and every host tool's `--baud` accepts the board name.
 
 3 Mbaud is the maximum rate of the FTDI FT232R in the TTL-232R cable and one
 of the rates it generates exactly (its divisor is 3 MHz / (n + k/8) for n >= 2,

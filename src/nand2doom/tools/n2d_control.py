@@ -32,13 +32,14 @@ class ControlError(Exception):
 class Session:
     """Worker-owned single Client/handle; no GUI calls or protocol duplication."""
 
-    def __init__(self, port, timeout=1.0, *, opener=None):
+    def __init__(self, port, timeout=1.0, baud=None, *, opener=None):
         import n2d_uart as uart
         if not isinstance(port, str) or not port.strip():
             raise ValueError("an explicit port is required")
         if not math.isfinite(timeout) or not .01 <= timeout <= 1:
             raise ValueError("timeout must be finite and in 0.01..1 seconds")
         self.uart, self.port, self.timeout = uart, port.strip(), timeout
+        self.baud = uart.CONFIG["baudrate"] if baud is None else baud
         self.opener = opener or uart.open_serial
         self.transport = self.client = None
         self.sources = {}
@@ -64,7 +65,7 @@ class Session:
             raise ControlError("this session cannot reconnect")
         self.started = True
         try:
-            self.transport = self.opener(self.port, self.timeout)
+            self.transport = self.opener(self.port, self.timeout, self.baud)
             self.client = self.uart.Client(self.transport, self.timeout)
             identity = self.client.command(self.uart.wire.CMD_PING)
             if identity != (self.uart.CONFIG["identity"], 0):
@@ -129,8 +130,9 @@ class Session:
 class Worker:
     """One serialized worker, bounded input FIFO, priority stop/abort flags."""
 
-    def __init__(self, port, timeout=1.0, *, factory=Session):
+    def __init__(self, port, timeout=1.0, baud=None, *, factory=Session):
         self.port, self.timeout, self.factory = port, timeout, factory
+        self.baud = baud
         self.commands = queue.Queue(maxsize=32)
         self.notices = queue.SimpleQueue()  # Only connected and terminal notices.
         self.stopping, self.aborting, self.ready = (threading.Event() for _ in range(3))
@@ -169,7 +171,7 @@ class Worker:
             if self.stopping.is_set():
                 self._finish("closed", "Connection cancelled before opening transport")
                 return
-            session = self.factory(self.port, self.timeout)
+            session = self.factory(self.port, self.timeout, self.baud)
             session.connect()
             if not self.stopping.is_set():
                 self.ready.set()
@@ -251,8 +253,9 @@ class InputEvents:
 class App:
     """All Tk calls stay on the creating/UI thread."""
 
-    def __init__(self, root, tk, *, port="", timeout=1., smoke=False, worker_factory=Worker):
+    def __init__(self, root, tk, *, port="", timeout=1., baud=None, smoke=False, worker_factory=Worker):
         self.root, self.tk, self.timeout, self.smoke = root, tk, timeout, smoke
+        self.baud = baud
         self.worker_factory, self.worker = worker_factory, None
         self.closing = self.faulted = False
         self.grabbed = None
@@ -317,7 +320,7 @@ class App:
         if not self.port.get().strip():
             self.status.set("Enter the explicitly identified port; no port scanning is performed")
             return
-        self.worker = self.worker_factory(self.port.get().strip(), self.timeout)
+        self.worker = self.worker_factory(self.port.get().strip(), self.timeout, self.baud)
         self.status.set("Connecting: checking N2D1 identity and running state…")
         self.render()
         self.worker.start()
@@ -409,13 +412,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default="", help="prefill explicit port; Connect is still required")
     parser.add_argument("--timeout", type=float, default=1., help="transaction timeout, 0.01..1 seconds")
+    import n2d_uart as uart
+    uart.add_baud_option(parser)
     parser.add_argument("--plan", "--dry-run", action="store_true", help="print bindings without Tk/serial")
     parser.add_argument("--smoke-test", action="store_true", help="open disconnected GUI for 300ms; never serial")
     args = parser.parse_args(argv)
     if not math.isfinite(args.timeout) or not .01 <= args.timeout <= 1:
         parser.error("timeout must be finite and in 0.01..1 seconds")
     if args.plan:
-        print(json.dumps({"port": args.port, "auto_connect": False, "timeout": args.timeout,
+        print(json.dumps({"port": args.port, "auto_connect": False, "timeout": args.timeout, "baud": args.baud,
                           "make": ACTIONS, "bindings": BINDINGS, "queue_limit": 32}, indent=2))
         return 0
     try:
@@ -427,7 +432,7 @@ def main(argv=None):
     except Exception as error:
         print(f"Cannot open Tk window: {error}; --plan needs no display", file=sys.stderr)
         return 3
-    app = App(root, tk, port=args.port, timeout=args.timeout, smoke=args.smoke_test)
+    app = App(root, tk, port=args.port, timeout=args.timeout, baud=args.baud, smoke=args.smoke_test)
     if args.smoke_test:
         root.after(300, app.close)
     root.mainloop()

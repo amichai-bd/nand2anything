@@ -155,6 +155,7 @@
         "src/nand2doom/rtl/other/n2d_uart_debug_engine.sv",
         "src/common/rtl/n2a_sync_ram.sv",
         "src/nand2doom/rtl/other/n2d_uart_bulk.sv",
+        "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",

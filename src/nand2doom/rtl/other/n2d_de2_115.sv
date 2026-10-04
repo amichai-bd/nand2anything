@@ -14,7 +14,9 @@
 // - UART on JP5 GPIO[0] (RX) and GPIO[1] (TX); PS/2 on the on-board connector.
 // - LEDR[3:0] carry the DE10-Lite status bits; other LEDs and all 7-segment
 //   digits are off.
-module n2d_de2_115 (
+module n2d_de2_115
+    import n2d_pkg::*;
+(
     input logic CLOCK_50, input logic [0:0] KEY,
     input logic UART_RX, output logic UART_TX,
     input logic PS2_CLK, input logic PS2_DAT,
@@ -66,7 +68,8 @@ module n2d_de2_115 (
 
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
-    n2d_system u_system (
+    // The whole debug link runs at the 3 Mbaud load rate (io/MAS.md "Link rate").
+    n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD)) u_system (
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RX),

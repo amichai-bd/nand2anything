@@ -272,5 +272,41 @@ class StreamHostTests(unittest.TestCase):
             self.assertTrue(device.closed)
 
 
+class BaudOptionTests(unittest.TestCase):
+    """Every n2d host tool opens the port at the loaded image's rate."""
+
+    def test_board_names_and_integers(self):
+        self.assertEqual(host.baud_value("de2_115"), 3_000_000)
+        self.assertEqual(host.baud_value("de10_lite"), 1_000_000)
+        self.assertEqual(host.baud_value("3000000"), 3_000_000)
+        for bad in ("fast", "100", "0x10000000"):
+            with self.assertRaises(Exception):
+                host.baud_value(bad)
+        self.assertEqual(host.CONFIG["board_baudrates"]["de2_115"], 3_000_000)
+
+    def test_control_and_capture_pass_the_rate_to_the_opener(self):
+        import n2d_control as control
+        import n2d_capture as capture
+        opened = []
+
+        def opener(port, timeout, baud):
+            opened.append(baud)
+            raise OSError("fixture stops after open")
+        session = control.Session("PORT", .01, 3_000_000, opener=opener)
+        with self.assertRaises(Exception):
+            session.connect()
+        self.assertEqual(opened, [3_000_000])
+        worker_args = []
+        control.Worker("PORT", .01, 3_000_000, factory=lambda *args: worker_args.append(args))
+        plan = subprocess.run([sys.executable, "-S", "-B", str(ROOT / "src/nand2doom/tools/n2d_control.py"),
+                               "--baud", "de2_115", "--plan"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(plan.stdout)["baud"], 3_000_000)
+        args = capture.parser().parse_args(["--manifest", "m", "--output", "o", "--hardware-image", "h",
+                                            "--baud", "de2_115"])
+        self.assertEqual(args.baud, 3_000_000)
+        self.assertEqual(capture.parser().parse_args(
+            ["--manifest", "m", "--output", "o", "--hardware-image", "h"]).baud, 1_000_000)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -138,6 +138,28 @@ def validate_manifest(path: Path) -> Manifest:
     return Manifest(entry, tuple(sorted(segments, key=lambda s: s.address)))
 
 
+def baud_value(text):
+    """Parse --baud: an integer rate or a board name from uart.json board_baudrates."""
+    if text in CONFIG["board_baudrates"]:
+        return CONFIG["board_baudrates"][text]
+    try:
+        value = int(text, 0)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"baud must be an integer or one of {sorted(CONFIG['board_baudrates'])}") from None
+    if not 9600 <= value <= 12_000_000:
+        raise argparse.ArgumentTypeError("baud must be in 9600..12000000")
+    return value
+
+
+def add_baud_option(parser):
+    """The link rate is a property of the loaded image; shared by every n2d host tool."""
+    boards = ", ".join(f"{name}={rate}" for name, rate in CONFIG["board_baudrates"].items())
+    parser.add_argument("--baud", type=baud_value, default=CONFIG["baudrate"],
+                        help=f"link rate of the loaded image or a board name ({boards}); "
+                             "default %(default)s")
+
+
 def open_serial(port, timeout, baud=None):
     try:
         import serial
@@ -554,8 +576,7 @@ def parser():
     result.add_argument("--timeout", type=float, default=1.0, help="whole transaction seconds (0.01..60)")
     result.add_argument("--budget", type=float, default=1800.0,
                         help="finite whole-operation seconds, reserving each complete transaction")
-    result.add_argument("--baud", type=int, default=CONFIG["baudrate"],
-                        help="link rate of the loaded image (default %(default)s; load-rate images use 3000000)")
+    add_baud_option(result)
     result.add_argument("--dry-run", "--plan", action="store_true", help="validate and plan without serial import/open")
     commands = result.add_subparsers(dest="command", required=True)
     number = lambda value: int(value, 0)
