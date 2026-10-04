@@ -222,7 +222,7 @@ block through maintained Halt, compares every byte
 to independent `(3*x+5*y+frame)&255` / `(13*index+frame)&4095` models, rechecks the
 header, compares every public RGB and sync sample over 800x525 clocks including
 borders and scaling, and verifies release plus a new clock generation. Bounds
-are 62,500,000 cycles/2400 seconds. No product RTL or internal-array observation
+are 62,500,000 cycles/3600 seconds. No product RTL or internal-array observation
 is introduced. Existing UART-loaded C runtime coverage continues to own failed
 Halt/no-debug-access and dirty-cache writeback error/retry behavior.
 
