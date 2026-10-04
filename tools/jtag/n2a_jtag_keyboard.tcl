@@ -52,10 +52,10 @@ if {[catch {
     set locked 1
 } reason]} {
     catch {cleanup}
-    reply "N2L OPEN_ERROR $reason"
+    reply "N2A OPEN_ERROR $reason"
     exit 1
 }
-reply "N2L READY"
+reply "N2A READY"
 set failed 0
 while {[gets stdin line] >= 0} {
     if {$line eq "QUIT"} {break}
@@ -67,15 +67,15 @@ while {[gets stdin line] >= 0} {
         set result [string trim [device_virtual_dr_shift -instance_index $instance -length 64 -dr_value $value -value_in_hex]]
         if {![regexp {^[0-9a-fA-F]{1,16}$} $result]} {error "invalid captured DR"}
     } reason]} {
-        reply "N2L ERROR $reason"
+        reply "N2A ERROR $reason"
         set failed 1
         break
     }
-    reply "N2L OK $id $result"
+    reply "N2A OK $id $result"
 }
 if {[catch {cleanup} reason]} {
-    reply "N2L CLOSE_ERROR $reason"
+    reply "N2A CLOSE_ERROR $reason"
     exit 1
 }
-reply "N2L CLOSED"
+reply "N2A CLOSED"
 exit $failed

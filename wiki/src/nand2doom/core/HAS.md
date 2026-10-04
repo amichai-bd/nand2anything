@@ -22,8 +22,9 @@ stack.
 - nand2doom ties the shared boot-PC input to `0x0000_0000`, uses physical byte
   addresses, and compiles freestanding software for the `ilp32` ABI.
 - The exception adapter owns minimum machine state `misa`, `mstatus`,
-  `mtvec`, `mepc`, `mcause`, `mtval`, `mscratch`, and readable cycle and
-  retired-instruction counters. The six CSR read/modify/write encodings and
+  `mtvec`, `mepc`, `mcause`, `mtval`, `mscratch`, readable cycle and
+  retired-instruction counters, and the machine-mode
+  [performance monitor](#performance-monitor). The six CSR read/modify/write encodings and
   `mret` operate on that bounded state so startup and a trap handler can use it.
   Asynchronous architectural interrupts are not required by the first Doom
   milestone; keyboard input is polled and elapsed time is readable. Broader
@@ -48,8 +49,33 @@ resume, reset-PC request, and halt acknowledgement; it does not alter or add
 fields to the shared observation record. Machine CSR observations, when a test
 needs them, are a separate nand2doom sideband keyed by the shared `order`.
 
-All payloads remain stable under backpressure. Reset is synchronous and active
-high at the core boundary; the platform synchronizes its release.
+All data payloads remain stable under backpressure. Reset is synchronous and
+active high at the core boundary; the platform synchronizes its release.
+
+### Pipelined memory handshake
+
+nand2doom extends the shared one-outstanding instruction and data ports so a
+pipelined core can issue one access per cycle on cache hits. The
+[memory architecture](../memory/HAS.md#cache-and-line-contracts) owns the
+responder side; the core obligations are:
+
+- At most one request is outstanding per port. The core may present its next
+  request in the cycle in which the current response is valid; the edge that
+  samples that response may accept the next request.
+- The core samples every response on the rising edge after the response
+  becomes valid. A cache hit arrives in the cycle after the accept edge, so a
+  hit is sampled exactly one edge after acceptance.
+- An instruction request may be withdrawn, or replaced by a different
+  address, before acceptance, for example on a branch redirect or a halt
+  request. Once accepted it must be consumed or discarded on response.
+- A data request may not be withdrawn: once presented, it and its payload
+  stay stable until accepted. The core therefore never presents a data
+  request it might cancel, and no uncached device access is speculative.
+
+`n2d_rv32im_core` uses the full contract: an instruction and a data
+transaction may be outstanding together, and each port issues back to back on
+hits. The bounded `n2d_rv32i_core_step` uses a subset and never overlaps a
+new request with a response.
 
 The register file is the promoted common
 [`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv),
@@ -86,14 +112,25 @@ integer ALU operation, signed and unsigned byte/halfword/word loads, byte/
 halfword/word stores, `FENCE`, and the machine-mode system behavior below.
 `FENCE.I` is outside RV32I and remains platform-owned as specified above.
 
-The core directly consumes the common RV32 register file and retains the
-shared one-outstanding instruction and data request/response ports. Loads and
-stores publish the effective byte address plus aligned-word data and byte-lane
-masks, making the boundary suitable for the later I/D caches without changing
-architectural execution. `halt_request_i`, `reset_pc_request_i`, `resume_i`,
-and `halt_ack_o` expose a precise instruction-boundary debug stop and restart.
-An in-flight data operation drains before acknowledgement; reset cancels either
-transaction epoch.
+It is a six-stage, in-order, single-issue pipeline (stages Q100H..Q105H,
+owned by the [core MAS](MAS.md)) that sustains one instruction per clock on
+cache hits. It directly consumes the common RV32 register file and uses the
+[pipelined memory handshake](#pipelined-memory-handshake) on its instruction
+and data ports. Loads and stores publish the effective byte address plus
+aligned-word data and byte-lane masks. `halt_request_i`, `reset_pc_request_i`,
+`resume_i`, and `halt_ack_o` expose a precise instruction-boundary debug stop
+and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
+cancels either transaction epoch.
+
+Instruction requests are speculative along the predicted sequential path and
+may be discarded. Data requests are never speculative: a data request,
+including any uncached device access, is presented only when no older
+instruction can still trap, and a younger instruction behind a taken branch,
+jump, or trap never produces one. Taken branches, JAL, JALR, and MRET cost two
+clocks; load-use and multiply-use cost one; a divide costs its iterations.
+Retirement order, the observation record, `order`, and `minstret` are
+independent of this timing: one observation per retirement or trap, in
+program order, and no observation for discarded work.
 
 Synchronous exceptions are precise: the faulting operation changes neither an
 integer register nor memory, emits one trap observation, saves `mepc`,
@@ -104,14 +141,15 @@ causes 0 through 7 and 11 as applicable. `MRET` restores the machine
 interrupt-enable stack and resumes at aligned `mepc`.
 
 The bounded CSR set is `mstatus`, read-only `misa`, `mtvec`, `mscratch`,
-`mepc`, `mcause`, `mtval`, `mcycle[h]`, and `minstret[h]`. All six CSR
+`mepc`, `mcause`, `mtval`, `mcycle[h]`, `minstret[h]`, and the performance
+monitor's `mcountinhibit`, `mhpmevent3..6`, and `mhpmcounter3..6[h]`. All six CSR
 read/modify/write encodings are supported. Unsupported CSRs and writes to
 `misa` are illegal. Because M is the only supported privilege, `mstatus.MPP`
 is WARL with the sole legal value M: software cannot persist another encoding,
 trap entry records M, and MRET leaves MPP=M while applying the MIE/MPIE stack.
 The core is permanently in machine mode; it contains no
 interrupt input, privilege transition, MMU, TLB, atomics, compressed,
-floating-point, or speculative execution.
+floating-point, or speculative architectural effect.
 
 CSRRS/CSRRC write intent depends on the encoded source register index, even
 when a nonzero register contains zero. Immediate forms use their five-bit
@@ -131,6 +169,99 @@ replacement for the later cache and SDRAM system.
 The [core MAS](MAS.md) owns the selected implementation and the [DV
 plan](DV.md) maps this bounded subset to its independent model.
 
+## Performance monitor
+
+The core provides four programmable 64-bit event counters with the
+[nand2linux PMON](../../nand2linux/pmon/HAS.md) CSR layout and event ID
+scheme, reduced to machine mode. PMON only observes behavior; it never changes
+backpressure, timing, or results. The implementation is
+[`n2d_pmon`](../../../../src/nand2doom/rtl/core/n2d_pmon.sv).
+
+| Registers | Addresses | Contract |
+| --- | --- | --- |
+| `mhpmcounter3..6` | B03..B06 / B83..B86 | Writable low/high halves, 64 bits each |
+| `mhpmevent3..6` | 323..326 | Event ID from the table below; any other written value reads 0 |
+| `mcountinhibit` | 320 | Writable mask `0x7d`: CY, IR, HPM3..6 |
+
+There are no user/supervisor aliases, `mcounteren`, `mhpmevent` high halves,
+counters 7..31, sampling interrupts, or privilege filters; those CSR addresses
+are illegal like every other unsupported CSR. Counters, selectors and inhibit
+bits reset to zero. CY and IR stop `mcycle` and `minstret`; HPM3..6 stop the
+programmable counters. Each enabled counter adds one modulo 2^64 per clock in
+which its selected event is asserted.
+
+Counting follows nand2linux: an event is selected and inhibited by the
+controls current in the cycle it occurs. CSR writes commit when the writer
+retires. A counter-half write replaces that half, preserves the other half of
+the up-to-date value, and drops that counter's event from the writer's cycle.
+Inhibit and selector writes take effect from the next cycle, so a stopping
+writer is counted and a resuming writer is not. A CSR instruction retires
+architecturally when it commits in execute, so its own INSTRET and `minstret`
+count use the controls of that edge. For timing, each counter registers its
+selected event and adds it one clock later. CSR access is serialized behind
+every older instruction, so a counter read observes every earlier retirement
+and every earlier event of older instructions. Software takes a coherent group snapshot by
+setting the group's inhibit bits, reading the stopped pairs, and restoring the
+mask. [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) is the
+bare-metal accessor.
+
+The core also publishes `pmon_events_o`, a registered 128-bit vector with one
+bit per event ID showing the legal events of the previous clock, so a
+simulation harness can count every event without firmware changes. The
+platform supplies its event sources through `pmon_platform_events_i`, indexed
+the same way; IDs owned by the core are generated inside it.
+
+Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 77)
+read back as 0 when written. Events overlap: wait events are not an exclusive
+cycle partition, and a CPI stack is derived by a priority classifier over
+`pmon_events_o`, not by summing counters.
+
+| ID | Name | Unit | Source | Definition |
+| -- | -- | -- | -- | -- |
+| 1 | CYCLES | clocks | core | Every clock |
+| 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
+| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones |
+| 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
+| 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
+| 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
+| 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
+| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
+| 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
+| 12 | ICACHE_DEMAND_ACCESS | occurrences | platform | I-cache lookup (hit or miss event) |
+| 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event |
+| 14 | ICACHE_REFILL | lines | platform | Error-free I-cache line response |
+| 15 | DCACHE_READ_ACCESS | occurrences | platform | D-cache lookup for a load |
+| 16 | DCACHE_READ_MISS | occurrences | platform | D-cache miss for a load |
+| 17 | DCACHE_WRITE_MISS | occurrences | platform | D-cache miss for a store |
+| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache refill response |
+| 19 | DCACHE_WRITEBACK | lines | platform | Accepted D-cache dirty-line write |
+| 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
+| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read |
+| 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
+| 33 | MEM_BACKPRESSURE | clocks | platform | Downstream memory request valid without `ready`, as in nand2linux; never arbitration contention |
+| 34 | MEM_READ_SERVICE | clocks | platform | An accepted I or D line read awaits its response |
+| 64 | DCACHE_WRITE_ACCESS | occurrences | platform | D-cache lookup for a store |
+| 65 | UNCACHED_FB_STORE | occurrences | platform | Accepted framebuffer store |
+| 66 | UNCACHED_MMIO_ACCESS | occurrences | platform | Any other accepted non-SDRAM data request |
+| 67 | UNCACHED_WAIT | clocks | platform | Accepted non-SDRAM data request without its response |
+| 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | Serialized SYSTEM instruction or exception waiting for older instructions to drain, outside a data hold |
+| 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
+| 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
+| 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
+
+IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
+refresh) are reserved for their owning blocks and are unsupported until those
+blocks supply a source. Platform events are derived by
+[`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
+inside `n2d_system` from the existing cache, line-memory and uncached
+handshakes; compositions without the platform supply none. The downstream
+memory request lies outside `n2d_system`, so MEM_BACKPRESSURE is reconstructed
+from the one-outstanding [line-memory contract](../memory/HAS.md#memory-controller-and-sdram):
+no line transaction is outstanding, some master is valid, and no master is
+accepted. A controller that admits more than one outstanding transaction must
+supply this event directly.
+
 ## Reset and debug behavior
 
 Reset clears valid state and writable machine CSR state, forces the M-only
@@ -140,13 +271,19 @@ Core and memory wrappers must use its transaction-epoch reset rule without a
 nand2doom-specific response convention. The platform holds the processor
 stopped until SDRAM initialization and an explicit host resume.
 
-A halt request stops fetch, completes or cancels younger work without a side
-effect, drains the current memory operation, and reaches a precise instruction
-boundary. Core halt acknowledgement means its current operation has drained;
-the platform combines it with the cache-maintenance completion defined by the
-[memory architecture](../memory/HAS.md). Resume restarts from the preserved PC.
-While halted, `reset_pc_request_i` selects `0x0000_0000` without changing
-registers or CSRs; a simultaneous resume therefore fetches from the reset PC.
+A halt request stops fetch and discards fetched instructions that have not
+entered execute, without a side effect. Instructions already executing
+complete, including an iterating divide, any memory operation, and any
+redirect or trap they cause, so the core reaches a precise instruction
+boundary. Core halt acknowledgement means every started operation has drained
+and no instruction or data response is owed; the platform combines it with
+the cache-maintenance completion defined by the [memory
+architecture](../memory/HAS.md). Resume restarts from the preserved PC, which
+is the `next_pc` of the last observation. While halted, `reset_pc_request_i`
+selects `0x0000_0000` without changing registers or CSRs; a simultaneous
+resume therefore fetches from the reset PC. A halt request withdrawn before
+acknowledgement does not halt: the core continues from the architectural next
+PC without acknowledging.
 
 ## Consumers and verification
 

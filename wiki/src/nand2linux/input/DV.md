@@ -258,9 +258,11 @@ build cache and Buildroot source staging include the diagnostic header.
 ## JTAG and physical input composition
 
 Targets `n2l_jtag_keyboard_contract` (25 MHz default) and
-`n2l_jtag_keyboard_contract_12m5` exercise the product endpoint with the existing
-`n2l_ps2`, real serial receiver, eight-entry FIFO and local MMIO. The public-pin
-fixture and `test_jtag_keyboard.py` never inspect private registers. Directed
+`n2l_jtag_keyboard_contract_12m5` exercise the common endpoint
+([common jtag DV](../../common/jtag/DV.md) owns its standalone contract) with
+the existing `n2l_ps2`, real serial receiver, eight-entry FIFO and local MMIO.
+The public-pin fixture and `test_jtag_keyboard.py` (extending the common
+`Bench` with MMIO and physical frames) never inspect private registers. Directed
 wire/status assertions cover ordered Set-2 bytes, exact accepted/refused replay,
 physical serial reception and parity tags, full FIFO and partial/zero refusal,
 IR0/3 bypass and IR2 status with no submit, IR changes aborting partial scans,
@@ -299,7 +301,7 @@ SoC, immediately after the endpoint source; standalone endpoint tests remain
 strict without this companion.
 
 The companion admits `TIMESCALEMOD` only for `n2a_reset_sync` and
-`n2l_jtag_keyboard`. Both are edge-driven RTL without delay expressions; the
+`n2a_jtag_keyboard`. Both are edge-driven RTL without delay expressions; the
 existing fixture owns simulation time units. It also admits the full
 `SYNCASYNCNET` message for the two named JTAG reset vectors in each of eleven
 explicit fixture hierarchies. It has no wildcard net or diagnostic-class waiver.

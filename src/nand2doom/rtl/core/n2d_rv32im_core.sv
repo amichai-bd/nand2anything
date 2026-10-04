@@ -1,3 +1,21 @@
+// nand2doom RV32IM core: six-stage in-order pipeline (Q100H..Q105H)
+//----------------------------------------------------------
+// Instruction/data request and response ports with the pipelined memory
+// handshake, debug halt/resume/Reset-PC controls, the registered retirement
+// observation record, and the performance-monitor event vectors.
+//
+//   Q100H  n2d_if    fetch PC and instruction request
+//   Q101H  n2d_if    two-entry instruction queue / response bypass
+//   Q102H  n2d_dec, n2d_exe, n2d_csr, n2d_muldiv (divide)
+//          register read and forwarding, ALU, branch resolution, data
+//          request, serialized SYSTEM work
+//   Q103H  n2d_ma    data response, load align, multiply product, data trap
+//   Q104H            registered result
+//   Q105H  n2d_wb    register write and observation
+//
+// n2d_ctrl owns every valid, stall, flush, redirect and halt decision.
+//----------------------------------------------------------
+
 `include "src/common/rtl/macros.vh"
 
 module n2d_rv32im_core (
@@ -43,692 +61,377 @@ module n2d_rv32im_core (
     output logic        observation_trap_o,
     output logic [31:0] observation_cause_o,
     output logic [31:0] observation_trap_value_o,
-    output logic        halt_ack_o
+    output logic        halt_ack_o,
+
+    // Performance monitor: platform event sources, one bit per event ID
+    // (core/HAS.md "Performance monitor"), and the registered vector of all
+    // legal events for direct observation by simulation harnesses.
+    input  logic [127:0] pmon_platform_events_i,
+    output logic [127:0] pmon_events_o
 );
-    typedef enum logic [2:0] {
-        STATE_FETCH_REQUEST,
-        STATE_FETCH_RESPONSE,
-        STATE_EXECUTE,
-        STATE_DATA_RESPONSE,
-        STATE_DIVIDE,
-        STATE_HALTED
-    } state_t;
+    import n2d_core_pkg::*;
 
-    localparam logic [6:0] OPCODE_LOAD     = 7'b0000011;
-    localparam logic [6:0] OPCODE_MISC_MEM = 7'b0001111;
-    localparam logic [6:0] OPCODE_OP_IMM   = 7'b0010011;
-    localparam logic [6:0] OPCODE_AUIPC    = 7'b0010111;
-    localparam logic [6:0] OPCODE_STORE    = 7'b0100011;
-    localparam logic [6:0] OPCODE_OP       = 7'b0110011;
-    localparam logic [6:0] OPCODE_LUI      = 7'b0110111;
-    localparam logic [6:0] OPCODE_BRANCH   = 7'b1100011;
-    localparam logic [6:0] OPCODE_JALR     = 7'b1100111;
-    localparam logic [6:0] OPCODE_JAL      = 7'b1101111;
-    localparam logic [6:0] OPCODE_SYSTEM   = 7'b1110011;
+    //----------------------------------------------------------
+    // Stage registers
+    //----------------------------------------------------------
 
-    // Machine-mode core state: sequencer, PC/instruction capture, divider,
-    // CSRs, in-flight memory operation and the registered observation record.
     typedef struct packed {
-        state_t                state;
-        logic [31:0]           pc;
-        logic [31:0]           instruction;
-        logic [31:0]           instruction_pc;
-        logic [63:0]           order;
-        logic                  divide_ready;
-        logic [31:0]           divide_quotient;
-        logic [31:0]           divide_remainder;
-        logic [31:0]           divide_divisor;
-        logic [31:0]           divide_result;
-        logic [4:0]            divide_count;
-        logic                  divide_negative_quotient;
-        logic                  divide_negative_remainder;
-        logic [31:0]           mstatus;
-        logic [31:0]           mtvec;
-        logic [31:0]           mscratch;
-        logic [31:0]           mepc;
-        logic [31:0]           mcause;
-        logic [31:0]           mtval;
-        logic [63:0]           mcycle;
-        logic [63:0]           minstret;
-        logic                  memory_is_load;
-        logic [2:0]            memory_funct3;
-        logic [4:0]            memory_rd;
-        logic [31:0]           memory_address;
-        logic [31:0]           memory_write_data;
-        logic [3:0]            memory_mask;
-        logic [31:0]           memory_next_pc;
-        logic                  observation_valid;
-        logic [63:0]           observation_order;
-        logic [31:0]           observation_pc;
-        logic [31:0]           observation_instruction;
-        logic [31:0]           observation_next_pc;
-        logic [4:0]            observation_rd_address;
-        logic                  observation_rd_write;
-        logic [31:0]           observation_rd_write_data;
-        logic                  observation_memory_valid;
-        logic                  observation_memory_write;
-        logic [31:0]           observation_memory_address;
-        logic [31:0]           observation_memory_read_data;
-        logic [31:0]           observation_memory_write_data;
-        logic [3:0]            observation_memory_read_mask;
-        logic [3:0]            observation_memory_write_mask;
-        logic                  observation_trap;
-        logic [31:0]           observation_cause;
-        logic [31:0]           observation_trap_value;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        state: STATE_FETCH_REQUEST,
-        pc: 32'b0,
-        instruction: 32'h0000_0013,
-        instruction_pc: 32'b0,
-        order: 64'b0,
-        divide_ready: 1'b0,
-        divide_quotient: '0,
-        divide_remainder: '0,
-        divide_divisor: '0,
-        divide_result: '0,
-        divide_count: '0,
-        divide_negative_quotient: 1'b0,
-        divide_negative_remainder: 1'b0,
-        mstatus: 32'h0000_1800,
-        mtvec: 32'b0,
-        mscratch: 32'b0,
-        mepc: 32'b0,
-        mcause: 32'b0,
-        mtval: 32'b0,
-        mcycle: 64'b0,
-        minstret: 64'b0,
-        memory_is_load: 1'b0,
-        memory_funct3: 3'b0,
-        memory_rd: 5'b0,
-        memory_address: 32'b0,
-        memory_write_data: 32'b0,
-        memory_mask: 4'b0,
-        memory_next_pc: 32'b0,
-        observation_valid: 1'b0,
-        observation_order: 64'b0,
-        observation_pc: 32'b0,
-        observation_instruction: 32'b0,
-        observation_next_pc: 32'b0,
-        observation_rd_address: 5'b0,
-        observation_rd_write: 1'b0,
-        observation_rd_write_data: 32'b0,
-        observation_memory_valid: 1'b0,
-        observation_memory_write: 1'b0,
-        observation_memory_address: 32'b0,
-        observation_memory_read_data: 32'b0,
-        observation_memory_write_data: 32'b0,
-        observation_memory_read_mask: 4'b0,
-        observation_memory_write_mask: 4'b0,
-        observation_trap: 1'b0,
-        observation_cause: 32'b0,
-        observation_trap_value: 32'b0};
-    regs_t regs_q, regs_d;
-    logic divide_instruction;
-    logic [31:0] divide_quotient_next;
-    logic [32:0] divide_remainder_next;
+        t_fetch_slot slot_Q102H;
+        t_q103       q103;
+        t_retire     q104;
+        t_retire     q105;
+        logic [63:0] order;
+    } t_pipe_regs;
 
-    // One restoring step per cycle shares the arithmetic for DIV[U]/REM[U].
-    // A zero divisor naturally produces all-one quotient and the dividend
-    // remainder; suppress quotient negation for that architectural case.
-    always_comb begin
-        divide_remainder_next = {regs_q.divide_remainder, regs_q.divide_quotient[31]};
-        divide_quotient_next = {regs_q.divide_quotient[30:0], 1'b0};
-        if (divide_remainder_next >= {1'b0, regs_q.divide_divisor}) begin
-            divide_remainder_next = divide_remainder_next - {1'b0, regs_q.divide_divisor};
-            divide_quotient_next[0] = 1'b1;
-        end
-    end
+    t_pipe_regs pipe_q, pipe_d;
 
-    logic [4:0] rs1_index;
-    logic [4:0] rs2_index;
-    logic [4:0] rd_index;
-    logic [31:0] rs1_data;
-    logic [31:0] rs2_data;
-    logic        register_write_enable;
-    logic [4:0]  register_write_index;
-    logic [31:0] register_write_data;
-    logic        base_rs1_read;
-    logic        base_rs2_read;
-    logic        base_rd_write;
-    logic [31:0] base_immediate;
-    logic [31:0] base_alu_result;
-    logic        base_alu_illegal;
+    //----------------------------------------------------------
+    // Internal signals
+    //----------------------------------------------------------
 
-    logic [6:0] opcode;
-    logic [2:0] funct3;
-    logic [6:0] funct7;
-    logic [11:0] csr_address;
-    logic [31:0] immediate_i;
-    logic [31:0] immediate_s;
-    logic [31:0] immediate_b;
-    logic [31:0] immediate_u;
-    logic [31:0] immediate_j;
-    logic [31:0] execute_result;
-    logic [31:0] execute_next_pc;
-    logic [31:0] effective_address;
-    logic [31:0] store_bus_data;
-    logic [3:0]  access_mask;
-    logic        decode_legal;
-    logic        decode_rd_write;
-    logic        branch_taken;
-    logic        memory_load;
-    logic        memory_store;
-    logic        memory_aligned;
-    logic        synchronous_trap;
-    logic [31:0] trap_cause;
-    logic [31:0] trap_value;
-    logic        csr_legal;
-    logic        csr_write;
+    t_fetch_slot slot_Q101H;
+    logic        fetch_owed;
+    logic        fetch_allow;
+    logic        if_flush;
+    logic        if_redirect_valid;
+    logic [31:0] if_redirect_pc;
+    logic        take_Q101H;
+
+    t_dec        dec_Q102H;
+    logic [4:0]  rf_rs1_index;
+    logic [4:0]  rf_rs2_index;
+    logic [31:0] rf_rs1_data;
+    logic [31:0] rf_rs2_data;
+    logic        rf_write_enable;
+    logic [4:0]  rf_write_index;
+    logic [31:0] rf_write_data;
+
+    logic [31:0] rs1_value_Q102H;
+    logic [31:0] rs2_value_Q102H;
+    logic [31:0] csr_operand_Q102H;
+    logic [31:0] result_Q102H;
+    logic        redirect_Q102H;
+    logic [31:0] next_pc_Q102H;
+    logic [31:0] mem_address_Q102H;
+    logic [31:0] mem_write_data_Q102H;
+    logic [3:0]  mem_mask_Q102H;
+    logic        exception_Q102H;
+    logic [31:0] exception_cause_Q102H;
+    logic [31:0] exception_value_Q102H;
+
+    logic        advance_Q102H;
+    logic        trap_commit_Q102H;
+    logic        csr_commit_Q102H;
+    logic        mret_commit_Q102H;
+    logic        mul_issue;
+    logic        div_issue;
+    logic        div_consume;
+    logic        div_kill;
+    logic        muldiv_issue;
+    logic        div_busy;
+    logic        div_result_valid;
+    logic [31:0] div_result;
+    logic [31:0] mul_result;
+
     logic [31:0] csr_read_data;
-    logic [31:0] csr_write_data;
-    logic [31:0] csr_operand;
-    logic [63:0] multiply_result;
-    logic [31:0] loaded_value;
-    logic [15:0] shifted_read_data;
+    logic        csr_legal;
+    logic [31:0] mtvec;
+    logic [31:0] mepc;
+    logic        csr_trap_valid;
+    logic [31:0] csr_trap_epc;
+    logic [31:0] csr_trap_cause;
+    logic [31:0] csr_trap_value;
+    logic        instret_increment;
+    logic [127:0] pmon_core_events;
+    logic [127:0] pmon_all_events;
+    logic [1:0]  csr_op_Q102H;
+
+    logic        hold_Q103H;
+    logic        trap_Q103H;
+    logic [31:0] trap_cause_Q103H;
+    t_retire     retire_Q104H;
+    t_q103       q103_next;
+
+    //----------------------------------------------------------
+    // Q100H/Q101H fetch and instruction queue
+    //----------------------------------------------------------
+
+    n2d_if u_if (
+        .clk_i(clk_i),
+        .rst_i(rst_i),
+        .enable_i(enable_i),
+        .fetch_allow_i(fetch_allow),
+        .flush_i(if_flush),
+        .redirect_valid_i(if_redirect_valid),
+        .redirect_pc_i(if_redirect_pc),
+        .take_i(take_Q101H),
+        .instruction_request_valid_o(instruction_request_valid_o),
+        .instruction_request_ready_i(instruction_request_ready_i),
+        .instruction_request_address_o(instruction_request_address_o),
+        .instruction_response_valid_i(instruction_response_valid_i),
+        .instruction_response_data_i(instruction_response_data_i),
+        .instruction_response_error_i(instruction_response_error_i),
+        .slot_Q101H_o(slot_Q101H),
+        .fetch_owed_o(fetch_owed)
+    );
+
+    //----------------------------------------------------------
+    // Q102H decode, register read, execute
+    //----------------------------------------------------------
+
+    n2d_dec u_dec (
+        .instruction_i(pipe_q.slot_Q102H.instruction),
+        .dec_o(dec_Q102H)
+    );
 
     n2a_rv32_regfile u_register_file (
         .clk_i(clk_i),
         .rst_i(rst_i),
-        .read_a_index_i(rs1_index),
-        .read_a_data_o(rs1_data),
-        .read_b_index_i(rs2_index),
-        .read_b_data_o(rs2_data),
-        .write_enable_i(register_write_enable),
-        .write_index_i(register_write_index),
-        .write_data_i(register_write_data)
+        .read_a_index_i(rf_rs1_index),
+        .read_a_data_o(rf_rs1_data),
+        .read_b_index_i(rf_rs2_index),
+        .read_b_data_o(rf_rs2_data),
+        .write_enable_i(rf_write_enable),
+        .write_index_i(rf_write_index),
+        .write_data_i(rf_write_data)
     );
 
-    n2d_rv32i_decode_alu u_base_decode_alu (
-        .instruction_i(regs_q.instruction),
-        .rs1_data_i(rs1_data),
-        .rs2_data_i(rs2_data),
-        .rs1_index_o(rs1_index),
-        .rs2_index_o(rs2_index),
-        .rd_index_o(rd_index),
-        .rs1_read_o(base_rs1_read),
-        .rs2_read_o(base_rs2_read),
-        .rd_write_o(base_rd_write),
-        .immediate_o(base_immediate),
-        .alu_result_o(base_alu_result),
-        .illegal_o(base_alu_illegal)
+    n2d_exe u_exe (
+        .slot_Q102H_i(pipe_q.slot_Q102H),
+        .dec_Q102H_i(dec_Q102H),
+        .rf_rs1_index_o(rf_rs1_index),
+        .rf_rs2_index_o(rf_rs2_index),
+        .rf_rs1_data_i(rf_rs1_data),
+        .rf_rs2_data_i(rf_rs2_data),
+        .q103_i(pipe_q.q103),
+        .q104_i(pipe_q.q104),
+        .q105_i(pipe_q.q105),
+        .csr_read_data_i(csr_read_data),
+        .csr_legal_i(csr_legal),
+        .mepc_i(mepc),
+        .div_result_i(div_result),
+        .rs1_value_o(rs1_value_Q102H),
+        .rs2_value_o(rs2_value_Q102H),
+        .csr_operand_o(csr_operand_Q102H),
+        .result_o(result_Q102H),
+        .redirect_o(redirect_Q102H),
+        .next_pc_o(next_pc_Q102H),
+        .mem_address_o(mem_address_Q102H),
+        .mem_write_data_o(mem_write_data_Q102H),
+        .mem_mask_o(mem_mask_Q102H),
+        .exception_o(exception_Q102H),
+        .exception_cause_o(exception_cause_Q102H),
+        .exception_value_o(exception_value_Q102H)
+    );
+
+    assign muldiv_issue = mul_issue || div_issue;
+
+    n2d_muldiv u_muldiv (
+        .clk_i(clk_i),
+        .rst_i(rst_i),
+        .issue_i(muldiv_issue),
+        .funct3_i(dec_Q102H.funct3),
+        .rs1_i(rs1_value_Q102H),
+        .rs2_i(rs2_value_Q102H),
+        .consume_i(div_consume),
+        .kill_i(div_kill),
+        .busy_o(div_busy),
+        .result_valid_o(div_result_valid),
+        .div_result_o(div_result),
+        .mul_result_o(mul_result)
     );
 
     always_comb begin
-        opcode = regs_q.instruction[6:0];
-        funct3 = regs_q.instruction[14:12];
-        funct7 = regs_q.instruction[31:25];
-        divide_instruction = opcode == OPCODE_OP && funct7 == 7'b0000001 && funct3[2];
-        csr_address = regs_q.instruction[31:20];
-        immediate_i = {{20{regs_q.instruction[31]}}, regs_q.instruction[31:20]};
-        immediate_s = {{20{regs_q.instruction[31]}}, regs_q.instruction[31:25], regs_q.instruction[11:7]};
-        immediate_b = {{19{regs_q.instruction[31]}}, regs_q.instruction[31], regs_q.instruction[7],
-                       regs_q.instruction[30:25], regs_q.instruction[11:8], 1'b0};
-        immediate_u = {regs_q.instruction[31:12], 12'b0};
-        immediate_j = {{11{regs_q.instruction[31]}}, regs_q.instruction[31], regs_q.instruction[19:12],
-                       regs_q.instruction[20], regs_q.instruction[30:21], 1'b0};
-
-        execute_result = 32'b0;
-        execute_next_pc = regs_q.instruction_pc + 32'd4;
-        effective_address = rs1_data + ((opcode == OPCODE_STORE) ? immediate_s : immediate_i);
-        store_bus_data = rs2_data << {effective_address[1:0], 3'b000};
-        access_mask = 4'b0000;
-        decode_legal = 1'b0;
-        decode_rd_write = 1'b0;
-        branch_taken = 1'b0;
-        memory_load = 1'b0;
-        memory_store = 1'b0;
-        memory_aligned = 1'b1;
-        synchronous_trap = 1'b0;
-        trap_cause = 32'b0;
-        trap_value = 32'b0;
-        csr_legal = 1'b0;
-        csr_write = 1'b0;
-        csr_read_data = 32'b0;
-        csr_write_data = 32'b0;
-        csr_operand = regs_q.instruction[14] ? {27'b0, rs1_index} : rs1_data;
-        multiply_result = 64'b0;
-
-        case (csr_address)
-            12'h300: begin
-                csr_legal = 1'b1;
-                csr_read_data = regs_q.mstatus | 32'h0000_1800;
-            end
-            12'h301: begin csr_legal = 1'b1; csr_read_data = 32'h4000_1100; end
-            12'h305: begin csr_legal = 1'b1; csr_read_data = regs_q.mtvec; end
-            12'h340: begin csr_legal = 1'b1; csr_read_data = regs_q.mscratch; end
-            12'h341: begin csr_legal = 1'b1; csr_read_data = regs_q.mepc; end
-            12'h342: begin csr_legal = 1'b1; csr_read_data = regs_q.mcause; end
-            12'h343: begin csr_legal = 1'b1; csr_read_data = regs_q.mtval; end
-            12'hB00: begin csr_legal = 1'b1; csr_read_data = regs_q.mcycle[31:0]; end
-            12'hB02: begin csr_legal = 1'b1; csr_read_data = regs_q.minstret[31:0]; end
-            12'hB80: begin csr_legal = 1'b1; csr_read_data = regs_q.mcycle[63:32]; end
-            12'hB82: begin csr_legal = 1'b1; csr_read_data = regs_q.minstret[63:32]; end
-            default: begin end
-        endcase
-
-        // CSRRS/CSRRC suppress writes by encoded source index, not its value.
-        case (funct3)
-            3'b001, 3'b101: csr_write = 1'b1;
-            3'b010, 3'b110: csr_write = rs1_index != 5'd0;
-            3'b011, 3'b111: csr_write = rs1_index != 5'd0;
-            default: csr_write = 1'b0;
-        endcase
-        case (funct3)
-            3'b001, 3'b101: csr_write_data = csr_operand;
-            3'b010, 3'b110: csr_write_data = csr_read_data | csr_operand;
-            3'b011, 3'b111: csr_write_data = csr_read_data & ~csr_operand;
-            default: csr_write_data = 32'b0;
-        endcase
-        if ((csr_address == 12'h301) && csr_write) csr_legal = 1'b0;
-
-        case (opcode)
-            OPCODE_LUI: begin
-                decode_legal = 1'b1;
-                decode_rd_write = rd_index != 5'd0;
-                execute_result = immediate_u;
-            end
-            OPCODE_AUIPC: begin
-                decode_legal = 1'b1;
-                decode_rd_write = rd_index != 5'd0;
-                execute_result = regs_q.instruction_pc + immediate_u;
-            end
-            OPCODE_JAL: begin
-                decode_legal = 1'b1;
-                decode_rd_write = rd_index != 5'd0;
-                execute_result = regs_q.instruction_pc + 32'd4;
-                execute_next_pc = regs_q.instruction_pc + immediate_j;
-                if (execute_next_pc[1:0] != 2'b00) begin
-                    synchronous_trap = 1'b1; trap_cause = 32'd0; trap_value = execute_next_pc;
-                end
-            end
-            OPCODE_JALR: begin
-                if (funct3 == 3'b000) begin
-                    decode_legal = 1'b1;
-                    decode_rd_write = rd_index != 5'd0;
-                    execute_result = regs_q.instruction_pc + 32'd4;
-                    execute_next_pc = (rs1_data + immediate_i) & 32'hFFFF_FFFE;
-                    if (execute_next_pc[1:0] != 2'b00) begin
-                        synchronous_trap = 1'b1; trap_cause = 32'd0; trap_value = execute_next_pc;
-                    end
-                end
-            end
-            OPCODE_BRANCH: begin
-                case (funct3)
-                    3'b000: begin decode_legal = 1'b1; branch_taken = rs1_data == rs2_data; end
-                    3'b001: begin decode_legal = 1'b1; branch_taken = rs1_data != rs2_data; end
-                    3'b100: begin decode_legal = 1'b1; branch_taken = $signed(rs1_data) < $signed(rs2_data); end
-                    3'b101: begin decode_legal = 1'b1; branch_taken = $signed(rs1_data) >= $signed(rs2_data); end
-                    3'b110: begin decode_legal = 1'b1; branch_taken = rs1_data < rs2_data; end
-                    3'b111: begin decode_legal = 1'b1; branch_taken = rs1_data >= rs2_data; end
-                    default: begin end
-                endcase
-                if (decode_legal && branch_taken) begin
-                    execute_next_pc = regs_q.instruction_pc + immediate_b;
-                    if (execute_next_pc[1:0] != 2'b00) begin
-                        synchronous_trap = 1'b1; trap_cause = 32'd0; trap_value = execute_next_pc;
-                    end
-                end
-            end
-            OPCODE_LOAD: begin
-                case (funct3)
-                    3'b000, 3'b100: begin decode_legal = 1'b1; access_mask = 4'b0001 << effective_address[1:0]; end
-                    3'b001, 3'b101: begin
-                        decode_legal = 1'b1;
-                        memory_aligned = !effective_address[0];
-                        access_mask = effective_address[1] ? 4'b1100 : 4'b0011;
-                    end
-                    3'b010: begin
-                        decode_legal = 1'b1;
-                        memory_aligned = effective_address[1:0] == 2'b00;
-                        access_mask = 4'b1111;
-                    end
-                    default: begin end
-                endcase
-                memory_load = decode_legal;
-                if (decode_legal && !memory_aligned) begin
-                    synchronous_trap = 1'b1; trap_cause = 32'd4; trap_value = effective_address;
-                end
-            end
-            OPCODE_STORE: begin
-                case (funct3)
-                    3'b000: begin decode_legal = 1'b1; access_mask = 4'b0001 << effective_address[1:0]; end
-                    3'b001: begin
-                        decode_legal = 1'b1;
-                        memory_aligned = !effective_address[0];
-                        access_mask = effective_address[1] ? 4'b1100 : 4'b0011;
-                    end
-                    3'b010: begin
-                        decode_legal = 1'b1;
-                        memory_aligned = effective_address[1:0] == 2'b00;
-                        access_mask = 4'b1111;
-                    end
-                    default: begin end
-                endcase
-                memory_store = decode_legal;
-                if (decode_legal && !memory_aligned) begin
-                    synchronous_trap = 1'b1; trap_cause = 32'd6; trap_value = effective_address;
-                end
-            end
-            OPCODE_OP_IMM: begin
-                decode_legal = !base_alu_illegal && base_rs1_read && !base_rs2_read &&
-                    (base_immediate == immediate_i);
-                decode_rd_write = base_rd_write;
-                execute_result = base_alu_result;
-            end
-            OPCODE_OP: begin
-                if (funct7 == 7'b0000001) begin
-                    decode_rd_write = rd_index != 5'd0;
-                    decode_legal = 1'b1;
-                    case (funct3)
-                        3'b000: begin
-                            multiply_result = rs1_data * rs2_data;
-                            execute_result = multiply_result[31:0];
-                        end
-                        3'b001: begin
-                            multiply_result = $signed(rs1_data) * $signed(rs2_data);
-                            execute_result = multiply_result[63:32];
-                        end
-                        3'b010: begin
-                            multiply_result = $signed({{32{rs1_data[31]}}, rs1_data}) *
-                                              $signed({32'b0, rs2_data});
-                            execute_result = multiply_result[63:32];
-                        end
-                        3'b011: begin
-                            multiply_result = rs1_data * rs2_data;
-                            execute_result = multiply_result[63:32];
-                        end
-                        3'b100, 3'b101, 3'b110, 3'b111: execute_result = regs_q.divide_result;
-                        default: begin decode_legal = 1'b0; execute_result = 32'b0; end
-                    endcase
-                end else begin
-                    decode_legal = !base_alu_illegal && base_rs1_read && base_rs2_read;
-                    decode_rd_write = base_rd_write;
-                    execute_result = base_alu_result;
-                end
-            end
-            OPCODE_MISC_MEM: begin
-                decode_legal = funct3 == 3'b000;
-            end
-            OPCODE_SYSTEM: begin
-                if (funct3 == 3'b000) begin
-                    if (regs_q.instruction == 32'h0000_0073) begin
-                        decode_legal = 1'b1; synchronous_trap = 1'b1; trap_cause = 32'd11;
-                    end else if (regs_q.instruction == 32'h0010_0073) begin
-                        decode_legal = 1'b1; synchronous_trap = 1'b1; trap_cause = 32'd3;
-                    end else if (regs_q.instruction == 32'h3020_0073) begin
-                        decode_legal = 1'b1;
-                        execute_next_pc = regs_q.mepc;
-                        if (regs_q.mepc[1:0] != 2'b00) begin
-                            synchronous_trap = 1'b1; trap_cause = 32'd0; trap_value = regs_q.mepc;
-                        end
-                    end
-                end else if ((funct3 != 3'b100) && csr_legal) begin
-                    decode_legal = 1'b1;
-                    decode_rd_write = rd_index != 5'd0;
-                    execute_result = csr_read_data;
-                end
-            end
-            default: begin end
-        endcase
-
-        if (!decode_legal) begin
-            synchronous_trap = 1'b1;
-            trap_cause = 32'd2;
-            trap_value = regs_q.instruction;
-        end
-
-        case (regs_q.memory_address[1:0])
-            2'd0: shifted_read_data = data_response_read_data_i[15:0];
-            2'd1: shifted_read_data = data_response_read_data_i[23:8];
-            2'd2: shifted_read_data = data_response_read_data_i[31:16];
-            default: shifted_read_data = {8'b0, data_response_read_data_i[31:24]};
-        endcase
-        loaded_value = data_response_read_data_i;
-        case (regs_q.memory_funct3)
-            3'b000: loaded_value = {{24{shifted_read_data[7]}}, shifted_read_data[7:0]};
-            3'b001: loaded_value = {{16{shifted_read_data[15]}}, shifted_read_data[15:0]};
-            3'b010: loaded_value = data_response_read_data_i;
-            3'b100: loaded_value = {24'b0, shifted_read_data[7:0]};
-            3'b101: loaded_value = {16'b0, shifted_read_data[15:0]};
-            default: loaded_value = 32'b0;
-        endcase
-
-        instruction_request_valid_o = !rst_i && enable_i && !halt_request_i &&
-            (regs_q.state == STATE_FETCH_REQUEST);
-        instruction_request_address_o = regs_q.pc;
-        data_request_valid_o = !rst_i && enable_i && (regs_q.state == STATE_EXECUTE) &&
-            (memory_load || memory_store) && !synchronous_trap;
-        data_request_write_o = memory_store;
-        data_request_address_o = effective_address;
-        data_request_write_data_o = store_bus_data;
-        data_request_byte_enable_o = memory_store ? access_mask : 4'b0000;
-
-        register_write_enable = 1'b0;
-        register_write_index = 5'b0;
-        register_write_data = 32'b0;
-        if ((regs_q.state == STATE_EXECUTE) && decode_legal && !synchronous_trap &&
-            !memory_load && !memory_store && decode_rd_write &&
-            (!divide_instruction || regs_q.divide_ready)) begin
-            register_write_enable = 1'b1;
-            register_write_index = rd_index;
-            register_write_data = execute_result;
-        end else if ((regs_q.state == STATE_DATA_RESPONSE) && data_response_valid_i &&
-                     regs_q.memory_is_load && !data_response_error_i && (regs_q.memory_rd != 5'd0)) begin
-            register_write_enable = 1'b1;
-            register_write_index = regs_q.memory_rd;
-            register_write_data = loaded_value;
-        end
+        csr_trap_valid = trap_Q103H || trap_commit_Q102H;
+        csr_trap_epc = trap_Q103H ? pipe_q.q103.pc : pipe_q.slot_Q102H.pc;
+        csr_trap_cause = trap_Q103H ? trap_cause_Q103H : exception_cause_Q102H;
+        csr_trap_value = trap_Q103H ? pipe_q.q103.mem_address : exception_value_Q102H;
+        csr_op_Q102H = dec_Q102H.funct3[1:0];
+        // CSR and MRET retire architecturally on their serialized Q102H
+        // commit edge, so their own minstret and INSTRET count use the
+        // controls of that edge (a minstret write replaces the increment).
+        instret_increment = (pipe_q.q104.valid && !pipe_q.q104.trap &&
+            !pipe_q.q104.counted_at_commit) || csr_commit_Q102H || mret_commit_Q102H;
     end
 
     always_comb begin
-        regs_d = regs_q;
-        regs_d.mcycle = regs_q.mcycle + 64'd1;
-        regs_d.observation_valid = 1'b0;
-        regs_d.observation_rd_address = 5'b0;
-        regs_d.observation_rd_write = 1'b0;
-        regs_d.observation_rd_write_data = 32'b0;
-        regs_d.observation_memory_valid = 1'b0;
-        regs_d.observation_memory_write = 1'b0;
-        regs_d.observation_memory_address = 32'b0;
-        regs_d.observation_memory_read_data = 32'b0;
-        regs_d.observation_memory_write_data = 32'b0;
-        regs_d.observation_memory_read_mask = 4'b0;
-        regs_d.observation_memory_write_mask = 4'b0;
-        regs_d.observation_trap = 1'b0;
-        regs_d.observation_cause = 32'b0;
-        regs_d.observation_trap_value = 32'b0;
-
-        case (regs_q.state)
-            STATE_FETCH_REQUEST: begin
-                if (halt_request_i) regs_d.state = STATE_HALTED;
-                else if (enable_i && instruction_request_ready_i)
-                    regs_d.state = STATE_FETCH_RESPONSE;
-            end
-            STATE_FETCH_RESPONSE: begin
-                if (instruction_response_valid_i) begin
-                    if (instruction_response_error_i) begin
-                        regs_d.observation_valid = 1'b1;
-                        regs_d.observation_order = regs_q.order;
-                        regs_d.observation_pc = regs_q.pc;
-                        regs_d.observation_instruction = 32'b0;
-                        regs_d.observation_next_pc = regs_q.mtvec;
-                        regs_d.observation_trap = 1'b1;
-                        regs_d.observation_cause = 32'd1;
-                        regs_d.observation_trap_value = regs_q.pc;
-                        regs_d.mepc = regs_q.pc; regs_d.mcause = 32'd1; regs_d.mtval = regs_q.pc;
-                        regs_d.mstatus[12:11] = 2'b11;
-                        regs_d.mstatus[7] = regs_q.mstatus[3];
-                        regs_d.mstatus[3] = 1'b0;
-                        regs_d.pc = regs_q.mtvec; regs_d.order = regs_q.order + 64'd1;
-                        regs_d.state = STATE_FETCH_REQUEST;
-                    end else begin
-                        regs_d.instruction = instruction_response_data_i;
-                        regs_d.instruction_pc = regs_q.pc;
-                        regs_d.divide_ready = 1'b0;
-                        regs_d.state = STATE_EXECUTE;
-                    end
-                end
-            end
-            STATE_EXECUTE: begin
-                if (synchronous_trap) begin
-                    regs_d.observation_valid = 1'b1;
-                    regs_d.observation_order = regs_q.order;
-                    regs_d.observation_pc = regs_q.instruction_pc;
-                    regs_d.observation_instruction = regs_q.instruction;
-                    regs_d.observation_next_pc = regs_q.mtvec;
-                    regs_d.observation_trap = 1'b1;
-                    regs_d.observation_cause = trap_cause;
-                    regs_d.observation_trap_value = trap_value;
-                    regs_d.mepc = regs_q.instruction_pc; regs_d.mcause = trap_cause; regs_d.mtval = trap_value;
-                    regs_d.mstatus[12:11] = 2'b11;
-                    regs_d.mstatus[7] = regs_q.mstatus[3];
-                    regs_d.mstatus[3] = 1'b0;
-                    regs_d.pc = regs_q.mtvec; regs_d.order = regs_q.order + 64'd1;
-                    regs_d.state = STATE_FETCH_REQUEST;
-                end else if (divide_instruction && !regs_q.divide_ready) begin
-                    regs_d.divide_quotient = (!funct3[0] && rs1_data[31]) ? -rs1_data : rs1_data;
-                    regs_d.divide_divisor = (!funct3[0] && rs2_data[31]) ? -rs2_data : rs2_data;
-                    regs_d.divide_remainder = '0;
-                    regs_d.divide_count = '0;
-                    regs_d.divide_negative_quotient = !funct3[0] &&
-                        (rs1_data[31] ^ rs2_data[31]) && rs2_data != 0;
-                    regs_d.divide_negative_remainder = !funct3[0] && rs1_data[31];
-                    regs_d.state = STATE_DIVIDE;
-                end else if (memory_load || memory_store) begin
-                    if (enable_i && data_request_ready_i) begin
-                        regs_d.memory_is_load = memory_load;
-                        regs_d.memory_funct3 = funct3;
-                        regs_d.memory_rd = rd_index;
-                        regs_d.memory_address = effective_address;
-                        regs_d.memory_write_data = store_bus_data;
-                        regs_d.memory_mask = access_mask;
-                        regs_d.memory_next_pc = execute_next_pc;
-                        regs_d.state = STATE_DATA_RESPONSE;
-                    end
-                end else begin
-                    regs_d.observation_valid = 1'b1;
-                    regs_d.observation_order = regs_q.order;
-                    regs_d.observation_pc = regs_q.instruction_pc;
-                    regs_d.observation_instruction = regs_q.instruction;
-                    regs_d.observation_next_pc = execute_next_pc;
-                    regs_d.observation_rd_address = decode_rd_write ? rd_index : 5'b0;
-                    regs_d.observation_rd_write = decode_rd_write;
-                    regs_d.observation_rd_write_data = decode_rd_write ? execute_result : 32'b0;
-                    if ((opcode == OPCODE_SYSTEM) && (funct3 != 3'b000) && csr_write) begin
-                        case (csr_address)
-                            12'h300: regs_d.mstatus = (csr_write_data & 32'h0000_0088) | 32'h0000_1800;
-                            12'h305: regs_d.mtvec = csr_write_data & 32'hFFFF_FFFC;
-                            12'h340: regs_d.mscratch = csr_write_data;
-                            12'h341: regs_d.mepc = csr_write_data & 32'hFFFF_FFFC;
-                            12'h342: regs_d.mcause = csr_write_data;
-                            12'h343: regs_d.mtval = csr_write_data;
-                            12'hB00: regs_d.mcycle = {regs_q.mcycle[63:32], csr_write_data};
-                            12'hB80: regs_d.mcycle = {csr_write_data, regs_q.mcycle[31:0]};
-                            default: begin end
-                        endcase
-                    end
-                    if (regs_q.instruction == 32'h3020_0073) begin
-                        regs_d.mstatus[12:11] = 2'b11;
-                        regs_d.mstatus[3] = regs_q.mstatus[7];
-                        regs_d.mstatus[7] = 1'b1;
-                    end
-                    regs_d.pc = execute_next_pc;
-                    regs_d.order = regs_q.order + 64'd1;
-                    if ((opcode == OPCODE_SYSTEM) && csr_write &&
-                        (csr_address == 12'hB02)) begin
-                        regs_d.minstret = {regs_q.minstret[63:32], csr_write_data};
-                    end else if ((opcode == OPCODE_SYSTEM) && csr_write &&
-                                 (csr_address == 12'hB82)) begin
-                        regs_d.minstret = {csr_write_data, regs_q.minstret[31:0]};
-                    end else begin
-                        regs_d.minstret = regs_q.minstret + 64'd1;
-                    end
-                    regs_d.state = halt_request_i ? STATE_HALTED : STATE_FETCH_REQUEST;
-                end
-            end
-            STATE_DIVIDE: begin
-                regs_d.divide_quotient = divide_quotient_next;
-                regs_d.divide_remainder = divide_remainder_next[31:0];
-                regs_d.divide_count = regs_q.divide_count + 5'd1;
-                if (regs_q.divide_count == 5'd31) begin
-                    if (funct3[1])
-                        regs_d.divide_result = regs_q.divide_negative_remainder ?
-                            -divide_remainder_next[31:0] : divide_remainder_next[31:0];
-                    else
-                        regs_d.divide_result = regs_q.divide_negative_quotient ?
-                            -divide_quotient_next : divide_quotient_next;
-                    regs_d.divide_ready = 1'b1;
-                    regs_d.state = STATE_EXECUTE;
-                end
-            end
-            STATE_DATA_RESPONSE: begin
-                if (data_response_valid_i) begin
-                    regs_d.observation_valid = 1'b1;
-                    regs_d.observation_order = regs_q.order;
-                    regs_d.observation_pc = regs_q.instruction_pc;
-                    regs_d.observation_instruction = regs_q.instruction;
-                    if (data_response_error_i) begin
-                        regs_d.observation_next_pc = regs_q.mtvec;
-                        regs_d.observation_trap = 1'b1;
-                        regs_d.observation_cause = regs_q.memory_is_load ? 32'd5 : 32'd7;
-                        regs_d.observation_trap_value = regs_q.memory_address;
-                        regs_d.mepc = regs_q.instruction_pc;
-                        regs_d.mcause = regs_q.memory_is_load ? 32'd5 : 32'd7;
-                        regs_d.mtval = regs_q.memory_address;
-                        regs_d.mstatus[12:11] = 2'b11;
-                        regs_d.mstatus[7] = regs_q.mstatus[3];
-                        regs_d.mstatus[3] = 1'b0;
-                        regs_d.pc = regs_q.mtvec;
-                    end else begin
-                        regs_d.observation_next_pc = regs_q.memory_next_pc;
-                        regs_d.observation_rd_address = regs_q.memory_is_load ? regs_q.memory_rd : 5'b0;
-                        regs_d.observation_rd_write = regs_q.memory_is_load && (regs_q.memory_rd != 5'd0);
-                        regs_d.observation_rd_write_data = regs_q.memory_is_load && (regs_q.memory_rd != 5'd0)
-                            ? loaded_value : 32'b0;
-                        regs_d.observation_memory_valid = 1'b1;
-                        regs_d.observation_memory_write = !regs_q.memory_is_load;
-                        regs_d.observation_memory_address = regs_q.memory_address;
-                        regs_d.observation_memory_read_data = regs_q.memory_is_load
-                            ? data_response_read_data_i : 32'b0;
-                        regs_d.observation_memory_write_data = regs_q.memory_is_load
-                            ? 32'b0 : regs_q.memory_write_data;
-                        regs_d.observation_memory_read_mask = regs_q.memory_is_load ? regs_q.memory_mask : 4'b0;
-                        regs_d.observation_memory_write_mask = regs_q.memory_is_load ? 4'b0 : regs_q.memory_mask;
-                        regs_d.pc = regs_q.memory_next_pc;
-                        regs_d.minstret = regs_q.minstret + 64'd1;
-                    end
-                    regs_d.order = regs_q.order + 64'd1;
-                    regs_d.state = halt_request_i ? STATE_HALTED : STATE_FETCH_REQUEST;
-                end
-            end
-            STATE_HALTED: begin
-                if (reset_pc_request_i) regs_d.pc = 32'b0;
-                if (resume_i) regs_d.state = STATE_FETCH_REQUEST;
-            end
-            default: regs_d.state = STATE_HALTED;
-        endcase
+        pmon_all_events = pmon_core_events | pmon_platform_events_i;
+        pmon_all_events[2] = instret_increment;
     end
 
-    `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, rst_i, REGS_RESET)
-    assign observation_valid_o = regs_q.observation_valid;
-    assign observation_order_o = regs_q.observation_order;
-    assign observation_pc_o = regs_q.observation_pc;
-    assign observation_instruction_o = regs_q.observation_instruction;
-    assign observation_next_pc_o = regs_q.observation_next_pc;
-    assign observation_rd_address_o = regs_q.observation_rd_address;
-    assign observation_rd_write_o = regs_q.observation_rd_write;
-    assign observation_rd_write_data_o = regs_q.observation_rd_write_data;
-    assign observation_memory_valid_o = regs_q.observation_memory_valid;
-    assign observation_memory_write_o = regs_q.observation_memory_write;
-    assign observation_memory_address_o = regs_q.observation_memory_address;
-    assign observation_memory_read_data_o = regs_q.observation_memory_read_data;
-    assign observation_memory_write_data_o = regs_q.observation_memory_write_data;
-    assign observation_memory_read_mask_o = regs_q.observation_memory_read_mask;
-    assign observation_memory_write_mask_o = regs_q.observation_memory_write_mask;
-    assign observation_trap_o = regs_q.observation_trap;
-    assign observation_cause_o = regs_q.observation_cause;
-    assign observation_trap_value_o = regs_q.observation_trap_value;
+    n2d_csr u_csr (
+        .clk_i(clk_i),
+        .rst_i(rst_i),
+        .csr_address_i(dec_Q102H.csr_address),
+        .csr_op_i(csr_op_Q102H),
+        .csr_write_intent_i(dec_Q102H.csr_write),
+        .csr_operand_i(csr_operand_Q102H),
+        .csr_read_data_o(csr_read_data),
+        .csr_legal_o(csr_legal),
+        .csr_commit_i(csr_commit_Q102H),
+        .trap_valid_i(csr_trap_valid),
+        .trap_epc_i(csr_trap_epc),
+        .trap_cause_i(csr_trap_cause),
+        .trap_value_i(csr_trap_value),
+        .mret_commit_i(mret_commit_Q102H),
+        .instret_increment_i(instret_increment),
+        .pmon_events_i(pmon_all_events),
+        .pmon_events_o(pmon_events_o),
+        .mtvec_o(mtvec),
+        .mepc_o(mepc)
+    );
 
-    assign halt_ack_o = regs_q.state == STATE_HALTED;
+    //----------------------------------------------------------
+    // Q103H memory completion
+    //----------------------------------------------------------
+
+    n2d_ma u_ma (
+        .q103_i(pipe_q.q103),
+        .data_response_valid_i(data_response_valid_i),
+        .data_response_read_data_i(data_response_read_data_i),
+        .data_response_error_i(data_response_error_i),
+        .mul_result_i(mul_result),
+        .mtvec_i(mtvec),
+        .hold_Q103H_o(hold_Q103H),
+        .trap_Q103H_o(trap_Q103H),
+        .trap_cause_o(trap_cause_Q103H),
+        .retire_Q104H_o(retire_Q104H)
+    );
+
+    //----------------------------------------------------------
+    // Control
+    //----------------------------------------------------------
+
+    n2d_ctrl u_ctrl (
+        .clk_i(clk_i),
+        .rst_i(rst_i),
+        .enable_i(enable_i),
+        .halt_request_i(halt_request_i),
+        .reset_pc_request_i(reset_pc_request_i),
+        .resume_i(resume_i),
+        .slot_Q101H_i(slot_Q101H),
+        .fetch_owed_i(fetch_owed),
+        .slot_Q102H_i(pipe_q.slot_Q102H),
+        .dec_Q102H_i(dec_Q102H),
+        .exception_Q102H_i(exception_Q102H),
+        .redirect_Q102H_i(redirect_Q102H),
+        .next_pc_Q102H_i(next_pc_Q102H),
+        .q103_i(pipe_q.q103),
+        .hold_Q103H_i(hold_Q103H),
+        .trap_Q103H_i(trap_Q103H),
+        .q104_valid_i(pipe_q.q104.valid),
+        .q105_i(pipe_q.q105),
+        .div_busy_i(div_busy),
+        .div_result_valid_i(div_result_valid),
+        .mtvec_i(mtvec),
+        .data_request_ready_i(data_request_ready_i),
+        .fetch_allow_o(fetch_allow),
+        .if_flush_o(if_flush),
+        .if_redirect_valid_o(if_redirect_valid),
+        .if_redirect_pc_o(if_redirect_pc),
+        .take_Q101H_o(take_Q101H),
+        .advance_Q102H_o(advance_Q102H),
+        .data_request_valid_o(data_request_valid_o),
+        .trap_commit_Q102H_o(trap_commit_Q102H),
+        .csr_commit_Q102H_o(csr_commit_Q102H),
+        .mret_commit_Q102H_o(mret_commit_Q102H),
+        .mul_issue_o(mul_issue),
+        .div_issue_o(div_issue),
+        .div_consume_o(div_consume),
+        .div_kill_o(div_kill),
+        .pmon_events_o(pmon_core_events),
+        .halt_ack_o(halt_ack_o)
+    );
+
+    always_comb begin
+        data_request_write_o = dec_Q102H.is_store;
+        data_request_address_o = mem_address_Q102H;
+        data_request_write_data_o = mem_write_data_Q102H;
+        data_request_byte_enable_o = dec_Q102H.is_store ? mem_mask_Q102H : 4'b0000;
+    end
+
+    //----------------------------------------------------------
+    // Stage advance
+    //----------------------------------------------------------
+
+    always_comb begin
+        // Q102H to Q103H record; a trap record carries no effect.
+        q103_next = '0;
+        q103_next.valid = advance_Q102H;
+        q103_next.pc = pipe_q.slot_Q102H.pc;
+        q103_next.instruction = pipe_q.slot_Q102H.fetch_error ? 32'b0 : pipe_q.slot_Q102H.instruction;
+        if (exception_Q102H) begin
+            q103_next.next_pc = mtvec;
+            q103_next.trap = 1'b1;
+            q103_next.cause = exception_cause_Q102H;
+            q103_next.trap_value = exception_value_Q102H;
+        end else begin
+            q103_next.next_pc = next_pc_Q102H;
+            q103_next.rd = dec_Q102H.rd;
+            q103_next.rd_write = dec_Q102H.rd_write;
+            q103_next.result = result_Q102H;
+            q103_next.is_load = dec_Q102H.is_load;
+            q103_next.is_store = dec_Q102H.is_store;
+            q103_next.is_mul = dec_Q102H.is_mul;
+            q103_next.funct3 = dec_Q102H.funct3;
+            if (dec_Q102H.is_load || dec_Q102H.is_store) begin
+                q103_next.mem_address = mem_address_Q102H;
+                q103_next.mem_write_data = dec_Q102H.is_store ? mem_write_data_Q102H : 32'b0;
+                q103_next.mem_mask = mem_mask_Q102H;
+            end
+            q103_next.counted_at_commit = dec_Q102H.is_csr || dec_Q102H.is_mret;
+        end
+
+        pipe_d = pipe_q;
+
+        if (trap_Q103H) pipe_d.slot_Q102H = '0;
+        else if (!pipe_q.slot_Q102H.valid || advance_Q102H)
+            pipe_d.slot_Q102H = take_Q101H ? slot_Q101H : '0;
+
+        if (!hold_Q103H) pipe_d.q103 = q103_next;
+
+        pipe_d.q104 = retire_Q104H;
+
+        pipe_d.q105 = pipe_q.q104;
+        pipe_d.q105.order = pipe_q.order;
+        if (pipe_q.q104.valid) pipe_d.order = pipe_q.order + 64'd1;
+    end
+
+    `N2A_DFF_RST(pipe_q, pipe_d, clk_i, rst_i)
+
+    //----------------------------------------------------------
+    // Q105H writeback and observation
+    //----------------------------------------------------------
+
+    n2d_wb u_wb (
+        .q105_i(pipe_q.q105),
+        .rf_write_enable_o(rf_write_enable),
+        .rf_write_index_o(rf_write_index),
+        .rf_write_data_o(rf_write_data),
+        .observation_valid_o(observation_valid_o),
+        .observation_order_o(observation_order_o),
+        .observation_pc_o(observation_pc_o),
+        .observation_instruction_o(observation_instruction_o),
+        .observation_next_pc_o(observation_next_pc_o),
+        .observation_rd_address_o(observation_rd_address_o),
+        .observation_rd_write_o(observation_rd_write_o),
+        .observation_rd_write_data_o(observation_rd_write_data_o),
+        .observation_memory_valid_o(observation_memory_valid_o),
+        .observation_memory_write_o(observation_memory_write_o),
+        .observation_memory_address_o(observation_memory_address_o),
+        .observation_memory_read_data_o(observation_memory_read_data_o),
+        .observation_memory_write_data_o(observation_memory_write_data_o),
+        .observation_memory_read_mask_o(observation_memory_read_mask_o),
+        .observation_memory_write_mask_o(observation_memory_write_mask_o),
+        .observation_trap_o(observation_trap_o),
+        .observation_cause_o(observation_cause_o),
+        .observation_trap_value_o(observation_trap_value_o)
+    );
+
+    // Stage invariants: a held Q103H always owes a memory response, and a
+    // Q103H access trap never coincides with a Q102H commit.
+    `N2A_ASSERT_NEVER(pipe_hold_without_memory, clk_i, rst_i,
+        hold_Q103H && !(pipe_q.q103.is_load || pipe_q.q103.is_store))
+    `N2A_ASSERT_NEVER(pipe_q102_advance_under_q103_trap, clk_i, rst_i,
+        advance_Q102H && trap_Q103H)
 endmodule

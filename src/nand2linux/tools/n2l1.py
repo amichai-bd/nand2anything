@@ -176,6 +176,9 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     reference = int(match[0])
     if uart != current_uart():
         raise ValueError('unsupported UART policy; v2 must declare the current qualified UART contract')
+    if not uart['control_baud'] == uart['fast_baud'] == uart['console_baud']:
+        # The host codec has no rate-switch (`B`) path: one rate from P to the entered image.
+        raise ValueError('the loader wire contract is single-rate: control, fast and console baud must be equal')
     dts_path = 'src/nand2linux/sw/platform/nand2linux.dts'
     dts = _read(ROOT/dts_path, cap=65536).decode()
     nodes = re.findall(r'uart0:\s*serial@[^\{]+\{(.*?)\n\s*\};', dts, re.S)
@@ -194,12 +197,6 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     divisor, remainder = divmod(reference, 16*uart['fast_baud'])
     if remainder or not 1 <= divisor <= 65535 or uart['guard_seconds'] != 0.05:
         raise ValueError('invalid exact divisor or guard')
-    # The control-rate divisor the ROM and the monitor program themselves (`n2l_uart16550_divisor`:
-    # truncating integer division, 108 on the 200 MHz reference for 115200); `B` with it returns the
-    # ROM to the control rate before a monitor `G`, so the host never changes baud after G.
-    control_divisor = reference // (16*uart['control_baud'])
-    if not 1 <= control_divisor <= 65535:
-        raise ValueError('invalid control divisor')
     limits = value['limits']
     _keys(limits, ('chunk_bytes', 'whole_seconds', 'command_seconds'))
     _keys(limits['command_seconds'], 'PBWZRG')
@@ -258,7 +255,7 @@ def _load_profile_bytes(raw, *, approved_sha256=None):
     # contract, and roles, entry and dtb binding are exactly one PAYLOAD_SETS shape (checked above).
     if value['limits'] != current_limits():
         raise ValueError('v2 must declare the current loader wire limits')
-    value.update(reservations=reservations, fast_divisor=divisor, control_divisor=control_divisor,
+    value.update(reservations=reservations, fast_divisor=divisor,
                  profile_sha256=_sha(raw), payload_set=payload_set)
     return _freeze(value)
 
@@ -715,60 +712,23 @@ class N2L1:
         self._check(end)
 
     def ping(self):
-        with self._operation({'new', 'identified', 'fast', 'verified'}):
+        """Re-check the identity of an already identified loader."""
+        with self._operation({'fast', 'verified'}):
             self._ping(self._end('P'))
-            if self._state == 'new':
-                self._state = 'identified'
 
     def identify(self, current_baud):
-        """Caller must establish external loader admission before this P."""
-        uart = self._profile['uart']
-        if current_baud not in (uart['control_baud'], uart['fast_baud']):
+        """Caller must establish external loader admission before this P. The wire contract is
+        single-rate, so the admitted baud is the transfer rate and no `B` follows."""
+        if current_baud != self._profile['uart']['fast_baud']:
             raise ValueError('unsupported admitted baud')
         with self._operation({'new'}):
             self._ping(self._end('P'))
-            self._state = 'fast' if current_baud == uart['fast_baud'] else 'identified'
+            self._state = 'fast'
 
     def poison(self):
         """Caller propagates transport/cancel/continuity loss; cannot be cleared."""
         self._poisoned = True
         self._state = 'poisoned'
-
-    def switch_to_500k(self, *, set_baud, sleep):
-        with self._operation({'identified'}):
-            end = self._end('B')
-            self._send('B', struct.pack('<H', self._profile['fast_divisor']), end)
-            self._ack(end)
-            self._guard(sleep, end)
-            set_baud(self._profile['uart']['fast_baud'], deadline=end)
-            self._check(end)
-            self._guard(sleep, end)
-            self._ping(end)
-            self._state = 'fast'
-
-    def switch_to_control(self, *, set_baud, sleep):
-        """Return the ROM to the control baud after verification, before G (the monitor payload set):
-        `B <control divisor>` at the fast rate, ACK, drain guard, host baud change, guard, P. The image
-        stays verified; the following G, its ACK and the entered image's first bytes are all at the
-        control rate, so no host baud change is needed after G."""
-        with self._operation({'verified'}):
-            end = self._end('B')
-            self._send('B', struct.pack('<H', self._profile['control_divisor']), end)
-            self._ack(end)
-            self._guard(sleep, end)
-            set_baud(self._profile['uart']['control_baud'], deadline=end)
-            self._check(end)
-            self._guard(sleep, end)
-            self._ping(end)
-
-    def _guard(self, sleep, end):
-        guard = self._profile['uart']['guard_seconds']
-        target = self._check(end) + guard
-        if target >= end:
-            raise Error('insufficient budget for baud drain guard')
-        sleep(guard, deadline=end)
-        if self._check(end) < target:
-            raise Error('baud drain guard returned early')
 
     def _readback(self, address, data):
         end = self._end('R')

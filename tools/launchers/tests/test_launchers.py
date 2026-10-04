@@ -140,7 +140,7 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaises(ValueError): launch.read_settings(self.root)
 
     def test_settings_schema_accepts_the_console_keys_including_doctor_harness(self):
-        data = {'console_input': 'persistent-v1', 'doctor_harness': 'claude', 'boot_dir': ''}
+        data = {'console_input': 'persistent-v1', 'doctor_harness': 'claude', 'boot_dir': '', 'board': 'de2_115'}
         launch.save_settings(data, self.root)
         self.assertEqual(launch.read_settings(self.root), data)
         launch.save_settings({'doctor_harness': 'codex', 'doctor': 'unknown key'}, self.root)

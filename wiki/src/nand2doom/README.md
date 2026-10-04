@@ -26,6 +26,9 @@ These pages are the canonical architecture contract for nand2doom:
   validated manifest loading, and hardware-free planning.
 - [Software](software/HAS.md) defines the RV32IM C ABI, freestanding runtime,
   image format, Doom platform boundary, and asset policy.
+- [Performance roadmap](performance-roadmap.md) records the measured Doom IPC
+  and cycle breakdown, the playable-frame-rate target, and the ranked
+  bottlenecks and levers.
 
 The repository-wide [ownership map](../../ownership.md) and engineering
 [BKMs](../../bkm/) remain authoritative for material not specialized here.
@@ -39,14 +42,14 @@ three owner categories under `src/nand2doom/rtl/`:
 
 | Category | Contents |
 | --- | --- |
-| `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, `n2d_rv32im_core` (both cores instantiate the common `n2a_rv32_regfile` directly). |
+| `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, and the six-stage pipelined product core `n2d_rv32im_core` with its stage modules (`n2d_core_pkg`, `n2d_if`, `n2d_dec`, `n2d_exe`, `n2d_ma`, `n2d_wb`, `n2d_ctrl`, `n2d_csr`, `n2d_muldiv`) and `n2d_pmon`. Both cores instantiate the common `n2a_rv32_regfile` directly. |
 | `ls/` | Load-store path: `n2d_icache`, `n2d_dcache`, `n2d_cached_rv32im`, `n2d_memory_arbiter`, `n2d_memory_controller`, `n2d_sdram_controller`, `n2d_debug_memory_adapter`. |
-| `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_system`, `n2d_de10_lite_clock`, `n2d_de10_lite`. |
+| `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_uart_stream`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_pmon_platform_events`, `n2d_system`, `n2d_jtag_tap`, `n2d_de10_lite_clock`, `n2d_de10_lite`, `n2d_de2_115_clock`, `n2d_de2_115`. |
 
 Board settings and constraints remain in `src/nand2doom/fpga/`; simulation-only
 compositions and tests remain in `src/nand2doom/dv/<block>/`. Block
-specifications keep their locations here. The DE10-Lite top binds its DRAM and
-PS/2 pins directly; there are no pin-renaming adapter modules.
+specifications keep their locations here. The DE10-Lite and DE2-115 tops bind
+their DRAM and PS/2 pins directly; there are no pin-renaming adapter modules.
 
 Path grouping preserves module names, instance hierarchy, public target and
 host command names, firmware inputs, and all existing interface contracts.
@@ -82,5 +85,5 @@ it records; changed-source acceptance requires new evidence.
 | Reset and CDC | Common reset and bit synchronizers; preserve asynchronous PHY reset, synchronized board release and the 25 MHz system clock. |
 | Register file and staging RAM | Common RV32 register file and synchronous RAM; preserve reset, old-data latency, masks and staging capacity. |
 | PS/2 | Doom currently combines physical filtering/receive with keyboard FIFO and MMIO/UART injection policy. A common receiver extraction requires its own contract and consumer tests; retain FIFO timing and arbitration. |
-| SDRAM | Doom currently owns its controller and board adapter. Any common promotion must retain its command/beat, refresh and read-capture contract, separately from Linux BL8/CL2. |
+| SDRAM | Doom currently owns its controller and board adapter. Both Doom and Linux use burst-eight CAS-two lines, but Doom's open-row policy, bank map, refresh reserve and read-capture contract differ; any common promotion must retain each contract. |
 | Cache/framebuffer arrays | Doom owns cache policy and framebuffer banking/inference. Shared wrapper adoption requires identical latency, enables, masks, collision and initialization behavior plus synthesis evidence. |

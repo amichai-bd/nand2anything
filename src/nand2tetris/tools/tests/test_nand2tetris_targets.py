@@ -14,6 +14,7 @@ from src.nand2tetris.tools import tetris_sim
 SYSTEM_TARGETS = {
     "hack_cpu_step_enable": ("src.nand2tetris.dv.core.test_hack_cpu", "cpu_step_enable"),
     "hack_ps2_keys": ("src.nand2tetris.dv.system.test_hack_ps2_keys", "ps2_key_codes"),
+    "hack_jtag_keys": ("src.nand2tetris.dv.system.test_hack_jtag_keys", "jtag_keys_reach_kbd"),
     "hack_uart_mmio": ("src.nand2tetris.dv.system.test_hack_uart_mmio", "uart_mmio_busy_and_priority"),
     "hack_vga": ("src.nand2tetris.dv.system.test_hack_vga", "vga_letterbox_and_sync"),
     "hack_system_smoke": ("src.nand2tetris.dv.system.test_hack_system", "system_smoke"),

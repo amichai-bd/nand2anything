@@ -203,11 +203,11 @@ class ProfileShapeTests(unittest.TestCase):
             n.prepare_image(rows)                                   # there is no default profile
         clock = linux_tests.Clock(); peer = MonitorPeer(clock)
         codec = n.N2L1(image, peer, clock=clock, deadline=1000, profile=profile)
-        codec.ping(); codec.switch_to_500k(set_baud=clock.baud, sleep=clock.sleep)
+        codec.identify(500000)
         result = codec.load_verified()
         self.assertEqual(result['verified_bytes'], len(self.image))
         codec.go()
-        self.assertEqual([row[0] for row in peer.commands], list('PBPWRG'))
+        self.assertEqual([row[0] for row in peer.commands], list('PWRG'))
         self.assertEqual(peer.commands[-1][3], b'G' + struct.pack('<II', FIRMWARE, NO_DTB))
         self.assertEqual(bytes(peer.memory[FIRMWARE + i] for i in range(len(self.image))), self.image)
         self.assertEqual(codec.state, 'boot-pending')
@@ -237,12 +237,12 @@ class ReadPlanShapeTests(unittest.TestCase):
         args = [profile, sha, str(self.root), str(self.bin), '500000', 'LOADER_READY']
         prepared, plan = loader.read_plan('monitor', args)
         self.assertEqual((plan['op'], plan['payload_set'], plan['build_digest8'], plan['action'], plan['checks']),
-                         ('monitor', 'monitor', self.build_digest[:8], 'write-and-readback-then-B-500000-one-G-and-monitor-report', list(rep.CHECKS)))
+                         ('monitor', 'monitor', self.build_digest[:8], 'write-and-readback-then-one-G-and-monitor-report', list(rep.CHECKS)))
         self.assertEqual(plan['segments'], [{'role': 'monitor', 'address': FIRMWARE, 'bytes': len(self.image), 'sha256': digest(self.image)}])
         self.assertEqual(plan['provenance']['artifacts'], {'monitor': {'sha256': digest(self.image), 'bytes': len(self.image)}})
         self.assertEqual(plan['provenance']['binding']['profile_sha256'], sha)
         self.assertEqual(loader.read_plan('load', args)[1]['action'], 'write-and-readback-only')
-        self.assertEqual(loader.read_plan('go', args)[1]['action'], 'full-readback-then-B-500000-one-G-and-monitor-report')
+        self.assertEqual(loader.read_plan('go', args)[1]['action'], 'full-readback-then-one-G-and-monitor-report')
         self.assertNotEqual(loader.read_plan('load', args)[1]['confirmation'], plan['confirmation'])
         # Wrong shapes for this profile, wrong bytes, no profile, a Linux profile for /monitor
         linux_shape = [profile, sha, str(self.root), str(self.bin), str(self.bin), str(self.bin), str(self.bin), '500000', 'LOADER_READY']
@@ -360,7 +360,7 @@ class MonitorSessionTests(unittest.TestCase):
         ops = [row[0] for row in self.t.peer.commands]
         self.assertEqual((ops[0], ops[-2:], ops.count('G'), ops.count('B')), ('P', ['R', 'G'], 1, 0))
         self.assertNotIn('W', ops); self.assertNotIn('Z', ops)
-        self.assertEqual((result['mode'], result['action']), ('monitor', 'full-readback-then-B-500000-one-G-and-monitor-report'))
+        self.assertEqual((result['mode'], result['action']), ('monitor', 'full-readback-then-one-G-and-monitor-report'))
         self.assertEqual(self.t.bauds, [MONITOR_BAUD]); self.assertEqual(self.t.peer.go_baud, MONITOR_BAUD)
 
     def test_load_only_never_enters(self):

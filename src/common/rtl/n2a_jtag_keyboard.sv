@@ -1,7 +1,9 @@
 `include "src/common/rtl/macros.vh"
 
-// One held command/response mailbox; the only byte FIFO belongs to n2l_ps2.
-module n2l_jtag_keyboard (
+// One held command/response mailbox between a host on Virtual JTAG and the
+// consumer's PS/2 byte stream (wiki/src/common/jtag/HAS.md). The endpoint
+// holds no byte FIFO: the consumer accepts each offered byte or refuses it.
+module n2a_jtag_keyboard (
   input logic clk_i, reset_i, tck_i,
   input logic [1:0] ir_i,
   input logic capture_i, shift_i, update_i, update_ir_i, tdi_i,

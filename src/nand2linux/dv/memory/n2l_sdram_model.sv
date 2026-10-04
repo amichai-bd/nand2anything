@@ -122,11 +122,16 @@ module n2l_sdram_model #(
 
     initial reinitialize();
 
-    // The poison-aware halfword read
+    // The poison-aware halfword read. `index` is an int for its arithmetic
+    // callers; only its halfword-address bits select a key. exists() returns
+    // an int count, so each presence test compares it explicitly (Verilator
+    // 5.032 rejects an int as a 1-bit condition).
+    /* verilator lint_off UNUSEDSIGNAL */
     function automatic logic [15:0] read_half(input int index);
+    /* verilator lint_on UNUSEDSIGNAL */
         logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0] key;
         key = n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(index);
-        return storage.exists(key) ? storage[key] : UNWRITTEN_HALF;
+        return (storage.exists(key) != 0) ? storage[key] : UNWRITTEN_HALF;
     endfunction
 
     // A masked write of one beat: unmasked bytes must be known; a masked byte
@@ -153,20 +158,27 @@ module n2l_sdram_model #(
     // Backdoor (DV harness image load, MAS_memory_controller.md "Backdoor load")
     //----------------------------------------------------------
 
-    // `offset` is the byte offset inside the RAM window (word aligned)
+    // `offset` is the byte offset inside the RAM window (word aligned); its
+    // byte bit 0 never selects a halfword.
+    /* verilator lint_off UNUSEDSIGNAL */
     function automatic void backdoor_write_word(input logic [n2l_sdram_pkg::SDRAM_ADDR_W-1:0] offset,
                                                 input logic [31:0] word);
+    /* verilator lint_on UNUSEDSIGNAL */
         storage[offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1]]         = word[15:0];
         storage[offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1] + 1'b1]  = word[31:16];
     endfunction
 
+    /* verilator lint_off UNUSEDSIGNAL */
     function automatic logic [31:0] backdoor_read_word(input logic [n2l_sdram_pkg::SDRAM_ADDR_W-1:0] offset);
+    /* verilator lint_on UNUSEDSIGNAL */
         logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0] low_key;
+        logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0] high_key;
         logic [15:0] low_half;
         logic [15:0] high_half;
         low_key   = offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1];
-        low_half  = storage.exists(low_key) ? storage[low_key] : UNWRITTEN_HALF;
-        high_half = storage.exists(low_key + 1'b1) ? storage[low_key + 1'b1] : UNWRITTEN_HALF;
+        high_key  = low_key + 1'b1;   // a key-width sum (5.032 sized it to the element inside exists())
+        low_half  = (storage.exists(low_key) != 0) ? storage[low_key] : UNWRITTEN_HALF;
+        high_half = (storage.exists(high_key) != 0) ? storage[high_key] : UNWRITTEN_HALF;
         return {high_half, low_half};
     endfunction
 
@@ -265,7 +277,7 @@ module n2l_sdram_model #(
             // Read beats leave at this edge; the controller samples them half
             // a cycle later on its own rising edge
             if ((read_remaining != 0) && (cycle >= read_due)) begin
-                if (!storage.exists(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index))) begin
+                if (storage.exists(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index)) == 0) begin
                     if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");
                     unwritten_reads++;
                 end

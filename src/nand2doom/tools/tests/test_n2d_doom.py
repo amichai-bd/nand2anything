@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -208,6 +209,131 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn("__wad_start = 0x02000000", script)
         self.assertIn("__wad_end = 0x03b760c4", script)
         self.assertIn("ASSERT(__tls_end <= __bss_start", script)
+
+    def test_variants_are_production_and_deterministic(self) -> None:
+        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic"})
+        self.assertEqual(n2d_doom.VARIANTS["production"]["defines"], [])
+        self.assertEqual(n2d_doom.VARIANTS["production"]["output"],
+                         "workdir/software/n2d_doom")
+        self.assertEqual(n2d_doom.VARIANTS["deterministic"]["defines"],
+                         ["-DN2D_DETERMINISTIC_TIME=1"])
+        self.assertNotEqual(n2d_doom.VARIANTS["deterministic"]["output"],
+                            n2d_doom.VARIANTS["production"]["output"])
+        with self.assertRaisesRegex(ValueError, "unknown Doom firmware variant"):
+            n2d_doom.build(REPO_ROOT / "workdir/software/x", REPO_ROOT, None, "fast")
+
+    def test_variant_selection(self) -> None:
+        select = n2d_doom.selected_variants
+        self.assertEqual(select("build", None, None), ["production", "deterministic"])
+        self.assertEqual(select("build", "all", None), ["production", "deterministic"])
+        self.assertEqual(select("build", "deterministic", None), ["deterministic"])
+        # An explicit output without a variant keeps meaning the production image.
+        self.assertEqual(select("build", None, "workdir/software/x"), ["production"])
+        self.assertEqual(select("build", "deterministic", "workdir/software/x"),
+                         ["deterministic"])
+        self.assertEqual(select("prepare", None, None), ["production"])
+        with self.assertRaisesRegex(ValueError, "--output requires a single --variant"):
+            select("build", "all", "workdir/software/x")
+
+    def test_variant_cli_rejects_one_output_for_all_variants(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "src/nand2doom/tools/n2d_doom.py"),
+             "build", "--variant", "all", "--output", "workdir/software/x"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("--output requires a single --variant", result.stderr)
+
+    def test_seed_inputs_hard_links_production_downloads_and_toolchain(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir") as temporary:
+            repository = Path(temporary)
+            (repository / "workdir/software").mkdir(parents=True)
+            source = repository / n2d_doom.VARIANTS["production"]["output"]
+            (source / "downloads").mkdir(parents=True)
+            (source / "downloads/archive.zip").write_bytes(b"pinned")
+            (source / "downloads/partial.zip.part").write_bytes(b"x")
+            libc = source / "toolchain" / n2d_doom.TOOLCHAIN_LIBC
+            libc.parent.mkdir(parents=True)
+            libc.write_bytes(b"libc")
+            target = repository / n2d_doom.VARIANTS["deterministic"]["output"]
+            n2d_doom._seed_inputs(target.resolve(), repository)
+            self.assertEqual((target / "downloads/archive.zip").read_bytes(), b"pinned")
+            self.assertFalse((target / "downloads/partial.zip.part").exists())
+            self.assertEqual((target / "toolchain" / n2d_doom.TOOLCHAIN_LIBC).read_bytes(),
+                             b"libc")
+            self.assertEqual((target / "downloads/archive.zip").stat().st_ino,
+                             (source / "downloads/archive.zip").stat().st_ino)
+            # Production itself and an already-populated tree are left alone.
+            n2d_doom._seed_inputs(source.resolve(), repository)
+            (source / "downloads/new.zip").write_bytes(b"new")
+            n2d_doom._seed_inputs(target.resolve(), repository)
+            self.assertFalse((target / "downloads/new.zip").exists())
+    def test_partial_production_toolchain_is_never_shared_or_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir") as temporary:
+            repository = Path(temporary)
+            source = repository / n2d_doom.VARIANTS["production"]["output"]
+            # Interrupted production extraction: some files, no libc.a.
+            partial = source / "toolchain/usr/include/stdio.h"
+            partial.parent.mkdir(parents=True)
+            partial.write_bytes(b"production")
+            target = (repository / n2d_doom.VARIANTS["deterministic"]["output"]).resolve()
+            n2d_doom._seed_inputs(target, repository)
+            self.assertFalse((target / "toolchain").exists())
+            # A partial tree that does share a link is re-extracted from
+            # scratch: the link is removed, never written through.
+            shared = target / "toolchain/usr/include/stdio.h"
+            shared.parent.mkdir(parents=True)
+            os.link(partial, shared)
+            package = target / "downloads" / f"picolibc-{n2d_doom.PICOLIBC_VERSION}.deb"
+
+            def extract(_package, root):
+                (root / "usr/include").mkdir(parents=True)
+                (root / "usr/include/stdio.h").write_bytes(b"extracted")
+                (root / n2d_doom.TOOLCHAIN_LIBC).parent.mkdir(parents=True)
+                (root / n2d_doom.TOOLCHAIN_LIBC).write_bytes(b"libc")
+
+            with mock.patch.object(n2d_doom, "_download"), \
+                 mock.patch.object(n2d_doom, "_extract_deb_data", side_effect=extract):
+                n2d_doom._picolibc(target, None)
+            self.assertFalse(package.exists())  # download mocked
+            self.assertEqual(shared.read_bytes(), b"extracted")
+            self.assertEqual(partial.read_bytes(), b"production")
+
+    @staticmethod
+    def _guarded(source: str, line: str) -> bool:
+        """True when `line` sits inside an #ifdef N2D_DETERMINISTIC_TIME block."""
+        guarded = []
+        for text in source.splitlines():
+            stripped = text.strip()
+            if stripped.startswith("#if"):
+                guarded.append(stripped == "#ifdef N2D_DETERMINISTIC_TIME")
+            elif stripped.startswith("#endif"):
+                guarded.pop()
+            if text == line:
+                return any(guarded)
+        return False
+
+    def test_deterministic_time_is_compiled_out_of_production(self) -> None:
+        doom = REPO_ROOT / "src/nand2doom/sw/doom"
+        clock = (doom / "clock.c").read_text()
+        # Production reads only the cycle counter; minstret is variant-only.
+        production = clock.split("#elif defined(N2D_DETERMINISTIC_TIME)")[0] + \
+            clock.split("#else\nstatic uint32_t n2d_clock_read_tick")[1]
+        self.assertNotIn("minstret", production)
+        self.assertIn("csrr %0, minstret", clock)
+        # The production binary's byte identity is the real guarantee; this
+        # only checks that the frame-seam waits are compiled out of it.
+        platform = (doom / "platform.c").read_text()
+        for symbol in ("video_wait(", "video_mark("):
+            for line in platform.splitlines():
+                if symbol in line and not line.startswith(("static", "/*")):
+                    self.assertTrue(self._guarded(platform, line), line)
+        capture = (doom / "capture.c").read_text()
+        self.assertIn("#define N2D_WAIT_BEGIN() ((void)0)", capture)
+        # Production capture.c must not need clock.h: host probes copy only
+        # capture.c and capture.h.
+        self.assertTrue(capture.index('#include "clock.h"') > capture.index(
+            "#ifdef N2D_DETERMINISTIC_TIME"))
 
 
 if __name__ == "__main__":

@@ -32,24 +32,81 @@ WSL_QUARTUS_BIN = '/mnt/c/altera_lite/25.1std/quartus/bin64'   # Windows Quartus
 NATIVE_QUARTUS_BIN = str(Path.home() / 'intelFPGA_lite/25.1/quartus/bin')   # native Linux install
 # The machine default (setting): the native Linux install when present, else the WSL one
 QUARTUS_BIN = NATIVE_QUARTUS_BIN if Path(NATIVE_QUARTUS_BIN).is_dir() else WSL_QUARTUS_BIN
-# Board selection (N2L_BOARD, default de10_lite): the n2l_quartus.py --board value and its project
+# Board selection. The persisted console setting `board` is `auto` (default), `de10_lite` or
+# `de2_115`; the N2L_BOARD environment variable is an explicit per-process override of it. `auto`
+# takes the board from the last jtagconfig detection (the first device's IDCODE). Each board has
+# exactly one n2l_quartus.py --board value, Quartus project and FPGA IDCODE; programming refuses
+# a detected device that is not the selected board's.
 BOARD_PROJECTS = {'de10_lite': 'n2l_de10_lite', 'de2_115': 'n2l_de2_115'}
-BOARD = os.environ.get('N2L_BOARD', 'de10_lite')
-if BOARD not in BOARD_PROJECTS:
-    raise ValueError(f'N2L_BOARD={BOARD!r}: expected one of {sorted(BOARD_PROJECTS)}')
-PROJECT = BOARD_PROJECTS[BOARD]
+BOARD_IDCODES = {'de10_lite': '031050DD', 'de2_115': '020F70DD'}   # MAX 10 10M50 / Cyclone IV EP4CE115
+BOARD_SETTINGS = ('auto', *BOARD_PROJECTS)
 QSF_DIR = 'src/nand2linux/fpga'                                 # where n2l_quartus stages the project (the QSF's directory)
 LEGACY_QSF_DIR = 'src/nand2linux/fpga/cached'                    # recorded evidence runs of the earlier board profile
-SOF_NAME = PROJECT + '.sof'                                      # only the Linux project's bitstream is ever a candidate
-SOF_PATTERNS = ('workdir/console/quartus/*/stage/' + QSF_DIR + '/output_files/' + SOF_NAME,          # the console's own runs
-                'workdir/console/quartus/*/stage/' + LEGACY_QSF_DIR + '/output_files/' + SOF_NAME,   # imported evidence copies
-                'workdir/*/project/output_files/' + SOF_NAME,
-                'workdir/*/project/' + LEGACY_QSF_DIR + '/output_files/' + SOF_NAME,
-                'workdir/*/output_files/' + SOF_NAME)
 # Compile cap per board: the DE2-115 n2l compile takes ~45-60 min on a 4-core host
 # (DE10-Lite a few minutes); the cap only stops a hung flow, never a healthy one.
 SYNTH_TIMEOUTS = {'de10_lite': 1800, 'de2_115': 5400}
-SYNTH_TIMEOUT_S = SYNTH_TIMEOUTS[BOARD]
+
+
+def normal_idcode(idcode):
+    """jtagconfig prints bare hex; accept an optional 0x prefix and any case."""
+    text = str(idcode or '').strip().upper()
+    return text[2:] if text.startswith('0X') else text
+
+
+def board_for_idcode(idcode):
+    """The board whose FPGA has this IDCODE, or None for any other device."""
+    return next((board for board, code in BOARD_IDCODES.items() if code == normal_idcode(idcode)), None)
+
+
+def resolve_board(setting='auto', detected_idcode=None, env=None):
+    """The effective board: N2L_BOARD when set, else an explicit setting, else (auto) the detected
+    device's board. Raises ValueError naming what to do when none applies."""
+    env = os.environ if env is None else env
+    override = env.get('N2L_BOARD')
+    if override:
+        if override not in BOARD_PROJECTS:
+            raise ValueError(f'N2L_BOARD={override!r}: expected one of {sorted(BOARD_PROJECTS)}')
+        return override
+    setting = setting or 'auto'
+    if setting not in BOARD_SETTINGS:
+        raise ValueError(f'board setting {setting!r}: expected one of {list(BOARD_SETTINGS)}')
+    if setting != 'auto':
+        return setting
+    board = board_for_idcode(detected_idcode)
+    if board is None:
+        raise ValueError('board unknown: detect the FPGA (FPGA chip) or choose the board in Settings'
+                         if not detected_idcode else
+                         f'detected IDCODE {detected_idcode} is neither board; choose the board in Settings')
+    return board
+
+
+def check_device(board, detected_idcode):
+    """Programming gate: the detected first device must be the selected board's FPGA."""
+    if not detected_idcode:
+        raise ValueError('detect the FPGA first (FPGA chip): the device must match the selected board')
+    if normal_idcode(detected_idcode) != BOARD_IDCODES[board]:
+        found = board_for_idcode(detected_idcode)
+        raise ValueError(f'board mismatch: selected {board} ({BOARD_IDCODES[board]}) but the cable reports '
+                         f'{found or "an unknown device"} ({normal_idcode(detected_idcode)}); nothing programmed')
+
+
+def project(board):
+    return BOARD_PROJECTS[board]
+
+
+def sof_name(board):
+    return project(board) + '.sof'                               # only the Linux project's bitstream is ever a candidate
+
+
+def sof_patterns(board):
+    name = sof_name(board)
+    return ('workdir/console/quartus/*/stage/' + QSF_DIR + '/output_files/' + name,          # the console's own runs
+            'workdir/console/quartus/*/stage/' + LEGACY_QSF_DIR + '/output_files/' + name,   # imported evidence copies
+            'workdir/*/project/output_files/' + name,
+            'workdir/*/project/' + LEGACY_QSF_DIR + '/output_files/' + name,
+            'workdir/*/output_files/' + name)
+
+
 PROGRAM_TIMEOUT_S = 120
 DETECT_TIMEOUT_S = 15
 PROGRAM_OK = ('Configuration succeeded', 'Successfully performed operation(s)')
@@ -148,17 +205,25 @@ def detect_fpga(quartus_bin=QUARTUS_BIN, *, timeout=DETECT_TIMEOUT_S, note=lambd
     if rc != 0:
         raise ValueError(f'jtagconfig exited {rc}: {text.strip()[:160] or "no output"}')
     chains = parse_chain(text)
+    # Enumeration order must never choose the synthesis/programming target: exactly one cable
+    # with exactly one device identifies it, anything else is refused.
+    if len(chains) != 1:
+        raise ValueError(f'ambiguous JTAG target: {len(chains)} cables ('
+                         + ', '.join(item['cable'] for item in chains) + '); connect exactly one board')
     first = chains[0]
+    if len(first['chain']) != 1:
+        raise ValueError(f"ambiguous JTAG target: {len(first['chain'])} devices on {first['cable']}; "
+                         'the board chain must hold exactly its FPGA')
     return {'cable': first['cable'], 'chain': first['chain'], 'device': first['chain'][0]['name'],
-            'idcode': first['chain'][0]['idcode'], 'cables': len(chains), 'text': text}
+            'idcode': first['chain'][0]['idcode'], 'cables': 1, 'text': text}
 
 
-def newest_sof(root=None):
-    """The newest `n2l_de10_lite.sof` below the known locations (mtime), or None; other projects' bitstreams never qualify."""
+def newest_sof(root=None, board='de10_lite'):
+    """The newest board project SOF below the known locations (mtime), or None; other projects' bitstreams never qualify."""
     roots = {repository_root(root or CHECKOUT), Path(root) if root else CHECKOUT}   # main checkout and this checkout
     found = []
     for base in roots:
-        for pattern in SOF_PATTERNS:
+        for pattern in sof_patterns(board):
             found.extend(p for p in base.glob(pattern) if p.is_file() and not p.is_symlink())
     if not found:
         return None
@@ -200,13 +265,13 @@ def _snapshot_files(sof):
     return {}
 
 
-def sof_status(root=None, sof=None):
-    """Newest SOF with age and a stale flag: stale when any recorded `src/` input hash differs from
-    the working tree (a SOF without a recorded snapshot is reported as unverifiable, not stale)."""
+def sof_status(root=None, sof=None, board='de10_lite'):
+    """Newest SOF of the board's project with age and a stale flag: stale when any recorded `src/` input
+    hash differs from the working tree (a SOF without a recorded snapshot is unverifiable, not stale)."""
     root = repository_root(root or CHECKOUT)
-    sof = Path(sof) if sof else newest_sof(root)
+    sof = Path(sof) if sof else newest_sof(root, board)
     if sof is None:
-        return {'path': None, 'stale': None, 'detail': f'no {SOF_NAME} found below workdir/ — Synthesize'}
+        return {'path': None, 'stale': None, 'board': board, 'detail': f'no {sof_name(board)} found below workdir/ — Synthesize'}
     files = _snapshot_files(sof)
     changed = []
     for rel, digest in files.items():
@@ -223,7 +288,7 @@ def sof_status(root=None, sof=None):
     else:
         stale, detail = False, f'sources unchanged ({tracked} recorded)'
     return {'path': str(sof), 'name': sof.name, 'bytes': stat.st_size, 'mtime': stat.st_mtime, 'sha256': sha256(sof),
-            'stale': stale, 'changed': changed[:10], 'detail': detail}
+            'stale': stale, 'changed': changed[:10], 'detail': detail, 'board': board}
 
 
 def run_dir(checkout=None):
@@ -314,12 +379,13 @@ def rebuild_boot_dir(step, settings, *, checkout=None, save=None):
     return updated
 
 
-def synthesize(step, *, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, output=None, timeout=SYNTH_TIMEOUT_S, checkout=None):
+def synthesize(step, *, board, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, output=None, timeout=None, checkout=None):
     """Build the boot ROM directory from the current sources (unless `boot_dir` names one), stage the
     canonical project from it and compile; returns the result dict. `checkout` is the source tree the
     boot ROM and the staged project come from (default: this module's checkout). A configured directory
     whose declared inputs changed fails closed here naming them (the app offers the rebuild first)."""
     checkout = Path(checkout) if checkout else CHECKOUT
+    timeout = SYNTH_TIMEOUTS[board] if timeout is None else timeout
     exe = tools(quartus_bin)['quartus_sh']
     out = Path(output) if output else run_dir(checkout)
     out.mkdir(parents=True, exist_ok=False)
@@ -336,7 +402,7 @@ def synthesize(step, *, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, output=
         boot_dir = build_boot_dir(out / 'boot', step=step, checkout=checkout, log=out / 'boot.log')
     step.note(f'stage: n2l_quartus.py --stage --boot {boot_dir} → {out / "stage"}')
     stage_argv = [sys.executable, '-B', str(checkout / 'src/nand2linux/tools/n2l_quartus.py'), '--stage',
-                  '--boot', str(boot_dir), '--output', str(out / 'stage'), '--board', BOARD,
+                  '--boot', str(boot_dir), '--output', str(out / 'stage'), '--board', board,
                   '--quartus-root', str(Path(quartus_bin).parent)]
     rc, lines = _run(stage_argv, cwd=str(checkout), timeout=120, note=lambda line: None, cancel=step.cancel)
     (out / 'stage.log').write_text('\n'.join(lines) + '\n')
@@ -346,17 +412,17 @@ def synthesize(step, *, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, output=
         staged = json.loads('\n'.join(lines))
     except ValueError:
         raise RuntimeError(f'stage printed no plan JSON; see {out / "stage.log"}') from None
-    project = staged.get('project') or PROJECT             # the plan names the QSF; the project is the pinned one
+    name = staged.get('project') or project(board)          # the plan names the QSF; the project is the pinned one
     project_dir = out / 'stage' / Path(staged['qsf']).parent
-    step.note(f'compile: quartus_sh --flow compile {project} in {project_dir} (~{int(timeout)} s cap)')
+    step.note(f'compile: quartus_sh --flow compile {name} in {project_dir} (~{int(timeout)} s cap)')
     step.fraction = None
-    rc, lines = _run([str(exe), '--flow', 'compile', project], cwd=str(project_dir), timeout=timeout,
+    rc, lines = _run([str(exe), '--flow', 'compile', name], cwd=str(project_dir), timeout=timeout,
                      note=step.note, cancel=step.cancel)
     (out / 'compile.log').write_text('\n'.join(lines) + '\n')
-    sof = project_dir / 'output_files' / (project + '.sof')
+    sof = project_dir / 'output_files' / (name + '.sof')
     result = {'status': 'ok' if rc == 0 and sof.is_file() else 'failed', 'rc': rc, 'seconds': round(time.monotonic() - started, 1),
               'sof': str(sof) if sof.is_file() else None, 'sof_sha256': sha256(sof) if sof.is_file() else None,
-              'boot_dir': str(boot_dir), 'stage_manifest_sha256': staged['staged']['manifest_sha256'],
+              'board': board, 'boot_dir': str(boot_dir), 'stage_manifest_sha256': staged['staged']['manifest_sha256'],
               'log': str(out / 'compile.log'), 'warnings': sum(1 for line in lines if line.startswith('Warning')),
               'errors': sum(1 for line in lines if line.startswith('Error'))}
     (out / 'result.json').write_text(json.dumps(result, indent=1) + '\n')
@@ -365,16 +431,43 @@ def synthesize(step, *, boot_dir='', quartus_bin=QUARTUS_BIN, root=None, output=
     return result
 
 
-def program(step, *, sof, cable, quartus_bin=QUARTUS_BIN, position=1, distro='Ubuntu', root=None, output=None,
-            timeout=PROGRAM_TIMEOUT_S):
-    """Exactly one `quartus_pgm -c CABLE -m jtag -o p;SOF@POS`; success needs exit 0 and the tool's own
-    success line. Resets the CPU: the caller confirms and disconnects the UART first."""
-    exe = tools(quartus_bin)['quartus_pgm']
+def check_sof(board, sof):
+    """The SOF must be the selected board's own project bitstream."""
     sof = Path(sof)
-    if not sof.is_file() or sof.name != SOF_NAME:
-        raise ValueError(f'{SOF_NAME} required: {sof}')
+    if sof.name != sof_name(board):
+        raise ValueError(f'{sof_name(board)} required: {sof}')
+    return sof
+
+
+def verify_target(found, *, cable, board, idcode, position=1):
+    """A fresh detection must name exactly the confirmed target: the same cable, its one device at
+    `position`, the same IDCODE, and that IDCODE is the board's FPGA."""
+    if found['cable'] != cable:
+        raise ValueError(f"JTAG cable changed: confirmed {cable!r}, now {found['cable']!r}; detect again")
+    if int(position) != 1 or len(found['chain']) != 1:
+        raise ValueError(f'JTAG position {position} is not the one device on {cable}')
+    if normal_idcode(found['idcode']) != normal_idcode(idcode):
+        raise ValueError(f"JTAG device changed: confirmed {normal_idcode(idcode)}, now "
+                         f"{normal_idcode(found['idcode'])}; detect again")
+    check_device(board, found['idcode'])
+
+
+def program(step, *, sof, cable, board, idcode, quartus_bin=QUARTUS_BIN, position=1, distro='Ubuntu', root=None,
+            output=None, timeout=PROGRAM_TIMEOUT_S):
+    """Exactly one `quartus_pgm -c CABLE -m jtag -o p;SOF@POS`; success needs exit 0 and the tool's own
+    success line. Refused before any tool runs unless the SOF is the selected board's project and the
+    confirmed device (`idcode`) is that board's FPGA; then a fresh `jtagconfig` must show that same
+    cable, device and IDCODE before the programmer runs. Resets the CPU: the caller confirms and
+    disconnects the UART first."""
+    check_device(board, idcode)
+    sof = check_sof(board, sof)
+    if not sof.is_file():
+        raise ValueError(f'{sof_name(board)} required: {sof}')
+    exe = tools(quartus_bin)['quartus_pgm']
     if not cable:
         raise ValueError('detect the cable first (FPGA chip)')
+    # The confirmed identity may be stale (board swapped, cable replugged): re-establish it now.
+    verify_target(detect_fpga(quartus_bin, note=step.note), cable=cable, board=board, idcode=idcode, position=position)
     out = Path(output) if output else run_dir()
     out.mkdir(parents=True, exist_ok=False)
     digest = sha256(sof)
@@ -386,7 +479,7 @@ def program(step, *, sof, cable, quartus_bin=QUARTUS_BIN, position=1, distro='Ub
     (out / 'program.log').write_text('\n'.join(lines) + '\n')
     ok = rc == 0 and any(marker in line for line in lines for marker in PROGRAM_OK)
     result = {'status': 'ok' if ok else 'failed', 'rc': rc, 'seconds': round(time.monotonic() - started, 1),
-              'sof': str(sof), 'sof_sha256': digest, 'cable': cable, 'position': int(position), 'log': str(out / 'program.log')}
+              'sof': str(sof), 'sof_sha256': digest, 'board': board, 'idcode': normal_idcode(idcode), 'cable': cable, 'position': int(position), 'log': str(out / 'program.log')}
     (out / 'result.json').write_text(json.dumps(result, indent=1) + '\n')
     if not ok:
         raise RuntimeError(f'quartus_pgm exited {rc} without a success line; see {out / "program.log"}')

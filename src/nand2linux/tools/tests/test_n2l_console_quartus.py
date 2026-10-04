@@ -62,35 +62,72 @@ class FakeToolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'No JTAG hardware'):
             q.detect_fpga(self.bin)
 
+    def test_ambiguous_detection_is_refused(self):
+        for text, reason in (
+                ('1) USB-Blaster [1-1]\n  031050DD   10M50DA\n2) USB-Blaster [1-2]\n  020F70DD   EP4CE115\n',
+                 r'2 cables \(USB-Blaster \[1-1\], USB-Blaster \[1-2\]\)'),
+                ('1) USB-Blaster [1-1]\n  031050DD   10M50DA\n2) USB-Blaster [1-1]\n  031050DD   10M50DA\n',
+                 r'2 cables \(USB-Blaster \[1-1\], USB-Blaster \[1-1\]\)'),       # duplicate adapter names
+                ('1) USB-Blaster [1-1]\n  031050DD   10M50DA\n  020F70DD   EP4CE115\n',
+                 r'2 devices on USB-Blaster \[1-1\]')):                             # a multi-device chain
+            fake_tool(self.bin, 'jtagconfig', "printf '" + text.replace('\n', '\\n') + "'\n")
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, 'ambiguous JTAG target: ' + reason):
+                q.detect_fpga(self.bin)
+
+    def test_program_reverifies_the_current_target_before_the_programmer(self):
+        marker = Path(self.temp.name) / 'programmed'
+        fake_tool(self.bin, 'quartus_pgm', f'touch {marker}\necho "Info (209011): Successfully performed operation(s)"\n')
+        sof = Path(self.temp.name) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
+        confirmed = dict(sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=self.bin)
+        for name, chain, reason in (
+                ('detection now fails', None, 'No JTAG hardware'),
+                ('board swapped', '1) USB-Blaster [USB-0]\n  020F70DD   EP4CE115\n', 'JTAG device changed: confirmed 031050DD, now 020F70DD'),
+                ('cable replugged', '1) USB-Blaster [USB-1]\n  031050DD   10M50DA\n', "JTAG cable changed"),
+                ('second board added', '1) USB-Blaster [USB-0]\n  031050DD   10M50DA\n2) USB-Blaster [USB-1]\n  031050DD   10M50DA\n',
+                 'ambiguous JTAG target')):
+            fake_tool(self.bin, 'jtagconfig', 'echo "No JTAG hardware available"\nexit 1\n' if chain is None
+                      else "printf '" + chain.replace('\n', '\\n') + "'\n")
+            with self.subTest(name), self.assertRaisesRegex(ValueError, reason):
+                q.program(step(), output=Path(self.temp.name) / name.replace(' ', '-'), **confirmed)
+            self.assertFalse(marker.exists(), name)
+        with self.assertRaisesRegex(ValueError, 'JTAG position 2'):
+            fake_tool(self.bin, 'jtagconfig', f"printf '{CHAIN}'\n".replace('\n\'', "\\n'"))
+            q.program(step(), output=Path(self.temp.name) / 'position', position=2, **confirmed)
+        self.assertFalse(marker.exists())
+        self.assertEqual(q.program(step(), output=Path(self.temp.name) / 'current', **confirmed)['status'], 'ok')
+        self.assertTrue(marker.exists())
+
     def test_program_argv_success_line_and_failure(self):
         sof = Path(self.temp.name) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
         with self.assertRaisesRegex(ValueError, 'n2l_de10_lite.sof required'):
             other = Path(self.temp.name) / 'design.sof'; other.write_bytes(b'x')
-            q.program(step(), sof=other, cable='c', quartus_bin=self.bin, output=Path(self.temp.name) / 'run0')
+            q.program(step(), sof=other, cable='c', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run0')
         out = Path(self.temp.name) / 'run1'
         s = step()
-        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=self.bin, distro='Ubuntu', output=out)
+        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, distro='Ubuntu', output=out)
         self.assertEqual((result['status'], result['sof_sha256']), ('ok', q.sha256(sof)))
         self.assertTrue(any('-c USB-Blaster [USB-0] -m jtag -o p;\\\\wsl.localhost\\Ubuntu' in line and '@1' in line for line in s.log))
         self.assertTrue((out / 'program.log').is_file() and json.loads((out / 'result.json').read_text())['status'] == 'ok')
         fake_tool(self.bin, 'quartus_pgm', 'echo "Error (213019): Can not access JTAG chain"\nexit 3\n')
         with self.assertRaisesRegex(RuntimeError, 'exited 3'):
-            q.program(step(), sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=self.bin, output=Path(self.temp.name) / 'run2')
+            q.program(step(), sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run2')
         with self.assertRaisesRegex(ValueError, 'detect the cable'):
-            q.program(step(), sof=sof, cable='', quartus_bin=self.bin, output=Path(self.temp.name) / 'run3')
+            q.program(step(), sof=sof, cable='', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run3')
 
     def test_native_linux_tools_take_the_linux_sof_path(self):
         """Without `.exe` files the runners use the native binaries and pass the Linux path."""
         native = Path(self.temp.name) / 'native'; native.mkdir()
         for name in ('jtagconfig', 'quartus_sh', 'quartus_pgm'):
-            path = fake_tool(native, name, 'echo "Info (209011): Successfully performed operation(s)"\n')
+            script = (f"printf '{CHAIN}'\n".replace('\n\'', "\\n'") if name == 'jtagconfig'
+                      else 'echo "Info (209011): Successfully performed operation(s)"\n')
+            path = fake_tool(native, name, script)
             path.rename(native / name)
         self.assertEqual({k: v.name for k, v in q.tools(native).items()},
                          {'jtagconfig': 'jtagconfig', 'quartus_sh': 'quartus_sh', 'quartus_pgm': 'quartus_pgm'})
         self.assertEqual(q.tools(self.bin)['quartus_pgm'].name, 'quartus_pgm.exe')
-        sof = Path(self.temp.name) / q.SOF_NAME; sof.write_bytes(b'sof')
+        sof = Path(self.temp.name) / q.sof_name('de10_lite'); sof.write_bytes(b'sof')
         s = step()
-        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', quartus_bin=native, output=Path(self.temp.name) / 'nrun')
+        result = q.program(s, sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=native, output=Path(self.temp.name) / 'nrun')
         self.assertEqual(result['status'], 'ok')
         self.assertTrue(any(f'-o p;{sof.resolve()}@1' in line for line in s.log))
 
@@ -98,7 +135,7 @@ class FakeToolTests(unittest.TestCase):
         fake_tool(self.bin, 'quartus_pgm', 'sleep 30\n')
         sof = Path(self.temp.name) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
         with self.assertRaisesRegex(RuntimeError, 'timeout'):
-            q.program(step(), sof=sof, cable='c', quartus_bin=self.bin, output=Path(self.temp.name) / 'run4', timeout=0.5)
+            q.program(step(), sof=sof, cable='USB-Blaster [USB-0]', board='de10_lite', idcode='031050DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run4', timeout=0.5)
 
     def test_sof_status_reads_the_snapshot_and_flags_changed_sources(self):
         root = Path(self.temp.name) / 'root'
@@ -208,23 +245,142 @@ class BootDirTests(unittest.TestCase):
             fake_tool(bin_dir, name, 'echo never\n')
         self.header.write_text('changed\n')
         with self.assertRaisesRegex(ValueError, r'boot inputs stale: memory_map\.h .* — Rebuild boot dir and synthesize'):
-            q.synthesize(step(), boot_dir=str(self.old), quartus_bin=bin_dir, output=Path(self.temp.name) / 'run', checkout=self.checkout)
+            q.synthesize(step(), board='de10_lite', boot_dir=str(self.old), quartus_bin=bin_dir, output=Path(self.temp.name) / 'run', checkout=self.checkout)
         self.assertFalse((Path(self.temp.name) / 'run/stage').exists())            # nothing staged, quartus_sh never ran
 
 
 class SynthTimeoutTests(unittest.TestCase):
     def test_compile_cap_is_per_board_and_covers_the_de2_115_compile(self):
-        import inspect, subprocess, sys
         self.assertEqual(q.SYNTH_TIMEOUTS, {'de10_lite': 1800, 'de2_115': 5400})
-        self.assertEqual(inspect.signature(q.synthesize).parameters['timeout'].default, q.SYNTH_TIMEOUT_S)
-        probe = ('import inspect; from src.nand2linux.tools import n2l_console_quartus as q;'
-                 "print(q.PROJECT, q.SYNTH_TIMEOUT_S, inspect.signature(q.synthesize).parameters['timeout'].default)")
-        for board, expected in (('de10_lite', 'n2l_de10_lite 1800 1800'), ('de2_115', 'n2l_de2_115 5400 5400')):
-            with self.subTest(board=board):
-                out = subprocess.run([sys.executable, '-c', probe],
-                                     cwd=str(q.CHECKOUT), env=dict(os.environ, N2L_BOARD=board),
-                                     capture_output=True, text=True, timeout=60)
-                self.assertEqual(out.stdout.strip(), expected, out.stderr)
+        self.assertEqual({b: q.project(b) for b in q.BOARD_PROJECTS}, {'de10_lite': 'n2l_de10_lite', 'de2_115': 'n2l_de2_115'})
+
+
+class BoardSelectionTests(unittest.TestCase):
+    """The board is a setting or the detected device, N2L_BOARD overrides, and programming refuses a mismatch."""
+    DE10, DE2 = '031050DD', '020F70DD'
+
+    def test_resolution_order_setting_detection_and_override(self):
+        self.assertEqual(q.resolve_board('auto', self.DE2, env={}), 'de2_115')
+        self.assertEqual(q.resolve_board('', self.DE10.lower(), env={}), 'de10_lite')
+        self.assertEqual(q.resolve_board('de10_lite', self.DE2, env={}), 'de10_lite')     # explicit setting wins over detection
+        self.assertEqual(q.resolve_board('de10_lite', self.DE10, env={'N2L_BOARD': 'de2_115'}), 'de2_115')
+        with self.assertRaisesRegex(ValueError, 'board unknown: detect the FPGA'):
+            q.resolve_board('auto', '', env={})
+        with self.assertRaisesRegex(ValueError, 'IDCODE 12345678 is neither board'):
+            q.resolve_board('auto', '12345678', env={})
+        with self.assertRaisesRegex(ValueError, "N2L_BOARD='de0'"):
+            q.resolve_board('auto', self.DE10, env={'N2L_BOARD': 'de0'})
+        with self.assertRaisesRegex(ValueError, 'board setting'):
+            q.resolve_board('de1', self.DE10, env={})
+
+    def test_each_board_has_its_project_sof_and_idcode(self):
+        self.assertEqual((q.board_for_idcode(self.DE10), q.board_for_idcode(self.DE2), q.board_for_idcode('0')),
+                         ('de10_lite', 'de2_115', None))
+        self.assertEqual((q.board_for_idcode('0x020f70dd'), q.normal_idcode(' 0x031050dd ')), ('de2_115', self.DE10))
+        self.assertEqual(q.sof_name('de2_115'), 'n2l_de2_115.sof')
+        self.assertTrue(all(p.endswith('/n2l_de2_115.sof') for p in q.sof_patterns('de2_115')))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / '.git').mkdir()
+            out = root / 'workdir/run/output_files'; out.mkdir(parents=True)
+            (out / 'n2l_de10_lite.sof').write_bytes(b'de10')
+            self.assertIsNone(q.newest_sof(root, 'de2_115'))           # the other board's bitstream never qualifies
+            self.assertIn('no n2l_de2_115.sof found', q.sof_status(root, board='de2_115')['detail'])
+            self.assertEqual(q.sof_status(root, board='de10_lite')['board'], 'de10_lite')
+
+    def test_mismatch_refuses_programming_before_any_tool_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / 'bin'; bin_dir.mkdir()
+            marker = Path(tmp) / 'ran'
+            fake_tool(bin_dir, 'jtagconfig', "printf '1) USB-Blaster [1-1]\\n  031050DD   10M50DA\\n'\n")
+            for name in ('quartus_sh', 'quartus_pgm'):
+                fake_tool(bin_dir, name, f'touch {marker}\necho "Info (209011): Successfully performed operation(s)"\n')
+            sof = Path(tmp) / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
+            for idcode, reason in ((self.DE2, 'board mismatch: selected de10_lite .031050DD. but the cable reports de2_115 .020F70DD.'),
+                                   ('0BADF00D', 'reports an unknown device'), ('', 'detect the FPGA first')):
+                with self.subTest(idcode=idcode), self.assertRaisesRegex(ValueError, reason):
+                    q.program(step(), sof=sof, cable='USB-Blaster [1-1]', board='de10_lite', idcode=idcode, quartus_bin=bin_dir,
+                              output=Path(tmp) / f'run-{idcode or "none"}')
+            with self.assertRaisesRegex(ValueError, 'n2l_de2_115.sof required'):
+                q.program(step(), sof=sof, cable='USB-Blaster [1-1]', board='de2_115', idcode=self.DE2, quartus_bin=bin_dir,
+                          output=Path(tmp) / 'run-wrong-sof')
+            self.assertFalse(marker.exists())
+            result = q.program(step(), sof=sof, cable='USB-Blaster [1-1]', board='de10_lite', idcode=self.DE10.lower(),
+                               quartus_bin=bin_dir, output=Path(tmp) / 'run-ok')
+            self.assertEqual((result['status'], result['board'], result['idcode']), ('ok', 'de10_lite', self.DE10))
+            self.assertTrue(marker.exists())
+
+
+class AppProgrammingGateTests(unittest.TestCase):
+    """The console's Detect / Program actions with the app unmounted and every tool mocked."""
+    DE10, DE2 = '031050DD', '020F70DD'
+
+    def app(self, root, settings, history_last=None):
+        from unittest.mock import patch
+        from src.nand2linux.tools import n2l_console_app as ui
+        from src.nand2linux.tools.n2l_console_tui import Controller
+        from src.nand2linux.tools.n2l_workbench_ui import Workbench
+        app = ui.build_app(Controller(port='COM9', output=str(root / 'out')), Workbench(root))
+        record = SimpleNamespace(errors=[], screens=[], steps=[])
+        for name, value in (('note_error', record.errors.append), ('push_screen', record.screens.append),
+                            ('start_step', lambda key, fn: record.steps.append((key, fn)) or True),
+                            ('current_settings_cached', lambda: dict(settings)),
+                            ('history', SimpleNamespace(last=lambda key: history_last, estimate=lambda key: 40))):
+            patcher = patch.object(app, name, value); patcher.start(); self.addCleanup(patcher.stop)
+        return app, record
+
+    def detect(self, app, record, found=None, error=None):
+        from unittest.mock import patch
+        fake = (lambda *a, **k: dict(found)) if found else (lambda *a, **k: (_ for _ in ()).throw(error))
+        with patch.object(q, 'detect_fpga', fake):
+            app.quartus_action('detect')
+            return record.steps[-1][1](step())
+
+    def test_failed_redetection_invalidates_the_identity_before_program(self):
+        with tempfile.TemporaryDirectory(dir=host.WORKDIR) as d:
+            root = Path(d); sof = root / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
+            stored = {'ok': True, 'idcode': self.DE10, 'cable': 'USB-Blaster [1-1]'}   # an earlier session's success
+            app, record = self.app(root, {'board': 'auto'}, history_last=stored)
+            app._sof = {'path': str(sof), 'sha256': 'ab' * 32}
+            self.detect(app, record, {'cable': 'USB-Blaster [1-1]', 'device': '10M50DA', 'idcode': self.DE10})
+            self.assertEqual((app.selected_board(), app.detected_cable()), ('de10_lite', 'USB-Blaster [1-1]'))
+            for error in (ValueError('No JTAG hardware available'), ValueError('ambiguous JTAG target: 2 cables')):
+                with self.subTest(error=str(error)):
+                    with self.assertRaises(ValueError):
+                        self.detect(app, record, error=error)
+                    self.assertEqual((app.detected_idcode(), app.detected_cable()), ('', ''))
+                    with self.assertRaisesRegex(ValueError, 'board unknown: detect the FPGA'):
+                        app.selected_board()
+                    with patch_program() as programmed:
+                        app.quartus_action('program')
+                    self.assertIn('detect the JTAG cable first', record.errors[-1])
+                    self.assertEqual((record.screens, programmed), ([], []))
+
+    def test_wrong_project_sof_is_refused_before_confirmation(self):
+        with tempfile.TemporaryDirectory(dir=host.WORKDIR) as d:
+            root = Path(d); sof = root / 'n2l_de10_lite.sof'; sof.write_bytes(b'sof')
+            app, record = self.app(root, {'board': 'de2_115'})
+            app._sof = {'path': str(sof), 'sha256': 'ab' * 32}
+            self.detect(app, record, {'cable': 'USB-Blaster [1-1]', 'device': 'EP4CE115', 'idcode': self.DE2})
+            with patch_program() as programmed:
+                app.quartus_action('program')
+            self.assertIn('n2l_de2_115.sof required', record.errors[-1])
+            self.assertEqual((record.screens, programmed), ([], []))
+            right = root / 'n2l_de2_115.sof'; right.write_bytes(b'sof')
+            app._sof = {'path': str(right), 'sha256': 'cd' * 32}
+            app.quartus_action('program')
+            self.assertEqual(len(record.screens), 1)            # the right project reaches the confirmation
+
+
+def patch_program():
+    """Record any programmer call; the gates above must refuse before one."""
+    from contextlib import contextmanager
+    from unittest.mock import patch
+    @contextmanager
+    def recording():
+        calls = []
+        with patch.object(q, 'program', lambda *a, **k: calls.append(k)):
+            yield calls
+    return recording()
 
 
 class SettingsTests(unittest.TestCase):
@@ -241,6 +397,19 @@ class SettingsTests(unittest.TestCase):
                     setup.validate({**base, key: value}, root=Path(d))
             (Path(d) / 'boot_loader.bin').write_bytes(b'rom')
             self.assertEqual(setup.validate({**base, 'boot_dir': d, 'quartus_bin': d}, root=Path(d))['boot_dir'], str(Path(d).absolute()))
+
+    def test_board_setting_is_persisted_and_validated(self):
+        from src.nand2linux.tools import n2l_console_setup as setup
+        self.assertEqual((setup.DEFAULTS['board'], setup.BOARDS), ('auto', q.BOARD_SETTINGS))
+        self.assertIn('board', setup.KEYS)
+        with tempfile.TemporaryDirectory(dir=host.WORKDIR) as d:
+            base = {'transport': 'Start disconnected', 'port': 'COM7', 'host_directory': d, 'sdk_manifest': '', 'prompt': '# ',
+                    'helper': '', 'console_input': 'legacy', 'quartus_bin': '', 'wsl_distro': '', 'boot_dir': ''}
+            self.assertEqual(setup.validate(base, root=Path(d))['board'], 'auto')
+            for board in q.BOARD_SETTINGS:
+                self.assertEqual(setup.validate({**base, 'board': board}, root=Path(d))['board'], board)
+            with self.assertRaisesRegex(ValueError, 'board: auto, de10_lite or de2_115'):
+                setup.validate({**base, 'board': 'de0_nano'}, root=Path(d))
 
 
 class EvaluateTests(unittest.TestCase):

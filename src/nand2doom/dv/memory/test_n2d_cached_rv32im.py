@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import random
 
 import cocotb
 from cocotb.clock import Clock
@@ -28,9 +29,10 @@ def _program() -> tuple[int, ...]:
 
 
 class DualLineMemory:
-    def __init__(self, dut, memory: bytearray) -> None:
+    def __init__(self, dut, memory: bytearray, rng: random.Random) -> None:
         self.dut = dut
         self.memory = memory
+        self.rng = rng
         self.cycle = 0
         self.pending_i = None
         self.pending_d = None
@@ -53,8 +55,8 @@ class DualLineMemory:
         d.data_line_response_error_i.value = 0
         while True:
             await FallingEdge(d.clk_i)
-            i_ready = self.pending_i is None and self.cycle % 3 != 0
-            d_ready = self.pending_d is None and self.cycle % 4 != 1
+            i_ready = self.pending_i is None and self.rng.random() < 0.6
+            d_ready = self.pending_d is None and self.rng.random() < 0.6
             d.instruction_line_request_ready_i.value = i_ready
             d.data_line_request_ready_i.value = d_ready
             i_response = self.pending_i is not None and self.pending_i[4] == 0
@@ -77,7 +79,7 @@ class DualLineMemory:
                 )
                 assert payload[0] == 0 and payload[2:] == (0, 0)
                 self.i_transactions.append(payload)
-                self.pending_i = (*payload, 1)
+                self.pending_i = (*payload, self.rng.randint(1, 4))
             if int(d.data_line_request_valid_o.value) and d_ready:
                 payload = (
                     int(d.data_line_request_write_o.value),
@@ -86,7 +88,7 @@ class DualLineMemory:
                     int(d.data_line_request_byte_enable_o.value),
                 )
                 self.d_transactions.append(payload)
-                self.pending_d = (*payload, 2)
+                self.pending_d = (*payload, self.rng.randint(1, 5))
             await RisingEdge(d.clk_i)
             await ReadOnly()
             self.i_hits += int(d.instruction_hit_event_o.value)
@@ -106,6 +108,34 @@ class DualLineMemory:
             elif self.pending_d is not None:
                 self.pending_d = (*self.pending_d[:4], self.pending_d[4] - 1)
             self.cycle += 1
+
+
+class PortLatencyMonitor:
+    """Measures accept-to-response edges on one internal cache CPU port."""
+
+    def __init__(self, dut, cache) -> None:
+        self.dut = dut
+        self.cache = cache
+        self.accepted_cycle: int | None = None
+        self.latencies: list[int] = []
+
+    async def run(self) -> None:
+        cycle = 0
+        while True:
+            await RisingEdge(self.dut.clk_i)
+            await ReadOnly()
+            cycle += 1
+            if int(self.cache.cpu_response_valid_o.value):
+                assert self.accepted_cycle is not None, "cache response without a request"
+                # Visible after the accept edge, sampled by the next edge.
+                self.latencies.append(cycle - self.accepted_cycle + 1)
+                self.accepted_cycle = None
+            # The accept edge is the next rising edge; sample its handshake now.
+            await FallingEdge(self.dut.clk_i)
+            await ReadOnly()
+            if int(self.cache.cpu_request_valid_i.value) and int(self.cache.cpu_request_ready_o.value):
+                assert self.accepted_cycle is None, "second request accepted while one is outstanding"
+                self.accepted_cycle = cycle + 1
 
 
 async def _start_maintenance(dut, prefix: str, limit: int) -> None:
@@ -140,8 +170,12 @@ async def cached_rv32im_memory_traffic(dut):
     program = _program()
     for index, word in enumerate(program):
         memory[index * 4 : index * 4 + 4] = word.to_bytes(4, "little")
-    service = DualLineMemory(dut, memory)
+    service = DualLineMemory(dut, memory, random.Random(seed))
     service_task = cocotb.start_soon(service.run())
+    i_monitor = PortLatencyMonitor(dut, dut.u_icache)
+    d_monitor = PortLatencyMonitor(dut, dut.u_dcache)
+    i_task = cocotb.start_soon(i_monitor.run())
+    d_task = cocotb.start_soon(d_monitor.run())
 
     dut.rst_i.value = 1
     dut.enable_i.value = 0
@@ -176,6 +210,11 @@ async def cached_rv32im_memory_traffic(dut):
     assert service.d_hits > 0 and service.d_misses > 0
     assert len(service.i_transactions) >= 3
     assert len(service.d_transactions) == 1, "store allocation should serve both following loads"
+    # Every lookup hit completes exactly one edge after acceptance; misses
+    # take longer, so the one-edge count equals the hit-event count.
+    assert i_monitor.latencies.count(1) == service.i_hits, (i_monitor.latencies, service.i_hits)
+    assert d_monitor.latencies.count(1) == service.d_hits, (d_monitor.latencies, service.d_hits)
+    assert all(latency > 1 for latency in i_monitor.latencies if latency != 1)
 
     await FallingEdge(dut.clk_i)
     dut.enable_i.value = 0
@@ -184,6 +223,8 @@ async def cached_rv32im_memory_traffic(dut):
     assert read_word(memory, 0x80) == 127, "D-cache maintenance did not write back signature"
     await _start_maintenance(dut, "instruction", 700)
     service_task.cancel()
+    i_task.cancel()
+    d_task.cancel()
     cocotb.log.info(
         "seed=%d retired=%d i_hits=%d i_misses=%d d_hits=%d d_misses=%d",
         seed,

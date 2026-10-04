@@ -18,10 +18,10 @@ The platform integrates these owners:
 
 | Owner | Responsibility | Primary interfaces |
 | --- | --- | --- |
-| [RV32IM core](../core/HAS.md) | In-order execution, traps, retirement, precise debug stop | instruction/data word ports, retirement, debug control |
+| [RV32IM core](../core/HAS.md) | Six-stage in-order pipelined execution, traps, retirement, precise debug stop by drain | instruction/data word ports, retirement, debug control |
 | [Memory](../memory/HAS.md) | I-cache, D-cache, line arbitration, SDRAM, coherence at debug halt | core word ports, 128-bit SDRAM lines, physical SDRAM pins |
 | [Video](../video/HAS.md) | 8bpp framebuffer, palette, 2x scanout, RGB/sync | uncached CPU/host port, VGA RGB444/HSYNC/VSYNC |
-| [I/O](../io/HAS.md) | UART packet debug and unified PS/2/host Set-2 input | serial pins, host-memory master, input MMIO |
+| [I/O](../io/HAS.md) | UART packet debug and unified PS/2/host Set-2 input | serial pins, host-memory master, Virtual JTAG keyboard, input MMIO |
 | [Software](../software/HAS.md) | `ilp32` runtime, linker/image format, Doom platform shim | SDRAM image, MMIO, framebuffer, external game-data manifest |
 
 Shared blocks are reused only through stable project-neutral contracts. Address
@@ -57,7 +57,7 @@ owns them.
 | `0x1001_0000`-`0x1001_0fff` | Palette | Uncached inactive-bank entries and defined readback; 256 32-bit entries. |
 | `0x2000_0000`-`0x2000_0fff` | System | Identification, completion/failure marker, monotonic tick, reset/halt status. |
 | `0x2000_1000`-`0x2000_1fff` | Video control | Palette commit, active bank, frame sequence, and video status. |
-| `0x2000_2000`-`0x2000_2fff` | Input | Unified FIFO data/status/control/inject for PS/2 and UART events. |
+| `0x2000_2000`-`0x2000_2fff` | Input | Unified FIFO data/status/control/inject for PS/2, UART and JTAG events. |
 | `0x2000_3000`-`0x2000_3fff` | UART application/status | Optional software byte queues and transport diagnostics; not the host debug master. |
 | all other addresses | Platform decoder | Access error with no side effect. |
 
@@ -70,7 +70,7 @@ that each accepted request selects exactly one owner.
 [`n2d_system`](../../../../src/nand2doom/rtl/other/n2d_system.sv) is the
 synthesizable portable 25 MHz integration top. It composes the product RV32IM
 core, I- and D-caches, precise UART debug path, embedded framebuffer/palette/
-VGA, and unified PS/2/UART Set-2 input FIFO behind an external three-master
+VGA, and unified PS/2/UART/JTAG Set-2 input FIFO behind an external three-master
 line-memory boundary. System
 registers provide identity at offset `0x000`, software completion at `0x004`,
 a wrapping 25 MHz tick at `0x008`, and halt/maintenance status at `0x00c`.
