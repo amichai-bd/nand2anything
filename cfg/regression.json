@@ -4136,6 +4136,19 @@
         "revision": "a656e81f188ecf673c4f6894ac68294f6757095c"
       }
     },
+    "python:src/nand2tetris/tools/tests/test_n2t_quartus.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_n2t_quartus.py",
+        "run_id": "1a4d61ddca1f4b938084b3fd66e9e6cc",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 8.75,
+        "result": "PASS",
+        "recipe_sha256": "642b87aa4990b967df7ae3ea618119c62b2cff7c44723dfdcea8313dded2ddf8",
+        "revision": "e3f2e146ffb033f71b018b533eee155d2ebd71af"
+      }
+    },
     "registry:n2a_jtag_keyboard_contract:test": {
       "level": "level1",
       "measurement": {
