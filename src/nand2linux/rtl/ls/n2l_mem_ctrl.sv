@@ -445,9 +445,16 @@ module n2l_mem_ctrl (
     // A popped write is in the device before any later read is issued
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_read_after_popped_write, clk, rst,
                        accept && !pick_write && inflight_Q1H)
-    // A response carries every buffered byte of its line
-    `N2A_ASSERT_ERROR(mem_ctrl_resp_reflects_buffer, clk, rst,
-                 read_done |-> (resp_line == n2l_sdram_pkg::mem_ctrl_fwd_check(sdram_resp_data, owner_addr, wb_Q1H)))
+    // A response carries every buffered byte of its line. The expected line is
+    // computed by continuous assignment outside the property: Verilator 5.032
+    // cannot apply the assertion's implicit $sampled to the unpacked write
+    // buffer argument. The wire is combinational over the same inputs and flop
+    // outputs, so in the sampling region it equals the inline call; the
+    // property, clock, reset disable and severity are unchanged. With
+    // assertions disabled it is unused wiring that synthesis removes.
+    logic [LINE_W-1:0] resp_expected;
+    assign resp_expected = n2l_sdram_pkg::mem_ctrl_fwd_check(sdram_resp_data, owner_addr, wb_Q1H);
+    `N2A_ASSERT_ERROR(mem_ctrl_resp_reflects_buffer, clk, rst, read_done |-> (resp_line == resp_expected))
     `N2A_ASSERT_ERROR(mem_ctrl_resp_known, clk, rst, read_done |-> !$isunknown(resp_line))
 
     // Passive PMON observations; no event feeds functional control.
