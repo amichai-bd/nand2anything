@@ -47,6 +47,28 @@ The fast SDRAM model is used because this is a software/platform behavioral
 test. Pin-level SDRAM timing remains independently covered by the memory DV
 plan; the DE10-Lite Quartus issue owns FPGA fitting and timing evidence.
 
+## Doom keyboard map
+
+[test_n2d_doom_keymap.py](../../../../src/nand2doom/tools/tests/test_n2d_doom_keymap.py)
+compiles the production `keymap.h` with the host C compiler and the
+`doomkeys.h` of the vendored engine archive (SHA-256 checked) and probes all
+1,024 ten-bit events. The oracle takes Doom key values from that header and
+printable Set-2 codes from the common JTAG keyboard host's independent table.
+It checks break events equal their make, every local-control action maps, the
+named Y/N/Tab/weapon bindings, and that E0 multimedia keys are not letters.
+
+Gameplay consumption uses the native harness's `--input` events, queued in
+the input FIFO before Resume and consumed on Doom's first tic. `--input 0x016`
+(`1` held) must produce the `DG_GetKey` marker `0xd00d3931` and the ticcmd
+button marker `0xd00d4008` (weapon change), then switch to the fist in
+gameplay; the scene and first two gameplay frames still match the pinned CRCs
+because the pistol lowers over later tics. `1`, Escape, Up, Enter and `y`
+(`0x016 0x076 0x275 0x05a 0x035`) must produce the five key markers
+(`0xd00d3931`, `391b`, `39ad`, `390d`, `3979`), with Up wrapping the main menu
+to Quit Game, then the engine's `exit(0)` marker `0xd00de000` from the
+confirmed quit prompt. A run without input must pass the pinned first-scene
+CRCs.
+
 ## Focused Doom firmware clock
 
 `n2d_doom_clock`, seed 67, compiles the production helper and callbacks as
