@@ -72,9 +72,11 @@ the system edge that launches it. HS/VS bypass the DAC. The platform already
 drives black outside the active area, so `VGA_BLANK_N` is not needed for
 blanking.
 
-Keyboard input is the on-board PS/2 connector through the unified Set-2 input
-FIFO. A future JTAG keyboard source enters that FIFO through its existing
-inject path, the one the UART Input command uses. It needs no board-top change.
+Keyboard input is the on-board PS/2 connector and the host
+[JTAG keyboard](../io/HAS.md#jtag-keyboard) over the board's USB-Blaster, both
+through the unified Set-2 input FIFO. The Virtual JTAG primitive lives inside
+`n2d_system` and is selected by the Quartus source list, so neither board top
+changes for it.
 
 ## DE2-115 electrical interfaces
 

@@ -24,7 +24,9 @@ The `Bench` is the base for consumer compositions. nand2linux
 with the `n2l_ps2` FIFO, MMIO CONTROL/DATA and the physical receiver
 ([nand2linux input DV](../../nand2linux/input/DV.md#jtag-and-physical-input-composition));
 nand2tetris `hack_jtag_keys` extends it with `hack_ps2_keys` and checks KBD
-values ([nand2tetris system DV](../../nand2tetris/system/DV.md)). The host
+values ([nand2tetris system DV](../../nand2tetris/system/DV.md)); nand2doom
+`n2d_jtag_input` extends it with `n2d_ps2_keyboard` and mixed physical, UART
+and CPU INJECT producers ([nand2doom io DV](../../nand2doom/io/DV.md#jtag-keyboard-input)). The host
 protocol, persistent Tcl process and translation are covered hardware-free by
 `tools/jtag/tests/test_n2a_jtag_keyboard.py` ([tool SPEC](../../../tools/jtag/SPEC.md)).
 

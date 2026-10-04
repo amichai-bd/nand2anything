@@ -295,11 +295,14 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
                 raise RuntimeError("duplicate fitted clock")
             clocks[row["Clock Name"]] = row
     forwarded = config["forwarded_clocks"]
-    if set(clocks) != {"reference", system_clock, *forwarded}:
+    if set(clocks) != {"reference", system_clock, "jtag_tck", *forwarded}:
         raise RuntimeError("missing or unexpected fitted clocks")
     expected = {
         "reference": {"Type": "Base", "Period": 20, "Rise": 0, "Fall": 10,
                       "Targets": config["reference_port"], "Master": "", "Source": ""},
+        # Virtual JTAG hub TCK of the keyboard endpoint in n2d_system (SDC-owned).
+        "jtag_tck": {"Type": "Base", "Period": 100, "Rise": 0, "Fall": 50,
+                     "Targets": "altera_reserved_tck", "Master": "", "Source": ""},
         system_clock: {"Type": "Generated", "Period": 40, "Rise": 0, "Fall": 20,
                        "Divide by": 2, "Multiply by": 1, "Inverted": "false", "Master": "reference",
                        "Source": system_clock.rsplit("|", 1)[0] + "|inclk[0]", "Targets": system_clock},

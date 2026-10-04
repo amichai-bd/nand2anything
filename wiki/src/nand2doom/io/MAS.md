@@ -309,14 +309,29 @@ non-prefix byte creates one 10-bit event: bit 9 extended, bit 8 break, and bits
 full, a new event is dropped and sticky overflow is set; a pop on the same edge
 makes room and accepts that event. Reset enables receive and clears all state.
 
-The FIFO has three push requesters. Total priority is CONTROL, physical PS/2,
-UART injection, then CPU INJECT. CONTROL suppresses all pushes on its accepted
-edge. Physical completion suppresses UART ready and MMIO INJECT ready even
-when the physical event is dropped because the FIFO is full. UART valid is
-held by `n2d_uart_debug` until ready. A legal MMIO INJECT request is not marked
-ready until it owns a slot. A DATA pop participates in the space calculation,
-so pop plus physical or UART push preserves the full count. Local assertions
-require no more than one accepted push per edge.
+The FIFO has four push requesters. Total priority is CONTROL, physical PS/2,
+UART injection, CPU INJECT, then the scan-inject byte stream. CONTROL
+suppresses all pushes on its accepted edge. Physical completion suppresses UART
+ready, MMIO INJECT ready and scan-inject ready even when the physical event is
+dropped because the FIFO is full. UART valid is held by `n2d_uart_debug` until
+ready. A legal MMIO INJECT request is not marked ready until it owns a slot. A
+DATA pop participates in the space calculation, so pop plus physical, UART or
+scan-inject push preserves the full count. Local assertions require no more
+than one accepted push per edge.
+
+The scan-inject port (`scan_inject_valid_i`, `scan_inject_byte_i`,
+`scan_inject_ready_o`) carries raw Set-2 bytes from the
+[common JTAG keyboard endpoint](../../common/jtag/HAS.md). An offer lasts one
+cycle and is accepted only on the edge where ready is high; the producer
+retries a refused byte. `E0` and `F0` set the port's own pending extended and
+break qualifiers and are always ready. Any other byte forms the event
+`{extended, break, byte}` and is ready only when CONTROL, a physical
+completion, UART valid and an accepted MMIO INJECT are all absent and a slot
+is free (a same-edge pop counts). Acceptance of that byte clears both
+qualifiers; a refusal keeps them, so a resubmitted suffix completes the same
+event. Reset is the only other clear: CONTROL writes, receive disable and
+physical errors do not touch the scan-inject qualifiers, and a refusal never
+sets the physical overflow diagnostic.
 Disabling receive abandons a partial frame and pending prefixes but preserves
 queued events and diagnostics.
 
@@ -346,3 +361,25 @@ The board tops `n2d_de10_lite` and `n2d_de2_115` (on-board connector) connect th
 `PS2_CLK`/`PS2_DAT` input levels directly to this portable receiver through `n2d_system`; there is
 no pin adapter module. Electrical pin constraints stay with the Quartus top; no
 vendor simulation library enters this block.
+
+### JTAG keyboard composition
+
+`n2d_system` instantiates `n2d_jtag_tap` (`u_jtag_tap`) and the common
+`n2a_jtag_keyboard` (`u_jtag_keyboard`) on `clk_i` and `reset_i`, and connects
+the endpoint's `inject_*` byte handshake to the keyboard's scan-inject port.
+The endpoint owns the IR1/IR2 wire protocol, the TCK/system crossings and the
+Intel hub's late-TDI rule (the command is the last 64 bits shifted in); its
+contract is the [common endpoint MAS](../../common/jtag/MAS.md).
+
+`n2d_jtag_tap` has two backends with the same module name, selected by source
+list like the DE10-Lite clock pair:
+`src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv` wraps the common
+`n2a_jtag_virtual` (`sld_virtual_jtag`, manual instance 0, two-bit IR) and is
+listed only by the Quartus source list together with
+`src/common/rtl/n2a_jtag_virtual.sv`;
+`src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv` holds TCK and every scan
+strobe low and is listed by every Verilator target, so the endpoint's scan
+domain stays in reset and offers nothing. Board tops are unchanged: the
+primitive is internal to `n2d_system`. The DE10-Lite SDC constrains the hub
+TCK and the timed mailbox buses with the budget used by the other projects'
+JTAG keyboards.

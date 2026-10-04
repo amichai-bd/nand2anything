@@ -139,3 +139,41 @@ at full count, CONTROL-over-UART, full UART backpressure, legal INJECT, and
 malformed INJECT without event loss or duplicate acceptance. The target is
 bounded to 50,000 system clocks with a 60-second wall
 timeout. Common synchronizer regression is retained separately.
+
+## JTAG keyboard input
+
+The `n2d_jtag_input` target drives the simulation-only
+`src/nand2doom/dv/io/n2d_jtag_input_fixture.sv`, which composes the common
+`n2a_jtag_keyboard` with `n2d_ps2_keyboard` exactly as `n2d_system` wires them
+and exposes the endpoint's neutral scan ports, the physical PS/2 pins, the
+UART input-event port, the MMIO channel and the offer link. The test reuses the
+[common endpoint Bench](../../common/jtag/DV.md) on a free-running 25 MHz
+clock and observes events only through DATA/STATUS and the endpoint's wire
+status. Deterministic seed 128 covers:
+
+- every Doom action translated by the n2d host tool, and text through the
+  shared translation, landing as exact make/break events, plus one extended
+  break carried by a single command over a seven-bit padded hub scan;
+- prefixes taken while the FIFO is full, the completing byte refused without
+  setting overflow, and the resubmitted suffix completing the same event after
+  a pop;
+- a sweep of sixteen alignments of each competing operation (CONTROL,
+  physical completion, UART valid, CPU INJECT) against a JTAG offer launched
+  with TCK stopped: the competitor always lands, a coincident offer is
+  refused, and the host's resubmitted byte follows the competitor;
+- concurrent physical, UART, CPU INJECT and JTAG streams with disjoint scan
+  codes and a CPU reader: every source's sequence arrives complete, once and in
+  order, with no overflow.
+
+A white-box monitor checks every offer against the arbitration rule (prefixes
+always taken; a completing byte taken exactly when no higher-priority push owns
+the edge and a slot is free) and requires each refusal reason to occur. The
+target is bounded to 1,500,000 system clocks with a 300-second wall timeout.
+The `n2d_ps2_keyboard` target is unchanged and leaves the scan-inject port
+idle. System targets select the idle portable TAP and list
+`src/nand2doom/dv/io/n2d_jtag_system_lint.v`, whose only waivers are the
+endpoint's two reset synchronizers (`SYNCASYNCNET` on `u_sys_reset` and
+`u_scan_reset` stages, each asserting asynchronously and releasing in its own
+domain); `test_quartus` lints the Intel TAP against the common
+`sld_virtual_jtag` port stub. The host tool is
+covered hardware-free by `src/nand2doom/tools/tests/test_n2d_jtag_keyboard.py`.
