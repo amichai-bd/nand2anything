@@ -13,6 +13,7 @@ import stat
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -22,6 +23,13 @@ from src.nand2linux.tools import n2l_console_control as protocol
 from src.nand2linux.tools.n2l_console_tui import Controller
 from src.nand2linux.tools.n2l_workbench_ui import Workbench
 from src.nand2linux.tools.tests.test_n2l_console import Shell, Clock
+
+# These tests run real CLI subprocesses against the mounted app, so wall time per
+# step depends on host load. Wait for observable state, never for elapsed time.
+# The bounds below only stop a hung test; they are not the behavior under test.
+WAIT_SECONDS = 30       # an expected UI/job state must appear within this
+BARRIER_SECONDS = 60    # a worker-thread barrier released by the test itself
+CLI_SECONDS = 90        # above the CLI's own 60 s `job --wait` bound
 
 
 class AttachedTests(unittest.IsolatedAsyncioTestCase):
@@ -62,7 +70,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'src.nand2linux.tools.n2l_console_cli',
             '--session-file', str(session or self.session_file), *arguments,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-        stdout, stderr = await asyncio.wait_for(process.communicate(), 8)
+        stdout, stderr = await asyncio.wait_for(process.communicate(), CLI_SECONDS)
         self.assertFalse(stderr, stderr.decode())
         value = json.loads(stdout)
         self.assertEqual(value['ok'], ok, value)
@@ -84,6 +92,18 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(protocol.ControlError, 'AF_UNIX'):
                 async with self.app.run_test(size=(120, 40)):
                     pass
+
+    async def settle(self, pilot, condition, message='condition not reached'):
+        """Wait until `condition()` holds, bounded only against a hung test."""
+        deadline = time.monotonic() + WAIT_SECONDS
+        while not condition():
+            if time.monotonic() >= deadline:
+                self.fail(message)
+            await (pilot.pause(0.02) if pilot is not None else asyncio.sleep(0.02))
+
+    async def run_job(self, response, **kwargs):
+        """Wait for an action's job to leave its active states; return the job."""
+        return (await self.cli('job', response['result']['job'], '--wait', **kwargs))['result']
 
     async def test_mailbox_not_ready_cli_job_fails_without_quarantine_or_bridge(self):
         from src.nand2linux.tools import n2l_mailbox_session as service
@@ -186,7 +206,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
                 if command == steps[-1][0]:
                     if failure == 'cancel':
                         entered.set()
-                        if not release.wait(4): raise RuntimeError('test preparation gate timeout')
+                        if not release.wait(BARRIER_SECONDS): raise RuntimeError('test preparation gate timeout')
                     if failure == 'chmod':
                         return (self.run_digest + '  -\r\nN2LRUN:chmod\r\n').encode(), b'0'
                     if failure == 'selection': self.workbench.source_revision += 1
@@ -200,10 +220,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             accepted = await self.cli('confirm', offered['result']['confirmations'][0]['token'])
             if failure == 'cancel':
                 try:
-                    for _ in range(100):
-                        if entered.is_set(): break
-                        await pilot.pause(.02)
-                    self.assertTrue(entered.is_set(), 'last checked preparation step did not start')
+                    await self.settle(pilot, entered.is_set, 'last checked preparation step did not start')
                     self.assertEqual(self.app._guided['stage'], 'preparing program')
                     await self.cli('action', 'app.cancel-job', json.dumps({'job': accepted['result']['job']}))
                 finally:
@@ -285,6 +302,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             done = (await self.cli('job', confirmed['result']['job'], '--wait'))['result']
             self.assertEqual(done['state'], 'unresolved')
             self.assertNotEqual((done['result'] or {}).get('status'), 'command sent')
+            self.assertEqual(self.controller.session.status.health, 'faulted')
             self.assertEqual(self.controller.model.status.health, 'faulted')
             self.assertEqual(b''.join(self.shell.writes[before:]).count(b'_sync:'), 1)
             self.assertEqual(len(accepted), 10)
@@ -328,36 +346,52 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             # Project it before clicking; elapsed time alone is not UI readiness.
             self.app.refresh_build()
             button = self.app.q('#build-run')
-            ready = False
-            for _ in range(40):
-                # Build's browser can put Run below the fold. Scroll the real
-                # target, then require layout and hit testing before clicking.
-                button.scroll_visible(animate=False, force=True)
-                await pilot.pause(0.05)
+            # A tick can re-project Build and move Run between hit test and click,
+            # so hold the tick from readiness until the click lands.
+            self.app._timer.pause()
+            def hittable():
                 region = button.region
-                ready = (self.app.q('#tabs').active == 'build' and not button.disabled
-                         and region.width > 0 and region.height > 0
-                         and 0 <= region.x < region.right <= self.app.size.width
-                         and 0 <= region.y < region.bottom <= self.app.size.height)
-                if ready:
-                    offset = (region.width // 2, region.height // 2)
-                    ready = self.app.get_widget_at(region.x + offset[0], region.y + offset[1])[0] is button
-                if ready:
+                if not (self.app.q('#tabs').active == 'build' and not button.disabled
+                        and region.width > 0 and region.height > 0
+                        and 0 <= region.x < region.right <= self.app.size.width
+                        and 0 <= region.y < region.bottom <= self.app.size.height):
+                    return None
+                offset = (region.width // 2, region.height // 2)
+                hit = self.app.get_widget_at(region.x + offset[0], region.y + offset[1])[0] is button
+                return (tuple(region), offset) if hit else None
+            # Build's browser can put Run below the fold. Focus Run (focusing a
+            # button scrolls its row) and scroll it into view, then click only
+            # once its hit-tested region is unchanged across a pause with no new
+            # scroll requested: a scroll still pending when MouseDown is
+            # processed would move Run before the Click event lands.
+            button.focus()
+            button.scroll_visible(animate=False, force=True)
+            previous = current = None
+            stable = False
+            deadline = time.monotonic() + WAIT_SECONDS
+            while time.monotonic() < deadline:
+                await pilot.pause(0.05)
+                current = hittable()
+                if current is not None and current == previous:
+                    stable = True    # two consecutive hit-tested geometries match
                     break
-            self.assertTrue(ready, f'Run is not laid out/hittable: {button.region}, disabled={button.disabled}')
+                if current is None:
+                    button.scroll_visible(animate=False, force=True)
+                previous = current
+            self.assertTrue(stable, f'Run is not stably laid out/hittable: {button.region}, disabled={button.disabled}')
+            offset = current[1]
             before = len(self.shell.writes)
             self.assertTrue(await pilot.click('#build-run', offset=offset))
             await pilot.pause()
+            self.app._timer.resume()
             pending = self.app.control.confirmations('tui')
             self.assertEqual(len(pending), 1)
             self.assertIn('/tmp/n2l-inbox/demo.elf arg', pending[0]['description'])
             self.assertEqual(len(self.shell.writes), before)
             job = self.app.control.pending[pending[0]['token']]['_job']
             await pilot.click('#confirm-yes')
-            for _ in range(30):
-                if self.app.control.jobs[job]['state'] in ('succeeded', 'failed', 'unresolved'):
-                    break
-                await pilot.pause(0.05)
+            await self.settle(pilot, lambda: self.app.control.jobs[job]['state'] in ('succeeded', 'failed', 'unresolved'),
+                              f'Run job still active: {self.app.control.jobs[job]}')
             self.assertEqual(self.app.control.jobs[job]['state'], 'succeeded', self.app.control.jobs[job])
             self.assertTrue(b''.join(self.shell.writes[before:]).endswith(b'arg\n'))
 
@@ -404,8 +438,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(all(e['source'] == 'cli' and e['caller'] == done['result']['controller'] for e in action_events))
             from datetime import datetime
             datetime.fromisoformat(self.app.control.control_state('tui')['last_activity'])
-            await self.cli('action', 'console.sync')
-            await pilot.pause(0.1)
+            await self.run_job(await self.cli('action', 'console.sync'))
             state = await self.cli('state')
             self.assertEqual(state['result']['status']['mode'], 'linux')
             self.assertEqual(self.opened, ['FAKE-LCC'])
@@ -434,12 +467,10 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             self.app._timer.pause()
             await self.cli('take-control')
             await self.cli('action', 'view.tab', '{"pane":"linux"}')
-            for _ in range(30):
+            def loaded():
                 self.workbench.poll()
-                if self.workbench.loaded:
-                    break
-                await pilot.pause(0.02)
-            self.assertTrue(self.workbench.loaded)
+                return self.workbench.loaded
+            await self.settle(pilot, loaded, 'workbench listing not loaded')
             host_index = next(i for i, entry in enumerate(self.workbench.entries) if entry.name == 'host.txt')
             await self.cli('action', 'files.select-item', json.dumps({'side': 'host', 'index': host_index}))
             state = (await self.cli('state'))['result']['files']
@@ -474,7 +505,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
                 c.session.status.mode = 'bridge'
                 c.session.status.health = 'ok'
                 entered.set()
-                if not release.wait(5):
+                if not release.wait(BARRIER_SECONDS):
                     raise RuntimeError('test release timeout')
                 if release_error:
                     raise core.ConsoleError('release test failure')
@@ -487,8 +518,8 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
                     raise core.ConsoleError('shell readiness test failure')
                 c.session.sync_linux = failed_sync
             c.submit('bridge')
-            self.assertTrue(await asyncio.to_thread(entered.wait, 2))
-            await pilot.pause(0.1)
+            self.assertTrue(await asyncio.to_thread(entered.wait, WAIT_SECONDS))
+            await self.settle(pilot, lambda: c.model.status.mode == 'bridge', 'bridge mode not observed')
             response = await self.cli('action', 'console.return')
             job = response['result']['job']
             await self.cli('confirm', response['result']['confirmations'][0]['token'])
@@ -527,14 +558,14 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
                 c.session.status.mode = 'live'
                 c.session.status.health = 'ok'
                 entered.set()
-                if not release.wait(5):
+                if not release.wait(BARRIER_SECONDS):
                     raise RuntimeError('test release timeout')
                 c.session.status.mode = 'linux'
                 return {}  # The real workbench returns only after END + livesync.
             c.session.workbench = workbench
             c.submit('workbench', (b'', dict(sha256='', guest='', confirmation='', console_input='legacy')))
-            self.assertTrue(await asyncio.to_thread(entered.wait, 2))
-            await pilot.pause(0.1)
+            self.assertTrue(await asyncio.to_thread(entered.wait, WAIT_SECONDS))
+            await self.settle(pilot, lambda: c.model.status.mode == 'live', 'live mode not observed')
             self.app._files_mode = dict(stage='active', session=c.session, resume=True,
                                        relay_controls=controls, started=time.monotonic(), _control_job='previous-files-start')
             resumed = []
@@ -652,7 +683,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
                 process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'src.nand2linux.tools.n2l_console_cli',
                     '--session-file', str(self.session_file), 'shell', stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-                stdout, stderr = await asyncio.wait_for(process.communicate(b'state\nexit\n'), 8)
+                stdout, stderr = await asyncio.wait_for(process.communicate(b'state\nexit\n'), CLI_SECONDS)
                 self.assertEqual(process.returncode, 0, stderr)
                 self.assertEqual(len(stdout.splitlines()), 2)
                 self.assertTrue(self.app.is_running)
@@ -723,21 +754,19 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         entered, release = threading.Event(), threading.Event()
         async with self.app.run_test(size=(120, 40)) as pilot:
             await self.cli('take-control')
-            await self.cli('action', 'console.connect')
-            await pilot.pause(0.1)
-            await self.cli('action', 'console.sync')
-            await pilot.pause(0.1)
+            await self.run_job(await self.cli('action', 'console.connect'))
+            await self.run_job(await self.cli('action', 'console.sync'))
             execute = self.shell.execute
             def blocked(command):
                 if command == 'slow-test-secret':
                     entered.set()
-                    if not release.wait(5):
+                    if not release.wait(BARRIER_SECONDS):
                         raise AssertionError('test barrier timeout')
                 return execute(command)
             self.shell.execute = blocked
             result = await self.cli('action', 'console.command.exec', '{"arguments":"slow-test-secret"}')
             job = result['result']['job']
-            self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+            self.assertTrue(await asyncio.to_thread(entered.wait, WAIT_SECONDS))
             second = self.root / 'second.json'
             await self.cli('take-control', session=second)
             self.assertEqual((await self.cli('job', job, session=second))['result']['state'], 'running')
@@ -760,13 +789,12 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
         controls = Controls()
         async with self.app.run_test(size=(120, 40)) as pilot:
             await self.cli('take-control')
-            await self.cli('action', 'console.connect')
-            await pilot.pause(0.1)
-            await self.cli('action', 'console.sync')
-            await pilot.pause(0.1)
+            await self.run_job(await self.cli('action', 'console.connect'))
+            await self.run_job(await self.cli('action', 'console.sync'))
             self.workbench.attach_remote(controls, f, cw)
             await self.cli('action', 'host.refresh')
-            await pilot.pause(0.1)
+            await self.settle(pilot, lambda: any(e.name == 'payload.txt' for e in self.workbench.entries),
+                              'payload.txt not listed')
             index = next(i for i, e in enumerate(self.workbench.entries) if e.name == 'payload.txt')
             await self.cli('action', 'view.select', json.dumps({'area': 'host', 'index': index}))
             response = await self.cli('action', 'host.send')
@@ -778,7 +806,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             await self.cli('confirm', pending[0]['token'], ok=False)
             self.assertEqual(controls.submitted, [])
             # Drop failed workflow via its normal poll and retry a fresh preview.
-            await pilot.pause(0.1)
+            await self.settle(pilot, lambda: self.app._send is None, 'failed send workflow not dropped')
             response = await self.cli('action', 'host.send')
             stale = response['result']['confirmations'][0]['token']
             self.app.control.take('tui')
@@ -802,7 +830,8 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             self.workbench.attach_remote(mail, f, cw)
             driver.remote = self.workbench.remote
             await self.cli('action', 'host.refresh')
-            await pilot.pause(0.1)
+            await self.settle(pilot, lambda: any(e.name == 'payload.txt' for e in self.workbench.entries),
+                              'payload.txt not listed')
             index = next(i for i, entry in enumerate(self.workbench.entries) if entry.name == 'payload.txt')
             await self.cli('action', 'view.select', json.dumps({'area': 'host', 'index': index}))
             await self.cli('action', 'host.select-data')
@@ -843,8 +872,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
             reserved = await self.cli('action', 'files.command.reserve', json.dumps({'arguments': json.dumps({'argv': ['/tmp/hello'], 'cwd': '/tmp'})}))
             while mail.child:
                 driver.step_child()
-            await pilot.pause(0.1)
-            self.assertEqual((await self.cli('job', reserved['result']['job']))['result']['state'], 'succeeded')
+            self.assertEqual((await self.run_job(reserved))['state'], 'succeeded')
             planned = await self.cli('action', 'files.command.run')
             self.assertIsNone(mail.child)
             confirmation = planned['result']['confirmations'][0]['token']

@@ -45,9 +45,10 @@ async def click(pilot, app, selector):
     await pilot.pause()
 
 
-async def until(pilot, ready, what, observe=None, timeout=5.0):
+async def until(pilot, ready, what, observe=None, timeout=30.0):
     """Pause until `ready()` is truthy and return it; fail naming `what` (and `observe()`) after `timeout` s.
-    A fixed pause only fits an absence ("nothing was sent"); every expected state is waited for."""
+    A fixed pause only fits an absence ("nothing was sent"); every expected state is waited for. The
+    bound only stops a hung test: a full run under host load can take far longer than isolation."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while not (value := ready()):
@@ -308,7 +309,7 @@ class ConsoleAppTests(unittest.TestCase):
         started, release, finished = threading.Event(), threading.Event(), threading.Event()
         def build(manifest, log):
             started.set()
-            if not release.wait(5):
+            if not release.wait(60):            # released by the test; the bound only stops a hang
                 raise AssertionError('bounded test build wait')
             finished.set()
             return {'artifact': 'old-result'}
@@ -403,7 +404,7 @@ class ConsoleAppTests(unittest.TestCase):
         import threading
         gate = threading.Event()
         def slow_build(manifest, log):
-            gate.wait(5); return {'status': 'validated', 'bytes': 1, 'sha256': 'ab' * 32, 'artifact': '/tmp/x', 'guest': '/tmp/x', 'seconds': 0.1}
+            gate.wait(60); return {'status': 'validated', 'bytes': 1, 'sha256': 'ab' * 32, 'artifact': '/tmp/x', 'guest': '/tmp/x', 'seconds': 0.1}
         async def scenario():
             controller, workbench, app = self.compose()
             sent = []
@@ -439,7 +440,7 @@ class ConsoleAppTests(unittest.TestCase):
         builds = []
         def slow_build(manifest, log):
             builds.append(manifest)
-            gate.wait(5); return {'status': 'validated', 'bytes': 1, 'sha256': 'ab' * 32, 'artifact': '/tmp/x', 'guest': '/tmp/x', 'seconds': 0.1}
+            gate.wait(60); return {'status': 'validated', 'bytes': 1, 'sha256': 'ab' * 32, 'artifact': '/tmp/x', 'guest': '/tmp/x', 'seconds': 0.1}
         async def scenario():
             controller, workbench, app = self.compose()
             sent = []
@@ -1734,7 +1735,7 @@ class ConsoleAppTests(unittest.TestCase):
             synth_calls.append(boot_dir)
             return {'sof': str(self.root / 'n2l_de10_lite.sof'), 'seconds': 1.5, 'warnings': 3}
         async def settle(app, pilot):
-            await until(pilot, lambda: app.step is None, 'the background step to finish', lambda: app.step, timeout=10.0)
+            await until(pilot, lambda: app.step is None, 'the background step to finish', lambda: app.step)
         async def scenario():
             controller = Controller(port='COM9', output=str(self.root / 'out'))
             workbench = Workbench(self.root)
@@ -1770,7 +1771,7 @@ class ConsoleAppTests(unittest.TestCase):
                     await settle(app, pilot)
                     # A tick that reads the settings file while the step rewrites it caches {} for 2 s; the 5 s rescan repairs it.
                     await until(pilot, lambda: boot_name() == built[0].name, 'the finished step to rescan the new boot dir',
-                                lambda: app._boot, timeout=10.0)
+                                lambda: app._boot)
                     saved = json.loads((settings_root / 'workdir/launchers/n2l_tui.json').read_text())
                     recorded, after_boot, after_screen = app.history.last('sof'), dict(app._boot or {}), type(app.screen).__name__
                     configure(fresh_dir)
@@ -1991,7 +1992,7 @@ class ConsoleAppTests(unittest.TestCase):
                         reported = lambda: app._script['paths'] and any(app._script['paths']['script'] in line
                                                                         for line in script_doctor_lines(controller))
                         await until(pilot, reported, 'the script bundle and its transcript line',
-                                    lambda: script_doctor_lines(controller), timeout=10)
+                                    lambda: script_doctor_lines(controller))
                         return dict(app._script['paths'])
                     app.open_group('doctor')
                     await until(pilot, lambda: app.screen.query('#menu-extra-1'), 'the Doctor group menu', lambda: screen_name(app))
