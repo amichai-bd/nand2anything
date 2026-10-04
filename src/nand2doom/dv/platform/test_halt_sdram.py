@@ -315,7 +315,12 @@ async def halt_boundaries_contract(dut):
             tx_edges = memory.tx_starts
             # Removing the simulated fault is not another Halt command.
             await Timer(100, unit="us")
-            assert memory.retired == frozen + int(outstanding)
+            # The permanent stall holds an instruction refill (master 1) with
+            # nothing in execute. Under the drain contract (core/HAS.md "Reset
+            # and debug behavior") a fetched instruction that has not entered
+            # execute is discarded: releasing the refill completes the drain
+            # with no retirement, and Resume refetches it from the retained PC.
+            assert memory.retired == frozen
             assert int(dut.halt_ack_o.value)
             assert memory.tx_starts == tx_edges, "late completion must not emit an unsolicited reply"
         else:
