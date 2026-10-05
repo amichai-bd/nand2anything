@@ -116,6 +116,9 @@ tOH 2.5 ns, tIS 1.8 ns, tIH 0.8 ns, with a 1 ns board allowance. DQ input
 delays are max 7/min 1.5 ns; command/data output delays are max 2.8/min -1.8 ns.
 These are external device/board assumptions, not measured board delays.
 The 1 ns allowance includes board skew and variation on the forwarded clock.
+The [memory capture timeline](../memory/MAS.md#sdram-controller) launches
+CL2 beat zero after device edge n+1 plus tAC and captures it on the next
+controller rising edge; CAS latency does not add a second output-launch delay.
 The board fixes `DRAM_CLK` to L14. The Intel
 [10M50DA F484 pin table](https://cdrdv2-public.intel.com/748245/10m50da.pdf)
 identifies this as bank 6 I/O/DPCLK3, not a dedicated PLL clock output.
