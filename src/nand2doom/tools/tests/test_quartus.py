@@ -61,6 +61,38 @@ class QuartusTests(unittest.TestCase):
         self.output = self.root / "workdir" / "quartus" / "test"
         self.config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json")
 
+    def test_board_timeout_reaches_compile_and_audit(self):
+        for board, seconds in (("de10_lite", 1800), ("de2_115", 5400)):
+            with self.subTest(board=board):
+                config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+                self.assertEqual(config["timeout_seconds"], seconds)
+                with patch.object(quartus, "ROOT", self.root), \
+                        patch.object(quartus, "load_config", return_value=config), \
+                        patch.object(quartus, "stage"), patch.object(quartus, "run") as run, \
+                        patch.object(quartus, "verify_reports", return_value={"minimum_slack_ns": 1}), \
+                        patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(quartus.main(["--board", board]), 0)
+                self.assertEqual([call.args[2:] for call in run.call_args_list],
+                                 [("compile.log", seconds), ("audit.log", seconds)])
+
+    def test_timeout_requires_positive_integer_on_each_board(self):
+        raw = json.loads((ROOT / "src/nand2doom/cfg/n2d_quartus.json").read_text())
+        for board in quartus.BOARDS:
+            for invalid in (0, -1, True, False, None, "5400", 1.5):
+                with self.subTest(board=board, invalid=invalid):
+                    config = json.loads(json.dumps(raw))
+                    selected = config if board == "de10_lite" else config["boards"][board]
+                    selected["timeout_seconds"] = invalid
+                    path = self.root / "timeout.json"
+                    path.write_text(json.dumps(config))
+                    with self.assertRaisesRegex(ValueError, "timeout_seconds"):
+                        quartus.load_config(ROOT, str(path), board)
+        # Removing the override intentionally inherits the base bound.
+        raw["boards"]["de2_115"].pop("timeout_seconds")
+        path.write_text(json.dumps(raw))
+        self.assertEqual(quartus.load_config(ROOT, str(path), "de2_115")["timeout_seconds"], 1800)
+
     def test_board_pins_cover_every_bit_once(self):
         expected = top_ports(ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv")
         self.assertEqual(set(self.config["pins"]), expected)
@@ -150,6 +182,7 @@ class QuartusTests(unittest.TestCase):
             which.assert_not_called()
         self.assertIn("de2_115 n2d_de2_115: EP4CE115F29C7, 25000000 Hz", stdout.getvalue())
         self.assertIn("workdir/quartus/n2d_de2_115", stdout.getvalue())
+        self.assertIn("timeout 5400 s per invocation", stdout.getvalue())
         config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
         output = self.root / "workdir" / "de2_115"
         quartus.stage(ROOT, output, config)

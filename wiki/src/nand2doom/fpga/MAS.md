@@ -154,6 +154,16 @@ UART TX take the DE10-Lite 10 ns budget against the system clock. `KEY[0]`,
 UART RX and PS/2 are asynchronous inputs, as on the DE10-Lite. These are
 datasheet and board assumptions; the fitted design reports the margins.
 
+### Build deadline
+
+The board-selected Quartus launcher deadline is owned by the
+[build specification](../../../tools/build/SPEC.md#quartus-hardware-build):
+1800 s on DE10-Lite and 5400 s on DE2-115, separately for compile and audit.
+Both bounds are positive integer seconds. The longer DE2-115 allowance
+accommodates synthesis and fitting under shared-host load; it does not alter
+the 25 MHz clock or any fitted-resource, warning, or timing acceptance gate.
+The plan exposes the deadline before a costly invocation.
+
 ### DE2-115 fitted results
 
 The DE2-115 image is built by `quartus.py --board de2_115` with Quartus Prime

@@ -139,6 +139,7 @@
   "boards": {
     "de2_115": {
       "project": "n2d_de2_115",
+      "timeout_seconds": 5400,
       "top": "n2d_de2_115",
       "family": "Cyclone IV E",
       "device": "EP4CE115F29C7",

@@ -220,7 +220,8 @@ The separate standard-library companion reads `src/nand2doom/cfg/n2d_quartus.jso
 pins, clock, timeout, settings, and SDC paths. `--board` selects `de10_lite`
 (default: the manifest's top level) or an entry of its `boards` object, which
 overrides only board facts (project, top, device, settings, constraints, pins,
-per-pin I/O standards, reference and forwarded clock pins, reviewed warnings)
+per-pin I/O standards, reference and forwarded clock pins, reviewed warnings,
+compile/audit timeout)
 and swaps named board sources. The shared source list and RAM requirements
 are written once. The output is `workdir/quartus/<board project>/`. Tool precedence is `--quartus`,
 `QUARTUS_SH`, then `quartus_sh` on PATH; `quartus_sta` is taken from the same
@@ -244,7 +245,12 @@ fitted memory is accepted. The board settings cap Quartus workers at two.
 Quartus databases and SOF/POF remain generated output.
 The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids a Quartus
 allocator interposition failure; it does not change synthesis.
-Each hardware invocation is bounded by the manifest timeout. Tool processes
+Each hardware invocation is bounded separately by the selected board's
+`timeout_seconds`, a strictly positive integer in seconds. The DE10-Lite
+default remains 1800 s; the DE2-115 overrides it with 5400 s for each compile
+and timing-audit invocation. Planning prints the selected bound. The allowance
+is a deadline, not a predicted runtime or a timing-closure claim. A compile
+plus audit can therefore take up to twice the selected bound. Tool processes
 run in their own process group, which a timeout kills as a whole, and a
 sidecar records the launched PID and group. A per-project exclusive
 lock prevents a concurrent invocation from replacing a live database. After
