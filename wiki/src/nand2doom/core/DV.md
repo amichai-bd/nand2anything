@@ -339,7 +339,11 @@ memory so the table loads read it. Every observation is model checked and
 the stored signature must equal `0xA17419B9`, the value the same C source
 produces on the host.
 
-IPC_TABLE_PLACEHOLDER
+The regression reports IPC, retired instructions and divide hold cycles for
+each kernel. Full Doom before/after PMON and frame-rate measurements, and
+Quartus DSP mapping and 25 MHz timing evidence, are required by
+[issue #70](https://github.com/amichai-bd/nand2anything/issues/70); kernel
+results alone do not satisfy those acceptance criteria.
 
 ## Multiply/divide unit
 

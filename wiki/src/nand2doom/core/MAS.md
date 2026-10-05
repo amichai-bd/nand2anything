@@ -238,29 +238,17 @@ MUL is the same either way). The registered operands feed one plain signed
 `*`, and the next edge registers the low 64 bits of the product with the
 high-word select. The operand registers have only the issue clock enable;
 the product register is free running; neither has a reset. This is the
-standard form Quartus maps onto the embedded multipliers of MAX 10 and
-Cyclone IV E:
+intended inference form for Quartus embedded multipliers on MAX 10 and
+Cyclone IV E. A 33-bit signed product can be decomposed into four 18x18
+partial products; the actual block count and input/output register placement
+must be checked in the fitted design rather than inferred from RTL syntax.
 
-- each 33-bit operand splits into an 18-bit unsigned low part and a 15-bit
-  signed high part, so one product uses **four 18x18 embedded multipliers**
-  (eight 9x9 elements): low by low unsigned, two mixed-sign cross products,
-  and high by high signed. MAX 10 10M50 has 144 and Cyclone IV E EP4CE115
-  has 266;
-- the operand registers become the multipliers' input registers (Quartus
-  duplicates an operand register that feeds two multipliers, or keeps it in
-  logic elements; both are acceptable);
-- the partial-product adder is built from logic elements; the 64-bit product
-  register follows it, as logic-element registers or as the multipliers'
-  output registers if Quartus retimes the adder.
-
-No multiply is a combinational path inside one pipeline stage: the
-register-to-register path is one 18x18 multiply (about 4 to 5 ns) plus a
-64-bit partial-product adder (about 4 to 6 ns), roughly 10 to 12 ns against
-the 40 ns period at 25 MHz. After the product register only a 32-bit word
-select joins the Q104H forwarding multiplexer, one logic level ahead of the
-Q102H operand path. The Quartus pass confirms the embedded-multiplier count,
-register absorption, and that the multiply path is off the top critical
-paths.
+The multiply path is bounded by operand and product registers. After the
+product register a 32-bit word select feeds Q104H forwarding. Acceptance
+requires the fitted multiplier to use embedded multipliers and its path to
+be absent from the top critical paths at the 40 ns period (25 MHz).
+[Issue #70](https://github.com/amichai-bd/nand2anything/issues/70) owns those
+synthesis and timing measurements.
 
 **Divider.** The divide issue edge registers the raw operands and
 signedness; a setup cycle forms the magnitudes and leading-one indices. When
@@ -286,13 +274,12 @@ The divider choice follows the Doom image. Its renderer divides in
 `FixedDiv` through libgcc's `__divdi3`, whose `__udiv_qrnnd_c` issues each
 DIVU immediately followed by a REMU over the same operands, with a 16-bit
 normalized divisor half (leading one at bit 15), and in `SlopeDiv` (one
-DIVU). The early out bounds the libgcc divides to `s <= 17` and the reuse
-removes every second division. On the Doom fixed-point kernel of the [DV
-plan](DV.md#pipeline-cases) (120 divides) the divides occupy Q102H for 914
-cycles; a fixed 32-iteration divider would take 4,080 and the early out
-without reuse 1,312. A radix-4 step would reduce 914 to about 624 cycles,
-about 4% of the kernel, for three 33-bit subtractors instead of one and a
-stored `3d`, so it is not used.
+DIVU). The early out reduces the iterations when the dividend and divisor have
+nearby leading-one positions, and reuse removes the paired remainder's
+second division. The [DV plan](DV.md#pipeline-cases) measures the compiled
+fixed-point kernel and the full Doom performance harness to quantify the
+benefit. The implementation uses one radix-2 subtractor per iteration;
+radix-4 is outside this implementation.
 
 Divider resources: about 175 flip-flops (raw operands, quotient, remainder,
 divisor magnitude, count, state), two 32-bit negators and two leading-one
