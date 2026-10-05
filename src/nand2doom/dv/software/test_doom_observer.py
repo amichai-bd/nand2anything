@@ -6,10 +6,11 @@ from types import SimpleNamespace
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import Event, FallingEdge, ReadOnly, RisingEdge, Timer
+from cocotb.triggers import Event, FallingEdge, First, ReadOnly, RisingEdge, Timer
 
 from src.nand2doom.dv.platform.event_monitors import (
     observe_retired_stores, observe_gameplay_retirements, next_writable_input_cycle,
+    stop_monitors,
 )
 from .doom_gameplay import GameplayTrace
 from .input_witness import InputWitness
@@ -94,7 +95,8 @@ async def retirement_observer_contract(dut):
     cocotb.log.info("PASS store pulse/burst/byte-mask/valid/failure evidence seed=%s cycles=%d",
                     os.environ["DV_SEED"], cycle)
     cycle = await _writable_cycle_contract(dut, cycle)
-    await _input_dispatch_contract(dut, cycle)
+    cycle = await _input_dispatch_contract(dut, cycle)
+    await _monitor_shutdown_contract(dut, cycle)
 
 
 async def _writable_cycle_contract(dut, cycles):
@@ -213,5 +215,65 @@ async def _input_dispatch_contract(dut, cycles):
     assert [i['slot'] for i in witness.history] == [7, 8]
     assert [i['turns'] for i in witness.history] == [1, 0]
     trace.save(evidence)
-    observer.cancel()
+    await stop_monitors(observer)
+    assert observer.cancelled()
     cocotb.log.info('PASS public input dispatcher/latched chain/direct BREAK/nonzero slots cycles=%d', cycles)
+    return cycles
+
+
+async def _monitor_shutdown_contract(dut, cycles):
+    """Monitors suspended in First, plain edges and finished tasks all stop
+    before the test returns, as the long Doom gate's teardown requires.
+
+    The gate once cancelled its monitors and returned at once; cocotb's test
+    shutdown cancelled the still-scheduled frame observer a second time while
+    it was suspended in First, and it continued running (RuntimeError). This
+    contract ends the test the same way the gate does, through stop_monitors.
+    """
+    first_wakes = {"count": 0}
+
+    async def first_monitor():
+        # Same wait shape as the gameplay frame observer: two triggers.
+        while True:
+            await First(RisingEdge(dut.write_i), dut.clock_tick_o.value_change)
+            await ReadOnly()
+            first_wakes["count"] += 1
+
+    async def edge_monitor():
+        while True:
+            await RisingEdge(dut.observation_trap_o)
+            await ReadOnly()
+
+    async def single_edge():
+        await RisingEdge(dut.clk_i)
+
+    abi = abi_fixture()
+    trace = initialized_trace(abi, slot=7)
+    armed = Event()
+    witness = InputWitness(abi, trace, lambda: None, lambda: None)
+    unarmed_observer = cocotb.start_soon(observe_gameplay_retirements(
+        dut, trace, witness, armed, Path.cwd() / 'shutdown-witness.json'))
+    monitors = [cocotb.start_soon(first_monitor()), cocotb.start_soon(edge_monitor()),
+                cocotb.start_soon(single_edge()), unarmed_observer]
+    for _ in range(3):
+        cycles += 1
+        assert cycles <= int(os.environ['DV_MAX_CYCLES'])
+        await FallingEdge(dut.clk_i)
+    assert first_wakes["count"] == 3, first_wakes
+    assert monitors[2].done() and not any(task.done() for task in monitors[:2])
+    assert not unarmed_observer.done()
+    # Cancelled at a falling edge: the First monitors are suspended in First.
+    await stop_monitors(*monitors)
+    assert [task.cancelled() for task in monitors] == [True, True, False, True]
+    assert monitors[2].exception() is None and first_wakes["count"] == 3
+    # The gate stops its framebuffer monitor from a ReadOnly phase at scene
+    # completion; a First monitor suspended there must stop the same way.
+    late = cocotb.start_soon(first_monitor())
+    cycles += 1
+    assert cycles <= int(os.environ['DV_MAX_CYCLES'])
+    await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    await stop_monitors(late)
+    assert late.cancelled()
+    await FallingEdge(dut.clk_i)
+    cocotb.log.info('PASS monitor shutdown First/edge/finished/unarmed-observer cycles=%d', cycles)

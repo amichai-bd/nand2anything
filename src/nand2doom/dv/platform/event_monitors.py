@@ -5,6 +5,25 @@ from __future__ import annotations
 from cocotb.triggers import FallingEdge, First, ReadOnly, RisingEdge
 
 
+async def stop_monitors(*tasks) -> None:
+    """Cancel monitor tasks and wait until each one has finished cancelling.
+
+    cocotb's test shutdown force-cancels every task that is still alive. A
+    task that was only cancelled, and not yet resumed, is then cancelled a
+    second time; a coroutine suspended in ``First`` (a monitor waiting on
+    several triggers) uncancels once while it cancels its child waiters and
+    continues, which cocotb reports as "Task was cancelled, but continued
+    running". Awaiting completion here keeps shutdown to one cancellation
+    per task. A monitor that already failed re-raises its own error.
+    """
+    for task in tasks:
+        task.cancel()
+    for task in tasks:
+        await task.complete
+        if not task.cancelled() and task.exception() is not None:
+            raise task.exception()
+
+
 async def next_writable_input_cycle(dut, after_tick: int) -> int:
     """Leave a retirement's cycle before driving at a writable falling edge.
 

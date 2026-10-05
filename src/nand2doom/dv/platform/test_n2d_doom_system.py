@@ -21,6 +21,7 @@ from src.nand2doom.dv.io.test_n2d_uart_debug import _exchange
 from src.nand2doom.dv.platform.event_monitors import (
     FramebufferBanks, observe_completion_events, observe_framebuffer_events,
     observe_trap_events, observe_gameplay_retirements, next_writable_input_cycle,
+    stop_monitors,
 )
 from src.nand2doom.dv.software.doom_gameplay import (
     GameplayTrace, elf_symbols, frame_statistics,
@@ -352,9 +353,7 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
                 sum(written),
             )
     retirements = int(dut.observation_order_o.value) + 1
-    framebuffer_monitor.cancel()
-    if shadow is not None:
-        shadow.cancel()
+    await stop_monitors(framebuffer_monitor, *([shadow] if shadow is not None else []))
 
     crc = zlib.crc32(framebuffer) & 0xffffffff
     assert BOOT_MARKER in health["markers"]
@@ -471,12 +470,9 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
         f"gameplay VGA raster is mostly black: {gameplay_nonblack} non-black pixels"
     )
     assert gameplay_rows >= GAMEPLAY_VGA_MIN_NONBLACK_ROWS, f"gameplay VGA rows {gameplay_rows}"
-    retirement_monitor.cancel()
-    frame_observer.cancel()
-    trap_monitor.cancel()
-    completion_monitor.cancel()
-    for monitor in cache_monitors:
-        monitor.cancel()
+    # Finish cancelling every monitor before the test returns; see stop_monitors.
+    await stop_monitors(retirement_monitor, frame_observer, trap_monitor,
+                        completion_monitor, *cache_monitors)
     cocotb.log.info(
         "DOOM GAMEPLAY PASS first_crc=%08x later_crc=%08x "
         "physical_and_uart_turns=%d vga_crc=%08x gameplay_vga_crc=%08x "

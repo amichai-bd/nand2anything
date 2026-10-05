@@ -201,7 +201,14 @@ cycle ordering, while the next rising-then-falling driver succeeds for already
 latched and pending events, including a MAKE ACK arriving after the release
 event. The corrected driver performs a real pin write in its writable phase.
 These independent synthetic records qualify observation and scheduling; they
-are not execution of Doom or proof of UART wire timing. The
+are not execution of Doom or proof of UART wire timing. The same target ends,
+as the Doom gate does, by stopping monitors suspended in a two-trigger
+`First`, on a plain edge, already finished and the unarmed retirement observer
+through the shared `stop_monitors` helper, which awaits each cancellation
+before the test returns: cocotb's test shutdown cancels every still-scheduled
+task a second time, and a coroutine suspended in `First` then continues
+running, which cocotb reports as a `RuntimeError`. Returning with monitors
+only cancelled fails this fixture the same way. The
 [input ledger](../../../../src/nand2doom/dv/software/input_witness.py) binds the
 actual image at production-gate startup. Focused
 [ledger negatives](../../../../src/nand2doom/tools/tests/test_input_witness.py)
@@ -261,7 +268,9 @@ requires matching game state and raw pixels in explicit render-verification
 mode. It does not replace this production input gate.
 Cache acceptance latches the presence of at least one instruction hit, one
 instruction miss, one data hit, and one data miss; it does not count every
-per-access pulse in Python during this long simulation.
+per-access pulse in Python during this long simulation. Every monitor is
+stopped through `stop_monitors` before the test returns, so the long run ends
+with exactly one cancellation per task.
 
 ## Coherent capture
 
