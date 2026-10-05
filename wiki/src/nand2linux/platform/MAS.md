@@ -994,3 +994,135 @@ reset epoch; UART hostbridge has no keyboard ports. Board binding is the
 manual instance0 `n2a_jtag_virtual` (common); unrelated simulation fixtures tie scan
 inputs idle and leave TDO open. [Input MAS](../input/MAS.md#jtag-endpoint)
 owns handshake, pipeline and reset behavior.
+
+## Pending-store concurrency contract (issue 175)
+
+This section specifies the target of [issue 175](https://github.com/amichai-bd/nand2anything/issues/175).
+It is not a claim that the milestone-1 RTL implements it. The existing
+[transaction-queue description](#data-cache-transaction-queue) remains the
+baseline until the corresponding implementation milestones land.
+
+### Capacity and ownership
+
+The D side uses eight transaction entries without changing the I side's four.
+Four distinct ordinary store-miss lines may be pending simultaneously. A fifth
+line may belong to the single unresolved CPU load. One entry is reserved for
+serialized maintenance/probe service and two credits cover admitted lookup
+pipeline stages. The admission counter includes requests not yet allocated in
+Q2; a hit or same-line merge returns its speculative allocation credit. A new
+store cannot consume the demand or maintenance reservation. Queue occupancy
+alone is not sufficient to admit an access. Same-line stores may merge while
+the four store-line quota is occupied, provided a lookup credit exists.
+
+The CPU interface still permits only one unresolved ordinary load. A pending
+store does not globally block loads: resident hits and completely covered
+merge-buffer reads complete normally. A partially covered merge-buffer read
+waits for that line's unique fill; an unrelated load miss reserves its own
+entry. Admission remains based on registered ownership, not a combinational
+ready/valid loop through live Q102 translation or request qualifiers.
+
+Each pending line retains its entry until fill installation has consumed all
+associated data and a dirty victim has been safely accepted downstream. The
+load-response obligation is separate: an early load response clears only that
+obligation. Its data is captured before younger stores can modify the same
+entry. An entry is not reusable merely because its fill entered the lookup
+pipeline. A late response cannot address a reused owner.
+
+### Requested bytes and early response
+
+The validated Q103 RAM request carries a positioned four-bit read-byte mask
+on a D-cache-specific sideband. Peripheral `t_mem_word_req` consumers keep
+their existing contract. The bus owns address alignment and signed/unsigned
+load extraction; the cache returns positioned word bytes. PTE and atomic
+reads request a complete word; line probes require a complete coherent line.
+Faulting or replayed requests have no allocation, forwarding or memory effect.
+
+For a nonempty legal load mask, early forwarding is allowed exactly when
+`(modified_bytes & required_bytes) == required_bytes`, with both masks aligned
+within the 16-byte line. All required data comes from older accepted stores.
+Unrequested bytes have no load-result meaning. Partial coverage never produces
+an architectural response; it joins the outstanding line's fill.
+
+The early result uses the ordinary response pipeline, not a new asynchronous
+CPU data path. Captured response identity/data survives CPU holds and is
+consumed once. Fill installation must not answer that load again. Successive
+loads to the same pending line each own a distinct response even though they
+share the line. Signed extension is tested at the bus/CPU boundary as well as
+byte coverage at the TQ boundary.
+
+At an entry update edge, returned memory bytes populate only previously
+unmodified bytes; an accepted older store merge then overwrites its selected
+bytes. A load snapshots the bytes appropriate to its program order, and
+subsequent stores cannot change that snapshot. A Q2 merge into an entry being
+selected for installation delays installation or uses an explicitly verified
+forwarding path; it must not install the pre-merge snapshot. Returned fills
+receive a reserved issue opportunity after at most three competing core
+lookups, so sustained traffic cannot permanently prevent entry retirement.
+
+### Memory queues and line completion
+
+A D-fill owner carries physical line address, stable transaction identity and
+whether a CPU load is waiting. The MC D-fill queue has five pending slots,
+enough for four store lines plus one demand line; the active SDRAM operation
+has its own owner record. Producers use explicit acceptance/backpressure and
+retain requests until accepted. A matching demand joins/promotes the existing
+owner rather than creating a second line read. Priority selection may choose
+an older waiting demand ahead of unrelated store fills; same-line operations
+retain their required order. Queued entries are small records, not five copies
+of line data. The TQ owns returned-line storage.
+
+The I-fetch queue has two request slots with independent response ownership;
+existing I-side demand/prefetch lifetime limits remain authoritative. The
+auxiliary host/bypass channel retains one slot. The writeback buffer retains
+four byte-masked line entries. A dirty replacement must reserve a downstream
+write slot before discarding its victim; a posted pulse without capacity is
+forbidden. Do not allow all read-response/install storage to wait on a writer
+that itself needs a free read entry.
+
+All read returns carry stable owner identity. A return is held until accepted,
+or a credit proves the destination can always capture it. The adapter must
+not use the baseline single `fill_line` register to identify several requests.
+The SDRAM engine continues executing one transaction at a time with unchanged
+profiles. Logical queues do not imply physical bank concurrency.
+
+### Writeback forwarding and bounded arbitration
+
+A full matching queued writeback may answer a line read without a device READ.
+Capture that line and the read owner atomically. Keep the write entry pending;
+forwarding is not write completion. For partial buffered coverage, read SDRAM
+and overlay the buffered bytes in defined same-line order. A write accepted
+by the SDRAM engine is no longer searchable in the queued buffer: a matching
+read waits for its completion in this implementation. This avoids an extra
+in-flight forwarding data record.
+
+A simultaneous write-buffer merge and read snapshot must follow their accepted
+ordering. A pop cannot erase the only copy before either forwarding captures
+it or the read is ordered after physical completion. New writes to the same
+line cannot make an older returned read mutate. Only one complete response is
+selected into the response register per cycle; an SDRAM completion has a
+reserved capture opportunity when it coincides with a forwarding candidate.
+
+Use rotating service across D reads, I reads, auxiliary reads and writes.
+Write-buffer urgency permits up to two consecutive writes, then an eligible
+read gets a turn. Within D reads, waiting demand may bypass unrelated queued
+stores, but after two demand grants an eligible older store fill receives a
+grant. A previously presented request is immutable until accepted; arbitration
+never replaces it while SDRAM is not ready. An eligible class is serviced
+within eight completed arbitration opportunities (excluding an operation
+already in flight). A queued D store receives service within three D grants.
+Tests express bounds in completed opportunities; cycle deadlines also include
+bounded backend stalls, refresh, and the current operation's worst-case cost.
+
+### Maintenance and verification boundary
+
+Atomic warm-up, architectural fences, translation changes, coherent I/host
+probes, halt and warm reset include all admitted, queued, active, returned and
+installing owners. A load hold cannot stop older fills/writebacks progressing.
+A younger precise fault does not discard an older accepted store. No pending
+queue or captured early response may be omitted from drain completion.
+
+Acceptance is simulation-only: cache/TQ units, controlled MC backend,
+SDRAM-pin-model composition, then CPU and bounded Linux simulation. No
+synthesis, FPGA fit, board timing or physical-performance evidence is implied.
+The [DV plan](DV.md#pending-store-concurrency-verification-issue-175) owns the
+requirement-to-test mapping and failure bounds; the issue owns execution history.

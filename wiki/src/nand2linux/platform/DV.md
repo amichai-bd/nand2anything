@@ -3077,3 +3077,55 @@ wait overlap separately. Check reservation before tag lookup, transfer on miss,
 exactly-once return and final array-effect drain. Existing selected-array tests
 continue to own two-read-edge service and full-line OLD_DATA forwarding. These
 are simulation obligations; no physical memory packing/power claim follows.
+
+## Pending-store concurrency verification (issue 175)
+
+The [target contract](MAS.md#pending-store-concurrency-contract-issue-175)
+is implemented through five serialized milestones in
+[issue 175](https://github.com/amichai-bd/nand2anything/issues/175). New feature
+witnesses are explicit opt-in targets until implemented; they are ordinary
+asserting tests, not skipped or expected-failure tests. An initial failure is
+useful baseline evidence only if its diagnostic identifies the intended missing
+behavior. Syntax errors, warnings, unrelated assertions and timeouts are not
+substitutes for that evidence.
+
+| Requirement | Smallest target / boundary | Initial witness and later gate |
+| --- | --- | --- |
+| Four pending store misses | `n2l_four_store_misses`, CPU-facing D adapter | Withhold responses for 512 clocks, admit four distinct lines within 16 admission clocks per store; then complete and read back each store. `STORE_CONCURRENCY` identifies serialization. |
+| Early byte coverage | `n2l_tq_forward_byte`, cache/TQ | Store lane 1, load only lane 1, require one response within eight clocks while fill latency is 80. |
+| Early halfword coverage | `n2l_tq_forward_halfword`, cache/TQ | Store/load lanes 2–3; other word bytes remain unknown. |
+| Early word coverage | `n2l_tq_forward_word`, cache/TQ | Store/load all four word lanes, without waiting for other line words. |
+| Entry survives early load | All three TQ targets | Drain original fill, require no duplicate response, then read full installed word/line against independent byte memory. |
+| Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | Post full line with backend acceptance held low; matching read returns within 12 clocks. Release backend and require exactly one physical operation, the retained write with exact address/data. |
+| Existing admission and merging | `n2l_dcache_tq_admission`, `_4k` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
+
+The TQ witness uses public request/response records and the existing independent
+byte-memory model; it does not inspect TQ internals to determine the expected
+load. Byte/sign extraction is separately owned by the bus and gains CPU-level
+cases in the implementation milestones. Initial masks cover distinct widths;
+implementation acceptance extends offsets, overlap, missing-byte negatives,
+sequential responses and exact arrival/install coincidences.
+
+The adapter witness counts actual accepted requests before any response is
+possible. Readback alone cannot pass its concurrency condition. Queue-full and
+fifth-demand tests extend that boundary in milestone 3. MC coverage adds all
+traffic classes, partial-overlay cases, wraparound, simultaneous pop/merge,
+response contention and fairness in milestone 4, before the SDRAM model or CPU
+is introduced. Existing write-only MC witness is not evidence for these reads.
+
+Targets use seed 175, 25 MHz, 64-set cache geometry where applicable and finite
+cycle/wall bounds declared in the project registry. The cycle limits include
+initialization and completion; simulation tests print request/address/mask,
+cycle and the recent transaction tail. JSON evidence is written under the
+runner's output directory. Wave capture is opt-in for an exact failing replay.
+Actual compile/run durations are recorded in the issue; the target timeout is
+not a claimed runtime. Geometry compatibility includes the 256-set product
+configuration before final acceptance.
+
+The validation ladder is Python syntax/build-plan checks, original-head unit
+baseline, intended feature failures, corrected unit cases, composed memory
+subsystem, targeted CPU ordering/maintenance, then bounded Linux simulation.
+No full-system simulation is used to diagnose an unresolved unit failure. The
+shared heavy lock is acquired only for a bounded execution batch; a live holder
+is not interrupted or bypassed. Each milestone's evidence and remote commit SHA
+are recorded before the next milestone starts.

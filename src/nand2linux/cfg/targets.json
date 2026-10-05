@@ -5902,6 +5902,147 @@
       "default_seed": 85,
       "max_cycles": 400000,
       "public_depth": 1
+    },
+    "n2l_four_store_misses": {
+      "kind": "cocotb",
+      "description": "Issue 175 acceptance: four_store_misses",
+      "top": "n2l_pmon_dcache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_dcache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_store_misses",
+      "testcase": "four_store_misses",
+      "default_seed": 175,
+      "max_cycles": 4000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_tq_forward_byte": {
+      "kind": "cocotb",
+      "description": "Issue 175 acceptance: tq_forward_byte",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_store_misses",
+      "testcase": "tq_forward_byte",
+      "default_seed": 175,
+      "max_cycles": 4000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_tq_forward_halfword": {
+      "kind": "cocotb",
+      "description": "Issue 175 acceptance: tq_forward_halfword",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_store_misses",
+      "testcase": "tq_forward_halfword",
+      "default_seed": 175,
+      "max_cycles": 4000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_tq_forward_word": {
+      "kind": "cocotb",
+      "description": "Issue 175 acceptance: tq_forward_word",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_store_misses",
+      "testcase": "tq_forward_word",
+      "default_seed": 175,
+      "max_cycles": 4000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_mc_full_writeback_forward": {
+      "kind": "cocotb",
+      "description": "Issue 175 complete writeback line forwards without SDRAM read while backend stalls",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_forward",
+      "testcase": "full_writeback_forward",
+      "default_seed": 175,
+      "max_cycles": 128
     }
   }
 }
