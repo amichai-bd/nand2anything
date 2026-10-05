@@ -4218,7 +4218,17 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system:test",
+        "run_id": "4b39afd17d7f4347a5ecac96e18d1365",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 18.21927893999964,
+        "result": "PASS",
+        "recipe_sha256": "783164da562663d52e1e2469852d5a72b30e675bf635dd1c6cdb5e1a50a0f777",
+        "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
+      }
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4344,7 +4354,43 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_background:test",
+        "run_id": "6d5d59f3088942bab7bc4c02d5a9c685",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 39.01253423304297,
+        "result": "PASS",
+        "recipe_sha256": "d6b1fabaff76fa9f054cd99c23031d690431bc4eb8d4fae64ba4acc53ba4d2ab",
+        "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
+      }
+    },
+    "registry:n2m_ppu:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_ppu:test",
+        "run_id": "200aae972ce64b60b948bfe32bb1f553",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 31.15565431606956,
+        "result": "PASS",
+        "recipe_sha256": "5f124607f8614a5f401298bd3f2758552528d149625821d0f44b6048ef8e9fec",
+        "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
+      }
+    },
+    "check:diagram-build:mario:video": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:video",
+        "run_id": "188173b085264f38ab65d5f78c0e69ec",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6506799291819334,
+        "result": "PASS",
+        "recipe_sha256": "c383dfd8ee0dbcb2b5c9d7e938ff9a9938baa827ed910649115dad696d2b2ef4",
+        "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
+      }
     }
   }
 }
