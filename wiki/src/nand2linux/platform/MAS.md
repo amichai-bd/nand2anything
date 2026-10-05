@@ -341,15 +341,16 @@ owned until physical completion. Forwarding waits behind any in-flight device
 operation, but can proceed alongside a held, unaccepted write.
 Its drain indication stays low until that registered response is delivered.
 This bounds the combinational path from SDRAM and write-buffer forwarding into
-the CPU/cache response path; it adds one read-response cycle. The board sets
-refresh interval 62, deadline 97, and read capture CL-1. Other
-reference minimum cycle counts remain unchanged, including power-up 5000
-cycles (400 us at 12.5 MHz); the package's 25 MHz defaults are not the board
-refresh configuration. No clock-pressure or cache optimization is included.
+the CPU/cache response path; it adds one read-response cycle. Each board
+derives its refresh from `SOC_CLK_HZ` (deadline `SOC_CLK_HZ / 128000`,
+interval 35 cycles earlier): 62/97 on the 12.5 MHz DE10-Lite, the package's
+160/195 on the 25 MHz DE2-115, both with read capture CL-1. Other reference
+minimum cycle counts remain unchanged, including power-up 5000 cycles
+(400 us at 12.5 MHz, 200 us at 25 MHz).
 
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
-[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the board)
-is the receiver's timeout domain and is the only new SoC parameter.
+[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the
+DE10-Lite, 25 000 000 on the DE2-115) is the receiver's timeout domain.
 
 RAM spans `0x80000000..0x83ffffff`; the boot ROM overlays the first 4 KiB for
 reads. `n2l_boot_rom` composes the common `n2a_rom` contract
@@ -368,7 +369,11 @@ and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
 [memory-map](../../../../src/nand2linux/cfg/memory_map.yaml) `firmware`,
 `kernel` and `dtb` regions, mirrored in `n2l_pkg`. The old destination local ROM/workspace addresses do
 not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
-is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
+is 12,500,000; ns16550 clock-frequency is 200,000,000. Both are board-neutral:
+the SoC clock over 12.5 MHz (`CLK_SCALE`: 1 on the DE10-Lite, 2 on the
+DE2-115) is the 16550 prescale (`UART16550_DIVISOR_PRESCALE`) and the CLINT's
+`mtime` divide (`CLINT_MTIME_DIVIDE`), so every divisor and the timebase keep
+their rates on both boards ([DE2-115 board port](../fpga/DE2-115.md)).
 
 ### Data-cache transaction queue
 
@@ -648,15 +653,21 @@ The board consumer is the paced `n2l_uart_mux`, which merges console and
 hostbridge bytes; its contract is in [hostbridge HAS](../hostbridge/HAS.md).
 
 The board's explicit `EXACT_2M_DIVISOR6` policy maps a programmed divisor
-of 6 to **6.25 SoC clocks per bit**, with a repeating 6, 6, 6, 7 clock
-sequence. The 12.5 MHz SoC clock therefore gives exact-average 2 Mbaud;
-divisor 25 remains 500 kbaud with integer 25-clock bits. A divider change
-must wait until TX and RX frames and the byte queues drain. The PHY keeps
-fractional phase across contiguous frames, giving alternating 62 and 63
-clock 8N1 frames. The 16550 byte scheduler and host mux use the same
-alternating character periods when the divisor is 6 and the 16550 is in
-8N1 mode. The RX sampler uses a three-clock start half-bit and a bounded
-6/7-clock interval sequence; it restarts its phase at each detected start.
+of 6 (bit_clks = divisor x prescale = `EXACT_2M_QUARTERS` / 4) to
+`EXACT_2M_QUARTERS` quarter-clocks per bit. On the 12.5 MHz DE10-Lite
+(25 quarters) that is **6.25 SoC clocks per bit**, a repeating 6, 6, 6, 7
+sequence; on the 25 MHz DE2-115 (50 quarters, prescale 2) it is **12.5
+clocks**, 12, 13, 12, 13. Both give exact-average 2 Mbaud; divisor 25
+remains 500 kbaud with integer 25 (50) clock bits. Transmit bit k ends at
+floor((k + 1) Q / 4) clocks and receive sample k sits at floor((2k + 1) Q / 8),
+the middle of bit k. A divider change must wait until TX and RX frames and
+the byte queues drain. The PHY keeps fractional phase across contiguous
+frames, giving 8N1 frames of alternating floor/ceil 2.5 Q clocks (62/63 at
+12.5 MHz, 125 at 25 MHz). The 16550 byte scheduler and host mux use the
+same character periods (a 4-character, 10 Q-clock RX timeout) when the
+divisor is 6 and the 16550 is in 8N1 mode. The RX sampler uses a Q / 8 clock
+start half-bit (3 or 6) and the bounded bit sequence; it restarts its phase
+at each detected start.
 The 16550 external interrupt line is registered from the accepted next
 state. After each clock edge it matches the committed IIR/receive-FIFO state;
 an incoming byte or register access cannot change the PLIC input before its
@@ -864,7 +875,8 @@ stream to the boot UART PHY.
 `n2l_boot_dma_release` accepts the CRC32-protected `G` request only for the
 unchanged verified generation. It sends one `g` reply through ready/valid TX,
 waits for its drain indication, then accepts one CRC32-protected `C` token.
-The gate counts at least 80 quiet 12.5 MHz cycles after `C` and checks the
+The gate counts at least 80 quiet cycles at 12.5 MHz (160 at 25 MHz, the
+engine's `CLK_SCALE`) after `C` and checks the
 receive shifter, TX drain, writer/reply queues and SDRAM owner drain before
 pulsing `verified_release`. A normal SDRAM refresh may make the controller
 temporarily non-idle during the exchange; that delays handoff instead of
@@ -879,13 +891,15 @@ ROM record. The RTL parameter default is UART-loader mode (`0`); the production
 board QSF sets `BOOT_DMA_ENABLE 1`.
 
 DMA mode has a separate boot UART PHY (`EXACT_2M_DIVISOR6`).
-`n2l_boot_uart_handoff` drives it at exact-average 2000000 baud (bit_clks 6)
-in every state, from reset: `I`/`B` identification and acknowledgment and
-all image frames share that one rate. After `b` drains and 250 quiet clocks
+`n2l_boot_uart_handoff` drives it at exact-average 2000000 baud (bit_clks 6
+at 12.5 MHz, 12 at 25 MHz) in every state, from reset: `I`/`B` identification and acknowledgment and
+all image frames share that one rate. After `b` drains and four characters
+of quiet (10 x `EXACT_2M_QUARTERS` clocks: 250 at 12.5 MHz, 500 at 25 MHz)
 it grants the link to the DMA engine (`high_rate`, the `FAST` state); it holds
 the engine in reset until then. A byte at any other rate arrives as a wrong
 byte or framing error and leaves the handoff in sticky `FAILED` until cold
-reset. The `BOOT_DMA_ENABLE=0` tie-off keeps divisor 25. After CPU
+reset. The `BOOT_DMA_ENABLE=0` tie-off keeps 500 kbaud (25 x `CLK_SCALE`
+clocks per bit). After CPU
 release it resets the boot PHY and keeps the
 engine's boot record alive for the running CPU epoch; the SoC's runtime PHY is
 held reset before that release. The board UART output selects exactly one PHY

@@ -74,7 +74,7 @@ module n2l_boot_dma_rx #(
         logic [1:0][15:0] slot_length;
         logic reject_valid;
         logic [15:0] reject_seq_num;
-        logic [23:0] gap_cycles;
+        logic [24:0] gap_cycles;
         logic fault;
     } t_state;
 
@@ -88,8 +88,8 @@ module n2l_boot_dma_rx #(
     logic ram_write_enable;
 
     `N2A_ASSERT_PARAM(g_gap_cycles,
-        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 16_777_215,
-        "n2l_boot_dma_rx gap timeout must fit 24 cycles bits")
+        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 33_554_431,
+        "n2l_boot_dma_rx gap timeout must fit 25 cycle bits")
 
     n2l_boot_dma_write_check u_header_check (
         .role(state_q.role), .seq_num(state_q.seq_num),
@@ -154,11 +154,11 @@ module n2l_boot_dma_rx #(
         end
         if (rx_errors != 16'b0) state_d.fault = 1'b1;
         if (state_q.phase != RX_IDLE && !rx_valid && !state_q.fault) begin
-            if (state_q.gap_cycles >= 24'(RX_GAP_CYCLES - 1))
+            if (state_q.gap_cycles >= 25'(RX_GAP_CYCLES - 1))
                 state_d.fault = 1'b1;
-            else state_d.gap_cycles = state_q.gap_cycles + 24'd1;
+            else state_d.gap_cycles = state_q.gap_cycles + 25'd1;
         end
-        if (rx_valid) state_d.gap_cycles = 24'b0;
+        if (rx_valid) state_d.gap_cycles = 25'b0;
 
         if (!state_q.fault && !state_d.fault) begin
             case (state_q.phase)
