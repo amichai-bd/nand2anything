@@ -79,12 +79,30 @@
         },
         "system": {
           "kind": "simulation",
-          "summary": "First full-system composition from the n2m_system target: timebase, CPU and memory map with the default peripheral responder.",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer and interrupt flags behind the I/O fan-out.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_system"
           },
           "top": "n2m_system"
+        },
+        "timer": {
+          "kind": "simulation",
+          "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_timer"
+          },
+          "top": "n2m_timer"
+        },
+        "interrupts": {
+          "kind": "simulation",
+          "summary": "Interrupt-flag register IF from the n2m_interrupts target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_interrupts"
+          },
+          "top": "n2m_interrupts"
         }
       }
     },

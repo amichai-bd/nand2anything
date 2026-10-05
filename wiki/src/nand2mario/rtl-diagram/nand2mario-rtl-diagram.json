@@ -10,10 +10,12 @@
  "config_path": "cfg/rtl_diagram.json",
  "configured_profiles": [
   "cpu",
+  "interrupts",
   "memory",
   "memory-map",
   "system",
-  "timebase"
+  "timebase",
+  "timer"
  ],
  "cross_profile": {
   "reached_in_some_profile": [
@@ -50,6 +52,10 @@
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
    },
    {
+    "name": "n2m_interrupts",
+    "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+   },
+   {
     "name": "n2m_memory",
     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
    },
@@ -64,6 +70,10 @@
    {
     "name": "n2m_timebase",
     "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
+   },
+   {
+    "name": "n2m_timer",
+    "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
    }
   ],
   "unreached_in_every_profile": []
@@ -111,6 +121,10 @@
     "sha256": "436ea42b932f6e01acec01099484b2a0d758b3c6f94644c100708c5ac3f7f496"
    },
    {
+    "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+    "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
+   },
+   {
     "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
    },
@@ -128,7 +142,11 @@
    },
    {
     "path": "src/nand2mario/rtl/system/n2m_system.sv",
-    "sha256": "54122f111e200a71f2d6b14cfeb1fb1929140fdb4971c44735d768f454538c63"
+    "sha256": "1ab4542f1dc062e611b04e231db3fffe203bd2a8cbd3c3b867457022817b5942"
+   },
+   {
+    "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
+    "sha256": "e19f3c47c9fb1c046be6e7c3471f32e31d9b9215870f2486f65ac25a717694c3"
    }
   ],
   "modules": [
@@ -181,6 +199,12 @@
     "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
    },
    {
+    "end_line": 55,
+    "line": 11,
+    "name": "n2m_interrupts",
+    "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+   },
+   {
     "end_line": 99,
     "line": 3,
     "name": "n2m_dual_port_ram",
@@ -199,14 +223,20 @@
     "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
    },
    {
-    "end_line": 88,
-    "line": 8,
+    "end_line": 122,
+    "line": 12,
     "name": "n2m_system",
     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+   },
+   {
+    "end_line": 177,
+    "line": 14,
+    "name": "n2m_timer",
+    "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
    }
   ]
  },
- "inventory_sha256": "0cdcf233cbd3f36750fa1765c5d31b36e5fc5a7d4c8302cf0d053e3df3b53b46",
+ "inventory_sha256": "d563e80411de6fb74e26dd278f086a476b2843a7368a91f31e36538e3a86a1c4",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -695,7 +725,7 @@
     "modules": 7,
     "modules_without_curated_summary": [],
     "packages": 2,
-    "unreached_modules": 5
+    "unreached_modules": 7
    },
    "summary": "Complete LR35902 CPU composition from the n2m_cpu target.",
    "top": "n2m_cpu",
@@ -706,6 +736,13 @@
      "loc": 33,
      "name": "n2m_timebase",
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
+    },
+    {
+     "end_line": 55,
+     "line": 11,
+     "loc": 45,
+     "name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
     {
      "end_line": 99,
@@ -729,11 +766,18 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 88,
-     "line": 8,
-     "loc": 81,
+     "end_line": 122,
+     "line": 12,
+     "loc": 111,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "end_line": 177,
+     "line": 14,
+     "loc": 164,
+     "name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     }
    ],
    "verilator": {
@@ -878,7 +922,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 0,
-    "unreached_modules": 11
+    "unreached_modules": 13
    },
    "summary": "Project dual-port RAM product module elaborated alone from the single-clock target sources.",
    "top": "n2m_dual_port_ram",
@@ -940,6 +984,13 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
+     "end_line": 55,
+     "line": 11,
+     "loc": 45,
+     "name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+    },
+    {
      "end_line": 259,
      "line": 14,
      "loc": 246,
@@ -954,11 +1005,18 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 88,
-     "line": 8,
-     "loc": 81,
+     "end_line": 122,
+     "line": 12,
+     "loc": 111,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "end_line": 177,
+     "line": 14,
+     "loc": 164,
+     "name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     }
    ],
    "verilator": {
@@ -1089,7 +1147,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 0,
-    "unreached_modules": 11
+    "unreached_modules": 13
    },
    "summary": "Machine-cycle clock-enable timebase from the n2m_timebase target.",
    "top": "n2m_timebase",
@@ -1144,6 +1202,13 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv"
     },
     {
+     "end_line": 55,
+     "line": 11,
+     "loc": 45,
+     "name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+    },
+    {
      "end_line": 99,
      "line": 3,
      "loc": 97,
@@ -1165,11 +1230,18 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 88,
-     "line": 8,
-     "loc": 81,
+     "end_line": 122,
+     "line": 12,
+     "loc": 111,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "end_line": 177,
+     "line": 14,
+     "loc": 164,
+     "name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     }
    ],
    "verilator": {
@@ -1656,7 +1728,7 @@
     "modules": 6,
     "modules_without_curated_summary": [],
     "packages": 2,
-    "unreached_modules": 9
+    "unreached_modules": 11
    },
    "summary": "Game Boy memory map responder from the n2m_memory target: decode, the five inferred stores, IE register and the peripheral port.",
    "top": "n2m_memory",
@@ -1718,11 +1790,25 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 88,
-     "line": 8,
-     "loc": 81,
+     "end_line": 55,
+     "line": 11,
+     "loc": 45,
+     "name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+    },
+    {
+     "end_line": 122,
+     "line": 12,
+     "loc": 111,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "end_line": 177,
+     "line": 14,
+     "loc": 164,
+     "name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     }
    ],
    "verilator": {
@@ -1782,23 +1868,27 @@
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
      "src/nand2mario/rtl/memory/n2m_memory.sv",
+     "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
      "src/nand2mario/rtl/system/n2m_system.sv"
     ],
-    "summary": "First full-system composition from the n2m_system target: timebase, CPU and memory map with the default peripheral responder.",
+    "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer and interrupt flags behind the I/O fan-out.",
     "top": "n2m_system"
    },
-   "identity_sha256": "941b32ed408a22b8abcdc33a434da9f22cc1089e919f90f7d2cebc4837f5a38e",
+   "identity_sha256": "2448f814d0e0ea53fbd08947d73b390bef99c9ae1965ae0251cd594d9896fda0",
    "instances": [
     {
      "children": [
       1,
       2,
-      9
+      9,
+      17,
+      18
      ],
      "depth": 0,
      "gen_scope": "",
      "id": 0,
-     "line": 8,
+     "line": 12,
      "module": "n2m_system",
      "name": "n2m_system",
      "nets": [],
@@ -1811,7 +1901,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 1,
-     "line": 34,
+     "line": 41,
      "module": "n2m_timebase",
      "name": "u_timebase",
      "nets": [
@@ -1834,14 +1924,17 @@
      "depth": 1,
      "gen_scope": "",
      "id": 2,
-     "line": 48,
+     "line": 51,
      "module": "n2m_cpu",
      "name": "u_cpu",
      "nets": [
       "clk_i",
+      "divider_reset",
       "fault_o",
       "halted_o",
+      "interrupt_ack",
       "interrupt_enable",
+      "interrupt_flags",
       "locked_o",
       "machine_cycle_enable",
       "request",
@@ -2007,7 +2100,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 9,
-     "line": 68,
+     "line": 70,
      "module": "n2m_memory",
      "name": "u_memory",
      "nets": [
@@ -2170,120 +2263,178 @@
      "parent": 9,
      "path": "n2m_system.u_memory.u_hram",
      "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 17,
+     "line": 83,
+     "module": "n2m_timer",
+     "name": "u_timer",
+     "nets": [
+      "clk_i",
+      "divider_reset",
+      "io_request",
+      "machine_cycle_enable",
+      "reset_i",
+      "timer_interrupt",
+      "timer_response",
+      "timer_selected"
+     ],
+     "parent": 0,
+     "path": "n2m_system.u_timer",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 18,
+     "line": 98,
+     "module": "n2m_interrupts",
+     "name": "u_interrupts",
+     "nets": [
+      "clk_i",
+      "interrupt_ack",
+      "interrupt_flags",
+      "interrupt_sources",
+      "interrupts_response",
+      "interrupts_selected",
+      "io_request",
+      "reset_i"
+     ],
+     "parent": 0,
+     "path": "n2m_system.u_interrupts",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
     }
    ],
    "kind": "simulation",
    "layout": {
-    "height": 590.14,
+    "height": 595.77,
     "nodes": {
      "0": {
-      "h": 56.3,
-      "w": 112.61,
-      "x": 906.77,
+      "h": 61.93,
+      "w": 123.85,
+      "x": 1047.61,
       "y": 40.0
      },
      "1": {
       "h": 45.11,
       "w": 90.22,
       "x": 40.0,
-      "y": 168.3
+      "y": 173.93
      },
      "10": {
       "h": 51.81,
       "w": 103.63,
       "x": 916.84,
-      "y": 320.59
+      "y": 326.22
      },
      "11": {
       "h": 51.81,
       "w": 103.63,
       "x": 1195.28,
-      "y": 320.59
+      "y": 326.22
      },
      "12": {
       "h": 59.4,
       "w": 118.81,
       "x": 1048.47,
-      "y": 320.59
+      "y": 326.22
      },
      "13": {
       "h": 59.4,
       "w": 118.81,
       "x": 1326.91,
-      "y": 320.59
+      "y": 326.22
      },
      "14": {
       "h": 59.4,
       "w": 118.81,
       "x": 1473.72,
-      "y": 320.59
+      "y": 326.22
      },
      "15": {
       "h": 59.4,
       "w": 118.81,
       "x": 1620.53,
-      "y": 320.59
+      "y": 326.22
      },
      "16": {
       "h": 59.4,
       "w": 118.81,
       "x": 1767.34,
-      "y": 320.59
+      "y": 326.22
+     },
+     "17": {
+      "h": 70.22,
+      "w": 140.44,
+      "x": 1914.15,
+      "y": 173.93
+     },
+     "18": {
+      "h": 48.24,
+      "w": 96.48,
+      "x": 2082.59,
+      "y": 173.93
      },
      "2": {
       "h": 47.48,
       "w": 94.97,
       "x": 476.04,
-      "y": 168.3
+      "y": 173.93
      },
      "3": {
       "h": 78.87,
       "w": 157.74,
       "x": 266.48,
-      "y": 320.59
+      "y": 326.22
      },
      "4": {
       "h": 95.28,
       "w": 190.57,
       "x": 698.27,
-      "y": 320.59
+      "y": 326.22
      },
      "5": {
       "h": 62.27,
       "w": 124.55,
       "x": 731.28,
-      "y": 487.87
+      "y": 493.5
      },
      "6": {
       "h": 50.19,
       "w": 100.38,
       "x": 452.22,
-      "y": 320.59
+      "y": 326.22
      },
      "7": {
       "h": 44.84,
       "w": 89.67,
       "x": 580.6,
-      "y": 320.59
+      "y": 326.22
      },
      "8": {
       "h": 40.13,
       "w": 80.26,
       "x": 158.22,
-      "y": 320.59
+      "y": 326.22
      },
      "9": {
       "h": 80.29,
       "w": 160.59,
       "x": 1321.2,
-      "y": 168.3
+      "y": 173.93
      }
     },
     "order": {
      "0": [
       1,
       2,
-      9
+      9,
+      17,
+      18
      ],
      "2": [
       8,
@@ -2307,37 +2458,47 @@
     },
     "rows": {
      "0": {
-      "height": 56.3,
+      "height": 61.93,
       "top": 40.0
      },
      "1": {
       "height": 80.29,
-      "top": 168.3
+      "top": 173.93
      },
      "2": {
       "height": 95.28,
-      "top": 320.59
+      "top": 326.22
      },
      "3": {
       "height": 62.27,
-      "top": 487.87
+      "top": 493.5
      }
     },
     "sibling_links": [
      [
       1,
       2,
-      3
+      1
      ],
      [
       1,
-      9,
-      2
+      17,
+      1
      ],
      [
       2,
       9,
-      5
+      3
+     ],
+     [
+      2,
+      17,
+      2
+     ],
+     [
+      2,
+      18,
+      2
      ],
      [
       3,
@@ -2365,6 +2526,16 @@
       2
      ],
      [
+      9,
+      17,
+      1
+     ],
+     [
+      9,
+      18,
+      1
+     ],
+     [
       10,
       12,
       1
@@ -2398,9 +2569,14 @@
       15,
       16,
       1
+     ],
+     [
+      17,
+      18,
+      1
      ]
     ],
-    "width": 1926.15
+    "width": 2219.07
    },
    "modules": {
     "n2m_cpu": {
@@ -2546,6 +2722,19 @@
      "tldr": "Project dual-port byte-enabled RAM with independent read/write ports, optional dual clocks and collision diagnostics; sized by DATA_WIDTH, DEPTH and BYTE_LANES.",
      "tldr_source": "curated"
     },
+    "n2m_interrupts": {
+     "category": "product",
+     "end_line": 55,
+     "instance_count": 1,
+     "line": 11,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "specialization": "",
+     "tldr": "Interrupt-flag register IF on the one-cycle peripheral port: five flags set by source requests, written by the CPU in bits [4:0] (upper bits read high), cleared per bit by the CPU acknowledge, driving the CPU's interrupt flags.",
+     "tldr_source": "curated"
+    },
     "n2m_memory": {
      "category": "product",
      "end_line": 259,
@@ -2574,15 +2763,15 @@
     },
     "n2m_system": {
      "category": "product",
-     "end_line": 88,
+     "end_line": 122,
      "instance_count": 1,
-     "line": 8,
-     "loc": 81,
+     "line": 12,
+     "loc": 111,
      "opaque": false,
      "orig_name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv",
      "specialization": "",
-     "tldr": "First full-system composition: timebase, CPU and memory map in the 25 MHz domain with a default peripheral responder, zero interrupt flags, the ROM load port and the CPU's retirement/status observation.",
+     "tldr": "Full-system composition: timebase, CPU, memory map, timer and interrupt-flag register in the 25 MHz domain, with the I/O fan-out answering $FF00-$FF7F from the claiming block (open-bus $FF otherwise), the ROM load port and the CPU's retirement/status observation.",
      "tldr_source": "curated"
     },
     "n2m_timebase": {
@@ -2596,6 +2785,19 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv",
      "specialization": "",
      "tldr": "Phase accumulator that derives the ~1.05 MHz LR35902 machine-cycle enable from the 25 MHz system clock with an exact rational ratio.",
+     "tldr_source": "curated"
+    },
+    "n2m_timer": {
+     "category": "product",
+     "end_line": 177,
+     "instance_count": 1,
+     "line": 14,
+     "loc": 164,
+     "opaque": false,
+     "orig_name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "specialization": "",
+     "tldr": "Game Boy timer registers DIV, TIMA, TMA and TAC at machine-cycle granularity: a 14-bit divider, falling-edge TIMA increments including write-induced edges, the one-cycle overflow window with TMA reload, and the timer interrupt pulse on the one-cycle peripheral port.",
      "tldr_source": "curated"
     }
    },
@@ -2718,10 +2920,22 @@
      "sha256": "f378f07959e477937f2f7039afe218b91179d19add0c03a857f741fc0c30661d"
     },
     {
-     "lines": 88,
+     "lines": 177,
+     "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "role": "design",
+     "sha256": "e19f3c47c9fb1c046be6e7c3471f32e31d9b9215870f2486f65ac25a717694c3"
+    },
+    {
+     "lines": 55,
+     "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "role": "design",
+     "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
+    },
+    {
+     "lines": 122,
      "path": "src/nand2mario/rtl/system/n2m_system.sv",
      "role": "design",
-     "sha256": "54122f111e200a71f2d6b14cfeb1fb1929140fdb4971c44735d768f454538c63"
+     "sha256": "1ab4542f1dc062e611b04e231db3fffe203bd2a8cbd3c3b867457022817b5942"
     },
     {
      "lines": 276,
@@ -2737,14 +2951,14 @@
     }
    ],
    "stats": {
-    "instances": 17,
+    "instances": 19,
     "max_depth": 3,
-    "modules": 15,
+    "modules": 17,
     "modules_without_curated_summary": [],
     "packages": 3,
     "unreached_modules": 0
    },
-   "summary": "First full-system composition from the n2m_system target: timebase, CPU and memory map with the default peripheral responder.",
+   "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer and interrupt flags behind the I/O fan-out.",
    "top": "n2m_system",
    "unreached_modules": [],
    "verilator": {
@@ -2776,7 +2990,493 @@
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
      "src/nand2mario/rtl/memory/n2m_memory.sv",
+     "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
      "src/nand2mario/rtl/system/n2m_system.sv"
+    ],
+    "diagnostics": [],
+    "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
+    "version": "Verilator 5.052 2026-09-05 rev v5.052",
+    "warning_lines": [],
+    "warnings": 0
+   }
+  },
+  {
+   "closure": {
+    "complete": true,
+    "origin": "verilator-file-map",
+    "unresolved_includes": []
+   },
+   "defines": [],
+   "identity": {
+    "blocked": "",
+    "defines": [],
+    "kind": "simulation",
+    "name": "timer",
+    "opaque_modules": [],
+    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_timer",
+    "sources": [
+     "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/timer/n2m_timer.sv"
+    ],
+    "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
+    "top": "n2m_timer"
+   },
+   "identity_sha256": "7e486f42813a29d9e91ed3d3ecd3be0eb927439cae914f762cf8599d546f052f",
+   "instances": [
+    {
+     "children": [],
+     "depth": 0,
+     "gen_scope": "",
+     "id": 0,
+     "line": 14,
+     "module": "n2m_timer",
+     "name": "n2m_timer",
+     "nets": [],
+     "parent": null,
+     "path": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
+    }
+   ],
+   "kind": "simulation",
+   "layout": {
+    "height": 150.22,
+    "nodes": {
+     "0": {
+      "h": 70.22,
+      "w": 140.44,
+      "x": 40.0,
+      "y": 40.0
+     }
+    },
+    "order": {},
+    "rows": {
+     "0": {
+      "height": 70.22,
+      "top": 40.0
+     }
+    },
+    "sibling_links": [],
+    "width": 220.44
+   },
+   "modules": {
+    "n2m_timer": {
+     "category": "product",
+     "end_line": 177,
+     "instance_count": 1,
+     "line": 14,
+     "loc": 164,
+     "opaque": false,
+     "orig_name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "specialization": "",
+     "tldr": "Game Boy timer registers DIV, TIMA, TMA and TAC at machine-cycle granularity: a 14-bit divider, falling-edge TIMA increments including write-induced edges, the one-cycle overflow window with TMA reload, and the timer interrupt pulse on the one-cycle peripheral port.",
+     "tldr_source": "curated"
+    }
+   },
+   "name": "timer",
+   "opaque_boundaries": {},
+   "opaque_modules": [],
+   "packages": [
+    {
+     "category": "product",
+     "end_line": 55,
+     "line": 1,
+     "loc": 55,
+     "name": "n2m_interfaces_pkg",
+     "source": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "tldr": "System-facing interface package: bus request/response and retirement record types and their encodings."
+    }
+   ],
+   "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_timer",
+   "sources": [
+    {
+     "lines": 55,
+     "path": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "role": "design",
+     "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
+    },
+    {
+     "lines": 177,
+     "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "role": "design",
+     "sha256": "e19f3c47c9fb1c046be6e7c3471f32e31d9b9215870f2486f65ac25a717694c3"
+    },
+    {
+     "lines": 276,
+     "path": "src/common/rtl/assertion_macros.vh",
+     "role": "include",
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
+    },
+    {
+     "lines": 303,
+     "path": "src/common/rtl/macros.vh",
+     "role": "include",
+     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+    }
+   ],
+   "stats": {
+    "instances": 1,
+    "max_depth": 0,
+    "modules": 1,
+    "modules_without_curated_summary": [],
+    "packages": 1,
+    "unreached_modules": 13
+   },
+   "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
+   "top": "n2m_timer",
+   "unreached_modules": [
+    {
+     "end_line": 45,
+     "line": 4,
+     "loc": 42,
+     "name": "n2m_cpu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "end_line": 113,
+     "line": 1,
+     "loc": 113,
+     "name": "n2m_cpu_alu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
+    },
+    {
+     "end_line": 57,
+     "line": 5,
+     "loc": 53,
+     "name": "n2m_cpu_bus",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
+    },
+    {
+     "end_line": 238,
+     "line": 6,
+     "loc": 233,
+     "name": "n2m_cpu_control",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
+    },
+    {
+     "end_line": 426,
+     "line": 5,
+     "loc": 422,
+     "name": "n2m_cpu_execute",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_execute.sv"
+    },
+    {
+     "end_line": 36,
+     "line": 5,
+     "loc": 32,
+     "name": "n2m_cpu_retire",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_retire.sv"
+    },
+    {
+     "end_line": 19,
+     "line": 4,
+     "loc": 16,
+     "name": "n2m_cpu_stop_policy",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv"
+    },
+    {
+     "end_line": 35,
+     "line": 3,
+     "loc": 33,
+     "name": "n2m_timebase",
+     "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
+    },
+    {
+     "end_line": 55,
+     "line": 11,
+     "loc": 45,
+     "name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+    },
+    {
+     "end_line": 99,
+     "line": 3,
+     "loc": 97,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
+    },
+    {
+     "end_line": 259,
+     "line": 14,
+     "loc": 246,
+     "name": "n2m_memory",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "end_line": 67,
+     "line": 8,
+     "loc": 60,
+     "name": "n2m_memory_decode",
+     "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
+    },
+    {
+     "end_line": 122,
+     "line": 12,
+     "loc": 111,
+     "name": "n2m_system",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    }
+   ],
+   "verilator": {
+    "command": [
+     "verilator",
+     "--json-only",
+     "--timing",
+     "--assert",
+     "-Wno-fatal",
+     "--top-module",
+     "n2m_timer",
+     "--Mdir",
+     "workdir/rtl_diagram/nand2mario/verilator/timer",
+     "--json-only-output",
+     "workdir/rtl_diagram/nand2mario/verilator/timer/n2m_timer.tree.json",
+     "--json-only-meta-output",
+     "workdir/rtl_diagram/nand2mario/verilator/timer/n2m_timer.meta.json",
+     "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/timer/n2m_timer.sv"
+    ],
+    "diagnostics": [],
+    "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
+    "version": "Verilator 5.052 2026-09-05 rev v5.052",
+    "warning_lines": [],
+    "warnings": 0
+   }
+  },
+  {
+   "closure": {
+    "complete": true,
+    "origin": "verilator-file-map",
+    "unresolved_includes": []
+   },
+   "defines": [],
+   "identity": {
+    "blocked": "",
+    "defines": [],
+    "kind": "simulation",
+    "name": "interrupts",
+    "opaque_modules": [],
+    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_interrupts",
+    "sources": [
+     "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+    ],
+    "summary": "Interrupt-flag register IF from the n2m_interrupts target, elaborated alone.",
+    "top": "n2m_interrupts"
+   },
+   "identity_sha256": "9e480034e15824ef0a3cb077442b304bdf5aa316602d83ed5c3936aaffd73aa5",
+   "instances": [
+    {
+     "children": [],
+     "depth": 0,
+     "gen_scope": "",
+     "id": 0,
+     "line": 11,
+     "module": "n2m_interrupts",
+     "name": "n2m_interrupts",
+     "nets": [],
+     "parent": null,
+     "path": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+    }
+   ],
+   "kind": "simulation",
+   "layout": {
+    "height": 128.24,
+    "nodes": {
+     "0": {
+      "h": 48.24,
+      "w": 96.48,
+      "x": 40.0,
+      "y": 40.0
+     }
+    },
+    "order": {},
+    "rows": {
+     "0": {
+      "height": 48.24,
+      "top": 40.0
+     }
+    },
+    "sibling_links": [],
+    "width": 176.48
+   },
+   "modules": {
+    "n2m_interrupts": {
+     "category": "product",
+     "end_line": 55,
+     "instance_count": 1,
+     "line": 11,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "specialization": "",
+     "tldr": "Interrupt-flag register IF on the one-cycle peripheral port: five flags set by source requests, written by the CPU in bits [4:0] (upper bits read high), cleared per bit by the CPU acknowledge, driving the CPU's interrupt flags.",
+     "tldr_source": "curated"
+    }
+   },
+   "name": "interrupts",
+   "opaque_boundaries": {},
+   "opaque_modules": [],
+   "packages": [
+    {
+     "category": "product",
+     "end_line": 55,
+     "line": 1,
+     "loc": 55,
+     "name": "n2m_interfaces_pkg",
+     "source": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "tldr": "System-facing interface package: bus request/response and retirement record types and their encodings."
+    }
+   ],
+   "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_interrupts",
+   "sources": [
+    {
+     "lines": 55,
+     "path": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "role": "design",
+     "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
+    },
+    {
+     "lines": 55,
+     "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "role": "design",
+     "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
+    },
+    {
+     "lines": 276,
+     "path": "src/common/rtl/assertion_macros.vh",
+     "role": "include",
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
+    },
+    {
+     "lines": 303,
+     "path": "src/common/rtl/macros.vh",
+     "role": "include",
+     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+    }
+   ],
+   "stats": {
+    "instances": 1,
+    "max_depth": 0,
+    "modules": 1,
+    "modules_without_curated_summary": [],
+    "packages": 1,
+    "unreached_modules": 13
+   },
+   "summary": "Interrupt-flag register IF from the n2m_interrupts target, elaborated alone.",
+   "top": "n2m_interrupts",
+   "unreached_modules": [
+    {
+     "end_line": 45,
+     "line": 4,
+     "loc": 42,
+     "name": "n2m_cpu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "end_line": 113,
+     "line": 1,
+     "loc": 113,
+     "name": "n2m_cpu_alu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
+    },
+    {
+     "end_line": 57,
+     "line": 5,
+     "loc": 53,
+     "name": "n2m_cpu_bus",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
+    },
+    {
+     "end_line": 238,
+     "line": 6,
+     "loc": 233,
+     "name": "n2m_cpu_control",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
+    },
+    {
+     "end_line": 426,
+     "line": 5,
+     "loc": 422,
+     "name": "n2m_cpu_execute",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_execute.sv"
+    },
+    {
+     "end_line": 36,
+     "line": 5,
+     "loc": 32,
+     "name": "n2m_cpu_retire",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_retire.sv"
+    },
+    {
+     "end_line": 19,
+     "line": 4,
+     "loc": 16,
+     "name": "n2m_cpu_stop_policy",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv"
+    },
+    {
+     "end_line": 35,
+     "line": 3,
+     "loc": 33,
+     "name": "n2m_timebase",
+     "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
+    },
+    {
+     "end_line": 99,
+     "line": 3,
+     "loc": 97,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
+    },
+    {
+     "end_line": 259,
+     "line": 14,
+     "loc": 246,
+     "name": "n2m_memory",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "end_line": 67,
+     "line": 8,
+     "loc": 60,
+     "name": "n2m_memory_decode",
+     "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
+    },
+    {
+     "end_line": 122,
+     "line": 12,
+     "loc": 111,
+     "name": "n2m_system",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "end_line": 177,
+     "line": 14,
+     "loc": 164,
+     "name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
+    }
+   ],
+   "verilator": {
+    "command": [
+     "verilator",
+     "--json-only",
+     "--timing",
+     "--assert",
+     "-Wno-fatal",
+     "--top-module",
+     "n2m_interrupts",
+     "--Mdir",
+     "workdir/rtl_diagram/nand2mario/verilator/interrupts",
+     "--json-only-output",
+     "workdir/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.tree.json",
+     "--json-only-meta-output",
+     "workdir/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.meta.json",
+     "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     ],
     "diagnostics": [],
     "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
@@ -2803,7 +3503,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "96ca4fbb228997d8bff82743240e302376d262fe",
+ "repository_head": "b591dbf030d4d3efa990aea3433896de9e431e52",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -2835,10 +3535,10 @@
    "sha256": "ca8ea19acf215003925b41a664ab200aa5e21609b8316b576702f1d371a6eeee"
   },
   {
-   "lines": 17,
+   "lines": 19,
    "path": "wiki/src/nand2mario/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "cd466f88c1e681a5af1b1a47514614ebf168b42cd12ae9b20574bcf944b6c74b"
+   "sha256": "f058949009c5775b48e5faa5f6065c9a3538e345225ac4661343504d07b657e5"
   }
  ]
 }

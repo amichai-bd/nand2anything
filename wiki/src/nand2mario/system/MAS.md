@@ -20,18 +20,25 @@ owned Verilator model where simulation needs the behavior.
 
 ## Current `n2m_system` structure
 
-`n2m_system` is pure structure plus one tie-off block:
+`n2m_system` is pure structure plus the I/O fan-out:
 
-- `u_timebase` → `machine_cycle_enable` → `u_cpu`.
+- `u_timebase` → `machine_cycle_enable` → `u_cpu` and `u_timer`.
 - `u_cpu.request_o` → `u_memory.request_i`; `u_memory.response_o` →
   `u_cpu.response_i`. The memory's one-edge registered response means the
   CPU's early-response buffer, not a stall, absorbs the latency; the machine
   enable arrives 23 or 24 edges apart, so no instruction is stretched.
-- `u_memory.interrupt_enable_o` → `u_cpu.interrupt_enable_i`.
-- `u_memory.io_request_o` → default responder → `u_memory.io_response_i`.
-  The responder is an `always_comb` that mirrors `io_request.valid` into
-  `io_response.valid` with `read_data = $FF` and `fault = 0`. It is replaced
-  by the peripheral mux when the first register-mapped subsystem attaches.
+- `u_memory.interrupt_enable_o` → `u_cpu.interrupt_enable_i`;
+  `u_interrupts.interrupt_flags_o` → `u_cpu.interrupt_flags_i`;
+  `u_cpu.interrupt_ack_o` → `u_interrupts.interrupt_ack_i`;
+  `u_cpu.divider_reset_o` → `u_timer.divider_reset_i`.
+- `u_memory.io_request_o` → `u_timer.io_request_i` and
+  `u_interrupts.io_request_i`. An `always_comb` selects `io_response`:
+  the timer's response when `timer_selected`, else the interrupt block's
+  when `interrupts_selected`, else the default (`valid` mirrors
+  `io_request.valid`, `read_data = $FF`, `fault = 0`). Peripheral accesses
+  therefore keep the memory map's one-edge latency.
+- `u_timer.interrupt_o` → `source_set_i[2]`; the other four source bits are
+  constant zero.
 - The ROM load port and the CPU observation/status ports pass straight
   through.
 
@@ -39,7 +46,9 @@ The composition owns no registers of its own. Every block consumes the same
 `clk_i` and `reset_i`; there is no second clock domain, generated clock or
 clock gate. Verilator elaborates the composition with no combinational loop
 (the memory's held-request design guarantees this; see the
-[memory MAS](../memory/MAS.md#request-pipeline)).
+[memory MAS](../memory/MAS.md#request-pipeline)); the fan-out depends only
+on the held request and block registers. One assertion requires the block
+claims to be one-hot or zero.
 
 ## Integration rules
 
@@ -56,6 +65,7 @@ fact.
 ## Source ownership
 
 - [System top](../../../../src/nand2mario/rtl/system/n2m_system.sv)
-- [System smoke test](../../../../src/nand2mario/dv/system/test_system.py)
-  and [its program](../../../../src/nand2mario/sw/system/memory_smoke.asm)
+- [System smoke test](../../../../src/nand2mario/dv/system/test_system.py),
+  [its peripheral oracle](../../../../src/nand2mario/dv/system/peripheral_model.py)
+  and [its program](../../../../src/nand2mario/sw/system/system_smoke.asm)
 - [Regression preparation](../../../../src/nand2mario/tools/system_regression.py)

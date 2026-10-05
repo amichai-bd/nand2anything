@@ -19,12 +19,20 @@ Current architecture indexes:
   define the Game Boy system memory map (regions, echo, open-bus defaults, IE,
   the peripheral port and the ROM load port) and the project-local dual-port,
   byte-enabled, optional dual-clock RAM beneath it.
+- [Timer HAS](timer/HAS.md), [Timer MAS](timer/MAS.md) and [Timer DV](timer/DV.md)
+  define DIV/TIMA/TMA/TAC at machine-cycle granularity, the overflow reload
+  and the timer interrupt request.
+- [Interrupts HAS](interrupts/HAS.md), [Interrupts MAS](interrupts/MAS.md) and
+  [Interrupts DV](interrupts/DV.md) define the IF register, its source,
+  write and acknowledge priority and why IE stays in the memory map.
 - [System HAS](system/HAS.md), [System MAS](system/MAS.md) and
   [System DV](system/DV.md) define the target composed behavior, integration
-  boundaries, verification tiers, and the first `n2m_system` composition.
+  boundaries, verification tiers, the `n2m_system` composition and its I/O
+  fan-out.
 
 Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
-(`rtl/memory/`), and the first system top (`rtl/system/`: timebase, CPU and
-memory). Each further subsystem gets its own HAS, MAS, and DV plan with its
-implementation. Those documents own behavior; the source lineage owns
+(`rtl/memory/`), the timer (`rtl/timer/`), the interrupt flags
+(`rtl/interrupts/`) and the system top (`rtl/system/`: timebase, CPU,
+memory, timer and interrupt flags). Each further subsystem gets its own HAS,
+MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.
