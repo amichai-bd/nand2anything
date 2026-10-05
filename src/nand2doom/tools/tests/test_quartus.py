@@ -34,11 +34,12 @@ jtag_state_tlr jtag_state_rti jtag_state_sdrs jtag_state_cdr jtag_state_sdr
 jtag_state_e1dr jtag_state_pdr jtag_state_e2dr jtag_state_udr jtag_state_sirs
 jtag_state_cir jtag_state_sir jtag_state_e1ir jtag_state_pir jtag_state_e2ir jtag_state_uir""".split()
 CONNECTIVITY_DETAIL = "Declared by entity but not connected by instance. Logic that only feeds a dangling port will be removed."
-CONNECTIVITY = (f'; Port Connectivity Checks: "{JTAG_HIERARCHY}" ;\n'
-                '; Port ; Type ; Severity ; Details ;\n'
+CONNECTIVITY_BORDER = "+-----+------+----------+--------+\n"
+CONNECTIVITY = (f'; Port Connectivity Checks: "{JTAG_HIERARCHY}" ;\n' + CONNECTIVITY_BORDER +
+                '; Port ; Type ; Severity ; Details ;\n' + CONNECTIVITY_BORDER +
                 '; ir_out ; Input ; Info ; Stuck at GND ;\n' +
                 "".join(f'; {port} ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n'
-                        for port in UNUSED_JTAG_PORTS))
+                        for port in UNUSED_JTAG_PORTS) + CONNECTIVITY_BORDER)
 AGGREGATE = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
 
 
@@ -111,7 +112,8 @@ class QuartusTests(unittest.TestCase):
     def test_connectivity_accepts_exact_observed_port_contract_on_both_boards(self):
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
-            rows = quartus.connectivity_warnings(CONNECTIVITY, config)
+            rows = quartus.connectivity_warnings(
+                '115. Port Connectivity Checks: "TOC prose"\n' + CONNECTIVITY, config)
             self.assertEqual(len(rows), 21)
             self.assertEqual({row["port"] for row in rows}, set(UNUSED_JTAG_PORTS))
             self.assertEqual({row["hierarchy"] for row in rows}, {JTAG_HIERARCHY})
@@ -128,8 +130,8 @@ class QuartusTests(unittest.TestCase):
                    CONNECTIVITY.replace(CONNECTIVITY_DETAIL, "Connected to dangling logic.", 1),
                    CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Warning ; extra"),
                    CONNECTIVITY.replace("; tms ; Output ; Warning ; " + CONNECTIVITY_DETAIL + " ;\n", ""),
-                   CONNECTIVITY + f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n',
-                   CONNECTIVITY + f'; unknown ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n',
+                   CONNECTIVITY[:-len(CONNECTIVITY_BORDER)] + f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n' + CONNECTIVITY_BORDER,
+                   CONNECTIVITY[:-len(CONNECTIVITY_BORDER)] + f'; unknown ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n' + CONNECTIVITY_BORDER,
                    CONNECTIVITY + '; Port Connectivity Checks: "other:instance" ;\n'
                    '; Port ; Type ; Severity ; Details ;\n'
                    f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n']
@@ -152,6 +154,24 @@ class QuartusTests(unittest.TestCase):
             log.write_text(diagnostic)
             with self.subTest(report=report, diagnostic=diagnostic), self.assertRaises(RuntimeError):
                 quartus.verify_reports(self.output, self.config)
+
+    def test_full_gate_rejects_malformed_rows_without_losing_table_ownership(self):
+        reports = self.reports()
+        path = reports / f'{self.config["project"]}.map.rpt'
+        (self.output / "compile.log").write_text(AGGREGATE + "\n")
+        path.write_text(CONNECTIVITY)
+        self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
+        needle = next(line for line in CONNECTIVITY.splitlines() if line.startswith("; jtag_state_uir "))
+        malformed = [needle + "\n; unexpected ;",
+                     needle + "\n; unexpected ;\n; unknown ; Output ; Warning ; new unowned diagnostic ;",
+                     needle + "\n unknown ; Output ; Warning ; new unowned diagnostic ;",
+                     needle + " unparsed trailing diagnostic"]
+        for row in malformed:
+            path.write_text(CONNECTIVITY.replace(needle, row))
+            with self.subTest(row=row), self.assertRaisesRegex(RuntimeError, "connectivity"):
+                quartus.verify_reports(self.output, self.config)
+        path.write_text(CONNECTIVITY)
+        self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
 
     def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
         for board in quartus.BOARDS:

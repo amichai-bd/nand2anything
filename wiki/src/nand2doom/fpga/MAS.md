@@ -282,7 +282,11 @@ The validator requires exactly that warning-row set, each with type `Output`,
 severity `Warning`, and detail `Declared by entity but not connected by instance.
 Logic that only feeds a dangling port will be removed.` Duplicate, missing,
 additional or changed rows fail, including same-count rows from another
-hierarchy. Critical severity, changed type/detail and malformed tables fail.
+hierarchy. Critical severity, changed type/detail and malformed tables fail. The parser
+requires the actual four-column header/separator/closing borders and complete
+semicolon framing for every row. Only a closing border ends an active table;
+a scalar row, missing leading delimiter or trailing diagnostic text fails
+instead of losing the table's hierarchy.
 Informational rows remain diagnostic evidence and do not grant warning
 exceptions. The exact one-hierarchy aggregate is accepted only with the
 validated complete warning set; a warning set without its aggregate fails too.

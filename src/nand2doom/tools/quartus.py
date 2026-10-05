@@ -335,26 +335,37 @@ def connectivity_warnings(report: str, config: dict) -> list[dict]:
               "Logic that only feeds a dangling port will be removed.")
     expected = {(contract["hierarchy"], port, "Output", "Warning", detail)
                 for port in contract["unused_outputs"]}
-    observed, hierarchy, header = [], None, False
+    observed, hierarchy, state = [], None, None
+    border = re.compile(r"\+-+\+-+\+-+\+-+\+")
     for line in report.splitlines():
-        if not line.startswith(";"):
-            continue
-        cells = [cell.strip() for cell in line.split(";")[1:-1]]
-        title = re.fullmatch(r'Port Connectivity Checks: "([^"]+)"', cells[0]) if len(cells) == 1 else None
-        if "Port Connectivity Checks:" in line and title is None:
-            raise RuntimeError("malformed connectivity table title")
-        if len(cells) == 1:
-            hierarchy = title[1] if title else None
-            header = False
-            continue
         if hierarchy is None:
+            # TOC references are prose; table titles are semicolon-framed.
+            if not line.startswith(";") or "Port Connectivity Checks:" not in line:
+                continue
+            title = re.fullmatch(r';\s*Port Connectivity Checks: "([^"]+)"\s*;\s*', line)
+            if not title:
+                raise RuntimeError("malformed connectivity table title")
+            hierarchy, state = title[1], "header_border"
             continue
-        if cells == ["Port", "Type", "Severity", "Details"]:
-            if header:
-                raise RuntimeError("duplicate connectivity table header")
-            header = True
+        if state in ("header_border", "row_border"):
+            if not border.fullmatch(line):
+                raise RuntimeError("malformed connectivity table border")
+            state = "header" if state == "header_border" else "rows"
             continue
-        if not header or len(cells) != 4:
+        if state == "rows" and border.fullmatch(line):
+            # Only the actual closing border ends a table. A malformed scalar
+            # row must never hide subsequent warnings by clearing its owner.
+            hierarchy, state = None, None
+            continue
+        if not re.fullmatch(r';[^\r\n]*;\s*', line):
+            raise RuntimeError("malformed connectivity row framing")
+        cells = [cell.strip() for cell in line.strip().split(";")[1:-1]]
+        if state == "header":
+            if cells != ["Port", "Type", "Severity", "Details"]:
+                raise RuntimeError("malformed connectivity table header")
+            state = "row_border"
+            continue
+        if len(cells) != 4 or not all(cells):
             raise RuntimeError("malformed connectivity table row")
         port, kind, severity, details = cells
         if kind not in ("Input", "Output", "Inout") or severity not in ("Info", "Warning"):
@@ -364,6 +375,8 @@ def connectivity_warnings(report: str, config: dict) -> list[dict]:
             if row not in expected or row in observed:
                 raise RuntimeError("unreviewed or duplicate connectivity warning: " + repr(row))
             observed.append(row)
+    if hierarchy is not None:
+        raise RuntimeError("unterminated connectivity table")
     if observed and set(observed) != expected:
         raise RuntimeError("incomplete reviewed connectivity warning set")
     return [dict(zip(("hierarchy", "port", "type", "severity", "details"), row))
