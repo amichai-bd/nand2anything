@@ -13,6 +13,16 @@ samples at that edge, and plays the peripheral with a programmable delay,
 data and fault. Seed 47 is the registry default; the random phase prints and
 accepts any seed.
 
+Definedness rule: store bytes have no power-up or reset value
+([HAS](HAS.md#bus-protocol-and-latency)), so the bench first fills every
+ROM, VRAM, WRAM, OAM and HRAM word with seeded nonzero garbage through the
+simulator hierarchy before the first edge. The model marks a store byte
+*defined* only after the load port (ROM) or a bus write (RAM) established it.
+A read of a defined byte must return the model's value; a read of an
+undefined byte checks only protocol and latency, is counted, and asserts
+nothing about the value. The test therefore cannot pass by relying on the
+simulator's default zeros, and it never asks the RTL for a reset of storage.
+
 Checks, in order:
 
 - ROM load port: a seeded 32 KiB image is loaded, the first 256 bytes while
@@ -38,7 +48,9 @@ Checks, in order:
 - Reset while a request is pending drops the response, clears IE and keeps
   WRAM and ROM contents.
 - 600 seeded random reads and writes over the whole address space (half on 32
-  hot addresses) against the model, with random access kinds and idle gaps.
+  hot addresses, all written first) against the model, with random access
+  kinds and idle gaps; fewer than 150 of the reads may land on undefined
+  bytes so most reads compare values.
 
 Run:
 

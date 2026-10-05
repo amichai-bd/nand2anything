@@ -2,6 +2,7 @@
 the real timebase, every retirement matches the independent CPU oracle over
 the Python memory map, and the final WRAM/HRAM signature is exact."""
 import os
+import random
 from pathlib import Path
 
 import cocotb
@@ -39,6 +40,22 @@ def store_bytes(array):
     return bytes(int(array[index].value) for index in range(len(array)))
 
 
+def defined_signature(observed, memory, name):
+    """The program-defined bytes of one store as observed/expected byte strings."""
+    pairs = memory.defined_bytes(name)
+    return bytes(observed[offset] for offset, _ in pairs), bytes(value for _, value in pairs)
+
+
+def power_up(dut, rng):
+    """Stores have no power-up value: fill them with seeded nonzero garbage
+    through the simulator before the first edge, so only bytes the program
+    defines can match the oracle."""
+    for store in (dut.u_memory.u_rom, dut.u_memory.u_vram, dut.u_memory.u_wram,
+                  dut.u_memory.u_oam, dut.u_memory.u_hram):
+        for index in range(len(store.memory)):
+            store.memory[index].value = rng.randrange(1, 256)
+
+
 @cocotb.test(timeout_time=20, timeout_unit='ms')
 async def system_smoke(dut):
     seed = int(os.environ['DV_SEED'])
@@ -47,6 +64,7 @@ async def system_smoke(dut):
     cocotb.log.info('n2m_system smoke seed=%d (directed) bound=%d', seed, bound)
     image = load_image()
     cycles = 0
+    power_up(dut, random.Random(seed))
 
     dut.reset_i.value = 1
     dut.rom_load_write_i.value = 0
@@ -69,7 +87,7 @@ async def system_smoke(dut):
     await FallingEdge(dut.clk_i)
     dut.reset_i.value = 0
 
-    memory = GameBoyMemory(image)
+    memory = GameBoyMemory(image)   # strict: the oracle may not read an undefined byte
     model = CPU(mem=memory)
     retirements, machine_cycles = 0, 0
     first_edge = last_edge = None
@@ -108,26 +126,28 @@ async def system_smoke(dut):
     assert abs(observed_edges - expected_edges) < MACHINE_CYCLE_EDGES, (
         f'edges between first and last retirement {observed_edges} expected about {expected_edges:.1f}')
 
-    # Exact memory signature read back from the RTL stores.
-    wram = store_bytes(dut.u_memory.u_wram.memory)
-    hram = store_bytes(dut.u_memory.u_hram.memory)[:127]
-    vram = store_bytes(dut.u_memory.u_vram.memory)
-    oam = store_bytes(dut.u_memory.u_oam.memory)[:160]
-    compare_signature(wram, bytes(memory.wram), 'WRAM')
-    compare_signature(hram, bytes(memory.hram), 'HRAM')
-    compare_signature(vram, bytes(memory.vram), 'VRAM')
-    compare_signature(oam, bytes(memory.oam), 'OAM')
+    # Exact memory signature: every byte the program defined, read back from
+    # the RTL stores. Bytes the program never wrote have no expected value.
+    stores = {'wram': dut.u_memory.u_wram.memory, 'hram': dut.u_memory.u_hram.memory,
+              'vram': dut.u_memory.u_vram.memory, 'oam': dut.u_memory.u_oam.memory}
+    signatures = {}
+    for name, array in stores.items():
+        observed, expected = defined_signature(store_bytes(array), memory, name)
+        compare_signature(observed, expected, name.upper())
+        signatures[name] = (observed, expected)
     assert int(dut.u_memory.interrupt_enable_o.value) == memory.interrupt_enable()
-    assert any(memory.wram) and any(memory.hram), 'the program must leave a nonempty signature'
+    assert len(signatures['wram'][0]) >= 16 and len(signatures['hram'][0]) == 127, (
+        'the program must define a WRAM signature and every HRAM byte')
 
     # Negative control: the signature comparison rejects a single flipped byte.
-    corrupted = bytearray(memory.wram)
+    corrupted = bytearray(signatures['wram'][1])
     corrupted[0] ^= 0x01
     try:
-        compare_signature(wram, bytes(corrupted), 'WRAM-negative')
+        compare_signature(signatures['wram'][0], bytes(corrupted), 'WRAM-negative')
     except AssertionError:
         pass
     else:
         raise AssertionError('signature comparison accepted a corrupted expectation')
     cocotb.log.info('n2m_system smoke passed: retirements=%d machine_cycles=%d edges=%d total_cycles=%d',
                     retirements, machine_cycles, observed_edges, cycles)
+    cocotb.log.info('defined signature bytes: %s', {k: len(v[0]) for k, v in signatures.items()})

@@ -35,7 +35,16 @@ class Bench:
         self.io_requests = []
         self.io_writes = []
         self.model = GameBoyMemory(io_read=lambda a: self.io_data,
-                                   io_write=lambda a, v: self.io_writes.append((a, v)))
+                                   io_write=lambda a, v: self.io_writes.append((a, v)), strict=False)
+        self.undefined_reads = 0
+
+    def power_up(self):
+        """Stores have no power-up value: fill every byte with seeded garbage
+        through the simulator before the first edge so the checks cannot rely
+        on the simulator's default zeros."""
+        for store in (self.dut.u_rom, self.dut.u_vram, self.dut.u_wram, self.dut.u_oam, self.dut.u_hram):
+            for index in range(len(store.memory)):
+                store.memory[index].value = self.rng.randrange(1, 256)
 
     def idle(self):
         d = self.dut
@@ -72,7 +81,7 @@ class Bench:
             await self.edge()
         await FallingEdge(d.clk_i)
         d.rom_load_write_i.value = 0
-        self.model.rom[:len(image)] = image
+        self.model.load_rom(image)
 
     async def transact(self, address, write=False, data=0, kind=None, hold_after=1):
         """One request; returns (read_data, latency) and checks the protocol.
@@ -128,10 +137,14 @@ class Bench:
         assert fault == expected_fault, (f'fault {fault} expected {expected_fault} at {address:04x}')
         if write:
             self.model[address] = data
-        else:
+        elif self.model.is_defined(address):
             expected = self.model[address]
             assert read_data == expected, (
                 f'read {address:04x} ({name}) observed {read_data:02x} expected {expected:02x}')
+        else:
+            # Undefined store byte: protocol and latency are checked, the value
+            # is not; the HAS gives it no power-up contract.
+            self.undefined_reads += 1
         return read_data, edges - 1
 
     async def read(self, address, **kw):
@@ -149,6 +162,7 @@ async def memory_map_contract(dut):
     cocotb.log.info('nand2mario memory map seed=%d', seed)
     b = Bench(dut, seed)
     b.idle()
+    b.power_up()
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await b.reset()
 
@@ -248,12 +262,19 @@ async def memory_map_contract(dut):
     assert await b.read(0xFFFF) == 0 and await b.read(0xC000) == 0x11
     assert await b.read(0x0000) == image[0]
 
-    # Seeded random traffic over the whole space against the model.
+    # Seeded random traffic over the whole space against the model. Reads of
+    # store bytes nothing has defined check protocol only; most reads land on
+    # defined bytes (ROM, hot addresses written first) and compare values.
     hot = [b.rng.randrange(0x10000) for _ in range(32)]
+    for address in hot:
+        await b.write(address, b.rng.randrange(256))
+    checked = b.undefined_reads
     for index in range(600):
         address = b.rng.choice(hot) if b.rng.random() < 0.5 else b.rng.randrange(0x10000)
         if b.rng.random() < 0.5:
             await b.write(address, b.rng.randrange(256), hold_after=b.rng.randrange(3))
         else:
             await b.read(address, hold_after=b.rng.randrange(3))
-    cocotb.log.info('memory map checks passed seed=%d cycles=%d', seed, b.cycles)
+    assert b.undefined_reads - checked < 150, 'random phase must mostly read defined bytes'
+    cocotb.log.info('memory map checks passed seed=%d cycles=%d undefined_reads=%d',
+                    seed, b.cycles, b.undefined_reads)

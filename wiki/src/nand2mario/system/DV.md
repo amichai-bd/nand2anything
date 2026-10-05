@@ -18,6 +18,10 @@ stack) and HALTs.
 
 Sequence and checks:
 
+0. Power-up: every ROM, VRAM, WRAM, OAM and HRAM word is filled with seeded
+   nonzero garbage through the simulator hierarchy before the first edge,
+   because the stores have no power-up value. Only bytes the program defines
+   may then match the oracle.
 1. Hold `reset_i` high and write the whole image through the ROM load port,
    one byte per edge; then release reset.
 2. On every rising edge, require `fault_o`, `locked_o` and `stopped_o` low
@@ -30,12 +34,15 @@ Sequence and checks:
    must equal the oracle's summed machine cycles times `390625/16384` within
    one machine cycle, proving the real 23/24-edge cadence drives the CPU and
    the one-edge memory latency causes no stall.
-4. Exact signature: the RTL WRAM and HRAM stores (and VRAM and OAM) are read
-   back through the simulator hierarchy and compared byte for byte with the
-   model's stores; the IE bits the CPU sees equal the model's. The signature
-   must be nonempty.
-5. Negative control: the same comparison is re-run against the expected WRAM
-   with one bit flipped and must raise, proving the check can fail.
+4. Exact signature: for WRAM, HRAM, VRAM and OAM, every byte the program
+   defined (the model's defined set) is read back from the RTL store through
+   the simulator hierarchy and compared with the model byte for byte; bytes
+   the program never wrote carry no expectation. The IE bits the CPU sees
+   equal the model's. The program must define at least 16 WRAM bytes and all
+   127 HRAM bytes. The oracle runs in strict mode and fails if the program
+   ever reads a store byte before defining it.
+5. Negative control: the WRAM comparison is re-run against the expected
+   signature with one bit flipped and must raise, proving the check can fail.
 
 Bounds: 150,000 system edges, 1,200 retirements, and the builder's 120-second
 wall timeout. The expected run is about 73,000 edges including the 32,768-edge

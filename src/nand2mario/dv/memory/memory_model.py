@@ -42,23 +42,49 @@ def boundaries():
     return sorted({first for first, _, _ in REGIONS} | {last for _, last, _ in REGIONS})
 
 
-class GameBoyMemory:
-    """Memory map model with a pluggable peripheral port responder."""
+class UndefinedRead(AssertionError):
+    """A store byte was read before anything defined it."""
 
-    def __init__(self, rom=b'', io_read=None, io_write=None):
+
+class GameBoyMemory:
+    """Memory map model with a pluggable peripheral port responder.
+
+    Store bytes have no power-up value (memory HAS): a byte is *defined* only
+    after a load (ROM) or a write (RAM) has established it. Reading an
+    undefined store byte raises in strict mode; a lenient caller checks
+    ``is_defined`` first and compares nothing for undefined bytes.
+    """
+
+    def __init__(self, rom=b'', io_read=None, io_write=None, strict=True):
         assert len(rom) <= ROM_BYTES
         self.rom = bytearray(ROM_BYTES)
-        self.rom[:len(rom)] = rom
         self.vram = bytearray(VRAM_BYTES)
         self.wram = bytearray(WRAM_BYTES)
         self.oam = bytearray(OAM_BYTES)
         self.hram = bytearray(HRAM_BYTES)
+        self.defined = {name: set() for name in ('rom', 'vram', 'wram', 'oam', 'hram')}
+        self.load_rom(rom)
         self.ie = 0
+        self.strict = strict
         self.io_read = io_read or (lambda address: OPEN_BUS)
         self.io_write = io_write or (lambda address, value: None)
 
     def store(self, name):
         return getattr(self, name)
+
+    def load_rom(self, image, start=0):
+        """Define ROM bytes the way the load port does, one byte each."""
+        for offset, byte in enumerate(image, start):
+            self.rom[offset] = byte
+            self.defined['rom'].add(offset)
+
+    def is_defined(self, address):
+        name, offset = destination(address)
+        return name not in self.defined or offset in self.defined[name]
+
+    def defined_bytes(self, name):
+        """Sorted (offset, value) pairs of the defined bytes of one store."""
+        return [(offset, self.store(name)[offset]) for offset in sorted(self.defined[name])]
 
     def __getitem__(self, address):
         name, offset = destination(address)
@@ -68,6 +94,8 @@ class GameBoyMemory:
             return self.io_read(address & 0xFFFF) & 0xFF
         if name == 'ie':
             return self.ie
+        if self.strict and offset not in self.defined[name]:
+            raise UndefinedRead(f'{name} byte {offset:04x} read before it was defined')
         return self.store(name)[offset]
 
     def __setitem__(self, address, value):
@@ -81,6 +109,7 @@ class GameBoyMemory:
             self.ie = value
         else:
             self.store(name)[offset] = value
+            self.defined[name].add(offset)
 
     def interrupt_enable(self):
         """The five IE bits the CPU consumes."""
