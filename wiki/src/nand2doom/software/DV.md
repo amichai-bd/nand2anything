@@ -146,8 +146,12 @@ STATUS, zero result, `DG_GetKey` return, and `I_GetEvent` return to the bound
 `BuildNewTic` post-input instruction. This complete chain latches an event,
 including when it occurs before waiter registration. After the MAKE UART
 transaction's ACK completes, the test awaits that event directly with the
-original observation bound, then starts the complete BREAK packet at the next
-writable falling edge. MAKE ACK, EMPTY retirement, chain completion, release
+original observation bound, then crosses the next rising edge before starting
+the complete BREAK packet at a writable falling edge. The MAKE boundary uses
+the same synchronization. A falling edge immediately after a ReadOnly event
+still carries the retirement's cycle count; explicit rising-then-falling
+synchronization requires the driver tick to be strictly greater than the
+witnessed boundary or chain/ACK ticks. MAKE ACK, EMPTY retirement, chain completion, release
 start and BREAK ACK timestamps are retained separately. The original store and
 trap checks remain concurrent during send/ACK; commands cannot overlap.
 
@@ -190,6 +194,11 @@ invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Its
 verification-only fixture also drives successful load/control retirements
 through the actual ordered dispatcher, with nonzero MAKE/BREAK slots, the
 latched MAKE chain, direct BREAK return and a falling-edge stimulus driver.
+An independent posedge-driven counter and a UART pin echo additionally check
+same-cycle ReadOnly wakeups: the old falling-edge-only driver must fail strict
+cycle ordering, while the next rising-then-falling driver succeeds for already
+latched and pending events, including a MAKE ACK arriving after the release
+event. The corrected driver performs a real pin write in its writable phase.
 These independent synthetic records qualify observation and scheduling; they
 are not execution of Doom or proof of UART wire timing. The
 [input ledger](../../../../src/nand2doom/dv/software/input_witness.py) binds the

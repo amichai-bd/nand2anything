@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
-from cocotb.triggers import First, ReadOnly, RisingEdge
+from cocotb.triggers import FallingEdge, First, ReadOnly, RisingEdge
+
+
+async def next_writable_input_cycle(dut, after_tick: int) -> int:
+    """Leave a retirement's cycle before driving at a writable falling edge.
+
+    A latched ReadOnly event can wake within its retirement cycle. The first
+    following falling edge still has that cycle's counter, so cross the next
+    rising edge explicitly rather than infer cycle ordering from edge phase.
+    """
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    tick = int(dut.system_tick_o.value)
+    assert tick > after_tick, "input driver did not leave witnessed cycle"
+    return tick
 
 
 async def observe_retired_stores(dut, trace, evidence_path=None) -> None:

@@ -20,7 +20,7 @@ from src.nand2doom.dv.io.test_n2d_ps2_keyboard import send_frame
 from src.nand2doom.dv.io.test_n2d_uart_debug import _exchange
 from src.nand2doom.dv.platform.event_monitors import (
     FramebufferBanks, observe_completion_events, observe_framebuffer_events,
-    observe_trap_events, observe_gameplay_retirements,
+    observe_trap_events, observe_gameplay_retirements, next_writable_input_cycle,
 )
 from src.nand2doom.dv.software.doom_gameplay import GameplayTrace, elf_symbols
 from src.nand2doom.dv.software.input_witness import InputABI, InputWitness
@@ -395,8 +395,7 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
     # Phase preparation may occur mid-BuildNewTic. Synchronize to a fresh
     # architectural entry before sending MAKE; partial seams remain evidence.
     await with_timeout(input_boundary.wait(), POST_INPUT_MAX_CYCLES * CLOCK_PERIOD_NS, "ns")
-    await FallingEdge(dut.clk_i)
-    input_witness.start_make(int(dut.system_tick_o.value))
+    input_witness.start_make(await next_writable_input_cycle(dut, input_witness.boundary_tick))
     response = await _exchange(dut, input_request(sequence, 0x274))
     assert response.status == ST_OK
     input_witness.ack_make(int(dut.system_tick_o.value))
@@ -405,8 +404,8 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
     # read/zero/returns, before command construction. ACK completion serializes
     # parser transactions. Neither ACK nor retired EMPTY is a device margin.
     await with_timeout(input_ready.wait(), POST_INPUT_MAX_CYCLES * CLOCK_PERIOD_NS, "ns")
-    await FallingEdge(dut.clk_i)
-    input_witness.start_break(int(dut.system_tick_o.value))
+    input_witness.start_break(await next_writable_input_cycle(
+        dut, max(input_witness.ready_tick, input_witness.make_ack_tick)))
     response = await _exchange(dut, input_request(sequence, 0x374))
     assert response.status == ST_OK
     input_witness.break_ack_tick = int(dut.system_tick_o.value)

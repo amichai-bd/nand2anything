@@ -2,12 +2,15 @@
 import os
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import Event, FallingEdge
+from cocotb.triggers import Event, FallingEdge, ReadOnly, RisingEdge, Timer
 
-from src.nand2doom.dv.platform.event_monitors import observe_retired_stores, observe_gameplay_retirements
+from src.nand2doom.dv.platform.event_monitors import (
+    observe_retired_stores, observe_gameplay_retirements, next_writable_input_cycle,
+)
 from .doom_gameplay import GameplayTrace
 from .input_witness import InputWitness
 from .input_witness_vectors import abi_fixture, initialized_trace, rows
@@ -25,6 +28,7 @@ async def retirement_observer_contract(dut):
     dut.address_i.value = 0
     dut.data_i.value = 0
     dut.mask_i.value = 0
+    dut.uart_rx_i.value = 1
     for name in ('pc_i', 'instruction_i', 'next_pc_i', 'read_data_i',
                  'rd_data_i', 'rd_i', 'read_mask_i', 'rd_write_i'):
         getattr(dut, name).value = 0
@@ -86,7 +90,78 @@ async def retirement_observer_contract(dut):
     assert recorded["known_bytes"] == {"gametic": 15, "maketic": 15, "ticdup": 15}
     cocotb.log.info("PASS store pulse/burst/byte-mask/valid/failure evidence seed=%s cycles=%d",
                     os.environ["DV_SEED"], cycle)
+    cycle = await _writable_cycle_contract(dut, cycle)
     await _input_dispatch_contract(dut, cycle)
+
+
+async def _writable_cycle_contract(dut, cycles):
+    """Real posedge counter, ReadOnly events, strict old-path rejection/pin write."""
+    clock_dut = SimpleNamespace(clk_i=dut.clk_i, system_tick_o=dut.clock_tick_o)
+    for role in ('make', 'break'):
+        for schedule in ('latched', 'pending', 'ack-later'):
+            if role == 'make' and schedule == 'ack-later':
+                continue  # ACK serialization applies to release, after MAKE.
+            await FallingEdge(dut.clk_i)
+            dut.valid_i.value = 0
+            dut.write_i.value = 0
+            dut.uart_rx_i.value = 1
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+            tick = int(dut.clock_tick_o.value)
+            event, ack = Event(), Event()
+            if schedule == 'latched':
+                event.set()
+            if schedule != 'ack-later':
+                ack.set()
+            abi = abi_fixture()
+            witness = InputWitness(abi, initialized_trace(abi), lambda: None, lambda: None)
+            witness.boundary_tick = witness.ready_tick = witness.make_ack_tick = tick
+
+            async def driver(old=False):
+                await event.wait()
+                await ack.wait()
+                bound = witness.boundary_tick if role == 'make' else max(
+                    witness.ready_tick, witness.make_ack_tick)
+                if old:
+                    await FallingEdge(dut.clk_i)
+                    assert int(dut.clock_tick_o.value) == bound
+                    try:
+                        getattr(witness, 'start_' + role)(bound)
+                    except AssertionError:
+                        return
+                    raise AssertionError('old same-cycle falling edge was accepted')
+                getattr(witness, 'start_' + role)(
+                    await next_writable_input_cycle(clock_dut, bound))
+                dut.uart_rx_i.value = 0  # A real writable-phase pin operation.
+                await ReadOnly()
+                assert int(dut.uart_rx_o.value) == 0
+
+            old, corrected = cocotb.start_soon(driver(True)), cocotb.start_soon(driver())
+            if schedule != 'latched':
+                # Give both drivers time to register before the ReadOnly event.
+                await Timer(1, unit='ns')
+                await ReadOnly()
+                event.set()
+            await FallingEdge(dut.clk_i)
+            assert int(dut.clock_tick_o.value) == tick and not corrected.done()
+            if schedule == 'ack-later':
+                await RisingEdge(dut.clk_i)
+                await ReadOnly()
+                witness.make_ack_tick = int(dut.clock_tick_o.value)
+                assert witness.make_ack_tick > witness.ready_tick
+                ack.set()
+            await old
+            await corrected
+            bound = witness.boundary_tick if role == 'make' else max(
+                witness.ready_tick, witness.make_ack_tick)
+            assert getattr(witness, role + '_start_tick') == bound + 1
+            cycles += 4 if schedule == 'ack-later' else 3
+            assert cycles <= int(os.environ['DV_MAX_CYCLES'])
+    # Return to a writable edge before the architectural vector driver starts.
+    await FallingEdge(dut.clk_i)
+    dut.uart_rx_i.value = 1
+    cocotb.log.info('PASS posedge-counter MAKE/BREAK latched/pending/ACK-later old-edge rejection/pin drive')
+    return cycles
 
 
 async def _input_dispatch_contract(dut, cycles):
