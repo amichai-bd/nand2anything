@@ -10,3 +10,8 @@ validates it. Add a schema or checker with every non-trivial format. The
 [build tool](../tools/build/build.py). Its schema is defined by the build
 [SPEC](../wiki/tools/build/SPEC.md). It owns shared targets and explicitly
 composes each project's `cfg/targets.json`, without duplicating its entries.
+
+[`host.json`](host.json) holds the pinned host prerequisites (Python minimum,
+Verilator version, Quartus release and Windows install globs) consumed by the
+[host readiness check](../tools/host/host_check.py). Its fields are defined
+by the host [SPEC](../wiki/tools/host/SPEC.md).
