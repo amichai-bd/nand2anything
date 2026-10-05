@@ -43,7 +43,7 @@ module n2d_sdram_controller #(
         ST_POWERUP, ST_INIT_PRE, ST_INIT_PRE_WAIT, ST_INIT_REF1,
         ST_INIT_REF1_WAIT, ST_INIT_REF2, ST_INIT_REF2_WAIT, ST_INIT_MRS,
         ST_INIT_MRS_WAIT, ST_IDLE, ST_PRECHARGE, ST_PRECHARGE_WAIT,
-        ST_ACTIVE, ST_ACTIVE_WAIT, ST_READ, ST_READ_WAIT, ST_READ_CAPTURE,
+        ST_ACTIVE, ST_ACTIVE_WAIT, ST_READ, ST_READ_CAPTURE,
         ST_WRITE, ST_PRECHARGE_ALL, ST_PRECHARGE_ALL_WAIT, ST_REFRESH
     } state_t;
     // Controller state, open-row table, captured request and registered
@@ -207,9 +207,10 @@ module n2d_sdram_controller #(
             end
             // tRCD: one idle clock between ACTIVE and the column command.
             ST_ACTIVE_WAIT: regs_d.state = regs_q.write ? ST_WRITE : ST_READ;
-            // The READ command is captured at T0; beat k is sampled at T2+k.
-            ST_READ: regs_d.state = ST_READ_WAIT;
-            ST_READ_WAIT: regs_d.state = ST_READ_CAPTURE;
+            // READ launches after controller edge C0; the inverted device
+            // clock registers it at C0+20 ns. CL2 beat zero is driven
+            // after C0+60 ns+tAC and captured at C0+80 ns.
+            ST_READ: regs_d.state = ST_READ_CAPTURE;
             ST_READ_CAPTURE: begin
                 regs_d.read_data[regs_q.beat*16 +: 16] = sdram_dq_i;
                 regs_d.beat = regs_q.beat + 1'b1;
@@ -252,7 +253,7 @@ module n2d_sdram_controller #(
         (request_valid_i && $stable({request_write_i, request_address_i,
                                     request_write_data_i, request_byte_enable_i})))
     // The worst in-flight line (row-miss read), IDLE and precharge-all put
-    // the REFRESH command in the eighteenth clock after acceptance.
-    `N2A_ASSERT_INITIAL(REFRESH_RESERVE_CYCLES >= 18)
+    // the REFRESH command in the seventeenth clock after acceptance.
+    `N2A_ASSERT_INITIAL(REFRESH_RESERVE_CYCLES >= 17)
     `N2A_ASSERT_INITIAL(REFRESH_CYCLES > REFRESH_RESERVE_CYCLES)
 endmodule

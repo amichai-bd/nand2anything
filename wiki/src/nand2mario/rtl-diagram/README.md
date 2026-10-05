@@ -18,12 +18,19 @@ source lists from the project [registry](../../../../src/nand2mario/cfg/targets.
 | --- | --- | --- | --- | --- |
 | `cpu` | simulation | `n2m_cpu` | target `n2m_cpu` | Complete LR35902 CPU composition: control, execute, ALU, bus, retire and stop policy, plus the interface and CPU packages. |
 | `memory` | simulation | `n2m_dual_port_ram` | target `n2m_dual_port_ram_single` | The project dual-port RAM elaborated alone (the fixture in that target is not the top). |
-| `timebase` | simulation | `n2m_timebase` | target `n2m_timebase` | The machine-cycle enable timebase elaborated alone. |
+| `memory-map` | simulation | `n2m_memory` | target `n2m_memory` | The Game Boy memory map responder: decode, the five stores on the dual-port RAM, IE and the peripheral port. |
+| `system` | simulation | `n2m_system` | target `n2m_system` | The full-system composition: timebase, CPU, memory map, timer, interrupt flags and background PPU behind the I/O fan-out. |
+| `timebase` | simulation | `n2m_timebase` | target `n2m_timebase` | The dot and machine-cycle enable timebase elaborated alone. |
+| `video` | simulation | `n2m_ppu` | target `n2m_ppu` | The background PPU elaborated alone (the fixture in that target is not the top): registers, timing and renderer with the video package. |
+| `timer` | simulation | `n2m_timer` | target `n2m_timer` | The DIV/TIMA/TMA/TAC timer elaborated alone. |
+| `interrupts` | simulation | `n2m_interrupts` | target `n2m_interrupts` | The IF register elaborated alone. |
 
-The [core](../core/HAS.md), [memory](../memory/HAS.md) and
+The [core](../core/HAS.md), [memory](../memory/HAS.md),
+[timer](../timer/HAS.md), [interrupts](../interrupts/HAS.md),
+[video](../video/HAS.md) and
 [system](../system/HAS.md) specifications own behavior; the diagram shows
-only elaborated composition. There is no system-level top yet, so the three
-profiles together account for every project RTL module.
+only elaborated composition. The `system` profile reaches every project RTL
+module; the focused profiles show each block alone.
 
 ## Files and regeneration
 

@@ -3,7 +3,7 @@
 // n2d_sdram_controller. It mirrors the controller pin-contract test: commands
 // are decoded on the controller clock edge; the mode register must select
 // burst length eight, sequential and CAS latency two; a READ on edge N
-// returns beat k for the controller to sample on edge N+2+k; a WRITE on edge
+// returns beat k for the controller to sample on edge N+1+k; a WRITE on edge
 // N takes beat k on edge N+k with that beat's DQM byte mask. Each bank tracks
 // one open row; PRECHARGE closes one bank (A10 low) or all banks (A10 high).
 // Every command spacing (tRCD, tRP, tRC, tRAS, tWR, tRFC, tMRD) is at least
@@ -41,8 +41,8 @@ module n2d_sdram_device_model (
     bit [24:0] read_word_q, write_word_q;
     bit [2:0]  read_left_q, write_left_q;
     bit        read_busy_q, write_busy_q;
-    bit        read_stage_q, read_out_q;
-    bit [15:0] read_data_q, dq_q;
+    bit        read_out_q;
+    bit [15:0] dq_q;
     // Edge counter and last-command edges for the spacing checks. All start
     // at zero; the controller's power-up NOP period keeps the first command
     // far from edge zero.
@@ -71,12 +71,11 @@ module n2d_sdram_device_model (
 
     always_ff @(posedge clk_i) begin
         now_q <= now_q + 1;
-        // Read data path: the beat addressed on edge N is driven after edge
-        // N+1 and therefore sampled by the controller on edge N+2.
-        read_stage_q <= read || read_busy_q;
-        read_data_q <= read ? memory[word] : read_busy_q ? memory[read_word_q] : POISON;
-        read_out_q <= read_stage_q;
-        dq_q <= read_data_q;
+        // Equivalent controller-edge abstraction of the inverted board clock:
+        // a READ observed at N drives beat zero after N, ready for N+1.
+        // The physical device launches after its n+CL-1 edge plus tAC.
+        read_out_q <= read || read_busy_q;
+        dq_q <= read ? memory[word] : read_busy_q ? memory[read_word_q] : POISON;
         if (read_out_q) last_read_out_q <= now_q;
         if (read_busy_q) begin
             assert (nop) else $fatal(1, "SDRAM command interrupts a read burst");
@@ -97,7 +96,7 @@ module n2d_sdram_device_model (
             assert (!dq_oe_i) else $fatal(1, "SDRAM DQ driven outside a write burst");
         end
         if (dq_oe_i)
-            assert (!read_stage_q && !read_out_q && now_q - last_read_out_q >= MIN_GAP)
+            assert (!read_out_q && now_q - last_read_out_q >= MIN_GAP)
                 else $fatal(1, "SDRAM DQ bus turnaround violation");
         if (preload_valid_i) begin
             for (int lane = 0; lane < 256; lane++) begin

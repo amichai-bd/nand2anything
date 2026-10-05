@@ -37,7 +37,9 @@ module n2d_de10_lite (
 
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
-    n2d_system u_system (
+    // Half-width framebuffer banks keep both banks within the MAX 10 M9K
+    // budget of one full-width bank (video/HAS.md).
+    n2d_system #(.FRAMEBUFFER_FULL_WIDTH(1'b0)) u_system (
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RXD),
@@ -67,6 +69,8 @@ module n2d_de10_lite (
         .framebuffer_write_address_o(),
         .framebuffer_write_data_o(),
         .framebuffer_write_strobe_o(),
+        .framebuffer_front_bank_o(),
+        .framebuffer_swap_pending_o(),
         .instruction_hit_event_o(),
         .instruction_miss_event_o(),
         .data_hit_event_o(),

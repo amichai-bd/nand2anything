@@ -68,7 +68,14 @@ module n2l_mem_ctrl_witness_fixture;
     logic [31:0] sdram_refresh_count;
 
     n2l_pkg::t_pmon_events unused_pmon_events;
+    logic unused_mc_fetch_ready, unused_mc_data_ready, unused_mc_fill_ready;
+    logic [2:0] unused_mc_fetch_id, unused_mc_fill_id;
+    logic [27:0] unused_mc_fill_addr;
     n2l_mem_ctrl dut (
+        .fetch_req_ready(unused_mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(unused_mc_fill_ready),
+        .fetch_req_id(3'd0), .fill_req_id(3'd0), .fill_req_demand(1'b0),
+        .fill_promote_valid(1'b0), .fill_promote_line(28'd0),
+        .fetch_late_id(unused_mc_fetch_id), .fill_late_id(unused_mc_fill_id), .fill_late_addr(unused_mc_fill_addr),
         .pmon_events (unused_pmon_events),
         .clk(clk), .rst(rst),
         .fetch_line_req(fetch_line_req), .fetch_line_resp(fetch_line_resp), .fetch_late(fetch_late), .fetch_late_line(fetch_late_line),

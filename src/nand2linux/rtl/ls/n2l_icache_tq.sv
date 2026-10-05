@@ -53,6 +53,8 @@ module n2l_icache_tq (
     logic                               rd_hit_pipe_rsp_Q3H;
     logic                               fill_with_rd_indication_Q3H;
     logic                               fill_exists;
+    // Shared IDs also name eight-entry D queues; local I arrays stay four.
+    localparam int ENTRY_INDEX_W = $clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY);
     n2l_cache_pkg::t_cache_tq_id                       enc_first_free;
     n2l_cache_pkg::t_cache_tq_id                       enc_first_fill;
     n2l_cache_pkg::t_cache_tq_id                       enc_rd_req_hit_mb;
@@ -242,11 +244,11 @@ module n2l_icache_tq (
         end else if (fill_exists) begin
             pipe_lu_req_Q1H.valid         = 1'b1;
             pipe_lu_req_Q1H.lu_op         = n2l_cache_pkg::CACHE_FILL_LU;
-            pipe_lu_req_Q1H.address       = {tq_cl_address[enc_first_fill], tq_cl_word_offset[enc_first_fill], 2'b00};
-            pipe_lu_req_Q1H.cl_data       = tq_merge_buffer_data[enc_first_fill];
+            pipe_lu_req_Q1H.address       = {tq_cl_address[ENTRY_INDEX_W'(enc_first_fill)], tq_cl_word_offset[ENTRY_INDEX_W'(enc_first_fill)], 2'b00};
+            pipe_lu_req_Q1H.cl_data       = tq_merge_buffer_data[ENTRY_INDEX_W'(enc_first_fill)];
             pipe_lu_req_Q1H.tq_id         = enc_first_fill;
-            pipe_lu_req_Q1H.rd_indication = tq_rd_indication[enc_first_fill];
-            pipe_lu_req_Q1H.tag           = tq_tag[enc_first_fill];
+            pipe_lu_req_Q1H.rd_indication = tq_rd_indication[ENTRY_INDEX_W'(enc_first_fill)];
+            pipe_lu_req_Q1H.tag           = tq_tag[ENTRY_INDEX_W'(enc_first_fill)];
             pipe_lu_req_Q1H.byte_en       = 4'hf;
         end
     end
@@ -260,14 +262,20 @@ module n2l_icache_tq (
     `N2A_ASSERT_ERROR_NEVER(icache_tq_request_when_full, clk, rst, pre_core2cache_req.valid && tq_full)
     // A merge names exactly one entry
     `N2A_ASSERT_ERROR(icache_tq_merge_onehot0, clk, rst, $onehot0(rd_req_hit_mb))
+    `N2A_ASSERT_ERROR(icache_tq_early_id_in_range, clk, rst,
+        (pipe_early_lu_rsp_Q2H.rd_miss || pipe_early_lu_rsp_Q2H.alloc_rd_fill) |->
+        (pipe_early_lu_rsp_Q2H.lu_tq_id < n2l_cache_pkg::t_cache_tq_id'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)))
+    `N2A_ASSERT_ERROR(icache_tq_response_id_in_range, clk, rst,
+        pipe_lu_rsp_Q3H.valid |->
+        (pipe_lu_rsp_Q3H.tq_id < n2l_cache_pkg::t_cache_tq_id'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)))
     // The pipe's early answer names the entry it looked up
     `N2A_ASSERT_ERROR(icache_tq_early_rsp_names_entry, clk, rst,
                  (pipe_early_lu_rsp_Q2H.rd_miss || pipe_early_lu_rsp_Q2H.alloc_rd_fill) |->
-                     (pipe_early_lu_rsp_Q2H.cl_address == tq_cl_address[pipe_early_lu_rsp_Q2H.lu_tq_id]))
+                     (pipe_early_lu_rsp_Q2H.cl_address == tq_cl_address[ENTRY_INDEX_W'(pipe_early_lu_rsp_Q2H.lu_tq_id)]))
     // A hit or miss response names a busy entry
     `N2A_ASSERT_ERROR(icache_tq_response_has_entry, clk, rst,
                  (pipe_lu_rsp_Q3H.valid && (pipe_lu_rsp_Q3H.lu_op != n2l_cache_pkg::CACHE_FILL_LU) &&
                   (pipe_lu_rsp_Q3H.lu_result != n2l_cache_pkg::CACHE_NO_RSP) && !pipe_lu_rsp_Q3H.mb_hit_cancel) |->
-                     (tq_state[pipe_lu_rsp_Q3H.tq_id] != n2l_cache_pkg::CACHE_S_IDLE))
+                     (tq_state[ENTRY_INDEX_W'(pipe_lu_rsp_Q3H.tq_id)] != n2l_cache_pkg::CACHE_S_IDLE))
 
 endmodule

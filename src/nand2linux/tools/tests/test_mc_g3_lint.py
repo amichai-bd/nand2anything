@@ -11,7 +11,7 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_mc_g3_lint.v'
 CONTROL_SHA = '7dcd9ed3167b4e5afa9a76657c0061fe0aeee6cfbd9e975b5b0abb25d9acd351'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc', 'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv': '9a00e5bac58bc173daaefa9ea8c594c98cf9a5d6874befba94c3b6d8b8d7f9de', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04', 'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a262f42da9a0eb608faa8b1837081ae6129ba19d6931ea059701d4065a1b397', 'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '5edb62cf4dd49dc380e182941e9b0f4237e16168e72e3e15a18ee7b9e75cde08', 'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv': '9db84d12e960127e247132ca28256ed0cd25b7251d789f02fcaeed0dfdfe3bc1', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'b38350f01c024000ed3ecb058d7532d01c86767fa5e1073e236159e722c6555e', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '52a55eed9a9bce521cf3683e70382bd08c5f0dbefcb79759f67fd0c2208b175e', 'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': '86632a49403a99c5b7c25f83f217f932804216fb3355d4fe79c9b00425d2816e', 'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv': 'c5178af2453fe984401377cef455e4b514554284e0f4c7a97b79398c7c038fb2', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '5ca66dd0a5ceea879717eab34c52a25b953bbe642d91a347f190eb1ec39c37e3', 'src/nand2linux/dv/memory/n2l_sdram_model.sv': '7e4bc62ae153add5234d3ec9e08e134117639bce674deb6393535375976a93cc', 'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '5edb62cf4dd49dc380e182941e9b0f4237e16168e72e3e15a18ee7b9e75cde08', 'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv': 'f59395e00d2f3b562064c657104eb169af85676dedb493d7dcf6117be2c65b6f', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA
@@ -74,8 +74,9 @@ class MCG3LintTests(unittest.TestCase):
 
     def test_exact_target_membership(self):
         targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
-        self.assertEqual([name for name, t in targets.items() if CONTROL in t.get('sources', [])], ['n2l_mc_g3_directed'])
-        self.assertEqual(targets['n2l_mc_g3_directed']['sources'], [CONTROL] + list(PINS)[:7])
+        self.assertEqual([name for name, t in targets.items() if CONTROL in t.get('sources', [])], ['n2l_mc_g3_directed', 'n2l_mc_queued_sdram'])
+        for name in ('n2l_mc_g3_directed', 'n2l_mc_queued_sdram'):
+            self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:8])
 
     def test_wider_missing_reordered_controls_rejected(self):
         text = (ROOT / CONTROL).read_text()

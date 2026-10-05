@@ -1,0 +1,219 @@
+"""n2m_system smoke: a locally built program runs out of RTL memory with the
+real timebase, every retirement (including the timer interrupt entry) matches
+the independent CPU oracle over the Python memory map with the timer and
+interrupt-flag models, and the final WRAM/HRAM signature is exact."""
+import os
+import random
+from pathlib import Path
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+
+from ..core.cpu_model import CPU
+from ..core.test_cpu import unpack
+from ..memory.memory_model import GameBoyMemory
+from .peripheral_model import Peripherals
+
+CLOCK_PERIOD_NS = 40
+MACHINE_CYCLE_EDGES = 390625 / 16384   # exact 25 MHz / 1,048,576 Hz ratio
+INSTRUCTION_BOUND = 1200
+HALT_OPCODE = 0x76
+# Machine cycles from the TIMA reload tick to the interrupt-entry retirement
+# of a CPU sleeping in HALT: the flag is visible at the next boundary, the
+# wake fetch completes at the one after, then the five-cycle entry.
+HALT_ENTRY_CYCLES = 7
+
+
+def ticks_at(edges):
+    """Machine-cycle enables sampled in the first ``edges`` active edges
+    after reset release (core HAS timebase contract)."""
+    return edges * 16384 // 390625
+
+
+def compare_signature(observed, expected, label):
+    """Exact byte comparison with the first mismatch reported."""
+    assert len(observed) == len(expected), (label, len(observed), len(expected))
+    for offset, (got, want) in enumerate(zip(observed, expected)):
+        assert got == want, f'{label}[{offset:04x}] observed {got:02x} expected {want:02x}'
+
+
+def load_image():
+    root = Path(__file__).resolve().parents[4]
+    image_arg = os.environ.get('N2M_SYSTEM_IMAGE')
+    assert image_arg, 'set N2M_SYSTEM_IMAGE to the locally built system program'
+    image = (root / image_arg).resolve()
+    assert image.is_relative_to(root / 'workdir') and image.is_file(), 'image must exist below repository workdir'
+    data = image.read_bytes()
+    assert len(data) == 32768, 'the direct-entry image is exactly 32 KiB'
+    return data
+
+
+def store_bytes(array):
+    return bytes(int(array[index].value) for index in range(len(array)))
+
+
+def defined_signature(observed, memory, name):
+    """The program-defined bytes of one store as observed/expected byte strings."""
+    pairs = memory.defined_bytes(name)
+    return bytes(observed[offset] for offset, _ in pairs), bytes(value for _, value in pairs)
+
+
+def power_up(dut, rng):
+    """Stores have no power-up value: fill them with seeded nonzero garbage
+    through the simulator before the first edge, so only bytes the program
+    defines can match the oracle."""
+    for store in (dut.u_memory.u_rom, dut.u_memory.u_vram, dut.u_memory.u_wram,
+                  dut.u_memory.u_oam, dut.u_memory.u_hram):
+        for index in range(len(store.memory)):
+            store.memory[index].value = rng.randrange(1, 256)
+
+
+def interrupt_entry(model, memory, peripherals):
+    """Expected retirement record of an interrupt entry and the oracle's
+    state change: the lowest enabled pending flag is acknowledged, its
+    vector entered, the return PC pushed and IME cleared."""
+    pending = memory.interrupt_enable() & peripherals.flags.flags
+    assert model.ime and pending, 'RTL entered an interrupt the oracle does not have pending'
+    bit = (pending & -pending).bit_length() - 1
+    vector = 0x40 + 8 * bit
+    expected = {'pc_before': model.pc, 'pc_after': vector, 'opcode': 0, 'opcode_length': 0,
+                'a': model.r[7], 'f': model.f, **dict(zip('bcdehl', model.r[:6])),
+                'sp': (model.sp - 2) & 0xFFFF, 'ime': 0, 'halted': 0, 'stopped': 0, 'is_interrupt': 1}
+    model.push(model.pc)
+    model.pc, model.ime, model.delayed, model.halted = vector, False, False, False
+    peripherals.acknowledge(bit)
+    return expected, bit
+
+
+@cocotb.test(timeout_time=20, timeout_unit='ms')
+async def system_smoke(dut):
+    seed = int(os.environ['DV_SEED'])
+    bound = int(os.environ['DV_MAX_CYCLES'])
+    assert int(os.environ['DV_CLOCK_HZ']) == 25_000_000
+    cocotb.log.info('n2m_system smoke seed=%d (directed) bound=%d', seed, bound)
+    image = load_image()
+    cycles = 0
+    power_up(dut, random.Random(seed))
+
+    dut.reset_i.value = 1
+    dut.rom_load_write_i.value = 0
+    dut.rom_load_address_i.value = 0
+    dut.rom_load_data_i.value = 0
+    cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
+    await RisingEdge(dut.clk_i)
+
+    # Preload the ROM through the load port while the system is in reset.
+    for address, byte in enumerate(image):
+        await FallingEdge(dut.clk_i)
+        dut.rom_load_write_i.value = 1
+        dut.rom_load_address_i.value = address
+        dut.rom_load_data_i.value = byte
+        await RisingEdge(dut.clk_i)
+        cycles += 1
+    await FallingEdge(dut.clk_i)
+    dut.rom_load_write_i.value = 0
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.reset_i.value = 0
+    release_edge = cycles
+
+    peripherals = Peripherals()
+    memory = GameBoyMemory(image, io_read=peripherals.read, io_write=peripherals.write)   # strict
+    model = CPU(mem=memory)
+    retirements, interrupts = 0, []
+    anchor_edge = anchor_cycles = None
+    halt_edge = None
+    halted = False
+    while not halted:
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        cycles += 1
+        assert cycles <= bound, f'finite bound exceeded after {retirements} retirements'
+        assert not int(dut.fault_o.value), 'unexpected bus fault'
+        assert not int(dut.locked_o.value), 'unexpected illegal-opcode lock'
+        assert not int(dut.stopped_o.value), 'unexpected STOP'
+        record = unpack(int(dut.retirement_o.value))
+        if not record['valid']:
+            continue
+        # The oracle's peripherals are advanced to the machine cycle in which
+        # the retiring instruction touched the bus: the last cycle of a load
+        # or store fetches the next opcode, so its data access and the vector
+        # selection of an interrupt entry see the state two ticks before the
+        # completing edge. HALT samples the pending flags at its completing
+        # edge, where a reload on the previous tick is already visible.
+        ticks = ticks_at(cycles - release_edge)
+        if record['is_interrupt']:
+            peripherals.advance(ticks - 2)
+            expected, bit = interrupt_entry(model, memory, peripherals)
+            interrupts.append((ticks, bit))
+            instruction_cycles = None
+        else:
+            peripherals.advance(ticks - (1 if memory[model.pc] == HALT_OPCODE else 2))
+            pending = memory.interrupt_enable() & peripherals.flags.flags
+            expected, instruction_cycles, _ = model.step(pending=pending)
+        mismatch = {k: (record[k], v) for k, v in expected.items() if record[k] != v}
+        assert not mismatch, (f'retirement {retirements} pc={expected["pc_before"]:04x}', mismatch)
+        retirements += 1
+        assert retirements <= INSTRUCTION_BOUND, 'program did not halt within the instruction bound'
+        # Composed timing: between consecutive retirements of one run of
+        # instructions the edges follow the 23/24-edge machine cadence with
+        # no stall; a HALT sleep or interrupt entry starts a new run.
+        if anchor_edge is not None and instruction_cycles is not None:
+            anchor_cycles += instruction_cycles
+            drift = (cycles - anchor_edge) - anchor_cycles * MACHINE_CYCLE_EDGES
+            assert abs(drift) < MACHINE_CYCLE_EDGES, (f'retirement {retirements}: edges since anchor '
+                                                      f'{cycles - anchor_edge} expected about {anchor_cycles * MACHINE_CYCLE_EDGES:.1f}')
+        if anchor_edge is None or instruction_cycles is None or record['halted']:
+            anchor_edge, anchor_cycles = cycles, 0
+        if record['halted'] and not halt_edge:
+            halt_edge = cycles
+        # A HALT with IME set and an enabled source sleeps until the interrupt
+        # wakes it; only a HALT that nothing can wake ends the run.
+        halted = bool(record['halted']) and not (memory.interrupt_enable() & 0x1F and model.ime)
+    for _ in range(4):
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+    assert int(dut.halted_o.value) == 1, 'CPU must report HALT after the halting retirement'
+
+    # Exactly one timer interrupt, taken while asleep in HALT, exactly
+    # HALT_ENTRY_CYCLES machine cycles after the oracle's TIMA reload tick.
+    assert len(interrupts) == 1 and interrupts[0][1] == 2, ('timer interrupt entries', interrupts)
+    assert len(peripherals.reload_ticks) == 1, ('TIMA reloads predicted by the oracle', peripherals.reload_ticks)
+    entry_tick, reload_tick = interrupts[0][0], peripherals.reload_ticks[0]
+    assert entry_tick == reload_tick + HALT_ENTRY_CYCLES, (
+        f'interrupt entry at tick {entry_tick}, reload at tick {reload_tick}')
+    assert halt_edge is not None and halt_edge < cycles, 'the program must sleep in HALT before the interrupt'
+
+    # Exact memory signature: every byte the program defined, read back from
+    # the RTL stores. Bytes the program never wrote have no expected value.
+    stores = {'wram': dut.u_memory.u_wram.memory, 'hram': dut.u_memory.u_hram.memory,
+              'vram': dut.u_memory.u_vram.memory, 'oam': dut.u_memory.u_oam.memory}
+    signatures = {}
+    for name, array in stores.items():
+        observed, expected = defined_signature(store_bytes(array), memory, name)
+        compare_signature(observed, expected, name.upper())
+        signatures[name] = (observed, expected)
+    assert int(dut.u_memory.interrupt_enable_o.value) == memory.interrupt_enable()
+    assert int(dut.u_interrupts.interrupt_flags_o.value) == peripherals.flags.flags
+    assert len(signatures['wram'][0]) >= 16 and len(signatures['hram'][0]) == 127, (
+        'the program must define a WRAM signature and every HRAM byte')
+    # Timer evidence pinned independently of the oracle: the reloaded TMA
+    # value seen after the interrupt, the acknowledged flag, one handler run.
+    wram = store_bytes(dut.u_memory.u_wram.memory)
+    assert wram[0x13] == 0xA5 and wram[0x14] == 0xE0, ('post-interrupt TIMA/IF', wram[0x13], wram[0x14])
+    assert wram[0xF0] == 1 and wram[0xF1] == 0xA5 and wram[0xF2] == 0xE0, ('handler evidence', wram[0xF0:0xF3].hex())
+    assert wram[0x0E] == 0xFB and wram[0x11] == 0x00 and wram[0x12] == 0x01, ('TAC/DIV evidence', wram[0x0E], wram[0x11], wram[0x12])
+
+    # Negative control: the signature comparison rejects a single flipped byte.
+    corrupted = bytearray(signatures['wram'][1])
+    corrupted[0] ^= 0x01
+    try:
+        compare_signature(signatures['wram'][0], bytes(corrupted), 'WRAM-negative')
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('signature comparison accepted a corrupted expectation')
+    cocotb.log.info('n2m_system smoke passed: retirements=%d interrupt_tick=%d reload_tick=%d total_cycles=%d',
+                    retirements, entry_tick, reload_tick, cycles)
+    cocotb.log.info('defined signature bytes: %s', {k: len(v[0]) for k, v in signatures.items()})

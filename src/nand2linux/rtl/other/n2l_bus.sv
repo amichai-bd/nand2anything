@@ -78,6 +78,7 @@ module n2l_bus
     output n2l_pkg::t_mem_word_req      hostwin_req_Q103H,
     output n2l_pkg::t_mem_word_req      mailbox_req_Q103H,
     output n2l_pkg::t_mem_word_req      ram_req_Q103H,
+    output logic [3:0]                 ram_read_byte_en_Q103H,
     output n2l_pkg::t_mem_word_req      clint_req_Q103H,
     output n2l_pkg::t_mem_word_req      plic_req_Q103H,
     output n2l_pkg::t_mem_word_req      uart_req_Q103H,
@@ -214,6 +215,7 @@ module n2l_bus
                                                             mem_req_Q103H.wr_data,
                                                             mem_req_Q103H.byte_en, '0);
 
+    assign ram_read_byte_en_Q103H  = core_rd_en_Q103H ? core_access_Q103H.byte_en : 4'b0;
     assign ram_req_Q103H.rd_en      = core_rd_en_Q103H;
     assign ram_req_Q103H.wr_en      = core_wr_en_Q103H;
     assign ram_req_Q103H.word_idx   = core_access_Q103H.local_addr >> 2;

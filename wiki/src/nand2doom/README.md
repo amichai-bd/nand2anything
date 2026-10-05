@@ -19,8 +19,9 @@ These pages are the canonical architecture contract for nand2doom:
   implemented system composition and end-to-end gates.
 - [Memory](memory/HAS.md) defines the I-cache, D-cache, memory controller,
   SDRAM, uncached paths, and the DE10-Lite memory-resource budget.
-- [Video](video/HAS.md) defines the 320x200x8 indexed framebuffer, palette,
-  VGA scanout, and display verification.
+- [Video](video/HAS.md) defines the double-buffered 320x200x8 indexed framebuffer,
+  its full- and half-width bank geometries, palette, VGA scanout, and display
+  verification.
 - [I/O](io/HAS.md) defines UART host debug and PS/2 keyboard input.
 - [Host UART tool](../../tools/n2d-uart/SPEC.md) defines serial CLI commands,
   validated manifest loading, and hardware-free planning.

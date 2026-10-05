@@ -27,6 +27,52 @@ class PreparationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     adapter.execute(output, build)
 
+    def test_system_program_feeds_system_target(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
+                patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()):
+            output, build = Path(name)/'workdir/artifacts', Path(name)/'workdir/build'
+            def run(argv, **kwargs):
+                if 'src/nand2mario/tools/cpu_sw.py' in argv:
+                    self.assertIn('src/nand2mario/sw/system/system_smoke.asm', argv)
+                    self.assertIn('system_smoke::start', argv)
+                    image = Path(argv[-1])/'program.gb'
+                    image.parent.mkdir()
+                    image.write_bytes(bytes(32768))
+                return subprocess.CompletedProcess(argv, 0)
+            with patch.object(adapter.subprocess, 'run', side_effect=run) as command:
+                self.assertEqual(adapter.execute(output, build, 'system'), 0)
+                self.assertEqual(command.call_args.args[0][-2:], ['test', 'n2m_system'])
+                self.assertEqual(command.call_args.kwargs['env']['N2M_SYSTEM_IMAGE'], str(output/'software/program.gb'))
+                self.assertNotIn('N2M_CPU_IMAGE', command.call_args.kwargs['env'])
+        from src.nand2mario.tools import system_regression
+        with patch.object(adapter, 'main', return_value=5) as main:
+            self.assertEqual(system_regression.main(['--output', 'a', '--workdir', 'b']), 5)
+            self.assertEqual(main.call_args.kwargs, {'program': 'system'})
+
+    def test_background_program_feeds_background_target(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
+                patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()):
+            output, build = Path(name)/'workdir/artifacts', Path(name)/'workdir/build'
+            def run(argv, **kwargs):
+                if 'src/nand2mario/tools/cpu_sw.py' in argv:
+                    self.assertIn('src/nand2mario/sw/system/background.asm', argv)
+                    self.assertIn('background::start', argv)
+                    image = Path(argv[-1])/'program.gb'
+                    image.parent.mkdir()
+                    image.write_bytes(bytes(32768))
+                return subprocess.CompletedProcess(argv, 0)
+            with patch.object(adapter.subprocess, 'run', side_effect=run) as command:
+                self.assertEqual(adapter.execute(output, build, 'system_background'), 0)
+                self.assertEqual(command.call_args.args[0][-2:], ['test', 'n2m_system_background'])
+                self.assertEqual(command.call_args.kwargs['env']['N2M_SYSTEM_IMAGE'], str(output/'software/program.gb'))
+        # The system entry point selects the recipe through --program.
+        from src.nand2mario.tools import system_regression
+        with patch.object(adapter, 'execute', return_value=0) as execute, \
+                patch.object(adapter.run_history, 'record_action', side_effect=lambda root, action, meta, fn: fn()):
+            self.assertEqual(system_regression.main(['--output', 'workdir/a', '--workdir', 'workdir/b',
+                                                     '--program', 'system_background']), 0)
+            self.assertEqual(execute.call_args.args[2], 'system_background')
+
     def test_prepare_failure_stops_simulator(self):
         with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
                 patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()), \

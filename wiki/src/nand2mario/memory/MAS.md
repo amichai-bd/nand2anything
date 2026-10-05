@@ -1,6 +1,94 @@
-# nand2mario memory substrate microarchitecture
+# nand2mario memory microarchitecture
 
-## Storage and ports
+## Memory map blocks
+
+The map is three small modules plus one package:
+
+- [`n2m_memory_pkg`](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv)
+  holds the region bounds, store sizes, the open-bus byte and the
+  `destination_t` encoding. It has no logic.
+- [`n2m_memory_decode`](../../../../src/nand2mario/rtl/memory/n2m_memory_decode.sv)
+  is total combinational logic: one priority chain over the inclusive region
+  ends yields the destination and a 15-bit store offset. ROM uses
+  `address[14:0]`; VRAM, WRAM and echo use `address[12:0]` (so the echo alias
+  is a decode fact); OAM uses `address[7:0]`; HRAM and the peripheral port use
+  `address[6:0]`. Two `N2A_ASSERT_PARAM` checks reject a package whose regions
+  do not tile the 16-bit space or whose store sizes disagree with its bounds.
+- [`n2m_memory`](../../../../src/nand2mario/rtl/memory/n2m_memory.sv) owns
+  the request pipeline, the five stores, the IE register, the response mux and
+  the peripheral port.
+
+## Request pipeline
+
+`n2m_memory` keeps one `pending_q` flag and one held copy `held_q` of the
+accepted request (both `N2A_DFF_RST*` registers). Two decoder instances run
+in parallel: `u_decode_live` on the live `request_i.address` and
+`u_decode_held` on `held_q.address`.
+
+- `accept = request_i.valid && !pending_q` is the acceptance edge.
+  `held_q` captures the request there and `pending_q` sets. `blocked_q`
+  captures whether the live destination is VRAM with `vram_blocked_i` high
+  or OAM with `oam_blocked_i` high; it gates the store read on this edge and
+  the store write on the pending edge, and forces the response to open bus.
+- Store **reads** use the live decode on the acceptance edge: the selected
+  store samples `read_a_i` (ROM: `read_b_i`) with the live offset, so its
+  registered data is valid during the next cycle.
+- During the pending cycle the response mux selects by the held destination:
+  the store output, `ie_q`, `OPEN_BUS_DATA`, or `io_response_i.read_data`.
+  `response_o.valid` is `pending_q` for internal destinations and
+  `pending_q && io_response_i.valid` for the peripheral port.
+- Store **writes** use the held decode on the pending edge:
+  `store_write = pending_q && held_q.write && !held_io`, so the write lands on
+  the edge that samples the response and never collides with a read of the
+  same port on the same edge. Store addresses select the held offset while
+  writing and the live offset otherwise; the requester holds the address, so
+  both name the same byte.
+- `pending_d = accept || (pending_q && !response_o.valid)` clears the flag on
+  the sampling edge. For the peripheral port it stays set until the
+  peripheral's response arrives.
+- ROM writes and writes to absent/unusable destinations assert no store
+  enable; they still consume the one-cycle pipeline and answer.
+
+Because `held_q`, `pending_q`, every store output and `ie_q` are registers,
+and the peripheral request is the held copy, no output depends combinationally
+on `request_i`. Verilator confirms the composed system has no combinational
+loop through the CPU's read-data path.
+
+## Stores
+
+Every store is one single-clock `n2m_dual_port_ram` with `DATA_WIDTH=8`:
+
+| Store | Depth | Port A | Port B |
+| --- | --- | --- | --- |
+| ROM | 32768 | load port (`reset_a_i` tied low, never read) | CPU read |
+| VRAM | 8192 | CPU read/write | PPU read port (`ppu_vram_*`) |
+| WRAM | 8192 | CPU read/write | reserved |
+| OAM | 256 (160 used) | CPU read/write | reserved for the PPU/DMA |
+| HRAM | 128 (127 used) | CPU read/write | reserved |
+
+Padding words of the OAM and HRAM stores are unreachable because the decode
+never produces an offset beyond the region. Unused port outputs are left
+unconnected (a documented `PINCONNECTEMPTY` waiver). The substrate's own
+assertions remain active on every instance.
+
+## IE register
+
+`ie_q` is one eight-bit `N2A_DFF_RST_EN` register written from the held
+write data when the held destination is IE on the pending edge; reset value
+`$00`. The full byte feeds the response mux; `interrupt_enable_o` is
+`ie_q[4:0]`.
+
+## Assertions
+
+Simulation-only fatal assertions (`N2A_ASSERT`) check: a valid request has
+known fields; a request stays stable until its response (`request_held`);
+while pending, the live request equals the held copy
+(`request_matches_held`); the peripheral never responds without a forwarded
+request and its response is known; every unblocked internal read response is
+backed by its store's `read_valid` (`*_read_served`); and the PPU port and
+blocking inputs are known. None of these change synthesis.
+
+## Substrate storage and ports
 
 `n2m_dual_port_ram` uses one unpacked array of `DATA_WIDTH`-bit words and only
 canonical register/memory-port forms; it owns no clocked process. Port A is
@@ -21,7 +109,7 @@ mixed-port collision observes the old array word. Dual-clock same-address
 overlap is not assigned a data value; two assertions enforce the owner
 precondition on both observation clocks.
 
-## Valid and reset state
+## Substrate valid and reset state
 
 Each port registers its read enable into `read_valid_*_o` with synchronous
 reset priority. Reset also gates the write and read enables, so a request
@@ -30,7 +118,7 @@ register. Read data has no reset and updates only for a read. The memory array
 has neither reset nor initialization, avoiding a reset sweep that would inhibit
 block-memory inference.
 
-## Elaboration checks and assertions
+## Substrate elaboration checks and assertions
 
 Four `N2A_ASSERT_PARAM` checks (labels `g_invalid_data_width`,
 `g_invalid_depth`, `g_invalid_addr_width`, `g_invalid_byte_lanes`) reject
@@ -45,16 +133,23 @@ Assertions affect simulation only and do not change synthesis behavior.
 
 The [source lineage](../source-lineage.md#pinned-source-and-reproducibility) is
 the sole owner of the pinned revision and exact hashes for the interface
-package, Intel RAM wrapper, and simulation RAM evidence. It classifies all
-three as unlicensed behavior evidence requiring an independent rewrite.
+package, Intel RAM wrapper, simulation RAM, memory package, decode, CPU port
+and stores evidence. It classifies all of them as unlicensed behavior evidence
+requiring an independent rewrite.
 
 This RTL does not copy their generated-package body, vendor `altsyncram`
-branch, preload parser, simulation randomization, macro layer, or
-implementation structure. The narrowed contract above and its fresh
+branch, preload parser, simulation randomization, macro layer, host peek,
+OAM row machinery, WRAM clearing sequence, T4 commit handshake, or
+implementation structure. The narrowed contracts above and their fresh
 Python/Verilator tests are the authoritative nand2anything implementation.
 
 ## Source ownership
 
-- [Product RTL](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv)
-- [Public-port Python DV](../../../../src/nand2mario/dv/memory/test_dual_port_ram.py)
+- [Memory map package](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv),
+  [decode](../../../../src/nand2mario/rtl/memory/n2m_memory_decode.sv) and
+  [responder](../../../../src/nand2mario/rtl/memory/n2m_memory.sv)
+- [Substrate RTL](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv)
+- [Python memory-map model](../../../../src/nand2mario/dv/memory/memory_model.py)
+  and [public-port map test](../../../../src/nand2mario/dv/memory/test_memory.py)
+- [Public-port substrate test](../../../../src/nand2mario/dv/memory/test_dual_port_ram.py)
 - [Project target registry](../../../../src/nand2mario/cfg/targets.json)

@@ -9,12 +9,27 @@ bus, retirement and STOP-policy blocks. It reuses the accepted timebase and
 ALU. Its [architecture and verification](../../wiki/src/nand2mario/core/HAS.md)
 cover the compact bus/retirement interfaces and 25 MHz clock enables.
 
-Original smoke software is in `sw/cpu/`; the self-contained local
+Original smoke software is in `sw/cpu/` (CPU smoke) and `sw/system/` (system
+smoke with the timer interrupt, and the background frame program with the
+VBlank interrupt); the self-contained local
 [assembler/linker commands](../../wiki/tools/n2m-sw/SPEC.md) use no sibling
 checkout, commercial ROM or external oracle.
 
 `rtl/core/n2m_interfaces_pkg.sv` publishes the system-domain CPU bus and retirement
-records. `rtl/memory/n2m_dual_port_ram.sv` supplies the project-owned byte-enabled
-dual-port RAM shape needed when the narrow common synchronous RAM is not
-sufficient. Its collision and clock-domain rules live under
-`wiki/src/nand2mario/memory/`.
+records. `rtl/memory/` holds the Game Boy memory map (`n2m_memory_pkg.sv`,
+`n2m_memory_decode.sv`, `n2m_memory.sv`) and the project-owned byte-enabled
+dual-port RAM it stores in. `rtl/timer/n2m_timer.sv` and
+`rtl/interrupts/n2m_interrupts.sv` are the DIV/TIMA/TMA/TAC and IF registers
+on the memory map's peripheral port. `rtl/video/` holds the background PPU
+(`n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`, `n2m_ppu_timing.sv`,
+`n2m_ppu_background.sv`, `n2m_ppu.sv`), an independent rewrite from public
+Game Boy documentation. `rtl/system/n2m_system.sv` is the single
+growing full-system simulation top (timebase, CPU, memory, timer, interrupt
+flags and background PPU behind an I/O fan-out today). The
+[memory](../../wiki/src/nand2mario/memory/HAS.md),
+[timer](../../wiki/src/nand2mario/timer/HAS.md),
+[interrupts](../../wiki/src/nand2mario/interrupts/HAS.md),
+[video](../../wiki/src/nand2mario/video/HAS.md) and
+[system](../../wiki/src/nand2mario/system/HAS.md) specifications own their
+behavior; `dv/memory/`, `dv/timer/`, `dv/interrupts/`, `dv/video/` and
+`dv/system/` hold the Python models and tests.

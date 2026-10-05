@@ -10,15 +10,17 @@ audio, storage, or FPGA integration.
 ## Required behavior
 
 - All sequential state uses the 25 MHz system clock. `n2m_timebase` emits a
-  one-system-cycle `machine_cycle_enable_o` at the exact normal-speed Game Boy
-  machine-cycle rate of 1,048,576 enables/s. The enable is a data/control
-  signal sampled on `clk_i`; project RTL does not generate or gate a fabric
-  clock.
+  one-system-cycle `dot_enable_o` at the exact Game Boy dot rate of
+  4,194,304 enables/s and a one-system-cycle `machine_cycle_enable_o` on
+  every fourth dot, the exact normal-speed machine-cycle rate of 1,048,576
+  enables/s. The enables are data/control signals sampled on `clk_i`;
+  project RTL does not generate or gate a fabric clock.
 - The CPU covers the intended base and CB-prefixed instruction sets, register
   and flag behavior, fetch/execute/bus sequencing, interrupt entry, HALT, and
   STOP across the complete architectural set.
 - Memory transfers use the project interface package below; address decoding
-  and region ownership belong to the system memory map. Common reset,
+  and region ownership belong to the [system memory map](../memory/HAS.md#system-memory-map)
+  owned by the memory subsystem. Common reset,
   assertion, scalar CDC, and narrow synchronous RAM contracts come from
   `src/common/`.
 - A retirement observation identifies completed instructions and their
@@ -40,21 +42,27 @@ Reference source lineage, file destinations, and reuse actions are owned by the
 | Port | Direction/type | Contract |
 | --- | --- | --- |
 | `clk_i` | input logic | Repository-default 25 MHz system clock. |
-| `reset_i` | input logic | Active-high synchronous core reset; an asserted reset suppresses the enable and restores phase zero on each rising edge. The system wrapper supplies a safely released domain reset using the common reset contract where needed. |
-| `machine_cycle_enable_o` | output logic | One-cycle enable sampled by consumers on rising `clk_i`; never a clock. |
+| `reset_i` | input logic | Active-high synchronous core reset; an asserted reset suppresses both enables and restores phase zero on each rising edge. The system wrapper supplies a safely released domain reset using the common reset contract where needed. |
+| `dot_enable_o` | output logic | One-cycle dot enable sampled by consumers on rising `clk_i`; never a clock. The PPU consumes it. |
+| `machine_cycle_enable_o` | output logic | One-cycle machine-cycle enable, asserted on every fourth dot enable; never a clock. The CPU consumes it. |
 
-From phase zero, after `N` active system edges the pulse count is exactly
-`floor(N * 16384 / 390625)`. The first pulse is sampled on edge 24 and every
-later pulse gap is 23 or 24 system edges. A normal-speed machine cycle is four
-4,194,304 Hz Game Boy dot/T-cycle intervals, so its exact rate is 1,048,576 Hz.
-The [source lineage](../source-lineage.md) records the pinned timebase behavior
-evidence as an independent rewrite; no source RTL is copied.
+From phase zero, after `N` active system edges the dot count is exactly
+`floor(N * 65536 / 390625)` and the machine-cycle count exactly
+`floor(N * 16384 / 390625)`. The first dot pulse is sampled on edge 6 and
+every later dot gap is 5 or 6 system edges; the first machine pulse is
+sampled on edge 24 and every later machine gap is 23 or 24 system edges. The
+two enables are phase-locked: a machine pulse always coincides with a dot
+pulse and exactly four dot pulses separate consecutive machine pulses. A
+normal-speed machine cycle is four 4,194,304 Hz Game Boy dot/T-cycle
+intervals, so its exact rate is 1,048,576 Hz. The [source lineage](../source-lineage.md)
+records the pinned timebase behavior evidence as an independent rewrite; no
+source RTL is copied.
 
-Dot enables for PPU timing, double-speed mode, host pause/run control, and
-board reset qualification are outside this initial interface.
+Double-speed mode, host pause/run control, and board reset qualification are
+outside this interface.
 
 The focused [verification plan](DV.md) owns reset, pulse-pattern, exact-period,
-and no-drift checks.
+phase-lock and no-drift checks.
 
 ## Project interface package
 
@@ -65,7 +73,7 @@ on one side rather than pass these records across a domain boundary.
 
 | Type | Stable contract |
 | --- | --- |
-| `address_t` | 16-bit byte address. Address decoding and region ownership belong to the system memory map. |
+| `address_t` | 16-bit byte address. Address decoding and region ownership belong to the [system memory map](../memory/HAS.md#system-memory-map). |
 | `data_t` | 8-bit CPU data. |
 | `access_kind_t` | Two-bit encoding: fetch=0, data=1, stack=2, idle=3. The kind is descriptive policy input; it does not replace `valid`. |
 | `bus_request_t` | Packed 28-bit record: `valid`, `write`, `kind`, `address`, and `write_data`. The requester holds all fields stable from assertion of `valid` until the matching response is sampled. |

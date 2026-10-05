@@ -139,6 +139,9 @@ static void capture_scene(uint32_t sequence) {
     n2d_capture.ready = 0;
     n2d_capture.state = CAP_PREPARING;
     if (!n2d_capture.palette_known) { fail(CAP_UNKNOWN_PALETTE); return; }
+    /* Acquire after eligibility, using the same accepted request. A host can
+       write request at any instruction boundary, including the scene seam. */
+    N2D_CaptureAcquire();
     if (!settle(sequence)) return;
     uint32_t start = service();
     uint32_t first = N2D_CaptureVideo();

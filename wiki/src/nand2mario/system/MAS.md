@@ -18,6 +18,47 @@ The SDRAM controller, flash abstraction, and boot copier remain project-owned.
 Vendor flash/PLL/memory IP is isolated in the synthesis wrapper and has an
 owned Verilator model where simulation needs the behavior.
 
+## Current `n2m_system` structure
+
+`n2m_system` is pure structure plus the I/O fan-out:
+
+- `u_timebase` → `machine_cycle_enable` → `u_cpu` and `u_timer`;
+  `u_timebase` → `dot_enable` → `u_ppu`.
+- `u_cpu.request_o` → `u_memory.request_i`; `u_memory.response_o` →
+  `u_cpu.response_i`. The memory's one-edge registered response means the
+  CPU's early-response buffer, not a stall, absorbs the latency; the machine
+  enable arrives 23 or 24 edges apart, so no instruction is stretched.
+- `u_memory.interrupt_enable_o` → `u_cpu.interrupt_enable_i`;
+  `u_interrupts.interrupt_flags_o` → `u_cpu.interrupt_flags_i`;
+  `u_cpu.interrupt_ack_o` → `u_interrupts.interrupt_ack_i`;
+  `u_cpu.divider_reset_o` → `u_timer.divider_reset_i`.
+- `u_memory.io_request_o` → `u_timer.io_request_i`,
+  `u_interrupts.io_request_i` and `u_ppu.io_request_i`. An `always_comb`
+  selects `io_response`: the timer's response when `timer_selected`, else
+  the interrupt block's when `interrupts_selected`, else the PPU's when
+  `ppu_selected`, else the default (`valid` mirrors `io_request.valid`,
+  `read_data = $FF`, `fault = 0`). Claims are disjoint, so the chain order
+  carries no priority. Peripheral accesses therefore keep the memory map's
+  one-edge latency.
+- `u_ppu.vblank_irq_o` → `source_set_i[0]`, `u_ppu.stat_irq_o` →
+  `source_set_i[1]`, `u_timer.interrupt_o` → `source_set_i[2]`; the serial
+  and joypad bits are constant zero.
+- `u_ppu.vram_read_o`/`vram_address_o` → `u_memory.ppu_vram_*`, whose data
+  and valid return to the PPU; `u_ppu.vram_blocked_o`/`oam_blocked_o` →
+  `u_memory.vram_blocked_i`/`oam_blocked_i`.
+- `u_ppu` pixel stream and markers → outputs; `dot_o`, `ly_o` and `mode_o`
+  are left unconnected (observed through the focused video target).
+- The ROM load port and the CPU observation/status ports pass straight
+  through.
+
+The composition owns no registers of its own. Every block consumes the same
+`clk_i` and `reset_i`; there is no second clock domain, generated clock or
+clock gate. Verilator elaborates the composition with no combinational loop
+(the memory's held-request design guarantees this; see the
+[memory MAS](../memory/MAS.md#request-pipeline)); the fan-out depends only
+on the held request and block registers. One assertion requires the three
+block claims to be one-hot or zero.
+
 ## Integration rules
 
 Each subsystem publishes its interface and focused regression before a
@@ -29,3 +70,13 @@ wrappers.
 Generated artifacts live below `workdir/`. No subsystem may make a test pass
 by weakening another stage's contract or creating a parallel copy of a common
 fact.
+
+## Source ownership
+
+- [System top](../../../../src/nand2mario/rtl/system/n2m_system.sv)
+- [System smoke test](../../../../src/nand2mario/dv/system/test_system.py),
+  [its peripheral oracle](../../../../src/nand2mario/dv/system/peripheral_model.py)
+  and [its program](../../../../src/nand2mario/sw/system/system_smoke.asm)
+- [Background frame test](../../../../src/nand2mario/dv/system/test_system_background.py)
+  and [its program](../../../../src/nand2mario/sw/system/background.asm)
+- [Regression preparation](../../../../src/nand2mario/tools/system_regression.py)

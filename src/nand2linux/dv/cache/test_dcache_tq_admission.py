@@ -18,15 +18,15 @@ from src.nand2linux.dv.performance.test_pipeline_tq import Transactions
 
 BASE = 0x80020000
 WAY_STRIDE = 0x1000   # one 4 KiB way: lines at this stride share a set (any geometry)
-NUM_ENTRIES = 4
 
 
 class Admission(Transactions):
     def __init__(self, dut, seed):
         super().__init__(dut)
         self.rng = random.Random(seed)
+        self.num_entries = int(dut.num_entries.value)
         self.tq = dut.dut.gen_data_tq.u_rv_dcache_tq
-        self.entries = [self.tq.gen_tq_entries[i].u_rv_dcache_tq_entry for i in range(NUM_ENTRIES)]
+        self.entries = [self.tq.gen_tq_entries[i].u_rv_dcache_tq_entry for i in range(self.num_entries)]
         self.holds = []          # cycles the fill hold deferred a ready fill
         self.fill_requests = []  # (cycle, line address)
         self.ready_low = 0
@@ -42,7 +42,7 @@ class Admission(Transactions):
         if int(self.tq.fill_hold.value) and int(self.tq.fill_exists.value) and not core_q1:
             self.holds.append(row['cycle'])
         mem = int(d.memory_request.value)
-        if mem >> 164 and (mem & 3) == 3:
+        if mem >> (len(d.memory_request) - 1) and (mem & 3) == 3:
             self.fill_requests.append((row['cycle'], ((mem >> 130) & 0xffffffff) & ~15))
         if row['request'] is not None and not row['ready']:
             self.ready_low += 1
@@ -52,7 +52,8 @@ class Admission(Transactions):
     def cone_snapshot(self):
         values = [int(self.tq.allocate_entry.value), int(self.tq.rd_req_hit_mb.value),
                   int(self.tq.wr_req_hit_mb.value), int(self.tq.pipe_lu_admit_Q2H.value),
-                  int(self.d.merged.value)]
+                  int(self.d.merged.value), int(self.tq.rd_req_forward.value),
+                  int(self.tq.next_early_rsp.value)]
         for entry in self.entries:
             values += [int(entry.next_merge_buffer_data.value),
                        int(entry.next_merge_buffer_e_modified.value),
@@ -73,7 +74,7 @@ class Admission(Transactions):
         await Timer(5, unit='ns')
         reference = self.cone_snapshot()
         self.cone_cycles += 1
-        self.cone_active += int(self.tq.pipe_lu_admit_Q2H.value) >> 3 & 1
+        self.cone_active += int(self.tq.pipe_lu_admit_Q2H.value) >> (len(self.tq.pipe_lu_admit_Q2H) - 1)
         for _ in range(6):
             self.drive((BASE + (self.rng.getrandbits(14) << 2), self.rng.getrandbits(32),
                         self.rng.getrandbits(4), self.rng.getrandbits(1), self.rng.getrandbits(1)),
@@ -103,7 +104,7 @@ class Admission(Transactions):
     async def store(self, address, data, mask):
         await self.send(address, data, mask, write=True)
 
-    async def load(self, address):
+    async def load(self, address, *, full_line=False):
         """A core read: nothing else issues until its response (the core holds)."""
         start = len(self.responses)
         await self.send(address)
@@ -117,7 +118,11 @@ class Admission(Transactions):
         assert len(self.responses) == start + 1, self.responses[start:]
         assert not rsp['miss'] and rsp['address'] == address, (hex(address), rsp)
         assert rsp['data'] == self.oracle.read(address), (hex(address), rsp, hex(self.oracle.read(address)))
-        assert rsp['line'] == self.oracle.line(address), (hex(address), rsp)
+        # An ordinary load requires its word only: an early merge-buffer
+        # response need not contain the other twelve bytes. Drained checks
+        # below and probes retain the independent full-line obligation.
+        if full_line:
+            assert rsp['line'] == self.oracle.line(address), (hex(address), rsp)
 
     async def probe_check(self, address):
         """A drained probe: a hit returns the line, a miss leaves it in far memory."""
@@ -151,7 +156,7 @@ class Admission(Transactions):
         await self.drain()
         for line in lines:
             for word in range(4):
-                await self.load(line + 4 * word)
+                await self.load(line + 4 * word, full_line=True)
             await self.drain()
 
 
@@ -238,7 +243,7 @@ async def credit(b):
     """More cold lines than entries back to back: admission waits, nothing lost."""
     b.latency = 30
     low = b.ready_low
-    lines = [BASE + 0x400 + 16 * i for i in range(NUM_ENTRIES + 3)]
+    lines = [BASE + 0x400 + 16 * i for i in range(b.num_entries + 3)]
     for i, line in enumerate(lines):
         await b.store(line + 4 * (i % 4), 0x10000001 * (i + 1), 0xf)
     assert b.ready_low > low, 'the TQ never refused admission'

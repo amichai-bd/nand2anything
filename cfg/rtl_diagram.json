@@ -67,6 +67,51 @@
             "target": "n2m_timebase"
           },
           "top": "n2m_timebase"
+        },
+        "video": {
+          "kind": "simulation",
+          "summary": "Background PPU product module elaborated alone from the n2m_ppu target sources: LCD registers, raster timing and the background renderer.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_ppu"
+          },
+          "top": "n2m_ppu"
+        },
+        "memory-map": {
+          "kind": "simulation",
+          "summary": "Game Boy memory map responder from the n2m_memory target: decode, the five inferred stores, IE register and the peripheral port.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_memory"
+          },
+          "top": "n2m_memory"
+        },
+        "system": {
+          "kind": "simulation",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer, interrupt flags and background PPU behind the I/O fan-out.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_system"
+          },
+          "top": "n2m_system"
+        },
+        "timer": {
+          "kind": "simulation",
+          "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_timer"
+          },
+          "top": "n2m_timer"
+        },
+        "interrupts": {
+          "kind": "simulation",
+          "summary": "Interrupt-flag register IF from the n2m_interrupts target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_interrupts"
+          },
+          "top": "n2m_interrupts"
         }
       }
     },
