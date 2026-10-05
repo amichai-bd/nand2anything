@@ -177,11 +177,12 @@ shade, `x` and `LY` are registered with a one-cycle valid.
 `n2m_ppu` wires the blocks, shares the VRAM port (`objects_fetch_busy`
 selects the object address, the read strobe is the OR, `one_vram_reader`
 rejects an overlap), derives `line_start_o`/`frame_start_o` from the pixel
-pulse and exports `dot_o`, `ly_o`, `mode_o`. `oam_reads_while_blocked`
-checks the scan reads OAM only in modes 2-3. The system connects
-`dot_enable_i` to the timebase, the register port to the peripheral
-fan-out, the VRAM and OAM ports and blocking levels to the memory map and
-the pixel stream and interrupt pulses to its outputs
+pulse and exports `lcd_enable_o` (LCDC.7), `dot_o`, `ly_o`, `mode_o`.
+`oam_reads_while_blocked` checks the scan reads OAM only in modes 2-3. The
+system connects `dot_enable_i` to the timebase, the register port to the
+peripheral fan-out, the VRAM and OAM ports and blocking levels to the memory
+map, the interrupt pulses to the flag register, and the pixel stream and
+LCD enable to its outputs and to the display tier
 ([system MAS](../system/MAS.md#current-n2m_system-structure)).
 
 ## Source ownership

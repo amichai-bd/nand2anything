@@ -59,7 +59,11 @@ wrappers; later subsystems attach inside this module. Today it composes:
   the system's button input and supplying the CPU's `joyp_selected_active_i`
   and `wake_i`;
 - `n2m_serial`, the SB/SC registers ([serial HAS](../serial/HAS.md)),
-  counting the same machine-cycle enable and exposing each transmitted byte.
+  counting the same machine-cycle enable and exposing each transmitted byte;
+- `n2m_display`, the display tier ([display HAS](../display/HAS.md)):
+  the frame bridge stores complete PPU frames in the three-bank frame
+  store and the scanout drives the 3x scaled, centered 640x480 VGA output
+  through the common raster timing, all in the system clock domain.
 
 Ports and tie-offs:
 
@@ -71,7 +75,9 @@ Ports and tie-offs:
 | `serial_tx_valid_o`, `serial_tx_data_o[7:0]` | The serial port's [transmit observation](../serial/HAS.md#interfaces): one cycle per completed byte; the later host UART forwards it. |
 | `retirement_o` | The CPU's 143-bit architectural observation record; observation only. |
 | `halted_o`, `stopped_o`, `locked_o`, `fault_o` | CPU execution status. |
-| `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]`, `line_start_o`, `frame_start_o` | The PPU [pixel stream and markers](../video/HAS.md#interface), one pulse per pixel. The later frame bridge consumes them. |
+| `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]`, `line_start_o`, `frame_start_o` | The PPU [pixel stream and markers](../video/HAS.md#interface), one pulse per pixel; the display tier consumes the same stream inside. |
+| `vga_red_o[3:0]`, `vga_green_o[3:0]`, `vga_blue_o[3:0]`, `vga_hsync_o`, `vga_vsync_o`, `pixel_start_o` | The display tier's [VGA output](../display/HAS.md#interface): 4:4:4 RGB, active-low syncs and the output-frame start pulse; the later board top maps them to pins. |
+| `frame_swapped_o`, `frame_dropped_o`, `frame_repeated_o`, `display_valid_o` | The display tier's [bank-policy observation](../display/HAS.md#interface). |
 
 Inside: the joypad's selected-active level and wake pulse drive the CPU's
 STOP policy and release, so a selected button press ends STOP. No boot ROM
@@ -138,8 +144,10 @@ arrives by DMA from the VBlank handler, and the captured frame matches the
 renderer. The [MBC1 test](DV.md#n2m_system-mbc1) runs an owned 1 MiB / 32 KiB-RAM
 MBC1 image: code executes from switched banks, both banking modes and the
 RAM enable are exercised, and WRAM and the cartridge RAM end in an exact
-signature. The composed system smoke with UART and audio observables, and
-the board work, are later tiers.
+signature. The [VGA frame test](DV.md#n2m_system-vga-frame) is the
+frame-bridge/VGA tier: the background program's frame reaches the VGA pins
+scaled and centered. The composed system smoke with UART and audio
+observables, and the board work, are later tiers.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 

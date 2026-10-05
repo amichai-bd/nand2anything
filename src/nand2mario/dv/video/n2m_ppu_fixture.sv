@@ -34,6 +34,7 @@ module n2m_ppu_fixture (
   output logic                                frame_start_o,
   output logic                                vram_read_o,
   output logic                                oam_read_o,
+  output logic                                lcd_enable_o,
   output n2m_ppu_pkg::dot_t                   dot_o,
   output n2m_ppu_pkg::line_t                  ly_o,
   output n2m_ppu_pkg::mode_t                  mode_o
@@ -125,6 +126,7 @@ module n2m_ppu_fixture (
     .pixel_y_o      (pixel_y_o),
     .line_start_o   (line_start_o),
     .frame_start_o  (frame_start_o),
+    .lcd_enable_o   (lcd_enable_o),
     .dot_o          (dot_o),
     .ly_o           (ly_o),
     .mode_o         (mode_o)

@@ -111,6 +111,23 @@ class PreparationTests(unittest.TestCase):
                     adapter.execute(output, build, 'system_mbc1')
                 self.assertEqual(command.call_count, 2)
 
+    def test_vga_program_feeds_vga_target(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
+                patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()):
+            output, build = Path(name)/'workdir/artifacts', Path(name)/'workdir/build'
+            def run(argv, **kwargs):
+                if 'src/nand2mario/tools/cpu_sw.py' in argv:
+                    self.assertIn('src/nand2mario/sw/system/background.asm', argv)
+                    self.assertIn('background::start', argv)
+                    image = Path(argv[-1])/'program.gb'
+                    image.parent.mkdir()
+                    image.write_bytes(bytes(32768))
+                return subprocess.CompletedProcess(argv, 0)
+            with patch.object(adapter.subprocess, 'run', side_effect=run) as command:
+                self.assertEqual(adapter.execute(output, build, 'system_vga'), 0)
+                self.assertEqual(command.call_args.args[0][-2:], ['test', 'n2m_system_vga'])
+                self.assertEqual(command.call_args.kwargs['env']['N2M_SYSTEM_IMAGE'], str(output/'software/program.gb'))
+
     def test_prepare_failure_stops_simulator(self):
         with tempfile.TemporaryDirectory() as name, patch.object(adapter, 'ROOT', Path(name)), \
                 patch.object(adapter.run_history, 'call_step', side_effect=lambda _, action: action()), \

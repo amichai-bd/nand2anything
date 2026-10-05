@@ -36,6 +36,10 @@ Current architecture indexes:
 - [DMA HAS](dma/HAS.md), [DMA MAS](dma/MAS.md) and [DMA DV](dma/DV.md)
   define OAM DMA: the `$FF46` register, the 160-byte transfer at one byte
   per machine cycle and the CPU bus restriction while it runs.
+- [Display HAS](display/HAS.md), [Display MAS](display/MAS.md) and
+  [Display DV](display/DV.md) define the frame bridge, the three-bank frame
+  store, the 3x scaled centered 640x480 VGA scanout on the common raster
+  timing, the swap/drop/repeat policy, the palette and the LCD-off blank.
 - [Joypad HAS](joypad/HAS.md), [Joypad MAS](joypad/MAS.md) and
   [Joypad DV](joypad/DV.md) define the P1 register, its button input, the
   selected-line fall interrupt and the STOP policy/wake outputs.
@@ -50,8 +54,9 @@ Current architecture indexes:
 Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
 (`rtl/memory/`), the cartridge mapper and on-chip backing (`rtl/cartridge/`),
 the timer (`rtl/timer/`), the interrupt flags (`rtl/interrupts/`), the
-PPU (`rtl/video/`), the OAM DMA (`rtl/dma/`), the joypad (`rtl/joypad/`), the serial port
-(`rtl/serial/`) and the system top (`rtl/system/`: timebase, CPU, memory,
-DMA, cartridge, timer, interrupt flags, PPU, joypad and serial). Each further subsystem gets its own HAS,
+PPU and the display tier (`rtl/video/`), the OAM DMA (`rtl/dma/`), the
+joypad (`rtl/joypad/`), the serial port (`rtl/serial/`) and the system top
+(`rtl/system/`: timebase, CPU, memory, DMA, cartridge, timer, interrupt
+flags, PPU, display, joypad and serial). Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

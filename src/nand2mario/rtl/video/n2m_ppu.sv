@@ -41,6 +41,8 @@ module n2m_ppu (
   output logic [7:0]                          pixel_y_o,
   output logic                                line_start_o,
   output logic                                frame_start_o,
+  // LCD enable level (LCDC.7) for the frame bridge's display policy.
+  output logic                                lcd_enable_o,
   // Observation of the raster state.
   output n2m_ppu_pkg::dot_t                   dot_o,
   output n2m_ppu_pkg::line_t                  ly_o,
@@ -201,6 +203,7 @@ module n2m_ppu (
   assign vram_read_o = objects_read || tiles_read;
   assign vram_address_o = objects_fetch_busy ? objects_address : tiles_address;
 
+  assign lcd_enable_o = lcd_enable;
   assign line_start_o = pixel_valid_o && (pixel_x_o == 8'd0);
   assign frame_start_o = line_start_o && (pixel_y_o == 8'd0);
   assign dot_o = dot;
