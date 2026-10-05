@@ -106,8 +106,9 @@ the person who owns the mission and directs the crew. In this repository:
 The firstmate may implement an issue directly, but a different crewmate must
 review it. One crewmate may hold different roles on different issues, but no
 crewmate reviews its own work. Keep at most ten active crewmates, excluding the
-firstmate, and three open PRs in one orchestration tree. These are ceilings,
-not targets; finish and merge ready work before opening more.
+firstmate, in one orchestration tree. This is a ceiling, not a target. There is
+no limit on open PRs; open as many as the work needs, and keep driving each one
+through review and merge.
 
 The owner communicates with the firstmate. Crewmates communicate inside the
 orchestration tree. A crewmate that needs an owner decision raises it to the
