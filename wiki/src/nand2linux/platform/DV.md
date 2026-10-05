@@ -2142,7 +2142,7 @@ symlinked files and malformed or incompatible DTBs fail closed. The memory
 hash binds the embedded DTB and all software bytes; the external DTB must
 match the same pinned assembly.
 
-This existing software assembly contains the 16-byte reset stub at
+The assembled image set contains the 16-byte reset stub at
 0x80000000, OpenSBI at 0x80200000, kernel/initramfs at 0x80400000 and DTB at
 0x83ff0000, all inside 64 MiB RAM. Its RV32IMA/Sv32, CLINT/PLIC/UART addresses,
 UART interrupt source 1 and 25 MHz timer/UART reference match this fixture.
@@ -2150,28 +2150,27 @@ The fixture's UART divisor prescale is 16 and TX drains through public byte
 events. The board's 12.5 MHz CLINT and 200 MHz UART-reference DTB is incompatible
 with this fixture and must not be substituted. Package constants describing
 the board clock do not change the fixture's actual clock-driven CLINT.
-No kernel/rootfs rebuild is part of this subgate.
+No kernel/rootfs rebuild is part of this subgate; the image set is produced once
+by [`shell_assemble.py`](../../../../src/nand2linux/dv/platform/shell_assemble.py) and pinned.
 
 The canonical preload subgate has a finite budget of 300,000,000 cycles and
 2100 wall seconds, seed 85. It requires the complete transcript;
 the canonical run may finish before its cap. No retry or automatic extension
 is permitted, and a cap failure remains a failure.
 
-Budget rationale: the pinned kernel's `free_initmem` poisons 1324 complete
-4 KiB pages with 0xcc. Each aligned page requires 1024 stores and 1106 memset
-retirements, excluding caller/page-free work and memory stalls. Measured late
-canonical stores advance approximately 0.309 bytes/cycle with correct page
-bounds, rather than looping without progress. At 200M cycles, the observed
-current page is 510 of 1324; extrapolating that measured rate places only the
-end of poisoning near 210.8M cycles, **not** shell completion. The identical
-image's retained transcript needs another 10,241,053 cycles after its freeing
-marker. A **planning assumption**, not guaranteed timing equivalence, allows
-six times that post-fill work (61.45M cycles), giving approximately 272.25M
-cycles with 27.75M additional headroom below the canonical cap. The measured
-1190.127-second 200M run scales to approximately 1785 seconds at 300M; the
-2100-second wall cap adds approximately 315 seconds of scheduling/compile
-margin. These estimates justify a bounded validation attempt, not a PASS or
-a claim that all future software paths have a proven completion bound.
+Budget rationale: the pinned image, assembled by `shell_assemble.py` from the
+offline Buildroot/OpenSBI rebuild, frees 5636 KiB of init memory after
+poisoning it with 0xcc. Measured on the base RTL (`1a14309`) with this image,
+the freeing marker arrives at 169,953,000 cycles, the first shell prompt at
+236,909,000 and the prompt after the fourth command at 266,258,030; commands
+take 2.1M–10.4M cycles each. The same image on the pending-store RTL reaches
+the freeing marker at 164,047,000 cycles. Completing the remaining three short
+commands is expected near 280M cycles, inside the 300,000,000-cycle functional
+cap. The cap is a functional bound: exhausting it fails and is diagnosed, not
+extended. The 2100-second registry wall bound is a recommendation sized for an
+unloaded host (about 10M simulated cycles per minute); a loaded host may need
+`--timeout-seconds`, as the [build SPEC](../../../tools/build/SPEC.md#wall-clock-bounds-are-recommendations)
+describes.
 
 The wrapper asserts registry/image clock and cycle-budget agreement. The
 event-driven collector and 1000-cycle watchdog retain raw UART text, ordered
