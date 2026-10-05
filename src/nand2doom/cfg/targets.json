@@ -1302,6 +1302,21 @@
         "N2D_PERF_FST"
       ],
       "trace_fst": true
+    },
+    "n2d_sdram_board_timing": {
+      "kind": "cocotb",
+      "description": "Independent CL2 inverted-board-clock SDRAM capture and masked writes",
+      "top": "n2d_sdram_board_timing",
+      "sources": [
+        "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
+        "src/nand2doom/dv/fpga/n2d_sdram_board_timing.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2doom.dv.fpga.test_n2d_sdram_board_timing",
+      "testcase": "board_capture_window",
+      "default_seed": 166,
+      "max_cycles": 12000
     }
   }
 }

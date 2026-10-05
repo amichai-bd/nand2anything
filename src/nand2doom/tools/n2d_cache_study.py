@@ -58,7 +58,7 @@ SCREEN_REGIONS = ("screen:I_VideoBuffer", "screen:DG_ScreenBuffer")
 # closed-bank latency plus the arbiter's response clock (row hit two less,
 # row miss two more).
 CURRENT_PER_16B = {"read_per_16b": 24.0, "write_per_16b": 16.0}
-BURST = {"read_base": 13.0, "write_base": 11.0, "read_per_16b": 8.0, "write_per_16b": 8.0}
+BURST = {"read_base": 12.0, "write_base": 11.0, "read_per_16b": 8.0, "write_per_16b": 8.0}
 
 
 # ----------------------------------------------------------------------

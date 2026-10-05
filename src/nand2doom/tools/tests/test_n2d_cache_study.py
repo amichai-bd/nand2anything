@@ -157,7 +157,7 @@ class HelperTests(unittest.TestCase):
         profiles = study.memory_profiles(meta)
         self.assertEqual(profiles["current"]["dmiss_overhead"], 8.0)
         self.assertEqual(profiles["current"]["imiss_overhead"], 3.0)
-        self.assertEqual(profiles["burst"]["read_base"], 13.0)
+        self.assertEqual(profiles["burst"]["read_base"], 12.0)
         configs = study.configurations()
         self.assertEqual(study.m9k_cost(configs[0]), {"d": 18, "i": 16, "total": 34})
         self.assertEqual(len({c["name"] for c in configs}), len(configs))
