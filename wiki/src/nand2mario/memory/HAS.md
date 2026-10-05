@@ -21,11 +21,11 @@ decodes to exactly one destination:
 | Address range | Destination | Size | Behavior |
 | --- | --- | --- | --- |
 | `$0000-$7FFF` | ROM | 32 KiB flat | Read-only from the bus; writes are ignored but still answered. No MBC or banking yet. Contents arrive through the load port. |
-| `$8000-$9FFF` | VRAM | 8 KiB | Read/write store. No PPU mode blocking yet. |
+| `$8000-$9FFF` | VRAM | 8 KiB | Read/write store; the PPU reads it through a second port and blocks CPU access during mode 3 ([below](#ppu-access-and-blocking)). |
 | `$A000-$BFFF` | Cartridge RAM | absent | Reads return `$FF`; writes are ignored. |
 | `$C000-$DFFF` | WRAM | 8 KiB | Read/write store. |
 | `$E000-$FDFF` | Echo RAM | alias | `$E000+n` is the same byte as `$C000+n` in both directions; `$DE00-$DFFF` have no alias. |
-| `$FE00-$FE9F` | OAM | 160 B | Read/write store. No DMA or corruption behavior yet. |
+| `$FE00-$FE9F` | OAM | 160 B | Read/write store; CPU access is blocked during PPU modes 2-3. No DMA or corruption behavior yet. |
 | `$FEA0-$FEFF` | Unusable | none | Reads return `$FF`; writes are ignored. |
 | `$FF00-$FF7F` | Peripheral port | 128 B | Forwarded to the peripheral request/response port below. |
 | `$FF80-$FFFE` | HRAM | 127 B | Read/write store. |
@@ -64,14 +64,31 @@ The responder consumes `bus_request_t` and produces `bus_response_t` from the
   and leaves every store's contents unchanged. Store contents have no reset
   or power-up value; the ROM is defined only after it has been loaded.
 
+## PPU access and blocking
+
+The PPU reads VRAM through `ppu_vram_read_i`, `ppu_vram_address_i[12:0]`,
+`ppu_vram_data_o[7:0]` and `ppu_vram_valid_o`: a read is sampled on every
+rising edge and its data and valid are presented during the next cycle (the
+VRAM store's port B contract, read-first against a same-edge CPU write of
+the same byte). The PPU owns no VRAM copy; the [video HAS](../video/HAS.md)
+guarantees it reads only while the CPU is blocked.
+
+`vram_blocked_i` and `oam_blocked_i` are the PPU's access levels (mode 3,
+and modes 2-3). They are sampled with the CPU request on its acceptance
+edge: a blocked VRAM or OAM read returns `$FF` and a blocked write is
+dropped, each still answered exactly once with the ordinary one-edge
+latency. Other destinations are unaffected. A level that changes between
+acceptance and the response edge does not change the decision.
+
 ## Peripheral port
 
 `io_request_o`/`io_response_i` is the attachment point of the register-mapped
 peripherals. The [system I/O fan-out](../system/HAS.md#io-fan-out) owns the
 register map inside `$FF00-$FF7F` and routes each access to the block that
-claims it (today the [timer](../timer/HAS.md) and the
-[interrupt flags](../interrupts/HAS.md)); PPU-register, joypad and serial
-blocks join there.
+claims it (today the [timer](../timer/HAS.md), the
+[interrupt flags](../interrupts/HAS.md) and the
+[PPU registers](../video/HAS.md#registers)); joypad and serial blocks join
+there.
 
 - From the cycle after acceptance, `io_request_o` presents the held request
   (`valid`, `write`, `kind`, full 16-bit `address`, `write_data`) while it
@@ -162,8 +179,8 @@ verification are specified in [MAS.md](MAS.md) and [DV.md](DV.md).
 
 ## Out of scope here
 
-MBC banking, cartridge RAM, SDRAM and the UART cartridge loader; PPU
-mode-based VRAM/OAM blocking; OAM DMA and OAM corruption; every register
+MBC banking, cartridge RAM, SDRAM and the UART cartridge loader; OAM DMA
+and OAM corruption; every register
 inside `$FF00-$FF7F` (owned by the blocks behind the peripheral port); the
 boot ROM; and host peek. Each belongs to its own issue and attaches through
 the ports above without changing the CPU.

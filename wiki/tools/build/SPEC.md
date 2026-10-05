@@ -1035,7 +1035,11 @@ The Mario system entry prepares the checked-in memory-map smoke assembly with
 system program recipe) before invoking the unchanged `n2m_system` registry
 test through `N2M_SYSTEM_IMAGE`. The same fresh-directory, image-size, hash
 and timeout rules apply. This executes the first composed CPU/memory smoke,
-not gameplay or physical hardware.
+not gameplay or physical hardware. The Mario background entry
+(`registry:n2m_system_background:test`) uses the same preparation code with
+`--program system_background`, assembling the background frame program before
+the unchanged `n2m_system_background` registry test; it executes one captured
+background frame against the Python renderer, not gameplay.
 
 The canonical Linux compiled ABI entry uses
 `src/nand2linux/tools/abi_regression.py` to invoke the existing owned checkpoint

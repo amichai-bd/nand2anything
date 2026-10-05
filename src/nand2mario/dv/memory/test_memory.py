@@ -53,6 +53,27 @@ class Bench:
         d.rom_load_write_i.value = 0
         d.rom_load_address_i.value = 0
         d.rom_load_data_i.value = 0
+        d.ppu_vram_read_i.value = 0
+        d.ppu_vram_address_i.value = 0
+        d.vram_blocked_i.value = 0
+        d.oam_blocked_i.value = 0
+
+    async def ppu_read(self, offset):
+        """One PPU VRAM port read: sampled on an edge, data valid the next cycle."""
+        d = self.dut
+        await FallingEdge(d.clk_i)
+        d.ppu_vram_read_i.value = 1
+        d.ppu_vram_address_i.value = offset
+        await self.edge()
+        await FallingEdge(d.clk_i)
+        d.ppu_vram_read_i.value = 0
+        await ReadOnly()
+        assert int(d.ppu_vram_valid_o.value) == 1, 'PPU read must be answered on the next cycle'
+        data = int(d.ppu_vram_data_o.value)
+        await self.edge()
+        await ReadOnly()
+        assert int(d.ppu_vram_valid_o.value) == 0, 'PPU valid must fall without a read'
+        return data
 
     async def edge(self):
         """Advance one system edge within the finite bound."""
@@ -83,12 +104,14 @@ class Bench:
         d.rom_load_write_i.value = 0
         self.model.load_rom(image)
 
-    async def transact(self, address, write=False, data=0, kind=None, hold_after=1):
+    async def transact(self, address, write=False, data=0, kind=None, hold_after=1,
+                       expect_blocked=False):
         """One request; returns (read_data, latency) and checks the protocol.
 
         Values are sampled in the read-only phase before each rising edge,
         exactly what the requester sees at that edge. Latency counts edges
         after the acceptance edge until the edge that samples the response.
+        A PPU-blocked access reads open bus and leaves the model unchanged.
         """
         d = self.dut
         if kind is None:
@@ -135,7 +158,9 @@ class Bench:
             await FallingEdge(d.clk_i)
         expected_fault = int(name == 'io' and self.io_fault)
         assert fault == expected_fault, (f'fault {fault} expected {expected_fault} at {address:04x}')
-        if write:
+        if expect_blocked:
+            assert write or read_data == OPEN_BUS, f'blocked read {address:04x} returned {read_data:02x}'
+        elif write:
             self.model[address] = data
         elif self.model.is_defined(address):
             expected = self.model[address]
@@ -228,6 +253,36 @@ async def memory_map_contract(dut):
     await b.write(0x8000, 0x80)
     await b.write(0x9FFF, 0x9F)
     assert await b.read(0x8000) == 0x80 and await b.read(0x9FFF) == 0x9F
+
+    # PPU VRAM read port: the same bytes through port B, including one read
+    # that coincides with a CPU write of another address.
+    assert await b.ppu_read(0x0000) == 0x80 and await b.ppu_read(0x1FFF) == 0x9F
+    await b.write(0x8123, 0x5C)
+    assert await b.ppu_read(0x0123) == 0x5C
+
+    # PPU blocking: a blocked VRAM/OAM read returns open bus and a blocked
+    # write is dropped, each still answered once with one edge of latency;
+    # the other store and the rest of the map are unaffected, and lifting the
+    # level restores access to unchanged contents.
+    await FallingEdge(dut.clk_i)
+    dut.vram_blocked_i.value = 1
+    data, latency = await b.transact(0x8000, expect_blocked=True)
+    assert (data, latency) == (OPEN_BUS, 1), ('blocked VRAM read', data, latency)
+    await b.write(0x8000, 0x3E, expect_blocked=True)
+    assert await b.read(0xFE00) == 0x01 and await b.read(0xC000) == 0x11
+    await FallingEdge(dut.clk_i)
+    dut.vram_blocked_i.value = 0
+    assert await b.read(0x8000) == 0x80, 'a blocked VRAM write must be dropped'
+    await FallingEdge(dut.clk_i)
+    dut.oam_blocked_i.value = 1
+    data, latency = await b.transact(0xFE9F, expect_blocked=True)
+    assert (data, latency) == (OPEN_BUS, 1), ('blocked OAM read', data, latency)
+    await b.write(0xFE9F, 0x77, expect_blocked=True)
+    assert await b.read(0x9FFF) == 0x9F
+    await FallingEdge(dut.clk_i)
+    dut.oam_blocked_i.value = 0
+    assert await b.read(0xFE9F) == 0x9F, 'a blocked OAM write must be dropped'
+    assert await b.ppu_read(0x0000) == 0x80
 
     # Peripheral port: forwarded request fields, pass-through data, a slow
     # responder, writes reaching the peripheral, and a fault passed through.

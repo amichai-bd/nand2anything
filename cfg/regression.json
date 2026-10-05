@@ -4218,17 +4218,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system:test",
-        "run_id": "9a68a33a0222431d8cc22323daeb940a",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 18.219839457189664,
-        "result": "PASS",
-        "recipe_sha256": "ef27e770f71045e633bec76e330ba486d1f7e56fe82ee16364253509c8f85a0a",
-        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
-      }
+      "level": null
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4333,6 +4323,28 @@
         "recipe_sha256": "5897cc7f6a98a8a30674b14fcd9e189ac677c8193240068c49bcb631edaf4f6b",
         "revision": "fda5aa3919c79c29546a26ab04e4321ad5799c5a"
       }
+    },
+    "registry:n2m_system_background:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "system_background",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 400,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/background.asm",
+        "src/nand2mario/sw/system/background_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ],
+      "level": null
     }
   }
 }

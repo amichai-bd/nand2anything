@@ -36,11 +36,18 @@ python3 src/nand2mario/tools/cpu_sw.py \
   --output workdir/nand2mario/system/software
 N2M_SYSTEM_IMAGE=workdir/nand2mario/system/software/program.gb \
   python3 tools/build/build.py test n2m_system --verilator /path/to/verilator
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/background.asm \
+  --layout src/nand2mario/sw/system/background_layout.json --entry background::start \
+  --output workdir/nand2mario/system_background/software
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system_background/software/program.gb \
+  python3 tools/build/build.py test n2m_system_background --verilator /path/to/verilator
 ```
 
 The second program is the system smoke (memory map, timer and interrupt
-flags) consumed by the [system DV plan](../../src/nand2mario/system/DV.md);
-its layout places the timer handler in the `TIMER` vector slot. A source that uses the
+flags) and the third the background frame program (PPU and the VBlank
+interrupt), both consumed by the [system DV plan](../../src/nand2mario/system/DV.md);
+their layouts place the handlers in the `TIMER` and `VBLANK` vector slots. A source that uses the
 `LDH` high-RAM forms defines `GB_IO_START` and `GB_IE_END` with `EQU`, as the
 assembler bounds those operands by these symbols; they are software placement
 facts, not a memory-controller implementation.

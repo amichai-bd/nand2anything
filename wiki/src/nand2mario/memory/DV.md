@@ -39,6 +39,12 @@ Checks, in order:
   `interrupt_enable_o` shows bits `[4:0]`; HRAM ends `$FF80`/`$FFFE` do not
   disturb it.
 - OAM and VRAM end bytes; a write to `$FEA0` does not alias OAM.
+- PPU VRAM read port: both VRAM end bytes and a byte written by the CPU read
+  back through port B with next-cycle valid, and valid falls without a read.
+- PPU blocking: with `vram_blocked_i` high a VRAM read returns `$FF` with
+  latency one and a VRAM write is dropped while OAM and WRAM stay reachable;
+  the same for `oam_blocked_i` and OAM; lifting each level shows the stores
+  unchanged.
 - Peripheral port: the forwarded request equals the held CPU request for
   `$FF00` and `$FF7F`; read data passes through; a write reaches the
   peripheral; a responder that waits three cycles yields latency four; a
@@ -135,6 +141,7 @@ python3 tools/build/build.py test n2m_partial_read_write_fail # expected failure
 
 These tests prove the portable functional contracts, not Quartus block-memory
 selection, initialization files, timing closure, or safe transfer of ownership
-between unrelated domains. The memory map test does not cover PPU blocking,
-DMA, banking or any peripheral register; those arrive with their subsystems
-and attach through the documented ports.
+between unrelated domains. The memory map test drives the PPU
+blocking levels directly; their timing is owned by the
+[video DV plan](../video/DV.md). DMA, banking and peripheral registers
+arrive with their subsystems and attach through the documented ports.

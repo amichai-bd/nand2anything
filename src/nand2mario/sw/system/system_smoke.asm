@@ -7,7 +7,7 @@
 ;   $c003  base-written $d123 read back through its echo $f123
 ;   $c004  absent cartridge RAM reads open bus
 ;   $c005  unusable window reads open bus
-;   $c006  unclaimed peripheral address $ff44 reads open bus
+;   $c006  unclaimed peripheral address $ff7f reads open bus
 ;   $c007  VRAM first byte round trip
 ;   $c008  VRAM last byte round trip
 ;   $c009  OAM first byte round trip
@@ -58,7 +58,7 @@ start:
     LD [HL+], A
     LD A, $56
     LDH [$ff00], A
-    LDH A, [$ff44]
+    LDH A, [$ff7f]
     LD [HL+], A
     LD A, $81
     LD [$8000], A

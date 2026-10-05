@@ -10,7 +10,8 @@ ALU. Its [architecture and verification](../../wiki/src/nand2mario/core/HAS.md)
 cover the compact bus/retirement interfaces and 25 MHz clock enables.
 
 Original smoke software is in `sw/cpu/` (CPU smoke) and `sw/system/` (system
-smoke with the timer interrupt); the self-contained local
+smoke with the timer interrupt, and the background frame program with the
+VBlank interrupt); the self-contained local
 [assembler/linker commands](../../wiki/tools/n2m-sw/SPEC.md) use no sibling
 checkout, commercial ROM or external oracle.
 
@@ -19,12 +20,16 @@ records. `rtl/memory/` holds the Game Boy memory map (`n2m_memory_pkg.sv`,
 `n2m_memory_decode.sv`, `n2m_memory.sv`) and the project-owned byte-enabled
 dual-port RAM it stores in. `rtl/timer/n2m_timer.sv` and
 `rtl/interrupts/n2m_interrupts.sv` are the DIV/TIMA/TMA/TAC and IF registers
-on the memory map's peripheral port. `rtl/system/n2m_system.sv` is the single
-growing full-system simulation top (timebase, CPU, memory, timer and
-interrupt flags behind an I/O fan-out today). The
+on the memory map's peripheral port. `rtl/video/` holds the background PPU
+(`n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`, `n2m_ppu_timing.sv`,
+`n2m_ppu_background.sv`, `n2m_ppu.sv`), an independent rewrite from public
+Game Boy documentation. `rtl/system/n2m_system.sv` is the single
+growing full-system simulation top (timebase, CPU, memory, timer, interrupt
+flags and background PPU behind an I/O fan-out today). The
 [memory](../../wiki/src/nand2mario/memory/HAS.md),
 [timer](../../wiki/src/nand2mario/timer/HAS.md),
-[interrupts](../../wiki/src/nand2mario/interrupts/HAS.md) and
+[interrupts](../../wiki/src/nand2mario/interrupts/HAS.md),
+[video](../../wiki/src/nand2mario/video/HAS.md) and
 [system](../../wiki/src/nand2mario/system/HAS.md) specifications own their
-behavior; `dv/memory/`, `dv/timer/`, `dv/interrupts/` and `dv/system/` hold
-the Python models and tests.
+behavior; `dv/memory/`, `dv/timer/`, `dv/interrupts/`, `dv/video/` and
+`dv/system/` hold the Python models and tests.
