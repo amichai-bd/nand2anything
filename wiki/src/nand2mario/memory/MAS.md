@@ -73,7 +73,7 @@ Every store is one single-clock `n2m_dual_port_ram` with `DATA_WIDTH=8`:
 | --- | --- | --- | --- |
 | VRAM | 8192 | CPU read/write | PPU read port (`ppu_vram_*`) |
 | WRAM | 8192 | CPU read/write | reserved |
-| OAM | 256 (160 used) | CPU read/write | reserved for the PPU/DMA |
+| OAM | 256 (160 used) | CPU read/write, DMA write (`dma_oam_*`, selected when asserted) | PPU read port (`ppu_oam_*`) |
 | HRAM | 128 (127 used) | CPU read/write | reserved |
 
 Padding words of the OAM and HRAM stores are unreachable because the decode
@@ -98,8 +98,9 @@ request and its response is known; the cartridge never responds without an
 accepted request (`cart_response_requested`), its response and ready are
 known while one is outstanding and it never faults (`cart_never_faults`);
 every unblocked internal read response is backed by its store's `read_valid`
-(`*_read_served`); and the PPU port and blocking inputs are known. None of
-these change synthesis.
+(`*_read_served`); the PPU ports and blocking inputs are known; and the DMA
+write port never meets a CPU OAM store access on one edge
+(`dma_oam_port_uncontended`). None of these change synthesis.
 
 ## Substrate storage and ports
 

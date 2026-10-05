@@ -88,25 +88,47 @@ class Bench:
         d.cart_response_i.value = 0
         d.ppu_vram_read_i.value = 0
         d.ppu_vram_address_i.value = 0
+        d.ppu_oam_read_i.value = 0
+        d.ppu_oam_address_i.value = 0
+        d.dma_oam_write_i.value = 0
+        d.dma_oam_address_i.value = 0
+        d.dma_oam_data_i.value = 0
         d.vram_blocked_i.value = 0
         d.oam_blocked_i.value = 0
 
-    async def ppu_read(self, offset):
-        """One PPU VRAM port read: sampled on an edge, data valid the next cycle."""
+    async def ppu_read(self, offset, store='vram'):
+        """One PPU VRAM or OAM port read: sampled on an edge, data valid the
+        next cycle."""
+        d = self.dut
+        read, address, valid, data_port = {
+            'vram': (d.ppu_vram_read_i, d.ppu_vram_address_i, d.ppu_vram_valid_o, d.ppu_vram_data_o),
+            'oam': (d.ppu_oam_read_i, d.ppu_oam_address_i, d.ppu_oam_valid_o, d.ppu_oam_data_o),
+        }[store]
+        await FallingEdge(d.clk_i)
+        read.value = 1
+        address.value = offset
+        await self.edge()
+        await FallingEdge(d.clk_i)
+        read.value = 0
+        await ReadOnly()
+        assert int(valid.value) == 1, f'PPU {store} read must be answered on the next cycle'
+        data = int(data_port.value)
+        await self.edge()
+        await ReadOnly()
+        assert int(valid.value) == 0, f'PPU {store} valid must fall without a read'
+        return data
+
+    async def dma_write(self, offset, data):
+        """One DMA OAM port write on one edge; the model's OAM byte follows."""
         d = self.dut
         await FallingEdge(d.clk_i)
-        d.ppu_vram_read_i.value = 1
-        d.ppu_vram_address_i.value = offset
+        d.dma_oam_write_i.value = 1
+        d.dma_oam_address_i.value = offset
+        d.dma_oam_data_i.value = data
         await self.edge()
         await FallingEdge(d.clk_i)
-        d.ppu_vram_read_i.value = 0
-        await ReadOnly()
-        assert int(d.ppu_vram_valid_o.value) == 1, 'PPU read must be answered on the next cycle'
-        data = int(d.ppu_vram_data_o.value)
-        await self.edge()
-        await ReadOnly()
-        assert int(d.ppu_vram_valid_o.value) == 0, 'PPU valid must fall without a read'
-        return data
+        d.dma_oam_write_i.value = 0
+        self.model[0xFE00 + offset] = data
 
     async def edge(self):
         """Advance one system edge within the finite bound."""
@@ -333,6 +355,23 @@ async def memory_map_contract(dut):
     assert await b.ppu_read(0x0000) == 0x80 and await b.ppu_read(0x1FFF) == 0x9F
     await b.write(0x8123, 0x5C)
     assert await b.ppu_read(0x0123) == 0x5C
+
+    # PPU OAM read port: both OAM ends and a CPU-written byte through port B.
+    assert await b.ppu_read(0x00, 'oam') == 0x01 and await b.ppu_read(0x9F, 'oam') == 0x9F
+    await b.write(0xFE42, 0xC3)
+    assert await b.ppu_read(0x42, 'oam') == 0xC3
+
+    # DMA OAM write port: bytes land in OAM for the CPU and the PPU port, at
+    # both ends and while the PPU blocks CPU OAM access.
+    await b.dma_write(0x00, 0xD0)
+    await b.dma_write(0x9F, 0xD9)
+    assert await b.read(0xFE00) == 0xD0 and await b.read(0xFE9F) == 0xD9
+    dut.oam_blocked_i.value = 1
+    await b.dma_write(0x42, 0xDA)
+    dut.oam_blocked_i.value = 0
+    assert await b.ppu_read(0x42, 'oam') == 0xDA and await b.read(0xFE42) == 0xDA
+    await b.write(0xFE00, 0x01)
+    await b.write(0xFE9F, 0x9F)
 
     # PPU blocking: a blocked VRAM/OAM read returns open bus and a blocked
     # write is dropped, each still answered once with one edge of latency;

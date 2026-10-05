@@ -2,18 +2,21 @@
 `include "src/common/rtl/macros.vh"
 
 // nand2mario system composition in the 25 MHz domain: the Game Boy rate
-// timebase, the LR35902 CPU, the Game Boy memory map, the cartridge mapper
-// with its on-chip backing store on the memory's cartridge port and, on the
-// memory's peripheral port, the timer, the interrupt-flag register, the
-// background PPU's LCD registers, the joypad and the serial port. A small I/O
-// fan-out answers each forwarded $FF00-$FF7F request from the block that
-// claims its address and returns open-bus $FF for unclaimed addresses. The
-// PPU (VBlank, STAT), timer, serial and joypad blocks request their interrupt
-// flags; the joypad also supplies the CPU's STOP policy input and wake
-// request. The PPU reads VRAM through the memory map and blocks CPU VRAM/OAM
-// access by mode; its pixel stream leaves on the outputs. The cartridge
-// backing is sized by parameter for simulation. This is the single growing
-// full-system simulation top; later subsystems attach here.
+// timebase, the LR35902 CPU, the OAM DMA block on the CPU bus, the Game Boy
+// memory map, the cartridge mapper with its on-chip backing store on the
+// memory's cartridge port and, on the memory's peripheral port, the timer,
+// the interrupt-flag register, the PPU's LCD registers, the DMA register,
+// the joypad and the serial port. A small I/O fan-out answers each forwarded
+// $FF00-$FF7F request from the block that claims its address and returns
+// open-bus $FF for unclaimed addresses. The PPU (VBlank, STAT), timer,
+// serial and joypad blocks request their interrupt flags; the joypad also
+// supplies the CPU's STOP policy input and wake request. The DMA block gates
+// the CPU's requests in front of the memory map and copies OAM through the
+// memory's DMA write port; the PPU reads VRAM and OAM through the memory
+// map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves on the
+// outputs. The cartridge backing is sized by parameter for simulation. This
+// is the single growing full-system simulation top; later subsystems attach
+// here.
 module n2m_system #(
   parameter int unsigned CART_ROM_BYTES = 2097152,
   parameter int unsigned CART_RAM_BYTES = 32768
@@ -53,17 +56,21 @@ module n2m_system #(
   logic                                timer_interrupt, vblank_interrupt, stat_interrupt;
   logic                                serial_interrupt, joypad_interrupt;
   logic                                timer_selected, interrupts_selected, ppu_selected;
-  logic                                joypad_selected, serial_selected;
+  logic                                joypad_selected, serial_selected, dma_selected;
   logic                                joyp_selected_active, wake;
-  n2m_interfaces_pkg::bus_request_t    request;
-  n2m_interfaces_pkg::bus_response_t   response;
+  n2m_interfaces_pkg::bus_request_t    cpu_request, request;
+  n2m_interfaces_pkg::bus_response_t   cpu_response, response;
   n2m_interfaces_pkg::bus_request_t    io_request;
   n2m_interfaces_pkg::bus_response_t   io_response;
   n2m_interfaces_pkg::bus_response_t   timer_response, interrupts_response, ppu_response;
-  n2m_interfaces_pkg::bus_response_t   joypad_response, serial_response;
+  n2m_interfaces_pkg::bus_response_t   joypad_response, serial_response, dma_response;
   logic                                ppu_vram_read, ppu_vram_valid;
   logic [12:0]                         ppu_vram_address;
   logic [7:0]                          ppu_vram_data;
+  logic                                ppu_oam_read, ppu_oam_valid;
+  logic [7:0]                          ppu_oam_address, ppu_oam_data;
+  logic                                dma_oam_write, dma_active;
+  logic [7:0]                          dma_oam_address, dma_oam_data;
   logic                                vram_blocked, oam_blocked;
   n2m_interfaces_pkg::bus_request_t    cart_request;
   n2m_interfaces_pkg::bus_response_t   cart_response;
@@ -86,8 +93,8 @@ module n2m_system #(
     .interrupt_flags_i      (interrupt_flags),
     .joyp_selected_active_i (joyp_selected_active),
     .wake_i                 (wake),
-    .response_i             (response),
-    .request_o              (request),
+    .response_i             (cpu_response),
+    .request_o              (cpu_request),
     .retirement_o           (retirement_o),
     .interrupt_ack_o        (interrupt_ack),
     .halted_o               (halted_o),
@@ -95,6 +102,27 @@ module n2m_system #(
     .locked_o               (locked_o),
     .fault_o                (fault_o),
     .divider_reset_o        (divider_reset)
+  );
+
+  // The DMA block is the bus owner in front of the memory map: it forwards
+  // the CPU's requests, answers restricted ones during a transfer and
+  // injects its own source reads (which reach the cartridge port like any
+  // CPU read, one outstanding at a time).
+  n2m_dma u_dma (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .machine_cycle_enable_i (machine_cycle_enable),
+    .io_request_i           (io_request),
+    .io_response_o          (dma_response),
+    .io_selected_o          (dma_selected),
+    .cpu_request_i          (cpu_request),
+    .cpu_response_o         (cpu_response),
+    .mem_request_o          (request),
+    .mem_response_i         (response),
+    .oam_write_o            (dma_oam_write),
+    .oam_address_o          (dma_oam_address),
+    .oam_data_o             (dma_oam_data),
+    .active_o               (dma_active)
   );
 
   n2m_memory u_memory (
@@ -109,6 +137,13 @@ module n2m_system #(
     .ppu_vram_address_i (ppu_vram_address),
     .ppu_vram_data_o    (ppu_vram_data),
     .ppu_vram_valid_o   (ppu_vram_valid),
+    .ppu_oam_read_i     (ppu_oam_read),
+    .ppu_oam_address_i  (ppu_oam_address),
+    .ppu_oam_data_o     (ppu_oam_data),
+    .ppu_oam_valid_o    (ppu_oam_valid),
+    .dma_oam_write_i    (dma_oam_write),
+    .dma_oam_address_i  (dma_oam_address),
+    .dma_oam_data_i     (dma_oam_data),
     .vram_blocked_i     (vram_blocked),
     .oam_blocked_i      (oam_blocked),
     .cart_request_o     (cart_request),
@@ -211,6 +246,10 @@ module n2m_system #(
     .vram_address_o (ppu_vram_address),
     .vram_valid_i   (ppu_vram_valid),
     .vram_data_i    (ppu_vram_data),
+    .oam_read_o     (ppu_oam_read),
+    .oam_address_o  (ppu_oam_address),
+    .oam_valid_i    (ppu_oam_valid),
+    .oam_data_i     (ppu_oam_data),
     .vram_blocked_o (vram_blocked),
     .oam_blocked_o  (oam_blocked),
     .vblank_irq_o   (vblank_interrupt),
@@ -239,8 +278,14 @@ module n2m_system #(
     else if (ppu_selected) io_response = ppu_response;
     else if (joypad_selected) io_response = joypad_response;
     else if (serial_selected) io_response = serial_response;
+    else if (dma_selected) io_response = dma_response;
   end
 
+  // The transfer level is observed by the system tests only.
+  logic unused_dma_active;
+  assign unused_dma_active = dma_active;
+
   `N2A_ASSERT(system_io_claim_exclusive, clk_i, reset_i,
-      $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected, serial_selected}))
+      $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected,
+                serial_selected, dma_selected}))
 endmodule

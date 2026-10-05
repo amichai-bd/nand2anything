@@ -115,12 +115,13 @@ size are ignored (the store wraps). `reset_i` resets both sides together; a
 backing never responds after reset for a request accepted before it, and
 never responds without an accepted request.
 
-**Sharing:** the memory map is the port's only requester. A second memory-map
-requester (OAM DMA, which reads through the memory map) is arbitrated in
-front of or inside `n2m_memory`, so the cartridge port still sees one
-in-order request at a time; the one-outstanding rule and the latency above
-then apply to the DMA byte as well, which leaves it well inside its machine
-cycle with the on-chip backing. A later SDRAM backing must keep the load
+**Sharing:** the memory map is the port's only requester. The second
+memory-map requester, OAM DMA, reads through the memory map and is
+arbitrated in front of `n2m_memory` by the
+[DMA block](../dma/HAS.md#bus-ownership), so the cartridge port still sees
+one in-order request at a time; the one-outstanding rule and the latency
+above then apply to the DMA byte as well, which leaves it well inside its
+machine cycle with the on-chip backing. A later SDRAM backing must keep the load
 port and the request port ordered (the loader runs while the CPU is in reset,
 or the backing arbitrates them).
 
@@ -147,5 +148,5 @@ Source lineage and the independent-rewrite requirement are recorded in the
 ## Out of scope here
 
 SDRAM backing and controller, the UART cartridge loader, MBC2/3/5, RTC,
-battery save persistence, MBC1M multicarts and OAM DMA. Each attaches through
+battery save persistence and MBC1M multicarts. Each attaches through
 the ports above without changing the mapper's CPU-side contract.

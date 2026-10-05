@@ -30,9 +30,12 @@ Current architecture indexes:
   [Interrupts DV](interrupts/DV.md) define the IF register, its source,
   write and acknowledge priority and why IE stays in the memory map.
 - [Video HAS](video/HAS.md), [Video MAS](video/MAS.md) and
-  [Video DV](video/DV.md) define the DMG PPU background layer: LCD timing at
-  the dot rate, the LCD registers, VBlank/STAT sources, access blocking and
-  the pixel stream.
+  [Video DV](video/DV.md) define the DMG PPU: LCD timing at the dot rate,
+  the LCD registers, VBlank/STAT sources, access blocking, the background,
+  window and object layers and the pixel stream.
+- [DMA HAS](dma/HAS.md), [DMA MAS](dma/MAS.md) and [DMA DV](dma/DV.md)
+  define OAM DMA: the `$FF46` register, the 160-byte transfer at one byte
+  per machine cycle and the CPU bus restriction while it runs.
 - [Joypad HAS](joypad/HAS.md), [Joypad MAS](joypad/MAS.md) and
   [Joypad DV](joypad/DV.md) define the P1 register, its button input, the
   selected-line fall interrupt and the STOP policy/wake outputs.
@@ -47,8 +50,8 @@ Current architecture indexes:
 Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
 (`rtl/memory/`), the cartridge mapper and on-chip backing (`rtl/cartridge/`),
 the timer (`rtl/timer/`), the interrupt flags (`rtl/interrupts/`), the
-background PPU (`rtl/video/`), the joypad (`rtl/joypad/`), the serial port
+PPU (`rtl/video/`), the OAM DMA (`rtl/dma/`), the joypad (`rtl/joypad/`), the serial port
 (`rtl/serial/`) and the system top (`rtl/system/`: timebase, CPU, memory,
-cartridge, timer, interrupt flags, PPU, joypad and serial). Each further subsystem gets its own HAS,
+DMA, cartridge, timer, interrupt flags, PPU, joypad and serial). Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

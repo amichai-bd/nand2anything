@@ -13,9 +13,12 @@
 // response through unchanged; the cartridge port presents the live request
 // on the acceptance cycle, holds it until the cartridge is ready and passes
 // the cartridge's (registered) response through, so a stalling backing only
-// lengthens that request. The PPU reads VRAM through the store's second
-// port, and its blocking levels turn CPU VRAM/OAM accesses into open-bus
-// reads and dropped writes while the PPU owns those stores.
+// lengthens that request. The PPU reads VRAM and OAM through the stores'
+// second ports, and its blocking levels turn CPU VRAM/OAM accesses into
+// open-bus reads and dropped writes while the PPU owns those stores. The DMA
+// block writes OAM through its own port; it owns the CPU bus in front of
+// this responder while a transfer runs, so its writes never meet a CPU OAM
+// access.
 module n2m_memory (
   input  logic                                 clk_i,
   input  logic                                 reset_i,
@@ -34,6 +37,15 @@ module n2m_memory (
   input  logic [12:0]                          ppu_vram_address_i,
   output logic [7:0]                           ppu_vram_data_o,
   output logic                                 ppu_vram_valid_o,
+  // PPU read port into the OAM store, same contract (store port B).
+  input  logic                                 ppu_oam_read_i,
+  input  logic [7:0]                           ppu_oam_address_i,
+  output logic [7:0]                           ppu_oam_data_o,
+  output logic                                 ppu_oam_valid_o,
+  // DMA write port into the OAM store: one byte per asserted edge.
+  input  logic                                 dma_oam_write_i,
+  input  logic [7:0]                           dma_oam_address_i,
+  input  logic [7:0]                           dma_oam_data_i,
   // PPU access blocking levels, sampled with the CPU request on its
   // acceptance edge: a blocked read returns $FF and a blocked write is dropped.
   input  logic                                 vram_blocked_i,
@@ -61,7 +73,8 @@ module n2m_memory (
   logic         vram_read, wram_read, oam_read, hram_read;
   logic         vram_write, wram_write, oam_write, hram_write, ie_write;
   logic [12:0]  vram_offset, wram_offset;
-  logic [7:0]   oam_offset;
+  logic [7:0]   oam_offset, oam_store_address, oam_store_data;
+  logic         oam_store_write;
   logic [6:0]   hram_offset;
   logic [7:0]   vram_data, wram_data, oam_data, hram_data, read_data;
   logic         vram_valid, wram_valid, oam_valid, hram_valid;
@@ -122,9 +135,14 @@ module n2m_memory (
   assign wram_offset = wram_write ? held_offset[12:0] : offset[12:0];
   assign oam_offset = oam_write ? held_offset[7:0] : offset[7:0];
   assign hram_offset = hram_write ? held_offset[6:0] : offset[6:0];
+  // The DMA write port shares OAM port A with the CPU; the DMA block keeps
+  // CPU OAM accesses away while it transfers, so the port is never contended.
+  assign oam_store_write = oam_write || dma_oam_write_i;
+  assign oam_store_address = dma_oam_write_i ? dma_oam_address_i : oam_offset;
+  assign oam_store_data = dma_oam_write_i ? dma_oam_data_i : write_data;
 
-  // CPU-side stores use port A; the VRAM port B is the PPU read port and the
-  // other port Bs are reserved for later readers. Unused port outputs of
+  // CPU-side stores use port A; the VRAM and OAM port Bs are the PPU read
+  // ports and the other port Bs are reserved for later readers. Unused port outputs of
   // every store are left unconnected until a second reader attaches.
   /* verilator lint_off PINCONNECTEMPTY */
   n2m_dual_port_ram #(
@@ -179,18 +197,18 @@ module n2m_memory (
     .clk_a_i         (clk_i),
     .reset_a_i       (reset_i),
     .read_a_i        (oam_read),
-    .write_a_i       (oam_write),
-    .address_a_i     (oam_offset),
-    .write_data_a_i  (write_data),
+    .write_a_i       (oam_store_write),
+    .address_a_i     (oam_store_address),
+    .write_data_a_i  (oam_store_data),
     .byte_enable_a_i (1'b1),
     .read_data_a_o   (oam_data),
     .read_valid_a_o  (oam_valid),
     .clk_b_i         (clk_i),
     .reset_b_i       (reset_i),
-    .read_b_i        (1'b0),
-    .address_b_i     ('0),
-    .read_data_b_o   (),
-    .read_valid_b_o  ()
+    .read_b_i        (ppu_oam_read_i),
+    .address_b_i     (ppu_oam_address_i),
+    .read_data_b_o   (ppu_oam_data_o),
+    .read_valid_b_o  (ppu_oam_valid_o)
   );
 
   n2m_dual_port_ram #(
@@ -278,7 +296,12 @@ module n2m_memory (
   `N2A_ASSERT(oam_read_served, clk_i, reset_i,
       !(pending_q && !held_q.write && held_destination == DEST_OAM && !blocked_q) || oam_valid)
   `N2A_ASSERT_KNOWN(ppu_port_known, clk_i, reset_i,
-      {ppu_vram_read_i, vram_blocked_i, oam_blocked_i})
+      {ppu_vram_read_i, ppu_oam_read_i, vram_blocked_i, oam_blocked_i})
+  // The DMA port never meets a CPU access of the OAM store on one edge.
+  `N2A_ASSERT(dma_oam_port_uncontended, clk_i, reset_i,
+      !(dma_oam_write_i && (oam_read || oam_write)))
+  `N2A_ASSERT(dma_oam_write_known, clk_i, reset_i,
+      !dma_oam_write_i || !$isunknown({dma_oam_address_i, dma_oam_data_i}))
   `N2A_ASSERT(hram_read_served, clk_i, reset_i,
       !(pending_q && !held_q.write && held_destination == DEST_HRAM) || hram_valid)
 endmodule

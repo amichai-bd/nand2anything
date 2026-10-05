@@ -2,8 +2,8 @@
 
 ## `n2m_system` smoke
 
-The `n2m_system` cocotb target runs the composed top (timebase, CPU, memory
-map, cartridge mapper with a 32 KiB / 8 KiB on-chip backing set by the
+The `n2m_system` cocotb target runs the composed top (timebase, CPU, DMA,
+memory map, cartridge mapper with a 32 KiB / 8 KiB on-chip backing set by the
 target's parameters, timer, interrupt flags, background PPU, joypad, serial
 port and the I/O fan-out) with Verilator 5.052 at the 25 MHz clock contract. It is directed;
 the registry seed 42 is recorded for reproducible builder evidence.
@@ -217,6 +217,90 @@ The regression entry `registry:n2m_system_background:test` performs both
 steps through `src/nand2mario/tools/system_regression.py --program
 system_background` in fresh output directories.
 
+## `n2m_system` objects frame
+
+The `n2m_system_objects` cocotb target runs the same top with the image
+built from [`objects.asm`](../../../../src/nand2mario/sw/system/objects.asm)
+(`N2M_SYSTEM_IMAGE`, below `workdir/`). The program, with the LCD off,
+writes eight tiles at `$8000` (blank, a checker of colors 1 and 3, stripes
+of color 2, four sprite shapes with transparent holes, diagonals), fills
+the `$9800` map with the checker except blank cells where
+`(row + column) & 3 = 0`, fills the `$9C00` map with stripes and diagonals
+alternating by row and column, copies a 40-entry OAM table into the WRAM
+shadow `$C100-$C19F` and the eight-byte DMA routine into HRAM `$FF80`, sets
+SCY 12, SCX 3, BGP `$E4`, OBP0 `$D8`, OBP1 `$6C`, WY 80 and WX 100, enables
+the LCD with LCDC `$F3` (window map `$9C00`, window on, `$8000` tiles, map
+`$9800`, 8x8 objects, objects on, background on), reads the eight LCD
+registers and the DMA register back into `$C000-$C008`, clears IF, sets IE
+to VBlank, enables interrupts and HALTs. The first VBlank wakes it into the
+handler at `$0040`, which counts the entry, records LY, calls the HRAM
+routine with page `$C1` (the routine writes DMA, then waits 40 x 4 machine
+cycles in HRAM and returns), records the DMA readback and IF, and returns;
+the main program then disables IE, stores the count, LY, DMA and IF at
+`$C009-$C00C` and HALTs for good with the LCD on. The OAM table puts a
+hidden X-0 object plus twelve overlapping objects with descending X on
+screen lines 50-57 (thirteen candidates, ten kept, the smallest X wins the
+overlaps), two objects sharing an X on line 100 (the lower index wins and
+its holes show the other), a priority object over the checker (visible only
+on blank cells), OBP1, Y-flip and both-flip objects, a priority object and an
+OBP1 object over the window stripes, an object at X 168 and objects on all
+four screen edges.
+
+Oracle: the background test's CPU, memory, timer, interrupt-flag and LCD
+register models plus the object/window registers and the Python
+[DMA model](../../../../src/nand2mario/dv/dma/dma_model.py): a write to
+the DMA register copies the source page into the memory model's OAM at
+once (the program never touches OAM while the transfer runs), and the
+retirement comparison therefore also proves the HRAM routine ran from
+defined HRAM bytes.
+
+Sequence and checks:
+
+0. Power-up garbage, ROM load during reset, the retirement-by-retirement
+   comparison and the VBlank entry prediction as in the background test.
+1. DMA window: the DMA block's `active_o` is sampled every edge; it rose
+   exactly at the retirement tick of the routine's `LDH [$FF46], A` (the
+   write lands in the machine cycle before the retiring one, so the
+   retiring cycle is the armed cycle), stayed high for exactly 160 machine
+   cycles, and every instruction that retired while it was high (at least
+   80) had its PC in HRAM.
+2. After the final HALT: every program-defined VRAM (128 + 2048), WRAM, HRAM
+   and OAM byte matches the oracle; all 160 OAM bytes are defined and equal
+   the WRAM shadow; `$C000-$C008` equal the eight register values and `$00`
+   (DMA before any write); `$C009-$C00C` equal 1, 144, `$C1` and `$E0`
+   independently of the oracle; IE is 0.
+3. Frame capture as in the background test; the 23,040 shades equal
+   [`render_frame`](../../../../src/nand2mario/dv/video/ppu_model.py) over
+   the oracle's VRAM, OAM shadow and registers, pixel for pixel. The
+   renderer's coverage counts must show exactly 64 x 67 window pixels and 8
+   overflow lines, at least 300 object pixels, 20 priority-covered pixels,
+   one tie, one lower-X win, one X flip, one Y flip and one OBP1 pixel, and
+   the frame uses all four shades. The frame is written as `frame.png`
+   under the target's test directory.
+4. Negative controls: the frame comparison rejects a changed window pixel
+   and a changed sprite pixel.
+
+Bounds: 3,000,000 system edges, 30,000 retirements, the builder's 300-second
+wall timeout and a 120 ms simulated-time guard. The expected run is about
+1.9 million edges: 32,768 for the load, about 1.4 million for the program
+(two map fills, the OAM and HRAM copies), one frame waiting for the VBlank
+interrupt and up to two frames of capture.
+
+Run:
+
+```sh
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/objects.asm \
+  --layout src/nand2mario/sw/system/objects_layout.json --entry objects::start \
+  --output workdir/nand2mario/system_objects/software
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system_objects/software/program.gb \
+  python3 tools/build/build.py test n2m_system_objects
+```
+
+The regression entry `registry:n2m_system_objects:test` performs both
+steps through `src/nand2mario/tools/system_regression.py --program
+system_objects` in fresh output directories.
+
 ## `n2m_system` MBC1
 
 The `n2m_system_mbc1` cocotb target runs the same top with a 1 MiB / 32 KiB
@@ -289,9 +373,11 @@ These tiers prove CPU execution out of RTL memory with the real timebase, the
 timer, joypad and serial paths through the interrupt-flag register, the
 bench-driven button input and the serial observation port, and the
 background layer of one static frame through CPU-written VRAM with one VBlank
-interrupt, and MBC1 ROM/RAM banking through the mapper and the on-chip
-backing with code executing from switched banks. They do not exercise STAT interrupts end to end (covered by the
-[video DV plan](../video/DV.md)), window, objects, DMA, UART forwarding,
+interrupt, the complete picture (window, objects, OAM DMA from the VBlank
+handler) of a second static frame, and MBC1 ROM/RAM banking through the
+mapper and the on-chip backing with code executing from switched banks. They
+do not exercise STAT interrupts end to end (covered by the
+[video DV plan](../video/DV.md)), mid-frame register changes, UART forwarding,
 audio, STOP entry and wake in the composition (the core test owns
 the STOP policy and wake contract), Quartus synthesis or the board; those are
 later tiers of the [system HAS](HAS.md#acceptance-tiers).
