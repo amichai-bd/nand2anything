@@ -62,7 +62,7 @@
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
-    "sha256": "8b0155ac2b64ef077b3c995e9467dfc930ae8821aecd613bfc5ccfe151c75200"
+    "sha256": "0eb314a29a94c5e84fd71e793a9efe2ba97026b83339fddf43ea94bde8b39942"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
@@ -70,7 +70,7 @@
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
-    "sha256": "a43267f5e8a932996c80e8183ab675872eb452eabaf95e97544b7377ead8a533"
+    "sha256": "792d86a574a27e8b0dba12b2f5d8b1d5d86378b81a58e45134b2f4dd5abb0486"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
@@ -82,7 +82,7 @@
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
-    "sha256": "719c34a74b2548237d850f44a545cece2f627ae060aed603b8d26a87fb28e0a2"
+    "sha256": "af0c22c2f261e00ed01e758952e7f98e0d4311f11f6793bfc044158adcb8d061"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv",
@@ -98,7 +98,7 @@
    },
    {
     "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
-    "sha256": "b21f960ebd2a497a5a264920868715724fe69b8cd276e259e1e881fe4c6f84d2"
+    "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
    }
   ],
   "modules": [
@@ -121,7 +121,7 @@
     "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
    },
    {
-    "end_line": 236,
+    "end_line": 238,
     "line": 6,
     "name": "n2m_cpu_control",
     "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
@@ -151,14 +151,14 @@
     "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
    },
    {
-    "end_line": 98,
+    "end_line": 99,
     "line": 3,
     "name": "n2m_dual_port_ram",
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
    }
   ]
  },
- "inventory_sha256": "69fb1c3bb577f60a57c4ca8148732f33fbea8363752c0540100bb8dc9a9b3223",
+ "inventory_sha256": "078295a2a582e51f6b1fa17c42dbbecc500b1acdfaaf6bbcc74da5bd3428e3c8",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -361,37 +361,37 @@
      "0": {
       "h": 47.48,
       "w": 94.97,
-      "x": 357.6,
+      "x": 357.82,
       "y": 40.0
      },
      "1": {
-      "h": 78.64,
-      "w": 157.29,
+      "h": 78.87,
+      "w": 157.74,
       "x": 148.26,
       "y": 159.48
      },
      "2": {
       "h": 95.28,
       "w": 190.57,
-      "x": 579.6,
+      "x": 580.05,
       "y": 159.48
      },
      "3": {
       "h": 62.27,
       "w": 124.55,
-      "x": 612.61,
+      "x": 613.06,
       "y": 326.76
      },
      "4": {
       "h": 50.19,
       "w": 100.38,
-      "x": 333.55,
+      "x": 334.0,
       "y": 159.48
      },
      "5": {
       "h": 44.84,
       "w": 89.67,
-      "x": 461.93,
+      "x": 462.38,
       "y": 159.48
      },
      "6": {
@@ -454,7 +454,7 @@
       2
      ]
     ],
-    "width": 810.17
+    "width": 810.62
    },
    "modules": {
     "n2m_cpu": {
@@ -498,10 +498,10 @@
     },
     "n2m_cpu_control": {
      "category": "product",
-     "end_line": 236,
+     "end_line": 238,
      "instance_count": 1,
      "line": 6,
-     "loc": 231,
+     "loc": 233,
      "opaque": false,
      "orig_name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
@@ -590,7 +590,7 @@
      "lines": 113,
      "path": "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
      "role": "design",
-     "sha256": "8b0155ac2b64ef077b3c995e9467dfc930ae8821aecd613bfc5ccfe151c75200"
+     "sha256": "0eb314a29a94c5e84fd71e793a9efe2ba97026b83339fddf43ea94bde8b39942"
     },
     {
      "lines": 57,
@@ -599,10 +599,10 @@
      "sha256": "69bb04ecebcba6bdfa35135984d64982d3472e39ab035d90dc3f4a7c4dc0ab97"
     },
     {
-     "lines": 236,
+     "lines": 238,
      "path": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
      "role": "design",
-     "sha256": "a43267f5e8a932996c80e8183ab675872eb452eabaf95e97544b7377ead8a533"
+     "sha256": "792d86a574a27e8b0dba12b2f5d8b1d5d86378b81a58e45134b2f4dd5abb0486"
     },
     {
      "lines": 426,
@@ -614,7 +614,7 @@
      "lines": 36,
      "path": "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
      "role": "design",
-     "sha256": "719c34a74b2548237d850f44a545cece2f627ae060aed603b8d26a87fb28e0a2"
+     "sha256": "af0c22c2f261e00ed01e758952e7f98e0d4311f11f6793bfc044158adcb8d061"
     },
     {
      "lines": 19,
@@ -632,7 +632,7 @@
      "lines": 276,
      "path": "src/common/rtl/assertion_macros.vh",
      "role": "include",
-     "sha256": "66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81"
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
      "lines": 303,
@@ -660,9 +660,9 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 98,
+     "end_line": 99,
      "line": 3,
-     "loc": 96,
+     "loc": 97,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     }
@@ -677,11 +677,11 @@
      "--top-module",
      "n2m_cpu",
      "--Mdir",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/cpu",
+     "workdir/rtl_diagram/nand2mario/verilator/cpu",
      "--json-only-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.tree.json",
+     "workdir/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.tree.json",
      "--json-only-meta-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.meta.json",
+     "workdir/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
@@ -738,11 +738,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 139.22,
+    "height": 139.4,
     "nodes": {
      "0": {
-      "h": 59.22,
-      "w": 118.43,
+      "h": 59.4,
+      "w": 118.81,
       "x": 40.0,
       "y": 40.0
      }
@@ -750,20 +750,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 59.22,
+      "height": 59.4,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 198.43
+    "width": 198.81
    },
    "modules": {
     "n2m_dual_port_ram": {
      "category": "product",
-     "end_line": 98,
+     "end_line": 99,
      "instance_count": 1,
      "line": 3,
-     "loc": 96,
+     "loc": 97,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -779,10 +779,10 @@
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_dual_port_ram_single",
    "sources": [
     {
-     "lines": 98,
+     "lines": 99,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "b21f960ebd2a497a5a264920868715724fe69b8cd276e259e1e881fe4c6f84d2"
+     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
     },
     {
      "lines": 23,
@@ -794,7 +794,7 @@
      "lines": 276,
      "path": "src/common/rtl/assertion_macros.vh",
      "role": "include",
-     "sha256": "66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81"
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
      "lines": 303,
@@ -836,9 +836,9 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 236,
+     "end_line": 238,
      "line": 6,
-     "loc": 231,
+     "loc": 233,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -881,11 +881,11 @@
      "--top-module",
      "n2m_dual_port_ram",
      "--Mdir",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/memory",
+     "workdir/rtl_diagram/nand2mario/verilator/memory",
      "--json-only-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.tree.json",
+     "workdir/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.tree.json",
      "--json-only-meta-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.meta.json",
+     "workdir/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.meta.json",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "src/nand2mario/dv/memory/n2m_dual_port_ram_single_fixture.sv"
     ],
@@ -984,7 +984,7 @@
      "lines": 276,
      "path": "src/common/rtl/assertion_macros.vh",
      "role": "include",
-     "sha256": "66c8f17b5cfc7868523b03e7da0bf1dc0a82379082830c754433791ee1e2bc81"
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
      "lines": 303,
@@ -1026,9 +1026,9 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 236,
+     "end_line": 238,
      "line": 6,
-     "loc": 231,
+     "loc": 233,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -1054,9 +1054,9 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv"
     },
     {
-     "end_line": 98,
+     "end_line": 99,
      "line": 3,
-     "loc": 96,
+     "loc": 97,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     }
@@ -1071,11 +1071,11 @@
      "--top-module",
      "n2m_timebase",
      "--Mdir",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/timebase",
+     "workdir/rtl_diagram/nand2mario/verilator/timebase",
      "--json-only-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.tree.json",
+     "workdir/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.tree.json",
      "--json-only-meta-output",
-     "workdir/diagram-refresh/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.meta.json",
+     "workdir/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.meta.json",
      "src/nand2mario/rtl/core/n2m_timebase.sv"
     ],
     "diagnostics": [],
@@ -1103,7 +1103,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "005471089639d8b3e5fe7d1a9dea4b5b366bdf7c",
+ "repository_head": "6a45da3d52d0d4810a46be2c2cd3af46d2b345ab",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
