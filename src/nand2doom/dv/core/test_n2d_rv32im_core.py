@@ -662,6 +662,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_divide_halt_and_reset(dut, rng)
     await pipeline_cases.check_raw_distances(dut, rng)
     await pipeline_cases.check_divide_under_hold(dut, rng)
+    await pipeline_cases.check_multiply_under_memory_hold(dut, rng)
     await pipeline_cases.check_m_corners(dut, rng)
     await pipeline_cases.check_divide_pairs(dut, rng)
     await pipeline_cases.check_divide_killed_by_older_trap(dut, rng)

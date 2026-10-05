@@ -339,6 +339,15 @@ memory so the table loads read it. Every observation is model checked and
 the stored signature must equal `0xA17419B9`, the value the same C source
 produces on the host.
 
+A directed multiply lifetime sweep places a load or store immediately after
+MUL, then an ALU and second MUL that consume its result, followed by a
+consumer of both results. Responses take 1, 2, 3, 8, 17 or 31 cycles, with
+both successful and access-fault outcomes (24 programs). The independent
+retirement model checks the older product, precise fault/handler restart and
+all dependent values; an explicit stored-signature check confirms the final
+result. This targets Q104 product lifetime while the multiplier registers keep
+clocking under a memory hold, including younger-work cancellation on a fault.
+
 ### Fixed-point fixture provenance
 
 The fixture adapts `FixedMul` and `FixedDiv` from `doomgeneric/m_fixed.c`
@@ -380,8 +389,11 @@ reuse rule says which divides must finish at issue.
   both signednesses, then the paired REM/REMU and a repeat: only a divide
   that completed before the kill may be reused. Kill on the issue edge wins
   over the issue.
-- Reset during iterations cancels the divide and forgets the reusable
-  result; multiplies issue back to back while a divide iterates.
+- Reset during iterations cancels the divide. A separate signed/unsigned
+  case completes and consumes a divide and paired remainder, proves reuse
+  latency before reset, then repeats identical operands after reset and
+  requires fresh latency before the remainder may reuse again. Multiplies
+  issue back to back while a divide iterates.
 
 The target records 25 MHz, seed 70, a 60,000-cycle bound and a 120-second
 process timeout.

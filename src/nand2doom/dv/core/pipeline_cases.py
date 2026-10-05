@@ -22,6 +22,7 @@ from .rv32im_model import (
     encode_s,
     encode_u,
     load_immediate,
+    m_result,
 )
 
 NOP = encode_i(0, 0, 0, 0)
@@ -132,6 +133,48 @@ async def check_divide_under_hold(dut, rng: random.Random) -> None:
             data=PortTiming(ready_probability=0.5, latency=(2, 8)),
             seed=rng.getrandbits(32) ^ seed,
         )
+
+
+async def check_multiply_under_memory_hold(dut, rng: random.Random) -> None:
+    """A MUL result must survive an intervening delayed/faulting memory op.
+
+    The immediate memory instruction holds the pipeline while the multiplier
+    product register keeps clocking. Independent retirement checking covers
+    both the older product and its dependent ALU/MUL after release or trap.
+    """
+    left, right = 0x1357_9BDF, 0xFFFF_FFF9
+    product = m_result(0, left, right)
+    expected = (m_result(0, product, right) + product + 3) & 0xFFFF_FFFF
+    address = 0x80
+    count = 0
+    for store in (False, True):
+        memory = encode_s(address, 1, 0, 2) if store else encode_i(address, 0, 2, 6, 0x03)
+        body = [
+            *load_immediate(1, left), *load_immediate(2, right),
+            encode_r(1, 2, 1, 0, 5),       # MUL x5: retained older product
+            memory,                       # immediate delayed/faulting memory
+            encode_i(3, 5, 0, 11),         # dependent ALU consumes x5
+            encode_r(1, 2, 5, 0, 7),       # dependent MUL consumes x5
+            encode_r(0, 11, 7, 0, 8),      # dependent ALU consumes both
+            encode_s(0x4C, 8, 0, 2),
+        ]
+        for fault in (False, True):
+            for latency in (1, 2, 3, 8, 17, 31):
+                result = await run_program(
+                    dut, with_handler(body), stop_cause=3, max_cycles=600,
+                    initial_memory=bytes(range(256)),
+                    instruction=PortTiming(), data=PortTiming(latency=latency),
+                    data_error_addresses=(address,) if fault else (),
+                    seed=rng.getrandbits(32),
+                )
+                context = f"store={store} fault={fault} latency={latency}"
+                assert word(result.memory, 0x4C) == expected, context
+                errors = [o for o in result.observations if o.trap and o.cause in (5, 7)]
+                assert len(errors) == int(fault), context
+                if fault:
+                    assert errors[0].cause == (7 if store else 5), context
+                count += 1
+    cocotb.log.info("MUL memory lifetime: %d model-checked delayed/faulting programs", count)
 
 
 # ---------------------------------------------------------------------------

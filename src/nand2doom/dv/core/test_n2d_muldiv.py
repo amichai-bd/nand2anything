@@ -208,6 +208,22 @@ async def _reset_cancels(harness: Harness) -> None:
     await harness.divide(5, 0xFFFF_FFFF, 3)
 
 
+async def _reset_forgets_consumed_divide(harness: Harness) -> None:
+    """Reset invalidates a completed, consumed and demonstrably reusable pair."""
+    left, right = 0x7654_3210, 13
+    for funct3 in (4, 5):
+        await harness.reset()
+        fresh = divide_cycles(funct3, left, right, reused=False)
+        assert fresh > 1, "fixture must distinguish recompute from reuse"
+        assert await harness.divide(funct3, left, right) == fresh
+        # Consume a paired remainder too: the cache is known valid before reset.
+        assert await harness.divide(funct3 | 2, left, right) == 1
+        await harness.reset()
+        assert await harness.divide(funct3, left, right) == fresh
+        assert await harness.divide(funct3 | 2, left, right) == 1
+    cocotb.log.info("reset consumed-divide cache: signed/unsigned fresh latency checked")
+
+
 async def _multiply_beside_divide(harness: Harness, rng: random.Random) -> None:
     """The multiply pipe is independent of a divide in flight."""
     dut = harness.dut
@@ -250,6 +266,7 @@ async def muldiv_contract(dut) -> None:
     divides = await _divide_corners(harness, rng, pairs)
     await _kill_phases(harness, rng)
     await _reset_cancels(harness)
+    await _reset_forgets_consumed_divide(harness)
     await _multiply_beside_divide(harness, rng)
     assert harness.cycle <= maximum, f"{harness.cycle} cycles exceed {maximum}"
     cocotb.log.info(
