@@ -1,13 +1,16 @@
 """Independent Python model of the nand2mario Game Boy memory map.
 
 Derived from the memory HAS, not from the RTL: region bounds, echo aliasing,
-read-only ROM, open-bus defaults for absent/unusable destinations, the
-peripheral port and the IE register. Byte indexing lets the CPU oracle use it
-as its memory, so composed system tests share one reference.
+the cartridge windows forwarded to a cartridge model, open-bus defaults for
+the unusable window, the peripheral port and the IE register. Byte indexing
+lets the CPU oracle use it as its memory, so composed system tests share one
+reference.
 """
+from ..cartridge.mbc1_model import Cartridge
 
 OPEN_BUS = 0xFF
 ROM_BYTES, VRAM_BYTES, WRAM_BYTES, OAM_BYTES, HRAM_BYTES = 32768, 8192, 8192, 160, 127
+CARTRIDGE = {'rom', 'cart_ram'}
 
 # (first, last, destination) in address order; every byte of the 16-bit
 # space belongs to exactly one row.
@@ -47,22 +50,24 @@ class UndefinedRead(AssertionError):
 
 
 class GameBoyMemory:
-    """Memory map model with a pluggable peripheral port responder.
+    """Memory map model with a pluggable peripheral port responder and a
+    cartridge model behind the ROM and cartridge RAM windows.
 
     Store bytes have no power-up value (memory HAS): a byte is *defined* only
     after a load (ROM) or a write (RAM) has established it. Reading an
     undefined store byte raises in strict mode; a lenient caller checks
-    ``is_defined`` first and compares nothing for undefined bytes.
+    ``is_defined`` first and compares nothing for undefined bytes. The
+    cartridge object answers ``read``, ``write``, ``is_defined`` and
+    ``reset``; the default is the independent MBC1 model.
     """
 
-    def __init__(self, rom=b'', io_read=None, io_write=None, strict=True):
-        assert len(rom) <= ROM_BYTES
-        self.rom = bytearray(ROM_BYTES)
+    def __init__(self, rom=b'', io_read=None, io_write=None, strict=True, cartridge=None):
+        self.cartridge = Cartridge() if cartridge is None else cartridge
         self.vram = bytearray(VRAM_BYTES)
         self.wram = bytearray(WRAM_BYTES)
         self.oam = bytearray(OAM_BYTES)
         self.hram = bytearray(HRAM_BYTES)
-        self.defined = {name: set() for name in ('rom', 'vram', 'wram', 'oam', 'hram')}
+        self.defined = {name: set() for name in ('vram', 'wram', 'oam', 'hram')}
         self.load_rom(rom)
         self.ie = 0
         self.strict = strict
@@ -73,13 +78,13 @@ class GameBoyMemory:
         return getattr(self, name)
 
     def load_rom(self, image, start=0):
-        """Define ROM bytes the way the load port does, one byte each."""
-        for offset, byte in enumerate(image, start):
-            self.rom[offset] = byte
-            self.defined['rom'].add(offset)
+        """Define cartridge ROM bytes the way the load port does, one byte each."""
+        self.cartridge.load_image(image, start)
 
     def is_defined(self, address):
         name, offset = destination(address)
+        if name in CARTRIDGE:
+            return self.cartridge.is_defined(address & 0xFFFF)
         return name not in self.defined or offset in self.defined[name]
 
     def defined_bytes(self, name):
@@ -88,7 +93,11 @@ class GameBoyMemory:
 
     def __getitem__(self, address):
         name, offset = destination(address)
-        if name in ('cart_ram', 'unusable'):
+        if name in CARTRIDGE:
+            if self.strict and not self.cartridge.is_defined(address & 0xFFFF):
+                raise UndefinedRead(f'cartridge byte at {address & 0xFFFF:04x} read before it was defined')
+            return self.cartridge.read(address & 0xFFFF)
+        if name == 'unusable':
             return OPEN_BUS
         if name == 'io':
             return self.io_read(address & 0xFFFF) & 0xFF
@@ -101,7 +110,10 @@ class GameBoyMemory:
     def __setitem__(self, address, value):
         value &= 0xFF
         name, offset = destination(address)
-        if name in ('rom', 'cart_ram', 'unusable'):
+        if name in CARTRIDGE:
+            self.cartridge.write(address & 0xFFFF, value)
+            return
+        if name == 'unusable':
             return
         if name == 'io':
             self.io_write(address & 0xFFFF, value)

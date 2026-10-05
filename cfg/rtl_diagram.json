@@ -88,7 +88,7 @@
         },
         "system": {
           "kind": "simulation",
-          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer, interrupt flags and background PPU behind the I/O fan-out, joypad and serial port behind the I/O fan-out.",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, background PPU, joypad and serial port behind the I/O fan-out.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_system"
@@ -130,6 +130,15 @@
             "target": "n2m_serial"
           },
           "top": "n2m_serial"
+        },
+        "cartridge": {
+          "kind": "simulation",
+          "summary": "Cartridge mapper product module elaborated alone from the n2m_cartridge target sources: header-selected ROM-only/MBC1 translation on the memory cartridge port and the backing port.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_cartridge"
+          },
+          "top": "n2m_cartridge"
         }
       }
     },

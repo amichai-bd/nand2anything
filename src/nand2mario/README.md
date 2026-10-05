@@ -18,22 +18,26 @@ checkout, commercial ROM or external oracle.
 `rtl/core/n2m_interfaces_pkg.sv` publishes the system-domain CPU bus and retirement
 records. `rtl/memory/` holds the Game Boy memory map (`n2m_memory_pkg.sv`,
 `n2m_memory_decode.sv`, `n2m_memory.sv`) and the project-owned byte-enabled
-dual-port RAM it stores in. `rtl/timer/n2m_timer.sv`,
+dual-port RAM it stores in. `rtl/cartridge/` holds the header-selected
+ROM-only/MBC1 cartridge mapper (`n2m_cartridge_pkg.sv`, `n2m_cartridge.sv`)
+on the memory map's cartridge port and the on-chip backing store behind its
+backing port (`n2m_cartridge_backing.sv`). `rtl/timer/n2m_timer.sv`,
 `rtl/interrupts/n2m_interrupts.sv`, `rtl/joypad/n2m_joypad.sv` and
 `rtl/serial/n2m_serial.sv` are the DIV/TIMA/TMA/TAC, IF, P1 and SB/SC
 registers on the memory map's peripheral port. `rtl/video/` holds the
 background PPU (`n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`,
 `n2m_ppu_timing.sv`, `n2m_ppu_background.sv`, `n2m_ppu.sv`), an independent
 rewrite from public Game Boy documentation. `rtl/system/n2m_system.sv` is
-the single growing full-system simulation top (timebase, CPU, memory, timer,
-interrupt flags, background PPU, joypad and serial behind an I/O fan-out
-today). The
+the single growing full-system simulation top (timebase, CPU, memory,
+cartridge, timer, interrupt flags, background PPU, joypad and serial behind
+an I/O fan-out today). The
 [memory](../../wiki/src/nand2mario/memory/HAS.md),
+[cartridge](../../wiki/src/nand2mario/cartridge/HAS.md),
 [timer](../../wiki/src/nand2mario/timer/HAS.md),
 [interrupts](../../wiki/src/nand2mario/interrupts/HAS.md),
 [video](../../wiki/src/nand2mario/video/HAS.md),
 [joypad](../../wiki/src/nand2mario/joypad/HAS.md),
 [serial](../../wiki/src/nand2mario/serial/HAS.md) and
 [system](../../wiki/src/nand2mario/system/HAS.md) specifications own their
-behavior; `dv/memory/`, `dv/timer/`, `dv/interrupts/`, `dv/video/`,
+behavior; `dv/memory/`, `dv/cartridge/`, `dv/timer/`, `dv/interrupts/`, `dv/video/`,
 `dv/joypad/`, `dv/serial/` and `dv/system/` hold the Python models and tests.

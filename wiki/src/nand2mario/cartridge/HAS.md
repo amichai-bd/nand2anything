@@ -1,0 +1,151 @@
+# nand2mario cartridge high-level architecture
+
+## Purpose
+
+The cartridge block gives the memory map a Game Boy cartridge: a mapper that
+turns CPU accesses to the ROM window (`$0000-$7FFF`) and the cartridge RAM
+window (`$A000-$BFFF`) into reads and writes of a physical backing store,
+and the backing store itself. The mapper kind and bank masks come from the
+loaded image's header, so a ROM-only image and an MBC1 image of up to 2 MiB
+with up to 32 KiB of banked cartridge RAM run through the same composition.
+The backing sits behind a documented port with variable latency, so a later
+SDRAM-backed implementation replaces only the backing, not the mapper or the
+memory map.
+
+## Interfaces
+
+The block has three contracts in the 25 MHz system domain:
+
+1. The memory map's [cartridge port](../memory/HAS.md#cartridge-port)
+   (`request_i`, `ready_o`, `response_o` of `n2m_cartridge`): the live CPU
+   request (`bus_request_t`) while it decodes to one of the two cartridge
+   windows, held until the mapper samples it with `ready_o` high, then
+   exactly one `bus_response_t` with `fault` always low.
+2. The **backing port** (`n2m_cartridge_pkg::backing_request_t`, `ready`,
+   `backing_response_t`), [below](#backing-port).
+3. The **load port** (`load_write_i`, `load_address_i[20:0]`,
+   `load_data_i[7:0]`): one ROM byte per system edge into the backing,
+   accepted regardless of `reset_i`. The system fans the same signals to
+   the backing (which stores the byte) and to the mapper (which captures the
+   header bytes as they pass). It is the simulation preload path and the
+   attachment point of the later cartridge loader. A load write and a read
+   of the same byte on one edge return the old byte.
+
+### Mapper selection from the header
+
+The mapper reads three header bytes on the load port:
+
+| Offset | Meaning | Use |
+| --- | --- | --- |
+| `$0147` | cartridge type | `$00` ROM-only; `$01` MBC1; `$02` MBC1+RAM; `$03` MBC1+RAM+BATTERY (battery treated as RAM). **Every other value behaves as ROM-only without cartridge RAM**; later mappers extend this table. |
+| `$0148` | ROM size code | `n` in `0..6` means `2 << n` banks of 16 KiB (32 KiB to 2 MiB) and masks the effective ROM bank to that count. Codes above `6` (including `$52-$54`) keep all seven bank bits (the MBC1 reach). |
+| `$0149` | RAM size code | `$00` (and the unused `$01`) declare **no RAM**; `$02` is one 8 KiB bank; `$03` (32 KiB) and the larger codes `$04`/`$05` bank the RAM in four 8 KiB banks; any other code also means no RAM. Cartridge RAM exists only when the type has RAM **and** the size code declares capacity. |
+
+The header registers have no reset or power-up value: they hold the last
+bytes loaded at those offsets, survive `reset_i` (a console reset keeps the
+inserted cartridge), and the block is defined only after a header has been
+loaded. Loads at other offsets never change them.
+
+### ROM-only behavior
+
+Reads of `$0000-$7FFF` return the backing byte at the same physical
+address (the first 32 KiB), regardless of what the MBC1 registers hold: a
+header reloaded to a ROM-only or unsupported type without an intervening
+reset selects the identity translation explicitly. Writes inside the ROM
+window are answered and ignored. Cartridge RAM reads return `$FF` and
+writes are ignored.
+
+### MBC1 behavior (Pan Docs)
+
+Four registers, written through the ROM window (the write data byte never
+reaches the backing):
+
+| CPU write address | Register | Semantics |
+| --- | --- | --- |
+| `$0000-$1FFF` | RAMG | RAM enabled when the written low nibble is `$A`, disabled otherwise. Reset: disabled. |
+| `$2000-$3FFF` | BANK1 | Five bits stored. Reset: `1`. |
+| `$4000-$5FFF` | BANK2 | Two bits stored. Reset: `0`. |
+| `$6000-$7FFF` | MODE | One bit stored. Reset: `0`. |
+
+Translation, with `rom_mask` and `ram_mask` from the header:
+
+- `BANK1` of zero selects bank one; the comparison uses the whole five-bit
+  register, before masking (so `$10` on a 256 KiB image reaches bank 0 in
+  the high window).
+- `$4000-$7FFF` reads bank `{BANK2, BANK1'} & rom_mask`.
+- `$0000-$3FFF` reads bank `0` in mode 0 and bank `(BANK2 << 5) & rom_mask`
+  in mode 1.
+- `$A000-$BFFF` with RAM present (type and size code both declare it) and
+  enabled reads/writes RAM bank `0` in mode 0 and `BANK2 & ram_mask` in
+  mode 1. With RAM absent (including a RAM-bearing type whose size code is
+  `$00`) or disabled, reads return `$FF` and writes are dropped; RAMG writes
+  are accepted even without RAM.
+- The physical ROM address is `bank * 16 KiB + address[13:0]` (21 bits);
+  the physical RAM address is `bank * 8 KiB + address[12:0]` (15 bits).
+
+`reset_i` returns the four registers to their reset values and leaves the
+header and both stores unchanged. MBC1M multicart wiring, MBC2/3/5, RTC and
+battery persistence are out of scope.
+
+### Latency
+
+A request the mapper answers itself (an MBC1 register write, an ignored
+ROM-only write, a disabled or absent RAM access) is accepted immediately and
+answered on the edge after acceptance. A request that reaches the backing is
+accepted when the backing is ready and answered when the backing responds,
+so the CPU-side latency is the backing's acceptance delay plus its response
+delay. With the on-chip backing every request is answered one edge after
+acceptance, the same latency as the memory map's internal stores; the system
+smoke's cadence check proves no instruction is stretched. The response is
+registered (never combinational from the request).
+
+## Backing port
+
+The port is one request/response channel with a ready handshake:
+
+| Signal | Contract |
+| --- | --- |
+| `request.valid`, `write`, `ram`, `address[20:0]`, `write_data[7:0]` | Presented by the mapper and held stable until the edge that samples `ready` high (acceptance). `ram` selects the cartridge RAM store (address bits `[14:0]`), otherwise the ROM store. A ROM write is never presented. |
+| `ready` | A function of the backing's state, never of the live request; sampled with the request on every edge. |
+| `response.valid`, `read_data[7:0]` | Exactly one response per accepted request, on an edge at least one after acceptance; `read_data` is meaningful for reads only. The response never depends combinationally on the request. |
+
+At most one request is outstanding: the mapper presents the next request
+only after the response was sampled. Address bits above a backing's store
+size are ignored (the store wraps). `reset_i` resets both sides together; a
+backing never responds after reset for a request accepted before it, and
+never responds without an accepted request.
+
+**Sharing:** the memory map is the port's only requester. A second memory-map
+requester (OAM DMA, which reads through the memory map) is arbitrated in
+front of or inside `n2m_memory`, so the cartridge port still sees one
+in-order request at a time; the one-outstanding rule and the latency above
+then apply to the DMA byte as well, which leaves it well inside its machine
+cycle with the on-chip backing. A later SDRAM backing must keep the load
+port and the request port ordered (the loader runs while the CPU is in reset,
+or the backing arbitrates them).
+
+## On-chip backing
+
+`n2m_cartridge_backing` implements the port with two inferred stores sized by
+`ROM_BYTES` (power of two, 32 KiB to 2 MiB) and `RAM_BYTES` (power of two,
+8 KiB to 32 KiB): always ready, one response one edge after acceptance. The
+load port writes the ROM store on port A while the mapper reads it on port B
+(read-first on the same byte). Store contents have no reset or power-up
+value. `n2m_system` sizes both by parameter for simulation (default the full
+MBC1 reach; the registry's system targets choose smaller backings where the
+image allows); the FPGA composition sets its own sizes in its wrapper.
+
+## Consumers and verification
+
+The memory map ([memory HAS](../memory/HAS.md#cartridge-port)) is the
+requester; [`n2m_system`](../system/HAS.md#composition-n2m_system) composes
+mapper and backing and fans the load port to both. The microarchitecture is
+in [MAS.md](MAS.md) and the verification obligations in [DV.md](DV.md).
+Source lineage and the independent-rewrite requirement are recorded in the
+[source lineage](../source-lineage.md).
+
+## Out of scope here
+
+SDRAM backing and controller, the UART cartridge loader, MBC2/3/5, RTC,
+battery save persistence, MBC1M multicarts and OAM DMA. Each attaches through
+the ports above without changing the mapper's CPU-side contract.

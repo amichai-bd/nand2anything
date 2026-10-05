@@ -1040,7 +1040,14 @@ not gameplay or physical hardware. The Mario background entry
 (`registry:n2m_system_background:test`) uses the same preparation code with
 `--program system_background`, assembling the background frame program before
 the unchanged `n2m_system_background` registry test; it executes one captured
-background frame against the Python renderer, not gameplay.
+background frame against the Python renderer, not gameplay. The Mario MBC1
+entry (`registry:n2m_system_mbc1:test`) uses `--program system_mbc1`: after
+the 30-second assembly it runs `src/nand2mario/tools/mbc1_image.py` (a
+recorded `expand` stage, 30-second bound) to grow the direct image into the
+complete 1,048,576-byte 64-bank cartridge image, which must exist with that
+exact size before the unchanged `n2m_system_mbc1` registry test receives it
+through `N2M_SYSTEM_IMAGE`; it executes banked cartridge code in
+simulation, not gameplay or physical hardware.
 
 The canonical Linux compiled ABI entry uses
 `src/nand2linux/tools/abi_regression.py` to invoke the existing owned checkpoint

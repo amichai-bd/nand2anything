@@ -1,4 +1,6 @@
-"""Public-port checks of the nand2mario memory map against the Python model."""
+"""Public-port checks of the nand2mario memory map against the Python model.
+The bench plays the peripheral port and the cartridge port (with randomized
+ready and response latency) itself."""
 import os
 import random
 
@@ -10,6 +12,32 @@ from .memory_model import OPEN_BUS, REGIONS, GameBoyMemory, boundaries, destinat
 
 CLOCK_PERIOD_NS = 40
 FETCH, DATA, STACK = 0, 1, 2
+CARTRIDGE = ('rom', 'cart_ram')
+
+
+class PortCartridge:
+    """Byte store the bench serves on the cartridge port: every cartridge
+    address holds the last byte written through the port or served for it.
+    The mapper is not under test here; the focused cartridge target owns it."""
+
+    def __init__(self):
+        self.bytes = {}
+
+    def is_defined(self, address):
+        return address in self.bytes
+
+    def read(self, address):
+        return self.bytes[address]
+
+    def write(self, address, value):
+        self.bytes[address] = value & 0xFF
+
+    def load_image(self, image, start=0):
+        for offset, byte in enumerate(image, start):
+            self.bytes[offset] = byte
+
+    def reset(self):
+        pass
 
 
 def request_word(valid, write, kind, address, data):
@@ -34,15 +62,21 @@ class Bench:
         self.io_data = OPEN_BUS
         self.io_requests = []
         self.io_writes = []
+        self.cart_ready_delays = (0,)
+        self.cart_response_delays = (1,)
+        self.cart_requests = []
+        self.cart_latencies = []
+        self.cartridge = PortCartridge()
         self.model = GameBoyMemory(io_read=lambda a: self.io_data,
-                                   io_write=lambda a, v: self.io_writes.append((a, v)), strict=False)
+                                   io_write=lambda a, v: self.io_writes.append((a, v)), strict=False,
+                                   cartridge=self.cartridge)
         self.undefined_reads = 0
 
     def power_up(self):
         """Stores have no power-up value: fill every byte with seeded garbage
         through the simulator before the first edge so the checks cannot rely
         on the simulator's default zeros."""
-        for store in (self.dut.u_rom, self.dut.u_vram, self.dut.u_wram, self.dut.u_oam, self.dut.u_hram):
+        for store in (self.dut.u_vram, self.dut.u_wram, self.dut.u_oam, self.dut.u_hram):
             for index in range(len(store.memory)):
                 store.memory[index].value = self.rng.randrange(1, 256)
 
@@ -50,9 +84,8 @@ class Bench:
         d = self.dut
         d.request_i.value = 0
         d.io_response_i.value = 0
-        d.rom_load_write_i.value = 0
-        d.rom_load_address_i.value = 0
-        d.rom_load_data_i.value = 0
+        d.cart_ready_i.value = 0
+        d.cart_response_i.value = 0
         d.ppu_vram_read_i.value = 0
         d.ppu_vram_address_i.value = 0
         d.vram_blocked_i.value = 0
@@ -92,44 +125,72 @@ class Bench:
         d.reset_i.value = 0
         self.model.ie = 0
 
-    async def load_rom(self, image):
-        d = self.dut
-        for address, byte in enumerate(image):
-            await FallingEdge(d.clk_i)
-            d.rom_load_write_i.value = 1
-            d.rom_load_address_i.value = address
-            d.rom_load_data_i.value = byte
-            await self.edge()
-        await FallingEdge(d.clk_i)
-        d.rom_load_write_i.value = 0
-        self.model.load_rom(image)
+    def serve_cartridge(self, address, write, data):
+        """The byte the bench's cartridge delivers for a forwarded read: the
+        stored byte, or a fresh random byte it records as that address's value."""
+        if write:
+            return 0
+        if not self.cartridge.is_defined(address):
+            self.cartridge.write(address, self.rng.randrange(256))
+        return self.cartridge.read(address)
 
     async def transact(self, address, write=False, data=0, kind=None, hold_after=1,
-                       expect_blocked=False):
+                       expect_blocked=False, cart_ready_delay=None, cart_response_delay=None):
         """One request; returns (read_data, latency) and checks the protocol.
 
         Values are sampled in the read-only phase before each rising edge,
         exactly what the requester sees at that edge. Latency counts edges
         after the acceptance edge until the edge that samples the response.
         A PPU-blocked access reads open bus and leaves the model unchanged.
+        A cartridge access is forwarded on the acceptance cycle and held until
+        the bench's cartridge is ready; its response completes the request.
         """
         d = self.dut
         if kind is None:
             kind = STACK if write and self.rng.random() < 0.3 else (DATA if write else self.rng.choice((FETCH, DATA, STACK)))
         word = request_word(1, int(write), kind, address, data)
         name, _ = destination(address)
+        cart = name in CARTRIDGE
+        if cart_ready_delay is None:
+            cart_ready_delay = self.rng.choice(self.cart_ready_delays)
+        if cart_response_delay is None:
+            cart_response_delay = self.rng.choice(self.cart_response_delays)
+        expected_cart_latency = cart_ready_delay + cart_response_delay
         await FallingEdge(d.clk_i)
         d.request_i.value = word
         d.io_response_i.value = 0
+        d.cart_ready_i.value = int(cart_ready_delay == 0)
+        d.cart_response_i.value = 0
         edges, io_seen, io_wait = 0, False, self.io_delay
-        for _ in range(16):
+        cart_seen, cart_accepted, cart_respond_at, cart_data = False, False, None, 0
+        for _ in range(24):
             await ReadOnly()
             valid, fault, read_data = response_fields(int(d.response_o.value))
+            cart_request = int(d.cart_request_o.value)
+            if (cart_request >> 27) & 1:
+                assert cart, f'cartridge forward for non-cartridge address {address:04x}'
+                assert not cart_accepted, 'the cartridge request is withdrawn once accepted'
+                assert cart_request & ((1 << 27) - 1) == word & ((1 << 27) - 1), 'cartridge port must forward the live request'
+                cart_seen = True
+                if int(d.cart_ready_i.value):
+                    cart_accepted = True
+                    cart_respond_at = edges + 1 + cart_response_delay
+                    cart_data = self.serve_cartridge(address, write, data)
+            else:
+                assert not cart or cart_accepted, (
+                    f'cartridge request for {address:04x} must be presented from the acceptance cycle until accepted')
             await self.edge()
             edges += 1
             if valid:
                 break
             await FallingEdge(d.clk_i)
+            if cart:
+                if cart_accepted:
+                    d.cart_ready_i.value = 0
+                    d.cart_response_i.value = ((1 << 9) | cart_data) if edges + 1 == cart_respond_at else 0
+                else:
+                    cart_ready_delay -= 1
+                    d.cart_ready_i.value = int(cart_ready_delay <= 0)
             io_request = int(d.io_request_o.value)
             if (io_request >> 27) & 1:
                 assert io_request & ((1 << 27) - 1) == word & ((1 << 27) - 1), 'peripheral port must forward the held request'
@@ -140,20 +201,29 @@ class Bench:
                 else:
                     io_wait -= 1
         else:
-            raise AssertionError(f'no response within 16 edges for address {address:04x}')
+            raise AssertionError(f'no response within 24 edges for address {address:04x}')
         assert io_seen == (name == 'io'), f'peripheral forward mismatch for {address:04x}'
+        assert cart_seen == cart and cart_accepted == cart, f'cartridge forward mismatch for {address:04x}'
         if io_seen:
             self.io_requests.append((address, int(write), data))
+        if cart:
+            self.cart_requests.append((address, int(write), data))
+            self.cart_latencies.append(edges - 1)
+            assert edges - 1 == expected_cart_latency, (
+                f'cartridge latency {edges - 1} expected {expected_cart_latency} at {address:04x}')
         # The requester withdraws after the sampling edge; no second response
-        # and no peripheral forward may follow while the bus is idle.
+        # and no peripheral or cartridge forward may follow while the bus is idle.
         await FallingEdge(d.clk_i)
         d.request_i.value = 0
         d.io_response_i.value = 0
+        d.cart_response_i.value = 0
+        d.cart_ready_i.value = 0
         for _ in range(hold_after):
             await ReadOnly()
             spurious, _, _ = response_fields(int(d.response_o.value))
             assert not spurious, f'response without a request after {address:04x}'
             assert not (int(d.io_request_o.value) >> 27) & 1, 'peripheral forward without a request'
+            assert not (int(d.cart_request_o.value) >> 27) & 1, 'cartridge forward without a request'
             await self.edge()
             await FallingEdge(d.clk_i)
         expected_fault = int(name == 'io' and self.io_fault)
@@ -191,24 +261,26 @@ async def memory_map_contract(dut):
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await b.reset()
 
-    # ROM arrives through the load port: a seeded image, loaded partly during
-    # reset to show the port ignores reset, is read back at both ends.
-    image = bytes(b.rng.randrange(256) for _ in range(32768))
-    await FallingEdge(dut.clk_i)
-    dut.reset_i.value = 1
-    await b.load_rom(image[:256])
-    await FallingEdge(dut.clk_i)
-    dut.reset_i.value = 0
-    await b.load_rom(image)
+    # Cartridge port: ROM-window reads and writes are forwarded on the
+    # acceptance cycle as the live request (kind included) and answered by
+    # the cartridge's response; with an immediately ready one-edge cartridge
+    # the latency is the internal one edge.
     for address in (0x0000, 0x0001, 0x00FF, 0x0100, 0x3FFF, 0x4000, 0x7FFE, 0x7FFF):
-        data, latency = await b.transact(address)
-        assert latency == 1, f'internal latency {latency} at {address:04x}'
-        assert data == image[address]
-
-    # ROM writes are ignored; the response still arrives exactly once.
-    await b.write(0x0000, image[0] ^ 0xFF)
-    await b.write(0x7FFF, image[0x7FFF] ^ 0xFF)
-    assert await b.read(0x0000) == image[0] and await b.read(0x7FFF) == image[0x7FFF]
+        data, latency = await b.transact(address, kind=FETCH)
+        assert latency == 1, f'cartridge latency {latency} at {address:04x}'
+    await b.write(0x2000, 0x05)
+    await b.write(0x7FFF, 0x5A)
+    assert b.cart_requests[-2:] == [(0x2000, 1, 0x05), (0x7FFF, 1, 0x5A)]
+    assert await b.read(0x7FFF) == 0x5A
+    # A stalling cartridge: the request stays presented until ready, the
+    # response is awaited, and nothing else moves meanwhile.
+    data, latency = await b.transact(0x4123, cart_ready_delay=3, cart_response_delay=2)
+    assert latency == 5, ('stalled cartridge read', latency)
+    _, latency = await b.transact(0xA000, write=True, data=0x77, cart_ready_delay=0, cart_response_delay=4)
+    assert latency == 4, ('slow cartridge write', latency)
+    data, latency = await b.transact(0xA000, cart_ready_delay=2, cart_response_delay=1)
+    assert (data, latency) == (0x77, 3), ('stalled cartridge RAM read', data, latency)
+    assert b.cart_requests[-3:] == [(0x4123, 0, 0), (0xA000, 1, 0x77), (0xA000, 0, 0)]
 
     # Every region boundary: write a distinct byte, read it back through the
     # model's expectation (stores keep it, open-bus/ROM destinations do not).
@@ -218,12 +290,14 @@ async def memory_map_contract(dut):
         data, latency = await b.transact(address)
         assert latency == 1, f'latency {latency} at boundary {address:04x}'
         name, _ = destination(address)
-        if name in ('cart_ram', 'unusable', 'io'):
+        if name in ('unusable', 'io'):
             assert data == OPEN_BUS
-        elif name != 'rom':
-            assert data == value
-    for address in (0xA000, 0xB123, 0xBFFF, 0xFEA0, 0xFEC7, 0xFEFF):
+        else:
+            assert data == value, 'stores and the bench cartridge keep the byte'
+    for address in (0xFEA0, 0xFEC7, 0xFEFF):
         assert await b.read(address) == OPEN_BUS
+    for address in (0xA000, 0xB123, 0xBFFF):
+        await b.read(address)
 
     # Echo aliasing in both directions and at both ends of the window.
     await b.write(0xC000, 0x11)
@@ -315,7 +389,20 @@ async def memory_map_contract(dut):
     await b.edge()
     assert int(dut.interrupt_enable_o.value) == 0
     assert await b.read(0xFFFF) == 0 and await b.read(0xC000) == 0x11
-    assert await b.read(0x0000) == image[0]
+    await b.read(0x0000)
+    # Reset while a cartridge request waits for a stalled cartridge: no
+    # response and no forward survive the reset.
+    await FallingEdge(dut.clk_i)
+    dut.request_i.value = request_word(1, 0, FETCH, 0x4000, 0)
+    dut.cart_ready_i.value = 0
+    await b.edge()
+    await b.edge()
+    await b.reset()
+    await ReadOnly()
+    assert not response_fields(int(dut.response_o.value))[0]
+    assert not (int(dut.cart_request_o.value) >> 27) & 1
+    await b.edge()
+    await b.read(0x7FFF)
 
     # Seeded random traffic over the whole space against the model. Reads of
     # store bytes nothing has defined check protocol only; most reads land on
@@ -324,6 +411,9 @@ async def memory_map_contract(dut):
     for address in hot:
         await b.write(address, b.rng.randrange(256))
     checked = b.undefined_reads
+    b.cart_ready_delays = (0, 0, 1, 2, 3)
+    b.cart_response_delays = (1, 1, 2, 3)
+    cart_before = len(b.cart_latencies)
     for index in range(600):
         address = b.rng.choice(hot) if b.rng.random() < 0.5 else b.rng.randrange(0x10000)
         if b.rng.random() < 0.5:
@@ -331,5 +421,8 @@ async def memory_map_contract(dut):
         else:
             await b.read(address, hold_after=b.rng.randrange(3))
     assert b.undefined_reads - checked < 150, 'random phase must mostly read defined bytes'
-    cocotb.log.info('memory map checks passed seed=%d cycles=%d undefined_reads=%d',
-                    seed, b.cycles, b.undefined_reads)
+    phase_latencies = b.cart_latencies[cart_before:]
+    assert len(phase_latencies) >= 100 and min(phase_latencies) == 1 and max(phase_latencies) >= 5, (
+        'random phase must forward many cartridge accesses with and without stalls', len(phase_latencies))
+    cocotb.log.info('memory map checks passed seed=%d cycles=%d undefined_reads=%d cartridge_accesses=%d',
+                    seed, b.cycles, b.undefined_reads, len(b.cart_latencies))

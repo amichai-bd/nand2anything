@@ -7,6 +7,7 @@ exact byte string, and the final WRAM/HRAM signature is exact."""
 import json
 import os
 import random
+import time
 from pathlib import Path
 
 import cocotb
@@ -81,14 +82,28 @@ def defined_signature(observed, memory, name):
     return bytes(observed[offset] for offset, _ in pairs), bytes(value for _, value in pairs)
 
 
-def power_up(dut, rng):
+def fill_garbage(array, rng, count=None):
+    """Seeded nonzero garbage into the first `count` words of one store array
+    (all of it by default)."""
+    for index in range(len(array) if count is None else count):
+        array[index].value = rng.randrange(1, 256)
+
+
+def power_up(dut, rng, rom_bytes=32768):
     """Stores have no power-up value: fill them with seeded nonzero garbage
     through the simulator before the first edge, so only bytes the program
-    defines can match the oracle."""
-    for store in (dut.u_memory.u_rom, dut.u_memory.u_vram, dut.u_memory.u_wram,
+    defines can match the oracle. The cartridge backing ROM is filled over
+    `rom_bytes` (the load must overwrite every garbage byte the program can
+    reach; a byte beyond the image is undefined to the strict oracle anyway;
+    0 skips the ROM store, whose simulator handle is costly for large
+    backings) and the cartridge RAM store entirely."""
+    started = time.monotonic()
+    if rom_bytes:
+        fill_garbage(dut.u_backing.u_rom.memory, rng, rom_bytes)
+    for store in (dut.u_backing.u_ram, dut.u_memory.u_vram, dut.u_memory.u_wram,
                   dut.u_memory.u_oam, dut.u_memory.u_hram):
-        for index in range(len(store.memory)):
-            store.memory[index].value = rng.randrange(1, 256)
+        fill_garbage(store.memory, rng)
+    cocotb.log.info('power-up garbage fill took %.2f s', time.monotonic() - started)
 
 
 def interrupt_entry(model, memory, peripherals):

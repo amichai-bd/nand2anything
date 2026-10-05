@@ -26,9 +26,11 @@ package n2m_memory_pkg;
   localparam logic [15:0] HRAM_END        = 16'hFFFE;
   localparam logic [15:0] IE_ADDRESS      = 16'hFFFF;
 
-  // Store geometry. OAM and HRAM are not power-of-two regions; their stores
-  // are the next power of two and the decode never produces an offset
-  // beyond the region, so the padding bytes are unreachable.
+  // Store geometry. ROM_BYTES is the size of the CPU's ROM window (both
+  // banks); its storage lives behind the cartridge port. OAM and HRAM are not
+  // power-of-two regions; their stores are the next power of two and the
+  // decode never produces an offset beyond the region, so the padding bytes
+  // are unreachable.
   localparam int unsigned ROM_BYTES        = 32768;
   localparam int unsigned VRAM_BYTES       = 8192;
   localparam int unsigned WRAM_BYTES       = 8192;
@@ -44,9 +46,9 @@ package n2m_memory_pkg;
   // Decode destinations. The destination selects the behavior owner only;
   // it never implies a read value by itself.
   typedef enum logic [3:0] {
-    DEST_ROM      = 4'd0,  // $0000-$7FFF: 32 KiB flat ROM store, writes ignored
+    DEST_ROM      = 4'd0,  // $0000-$7FFF: forwarded to the cartridge port
     DEST_VRAM     = 4'd1,  // $8000-$9FFF: 8 KiB store
-    DEST_CART_RAM = 4'd2,  // $A000-$BFFF: absent, reads OPEN_BUS_DATA
+    DEST_CART_RAM = 4'd2,  // $A000-$BFFF: forwarded to the cartridge port
     DEST_WRAM     = 4'd3,  // $C000-$DFFF and echo $E000-$FDFF: 8 KiB store
     DEST_OAM      = 4'd4,  // $FE00-$FE9F: 160-byte store
     DEST_UNUSABLE = 4'd5,  // $FEA0-$FEFF: reads OPEN_BUS_DATA, writes ignored

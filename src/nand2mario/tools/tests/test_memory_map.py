@@ -61,7 +61,9 @@ class MemoryMapTests(unittest.TestCase):
         self.assertEqual(memory_model.destination(0xE000), ('wram', 0))
         self.assertEqual(memory_model.destination(0xFDFF), ('wram', 0x1DFF))
         self.assertEqual(memory_model.destination(0xDE00), ('wram', 0x1E00))
-        memory = memory_model.GameBoyMemory(b'\x12')
+        # A ROM-only header (type $00 at $0147) selects the ROM-only mapper:
+        # ROM writes are ignored and cartridge RAM is absent.
+        memory = memory_model.GameBoyMemory(b'\x12' + bytes(0x14F))
         memory[0x0000] = 0x34
         self.assertEqual(memory[0x0000], 0x12)
         self.assertEqual(memory[0xA000], 0xFF)

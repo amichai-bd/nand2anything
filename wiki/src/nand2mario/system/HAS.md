@@ -36,6 +36,11 @@ wrappers; later subsystems attach inside this module. Today it composes:
 - `n2m_cpu`, the complete LR35902 core ([core HAS](../core/HAS.md#complete-cpu-interface));
 - `n2m_memory`, the Game Boy memory map ([memory HAS](../memory/HAS.md#system-memory-map)),
   whose IE register drives the CPU's `interrupt_enable_i`;
+- `n2m_cartridge` and `n2m_cartridge_backing`, the header-selected
+  ROM-only/MBC1 mapper and its on-chip backing store
+  ([cartridge HAS](../cartridge/HAS.md)) on the memory's cartridge port,
+  serving the ROM and cartridge RAM windows with banked images of up to
+  2 MiB and 32 KiB;
 - `n2m_timer`, the DIV/TIMA/TMA/TAC registers ([timer HAS](../timer/HAS.md)),
   counting the same machine-cycle enable and reset by the CPU's
   `divider_reset_o` on STOP entry;
@@ -56,7 +61,7 @@ Ports and tie-offs:
 | Port | Contract |
 | --- | --- |
 | `clk_i`, `reset_i` | 25 MHz system clock and active-high synchronous reset applied to every block. |
-| `rom_load_write_i`, `rom_load_address_i[14:0]`, `rom_load_data_i[7:0]` | The memory [ROM load port](../memory/HAS.md#rom-load-port), accepted during reset. |
+| `rom_load_write_i`, `rom_load_address_i[20:0]`, `rom_load_data_i[7:0]` | The cartridge [load port](../cartridge/HAS.md#interfaces), accepted during reset: one image byte per edge into the ROM backing, with the header bytes captured by the mapper as they pass. |
 | `buttons_i[7:0]` | Active-high buttons in the [joypad order](../joypad/HAS.md#button-input) (Right, Left, Up, Down, A, B, Select, Start); debounced by the later board wrapper. |
 | `serial_tx_valid_o`, `serial_tx_data_o[7:0]` | The serial port's [transmit observation](../serial/HAS.md#interfaces): one cycle per completed byte; the later host UART forwards it. |
 | `retirement_o` | The CPU's 143-bit architectural observation record; observation only. |
@@ -69,10 +74,16 @@ exists: the CPU starts at `$0100` and the loaded image's header entry stub
 reaches the program; the LCD is off after reset until the program enables
 it.
 
-Reset enters the CPU at `$0100` with the memory map's stores unchanged; the
-ROM holds whatever the load port wrote. Without a loaded image the CPU
-executes undefined store contents, so the system is defined only after a
-load.
+Reset enters the CPU at `$0100` with the memory map's stores and the
+cartridge backing unchanged and the MBC1 registers at their reset values;
+the ROM holds whatever the load port wrote. Without a loaded image the CPU
+executes undefined store contents and the mapper has no header, so the
+system is defined only after a load that includes the header.
+
+Parameters `CART_ROM_BYTES` (default 2 MiB) and `CART_RAM_BYTES` (default
+32 KiB) size the simulation backing; a target may choose smaller stores
+when its image allows. The FPGA composition sets its own backing in its
+wrapper.
 
 ## I/O fan-out
 
@@ -114,9 +125,12 @@ Python memory map with the timer, interrupt-flag, joypad and serial models,
 and WRAM/HRAM end in an exact signature. The
 [background frame test](DV.md#n2m_system-background-frame) adds the first
 frame observable: an owned program draws a background, takes one VBlank
-interrupt and one captured frame matches the Python renderer. The composed
-system smoke with UART and audio observables, and the board work, are
-later tiers.
+interrupt and one captured frame matches the Python renderer. The
+[MBC1 test](DV.md#n2m_system-mbc1) runs an owned 1 MiB / 32 KiB-RAM
+MBC1 image: code executes from switched banks, both banking modes and the
+RAM enable are exercised, and WRAM and the cartridge RAM end in an exact
+signature. The composed system smoke with UART and audio observables, and
+the board work, are later tiers.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 

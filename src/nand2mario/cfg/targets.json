@@ -139,7 +139,7 @@
     },
     "n2m_memory": {
       "kind": "cocotb",
-      "description": "nand2mario Game Boy memory map: regions, echo, defaults, IE, peripheral port and one response per request",
+      "description": "nand2mario Game Boy memory map: regions, echo, defaults, IE, peripheral port, cartridge port with a stalling backing and one response per request",
       "top": "n2m_memory",
       "sources": [
         "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
@@ -157,7 +157,7 @@
     },
     "n2m_system": {
       "kind": "cocotb",
-      "description": "n2m_system composition: timebase, CPU, memory map, timer, interrupt flags, PPU, joypad and serial run a local program through timer, joypad and serial interrupts to an exact memory signature and serial byte string",
+      "description": "n2m_system composition: timebase, CPU, memory map, cartridge, timer, interrupt flags, PPU, joypad and serial run a local program through timer, joypad and serial interrupts to an exact memory signature and serial byte string",
       "top": "n2m_system",
       "sources": [
         "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
@@ -174,6 +174,9 @@
         "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
         "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
         "src/nand2mario/rtl/memory/n2m_memory.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
         "src/nand2mario/rtl/timer/n2m_timer.sv",
         "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
         "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
@@ -190,7 +193,11 @@
       "test_module": "src.nand2mario.dv.system.test_system",
       "testcase": "system_smoke",
       "default_seed": 42,
-      "max_cycles": 260000
+      "max_cycles": 260000,
+      "parameters": {
+        "CART_ROM_BYTES": 32768,
+        "CART_RAM_BYTES": 8192
+      }
     },
     "n2m_timer": {
       "kind": "cocotb",
@@ -263,6 +270,9 @@
         "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
         "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
         "src/nand2mario/rtl/memory/n2m_memory.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
         "src/nand2mario/rtl/timer/n2m_timer.sv",
         "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
         "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
@@ -279,7 +289,11 @@
       "test_module": "src.nand2mario.dv.system.test_system_background",
       "testcase": "system_background_frame",
       "default_seed": 42,
-      "max_cycles": 2000000
+      "max_cycles": 2000000,
+      "parameters": {
+        "CART_ROM_BYTES": 32768,
+        "CART_RAM_BYTES": 8192
+      }
     },
     "n2m_joypad": {
       "kind": "cocotb",
@@ -310,6 +324,106 @@
       "testcase": "serial_contract",
       "default_seed": 67,
       "max_cycles": 100000
+    },
+    "n2m_cartridge": {
+      "kind": "cocotb",
+      "description": "nand2mario cartridge mapper: header-selected ROM-only/MBC1 behavior, bank registers, RAM enable and the stall-capable backing port against the Python MBC1 model",
+      "top": "n2m_cartridge",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2mario.dv.cartridge.test_cartridge",
+      "testcase": "mbc1_contract",
+      "default_seed": 61,
+      "max_cycles": 200000
+    },
+    "n2m_cartridge_backing": {
+      "kind": "cocotb",
+      "description": "nand2mario on-chip cartridge backing: load port, ROM reads, RAM writes/reads and the one-edge backing port response",
+      "top": "n2m_cartridge_backing",
+      "sources": [
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+        "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2mario.dv.cartridge.test_cartridge_backing",
+      "testcase": "backing_contract",
+      "default_seed": 67,
+      "max_cycles": 20000,
+      "parameters": {
+        "ROM_BYTES": 65536,
+        "RAM_BYTES": 16384
+      }
+    },
+    "n2m_cartridge_backing_rom_write_fail": {
+      "kind": "cocotb",
+      "description": "Deliberate nand2mario cartridge backing ROM-write rejection proof",
+      "top": "n2m_cartridge_backing",
+      "sources": [
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+        "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2mario.dv.cartridge.test_cartridge_backing",
+      "testcase": "rom_write_is_rejected",
+      "default_seed": 67,
+      "max_cycles": 100,
+      "parameters": {
+        "ROM_BYTES": 65536,
+        "RAM_BYTES": 16384
+      }
+    },
+    "n2m_system_mbc1": {
+      "kind": "cocotb",
+      "description": "n2m_system MBC1: a local 1 MiB / 32 KiB-RAM program switches ROM and RAM banks in both modes, runs code from switched banks and leaves an exact WRAM and cartridge RAM signature",
+      "top": "n2m_system",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_control.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
+        "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv",
+        "src/nand2mario/rtl/core/n2m_cpu.sv",
+        "src/nand2mario/rtl/core/n2m_timebase.sv",
+        "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
+        "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+        "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
+        "src/nand2mario/rtl/memory/n2m_memory.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+        "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+        "src/nand2mario/rtl/timer/n2m_timer.sv",
+        "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_background.sv",
+        "src/nand2mario/rtl/video/n2m_ppu.sv",
+        "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+        "src/nand2mario/rtl/serial/n2m_serial.sv",
+        "src/nand2mario/rtl/system/n2m_system.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2mario.dv.system.test_system_mbc1",
+      "testcase": "system_mbc1",
+      "default_seed": 42,
+      "max_cycles": 2000000,
+      "parameters": {
+        "CART_ROM_BYTES": 1048576,
+        "CART_RAM_BYTES": 32768
+      }
     }
   }
 }
