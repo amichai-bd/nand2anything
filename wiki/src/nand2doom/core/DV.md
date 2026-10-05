@@ -370,6 +370,28 @@ Record actual firmware, source, configuration and tool identities; retain
 separate matching-state semantic and pixel correctness gates. Kernel results
 alone do not satisfy this integrated simulation acceptance.
 
+The production comparison runs the
+[native performance harness](../platform/DV.md#native-performance-harness)
+once at the base commit and once at the review head, sequentially and with
+the same command:
+
+```sh
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --variant production --frames 2
+```
+
+Both runs must report the same production image, ELF and capture identity
+from their `manifest.json`, so only the RTL differs. The comparison reads the
+two complete gameplay PMON intervals: the `divide` class (MULDIV_HOLD) and
+the `mul_use` class (MUL_USE_HOLD) as the multiply/divide busy fractions, the
+gameplay IPC, cycles per frame and frames per second at 25 MHz. Gameplay
+frames end at a framebuffer bank swap that waits for the VGA raster, so
+cycles per frame move in whole 420,000-cycle rasters and a saving shows up
+only when the render time crosses a raster boundary; the per-frame
+`swap_wait_cycles_per_frame` records the slack. The run also reports the
+pre-input scene framebuffer and VGA CRCs, which must match the pinned scene
+pair; the gameplay frames after the scene run on real time and are not
+pinned.
+
 Actual Quartus embedded-multiplier mapping, resource use and 25 MHz timing
 qualification for both supported boards are deferred to
 [issue #126](https://github.com/amichai-bd/nand2anything/issues/126), alongside
