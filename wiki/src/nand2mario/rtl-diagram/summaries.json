@@ -4,10 +4,14 @@
   "n2m_cpu_bus": "Bus owner adapted from the donor: issues the planned memory access, acknowledges at the system edge, advances on the machine-cycle enable and reports read data, cycle end and bus faults.",
   "n2m_cpu_control": "Single owner of architectural steering: instruction fetch and decode sequencing, register state, interrupt dispatch, HALT/STOP entry and wake, and the per-M-cycle execute request; bus and recorder state live in sibling modules.",
   "n2m_cpu_execute": "Stateless execution of one M-cycle: takes the execute request, drives the ALU and 16-bit pair arithmetic, and returns the result record without changing any state itself.",
+  "n2m_cpu_pkg": "CPU-internal record types: execute request/result, bus plan, retire capture and stop action encodings shared by the CPU submodules.",
   "n2m_cpu_retire": "Retirement recorder: maps the donor's architectural capture onto the compact retirement observation record consumed by tests and the system.",
   "n2m_cpu_stop_policy": "DMG STOP-entry policy: decides continue, halt or oscillator-stop from selected-active input and pending enables, and requests the divider reset; oscillator restart timing is out of scope.",
   "n2m_dual_port_ram": "Project dual-port byte-enabled RAM with independent read/write ports, optional dual clocks and collision diagnostics; sized by DATA_WIDTH, DEPTH and BYTE_LANES.",
-  "n2m_timebase": "Phase accumulator that derives the ~1.05 MHz LR35902 machine-cycle enable from the 25 MHz system clock with an exact rational ratio.",
-  "n2m_cpu_pkg": "CPU-internal record types: execute request/result, bus plan, retire capture and stop action encodings shared by the CPU submodules.",
-  "n2m_interfaces_pkg": "System-facing interface package: bus request/response and retirement record types and their encodings."
+  "n2m_interfaces_pkg": "System-facing interface package: bus request/response and retirement record types and their encodings.",
+  "n2m_memory": "Game Boy memory responder for the compact CPU bus: accepts and holds each request, serves ROM, VRAM, WRAM/echo, OAM, HRAM and IE from inferred stores, returns open-bus $FF for absent cartridge RAM and the unusable window, and forwards $FF00-$FF7F to the peripheral port; ROM is filled through the load port.",
+  "n2m_memory_decode": "Combinational Game Boy address decode: maps every 16-bit address to one destination and store offset, with echo RAM selecting the WRAM store; elaboration checks prove the regions tile the space and match store geometry.",
+  "n2m_memory_pkg": "Memory-map facts: region bounds, store sizes, the open-bus byte and the decode destination encoding shared by the decode, responder and tests.",
+  "n2m_system": "First full-system composition: timebase, CPU and memory map in the 25 MHz domain with a default peripheral responder, zero interrupt flags, the ROM load port and the CPU's retirement/status observation.",
+  "n2m_timebase": "Phase accumulator that derives the ~1.05 MHz LR35902 machine-cycle enable from the 25 MHz system clock with an exact rational ratio."
 }

@@ -1017,6 +1017,13 @@ separate. Preparation is included in measured time and must produce the complete
 30-second bound, the builder 120 seconds and the outer entry 155 seconds. This
 executes existing CPU simulation coverage, not gameplay or physical hardware.
 
+The Mario system entry prepares the checked-in memory-map smoke assembly with
+`src/nand2mario/tools/system_regression.py` (the same preparation code with the
+system program recipe) before invoking the unchanged `n2m_system` registry
+test through `N2M_SYSTEM_IMAGE`. The same fresh-directory, image-size, hash
+and timeout rules apply. This executes the first composed CPU/memory smoke,
+not gameplay or physical hardware.
+
 The canonical Linux compiled ABI entry uses
 `src/nand2linux/tools/abi_regression.py` to invoke the existing owned checkpoint
 compiler in a fresh output directory, then validate the ELF, binary, symbols and

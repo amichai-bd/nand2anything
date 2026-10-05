@@ -16,11 +16,15 @@ Current architecture indexes:
 - [Core HAS](core/HAS.md) and [Core MAS](core/MAS.md) define the CPU-facing
   behavior and initial decomposition.
 - [Memory HAS](memory/HAS.md), [Memory MAS](memory/MAS.md), and [Memory DV](memory/DV.md)
-  define the project-local dual-port, byte-enabled, optional dual-clock RAM.
-- [System HAS](system/HAS.md) and [System MAS](system/MAS.md) define the target
-  composed behavior, integration boundaries, and verification tiers.
+  define the Game Boy system memory map (regions, echo, open-bus defaults, IE,
+  the peripheral port and the ROM load port) and the project-local dual-port,
+  byte-enabled, optional dual-clock RAM beneath it.
+- [System HAS](system/HAS.md), [System MAS](system/MAS.md) and
+  [System DV](system/DV.md) define the target composed behavior, integration
+  boundaries, verification tiers, and the first `n2m_system` composition.
 
-Implemented RTL is the core (`rtl/core/`) and the dual-port RAM
-(`rtl/memory/`). Each further subsystem gets its own HAS, MAS, and DV plan
-with its implementation. Those documents own behavior; the source lineage owns
+Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
+(`rtl/memory/`), and the first system top (`rtl/system/`: timebase, CPU and
+memory). Each further subsystem gets its own HAS, MAS, and DV plan with its
+implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

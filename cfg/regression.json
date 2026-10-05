@@ -4199,6 +4199,25 @@
         "profile": "cocotb210-verilator5052-gcc1621-python3148-linux-x86_64-2workers-v1",
         "cache": "clean"
       }
+    },
+    "registry:n2m_system:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 155,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/memory_smoke.asm",
+        "src/nand2mario/sw/system/layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ]
     }
   }
 }

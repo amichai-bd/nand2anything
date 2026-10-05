@@ -1,0 +1,259 @@
+`default_nettype none
+`include "src/common/rtl/macros.vh"
+
+// Game Boy memory responder for the compact CPU bus: decodes every request,
+// serves ROM, VRAM, WRAM (with its echo), OAM, HRAM and the IE register from
+// inferred synchronous stores, answers absent cartridge RAM and the unusable
+// window with open-bus $FF, and forwards $FF00-$FF7F to the peripheral port.
+// A request is accepted on the first edge it is sampled valid and copied into
+// a held register, so no response field depends combinationally on the live
+// CPU request. Internal destinations respond on the edge after acceptance;
+// the peripheral port presents the held request from that cycle on and passes
+// the peripheral's response through unchanged. ROM contents arrive through
+// the load port.
+module n2m_memory (
+  input  logic                                 clk_i,
+  input  logic                                 reset_i,
+  // CPU bus (requester holds the request until the response is sampled).
+  input  n2m_interfaces_pkg::bus_request_t     request_i,
+  output n2m_interfaces_pkg::bus_response_t    response_o,
+  // Peripheral port: the held request while it decodes to $FF00-$FF7F, and
+  // the peripheral's response passed back to the CPU in the same cycle.
+  output n2m_interfaces_pkg::bus_request_t     io_request_o,
+  input  n2m_interfaces_pkg::bus_response_t    io_response_i,
+  // IE register bits consumed by the CPU interrupt logic.
+  output logic [4:0]                           interrupt_enable_o,
+  // ROM image load port: one byte per edge, accepted regardless of reset.
+  input  logic                                 rom_load_write_i,
+  input  logic [14:0]                          rom_load_address_i,
+  input  logic [7:0]                           rom_load_data_i
+);
+  import n2m_memory_pkg::*;
+
+  // Acceptance-side decode of the live request (read sampling) and held-side
+  // decode of the accepted copy (response, writes, peripheral forward).
+  destination_t destination, held_destination;
+  offset_t      offset, held_offset;
+  n2m_interfaces_pkg::bus_request_t held_q;
+  logic         held_io;
+  logic [7:0]   write_data;
+  logic         accept, pending_q, pending_d;
+  logic         store_read, store_write;
+  logic         rom_read, vram_read, wram_read, oam_read, hram_read;
+  logic         vram_write, wram_write, oam_write, hram_write, ie_write;
+  logic [12:0]  vram_offset, wram_offset;
+  logic [7:0]   oam_offset;
+  logic [6:0]   hram_offset;
+  logic [7:0]   rom_data, vram_data, wram_data, oam_data, hram_data, read_data;
+  logic         rom_valid, vram_valid, wram_valid, oam_valid, hram_valid;
+  logic [7:0]   ie_q;
+  logic         load_reset, load_read;
+
+  n2m_memory_decode u_decode_live (
+    .address_i     (request_i.address),
+    .destination_o (destination),
+    .offset_o      (offset)
+  );
+  n2m_memory_decode u_decode_held (
+    .address_i     (held_q.address),
+    .destination_o (held_destination),
+    .offset_o      (held_offset)
+  );
+
+  // Acceptance edge: the first edge with a valid request and no response
+  // owed. Reads sample their store here. The request is held until the edge
+  // where the CPU samples the response; a write is applied on that edge.
+  assign accept = request_i.valid && !pending_q;
+  assign pending_d = accept || (pending_q && !response_o.valid);
+  `N2A_DFF_RST(pending_q, pending_d, clk_i, reset_i)
+  `N2A_DFF_RST_EN(held_q, request_i, clk_i, accept, reset_i, '0)
+  assign held_io = held_destination == DEST_IO;
+  assign write_data = held_q.write_data;
+
+  assign store_read = accept && !request_i.write;
+  assign store_write = pending_q && held_q.write && !held_io;
+  assign rom_read = store_read && destination == DEST_ROM;
+  assign vram_read = store_read && destination == DEST_VRAM;
+  assign wram_read = store_read && destination == DEST_WRAM;
+  assign oam_read = store_read && destination == DEST_OAM;
+  assign hram_read = store_read && destination == DEST_HRAM;
+  assign vram_write = store_write && held_destination == DEST_VRAM;
+  assign wram_write = store_write && held_destination == DEST_WRAM;
+  assign oam_write = store_write && held_destination == DEST_OAM;
+  assign hram_write = store_write && held_destination == DEST_HRAM;
+  assign ie_write = store_write && held_destination == DEST_IE;
+  // Store addresses: the live offset while reading, the held offset while
+  // writing; the requester holds the address so both name the same byte.
+  assign vram_offset = vram_write ? held_offset[12:0] : offset[12:0];
+  assign wram_offset = wram_write ? held_offset[12:0] : offset[12:0];
+  assign oam_offset = oam_write ? held_offset[7:0] : offset[7:0];
+  assign hram_offset = hram_write ? held_offset[6:0] : offset[6:0];
+
+  // ROM: port A is the load port (no reset, never read), port B the CPU read
+  // port. Writes from the CPU bus never reach this store. Unused port outputs
+  // of every store are left unconnected until a second reader attaches.
+  assign load_reset = 1'b0;
+  assign load_read = 1'b0;
+  /* verilator lint_off PINCONNECTEMPTY */
+  n2m_dual_port_ram #(
+    .DATA_WIDTH (8),
+    .DEPTH      (ROM_BYTES),
+    .DUAL_CLOCK (1'b0)
+  ) u_rom (
+    .clk_a_i         (clk_i),
+    .reset_a_i       (load_reset),
+    .read_a_i        (load_read),
+    .write_a_i       (rom_load_write_i),
+    .address_a_i     (rom_load_address_i),
+    .write_data_a_i  (rom_load_data_i),
+    .byte_enable_a_i (1'b1),
+    .read_data_a_o   (),
+    .read_valid_a_o  (),
+    .clk_b_i         (clk_i),
+    .reset_b_i       (reset_i),
+    .read_b_i        (rom_read),
+    .address_b_i     (offset),
+    .read_data_b_o   (rom_data),
+    .read_valid_b_o  (rom_valid)
+  );
+
+  // CPU-side stores use port A; port B is reserved for later PPU readers.
+  n2m_dual_port_ram #(
+    .DATA_WIDTH (8),
+    .DEPTH      (VRAM_BYTES),
+    .DUAL_CLOCK (1'b0)
+  ) u_vram (
+    .clk_a_i         (clk_i),
+    .reset_a_i       (reset_i),
+    .read_a_i        (vram_read),
+    .write_a_i       (vram_write),
+    .address_a_i     (vram_offset),
+    .write_data_a_i  (write_data),
+    .byte_enable_a_i (1'b1),
+    .read_data_a_o   (vram_data),
+    .read_valid_a_o  (vram_valid),
+    .clk_b_i         (clk_i),
+    .reset_b_i       (reset_i),
+    .read_b_i        (1'b0),
+    .address_b_i     ('0),
+    .read_data_b_o   (),
+    .read_valid_b_o  ()
+  );
+
+  n2m_dual_port_ram #(
+    .DATA_WIDTH (8),
+    .DEPTH      (WRAM_BYTES),
+    .DUAL_CLOCK (1'b0)
+  ) u_wram (
+    .clk_a_i         (clk_i),
+    .reset_a_i       (reset_i),
+    .read_a_i        (wram_read),
+    .write_a_i       (wram_write),
+    .address_a_i     (wram_offset),
+    .write_data_a_i  (write_data),
+    .byte_enable_a_i (1'b1),
+    .read_data_a_o   (wram_data),
+    .read_valid_a_o  (wram_valid),
+    .clk_b_i         (clk_i),
+    .reset_b_i       (reset_i),
+    .read_b_i        (1'b0),
+    .address_b_i     ('0),
+    .read_data_b_o   (),
+    .read_valid_b_o  ()
+  );
+
+  n2m_dual_port_ram #(
+    .DATA_WIDTH (8),
+    .DEPTH      (OAM_STORE_DEPTH),
+    .DUAL_CLOCK (1'b0)
+  ) u_oam (
+    .clk_a_i         (clk_i),
+    .reset_a_i       (reset_i),
+    .read_a_i        (oam_read),
+    .write_a_i       (oam_write),
+    .address_a_i     (oam_offset),
+    .write_data_a_i  (write_data),
+    .byte_enable_a_i (1'b1),
+    .read_data_a_o   (oam_data),
+    .read_valid_a_o  (oam_valid),
+    .clk_b_i         (clk_i),
+    .reset_b_i       (reset_i),
+    .read_b_i        (1'b0),
+    .address_b_i     ('0),
+    .read_data_b_o   (),
+    .read_valid_b_o  ()
+  );
+
+  n2m_dual_port_ram #(
+    .DATA_WIDTH (8),
+    .DEPTH      (HRAM_STORE_DEPTH),
+    .DUAL_CLOCK (1'b0)
+  ) u_hram (
+    .clk_a_i         (clk_i),
+    .reset_a_i       (reset_i),
+    .read_a_i        (hram_read),
+    .write_a_i       (hram_write),
+    .address_a_i     (hram_offset),
+    .write_data_a_i  (write_data),
+    .byte_enable_a_i (1'b1),
+    .read_data_a_o   (hram_data),
+    .read_valid_a_o  (hram_valid),
+    .clk_b_i         (clk_i),
+    .reset_b_i       (reset_i),
+    .read_b_i        (1'b0),
+    .address_b_i     ('0),
+    .read_data_b_o   (),
+    .read_valid_b_o  ()
+  );
+  /* verilator lint_on PINCONNECTEMPTY */
+
+  // IE: all eight bits are stored and read back; the CPU consumes the five
+  // interrupt sources. Reset clears it (DMG post-boot value).
+  `N2A_DFF_RST_EN(ie_q, write_data, clk_i, ie_write, reset_i, 8'h00)
+  assign interrupt_enable_o = ie_q[4:0];
+
+  // Response: the held destination selects the store output captured on the
+  // acceptance edge, the IE register, open bus, or the peripheral's data.
+  always_comb begin
+    read_data = OPEN_BUS_DATA;
+    case (held_destination)
+      DEST_ROM:  read_data = rom_data;
+      DEST_VRAM: read_data = vram_data;
+      DEST_WRAM: read_data = wram_data;
+      DEST_OAM:  read_data = oam_data;
+      DEST_HRAM: read_data = hram_data;
+      DEST_IE:   read_data = ie_q;
+      DEST_IO:   read_data = io_response_i.read_data;
+      default:   read_data = OPEN_BUS_DATA;
+    endcase
+    response_o.valid = pending_q && (held_io ? io_response_i.valid : 1'b1);
+    response_o.fault = pending_q && held_io && io_response_i.fault;
+    response_o.read_data = read_data;
+    io_request_o = held_q;
+    io_request_o.valid = pending_q && held_io;
+  end
+
+  // Requester and peripheral protocol: known fields, a request held until
+  // its response, and no peripheral response without a forwarded request.
+  `N2A_ASSERT(request_known, clk_i, reset_i,
+      !request_i.valid || !$isunknown(request_i))
+  `N2A_ASSERT(request_held, clk_i, reset_i,
+      (request_i.valid && !response_o.valid) |=> $stable(request_i))
+  `N2A_ASSERT(request_matches_held, clk_i, reset_i,
+      !pending_q || (request_i.valid && request_i == held_q))
+  `N2A_ASSERT(io_response_requested, clk_i, reset_i,
+      !io_response_i.valid || io_request_o.valid)
+  `N2A_ASSERT(io_response_known, clk_i, reset_i,
+      !io_request_o.valid || !$isunknown(io_response_i))
+  // Every internal read response carries data captured by its own store.
+  `N2A_ASSERT(rom_read_served, clk_i, reset_i,
+      !(pending_q && !held_q.write && held_destination == DEST_ROM) || rom_valid)
+  `N2A_ASSERT(vram_read_served, clk_i, reset_i,
+      !(pending_q && !held_q.write && held_destination == DEST_VRAM) || vram_valid)
+  `N2A_ASSERT(wram_read_served, clk_i, reset_i,
+      !(pending_q && !held_q.write && held_destination == DEST_WRAM) || wram_valid)
+  `N2A_ASSERT(oam_read_served, clk_i, reset_i,
+      !(pending_q && !held_q.write && held_destination == DEST_OAM) || oam_valid)
+  `N2A_ASSERT(hram_read_served, clk_i, reset_i,
+      !(pending_q && !held_q.write && held_destination == DEST_HRAM) || hram_valid)
+endmodule

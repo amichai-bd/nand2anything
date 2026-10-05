@@ -67,6 +67,24 @@
             "target": "n2m_timebase"
           },
           "top": "n2m_timebase"
+        },
+        "memory-map": {
+          "kind": "simulation",
+          "summary": "Game Boy memory map responder from the n2m_memory target: decode, the five inferred stores, IE register and the peripheral port.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_memory"
+          },
+          "top": "n2m_memory"
+        },
+        "system": {
+          "kind": "simulation",
+          "summary": "First full-system composition from the n2m_system target: timebase, CPU and memory map with the default peripheral responder.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_system"
+          },
+          "top": "n2m_system"
         }
       }
     },

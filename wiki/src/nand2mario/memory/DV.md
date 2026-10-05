@@ -1,6 +1,75 @@
-# nand2mario memory substrate verification plan
+# nand2mario memory verification plan
 
-## Targets
+## Memory map target
+
+`n2m_memory` is a deterministic cocotb test on the public ports of the
+responder (bus request/response, peripheral port, `interrupt_enable_o`, ROM
+load port) using Verilator 5.052 through the repository builder at the 25 MHz
+clock contract. The oracle is the independent Python
+[memory-map model](../../../../src/nand2mario/dv/memory/memory_model.py)
+written from [HAS.md](HAS.md); it never reads the RTL. The bench samples
+every value in the read-only phase before a rising edge, exactly what the CPU
+samples at that edge, and plays the peripheral with a programmable delay,
+data and fault. Seed 47 is the registry default; the random phase prints and
+accepts any seed.
+
+Checks, in order:
+
+- ROM load port: a seeded 32 KiB image is loaded, the first 256 bytes while
+  `reset_i` is high, then read back at `$0000`, `$0001`, `$00FF`, `$0100`,
+  `$3FFF`, `$4000`, `$7FFE` and `$7FFF` with exactly one edge of latency.
+- ROM write-ignore at both ends, each still answered exactly once.
+- Every region boundary (first and last address of all ten regions): a write
+  followed by a read, compared with the model so stores keep the byte while
+  ROM, absent cartridge RAM, the unusable window and the default peripheral
+  do not; interior absent/unusable addresses read `$FF`.
+- Echo aliasing in both directions and at both window ends (`$C000`/`$E000`,
+  `$DDFF`/`$FDFF`, `$C5A5`/`$E5A5`), and no alias for `$DE00`.
+- IE: five values including all eight bits read back unchanged while
+  `interrupt_enable_o` shows bits `[4:0]`; HRAM ends `$FF80`/`$FFFE` do not
+  disturb it.
+- OAM and VRAM end bytes; a write to `$FEA0` does not alias OAM.
+- Peripheral port: the forwarded request equals the held CPU request for
+  `$FF00` and `$FF7F`; read data passes through; a write reaches the
+  peripheral; a responder that waits three cycles yields latency four; a
+  peripheral fault is passed to the CPU; an idle bus never forwards.
+- One response per request: after each sampled response the bench withdraws
+  and checks that no response or forward appears for a random 0-2 idle edges.
+- Reset while a request is pending drops the response, clears IE and keeps
+  WRAM and ROM contents.
+- 600 seeded random reads and writes over the whole address space (half on 32
+  hot addresses) against the model, with random access kinds and idle gaps.
+
+Run:
+
+```sh
+python3 tools/build/build.py test n2m_memory
+python3 tools/build/build.py test n2m_memory --seed <n>
+```
+
+The RTL's own assertions (`request_held`, `request_matches_held`,
+`io_response_requested`, `*_read_served`) are active and fatal; a protocol
+violation by the bench or the design ends the run.
+
+## Consistency unit test
+
+[`test_memory_map.py`](../../../../src/nand2mario/tools/tests/test_memory_map.py)
+checks that the RTL package constants, the Python model's regions and the
+software placement facts in `cfg/cpu-software.json` agree, that the model's
+regions tile the address space, and that the model's alias, read-only and
+open-bus rules hold. It runs with the other project tool units:
+
+```sh
+python3 -m unittest discover -s src/nand2mario/tools/tests
+```
+
+## System smoke
+
+The composed [`n2m_system`](../system/DV.md) smoke executes a local program
+against the memory map with the real timebase and checks an exact memory
+signature; it is the integration consumer of this block.
+
+## Substrate targets
 
 The deterministic cocotb tests use Verilator 5.052 through the repository
 builder at the configured 25 MHz system-clock contract. Both fixtures use a
@@ -52,7 +121,8 @@ python3 tools/build/build.py test n2m_partial_read_write_fail # expected failure
 
 ## Limits
 
-These tests prove the portable functional contract, not Quartus block-memory
+These tests prove the portable functional contracts, not Quartus block-memory
 selection, initialization files, timing closure, or safe transfer of ownership
-between unrelated domains. Those require the consuming integration and later
-DE10-Lite synthesis issues.
+between unrelated domains. The memory map test does not cover PPU blocking,
+DMA, banking or any peripheral register; those arrive with their subsystems
+and attach through the documented ports.

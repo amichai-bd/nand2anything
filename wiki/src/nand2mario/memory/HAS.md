@@ -1,15 +1,100 @@
-# nand2mario memory substrate high-level architecture
+# nand2mario memory high-level architecture
 
 ## Purpose
 
-`n2m_dual_port_ram` is the project-local inferred-memory substrate for blocks
-that need a byte-enabled write/read port A and an independent read-only port B.
-It serves later nand2mario CPU, PPU, frame, snapshot, and host-owned memories
-whose port shape is not covered by the narrow common `n2a_sync_ram` contract.
-It remains nand2mario-owned until another real consumer proves the exact same
-latency, byte-lane, collision, and clock-domain contract.
+The memory subsystem owns two things: the project-local inferred-memory
+substrate `n2m_dual_port_ram`, and the Game Boy system memory map that
+answers the CPU's compact bus. The [core HAS](../core/HAS.md#project-interface-package)
+deliberately leaves address decoding and region ownership to this page.
 
-## Supported configuration
+The substrate serves blocks that need a byte-enabled write/read port A and an
+independent read-only port B: the memory map stores here, and later PPU,
+frame, snapshot and host-owned memories. It remains nand2mario-owned until
+another real consumer proves the exact same latency, byte-lane, collision and
+clock-domain contract.
+
+## System memory map
+
+`n2m_memory` is the single responder on the CPU bus. Every 16-bit address
+decodes to exactly one destination:
+
+| Address range | Destination | Size | Behavior |
+| --- | --- | --- | --- |
+| `$0000-$7FFF` | ROM | 32 KiB flat | Read-only from the bus; writes are ignored but still answered. No MBC or banking yet. Contents arrive through the load port. |
+| `$8000-$9FFF` | VRAM | 8 KiB | Read/write store. No PPU mode blocking yet. |
+| `$A000-$BFFF` | Cartridge RAM | absent | Reads return `$FF`; writes are ignored. |
+| `$C000-$DFFF` | WRAM | 8 KiB | Read/write store. |
+| `$E000-$FDFF` | Echo RAM | alias | `$E000+n` is the same byte as `$C000+n` in both directions; `$DE00-$DFFF` have no alias. |
+| `$FE00-$FE9F` | OAM | 160 B | Read/write store. No DMA or corruption behavior yet. |
+| `$FEA0-$FEFF` | Unusable | none | Reads return `$FF`; writes are ignored. |
+| `$FF00-$FF7F` | Peripheral port | 128 B | Forwarded to the peripheral request/response port below. |
+| `$FF80-$FFFE` | HRAM | 127 B | Read/write store. |
+| `$FFFF` | IE | 1 B | Eight-bit register; all bits read back, bits `[4:0]` drive the CPU's `interrupt_enable_i`. Reset clears it. |
+
+The open-bus value `$FF` is the project choice for every destination without
+storage. The region bounds and store sizes are published in
+[`n2m_memory_pkg`](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv);
+the software placement facts in `cfg/cpu-software.json` must agree with them
+(a unit test checks this) and remain software-only facts.
+
+## Bus protocol and latency
+
+The responder consumes `bus_request_t` and produces `bus_response_t` from the
+[project interface package](../core/HAS.md#project-interface-package) in the
+25 MHz system domain.
+
+- A request is **accepted** on the first rising edge at which it is sampled
+  with `valid` high while no earlier response is still owed. The requester
+  holds every field stable from then until the edge that samples the response.
+- **Internal destinations** (ROM, VRAM, WRAM/echo, OAM, unusable, cartridge
+  RAM, HRAM, IE) present `response.valid` during the cycle after acceptance,
+  so the requester samples the response exactly one edge after the acceptance
+  edge. A read returns the byte captured on the acceptance edge; a write is
+  applied exactly once, on the edge that samples the response. A read of the
+  byte written by the previous request observes the new value.
+- Exactly one response completes each request. The response is withdrawn as
+  soon as it has been sampled; an idle bus never sees `response.valid`.
+- Internal destinations never raise `fault`. Only the peripheral port can
+  pass a fault back to the CPU.
+- No response field depends combinationally on the live request: the accepted
+  request is held in a register and all response data comes from registered
+  store outputs, registers, or the peripheral's response. This keeps the CPU's
+  read-data path free of combinational loops.
+- `reset_i` (active-high, synchronous) drops any pending response, clears IE,
+  and leaves every store's contents unchanged. Store contents have no reset
+  or power-up value; the ROM is defined only after it has been loaded.
+
+## Peripheral port
+
+`io_request_o`/`io_response_i` is the attachment point for the later timer,
+interrupt-flag, PPU-register, joypad and serial subsystems; those issues own
+the register map inside `$FF00-$FF7F`.
+
+- From the cycle after acceptance, `io_request_o` presents the held request
+  (`valid`, `write`, `kind`, full 16-bit `address`, `write_data`) while it
+  decodes to `$FF00-$FF7F`. It stays presented, unchanged, until the peripheral's
+  response is sampled.
+- The peripheral answers with exactly one `io_response_i` whose `valid` is high
+  only while a forwarded request is presented. Its `read_data` and `fault` are
+  passed through to the CPU in the same cycle, so the CPU's latency for a
+  peripheral access is one edge plus the peripheral's own response delay. A
+  combinational responder therefore gives the same one-edge latency as the
+  internal stores.
+- Until peripherals exist, the system attaches a **default responder** that
+  answers every forwarded request in the same cycle with `$FF`, no fault, and
+  ignores writes.
+
+## ROM load port
+
+`rom_load_write_i`, `rom_load_address_i[14:0]` and `rom_load_data_i[7:0]`
+write one ROM byte per system edge. The port is accepted regardless of
+`reset_i`, so an image can be loaded while the CPU is held in reset. It is the
+simulation preload path today and the attachment point of the later cartridge
+loader. A load write and a CPU read of the same byte on one edge return the
+old byte to the CPU; ordering between loading and execution is the loader's
+responsibility.
+
+## Substrate configuration
 
 - `DATA_WIDTH` is a positive multiple of eight and at least eight bits.
 - `DEPTH` is a power of two and at least two words.
@@ -23,7 +108,7 @@ The default project system clock is 25 MHz. A consumer using the dual-clock
 mode owns the need and frequency contract for its B domain and must provide
 domain-safe ownership outside this RAM.
 
-## Access and latency contract
+## Substrate access and latency contract
 
 Each request is sampled on its port's rising edge. When `read_*_i` is sampled
 high, the corresponding data and valid outputs update after that edge and
@@ -47,7 +132,7 @@ to the same address is forbidden, independent of exact edge coincidence. The
 owner must arbitrate or transfer ownership before presenting that window; RTL
 assertions on both domains reject it. Different-address overlap is supported.
 
-## Reset and initialization
+## Substrate reset and initialization
 
 `reset_a_i` and `reset_b_i` are active-high synchronous resets in their
 respective domains. Reset suppresses that port's request, clears its valid
@@ -63,10 +148,20 @@ array implementation.
 ## Reuse boundary
 
 Use common `n2a_sync_ram` for a one-clock, one-address, whole-word read-first
-memory. Use this project block only when the second port, byte enables, valid
-strobes, or explicit dual-clock ownership is required. Common reset release,
-scalar CDC, and assertion definitions come from `src/common/`.
+memory. Use the project substrate only when the second port, byte enables,
+valid strobes, or explicit dual-clock ownership is required. Common reset
+release, scalar CDC, and assertion definitions come from `src/common/`.
 
-Source lineage and the independent-rewrite requirement are recorded in the
+Consumers of the memory map are the CPU through
+[`n2m_system`](../system/HAS.md) and the focused tests. Source lineage and the
+independent-rewrite requirement are recorded in the
 [source lineage](../source-lineage.md). The microarchitecture and focused
 verification are specified in [MAS.md](MAS.md) and [DV.md](DV.md).
+
+## Out of scope here
+
+MBC banking, cartridge RAM, SDRAM and the UART cartridge loader; PPU
+mode-based VRAM/OAM blocking; OAM DMA and OAM corruption; the timer, interrupt
+flags and any register inside `$FF00-$FF7F`; the boot ROM; and host peek.
+Each belongs to its own later issue and attaches through the ports above
+without changing the CPU.
