@@ -46,8 +46,8 @@ Do not place two independently writing crewmates in the same git worktree.
 
 Use the active-crewmate ceiling in `AGENTS.md` (ten, excluding the firstmate).
 Count authors, reviewers and babysitters across the orchestration tree; a
-different harness does not create an additional crew allowance. Keep the
-three-open-PR limit unchanged. Crew capacity is not a compute budget: schedule
+different harness does not create an additional crew allowance. Open PRs are
+not limited. Crew capacity is not a compute budget: schedule
 compiler, simulator and native-tool slots separately. Respect each harness's
 runtime limits; the repository ceiling does not override them.
 
