@@ -39,7 +39,11 @@ Checks, in order:
    At about 47 probe dots (random plus the LYC line ends, the VBlank entry and
    the transfer start) LY or STAT is read through the port and compared.
    The frame has exactly 23,040 pixels, VBlank pulses once at (144, 0) and
-   the recorded STAT pulses equal the model's edge list. A negative control
+   the recorded STAT pulses equal the model's edge list. STAT pulses are
+   recorded cumulatively with their raster position and consumed phase by
+   phase; the rise at the first dot of the following frame may be recorded
+   before or after a frame walk returns, so it is attributed to the next
+   phase when the model predicts it. A negative control
    flips one expected pixel and requires the frame comparison to fail.
 3. Frame 2 runs to a random dot of a random visible line and the LCD is
    switched off there: the STAT pulses so far equal the model (including an

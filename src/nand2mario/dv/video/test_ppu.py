@@ -32,7 +32,8 @@ class Bench:
         self.rng = random.Random(seed)
         self.bound = int(os.environ['DV_MAX_CYCLES'])
         self.cycles = 0
-        self.stat_events = []
+        self.stat_events = []       # cumulative; checked phase by phase from the cursor
+        self.stat_cursor = 0
         self.vblank_events = []
         self.vram = bytearray(8192)
         self.regs = {m.LCDC: 0, m.SCY: 0, m.SCX: 0, m.LYC: 0, m.BGP: 0, 'stat': 0}
@@ -184,6 +185,28 @@ class Bench:
         return (self.rng.randrange(256) & 0xFC) | self.rng.randrange(1, 4)
 
 
+def compare_edges(observed, expected, label):
+    """STAT edge lists compared with the first difference reported."""
+    for index, (got, want) in enumerate(zip(observed, expected)):
+        assert got == want, f'{label}: edge {index} observed {got} expected {want}'
+    assert len(observed) == len(expected), (
+        f'{label}: {len(observed)} edges observed, {len(expected)} expected; '
+        f'tail observed {observed[len(expected):]} expected {expected[len(observed):]}')
+
+
+def check_edges(bench, expected, label, wrap=None):
+    """Consume the next STAT edges from the cumulative record. A frame walk
+    ends on the edge that starts the next frame; the monitor may record the
+    STAT rise of that edge (``wrap``, when the model predicts one) before or
+    after the walk returns, so a trailing wrap edge is tolerated here and
+    left for the next phase to consume."""
+    observed = bench.stat_events[bench.stat_cursor:]
+    if wrap is not None and observed == expected + [wrap]:
+        observed = expected
+    compare_edges(observed, expected, label)
+    bench.stat_cursor += len(expected)
+
+
 def compare_frame(pixels, expected):
     assert len(pixels) == m.VISIBLE_PIXELS * m.VISIBLE_LINES, f'{len(pixels)} pixels in the frame'
     for (x, y), shade in sorted(pixels.items(), key=lambda item: (item[0][1], item[0][0])):
@@ -251,7 +274,9 @@ async def ppu_background_contract(dut):
     compare_frame(pixels, expected)
     assert b.vblank_events == [(144, 0)], b.vblank_events
     expected_edges = m.stat_edges(b.enables, b.regs[m.LYC], b.regs[m.SCX])
-    assert b.stat_events == expected_edges, ('STAT edges', b.stat_events[:8], expected_edges[:8])
+    wrap_low = not m.stat_line(m.LINES_PER_FRAME - 1, m.DOTS_PER_LINE - 1, model.fine, b.enables, b.regs[m.LYC])
+    wrap_edge = (0, 0) if wrap_low and m.stat_line(0, 0, model.fine, b.enables, b.regs[m.LYC]) else None
+    check_edges(b, expected_edges, 'STAT edges frame 1', wrap_edge)
     cocotb.log.info('frame 1: lcdc=%02x scx=%d scy=%d bgp=%02x lyc=%d stat edges=%d',
                     lcdc, b.regs[m.SCX], b.regs[m.SCY], b.regs[m.BGP], b.regs[m.LYC], len(expected_edges))
     m.write_png(Path.cwd() / 'frame1.png', [[pixels[(x, y)] for x in range(160)] for y in range(144)])
@@ -269,7 +294,6 @@ async def ppu_background_contract(dut):
     # Frame 2 runs partially, then the LCD is switched off inside a visible
     # line: the raster returns to line 0, dot 0 in mode 0, no pixel or VBlank
     # follows, blocking is lifted and the coincidence flag is retained.
-    b.stat_events.clear()
     b.vblank_events.clear()
     stop_line, stop_dot = b.rng.randrange(1, m.VISIBLE_LINES), b.rng.randrange(m.DOTS_PER_LINE)
     partial = stop_line * m.DOTS_PER_LINE + stop_dot
@@ -279,14 +303,13 @@ async def ppu_background_contract(dut):
     await b.write(m.LCDC, lcdc & 0x7F)
     model.disable()
     # Frame 2 continues frame 1: its first edge depends on the line level at
-    # the last dot of frame 1.
-    wrap_low = not m.stat_line(m.LINES_PER_FRAME - 1, m.DOTS_PER_LINE - 1, model.fine, b.enables, b.regs[m.LYC])
+    # the last dot of frame 1 (the wrap edge, when predicted, is consumed here).
     expected_partial = [edge for edge in m.stat_edges(b.enables, b.regs[m.LYC], b.regs[m.SCX], start_line_low=wrap_low)
                         if edge < (stop_line, stop_dot)]
     off_line = b.lyc_line(b.retained)
     if off_line and not before_off:
         expected_partial.append((0, 0))
-    assert b.stat_events == expected_partial, ('STAT edges before/at LCD off', b.stat_events[-4:], expected_partial[-4:])
+    check_edges(b, expected_partial, 'STAT edges before/at LCD off')
     assert b.vblank_events == [], 'no VBlank in the visible lines'
     # The counters return to the origin on the edge after LCDC.7 fell.
     await b.edge()
@@ -304,12 +327,11 @@ async def ppu_background_contract(dut):
     # A LYC change while off does not touch the retained flag.
     await b.write(m.LYC, (b.regs[m.LYC] + 1) % 256)
     assert await b.read(m.STAT) == 0x80 | b.enables | (int(b.retained) << 2)
-    assert b.stat_events == expected_partial, 'no STAT edge from a LYC write while off'
+    assert b.stat_events[b.stat_cursor:] == [], 'no STAT edge from a LYC write while off'
 
     # Frame 3: new VRAM and registers while off, then a complete enabled
     # frame with the background disabled: every pixel is white (shade 0)
     # although BGP maps color 0 to a nonzero shade (DMG LCDC.0 behavior).
-    b.stat_events.clear()
     image = bytes(b.rng.randrange(256) for _ in range(8192))
     await b.load_vram(image)
     await b.write(m.SCY, b.rng.randrange(256))
@@ -321,8 +343,7 @@ async def ppu_background_contract(dut):
     await b.write(m.STAT, enables)
     line_after = b.lyc_line(b.retained)
     off_edges = [(0, 0)] if line_after and not line_before else []
-    assert b.stat_events == off_edges, ('STAT write while off', b.stat_events)
-    b.stat_events.clear()
+    check_edges(b, off_edges, 'STAT write while off')
     lcdc = b.random_lcdc(bg=False)
     expected = m.render_background(image, lcdc, b.regs[m.SCY], b.regs[m.SCX], b.regs[m.BGP])
     assert all(shade == 0 for row in expected for shade in row) and b.regs[m.BGP] & 3
@@ -333,7 +354,9 @@ async def ppu_background_contract(dut):
     compare_frame(pixels, expected)
     assert b.vblank_events == [(144, 0)], b.vblank_events
     expected_edges = m.stat_edges(enables, b.regs[m.LYC], b.regs[m.SCX], start_line_low=not line_after)
-    assert b.stat_events == expected_edges, ('STAT edges frame 3', b.stat_events[:8], expected_edges[:8])
+    wrap_low = not m.stat_line(m.LINES_PER_FRAME - 1, m.DOTS_PER_LINE - 1, model.fine, enables, b.regs[m.LYC])
+    wrap_edge = (0, 0) if wrap_low and m.stat_line(0, 0, model.fine, enables, b.regs[m.LYC]) else None
+    check_edges(b, expected_edges, 'STAT edges frame 3', wrap_edge)
     cocotb.log.info('frame 3: lcdc=%02x scx=%d scy=%d bgp=%02x lyc=%d enables=%02x stat edges=%d',
                     lcdc, b.regs[m.SCX], b.regs[m.SCY], b.regs[m.BGP], b.regs[m.LYC], enables, len(expected_edges))
     m.write_png(Path.cwd() / 'frame3.png', [[pixels[(x, y)] for x in range(160)] for y in range(144)])
