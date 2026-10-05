@@ -27,6 +27,19 @@ The linker reserves `.tdata`/`.tbss` before BSS, startup initializes `tp` and
 zeros the TLS/BSS span, and a pre-engine errno/allocator self-check publishes a
 distinct failure marker rather than silently corrupting address zero.
 
+## Engine compiler experiments
+
+The [build specification](../../../tools/build/SPEC.md) owns the explicit
+`--engine-opt`/`--engine-lto` recipes. The default engine and local adapters
+remain `-Os`; engine-only LTO experiments leave platform, capture, startup,
+clock, memory and capture identity objects outside LTO. In particular, the
+mailbox remains a real 1120-byte aligned BSS symbol and its identity remains a
+32-byte read-only symbol; existing post-link checks reject changed layouts.
+Compiler options contribute to pre-link identity and are exposed in the final
+manifest. They do not alter engine algorithms, timing variants or CRC oracles.
+[#75](https://github.com/amichai-bd/nand2anything/issues/75) must establish
+matched final-platform measurements before choosing different default flags.
+
 Networking is out of scope. The platform adaptation therefore returns the
 deterministic zero WAD-directory checksum instead of performing network peer
 compatibility hashing; it does not bypass WAD parsing, texture initialization,
