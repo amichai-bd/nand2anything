@@ -177,8 +177,6 @@ class N2dPerfTests(unittest.TestCase):
                 self.assertEqual(handle.read(), b"N2DMST01" + bytes(range(40)))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class GameStateTests(unittest.TestCase):
@@ -203,3 +201,7 @@ class GameStateTests(unittest.TestCase):
                         text.replace(" B fuzzpos", " D fuzzpos")):
             with self.assertRaises(AssertionError):
                 parse_symbols(invalid, n2d_perf.GAME_STATE_SYMBOLS)
+
+
+if __name__ == "__main__":
+    unittest.main()
