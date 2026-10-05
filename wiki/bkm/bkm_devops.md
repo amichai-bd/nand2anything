@@ -52,6 +52,32 @@ Quartus commands are separate synthesis, timing, assembly, or programming
 actions. They never silently invoke or require Questa. The default timing
 contract is 25 MHz. See the [FPGA BKM](bkm_fpga.md).
 
+## Host setup
+
+A host is ready when `python3 tools/host/host_check.py check` prints `READY`.
+It is read-only and reports native Linux or WSL2. Run it first on a new host
+and whenever a simulation or Quartus flow fails before reaching the design.
+Apply each printed `fix:` line. The [host readiness SPEC](../tools/host/SPEC.md)
+owns the items and their resolution order. [`cfg/host.json`](../../cfg/host.json)
+owns the pinned versions.
+
+- **Simulation (both host kinds):** the pinned Verilator built from source into a
+  user prefix and exported as `VERILATOR`, since distribution packages are
+  usually older; the pinned cocotb from `tools/build/requirements-dv.txt`
+  installed for the user; and `git-lfs`, which worktree checkout requires.
+  Pillow and a Python release providing `compression.zstd` are needed only by
+  the tools that the check names, and they report as WARN.
+- **Quartus on native Linux:** install the configured Quartus Prime Lite
+  release, put its `quartus/bin` on `PATH`, and set `QUARTUS_BIN` and
+  `QUARTUS_ROOTDIR`.
+- **Quartus on WSL2 with a Windows install:** run
+  `python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`,
+  put that directory on `PATH`, export it as `QUARTUS_BIN`, and point
+  `QUARTUS_ROOTDIR` at the Windows `quartus` directory under `/mnt/<drive>/`.
+  The project flows then run unchanged.
+
+Keep these exports in the shell profile so that agent sessions inherit them.
+
 ## Regression evidence
 
 There is no hosted CI. The merge gate is the independent reviewer verdict plus

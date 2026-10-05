@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Report whether this host can run the repository's Verilator simulation and
+Quartus synthesis flows, on native Linux or WSL2, and print the exact fix for
+each gap. `check` never mutates the host; `quartus-shims` only writes
+forwarders for a Windows Quartus install into an explicit directory.
+
+Contract: wiki/tools/host/SPEC.md. Pinned facts: cfg/host.json.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict, dataclass, field
+import glob as globmod
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import sysconfig
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "cfg/host.json"
+SHIM_MARKER = "# n2a quartus-wsl shim"
+PROBE_TIMEOUT = 120
+
+
+@dataclass
+class Item:
+    name: str
+    status: str  # PASS, FAIL or WARN; only FAIL makes `check` exit nonzero
+    detail: str
+    fix: list[str] = field(default_factory=list)
+
+
+class Host:
+    """The real host; tests substitute a fake with the same methods."""
+
+    def __init__(self, env=None):
+        self.env = dict(os.environ if env is None else env)
+
+    def which(self, name: str) -> str | None:
+        return shutil.which(name, path=self.env.get("PATH"))
+
+    def run(self, argv: list[str]) -> tuple[int, str]:
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=PROBE_TIMEOUT,
+                                  env=self.env, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return 127, f"{type(error).__name__}: {error}"
+        return done.returncode, done.stdout + done.stderr
+
+    def glob(self, pattern: str) -> list[str]:
+        return sorted(globmod.glob(os.path.expanduser(pattern)))
+
+    def is_file(self, path: str) -> bool:
+        return os.path.isfile(os.path.expanduser(path))
+
+    def osrelease(self) -> str:
+        try:
+            return Path("/proc/sys/kernel/osrelease").read_text(encoding="ascii").strip()
+        except OSError:
+            return ""
+
+    def python_version(self) -> tuple[int, int]:
+        return sys.version_info[:2]
+
+    def dist_version(self, name: str) -> str | None:
+        try:
+            return importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            return None
+
+    def externally_managed(self) -> bool:
+        return Path(sysconfig.get_path("stdlib"), "EXTERNALLY-MANAGED").is_file()
+
+
+def load_config(path: Path = CONFIG) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def is_wsl(host) -> bool:
+    return "microsoft" in host.osrelease().lower() or "WSL_DISTRO_NAME" in host.env
+
+
+def pins(requirements: Path) -> dict[str, str]:
+    """`name==version` lines of a requirements file."""
+    found = {}
+    for line in requirements.read_text(encoding="utf-8").splitlines():
+        match = re.fullmatch(r"\s*([A-Za-z0-9_.-]+)==([^\s#]+)\s*(#.*)?", line)
+        if match:
+            found[match.group(1).lower()] = match.group(2)
+    return found
+
+
+def check_host_kind(host) -> Item:
+    kind = "WSL2" if is_wsl(host) else "native Linux"
+    return Item("host", "PASS", f"{kind} ({host.osrelease() or 'unknown kernel'})")
+
+
+def check_python(host, cfg) -> Item:
+    want = tuple(int(part) for part in cfg["python_minimum"].split("."))
+    have = host.python_version()
+    text = ".".join(map(str, have))
+    if have >= want:
+        return Item("python", "PASS", f"Python {text}")
+    return Item("python", "FAIL", f"Python {text} is older than {cfg['python_minimum']}",
+                [f"install Python {cfg['python_minimum']} or newer as python3"])
+
+
+def check_pillow(host, cfg) -> Item:
+    # Image encoding in the nand2doom frame decoder and nand2linux capture tools.
+    have = host.dist_version("pillow")
+    if have:
+        return Item("pillow", "PASS", f"Pillow {have}")
+    flag = " --break-system-packages" if host.externally_managed() else ""
+    return Item("pillow", "WARN", "Pillow not installed; frame decode and capture image encoding fail",
+                [f"python3 -m pip install --user{flag} pillow=={cfg['pillow_baseline']}   # or: sudo apt install python3-pil"])
+
+
+def check_zstd(host, cfg) -> Item:
+    # nand2doom .deb extraction of data.tar.zst imports the Python 3.14 standard-library compression.zstd.
+    want = tuple(int(part) for part in cfg["python_zstd"].split("."))
+    have = host.python_version()
+    if have >= want:
+        return Item("python-zstd", "PASS", f"Python {'.'.join(map(str, have))} provides compression.zstd")
+    return Item("python-zstd", "WARN",
+                f"Python {'.'.join(map(str, have))} lacks compression.zstd (needs {cfg['python_zstd']}); "
+                "nand2doom .deb data.tar.zst extraction fails",
+                [f"install Python {cfg['python_zstd']} and run those tools with it"])
+
+
+def check_git_lfs(host) -> Item:
+    resolved = host.which("git-lfs")
+    if resolved is None:
+        return Item("git-lfs", "FAIL", "git-lfs not found; worktree checkout fails on LFS-filtered paths",
+                    ["sudo apt install git-lfs   # or a verified release binary in ~/.local/bin"])
+    rc, text = host.run([resolved, "version"])
+    if rc != 0:
+        return Item("git-lfs", "FAIL", f"git-lfs version failed: {text.strip()[:200]}",
+                    ["reinstall git-lfs"])
+    return Item("git-lfs", "PASS", text.strip().splitlines()[0])
+
+
+def check_cocotb(host, cfg, root: Path = ROOT) -> Item:
+    requirements = cfg["dv_requirements"]
+    want = pins(root / requirements).get("cocotb")
+    have = host.dist_version("cocotb")
+    if want and have == want:
+        return Item("cocotb", "PASS", f"cocotb {have} (pinned in {requirements})")
+    flag = " --break-system-packages" if host.externally_managed() else ""
+    fix = [f"python3 -m pip install --user{flag} -r {requirements}"]
+    if have is None:
+        return Item("cocotb", "FAIL", f"cocotb not installed; {requirements} pins {want}", fix)
+    return Item("cocotb", "FAIL", f"cocotb {have} installed; {requirements} pins {want}", fix)
+
+
+def shell_path(path: str) -> str:
+    """A configured `~/...` path spelled so it expands inside printed commands."""
+    return "$HOME" + path[1:] if path.startswith("~/") else path
+
+
+def verilator_build_fix(cfg) -> list[str]:
+    version = cfg["verilator"]["version"]
+    prefix = shell_path(cfg["verilator"]["prefix"])
+    return [
+        f"git clone --depth 1 --branch v{version} {cfg['verilator']['repository']} verilator-src",
+        f"cd verilator-src && autoconf && ./configure --prefix={prefix} && make -j$(nproc) && make install",
+        f"export VERILATOR={prefix}/bin/verilator   # add to ~/.bashrc",
+    ]
+
+
+def check_verilator(host, cfg) -> Item:
+    # Same resolution order as tools/build/build.py find_verilator().
+    candidate = host.env.get("VERILATOR") or "verilator"
+    resolved = host.which(os.path.expanduser(candidate))
+    want = cfg["verilator"]["version"]
+    if resolved is None:
+        return Item("verilator", "FAIL", f"'{candidate}' not found (VERILATOR, then PATH)",
+                    verilator_build_fix(cfg))
+    rc, text = host.run([resolved, "--version"])
+    match = re.search(r"Verilator (\d+\.\d+)", text)
+    if rc != 0 or match is None:
+        return Item("verilator", "FAIL", f"{resolved} --version failed: {text.strip()[:200]}",
+                    verilator_build_fix(cfg))
+    if match.group(1) != want:
+        return Item("verilator", "FAIL",
+                    f"Verilator {match.group(1)} at {resolved}; the repository pins {want} "
+                    "(older releases cannot build the pinned cocotb runner)",
+                    verilator_build_fix(cfg))
+    return Item("verilator", "PASS", f"Verilator {want} at {resolved}")
+
+
+def windows_quartus_bins(host, cfg) -> list[str]:
+    found = []
+    for pattern in cfg["quartus"]["windows_bin_globs"]:
+        found += [path for path in host.glob(pattern) if host.is_file(f"{path}/quartus_sh.exe")]
+    return found
+
+
+def shim_fix(host, cfg) -> list[str]:
+    shim_dir = shell_path(cfg["quartus"]["shim_dir"])
+    fix = []
+    windows = windows_quartus_bins(host, cfg) if is_wsl(host) else []
+    if windows:
+        fix.append(f"python3 tools/host/host_check.py quartus-shims --source {windows[0]} --dir {shim_dir}")
+        fix.append(f'export PATH="{shim_dir}:$PATH" QUARTUS_BIN={shim_dir}   # add to ~/.bashrc')
+    else:
+        fix.append(f"install Quartus Prime Lite {cfg['quartus']['release']} for Linux and add its "
+                   "quartus/bin to PATH (or set QUARTUS_SH and QUARTUS_BIN)")
+    return fix
+
+
+def quartus_version(host, executable: str) -> str | None:
+    rc, text = host.run([executable, "--version"])
+    match = re.search(r"Version (\S+)", text)
+    return match.group(1) if rc == 0 and match else None
+
+
+def check_quartus_executable(host, cfg, name: str, candidate: str, source: str, fix: list[str]) -> Item:
+    resolved = host.which(os.path.expanduser(candidate))
+    release = cfg["quartus"]["release"]
+    if resolved is None:
+        where = "a Windows install was found; it needs shims" if windows_quartus_bins(host, cfg) and is_wsl(host) \
+            else "no install found"
+        return Item(name, "FAIL", f"'{candidate}' not found ({source}); {where}", fix)
+    version = quartus_version(host, resolved)
+    if version is None:
+        return Item(name, "FAIL", f"{resolved} --version failed", fix)
+    if not version.startswith(release):
+        return Item(name, "FAIL", f"Quartus {version} at {resolved}; the repository uses {release}", fix)
+    return Item(name, "PASS", f"Quartus {version} at {resolved}")
+
+
+def check_quartus(host, cfg) -> list[Item]:
+    # nand2linux runs bare quartus_* names from PATH, so PATH is required even
+    # when nand2doom's QUARTUS_SH override is set; that override is checked on its own.
+    items = [check_quartus_executable(host, cfg, "quartus", "quartus_sh", "PATH", shim_fix(host, cfg))]
+    override = host.env.get("QUARTUS_SH")
+    if override:
+        items.append(check_quartus_executable(host, cfg, "quartus-sh", override, "QUARTUS_SH",
+                                              ["unset QUARTUS_SH, or point it at a working quartus_sh"]))
+    return items
+
+
+def check_quartus_bin(host, cfg) -> Item:
+    # nand2tetris resolves tools as QUARTUS_BIN/<tool>, defaulting to a native install.
+    default = "~/intelFPGA_lite/25.1/quartus/bin"
+    directory = host.env.get("QUARTUS_BIN") or default
+    if host.is_file(f"{directory}/quartus_sh"):
+        return Item("quartus-bin", "PASS", f"QUARTUS_BIN tools at {directory}")
+    return Item("quartus-bin", "WARN", f"no quartus_sh in QUARTUS_BIN ({directory}); the nand2tetris flow will fail",
+                [f"export QUARTUS_BIN=<directory holding quartus_sh>   # e.g. {shell_path(cfg['quartus']['shim_dir'])}"])
+
+
+def check_quartus_rootdir(host, cfg) -> Item:
+    # nand2linux JTAG staging copies libraries/megafunctions/sld_hub.vhd from here.
+    root = host.env.get("QUARTUS_ROOTDIR")
+    if root and host.is_file(f"{root}/libraries/megafunctions/sld_hub.vhd"):
+        return Item("quartus-rootdir", "PASS", f"QUARTUS_ROOTDIR={root}")
+    suggestion = "<quartus install>/quartus"
+    windows = windows_quartus_bins(host, cfg) if is_wsl(host) else []
+    if windows:
+        suggestion = str(Path(windows[0]).parent)
+    return Item("quartus-rootdir", "WARN",
+                "QUARTUS_ROOTDIR unset or lacks libraries/megafunctions/sld_hub.vhd; JTAG designs cannot stage it",
+                [f"export QUARTUS_ROOTDIR={suggestion}   # add to ~/.bashrc"])
+
+
+def run_checks(host, cfg, root: Path = ROOT) -> list[Item]:
+    return [check_host_kind(host), check_python(host, cfg), check_zstd(host, cfg), check_git_lfs(host),
+            check_cocotb(host, cfg, root), check_pillow(host, cfg), check_verilator(host, cfg), *check_quartus(host, cfg),
+            check_quartus_bin(host, cfg), check_quartus_rootdir(host, cfg)]
+
+
+def shim_text(executable: str) -> str:
+    return f'#!/bin/sh\n{SHIM_MARKER}\nexec "{executable}" "$@"\n'
+
+
+def write_shims(source: Path, directory: Path, dry_run: bool) -> list[str]:
+    """Write one forwarder per quartus_*.exe; refuse to replace a foreign file or
+    any symlink, and embed absolute paths so a shim works from any directory."""
+    source = source.resolve()
+    executables = sorted(source.glob("quartus_*.exe"))
+    if not executables:
+        raise ValueError(f"no quartus_*.exe in {source}")
+    planned = []
+    for executable in executables:
+        target = directory / executable.stem
+        if target.is_symlink():
+            raise ValueError(f"refusing to write through symlink {target}")
+        if target.exists() and SHIM_MARKER not in target.read_text(encoding="utf-8", errors="replace"):
+            raise ValueError(f"refusing to overwrite non-shim file {target}")
+        planned.append((target, shim_text(str(executable))))
+    if not dry_run:
+        directory.mkdir(parents=True, exist_ok=True)
+        for target, text in planned:
+            target.write_text(text, encoding="utf-8")
+            target.chmod(0o755)
+    return [str(target) for target, _ in planned]
+
+
+def main(argv: list[str] | None = None, host=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("check", help="report host readiness without changing anything")
+    check.add_argument("--json", action="store_true", help="print machine-readable items")
+    shims = sub.add_parser("quartus-shims", help="write forwarders for a Windows Quartus under WSL2")
+    shims.add_argument("--source", help="Windows quartus/bin64 directory (default: first configured match)")
+    shims.add_argument("--dir", required=True, help="directory to write the forwarders into")
+    shims.add_argument("--dry-run", action="store_true", help="list the forwarders without writing")
+    args = parser.parse_args(argv)
+    host = host or Host()
+    cfg = load_config()
+
+    if args.command == "check":
+        items = run_checks(host, cfg)
+        if args.json:
+            print(json.dumps([asdict(item) for item in items], indent=2))
+        else:
+            for item in items:
+                print(f"{item.status:<4} {item.name:<16} {item.detail}")
+                for line in item.fix:
+                    print(f"     fix: {line}")
+        failed = [item.name for item in items if item.status == "FAIL"]
+        if not args.json:
+            print(f"{'NOT READY: ' + ', '.join(failed) if failed else 'READY'}")
+        return 1 if failed else 0
+
+    source = args.source or next(iter(windows_quartus_bins(host, cfg)), None)
+    if source is None:
+        print("error: no Windows Quartus install found; pass --source", file=sys.stderr)
+        return 2
+    try:
+        written = write_shims(Path(source), Path(os.path.expanduser(args.dir)), args.dry_run)
+    except (OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    verb = "would write" if args.dry_run else "wrote"
+    print(f"{verb} {len(written)} forwarders in {args.dir} for {source}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

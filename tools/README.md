@@ -22,6 +22,12 @@ Every tool at `tools/<tool>/` has an owning PRD and SPEC under
 
 Available entry points:
 
+- [`host readiness`](host/host_check.py) reports, read-only, whether this
+  native-Linux or WSL2 host can run Verilator simulation and Quartus synthesis
+  and prints the fix for each gap. `quartus-shims` forwards a Windows Quartus
+  for WSL2. Its [PRD](../wiki/tools/host/PRD.md) and
+  [SPEC](../wiki/tools/host/SPEC.md) own the items and resolution order.
+
 - [`RTL style checker`](style/rtl_style.py) is the seconds-long
   lexical gate for the register-macro RTL style (`check --project ...` fails on
   violations; `inventory` reports every project); its

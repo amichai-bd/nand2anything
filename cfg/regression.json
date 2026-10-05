@@ -2217,6 +2217,19 @@
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
+    "python:tools/host/tests/test_host_check.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/host/tests/test_host_check.py",
+        "run_id": "fe67b569d5c14a8dac13809b6f42e911",
+        "profile": "host-units-python312-cocotb210-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.493574031163007,
+        "result": "PASS",
+        "recipe_sha256": "cb3ee3726caa57644f6c67dd6a715d0f0541a0b287b1ba80a9390edb1cd96114",
+        "revision": "86f06d12cb04c22209512f92fc4b5fcec13e13fd"
+      }
+    },
     "python:tools/rtl_diagram/tests/test_cli.py": {
       "level": "level0",
       "measurement": {
