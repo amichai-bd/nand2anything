@@ -85,7 +85,7 @@ separate selectors; overlapping wait events are not an additive cycle partition.
 | 22 | DTLB_ACCESS | occurrences | qualified non-retry TLB hit or first logical miss; no Bare accesses |
 | 23 | DTLB_MISS | occurrences | mmu_start && data_walk_start && !data_miss_pending |
 | 24 | WALK_ATTEMPT | occurrences | mmu_start_Q102H (includes explicitly named PTE retry attempts) |
-| 25 | WALK_ACTIVE | cycles | MMU PTE1_READ/PTE1_WAIT/PTE1_CHECK/PTE0_WAIT/PTE0_CHECK, excludes IDLE and DONE |
+| 25 | WALK_ACTIVE | cycles | MMU PTE1_READ/PTE1_WAIT/PTE1_CHECK/PTE1_EVAL/PTE0_WAIT/PTE0_CHECK/PTE0_EVAL, excludes IDLE |
 | 26 | PTE_RETRY | occurrences | active walker && mmu_pte_retry_Q102H; no idle level count |
 | 27 | ICACHE_QUEUE_BLOCKED | cycles | enabled && INV_IDLE && fetch_lookup && !buf_hit_any && !demand_pending && init_done && tq_free_count < 2 |
 | 28 | DCACHE_FILL_BLOCKED | cycles | enabled && RAM lookup_valid_Q102H && init_done && !ready_Q102H && (fill_outstanding_Q1H || fm_buf_valid_Q1H || fill_request || miss_now_Q3H) |

@@ -1,4 +1,7 @@
 from pathlib import Path
+import contextlib
+import io
+import json
 import os
 import subprocess
 import sys
@@ -13,6 +16,68 @@ from src.nand2doom.tools import n2d_doom  # noqa: E402
 
 
 class N2dDoomToolTests(unittest.TestCase):
+    def test_engine_experiments_leave_platform_and_capture_outside_lto(self) -> None:
+        args = ("gcc", Path("engine"), Path("include"), Path("output"), REPO_ROOT)
+        for level in ("Os", "O2", "O3"):
+            for lto in (False, True):
+                with self.subTest(level=level, lto=lto):
+                    engine = n2d_doom._compiler_flags(*args, upstream=True,
+                                                     engine_opt=level, engine_lto=lto)
+                    local = n2d_doom._compiler_flags(*args, upstream=False,
+                                                    engine_opt=level, engine_lto=lto)
+                    self.assertIn("-" + level, engine)
+                    self.assertEqual([flag for flag in local if flag.startswith("-O")], ["-Os"])
+                    self.assertEqual("-flto=1" in engine, lto)
+                    self.assertNotIn("-flto=1", local)
+                    self.assertEqual("-fno-lto" in local, lto)
+                    self.assertIn("-Werror", local)
+                    self.assertFalse(any(flag.startswith("-Wno-") for flag in local))
+                    link = n2d_doom.compiler_options(level, lto)["link_flags"]
+                    self.assertEqual(link, ["-" + level, "-flto=1", "-flto-partition=one"] if lto else [])
+        defaults = n2d_doom._compiler_flags(*args, upstream=False)
+        self.assertEqual(defaults[:5], ["gcc", "-march=rv32im", "-mabi=ilp32", "-Os", "-ffreestanding"])
+        for level, lto in (("O0", False), ("O2 -ffast-math", False), ("O2", 1)):
+            with self.assertRaisesRegex(ValueError, "compiler options"):
+                n2d_doom.compiler_options(level, lto)
+
+    def test_plan_never_downloads_discovers_compilers_or_writes(self) -> None:
+        workdir = REPO_ROOT / "workdir"
+        workdir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=workdir) as temporary:
+            output = Path(temporary) / "not-created"
+            stdout = io.StringIO()
+            with mock.patch.object(n2d_doom, "prepare") as prepare, \
+                    mock.patch.object(n2d_doom, "build") as build, \
+                    mock.patch.object(n2d_doom.shutil, "which") as which, \
+                    mock.patch.object(n2d_doom, "_download") as download, \
+                    mock.patch.object(n2d_doom, "_version") as version, \
+                    contextlib.redirect_stdout(stdout):
+                self.assertEqual(n2d_doom.main(["build", "--plan", "--variant", "deterministic",
+                                                "--output", str(output), "--engine-opt", "O2",
+                                                "--engine-lto"]), 0)
+                for action in (prepare, build, which, download, version):
+                    action.assert_not_called()
+            self.assertFalse(output.exists())
+            recipe = json.loads(stdout.getvalue())
+            self.assertEqual(recipe["compiler_options"]["engine_flags"], ["-O2", "-flto=1"])
+            self.assertEqual(recipe["compiler_options"]["platform_flags"], ["-Os", "-fno-lto"])
+            self.assertIn("capture.c", recipe["platform_sources"])
+            self.assertEqual(recipe["identity_object"], "capture_identity.o")
+            self.assertEqual(recipe["defines"], ["-DN2D_DETERMINISTIC_TIME=1"])
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                n2d_doom.main(["prepare", "--engine-lto"])
+
+    def test_cli_build_passes_explicit_options_without_environment_hooks(self) -> None:
+        with mock.patch.object(n2d_doom, "build", return_value={}) as build, \
+                mock.patch.dict(os.environ, {"N2D_OPT": "-O3", "N2D_EXTRA_CFLAGS": "-ffast-math"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(n2d_doom.main(["build", "--variant", "production", "--engine-opt", "O2",
+                                           "--engine-lto"]), 0)
+            self.assertEqual(build.call_args.kwargs, {"engine_opt": "O2", "engine_lto": True})
+            self.assertEqual(n2d_doom.main(["build", "--variant", "production"]), 0)
+            self.assertEqual(build.call_args.kwargs, {"engine_opt": "Os", "engine_lto": False})
+
     def test_local_archive_preferred_and_corruption_never_fetches(self) -> None:
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:

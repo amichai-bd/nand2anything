@@ -35,7 +35,7 @@ BOARD_DEFAULTS = {
 }
 BOARD_KEYS = {"project", "top", "family", "device", "settings", "constraints", "pins",
               "reviewed_warnings", "source_replacements", "ram_requirements",
-              *BOARD_DEFAULTS}
+              "timeout_seconds", *BOARD_DEFAULTS}
 
 
 @contextmanager
@@ -96,6 +96,8 @@ def load_config(root: Path, filename: str, board: str = BASE_BOARD) -> dict:
     for key in ("project", "top", "device", "clock_module", "reference_port"):
         if not re.fullmatch(r"[A-Za-z0-9_]+", config[key]):
             raise ValueError(f"invalid {key}")
+    if type(config["timeout_seconds"]) is not int or config["timeout_seconds"] <= 0:
+        raise ValueError("timeout_seconds must be a positive integer")
     if config["clock_hz"] != 25_000_000:
         raise ValueError("this board contract requires 25 MHz")
     for name in config["sources"] + config["headers"] + [config["settings"], config["constraints"]]:
@@ -328,6 +330,61 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
     return clocks
 
 
+def connectivity_warnings(report: str, config: dict) -> list[dict]:
+    """Validate every diagnostic row in the actual map connectivity tables."""
+    contract = config["reviewed_connectivity"]
+    detail = ("Declared by entity but not connected by instance. "
+              "Logic that only feeds a dangling port will be removed.")
+    expected = {(contract["hierarchy"], port, "Output", "Warning", detail)
+                for port in contract["unused_outputs"]}
+    observed, hierarchy, state = [], None, None
+    border = re.compile(r"\+-+\+-+\+-+\+-+\+")
+    for line in report.splitlines():
+        if hierarchy is None:
+            # TOC references are prose; table titles are semicolon-framed.
+            if not line.startswith(";") or "Port Connectivity Checks:" not in line:
+                continue
+            title = re.fullmatch(r';\s*Port Connectivity Checks: "([^"]+)"\s*;\s*', line)
+            if not title:
+                raise RuntimeError("malformed connectivity table title")
+            hierarchy, state = title[1], "header_border"
+            continue
+        if state in ("header_border", "row_border"):
+            if not border.fullmatch(line):
+                raise RuntimeError("malformed connectivity table border")
+            state = "header" if state == "header_border" else "rows"
+            continue
+        if state == "rows" and border.fullmatch(line):
+            # Only the actual closing border ends a table. A malformed scalar
+            # row must never hide subsequent warnings by clearing its owner.
+            hierarchy, state = None, None
+            continue
+        if not re.fullmatch(r';[^\r\n]*;\s*', line):
+            raise RuntimeError("malformed connectivity row framing")
+        cells = [cell.strip() for cell in line.strip().split(";")[1:-1]]
+        if state == "header":
+            if cells != ["Port", "Type", "Severity", "Details"]:
+                raise RuntimeError("malformed connectivity table header")
+            state = "row_border"
+            continue
+        if len(cells) != 4 or not all(cells):
+            raise RuntimeError("malformed connectivity table row")
+        port, kind, severity, details = cells
+        if kind not in ("Input", "Output", "Inout") or severity not in ("Info", "Warning"):
+            raise RuntimeError("unreviewed connectivity type/severity")
+        if severity == "Warning":
+            row = (hierarchy, port, kind, severity, details)
+            if row not in expected or row in observed:
+                raise RuntimeError("unreviewed or duplicate connectivity warning: " + repr(row))
+            observed.append(row)
+    if hierarchy is not None:
+        raise RuntimeError("unterminated connectivity table")
+    if observed and set(observed) != expected:
+        raise RuntimeError("incomplete reviewed connectivity warning set")
+    return [dict(zip(("hierarchy", "port", "type", "severity", "details"), row))
+            for row in observed]
+
+
 def verify_reports(output: Path, config: dict) -> dict:
     reports = output / "output_files"
     project = config["project"]
@@ -407,11 +464,19 @@ def verify_reports(output: Path, config: dict) -> dict:
             line = line.strip()
             if re.match(r"(?:Critical )?Warning \(", line):
                 warnings.append(line)
-    unreviewed = [line for line in warnings if not any(
+    connectivity = connectivity_warnings(
+        (reports / f"{project}.map.rpt").read_text(encoding="latin-1"), config)
+    aggregate = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
+    aggregates = [line for line in warnings if line == aggregate]
+    if aggregates and (not connectivity or len(aggregates) != 1):
+        raise RuntimeError("missing or duplicate reviewed connectivity evidence")
+    if connectivity and not aggregates:
+        raise RuntimeError("connectivity warnings without their aggregate diagnostic")
+    unreviewed = [line for line in warnings if line != aggregate and not any(
         re.fullmatch(pattern, line) for pattern in config.get("reviewed_warnings", []))]
     if unreviewed:
         raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
-    result = {"minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
+    result = {"connectivity_warnings": connectivity, "minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
               "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack)}
                          for corner, kind, clock, slack, _ in entries],
               "check_timing": counts,
@@ -474,7 +539,8 @@ def main(argv=None) -> int:
         config = load_config(ROOT, args.config, args.board)
         output = ROOT / "workdir" / "quartus" / config["project"]
         print(f'{config["board"]} {config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, '
-              f'{len(config["sources"])} sources; output {output.relative_to(ROOT)}')
+              f'{len(config["sources"])} sources; timeout {config["timeout_seconds"]} s per invocation; '
+              f'output {output.relative_to(ROOT)}')
         if args.plan:
             return 0
         executable = shutil.which(args.quartus or os.environ.get("QUARTUS_SH", "quartus_sh"))

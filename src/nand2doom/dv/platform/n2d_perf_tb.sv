@@ -78,6 +78,12 @@ module n2d_perf_tb;
     int unsigned frames_wanted;
     int report_fd, trace_fd;
     longint unsigned trace_start, trace_end;
+    // Optional compact binary memory-stream trace (see stream_record).
+    int stream_fd;
+    longint unsigned stream_start;
+    bit stream_at_scene, stream_on;
+    logic [31:0] stream_last_iline;
+    bit stream_iline_valid;
 `ifdef N2D_PERF_FST
     longint unsigned fst_start, fst_end;
     bit fst_started;
@@ -213,6 +219,13 @@ module n2d_perf_tb;
             void'($value$plusargs("trace_start=%d", trace_start));
             void'($value$plusargs("trace_end=%d", trace_end));
         end
+        if ($value$plusargs("stream=%s", path)) begin
+            stream_fd = $fopen(path, "wb");
+            if (stream_fd == 0) $fatal(1, "cannot open stream %s", path);
+            // Without +stream_start the stream starts at the scene marker.
+            stream_at_scene = !$value$plusargs("stream_start=%d", stream_start);
+            $fwrite(stream_fd, "N2DMST01");
+        end
 `ifdef N2D_PERF_FST
         if ($value$plusargs("fst=%s", fst_path)) begin
             if (!$value$plusargs("fst_start=%d", fst_start) || !$value$plusargs("fst_end=%d", fst_end)
@@ -303,6 +316,7 @@ module n2d_perf_tb;
                   status, cycle, cycle - resume_cycle, retired(), ihit, imiss, dhit, dmiss);
         $fclose(report_fd);
         if (trace_fd != 0) $fclose(trace_fd);
+        if (stream_fd != 0) $fclose(stream_fd);
         if (status != "pass" && status != "fst-window") $fatal(1, "nand2doom perf harness: %s", status);
         $finish;
     endtask
@@ -357,6 +371,8 @@ module n2d_perf_tb;
                     frame_start_retire, retired(), shadow_crc(last_front), ihit - frame_ihit,
                     imiss - frame_imiss, dhit - frame_dhit, dmiss - frame_dmiss, scene_done,
                     frame_wait, frame_spin);
+                if (stream_on)
+                    stream_record(8'd8, 8'(scene_done), 32'(frame_index), 32'(retired()), 32'h0);
                 // Per-frame PMON deltas run end to end between swaps,
                 // matching the cycles-per-frame interval.
                 if (frame_end_seen)
@@ -470,6 +486,68 @@ module n2d_perf_tb;
         end
     end
 `endif
+
+    // Optional binary memory-stream trace for offline cache studies. Each
+    // record is 20 little-endian bytes after the 8-byte "N2DMST01" header:
+    // kind, aux, the low 16 bits of the retired-instruction count (valid on
+    // retired load/store records), then 32-bit cycle (relative to resume),
+    // address, pc and data. Kinds: 1 retired load (aux = read mask, data =
+    // loaded word), 2 retired store (aux = write mask, data = store data), 3 accepted
+    // I-cache request whose 16-byte line differs from the previous one
+    // (address = line), 4 D-cache miss event, 5 I-cache miss event, 6 line
+    // request accepted (aux = owner | write << 4, address = line), 7 line
+    // response (aux = owner), 8 completed frame (bank swap) (aux = after the first
+    // scene, address = frame index, pc = retired count), 9 stream start (pc
+    // = retired count). Retired memory operations are in program order,
+    // which is the blocking D-cache's access order.
+    task automatic stream_record(input logic [7:0] kind, input logic [7:0] aux,
+                                 input logic [31:0] address, input logic [31:0] pc,
+                                 input logic [31:0] data);
+        logic [31:0] when;
+        logic [15:0] count;
+        when = 32'(cycle - resume_cycle);
+        count = 16'(retired());
+        $fwrite(stream_fd, "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c", kind, aux, count[7:0], count[15:8],
+                when[7:0], when[15:8], when[23:16], when[31:24],
+                address[7:0], address[15:8], address[23:16], address[31:24],
+                pc[7:0], pc[15:8], pc[23:16], pc[31:24],
+                data[7:0], data[15:8], data[23:16], data[31:24]);
+    endtask
+
+    always @(negedge clk_i) begin
+        if (stream_fd != 0 && running) begin
+            if (!stream_on && (stream_at_scene ? scene_marker_seen
+                                               : (cycle - resume_cycle >= stream_start))) begin
+                stream_on = 1;
+                stream_record(8'd9, 8'h0, 32'h0, 32'(retired()), 32'h0);
+            end
+            if (stream_on) begin
+                if (observation_valid_o && observation_memory_valid_o && !observation_trap_o)
+                    stream_record(observation_memory_write_o ? 8'd2 : 8'd1,
+                                  {4'h0, observation_memory_write_o ? observation_memory_write_mask_o
+                                                                    : observation_memory_read_mask_o},
+                                  observation_memory_address_o, observation_pc_o,
+                                  observation_memory_write_o ? observation_memory_write_data_o
+                                                             : observation_memory_read_data_o);
+                if (u_dut.u_system.instruction_request_valid && u_dut.u_system.instruction_request_ready
+                        && (!stream_iline_valid
+                            || u_dut.u_system.instruction_request_address[31:4] != stream_last_iline[31:4])) begin
+                    stream_last_iline = {u_dut.u_system.instruction_request_address[31:4], 4'h0};
+                    stream_iline_valid = 1;
+                    stream_record(8'd3, 8'h0, stream_last_iline, 32'h0, 32'h0);
+                end
+                if (data_miss_event_o) stream_record(8'd4, 8'h0, 32'h0, 32'h0, 32'h0);
+                if (instruction_miss_event_o) stream_record(8'd5, 8'h0, 32'h0, 32'h0, 32'h0);
+                for (int owner = 0; owner < 2; owner++) begin
+                    if (u_dut.memory_request_valid[owner] && u_dut.memory_request_ready[owner])
+                        stream_record(8'd6, {3'h0, u_dut.memory_request_write[owner], 4'(owner)},
+                                      {6'h0, u_dut.memory_request_address[owner*26 +: 26]}, 32'h0, 32'h0);
+                    if (u_dut.memory_response_valid[owner])
+                        stream_record(8'd7, 8'(owner), 32'h0, 32'h0, 32'h0);
+                end
+            end
+        end
+    end
 
     // Optional text trace of retirements, cache events and line traffic.
     always @(negedge clk_i) begin

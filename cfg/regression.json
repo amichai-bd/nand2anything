@@ -3610,19 +3610,7 @@
         "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
       }
     },
-    "registry:n2l_mmu_epoch:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2l_mmu_epoch:test",
-        "run_id": "b8586a8d1208442a9003f8cb691c2cbd",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 10.954911263019312,
-        "result": "PASS",
-        "recipe_sha256": "0b57891deee163fb52f34779446f275175b6bd70f9dd1f3e6970d42685b18a3a",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
-      }
-    },
+    "registry:n2l_mmu_epoch:test": {},
     "registry:n2l_sdram_board_capture:test": {
       "level": "level1",
       "measurement": {
@@ -4134,6 +4122,19 @@
         "revision": "a656e81f188ecf673c4f6894ac68294f6757095c"
       }
     },
+    "python:src/nand2tetris/tools/tests/test_n2t_quartus.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_n2t_quartus.py",
+        "run_id": "1a4d61ddca1f4b938084b3fd66e9e6cc",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 8.75,
+        "result": "PASS",
+        "recipe_sha256": "642b87aa4990b967df7ae3ea618119c62b2cff7c44723dfdcea8313dded2ddf8",
+        "revision": "e3f2e146ffb033f71b018b533eee155d2ebd71af"
+      }
+    },
     "registry:n2a_jtag_keyboard_contract:test": {
       "level": "level1",
       "measurement": {
@@ -4171,6 +4172,19 @@
         "result": "PASS",
         "recipe_sha256": "fb9cc5d4427feac5d3b2c606bdd8e4f7f41837b8302e2ba8a5165c78a06e5192",
         "revision": "0088be8e546d2c718986c625413c68166f6d0c99"
+      }
+    },
+    "registry:n2d_sdram_board_timing:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_sdram_board_timing:test",
+        "run_id": "6ad389a83f454887bacf71d811fc9184",
+        "elapsed": 25.257161950925365,
+        "result": "PASS",
+        "recipe_sha256": "9e0c552dbd528c68f509fcd3730d8723c464dd3c635cf594239db5a3c64a43c1",
+        "revision": "79a4865be0f0adb1f5b152307d3a7f7d9caf42d4",
+        "profile": "cocotb210-verilator5052-gcc1621-python3148-linux-x86_64-2workers-v1",
+        "cache": "clean"
       }
     }
   }

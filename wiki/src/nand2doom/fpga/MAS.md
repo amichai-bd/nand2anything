@@ -122,6 +122,9 @@ tOH 2.5 ns, tIS 1.8 ns, tIH 0.8 ns, with a 1 ns board allowance. DQ input
 delays are max 7/min 1.5 ns; command/data output delays are max 2.8/min -1.8 ns.
 These are external device/board assumptions, not measured board delays.
 The 1 ns allowance includes board skew and variation on the forwarded clock.
+The [memory capture timeline](../memory/MAS.md#sdram-controller) launches
+CL2 beat zero after device edge n+1 plus tAC and captures it on the next
+controller rising edge; CAS latency does not add a second output-launch delay.
 The board fixes `DRAM_CLK` to L14. The Intel
 [10M50DA F484 pin table](https://cdrdv2-public.intel.com/748245/10m50da.pdf)
 identifies this as bank 6 I/O/DPCLK3, not a dedicated PLL clock output.
@@ -159,6 +162,16 @@ min -2.0 ns). HS/VS, the constant DAC controls, LEDs, 7-segment digits and
 UART TX take the DE10-Lite 10 ns budget against the system clock. `KEY[0]`,
 UART RX and PS/2 are asynchronous inputs, as on the DE10-Lite. These are
 datasheet and board assumptions; the fitted design reports the margins.
+
+### Build deadline
+
+The board-selected Quartus launcher deadline is owned by the
+[build specification](../../../tools/build/SPEC.md#quartus-hardware-build):
+1800 s on DE10-Lite and 5400 s on DE2-115, separately for compile and audit.
+Both bounds are positive integer seconds. The longer DE2-115 allowance
+accommodates synthesis and fitting under shared-host load; it does not alter
+the 25 MHz clock or any fitted-resource, warning, or timing acceptance gate.
+The plan exposes the deadline before a costly invocation.
 
 ### DE2-115 fitted results
 
@@ -254,10 +267,40 @@ The following additional diagnostics have narrow ownership:
 | --- | --- |
 | 12125, `altpll_*.tdf` | Quartus-generated implementation of the board PLL, staged only in workdir. |
 | 10036, `data_request_held_held_prev` in `n2d_dcache.sv` | The flop that `N2A_ASSERT_ERROR_STABLE_WHEN` declares for the D-cache stable-request assertion. Quartus ignores the concurrent assertion, so the flop is unread and removed; it is assertion state, not design state. Other unread objects fail. |
+| 10036, `unused_base` in `n2d_exe.sv` | Reduction of the base decoder's operand indices/use flags, destination intent and immediate. The pipeline owns those fields in `n2d_dec`; EXE consumes the base ALU result instead. This reduction has no functional consumer and synthesis removes it. Only the exact object and core source file match. |
+| 10036, `unused_wb` in `n2d_wb.sv` | Local observation alias of the writeback record's `counted_at_commit` field. The core consumes the original field to prevent double counting CSR/MRET retirement; only this WB alias has no consumer and synthesis removes it. Only the exact object and core source file match. |
+| 12241 | Allowed only after validating every actual map-report connectivity warning against the exact Virtual JTAG output contract below. Aggregate text/count alone never establishes safety. |
 | 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
 | 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
 | 169177, 21 pins | MAX 10 AN447 electrical advisory for the specified 3.3 V interfaces; compilation does not establish electrical/physical acceptance. |
 | 15064 | Only this board PLL `clk[0]` to `DRAM_CLK` through the fixed L14 fabric route described above. Other PLL/pin routing warnings fail. |
+
+The shared connectivity contract is in `n2d_quartus.json` under
+`reviewed_connectivity`. Its sole hierarchy is
+`n2d_system:u_system|n2d_jtag_tap:u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag`.
+The 21 intentionally unconnected vendor outputs are `virtual_state_e1dr`,
+`virtual_state_pdr`, `virtual_state_e2dr`, `virtual_state_cir`, `tms`,
+`jtag_state_tlr`, `jtag_state_rti`, `jtag_state_sdrs`, `jtag_state_cdr`,
+`jtag_state_sdr`, `jtag_state_e1dr`, `jtag_state_pdr`, `jtag_state_e2dr`,
+`jtag_state_udr`, `jtag_state_sirs`, `jtag_state_cir`, `jtag_state_sir`,
+`jtag_state_e1ir`, `jtag_state_pir`, `jtag_state_e2ir`, and `jtag_state_uir`.
+The keyboard wrapper consumes TCK, TDI, IR, virtual capture/shift/update DR
+and update IR; it drives TDO and constant-zero IR response. The unused states
+and TMS are vendor observation outputs, not required mailbox controls.
+
+The validator requires exactly that warning-row set, each with type `Output`,
+severity `Warning`, and detail `Declared by entity but not connected by instance.
+Logic that only feeds a dangling port will be removed.` Duplicate, missing,
+additional or changed rows fail, including same-count rows from another
+hierarchy. Critical severity, changed type/detail and malformed tables fail. The parser
+requires the actual four-column header/separator/closing borders and complete
+semicolon framing for every row. Only a closing border ends an active table;
+a scalar row, missing leading delimiter or trailing diagnostic text fails
+instead of losing the table's hierarchy.
+Informational rows remain diagnostic evidence and do not grant warning
+exceptions. The exact one-hierarchy aggregate is accepted only with the
+validated complete warning set; a warning set without its aggregate fails too.
+Both boards share this contract and retain every original diagnostic.
 
 The DE2-115 project owns its reviewed diagnostics in its board entry. The
 shared 10036, 12125 and 292013 rows apply unchanged. It adds:

@@ -165,6 +165,17 @@ class N2dPerfTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             n2d_perf.main(["--dry-run", "--geometry", "half", "--fst", "1:2"])
 
+    def test_compress_stream_replaces_raw_file(self) -> None:
+        import gzip
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp) / "stream.bin"
+            raw.write_bytes(b"N2DMST01" + bytes(range(40)))
+            target = n2d_perf.compress_stream(raw)
+            self.assertFalse(raw.exists())
+            self.assertEqual(target.name, "stream.bin.gz")
+            with gzip.open(target) as handle:
+                self.assertEqual(handle.read(), b"N2DMST01" + bytes(range(40)))
+
 
 if __name__ == "__main__":
     unittest.main()

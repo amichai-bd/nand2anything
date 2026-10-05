@@ -159,6 +159,24 @@ variant's behavior is owned by the
 the performance harness uses it for its CRC oracle. The cocotb Doom gate and
 board loading use the production image.
 
+Engine compiler experiments are explicit: `build --engine-opt Os|O2|O3`
+selects the upstream engine's optimization level (default `Os`), and
+`--engine-lto` enables serial `-flto=1` compilation/linking with one LTO
+partition. Platform, startup, memory, clock, capture and generated capture
+identity objects retain `-Os` and explicitly disable LTO for an LTO experiment.
+The selected `compiler_options` are recorded both in the image manifest and
+its pre-link capture identity inputs, alongside pinned dependency digests and
+actual compiler identities. Prefix maps, warnings and capture symbol/layout
+checks remain required. This option changes no engine algorithms.
+
+`build --plan [--variant ...] [--engine-opt ...] [--engine-lto]` validates
+output confinement and prints the selected recipe without downloads, compiler
+discovery or writes. Compiler experiments use distinct explicit `--output`
+directories during measurement. Options do not apply to `prepare`.
+The default remains size optimization until [#75](https://github.com/amichai-bd/nand2anything/issues/75)
+records matched timing-faithful cycles/IPC/I-cache misses/image-size evidence,
+semantic frame comparisons and the `n2d_doom_system` gate on the final platform.
+
 Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
 
 ```text
@@ -220,7 +238,8 @@ The separate standard-library companion reads `src/nand2doom/cfg/n2d_quartus.jso
 pins, clock, timeout, settings, and SDC paths. `--board` selects `de10_lite`
 (default: the manifest's top level) or an entry of its `boards` object, which
 overrides only board facts (project, top, device, settings, constraints, pins,
-per-pin I/O standards, reference and forwarded clock pins, reviewed warnings)
+per-pin I/O standards, reference and forwarded clock pins, reviewed warnings,
+compile/audit timeout)
 and swaps named board sources. The shared source list and RAM requirements
 are written once. The output is `workdir/quartus/<board project>/`. Tool precedence is `--quartus`,
 `QUARTUS_SH`, then `quartus_sh` on PATH; `quartus_sta` is taken from the same
@@ -244,7 +263,12 @@ fitted memory is accepted. The board settings cap Quartus workers at two.
 Quartus databases and SOF/POF remain generated output.
 The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids a Quartus
 allocator interposition failure; it does not change synthesis.
-Each hardware invocation is bounded by the manifest timeout. Tool processes
+Each hardware invocation is bounded separately by the selected board's
+`timeout_seconds`, a strictly positive integer in seconds. The DE10-Lite
+default remains 1800 s; the DE2-115 overrides it with 5400 s for each compile
+and timing-audit invocation. Planning prints the selected bound. The allowance
+is a deadline, not a predicted runtime or a timing-closure claim. A compile
+plus audit can therefore take up to twice the selected bound. Tool processes
 run in their own process group, which a timeout kills as a whole, and a
 sidecar records the launched PID and group. A per-project exclusive
 lock prevents a concurrent invocation from replacing a live database. After

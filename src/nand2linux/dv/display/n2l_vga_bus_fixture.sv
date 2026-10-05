@@ -26,6 +26,7 @@ module n2l_vga_bus_fixture (
     n2l_pkg::t_ps2_req ps2_req;
     logic [31:0] vga_response, host_vga_response;
     logic unused_request_fields;
+    logic unused_pte_fault;
     assign request = '{cmd:n2l_pkg::t_mem_cmd'(command), address:address,
                       wr_data:write_data, byte_en:byte_enable, is_signed:signed_read};
     assign host_request = '{cmd:n2l_pkg::t_mem_cmd'(host_command), address:host_address,
@@ -58,6 +59,7 @@ module n2l_vga_bus_fixture (
         .data_word_Q102H(byte_enable == 4'hf), .data_wr_data_Q102H(write_data),
         .data_atomic_Q102H(1'b0), .data_pte_Q102H(1'b0),
         .fetch_access_fault_Q101H(fetch_fault), .data_access_fault_Q102H(data_fault),
+        .pte_addr_Q102H(lookup_address), .pte_access_fault_Q102H(unused_pte_fault),
         .ready_Q103H(advance), .mem_req_Q103H(request), .mem_req_valid_Q103H(valid),
         .ram_rd_word_Q105H(32'h11223344), .clint_rd_word_Q104H(32'h22334455),
         .plic_rd_word_Q104H(32'h33445566), .uart_rd_word_Q104H(32'h44556677),

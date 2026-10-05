@@ -82,9 +82,9 @@ async def board_serial_sdram_video_contract(dut):
         assert int(dut.VGA_BLANK_N.value) == 1 and int(dut.VGA_SYNC_N.value) == 0
 
     async def read_return(beats):
-        # CL2 from the external rising edge, then the datasheet's max tAC;
+        # CL2 data is valid by device n+2, launched after n+1+tAC;
         # each later beat follows one device clock after the previous one.
-        await Timer(86, unit="ns")
+        await Timer(46, unit="ns")
         for index, value in enumerate(beats):
             dut.dram_data_i.value = value
             dut.dram_drive_i.value = 1

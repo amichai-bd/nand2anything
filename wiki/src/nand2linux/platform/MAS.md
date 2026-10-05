@@ -315,7 +315,8 @@ full-line read-modify-write remain independent of this CPU admission policy.
 MMIO still accepts its one-shot Q103 access. The bus captures its one-edge
 Q104 response and shaping context into Q105; cache RAM data enters Q105
 directly. Both response-context stages hold with the pipeline. Atomics and
-each MMU PTE read insert an explicit response WAIT before consuming data.
+each MMU PTE read insert an explicit response WAIT before consuming data;
+the walker also registers each returned PTE before decoding it.
 An interrupted/dropped walk ignores its obsolete response. Halt/reset drain
 includes both memory stages, WB105 and all cache/TQ/posted-write owners.
 
@@ -407,7 +408,9 @@ Data-dependent exceptions never trap in Q102: a misaligned load/store
 address (4/6) and a misaligned taken jump/branch target (0) are carried to
 Q103 in `exc_Q103H` with their value. The platform check of a Q103 access
 uses the bus's check port, which is muxed to `dmem_paddr_Q103H` while a
-load/store is in Q103 (the held-slot and walker check addresses otherwise).
+load/store is in Q103 (the held-slot check address otherwise). The walker
+checks its PTE addresses on a port of its own
+([page-table walker](#page-table-walker)).
 
 **Replay.** A replayed slot issues nothing: no cache or bus request, no
 MMIO side effect, no reservation change (`ma_replay_issues_nothing`), and it
@@ -465,10 +468,35 @@ cycle in which their line rose (see below); both are legal.
 Measured costs (`n2l_vipt_ipc`, cycles per section against the base
 revision): cache-hit loads/stores, multiply behind a load, MMIO stores and
 translated D-TLB hits are unchanged; a CSR read directly behind a load or
-store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +2; each misaligned (or
+store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +4 (+2 of it from the registered PTE decode, one per PTE read); each misaligned (or
 page/access-faulting) load +5. An MMIO access is admitted like a RAM access,
 so directly behind a RAM access it waits for admission as a RAM access would,
 and behind a RAM miss it issues after the refill instead of overlapping it.
+
+### Page-table walker
+
+`n2l_mmu` walks Sv32 for the fetch, a held lr/sc/AMO or a replayed load/store
+miss, one walk at a time, with its PTE loads on the Q103 request slot:
+
+| State | Cycle | Action |
+| --- | --- | --- |
+| `PTE1_READ` | Q102 | check the root PTE address, issue its load (or end: access fault) |
+| `PTE1_WAIT` | Q104 of the load | response alignment |
+| `PTE1_CHECK` | Q105 of the load | register the returned word (a PTE the data cache missed drops the walk) |
+| `PTE1_EVAL` | | decode the register: a leaf or a fault ends the walk; a pointer checks the level-0 PTE address and issues its load |
+| `PTE0_WAIT`, `PTE0_CHECK`, `PTE0_EVAL` | | the same for level 0; `PTE0_EVAL` always ends the walk |
+
+No returned PTE word reaches the next PTE request, the TLB fill or the walk
+outcome combinationally: the next level's address, its data-cache lookup
+and its Q103 request come from the PTE register. The walker checks each PTE
+address on its own platform port (`n2l_bus` `pte_addr_Q102H` /
+`pte_access_fault_Q102H`, the load/store check of a word read with the PTE
+shape: outside the mapped windows, or in the PS/2 window, is an access
+fault), from registered state only, so its request never depends on the
+load/store check port and its address mux (the Q103 translation, the held
+lr/sc/AMO). A data cache that cannot admit the PTE lookup (`dmem_ready`)
+or a flush drops the walk as before. Each PTE load costs one cycle more
+than a combinational decode: two per 4 KiB walk, one per megapage.
 
 ### Interrupt acceptance
 
