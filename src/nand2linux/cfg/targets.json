@@ -43,6 +43,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -72,7 +73,8 @@
       "testcase": "atomic_encoding_vectors",
       "default_seed": 85,
       "max_cycles": 19741,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_software_console": {
       "kind": "cocotb",
@@ -117,6 +119,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -147,7 +150,8 @@
       "testcase": "software_console",
       "default_seed": 74,
       "max_cycles": 147053,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_reset_sync_contract": {
       "kind": "cocotb",
@@ -206,6 +210,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -235,7 +240,8 @@
       "testcase": "canonical_compiled_checkpoint",
       "default_seed": 85,
       "max_cycles": 25144,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_warm_consumers_response": {
       "kind": "cocotb",
@@ -279,6 +285,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -309,7 +316,8 @@
       "testcase": "warm_consumers_response",
       "default_seed": 88,
       "max_cycles": 320065,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_warm_consumers_refresh": {
       "kind": "cocotb",
@@ -353,6 +361,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -383,7 +392,8 @@
       "testcase": "warm_consumers_refresh",
       "default_seed": 88,
       "max_cycles": 320065,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_canonical_m_vectors": {
       "kind": "cocotb",
@@ -427,6 +437,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -456,7 +467,8 @@
       "testcase": "canonical_m_vectors",
       "default_seed": 85,
       "max_cycles": 149110,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_canonical_baremetal": {
       "kind": "cocotb",
@@ -500,6 +512,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -529,7 +542,8 @@
       "testcase": "canonical_baremetal_soc",
       "default_seed": 85,
       "max_cycles": 7864,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_warm_rom_handshake": {
       "kind": "cocotb",
@@ -573,6 +587,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -603,7 +618,8 @@
       "testcase": "warm_rom_handshake",
       "default_seed": 88,
       "max_cycles": 6000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_uart_exact_2m": {
       "kind": "cocotb",
@@ -914,6 +930,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -944,7 +961,8 @@
       "testcase": "canonical_g2_composed",
       "default_seed": 85,
       "max_cycles": 26500,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_reset_reservation": {
       "kind": "cocotb",
@@ -988,6 +1006,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -1017,7 +1036,8 @@
       "testcase": "canonical_reset_reservation",
       "default_seed": 85,
       "max_cycles": 53000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_mmu_epoch": {
       "kind": "cocotb",
@@ -1081,6 +1101,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -1110,7 +1131,8 @@
       "testcase": "loader_r_observed_oe",
       "default_seed": 85,
       "max_cycles": 6000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_loader_new_rom_smoke": {
       "kind": "cocotb",
@@ -1155,6 +1177,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -1184,7 +1207,8 @@
       "testcase": "new_rom_loader_smoke",
       "default_seed": 85,
       "max_cycles": 6000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_uart_diag": {
       "kind": "cocotb",
@@ -1350,6 +1374,7 @@
         "src/nand2linux/dv/memory/n2l_mc_g3_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/dv/memory/n2l_sdram_model.sv",
@@ -1362,7 +1387,8 @@
       "testcase": "canonical_mc_composed",
       "default_seed": 102,
       "max_cycles": 20000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_sdram_g3_directed": {
       "kind": "cocotb",
@@ -1427,6 +1453,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -1457,7 +1484,8 @@
       "testcase": "canonical_rom_filesystem_shell",
       "default_seed": 85,
       "max_cycles": 300000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_memset_shadow": {
       "kind": "cocotb",
@@ -2050,6 +2078,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
@@ -2081,7 +2110,8 @@
       "testcase": "boot_dma_soc_first_retire",
       "default_seed": 223,
       "max_cycles": 30000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_boot_dma_core_reset": {
       "kind": "cocotb",
@@ -2127,6 +2157,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
@@ -2158,7 +2189,8 @@
       "testcase": "boot_dma_core_store_rearms",
       "default_seed": 253,
       "max_cycles": 30000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_boot_dma_rom": {
       "kind": "cocotb",
@@ -2205,6 +2237,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
@@ -2240,7 +2273,8 @@
       "public_depth": 1,
       "runtime_inputs": [
         "src/nand2linux/dv/other/rom_images/n2l_boot_rom_fixture.hex"
-      ]
+      ],
+      "timescale": "1ns/1ps"
     },
     "n2l_loader_smoke": {
       "kind": "cocotb",
@@ -2285,6 +2319,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2314,7 +2349,8 @@
       "testcase": "cached_loader_smoke",
       "default_seed": 85,
       "max_cycles": 6000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_mem_ctrl_witness": {
       "kind": "native",
@@ -2324,11 +2360,12 @@
         "src/nand2linux/dv/other/n2l_unit_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/dv/ls/n2l_mem_ctrl_witness_fixture.sv"
       ],
       "clock_hz": 12500000,
-      "timeout_seconds": 30
+      "timeout_seconds": 180
     },
     "n2l_host_write_rejection": {
       "kind": "cocotb",
@@ -2372,6 +2409,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2401,7 +2439,8 @@
       "testcase": "rejected_host_write_preserves_reservation",
       "default_seed": 85,
       "max_cycles": 26500,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_halt_regression": {
       "kind": "cocotb",
@@ -2445,6 +2484,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2474,7 +2514,8 @@
       "testcase": "cached_halt_regression",
       "default_seed": 85,
       "max_cycles": 2000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_linux_extensions": {
       "kind": "cocotb",
@@ -2518,6 +2559,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2547,7 +2589,8 @@
       "testcase": "cached_linux_extensions",
       "default_seed": 85,
       "max_cycles": 662700,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_platform_registers": {
       "kind": "cocotb",
@@ -2591,6 +2634,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2620,7 +2664,8 @@
       "testcase": "cached_platform_registers",
       "default_seed": 85,
       "max_cycles": 6668,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_linux_shell": {
       "kind": "cocotb",
@@ -2664,6 +2709,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2693,7 +2739,8 @@
       "testcase": "canonical_filesystem_shell",
       "default_seed": 85,
       "max_cycles": 300000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_ps2_contract": {
       "kind": "cocotb",
@@ -2798,6 +2845,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2827,7 +2875,8 @@
       "testcase": "ps2_soc_fault",
       "default_seed": 85,
       "max_cycles": 9508,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_g2_cache_events": {
       "kind": "cocotb",
@@ -2871,6 +2920,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2900,7 +2950,8 @@
       "testcase": "canonical_cache_events",
       "default_seed": 85,
       "max_cycles": 50000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_warm_reset_contract": {
       "kind": "cocotb",
@@ -2963,6 +3014,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2992,7 +3044,8 @@
       "testcase": "warm_reset_composed",
       "default_seed": 88,
       "max_cycles": 23913,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_sdram_warm_engine": {
       "kind": "cocotb",
@@ -3076,6 +3129,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3105,7 +3159,8 @@
       "testcase": "warm_reset_stalls",
       "default_seed": 88,
       "max_cycles": 64388,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_loader_w_observed_oe": {
       "kind": "cocotb",
@@ -3150,6 +3205,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3179,7 +3235,8 @@
       "testcase": "loader_w_observed_oe",
       "default_seed": 85,
       "max_cycles": 6000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_loader_late_r_observed_oe": {
       "kind": "cocotb",
@@ -3224,6 +3281,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3253,7 +3311,8 @@
       "testcase": "loader_late_r_observed_oe",
       "default_seed": 85,
       "max_cycles": 6000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_canonical_csr_vectors": {
       "kind": "cocotb",
@@ -3297,6 +3356,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3326,7 +3386,8 @@
       "testcase": "canonical_csr_vectors",
       "default_seed": 85,
       "max_cycles": 260480,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_canonical_trap_vectors": {
       "kind": "cocotb",
@@ -3370,6 +3431,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3399,7 +3461,8 @@
       "testcase": "canonical_trap_vectors",
       "default_seed": 85,
       "max_cycles": 362700,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_hostbridge_contract": {
       "kind": "cocotb",
@@ -3564,6 +3627,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3593,7 +3657,8 @@
       "testcase": "hostwin_soc_contract",
       "default_seed": 167,
       "max_cycles": 20000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_monitor_smoke": {
       "kind": "cocotb",
@@ -3637,6 +3702,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -3666,7 +3732,8 @@
       "testcase": "monitor_smoke",
       "default_seed": 171,
       "max_cycles": 30000000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_hostbridge_contention": {
       "kind": "cocotb",
@@ -4459,6 +4526,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -4489,7 +4557,8 @@
       "testcase": "pipeline_composed",
       "default_seed": 101,
       "max_cycles": 60000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_pipeline_composed_4k": {
       "kind": "cocotb",
@@ -4533,6 +4602,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -4566,7 +4636,8 @@
       "public_depth": 1,
       "parameters": {
         "CACHE_SET_ADRS_WIDTH": 6
-      }
+      },
+      "timescale": "1ns/1ps"
     },
     "n2l_pipeline_trap": {
       "kind": "cocotb",
@@ -4610,6 +4681,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -4640,7 +4712,8 @@
       "testcase": "pipeline_trap",
       "default_seed": 101,
       "max_cycles": 60000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_pipeline_warm_permission": {
       "kind": "cocotb",
@@ -4684,6 +4757,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -4714,7 +4788,8 @@
       "testcase": "warm_permission",
       "default_seed": 101,
       "max_cycles": 60000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_pipeline_dirty_fence": {
       "kind": "cocotb",
@@ -4758,6 +4833,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -4788,7 +4864,8 @@
       "testcase": "dirty_probe_fence",
       "default_seed": 101,
       "max_cycles": 60000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_boot_dma_epoch_board": {
       "kind": "cocotb",
@@ -5471,6 +5548,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
@@ -5522,7 +5600,8 @@
       "public_depth": 1,
       "runtime_inputs": [
         "src/nand2linux/dv/other/rom_images/n2l_boot_rom_fixture.hex"
-      ]
+      ],
+      "timescale": "1ns/1ps"
     },
     "n2l_boot_dma_rom_uart": {
       "kind": "cocotb",
@@ -5570,6 +5649,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
@@ -5604,7 +5684,8 @@
       "public_depth": 1,
       "runtime_inputs": [
         "src/nand2linux/dv/other/rom_images/n2l_boot_dma_rom_uart.hex"
-      ]
+      ],
+      "timescale": "1ns/1ps"
     },
     "n2l_jtag_keyboard_contract": {
       "kind": "cocotb",
@@ -5709,6 +5790,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -5738,7 +5820,8 @@
       "testcase": "interrupt_take",
       "default_seed": 85,
       "max_cycles": 1600000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_irq_core": {
       "kind": "cocotb",
@@ -5872,6 +5955,7 @@
         "src/nand2linux/rtl/ls/n2l_icache.sv",
         "src/nand2linux/rtl/ls/n2l_dcache.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -5901,7 +5985,8 @@
       "testcase": "vipt_ipc",
       "default_seed": 85,
       "max_cycles": 400000,
-      "public_depth": 1
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     },
     "n2l_four_store_misses": {
       "kind": "cocotb",
@@ -6035,6 +6120,7 @@
         "src/nand2linux/dv/other/n2l_unit_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
       ],
       "clock_hz": 25000000,
@@ -6042,7 +6128,8 @@
       "test_module": "src.nand2linux.dv.memory.test_mc_forward",
       "testcase": "full_writeback_forward",
       "default_seed": 175,
-      "max_cycles": 128
+      "max_cycles": 128,
+      "timescale": "1ns/1ps"
     },
     "n2l_tq_forwarding_contract": {
       "kind": "cocotb",
@@ -6174,6 +6261,299 @@
       "parameters": {
         "CACHE_SET_ADRS_WIDTH": 6
       }
+    },
+    "n2l_mc_read_queue_5": {
+      "kind": "cocotb",
+      "description": "Issue 175 MC request queue: 5 slots, demand promotion and stable owner removal",
+      "top": "n2l_mc_read_queue",
+      "sources": [
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_read_queue",
+      "testcase": "five_slots",
+      "default_seed": 175,
+      "max_cycles": 1000,
+      "parameters": {
+        "DEPTH": 5
+      },
+      "timescale": "1ns/1ps"
+    },
+    "n2l_mc_read_queue_2": {
+      "kind": "cocotb",
+      "description": "Issue 175 MC request queue: 2 slots, demand promotion and stable owner removal",
+      "top": "n2l_mc_read_queue",
+      "sources": [
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_read_queue",
+      "testcase": "two_slots",
+      "default_seed": 175,
+      "max_cycles": 1000,
+      "parameters": {
+        "DEPTH": 2
+      },
+      "timescale": "1ns/1ps"
+    },
+    "n2l_mc_queued_owners": {
+      "kind": "cocotb",
+      "description": "Issue 175 MC queued reads: acceptance, held selection and response ownership",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_queues",
+      "testcase": "queued_owners",
+      "default_seed": 175,
+      "max_cycles": 256,
+      "timescale": "1ns/1ps"
+    },
+    "n2l_mc_bounded_read_classes": {
+      "kind": "cocotb",
+      "description": "Issue 175 MC queued reads: acceptance, held selection and response ownership",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_queues",
+      "testcase": "bounded_read_classes",
+      "default_seed": 175,
+      "max_cycles": 256,
+      "timescale": "1ns/1ps"
+    },
+    "n2l_mc_partial_write_order": {
+      "kind": "cocotb",
+      "description": "Issue 175 MC partial overlay, merge/capture, pop and in-flight write ordering",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_write_order",
+      "testcase": "partial_write_order",
+      "default_seed": 175,
+      "max_cycles": 100,
+      "timescale": "1ns/1ps"
+    },
+    "n2l_mc_mixed_classes": {
+      "kind": "cocotb",
+      "description": "Issue 175 MC sustained four-class service with bounded backend pauses",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_mc_mixed",
+      "testcase": "mixed_classes",
+      "default_seed": 175,
+      "max_cycles": 900,
+      "timescale": "1ns/1ps"
+    },
+    "n2l_dcache_fill_owners": {
+      "kind": "cocotb",
+      "description": "Issue 175 D adapter fill backpressure, promotion and reordered response IDs",
+      "top": "n2l_pmon_dcache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_dcache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_dcache_fill_owners",
+      "testcase": "queued_fill_owners",
+      "default_seed": 175,
+      "max_cycles": 2000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_dcache_mc_composed": {
+      "kind": "cocotb",
+      "description": "Issue 175 composed D-cache and MC ownership and byte scoreboard",
+      "top": "n2l_dcache_mc_fixture",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_dcache_fixture.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_dcache_mc_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_dcache_mc",
+      "testcase": "composed_traffic",
+      "default_seed": 175,
+      "max_cycles": 6000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      },
+      "timescale": "1ns/1ps"
+    },
+    "n2l_dcache_mc_full_wb": {
+      "kind": "cocotb",
+      "description": "Issue 175 full MC write buffer, dirty replacement and pending CPU load",
+      "top": "n2l_dcache_mc_fixture",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_dcache_fixture.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_dcache_mc_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_dcache_mc",
+      "testcase": "full_wb_dirty_load",
+      "default_seed": 175,
+      "max_cycles": 6000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      },
+      "timescale": "1ns/1ps"
+    },
+    "n2l_icache_mc_owners": {
+      "kind": "cocotb",
+      "description": "Issue 175 two I memory owners, stable held offers and reordered returns",
+      "top": "n2l_pmon_icache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_icache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_icache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_icache_mc_owners",
+      "testcase": "queued_fetch_owners",
+      "default_seed": 175,
+      "max_cycles": 2000,
+      "public_depth": 1
+    },
+    "n2l_mc_queued_sdram": {
+      "kind": "cocotb",
+      "description": "Issue 175 queued MC owners and full-WB forwarding through real CL2 SDRAM pins",
+      "top": "n2l_mc_g3_fixture",
+      "sources": [
+        "src/nand2linux/dv/memory/n2l_mc_g3_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_model.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv",
+        "src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.memory.test_mc_queued_sdram",
+      "testcase": "queued_sdram",
+      "default_seed": 175,
+      "max_cycles": 20000,
+      "public_depth": 1,
+      "timescale": "1ns/1ps"
     }
   }
 }

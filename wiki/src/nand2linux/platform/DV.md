@@ -869,23 +869,25 @@ that response's expected bytes. The independent scoreboard holds the expected
 owner and forwarded bytes for one edge after the SDRAM response, then requires
 exactly that cache response before the controller is considered drained.
 Duplicate/missing/incorrect-owner responses,
-priority violations, mutated held ownership, incorrect masks/data and requests
+rotating-service violations, mutated held ownership, incorrect masks/data and requests
 pending longer than6000 cycles fail. Word posts honor both current and preceding
 ready headroom; one read/channel is admitted only when that channel is empty.
 
-The original four discriminators remain required:
+The directed discriminators are:
 
 - Before initialization, a full-line post first establishes a held write.
-  Three younger channel pulses must survive initialization, then complete once
-  in fill/data/fetch order after the real write initializes their bytes.
-- Nonurgent posted work yields to simultaneous fill/data/fetch demand; two
-  queued entries reach the documented urgent threshold while an older read is
-  in flight and then outrank younger reads. Actual public acceptances determine
+  Three younger channel requests complete once in fill/data/fetch order from
+  the registered full writeback line before initialization, without physical
+  reads. The held write still drains to the device after initialization.
+- After a completed write, rotation serves simultaneous fill/data/fetch demand
+  before the next write. Two queued entries reach the urgent threshold while
+  an older fetch is in flight; at the next write turn both may drain before
+  the waiting reads, bounded to two consecutive write grants. Actual public acceptances determine
   whether an operation was consumed, not merely presented or later observed.
 - Two younger overlapping masked word posts during an accepted read must
   forward newest bytes into its older raw device result. Untouched bytes remain
   intact; a subsequent read after real drain independently verifies persistence.
-- Three real refresh stalls admit a fetch before a younger higher-priority
+- Three real refresh stalls admit a fetch before a younger
   fill. The already-held choice must survive not-ready and complete first;
   the unchanged independent pin oracle checks refresh age and burst ownership.
   A400-cycle idle tail still rejects extra responses or phantom pin activity.
@@ -895,7 +897,7 @@ FIFO/wrap/headroom/nonoverlap-merge/address assertions. G2 cold cache/dirty burs
 atomic and PTE effects plus halt/drain effects remain their own composed
 evidence; they do not prove the per-channel arbitration or forwarding
 provenance above. Two additional mandatory source-defined phases extend this
-same oracle; their behavior remains unexecuted until independently qualified.
+same oracle.
 On an actual public write acceptance edge, a legal full-line post replaces the
 popped head at the same address; a second case allocates a distinct address.
 Both require positive concurrent counters, exact old/new acceptance order and
@@ -918,45 +920,34 @@ The unchanged20,000-cycle/60s watchdog includes one5000-cycle initialization,
 not a second device initialization. A conservative total is19,000cycles:
 5100initialization +32*400 bounded ordinary waits +1100 stimulus
 and idle-tail margin. No added wait exceeds400cycles and no watchdog extension
-is authorized. Failure to witness either exact edge or reset preconditions is
-a failure, not a skipped phase. Fresh strict closure qualification is required
-for the fixture's one new reset input; old diagnostic pins are not repointed.
+is authorized for this target. Failure to witness either exact edge or reset
+preconditions is a failure, not a skipped phase. The exact current closure
+and its diagnostic controls are qualified below.
 
 ### Composed memory-controller diagnostic scope
 
-The seven-source strict closure has329 warning occurrences,302 unique
-category/file/message identities. Relative to the controller-only G3 inventory,
-five consumed parameters disappear: CACHE_LINE_WORDS
-now serves posted-word replication; MC_WB_URGENT controls urgency; MC_WB_PTR_W
-and MC_WB_CNT_W size the queue pointers/count; MC_SLOT_TIMEOUT bounds the
-request-age assertion. These declarations are consumed by the added actual
-memory controller, not deleted or suppressed. Neither fixture nor product
-controller produces a new diagnostic.
+The eight-source MC/SDRAM closure includes `n2l_mc_read_queue.sv` and the
+public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
+inventory contains 338 occurrences and 312 unique category/file/message
+identities: 310 UNUSEDPARAM occurrences, 27 BLKSEQ occurrences in the device
+model, and one UNUSEDSIGNAL occurrence. Every identity matches an existing
+exact rule. The queue, MC and fixture introduce no uncovered diagnostic.
+An unsuppressed warning exit remains inventory evidence, not a lint pass.
 
-The remaining297 general-package declarations and exact helper projection are
-unused in this small closure, with the same source/meaning as the prior G3
-disposition. SDRAM_CLOCK_HZ remains metadata; the selected25MHz clock and
-160/195 counts are checked independently. The unchanged simulation device
-retains27 BLKSEQ command/storage operations, two offset[0] halfword projections
-and one index[31:25] narrowing projection under its existing timing/address
-justification. These are not product sequential-logic waivers.
+`n2l_mc_g3_lint.v` retains all 630 exact directives, including paired relative
+and prefixed paths and alternate supported Verilator wordings. General package
+constants have no consumer in this small closure; the model's blocking
+command/storage operations retain their existing simulation-only justification.
+No category-wide rule or product sequential-logic waiver is added.
+The control applies only to `n2l_mc_g3_directed` and `n2l_mc_queued_sdram`, which
+have the identical source closure and different public-port stimulus.
 
-Target-only `n2l_mc_g3_lint.v` contains604 exact directives (two path forms for
-302 messages). The prior598-directive MC control loses eight directives for
-the removed MMIO_PS2_{DATA_OFFSET,STATUS_OFFSET,CONTROL_OFFSET,CONTROL_WR_MASK}
-declarations and gains fourteen for N2L_PS2_PLIC_SOURCE and the six warm-reset
-base/size/capability/status/request/key constants. These platform MMIO/PLIC
-declarations have no consumer in the MC/SDRAM-only fixture; their disposition
-does not cover the bus, PLIC, PS2 or reset-supervisor consumers. All other
-control directives remain unchanged, including every non-package rule.
-The actual strict inventory at source438c4f6 remains rc1,329 warnings (subjects
-SHA256 dc0311abe695ab56545e01300b8386081adc8c2f4cb43285ffcd6e6753ef0628);
-322 records match existing rules and exactly seven require the new rules.
-No category-wide waiver, model semantic change or control sharing is introduced.
-Source/header hashes, exact target membership, prior subset identity and
-adversarial path/category/message mutations are host-gated. The original G3
-control and consumer stay unchanged; changed pinned inputs require a fresh
-strict inventory and independent review before behavioral acceptance.
+`test_mc_g3_lint.py` pins the exact source/header closure, control bytes and
+both target memberships. Its negative mutations reject missing/extra sources,
+changed hashes, wider file/message patterns, category changes and reordered
+controls. Changed inputs require a fresh strict inventory and disposition;
+exact pins alone are not behavioral evidence. The independent SDRAM pin oracle
+and both composed behavioral targets remain required.
 
 The array behavior target is `n2l_cache_array_contract`, selected
 through the project registry `src/nand2linux/cfg/targets.json` (no `--registry`) in the
@@ -1283,6 +1274,9 @@ never behavior PASS. A separate zero-diagnostic, assertion-enabled finite run
 is required; full G3 remains PENDING.
 
 ## Memory-controller write-buffer witness
+
+The native target allows 180 seconds per build/run command for compilation
+on the development host; its directed transaction sequence is unchanged.
 
 `n2l_mem_ctrl_witness` (same registry, control file first) drives only
 the public ports of the production `n2l_mem_ctrl`: posted word writes,
@@ -3101,7 +3095,17 @@ substitutes for that evidence.
 | Coverage and response ownership | `n2l_tq_forwarding_contract`, cache/TQ | All four word offsets with byte, aligned halfword and word masks; incomplete-coverage negatives; overlapping older stores; sequential early loads; younger-store snapshot isolation; verified Q2 overlap with fill arrival, fill-ready state and installation's data write. Require one fill and no duplicate response after drain; force early-answered dirty lines through eviction and full-line reload. |
 | Load mask and extraction | `n2l_load_byte_mask`, production bus | All legal byte/halfword/word offsets, signed and unsigned extraction, positioned read mask, held response metadata and no read obligation for stores. |
 | Forwarded response held by CPU | `n2l_forwarded_hold`, CPU-facing D adapter, concurrency gate | Admit a load to an older store's line as soon as ready; require its response before the sole cold-line fill, hold Q105 while varying inactive younger-store payloads with read/write enables clear, preserve the word through installation and consumption, then verify no duplicate fill or unintended store. Public memory timing establishes forwarding coverage; the accepted store supplies expected data. The serial adapter cannot exercise this path before installation; this witness requires the concurrent admission change. |
-| Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | Post full line with backend acceptance held low; matching read returns within 12 clocks. Release backend and require exactly one physical operation, the retained write with exact address/data. |
+| MC pending-read ownership | `n2l_mc_read_queue_5`, `_2`, queue public ports | Fill capacity and refuse overflow; promote a pending line without changing its ID; remove a retained owner after current priority changes; accept replacement on the same full-queue removal edge. Five hundred seeded mixed insert/remove/promote cycles compare all candidates and occupancy to an independent request list, with positive coverage for full capacity, concurrent changes, nonfront removal and oldest-store selection after two demand grants. This component gate does not prove MC/cache integration. |
+| I adapter queued ownership | `n2l_icache_mc_owners`, public adapter ports | Retain an older prefetch response while a new demand reaches RAM admission; stall the new offer, require stable ID/address, then return the newer demand first and check instruction data. Drain both retained owners without duplicate reads. Also stall a bypass fetch, redirect the PC, then accept and return both addresses: the older response must not serve the new PC. |
+| D adapter fill ownership | `n2l_dcache_fill_owners`, public adapter ports | Withhold memory acceptance while admitting four stores, an early covered load and one blocking load miss. Require a stable held ID/address, no premature acceptance, preserved promotion, five distinct accepted IDs, and reverse-order returns. The blocking demand must finish before all older store fills; drain and independently read all stored words. This controlled-memory test is separate from composed MC/SDRAM verification. |
+| Composed cache/MC byte correctness | `n2l_dcache_mc_composed`, real D adapter/TQ and MC | Hold the physical backend while four stores and one blocking load are accepted into MC; require five distinct live owners and an early covered load. Reject D-cache or MC drain while any accepted fill remains; reject MC drain while a device operation is active. Release service, check blocked-load data, then force conflicting dirty replacements and read evicted lines back. The backend stores physical bytes independently of the architectural store oracle; every masked writeback byte and loaded word is checked. |
+| Full WB plus dirty load | `n2l_dcache_mc_full_wb`, same composition | Prime four dirty ways, use a DV-only posted-line source to establish four occupied MC write entries while the device is stalled, then issue a conflicting CPU load. Prove no service during the stall and no write credit, release the device, require five writes (four setup entries plus the real dirty victim), one load read, correct data and eventual drain. Read back all original dirty words. This setup proves progress from a legal full state; it does not claim that the cache alone generated the setup traffic. |
+| Queued MC with real SDRAM pins | `n2l_mc_queued_sdram`, real MC/controller/model | Before initialization, three full-WB responses must return without physical reads. Initialize all device bytes with public writes, then run sixteen groups of D5/I2/aux1 requests with pending demand promotion. Check IDs, line data, finite response latency, exact physical read/write counts, and the independent pin oracle's initialization, bank/row, burst data/masks and refresh timing. Require eight live owners, at least three refreshes while reads wait, no unwritten reads and exact drain. |
+| MC queued ownership | `n2l_mc_queued_owners`, MC public ports | Fill D5/I2/aux1 with the backend stalled, refuse an extra D request, promote a queued demand without replacing the held device request, accept another D owner while the first is active, and check nine exact owner/ID/data responses and physical addresses. Assert quiesce with a held request: that request must complete, the other eight owners must remain queued without new device selection, and releasing quiesce must resume service. Check that `drained` stays low through the final registered reply. |
+| MC read-class service | `n2l_mc_bounded_read_classes`, MC public ports | Replenish D requests while I and auxiliary requests wait. Each waiting class must receive service within eight opportunities after the previously held operation. Check all 29 accepted reads against independently generated line data, exact IDs and exactly-once responses. This read-only witness does not establish write-urgency or refresh bounds. |
+| Partial WB ordering | `n2l_mc_partial_write_order`, MC public ports | Hold a read before a partial post, overlay only registered bytes at response capture, merge a younger byte on that edge, then pop the write while allocating a younger same-line byte. A subsequent read must wait for the in-flight write and combine physically committed bytes with the retained newer byte. Check exact masks/data for two READs, two WRITEs and exactly two correctly identified responses. |
+| Mixed MC class service | `n2l_mc_mixed_classes`, MC public ports | Sustain 20 D, 20 I and 20 auxiliary reads plus 24 full-line writes. Independently track accepted owners, queued classes and posted data; check all 84 physical operations and 60 responses, eight-opportunity class bounds, and at most two consecutive writes while reads wait. Require coverage of two consecutive urgent writes. Initial and recurring backend pauses test handshake stability; actual SDRAM refresh remains a separate composed-model gate. |
+| Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | For each fill/data/fetch channel, post a full line with backend acceptance held low; the matching read returns within 12 clocks to exactly its owner. Two cases post a younger line update on the response capture edge: require the old immutable response and updated eventual write. Release backend and require exactly one physical operation, the retained write with exact address/data. |
 | Existing admission and merging | `n2l_dcache_tq_admission`, `_4k` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
 
 The TQ witness uses public request/response records and the existing independent

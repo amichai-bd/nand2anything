@@ -383,10 +383,10 @@ module n2l_soc #(
     localparam int WARM_T_OP      = ((WARM_T_READ > WARM_T_WRITE) ? WARM_T_READ : WARM_T_WRITE) + 2;
     // Admitted work at the stop (v5 §2 rows): three data stages, two PTE reads
     // of a data walk, two of a fetch walk, one fetch, D-cache TQ fill owners
-    // plus one conservative transient, I-cache TQ fills, three MC read slots;
+    // plus one conservative transient, I-cache TQ fills, MC D5/I2/aux1 slots;
     // queued/active D fill addresses remain covered by their TQ owners. Victims of the
     // same rows, the MC write buffer and its one in-flight write
-    localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 3;
+    localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + (5 + 2 + 1);
     localparam int WARM_N_WRITE   = 3 + 2 + 2 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_sdram_pkg::MC_WB_DEPTH + 1;
     localparam int WARM_T_OPS     = (WARM_N_READ + WARM_N_WRITE) * WARM_T_OP;
     localparam int WARM_T_REFRESH = 1 + n2l_sdram_pkg::SDRAM_TRC;
@@ -569,6 +569,28 @@ module n2l_soc #(
     // Instruction cache (MAS_cache.md): the fetch word of the
     // translated PC through a four-line fetch buffer, refilled through the
     // D-cache probe and the RAM's fetch line channel, swept by fence.i
+    logic i_fetch_ready, mc_fetch_ready, fetch_select_rom;
+    logic rom_fetch_pending, next_rom_fetch_pending;
+    logic [1:0] mc_fetch_pending, next_mc_fetch_pending;
+    logic [2:0] i_fetch_id, i_fetch_return_id, mc_fetch_return_id, rom_fetch_id;
+    n2l_pkg::t_mem_line_req accepted_rom_fetch_req;
+    // Preserve each I owner across the ROM overlay without sharing its
+    // response cycle with an outstanding MC fetch group.
+    assign fetch_select_rom = BOOT_ROM_ENABLE && n2l_pkg::boot_rom_line_in_window(
+        fetch_line_req.line_addr, n2l_pkg::N2L_BOOTROM_BASE_ADDR[31:4],
+        28'(n2l_pkg::N2L_BOOTROM_SIZE_BYTES / n2l_pkg::CACHE_LINE_BYTES));
+    assign i_fetch_ready = !rom_fetch_pending && (fetch_select_rom ?
+        (mc_fetch_pending == '0) : mc_fetch_ready);
+    assign accepted_rom_fetch_req.valid = fetch_line_req.valid && fetch_select_rom && i_fetch_ready;
+    assign accepted_rom_fetch_req.line_addr = fetch_line_req.line_addr;
+    assign next_rom_fetch_pending = accepted_rom_fetch_req.valid || (rom_fetch_pending && !rom_fetch_late);
+    `N2A_DFF_RST(rom_fetch_pending, next_rom_fetch_pending, clk, rst_func_i)
+    `N2A_DFF_RST_EN(rom_fetch_id, i_fetch_id, clk, accepted_rom_fetch_req.valid, rst_func_i, '0)
+    assign next_mc_fetch_pending = mc_fetch_pending + 2'(mem_fetch_line_req.valid && mc_fetch_ready) - 2'(sdram_fetch_late);
+    `N2A_DFF_RST(mc_fetch_pending, next_mc_fetch_pending, clk, rst_func_i)
+    assign i_fetch_return_id = rom_fetch_late ? rom_fetch_id : mc_fetch_return_id;
+    `N2A_ASSERT_ERROR_NEVER(soc_fetch_response_collision, clk, rst_func_i, rom_fetch_late && sdram_fetch_late)
+    `N2A_ASSERT_ERROR(soc_fetch_pending_bound, clk, rst_func_i, mc_fetch_pending <= 2'd2)
     n2l_icache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_icache (
         .pmon_events (icache_pmon_events),
         .clk                   (clk),
@@ -579,6 +601,7 @@ module n2l_soc #(
         .fetch_rd_en_Q100H     (imem_rd_en_Q100H),
         .invalidate            (fence_i_Q102H),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
+        .line_req_ready(i_fetch_ready), .line_req_id(i_fetch_id), .line_late_id(i_fetch_return_id),
         .line_req              (fetch_line_req),
         .line_resp             (fetch_line_resp),
         .line_late             (fetch_late),
@@ -598,6 +621,35 @@ module n2l_soc #(
     // Data cache (write-back): looked up by the bus's Q103H
     // RAM request, answering in Q105H or holding the core; the I-cache
     // refill and host reads look through it
+    logic unused_rom_fill_hit;
+    assign unused_rom_fill_hit = rom_fill_hit;
+    logic d_fill_ready, d_fill_demand, d_fill_promote;
+    logic [2:0] d_fill_id, d_fill_return_id, mc_fill_return_id;
+    logic [27:0] d_fill_promote_line, d_fill_return_addr, mc_fill_return_addr;
+    logic mc_fill_ready, fill_select_rom, rom_fill_pending, next_rom_fill_pending;
+    logic [3:0] mc_fill_pending, next_mc_fill_pending;
+    logic [2:0] rom_fill_id;
+    logic [27:0] rom_fill_addr;
+    n2l_pkg::t_mem_line_req accepted_rom_fill_req;
+    // A ROM fill is admitted only between SDRAM fill groups. This preserves
+    // the single return port without discarding a coincident ROM/MC response.
+    assign fill_select_rom = BOOT_ROM_ENABLE && n2l_pkg::boot_rom_line_in_window(
+        fill_line_req.line_addr, n2l_pkg::N2L_BOOTROM_BASE_ADDR[31:4],
+        28'(n2l_pkg::N2L_BOOTROM_SIZE_BYTES / n2l_pkg::CACHE_LINE_BYTES));
+    assign d_fill_ready = !rom_fill_pending && (fill_select_rom ?
+        (mc_fill_pending == '0) : mc_fill_ready);
+    assign accepted_rom_fill_req.valid = fill_line_req.valid && fill_select_rom && d_fill_ready;
+    assign accepted_rom_fill_req.line_addr = fill_line_req.line_addr;
+    assign next_rom_fill_pending = accepted_rom_fill_req.valid || (rom_fill_pending && !rom_fill_late);
+    `N2A_DFF_RST(rom_fill_pending, next_rom_fill_pending, clk, rst_func_i)
+    `N2A_DFF_RST_EN(rom_fill_id, d_fill_id, clk, accepted_rom_fill_req.valid, rst_func_i, '0)
+    `N2A_DFF_RST_EN(rom_fill_addr, fill_line_req.line_addr, clk, accepted_rom_fill_req.valid, rst_func_i, '0)
+    assign next_mc_fill_pending = mc_fill_pending + 4'(mem_fill_line_req.valid && mc_fill_ready) - 4'(sdram_fill_late);
+    `N2A_DFF_RST(mc_fill_pending, next_mc_fill_pending, clk, rst_func_i)
+    assign d_fill_return_id = rom_fill_late ? rom_fill_id : mc_fill_return_id;
+    assign d_fill_return_addr = rom_fill_late ? rom_fill_addr : mc_fill_return_addr;
+    `N2A_ASSERT_ERROR_NEVER(soc_fill_response_collision, clk, rst_func_i, rom_fill_late && sdram_fill_late)
+    `N2A_ASSERT_ERROR(soc_fill_pending_bound, clk, rst_func_i, mc_fill_pending <= 4'd8)
     n2l_dcache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_dcache (
         .pmon_events (dcache_pmon_events),
         .clk                   (clk),
@@ -630,6 +682,9 @@ module n2l_soc #(
         .line_resp             (data_line_resp),
         .line_late             (data_late),
         .line_late_line        (data_late_line),
+        .fill_req_ready(d_fill_ready), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
+        .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
+        .fill_late_id(d_fill_return_id), .fill_late_addr(d_fill_return_addr),
         .fill_req              (fill_line_req),
         .fill_resp             (fill_line_resp),
         .fill_late             (fill_late),
@@ -663,9 +718,9 @@ module n2l_soc #(
                 .boot_record_generation(boot_record_generation),
                 .boot_record_entry(boot_record_entry),
                 .boot_record_dtb(boot_record_dtb),
-                .fetch_line_req  (fetch_line_req),
+                .fetch_line_req  (accepted_rom_fetch_req),
                 .data_line_req   (data_line_req),
-                .fill_line_req   (fill_line_req),
+                .fill_line_req   (accepted_rom_fill_req),
                 .fetch_hit       (rom_fetch_hit),
                 .data_hit        (rom_data_hit),
                 .fill_hit        (rom_fill_hit),
@@ -679,7 +734,7 @@ module n2l_soc #(
         end else begin : gen_no_boot_rom
             logic unused_boot_record_inputs;
             assign unused_boot_record_inputs = ^{boot_record_valid,
-                boot_record_generation, boot_record_entry, boot_record_dtb};
+                boot_record_generation, boot_record_entry, boot_record_dtb, accepted_rom_fill_req.line_addr, accepted_rom_fetch_req.line_addr};
             assign rom_fetch_hit       = 1'b0;
             assign rom_data_hit        = 1'b0;
             assign rom_fill_hit        = 1'b0;
@@ -697,9 +752,9 @@ module n2l_soc #(
         mem_fetch_line_req       = fetch_line_req;
         mem_data_line_req        = data_line_req;
         mem_fill_line_req        = fill_line_req;
-        mem_fetch_line_req.valid = fetch_line_req.valid && !rom_fetch_hit;
+        mem_fetch_line_req.valid = fetch_line_req.valid && !fetch_select_rom && !rom_fetch_pending;
         mem_data_line_req.valid  = data_line_req.valid  && !rom_data_hit;
-        mem_fill_line_req.valid  = fill_line_req.valid  && !rom_fill_hit;
+        mem_fill_line_req.valid  = fill_line_req.valid && !fill_select_rom && !rom_fill_pending;
     end
     // Mux for each channel's response: the ROM's answer or the memory's
     assign fetch_late      = mem_fetch_late | rom_fetch_late;
@@ -738,7 +793,12 @@ module n2l_soc #(
     assign ram_wr_ready        = sdram_wr_ready;
 
     // Memory controller: the same channels onto one SDRAM operation at a time
+    logic unused_mc_data_ready;
     n2l_mem_ctrl u_n2l_mem_ctrl (
+        .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
+        .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
+        .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
+        .fetch_late_id(mc_fetch_return_id), .fill_late_id(mc_fill_return_id), .fill_late_addr(mc_fill_return_addr),
         .pmon_events (memory_pmon_events),
         .clk                   (clk),
         .rst                   (sdram_rst_func),

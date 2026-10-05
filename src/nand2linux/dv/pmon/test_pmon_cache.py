@@ -20,6 +20,9 @@ class Cache:
         self.count = Counter()
         self.pending = []
         self.memory = {}
+        self.fill_metadata = {}
+        self.line_metadata = {}
+        self.response_deferrals = []
         self.reads = []
         self.writes = []
         self.delay = 5
@@ -55,6 +58,12 @@ class Cache:
                 else:
                     getattr(d,port+'_late').value=1
                     getattr(d,port+'_late_line').value=value
+                    if port == 'line' and self.i:
+                        d.line_late_id.value = self.line_metadata.pop(due)
+                    if port == 'fill':
+                        ident, line = self.fill_metadata.pop(due)
+                        d.fill_late_id.value = ident
+                        d.fill_late_addr.value = line
                 self.pending.remove((due,port,value))
         await Timer(19,unit='ns')
         if self.i and hasattr(d, 'iprobe_accepted'):
@@ -82,10 +91,25 @@ class Cache:
                 self.count[event]+=(ev>>(35-event))&1
             for port in (('line',) if self.i else ('line','fill')):
                 req=int(getattr(d,'line_req' if port=='line' else 'fill_req').value)
-                if req>>28:
+                if req>>28 and (not self.i or int(d.line_req_ready.value)) and (port != 'fill' or int(d.fill_req_ready.value)):
                     line=req&((1<<28)-1)
                     self.reads.append((self.n,line))
-                    self.pending.append((self.n+self.memory_delay(port,line),port,self.memory.get(line,pattern(line))))
+                    due = self.n+self.memory_delay(port,line)
+                    # Each response port can deliver once per clock. The
+                    # configured delay is its earliest service opportunity;
+                    # preserve colliding owners in later free opportunities.
+                    booked = self.line_metadata if self.i else self.fill_metadata
+                    if self.i or port == 'fill':
+                        earliest = due
+                        while due in booked:
+                            due += 1
+                        if due != earliest:
+                            self.response_deferrals.append((port, earliest, due))
+                    if port == 'line' and self.i:
+                        self.line_metadata[due] = int(d.line_req_id.value)
+                    if port == 'fill':
+                        self.fill_metadata[due] = (int(d.fill_req_id.value), line)
+                    self.pending.append((due,port,self.memory.get(line,pattern(line))))
             if self.i:
                 accepted = (bool(int(d.iprobe_accepted.value)) if hasattr(d, 'iprobe_accepted') else
                     (int(d.iprobe_req.value)>>28 and not int(d.iprobe_rsp_valid.value)
@@ -113,13 +137,14 @@ class Cache:
         common=dict(clk=0,rst=1,enable=1,line_resp=0,
                     line_late=0,line_late_line=0)
         if self.i:
-            common.update(fetch_word_addr_Q100H=BASE>>2,fetch_lookup_Q100H=0,
+            common.update(line_req_ready=1,line_late_id=0,fetch_word_addr_Q100H=BASE>>2,fetch_lookup_Q100H=0,
                 fetch_rd_en_Q100H=0,invalidate=0,iprobe_rsp_valid=0,iprobe_rsp_hit=0,iprobe_rsp_line=0)
         else:
             common.update(lookup_addr_Q102H=BASE,lookup_valid_Q102H=0,
                 lookup_write_Q102H=0,lookup_pte_Q102H=0,lookup_atomic_Q102H=0,
                 ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,iprobe_req=0,host_rd_req=0,
-                ram_wr_ready=1,fill_resp=0,fill_late=0,fill_late_line=0)
+                ram_wr_ready=1,fill_resp=0,fill_late=0,fill_late_line=0,
+                fill_req_ready=1,fill_late_id=0,fill_late_addr=0)
         if self.i and hasattr(d, 'iprobe_accepted'):
             d.iprobe_accepted.value = 0
         for k,v in common.items():getattr(d,k).value=v

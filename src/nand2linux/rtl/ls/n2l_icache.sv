@@ -19,6 +19,9 @@ module n2l_icache #(
 
     // Memory side (n2l_ram fetch line channel) and the D-cache probe
     input  logic                             ram_resp_same_cycle,
+    input logic line_req_ready,
+    output logic [2:0] line_req_id,
+    input logic [2:0] line_late_id,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)
@@ -58,8 +61,8 @@ module n2l_icache #(
     t_fetch_owner next_owner [0:1];
     logic [1:0] owner_used, owner_demand, owner_promote, owner_match, owner_prefetch_match;
     logic free_owner_valid, free_owner, speculative_pending, reserved_demand;
-    logic probe_busy, ram_busy;
-    logic probe_owner_Q1H, ram_owner_Q1H;
+    logic probe_busy;
+    logic probe_owner_Q1H;
     logic probe_pick_valid, probe_pick, ram_pick_valid, ram_pick;
     logic response_pick_valid, response_pick;
     logic probe_return, probe_return_owner;
@@ -162,7 +165,7 @@ module n2l_icache #(
         ready_Q101H = 1'b0;
         instruction_Q101H = '0;
         if (bypass) begin
-            ready_Q101H = byp_hit || (ram_resp_same_cycle && !byp_pending_Q1H) ||
+            ready_Q101H = byp_hit || (ram_resp_same_cycle && line_req_ready && !byp_pending_Q1H && (line_req.line_addr == fetch_line)) ||
                           (byp_rsp_now && (byp_line_Q1H == fetch_line));
             instruction_Q101H = byp_hit ? n2l_cache_pkg::cache_word_of_line(byp_latch_data_Q1H, fetch_word) :
                 byp_rsp_now ? n2l_cache_pkg::cache_word_of_line(line_late_line, fetch_word) :
@@ -190,7 +193,6 @@ module n2l_icache #(
         free_owner = 1'b0;
         speculative_pending = 1'b0;
         probe_busy = 1'b0;
-        ram_busy = 1'b0;
         for (int i = 0; i < 2; i++) begin
             owner_used[i] = owner_Q1H[i].state != OWN_FREE;
             owner_match[i] = owner_used[i] && (owner_Q1H[i].line == fetch_line);
@@ -203,7 +205,6 @@ module n2l_icache #(
             end
             speculative_pending |= owner_used[i] && owner_Q1H[i].speculative;
             probe_busy |= owner_Q1H[i].state == OWN_PROBE;
-            ram_busy |= owner_Q1H[i].state == OWN_RAM;
         end
     end
     assign demand_pending_Q1H = |owner_promote;
@@ -289,11 +290,24 @@ module n2l_icache #(
     logic probe_owner_capture;
     assign probe_owner_capture = iprobe_req.valid && iprobe_accepted;
     `N2A_DFF_RST_EN(probe_owner_Q1H, probe_pick, clk, probe_owner_capture, rst, '0)
-    assign line_req.valid = byp_issue || (!bypass && !ram_busy && ram_pick_valid);
-    assign line_req.line_addr = bypass ? fetch_line : owner_Q1H[ram_pick].line;
-    logic ram_owner_capture;
-    assign ram_owner_capture = line_req.valid && !bypass;
-    `N2A_DFF_RST_EN(ram_owner_Q1H, ram_pick, clk, ram_owner_capture, rst, '0)
+    logic ram_offer_held, next_ram_offer_held, ram_offer_capture;
+    logic [2:0] held_ram_id;
+    logic [27:0] held_ram_line;
+    logic [31:0] held_ram_word, offered_ram_word;
+    logic ram_accept;
+    assign line_req.valid = ram_offer_held ||
+        (bypass ? (fetch_lookup_Q100H && !byp_hit && !byp_pending_Q1H) : ram_pick_valid);
+    assign line_req_id = ram_offer_held ? held_ram_id : (bypass ? 3'd0 : {2'b00, ram_pick});
+    assign line_req.line_addr = ram_offer_held ? held_ram_line :
+        (bypass ? fetch_line : owner_Q1H[ram_pick].line);
+    assign offered_ram_word = ram_offer_held ? held_ram_word : fetch_word_addr_Q100H;
+    assign ram_accept = line_req.valid && line_req_ready;
+    assign next_ram_offer_held = line_req.valid && !line_req_ready;
+    assign ram_offer_capture = line_req.valid && !ram_offer_held;
+    `N2A_DFF_RST(ram_offer_held, next_ram_offer_held, clk, rst)
+    `N2A_DFF_RST_EN(held_ram_id, line_req_id, clk, ram_offer_capture, rst, '0)
+    `N2A_DFF_RST_EN(held_ram_line, line_req.line_addr, clk, ram_offer_capture, rst, '0)
+    `N2A_DFF_RST_EN(held_ram_word, fetch_word_addr_Q100H, clk, ram_offer_capture, rst, '0)
     // Delay an owed fill response instead of dropping its buffer insertion
     // when a selected cache hit uses the single buffer write port this edge.
     assign fill_lands = !bypass && response_pick_valid && !(answered_Q3H && pipe_hit_Q3H);
@@ -320,13 +334,13 @@ module n2l_icache #(
             next_owner[probe_return_owner].state = iprobe_rsp_hit ? OWN_RESPONSE : OWN_WAIT_RAM;
             next_owner[probe_return_owner].data = iprobe_rsp_line;
         end
-        if (line_req.valid && !bypass) begin
-            next_owner[ram_pick].state = ram_resp_same_cycle ? OWN_RESPONSE : OWN_RAM;
-            if (ram_resp_same_cycle) next_owner[ram_pick].data = line_resp.line;
+        if (ram_accept && !bypass) begin
+            next_owner[line_req_id[0]].state = ram_resp_same_cycle ? OWN_RESPONSE : OWN_RAM;
+            if (ram_resp_same_cycle) next_owner[line_req_id[0]].data = line_resp.line;
         end
-        if (ram_busy && line_late) begin
-            next_owner[ram_owner_Q1H].state = OWN_RESPONSE;
-            next_owner[ram_owner_Q1H].data = line_late_line;
+        if (!bypass && line_late) begin
+            next_owner[line_late_id[0]].state = OWN_RESPONSE;
+            next_owner[line_late_id[0]].data = line_late_line;
         end
         if (fill_lands) next_owner[response_pick].state = OWN_INSTALL;
         if (core2cache_req.valid) begin
@@ -456,27 +470,27 @@ module n2l_icache #(
     end
     `N2A_DFF_RST_VAL(inv_state_Q1H, next_inv_state_Q1H, clk, rst, INV_IDLE)
     assign clear_tags = inv_state_Q1H == INV_CLEAR;
-    assign drained = owners_drained && !byp_pending_Q1H && !demand_issue && !prefetch_issue && inv_state_Q1H == INV_IDLE;
+    assign drained = owners_drained && !ram_offer_held && !byp_pending_Q1H && !demand_issue && !prefetch_issue && inv_state_Q1H == INV_IDLE;
     logic next_has_lines_Q1H;
     assign next_has_lines_Q1H = clear_tags ? 1'b0 : (has_lines_Q1H || fill_lands);
     `N2A_DFF_RST(has_lines_Q1H, next_has_lines_Q1H, clk, rst)
     assign any_valid = !bypass && (has_lines_Q1H || (|buf_valid_Q1H));
 
     assign byp_hit   = bypass && byp_latch_valid_Q1H && (byp_latch_addr_Q1H == fetch_word_addr_Q100H);
-    assign byp_issue = bypass && fetch_lookup_Q100H && !byp_hit && !byp_pending_Q1H;
+    assign byp_issue = bypass && ram_accept;
     assign byp_rsp_now = byp_pending_Q1H && line_late;
     logic next_byp_pending_Q1H;
     assign next_byp_pending_Q1H = (byp_issue && !ram_resp_same_cycle) ? 1'b1 : (byp_rsp_now ? 1'b0 : byp_pending_Q1H);
     `N2A_DFF_RST(byp_pending_Q1H, next_byp_pending_Q1H, clk, rst)
-    `N2A_DFF_RST_EN(byp_line_Q1H, fetch_line, clk, byp_issue, rst, '0)
-    `N2A_DFF_RST_EN(byp_word_addr_Q1H, fetch_word_addr_Q100H, clk, byp_issue, rst, '0)
+    `N2A_DFF_RST_EN(byp_line_Q1H, line_req.line_addr, clk, byp_issue, rst, '0)
+    `N2A_DFF_RST_EN(byp_word_addr_Q1H, offered_ram_word, clk, byp_issue, rst, '0)
     // The held fetch keeps its word: the latch holds the last answered fetch.
     // A late line answers the fetch only if the PC still points into the
     // line that was read; after a redirect it does not, and the latch then
     // keeps the word the read was issued for (never the current PC's address
     // with another line's data: found by the latency-8 caches-off boot)
     assign byp_serves_fetch    = byp_rsp_now && (byp_line_Q1H == fetch_line);
-    assign byp_latch_addr_next = (byp_rsp_now && !byp_serves_fetch) ? byp_word_addr_Q1H : fetch_word_addr_Q100H;
+    assign byp_latch_addr_next = (byp_issue && ram_resp_same_cycle) ? offered_ram_word : (byp_rsp_now && !byp_serves_fetch) ? byp_word_addr_Q1H : fetch_word_addr_Q100H;
     logic next_byp_latch_valid_Q1H;
     assign next_byp_latch_valid_Q1H = bypass && (byp_rsp_now || (byp_issue && ram_resp_same_cycle)) ? 1'b1 : byp_latch_valid_Q1H;
     `N2A_DFF_RST(byp_latch_valid_Q1H, next_byp_latch_valid_Q1H, clk, rst)
@@ -597,7 +611,13 @@ module n2l_icache #(
     `N2A_ASSERT_ERROR(icache_probe_response_owned, clk, rst, iprobe_rsp_valid |-> probe_return)
     `N2A_ASSERT_ERROR(icache_probe_accept_owned, clk, rst, iprobe_accepted |-> iprobe_req.valid)
     `N2A_ASSERT_ERROR(icache_ram_demand_priority, clk, rst,
-        (line_req.valid && !bypass && reserved_demand) |-> owner_demand[ram_pick])
+        (line_req.valid && !ram_offer_held && !bypass && reserved_demand) |-> owner_demand[ram_pick])
+    `N2A_ASSERT_ERROR(icache_ram_accept_owned, clk, rst,
+        (ram_accept && !bypass) |-> ((line_req_id < 3'd2) && (owner_Q1H[line_req_id[0]].state == OWN_WAIT_RAM)))
+    `N2A_ASSERT_ERROR(icache_ram_response_owned, clk, rst,
+        (line_late && !bypass) |-> ((line_late_id < 3'd2) && (owner_Q1H[line_late_id[0]].state == OWN_RAM)))
+    `N2A_ASSERT_ERROR(icache_bypass_response_owned, clk, rst,
+        (line_late && bypass) |-> (byp_pending_Q1H && (line_late_id == 3'd0)))
     `N2A_ASSERT_ERROR(icache_prefetch_guardrails, clk, rst,
         prefetch_issue |-> (prefetch_in_ram && prefetch_same_page && !prefetch_pending_Q1H &&
                            !(fetch_lookup_Q100H && !ready_Q101H)))

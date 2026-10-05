@@ -77,6 +77,15 @@ module n2l_pmon_dcache_fixture #(
     // The registered response of a latency > 0 read (no request path)
     input  logic                             line_late,
     input  logic [n2l_pkg::CACHE_LINE_W-1:0]  line_late_line,
+    // Fill offer remains valid until accepted; returned identity is independent
+    // of the current offer and survives out-of-order MC demand selection.
+    input logic fill_req_ready,
+    output logic [2:0] fill_req_id,
+    output logic fill_req_demand,
+    output logic fill_promote_valid,
+    output logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_promote_line,
+    input logic [2:0] fill_late_id,
+    input logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_late_addr,
     output n2l_pkg::t_mem_line_req            fill_req,
     input  n2l_pkg::t_mem_line_resp           fill_resp,
     input  logic                             fill_late,

@@ -87,6 +87,15 @@ module n2l_dcache #(
     // The registered response of a latency > 0 read (no request path)
     input  logic                             line_late,
     input  logic [n2l_pkg::CACHE_LINE_W-1:0]  line_late_line,
+    // Fill offer remains valid until accepted; returned identity is independent
+    // of the current offer and survives out-of-order MC demand selection.
+    input logic fill_req_ready,
+    output logic [2:0] fill_req_id,
+    output logic fill_req_demand,
+    output logic fill_promote_valid,
+    output logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_promote_line,
+    input logic [2:0] fill_late_id,
+    input logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_late_addr,
     output n2l_pkg::t_mem_line_req            fill_req,
     input  n2l_pkg::t_mem_line_resp           fill_resp,
     input  logic                             fill_late,
@@ -225,23 +234,26 @@ module n2l_dcache #(
     logic byp_core_write_expected_Q1H;  // a store lookup admitted last cycle: its posted write is on the bus now
     logic [1:0] host_word_Q1H;
 
-    // Far memory: one fill outstanding, its line address; fills requested
-    // and not yet installed by their FILL lookup
+    // Far memory: accepted owners retain IDs and addresses until response;
+    // requested fills remain pending until their installation lookup.
     logic                                 fill_outstanding_Q1H;
     logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] fill_pending_count_Q1H;
     logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] next_fill_pending_count_Q1H;
     logic                                 fill_installing_Q3H;
-    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_line_Q1H;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0] fill_owned, next_fill_owned;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_owner_line [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY];
     logic                                 fill_request;
     logic                                 evict_request;
-    // Five pending line reads plus one active channel owner. The TQ keeps
-    // returned data; this queue contains addresses, not cache-line copies.
+    // Five unaccepted offers. Accepted reads move to the MC independently;
+    // the TQ keeps returned data, so this queue holds metadata only.
     localparam int FILL_QUEUE_DEPTH = 5;
     localparam int FILL_QUEUE_INDEX_W = $clog2(FILL_QUEUE_DEPTH);
     logic [FILL_QUEUE_INDEX_W-1:0] fill_q_read, next_fill_q_read;
     logic [FILL_QUEUE_INDEX_W-1:0] fill_q_write, next_fill_q_write;
     logic [$clog2(FILL_QUEUE_DEPTH+1)-1:0] fill_q_count, next_fill_q_count;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_q_line [FILL_QUEUE_DEPTH];
+    logic [2:0] fill_q_id [FILL_QUEUE_DEPTH];
+    logic fill_q_demand [FILL_QUEUE_DEPTH];
     logic fill_q_push, fill_q_pop;
     logic                                 fm_buf_valid_Q1H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fm_buf_line_Q1H;
@@ -649,12 +661,18 @@ module n2l_dcache #(
     assign wr_line_req.line_addr = cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
     assign wr_line_req.line      = cache2fm_req_Q3H.data;
 
-    // Keep the physical channel serial while logical misses wait in FIFO
-    // order. Empty-queue fall-through preserves same-cycle memory service.
+    // Retain offers locally until memory accepts. Empty-queue fall-through
+    // preserves same-cycle memory service; accepted owners progress independently.
     // Every line remains uniquely owned by its TQ entry through installation.
     assign fm_buf_valid_Q1H = fill_q_count != '0;
     assign fm_buf_line_Q1H = fill_q_line[fill_q_read];
-    assign fill_start = !fill_outstanding_Q1H && (fm_buf_valid_Q1H || fill_request);
+    assign fill_start = fill_req.valid && fill_req_ready;
+    assign fill_req_id = fm_buf_valid_Q1H ? fill_q_id[fill_q_read] : cache2fm_req_Q3H.tq_id;
+    assign fill_promote_valid = core2cache_req.valid && !core2cache_req.probe &&
+        (core2cache_req.opcode == n2l_cache_pkg::CACHE_RD_OP);
+    assign fill_promote_line = core2cache_req.address[n2l_pkg::RV_ADDR_W-1:4];
+    assign fill_req_demand = (fm_buf_valid_Q1H ? fill_q_demand[fill_q_read] : iss_read_Q3H) ||
+        (fill_promote_valid && (fill_promote_line == fill_start_line));
     assign fill_start_line = fm_buf_valid_Q1H ? fm_buf_line_Q1H :
         cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
     assign fill_q_pop = fill_start && fm_buf_valid_Q1H;
@@ -673,26 +691,50 @@ module n2l_dcache #(
         for (fill_slot = 0; fill_slot < FILL_QUEUE_DEPTH; fill_slot++) begin : gen_fill_queue
             logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line_q;
             logic capture;
+            logic demand_q, next_demand;
+            logic [2:0] id_q;
             assign capture = fill_q_push && (fill_q_write == FILL_QUEUE_INDEX_W'(fill_slot));
             assign fill_q_line[fill_slot] = line_q;
+            assign fill_q_id[fill_slot] = id_q;
+            assign fill_q_demand[fill_slot] = demand_q;
+            assign next_demand = capture ? (iss_read_Q3H ||
+                (fill_promote_valid && (fill_promote_line == cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:4]))) :
+                (demand_q || (fill_promote_valid && (fill_promote_line == line_q)));
+            `N2A_DFF_RST(demand_q, next_demand, clk, rst)
+            `N2A_DFF_RST_EN(id_q, cache2fm_req_Q3H.tq_id, clk, capture, rst, '0)
             `N2A_DFF_RST_EN(line_q,
                 cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W],
                 clk, capture, rst, '0)
         end
     endgenerate
-    assign fill_req.valid     = fill_start;
+    assign fill_req.valid     = fm_buf_valid_Q1H || fill_request;
     assign fill_req.line_addr = fill_start_line;
     assign line_req.valid     = host_ram_read_Q1H || byp_issue_core || byp_issue_pte || byp_issue_warm || byp_issue_host;
     assign line_req.line_addr = host_ram_read_Q1H ? iss_line_Q3H :
                                 byp_issue_core    ? acc_line :
                                 (byp_issue_pte || byp_issue_warm) ? lookup_line : host_line;
 
-    // At latency 0 the line answers in the request cycle (nothing outstanding)
-    logic next_fill_outstanding_Q1H;
-    assign next_fill_outstanding_Q1H = (fill_start && !ram_resp_same_cycle) ? 1'b1 :
-                                   (next_fm2cache_rd_rsp.valid ? 1'b0 : fill_outstanding_Q1H);
-    `N2A_DFF_RST(fill_outstanding_Q1H, next_fill_outstanding_Q1H, clk, rst)
-    `N2A_DFF_RST_EN(fill_line_Q1H, fill_start_line, clk, fill_start, rst, '0)
+    // Retain each accepted TQ owner until its response. The response selects
+    // its saved line by ID, never by the currently offered request.
+    always_comb begin
+        next_fill_owned = fill_owned;
+        if (fill_late) next_fill_owned[fill_late_id] = 1'b0;
+        if (fill_start && !ram_resp_same_cycle) next_fill_owned[fill_req_id] = 1'b1;
+    end
+    `N2A_DFF_RST(fill_owned, next_fill_owned, clk, rst)
+    assign fill_outstanding_Q1H = |fill_owned;
+    generate
+        genvar owner_slot;
+        for (owner_slot = 0; owner_slot < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; owner_slot++) begin : gen_fill_owners
+            logic capture;
+            logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line_q;
+            assign capture = fill_start && (fill_req_id == 3'(owner_slot));
+            assign fill_owner_line[owner_slot] = line_q;
+            `N2A_DFF_RST_EN(line_q, fill_start_line, clk, capture, rst, '0)
+            `N2A_ASSERT_ERROR_NEVER(dcache_evict_owned_fill, clk, rst,
+                evict_request && fill_owned[owner_slot] && (wr_line_req.line_addr == line_q))
+        end
+    endgenerate
 
     // Requested fills remain pending through the FILL completion at Q3H.
     assign fill_installing_Q3H = pipe_lu_op_Q3H == n2l_cache_pkg::CACHE_FILL_LU;
@@ -705,8 +747,8 @@ module n2l_dcache #(
     // MB_WAIT_FILL), with no register stage in between
     always_comb begin
         next_fm2cache_rd_rsp         = '0;
-        next_fm2cache_rd_rsp.valid   = !bypass && ((fill_start && ram_resp_same_cycle) || (fill_outstanding_Q1H && fill_late));
-        next_fm2cache_rd_rsp.address = fill_start ? {fill_start_line, 4'b0000} : {fill_line_Q1H, 4'b0000};
+        next_fm2cache_rd_rsp.valid   = !bypass && ((fill_start && ram_resp_same_cycle) || fill_late);
+        next_fm2cache_rd_rsp.address = ram_resp_same_cycle ? {fill_start_line, 4'b0000} : {fill_owner_line[fill_late_id], 4'b0000};
         next_fm2cache_rd_rsp.data    = ram_resp_same_cycle ? fill_resp.line : fill_late_line;
     end
     assign fm2cache_rd_rsp = next_fm2cache_rd_rsp;
@@ -963,9 +1005,12 @@ module n2l_dcache #(
     `N2A_ASSERT_ERROR(dcache_store_pending_bound, clk, rst,
         pending_store_lines <= ($bits(pending_store_lines))'(5))
     `N2A_ASSERT_ERROR(dcache_dirty_victim_has_credit, clk, rst, evict_request |-> ram_wr_ready)
-    // One physical fill; bounded logical requests with simultaneous pop/push
+    // Bounded unaccepted requests and uniquely retained accepted owners.
     `N2A_ASSERT_ERROR_NEVER(dcache_fill_overflow, clk, rst, fill_q_push && !fill_q_pop && (fill_q_count == ($bits(fill_q_count))'(FILL_QUEUE_DEPTH)))
-    `N2A_ASSERT_ERROR_NEVER(dcache_fill_start_while_outstanding, clk, rst, fill_start && fill_outstanding_Q1H)
+    `N2A_ASSERT_ERROR_NEVER(dcache_fill_owner_reused, clk, rst, fill_start && fill_owned[fill_req_id])
+    `N2A_ASSERT_ERROR(dcache_fill_return_owned, clk, rst, fill_late |-> fill_owned[fill_late_id])
+    `N2A_ASSERT_ERROR(dcache_fill_return_address, clk, rst,
+        fill_late |-> (fill_late_addr == fill_owner_line[fill_late_id]))
     // Every installed fill was requested; at most the queue's depth pend
     `N2A_ASSERT_ERROR_NEVER(dcache_fill_pending_underflow, clk, rst,
                        fill_installing_Q3H && !fill_request && (fill_pending_count_Q1H == '0))
@@ -975,10 +1020,6 @@ module n2l_dcache #(
     // The fill channel answers only the fill it was asked for
     `N2A_ASSERT_ERROR(dcache_fill_resp_expected, clk, rst,
                  fill_resp.valid |-> (fill_start || fill_outstanding_Q1H))
-    // A dirty eviction never coincides with a fill request of the same line
-    // (the victim's write-back precedes any later refill through RAM order)
-    `N2A_ASSERT_ERROR_NEVER(dcache_evict_precedes_refill, clk, rst,
-                       evict_request && fill_outstanding_Q1H && (wr_line_req.line_addr == fill_line_Q1H))
     // A PTE read is never bypassed while the caches are enabled, and the
     // walker's read is retried exactly when it missed
     `N2A_ASSERT_ERROR(dcache_pte_retry_is_miss, clk, rst,

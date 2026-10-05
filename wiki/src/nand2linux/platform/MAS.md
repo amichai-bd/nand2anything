@@ -120,10 +120,13 @@ one speculative transaction. A cache hit has
 priority over retained fill delivery to the single buffer insertion port; the
 fill response remains owned until it can be delivered once.
 
-`line_req.valid` is the existing unconditional RAM-channel capture pulse, not a
-ready/valid request. Once captured, the line is irrevocable until its response.
-The controller retains urgent-write and D-fill/D-read priority and its stable
-held SDRAM transaction. A demand arriving after speculative RAM capture may wait
+`line_req.valid` offers a RAM-channel request; acceptance requires
+`line_req_ready`. A presented request retains its address and owner ID while
+stalled. Both lifetime owners may wait in MC independently, and the returned
+ID selects the corresponding owner record. Once accepted, the line remains
+irrevocable until its response.
+The controller retains a stable held SDRAM transaction; class service follows
+the rotating policy in the pending-store concurrency contract below. A demand arriving after speculative RAM capture may wait
 for that transaction; this committed delay is distinct from new admission
 priority. No controller timing, cache capacity or clock changes follow from the
 fetch-buffer policy.
@@ -327,8 +330,15 @@ includes both memory stages, WB105 and all cache/TQ/posted-write owners.
 
 Preserve the memory controller's independent captured line channels, posted
 write buffer, forwarding/ordering and SDRAM initialization arbitration. The
-controller registers each forwarded 16-byte read line and its owner when SDRAM
-responds, then presents the cache's `late` response on the following cycle.
+controller registers each 16-byte read line and its owner when SDRAM responds
+or when a matching complete queued write-buffer line is selected. It presents
+the cache's `late` response on the following cycle. Complete-buffer forwarding
+retains the pending write and emits no physical read. The snapshot uses the
+registered bytes before its capture edge; a posted update accepted on that
+same edge remains in the write buffer for subsequent reads/writes and cannot
+change the already selected response. A previously presented SDRAM read stays
+owned until physical completion. Forwarding waits behind any in-flight device
+operation, but can proceed alongside a held, unaccepted write.
 Its drain indication stays low until that registered response is delivered.
 This bounds the combinational path from SDRAM and write-buffer forwarding into
 the CPU/cache response path; it adds one read-response cycle. The board sets
@@ -1126,14 +1136,45 @@ A D-fill owner carries physical line address, stable transaction identity and
 whether a CPU load is waiting. The MC D-fill queue has five pending slots,
 enough for four store lines plus one demand line; the active SDRAM operation
 has its own owner record. Producers use explicit acceptance/backpressure and
-retain requests until accepted. A matching demand joins/promotes the existing
+retain requests until accepted. The pending-read queue stores line address,
+producer owner ID and demand status. A line-matching promotion updates demand
+status without allocating another read or replacing its ID. Requests retain
+FIFO order within each priority group; selection prefers demand until two
+consecutive demand grants, then selects the oldest waiting store. The MC must
+snapshot its selected ID/address before presenting a stalled device request;
+removal names that retained ID even if a newer promotion changes the current
+candidate. Simultaneous removal and insertion can accept into a full queue.
+The small queue compacts remaining records on removal rather than moving or
+renaming any producer owner. A matching demand joins/promotes the existing
 owner rather than creating a second line read. Priority selection may choose
 an older waiting demand ahead of unrelated store fills; same-line operations
 retain their required order. Queued entries are small records, not five copies
 of line data. The TQ owns returned-line storage.
 
+The D adapter holds up to five unaccepted offers, including their TQ IDs and
+promotion state. Accepted offers move independently to the MC: an eight-bit
+owner map and per-owner line address identify late responses without serializing
+new offers behind an active read. A returned ID selects its saved address;
+assertions compare the returned address and reject unowned responses or ID
+reuse. The TQ still retains that entry through installation. An ordinary load
+promotes its matching queued line, including before MC acceptance. With a
+same-cycle backend, acceptance delivers directly without creating a late owner.
+
+The SoC admits a D-fill request targeting the boot ROM only when all earlier
+SDRAM fills have returned. While that ROM fill is pending, it holds subsequent
+D fills. The ROM response retains its accepted ID/address. This admission rule
+prevents simultaneous ROM and MC returns to the single D response port while
+allowing several SDRAM fills to remain outstanding together. The I-fetch overlay applies the same between-groups rule to its two owners;
+I and D have separate pending counts and response ports. Auxiliary reads retain
+their existing single-owner response lifetime.
+
 The I-fetch queue has two request slots with independent response ownership;
-existing I-side demand/prefetch lifetime limits remain authoritative. The
+both retained I-side demand/prefetch owners can be accepted independently.
+Returned IDs select their original owner records; an unaccepted offer remains
+stable across redirects or demand promotion. Bypass likewise retains its old
+fetch address across a stalled offer and does not serve a redirected PC with
+that old response. Existing lifetime and speculative-credit limits remain
+authoritative. The
 auxiliary host/bypass channel retains one slot. The writeback buffer retains
 four byte-masked line entries. A dirty replacement must reserve a downstream
 write slot before discarding its victim; a posted pulse without capacity is
@@ -1164,14 +1205,21 @@ selected into the response register per cycle; an SDRAM completion has a
 reserved capture opportunity when it coincides with a forwarding candidate.
 
 Use rotating service across D reads, I reads, auxiliary reads and writes.
-Write-buffer urgency permits up to two consecutive writes, then an eligible
-read gets a turn. Within D reads, waiting demand may bypass unrelated queued
+The cursor advances only when a physical operation is accepted or a buffered
+read snapshot is captured. Write-buffer urgency permits a selected write to
+retain the cursor for one additional consecutive write, then an eligible
+read gets a turn. Urgency does not restart rotation ahead of waiting reads. Within D reads, waiting demand may bypass unrelated queued
 stores, but after two demand grants an eligible older store fill receives a
 grant. A previously presented request is immutable until accepted; arbitration
 never replaces it while SDRAM is not ready. An eligible class is serviced
 within eight completed arbitration opportunities (excluding an operation
-already in flight). A queued D store receives service within three D grants.
-Tests express bounds in completed opportunities; cycle deadlines also include
+already in flight). The oldest eligible D store receives service within three D grants. With
+`k` older queued stores, a store is selected within `3*(k+1)` D grants; the
+five-slot queue therefore bounds any continuously eligible store to 15 D
+grants, assuming the MC follows the queue's selected candidates. A controller
+choice already held before eligibility can precede that count. The three-grant
+bound is per oldest store, not a claim that all five entries can complete in
+three grants. Tests express bounds in completed opportunities; cycle deadlines also include
 bounded backend stalls, refresh, and the current operation's worst-case cost.
 
 ### Maintenance and verification boundary
