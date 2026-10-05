@@ -1,14 +1,16 @@
 `default_nettype none
 `include "src/common/rtl/macros.vh"
 
-// nand2mario system composition in the 25 MHz domain: the machine-cycle
+// nand2mario system composition in the 25 MHz domain: the Game Boy rate
 // timebase, the LR35902 CPU, the Game Boy memory map and, on the memory's
-// peripheral port, the timer and the interrupt-flag register. A small I/O
-// fan-out answers each forwarded $FF00-$FF7F request from the block that
-// claims its address and returns open-bus $FF for unclaimed addresses. The
-// timer is the only interrupt source today; no joypad or wake source exists.
-// This is the single growing full-system simulation top; later subsystems
-// attach here.
+// peripheral port, the timer, the interrupt-flag register and the background
+// PPU's LCD registers. A small I/O fan-out answers each forwarded $FF00-$FF7F
+// request from the block that claims its address and returns open-bus $FF
+// for unclaimed addresses. The timer, VBlank and STAT are the interrupt
+// sources; no joypad or wake source exists. The PPU reads VRAM through the
+// memory map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves
+// on the outputs. This is the single growing full-system simulation top;
+// later subsystems attach here.
 module n2m_system (
   input  logic                               clk_i,
   input  logic                               reset_i,
@@ -21,26 +23,38 @@ module n2m_system (
   output logic                               halted_o,
   output logic                               stopped_o,
   output logic                               locked_o,
-  output logic                               fault_o
+  output logic                               fault_o,
+  // PPU pixel stream (one-cycle pulses) with line/frame markers.
+  output logic                               pixel_valid_o,
+  output logic [1:0]                         pixel_shade_o,
+  output logic [7:0]                         pixel_x_o,
+  output logic [7:0]                         pixel_y_o,
+  output logic                               line_start_o,
+  output logic                               frame_start_o
 );
-  logic                                machine_cycle_enable;
+  logic                                dot_enable, machine_cycle_enable;
   logic [4:0]                          interrupt_enable;
   logic [4:0]                          interrupt_flags;
   logic [4:0]                          interrupt_ack;
   logic [4:0]                          interrupt_sources;
   logic                                divider_reset;
-  logic                                timer_interrupt;
-  logic                                timer_selected, interrupts_selected;
+  logic                                timer_interrupt, vblank_interrupt, stat_interrupt;
+  logic                                timer_selected, interrupts_selected, ppu_selected;
   logic                                joyp_selected_active, wake;
   n2m_interfaces_pkg::bus_request_t    request;
   n2m_interfaces_pkg::bus_response_t   response;
   n2m_interfaces_pkg::bus_request_t    io_request;
   n2m_interfaces_pkg::bus_response_t   io_response;
-  n2m_interfaces_pkg::bus_response_t   timer_response, interrupts_response;
+  n2m_interfaces_pkg::bus_response_t   timer_response, interrupts_response, ppu_response;
+  logic                                ppu_vram_read, ppu_vram_valid;
+  logic [12:0]                         ppu_vram_address;
+  logic [7:0]                          ppu_vram_data;
+  logic                                vram_blocked, oam_blocked;
 
   n2m_timebase u_timebase (
     .clk_i                  (clk_i),
     .reset_i                (reset_i),
+    .dot_enable_o           (dot_enable),
     .machine_cycle_enable_o (machine_cycle_enable)
   );
 
@@ -75,6 +89,12 @@ module n2m_system (
     .io_request_o       (io_request),
     .io_response_i      (io_response),
     .interrupt_enable_o (interrupt_enable),
+    .ppu_vram_read_i    (ppu_vram_read),
+    .ppu_vram_address_i (ppu_vram_address),
+    .ppu_vram_data_o    (ppu_vram_data),
+    .ppu_vram_valid_o   (ppu_vram_valid),
+    .vram_blocked_i     (vram_blocked),
+    .oam_blocked_i      (oam_blocked),
     .rom_load_write_i   (rom_load_write_i),
     .rom_load_address_i (rom_load_address_i),
     .rom_load_data_i    (rom_load_data_i)
@@ -92,8 +112,9 @@ module n2m_system (
   );
 
   // Interrupt sources in IF bit order: VBlank, STAT, timer, serial, joypad.
-  // Only the timer exists; the others arrive with their subsystems.
-  assign interrupt_sources = {1'b0, 1'b0, timer_interrupt, 1'b0, 1'b0};
+  // Each source is a one-cycle pulse per event; serial and joypad arrive
+  // with their subsystems.
+  assign interrupt_sources = {1'b0, 1'b0, timer_interrupt, stat_interrupt, vblank_interrupt};
 
   n2m_interrupts u_interrupts (
     .clk_i             (clk_i),
@@ -106,6 +127,35 @@ module n2m_system (
     .interrupt_flags_o (interrupt_flags)
   );
 
+  // The raster observation ports are consumed by the focused video target.
+  /* verilator lint_off PINCONNECTEMPTY */
+  n2m_ppu u_ppu (
+    .clk_i          (clk_i),
+    .reset_i        (reset_i),
+    .dot_enable_i   (dot_enable),
+    .io_request_i   (io_request),
+    .io_response_o  (ppu_response),
+    .io_selected_o  (ppu_selected),
+    .vram_read_o    (ppu_vram_read),
+    .vram_address_o (ppu_vram_address),
+    .vram_valid_i   (ppu_vram_valid),
+    .vram_data_i    (ppu_vram_data),
+    .vram_blocked_o (vram_blocked),
+    .oam_blocked_o  (oam_blocked),
+    .vblank_irq_o   (vblank_interrupt),
+    .stat_irq_o     (stat_interrupt),
+    .pixel_valid_o  (pixel_valid_o),
+    .pixel_shade_o  (pixel_shade_o),
+    .pixel_x_o      (pixel_x_o),
+    .pixel_y_o      (pixel_y_o),
+    .line_start_o   (line_start_o),
+    .frame_start_o  (frame_start_o),
+    .dot_o          (),
+    .ly_o           (),
+    .mode_o         ()
+  );
+  /* verilator lint_on PINCONNECTEMPTY */
+
   // I/O fan-out: the block that claims the forwarded address answers in the
   // same cycle; an unclaimed address reads open-bus $FF and ignores writes.
   // A later block joins by adding its selected/response pair here.
@@ -115,8 +165,9 @@ module n2m_system (
     io_response.read_data = n2m_memory_pkg::OPEN_BUS_DATA;
     if (timer_selected) io_response = timer_response;
     else if (interrupts_selected) io_response = interrupts_response;
+    else if (ppu_selected) io_response = ppu_response;
   end
 
   `N2A_ASSERT(system_io_claim_exclusive, clk_i, reset_i,
-      $onehot0({timer_selected, interrupts_selected}))
+      $onehot0({timer_selected, interrupts_selected, ppu_selected}))
 endmodule

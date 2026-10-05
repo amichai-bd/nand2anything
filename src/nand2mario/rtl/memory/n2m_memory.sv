@@ -10,7 +10,9 @@
 // CPU request. Internal destinations respond on the edge after acceptance;
 // the peripheral port presents the held request from that cycle on and passes
 // the peripheral's response through unchanged. ROM contents arrive through
-// the load port.
+// the load port. The PPU reads VRAM through the store's second port, and its
+// blocking levels turn CPU VRAM/OAM accesses into open-bus reads and dropped
+// writes while the PPU owns those stores.
 module n2m_memory (
   input  logic                                 clk_i,
   input  logic                                 reset_i,
@@ -23,6 +25,16 @@ module n2m_memory (
   input  n2m_interfaces_pkg::bus_response_t    io_response_i,
   // IE register bits consumed by the CPU interrupt logic.
   output logic [4:0]                           interrupt_enable_o,
+  // PPU read port into the VRAM store: sampled every edge, data valid the
+  // next cycle (store port B contract).
+  input  logic                                 ppu_vram_read_i,
+  input  logic [12:0]                          ppu_vram_address_i,
+  output logic [7:0]                           ppu_vram_data_o,
+  output logic                                 ppu_vram_valid_o,
+  // PPU access blocking levels, sampled with the CPU request on its
+  // acceptance edge: a blocked read returns $FF and a blocked write is dropped.
+  input  logic                                 vram_blocked_i,
+  input  logic                                 oam_blocked_i,
   // ROM image load port: one byte per edge, accepted regardless of reset.
   input  logic                                 rom_load_write_i,
   input  logic [14:0]                          rom_load_address_i,
@@ -38,6 +50,7 @@ module n2m_memory (
   logic         held_io;
   logic [7:0]   write_data;
   logic         accept, pending_q, pending_d;
+  logic         blocked_d, blocked_q;
   logic         store_read, store_write;
   logic         rom_read, vram_read, wram_read, oam_read, hram_read;
   logic         vram_write, wram_write, oam_write, hram_write, ie_write;
@@ -70,8 +83,15 @@ module n2m_memory (
   assign held_io = held_destination == DEST_IO;
   assign write_data = held_q.write_data;
 
-  assign store_read = accept && !request_i.write;
-  assign store_write = pending_q && held_q.write && !held_io;
+  // PPU blocking is decided once, on the acceptance edge, for the whole
+  // request: the read is not issued and the response returns open bus, or
+  // the write is dropped on the pending edge.
+  assign blocked_d = ((destination == DEST_VRAM) && vram_blocked_i) ||
+                     ((destination == DEST_OAM) && oam_blocked_i);
+  `N2A_DFF_RST_EN(blocked_q, blocked_d, clk_i, accept, reset_i, 1'b0)
+
+  assign store_read = accept && !request_i.write && !blocked_d;
+  assign store_write = pending_q && held_q.write && !held_io && !blocked_q;
   assign rom_read = store_read && destination == DEST_ROM;
   assign vram_read = store_read && destination == DEST_VRAM;
   assign wram_read = store_read && destination == DEST_WRAM;
@@ -117,7 +137,8 @@ module n2m_memory (
     .read_valid_b_o  (rom_valid)
   );
 
-  // CPU-side stores use port A; port B is reserved for later PPU readers.
+  // CPU-side stores use port A; the VRAM port B is the PPU read port and the
+  // other port Bs are reserved for later readers.
   n2m_dual_port_ram #(
     .DATA_WIDTH (8),
     .DEPTH      (VRAM_BYTES),
@@ -134,10 +155,10 @@ module n2m_memory (
     .read_valid_a_o  (vram_valid),
     .clk_b_i         (clk_i),
     .reset_b_i       (reset_i),
-    .read_b_i        (1'b0),
-    .address_b_i     ('0),
-    .read_data_b_o   (),
-    .read_valid_b_o  ()
+    .read_b_i        (ppu_vram_read_i),
+    .address_b_i     (ppu_vram_address_i),
+    .read_data_b_o   (ppu_vram_data_o),
+    .read_valid_b_o  (ppu_vram_valid_o)
   );
 
   n2m_dual_port_ram #(
@@ -213,7 +234,8 @@ module n2m_memory (
   assign interrupt_enable_o = ie_q[4:0];
 
   // Response: the held destination selects the store output captured on the
-  // acceptance edge, the IE register, open bus, or the peripheral's data.
+  // acceptance edge, the IE register, open bus, or the peripheral's data; a
+  // PPU-blocked VRAM/OAM access reads open bus.
   always_comb begin
     read_data = OPEN_BUS_DATA;
     case (held_destination)
@@ -226,6 +248,9 @@ module n2m_memory (
       DEST_IO:   read_data = io_response_i.read_data;
       default:   read_data = OPEN_BUS_DATA;
     endcase
+    if (blocked_q) begin
+      read_data = OPEN_BUS_DATA;
+    end
     response_o.valid = pending_q && (held_io ? io_response_i.valid : 1'b1);
     response_o.fault = pending_q && held_io && io_response_i.fault;
     response_o.read_data = read_data;
@@ -249,11 +274,13 @@ module n2m_memory (
   `N2A_ASSERT(rom_read_served, clk_i, reset_i,
       !(pending_q && !held_q.write && held_destination == DEST_ROM) || rom_valid)
   `N2A_ASSERT(vram_read_served, clk_i, reset_i,
-      !(pending_q && !held_q.write && held_destination == DEST_VRAM) || vram_valid)
+      !(pending_q && !held_q.write && held_destination == DEST_VRAM && !blocked_q) || vram_valid)
   `N2A_ASSERT(wram_read_served, clk_i, reset_i,
       !(pending_q && !held_q.write && held_destination == DEST_WRAM) || wram_valid)
   `N2A_ASSERT(oam_read_served, clk_i, reset_i,
-      !(pending_q && !held_q.write && held_destination == DEST_OAM) || oam_valid)
+      !(pending_q && !held_q.write && held_destination == DEST_OAM && !blocked_q) || oam_valid)
+  `N2A_ASSERT_KNOWN(ppu_port_known, clk_i, reset_i,
+      {ppu_vram_read_i, vram_blocked_i, oam_blocked_i})
   `N2A_ASSERT(hram_read_served, clk_i, reset_i,
       !(pending_q && !held_q.write && held_destination == DEST_HRAM) || hram_valid)
 endmodule

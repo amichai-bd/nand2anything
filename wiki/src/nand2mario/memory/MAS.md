@@ -26,7 +26,10 @@ in parallel: `u_decode_live` on the live `request_i.address` and
 `u_decode_held` on `held_q.address`.
 
 - `accept = request_i.valid && !pending_q` is the acceptance edge.
-  `held_q` captures the request there and `pending_q` sets.
+  `held_q` captures the request there and `pending_q` sets. `blocked_q`
+  captures whether the live destination is VRAM with `vram_blocked_i` high
+  or OAM with `oam_blocked_i` high; it gates the store read on this edge and
+  the store write on the pending edge, and forces the response to open bus.
 - Store **reads** use the live decode on the acceptance edge: the selected
   store samples `read_a_i` (ROM: `read_b_i`) with the live offset, so its
   registered data is valid during the next cycle.
@@ -58,7 +61,7 @@ Every store is one single-clock `n2m_dual_port_ram` with `DATA_WIDTH=8`:
 | Store | Depth | Port A | Port B |
 | --- | --- | --- | --- |
 | ROM | 32768 | load port (`reset_a_i` tied low, never read) | CPU read |
-| VRAM | 8192 | CPU read/write | reserved for the PPU |
+| VRAM | 8192 | CPU read/write | PPU read port (`ppu_vram_*`) |
 | WRAM | 8192 | CPU read/write | reserved |
 | OAM | 256 (160 used) | CPU read/write | reserved for the PPU/DMA |
 | HRAM | 128 (127 used) | CPU read/write | reserved |
@@ -81,8 +84,9 @@ Simulation-only fatal assertions (`N2A_ASSERT`) check: a valid request has
 known fields; a request stays stable until its response (`request_held`);
 while pending, the live request equals the held copy
 (`request_matches_held`); the peripheral never responds without a forwarded
-request and its response is known; and every internal read response is backed
-by its store's `read_valid` (`*_read_served`). None of these change synthesis.
+request and its response is known; every unblocked internal read response is
+backed by its store's `read_valid` (`*_read_served`); and the PPU port and
+blocking inputs are known. None of these change synthesis.
 
 ## Substrate storage and ports
 

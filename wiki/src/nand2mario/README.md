@@ -25,6 +25,10 @@ Current architecture indexes:
 - [Interrupts HAS](interrupts/HAS.md), [Interrupts MAS](interrupts/MAS.md) and
   [Interrupts DV](interrupts/DV.md) define the IF register, its source,
   write and acknowledge priority and why IE stays in the memory map.
+- [Video HAS](video/HAS.md), [Video MAS](video/MAS.md) and
+  [Video DV](video/DV.md) define the DMG PPU background layer: LCD timing at
+  the dot rate, the LCD registers, VBlank/STAT sources, access blocking and
+  the pixel stream.
 - [System HAS](system/HAS.md), [System MAS](system/MAS.md) and
   [System DV](system/DV.md) define the target composed behavior, integration
   boundaries, verification tiers, the `n2m_system` composition and its I/O
@@ -32,7 +36,7 @@ Current architecture indexes:
 
 Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
 (`rtl/memory/`), the timer (`rtl/timer/`), the interrupt flags
-(`rtl/interrupts/`) and the system top (`rtl/system/`: timebase, CPU,
-memory, timer and interrupt flags). Each further subsystem gets its own HAS,
+(`rtl/interrupts/`), the background PPU (`rtl/video/`) and the system top
+(`rtl/system/`: timebase, CPU, memory, timer, interrupt flags and PPU). Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

@@ -23,6 +23,10 @@ PROGRAMS = {
                    layout='src/nand2mario/sw/system/layout.json', entry='system_smoke::start',
                    target='n2m_system', variable='N2M_SYSTEM_IMAGE',
                    action='mario-system-preparation'),
+    'system_background': dict(source='src/nand2mario/sw/system/background.asm',
+                              layout='src/nand2mario/sw/system/background_layout.json',
+                              entry='background::start', target='n2m_system_background',
+                              variable='N2M_SYSTEM_IMAGE', action='mario-system-background-preparation'),
 }
 
 
@@ -63,11 +67,13 @@ def main(argv=None, program='cpu'):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--workdir', type=Path, required=True)
+    parser.add_argument('--program', choices=sorted(PROGRAMS), default=program,
+                        help='program recipe (default: the caller\'s program)')
     args = parser.parse_args(argv)
     try:
-        return run_history.record_action(ROOT, PROGRAMS[program]['action'],
+        return run_history.record_action(ROOT, PROGRAMS[args.program]['action'],
             {'output': str(args.output), 'workdir': str(args.workdir)},
-            lambda: execute(args.output, args.workdir, program))
+            lambda: execute(args.output, args.workdir, args.program))
     except run_history.RecordingError as error:
         print(error, file=sys.stderr)
         return 75

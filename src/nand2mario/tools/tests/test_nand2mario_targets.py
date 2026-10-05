@@ -26,6 +26,24 @@ class ProjectTargetTests(unittest.TestCase):
             targets["n2m_cpu_alu"].test_module,
         )
 
+    def test_video_and_system_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        ppu = targets["n2m_ppu"]
+        self.assertEqual(("cocotb", "n2m_ppu_fixture", 71), (ppu.kind, ppu.top, ppu.default_seed))
+        self.assertEqual("src.nand2mario.dv.video.test_ppu", ppu.test_module)
+        self.assertIn("src/nand2mario/rtl/core/n2m_timebase.sv", ppu.sources)
+        self.assertEqual("src/nand2mario/dv/video/n2m_ppu_fixture.sv", ppu.sources[-1])
+        video = [s for s in ppu.sources if s.startswith("src/nand2mario/rtl/video/")]
+        self.assertEqual(5, len(video))
+        for name in ("n2m_system", "n2m_system_background"):
+            with self.subTest(target=name):
+                target = targets[name]
+                self.assertEqual("n2m_system", target.top)
+                self.assertEqual(42, target.default_seed)
+                self.assertEqual(video, [s for s in target.sources if s.startswith("src/nand2mario/rtl/video/")])
+                self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", target.sources[-1])
+        self.assertEqual("system_background_frame", targets["n2m_system_background"].testcase)
+
     def test_interfaces_and_ram_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         self.assertEqual("native", targets["n2m_interfaces"].kind)
