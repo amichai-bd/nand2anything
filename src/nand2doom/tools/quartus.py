@@ -33,7 +33,7 @@ BOARD_DEFAULTS = {
     "io_standards": {"RESET_N": None},
 }
 BOARD_KEYS = {"project", "top", "family", "device", "settings", "constraints", "pins",
-              "reviewed_warnings", "source_replacements", *BOARD_DEFAULTS}
+              "reviewed_warnings", "source_replacements", "timeout_seconds", *BOARD_DEFAULTS}
 
 
 @contextmanager
@@ -94,6 +94,8 @@ def load_config(root: Path, filename: str, board: str = BASE_BOARD) -> dict:
     for key in ("project", "top", "device", "clock_module", "reference_port"):
         if not re.fullmatch(r"[A-Za-z0-9_]+", config[key]):
             raise ValueError(f"invalid {key}")
+    if type(config["timeout_seconds"]) is not int or config["timeout_seconds"] <= 0:
+        raise ValueError("timeout_seconds must be a positive integer")
     if config["clock_hz"] != 25_000_000:
         raise ValueError("this board contract requires 25 MHz")
     for name in config["sources"] + config["headers"] + [config["settings"], config["constraints"]]:
@@ -472,7 +474,8 @@ def main(argv=None) -> int:
         config = load_config(ROOT, args.config, args.board)
         output = ROOT / "workdir" / "quartus" / config["project"]
         print(f'{config["board"]} {config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, '
-              f'{len(config["sources"])} sources; output {output.relative_to(ROOT)}')
+              f'{len(config["sources"])} sources; timeout {config["timeout_seconds"]} s per invocation; '
+              f'output {output.relative_to(ROOT)}')
         if args.plan:
             return 0
         executable = shutil.which(args.quartus or os.environ.get("QUARTUS_SH", "quartus_sh"))
