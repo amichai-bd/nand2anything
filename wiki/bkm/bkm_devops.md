@@ -65,6 +65,8 @@ owns the pinned versions.
   user prefix and exported as `VERILATOR`, since distribution packages are
   usually older; the pinned cocotb from `tools/build/requirements-dv.txt`
   installed for the user; and `git-lfs`, which worktree checkout requires.
+  Pillow and a Python release providing `compression.zstd` are needed only by
+  the tools that the check names, and they report as WARN.
 - **Quartus on native Linux:** install the configured Quartus Prime Lite
   release, put its `quartus/bin` on `PATH`, and set `QUARTUS_BIN` and
   `QUARTUS_ROOTDIR`.

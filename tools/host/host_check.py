@@ -110,6 +110,28 @@ def check_python(host, cfg) -> Item:
                 [f"install Python {cfg['python_minimum']} or newer as python3"])
 
 
+def check_pillow(host, cfg) -> Item:
+    # Image encoding in the nand2doom frame decoder and nand2linux capture tools.
+    have = host.dist_version("pillow")
+    if have:
+        return Item("pillow", "PASS", f"Pillow {have}")
+    flag = " --break-system-packages" if host.externally_managed() else ""
+    return Item("pillow", "WARN", "Pillow not installed; frame decode and capture image encoding fail",
+                [f"python3 -m pip install --user{flag} pillow=={cfg['pillow_baseline']}   # or: sudo apt install python3-pil"])
+
+
+def check_zstd(host, cfg) -> Item:
+    # nand2doom .deb extraction of data.tar.zst imports the Python 3.14 standard-library compression.zstd.
+    want = tuple(int(part) for part in cfg["python_zstd"].split("."))
+    have = host.python_version()
+    if have >= want:
+        return Item("python-zstd", "PASS", f"Python {'.'.join(map(str, have))} provides compression.zstd")
+    return Item("python-zstd", "WARN",
+                f"Python {'.'.join(map(str, have))} lacks compression.zstd (needs {cfg['python_zstd']}); "
+                "nand2doom .deb data.tar.zst extraction fails",
+                [f"install Python {cfg['python_zstd']} and run those tools with it"])
+
+
 def check_git_lfs(host) -> Item:
     resolved = host.which("git-lfs")
     if resolved is None:
@@ -241,8 +263,8 @@ def check_quartus_rootdir(host, cfg) -> Item:
 
 
 def run_checks(host, cfg, root: Path = ROOT) -> list[Item]:
-    return [check_host_kind(host), check_python(host, cfg), check_git_lfs(host),
-            check_cocotb(host, cfg, root), check_verilator(host, cfg), check_quartus(host, cfg),
+    return [check_host_kind(host), check_python(host, cfg), check_zstd(host, cfg), check_git_lfs(host),
+            check_cocotb(host, cfg, root), check_pillow(host, cfg), check_verilator(host, cfg), check_quartus(host, cfg),
             check_quartus_bin(host, cfg), check_quartus_rootdir(host, cfg)]
 
 

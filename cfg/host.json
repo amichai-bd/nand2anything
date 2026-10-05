@@ -1,6 +1,8 @@
 {
   "schema_version": 1,
   "python_minimum": "3.12",
+  "python_zstd": "3.14",
+  "pillow_baseline": "10.2.0",
   "dv_requirements": "tools/build/requirements-dv.txt",
   "verilator": {
     "version": "5.052",

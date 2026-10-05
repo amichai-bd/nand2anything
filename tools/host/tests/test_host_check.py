@@ -19,7 +19,7 @@ class FakeHost:
     """Executables are a dict of path -> (rc, --version output)."""
 
     def __init__(self, wsl=False, env=None, executables=None, files=(), cocotb='2.1.0',
-                 python=(3, 12), managed=False):
+                 python=(3, 14), managed=False, pillow='10.2.0'):
         self.wsl = wsl
         self.env = dict(env or {})
         self.executables = dict(executables or {})
@@ -27,6 +27,7 @@ class FakeHost:
         self.cocotb = cocotb
         self.python = python
         self.managed = managed
+        self.pillow = pillow
 
     def which(self, name):
         if '/' in name:
@@ -52,7 +53,7 @@ class FakeHost:
         return self.python
 
     def dist_version(self, name):
-        return self.cocotb if name == 'cocotb' else None
+        return {'cocotb': self.cocotb, 'pillow': self.pillow}.get(name)
 
     def externally_managed(self):
         return self.managed
@@ -114,6 +115,12 @@ class CheckTests(unittest.TestCase):
     def test_old_python_fails(self):
         self.assertEqual(by_name(ready_native(python=(3, 10)))['python'].status, 'FAIL')
 
+    def test_python_without_zstd_and_missing_pillow_only_warn(self):
+        items = by_name(ready_native(python=(3, 12), pillow=None, managed=True))
+        self.assertEqual((items['python'].status, items['python-zstd'].status), ('PASS', 'WARN'))
+        self.assertEqual(items['pillow'].status, 'WARN')
+        self.assertIn('--break-system-packages pillow==10.2.0', items['pillow'].fix[0])
+
     def test_wsl_windows_install_suggests_shims(self):
         host = ready_native(wsl=True, env={'PATH': '/usr/bin'}, files={f'{WIN_BIN}/quartus_sh.exe'})
         del host.executables['/opt/quartus/bin/quartus_sh']
@@ -157,8 +164,9 @@ class CliTests(unittest.TestCase):
     def test_check_exit_status_follows_failures_only(self):
         rc, text = self.run_main(['check'], ready_native())
         self.assertEqual((rc, text.strip().splitlines()[-1]), (0, 'READY'))
-        host = ready_native(env={'PATH': '/usr/bin:/opt/quartus/bin'})  # WARN items only
-        self.assertEqual(self.run_main(['check'], host)[0], 0)
+        host = ready_native(env={'PATH': '/usr/bin:/opt/quartus/bin'}, python=(3, 12), pillow=None)
+        rc, text = self.run_main(['check'], host)  # WARN items only
+        self.assertEqual((rc, text.count('WARN ')), (0, 4))
         rc, text = self.run_main(['check'], ready_native(cocotb=None))
         self.assertEqual((rc, text.strip().splitlines()[-1]), (1, 'NOT READY: cocotb'))
 
@@ -166,7 +174,9 @@ class CliTests(unittest.TestCase):
         import json
         rc, text = self.run_main(['check', '--json'], ready_native())
         self.assertEqual(rc, 0)
-        self.assertEqual([item['name'] for item in json.loads(text)][:3], ['host', 'python', 'git-lfs'])
+        self.assertEqual([item['name'] for item in json.loads(text)],
+                         ['host', 'python', 'python-zstd', 'git-lfs', 'cocotb', 'pillow', 'verilator',
+                          'quartus', 'quartus-bin', 'quartus-rootdir'])
 
 
 class ShimTests(unittest.TestCase):

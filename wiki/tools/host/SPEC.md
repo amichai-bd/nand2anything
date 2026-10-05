@@ -6,7 +6,7 @@
 | --- | --- |
 | [`tools/host/host_check.py`](../../../tools/host/host_check.py) | Standard-library entry point: checks and shim writer. |
 | [`tools/host/tests/test_host_check.py`](../../../tools/host/tests/test_host_check.py) | Unit tests against injected native-Linux and WSL2 hosts; shim writer in a temporary directory. |
-| [`cfg/host.json`](../../../cfg/host.json) | Pinned host facts: minimum Python, DV requirements file, Verilator version and suggested prefix, Quartus release, Windows install globs, shim directory. |
+| [`cfg/host.json`](../../../cfg/host.json) | Pinned host facts: minimum Python, Python providing `compression.zstd`, Pillow baseline, DV requirements file, Verilator version and suggested prefix, Quartus release, Windows install globs, shim directory. |
 | [DevOps BKM host setup](../../bkm/bkm_devops.md#host-setup) | Owner-facing setup procedure for native Linux and WSL2. |
 
 ## Command-line contract
@@ -38,8 +38,10 @@ marker, it writes nothing and exits 2. Rewriting its own shims is idempotent.
 | --- | --- | --- | --- |
 | `host` | `/proc/sys/kernel/osrelease` contains `microsoft`, or `WSL_DISTRO_NAME` set | always (reports WSL2 or native Linux) | — |
 | `python` | running interpreter | at least `python_minimum` | FAIL |
+| `python-zstd` | running interpreter | at least `python_zstd` (standard-library `compression.zstd`) | WARN: nand2doom `.deb` `data.tar.zst` extraction needs it |
 | `git-lfs` | `git-lfs` on `PATH` | `git-lfs version` succeeds | FAIL: worktree checkout of LFS paths fails |
 | `cocotb` | installed distribution | equals the `cocotb==` pin in `dv_requirements` | FAIL: `pip install --user [--break-system-packages] -r ...`; the flag is added when the interpreter is externally managed (PEP 668) |
+| `pillow` | installed distribution | any version installed | WARN: `pip install --user pillow==<pillow_baseline>`; nand2doom frame decode and nand2linux capture encoding need it |
 | `verilator` | `VERILATOR`, then `PATH` (same order as `tools/build/build.py`) | `--version` major.minor equals the pin | FAIL: source build of the pinned tag into the configured prefix plus `export VERILATOR` |
 | `quartus` | `QUARTUS_SH`, then `quartus_sh` on `PATH` (nand2doom and nand2linux order) | `--version` starts with the configured release | FAIL: on WSL2 with a Windows install, `quartus-shims` plus `PATH`/`QUARTUS_BIN` exports; else install Linux Quartus |
 | `quartus-bin` | `QUARTUS_BIN` (nand2tetris default `~/intelFPGA_lite/25.1/quartus/bin`) | `quartus_sh` exists there | WARN |
@@ -64,7 +66,8 @@ python3 -B -Werror -m unittest discover -s tools/host/tests -p test_host_check.p
 ```
 
 Cases: a fully ready native host; old and `VERILATOR`-overridden Verilator;
-missing git-lfs and cocotb with PEP 668 remediation; wrong cocotb, Python
+missing git-lfs and cocotb with PEP 668 remediation; Python without
+`compression.zstd` and missing Pillow as WARN only; wrong cocotb, Python
 and Quartus versions; a WSL2 host with only a Windows install (shim and
 `QUARTUS_ROOTDIR` suggestions); a shimmed WSL2 host that passes; a native
 host without Quartus; CLI exit status for PASS, WARN-only and FAIL; JSON
