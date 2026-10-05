@@ -205,12 +205,15 @@ class GameplayTrace:
         assert all(len(events) == 2 for events in self.events.values())
 
     def evidence(self) -> dict[str, object]:
-        return {"symbols": self.symbols, "counters": self.counters,
+        result = {"symbols": self.symbols, "counters": self.counters,
                 "known_bytes": self.known, "last_store": self.last_store,
                 "failure": self.failure,
                 "counter_events": self.counter_events,
                 "events": self.events, "angles": self.angles,
                 "barriers": self.barriers, "frames": self.frames}
+        if hasattr(self, "input_witness"):
+            result["uart_input_witness"] = self.input_witness.evidence()
+        return result
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(self.evidence(), indent=2) + "\n")

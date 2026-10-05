@@ -128,6 +128,40 @@ slow right-turn command is -320, applied at 16-bit angle scale. Thus the upper
 12-bit angle observations must be exactly `fec`, then `fd8` (20 units per turn
 modulo 4096). Both transports still require make, nonzero command, consumed
 release, and independently attributable player change.
+
+UART release is event-triggered, rather than waiting for a polled TURN marker.
+Before MAKE injection, the passive ledger synchronizes to a fresh retired
+`BuildNewTic` entry; preparation may begin mid-invocation, but those partial
+seams and counter publications remain recorded and cannot count as a complete
+input construction. The actual fresh production ELF and bin bind instruction
+bytes, unique symbols, call destinations/link values, and `I_StartTic`'s
+tailjump to `I_GetEvent`. Successful public retired loads must have full word
+masks, the exact MMIO address, destination register and returned value; control
+returns must reach the bound caller. STATUS qualification includes receiver
+enable, FIFO count and consistent ready/empty/full flags, and rejects reserved
+or error bits. DATA includes the valid bit and exact extended make/break code.
+
+In the invocation that consumes MAKE, the observer requires a later EMPTY
+STATUS, zero result, `DG_GetKey` return, and `I_GetEvent` return to the bound
+`BuildNewTic` post-input instruction. This complete chain latches an event,
+including when it occurs before waiter registration. After the MAKE UART
+transaction's ACK completes, the test awaits that event directly with the
+original observation bound, then starts the complete BREAK packet at the next
+writable falling edge. MAKE ACK, EMPTY retirement, chain completion, release
+start and BREAK ACK timestamps are retained separately. The original store and
+trap checks remain concurrent during send/ACK; commands cannot overlap.
+
+The next identified invocation must consume BREAK in slot `m+1`, immediately
+after MAKE slot `m`. Keyup exits `I_GetEvent` directly: its exact BREAK DATA,
+marker and `DG_GetKey` return qualify this path, rather than a MAKE-style EMPTY
+chain. Both invocations require the actual `D_ProcessEvents` and
+`G_BuildTiccmd` callbacks, unchanged slot argument, successful slot publication,
+one MAKE TURN and a neutral BREAK command. Aborted input construction,
+intervening construction, missing BREAK, extra TURN or malformed witness fails.
+The ledger uses the full initialized counter history described below, including
+nonzero slots and neutral invocations; it never rebases phase counts to zero.
+Architectural returned values and slot witnesses establish realized behavior.
+No enqueue-to-device-sampling margin is inferred from ACK or retirement timing.
 The passive retirement observer starts before initial CPU resume and resolves
 the exact ELF's unique aligned four-byte BSS symbols `gametic`, `maketic`, and
 `ticdup`. It reconstructs startup byte stores using their already shifted lane
@@ -152,7 +186,17 @@ Cycle and IPC measurement of the same image uses the
 
 Target `n2d_doom_observer`, seed 67, tests the actual public-port monitor with
 byte initialization, contiguous valid stores, repeated equal values, and
-invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Host
+invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Its
+verification-only fixture also drives successful load/control retirements
+through the actual ordered dispatcher, with nonzero MAKE/BREAK slots, the
+latched MAKE chain, direct BREAK return and a falling-edge stimulus driver.
+These independent synthetic records qualify observation and scheduling; they
+are not execution of Doom or proof of UART wire timing. The
+[input ledger](../../../../src/nand2doom/dv/software/input_witness.py) binds the
+actual image at production-gate startup. Focused
+[ledger negatives](../../../../src/nand2doom/tools/tests/test_input_witness.py)
+and [dispatcher host tests](../../../../src/nand2doom/tools/tests/test_gameplay_retirement_dispatch.py)
+precede the canonical production-input run. Host
 unit tests reject unknown initialization, malformed symbols/masks, counter
 resets/jumps, stale player witnesses, pre-barrier frame starts, and extra turns.
 Logs record timestamped marker/angle and completed-frame CRC sequences alongside

@@ -5,10 +5,12 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge
+from cocotb.triggers import Event, FallingEdge
 
-from src.nand2doom.dv.platform.event_monitors import observe_retired_stores
+from src.nand2doom.dv.platform.event_monitors import observe_retired_stores, observe_gameplay_retirements
 from .doom_gameplay import GameplayTrace
+from .input_witness import InputWitness
+from .input_witness_vectors import abi_fixture, initialized_trace, rows
 
 
 @cocotb.test(timeout_time=10, timeout_unit="us")
@@ -23,6 +25,9 @@ async def retirement_observer_contract(dut):
     dut.address_i.value = 0
     dut.data_i.value = 0
     dut.mask_i.value = 0
+    for name in ('pc_i', 'instruction_i', 'next_pc_i', 'read_data_i',
+                 'rd_data_i', 'rd_i', 'read_mask_i', 'rd_write_i'):
+        getattr(dut, name).value = 0
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
     observer = cocotb.start_soon(observe_retired_stores(dut, trace))
     await FallingEdge(dut.clk_i)
@@ -81,3 +86,54 @@ async def retirement_observer_contract(dut):
     assert recorded["known_bytes"] == {"gametic": 15, "maketic": 15, "ticdup": 15}
     cocotb.log.info("PASS store pulse/burst/byte-mask/valid/failure evidence seed=%s cycles=%d",
                     os.environ["DV_SEED"], cycle)
+    await _input_dispatch_contract(dut, cycle)
+
+
+async def _input_dispatch_contract(dut, cycles):
+    """Actual public ports/ReadOnly dispatch and latched falling-edge driver.
+
+    Synthetic ABI/input vectors test the observer, not firmware/UART wire time.
+    The separate offline ELF preflight owns actual compiled byte binding.
+    """
+    abi = abi_fixture()
+    trace = initialized_trace(abi, slot=7)
+    armed, ready, boundary = Event(), Event(), Event()
+    witness = InputWitness(abi, trace, ready.set, boundary.set)
+    trace.input_witness = witness
+    evidence = Path.cwd() / 'input-dispatch-witness.json'
+    dut.write_i.value = 0
+    dut.valid_i.value = 0
+    observer = cocotb.start_soon(observe_gameplay_retirements(dut, trace, witness, armed, evidence))
+    await FallingEdge(dut.clk_i)
+    witness.arm(trace.phase_start + 1)
+    armed.set()
+    mapping = {'order': 'order_i', 'tick': 'tick_i', 'pc': 'pc_i',
+               'instruction': 'instruction_i', 'next_pc': 'next_pc_i',
+               'valid': 'valid_i', 'trap': 'trap_i', 'memory_valid': 'memory_valid_i',
+               'memory_write': 'write_i', 'address': 'address_i', 'write_data': 'data_i',
+               'write_mask': 'mask_i', 'read_data': 'read_data_i',
+               'read_mask': 'read_mask_i', 'rd': 'rd_i', 'rd_write': 'rd_write_i',
+               'rd_data': 'rd_data_i'}
+    for index, vector in enumerate(rows(abi, slot=7)):
+        cycles += 1
+        assert cycles <= int(os.environ['DV_MAX_CYCLES'])
+        record = dict(vector, order=100 + index, tick=1000 + 10 * index)
+        for name, port in mapping.items():
+            getattr(dut, port).value = record[name]
+        await FallingEdge(dut.clk_i)
+        if boundary.is_set() and witness.make_start_tick is None:
+            # Event already latched before waiter registration; driver writes
+            # only at FallingEdge, never in the observer's ReadOnly callback.
+            await boundary.wait()
+            witness.start_make(record['tick'] + 1)
+            witness.ack_make(record['tick'] + 2)
+        if ready.is_set() and witness.break_start_tick is None:
+            await ready.wait()
+            witness.start_break(record['tick'] + 3)
+            witness.break_ack_tick = record['tick'] + 4
+    witness.check_final()
+    assert [i['slot'] for i in witness.history] == [7, 8]
+    assert [i['turns'] for i in witness.history] == [1, 0]
+    trace.save(evidence)
+    observer.cancel()
+    cocotb.log.info('PASS public input dispatcher/latched chain/direct BREAK/nonzero slots cycles=%d', cycles)

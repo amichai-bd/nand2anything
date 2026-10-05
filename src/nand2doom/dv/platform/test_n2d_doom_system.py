@@ -11,7 +11,7 @@ import zlib
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge, First, ReadOnly, RisingEdge, Timer
+from cocotb.triggers import ClockCycles, Event, FallingEdge, First, ReadOnly, RisingEdge, Timer, with_timeout
 
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_HALT, CMD_RESET_PC, CMD_RESUME, ST_OK, input_request, request,
@@ -20,9 +20,10 @@ from src.nand2doom.dv.io.test_n2d_ps2_keyboard import send_frame
 from src.nand2doom.dv.io.test_n2d_uart_debug import _exchange
 from src.nand2doom.dv.platform.event_monitors import (
     FramebufferBanks, observe_completion_events, observe_framebuffer_events,
-    observe_trap_events, observe_retired_stores,
+    observe_trap_events, observe_gameplay_retirements,
 )
 from src.nand2doom.dv.software.doom_gameplay import GameplayTrace, elf_symbols
+from src.nand2doom.dv.software.input_witness import InputABI, InputWitness
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -210,6 +211,12 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
     manifest = build_doom(output, REPO_ROOT, None)
     assert json.loads((output / "manifest.json").read_text()) == manifest
     gameplay = GameplayTrace(elf_symbols(output / "n2d_doom.elf"))
+    input_armed, input_ready, input_boundary = Event(), Event(), Event()
+    input_witness = InputWitness(
+        InputABI(output / "n2d_doom.elf", output / "n2d_doom.bin"),
+        gameplay, input_ready.set, input_boundary.set,
+    )
+    gameplay.input_witness = input_witness
     evidence["gameplay"] = gameplay
     cocotb.log.info("Doom seed=%d max_cycles=%d", seed, maximum)
 
@@ -250,7 +257,8 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
     trap_monitor = cocotb.start_soon(observe_trap_events(dut, health))
     # Attach before the first CPU resume: startup clears these BSS words using
     # byte stores, and no counter value may be guessed at scene completion.
-    retirement_monitor = cocotb.start_soon(observe_retired_stores(dut, gameplay, artifact))
+    retirement_monitor = cocotb.start_soon(observe_gameplay_retirements(
+        dut, gameplay, input_witness, input_armed, artifact))
     completion_monitor = cocotb.start_soon(observe_completion_events(dut, health))
     framebuffer_monitor = cocotb.start_soon(
         observe_framebuffer_events(dut, framebuffer, written, health)
@@ -382,19 +390,32 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
     before_uart_crc = gameplay.settled_frame(0)["crc"]
     await FallingEdge(dut.clk_i)
     gameplay.begin_phase(1, int(dut.system_tick_o.value))
+    input_witness.arm(int(dut.system_tick_o.value))
+    input_armed.set()
+    # Phase preparation may occur mid-BuildNewTic. Synchronize to a fresh
+    # architectural entry before sending MAKE; partial seams remain evidence.
+    await with_timeout(input_boundary.wait(), POST_INPUT_MAX_CYCLES * CLOCK_PERIOD_NS, "ns")
+    await FallingEdge(dut.clk_i)
+    input_witness.start_make(int(dut.system_tick_o.value))
     response = await _exchange(dut, input_request(sequence, 0x274))
     assert response.status == ST_OK
+    input_witness.ack_make(int(dut.system_tick_o.value))
     sequence = (sequence + 1) & 0xff
-    await _wait_gameplay(dut, gameplay, "make", 1, health)
-    await _wait_gameplay(dut, gameplay, "turn", 1, health)
+    # The latched event covers the same MAKE invocation's successful EMPTY
+    # read/zero/returns, before command construction. ACK completion serializes
+    # parser transactions. Neither ACK nor retired EMPTY is a device margin.
+    await with_timeout(input_ready.wait(), POST_INPUT_MAX_CYCLES * CLOCK_PERIOD_NS, "ns")
     await FallingEdge(dut.clk_i)
+    input_witness.start_break(int(dut.system_tick_o.value))
     response = await _exchange(dut, input_request(sequence, 0x374))
     assert response.status == ST_OK
+    input_witness.break_ack_tick = int(dut.system_tick_o.value)
     sequence = (sequence + 1) & 0xff
     await _wait_gameplay(dut, gameplay, "break", 1, health)
     await _wait_gameplay(dut, gameplay, "angle", 1, health)
     await _wait_gameplay(dut, gameplay, "frame", 1, health)
     gameplay.check_final()
+    input_witness.check_final()
     later_crc = gameplay.settled_frame(1)["crc"]
     assert later_crc != before_uart_crc, "UART gameplay turn did not change the rendered state"
     await FallingEdge(dut.clk_i)

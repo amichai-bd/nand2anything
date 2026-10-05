@@ -36,6 +36,63 @@ async def _retired_store_loop(dut, trace) -> None:
             await RisingEdge(dut.clk_i)
 
 
+async def observe_gameplay_retirements(dut, trace, witness, armed, evidence_path) -> None:
+    """One ordered dispatch; stores throughout boot, all retirements while armed.
+
+    Arming occurs at a falling edge. Its wakeup waits for the NEXT rising edge,
+    so an already sampled store cannot be dispatched twice. While armed each
+    clock is sampled once, including adjacent equal reads/control retirements.
+    """
+    writing = False
+    try:
+        while True:
+            if writing or (witness.armed and not witness.completed):
+                await RisingEdge(dut.clk_i)
+            elif not witness.armed:
+                await First(RisingEdge(dut.observation_memory_write_o), armed.wait())
+                if witness.armed:
+                    await RisingEdge(dut.clk_i)
+            else:
+                await RisingEdge(dut.observation_memory_write_o)
+            await ReadOnly()
+            writing = bool(dut.observation_memory_write_o.value)
+            if writing:
+                trace.retirement(
+                    int(dut.observation_order_o.value), int(dut.system_tick_o.value),
+                    int(dut.observation_memory_address_o.value),
+                    int(dut.observation_memory_write_data_o.value),
+                    int(dut.observation_memory_write_mask_o.value),
+                    valid=bool(dut.observation_valid_o.value),
+                    memory_valid=bool(dut.observation_memory_valid_o.value),
+                    write=True, trap=bool(dut.observation_trap_o.value),
+                )
+            if witness.armed and not witness.completed and int(dut.observation_valid_o.value):
+                # Counter stores update GameplayTrace before the same-cycle
+                # publication cross-check; there is no concurrent counter writer.
+                witness.accept({
+                    'valid': True, 'order': int(dut.observation_order_o.value),
+                    'tick': int(dut.system_tick_o.value),
+                    'pc': int(dut.observation_pc_o.value),
+                    'instruction': int(dut.observation_instruction_o.value),
+                    'next_pc': int(dut.observation_next_pc_o.value),
+                    'trap': bool(dut.observation_trap_o.value),
+                    'rd_write': bool(dut.observation_rd_write_o.value),
+                    'rd': int(dut.observation_rd_address_o.value),
+                    'rd_data': int(dut.observation_rd_write_data_o.value),
+                    'memory_valid': bool(dut.observation_memory_valid_o.value),
+                    'memory_write': writing,
+                    'address': int(dut.observation_memory_address_o.value),
+                    'read_data': int(dut.observation_memory_read_data_o.value),
+                    'write_data': int(dut.observation_memory_write_data_o.value),
+                    'read_mask': int(dut.observation_memory_read_mask_o.value),
+                    'write_mask': int(dut.observation_memory_write_mask_o.value),
+                })
+    except Exception as error:
+        trace.failure = repr(error)
+        trace.save(evidence_path)
+        raise
+
+
 async def observe_trap_events(dut, state: dict[str, object]) -> None:
     """Record every low-to-high architectural trap pulse."""
 
