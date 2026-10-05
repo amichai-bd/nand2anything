@@ -16,7 +16,7 @@ class Wait:
 
 
 class PlacementTests(unittest.TestCase):
-    def run_schedule(self, *, live=4, accepted_live=None, accepts=1, ran=True,
+    def run_schedule(self, *, live=12, accepted_live=None, accepts=1, ran=True,
                      name='dirty_eviction', console=1, status=1):
         values = dict(clk=0, retire_count=int(ran), warm_live=live, console_count=console,
                       warm_accept_count=0, warm_accept_live=0, warm_accept_writes=0,
@@ -58,12 +58,14 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(11 - result[1], 0, 'a pre-acceptance write is not drain progress')
 
     def test_actual_coroutine_phase_disappears_or_acceptance_wrong(self):
-        for kwargs in ({'accepted_live': 0}, {'accepts': 0}, {'accepts': 2}, {'status': 2}):
+        for kwargs in ({'accepted_live': 0}, {'accepted_live': 4}, {'accepts': 0}, {'accepts': 2}, {'status': 2}):
             with self.subTest(kwargs=kwargs), self.assertRaises(AssertionError):
                 self.run_schedule(**kwargs)
 
     def test_actual_coroutine_bounded_absent_phase_or_no_program_activity(self):
-        for kwargs in ({'live': 0}, {'ran': False}, {'name': 'uart_tx', 'console': 0}):
+        # dirty_eviction needs both the queued writeback and the store fill.
+        for kwargs in ({'live': 0}, {'live': 4}, {'live': 8}, {'ran': False},
+                       {'name': 'uart_tx', 'console': 0}):
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(AssertionError, 'not found in 3 cycles'):
                 self.run_schedule(**kwargs)
 

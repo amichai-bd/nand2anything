@@ -3667,13 +3667,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2l_mc_g3_directed:test",
-        "run_id": "f8e3e8a4a402456fbb40c6386bbe79e4",
+        "run_id": "f44dd685c2af459aab2a8c0fcceae614",
         "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 14.023374715005048,
+        "elapsed": 18.913205639924854,
         "result": "PASS",
-        "recipe_sha256": "1f18151bd6fc2a14e502f35bfc49d14af17cb484e6c18090b858b4800a496152",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+        "recipe_sha256": "fe47df7c2d92f0293c4263a2ac7b390950ecb0b2d75e6495864956360c532dbe",
+        "revision": "82f20dd348c778ecb6dac640b357cb9989cbc647"
       }
     },
     "python:src/nand2linux/tools/tests/test_n2l_fit_accept.py": {
@@ -3693,13 +3693,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2l_mem_ctrl_witness:test",
-        "run_id": "712e2c6a49824361bc368a7c3aef0947",
+        "run_id": "8983b9e78b624248bbed5a187ca244f5",
         "profile": "native-test-verilator5052-gcc133-wsl2-v1",
         "cache": "clean",
-        "elapsed": 15.415904655004852,
+        "elapsed": 20.828678199090064,
         "result": "PASS",
-        "recipe_sha256": "ab8678eee3ccdfbfc25476ddcf977c7dd2df496c6e95fff23e23481b1487a9b3",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
+        "recipe_sha256": "e09c05803205f8c5e11eec79edc135b265e00f034c313727c8e1769dab65185c",
+        "revision": "82f20dd348c778ecb6dac640b357cb9989cbc647"
       }
     },
     "registry:n2l_warm_reset_soc:test": {

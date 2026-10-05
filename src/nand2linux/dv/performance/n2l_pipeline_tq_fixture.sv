@@ -4,11 +4,14 @@ module n2l_pipeline_tq_fixture #(
     parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
 ) (
     input logic clk, rst,
+    input logic install_ready,
+    output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] pending_store_lines,
     input logic request_valid, request_write, request_probe,
     input logic [31:0] request_address, request_data,
     input logic [3:0] request_mask,
     output logic ready, write_complete, idle, tags_ready,
-    output logic [2:0] queue_free,
+    output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] queue_free,
+    output logic [7:0] num_entries,
     output logic merged,
     output n2l_cache_pkg::t_cache_rd_rsp response,
     output n2l_cache_pkg::t_cache_fm_req memory_request,
@@ -46,6 +49,7 @@ module n2l_pipeline_tq_fixture #(
         .core2cache_req(request), .ready(ready), .write_complete(write_complete),
         .cache2core_rsp(response), .tq_idle(idle), .tags_ready(tags_ready),
         .tq_free_count(queue_free), .req_merged(merged),
+        .install_ready(install_ready), .pending_store_lines(pending_store_lines),
         .pipe_tag_rsp_Q2H(tag_response),
         .pipe_hit_Q3H(hit), .pipe_miss_Q3H(miss), .pipe_rd_word_Q3H(word_data),
         .pipe_rd_line_Q3H(line_data), .pipe_tag_Q3H(response_tag),
@@ -57,5 +61,6 @@ module n2l_pipeline_tq_fixture #(
     assign data_write = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
     assign data_write_address = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
     assign data_write_line = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;
+    assign num_entries = 8'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY);
     assign set_bits = 8'(CACHE_SET_ADRS_WIDTH);
 endmodule
