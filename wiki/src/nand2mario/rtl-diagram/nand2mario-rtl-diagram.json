@@ -118,7 +118,7 @@
   "files": [
    {
     "path": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
-    "sha256": "293f9b012de1cc5613560ac2915d9d79d4ba45895abd83b2175010cd0f703587"
+    "sha256": "bbe4101048ea6adb5a140ebcb2921c2b54748ed52caf54a00c9acaf99e9908bb"
    },
    {
     "path": "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
@@ -126,7 +126,7 @@
    },
    {
     "path": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
-    "sha256": "6a875a44d05f1d8d02925be756115b7c814494efb2296937829a33ca63a776d2"
+    "sha256": "c4edc90e6c904a345a64db579048ee29602b8ce54dc13ccdb40aa9625e188e22"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu.sv",
@@ -227,7 +227,7 @@
   ],
   "modules": [
    {
-    "end_line": 155,
+    "end_line": 156,
     "line": 16,
     "name": "n2m_cartridge",
     "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
@@ -360,7 +360,7 @@
    }
   ]
  },
- "inventory_sha256": "e4e5cd7aaf94829c446edb74a10bb1daa981f9862b601ad64d466b28cac9d3f1",
+ "inventory_sha256": "f24766803fdef3eba48ff69f8881549b39159901dc28c8867a528e7244af774e",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -855,9 +855,9 @@
    "top": "n2m_cpu",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -1108,9 +1108,9 @@
    "top": "n2m_dual_port_ram",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -1389,9 +1389,9 @@
    "top": "n2m_timebase",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -1922,9 +1922,9 @@
    "top": "n2m_ppu",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -2501,9 +2501,9 @@
    "top": "n2m_memory",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -3413,7 +3413,7 @@
      "0": {
       "h": 78.53,
       "w": 157.06,
-      "x": 1565.53,
+      "x": 1565.68,
       "y": 40.0
      },
      "1": {
@@ -3459,27 +3459,27 @@
       "y": 344.91
      },
      "16": {
-      "h": 66.68,
-      "w": 133.36,
+      "h": 66.84,
+      "w": 133.67,
       "x": 2560.2,
       "y": 190.53
      },
      "17": {
       "h": 63.63,
       "w": 127.26,
-      "x": 2790.74,
+      "x": 2791.05,
       "y": 190.53
      },
      "18": {
       "h": 59.4,
       "w": 118.81,
-      "x": 2721.56,
+      "x": 2721.87,
       "y": 344.91
      },
      "19": {
       "h": 59.4,
       "w": 118.81,
-      "x": 2868.37,
+      "x": 2868.68,
       "y": 344.91
      },
      "2": {
@@ -3497,7 +3497,7 @@
      "21": {
       "h": 54.23,
       "w": 108.46,
-      "x": 3015.18,
+      "x": 3015.49,
       "y": 190.53
      },
      "22": {
@@ -3509,7 +3509,7 @@
      "23": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3151.64,
+      "x": 3151.95,
       "y": 190.53
      },
      "24": {
@@ -3780,15 +3780,15 @@
       7
      ]
     ],
-    "width": 3288.12
+    "width": 3288.43
    },
    "modules": {
     "n2m_cartridge": {
      "category": "product",
-     "end_line": 155,
+     "end_line": 156,
      "instance_count": 1,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "opaque": false,
      "orig_name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
@@ -4128,9 +4128,9 @@
    "packages": [
     {
      "category": "product",
-     "end_line": 102,
+     "end_line": 108,
      "line": 8,
-     "loc": 95,
+     "loc": 101,
      "name": "n2m_cartridge_pkg",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "tldr": "Cartridge facts owned by the nand2mario cartridge block: the backing port records, the MBC1 address reach, the header bytes the mapper reads and the MBC1 register windows. The package holds facts and pure helpers only; n2m_cartridge owns the mapper behavior and n2m_cartridge_bac…"
@@ -4259,16 +4259,16 @@
      "sha256": "afbeee8088062b8d15339eb112a28ad34b4f4a28368c8df249f983e54b5620fb"
     },
     {
-     "lines": 102,
+     "lines": 108,
      "path": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "role": "design",
-     "sha256": "6a875a44d05f1d8d02925be756115b7c814494efb2296937829a33ca63a776d2"
+     "sha256": "c4edc90e6c904a345a64db579048ee29602b8ce54dc13ccdb40aa9625e188e22"
     },
     {
-     "lines": 155,
+     "lines": 156,
      "path": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
      "role": "design",
-     "sha256": "293f9b012de1cc5613560ac2915d9d79d4ba45895abd83b2175010cd0f703587"
+     "sha256": "bbe4101048ea6adb5a140ebcb2921c2b54748ed52caf54a00c9acaf99e9908bb"
     },
     {
      "lines": 133,
@@ -4539,9 +4539,9 @@
    "top": "n2m_timer",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -4837,9 +4837,9 @@
    "top": "n2m_interrupts",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -5135,9 +5135,9 @@
    "top": "n2m_joypad",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -5433,9 +5433,9 @@
    "top": "n2m_serial",
    "unreached_modules": [
     {
-     "end_line": 155,
+     "end_line": 156,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
     },
@@ -5645,11 +5645,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 146.68,
+    "height": 146.84,
     "nodes": {
      "0": {
-      "h": 66.68,
-      "w": 133.36,
+      "h": 66.84,
+      "w": 133.67,
       "x": 40.0,
       "y": 40.0
      }
@@ -5657,20 +5657,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 66.68,
+      "height": 66.84,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 213.36
+    "width": 213.67
    },
    "modules": {
     "n2m_cartridge": {
      "category": "product",
-     "end_line": 155,
+     "end_line": 156,
      "instance_count": 1,
      "line": 16,
-     "loc": 140,
+     "loc": 141,
      "opaque": false,
      "orig_name": "n2m_cartridge",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
@@ -5685,9 +5685,9 @@
    "packages": [
     {
      "category": "product",
-     "end_line": 102,
+     "end_line": 108,
      "line": 8,
-     "loc": 95,
+     "loc": 101,
      "name": "n2m_cartridge_pkg",
      "source": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "tldr": "Cartridge facts owned by the nand2mario cartridge block: the backing port records, the MBC1 address reach, the header bytes the mapper reads and the MBC1 register windows. The package holds facts and pure helpers only; n2m_cartridge owns the mapper behavior and n2m_cartridge_bac…"
@@ -5711,16 +5711,16 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 102,
+     "lines": 108,
      "path": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "role": "design",
-     "sha256": "6a875a44d05f1d8d02925be756115b7c814494efb2296937829a33ca63a776d2"
+     "sha256": "c4edc90e6c904a345a64db579048ee29602b8ce54dc13ccdb40aa9625e188e22"
     },
     {
-     "lines": 155,
+     "lines": 156,
      "path": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
      "role": "design",
-     "sha256": "293f9b012de1cc5613560ac2915d9d79d4ba45895abd83b2175010cd0f703587"
+     "sha256": "bbe4101048ea6adb5a140ebcb2921c2b54748ed52caf54a00c9acaf99e9908bb"
     },
     {
      "lines": 276,
@@ -5940,7 +5940,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "d00ab43af60646aafead61360a4b24f76da21828",
+ "repository_head": "55c13a260d0f1f1116d20f8f149b9da939b5f465",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
