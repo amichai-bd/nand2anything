@@ -73,8 +73,10 @@ it polls the swap-pending bit, copies the 16,000 words of the front view
 `0x1002_0000` into the back window in four-word groups, and clears the
 outstanding flag. Game ticks between the request and the acquire never draw,
 so nothing writes the back bank while the swap is pending; the native harness
-fails a run that does. A pending host capture request also acquires before
-the capture seam, so the host reads the displayed frame from the back window.
+fails a run that does. An eligible host capture request calls `N2D_CaptureAcquire` from
+the capture helper after accepting its sequence at the gameplay seam, before
+READY, so the host reads the displayed frame from the back window. Eligibility
+and acquisition do not depend on two separate request snapshots.
 The screenshot path reads the back bank too, but writes only to files, which
 this platform does not have.
 
@@ -164,6 +166,11 @@ time. Pauses nest. The paused waits are the capture palette settle, the
 capture PREPARING-to-release sequence, and the three video waits below. Their
 100-millisecond timeouts use real milliseconds from the cycle counter
 (`N2D_ClockRealMs`), so a hung display still fails finitely.
+
+This clock is deterministic across hardware backends running the same
+firmware instruction stream. Firmware changes that add or remove unpaused
+work (including framebuffer copies) can change tic boundaries and later
+gameplay images; cross-revision CRC equivalence must be verified separately.
 
 The variant also makes the displayed raster independent of CPU speed. Video
 status `0x2000_1004` holds the active palette bank (bit 0), a pending commit

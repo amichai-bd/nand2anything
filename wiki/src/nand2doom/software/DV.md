@@ -267,6 +267,12 @@ above once, preserving scene/two-turn pins, neutral barriers, both transports,
 cache acceptance and public raster checks. Physical capture and curated media
 are separately owned by the firstmate and are not inferred from these tests.
 
+The compiled capture-helper probe requires an accepted sequence in PREPARING
+before acquisition, and requires that same acquired sequence before observing
+READY, including a request injected during scene service after the platform
+seam. The platform acquires through this helper hook, so a request arriving
+at the completed-scene seam cannot bypass front-to-back preparation.
+
 ## Engine compiler experiment acceptance
 
 [#75](https://github.com/amichai-bd/nand2anything/issues/75) owns selection of

@@ -167,13 +167,14 @@ void N2D_SetPalette(const uint32_t *colors) {
 
 void N2D_RecordSceneReady(int gameplay) {
     *completion = DOOM_SCENE_MARKER;
-    /* A pending host capture reads the back bank: make it the displayed frame. */
-    if (n2d_capture.request != 0u) N2D_FramebufferAcquire();
 #ifdef N2D_DETERMINISTIC_TIME
     video_mark();
 #endif
     N2D_CaptureScene(gameplay);
 }
+
+/* Called only after the capture helper accepts a request at a gameplay seam. */
+void N2D_CaptureAcquire(void) { N2D_FramebufferAcquire(); }
 
 uint32_t N2D_CaptureVideo(void) {
     return *(volatile uint32_t *)0x20001004u;
