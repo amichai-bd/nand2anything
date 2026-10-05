@@ -157,7 +157,7 @@
     },
     "n2m_system": {
       "kind": "cocotb",
-      "description": "n2m_system composition: timebase, CPU, memory map, timer, interrupt flags and background PPU run a local program through a timer interrupt to an exact memory signature",
+      "description": "n2m_system composition: timebase, CPU, memory map, timer, interrupt flags, PPU, joypad and serial run a local program through timer, joypad and serial interrupts to an exact memory signature and serial byte string",
       "top": "n2m_system",
       "sources": [
         "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
@@ -181,6 +181,8 @@
         "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
         "src/nand2mario/rtl/video/n2m_ppu_background.sv",
         "src/nand2mario/rtl/video/n2m_ppu.sv",
+        "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+        "src/nand2mario/rtl/serial/n2m_serial.sv",
         "src/nand2mario/rtl/system/n2m_system.sv"
       ],
       "clock_hz": 25000000,
@@ -188,7 +190,7 @@
       "test_module": "src.nand2mario.dv.system.test_system",
       "testcase": "system_smoke",
       "default_seed": 42,
-      "max_cycles": 150000
+      "max_cycles": 260000
     },
     "n2m_timer": {
       "kind": "cocotb",
@@ -268,6 +270,8 @@
         "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
         "src/nand2mario/rtl/video/n2m_ppu_background.sv",
         "src/nand2mario/rtl/video/n2m_ppu.sv",
+        "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+        "src/nand2mario/rtl/serial/n2m_serial.sv",
         "src/nand2mario/rtl/system/n2m_system.sv"
       ],
       "clock_hz": 25000000,
@@ -276,6 +280,36 @@
       "testcase": "system_background_frame",
       "default_seed": 42,
       "max_cycles": 2000000
+    },
+    "n2m_joypad": {
+      "kind": "cocotb",
+      "description": "nand2mario Game Boy joypad register P1: row selects, active-low lines, selected-active level and the selected-line-fall interrupt/wake pulse",
+      "top": "n2m_joypad",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/joypad/n2m_joypad.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2mario.dv.joypad.test_joypad",
+      "testcase": "joypad_contract",
+      "default_seed": 61,
+      "max_cycles": 20000
+    },
+    "n2m_serial": {
+      "kind": "cocotb",
+      "description": "nand2mario Game Boy serial port SB/SC: internal-clock 8192 Hz transfer, completion interrupt, transmitted-byte observation, external-clock wait",
+      "top": "n2m_serial",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/serial/n2m_serial.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2mario.dv.serial.test_serial",
+      "testcase": "serial_contract",
+      "default_seed": 67,
+      "max_cycles": 100000
     }
   }
 }

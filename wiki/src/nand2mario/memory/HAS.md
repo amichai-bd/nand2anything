@@ -85,9 +85,10 @@ acceptance and the response edge does not change the decision.
 `io_request_o`/`io_response_i` is the attachment point of the register-mapped
 peripherals. The [system I/O fan-out](../system/HAS.md#io-fan-out) owns the
 register map inside `$FF00-$FF7F` and routes each access to the block that
-claims it (today the [timer](../timer/HAS.md), the
+claims it (today the [joypad](../joypad/HAS.md), the
+[serial port](../serial/HAS.md), the [timer](../timer/HAS.md), the
 [interrupt flags](../interrupts/HAS.md) and the
-[PPU registers](../video/HAS.md#registers)); joypad and serial blocks join
+[PPU registers](../video/HAS.md#registers)); later register blocks join
 there.
 
 - From the cycle after acceptance, `io_request_o` presents the held request

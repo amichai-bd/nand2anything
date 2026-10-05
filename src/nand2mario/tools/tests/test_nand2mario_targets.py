@@ -95,3 +95,21 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertIn("src/nand2mario/rtl/timer/n2m_timer.sv", system)
         self.assertIn("src/nand2mario/rtl/interrupts/n2m_interrupts.sv", system)
         self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", system[-1])
+
+    def test_joypad_serial_and_system_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        self.assertEqual("src.nand2mario.dv.joypad.test_joypad", targets["n2m_joypad"].test_module)
+        self.assertEqual("joypad_contract", targets["n2m_joypad"].testcase)
+        self.assertEqual(61, targets["n2m_joypad"].default_seed)
+        self.assertEqual("src.nand2mario.dv.serial.test_serial", targets["n2m_serial"].test_module)
+        self.assertEqual("serial_contract", targets["n2m_serial"].testcase)
+        self.assertEqual(67, targets["n2m_serial"].default_seed)
+        for name in ("n2m_joypad", "n2m_serial"):
+            with self.subTest(target=name):
+                self.assertEqual("cocotb", targets[name].kind)
+                self.assertEqual(name, targets[name].top)
+                self.assertEqual(f"src/nand2mario/rtl/{name[4:]}/{name}.sv", targets[name].sources[-1])
+        system = targets["n2m_system"].sources
+        self.assertIn("src/nand2mario/rtl/joypad/n2m_joypad.sv", system)
+        self.assertIn("src/nand2mario/rtl/serial/n2m_serial.sv", system)
+        self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", system[-1])

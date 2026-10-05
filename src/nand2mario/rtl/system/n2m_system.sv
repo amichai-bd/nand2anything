@@ -3,14 +3,15 @@
 
 // nand2mario system composition in the 25 MHz domain: the Game Boy rate
 // timebase, the LR35902 CPU, the Game Boy memory map and, on the memory's
-// peripheral port, the timer, the interrupt-flag register and the background
-// PPU's LCD registers. A small I/O fan-out answers each forwarded $FF00-$FF7F
-// request from the block that claims its address and returns open-bus $FF
-// for unclaimed addresses. The timer, VBlank and STAT are the interrupt
-// sources; no joypad or wake source exists. The PPU reads VRAM through the
-// memory map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves
-// on the outputs. This is the single growing full-system simulation top;
-// later subsystems attach here.
+// peripheral port, the timer, the interrupt-flag register, the background
+// PPU's LCD registers, the joypad and the serial port. A small I/O fan-out
+// answers each forwarded $FF00-$FF7F request from the block that claims its
+// address and returns open-bus $FF for unclaimed addresses. The PPU (VBlank,
+// STAT), timer, serial and joypad blocks request their interrupt flags; the
+// joypad also supplies the CPU's STOP policy input and wake request. The PPU
+// reads VRAM through the memory map and blocks CPU VRAM/OAM access by mode;
+// its pixel stream leaves on the outputs. This is the single growing
+// full-system simulation top; later subsystems attach here.
 module n2m_system (
   input  logic                               clk_i,
   input  logic                               reset_i,
@@ -18,6 +19,11 @@ module n2m_system (
   input  logic                               rom_load_write_i,
   input  logic [14:0]                        rom_load_address_i,
   input  logic [7:0]                         rom_load_data_i,
+  // Active-high buttons: Right, Left, Up, Down, A, B, Select, Start.
+  input  logic [7:0]                         buttons_i,
+  // Each byte the serial port transmitted, for one cycle per completion.
+  output logic                               serial_tx_valid_o,
+  output logic [7:0]                         serial_tx_data_o,
   // Architectural observation and execution status from the CPU.
   output n2m_interfaces_pkg::retirement_t    retirement_o,
   output logic                               halted_o,
@@ -39,13 +45,16 @@ module n2m_system (
   logic [4:0]                          interrupt_sources;
   logic                                divider_reset;
   logic                                timer_interrupt, vblank_interrupt, stat_interrupt;
+  logic                                serial_interrupt, joypad_interrupt;
   logic                                timer_selected, interrupts_selected, ppu_selected;
+  logic                                joypad_selected, serial_selected;
   logic                                joyp_selected_active, wake;
   n2m_interfaces_pkg::bus_request_t    request;
   n2m_interfaces_pkg::bus_response_t   response;
   n2m_interfaces_pkg::bus_request_t    io_request;
   n2m_interfaces_pkg::bus_response_t   io_response;
   n2m_interfaces_pkg::bus_response_t   timer_response, interrupts_response, ppu_response;
+  n2m_interfaces_pkg::bus_response_t   joypad_response, serial_response;
   logic                                ppu_vram_read, ppu_vram_valid;
   logic [12:0]                         ppu_vram_address;
   logic [7:0]                          ppu_vram_data;
@@ -57,10 +66,6 @@ module n2m_system (
     .dot_enable_o           (dot_enable),
     .machine_cycle_enable_o (machine_cycle_enable)
   );
-
-  // No joypad or wake request exists in this composition.
-  assign joyp_selected_active = 1'b0;
-  assign wake = 1'b0;
 
   n2m_cpu u_cpu (
     .clk_i                  (clk_i),
@@ -111,10 +116,34 @@ module n2m_system (
     .interrupt_o            (timer_interrupt)
   );
 
+  n2m_joypad u_joypad (
+    .clk_i             (clk_i),
+    .reset_i           (reset_i),
+    .buttons_i         (buttons_i),
+    .io_request_i      (io_request),
+    .io_response_o     (joypad_response),
+    .io_selected_o     (joypad_selected),
+    .selected_active_o (joyp_selected_active),
+    .interrupt_o       (joypad_interrupt),
+    .wake_o            (wake)
+  );
+
+  n2m_serial u_serial (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .machine_cycle_enable_i (machine_cycle_enable),
+    .io_request_i           (io_request),
+    .io_response_o          (serial_response),
+    .io_selected_o          (serial_selected),
+    .interrupt_o            (serial_interrupt),
+    .tx_valid_o             (serial_tx_valid_o),
+    .tx_data_o              (serial_tx_data_o)
+  );
+
   // Interrupt sources in IF bit order: VBlank, STAT, timer, serial, joypad.
-  // Each source is a one-cycle pulse per event; serial and joypad arrive
-  // with their subsystems.
-  assign interrupt_sources = {1'b0, 1'b0, timer_interrupt, stat_interrupt, vblank_interrupt};
+  // Each source is a one-cycle pulse per event.
+  assign interrupt_sources = {joypad_interrupt, serial_interrupt, timer_interrupt,
+                              stat_interrupt, vblank_interrupt};
 
   n2m_interrupts u_interrupts (
     .clk_i             (clk_i),
@@ -166,8 +195,10 @@ module n2m_system (
     if (timer_selected) io_response = timer_response;
     else if (interrupts_selected) io_response = interrupts_response;
     else if (ppu_selected) io_response = ppu_response;
+    else if (joypad_selected) io_response = joypad_response;
+    else if (serial_selected) io_response = serial_response;
   end
 
   `N2A_ASSERT(system_io_claim_exclusive, clk_i, reset_i,
-      $onehot0({timer_selected, interrupts_selected, ppu_selected}))
+      $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected, serial_selected}))
 endmodule

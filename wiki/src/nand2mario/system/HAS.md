@@ -44,7 +44,12 @@ wrappers; later subsystems attach inside this module. Today it composes:
 - `n2m_ppu`, the background PPU ([video HAS](../video/HAS.md)), consuming
   the dot enable, answering its LCD registers through the fan-out, reading
   VRAM through the memory map and blocking CPU VRAM/OAM access by mode, and
-  requesting the VBlank and STAT interrupt flags.
+  requesting the VBlank and STAT interrupt flags;
+- `n2m_joypad`, the P1 register ([joypad HAS](../joypad/HAS.md)), sampling
+  the system's button input and supplying the CPU's `joyp_selected_active_i`
+  and `wake_i`;
+- `n2m_serial`, the SB/SC registers ([serial HAS](../serial/HAS.md)),
+  counting the same machine-cycle enable and exposing each transmitted byte.
 
 Ports and tie-offs:
 
@@ -52,14 +57,17 @@ Ports and tie-offs:
 | --- | --- |
 | `clk_i`, `reset_i` | 25 MHz system clock and active-high synchronous reset applied to every block. |
 | `rom_load_write_i`, `rom_load_address_i[14:0]`, `rom_load_data_i[7:0]` | The memory [ROM load port](../memory/HAS.md#rom-load-port), accepted during reset. |
+| `buttons_i[7:0]` | Active-high buttons in the [joypad order](../joypad/HAS.md#button-input) (Right, Left, Up, Down, A, B, Select, Start); debounced by the later board wrapper. |
+| `serial_tx_valid_o`, `serial_tx_data_o[7:0]` | The serial port's [transmit observation](../serial/HAS.md#interfaces): one cycle per completed byte; the later host UART forwards it. |
 | `retirement_o` | The CPU's 143-bit architectural observation record; observation only. |
 | `halted_o`, `stopped_o`, `locked_o`, `fault_o` | CPU execution status. |
 | `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]`, `line_start_o`, `frame_start_o` | The PPU [pixel stream and markers](../video/HAS.md#interface), one pulse per pixel. The later frame bridge consumes them. |
 
-Inside: the joypad selected-active and wake inputs are zero, so STOP is
-terminal in this composition. No boot ROM exists: the CPU starts at `$0100`
-and the loaded image's header entry stub reaches the program; the LCD is off
-after reset until the program enables it.
+Inside: the joypad's selected-active level and wake pulse drive the CPU's
+STOP policy and release, so a selected button press ends STOP. No boot ROM
+exists: the CPU starts at `$0100` and the loaded image's header entry stub
+reaches the program; the LCD is off after reset until the program enables
+it.
 
 Reset enters the CPU at `$0100` with the memory map's stores unchanged; the
 ROM holds whatever the load port wrote. Without a loaded image the CPU
@@ -79,6 +87,8 @@ inside the window is:
 
 | Addresses | Block |
 | --- | --- |
+| `$FF00` | [joypad](../joypad/HAS.md#register) |
+| `$FF01-$FF02` | [serial](../serial/HAS.md#registers) |
 | `$FF04-$FF07` | [timer](../timer/HAS.md#registers) |
 | `$FF0F` | [interrupt flags](../interrupts/HAS.md#flags) |
 | `$FF40-$FF45`, `$FF47` | [PPU LCD registers](../video/HAS.md#registers) |
@@ -86,25 +96,26 @@ inside the window is:
 
 The interrupt-flag block's `source_set_i` bit order is VBlank, STAT, timer,
 serial, joypad: the PPU's one-cycle VBlank and STAT pulses drive bits 0 and
-1, the timer drives bit 2, and the serial and joypad sources are tied to zero
-until their subsystems exist. A later block joins by adding its
-selected/response pair to the fan-out and its set-request pulse to that
-vector.
+1, the timer bit 2, the serial port bit 3 and the joypad bit 4. A later
+block joins by adding its selected/response pair to the fan-out and its
+set-request pulse to that vector.
 
 ## Acceptance tiers
 
 Subsystem acceptance precedes the CPU/program smoke, the composed system
 smoke, and the structural/Quartus board work. The CPU/program smoke is
 implemented by the [`n2m_system` smoke](DV.md): a locally assembled program
-runs out of RTL memory with the real timebase, exercises the timer and
-interrupt-flag registers, sleeps in HALT until the timer interrupt and
-returns through its handler, every retirement matches the Python CPU oracle
-over the Python memory map with the timer and interrupt-flag models, and
-WRAM/HRAM end in an exact signature. The
+runs out of RTL memory with the real timebase, exercises the timer,
+interrupt-flag, joypad and serial registers, sleeps in HALT until the timer,
+joypad and serial interrupts and returns through their handlers, reads
+buttons the bench presses, transmits an exact byte string on the serial
+observation port, every retirement matches the Python CPU oracle over the
+Python memory map with the timer, interrupt-flag, joypad and serial models,
+and WRAM/HRAM end in an exact signature. The
 [background frame test](DV.md#n2m_system-background-frame) adds the first
 frame observable: an owned program draws a background, takes one VBlank
 interrupt and one captured frame matches the Python renderer. The composed
-system smoke with input, UART and audio observables, and the board work, are
+system smoke with UART and audio observables, and the board work, are
 later tiers.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.

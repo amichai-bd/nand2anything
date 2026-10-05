@@ -88,7 +88,7 @@
         },
         "system": {
           "kind": "simulation",
-          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer, interrupt flags and background PPU behind the I/O fan-out.",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, timer, interrupt flags and background PPU behind the I/O fan-out, joypad and serial port behind the I/O fan-out.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_system"
@@ -112,6 +112,24 @@
             "target": "n2m_interrupts"
           },
           "top": "n2m_interrupts"
+        },
+        "joypad": {
+          "kind": "simulation",
+          "summary": "Game Boy joypad register P1 from the n2m_joypad target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_joypad"
+          },
+          "top": "n2m_joypad"
+        },
+        "serial": {
+          "kind": "simulation",
+          "summary": "Game Boy serial port SB/SC from the n2m_serial target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_serial"
+          },
+          "top": "n2m_serial"
         }
       }
     },
