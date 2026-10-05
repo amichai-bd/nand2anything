@@ -72,6 +72,28 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(keyboard.codes, [])
             self.assertIn("unsupported key 'f1'", str(app.base_widget("#log").render()))
 
+    async def test_delete_and_backspace_events_preserve_key_and_text_semantics(self):
+        keyboard = FakeKeyboard()
+        app = N2tConsoleApp(Console(keyboard=keyboard))
+        async with app.run_test(size=(120, 40)) as pilot:
+            # Normal text inputs still handle their own editing outside Keys mode.
+            await pilot.click("#address")
+            await pilot.press("a", "b", "c", "backspace")
+            self.assertEqual(app.base_widget("#address", Input).value, "ab")
+            self.assertEqual(keyboard.codes, [])
+            await pilot.click("#keyboard")
+            for name, expected in (("delete", [0xE0, 0x71, 0xE0, 0xF0, 0x71]),
+                                   ("backspace", [0x66, 0xF0, 0x66]),
+                                   ("A", [0x12, 0x1C, 0xF0, 0x1C, 0xF0, 0x12]),
+                                   ("space", [0x29, 0xF0, 0x29])):
+                keyboard.codes.clear()
+                await pilot.press(name)
+                await app.workers.wait_for_complete()
+                self.assertEqual(keyboard.codes, expected, name)
+            await pilot.press("escape")
+            self.assertFalse(app.keyboard_mode)
+            self.assertEqual(app.base_widget("#address", Input).value, "ab")
+
     async def test_modal_timers_and_entire_frame_access_at_120x40(self):
         rows = [[0] * SCREEN_WIDTH for _ in range(SCREEN_HEIGHT)]
         rows[-1][-1] = 1

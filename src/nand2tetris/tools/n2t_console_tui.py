@@ -26,7 +26,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from src.nand2tetris.tools.n2t_console import (  # noqa: E402
-    DEFAULT_INTERVAL, ROOT, Console, ConsoleError, load_config, parse_interval,
+    DEFAULT_INTERVAL, NAMED_KEY_BYTES, ROOT, Console, ConsoleError, load_config, parse_interval,
 )
 
 class Confirm(Screen):
@@ -58,7 +58,7 @@ class KeyCatcher(Static):
             app.leave_keyboard()
             event.stop()
             return
-        name = event.key if event.key in {"left", "right", "up", "down", "enter"} else (event.character or event.key)
+        name = event.key if event.key in NAMED_KEY_BYTES else (event.character or event.key)
         app.run_worker(lambda: app._job(lambda: app.backend.send_key(name),
                                        lambda result: app.set_status(f"sent {name}")), thread=True)
         event.stop()

@@ -187,15 +187,18 @@ def build_program(name: str, output: Path | str, sw: Path | None = None) -> dict
     return {"output": str(summary["output"]), "rom": str(summary["rom"]), "words": summary["words"]}
 
 
+NAMED_KEY_BYTES = {
+    "left": b"\x1b[D", "right": b"\x1b[C", "up": b"\x1b[A", "down": b"\x1b[B",
+    "home": b"\x1b[H", "end": b"\x1b[F", "pageup": b"\x1b[5~", "pagedown": b"\x1b[6~",
+    "insert": b"\x1b[2~", "delete": b"\x1b[3~", "backspace": b"\x7f", "tab": b"\t",
+    "enter": b"\n", "return": b"\n", "space": b" ",
+}
+
+
 def key_bytes(name: str) -> bytes:
     """Translate one key; only type_text accepts arbitrary multi-character text."""
-    named = {"left": b"\x1b[D", "right": b"\x1b[C", "up": b"\x1b[A",
-             "down": b"\x1b[B", "home": b"\x1b[H", "end": b"\x1b[F",
-             "pageup": b"\x1b[5~", "pagedown": b"\x1b[6~", "insert": b"\x1b[2~",
-             "delete": b"\x1b[3~", "backspace": b"\x7f", "tab": b"\t",
-             "enter": b"\n", "return": b"\n", "space": b" "}
-    if name in named:
-        return named[name]
+    if name in NAMED_KEY_BYTES:
+        return NAMED_KEY_BYTES[name]
     if len(name) == 1:
         return name.encode()
     raise ConsoleError(f"unsupported key {name!r}")

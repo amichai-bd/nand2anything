@@ -99,6 +99,10 @@ Transport cleanup must report `closed`; uncertain delivery is not replayed.
 Escape leaves keyboard mode and is not sent. Single characters and explicit
 named keys (arrows, Home, End, PageUp, PageDown, Insert, Delete, Backspace,
 Tab, Enter/Return and Space) translate through the common Set-2 sender.
+The TUI gives these named keys priority over Textual's character fallback, so
+Delete sends extended Delete even when its character is DEL (`0x7f`); Backspace
+remains Backspace. Other character events keep their text/modifier semantics,
+and text inputs retain normal editing outside keyboard mode.
 Unsupported named keys, including F1 and unknown modifier combinations, fail
 visibly without opening a session or sending any bytes. `send_key` never
 converts a multi-character key name to literal typing; arbitrary strings belong
@@ -170,7 +174,8 @@ printing deadlines, bounded retained logs, held-key JTAG API calls and cleanup,
 120×40 control visibility, both frame scroll axes and the far corner, one
 outstanding frame worker, and a confirmation modal with timers running for at
 least two seconds. Timer-driven literal UART/job markup and actual Home/F1
-keyboard events must demonstrate literal log rendering, supported-key mapping
+keyboard events (including distinct Delete/Backspace events and ordinary
+text-input editing) must demonstrate literal log rendering, supported-key mapping
 and unsupported-key rejection with zero transmitted bytes. Missing dependencies
 are mocked rather than inferred from
 the current checkout. Physical acceptance remains a separate firstmate action.
