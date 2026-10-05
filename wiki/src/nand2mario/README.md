@@ -17,8 +17,12 @@ Current architecture indexes:
   behavior and initial decomposition.
 - [Memory HAS](memory/HAS.md), [Memory MAS](memory/MAS.md), and [Memory DV](memory/DV.md)
   define the Game Boy system memory map (regions, echo, open-bus defaults, IE,
-  the peripheral port and the ROM load port) and the project-local dual-port,
+  the peripheral port and the cartridge port) and the project-local dual-port,
   byte-enabled, optional dual-clock RAM beneath it.
+- [Cartridge HAS](cartridge/HAS.md), [Cartridge MAS](cartridge/MAS.md) and
+  [Cartridge DV](cartridge/DV.md) define the header-selected ROM-only/MBC1
+  mapper, the stall-capable cartridge backing port, the on-chip backing and
+  the image load port.
 - [Timer HAS](timer/HAS.md), [Timer MAS](timer/MAS.md) and [Timer DV](timer/DV.md)
   define DIV/TIMA/TMA/TAC at machine-cycle granularity, the overflow reload
   and the timer interrupt request.
@@ -41,10 +45,10 @@ Current architecture indexes:
   fan-out.
 
 Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
-(`rtl/memory/`), the timer (`rtl/timer/`), the interrupt flags
-(`rtl/interrupts/`), the background PPU (`rtl/video/`), the joypad
-(`rtl/joypad/`), the serial port (`rtl/serial/`) and the system top
-(`rtl/system/`: timebase, CPU, memory, timer, interrupt flags, PPU, joypad
-and serial). Each further subsystem gets its own HAS,
+(`rtl/memory/`), the cartridge mapper and on-chip backing (`rtl/cartridge/`),
+the timer (`rtl/timer/`), the interrupt flags (`rtl/interrupts/`), the
+background PPU (`rtl/video/`), the joypad (`rtl/joypad/`), the serial port
+(`rtl/serial/`) and the system top (`rtl/system/`: timebase, CPU, memory,
+cartridge, timer, interrupt flags, PPU, joypad and serial). Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

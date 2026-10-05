@@ -28,6 +28,17 @@ owned Verilator model where simulation needs the behavior.
   `u_cpu.response_i`. The memory's one-edge registered response means the
   CPU's early-response buffer, not a stall, absorbs the latency; the machine
   enable arrives 23 or 24 edges apart, so no instruction is stretched.
+- `u_memory.cart_request_o` → `u_cartridge.request_i`;
+  `u_cartridge.ready_o`/`response_o` → `u_memory.cart_ready_i`/
+  `cart_response_i`; `u_cartridge.backing_request_o` →
+  `u_backing.request_i`; `u_backing.ready_o`/`response_o` →
+  `u_cartridge.backing_ready_i`/`backing_response_i`. The on-chip backing is
+  always ready and answers one edge after acceptance, so cartridge accesses
+  keep the one-edge latency; a stalling backing would lengthen only its own
+  request through the same handshake.
+- `rom_load_write_i`/`rom_load_address_i`/`rom_load_data_i` →
+  `u_backing.load_*` (the ROM store) and `u_cartridge.load_*` (header
+  capture) in parallel.
 - `u_memory.interrupt_enable_o` → `u_cpu.interrupt_enable_i`;
   `u_interrupts.interrupt_flags_o` → `u_cpu.interrupt_flags_i`;
   `u_cpu.interrupt_ack_o` → `u_interrupts.interrupt_ack_i`;
@@ -54,15 +65,17 @@ owned Verilator model where simulation needs the behavior.
 - `buttons_i` → `u_joypad.buttons_i`; `u_joypad.selected_active_o` →
   `u_cpu.joyp_selected_active_i`; `u_joypad.wake_o` → `u_cpu.wake_i`.
 - `u_serial.tx_valid_o`/`tx_data_o` → `serial_tx_valid_o`/`serial_tx_data_o`.
-- The ROM load port and the CPU observation/status ports pass straight
-  through.
+- The CPU observation/status ports pass straight through.
 
-The composition owns no registers of its own. Every block consumes the same
+The composition owns no registers of its own; its two parameters size the
+backing stores. Every block consumes the same
 `clk_i` and `reset_i`; there is no second clock domain, generated clock or
 clock gate. Verilator elaborates the composition with no combinational loop
 (the memory's held-request design guarantees this; see the
 [memory MAS](../memory/MAS.md#request-pipeline)); the fan-out depends only
-on the held request and block registers. One assertion requires the five
+on the held request and block registers, and the cartridge path from the
+live request to the backing's store address is purely feed-forward with a
+registered response. One assertion requires the five
 block claims to be one-hot or zero.
 
 ## Integration rules
@@ -85,4 +98,7 @@ fact.
   and [its program](../../../../src/nand2mario/sw/system/system_smoke.asm)
 - [Background frame test](../../../../src/nand2mario/dv/system/test_system_background.py)
   and [its program](../../../../src/nand2mario/sw/system/background.asm)
+- [MBC1 test](../../../../src/nand2mario/dv/system/test_system_mbc1.py),
+  [its program](../../../../src/nand2mario/sw/system/mbc1.asm) and the
+  [image expander](../../../../src/nand2mario/tools/mbc1_image.py)
 - [Regression preparation](../../../../src/nand2mario/tools/system_regression.py)

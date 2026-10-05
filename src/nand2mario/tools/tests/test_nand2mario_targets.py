@@ -78,6 +78,33 @@ class ProjectTargetTests(unittest.TestCase):
                 self.assertTrue(Path(target.sources[1]).is_relative_to(
                     Path("src/nand2mario/dv/memory")))
 
+    def test_cartridge_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        mapper = targets["n2m_cartridge"]
+        self.assertEqual(("cocotb", "n2m_cartridge", "mbc1_contract", 61),
+                         (mapper.kind, mapper.top, mapper.testcase, mapper.default_seed))
+        self.assertEqual("src.nand2mario.dv.cartridge.test_cartridge", mapper.test_module)
+        self.assertEqual("src/nand2mario/rtl/cartridge/n2m_cartridge.sv", mapper.sources[-1])
+        backing = targets["n2m_cartridge_backing"]
+        negative = targets["n2m_cartridge_backing_rom_write_fail"]
+        for target in (backing, negative):
+            self.assertEqual(("n2m_cartridge_backing", "src.nand2mario.dv.cartridge.test_cartridge_backing"),
+                             (target.top, target.test_module))
+            self.assertEqual("src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv", target.sources[-1])
+            self.assertIn("src/nand2mario/rtl/memory/n2m_dual_port_ram.sv", target.sources)
+            self.assertEqual((("RAM_BYTES", 16384), ("ROM_BYTES", 65536)), tuple(sorted(target.parameters)))
+        self.assertEqual(("backing_contract", "rom_write_is_rejected"), (backing.testcase, negative.testcase))
+        cartridge = [s for s in mapper.sources if s.startswith("src/nand2mario/rtl/cartridge/")]
+        for name, rom_bytes in (("n2m_system", 32768), ("n2m_system_background", 32768), ("n2m_system_mbc1", 1048576)):
+            with self.subTest(target=name):
+                target = targets[name]
+                self.assertEqual("n2m_system", target.top)
+                self.assertEqual(cartridge + ["src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"],
+                                 [s for s in target.sources if s.startswith("src/nand2mario/rtl/cartridge/")])
+                self.assertEqual(rom_bytes, dict(target.parameters)["CART_ROM_BYTES"])
+        self.assertEqual(("system_mbc1", "src.nand2mario.dv.system.test_system_mbc1"),
+                         (targets["n2m_system_mbc1"].testcase, targets["n2m_system_mbc1"].test_module))
+
     def test_timer_interrupt_and_system_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         self.assertEqual("src.nand2mario.dv.timer.test_timer", targets["n2m_timer"].test_module)

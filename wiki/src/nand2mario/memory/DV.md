@@ -3,36 +3,45 @@
 ## Memory map target
 
 `n2m_memory` is a deterministic cocotb test on the public ports of the
-responder (bus request/response, peripheral port, `interrupt_enable_o`, ROM
-load port) using Verilator 5.052 through the repository builder at the 25 MHz
-clock contract. The oracle is the independent Python
+responder (bus request/response, peripheral port, cartridge port,
+`interrupt_enable_o`) using Verilator 5.052 through the repository builder at
+the 25 MHz clock contract. The oracle is the independent Python
 [memory-map model](../../../../src/nand2mario/dv/memory/memory_model.py)
 written from [HAS.md](HAS.md); it never reads the RTL. The bench samples
 every value in the read-only phase before a rising edge, exactly what the CPU
-samples at that edge, and plays the peripheral with a programmable delay,
-data and fault. Seed 47 is the registry default; the random phase prints and
-accepts any seed.
+samples at that edge, plays the peripheral with a programmable delay, data
+and fault, and plays the cartridge with a programmable ready delay and
+response delay over its own byte store (the mapper is not under test here;
+the [cartridge DV plan](../cartridge/DV.md) owns it, so the model's cartridge
+is the bench's store). Seed 47 is the registry default; the random phase
+prints and accepts any seed.
 
 Definedness rule: store bytes have no power-up or reset value
 ([HAS](HAS.md#bus-protocol-and-latency)), so the bench first fills every
-ROM, VRAM, WRAM, OAM and HRAM word with seeded nonzero garbage through the
+VRAM, WRAM, OAM and HRAM word with seeded nonzero garbage through the
 simulator hierarchy before the first edge. The model marks a store byte
-*defined* only after the load port (ROM) or a bus write (RAM) established it.
-A read of a defined byte must return the model's value; a read of an
-undefined byte checks only protocol and latency, is counted, and asserts
-nothing about the value. The test therefore cannot pass by relying on the
-simulator's default zeros, and it never asks the RTL for a reset of storage.
+*defined* only after a bus write established it (cartridge bytes after a
+forwarded write or the bench's first served read). A read of a defined byte
+must return the model's value; a read of an undefined byte checks only
+protocol and latency, is counted, and asserts nothing about the value. The
+test therefore cannot pass by relying on the simulator's default zeros, and
+it never asks the RTL for a reset of storage.
 
 Checks, in order:
 
-- ROM load port: a seeded 32 KiB image is loaded, the first 256 bytes while
-  `reset_i` is high, then read back at `$0000`, `$0001`, `$00FF`, `$0100`,
-  `$3FFF`, `$4000`, `$7FFE` and `$7FFF` with exactly one edge of latency.
-- ROM write-ignore at both ends, each still answered exactly once.
+- Cartridge port: ROM-window reads at `$0000`, `$0001`, `$00FF`, `$0100`,
+  `$3FFF`, `$4000`, `$7FFE` and `$7FFF` are forwarded as the live request
+  (fetch kind included) from the acceptance cycle and answered with exactly
+  one edge of latency when the cartridge is immediately ready; ROM-window
+  writes are forwarded with their data; a stalled cartridge (ready after
+  three edges, response two edges later) gives latency five while the
+  request stays presented until accepted; a slow write and a stalled RAM
+  read follow the same rule.
 - Every region boundary (first and last address of all ten regions): a write
-  followed by a read, compared with the model so stores keep the byte while
-  ROM, absent cartridge RAM, the unusable window and the default peripheral
-  do not; interior absent/unusable addresses read `$FF`.
+  followed by a read, compared with the model so stores and the cartridge
+  keep the byte while the unusable window and the default peripheral do
+  not; interior unusable addresses read `$FF`; interior cartridge RAM
+  addresses are forwarded.
 - Echo aliasing in both directions and at both window ends (`$C000`/`$E000`,
   `$DDFF`/`$FDFF`, `$C5A5`/`$E5A5`), and no alias for `$DE00`.
 - IE: five values including all eight bits read back unchanged while
@@ -52,11 +61,14 @@ Checks, in order:
 - One response per request: after each sampled response the bench withdraws
   and checks that no response or forward appears for a random 0-2 idle edges.
 - Reset while a request is pending drops the response, clears IE and keeps
-  WRAM and ROM contents.
+  WRAM contents; reset while a cartridge request waits for a stalled
+  cartridge leaves no response and no forward behind.
 - 600 seeded random reads and writes over the whole address space (half on 32
   hot addresses, all written first) against the model, with random access
-  kinds and idle gaps; fewer than 150 of the reads may land on undefined
-  bytes so most reads compare values.
+  kinds, idle gaps and cartridge ready delays of 0-3 and response delays of
+  1-3 edges; fewer than 150 of the reads may land on undefined bytes so most
+  reads compare values, and the phase's forwarded cartridge accesses (at
+  least 100) must include latency 1 and a latency of at least 5.
 
 Run:
 
@@ -66,16 +78,17 @@ python3 tools/build/build.py test n2m_memory --seed <n>
 ```
 
 The RTL's own assertions (`request_held`, `request_matches_held`,
-`io_response_requested`, `*_read_served`) are active and fatal; a protocol
-violation by the bench or the design ends the run.
+`io_response_requested`, `cart_response_requested`, `cart_never_faults`,
+`*_read_served`) are active and fatal; a protocol violation by the bench or
+the design ends the run.
 
 ## Consistency unit test
 
 [`test_memory_map.py`](../../../../src/nand2mario/tools/tests/test_memory_map.py)
 checks that the RTL package constants, the Python model's regions and the
 software placement facts in `cfg/cpu-software.json` agree, that the model's
-regions tile the address space, and that the model's alias, read-only and
-open-bus rules hold. It runs with the other project tool units:
+regions tile the address space, and that the model's alias, ROM-only
+write-ignore and open-bus rules hold. It runs with the other project tool units:
 
 ```sh
 python3 -m unittest discover -s src/nand2mario/tools/tests
@@ -143,5 +156,7 @@ These tests prove the portable functional contracts, not Quartus block-memory
 selection, initialization files, timing closure, or safe transfer of ownership
 between unrelated domains. The memory map test drives the PPU
 blocking levels directly; their timing is owned by the
-[video DV plan](../video/DV.md). DMA, banking and peripheral registers
-arrive with their subsystems and attach through the documented ports.
+[video DV plan](../video/DV.md), and the cartridge port with a byte store
+whose banking is owned by the [cartridge DV plan](../cartridge/DV.md). DMA
+and peripheral registers arrive with their subsystems and attach through the
+documented ports.

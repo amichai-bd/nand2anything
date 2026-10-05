@@ -3,8 +3,9 @@
 ## `n2m_system` smoke
 
 The `n2m_system` cocotb target runs the composed top (timebase, CPU, memory
-map, timer, interrupt flags, background PPU, joypad, serial port and the I/O
-fan-out) with Verilator 5.052 at the 25 MHz clock contract. It is directed;
+map, cartridge mapper with a 32 KiB / 8 KiB on-chip backing set by the
+target's parameters, timer, interrupt flags, background PPU, joypad, serial
+port and the I/O fan-out) with Verilator 5.052 at the 25 MHz clock contract. It is directed;
 the registry seed 42 is recorded for reproducible builder evidence.
 
 Inputs: `N2M_SYSTEM_IMAGE` names the 32 KiB direct-entry image built from
@@ -216,14 +217,81 @@ The regression entry `registry:n2m_system_background:test` performs both
 steps through `src/nand2mario/tools/system_regression.py --program
 system_background` in fresh output directories.
 
+## `n2m_system` MBC1
+
+The `n2m_system_mbc1` cocotb target runs the same top with a 1 MiB / 32 KiB
+cartridge backing (the target's parameters) and the image built from
+[`mbc1.asm`](../../../../src/nand2mario/sw/system/mbc1.asm): the 32 KiB
+direct image the assembler produces (bank 0 code at `$0150`, the bank
+template routine at `$4000` and the bank number `1` at `$7FFE`) is expanded
+by [`mbc1_image.py`](../../../../src/nand2mario/tools/mbc1_image.py) into 64
+banks, each a copy of the template with its own bank number at bank offset
+`$3FFE` and the pattern `(bank * $25 + offset - $3F00) & $FF` at
+`$3F00-$3FFD`, with header type `$03`, ROM size `$05`, RAM size `$03` and
+both checksums recomputed. `N2M_SYSTEM_IMAGE` names the expanded image
+below `workdir/`.
+
+The program enables RAM, copies a position-independent routine to `$C800`
+and runs it: in mode 1 it writes two bytes into each of the four RAM banks,
+reads RAM bank 2 back, reads the bank-32 pattern and number through the
+mode-1 low window (BANK2 = 1) and the bank-33 number through the high
+window, shows that BANK2 = 2 masks to bank 0 in the low window and bank 1 in
+the high window on a 64-bank image, then returns to mode 0 and reads RAM
+bank 0. Back in bank-0 code it disables RAM (`$FF`), drops a write,
+re-enables with `$1A`, disables with `$0B`, re-enables with `$FA`, and for
+ten (BANK1, BANK2) pairs calls the routine at `$4000` of the selected bank,
+which stores its own number and pattern byte: banks 1, 2, 1 (zero selects
+one), 31, 33, 63, 33, 5 (69 & 63), 1 (`$21` keeps five bits) and 35. It
+stores the entry count and HALTs; no interrupt is enabled.
+
+Oracle and checks: the smoke's CPU oracle over the memory map whose
+cartridge is the [Python MBC1 model](../cartridge/DV.md#oracle), strict, so
+a read of an unloaded ROM byte or an unwritten RAM byte fails. Power-up
+garbage fills the RAM backing and the map stores; the 1 MiB ROM store is
+defined entirely by the load, so its simulator handle is left alone. Every
+retirement is compared with the oracle, the fetch bank of each retirement is
+recorded (code must execute from bank 0 and from every table bank), and the
+23/24-edge cadence check proves the on-chip backing stalls nothing. After
+the HALT every program-defined WRAM byte and every written cartridge RAM
+byte (exactly eight: two per bank at physical `$0000`, `$1FFF`, `$2000`,
+`$3FFF`, `$4000`, `$5FFF`, `$6000`, `$7FFF` holding `$50`-`$53` and
+`$60`-`$63`) is read back from the RTL stores and compared, and the WRAM
+signature `$C000-$C01F` is pinned independently of the oracle (RAM bank 2
+`$52`, the bank-32 pattern byte, `$20`, `$21`, `$C3`, `$01`, `$50`, `$60`,
+`$FF`, `$50`, `$FF`, the ten bank number/pattern pairs and the count 10).
+Negative control: the WRAM comparison must reject one flipped byte.
+
+Bounds: 2,000,000 system edges (1,048,576 of them the load), 2,000
+retirements and the builder's 300-second wall timeout; the expected run is
+about 1.09 million edges and 837 retirements.
+
+Run:
+
+```sh
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/mbc1.asm \
+  --layout src/nand2mario/sw/system/mbc1_layout.json --entry mbc1::start \
+  --output workdir/nand2mario/system_mbc1/software
+python3 src/nand2mario/tools/mbc1_image.py \
+  --input workdir/nand2mario/system_mbc1/software/program.gb \
+  --output workdir/nand2mario/system_mbc1/software/cartridge.gb --banks 64
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system_mbc1/software/cartridge.gb \
+  python3 tools/build/build.py test n2m_system_mbc1
+```
+
+The regression entry `registry:n2m_system_mbc1:test` performs all three
+steps through `src/nand2mario/tools/system_regression.py --program
+system_mbc1` in fresh output directories.
+
 ## Limits
 
 These tiers prove CPU execution out of RTL memory with the real timebase, the
 timer, joypad and serial paths through the interrupt-flag register, the
 bench-driven button input and the serial observation port, and the
 background layer of one static frame through CPU-written VRAM with one VBlank
-interrupt. They do not exercise STAT interrupts end to end (covered by the
+interrupt, and MBC1 ROM/RAM banking through the mapper and the on-chip
+backing with code executing from switched banks. They do not exercise STAT interrupts end to end (covered by the
 [video DV plan](../video/DV.md)), window, objects, DMA, UART forwarding,
-audio, banking, STOP entry and wake in the composition (the core test owns
+audio, STOP entry and wake in the composition (the core test owns
 the STOP policy and wake contract), Quartus synthesis or the board; those are
 later tiers of the [system HAS](HAS.md#acceptance-tiers).

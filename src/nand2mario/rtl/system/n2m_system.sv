@@ -2,22 +2,28 @@
 `include "src/common/rtl/macros.vh"
 
 // nand2mario system composition in the 25 MHz domain: the Game Boy rate
-// timebase, the LR35902 CPU, the Game Boy memory map and, on the memory's
-// peripheral port, the timer, the interrupt-flag register, the background
-// PPU's LCD registers, the joypad and the serial port. A small I/O fan-out
-// answers each forwarded $FF00-$FF7F request from the block that claims its
-// address and returns open-bus $FF for unclaimed addresses. The PPU (VBlank,
-// STAT), timer, serial and joypad blocks request their interrupt flags; the
-// joypad also supplies the CPU's STOP policy input and wake request. The PPU
-// reads VRAM through the memory map and blocks CPU VRAM/OAM access by mode;
-// its pixel stream leaves on the outputs. This is the single growing
+// timebase, the LR35902 CPU, the Game Boy memory map, the cartridge mapper
+// with its on-chip backing store on the memory's cartridge port and, on the
+// memory's peripheral port, the timer, the interrupt-flag register, the
+// background PPU's LCD registers, the joypad and the serial port. A small I/O
+// fan-out answers each forwarded $FF00-$FF7F request from the block that
+// claims its address and returns open-bus $FF for unclaimed addresses. The
+// PPU (VBlank, STAT), timer, serial and joypad blocks request their interrupt
+// flags; the joypad also supplies the CPU's STOP policy input and wake
+// request. The PPU reads VRAM through the memory map and blocks CPU VRAM/OAM
+// access by mode; its pixel stream leaves on the outputs. The cartridge
+// backing is sized by parameter for simulation. This is the single growing
 // full-system simulation top; later subsystems attach here.
-module n2m_system (
+module n2m_system #(
+  parameter int unsigned CART_ROM_BYTES = 2097152,
+  parameter int unsigned CART_RAM_BYTES = 32768
+) (
   input  logic                               clk_i,
   input  logic                               reset_i,
-  // ROM image load port, forwarded to the memory map.
+  // Cartridge image load port into the ROM backing; the mapper reads the
+  // header bytes as they pass.
   input  logic                               rom_load_write_i,
-  input  logic [14:0]                        rom_load_address_i,
+  input  n2m_cartridge_pkg::rom_address_t    rom_load_address_i,
   input  logic [7:0]                         rom_load_data_i,
   // Active-high buttons: Right, Left, Up, Down, A, B, Select, Start.
   input  logic [7:0]                         buttons_i,
@@ -59,6 +65,11 @@ module n2m_system (
   logic [12:0]                         ppu_vram_address;
   logic [7:0]                          ppu_vram_data;
   logic                                vram_blocked, oam_blocked;
+  n2m_interfaces_pkg::bus_request_t    cart_request;
+  n2m_interfaces_pkg::bus_response_t   cart_response;
+  logic                                cart_ready, backing_ready;
+  n2m_cartridge_pkg::backing_request_t  backing_request;
+  n2m_cartridge_pkg::backing_response_t backing_response;
 
   n2m_timebase u_timebase (
     .clk_i                  (clk_i),
@@ -100,9 +111,40 @@ module n2m_system (
     .ppu_vram_valid_o   (ppu_vram_valid),
     .vram_blocked_i     (vram_blocked),
     .oam_blocked_i      (oam_blocked),
-    .rom_load_write_i   (rom_load_write_i),
-    .rom_load_address_i (rom_load_address_i),
-    .rom_load_data_i    (rom_load_data_i)
+    .cart_request_o     (cart_request),
+    .cart_ready_i       (cart_ready),
+    .cart_response_i    (cart_response)
+  );
+
+  // Cartridge: the mapper on the memory's cartridge port and the on-chip
+  // backing behind it; the load port writes the backing and the mapper
+  // observes the header bytes as they pass.
+  n2m_cartridge u_cartridge (
+    .clk_i              (clk_i),
+    .reset_i            (reset_i),
+    .request_i          (cart_request),
+    .ready_o            (cart_ready),
+    .response_o         (cart_response),
+    .backing_request_o  (backing_request),
+    .backing_ready_i    (backing_ready),
+    .backing_response_i (backing_response),
+    .load_write_i       (rom_load_write_i),
+    .load_address_i     (rom_load_address_i),
+    .load_data_i        (rom_load_data_i)
+  );
+
+  n2m_cartridge_backing #(
+    .ROM_BYTES (CART_ROM_BYTES),
+    .RAM_BYTES (CART_RAM_BYTES)
+  ) u_backing (
+    .clk_i          (clk_i),
+    .reset_i        (reset_i),
+    .request_i      (backing_request),
+    .ready_o        (backing_ready),
+    .response_o     (backing_response),
+    .load_write_i   (rom_load_write_i),
+    .load_address_i (rom_load_address_i),
+    .load_data_i    (rom_load_data_i)
   );
 
   n2m_timer u_timer (

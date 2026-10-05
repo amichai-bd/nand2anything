@@ -18,8 +18,9 @@ source lists from the project [registry](../../../../src/nand2mario/cfg/targets.
 | --- | --- | --- | --- | --- |
 | `cpu` | simulation | `n2m_cpu` | target `n2m_cpu` | Complete LR35902 CPU composition: control, execute, ALU, bus, retire and stop policy, plus the interface and CPU packages. |
 | `memory` | simulation | `n2m_dual_port_ram` | target `n2m_dual_port_ram_single` | The project dual-port RAM elaborated alone (the fixture in that target is not the top). |
-| `memory-map` | simulation | `n2m_memory` | target `n2m_memory` | The Game Boy memory map responder: decode, the five stores on the dual-port RAM, IE and the peripheral port. |
-| `system` | simulation | `n2m_system` | target `n2m_system` | The full-system composition: timebase, CPU, memory map, timer, interrupt flags, background PPU, joypad and serial port behind the I/O fan-out. |
+| `memory-map` | simulation | `n2m_memory` | target `n2m_memory` | The Game Boy memory map responder: decode, the four stores on the dual-port RAM, IE, the peripheral port and the cartridge port. |
+| `cartridge` | simulation | `n2m_cartridge` | target `n2m_cartridge` | The cartridge mapper elaborated alone: header capture, MBC1 registers and the translation between the memory cartridge port and the backing port. |
+| `system` | simulation | `n2m_system` | target `n2m_system` | The full-system composition: timebase, CPU, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, background PPU, joypad and serial port behind the I/O fan-out. |
 | `timebase` | simulation | `n2m_timebase` | target `n2m_timebase` | The dot and machine-cycle enable timebase elaborated alone. |
 | `video` | simulation | `n2m_ppu` | target `n2m_ppu` | The background PPU elaborated alone (the fixture in that target is not the top): registers, timing and renderer with the video package. |
 | `timer` | simulation | `n2m_timer` | target `n2m_timer` | The DIV/TIMA/TMA/TAC timer elaborated alone. |
@@ -30,7 +31,7 @@ source lists from the project [registry](../../../../src/nand2mario/cfg/targets.
 The [core](../core/HAS.md), [memory](../memory/HAS.md),
 [timer](../timer/HAS.md), [interrupts](../interrupts/HAS.md),
 [video](../video/HAS.md), [joypad](../joypad/HAS.md),
-[serial](../serial/HAS.md) and
+[serial](../serial/HAS.md), [cartridge](../cartridge/HAS.md) and
 [system](../system/HAS.md) specifications own behavior; the diagram shows
 only elaborated composition. The `system` profile reaches every project RTL
 module; the focused profiles show each block alone.

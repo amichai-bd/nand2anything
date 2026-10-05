@@ -15,8 +15,8 @@ The map is three small modules plus one package:
   `address[6:0]`. Two `N2A_ASSERT_PARAM` checks reject a package whose regions
   do not tile the 16-bit space or whose store sizes disagree with its bounds.
 - [`n2m_memory`](../../../../src/nand2mario/rtl/memory/n2m_memory.sv) owns
-  the request pipeline, the five stores, the IE register, the response mux and
-  the peripheral port.
+  the request pipeline, the four stores, the IE register, the response mux,
+  the peripheral port and the cartridge port.
 
 ## Request pipeline
 
@@ -31,28 +31,39 @@ in parallel: `u_decode_live` on the live `request_i.address` and
   or OAM with `oam_blocked_i` high; it gates the store read on this edge and
   the store write on the pending edge, and forces the response to open bus.
 - Store **reads** use the live decode on the acceptance edge: the selected
-  store samples `read_a_i` (ROM: `read_b_i`) with the live offset, so its
-  registered data is valid during the next cycle.
+  store samples `read_a_i` with the live offset, so its registered data is
+  valid during the next cycle.
 - During the pending cycle the response mux selects by the held destination:
-  the store output, `ie_q`, `OPEN_BUS_DATA`, or `io_response_i.read_data`.
-  `response_o.valid` is `pending_q` for internal destinations and
-  `pending_q && io_response_i.valid` for the peripheral port.
+  the store output, `ie_q`, `OPEN_BUS_DATA`, `io_response_i.read_data` or
+  `cart_response_i.read_data`. `response_o.valid` is `pending_q` for
+  internal destinations, `pending_q && io_response_i.valid` for the
+  peripheral port and `pending_q && cart_response_i.valid` for the two
+  cartridge windows.
 - Store **writes** use the held decode on the pending edge:
-  `store_write = pending_q && held_q.write && !held_io`, so the write lands on
-  the edge that samples the response and never collides with a read of the
-  same port on the same edge. Store addresses select the held offset while
-  writing and the live offset otherwise; the requester holds the address, so
-  both name the same byte.
+  `store_write = pending_q && held_q.write && !held_io && !held_cart`, so the
+  write lands on the edge that samples the response and never collides with
+  a read of the same port on the same edge. Store addresses select the held
+  offset while writing and the live offset otherwise; the requester holds
+  the address, so both name the same byte.
 - `pending_d = accept || (pending_q && !response_o.valid)` clears the flag on
-  the sampling edge. For the peripheral port it stays set until the
-  peripheral's response arrives.
-- ROM writes and writes to absent/unusable destinations assert no store
-  enable; they still consume the one-cycle pipeline and answer.
+  the sampling edge. For the peripheral port and the cartridge it stays set
+  until that side's response arrives.
+- Writes to the unusable window assert no store enable; they still consume
+  the one-cycle pipeline and answer.
+- **Cartridge port:** `cart_request_o` is `request_i` with
+  `valid = request_i.valid && cart_dest && !cart_wait_q`, where `cart_dest`
+  is the live decode to ROM or cartridge RAM. `cart_wait_q` (`N2A_DFF_RST`)
+  sets on `cart_request_o.valid && cart_ready_i` and clears on
+  `cart_response_i.valid`, so the live request is presented from the
+  acceptance cycle until the cartridge accepts it and then withdrawn until
+  the response has been sampled (the same edge clears `pending_q`).
 
-Because `held_q`, `pending_q`, every store output and `ie_q` are registers,
-and the peripheral request is the held copy, no output depends combinationally
-on `request_i`. Verilator confirms the composed system has no combinational
-loop through the CPU's read-data path.
+Because `held_q`, `pending_q`, `cart_wait_q`, every store output and `ie_q`
+are registers, the peripheral request is the held copy and the cartridge's
+response is registered on its side, no `response_o` field depends
+combinationally on `request_i`; only `cart_request_o` does, by design.
+Verilator confirms the composed system has no combinational loop through the
+CPU's read-data path.
 
 ## Stores
 
@@ -60,7 +71,6 @@ Every store is one single-clock `n2m_dual_port_ram` with `DATA_WIDTH=8`:
 
 | Store | Depth | Port A | Port B |
 | --- | --- | --- | --- |
-| ROM | 32768 | load port (`reset_a_i` tied low, never read) | CPU read |
 | VRAM | 8192 | CPU read/write | PPU read port (`ppu_vram_*`) |
 | WRAM | 8192 | CPU read/write | reserved |
 | OAM | 256 (160 used) | CPU read/write | reserved for the PPU/DMA |
@@ -84,9 +94,12 @@ Simulation-only fatal assertions (`N2A_ASSERT`) check: a valid request has
 known fields; a request stays stable until its response (`request_held`);
 while pending, the live request equals the held copy
 (`request_matches_held`); the peripheral never responds without a forwarded
-request and its response is known; every unblocked internal read response is
-backed by its store's `read_valid` (`*_read_served`); and the PPU port and
-blocking inputs are known. None of these change synthesis.
+request and its response is known; the cartridge never responds without an
+accepted request (`cart_response_requested`), its response and ready are
+known while one is outstanding and it never faults (`cart_never_faults`);
+every unblocked internal read response is backed by its store's `read_valid`
+(`*_read_served`); and the PPU port and blocking inputs are known. None of
+these change synthesis.
 
 ## Substrate storage and ports
 
@@ -140,7 +153,9 @@ requiring an independent rewrite.
 This RTL does not copy their generated-package body, vendor `altsyncram`
 branch, preload parser, simulation randomization, macro layer, host peek,
 OAM row machinery, WRAM clearing sequence, T4 commit handshake, or
-implementation structure. The narrowed contracts above and their fresh
+implementation structure. The ROM store the reference kept among the memory
+stores lives behind the [cartridge backing port](../cartridge/HAS.md#backing-port)
+here. The narrowed contracts above and their fresh
 Python/Verilator tests are the authoritative nand2anything implementation.
 
 ## Source ownership

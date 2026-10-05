@@ -27,6 +27,13 @@ PROGRAMS = {
                               layout='src/nand2mario/sw/system/background_layout.json',
                               entry='background::start', target='n2m_system_background',
                               variable='N2M_SYSTEM_IMAGE', action='mario-system-background-preparation'),
+    # The MBC1 program is assembled as a direct image and then expanded into
+    # a 64-bank cartridge image; the simulation receives the expansion.
+    'system_mbc1': dict(source='src/nand2mario/sw/system/mbc1.asm',
+                        layout='src/nand2mario/sw/system/mbc1_layout.json', entry='mbc1::start',
+                        target='n2m_system_mbc1', variable='N2M_SYSTEM_IMAGE',
+                        action='mario-system-mbc1-preparation',
+                        expand=dict(banks=64, bytes=1048576, name='cartridge.gb')),
 }
 
 
@@ -56,6 +63,17 @@ def execute(output, workdir, program='cpu'):
     image = software/'program.gb'
     if not image.is_file() or image.is_symlink() or image.stat().st_size != 32768:
         raise ValueError('assembler did not produce the complete smoke image')
+    if 'expand' in recipe:
+        expand = recipe['expand']
+        expanded = software/expand['name']
+        argv = [sys.executable, '-B', 'src/nand2mario/tools/mbc1_image.py', '--input', str(image),
+                '--output', str(expanded), '--banks', str(expand['banks'])]
+        code = run_history.call_step('expand', lambda: subprocess.run(argv, cwd=ROOT, timeout=30).returncode)
+        if code:
+            return code
+        if not expanded.is_file() or expanded.is_symlink() or expanded.stat().st_size != expand['bytes']:
+            raise ValueError('expander did not produce the complete cartridge image')
+        image = expanded
     # The existing builder records its compile/test steps and preserves the
     # registry oracle, seed, cycle bound and timeout without substitution.
     return subprocess.run([sys.executable, '-B', 'tools/build/build.py',

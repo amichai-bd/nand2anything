@@ -86,16 +86,18 @@ vendor IP is never copied or committed.
 Destinations name the owning path in this repository for each behavior.
 Implemented today are the CPU (`rtl/core/n2m_cpu*.sv`), timebase, interface
 package, dual-port RAM, the Game Boy memory map (`rtl/memory/n2m_memory_pkg.sv`,
-`n2m_memory_decode.sv`, `n2m_memory.sv`), the timer (`rtl/timer/n2m_timer.sv`),
+`n2m_memory_decode.sv`, `n2m_memory.sv`), the cartridge mapper and on-chip
+backing (`rtl/cartridge/n2m_cartridge_pkg.sv`, `n2m_cartridge.sv`,
+`n2m_cartridge_backing.sv`), the timer (`rtl/timer/n2m_timer.sv`),
 the interrupt-flag register (`rtl/interrupts/n2m_interrupts.sv`), the
 background PPU (`rtl/video/n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`,
 `n2m_ppu_timing.sv`, `n2m_ppu_background.sv`, `n2m_ppu.sv`), the joypad
 (`rtl/joypad/n2m_joypad.sv`), the serial port (`rtl/serial/n2m_serial.sv`)
 and the system composition (`rtl/system/n2m_system.sv`: timebase, CPU,
-memory, timer, interrupt flags, PPU, joypad and serial with the I/O
-fan-out). Other destinations are not yet implemented; the memory, timer,
-interrupt, PPU, joypad and serial rows below name the behavior each
-reference file evidenced inside the rewritten blocks.
+memory, cartridge, timer, interrupt flags, PPU, joypad and serial with the
+I/O fan-out). Other destinations are not yet implemented; the memory,
+cartridge, timer, interrupt, PPU, joypad and serial rows below name the
+behavior each reference file evidenced inside the rewritten blocks.
 
 | Subsystem | Source path | SHA-256 | License | Snapshot dependencies | Destination | Action |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -116,9 +118,9 @@ reference file evidenced inside the rewritten blocks.
 | `cartridge` | `src/rtl/cartridge/n2m_loader.sv` | `d7b1b2a2a4cba443f13e212780f9bdb4b29f5ed3e12c904fd230d0972fb27229` | `N` | `M, n2m_interfaces_pkg, n2m_loader_engine, n2m_loader_key1, n2m_rom_port_arbiter, n2m_storage_arbiter` | `src/nand2mario/rtl/cartridge/n2m_loader.sv` | **rewrite** |
 | `cartridge` | `src/rtl/cartridge/n2m_loader_engine.sv` | `f9825f95a50e213a77231924535e51d0e8361ae1ea983a8b48a011eeb92b0147` | `N` | `M, n2m_interfaces_pkg, n2m_uart_pkg` | `src/nand2mario/rtl/cartridge/n2m_loader_engine.sv` | **rewrite** |
 | `cartridge` | `src/rtl/cartridge/n2m_loader_key1.sv` | `2a95181d060d4cf29c8b31ffad4a94ac2d57ff305965c134d9cd3084200b7500` | `N` | `M, n2m_interfaces_pkg` | `src/nand2mario/rtl/cartridge/n2m_loader_key1.sv` | **rewrite** |
-| `cartridge` | `src/rtl/cartridge/n2m_mbc1.sv` | `c52479044308c6e8106a4b4e8d315662167e439ac24bdbb906d518fe8df285c7` | `N` | `M, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/cartridge/n2m_mbc1.sv` | **rewrite** |
-| `cartridge` | `src/rtl/cartridge/n2m_rom_port_arbiter.sv` | `eba595c2b94d4742e5b0444ee5c03cc52fa4964cf261298af950ade27a74596f` | `N` | `M` | `src/nand2mario/rtl/cartridge/n2m_rom_port_arbiter.sv` | **rewrite** |
-| `cartridge` | `src/rtl/cartridge/n2m_storage_arbiter.sv` | `b2f8af2544211e3cce8412770eea639d38849af9ca85c87b9870d4b3f6376ccc` | `N` | `M, n2m_interfaces_pkg` | `src/nand2mario/rtl/cartridge/n2m_storage_arbiter.sv` | **rewrite** |
+| `cartridge` | `src/rtl/cartridge/n2m_mbc1.sv` | `c52479044308c6e8106a4b4e8d315662167e439ac24bdbb906d518fe8df285c7` | `N` | `M, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/cartridge/n2m_cartridge.sv` | **rewrite**; full MBC1 (RAMG/BANK1/BANK2/MODE, both modes, header masks, cartridge RAM) selected by the loaded header, behind a stall-capable backing port; the reference 64 KiB no-RAM profile owner is evidence only |
+| `cartridge` | `src/rtl/cartridge/n2m_rom_port_arbiter.sv` | `eba595c2b94d4742e5b0444ee5c03cc52fa4964cf261298af950ade27a74596f` | `N` | `M` | `src/nand2mario/rtl/cartridge/` (loader issue) | **rewrite**; not implemented yet: the load port writes the cartridge backing directly, the loader/engine arbitration arrives with the UART loader |
+| `cartridge` | `src/rtl/cartridge/n2m_storage_arbiter.sv` | `b2f8af2544211e3cce8412770eea639d38849af9ca85c87b9870d4b3f6376ccc` | `N` | `M, n2m_interfaces_pkg` | `src/nand2mario/rtl/cartridge/` (SDRAM backing issue) | **rewrite**; not implemented yet: the backing port is the single-requester contract an SDRAM backing implements behind |
 | `clocking` | `src/rtl/clocking/n2m_reset_control.sv` | `8bc1db7da3367397506331a8ebe9c420d614fb59e53d5f552c7b9fbd71289be7` | `N` | `M` | `src/nand2mario/fpga/de10_lite/n2m_reset_control.sv` | **rewrite** |
 | `clocking` | `src/rtl/clocking/n2m_timebase.sv` | `72bae6ea31889c60fcddfb1653836e3d5ca8c4b064a8bff430e2dfd1575e7d29` | `N` | `M` | `src/nand2mario/rtl/core/n2m_timebase.sv` | **rewrite**; one accumulator emits the dot enable and every fourth dot as the machine enable |
 | `common` | `src/rtl/common/macros.svh` | `d9de388a1ed49dcf7085f6816b77054a91e0645c59da2da65daf718acf3de5f8` | `N` | `none` | `src/common/rtl/macros.vh` | **common-replace** |
@@ -159,7 +161,7 @@ reference file evidenced inside the rewritten blocks.
 | `memory` | `src/rtl/memory/n2m_memory_cpu_port.sv` | `479205a280fe2efa4318b4ac9720beb55d7e2b8403eaeebb73be6f68927e3c70` | `N` | `M, n2m_memory_decode, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory.sv` | **rewrite**; CPU dispatch, fixed-$FF destinations and peripheral forwarding folded into the one-edge held-request responder, no T4 commit handshake |
 | `memory` | `src/rtl/memory/n2m_memory_decode.sv` | `0a2281c51f2c3e8750eaa6da6ba640a6b4161e815f212bc134a1524ba64cb23b` | `N` | `n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory_decode.sv` | **rewrite**; destination/offset decode only, region enum reduced to the implemented map |
 | `memory` | `src/rtl/memory/n2m_memory_pkg.sv` | `69b0b33c42a4da11e1a09670f63d696d7cd7124b9dc00ca33b0e0fe928af09bb` | `N` | `n2m_interfaces_pkg` | `src/nand2mario/rtl/memory/n2m_memory_pkg.sv` | **rewrite**; bounds and destination enum only, no OAM row helpers or host peek selectors |
-| `memory` | `src/rtl/memory/n2m_memory_stores.sv` | `7a29a8e2afdd1424a595dbd17f89d9bd004fb9ac14b3b9066cb19f9b7803626e` | `N` | `M, n2m_intel_ram, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory.sv` | **rewrite**; five single-clock stores on the project RAM, no WRAM clear sequence, host peek, OAM row ports or wave store |
+| `memory` | `src/rtl/memory/n2m_memory_stores.sv` | `7a29a8e2afdd1424a595dbd17f89d9bd004fb9ac14b3b9066cb19f9b7803626e` | `N` | `M, n2m_intel_ram, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory.sv`, `src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv` | **rewrite**; four single-clock map stores on the project RAM, the ROM store moved behind the cartridge backing port, no WRAM clear sequence, host peek, OAM row ports or wave store |
 | `ppu` | `src/rtl/ppu/n2m_ppu.sv` | `0a5e4ef729fbab7403566fbba64a52689ec39f27e748242d5d4b398a2ffc3d7e` | `G` | `M, n2m_ppu_fetch, n2m_ppu_mix, n2m_ppu_objects, n2m_ppu_position, n2m_ppu_registers, n2m_ppu_shift, n2m_ppu_timing, n2m_ppu_window` | `src/nand2mario/rtl/video/n2m_ppu.sv` | **rewrite**; composition of the owned register, timing and background blocks, no code copied |
 | `ppu` | `src/rtl/ppu/n2m_ppu_fetch.sv` | `071ef5c9f0bc31c63cbdcdbcef1e3f5c606e210c720dfaab158228b260c21428` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_background.sv` | **rewrite**; background tile fetch as a three-read sequence per tile, no FIFO fetcher copied |
 | `ppu` | `src/rtl/ppu/n2m_ppu_mix.sv` | `319c7ed2f25b6471480bfd253fbd4f807aa2a891e17b411f17afde61e924647f` | `G` | `none` | `src/nand2mario/rtl/video/n2m_ppu_background.sv` | **rewrite**; background-only shade selection through the package palette helper; object mixing is a later issue |
@@ -179,7 +181,7 @@ reference file evidenced inside the rewritten blocks.
 | `storage` | `src/rtl/storage/n2m_sdram_pkg.sv` | `2682a7a28943a40f75b29940eea8206f1501cc4ae21e3d5e83f52500b3df0cdf` | `S` | `none` | `src/nand2mario/rtl/storage/n2m_sdram_pkg.sv` | **adapt-MIT** |
 | `storage` | `src/rtl/storage/n2m_sim_onchip_flash.sv` | `ba52dd498f6de1d7df0f26a5a62b01ab171b24e91beee771c2d38b75da418cc9` | `N` | `n2m_flash_reader` | `src/nand2mario/dv/models/n2m_sim_onchip_flash.sv` | **rewrite** |
 | `storage` | `src/rtl/storage/n2m_sim_sdram.sv` | `87c6e8681cf0f674aea2dfa7c17df45f27b6cc5fffa5d02ce96365baa1d6d4c6` | `N` | `none` | `src/nand2mario/dv/models/n2m_sim_sdram.sv` | **rewrite** |
-| `system` | `src/rtl/system/n2m_v05_system.sv` | `d6bbb2019d3ee92068c8953b5292e1fd1f8359103bd37061da25aa811bb8df27` | `N` | `M, n2m_apu, n2m_boot_copier, n2m_cpu, n2m_cpu_pkg, n2m_dma, n2m_frame_bridge, n2m_frame_snapshot, n2m_input_pkg, n2m_interfaces_pkg, n2m_interrupts, n2m_joypad, n2m_loader, n2m_mbc1, n2m_memory_pkg, n2m_memory_stores, n2m_ppu, n2m_serial, n2m_timebase, n2m_timer, n2m_timer_pkg, n2m_uart` | `src/nand2mario/rtl/system/n2m_system.sv` | **rewrite**; the single growing composition, currently timebase + CPU + memory + timer + interrupt flags + background PPU + joypad + serial behind an I/O fan-out |
+| `system` | `src/rtl/system/n2m_v05_system.sv` | `d6bbb2019d3ee92068c8953b5292e1fd1f8359103bd37061da25aa811bb8df27` | `N` | `M, n2m_apu, n2m_boot_copier, n2m_cpu, n2m_cpu_pkg, n2m_dma, n2m_frame_bridge, n2m_frame_snapshot, n2m_input_pkg, n2m_interfaces_pkg, n2m_interrupts, n2m_joypad, n2m_loader, n2m_mbc1, n2m_memory_pkg, n2m_memory_stores, n2m_ppu, n2m_serial, n2m_timebase, n2m_timer, n2m_timer_pkg, n2m_uart` | `src/nand2mario/rtl/system/n2m_system.sv` | **rewrite**; the single growing composition, currently timebase + CPU + memory + cartridge mapper and on-chip backing + timer + interrupt flags + background PPU + joypad + serial behind an I/O fan-out |
 | `timer` | `src/rtl/timer/n2m_timer.sv` | `22c6d3e2e071f3555a0bd8e348fff599409b953d237d8a32a751537c02203f7b` | `N` | `M, n2m_interfaces_pkg, n2m_timer_pkg` | `src/nand2mario/rtl/timer/n2m_timer.sv` | **rewrite**; 14-bit machine-cycle divider, two-state reload sequence, one-cycle peripheral port, no T-cycle delay counters, no host observation ports |
 | `timer` | `src/rtl/timer/n2m_timer_pkg.sv` | `8c8b851222c895f51da03d145cc941d3eef98e212fcd9939df53826c75e702df` | `N` | `none` | `src/nand2mario/rtl/timer/n2m_timer.sv` | **rewrite**; register addresses and the reload state live in the timer module, no package |
 | `uart` | `src/rtl/uart/n2m_uart.sv` | `0eb76d14e274816428b51ee3d719eed242ecd791469c625df00a47ba8c645b4d` | `N` | `n2m_input, n2m_input_pkg, n2m_interfaces_pkg, n2m_uart_commands, n2m_uart_exchange, n2m_uart_packet_rx, n2m_uart_packet_tx, n2m_uart_pkg, n2m_uart_rx, n2m_uart_tx` | `src/nand2mario/rtl/uart/n2m_uart.sv` | **rewrite** |
