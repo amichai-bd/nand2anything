@@ -12,6 +12,7 @@ import argparse
 from dataclasses import asdict, dataclass, field
 import glob as globmod
 import importlib.metadata
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -64,6 +65,22 @@ class Host:
         except OSError:
             return ""
 
+    def os_ids(self) -> set[str]:
+        """ID and ID_LIKE of /etc/os-release, e.g. {'ubuntu', 'debian'} or {'arch'}."""
+        try:
+            text = Path("/etc/os-release").read_text(encoding="utf-8")
+        except OSError:
+            return set()
+        ids = set()
+        for line in text.splitlines():
+            key, _, value = line.partition("=")
+            if key in ("ID", "ID_LIKE"):
+                ids.update(value.strip().strip('"').split())
+        return ids
+
+    def module_available(self, name: str) -> bool:
+        return importlib.util.find_spec(name) is not None
+
     def python_version(self) -> tuple[int, int]:
         return sys.version_info[:2]
 
@@ -95,6 +112,15 @@ def pins(requirements: Path) -> dict[str, str]:
     return found
 
 
+def is_arch(host) -> bool:
+    return "arch" in host.os_ids()
+
+
+def system_install(host, apt: str, pacman: str) -> str:
+    """The distribution package command: pacman on Arch (Omarchy), apt elsewhere (Ubuntu/WSL2)."""
+    return f"sudo pacman -S --needed {pacman}" if is_arch(host) else f"sudo apt install {apt}"
+
+
 def check_host_kind(host) -> Item:
     kind = "WSL2" if is_wsl(host) else "native Linux"
     return Item("host", "PASS", f"{kind} ({host.osrelease() or 'unknown kernel'})")
@@ -117,7 +143,8 @@ def check_pillow(host, cfg) -> Item:
         return Item("pillow", "PASS", f"Pillow {have}")
     flag = " --break-system-packages" if host.externally_managed() else ""
     return Item("pillow", "WARN", "Pillow not installed; frame decode and capture image encoding fail",
-                [f"python3 -m pip install --user{flag} pillow=={cfg['pillow_baseline']}   # or: sudo apt install python3-pil"])
+                [f"python3 -m pip install --user{flag} pillow=={cfg['pillow_baseline']}   "
+                 f"# or: {system_install(host, 'python3-pil', 'python-pillow')}"])
 
 
 def check_zstd(host, cfg) -> Item:
@@ -136,7 +163,8 @@ def check_git_lfs(host) -> Item:
     resolved = host.which("git-lfs")
     if resolved is None:
         return Item("git-lfs", "FAIL", "git-lfs not found; worktree checkout fails on LFS-filtered paths",
-                    ["sudo apt install git-lfs   # or a verified release binary in ~/.local/bin"])
+                    [f"{system_install(host, 'git-lfs', 'git-lfs')} && git lfs install   "
+                     "# or a verified release binary in ~/.local/bin"])
     rc, text = host.run([resolved, "version"])
     if rc != 0:
         return Item("git-lfs", "FAIL", f"git-lfs version failed: {text.strip()[:200]}",
@@ -200,16 +228,21 @@ def windows_quartus_bins(host, cfg) -> list[str]:
     return found
 
 
-def shim_fix(host, cfg) -> list[str]:
-    shim_dir = shell_path(cfg["quartus"]["shim_dir"])
-    fix = []
+def quartus_fix(host, cfg) -> list[str]:
+    """The canonical native install first; Windows shims only as the WSL2 fallback."""
+    root = cfg["quartus"]["native_root"]
+    native = shell_path(root)
+    export = (f'export PATH="{native}/bin:$PATH" QUARTUS_BIN={native}/bin '
+              f'QUARTUS_ROOTDIR={native}   # add to ~/.bashrc')
+    if host.is_file(f"{root}/bin/quartus_sh"):
+        return [export]
+    fix = [f"install Quartus Prime Lite {cfg['quartus']['release']} for Linux into "
+           f"{shell_path(str(Path(root).parent))} (host setup BKM: wiki/bkm/bkm_host.md), then:", export]
     windows = windows_quartus_bins(host, cfg) if is_wsl(host) else []
     if windows:
-        fix.append(f"python3 tools/host/host_check.py quartus-shims --source {windows[0]} --dir {shim_dir}")
-        fix.append(f'export PATH="{shim_dir}:$PATH" QUARTUS_BIN={shim_dir}   # add to ~/.bashrc')
-    else:
-        fix.append(f"install Quartus Prime Lite {cfg['quartus']['release']} for Linux and add its "
-                   "quartus/bin to PATH (or set QUARTUS_SH and QUARTUS_BIN)")
+        shim_dir = shell_path(cfg["quartus"]["shim_dir"])
+        fix.append(f"fallback only: python3 tools/host/host_check.py quartus-shims --source {windows[0]} "
+                   f'--dir {shim_dir} && export PATH="{shim_dir}:$PATH" QUARTUS_BIN={shim_dir}')
     return fix
 
 
@@ -223,8 +256,13 @@ def check_quartus_executable(host, cfg, name: str, candidate: str, source: str, 
     resolved = host.which(os.path.expanduser(candidate))
     release = cfg["quartus"]["release"]
     if resolved is None:
-        where = "a Windows install was found; it needs shims" if windows_quartus_bins(host, cfg) and is_wsl(host) \
-            else "no install found"
+        native = cfg["quartus"]["native_root"]
+        if host.is_file(f"{native}/bin/quartus_sh"):
+            where = f"the native install at {native} is not on PATH"
+        elif windows_quartus_bins(host, cfg) and is_wsl(host):
+            where = "only a Windows install was found; install Quartus natively (shims are the fallback)"
+        else:
+            where = "no install found"
         return Item(name, "FAIL", f"'{candidate}' not found ({source}); {where}", fix)
     version = quartus_version(host, resolved)
     if version is None:
@@ -237,7 +275,7 @@ def check_quartus_executable(host, cfg, name: str, candidate: str, source: str, 
 def check_quartus(host, cfg) -> list[Item]:
     # nand2linux runs bare quartus_* names from PATH, so PATH is required even
     # when nand2doom's QUARTUS_SH override is set; that override is checked on its own.
-    items = [check_quartus_executable(host, cfg, "quartus", "quartus_sh", "PATH", shim_fix(host, cfg))]
+    items = [check_quartus_executable(host, cfg, "quartus", "quartus_sh", "PATH", quartus_fix(host, cfg))]
     override = host.env.get("QUARTUS_SH")
     if override:
         items.append(check_quartus_executable(host, cfg, "quartus-sh", override, "QUARTUS_SH",
@@ -247,7 +285,7 @@ def check_quartus(host, cfg) -> list[Item]:
 
 def check_quartus_bin(host, cfg) -> Item:
     # nand2tetris resolves tools as QUARTUS_BIN/<tool>, defaulting to a native install.
-    default = "~/intelFPGA_lite/25.1/quartus/bin"
+    default = f"{cfg['quartus']['native_root']}/bin"
     directory = host.env.get("QUARTUS_BIN") or default
     if host.is_file(f"{directory}/quartus_sh"):
         return Item("quartus-bin", "PASS", f"QUARTUS_BIN tools at {directory}")
@@ -260,19 +298,80 @@ def check_quartus_rootdir(host, cfg) -> Item:
     root = host.env.get("QUARTUS_ROOTDIR")
     if root and host.is_file(f"{root}/libraries/megafunctions/sld_hub.vhd"):
         return Item("quartus-rootdir", "PASS", f"QUARTUS_ROOTDIR={root}")
-    suggestion = "<quartus install>/quartus"
+    suggestion = shell_path(cfg["quartus"]["native_root"])
     windows = windows_quartus_bins(host, cfg) if is_wsl(host) else []
-    if windows:
-        suggestion = str(Path(windows[0]).parent)
+    if windows and not host.is_file(f"{cfg['quartus']['native_root']}/bin/quartus_sh"):
+        suggestion = f"{suggestion}   # Windows-only fallback: {Path(windows[0]).parent}"
     return Item("quartus-rootdir", "WARN",
                 "QUARTUS_ROOTDIR unset or lacks libraries/megafunctions/sld_hub.vhd; JTAG designs cannot stage it",
                 [f"export QUARTUS_ROOTDIR={suggestion}   # add to ~/.bashrc"])
 
 
+def check_level0_modules(host, cfg) -> Item:
+    # Imported unconditionally by level0 regression tests (the merge gate).
+    modules = cfg["level0_python_modules"]
+    missing = [name for name in modules if not host.module_available(name)]
+    if not missing:
+        return Item("level0-python", "PASS", f"modules present: {', '.join(modules)}")
+    apt = " ".join(modules[name]["apt"] for name in missing)
+    pacman = " ".join(modules[name]["pacman"] for name in missing)
+    pip = " ".join(modules[name]["pip"] for name in missing)
+    return Item("level0-python", "FAIL", f"missing Python modules {', '.join(missing)} imported by level0 tests",
+                [system_install(host, apt, pacman), f"# or: python3 -m pip install --user {pip}"])
+
+
+def tool_version_line(host, executable: str) -> tuple[str | None, str]:
+    resolved = host.which(os.path.expanduser(executable))
+    if resolved is None:
+        return None, ""
+    rc, text = host.run([resolved, "--version"])
+    lines = text.strip().splitlines()
+    return resolved, (lines[0] if rc == 0 and lines else "")
+
+
+def check_riscv(host, cfg, root: Path = ROOT) -> Item:
+    # nand2linux boot/monitor and nand2doom images; the first --version line must name the pin.
+    riscv = cfg["riscv"]
+    pins = json.loads((root / riscv["pinned_from"]).read_text(encoding="utf-8"))["tools"]
+    wanted = {"gcc": (host.env.get("N2L_RISCV_GCC") or riscv["gcc"], pins["gcc"]),
+              "objcopy": (host.env.get("N2L_RISCV_OBJCOPY") or riscv["objcopy"], pins["binutils"])}
+    problems, found = [], []
+    for name, (executable, version) in wanted.items():
+        resolved, line = tool_version_line(host, executable)
+        if resolved is None:
+            problems.append(f"{executable} not found")
+        elif version not in line:
+            problems.append(f"{executable} reports {line!r}, needs {version}")
+        else:
+            found.append(f"{name} {version}")
+    if not problems:
+        return Item("riscv-gcc", "PASS", ", ".join(found))
+    fix = ([f"sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf   # Ubuntu 24.04 ships exactly "
+            f"{pins['gcc']}/{pins['binutils']}"] if not is_arch(host) else
+           [f"Arch packages are newer than {pins['gcc']}/{pins['binutils']}: install a {pins['gcc']} toolchain and set "
+            "N2L_RISCV_GCC/N2L_RISCV_OBJCOPY and N2D_RISCV_GCC/N2D_RISCV_OBJCOPY to it (host setup BKM)"])
+    return Item("riscv-gcc", "WARN", "; ".join(problems) + "; nand2linux boot and nand2doom images cannot build", fix)
+
+
+def check_dtc(host, cfg, root: Path = ROOT) -> Item:
+    # nand2linux boot device tree; n2l_boot_build.py takes it through --dtc.
+    version = json.loads((root / cfg["riscv"]["pinned_from"]).read_text(encoding="utf-8"))["tools"]["dtc"]
+    prefix = cfg["dtc_prefix"]
+    for candidate in (f"{prefix}/bin/dtc", "dtc"):
+        resolved, line = tool_version_line(host, candidate)
+        if resolved and version in line:
+            return Item("dtc", "PASS", f"DTC {version} at {resolved} (pass it with --dtc)")
+    fix = [f"{system_install(host, 'device-tree-compiler', 'dtc')}   # Arch ships {version}"] if is_arch(host) else [
+        f"git clone --depth 1 --branch v{version} https://git.kernel.org/pub/scm/utils/dtc/dtc.git dtc-src",
+        f"make -C dtc-src NO_PYTHON=1 NO_YAML=1 install PREFIX={shell_path(prefix)}   # Ubuntu's apt dtc is older"]
+    return Item("dtc", "WARN", f"no DTC {version} at {prefix}/bin/dtc or on PATH; nand2linux boot build cannot run", fix)
+
+
 def run_checks(host, cfg, root: Path = ROOT) -> list[Item]:
     return [check_host_kind(host), check_python(host, cfg), check_zstd(host, cfg), check_git_lfs(host),
-            check_cocotb(host, cfg, root), check_pillow(host, cfg), check_verilator(host, cfg), *check_quartus(host, cfg),
-            check_quartus_bin(host, cfg), check_quartus_rootdir(host, cfg)]
+            check_cocotb(host, cfg, root), check_level0_modules(host, cfg), check_pillow(host, cfg), check_verilator(host, cfg), *check_quartus(host, cfg),
+            check_quartus_bin(host, cfg), check_quartus_rootdir(host, cfg), check_riscv(host, cfg, root),
+            check_dtc(host, cfg, root)]
 
 
 def shim_text(executable: str) -> str:

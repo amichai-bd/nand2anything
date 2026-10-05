@@ -15,7 +15,19 @@ import time
 import uuid
 from hw_data import RECIPE, atomic_json, digest, parse_reports, report_files, report_identity, compiled_inputs, staged_root
 
-DEFAULT_TOOL = '/mnt/c/altera_lite/25.1std/quartus/bin64/quartus_sta.exe'
+NATIVE_TOOL = str(Path.home() / 'intelFPGA_lite/25.1/quartus/bin/quartus_sta')   # canonical native install
+WINDOWS_TOOL = '/mnt/c/altera_lite/25.1std/quartus/bin64/quartus_sta.exe'          # WSL2 fallback
+
+
+def default_tool(env=None):
+    """quartus_sta to use when HW_QUARTUS_STA is unset: QUARTUS_BIN, PATH, the canonical
+    native install, then the Windows install seen from WSL2 (host setup BKM order)."""
+    env = os.environ if env is None else env
+    candidates = []
+    if env.get('QUARTUS_BIN'):
+        candidates.append(str(Path(env['QUARTUS_BIN']) / 'quartus_sta'))
+    candidates += [shutil.which('quartus_sta', path=env.get('PATH')) or '', NATIVE_TOOL, WINDOWS_TOOL]
+    return next((c for c in candidates if c and Path(c).is_file()), NATIVE_TOOL)
 
 
 def winpath(path):
@@ -115,7 +127,7 @@ def preview(run, store, scratch, tool=None):
     stage = staged_root(folder)
     if stage == folder and re.search(r'(?:\.\./)', projects[0].with_suffix('.qsf').read_text()):
         raise ValueError('Cannot isolate relative inputs: add a complete staged project with inputs.json and src/')
-    tool = str(Path(tool or os.environ.get('HW_QUARTUS_STA', DEFAULT_TOOL)).resolve())
+    tool = str(Path(tool or os.environ.get('HW_QUARTUS_STA') or default_tool()).resolve())
     if not Path(tool).is_file():
         raise ValueError('quartus_sta unavailable; set HW_QUARTUS_STA')
     windows = tool.lower().endswith('.exe') and os.name != 'nt'

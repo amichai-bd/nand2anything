@@ -13,6 +13,7 @@ requirements without restating or weakening the parent contract.
 | SystemVerilog style and design defaults | [RTL BKM](bkm/bkm_rtl.md) | Block HAS/MAS define behavior and chosen architecture. |
 | Verification method | [DV BKM](bkm/bkm_dv.md) | Block DV plan maps requirements to tests. |
 | Build/tool shape and generated output | [DevOps BKM](bkm/bkm_devops.md) | Tool PRD/SPEC and `cfg/` own concrete behavior/data. |
+| Host toolchains, versions and install procedures | [Host setup BKM](bkm/bkm_host.md) | [Host readiness SPEC](tools/host/SPEC.md) owns the checks; `cfg/host.json` and project `cfg/` own pins. |
 | FPGA integration method | [FPGA BKM](bkm/bkm_fpga.md) | Board/project specifications and checked-in constraints. |
 | Documentation form and maintenance | [Wiki BKM](bkm/bkm_wiki.md) | Each named HAS, MAS, PRD, SPEC, roadmap, or decision. |
 | Product behavior and interfaces | `wiki/src/<project>/<block>/HAS.md` | MAS selects implementation. |

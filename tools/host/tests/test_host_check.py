@@ -21,7 +21,8 @@ class FakeHost:
     """Executables are a dict of path -> (rc, --version output)."""
 
     def __init__(self, wsl=False, env=None, executables=None, files=(), cocotb='2.1.0',
-                 python=(3, 14), managed=False, pillow='10.2.0'):
+                 python=(3, 14), managed=False, pillow='10.2.0', os_ids=('ubuntu', 'debian'),
+                 modules=('yaml', 'pytest')):
         self.wsl = wsl
         self.env = dict(env or {})
         self.executables = dict(executables or {})
@@ -30,6 +31,8 @@ class FakeHost:
         self.python = python
         self.managed = managed
         self.pillow = pillow
+        self.ids = set(os_ids)
+        self.modules = set(modules)
 
     def which(self, name):
         if '/' in name:
@@ -54,6 +57,12 @@ class FakeHost:
     def python_version(self):
         return self.python
 
+    def os_ids(self):
+        return self.ids
+
+    def module_available(self, name):
+        return name in self.modules
+
     def dist_version(self, name):
         return {'cocotb': self.cocotb, 'pillow': self.pillow}.get(name)
 
@@ -67,7 +76,10 @@ def ready_native(**overrides):
         env={'PATH': f'/usr/bin:{root}/bin', 'QUARTUS_BIN': f'{root}/bin', 'QUARTUS_ROOTDIR': root},
         executables={'/usr/bin/git-lfs': (0, 'git-lfs/3.4.1\n'),
                      '/usr/bin/verilator': (0, 'Verilator 5.052 2026-09-05 rev v5.052\n'),
-                     f'{root}/bin/quartus_sh': (0, 'Quartus Prime Shell\nVersion 25.1std.0 Build 1129\n')},
+                     f'{root}/bin/quartus_sh': (0, 'Quartus Prime Shell\nVersion 25.1std.0 Build 1129\n'),
+                     '/usr/bin/riscv64-unknown-elf-gcc': (0, 'riscv64-unknown-elf-gcc (13.2.0-11ubuntu1+12) 13.2.0\n'),
+                     '/usr/bin/riscv64-unknown-elf-objcopy': (0, 'GNU objcopy (2.42-1ubuntu1+6) 2.42\n'),
+                     '/usr/bin/dtc': (0, 'Version: DTC 1.7.2\n')},
         files={f'{root}/bin/quartus_sh', f'{root}/libraries/megafunctions/sld_hub.vhd'})
     options.update(overrides)
     return FakeHost(**options)
@@ -123,17 +135,34 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(items['pillow'].status, 'WARN')
         self.assertIn('--break-system-packages pillow==10.2.0', items['pillow'].fix[0])
 
-    def test_wsl_windows_install_suggests_shims(self):
+    def test_wsl_windows_only_prefers_native_install_then_shims(self):
         host = ready_native(wsl=True, env={'PATH': '/usr/bin'}, files={f'{WIN_BIN}/quartus_sh.exe'})
         del host.executables['/opt/quartus/bin/quartus_sh']
         items = by_name(host)
         self.assertIn('WSL2', items['host'].detail)
         self.assertEqual(items['quartus'].status, 'FAIL')
-        self.assertIn('Windows install', items['quartus'].detail)
-        self.assertIn(f'quartus-shims --source {WIN_BIN}', items['quartus'].fix[0])
+        self.assertIn('only a Windows install', items['quartus'].detail)
+        fix = items['quartus'].fix
+        self.assertIn('install Quartus Prime Lite 25.1std for Linux into $HOME/intelFPGA_lite', fix[0])
+        self.assertIn('export PATH="$HOME/intelFPGA_lite/25.1/quartus/bin:$PATH"', fix[1])
+        self.assertTrue(fix[2].startswith('fallback only:'))
+        self.assertIn(f'quartus-shims --source {WIN_BIN}', fix[2])
         self.assertEqual(items['quartus-bin'].status, 'WARN')
         self.assertEqual(items['quartus-rootdir'].status, 'WARN')
-        self.assertIn('/mnt/c/altera_lite/25.1std/quartus', items['quartus-rootdir'].fix[0])
+        self.assertIn('QUARTUS_ROOTDIR=$HOME/intelFPGA_lite/25.1/quartus', items['quartus-rootdir'].fix[0])
+        self.assertIn('Windows-only fallback: /mnt/c/altera_lite/25.1std/quartus', items['quartus-rootdir'].fix[0])
+
+    def test_installed_native_quartus_off_path_needs_only_exports(self):
+        host = ready_native(wsl=True, env={'PATH': '/usr/bin'},
+                            files={'~/intelFPGA_lite/25.1/quartus/bin/quartus_sh', f'{WIN_BIN}/quartus_sh.exe'})
+        del host.executables['/opt/quartus/bin/quartus_sh']
+        items = by_name(host)
+        self.assertEqual(items['quartus'].fix, [
+            'export PATH="$HOME/intelFPGA_lite/25.1/quartus/bin:$PATH" '
+            'QUARTUS_BIN=$HOME/intelFPGA_lite/25.1/quartus/bin '
+            'QUARTUS_ROOTDIR=$HOME/intelFPGA_lite/25.1/quartus   # add to ~/.bashrc'])
+        self.assertEqual(items['quartus-bin'].status, 'PASS')
+        self.assertNotIn('Windows', items['quartus-rootdir'].fix[0])
 
     def test_wsl_shimmed_quartus_passes(self):
         root = '/mnt/c/altera_lite/25.1std/quartus'
@@ -164,6 +193,48 @@ class CheckTests(unittest.TestCase):
         items = by_name(host)
         self.assertEqual((items['quartus'].status, items['quartus-sh'].status), ('PASS', 'FAIL'))
 
+    def test_missing_level0_modules_fail_with_distro_commands(self):
+        items = by_name(ready_native(modules=('pytest',)))
+        self.assertEqual(items['level0-python'].status, 'FAIL')
+        self.assertEqual(items['level0-python'].fix[0], 'sudo apt install python3-yaml')
+        arch = by_name(ready_native(modules=(), os_ids=('arch',)))['level0-python']
+        self.assertEqual(arch.fix[0], 'sudo pacman -S --needed python-yaml python-pytest')
+        self.assertIn('pip install --user pyyaml pytest', arch.fix[1])
+
+    def test_riscv_pin_and_overrides(self):
+        host = ready_native()
+        host.executables['/usr/bin/riscv64-unknown-elf-gcc'] = (0, 'riscv64-unknown-elf-gcc (GCC) 15.1.0\n')
+        item = by_name(host)['riscv-gcc']
+        self.assertEqual(item.status, 'WARN')
+        self.assertIn('needs 13.2.0', item.detail)
+        self.assertIn('gcc-riscv64-unknown-elf', item.fix[0])
+        host.env['N2L_RISCV_GCC'] = '/opt/xpack/bin/riscv-none-elf-gcc'
+        host.executables['/opt/xpack/bin/riscv-none-elf-gcc'] = (0, 'riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 13.2.0\n')
+        self.assertEqual(by_name(host)['riscv-gcc'].status, 'PASS')
+        arch = ready_native(os_ids=('arch',))
+        del arch.executables['/usr/bin/riscv64-unknown-elf-objcopy']
+        self.assertIn('N2L_RISCV_GCC', by_name(arch)['riscv-gcc'].fix[0])
+
+    def test_dtc_version_and_distro_fix(self):
+        host = ready_native()
+        host.executables['/usr/bin/dtc'] = (0, 'Version: DTC 1.7.0\n')
+        item = by_name(host)['dtc']
+        self.assertEqual(item.status, 'WARN')
+        self.assertIn('--branch v1.7.2', item.fix[0])
+        self.assertEqual(by_name(ready_native(os_ids=('arch',)))['dtc'].status, 'PASS')
+        arch = ready_native(os_ids=('arch',))
+        del arch.executables['/usr/bin/dtc']
+        self.assertIn('sudo pacman -S --needed dtc', by_name(arch)['dtc'].fix[0])
+
+    def test_native_quartus_off_path_message(self):
+        host = ready_native(env={'PATH': '/usr/bin'}, files={'~/intelFPGA_lite/25.1/quartus/bin/quartus_sh'})
+        self.assertIn('native install at ~/intelFPGA_lite/25.1/quartus is not on PATH', by_name(host)['quartus'].detail)
+
+    def test_git_lfs_fix_follows_distribution(self):
+        host = ready_native(os_ids=('arch',))
+        del host.executables['/usr/bin/git-lfs']
+        self.assertTrue(by_name(host)['git-lfs'].fix[0].startswith('sudo pacman -S --needed git-lfs'))
+
     def test_wrong_quartus_release_fails(self):
         host = ready_native()
         host.executables['/opt/quartus/bin/quartus_sh'] = (0, 'Version 23.1std.1 Build 993\n')
@@ -191,8 +262,8 @@ class CliTests(unittest.TestCase):
         rc, text = self.run_main(['check', '--json'], ready_native())
         self.assertEqual(rc, 0)
         self.assertEqual([item['name'] for item in json.loads(text)],
-                         ['host', 'python', 'python-zstd', 'git-lfs', 'cocotb', 'pillow', 'verilator',
-                          'quartus', 'quartus-bin', 'quartus-rootdir'])
+                         ['host', 'python', 'python-zstd', 'git-lfs', 'cocotb', 'level0-python', 'pillow',
+                          'verilator', 'quartus', 'quartus-bin', 'quartus-rootdir', 'riscv-gcc', 'dtc'])
 
 
 class ShimTests(unittest.TestCase):

@@ -4,6 +4,18 @@
   "python_zstd": "3.14",
   "pillow_baseline": "10.2.0",
   "dv_requirements": "tools/build/requirements-dv.txt",
+  "level0_python_modules": {
+    "yaml": {
+      "pip": "pyyaml",
+      "apt": "python3-yaml",
+      "pacman": "python-yaml"
+    },
+    "pytest": {
+      "pip": "pytest",
+      "apt": "python3-pytest",
+      "pacman": "python-pytest"
+    }
+  },
   "verilator": {
     "version": "5.052",
     "repository": "https://github.com/verilator/verilator",
@@ -11,10 +23,17 @@
   },
   "quartus": {
     "release": "25.1std",
+    "native_root": "~/intelFPGA_lite/25.1/quartus",
     "windows_bin_globs": [
       "/mnt/*/altera_lite/25.1std/quartus/bin64",
       "/mnt/*/intelFPGA_lite/25.1std/quartus/bin64"
     ],
     "shim_dir": "~/tools/quartus-wsl/bin"
-  }
+  },
+  "riscv": {
+    "gcc": "riscv64-unknown-elf-gcc",
+    "objcopy": "riscv64-unknown-elf-objcopy",
+    "pinned_from": "src/nand2linux/cfg/platform.json"
+  },
+  "dtc_prefix": "~/tools/dtc-1.7.2"
 }

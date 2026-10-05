@@ -1,0 +1,194 @@
+# Host Setup Best Known Methodology
+
+## Scope
+
+This page owns the host toolchain inventory and how to install it. It covers
+the two supported host kinds:
+
+| Host kind | Distribution | Package manager |
+| --- | --- | --- |
+| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` |
+| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted |
+
+[`tools/host/host_check.py`](../../tools/host/host_check.py) verifies this
+inventory: `python3 tools/host/host_check.py check` prints `READY` when every
+required item passes, and prints the distribution-specific fix for each gap.
+The pinned versions live in [`cfg/host.json`](../../cfg/host.json). The RISC-V
+and DTC pins come from
+[`src/nand2linux/cfg/platform.json`](../../src/nand2linux/cfg/platform.json).
+The [host readiness SPEC](../tools/host/SPEC.md) owns each check.
+
+Install nothing system-wide that this page does not list. Never put
+credentials or machine-private details in the repository.
+
+## Canonical locations
+
+Every host uses the same locations. Tool defaults, documentation and
+remediation all point at them first.
+
+| Tool | Location on both host kinds | Notes |
+| --- | --- | --- |
+| Quartus Prime Lite 25.1std | `~/intelFPGA_lite/25.1/quartus` | A native Linux install, also on WSL2. It is the nand2tetris default `QUARTUS_BIN` and the nand2linux console default. |
+| Verilator 5.052 | `~/tools/verilator-5.052` (source build) | On Arch, the distribution package is acceptable when it reports exactly 5.052. |
+| DTC 1.7.2 | `~/tools/dtc-1.7.2` (source build) on Ubuntu; `/usr/bin/dtc` on Arch | Pass it to the nand2linux boot build with `--dtc`. |
+| Windows Quartus (WSL2 fallback only) | `/mnt/c/altera_lite/25.1std/quartus` through `quartus-shims` | Use it only when a native install is impossible. Some flows differ: see #178. |
+
+The shell profile (`~/.bashrc`) holds one marked block. Keep exactly one copy
+of it, because a second, later block silently overrides the first:
+
+```bash
+# >>> n2a host setup (tools/host/host_check.py) >>>
+export VERILATOR=$HOME/tools/verilator-5.052/bin/verilator
+export PATH="$HOME/tools/verilator-5.052/bin:$HOME/intelFPGA_lite/25.1/quartus/bin:$PATH"
+export QUARTUS_BIN=$HOME/intelFPGA_lite/25.1/quartus/bin
+export QUARTUS_ROOTDIR=$HOME/intelFPGA_lite/25.1/quartus
+# <<< n2a host setup <<<
+```
+
+On Arch with a packaged Verilator 5.052, drop the two Verilator entries. Agent
+sessions inherit this block, so open a new shell or terminal pane after
+changing it.
+
+## Inventory
+
+Tiers: **core** is required for simulation and the level0 merge gate.
+**synth** is required for FPGA builds. **software** builds RISC-V images.
+**board**, **dashboard** and **agents** are optional for their own work.
+
+| Tool | Pinned version | Tier | Needed by | Ubuntu 24.04 / WSL2 | Arch / Omarchy |
+| --- | --- | --- | --- | --- | --- |
+| Python | ≥ 3.12; 3.14 for `compression.zstd` | core | everything; nand2doom `.deb` extraction needs 3.14 | system `python3` (3.12) | system `python` (3.14) |
+| git, git-lfs | — | core | worktree checkout of LFS archives | `sudo apt install git git-lfs && git lfs install` | `sudo pacman -S --needed git git-lfs && git lfs install` |
+| make, C/C++ compiler | — | core | Verilator models, host-side tests | `sudo apt install build-essential` | `sudo pacman -S --needed base-devel` |
+| Verilator | 5.052 | core | every RTL simulation (`tools/build/build.py`) | [source build](#verilator) (apt has 5.020) | `sudo pacman -S --needed verilator` if it is 5.052, else [source build](#verilator) |
+| cocotb | 2.1.0 (`tools/build/requirements-dv.txt`) | core | every cocotb test | `python3 -m pip install --user --break-system-packages -r tools/build/requirements-dv.txt` | same command |
+| PyYAML, pytest | — | core | level0 memory-map and file-store tests | `sudo apt install python3-yaml python3-pytest` | `sudo pacman -S --needed python-yaml python-pytest` |
+| Pillow | baseline 10.2.0 | optional | nand2doom frame decode, nand2linux capture | `sudo apt install python3-pil` | `sudo pacman -S --needed python-pillow` |
+| Quartus Prime Lite | 25.1std.0 Build 1129 with MAX 10 and Cyclone IV device files | synth | every Quartus flow; `quartus_pgm`/`jtagconfig` for boards | [native install](#quartus) | [native install](#quartus) |
+| RISC-V GCC, binutils | GCC 13.2.0, binutils 2.42 | software | nand2linux boot/monitor/loader, nand2doom images | `sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf` (exactly 13.2.0/2.42) | [13.2.0 toolchain plus overrides](#risc-v-toolchain-on-arch) |
+| DTC | 1.7.2 | software | nand2linux boot device tree | [source build](#dtc) (apt has 1.7.0) | `sudo pacman -S --needed dtc` |
+| clang-18, ld.lld-18 | pinned by binary SHA-256 in `src/nand2linux/tools/vga_helper_regression.py` | software | nand2linux VGA-helper and host-relay regressions | `sudo apt install clang-18 lld-18` | set `N2L_CLANG`/`N2L_LLD` to a matching build; the hash pin is host-specific |
+| cpio, patch | — | software | nand2linux Buildroot image (`linux_software.py`) | `sudo apt install cpio patch` | `sudo pacman -S --needed cpio patch` |
+| pyserial | 3.5 | board | live UART tools | `sudo apt install python3-serial`; WSL2 COM ports use a native Windows Python with pyserial (`--windows-python`) | `sudo pacman -S --needed python-pyserial` |
+| ffmpeg, v4l-utils | — | board | board webcam skill | `sudo apt install ffmpeg v4l-utils` | `sudo pacman -S --needed ffmpeg v4l-utils` |
+| Textual 0.89.1 venv | `tools/dashboard/requirements.txt` | dashboard | dashboard and nand2linux console app | [dashboard SPEC](../tools/dashboard/SPEC.md) venv recipe | same |
+| gh (authenticated) | — | dashboard, agents | dashboard, issue/PR flow | `sudo apt install gh` | `sudo pacman -S --needed github-cli` |
+| herdr, codex, claude | baselines in the [herdr skill](../../.agents/skills/herdr-orchestration/SKILL.md) | agents | crewmate orchestration, console Doctor | per the skill | per the skill |
+
+Pure-Python flows need nothing else. These are the nand2tetris and nand2mario
+software tools, and the Doom picolibc extraction.
+
+## Procedures
+
+### Verilator
+
+The repository pins Verilator 5.052. Older releases cannot build the pinned
+cocotb runner.
+
+```bash
+git clone --depth 1 --branch v5.052 https://github.com/verilator/verilator verilator-src
+cd verilator-src && autoconf && ./configure --prefix=$HOME/tools/verilator-5.052
+make -j$(nproc) && make install
+```
+
+Build prerequisites are `autoconf flex bison help2man perl` plus the
+compiler. On Ubuntu, also install `libfl-dev zlib1g-dev`.
+
+### Quartus
+
+Install the **native Linux** Quartus Prime Lite 25.1std on both host kinds,
+including WSL2. Its project paths stay on the Linux filesystem, and it runs
+the repository flows unchanged.
+
+1. Download in a browser from Altera's
+   [Quartus Prime Lite 25.1 for Linux](https://www.altera.com/downloads/fpga-development-tools/quartus-prime-lite-edition-design-software-version-25-1-linux)
+   page, **Individual Files** tab. Scripted downloads are refused, and the old
+   `downloads.intel.com` paths return 404. On WSL2 the browser saves to the
+   Windows side; copy the files into the Linux filesystem.
+
+   | File | SHA1 | Needed for |
+   | --- | --- | --- |
+   | `QuartusLiteSetup-25.1std.0.1129-linux.run` | `ce0773469eacab5b7035c175484625f4ec3737d1` | Quartus itself |
+   | `max10-25.1std.0.1129.qdz` | `8936dac1b092853f3b49a67fef22968ec10f8087` | DE10-Lite (`10M50DAF484C7G`) |
+   | `cyclone-25.1std.0.1129.qdz` | `835d2b1732549294eed625b692d044135499b5e8` | DE2-115 (`EP4CE115F29C7`) |
+
+2. Verify with `sha1sum` and keep the three files in one directory.
+3. Install without the GUI. The installer adds the `.qdz` device files from
+   the same directory:
+
+   ```bash
+   chmod +x QuartusLiteSetup-25.1std.0.1129-linux.run
+   ./QuartusLiteSetup-25.1std.0.1129-linux.run --mode unattended --unattendedmodeui none \
+     --accept_eula 1 --installdir $HOME/intelFPGA_lite/25.1
+   ```
+
+4. Add the Quartus lines of the shell block above. The installer also appends
+   `QSYS_ROOTDIR` to `~/.bashrc`; leave it there.
+5. Check that `quartus_sh --version` reports `25.1std.0 Build 1129` and
+   `host_check.py check` reports `quartus` PASS at
+   `~/intelFPGA_lite/25.1/quartus/bin`.
+
+On a host without an `en_US.UTF-8` locale, Quartus prints a harmless
+`setlocale` warning. Generate the locale to silence it: on Ubuntu
+`sudo locale-gen en_US.UTF-8`; on Arch, enable the line in
+`/etc/locale.gen` and run `sudo locale-gen`.
+
+**WSL2 fallback:** a Windows-only Quartus can run through
+`python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`
+on `PATH`. Known limitation: the nand2doom DE10-Lite synthesis needs the
+`altera_sld` staging tracked in #178.
+
+### RISC-V toolchain on Arch
+
+nand2linux requires the first `--version` line to name GCC 13.2.0 and
+binutils 2.42 exactly. Arch's `riscv64-elf-*` packages are newer and use a
+different prefix. Install a 13.2.0 bare-metal toolchain, for example an
+xPack `riscv-none-elf` 13.2.0 release unpacked under `~/tools/`, and select it
+through the existing overrides:
+
+```bash
+export N2L_RISCV_GCC=<toolchain>/bin/riscv-none-elf-gcc N2L_RISCV_OBJCOPY=<toolchain>/bin/riscv-none-elf-objcopy
+export N2D_RISCV_GCC=$N2L_RISCV_GCC N2D_RISCV_OBJCOPY=$N2L_RISCV_OBJCOPY
+```
+
+This Arch procedure is unvalidated until it is run on the Omarchy host and
+recorded here.
+
+### DTC
+
+```bash
+git clone --depth 1 --branch v1.7.2 https://git.kernel.org/pub/scm/utils/dtc/dtc.git dtc-src
+make -C dtc-src NO_PYTHON=1 NO_YAML=1 install PREFIX=$HOME/tools/dtc-1.7.2
+```
+
+Pass `--dtc $HOME/tools/dtc-1.7.2/bin/dtc` (Ubuntu) or `--dtc /usr/bin/dtc`
+(Arch) to the nand2linux boot build.
+
+### Board access
+
+- **Native Linux:** USB-Blaster access for `jtagconfig`/`quartus_pgm` needs a
+  udev rule that grants the user the Altera USB device (vendor `09fb`). The
+  FTDI UART needs the serial group: `uucp` on Arch, `dialout` on Ubuntu. Log
+  out and back in after a group change. Agent sessions keep their old groups
+  until restarted.
+- **WSL2:** use usbipd-win from Windows to pass the USB-Blaster through to the
+  distribution (`usbipd list`, `usbipd bind --busid <id>`,
+  `usbipd attach --wsl --busid <id>`); the udev rule then applies inside WSL2.
+  This path is unvalidated. Until a board session proves it, the WSL2 board
+  tools keep the native Windows Python and Quartus paths their SPECs define.
+
+## Validation record
+
+Run on the WSL2 desktop (Ubuntu 24.04), 2026-10-05:
+- native Quartus 25.1std install;
+- Verilator 5.052 and DTC 1.7.2 source builds;
+- cocotb, Pillow, PyYAML and pytest present;
+- Ubuntu's RISC-V GCC 13.2.0 / binutils 2.42.
+
+The host check reported `READY`, and `python3 src/nand2doom/tools/quartus.py`
+(DE10-Lite) passed its full hardware gate natively.
+
+The Arch commands are the documented package names. The Omarchy laptop's
+recorded regression profiles show Python 3.14.8, Verilator 5.052 and cocotb
+2.1.0. Run `host_check.py check` there after any change and record the result
+on this page.
