@@ -154,9 +154,10 @@ clock follows retired instructions rather than elapsed hardware cycles. This
 is a reproducible input/time policy, not a guarantee of identical frame
 ordinals or game states across execution schedules. The manifest's
 `variant` object records the name, defines and time source, and the define is
-part of the capture identity inputs. Production code is compiled exactly as
-before; the production binary differs only in the capture identity words,
-which hash the source files.
+part of the capture identity inputs. The verification-only define change does not alter the production clock or
+game loop; source hashes still affect its capture identity words. This
+statement scopes the verification-mode selection, not the production
+direct-rendering changes described above.
 
 Render verification adds `-DN2D_VERIFY_SINGLETICS=1` to the deterministic
 define. The port includes upstream `d_loop.h` and sets its typed `singletics`
