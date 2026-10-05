@@ -300,3 +300,9 @@ or `D_Display` cannot supply that witness and fail closed. Any verification-only
 retained/noinline policy for the compiler matrix needs separately identified,
 symmetric correctness evidence; it must not affect production FPS images.
 The default `Os` no-input proof does not approve optimized input goldens.
+
+The [native state-qualified rendering gate](../platform/DV.md#native-performance-harness)
+selects full or half geometry explicitly. Half pixels are independently projected
+from the hash-pinned full baseline; both geometries retain all state, compiled
+call/mode and zero swap-guard checks. This no-input verification workload does
+not replace production input assertions or timing-faithful FPS measurement.

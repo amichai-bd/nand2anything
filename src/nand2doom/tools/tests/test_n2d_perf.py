@@ -245,6 +245,9 @@ class RenderOracleTests(unittest.TestCase):
                 lambda r: r["done"].update(status="fst-window"),
                 lambda r: r.update(trap={"pc": "0x0"}),
                 lambda r: r["swap"].update(guard_violations=1),
+                lambda r: r["swap"].update(geometry="half"),
+                lambda r: r["swap"].pop("guard_violations"),
+                lambda r: r.update(swap=None),
             ]
             for mutate in mutations:
                 altered = copy.deepcopy(result)
@@ -268,9 +271,36 @@ class RenderOracleTests(unittest.TestCase):
             if workload == "render-verification":
                 self.assertTrue(plan["output"].endswith("fast-render-verification"))
         for flags in (["--input", "0x16"], ["--frames", "1"],
-                      ["--fst", "1:2"], ["--geometry", "half"]):
+                      ["--fst", "1:2"]):
             with self.subTest(flags=flags), self.assertRaises(SystemExit):
                 n2d_perf.main(["--variant", "render-verification", "--dry-run", *flags])
+
+    def test_half_geometry_selects_shared_states_and_independent_pixels(self):
+        full, half = n2d_perf.render_oracle(), n2d_perf.render_oracle("half")
+        self.assertEqual(half["states"], full["states"])
+        self.assertEqual(half["provenance"], full["provenance"])
+        self.assertNotEqual(half["crcs"], full["crcs"])
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(n2d_perf.main(["--variant", "render-verification", "--geometry", "half", "--dry-run"]), 0)
+        self.assertEqual(json.loads(stdout.getvalue())["target"], "n2d_perf_fast_half")
+        with self.assertRaises(SystemExit):
+            n2d_perf.main(["--geometry", "half", "--check-pins", "--dry-run"])
+        with tempfile.TemporaryDirectory() as tmp:
+            result, fixture = self.sample(Path(tmp))
+            fixture["geometry"] = "half"
+            result["swap"]["geometry"] = "half"
+            self.assertEqual(n2d_perf.check_render(result, Path(tmp), fixture), [])
+            fixture["geometry"] = "full"
+            self.assertTrue(n2d_perf.check_render(result, Path(tmp), fixture))
+        with self.assertRaises(ValueError):
+            n2d_perf.render_oracle("unknown")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "half.json"
+            metadata = json.loads(n2d_perf.RENDER_HALF_ORACLE_PATH.read_text())
+            metadata["full_oracle"]["sha256"] = "00" * 32
+            path.write_text(json.dumps(metadata))
+            with patch.object(n2d_perf, "RENDER_HALF_ORACLE_PATH", path), self.assertRaises(ValueError):
+                n2d_perf.render_oracle("half")
 
     def test_legacy_pin_image_checks_bytes_elf_and_layout(self):
         from src.nand2doom.tools import n2d_doom

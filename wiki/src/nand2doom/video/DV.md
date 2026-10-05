@@ -68,3 +68,9 @@ These tests prove portable RTL behavior and embedded-memory isolation, not
 Quartus M9K packing, board pins, 25 MHz monitor tolerance, physical display
 quality, or a renderer. FPGA resource/timing evidence and physical
 observation remain separate.
+
+The [native state-qualified rendering gate](../platform/DV.md#native-performance-harness)
+selects full or half geometry explicitly. Half pixels are independently projected
+from the hash-pinned full baseline; both geometries retain all state, compiled
+call/mode and zero swap-guard checks. This no-input verification workload does
+not replace production input assertions or timing-faithful FPS measurement.

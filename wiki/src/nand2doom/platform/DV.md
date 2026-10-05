@@ -150,7 +150,7 @@ python3 src/nand2doom/tools/n2d_perf.py --variant render-verification --backend 
 
 This mode writes to `workdir/perf/<backend>-render-verification/` by default
 and automatically enables state-qualified pin checks and passive state
-observations. It rejects input events, half-width geometry, other frame counts
+observations. It rejects input events, other frame counts
 and FST windows. [The render oracle fixture](../../../../src/nand2doom/dv/software/render_oracle.json)
 owns the baseline-proven scene/two-gameplay states, framebuffer/VGA CRCs, raw
 pixel SHA-256 hashes and exact differential image/source provenance. Every
@@ -161,8 +161,29 @@ byte-masked store witnesses require enabled mode, two startup ticker calls
 before the first display, then exactly one ticker call per subsequent display.
 Source/define hashes, ELF bytes and the identity embedded in the loaded binary
 must match the capture manifest; reused images with stale sources fail closed.
-The fixture's comparison excludes the later #166 SDRAM correction and proves
-full-width fast-backend rendering, not physical or input behavior. Canonical
+The full fixture's original comparison excludes the later #166 SDRAM correction.
+For DE10-Lite, select `--geometry half`: the
+[half fixture](../../../../src/nand2doom/dv/software/render_oracle_half.json)
+references the unchanged full fixture for all states and provenance, and owns
+only independently projected pixel hashes and CRCs. Both geometries require a
+matching reported geometry and an explicit zero swap-guard count. Missing
+witnesses fail. This proves rendering, not physical or input behavior.
+
+The standalone [projection checker](../../../../src/nand2doom/tools/n2d_render_projection.py)
+first verifies all six archived full baseline images against the full fixture,
+duplicates each even logical framebuffer column and each first VGA pixel pair
+within a four-pixel group, and reconstructs black raster blanking for RGB444
+CRC checks. It verifies the tracked half expectations before reading candidate
+pixels; candidate output never supplies expected values. Reproduce and compare:
+
+```sh
+python3 src/nand2doom/tools/n2d_render_projection.py --baseline workdir/reference-full --output workdir/projected-half --candidate workdir/perf/fast-half-render-verification
+```
+
+The baseline directory must contain the independently archived full reference
+bytes named and hashed by the full fixture. Output must be a fresh directory;
+the checker has no pin-update operation. Legacy deterministic pins remain
+full-width only. Canonical
 correctness uses this explicit workload; ordinary timing-faithful performance
 and the historical legacy pins remain separate.
 

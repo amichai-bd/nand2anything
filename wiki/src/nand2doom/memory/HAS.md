@@ -188,9 +188,13 @@ other inferred memories. A second full-width framebuffer bank would add another
 The MAX 10 implementation physically replicates each framebuffer lane's
 read port to retain software read-first semantics and independent scanout.
 This adds 524,288 bits without creating another software-visible bank.
-The implemented packing is 128 framebuffer M9Ks, 16 I-cache M9Ks with tags
-packed alongside data, and 18 D-cache M9Ks (16 data plus two tags): 162 of
-182 blocks (89.0 percent), leaving 20 M9Ks (11.0 percent). Replication uses
+The configured framebuffer/cache subtotal is 128 framebuffer M9Ks, 16
+I-cache M9Ks with tags packed alongside data, and 18 D-cache M9Ks (16 data
+plus two tags): 162 of 182 blocks. The configured UART staging RAM adds four
+M9Ks and stream payload RAM adds two, making 168 configured blocks and 14
+nominal blocks remaining. These are configuration expectations, not an actual
+fitter utilization claim; inferred memories and packing must be checked in the
+canonical DE10-Lite report. Replication uses
 1,048,576 physical framebuffer bits for two logical 160x200x8 banks plus
 their reserved tails. Resettable palette/control state remains
 registers. The [FPGA specification](../fpga/MAS.md) owns the implementation

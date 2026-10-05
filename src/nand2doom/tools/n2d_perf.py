@@ -22,7 +22,7 @@ import time
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
-from src.nand2doom.tools.n2d_doom import VARIANTS  # noqa: E402
+from src.nand2doom.tools.n2d_doom import VARIANTS, _sha256  # noqa: E402
 from src.nand2doom.tools.n2d_uart_debug_host import (  # noqa: E402
     CMD_RESET_PC, CMD_RESUME, input_request, request,
 )
@@ -39,10 +39,34 @@ DETERMINISTIC_PINS = {
 LEGACY_IMAGE_SHA256 = "b00113ee9f38aec8cfdeb1d6d24df4784a331c41b05c7d1391a6c8c36b750b98"
 LEGACY_ELF_SHA256 = "7124e815b3181fb4c84b85d83011d093bc7cac361876374205509aee8723904a"
 RENDER_ORACLE_PATH = REPO_ROOT / "src/nand2doom/dv/software/render_oracle.json"
+RENDER_HALF_ORACLE_PATH = RENDER_ORACLE_PATH.with_name("render_oracle_half.json")
 
 
-def render_oracle() -> dict:
-    return json.loads(RENDER_ORACLE_PATH.read_text())
+def render_oracle_path(geometry: str) -> Path:
+    if geometry not in ("full", "half"):
+        raise ValueError(f"unknown render geometry: {geometry}")
+    return RENDER_ORACLE_PATH if geometry == "full" else RENDER_HALF_ORACLE_PATH
+
+
+def render_oracle(geometry: str = "full") -> dict:
+    """Shared full state/call contract with independently projected half pixels."""
+    fixture = json.loads(RENDER_ORACLE_PATH.read_text())
+    if geometry == "full":
+        return fixture
+    half = json.loads(render_oracle_path(geometry).read_text())
+    if (half["full_oracle"]["path"] != RENDER_ORACLE_PATH.name
+            or half["full_oracle"]["sha256"] != _sha256(RENDER_ORACLE_PATH)
+            or half["geometry"] != "half" or half["schema_version"] != 1):
+        raise ValueError("half oracle full reference/geometry/schema differs")
+    for group in ("framebuffer_sha256", "vga_ppm_sha256", "crcs"):
+        if half[group].keys() != fixture[group].keys():
+            raise ValueError(f"half oracle pixel/CRC membership differs: {group}")
+    if any(len(half["crcs"][group]) != fixture["frames"] for group in ("gameplay", "gameplay_vga")):
+        raise ValueError("half oracle requires two gameplay pixel pins")
+    for key in ("geometry", "crcs", "framebuffer_sha256", "vga_ppm_sha256"):
+        fixture[key] = half[key]
+    fixture["projection"] = half["projection"]
+    return fixture
 
 
 # Framebuffer geometry target suffix: full width (DE2-115) or half width
@@ -354,6 +378,11 @@ def check_render(result: dict, output: Path, fixture: dict | None = None) -> lis
     """State-qualified no-input rendering oracle, independent of CPU speed."""
     fixture = fixture or render_oracle()
     errors = check(result, None, None)
+    swap = result.get("swap")
+    if (not swap or swap.get("geometry") != fixture["geometry"]
+            or type(swap.get("guard_violations")) is not int
+            or swap["guard_violations"] != 0):
+        errors.append("render requires fixture-selected geometry and zero swap guards")
     if not result["done"] or result["done"]["status"] != "pass":
         errors.append("render verification requires complete pass, not a trace window")
     scene = [s for s in result["states"] if s["label"] == "scene"]
@@ -388,7 +417,7 @@ def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) 
     errors = []
     if result["trap"]:
         errors.append(f"trap: {result['trap']}")
-    if result.get("swap") and result["swap"]["guard_violations"]:
+    if result.get("swap") and result["swap"].get("guard_violations"):
         errors.append(f"framebuffer writes while a swap was pending: {result['swap']}")
     if not result["done"] or result["done"]["status"] not in ("pass", "fst-window"):
         errors.append(f"run did not pass: {result['done']}")
@@ -456,6 +485,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
     render = args.variant == "render-verification"
+    selected_oracle = render_oracle(args.geometry) if render else None
     if render:
         args.check_pins = True
         args.game_state = True
@@ -469,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.fst and args.geometry != "full":
         raise SystemExit("error: --fst builds only the full-width geometry")
-    if args.check_pins and args.geometry != "full":
+    if args.check_pins and not render and args.geometry != "full":
         parser.error("--check-pins pins the full-width geometry only")
     target = BACKENDS[args.backend] + GEOMETRIES[args.geometry] + ("_fst" if args.fst else "")
     image_dir = (REPO_ROOT / (args.image_dir or VARIANTS[args.variant]["output"])).resolve()
@@ -532,7 +562,9 @@ def main(argv: list[str] | None = None) -> int:
             "variant": args.variant, "defines": manifest["variant"]["defines"],
             "capture": manifest["capture"], "segments": manifest["segments"],
             "state_symbols": symbols, "call_symbols": call_symbols,
-            "oracle_sha256": hashlib.sha256(RENDER_ORACLE_PATH.read_bytes()).hexdigest(),
+            "oracle_path": str(render_oracle_path(args.geometry).relative_to(REPO_ROOT)),
+            "oracle_sha256": _sha256(render_oracle_path(args.geometry)),
+            "full_oracle_sha256": _sha256(RENDER_ORACLE_PATH),
             "input": args.input, "geometry": args.geometry, "frames": args.frames,
         }, indent=2) + "\n")
     if args.trace_cycles:
@@ -573,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
     _png(output)
     errors = check(result, args.expect_scene_crc, args.expect_scene_vga_crc)
     if render:
-        errors += [e for e in check_render(result, output) if e not in errors]
+        errors += [e for e in check_render(result, output, selected_oracle) if e not in errors]
     elif args.check_pins:
         errors += check_pins(summary["oracle"])
     if run.returncode != 0:
