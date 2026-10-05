@@ -49,8 +49,8 @@ module n2l_software_console_fixture (
     // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
-    output logic [2:0]  warm_live,
-    output logic [2:0]  warm_accept_live,
+    output logic [3:0]  warm_live,
+    output logic [3:0]  warm_accept_live,
     output int          warm_accept_count,
     output int          warm_accept_writes,
     output logic        warm_first_seen,

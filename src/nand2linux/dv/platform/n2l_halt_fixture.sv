@@ -100,8 +100,8 @@ module n2l_halt_fixture #(
     // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
-    output logic [2:0]  warm_live,
-    output logic [2:0]  warm_accept_live,
+    output logic [3:0]  warm_live,
+    output logic [3:0]  warm_accept_live,
     output int          warm_accept_count,
     output int          warm_accept_writes,
     output logic        warm_first_seen,
@@ -206,7 +206,9 @@ module n2l_halt_fixture #(
     assign boot_rom_enabled = BOOT_ROM_ENABLE;
 
     // Read-only diagnostic taps, not a product interface or control hook.
-    assign warm_live = {u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,
+    // Bit 3: an accepted D fill owner (registered) has not yet returned.
+    assign warm_live = {|u_n2l_soc.u_rv_dcache.fill_owned,
+                        u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,
                         u_n2l_soc.u_rv_cpu.mmu_Q102H.busy,
                         u_n2l_soc.u_rv_cpu.u_rv_ma.u_rv_atomic.reservation_valid};
     always @(posedge clk) begin

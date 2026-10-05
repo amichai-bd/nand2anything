@@ -43,7 +43,7 @@ PINNED_PREFIX = '\nOpenSBI v1.3.1\n'+SOURCE_BANNER[:255]+'\0'+SOURCE_BANNER[256:
 
 
 def transcript():
-    replies=['/\n','bin dev etc init lib lib32 linuxrc media mnt opt proc root run sbin sys tmp usr var\n','','n2a\n','','/tmp/n2a\n',
+    replies=['/\n','bin dev etc host init lib lib32 linuxrc media mnt opt proc root run sbin sys tmp usr var\n','','n2a\n','','/tmp/n2a\n',
              'drwxr-xr-x 2 root root 40 Sep 18 00:00 .\ndrwxrwxrwt 3 root root 60 Sep 18 00:00 ..\n']
     boot=PINNED_PREFIX+'\n'.join(BOOT[1:]).replace(HANDOVER, '\n'.join((HANDOVER,HANDOVER,BOOT_DISABLED,BOOT_DISABLED)))
     return boot+'\n# '+''.join(c+'\n'+r+'# ' for c,r in zip(COMMANDS,replies))

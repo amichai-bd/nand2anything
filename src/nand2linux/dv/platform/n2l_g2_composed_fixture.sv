@@ -84,8 +84,8 @@ module n2l_g2_composed_fixture #(
     logic unused_warm_busy;
     logic unused_warm_failed;
     logic unused_platform_ready;
-    logic [2:0] unused_warm_live;
-    logic [2:0] unused_warm_accept_live;
+    logic [3:0] unused_warm_live;
+    logic [3:0] unused_warm_accept_live;
     int unused_warm_accept_count;
     int unused_warm_accept_writes;
     logic unused_warm_first_seen;

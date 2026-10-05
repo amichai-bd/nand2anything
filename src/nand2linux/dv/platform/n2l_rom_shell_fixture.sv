@@ -57,7 +57,7 @@ module n2l_rom_shell_fixture (
     logic [15:0] unused_sdram_pin_data;
     logic [2:0] unused_sdram_pin_command;
     logic unused_sdram_pin_clock, unused_sdram_pin_cke, unused_sdram_pin_cs_n;
-    logic [2:0] unused_warm_live, unused_warm_accept_live;
+    logic [3:0] unused_warm_live, unused_warm_accept_live;
     int unused_warm_accept_count, unused_warm_accept_writes;
     logic unused_warm_first_seen;
     n2l_pkg::t_retire unused_warm_first_retire;

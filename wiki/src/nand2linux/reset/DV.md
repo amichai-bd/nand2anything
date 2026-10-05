@@ -549,8 +549,11 @@ forcing Sv32 walks; encodings checked by
 [`test_rv32_words.py`](../../../../src/nand2linux/dv/reset/test_rv32_words.py)),
 the program is loaded under reset, then a finite phase search uses the original
 per-program cycle allowance (400/300/300/600). Absence of the required phase
-fails, not skips. The read-only fixture `warm_live` bits witness a queued MC
-writeback, a live LR reservation, or an active Sv32 walker. Their source
+fails, not skips. The read-only fixture `warm_live` bits witness an accepted,
+unreturned D-cache fill owner (bit 3), a queued MC writeback (bit 2), an active
+Sv32 walker (bit 1) or a live LR reservation (bit 0). The dirty-eviction phase
+requires bits 3 and 2 together, so reset is requested while a store-miss fill
+and a dirty writeback are both outstanding. Their source
 bindings are checked in `test_warm_stall_fixture.py`; there is no force or
 product RTL modification. At a falling edge after device sampling, the test
 selects a live phase, drives the single keyed host request after a 1ns settling

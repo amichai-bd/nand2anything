@@ -223,7 +223,9 @@ Evidence demonstrates behavior, not merely command success.
    acceptance. Quartus success does not replace Verilator behavior.
 
 Treat warnings as failures unless the owning spec documents why they are safe.
-Use bounded tests and explicit timeouts. Record randomized seeds. Keep logs,
+Use bounded tests and explicit timeouts. Wall-clock timeouts are recommended
+safety envelopes, not acceptance limits: when one expires on a progressing run,
+rerun with a larger bound and record the measured duration. Record randomized seeds. Keep logs,
 waves, and reports below the issue worktree's `workdir/`; summarize durable
 evidence in the PR instead of committing generated output.
 

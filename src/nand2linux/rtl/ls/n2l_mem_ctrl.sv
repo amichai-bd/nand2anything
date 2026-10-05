@@ -480,6 +480,10 @@ module n2l_mem_ctrl (
 
     `N2A_ASSERT_ERROR_KNOWN(mem_ctrl_req_known, clk, rst,
                        {fetch_line_req.valid, data_line_req.valid, fill_line_req.valid, wr_req_Q103H.wr_en, wr_line_req.valid})
+    // The auxiliary channel keeps one slot; its serial producers (host read,
+    // bypass) never offer while it is owed, so a refused offer would be lost.
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_data_req_while_pending, clk, rst,
+        data_line_req.valid && !data_req_ready)
     // A producer retains IDs until its response, including active service.
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_fetch_active_id_reuse, clk, rst,
         fetch_line_req.valid && fetch_req_ready && inflight_Q1H &&

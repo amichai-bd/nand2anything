@@ -1,9 +1,9 @@
 {
   "purpose": "Actual N2L1 ROM to Linux, preloaded SDRAM, byte-event UART; not bulk transfer or physical baud proof",
-  "provenance": "Independently reviewed ROM compile/pack and sticky-BSS reset; physical image qualification of this ROM is not established. The DTB is the one of the cached-boot shell image.",
-  "rom_hex_sha256": "bcaa1b7f777cfef5423c518c4c4b1b55a122e30c40faa70c9c762da995ac3261",
-  "rom_bin_sha256": "6d68fb67cab4daaa7bfaf71c880249f3199e7ca42ad5f706a4247e7fc9119309",
-  "rom_elf_sha256": "56a1d3f13d8e338f9bd76623a70e2ee6321e278dae9125bda347ea91d6d1f77c",
+  "provenance": "n2l_boot_build.py output of the unchanged firmware sources (riscv64-unknown-elf-gcc 13.2.0, binutils 2.42, dtc 1.7.2); the six jump words at jump_pc are unchanged from the prior pin. Physical image qualification of this ROM is not established. The DTB is the one of the cached-boot shell image.",
+  "rom_hex_sha256": "c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c",
+  "rom_bin_sha256": "74124649b6e1a5cd5d02f98ff1adced960e0dd7a0a11b0698b7039acf4462c64",
+  "rom_elf_sha256": "4c0dedc80d1a491087a5b4684111b483070867b028c909d5d8fb0d9438b7459e",
   "rom_base": 2147483648,
   "entry": 2149580800,
   "dtb": 2214526976,

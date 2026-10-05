@@ -337,7 +337,7 @@ exactly these base fields:
 | `top` | HDL module identifier. |
 | `sources` | Ordered, non-empty list of existing repository-relative `.sv` or `.v` files; absolute paths and `..` are rejected. |
 | `clock_hz` | Positive integer; system targets use `25000000`. |
-| `timeout_seconds` | Positive wall-clock bound for the complete compile or test action. |
+| `timeout_seconds` | Positive recommended wall-clock bound for the complete compile or test action; `compile`/`test --timeout-seconds N` overrides it for one run (see [wall-clock bounds](#wall-clock-bounds-are-recommendations)). |
 
 A native target may declare `trace_fst: true`. It adds `--trace-fst` to the Verilator compile command only, so the testbench can dump FST waveforms; dumping itself stays under the testbench's control. Any other value, or the field on a cocotb target, is rejected, and leaving it out preserves the previous target identity.
 
@@ -484,6 +484,19 @@ disabled.
 | `124` | Configured wall-clock timeout expired; the child process group was terminated. |
 | `127` | A planned command could not execute after discovery. |
 | other nonzero | Child-process status propagated. |
+
+### Wall-clock bounds are recommendations
+
+Registry `timeout_seconds`, outer `timeout` wrappers and wall-time budgets in
+skills or DV plans are recommended safety envelopes for unattended runs, not
+acceptance limits. Host load, cold compilation and Quartus jobs can push an
+otherwise healthy run past them. A wall timeout (status `124`) is not a test
+failure by itself and must not stop progress: check whether the run was
+advancing (compile versus simulation split, simulated time or cycles
+reached), then rerun with `compile`/`test --timeout-seconds N` and record the
+measured duration. The timeout message states this. Simulated-cycle budgets
+such as `max_cycles` are different: they are functional bounds owned by each
+DV plan, so diagnose an exhausted cycle budget before changing it.
 
 ## Verification
 

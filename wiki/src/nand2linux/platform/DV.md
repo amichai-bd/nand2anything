@@ -2339,8 +2339,8 @@ N2L_SHELL_IMAGES=/absolute/path/to/checked/images N2L_SHELL_VMLINUX=/absolute/pa
 The canonical shell wrapper additionally requires `N2L_SHELL_VMLINUX`, an
 absolute path to the exact kernel ELF paired with the checked Image. The
 [diagnostic contract](../../../../src/nand2linux/cfg/memset_probe.json) pins
-the whole ELF and the 272 bytes of `__memset` at virtual PC 0xc01e8ea0
-(ELF file offset 0x1e9ea0). The input must match the kernel Image component
+the whole ELF and the 272 bytes of `__memset` at virtual PC 0xc02be020
+(ELF file offset 0x2bf020). The input must match the kernel Image component
 hash in the already checked assembly manifest. No compiler, disassembler,
 kernel rebuild or device access runs as part of the diagnostic.
 
@@ -3226,3 +3226,38 @@ history, post-drain readback, retirement, accepted requests and the
 overlap observations and pending-owner state in `store-fault-soc.json`. The target uses 25 MHz, seed 175
 and a 30000-cycle/600-second bound. Host program checks establish stimulus
 correctness only; a passing RTL run is required for concurrency evidence.
+
+### Maintenance, atomics, translation and halt behind pending stores
+
+`n2l_pending_stores_maint` uses the same fixture outputs on the real cached
+SoC ([`store_maint_program.py`](../../../../src/nand2linux/dv/performance/store_maint_program.py),
+[`test_store_maint_soc.py`](../../../../src/nand2linux/dv/performance/test_store_maint_soc.py)).
+Each phase places its cold stores and the ordered operation in one
+instruction line, because an intervening I miss would let every store fill
+return first. While the operation is in execute, the test requires an
+accepted, unreturned fill of one of that phase's own store lines:
+
+| Phase | Operation | Architectural check |
+| --- | --- | --- |
+| `fence_i` | Stores to two data lines and to the first word of an already-executed routine, then `FENCE.I` | The routine returns the patched value (77), not the original (1). |
+| `atomic` | Two stores, `AMOADD.W` to a third cold line, `LR.W` on a line whose store fill is owed, `SC.W`, `LW` | AMO old value, LR value, SC success and the SC data. |
+| `translate` | Stores to a data line, the new frame's word and the cached Sv32 leaf PTE, then `SFENCE.VMA` and an MPRV (MPP=S) load of the same virtual address | The load returns the new frame's word. |
+| halt | Three cold stores share the stop loop's line; the test asserts `halt` | At least one of their fills is still owed when the first coherent host read is issued. |
+
+After halt, coherent host reads check every touched word (untouched words of
+each affected line, both PTEs, both frames and the patched code). The first
+read is issued while fills are still owed; the host port waits for pending
+fills to install before answering, so it must return the stored bytes rather
+than stale memory. All words are read again after both drains. Every retirement is
+checked against `store_maint_program.Oracle`: the shared `Machine` plus the A,
+`satp`, `SFENCE.VMA` and MPRV-load subset this program uses (the record's
+address view of MPRV loads is not compared). The accepted store bytes at each
+store PC are exact. `test_store_maint_program.py` checks I-line placement,
+oracle results and that removing the PTE or patch store changes the observed
+result. The target runs at 25 MHz, seed 175, with a 30000-cycle bound;
+failure evidence is in `store-maint-soc.json`.
+
+Warm reset with a pending store fill is covered by
+`n2l_warm_reset_soc_stalls` (reset [DV](../reset/DV.md)): its dirty-eviction
+phase requires an accepted, unreturned D fill owner and a queued MC writeback
+at the actual request acceptance.
