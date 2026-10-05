@@ -4173,6 +4173,19 @@
         "recipe_sha256": "fb9cc5d4427feac5d3b2c606bdd8e4f7f41837b8302e2ba8a5165c78a06e5192",
         "revision": "0088be8e546d2c718986c625413c68166f6d0c99"
       }
+    },
+    "registry:n2d_sdram_board_timing:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_sdram_board_timing:test",
+        "run_id": "6ad389a83f454887bacf71d811fc9184",
+        "elapsed": 25.257161950925365,
+        "result": "PASS",
+        "recipe_sha256": "9e0c552dbd528c68f509fcd3730d8723c464dd3c635cf594239db5a3c64a43c1",
+        "revision": "79a4865be0f0adb1f5b152307d3a7f7d9caf42d4",
+        "profile": "cocotb210-verilator5052-gcc1621-python3148-linux-x86_64-2workers-v1",
+        "cache": "clean"
+      }
     }
   }
 }
