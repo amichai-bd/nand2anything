@@ -282,8 +282,8 @@ The exact electrical and clock assumptions are owned by the
 
 ```text
 python3 src/nand2doom/tools/n2d_timing.py --plan
-flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
-flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
+python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
+python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
 ```
 
 `n2d_timing.py` is analysis only; it neither gates nor programs. `--board`
@@ -304,8 +304,9 @@ it analyzes another compiled project below `workdir/`, such as the
 the period of the system clock actually analyzed and fails, writing no
 tables, when it differs from the requested `--mhz`; a 25 MHz database is
 never labeled as a what-if. Table cells escape hierarchy pipes (`\|`) so
-GitHub-flavored Markdown keeps one cell per column. Serialize Quartus on a shared host
-with the `flock` wrapper shown.
+GitHub-flavored Markdown keeps one cell per column. The WSL build host has no
+Quartus or heavy lock, so timing runs there take none and may run in parallel;
+board-host coordination is unchanged.
 
 ## Verilator registry schema
 

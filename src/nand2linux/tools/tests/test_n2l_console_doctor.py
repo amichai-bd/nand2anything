@@ -156,13 +156,13 @@ class PromptAndPlanTests(unittest.TestCase):
         self.assertEqual(codex[3], ['herdr', 'agent', 'prompt', 'doctor-20260923-120000', 'PROMPT'])
         claude = doctor.launch_plan('w4', '/r', '20260923-120000', 'claude', 'PROMPT')
         self.assertEqual(claude[2], ['herdr', 'agent', 'start', 'doctor-20260923-120000', '--kind', 'claude', '--pane', '<pane>', '--timeout', '30000',
-                                     '--', '--model', 'claude-fable-5-1', '--permission-mode', 'auto'])
+                                     '--', '--model', 'claude-opus-5-5', '--permission-mode', 'auto'])
         self.assertNotIn('--yolo', claude[2])
         with self.assertRaisesRegex(ValueError, 'doctor_harness'):
             doctor.launch_plan('w4', '/r', '20260923-120000', 'gemini')
         skill = (ROOT / '.agents/skills/herdr-orchestration/SKILL.md').read_text()
         self.assertIn('--kind codex --pane <pane-id> --timeout 30000 -- --yolo', skill)
-        self.assertIn('--kind claude --pane <pane-id> --timeout 30000 -- --model claude-fable-5-1 --permission-mode auto', skill)
+        self.assertIn('--kind claude --pane <pane-id> --timeout 30000 -- --model claude-opus-5-5 --permission-mode auto', skill)
         manual = doctor.manual_command(codex)
         self.assertIn('herdr tab create --workspace w4 --cwd /r --label doctor-20260923-120000', manual)
         self.assertIn('--pane <pane> --timeout 30000 -- --yolo', manual)
@@ -253,7 +253,7 @@ class LaunchTests(unittest.TestCase):
         run, calls = self.fake_run(tab_id_in_reply=False)
         result = doctor.launch(doctor.launch_plan('w4', '/r', '20260923-120000', 'claude', 'P'), run=run)
         self.assertEqual((result['pane_id'], result['tab_id']), ('w4:p9', 'w4:t9'))
-        self.assertEqual(calls[4][-4:], ['--model', 'claude-fable-5-1', '--permission-mode', 'auto'])
+        self.assertEqual(calls[4][-4:], ['--model', 'claude-opus-5-5', '--permission-mode', 'auto'])
 
     def test_a_pane_busy_once_then_ready_is_waited_for_and_the_agent_starts(self):
         """The observed failure: right after `tab create` the pane still runs its shell startup, and `agent start`
