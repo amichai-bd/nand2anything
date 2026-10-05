@@ -1,3 +1,27 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * Copyright(C) 1993-1996 Id Software, Inc.
+ * Copyright(C) 2005-2014 Simon Howard
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * See ../../../sw/third_party/DOOMGENERIC-LICENSE for the license text.
+ * FixedMul and FixedDiv are adapted from doomgeneric/m_fixed.c, and
+ * SlopeDiv from doomgeneric/tables.c, at DoomGeneric revision
+ * dcb7a8dbc7a16ce3dda29382ac9aae9d77d21284 in the pinned vendored archive.
+ * Local adaptation for issue #70: freestanding fixed-width types and iabs,
+ * explicit narrowing casts, noinline attributes, and a deterministic test
+ * driver with a signature store. The driver is project-owned verification.
+ */
+
 /*
  * Doom fixed-point arithmetic kernel for core IPC measurement.
  *

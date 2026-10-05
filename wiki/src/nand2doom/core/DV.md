@@ -339,6 +339,19 @@ memory so the table loads read it. Every observation is model checked and
 the stored signature must equal `0xA17419B9`, the value the same C source
 produces on the host.
 
+### Fixed-point fixture provenance
+
+The fixture adapts `FixedMul` and `FixedDiv` from `doomgeneric/m_fixed.c`
+and `SlopeDiv` from `doomgeneric/tables.c` in the pinned DoomGeneric archive
+owned by the [third-party manifest](../../../../src/nand2doom/sw/third_party/manifest.json).
+Its source header preserves Id Software and Simon Howard's copyright notices
+and declares GPL-2.0-or-later; the [existing license text](../../../../src/nand2doom/sw/third_party/DOOMGENERIC-LICENSE)
+applies to this adapted fixture. The freestanding type substitutions, local
+absolute-value helper, casts and `noinline` attributes keep the arithmetic
+useful for RV32M verification. The deterministic loop and signature store
+are the project-owned test driver. The independent RV32M retirement model
+and the fixed signature check verify the adapted arithmetic after compilation.
+
 The regression reports IPC, retired instructions and divide hold cycles for
 each kernel. Full Doom before/after PMON and frame-rate measurements, and
 Quartus DSP mapping and 25 MHz timing evidence, are required by
