@@ -27,6 +27,21 @@ CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle 
 """.replace("SYSTEM", SYSTEM_CLOCK)
 
 
+# Sanitized observed Quartus connectivity schema and complete unused-port set.
+JTAG_HIERARCHY = "n2d_system:u_system|n2d_jtag_tap:u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag"
+UNUSED_JTAG_PORTS = """virtual_state_e1dr virtual_state_pdr virtual_state_e2dr virtual_state_cir tms
+jtag_state_tlr jtag_state_rti jtag_state_sdrs jtag_state_cdr jtag_state_sdr
+jtag_state_e1dr jtag_state_pdr jtag_state_e2dr jtag_state_udr jtag_state_sirs
+jtag_state_cir jtag_state_sir jtag_state_e1ir jtag_state_pir jtag_state_e2ir jtag_state_uir""".split()
+CONNECTIVITY_DETAIL = "Declared by entity but not connected by instance. Logic that only feeds a dangling port will be removed."
+CONNECTIVITY = (f'; Port Connectivity Checks: "{JTAG_HIERARCHY}" ;\n'
+                '; Port ; Type ; Severity ; Details ;\n'
+                '; ir_out ; Input ; Info ; Stuck at GND ;\n' +
+                "".join(f'; {port} ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n'
+                        for port in UNUSED_JTAG_PORTS))
+AGGREGATE = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
+
+
 def clocks_table(config):
     """The sanitized Clocks table for a board: one inverted row per forwarded pin."""
     if config["board"] == "de10_lite":
@@ -92,6 +107,63 @@ class QuartusTests(unittest.TestCase):
         raw["boards"]["de2_115"].pop("timeout_seconds")
         path.write_text(json.dumps(raw))
         self.assertEqual(quartus.load_config(ROOT, str(path), "de2_115")["timeout_seconds"], 1800)
+
+    def test_connectivity_accepts_exact_observed_port_contract_on_both_boards(self):
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            rows = quartus.connectivity_warnings(CONNECTIVITY, config)
+            self.assertEqual(len(rows), 21)
+            self.assertEqual({row["port"] for row in rows}, set(UNUSED_JTAG_PORTS))
+            self.assertEqual({row["hierarchy"] for row in rows}, {JTAG_HIERARCHY})
+
+    def test_connectivity_rejects_same_count_changed_contract_and_extra_rows(self):
+        changes = [CONNECTIVITY.replace(JTAG_HIERARCHY, JTAG_HIERARCHY + "_other"),
+                   CONNECTIVITY.replace("; tms ;", "; tdo ;"),
+                   CONNECTIVITY.replace("; tms ; Output", "; tms ; Input"),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Critical Warning"),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Info"),
+                   CONNECTIVITY.replace(CONNECTIVITY_DETAIL, "Connected to dangling logic.", 1),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Warning ; extra"),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning ; " + CONNECTIVITY_DETAIL + " ;\n", ""),
+                   CONNECTIVITY + f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n',
+                   CONNECTIVITY + f'; unknown ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n',
+                   CONNECTIVITY + '; Port Connectivity Checks: "other:instance" ;\n'
+                   '; Port ; Type ; Severity ; Details ;\n'
+                   f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n']
+        for report in changes:
+            with self.subTest(report=report), self.assertRaisesRegex(RuntimeError, "connectivity"):
+                quartus.connectivity_warnings(report, self.config)
+
+    def test_aggregate_requires_complete_matching_report_and_exact_diagnostic(self):
+        reports = self.reports()
+        path = reports / f'{self.config["project"]}.map.rpt'
+        path.write_text(CONNECTIVITY)
+        log = self.output / "compile.log"
+        log.write_text(AGGREGATE + "\n")
+        self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
+        for report, diagnostic in (("", AGGREGATE), (CONNECTIVITY, ""),
+                                   (CONNECTIVITY, AGGREGATE + "\n" + AGGREGATE),
+                                   (CONNECTIVITY, AGGREGATE.replace("1 hierarchies", "2 hierarchies")),
+                                   (CONNECTIVITY, AGGREGATE.replace("Warning", "Critical Warning", 1))):
+            path.write_text(report)
+            log.write_text(diagnostic)
+            with self.subTest(report=report, diagnostic=diagnostic), self.assertRaises(RuntimeError):
+                quartus.verify_reports(self.output, self.config)
+
+    def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb")):
+                warning = (f'Warning (10036): Verilog HDL or VHDL warning at n2d_{module}.sv(65): '
+                           f'object "{obj}" assigned a value but never read File: '
+                           f'/staged/src/nand2doom/rtl/core/n2d_{module}.sv Line: 65')
+                matches = lambda line: any(re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])
+                self.assertTrue(matches(warning))
+                for changed in (warning.replace(obj, obj + "_other"),
+                                warning.replace("/core/", "/other/"),
+                                warning.replace("Warning", "Critical Warning", 1),
+                                warning.replace("never read", "read by multiple drivers")):
+                    self.assertFalse(matches(changed), changed)
 
     def test_board_pins_cover_every_bit_once(self):
         expected = top_ports(ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv")

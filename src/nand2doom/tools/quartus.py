@@ -328,6 +328,46 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
     return clocks
 
 
+def connectivity_warnings(report: str, config: dict) -> list[dict]:
+    """Validate every diagnostic row in the actual map connectivity tables."""
+    contract = config["reviewed_connectivity"]
+    detail = ("Declared by entity but not connected by instance. "
+              "Logic that only feeds a dangling port will be removed.")
+    expected = {(contract["hierarchy"], port, "Output", "Warning", detail)
+                for port in contract["unused_outputs"]}
+    observed, hierarchy, header = [], None, False
+    for line in report.splitlines():
+        if not line.startswith(";"):
+            continue
+        cells = [cell.strip() for cell in line.split(";")[1:-1]]
+        title = re.fullmatch(r'Port Connectivity Checks: "([^"]+)"', cells[0]) if len(cells) == 1 else None
+        if len(cells) == 1:
+            hierarchy = title[1] if title else None
+            header = False
+            continue
+        if hierarchy is None:
+            continue
+        if cells == ["Port", "Type", "Severity", "Details"]:
+            if header:
+                raise RuntimeError("duplicate connectivity table header")
+            header = True
+            continue
+        if not header or len(cells) != 4:
+            raise RuntimeError("malformed connectivity table row")
+        port, kind, severity, details = cells
+        if kind not in ("Input", "Output", "Inout") or severity not in ("Info", "Warning"):
+            raise RuntimeError("unreviewed connectivity type/severity")
+        if severity == "Warning":
+            row = (hierarchy, port, kind, severity, details)
+            if row not in expected or row in observed:
+                raise RuntimeError("unreviewed or duplicate connectivity warning: " + repr(row))
+            observed.append(row)
+    if observed and set(observed) != expected:
+        raise RuntimeError("incomplete reviewed connectivity warning set")
+    return [dict(zip(("hierarchy", "port", "type", "severity", "details"), row))
+            for row in observed]
+
+
 def verify_reports(output: Path, config: dict) -> dict:
     reports = output / "output_files"
     project = config["project"]
@@ -407,11 +447,19 @@ def verify_reports(output: Path, config: dict) -> dict:
             line = line.strip()
             if re.match(r"(?:Critical )?Warning \(", line):
                 warnings.append(line)
-    unreviewed = [line for line in warnings if not any(
+    connectivity = connectivity_warnings(
+        (reports / f"{project}.map.rpt").read_text(encoding="latin-1"), config)
+    aggregate = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
+    aggregates = [line for line in warnings if line == aggregate]
+    if aggregates and (not connectivity or len(aggregates) != 1):
+        raise RuntimeError("missing or duplicate reviewed connectivity evidence")
+    if connectivity and not aggregates:
+        raise RuntimeError("connectivity warnings without their aggregate diagnostic")
+    unreviewed = [line for line in warnings if line != aggregate and not any(
         re.fullmatch(pattern, line) for pattern in config.get("reviewed_warnings", []))]
     if unreviewed:
         raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
-    result = {"minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
+    result = {"connectivity_warnings": connectivity, "minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
               "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack)}
                          for corner, kind, clock, slack, _ in entries],
               "check_timing": counts,
