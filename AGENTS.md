@@ -228,7 +228,8 @@ There is no heavy lock on the WSL build host: agents do not acquire or wait on
 `/tmp/n2l-heavy.lock` or any other WSL-only serialization lock for
 simulations, regressions, builds or Quartus there; such work runs in parallel.
 Board-host physical and resource coordination is unchanged (see the
-[host BKM](wiki/bkm/bkm_host.md)).
+[host BKM](wiki/bkm/bkm_host.md)). `n2t_quartus.py`'s internal locks, which
+serialize only its own actions, remain until #211.
 
 Use bounded tests and explicit timeouts. Wall-clock timeouts are recommended
 safety envelopes, not acceptance limits: when one expires on a progressing run,
