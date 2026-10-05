@@ -302,7 +302,7 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn("ASSERT(__tls_end <= __bss_start", script)
 
     def test_variants_are_production_and_deterministic(self) -> None:
-        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic"})
+        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic", "render-verification"})
         self.assertEqual(n2d_doom.VARIANTS["production"]["defines"], [])
         self.assertEqual(n2d_doom.VARIANTS["production"]["output"],
                          "workdir/software/n2d_doom")
@@ -316,7 +316,8 @@ class N2dDoomToolTests(unittest.TestCase):
     def test_variant_selection(self) -> None:
         select = n2d_doom.selected_variants
         self.assertEqual(select("build", None, None), ["production", "deterministic"])
-        self.assertEqual(select("build", "all", None), ["production", "deterministic"])
+        self.assertEqual(select("build", "all", None),
+                         ["production", "deterministic", "render-verification"])
         self.assertEqual(select("build", "deterministic", None), ["deterministic"])
         # An explicit output without a variant keeps meaning the production image.
         self.assertEqual(select("build", None, "workdir/software/x"), ["production"])

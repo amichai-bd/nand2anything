@@ -155,6 +155,18 @@ module n2d_perf_tb;
     endfunction
 
     `include "src/nand2doom/dv/platform/n2d_perf_state.svh"
+    `include "src/nand2doom/dv/platform/n2d_perf_singletics.svh"
+
+    // Dump the same passive FB shadow used by this harness's CRC oracle.
+    task automatic dump_single_tic_pixels(input string label);
+        int fd;
+        if (single_enabled) begin
+            fd = $fopen({ppm_dir, "/doom-", label, "-fb.bin"}, "wb");
+            if (fd == 0) $fatal(1, "cannot write framebuffer pixel artifact");
+            for (int index = 0; index < FRAME_BYTES; index++) $fwrite(fd, "%c", shadow[last_front][index]);
+            $fclose(fd);
+        end
+    endtask
 
     // ------------------------------------------------------------------
     // Stimulus: preload, reset release, UART start.
@@ -325,6 +337,7 @@ module n2d_perf_tb;
 
     always @(negedge clk_i) begin
         observe_game_state();
+        observe_single_tic_calls();
         if (observation_valid_o) last_order_plus_one = observation_order_o + 64'd1;
         if (running) begin
             if (instruction_hit_event_o) ihit++;
@@ -387,6 +400,7 @@ module n2d_perf_tb;
                 frame_start_retire = retired();
                 frame_ihit = ihit; frame_imiss = imiss; frame_dhit = dhit; frame_dmiss = dmiss;
                 report_game_state("frame", frame_index);
+                if (scene_done) dump_single_tic_pixels($sformatf("frame-%03d", frames_after_scene + 1));
                 frame_index++;
                 if (scene_done) begin
                     // Capture every gameplay frame's next raster; a frame
@@ -436,6 +450,7 @@ module n2d_perf_tb;
                     && written_count[last_front] == FRAME_BYTES) begin
                 scene_done = 1;
                 report_game_state("scene", frame_index);
+                dump_single_tic_pixels("scene");
                 $fdisplay(report_fd, "scene cycle=%0d retired=%0d crc=0x%08h boot_seen=%0d ihit=%0d imiss=%0d dhit=%0d dmiss=%0d",
                           cycle - resume_cycle, retired(), shadow_crc(last_front), boot_seen, ihit, imiss, dhit, dmiss);
                 vga_armed = 1; vga_label = "scene";

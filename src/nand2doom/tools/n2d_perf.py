@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -21,19 +22,29 @@ import time
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
+from src.nand2doom.tools.n2d_doom import VARIANTS  # noqa: E402
 from src.nand2doom.tools.n2d_uart_debug_host import (  # noqa: E402
     CMD_RESET_PC, CMD_RESUME, input_request, request,
 )
 
 BACKENDS = {"fast": "n2d_perf_fast", "sdram": "n2d_perf_sdram"}
-# CRC oracle of the deterministic-time image (wiki/src/nand2doom/platform/DV.md
-# "Native performance harness"): identical on every backend and core.
+# Legacy oracle, scoped to its reference firmware. Firmware instruction changes
+# can change deterministic game tics; never repin ordinary frame ordinals.
 DETERMINISTIC_PINS = {
     "scene": "9da80229",
     "scene_vga": "516470a8",
     "gameplay": ["53dfbd59", "a4c3aa79"],
     "gameplay_vga": ["d4cec909", "855eb305"],
 }
+LEGACY_IMAGE_SHA256 = "b00113ee9f38aec8cfdeb1d6d24df4784a331c41b05c7d1391a6c8c36b750b98"
+LEGACY_ELF_SHA256 = "7124e815b3181fb4c84b85d83011d093bc7cac361876374205509aee8723904a"
+RENDER_ORACLE_PATH = REPO_ROOT / "src/nand2doom/dv/software/render_oracle.json"
+
+
+def render_oracle() -> dict:
+    return json.loads(RENDER_ORACLE_PATH.read_text())
+
+
 # Framebuffer geometry target suffix: full width (DE2-115) or half width
 # (DE10-Lite).
 GAME_STATE_SYMBOLS = ("gametic", "maketic", "ticdup", "leveltime",
@@ -110,7 +121,7 @@ def _pmon_events(values: dict[str, str]) -> dict[str, int]:
 def parse_report(text: str) -> dict:
     """Parse the harness key=value report into a structured summary."""
     result: dict = {"markers": [], "frames": [], "states": [], "vga": {}, "scene": None,
-                    "done": None, "trap": None, "resumed": None, "swap": None,
+                    "done": None, "trap": None, "resumed": None, "swap": None, "single_tic": [],
                     "pmon": {"total": None, "intervals": []}}
     for line in text.splitlines():
         kind, values = _fields(line.strip())
@@ -142,6 +153,8 @@ def parse_report(text: str) -> dict:
         elif kind == "state":
             result["states"].append({k: v if k == "label" else int(v, 0)
                                      for k, v in values.items()})
+        elif kind == "single_tic":
+            result["single_tic"].append({k: int(v, 0) for k, v in values.items()})
         elif kind == "scene":
             result["scene"] = {"cycle": int(values["cycle"]), "retired": int(values["retired"]),
                                "crc": values["crc"], "ihit": int(values["ihit"]),
@@ -290,6 +303,87 @@ def check_pins(observed: dict, pins: dict = DETERMINISTIC_PINS) -> list[str]:
     return errors
 
 
+
+def validate_pin_image(image_dir: Path, manifest: dict, variant: str) -> None:
+    """Fail before expensive compilation on incompatible/stale pin inputs."""
+    from src.nand2doom.tools.n2d_doom import VARIANTS, WAD_SHA256, _sha256
+    expected = VARIANTS[variant]["defines"]
+    if manifest["variant"]["name"] != variant or manifest["variant"]["defines"] != expected:
+        raise ValueError("pin image variant/defines differ")
+    if (manifest["variant"]["time_source"] != VARIANTS[variant]["time_source"]
+            or (manifest["architecture"], manifest["abi"], manifest["endianness"], manifest["entry"])
+            != ("rv32im", "ilp32", "little", 0)
+            or [s["address"] for s in manifest["segments"]] != [0, 0x02000000]):
+        raise ValueError("pin image execution/layout configuration differs")
+    for segment in manifest["segments"]:
+        path = image_dir / segment["path"]
+        if path.stat().st_size != segment["byte_length"] or _sha256(path) != segment["sha256"]:
+            raise ValueError("pin image segment bytes differ from manifest")
+    if manifest["segments"][1]["sha256"] != WAD_SHA256:
+        raise ValueError("pin image WAD differs")
+    if variant == "deterministic":
+        if manifest["segments"][0]["sha256"] != LEGACY_IMAGE_SHA256:
+            raise ValueError("legacy deterministic pins require reference firmware " + LEGACY_IMAGE_SHA256)
+        if _sha256(image_dir / manifest["capture"]["elf"]["path"]) != LEGACY_ELF_SHA256:
+            raise ValueError("legacy deterministic pins require reference ELF")
+        return
+    fixture = render_oracle()
+    if manifest["engine"]["revision"] != fixture["provenance"]["engine_revision"]:
+        raise ValueError("render oracle engine revision differs")
+    capture = manifest["capture"]
+    inputs = capture["identity_inputs"]
+    if inputs["variant_defines"] != expected:
+        raise ValueError("capture identity omits verification defines")
+    for relative, digest in inputs["sources"].items():
+        if _sha256(REPO_ROOT / relative) != digest:
+            raise ValueError(f"capture identity source differs: {relative}; rebuild this image")
+    if not {"src/nand2doom/sw/doom/platform.c", "src/nand2doom/tools/n2d_doom.py"} <= inputs["sources"].keys():
+        raise ValueError("capture identity omits verification port/tool sources")
+    identity = hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if identity != capture["identity"]:
+        raise ValueError("capture recipe identity differs")
+    if _sha256(image_dir / capture["elf"]["path"]) != capture["elf"]["sha256"]:
+        raise ValueError("pin image ELF differs")
+    binary = (image_dir / manifest["segments"][0]["path"]).read_bytes()
+    address = capture["identity_address"]
+    if binary[address:address + 32] != bytes.fromhex(identity):
+        raise ValueError("capture identity differs from actual binary")
+
+
+def check_render(result: dict, output: Path, fixture: dict | None = None) -> list[str]:
+    """State-qualified no-input rendering oracle, independent of CPU speed."""
+    fixture = fixture or render_oracle()
+    errors = check(result, None, None)
+    if not result["done"] or result["done"]["status"] != "pass":
+        errors.append("render verification requires complete pass, not a trace window")
+    scene = [s for s in result["states"] if s["label"] == "scene"]
+    frames = [f for f in result["frames"] if f["after_scene"]]
+    if len(scene) != 1 or len(frames) != 2:
+        return errors + ["render verification requires one scene and two gameplay frames"]
+    states = [scene[0]]
+    for frame in frames:
+        matching = [s for s in result["states"] if s["label"] == "frame" and s["index"] == frame["index"]]
+        if len(matching) != 1:
+            return errors + ["missing/duplicate passive gameplay state"]
+        states.append(matching[0])
+    observed = [{key: s.get(key) for key in GAME_STATE_SYMBOLS} for s in states]
+    if observed != fixture["states"] or any(type(v) is not int for state in observed for v in state.values()):
+        errors.append(f"render game states differ: {observed}")
+    calls = result["single_tic"]
+    if (len(calls) < 3 or [c.get("display") for c in calls] != list(range(1, len(calls) + 1))
+            or calls[0].get("tick_calls") != 2 or calls[0].get("since_previous") != 2
+            or any(c.get("mode") != 1 for c in calls)
+            or any(c.get("since_previous") != 1 or c.get("tick_calls") != c["display"] + 1 for c in calls[1:])):
+        errors.append("missing/invalid compiled single-tic mode/call witnesses")
+    errors += check_pins(oracle(result), fixture["crcs"])
+    for group in ("framebuffer_sha256", "vga_ppm_sha256"):
+        for name, digest in fixture[group].items():
+            path = output / name
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                errors.append(f"render pixel bytes differ or absent: {name}")
+    return errors
+
+
 def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) -> list[str]:
     errors = []
     if result["trap"]:
@@ -332,10 +426,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frames", type=int, default=2,
                         help="gameplay frames to record after the first completed scene")
     parser.add_argument("--max-cycles", type=int, default=400_000_000)
-    parser.add_argument("--variant", choices=("deterministic", "production"),
+    parser.add_argument("--variant", choices=tuple(VARIANTS),
                         default="deterministic",
-                        help="Doom firmware variant (default: deterministic time, "
-                             "which the CRC pins apply to)")
+                        help="firmware (default: deterministic); render-verification is a "
+                             "state-qualified correctness workload, not production FPS")
     parser.add_argument("--image-dir", default=None,
                         help="image directory (default: the variant's n2d_doom.py output)")
     parser.add_argument("--reuse-image", action="store_true",
@@ -357,14 +451,22 @@ def main(argv: list[str] | None = None) -> int:
                         metavar="EVENT", help="Set-2 event queued before Resume (repeatable, at most 8); "
                                               "Doom consumes them on its first tics")
     parser.add_argument("--check-pins", action="store_true",
-                        help="check the deterministic image's pinned scene and gameplay CRCs")
+                        help="check applicable legacy pins or the state-qualified render oracle")
     parser.add_argument("--timeout", type=int, default=6 * 3600)
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
-    if args.check_pins and args.variant != "deterministic":
-        parser.error("--check-pins applies to the deterministic variant only")
+    render = args.variant == "render-verification"
+    if render:
+        args.check_pins = True
+        args.game_state = True
+        if args.frames != 2 or args.input or args.fst:
+            parser.error("render-verification requires two frames, no input and no FST window")
+    if args.check_pins:
+        if args.variant == "production":
+            parser.error("production has no frame-ordinal pin oracle")
+        if args.input or args.fst or not 0 <= args.frames <= 2:
+            parser.error("pins require no input, no FST window and at most two gameplay frames")
 
-    from src.nand2doom.tools.n2d_doom import VARIANTS
     if args.fst and args.geometry != "full":
         raise SystemExit("error: --fst builds only the full-width geometry")
     if args.check_pins and args.geometry != "full":
@@ -372,6 +474,8 @@ def main(argv: list[str] | None = None) -> int:
     target = BACKENDS[args.backend] + GEOMETRIES[args.geometry] + ("_fst" if args.fst else "")
     image_dir = (REPO_ROOT / (args.image_dir or VARIANTS[args.variant]["output"])).resolve()
     default_output = f"workdir/perf/{args.backend}" + ("" if args.geometry == "full" else "-half")
+    if render:
+        default_output += "-render-verification"
     output = (REPO_ROOT / (args.output or default_output)).resolve()
     workdir = (REPO_ROOT / "workdir").resolve()
     for path in (image_dir, output):
@@ -387,7 +491,9 @@ def main(argv: list[str] | None = None) -> int:
                           "geometry": args.geometry,
                           "image_dir": str(image_dir), "output": str(output),
                           "binary": str(binary), "frames": args.frames,
-                          "max_cycles": args.max_cycles}, indent=2))
+                          "max_cycles": args.max_cycles, "check_pins": args.check_pins,
+                          "game_state": args.game_state,
+                          "workload": "render-verification" if render else args.variant}, indent=2))
         return 0
 
     manifest_path = image_dir / "manifest.json"
@@ -399,8 +505,8 @@ def main(argv: list[str] | None = None) -> int:
     if built_variant != args.variant:
         raise SystemExit(f"error: {manifest_path} is the {built_variant} image, "
                          f"not {args.variant}")
-    subprocess.run([sys.executable, "tools/build/build.py", "compile", target],
-                   cwd=REPO_ROOT, check=True)
+    if args.check_pins:
+        validate_pin_image(image_dir, manifest, args.variant)
     output.mkdir(parents=True, exist_ok=True)
     (output / "preload.txt").write_text("\n".join(preload_lines(image_dir, manifest)) + "\n")
     (output / "uart.txt").write_text("".join(f"{token:x}\n" for token in uart_tokens(tuple(args.input))))
@@ -415,6 +521,20 @@ def main(argv: list[str] | None = None) -> int:
         state_list.write_text("".join(f"{name} {symbols[name]:08x}\n"
                                      for name in GAME_STATE_SYMBOLS))
         plusargs.append(f"+state_symbols={state_list}")
+    if render:
+        from src.nand2doom.dv.software.doom_gameplay import elf_call_symbols
+        call_symbols = elf_call_symbols(image_dir / "n2d_doom.elf")
+        call_list = output / "single-tic-call-symbols.txt"
+        call_list.write_text(" ".join(f"{call_symbols[name]:08x}" for name in
+                                     ("G_Ticker", "D_Display", "singletics")) + "\n")
+        plusargs.append(f"+single_tic_calls={call_list}")
+        (output / "experiment-identity.json").write_text(json.dumps({
+            "variant": args.variant, "defines": manifest["variant"]["defines"],
+            "capture": manifest["capture"], "segments": manifest["segments"],
+            "state_symbols": symbols, "call_symbols": call_symbols,
+            "oracle_sha256": hashlib.sha256(RENDER_ORACLE_PATH.read_bytes()).hexdigest(),
+            "input": args.input, "geometry": args.geometry, "frames": args.frames,
+        }, indent=2) + "\n")
     if args.trace_cycles:
         start, _, end = args.trace_cycles.partition(":")
         plusargs += [f"+trace={output / 'trace.txt'}", f"+trace_start={int(start)}",
@@ -429,6 +549,8 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("error: --fst must be START:END with END > START")
         plusargs += [f"+fst={output / 'window.fst'}", f"+fst_start={int(start)}",
                      f"+fst_end={int(end)}"]
+    subprocess.run([sys.executable, "tools/build/build.py", "compile", target],
+                   cwd=REPO_ROOT, check=True)
     started = time.monotonic()
     run = subprocess.run([str(binary), *plusargs], cwd=REPO_ROOT, timeout=args.timeout)
     wall = time.monotonic() - started
@@ -441,13 +563,18 @@ def main(argv: list[str] | None = None) -> int:
         total = result["done"]["run_cycles"]
         summary["sim_cycles_per_second"] = round(total / wall) if wall else None
     summary["image_variant"] = args.variant
+    summary["performance_workload"] = args.variant
+    if render and "fps_at_25mhz" in summary:
+        summary["verification_fps_at_25mhz"] = summary.pop("fps_at_25mhz")
     summary["image_sha256"] = manifest["segments"][0]["sha256"]
     summary["oracle"] = oracle(result)
     if args.stream and (output / "stream.bin").is_file():
         compress_stream(output / "stream.bin")
     _png(output)
     errors = check(result, args.expect_scene_crc, args.expect_scene_vga_crc)
-    if args.check_pins:
+    if render:
+        errors += [e for e in check_render(result, output) if e not in errors]
+    elif args.check_pins:
         errors += check_pins(summary["oracle"])
     if run.returncode != 0:
         errors.append(f"simulator exit status {run.returncode}")

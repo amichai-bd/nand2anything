@@ -144,7 +144,9 @@ is one indexed load.
 
 ## Deterministic-time verification build
 
-`n2d_doom.py` builds two firmware variants from the same sources. Production
+`n2d_doom.py` builds production and deterministic firmware by default. An
+explicit `--variant render-verification` adds the no-input rendering oracle
+workload; `--variant all` builds all three. Production
 (`workdir/software/n2d_doom`) is the real-time firmware described above. The
 deterministic-time variant (`workdir/software/n2d_doom_deterministic`) is
 compiled with `-DN2D_DETERMINISTIC_TIME=1` and is for verification only: its
@@ -154,6 +156,18 @@ CRCs are identical on every core, cache and memory timing. The manifest's
 part of the capture identity inputs. Production code is compiled exactly as
 before; the production binary differs only in the capture identity words,
 which hash the source files.
+
+Render verification adds `-DN2D_VERIFY_SINGLETICS=1` to the deterministic
+define. The port includes upstream `d_loop.h` and sets its typed `singletics`
+boolean before `doomgeneric_Create`, which itself performs the initial Tick
+and display. The pinned engine exposes no generic `-singletics` argument.
+Startup executes two `G_Ticker` calls before its first display, then one per
+subsequent display. The engine source is unchanged. This conditional override
+is absent from production and ordinary deterministic firmware. Actual port
+bytes and both defines participate in capture identity; the loaded binary and
+ELF are checked against that identity. The [platform DV](../platform/DV.md)
+state/pixel fixture applies only to the explicit no-input verification workload.
+Its FPS is verification throughput, not a performance acceptance metric.
 
 In this variant the clock tick is `minstret` plus a software offset, at the
 nominal 25,000 ticks per millisecond of the production cycle counter, which

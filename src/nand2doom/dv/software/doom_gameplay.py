@@ -43,6 +43,36 @@ def elf_symbols(elf: Path, names: tuple[str, ...] = COUNTERS) -> dict[str, int]:
     return parse_symbols(result.stdout, names)
 
 
+def parse_call_symbols(text: str) -> dict[str, int]:
+    """Unique RV32IM entry PCs and the typed upstream single-tic BSS flag."""
+    symbols = {}
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) != 4 or fields[3] not in ("G_Ticker", "D_Display", "singletics"):
+            continue
+        address, size, kind, name = fields
+        assert name not in symbols, f"duplicate call symbol {name}"
+        address, size = int(address, 16), int(size, 16)
+        assert address % 4 == 0 and 0 <= address < 0x04000000, line
+        if name == "singletics":
+            assert size == 4 and kind.lower() == "b", line
+        else:
+            assert size >= 4 and kind.lower() == "t", line
+        symbols[name] = address
+    assert set(symbols) == {"G_Ticker", "D_Display", "singletics"}, symbols
+    assert len(set(symbols.values())) == 3, symbols
+    return symbols
+
+
+def elf_call_symbols(elf: Path) -> dict[str, int]:
+    result = subprocess.run(
+        [_tool("N2D_RISCV_NM", "riscv64-unknown-elf-nm"),
+         "-S", "--defined-only", str(elf)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    return parse_call_symbols(result.stdout)
+
+
 class GameplayTrace:
     """Observe real retirements; never infer initial counter values as zero.
 

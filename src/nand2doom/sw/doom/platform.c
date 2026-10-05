@@ -6,6 +6,9 @@
 #include <stdlib.h>
 
 #include "doomgeneric.h"
+#ifdef N2D_VERIFY_SINGLETICS
+#include "d_loop.h"
+#endif
 #include "doomkeys.h"
 #include "clock.h"
 #include "capture.h"
@@ -238,6 +241,11 @@ int main(void) {
         "doomgeneric", "-iwad", "freedoom1.wad", "-warp", "1", "1",
         "-skill", "1", "-nosound", "-nomusic", "-nomouse", 0
     };
+#ifdef N2D_VERIFY_SINGLETICS
+    /* Create also performs a startup Tick/display; enable the upstream mode
+       before that display. Production and ordinary deterministic builds omit it. */
+    singletics = true;
+#endif
     doomgeneric_Create(11, argv);
     for (;;) doomgeneric_Tick();
 }

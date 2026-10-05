@@ -1,5 +1,11 @@
 from pathlib import Path
 import sys
+import copy
+import contextlib
+import io
+import hashlib
+import json
+from unittest.mock import patch
 import tempfile
 import unittest
 
@@ -201,6 +207,144 @@ class GameStateTests(unittest.TestCase):
                         text.replace(" B fuzzpos", " D fuzzpos")):
             with self.assertRaises(AssertionError):
                 parse_symbols(invalid, n2d_perf.GAME_STATE_SYMBOLS)
+
+
+class RenderOracleTests(unittest.TestCase):
+    def sample(self, root):
+        fixture = copy.deepcopy(n2d_perf.render_oracle())
+        result = n2d_perf.parse_report(REPORT)
+        result["frames"][1]["crc"], result["frames"][2]["crc"] = fixture["crcs"]["gameplay"]
+        result["vga"].update({"frame-001": fixture["crcs"]["gameplay_vga"][0],
+                              "frame-002": fixture["crcs"]["gameplay_vga"][1]})
+        result["states"] = [dict(state, label="scene" if i == 0 else "frame", index=i)
+                            for i, state in enumerate(fixture["states"])]
+        result["single_tic"] = [dict(display=i, tick_calls=i+1,
+                                     since_previous=2 if i == 1 else 1, mode=1)
+                                for i in range(1, 5)]
+        for group in ("framebuffer_sha256", "vga_ppm_sha256"):
+            for name in fixture[group]:
+                data = name.encode()
+                (root / name).write_bytes(data)
+                fixture[group][name] = hashlib.sha256(data).hexdigest()
+        return result, fixture
+
+    def test_state_call_crc_and_raw_pixel_oracle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result, fixture = self.sample(root)
+            self.assertEqual(n2d_perf.check_render(result, root, fixture), [])
+            mutations = [
+                lambda r: r["states"][1].update(maketic=9),
+                lambda r: r["states"].append(r["states"][1]),
+                lambda r: r["single_tic"][0].update(mode=0),
+                lambda r: r["single_tic"][1].update(since_previous=2),
+                lambda r: r["single_tic"].clear(),
+                lambda r: r["frames"].pop(),
+                lambda r: r["frames"][1].update(crc="0x0"),
+                lambda r: r["vga"].pop("frame-002"),
+                lambda r: r["done"].update(status="fst-window"),
+                lambda r: r.update(trap={"pc": "0x0"}),
+                lambda r: r["swap"].update(guard_violations=1),
+            ]
+            for mutate in mutations:
+                altered = copy.deepcopy(result)
+                mutate(altered)
+                with self.subTest(mutate=mutate):
+                    self.assertTrue(n2d_perf.check_render(altered, root, fixture))
+            pixel = root / "doom-frame-002-vga.ppm"
+            pixel.write_bytes(b"corrupted")
+            self.assertTrue(n2d_perf.check_render(result, root, fixture))
+            pixel.unlink()
+            self.assertTrue(n2d_perf.check_render(result, root, fixture))
+
+    def test_render_cli_is_explicit_and_no_input_only(self):
+        for flags, workload in (([], "deterministic"), (["--variant", "render-verification"], "render-verification")):
+            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(n2d_perf.main([*flags, "--dry-run"]), 0)
+            plan = json.loads(stdout.getvalue())
+            self.assertEqual(plan["workload"], workload)
+            self.assertEqual(plan["check_pins"], workload == "render-verification")
+            self.assertEqual(plan["game_state"], workload == "render-verification")
+            if workload == "render-verification":
+                self.assertTrue(plan["output"].endswith("fast-render-verification"))
+        for flags in (["--input", "0x16"], ["--frames", "1"],
+                      ["--fst", "1:2"], ["--geometry", "half"]):
+            with self.subTest(flags=flags), self.assertRaises(SystemExit):
+                n2d_perf.main(["--variant", "render-verification", "--dry-run", *flags])
+
+    def test_legacy_pin_image_checks_bytes_elf_and_layout(self):
+        from src.nand2doom.tools import n2d_doom
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("program.bin", "wad.bin", "program.elf"):
+                (root / name).write_bytes(name.encode())
+            digest = lambda name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+            manifest = dict(architecture="rv32im", abi="ilp32", endianness="little", entry=0,
+                            variant=dict(name="deterministic", **{k: v for k, v in
+                                n2d_doom.VARIANTS["deterministic"].items() if k != "output"}),
+                            capture={"elf": {"path": "program.elf"}},
+                            segments=[dict(path=name, address=address, byte_length=len(name), sha256=digest(name))
+                                      for name, address in (("program.bin", 0), ("wad.bin", 0x2000000))])
+            with patch.object(n2d_perf, "LEGACY_IMAGE_SHA256", digest("program.bin")), \
+                 patch.object(n2d_perf, "LEGACY_ELF_SHA256", digest("program.elf")), \
+                 patch.object(n2d_doom, "WAD_SHA256", digest("wad.bin")):
+                n2d_perf.validate_pin_image(root, manifest, "deterministic")
+                altered = copy.deepcopy(manifest)
+                altered["segments"][1]["address"] += 4
+                with self.assertRaisesRegex(ValueError, "configuration"):
+                    n2d_perf.validate_pin_image(root, altered, "deterministic")
+                (root / "program.elf").write_bytes(b"different")
+                with self.assertRaisesRegex(ValueError, "reference ELF"):
+                    n2d_perf.validate_pin_image(root, manifest, "deterministic")
+                (root / "program.bin").write_bytes(b"different")
+                with self.assertRaisesRegex(ValueError, "segment bytes"):
+                    n2d_perf.validate_pin_image(root, manifest, "deterministic")
+
+    def test_render_image_identity_binds_sources_defines_elf_and_binary(self):
+        from src.nand2doom.tools import n2d_doom
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = {"src/nand2doom/sw/doom/platform.c": b"typed singletics port",
+                       "src/nand2doom/tools/n2d_doom.py": b"verification defines"}
+            for name, data in sources.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(data)
+            inputs = dict(variant_defines=n2d_doom.VARIANTS["render-verification"]["defines"],
+                          sources={name: hashlib.sha256(data).hexdigest() for name, data in sources.items()})
+            identity = hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            for name, data in (("program.bin", bytes.fromhex(identity)), ("wad.bin", b"wad"), ("program.elf", b"elf")):
+                (root / name).write_bytes(data)
+            digest = lambda name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+            manifest = dict(architecture="rv32im", abi="ilp32", endianness="little", entry=0,
+                            variant=dict(name="render-verification", **{k: v for k, v in
+                                n2d_doom.VARIANTS["render-verification"].items() if k != "output"}),
+                            engine={"revision": n2d_perf.render_oracle()["provenance"]["engine_revision"]},
+                            capture=dict(identity_inputs=inputs, identity=identity, identity_address=0,
+                                         elf=dict(path="program.elf", sha256=digest("program.elf"))),
+                            segments=[dict(path=name, address=address, byte_length=(root/name).stat().st_size, sha256=digest(name))
+                                      for name, address in (("program.bin", 0), ("wad.bin", 0x2000000))])
+            with patch.object(n2d_perf, "REPO_ROOT", root), patch.object(n2d_doom, "WAD_SHA256", digest("wad.bin")):
+                n2d_perf.validate_pin_image(root, manifest, "render-verification")
+                for mutate in (lambda m: m["capture"]["identity_inputs"].update(variant_defines=[]),
+                               lambda m: m["capture"].update(identity="00"*32),
+                               lambda m: m["capture"].update(identity_address=1),
+                               lambda m: m["capture"]["elf"].update(sha256="00"*32)):
+                    altered = copy.deepcopy(manifest)
+                    mutate(altered)
+                    with self.subTest(mutate=mutate), self.assertRaises(ValueError):
+                        n2d_perf.validate_pin_image(root, altered, "render-verification")
+                (root / next(iter(sources))).write_bytes(b"changed port")
+                with self.assertRaisesRegex(ValueError, "source differs"):
+                    n2d_perf.validate_pin_image(root, manifest, "render-verification")
+
+    def test_compiled_call_symbol_validation(self):
+        from src.nand2doom.dv.software.doom_gameplay import parse_call_symbols
+        text = "00000100 00000010 T G_Ticker\n00000200 00000010 T D_Display\n00000300 00000004 B singletics\n"
+        self.assertEqual(set(parse_call_symbols(text)), {"G_Ticker", "D_Display", "singletics"})
+        for invalid in (text + text, text.replace(" B singletics", " D singletics"),
+                        text.replace("00000200", "00000100"), text.replace("00000300", "00000301")):
+            with self.assertRaises(AssertionError):
+                parse_call_symbols(invalid)
 
 
 if __name__ == "__main__":

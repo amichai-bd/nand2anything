@@ -57,7 +57,8 @@ PICOLIBC_INCLUDE_TREE_SHA256 = (
 # Firmware variants. Production keeps the real-time cycle clock. The
 # verification-only deterministic variant derives Doom time from retired
 # instructions (minstret) and pauses it across video waits, so frames and
-# their CRCs are identical on every microarchitecture.
+# their CRCs are identical on every microarchitecture for the same firmware.
+# Render verification additionally fixes one game tic per display.
 VARIANTS = {
     "production": {
         "defines": [],
@@ -68,6 +69,11 @@ VARIANTS = {
         "defines": ["-DN2D_DETERMINISTIC_TIME=1"],
         "time_source": "minstret_25000_per_ms_video_waits_paused",
         "output": "workdir/software/n2d_doom_deterministic",
+    },
+    "render-verification": {
+        "defines": ["-DN2D_DETERMINISTIC_TIME=1", "-DN2D_VERIFY_SINGLETICS=1"],
+        "time_source": "minstret_25000_per_ms_video_waits_paused",
+        "output": "workdir/software/n2d_doom_render_verification",
     },
 }
 UPSTREAM_WARNING_EXCEPTIONS = (
@@ -804,15 +810,17 @@ def selected_variants(command: str, variant: str | None,
                 raise ValueError("--output requires a single --variant")
             return ["production"]
         return [variant or "production"]
-    return list(VARIANTS) if variant in (None, "all") else [variant]
+    if variant is None:
+        return ["production", "deterministic"]  # Preserve the ordinary default build.
+    return list(VARIANTS) if variant == "all" else [variant]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "build"))
     parser.add_argument("--variant", choices=(*VARIANTS, "all"), default=None,
-                        help="firmware variant to build: all (default, each into "
-                             "its own output directory), or production when "
+                        help="firmware variant: default builds production and deterministic; "
+                             "all includes render-verification, or production when "
                              "--output is given; prepare uses one directory")
     parser.add_argument("--output",
                         help="output directory for one variant (default: "
