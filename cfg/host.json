@@ -31,8 +31,14 @@
     "shim_dir": "~/tools/quartus-wsl/bin"
   },
   "riscv": {
-    "gcc": "riscv64-unknown-elf-gcc",
-    "objcopy": "riscv64-unknown-elf-objcopy",
+    "prefix": "riscv64-unknown-elf-",
+    "tools": {
+      "gcc": "gcc",
+      "objcopy": "binutils",
+      "nm": "binutils",
+      "readelf": "binutils",
+      "objdump": "binutils"
+    },
     "pinned_from": "src/nand2linux/cfg/platform.json"
   },
   "dtc_prefix": "~/tools/dtc-1.7.2"

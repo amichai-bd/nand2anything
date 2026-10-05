@@ -329,27 +329,44 @@ def tool_version_line(host, executable: str) -> tuple[str | None, str]:
     return resolved, (lines[0] if rc == 0 and lines else "")
 
 
+def check_build_tools(host) -> Item:
+    # Verilator models and host-side tests compile with the system make and C/C++ compilers.
+    missing = [name for name in ("make", "cc", "c++") if host.which(name) is None]
+    if not missing:
+        return Item("build-tools", "PASS", "make, cc, c++ present")
+    return Item("build-tools", "FAIL", f"missing {', '.join(missing)}; Verilator and host-side tests cannot build",
+                [system_install(host, "build-essential", "base-devel")])
+
+
+def check_software_tools(host) -> Item:
+    # The nand2linux Buildroot image (linux_software.py) runs cpio and patch.
+    missing = [name for name in ("cpio", "patch") if host.which(name) is None]
+    if not missing:
+        return Item("software-tools", "PASS", "cpio, patch present")
+    return Item("software-tools", "WARN", f"missing {', '.join(missing)}; the nand2linux Buildroot image cannot build",
+                [system_install(host, " ".join(missing), " ".join(missing))])
+
+
 def check_riscv(host, cfg, root: Path = ROOT) -> Item:
-    # nand2linux boot/monitor and nand2doom images; the first --version line must name the pin.
+    # Several consumers run the riscv64-unknown-elf-* names directly (no override), so the
+    # prefixed names must be on PATH; each first --version line must name the platform.json pin.
     riscv = cfg["riscv"]
     pins = json.loads((root / riscv["pinned_from"]).read_text(encoding="utf-8"))["tools"]
-    wanted = {"gcc": (host.env.get("N2L_RISCV_GCC") or riscv["gcc"], pins["gcc"]),
-              "objcopy": (host.env.get("N2L_RISCV_OBJCOPY") or riscv["objcopy"], pins["binutils"])}
-    problems, found = [], []
-    for name, (executable, version) in wanted.items():
+    problems = []
+    for tool, pin_key in riscv["tools"].items():
+        executable = riscv["prefix"] + tool
         resolved, line = tool_version_line(host, executable)
         if resolved is None:
             problems.append(f"{executable} not found")
-        elif version not in line:
-            problems.append(f"{executable} reports {line!r}, needs {version}")
-        else:
-            found.append(f"{name} {version}")
+        elif pins[pin_key] not in line:
+            problems.append(f"{executable} reports {line!r}, needs {pins[pin_key]}")
     if not problems:
-        return Item("riscv-gcc", "PASS", ", ".join(found))
+        return Item("riscv-gcc", "PASS", f"{riscv['prefix']}{{{','.join(riscv['tools'])}}} GCC {pins['gcc']}, "
+                    f"binutils {pins['binutils']}")
     fix = ([f"sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf   # Ubuntu 24.04 ships exactly "
             f"{pins['gcc']}/{pins['binutils']}"] if not is_arch(host) else
-           [f"Arch packages are newer than {pins['gcc']}/{pins['binutils']}: install a {pins['gcc']} toolchain and set "
-            "N2L_RISCV_GCC/N2L_RISCV_OBJCOPY and N2D_RISCV_GCC/N2D_RISCV_OBJCOPY to it (host setup BKM)"])
+           [f"Arch packages are newer than {pins['gcc']}/{pins['binutils']}: link a {pins['gcc']} toolchain's tools as "
+            f"{riscv['prefix']}<tool> in a directory early on PATH (host setup BKM)"])
     return Item("riscv-gcc", "WARN", "; ".join(problems) + "; nand2linux boot and nand2doom images cannot build", fix)
 
 
@@ -369,9 +386,10 @@ def check_dtc(host, cfg, root: Path = ROOT) -> Item:
 
 def run_checks(host, cfg, root: Path = ROOT) -> list[Item]:
     return [check_host_kind(host), check_python(host, cfg), check_zstd(host, cfg), check_git_lfs(host),
-            check_cocotb(host, cfg, root), check_level0_modules(host, cfg), check_pillow(host, cfg), check_verilator(host, cfg), *check_quartus(host, cfg),
+            check_build_tools(host), check_cocotb(host, cfg, root), check_level0_modules(host, cfg),
+            check_pillow(host, cfg), check_verilator(host, cfg), *check_quartus(host, cfg),
             check_quartus_bin(host, cfg), check_quartus_rootdir(host, cfg), check_riscv(host, cfg, root),
-            check_dtc(host, cfg, root)]
+            check_dtc(host, cfg, root), check_software_tools(host)]
 
 
 def shim_text(executable: str) -> str:

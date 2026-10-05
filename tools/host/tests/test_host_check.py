@@ -79,6 +79,10 @@ def ready_native(**overrides):
                      f'{root}/bin/quartus_sh': (0, 'Quartus Prime Shell\nVersion 25.1std.0 Build 1129\n'),
                      '/usr/bin/riscv64-unknown-elf-gcc': (0, 'riscv64-unknown-elf-gcc (13.2.0-11ubuntu1+12) 13.2.0\n'),
                      '/usr/bin/riscv64-unknown-elf-objcopy': (0, 'GNU objcopy (2.42-1ubuntu1+6) 2.42\n'),
+                     '/usr/bin/riscv64-unknown-elf-nm': (0, 'GNU nm (2.42-1ubuntu1+6) 2.42\n'),
+                     '/usr/bin/riscv64-unknown-elf-readelf': (0, 'GNU readelf (2.42-1ubuntu1+6) 2.42\n'),
+                     '/usr/bin/riscv64-unknown-elf-objdump': (0, 'GNU objdump (2.42-1ubuntu1+6) 2.42\n'),
+                     **{f'/usr/bin/{tool}': (0, '') for tool in ('make', 'cc', 'c++', 'cpio', 'patch')},
                      '/usr/bin/dtc': (0, 'Version: DTC 1.7.2\n')},
         files={f'{root}/bin/quartus_sh', f'{root}/libraries/megafunctions/sld_hub.vhd'})
     options.update(overrides)
@@ -201,19 +205,45 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(arch.fix[0], 'sudo pacman -S --needed python-yaml python-pytest')
         self.assertIn('pip install --user pyyaml pytest', arch.fix[1])
 
-    def test_riscv_pin_and_overrides(self):
+    def test_riscv_pin_covers_every_prefixed_tool(self):
         host = ready_native()
         host.executables['/usr/bin/riscv64-unknown-elf-gcc'] = (0, 'riscv64-unknown-elf-gcc (GCC) 15.1.0\n')
+        del host.executables['/usr/bin/riscv64-unknown-elf-readelf']
         item = by_name(host)['riscv-gcc']
         self.assertEqual(item.status, 'WARN')
         self.assertIn('needs 13.2.0', item.detail)
+        self.assertIn('riscv64-unknown-elf-readelf not found', item.detail)
         self.assertIn('gcc-riscv64-unknown-elf', item.fix[0])
-        host.env['N2L_RISCV_GCC'] = '/opt/xpack/bin/riscv-none-elf-gcc'
-        host.executables['/opt/xpack/bin/riscv-none-elf-gcc'] = (0, 'riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 13.2.0\n')
-        self.assertEqual(by_name(host)['riscv-gcc'].status, 'PASS')
         arch = ready_native(os_ids=('arch',))
-        del arch.executables['/usr/bin/riscv64-unknown-elf-objcopy']
-        self.assertIn('N2L_RISCV_GCC', by_name(arch)['riscv-gcc'].fix[0])
+        del arch.executables['/usr/bin/riscv64-unknown-elf-nm']
+        self.assertIn('riscv64-unknown-elf-<tool>', by_name(arch)['riscv-gcc'].fix[0])
+
+    def test_alternate_toolchain_linked_under_the_prefix_passes(self):
+        # An xPack riscv-none-elf 13.2.0 linked as riscv64-unknown-elf-* early on PATH.
+        host = ready_native(os_ids=('arch',))
+        link_dir = '/home/u/tools/riscv-13.2.0-links'
+        host.env['PATH'] = f"{link_dir}:{host.env['PATH']}"
+        host.executables[f'{link_dir}/riscv64-unknown-elf-gcc'] = (
+            0, 'riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 13.2.0\n')
+        for tool in ('objcopy', 'nm', 'readelf', 'objdump'):
+            host.executables[f'{link_dir}/riscv64-unknown-elf-{tool}'] = (0, f'GNU {tool} (xPack GNU RISC-V Embedded GCC x86_64) 2.42\n')
+        for tool in ('gcc', 'objcopy', 'nm', 'readelf', 'objdump'):
+            host.executables[f'/usr/bin/riscv64-unknown-elf-{tool}'] = (0, f'riscv64-elf-{tool} 15.1.0 / 2.45\n')
+        self.assertEqual(by_name(host)['riscv-gcc'].status, 'PASS')
+
+    def test_missing_build_tools_fail_and_software_tools_warn(self):
+        host = ready_native(os_ids=('arch',))
+        for tool in ('c++', 'cpio'):
+            del host.executables[f'/usr/bin/{tool}']
+        items = by_name(host)
+        self.assertEqual(items['build-tools'].status, 'FAIL')
+        self.assertIn('c++', items['build-tools'].detail)
+        self.assertEqual(items['build-tools'].fix, ['sudo pacman -S --needed base-devel'])
+        self.assertEqual((items['software-tools'].status, items['software-tools'].fix),
+                         ('WARN', ['sudo pacman -S --needed cpio']))
+        ubuntu = ready_native()
+        del ubuntu.executables['/usr/bin/make']
+        self.assertEqual(by_name(ubuntu)['build-tools'].fix, ['sudo apt install build-essential'])
 
     def test_dtc_version_and_distro_fix(self):
         host = ready_native()
@@ -262,8 +292,9 @@ class CliTests(unittest.TestCase):
         rc, text = self.run_main(['check', '--json'], ready_native())
         self.assertEqual(rc, 0)
         self.assertEqual([item['name'] for item in json.loads(text)],
-                         ['host', 'python', 'python-zstd', 'git-lfs', 'cocotb', 'level0-python', 'pillow',
-                          'verilator', 'quartus', 'quartus-bin', 'quartus-rootdir', 'riscv-gcc', 'dtc'])
+                         ['host', 'python', 'python-zstd', 'git-lfs', 'build-tools', 'cocotb', 'level0-python',
+                          'pillow', 'verilator', 'quartus', 'quartus-bin', 'quartus-rootdir', 'riscv-gcc', 'dtc',
+                          'software-tools'])
 
 
 class ShimTests(unittest.TestCase):
