@@ -54,8 +54,9 @@ changing it.
 Tiers: **core** is required for simulation and the level0 merge gate.
 **synth** is required for FPGA builds. **software** builds RISC-V images.
 **board**, **dashboard** and **agents** are optional for their own work.
-The host check fails on a missing core item, and warns on missing synth or
-software items. It checks every core, synth and software row except clang/lld,
+The host check fails on a missing core item and on a missing or wrong
+Quartus (`quartus`, `quartus-sh`). It warns on the other synth items
+(`quartus-bin`, `quartus-rootdir`) and on missing software items. It checks every core, synth and software row except clang/lld,
 whose binary hash pin is host-specific.
 
 | Tool | Pinned version | Tier | Needed by | Ubuntu 24.04 / WSL2 | Arch / Omarchy |
@@ -68,7 +69,7 @@ whose binary hash pin is host-specific.
 | PyYAML, pytest | — | core | level0 memory-map and file-store tests | `sudo apt install python3-yaml python3-pytest` | `sudo pacman -S --needed python-yaml python-pytest` |
 | Pillow | baseline 10.2.0 | optional | nand2doom frame decode, nand2linux capture | `sudo apt install python3-pil` | `sudo pacman -S --needed python-pillow` |
 | Quartus Prime Lite | 25.1std.0 Build 1129 with MAX 10 and Cyclone IV device files | synth | every Quartus flow; `quartus_pgm`/`jtagconfig` for boards | [native install](#quartus) | [native install](#quartus) |
-| RISC-V GCC, binutils (`gcc objcopy nm readelf objdump` under `riscv64-unknown-elf-`) | GCC 13.2.0, binutils 2.42 | software | nand2linux boot/monitor/loader, nand2doom images | `sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf` (exactly 13.2.0/2.42) | [13.2.0 toolchain linked under the prefix](#risc-v-toolchain-on-arch) |
+| RISC-V GCC, binutils (`gcc objcopy nm readelf objdump` under `riscv64-unknown-elf-`) | GCC 13.2.0, binutils 2.42 | software | nand2linux boot/monitor/loader, nand2doom images | `sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf` (exactly 13.2.0/2.42) | [Ubuntu packages through distrobox](#risc-v-toolchain-on-arch) |
 | DTC | 1.7.2 | software | nand2linux boot device tree | [source build](#dtc) (apt has 1.7.0) | `sudo pacman -S --needed dtc` |
 | clang-18, ld.lld-18 | pinned by binary SHA-256 in `src/nand2linux/tools/vga_helper_regression.py` | software | nand2linux VGA-helper and host-relay regressions | `sudo apt install clang-18 lld-18` | set `N2L_CLANG`/`N2L_LLD` to a matching build; the hash pin is host-specific |
 | cpio, patch | — | software | nand2linux Buildroot image (`linux_software.py`) | `sudo apt install cpio patch` | `sudo pacman -S --needed cpio patch` |
@@ -147,25 +148,31 @@ nand2linux requires each tool's first `--version` line to name GCC 13.2.0 or
 binutils 2.42 exactly. Several consumers also run the `riscv64-unknown-elf-*`
 names directly, with no override: `n2d_cache_study.py`, `n2d_doom.py` (nm next
 to objcopy) and two nand2linux DV tests. Arch's `riscv64-elf-*` packages are
-newer and use a different prefix. The `N2L_RISCV_*` and `N2D_RISCV_*`
-variables alone are therefore not enough.
+newer and use a different prefix. Common prebuilt bundles do not match
+either: xPack `riscv-none-elf` 13.2.0 ships binutils 2.41.
 
-Install a 13.2.0 bare-metal toolchain, for example an xPack `riscv-none-elf`
-13.2.0 release unpacked as `~/tools/riscv-none-elf-13.2.0`. Then expose its
-tools under the repository prefix in a directory placed before `/usr/bin` on
-`PATH`:
+Use the same Ubuntu 24.04 packages as the WSL2 desktop
+(`gcc-riscv64-unknown-elf` 13.2.0-11ubuntu1+12,
+`binutils-riscv64-unknown-elf` 2.42-1ubuntu1+6). Run them in a distrobox
+container and export them under their own names. Distrobox shares `$HOME`, so
+repository and `workdir/` paths work unchanged:
 
 ```bash
+sudo pacman -S --needed distrobox podman
+distrobox create --name n2a-riscv --image docker.io/library/ubuntu:24.04
+distrobox enter n2a-riscv -- sudo apt-get update
+distrobox enter n2a-riscv -- sudo apt-get install -y gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
 mkdir -p ~/tools/riscv64-unknown-elf/bin
 for tool in gcc objcopy nm readelf objdump; do
-  ln -sf ~/tools/riscv-none-elf-13.2.0/bin/riscv-none-elf-$tool ~/tools/riscv64-unknown-elf/bin/riscv64-unknown-elf-$tool
+  distrobox enter n2a-riscv -- distrobox-export --bin /usr/bin/riscv64-unknown-elf-$tool \
+    --export-path ~/tools/riscv64-unknown-elf/bin
 done
-export PATH="$HOME/tools/riscv64-unknown-elf/bin:$PATH"   # in the n2a host setup block
+export PATH="$HOME/tools/riscv64-unknown-elf/bin:$PATH"   # in the n2a host setup block, ahead of /usr/bin
 ```
 
-`host_check.py check` then checks all five names (`riscv-gcc`). This Arch
-procedure is unvalidated until someone runs it on the Omarchy host and
-records it here.
+`host_check.py check` then verifies all five names against the pins
+(`riscv-gcc`). This Arch procedure is unvalidated until someone runs it on
+the Omarchy host and records it here.
 
 ### DTC
 

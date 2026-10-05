@@ -51,7 +51,7 @@ and exits 2. Rewriting its own shims is idempotent.
 | `quartus-sh` | only when `QUARTUS_SH` is set (nand2doom override) | the override resolves and its version matches | FAIL: fix or unset `QUARTUS_SH`; a valid override never masks a missing `PATH` entry |
 | `quartus-bin` | `QUARTUS_BIN` (nand2tetris default `<native_root>/bin`) | `quartus_sh` exists there | WARN |
 | `quartus-rootdir` | `QUARTUS_ROOTDIR` | `libraries/megafunctions/sld_hub.vhd` exists there | WARN: needed by nand2linux JTAG staging; suggests `native_root`, naming the Windows install only as a fallback |
-| `riscv-gcc` | `<prefix><tool>` on `PATH` for each `riscv.tools` entry (gcc, objcopy, nm, readelf, objdump); some consumers have no override | each first `--version` line contains its `platform.json` pin (GCC or binutils), the nand2linux boot build rule | WARN: Ubuntu apt packages, or on Arch a 13.2.0 toolchain linked under the prefix |
+| `riscv-gcc` | `<prefix><tool>` on `PATH` for each `riscv.tools` entry (gcc, objcopy, nm, readelf, objdump); some consumers have no override | each first `--version` line contains its `platform.json` pin (GCC or binutils), the nand2linux boot build rule | WARN: Ubuntu apt packages, or on Arch the same Ubuntu packages exported from a distrobox |
 | `dtc` | `<dtc_prefix>/bin/dtc`, then `dtc` on `PATH` | first line contains the `platform.json` DTC pin | WARN: source build into `dtc_prefix` (Ubuntu) or the `dtc` package (Arch); pass it with `--dtc` |
 | `software-tools` | `cpio`, `patch` on `PATH` | both present | WARN: the nand2linux Buildroot image needs them |
 
@@ -85,8 +85,9 @@ missing git-lfs and cocotb with PEP 668 remediation; Python without
 and Quartus versions; a WSL2 host with only a Windows install (native install first, shim as
 `fallback only:`, `QUARTUS_ROOTDIR` naming both); an installed native Quartus off
 `PATH` (export only, with its own message); missing level0 modules and git-lfs
-with apt and pacman commands; RISC-V pin mismatch or a missing prefixed tool, and an alternate
-13.2.0 toolchain linked under the prefix ahead of newer distribution tools;
+with apt and pacman commands; RISC-V pin mismatch or a missing prefixed tool; a distrobox-exported
+Ubuntu toolchain ahead of newer Arch tools (PASS) and an xPack 13.2.0 with
+binutils 2.41 (rejected);
 missing build tools (FAIL) and software tools (WARN) with distribution
 commands; DTC version and distribution fix; a shimmed WSL2 host that passes; a native
 host without Quartus; a valid `QUARTUS_SH` with `quartus_sh` absent from

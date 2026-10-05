@@ -218,18 +218,31 @@ class CheckTests(unittest.TestCase):
         del arch.executables['/usr/bin/riscv64-unknown-elf-nm']
         self.assertIn('riscv64-unknown-elf-<tool>', by_name(arch)['riscv-gcc'].fix[0])
 
-    def test_alternate_toolchain_linked_under_the_prefix_passes(self):
-        # An xPack riscv-none-elf 13.2.0 linked as riscv64-unknown-elf-* early on PATH.
+    def test_distrobox_exported_ubuntu_toolchain_passes_ahead_of_arch_tools(self):
+        # Ubuntu 24.04 packages exported from a distrobox, ahead of Arch's newer riscv64-elf tools.
         host = ready_native(os_ids=('arch',))
-        link_dir = '/home/u/tools/riscv-13.2.0-links'
-        host.env['PATH'] = f"{link_dir}:{host.env['PATH']}"
-        host.executables[f'{link_dir}/riscv64-unknown-elf-gcc'] = (
+        export_dir = '/home/u/tools/riscv64-unknown-elf/bin'
+        host.env['PATH'] = f"{export_dir}:{host.env['PATH']}"
+        host.executables[f'{export_dir}/riscv64-unknown-elf-gcc'] = (
+            0, 'riscv64-unknown-elf-gcc (13.2.0-11ubuntu1+12) 13.2.0\n')
+        for tool in ('objcopy', 'nm', 'readelf', 'objdump'):
+            host.executables[f'{export_dir}/riscv64-unknown-elf-{tool}'] = (
+                0, f'GNU {tool} (2.42-1ubuntu1+6) 2.42\n')
+        for tool in ('gcc', 'objcopy', 'nm', 'readelf', 'objdump'):
+            host.executables[f'/usr/bin/riscv64-unknown-elf-{tool}'] = (0, f'{tool} 15.1.0 / 2.45\n')
+        self.assertEqual(by_name(host)['riscv-gcc'].status, 'PASS')
+
+    def test_xpack_13_2_with_binutils_2_41_is_rejected(self):
+        # xPack riscv-none-elf 13.2.0 ships binutils 2.41; linking its names does not meet the 2.42 pin.
+        host = ready_native(os_ids=('arch',))
+        host.executables['/usr/bin/riscv64-unknown-elf-gcc'] = (
             0, 'riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 13.2.0\n')
         for tool in ('objcopy', 'nm', 'readelf', 'objdump'):
-            host.executables[f'{link_dir}/riscv64-unknown-elf-{tool}'] = (0, f'GNU {tool} (xPack GNU RISC-V Embedded GCC x86_64) 2.42\n')
-        for tool in ('gcc', 'objcopy', 'nm', 'readelf', 'objdump'):
-            host.executables[f'/usr/bin/riscv64-unknown-elf-{tool}'] = (0, f'riscv64-elf-{tool} 15.1.0 / 2.45\n')
-        self.assertEqual(by_name(host)['riscv-gcc'].status, 'PASS')
+            host.executables[f'/usr/bin/riscv64-unknown-elf-{tool}'] = (
+                0, f'GNU {tool} (xPack GNU RISC-V Embedded GCC x86_64) 2.41\n')
+        item = by_name(host)['riscv-gcc']
+        self.assertEqual((item.status, item.detail.count('needs 2.42')), ('WARN', 4))
+        self.assertIn('distrobox', item.fix[0])
 
     def test_missing_build_tools_fail_and_software_tools_warn(self):
         host = ready_native(os_ids=('arch',))

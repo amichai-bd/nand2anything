@@ -365,8 +365,8 @@ def check_riscv(host, cfg, root: Path = ROOT) -> Item:
                     f"binutils {pins['binutils']}")
     fix = ([f"sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf   # Ubuntu 24.04 ships exactly "
             f"{pins['gcc']}/{pins['binutils']}"] if not is_arch(host) else
-           [f"Arch packages are newer than {pins['gcc']}/{pins['binutils']}: link a {pins['gcc']} toolchain's tools as "
-            f"{riscv['prefix']}<tool> in a directory early on PATH (host setup BKM)"])
+           [f"Arch packages are newer than {pins['gcc']}/{pins['binutils']}: export Ubuntu 24.04's "
+            f"{riscv['prefix']}<tool> from a distrobox into a directory early on PATH (host setup BKM)"])
     return Item("riscv-gcc", "WARN", "; ".join(problems) + "; nand2linux boot and nand2doom images cannot build", fix)
 
 
