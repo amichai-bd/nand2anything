@@ -80,7 +80,11 @@ vendor IP is never copied or committed.
 
 Destinations name the owning path in this repository for each behavior.
 Implemented today are the CPU (`rtl/core/n2m_cpu*.sv`), timebase, interface
-package, and dual-port RAM; other destinations are not yet implemented.
+package, dual-port RAM, the Game Boy memory map (`rtl/memory/n2m_memory_pkg.sv`,
+`n2m_memory_decode.sv`, `n2m_memory.sv`) and the first system composition
+(`rtl/system/n2m_system.sv`: timebase, CPU and memory only). Other
+destinations are not yet implemented; the memory rows below name the
+behavior each reference file evidenced inside the rewritten map.
 
 | Subsystem | Source path | SHA-256 | License | Snapshot dependencies | Destination | Action |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -141,10 +145,10 @@ package, and dual-port RAM; other destinations are not yet implemented.
 | `joypad` | `src/rtl/joypad/n2m_joypad.sv` | `1bbb2e05286057b2c9010477da11e4109096d5510cf51b74800e4a94885ef6e6` | `N` | `M, n2m_interfaces_pkg, n2m_joypad_matrix, n2m_joypad_pkg` | `src/nand2mario/rtl/joypad/n2m_joypad.sv` | **rewrite** |
 | `joypad` | `src/rtl/joypad/n2m_joypad_matrix.sv` | `7b75f14d502c39f6c04c922d12092de5d886dfd8091018aa75f36f8fc8433e5c` | `N` | `n2m_interfaces_pkg` | `src/nand2mario/rtl/joypad/n2m_joypad_matrix.sv` | **rewrite** |
 | `joypad` | `src/rtl/joypad/n2m_joypad_pkg.sv` | `ffd99ef86adff97155d95ac42313806b77075bab2e223b477492285349236357` | `N` | `none` | `src/nand2mario/rtl/joypad/n2m_joypad_pkg.sv` | **rewrite** |
-| `memory` | `src/rtl/memory/n2m_memory_cpu_port.sv` | `479205a280fe2efa4318b4ac9720beb55d7e2b8403eaeebb73be6f68927e3c70` | `N` | `M, n2m_memory_decode, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory_cpu_port.sv` | **rewrite** |
-| `memory` | `src/rtl/memory/n2m_memory_decode.sv` | `0a2281c51f2c3e8750eaa6da6ba640a6b4161e815f212bc134a1524ba64cb23b` | `N` | `n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory_decode.sv` | **rewrite** |
-| `memory` | `src/rtl/memory/n2m_memory_pkg.sv` | `69b0b33c42a4da11e1a09670f63d696d7cd7124b9dc00ca33b0e0fe928af09bb` | `N` | `n2m_interfaces_pkg` | `src/nand2mario/rtl/memory/n2m_memory_pkg.sv` | **rewrite** |
-| `memory` | `src/rtl/memory/n2m_memory_stores.sv` | `7a29a8e2afdd1424a595dbd17f89d9bd004fb9ac14b3b9066cb19f9b7803626e` | `N` | `M, n2m_intel_ram, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory_stores.sv` | **rewrite** |
+| `memory` | `src/rtl/memory/n2m_memory_cpu_port.sv` | `479205a280fe2efa4318b4ac9720beb55d7e2b8403eaeebb73be6f68927e3c70` | `N` | `M, n2m_memory_decode, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory.sv` | **rewrite**; CPU dispatch, fixed-$FF destinations and peripheral forwarding folded into the one-edge held-request responder, no T4 commit handshake |
+| `memory` | `src/rtl/memory/n2m_memory_decode.sv` | `0a2281c51f2c3e8750eaa6da6ba640a6b4161e815f212bc134a1524ba64cb23b` | `N` | `n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory_decode.sv` | **rewrite**; destination/offset decode only, region enum reduced to the implemented map |
+| `memory` | `src/rtl/memory/n2m_memory_pkg.sv` | `69b0b33c42a4da11e1a09670f63d696d7cd7124b9dc00ca33b0e0fe928af09bb` | `N` | `n2m_interfaces_pkg` | `src/nand2mario/rtl/memory/n2m_memory_pkg.sv` | **rewrite**; bounds and destination enum only, no OAM row helpers or host peek selectors |
+| `memory` | `src/rtl/memory/n2m_memory_stores.sv` | `7a29a8e2afdd1424a595dbd17f89d9bd004fb9ac14b3b9066cb19f9b7803626e` | `N` | `M, n2m_intel_ram, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory.sv` | **rewrite**; five single-clock stores on the project RAM, no WRAM clear sequence, host peek, OAM row ports or wave store |
 | `ppu` | `src/rtl/ppu/n2m_ppu.sv` | `0a5e4ef729fbab7403566fbba64a52689ec39f27e748242d5d4b398a2ffc3d7e` | `G` | `M, n2m_ppu_fetch, n2m_ppu_mix, n2m_ppu_objects, n2m_ppu_position, n2m_ppu_registers, n2m_ppu_shift, n2m_ppu_timing, n2m_ppu_window` | `src/nand2mario/rtl/video/n2m_ppu.sv` | **adapt-GPL** |
 | `ppu` | `src/rtl/ppu/n2m_ppu_fetch.sv` | `071ef5c9f0bc31c63cbdcdbcef1e3f5c606e210c720dfaab158228b260c21428` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_fetch.sv` | **adapt-GPL** |
 | `ppu` | `src/rtl/ppu/n2m_ppu_mix.sv` | `319c7ed2f25b6471480bfd253fbd4f807aa2a891e17b411f17afde61e924647f` | `G` | `none` | `src/nand2mario/rtl/video/n2m_ppu_mix.sv` | **adapt-GPL** |
@@ -164,7 +168,7 @@ package, and dual-port RAM; other destinations are not yet implemented.
 | `storage` | `src/rtl/storage/n2m_sdram_pkg.sv` | `2682a7a28943a40f75b29940eea8206f1501cc4ae21e3d5e83f52500b3df0cdf` | `S` | `none` | `src/nand2mario/rtl/storage/n2m_sdram_pkg.sv` | **adapt-MIT** |
 | `storage` | `src/rtl/storage/n2m_sim_onchip_flash.sv` | `ba52dd498f6de1d7df0f26a5a62b01ab171b24e91beee771c2d38b75da418cc9` | `N` | `n2m_flash_reader` | `src/nand2mario/dv/models/n2m_sim_onchip_flash.sv` | **rewrite** |
 | `storage` | `src/rtl/storage/n2m_sim_sdram.sv` | `87c6e8681cf0f674aea2dfa7c17df45f27b6cc5fffa5d02ce96365baa1d6d4c6` | `N` | `none` | `src/nand2mario/dv/models/n2m_sim_sdram.sv` | **rewrite** |
-| `system` | `src/rtl/system/n2m_v05_system.sv` | `d6bbb2019d3ee92068c8953b5292e1fd1f8359103bd37061da25aa811bb8df27` | `N` | `M, n2m_apu, n2m_boot_copier, n2m_cpu, n2m_cpu_pkg, n2m_dma, n2m_frame_bridge, n2m_frame_snapshot, n2m_input_pkg, n2m_interfaces_pkg, n2m_interrupts, n2m_joypad, n2m_loader, n2m_mbc1, n2m_memory_pkg, n2m_memory_stores, n2m_ppu, n2m_serial, n2m_timebase, n2m_timer, n2m_timer_pkg, n2m_uart` | `src/nand2mario/rtl/system/n2m_v05_system.sv` | **rewrite** |
+| `system` | `src/rtl/system/n2m_v05_system.sv` | `d6bbb2019d3ee92068c8953b5292e1fd1f8359103bd37061da25aa811bb8df27` | `N` | `M, n2m_apu, n2m_boot_copier, n2m_cpu, n2m_cpu_pkg, n2m_dma, n2m_frame_bridge, n2m_frame_snapshot, n2m_input_pkg, n2m_interfaces_pkg, n2m_interrupts, n2m_joypad, n2m_loader, n2m_mbc1, n2m_memory_pkg, n2m_memory_stores, n2m_ppu, n2m_serial, n2m_timebase, n2m_timer, n2m_timer_pkg, n2m_uart` | `src/nand2mario/rtl/system/n2m_system.sv` | **rewrite**; the single growing composition, currently timebase + CPU + memory with a default peripheral responder |
 | `timer` | `src/rtl/timer/n2m_timer.sv` | `22c6d3e2e071f3555a0bd8e348fff599409b953d237d8a32a751537c02203f7b` | `N` | `M, n2m_interfaces_pkg, n2m_timer_pkg` | `src/nand2mario/rtl/timer/n2m_timer.sv` | **rewrite** |
 | `timer` | `src/rtl/timer/n2m_timer_pkg.sv` | `8c8b851222c895f51da03d145cc941d3eef98e212fcd9939df53826c75e702df` | `N` | `none` | `src/nand2mario/rtl/timer/n2m_timer_pkg.sv` | **rewrite** |
 | `uart` | `src/rtl/uart/n2m_uart.sv` | `0eb76d14e274816428b51ee3d719eed242ecd791469c625df00a47ba8c645b4d` | `N` | `n2m_input, n2m_input_pkg, n2m_interfaces_pkg, n2m_uart_commands, n2m_uart_exchange, n2m_uart_packet_rx, n2m_uart_packet_tx, n2m_uart_pkg, n2m_uart_rx, n2m_uart_tx` | `src/nand2mario/rtl/uart/n2m_uart.sv` | **rewrite** |

@@ -18,12 +18,14 @@ source lists from the project [registry](../../../../src/nand2mario/cfg/targets.
 | --- | --- | --- | --- | --- |
 | `cpu` | simulation | `n2m_cpu` | target `n2m_cpu` | Complete LR35902 CPU composition: control, execute, ALU, bus, retire and stop policy, plus the interface and CPU packages. |
 | `memory` | simulation | `n2m_dual_port_ram` | target `n2m_dual_port_ram_single` | The project dual-port RAM elaborated alone (the fixture in that target is not the top). |
+| `memory-map` | simulation | `n2m_memory` | target `n2m_memory` | The Game Boy memory map responder: decode, the five stores on the dual-port RAM, IE and the peripheral port. |
+| `system` | simulation | `n2m_system` | target `n2m_system` | The first full-system composition: timebase, CPU and memory map with the default peripheral responder. |
 | `timebase` | simulation | `n2m_timebase` | target `n2m_timebase` | The machine-cycle enable timebase elaborated alone. |
 
 The [core](../core/HAS.md), [memory](../memory/HAS.md) and
 [system](../system/HAS.md) specifications own behavior; the diagram shows
-only elaborated composition. There is no system-level top yet, so the three
-profiles together account for every project RTL module.
+only elaborated composition. The `system` profile reaches every project RTL
+module; the focused profiles show each block alone.
 
 ## Files and regeneration
 

@@ -30,7 +30,19 @@ python3 src/nand2mario/tools/cpu_sw.py \
   --output workdir/nand2mario/cpu/software
 N2M_CPU_IMAGE=workdir/nand2mario/cpu/software/program.gb \
   python3 tools/build/build.py test n2m_cpu --verilator /path/to/verilator
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/memory_smoke.asm \
+  --layout src/nand2mario/sw/system/layout.json --entry memory_smoke::start \
+  --output workdir/nand2mario/system/software
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system/software/program.gb \
+  python3 tools/build/build.py test n2m_system --verilator /path/to/verilator
 ```
+
+The second program is the memory-map smoke consumed by the
+[system DV plan](../../src/nand2mario/system/DV.md). A source that uses the
+`LDH` high-RAM forms defines `GB_IO_START` and `GB_IE_END` with `EQU`, as the
+assembler bounds those operands by these symbols; they are software placement
+facts, not a memory-controller implementation.
 
 The shared build command requires the repository's cocotb 2.1.0 environment.
 The CPU target requires `N2M_CPU_IMAGE` to name the explicit image created above

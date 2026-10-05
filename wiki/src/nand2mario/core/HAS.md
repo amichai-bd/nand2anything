@@ -18,7 +18,8 @@ audio, storage, or FPGA integration.
   and flag behavior, fetch/execute/bus sequencing, interrupt entry, HALT, and
   STOP across the complete architectural set.
 - Memory transfers use the project interface package below; address decoding
-  and region ownership belong to the system memory map. Common reset,
+  and region ownership belong to the [system memory map](../memory/HAS.md#system-memory-map)
+  owned by the memory subsystem. Common reset,
   assertion, scalar CDC, and narrow synchronous RAM contracts come from
   `src/common/`.
 - A retirement observation identifies completed instructions and their
@@ -65,7 +66,7 @@ on one side rather than pass these records across a domain boundary.
 
 | Type | Stable contract |
 | --- | --- |
-| `address_t` | 16-bit byte address. Address decoding and region ownership belong to the system memory map. |
+| `address_t` | 16-bit byte address. Address decoding and region ownership belong to the [system memory map](../memory/HAS.md#system-memory-map). |
 | `data_t` | 8-bit CPU data. |
 | `access_kind_t` | Two-bit encoding: fetch=0, data=1, stack=2, idle=3. The kind is descriptive policy input; it does not replace `valid`. |
 | `bus_request_t` | Packed 28-bit record: `valid`, `write`, `kind`, `address`, and `write_data`. The requester holds all fields stable from assertion of `valid` until the matching response is sampled. |
