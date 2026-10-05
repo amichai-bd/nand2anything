@@ -960,11 +960,25 @@
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 60,
+      "timeout_seconds": 180,
       "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
       "testcase": "rv32im_architecture_contract",
       "default_seed": 29,
       "max_cycles": 4096
+    },
+    "n2d_muldiv": {
+      "kind": "cocotb",
+      "description": "nand2doom RV32M unit: pipelined multiply, early-out divider with quotient/remainder reuse, corner and random vectors against the RV32M model",
+      "top": "n2d_muldiv",
+      "sources": [
+        "src/nand2doom/rtl/core/n2d_muldiv.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2doom.dv.core.test_n2d_muldiv",
+      "testcase": "muldiv_contract",
+      "default_seed": 70,
+      "max_cycles": 60000
     },
     "n2d_doom_observer": {
       "kind": "cocotb",

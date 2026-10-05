@@ -127,7 +127,9 @@ may be discarded. Data requests are never speculative: a data request,
 including any uncached device access, is presented only when no older
 instruction can still trap, and a younger instruction behind a taken branch,
 jump, or trap never produces one. Taken branches, JAL, JALR, and MRET cost two
-clocks; load-use and multiply-use cost one; a divide costs its iterations.
+clocks; load-use and multiply-use cost one; a divide holds execute for two
+to 35 clocks depending on its operands ([core MAS](MAS.md#multiply-and-divide)).
+A multiply is pipelined and issues every clock.
 Retirement order, the observation record, `order`, and `minstret` are
 independent of this timing: one observation per retirement or trap, in
 program order, and no observation for discarded work.
@@ -224,7 +226,7 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones |
 | 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
 | 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
-| 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
+| 6 | MULDIV_HOLD | clocks | core | Divider busy clocks (setup and iterations) |
 | 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
 | 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
 | 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
