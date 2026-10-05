@@ -3138,9 +3138,10 @@ The validation ladder is Python syntax/build-plan checks, original-head unit
 baseline, intended feature failures, corrected unit cases, composed memory
 subsystem, targeted CPU ordering/maintenance, then bounded Linux simulation.
 No full-system simulation is used to diagnose an unresolved unit failure. The
-shared heavy lock is acquired only for a bounded execution batch; a live holder
-is not interrupted or bypassed. Each milestone's evidence and remote commit SHA
-are recorded before the next milestone starts.
+WSL build host has no heavy lock: execution batches run in parallel there and
+are bounded by their timeouts. Board-host coordination is unchanged; a live
+board-host holder is not interrupted or bypassed. Each milestone's evidence
+and remote commit SHA are recorded before the next milestone starts.
 
 
 ### Store-miss cycle/IPC comparison

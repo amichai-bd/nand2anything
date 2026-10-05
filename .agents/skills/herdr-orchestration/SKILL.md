@@ -59,14 +59,14 @@ requires. Harness arguments follow the `--` separator:
 
 ```text
 herdr agent start <crewmate-name> --kind codex --pane <pane-id> --timeout 30000 -- --yolo
-herdr agent start <crewmate-name> --kind claude --pane <pane-id> --timeout 30000 -- --model claude-fable-5-1 --permission-mode auto
+herdr agent start <crewmate-name> --kind claude --pane <pane-id> --timeout 30000 -- --model claude-opus-5-5 --permission-mode auto
 ```
 
 The flags are harness-specific and not interchangeable:
 
 - Codex: `--yolo` skips approval and sandbox prompts. It is a hidden alias that
   `codex --help` does not list; the installed binary accepts it.
-- Claude Code: `--model claude-fable-5-1` pins Fable 5.1 and
+- Claude Code: `--model claude-opus-5-5` pins Opus 5.5 and
   `--permission-mode auto` enables auto mode. Literal `--yolo` is **not** a
   Claude Code option; `claude --yolo` fails with
   `error: unknown option '--yolo'` and no session starts.
@@ -81,7 +81,7 @@ installed binaries accept the flags without starting a session:
 
 ```text
 codex --version && codex --yolo --version
-claude --version && claude --permission-mode auto --model claude-fable-5-1 --version
+claude --version && claude --permission-mode auto --model claude-opus-5-5 --version
 claude --yolo </dev/null
 ```
 
@@ -92,9 +92,15 @@ with `unknown option '--yolo'` to confirm the boundary. Verified baseline:
 Herdr 0.8.2, Codex CLI 0.159.3, Claude Code 2.1.287.
 
 After launch, read the rendered session before sending work. A Codex pane shows
-`permissions: YOLO mode`; a Claude pane header names `Fable 5.1` and its
+`permissions: YOLO mode`; a Claude pane header names `Opus 5.5` and its
 footer shows `auto mode on`. If either is missing, stop the session and relaunch
 with the correct arguments rather than prompting through approvals.
+
+A shell alias can silently add arguments: the board host's shell aliases
+`claude` to add `--dangerously-skip-permissions`, which replaces auto mode.
+Launch Claude crewmates from a pane where `claude` is not aliased (check with
+`type claude`; run `unalias claude` in that pane first), then re-check the
+footer for `auto mode on`.
 
 ```text
 herdr agent read <crewmate-name> --source visible

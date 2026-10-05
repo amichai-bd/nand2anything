@@ -2906,7 +2906,7 @@ three things in order and reports each in the transcript:
    available shell`. Then
    `herdr agent start doctor-<stamp> --kind codex --pane <pane> --timeout 30000
    -- --yolo` (or, with Settings → Advanced **Doctor crewmate harness** =
-   `claude`, `--kind claude … -- --model claude-fable-5-1 --permission-mode
+   `claude`, `--kind claude … -- --model claude-opus-5-5 --permission-mode
    auto`), retried after an `agent_pane_busy` answer until the same deadline,
    and `herdr agent prompt doctor-<stamp> '<prompt>'`. The tab label and
    agent name `doctor-<stamp>` (`agent_name`) obey herdr's agent-name rule — a

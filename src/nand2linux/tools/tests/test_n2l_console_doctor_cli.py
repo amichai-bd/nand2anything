@@ -1099,7 +1099,7 @@ class AgentTests(Base):
         self.assertTrue(Path(result['summary']).is_file())
         start = result['plan'][2]
         self.assertEqual(start[:3], ['herdr', 'agent', 'start'])
-        self.assertIn('claude-fable-5-1', start)
+        self.assertIn('claude-opus-5-5', start)
         self.assertIn('bin/n2l_doctor', result['plan'][3][4])
 
     def test_launch_runs_the_shared_plan_with_the_fake_run(self):

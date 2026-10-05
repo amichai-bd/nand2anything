@@ -139,7 +139,7 @@ Every newly launched Herdr crewmate runs in its harness's autonomous permission
 mode so routine in-scope work does not stall on interactive approvals:
 
 - Codex launches with `--yolo`.
-- Claude Code launches with `--model claude-fable-5-1 --permission-mode auto`.
+- Claude Code launches with `--model claude-opus-5-5 --permission-mode auto`.
   Literal `--yolo` is not a Claude Code option; Claude rejects it as an unknown
   option and the session does not start.
 
@@ -224,6 +224,12 @@ Evidence demonstrates behavior, not merely command success.
    acceptance. Quartus success does not replace Verilator behavior.
 
 Treat warnings as failures unless the owning spec documents why they are safe.
+There is no heavy lock on the WSL build host: agents do not acquire or wait on
+`/tmp/n2l-heavy.lock` or any other WSL-only serialization lock for
+simulations, regressions, builds or Quartus there; such work runs in parallel.
+Board-host physical and resource coordination is unchanged (see the
+[host BKM](wiki/bkm/bkm_host.md)).
+
 Use bounded tests and explicit timeouts. Wall-clock timeouts are recommended
 safety envelopes, not acceptance limits: when one expires on a progressing run,
 rerun with a larger bound and record the measured duration. Record randomized seeds. Keep logs,
