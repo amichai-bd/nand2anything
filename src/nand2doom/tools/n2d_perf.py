@@ -36,6 +36,8 @@ DETERMINISTIC_PINS = {
 }
 # Framebuffer geometry target suffix: full width (DE2-115) or half width
 # (DE10-Lite).
+GAME_STATE_SYMBOLS = ("gametic", "maketic", "ticdup", "leveltime",
+                      "prndindex", "rndindex", "fuzzpos")
 GEOMETRIES = {"full": "", "half": "_half"}
 PACKET_GAP = 0x100  # list token: wait before the next packet
 INPUT_LIMIT = 8     # the unified input FIFO depth; nothing drains it while halted
@@ -107,7 +109,7 @@ def _pmon_events(values: dict[str, str]) -> dict[str, int]:
 
 def parse_report(text: str) -> dict:
     """Parse the harness key=value report into a structured summary."""
-    result: dict = {"markers": [], "frames": [], "vga": {}, "scene": None,
+    result: dict = {"markers": [], "frames": [], "states": [], "vga": {}, "scene": None,
                     "done": None, "trap": None, "resumed": None, "swap": None,
                     "pmon": {"total": None, "intervals": []}}
     for line in text.splitlines():
@@ -137,6 +139,9 @@ def parse_report(text: str) -> dict:
                     frame[key] = int(values[key])
             frame["crc"] = values["crc"]
             result["frames"].append(frame)
+        elif kind == "state":
+            result["states"].append({k: v if k == "label" else int(v, 0)
+                                     for k, v in values.items()})
         elif kind == "scene":
             result["scene"] = {"cycle": int(values["cycle"]), "retired": int(values["retired"]),
                                "crc": values["crc"], "ihit": int(values["ihit"]),
@@ -338,6 +343,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default=None, help="run directory below workdir/")
     parser.add_argument("--trace-cycles", default=None,
                         help="START:END absolute cycles for the text event trace")
+    parser.add_argument("--game-state", action="store_true",
+                        help="passively report ELF-resolved tic, level-time, RNG and fuzz state")
     parser.add_argument("--stream", action="store_true",
                         help="record the binary memory stream to stream.bin.gz for offline cache studies")
     parser.add_argument("--stream-start", type=int, default=None,
@@ -401,6 +408,13 @@ def main(argv: list[str] | None = None) -> int:
     plusargs = [f"+preload={output / 'preload.txt'}", f"+uart={output / 'uart.txt'}",
                 f"+report={report}", f"+frames={args.frames}", f"+max_cycles={args.max_cycles}",
                 f"+ppm_dir={output}"]
+    if args.game_state:
+        from src.nand2doom.dv.software.doom_gameplay import elf_symbols
+        symbols = elf_symbols(image_dir / "n2d_doom.elf", GAME_STATE_SYMBOLS)
+        state_list = output / "state-symbols.txt"
+        state_list.write_text("".join(f"{name} {symbols[name]:08x}\n"
+                                     for name in GAME_STATE_SYMBOLS))
+        plusargs.append(f"+state_symbols={state_list}")
     if args.trace_cycles:
         start, _, end = args.trace_cycles.partition(":")
         plusargs += [f"+trace={output / 'trace.txt'}", f"+trace_start={int(start)}",

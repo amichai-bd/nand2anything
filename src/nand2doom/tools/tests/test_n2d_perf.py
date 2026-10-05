@@ -179,3 +179,27 @@ class N2dPerfTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GameStateTests(unittest.TestCase):
+    def test_state_report_keeps_each_frame_and_scene(self):
+        states = ("state label=frame index=41 cycle=10 retired=20 gametic=1 maketic=2 "
+                  "ticdup=1 leveltime=1 prndindex=12 rndindex=13 fuzzpos=0\n"
+                  "state label=scene index=42 cycle=11 retired=21 gametic=1 maketic=2 "
+                  "ticdup=1 leveltime=1 prndindex=12 rndindex=13 fuzzpos=0\n")
+        result = n2d_perf.parse_report(states)
+        self.assertEqual(["frame", "scene"], [s["label"] for s in result["states"]])
+        self.assertEqual([41, 42], [s["index"] for s in result["states"]])
+        self.assertEqual(12, result["states"][0]["prndindex"])
+
+    def test_all_state_symbols_require_unique_aligned_bss_objects(self):
+        from src.nand2doom.dv.software.doom_gameplay import parse_symbols
+        text = "".join(f"{0x100+4*i:08x} 00000004 {('b' if name == 'maketic' else 'B')} {name}\n"
+                       for i, name in enumerate(n2d_perf.GAME_STATE_SYMBOLS))
+        symbols = parse_symbols(text, n2d_perf.GAME_STATE_SYMBOLS)
+        self.assertEqual(set(n2d_perf.GAME_STATE_SYMBOLS), set(symbols))
+        for invalid in (text + text, text.replace("00000104", "00000100"),
+                        text.replace("00000004", "00000001"),
+                        text.replace(" B fuzzpos", " D fuzzpos")):
+            with self.assertRaises(AssertionError):
+                parse_symbols(invalid, n2d_perf.GAME_STATE_SYMBOLS)

@@ -17,11 +17,11 @@ EXPECTED_ANGLES = tuple(((-320 * (1 << 16) * count) & 0xFFFFFFFF) >> 20
 COUNTERS = ("gametic", "maketic", "ticdup")
 
 
-def parse_symbols(text: str) -> dict[str, int]:
+def parse_symbols(text: str, names: tuple[str, ...] = COUNTERS) -> dict[str, int]:
     symbols = {}
     for line in text.splitlines():
         fields = line.split()
-        if len(fields) != 4 or fields[3] not in COUNTERS:
+        if len(fields) != 4 or fields[3] not in names:
             continue
         address, size, kind, name = fields
         assert name not in symbols, f"duplicate Doom symbol {name}"
@@ -29,18 +29,18 @@ def parse_symbols(text: str) -> dict[str, int]:
         assert size == 4 and kind.lower() == "b", line
         assert address % 4 == 0 and 0 <= address < 0x04000000, line
         symbols[name] = address
-    assert set(symbols) == set(COUNTERS), f"missing Doom counter symbols: {symbols}"
-    assert len(set(symbols.values())) == len(COUNTERS), symbols
+    assert set(symbols) == set(names), f"missing Doom counter symbols: {symbols}"
+    assert len(set(symbols.values())) == len(names), symbols
     return symbols
 
 
-def elf_symbols(elf: Path) -> dict[str, int]:
+def elf_symbols(elf: Path, names: tuple[str, ...] = COUNTERS) -> dict[str, int]:
     result = subprocess.run(
         [_tool("N2D_RISCV_NM", "riscv64-unknown-elf-nm"),
          "-S", "--defined-only", str(elf)],
         check=True, capture_output=True, text=True, timeout=30,
     )
-    return parse_symbols(result.stdout)
+    return parse_symbols(result.stdout, names)
 
 
 class GameplayTrace:

@@ -154,6 +154,8 @@ module n2d_perf_tb;
         return last_order_plus_one;
     endfunction
 
+    `include "src/nand2doom/dv/platform/n2d_perf_state.svh"
+
     // ------------------------------------------------------------------
     // Stimulus: preload, reset release, UART start.
     task automatic preload_file(input logic [25:0] base, input string path);
@@ -322,6 +324,7 @@ module n2d_perf_tb;
     endtask
 
     always @(negedge clk_i) begin
+        observe_game_state();
         if (observation_valid_o) last_order_plus_one = observation_order_o + 64'd1;
         if (running) begin
             if (instruction_hit_event_o) ihit++;
@@ -383,6 +386,7 @@ module n2d_perf_tb;
                 frame_start_cycle = cycle;
                 frame_start_retire = retired();
                 frame_ihit = ihit; frame_imiss = imiss; frame_dhit = dhit; frame_dmiss = dmiss;
+                report_game_state("frame", frame_index);
                 frame_index++;
                 if (scene_done) begin
                     // Capture every gameplay frame's next raster; a frame
@@ -431,6 +435,7 @@ module n2d_perf_tb;
             if (!scene_done && scene_marker_seen && !swap_pending && !swap_requested
                     && written_count[last_front] == FRAME_BYTES) begin
                 scene_done = 1;
+                report_game_state("scene", frame_index);
                 $fdisplay(report_fd, "scene cycle=%0d retired=%0d crc=0x%08h boot_seen=%0d ihit=%0d imiss=%0d dhit=%0d dmiss=%0d",
                           cycle - resume_cycle, retired(), shadow_crc(last_front), boot_seen, ihit, imiss, dhit, dmiss);
                 vga_armed = 1; vga_label = "scene";
