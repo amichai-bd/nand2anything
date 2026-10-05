@@ -56,9 +56,9 @@ PICOLIBC_INCLUDE_TREE_SHA256 = (
 )
 # Firmware variants. Production keeps the real-time cycle clock. The
 # verification-only deterministic variant derives Doom time from retired
-# instructions (minstret) and pauses it across video waits, so frames and
-# their CRCs are identical on every microarchitecture for the same firmware.
-# Render verification additionally fixes one game tic per display.
+# instructions (minstret) and pauses it across video waits. This defines a
+# reproducible time policy, not a cross-architecture frame/state guarantee.
+# Render verification fixes one game tic per display and requires state witnesses.
 VARIANTS = {
     "production": {
         "defines": [],

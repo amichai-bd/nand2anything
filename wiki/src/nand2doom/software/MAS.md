@@ -150,8 +150,9 @@ workload; `--variant all` builds all three. Production
 (`workdir/software/n2d_doom`) is the real-time firmware described above. The
 deterministic-time variant (`workdir/software/n2d_doom_deterministic`) is
 compiled with `-DN2D_DETERMINISTIC_TIME=1` and is for verification only: its
-rendered frames depend only on the architectural instruction stream, so frame
-CRCs are identical on every core, cache and memory timing. The manifest's
+clock follows retired instructions rather than elapsed hardware cycles. This
+is a reproducible input/time policy, not a guarantee of identical frame
+ordinals or game states across execution schedules. The manifest's
 `variant` object records the name, defines and time source, and the define is
 part of the capture identity inputs. Production code is compiled exactly as
 before; the production binary differs only in the capture identity words,
@@ -181,10 +182,12 @@ capture PREPARING-to-release sequence, and the three video waits below. Their
 100-millisecond timeouts use real milliseconds from the cycle counter
 (`N2D_ClockRealMs`), so a hung display still fails finitely.
 
-This clock is deterministic across hardware backends running the same
-firmware instruction stream. Firmware changes that add or remove unpaused
-work (including framebuffer copies) can change tic boundaries and later
-gameplay images; cross-revision CRC equivalence must be verified separately.
+Firmware changes that add or remove unpaused work (including framebuffer
+copies), and differences in execution schedule, can change tic boundaries and
+later gameplay images. Cross-architecture and cross-revision rendering
+equivalence require matching-state evidence from the explicit witnessed
+render-verification workload. Ordinary timing measurements keep their original
+clock and loop and cannot count that workload's verification FPS.
 
 The variant also makes the displayed raster independent of CPU speed. Video
 status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
