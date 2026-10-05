@@ -1,6 +1,6 @@
 // Verification-only public-port stimulus for the Python retirement observer.
 module n2d_retirement_fixture (
-    input logic clk_i,
+    input logic clk_i, clock_reset_i,
     input logic [63:0] order_i,
     input logic [31:0] tick_i, address_i, data_i,
     input logic [3:0] mask_i,
@@ -27,10 +27,12 @@ module n2d_retirement_fixture (
 );
     // Independent physical-clock witness; tick_i remains an architectural
     // vector field and is never used to manufacture edge ordering.
-    initial clock_tick_o = 32'd0;
     assign uart_rx_o = uart_rx_i;
     always_ff @(posedge clk_i) begin
-        clock_tick_o <= clock_tick_o + 32'd1;
+        if (clock_reset_i)
+            clock_tick_o <= 32'd0;
+        else
+            clock_tick_o <= clock_tick_o + 32'd1;
         observation_order_o <= order_i;
         system_tick_o <= tick_i;
         observation_memory_address_o <= address_i;

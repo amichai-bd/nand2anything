@@ -194,7 +194,8 @@ invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Its
 verification-only fixture also drives successful load/control retirements
 through the actual ordered dispatcher, with nonzero MAKE/BREAK slots, the
 latched MAKE chain, direct BREAK return and a falling-edge stimulus driver.
-An independent posedge-driven counter and a UART pin echo additionally check
+An independent posedge-driven counter, synchronously reset before stimulus,
+and a UART pin echo additionally check
 same-cycle ReadOnly wakeups: the old falling-edge-only driver must fail strict
 cycle ordering, while the next rising-then-falling driver succeeds for already
 latched and pending events, including a MAKE ACK arriving after the release

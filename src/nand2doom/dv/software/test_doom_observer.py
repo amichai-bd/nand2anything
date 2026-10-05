@@ -19,6 +19,7 @@ from .input_witness_vectors import abi_fixture, initialized_trace, rows
 @cocotb.test(timeout_time=10, timeout_unit="us")
 async def retirement_observer_contract(dut):
     trace = GameplayTrace({"gametic": 0x100, "maketic": 0x104, "ticdup": 0x108})
+    dut.clock_reset_i.value = 1
     dut.valid_i.value = 0
     dut.memory_valid_i.value = 0
     dut.write_i.value = 0
@@ -35,6 +36,8 @@ async def retirement_observer_contract(dut):
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
     observer = cocotb.start_soon(observe_retired_stores(dut, trace))
     await FallingEdge(dut.clk_i)
+    assert int(dut.clock_tick_o.value) == 0
+    dut.clock_reset_i.value = 0
     cycle = 0
 
     async def drive(address=0, data=0, mask=15, valid=1, memory_valid=1,
