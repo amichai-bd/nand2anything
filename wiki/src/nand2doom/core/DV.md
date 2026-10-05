@@ -362,10 +362,20 @@ are the project-owned test driver. The independent RV32M retirement model
 and the fixed signature check verify the adapted arithmetic after compilation.
 
 The regression reports IPC, retired instructions and divide hold cycles for
-each kernel. Full Doom before/after PMON and frame-rate measurements, and
-Quartus DSP mapping and 25 MHz timing evidence, are required by
-[issue #70](https://github.com/amichai-bd/nand2anything/issues/70); kernel
-results alone do not satisfy those acceptance criteria.
+each kernel. [Issue #70](https://github.com/amichai-bd/nand2anything/issues/70)
+requires final-head focused and affected-consumer RV32M checks, plus matched
+production Doom before/after PMON multiply/divide busy fractions, IPC and
+frame-rate measurements on the timing-faithful SDRAM backend at 25 MHz.
+Record actual firmware, source, configuration and tool identities; retain
+separate matching-state semantic and pixel correctness gates. Kernel results
+alone do not satisfy this integrated simulation acceptance.
+
+Actual Quartus embedded-multiplier mapping, resource use and 25 MHz timing
+qualification for both supported boards are deferred to
+[issue #126](https://github.com/amichai-bd/nand2anything/issues/126), alongside
+physical validation. They are not merge gates for issue #70's simulation
+delivery. Preserve DE10-Lite compatibility; simulation performance is not
+physical FPS or evidence of DSP mapping, fit or timing closure.
 
 ## Multiply/divide unit
 

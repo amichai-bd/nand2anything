@@ -244,11 +244,21 @@ partial products; the actual block count and input/output register placement
 must be checked in the fitted design rather than inferred from RTL syntax.
 
 The multiply path is bounded by operand and product registers. After the
-product register a 32-bit word select feeds Q104H forwarding. Acceptance
-requires the fitted multiplier to use embedded multipliers and its path to
-be absent from the top critical paths at the 40 ns period (25 MHz).
-[Issue #70](https://github.com/amichai-bd/nand2anything/issues/70) owns those
-synthesis and timing measurements.
+product register a 32-bit word select feeds Q104H forwarding.
+[Issue #70](https://github.com/amichai-bd/nand2anything/issues/70) requires
+simulation verification of RV32M results, registered latency, forwarding,
+hold/busy, kill/reset and divide/remainder reuse in the unit and affected
+consumers, plus matched production Doom PMON and timing-faithful simulated
+frame-rate measurements. Interfaces remain at 25 MHz with DE10-Lite
+compatibility.
+
+Deferred FPGA implementation qualification in
+[issue #126](https://github.com/amichai-bd/nand2anything/issues/126) requires
+the fitted multiplier to use embedded multipliers and its path to be absent
+from the top critical paths at the 40 ns period (25 MHz), on both MAX 10 and
+Cyclone IV E. These synthesis and timing measurements are not a merge gate
+for issue #70's simulation delivery. Simulation does not establish DSP
+mapping, fit resources, timing closure or physical frame rate.
 
 **Divider.** The divide issue edge registers the raw operands and
 signedness; a setup cycle forms the magnitudes and leading-one indices. When
