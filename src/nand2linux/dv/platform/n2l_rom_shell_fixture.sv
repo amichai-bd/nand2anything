@@ -66,7 +66,9 @@ module n2l_rom_shell_fixture (
     logic unused_rst_func, unused_warm_busy, unused_warm_failed;
     logic unused_platform_ready, unused_dram_cke_o;
     logic [69:0] unused_csr_observe;
+    logic [11:0] unused_perf_events;
     n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b1)) u_fixture (
+        .perf_events(unused_perf_events),
         .dv_ps2_clk (1'b1), .dv_ps2_data (1'b1),
         .rst_func(unused_rst_func),
         .warm_busy(unused_warm_busy),

@@ -47,6 +47,9 @@ module n2l_g2_composed_fixture #(
     output logic [2:0] ic_accept_tag,
     output logic [CACHE_SET_ADRS_WIDTH+1:0] ic_array_address,
     output logic [127:0] ic_array_data,
+    output logic dc_fill_accept, dc_fill_return, dc_drained, mc_drained,
+    output logic [2:0] dc_fill_id, dc_return_id,
+    output logic [27:0] dc_fill_line,
     output logic [7:0] cache_set_bits
 );
     timeunit 1ns;
@@ -107,8 +110,18 @@ module n2l_g2_composed_fixture #(
     logic unused_sdram_pin_cke;
     logic unused_sdram_pin_cs_n;
     logic [69:0] unused_csr_observe;
+    // Passive public cache/MC handshakes for pending-store fault coverage.
+    assign dc_fill_accept = u_platform.u_n2l_soc.fill_line_req.valid && u_platform.u_n2l_soc.d_fill_ready;
+    assign dc_fill_return = u_platform.u_n2l_soc.fill_late;
+    assign dc_fill_id = u_platform.u_n2l_soc.d_fill_id;
+    assign dc_return_id = u_platform.u_n2l_soc.d_fill_return_id;
+    assign dc_fill_line = u_platform.u_n2l_soc.fill_line_req.line_addr;
+    assign dc_drained = u_platform.u_n2l_soc.dcache_drained;
+    assign mc_drained = u_platform.u_n2l_soc.mc_drained;
     assign cache_set_bits = 8'(CACHE_SET_ADRS_WIDTH);
+    logic [11:0] unused_perf_events;
     n2l_halt_fixture #(.CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) u_platform (
+        .perf_events(unused_perf_events),
         .dv_ps2_clk (1'b1), .dv_ps2_data (1'b1),
         .clk(clk),
         .rst(rst),

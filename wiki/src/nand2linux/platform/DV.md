@@ -3142,3 +3142,87 @@ No full-system simulation is used to diagnose an unresolved unit failure. The
 shared heavy lock is acquired only for a bounded execution batch; a live holder
 is not interrupted or bypassed. Each milestone's evidence and remote commit SHA
 are recorded before the next milestone starts.
+
+
+### Store-miss cycle/IPC comparison
+
+`dv/performance/store_miss_program.py` defines five deterministic RV32 images
+for the cached SoC: cold zeroing, independent compute between cold stores,
+store-to-load forwarding, a warm-source/cold-destination copy, and a resident
+control. The control and forwarding cases execute identical measured loop
+instructions; only the control warms destination lines before measurement.
+`test_store_miss_program.py` decodes all five programs independently through
+`Machine` at 4, 16 and 32 lines, checking termination, ROI instruction counts,
+load/store counts, address sequences and final memory bytes.
+
+The `n2l_store_miss_soc` target executes those images on the real cached SoC
+at25MHz, seed175, with a200000-cycle/600-second bound. Architectural retirement
+and commit-tail checks reuse the independent Machine and canonical checking
+helpers. Cycles start at the last setup instruction retirement and end at the
+last loop retirement, including the first store stall; the retired-instruction
+count contains only loop instructions. Report both ROI cycles/IPC and the
+subsequent drain interval:
+posted-store retirement alone does not prove completed fills. A terminal
+self-jump prevents younger data traffic. Halt and require both D-cache and MC
+drain before coherent host readback of every destination word. Initial register
+setup, optional source/control warm-up and readback are outside the ROI.
+Compare identical image/data, clock, cache geometry and model timing on issue
+base and candidate. Record all five results, including neutral or regressing
+cases, and attribute stalls/traffic before claiming latency overlap. These
+program checks establish workload correctness only; they provide no measured
+IPC result and do not replace the separate Linux compatibility workload.
+
+
+Compare completed reports with
+`python3 -m src.nand2linux.dv.performance.store_miss_compare BASE.json CANDIDATE.json`.
+The comparator replays each full architectural stream through the independent
+interpreter and requires all five kernels in order, exact generated image and
+instruction hashes, all destination readback words, identical test conditions,
+and cycle/IPC arithmetic consistent with the observed retirement boundaries.
+The halt fixture also exposes twelve existing PMON events through passive
+`perf_events` ports. `dv/performance/store_miss_events.py` owns their bit order:
+fetch wait, data hold, data admission hold, I queue blocked, D fill blocked,
+D read miss, D write miss, D refill, D writeback, MC backpressure, MC read
+service and pending writes. Sample at the same pre-edge phase as retirement.
+Cumulative differences count `(start, end]` for both ROI and through-drain
+intervals. These events can overlap and must not be summed as total stall
+cycles or treated as proof of a single causal bottleneck. Report every event
+on both revisions alongside pin-model traffic; reject missing counters,
+noninteger/out-of-bound counts and counts that disappear during drain.
+No architectural counter ABI or product control changes are required.
+
+Reports bind exact SDRAM package/controller/device-model source hashes; changed
+timing sources or missing source identities invalidate a comparison. The target
+explicitly fixes the cache set-index width to8 rather than relying on a default.
+It reports every kernel's cycle/IPC changes and through-drain cost, including
+regressions. `test_store_miss_compare.py` uses explicitly synthetic fixtures to
+reject changed conditions, incomplete/duplicated instructions, wrong register
+or memory values, altered images, invalid boundaries and impossible traffic
+counts. Synthetic report tests are not RTL measurement evidence.
+
+
+### Pending stores across a precise fault
+
+`n2l_pending_stores_fault` issues four cold stores before an illegal instruction.
+Its handler reads all four stored words and an unchanged sentinel targeted by a
+younger poison store. The independent interpreter checks precise retirement,
+trap cause, CSR effects and memory values. The accepted CPU memory-operation
+stream must contain exactly the four older stores and five handler loads; the
+poison store must neither be accepted nor retire. Accepted older stores must
+also match their exact data and byte enables.
+
+Passive fixture outputs expose accepted D-cache fill IDs, returned IDs and
+cache/MC drain status. The test requires an actual trap acceptance while at
+least one accepted store-line fill remains unreturned. A run without this
+overlap fails, even if the architectural values match. Owner IDs cannot be
+reused before return; completion requires halt, both drains and no outstanding
+observed owner. After that drain, coherent host reads check all twenty words
+in the five affected lines, including untouched words and the poison sentinel.
+This catches installation corruption that the handler could miss by receiving
+early-forwarded data. The execution/drain phase is bounded at 24000 cycles;
+each host read has a 256-cycle bound plus command release, keeping the whole
+test within 30000 cycles. Failure evidence retains the fill accept/return
+history, post-drain readback, retirement, accepted requests and the
+overlap observations and pending-owner state in `store-fault-soc.json`. The target uses 25 MHz, seed 175
+and a 30000-cycle/600-second bound. Host program checks establish stimulus
+correctness only; a passing RTL run is required for concurrency evidence.
