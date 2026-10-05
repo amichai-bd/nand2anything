@@ -258,7 +258,11 @@ class QuartusTests(unittest.TestCase):
         swapped = {f"{other}/n2d_de10_lite_clock_intel.sv": f"{other}/n2d_de2_115_clock_intel.sv",
                    f"{other}/n2d_de10_lite.sv": f"{other}/n2d_de2_115.sv"}
         self.assertEqual(config["sources"], [swapped.get(name, name) for name in self.config["sources"]])
-        self.assertEqual(config["ram_requirements"], self.config["ram_requirements"])
+        # Two full-width framebuffer banks: eight CPU and eight scan lane copies.
+        framebuffer = [dict(r, count=8) if "g_framebuffer" in r.get("prefix", "") else r
+                       for r in self.config["ram_requirements"]]
+        self.assertEqual(config["ram_requirements"], framebuffer)
+        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in framebuffer), 296)
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
@@ -485,7 +489,9 @@ class QuartusTests(unittest.TestCase):
                         f"; From Node ; {source} ;\n; To Node ; {target} ;\n"
                         f"; Launch Clock ; {launch} ;\n; Latch Clock ; {latch} ;\n"
                         "; Slack ; 3.870 ;\n")
-        fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 168 / 182 ;",
+        m9ks = sum(r["count"] * r["m9ks_each"] for r in config["ram_requirements"])
+        blocks = 432 if config["board"] == "de2_115" else 182
+        fit = ["; Total logic elements ; 12345 / 49,760 ;", f"; M9Ks ; {m9ks} / {blocks} ;",
                "; Total PLLs ; 1 / 4 ;",
                "; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; M9Ks ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ;"]
         for requirement in config["ram_requirements"]:

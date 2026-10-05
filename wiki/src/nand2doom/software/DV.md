@@ -61,8 +61,9 @@ Gameplay consumption uses the native harness's `--input` events, queued in
 the input FIFO before Resume and consumed on Doom's first tic. `--input 0x016`
 (`1` held) must produce the `DG_GetKey` marker `0xd00d3931` and the ticcmd
 button marker `0xd00d4008` (weapon change), then switch to the fist in
-gameplay; the scene and first two gameplay frames still match the pinned CRCs
-because the pistol lowers over later tics. `1`, Escape, Up, Enter and `y`
+gameplay; existing input goldens remain scoped to their original firmware and
+script. The no-input render-verification oracle does not approve these goldens.
+`1`, Escape, Up, Enter and `y`
 (`0x016 0x076 0x275 0x05a 0x035`) must produce the five key markers
 (`0xd00d3931`, `391b`, `39ad`, `390d`, `3979`), with Up wrapping the main menu
 to Quit Game, then the engine's `exit(0)` marker `0xd00de000` from the
@@ -127,6 +128,44 @@ slow right-turn command is -320, applied at 16-bit angle scale. Thus the upper
 12-bit angle observations must be exactly `fec`, then `fd8` (20 units per turn
 modulo 4096). Both transports still require make, nonzero command, consumed
 release, and independently attributable player change.
+
+UART release is event-triggered, rather than waiting for a polled TURN marker.
+Before MAKE injection, the passive ledger synchronizes to a fresh retired
+`BuildNewTic` entry; preparation may begin mid-invocation, but those partial
+seams and counter publications remain recorded and cannot count as a complete
+input construction. The actual fresh production ELF and bin bind instruction
+bytes, unique symbols, call destinations/link values, and `I_StartTic`'s
+tailjump to `I_GetEvent`. Successful public retired loads must have full word
+masks, the exact MMIO address, destination register and returned value; control
+returns must reach the bound caller. STATUS qualification includes receiver
+enable, FIFO count and consistent ready/empty/full flags, and rejects reserved
+or error bits. DATA includes the valid bit and exact extended make/break code.
+
+In the invocation that consumes MAKE, the observer requires a later EMPTY
+STATUS, zero result, `DG_GetKey` return, and `I_GetEvent` return to the bound
+`BuildNewTic` post-input instruction. This complete chain latches an event,
+including when it occurs before waiter registration. After the MAKE UART
+transaction's ACK completes, the test awaits that event directly with the
+original observation bound, then crosses the next rising edge before starting
+the complete BREAK packet at a writable falling edge. The MAKE boundary uses
+the same synchronization. A falling edge immediately after a ReadOnly event
+still carries the retirement's cycle count; explicit rising-then-falling
+synchronization requires the driver tick to be strictly greater than the
+witnessed boundary or chain/ACK ticks. MAKE ACK, EMPTY retirement, chain completion, release
+start and BREAK ACK timestamps are retained separately. The original store and
+trap checks remain concurrent during send/ACK; commands cannot overlap.
+
+The next identified invocation must consume BREAK in slot `m+1`, immediately
+after MAKE slot `m`. Keyup exits `I_GetEvent` directly: its exact BREAK DATA,
+marker and `DG_GetKey` return qualify this path, rather than a MAKE-style EMPTY
+chain. Both invocations require the actual `D_ProcessEvents` and
+`G_BuildTiccmd` callbacks, unchanged slot argument, successful slot publication,
+one MAKE TURN and a neutral BREAK command. Aborted input construction,
+intervening construction, missing BREAK, extra TURN or malformed witness fails.
+The ledger uses the full initialized counter history described below, including
+nonzero slots and neutral invocations; it never rebases phase counts to zero.
+Architectural returned values and slot witnesses establish realized behavior.
+No enqueue-to-device-sampling margin is inferred from ACK or retirement timing.
 The passive retirement observer starts before initial CPU resume and resolves
 the exact ELF's unique aligned four-byte BSS symbols `gametic`, `maketic`, and
 `ticdup`. It reconstructs startup byte stores using their already shifted lane
@@ -151,7 +190,30 @@ Cycle and IPC measurement of the same image uses the
 
 Target `n2d_doom_observer`, seed 67, tests the actual public-port monitor with
 byte initialization, contiguous valid stores, repeated equal values, and
-invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Host
+invalid/trapping/non-memory cases in at most 128 cycles and 30 seconds. Its
+verification-only fixture also drives successful load/control retirements
+through the actual ordered dispatcher, with nonzero MAKE/BREAK slots, the
+latched MAKE chain, direct BREAK return and a falling-edge stimulus driver.
+An independent posedge-driven counter, synchronously reset before stimulus,
+and a UART pin echo additionally check
+same-cycle ReadOnly wakeups: the old falling-edge-only driver must fail strict
+cycle ordering, while the next rising-then-falling driver succeeds for already
+latched and pending events, including a MAKE ACK arriving after the release
+event. The corrected driver performs a real pin write in its writable phase.
+These independent synthetic records qualify observation and scheduling; they
+are not execution of Doom or proof of UART wire timing. The same target ends,
+as the Doom gate does, by stopping monitors suspended in a two-trigger
+`First`, on a plain edge, already finished and the unarmed retirement observer
+through the shared `stop_monitors` helper, which awaits each cancellation
+before the test returns: cocotb's test shutdown cancels every still-scheduled
+task a second time, and a coroutine suspended in `First` then continues
+running, which cocotb reports as a `RuntimeError`. Returning with monitors
+only cancelled fails this fixture the same way. The
+[input ledger](../../../../src/nand2doom/dv/software/input_witness.py) binds the
+actual image at production-gate startup. Focused
+[ledger negatives](../../../../src/nand2doom/tools/tests/test_input_witness.py)
+and [dispatcher host tests](../../../../src/nand2doom/tools/tests/test_gameplay_retirement_dispatch.py)
+precede the canonical production-input run. Host
 unit tests reject unknown initialization, malformed symbols/masks, counter
 resets/jumps, stale player witnesses, pre-barrier frame starts, and extra turns.
 Logs record timestamped marker/angle and completed-frame CRC sequences alongside
@@ -171,24 +233,44 @@ cycle-accurate CPU.
 The first completed-scene VGA raster is also written as a disposable binary PPM
 below `workdir/cocotb/n2d_doom_system/` for recognizable-frame inspection;
 the artifact is evidence, never checked-in source.
-The post-input raster is captured and its spatial checks and observed CRCs are
-reported before strict expected-CRC assertions, so a failing timing-sensitive
-run retains inspectable image evidence without relaxing acceptance.
+The post-input indexed frame and VGA raster are captured, and their observed
+CRCs and spatial statistics are reported, before the sanity assertions, so a
+failing run retains inspectable image evidence rather than only counts.
 The deterministic seed-37 completed scene is pinned to indexed-frame CRC
 `9da80229` and VGA-raster CRC `516470a8`; the spatial gates additionally require
-at least 102,400 nonblack visible pixels across at least 320 rows. After both
-input transports turn the actual player, the pinned indexed-frame CRC is
-`d0ac473a` and the turned VGA-raster CRC is `ffd8f329`. These pins describe
-the exact two-turn, phase-separated scenario above; the initial scene pins
-are independent of the input sequence. The gate keeps the real-time image
-because its input arrives at a test-bench cycle, which makes post-input frames
-depend on CPU timing. The deterministic-time image renders the same scene
-(`9da80229`/`516470a8`) on every core and backend; the
-[native performance harness](../platform/DV.md#native-performance-harness)
-owns those microarchitecture-independent pins.
+at least 102,400 nonblack visible pixels across at least 320 rows. These
+initial scene pins precede all input and are independent of the input sequence.
+
+Gameplay after the injected turns is accepted on playability, by owner
+decision, not on exact pixels. The gate keeps the real-time production image,
+and its input arrives at a test-bench cycle, so the game tic at which a turn
+lands and the tic of the final capture depend on CPU timing: any correct
+performance change moves the post-input pixel CRCs even though rendering is
+unchanged. The gate therefore requires, after both transports, exactly the
+two expected angles with their consumed breaks and neutral barriers, the
+settled UART frame differing from the settled physical frame and from every
+earlier completed frame, the final VGA raster differing from the committed
+scene raster, and a sane settled frame: at least 64 distinct palette indices,
+32,000 nonblack indexed pixels on at least 160 rows, and at least 48 RGB444
+colors, 102,400 nonblack visible pixels on at least 320 rows in its VGA
+raster. The bounds derive from the retained passing and bit-identical
+faster-run evidence (129 to 136 indices, about 58,000 nonblack pixels on all
+200 rows; 96 VGA colors, 210,228 nonblack visible pixels on all 400 rows);
+every bound is at most 80% of the lowest observed value, so a blank,
+single-color, letterboxed or half-drawn frame fails while legitimate timing
+drift passes. The observed
+gameplay CRCs remain logged evidence, never expectations. The ordinary
+deterministic image defines an instruction-count time policy; it does not
+guarantee identical game state or frame ordinals across execution schedules.
+The separate no-input
+[native rendering oracle](../platform/DV.md#native-performance-harness)
+requires matching game state and raw pixels in explicit render-verification
+mode. It does not replace this production input gate.
 Cache acceptance latches the presence of at least one instruction hit, one
 instruction miss, one data hit, and one data miss; it does not count every
-per-access pulse in Python during this long simulation.
+per-access pulse in Python during this long simulation. Every monitor is
+stopped through `stop_monitors` before the test returns, so the long run ends
+with exactly one cancellation per task.
 
 ## Coherent capture
 
@@ -209,7 +291,10 @@ The host variant and exact scene-adaptation checks live in
 
 `n2d_capture_system`, seed 68, uses the existing integrated product core/caches,
 UART endpoint and real-geometry video, with fast simulation SDRAM. Its small
-renderer links production `capture.c` and `clock.c`, loads the executable via
+renderer links production `capture.c` and `clock.c`; like the Doom platform it
+draws each frame into the back framebuffer bank, requests the swap, waits for
+it and copies the displayed bank back through the front view before the
+capture seam. It loads the executable via
 physical UART pins, warms the cached mailbox, requests/cancels during partial
 frame writes, and performs two subsequent captures through production
 `n2d_capture.Capture` and the same production `n2d_uart.Client`. Each capture
@@ -219,7 +304,7 @@ block through maintained Halt, compares every byte
 to independent `(3*x+5*y+frame)&255` / `(13*index+frame)&4095` models, rechecks the
 header, compares every public RGB and sync sample over 800x525 clocks including
 borders and scaling, and verifies release plus a new clock generation. Bounds
-are 62,500,000 cycles/1200 seconds. No product RTL or internal-array observation
+are 62,500,000 cycles/3600 seconds. No product RTL or internal-array observation
 is introduced. Existing UART-loaded C runtime coverage continues to own failed
 Halt/no-debug-access and dirty-cache writeback error/retry behavior.
 
@@ -260,9 +345,16 @@ block, and preserve healthy cleanup between 105 and 120 seconds. A 16ms response
 latency plus 1Mbaud byte model and sequence-wrap controls are host evidence only.
 
 After focused tests, run the exact-head complete opt-in Doom gate described
-above once, preserving scene/two-turn pins, neutral barriers, both transports,
-cache acceptance and public raster checks. Physical capture and curated media
-are separately owned by the firstmate and are not inferred from these tests.
+above once, preserving the scene pins, the two-turn playability checks,
+neutral barriers, both transports, cache acceptance and public raster checks.
+Physical capture and curated media are separately owned by the firstmate and
+are not inferred from these tests.
+
+The compiled capture-helper probe requires an accepted sequence in PREPARING
+before acquisition, and requires that same acquired sequence before observing
+READY, including a request injected during scene service after the platform
+seam. The platform acquires through this helper hook, so a request arriving
+at the completed-scene seam cannot bypass front-to-back preparation.
 
 ## Engine compiler experiment acceptance
 
@@ -281,3 +373,16 @@ or a different elapsed-time schedule alone does not justify CRC changes.
 The chosen profile must pass `n2d_doom_system`; retained older-platform or
 instruction-set-model results do not satisfy final timing or physical evidence.
 The default stays `Os` until this evidence justifies another selection.
+
+Render verification resolves its call witnesses from each actual ELF before
+native compilation or simulation. Optimized/LTO images that remove `G_Ticker`
+or `D_Display` cannot supply that witness and fail closed. Any verification-only
+retained/noinline policy for the compiler matrix needs separately identified,
+symmetric correctness evidence; it must not affect production FPS images.
+The default `Os` no-input proof does not approve optimized input goldens.
+
+The [native state-qualified rendering gate](../platform/DV.md#native-performance-harness)
+selects full or half geometry explicitly. Half pixels are independently projected
+from the hash-pinned full baseline; both geometries retain all state, compiled
+call/mode and zero swap-guard checks. This no-input verification workload does
+not replace production input assertions or timing-faithful FPS measurement.
