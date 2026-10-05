@@ -118,6 +118,9 @@ class QuartusTests(unittest.TestCase):
 
     def test_connectivity_rejects_same_count_changed_contract_and_extra_rows(self):
         changes = [CONNECTIVITY.replace(JTAG_HIERARCHY, JTAG_HIERARCHY + "_other"),
+                   CONNECTIVITY + '; Port Connectivity Checks: unquoted_other ;\n'
+                   '; Port ; Type ; Severity ; Details ;\n'
+                   f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n',
                    CONNECTIVITY.replace("; tms ;", "; tdo ;"),
                    CONNECTIVITY.replace("; tms ; Output", "; tms ; Input"),
                    CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Critical Warning"),

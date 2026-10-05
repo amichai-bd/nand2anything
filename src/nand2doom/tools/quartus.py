@@ -341,6 +341,8 @@ def connectivity_warnings(report: str, config: dict) -> list[dict]:
             continue
         cells = [cell.strip() for cell in line.split(";")[1:-1]]
         title = re.fullmatch(r'Port Connectivity Checks: "([^"]+)"', cells[0]) if len(cells) == 1 else None
+        if "Port Connectivity Checks:" in line and title is None:
+            raise RuntimeError("malformed connectivity table title")
         if len(cells) == 1:
             hierarchy = title[1] if title else None
             header = False
