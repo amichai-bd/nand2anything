@@ -198,7 +198,7 @@
       "test_module": "src.nand2mario.dv.timer.test_timer",
       "testcase": "timer_contract",
       "default_seed": 53,
-      "max_cycles": 40000
+      "max_cycles": 80000
     },
     "n2m_interrupts": {
       "kind": "cocotb",

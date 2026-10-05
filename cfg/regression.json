@@ -4282,19 +4282,6 @@
         "revision": "37f4a1fcc7668814eb1700c368cb8e203255f110"
       }
     },
-    "registry:n2m_timer:test": {
-      "level": "level0",
-      "measurement": {
-        "entry": "registry:n2m_timer:test",
-        "run_id": "d3321763d0b9435f95ae870de8625062",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 12.886183913098648,
-        "result": "PASS",
-        "recipe_sha256": "48af7c8c3d3f66bff585fb3ada5781fb5d7e58a2dded7cc0d8492c7f20c80cc4",
-        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
-      }
-    },
     "registry:n2m_interrupts:test": {
       "level": "level0",
       "measurement": {

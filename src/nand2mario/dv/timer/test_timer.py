@@ -268,8 +268,10 @@ async def timer_contract(dut):
 
     # Seeded random traffic: dense and sparse ticks, writes to every claimed
     # and some unclaimed address (coinciding with ticks half the time), STOP
-    # resets on ticks, and reads of all registers between them.
-    for _ in range(4000):
+    # resets on ticks, and reads of all registers between them. Unbiased
+    # writes keep TIMA from reaching $FF, so overflow coverage comes from the
+    # steered episodes below, not from this phase.
+    for _ in range(2000):
         roll = b.rng.random()
         tick = b.rng.random() < 0.5
         if roll < 0.15:
@@ -281,5 +283,90 @@ async def timer_contract(dut):
             await b.read(b.rng.choice(REGISTERS), tick=tick)
         else:
             await b.edge(tick=tick)
-    assert b.interrupts > 4, 'the random phase must exercise overflow'
+
+    # Seeded overflow episodes: each arms a random rate, TMA and near-$FF
+    # TIMA, runs random-density ticks with reads, DIV writes, STOP resets and
+    # selection changes until the model reports the pending reload, then
+    # applies one of six write placements around the reload (round robin, so
+    # every placement is covered for any seed) and compares the aftermath.
+    # Coverage is measured inside this phase only.
+    before_random = b.interrupts
+    coverage = {name: 0 for name in ('overflow', 'none', 'tima_cancel', 'tima_on_reload', 'tima_in_hold',
+                                     'tma_in_hold', 'tma_pending', 'div_write_increment', 'stop_reset_increment',
+                                     'select_change_increment', 'reload_from_ff')}
+    actions = ('none', 'tima_cancel', 'tima_on_reload', 'tima_in_hold', 'tma_in_hold', 'tma_pending')
+    for episode in range(36):
+        action = actions[episode % len(actions)]
+        select = b.rng.randrange(4)
+        density = 1.0 if select == 0 else b.rng.choice((1.0, 0.5))
+        tma = b.rng.choice((0xFF, b.rng.randrange(256)))
+        await b.write(TAC, 0x00)
+        await b.ticks(2)                 # leave any reload hold from the previous episode
+        if b.rng.random() < 0.5:
+            await b.write(DIV, b.rng.randrange(256), tick=b.rng.random() < 0.5)
+        await b.write(TMA, tma)
+        await b.write(TIMA, b.rng.randrange(0xFC, 0x100))
+        await b.write(TAC, 0x04 | select, tick=b.rng.random() < 0.5)
+        # One to three perturbations per episode of one kind (DIV write, STOP
+        # divider reset or selection change, round robin), injected mostly
+        # while the selected bit is high so they produce write-induced
+        # increments; each delays the overflow by at most one period of the
+        # slowest rate, so the budget is an upper bound on the edges needed.
+        kind = ('div', 'stop', 'select')[episode % 3]
+        perturbations = b.rng.randrange(1, 4)
+        want_high = b.rng.random() < 0.7
+        budget = 2 * (5 + perturbations) * PERIOD[0] + 300
+        while b.model.reload != 'pending':
+            budget -= 1
+            assert budget > 0, ('episode did not reach overflow', episode, select)
+            tick = b.rng.random() < density
+            selected_high = b.model.selected(b.model.divider, b.model.tac)
+            if perturbations and selected_high == want_high and b.rng.random() < 0.1:
+                perturbations -= 1
+                if kind == 'div':
+                    coverage['div_write_increment'] += selected_high
+                    await b.write(DIV, b.rng.randrange(256), tick=tick)
+                elif kind == 'stop':
+                    coverage['stop_reset_increment'] += selected_high
+                    await b.edge(tick=True, divider_reset=True)
+                else:
+                    advanced = (b.model.divider + (1 if tick else 0)) % (1 << 14)
+                    low = [x for x in range(4) if not b.model.selected(advanced, 0x04 | x)]
+                    new_select = b.rng.choice(low) if selected_high and low else b.rng.randrange(4)
+                    coverage['select_change_increment'] += int(
+                        b.model.selected(advanced, b.model.tac) and not b.model.selected(advanced, 0x04 | new_select))
+                    await b.write(TAC, 0x04 | new_select, tick=tick)
+            elif b.rng.random() < 0.25:
+                await b.read(b.rng.choice(REGISTERS), tick=tick)
+            else:
+                await b.edge(tick=tick)
+        coverage['overflow'] += 1
+        coverage['reload_from_ff'] += int(b.model.tma == 0xFF)
+        value = b.rng.randrange(256)
+        if action == 'none':
+            await b.ticks(1)
+        elif action == 'tima_cancel':
+            await b.write(TIMA, value)           # cycle A: cancels the reload
+        elif action == 'tima_on_reload':
+            await b.write(TIMA, value, tick=True)  # reload tick: ignored
+        elif action == 'tima_in_hold':
+            await b.ticks(1)
+            await b.write(TIMA, value)           # cycle B: ignored
+        elif action == 'tma_in_hold':
+            await b.ticks(1)
+            await b.write(TMA, value)            # cycle B: lands in TIMA too
+        else:
+            await b.write(TMA, value)            # cycle A: supplies the reloaded value
+            await b.ticks(1)
+        coverage[action] += 1
+        for _ in range(b.rng.randrange(2, 6)):
+            await b.read(b.rng.choice(REGISTERS), tick=b.rng.random() < density)
+        await b.registers()
+    random_interrupts = b.interrupts - before_random
+    cocotb.log.info('episode coverage: %s random_interrupts=%d', coverage, random_interrupts)
+    assert random_interrupts >= 25, f'the episodes must reload: {random_interrupts} interrupts'
+    assert all(coverage[name] == 6 for name in actions), coverage
+    assert coverage['overflow'] == 36 and coverage['reload_from_ff'] >= 3, coverage
+    assert all(coverage[name] >= 3 for name in ('div_write_increment', 'stop_reset_increment',
+                                                 'select_change_increment')), coverage
     cocotb.log.info('timer checks passed seed=%d cycles=%d interrupts=%d', seed, b.cycles, b.interrupts)

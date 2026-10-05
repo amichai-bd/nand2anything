@@ -42,11 +42,24 @@ Checks, in order:
 - STOP divider reset on a tick: the divider restarts from zero and a high
   selected bit counts one increment.
 - Reset while a reload is pending cancels it.
-- 4,000 seeded random edges: ticks on half the edges, writes to the four
+- 2,000 seeded random edges: ticks on half the edges, writes to the four
   registers and two unclaimed addresses (half coinciding with ticks), STOP
-  resets on ticks, reads of every register; at least five interrupts occur.
+  resets on ticks, reads of every register. Unbiased writes keep TIMA from
+  reaching `$FF`, so this phase claims no overflow coverage.
+- 36 seeded overflow episodes: each arms a random rate (dense or half-density
+  ticks), a random TMA (`$FF` half the time) and TIMA in `$FC-$FF`, optionally
+  a DIV write, then runs ticks with reads and one to three perturbations of
+  one kind per episode (DIV write, STOP divider reset or TAC selection
+  change, round robin, injected mostly while the selected bit is high) until
+  the model reports the pending reload, then applies one of six placements
+  in round robin: nothing, a TIMA write in cycle A (cancel), a TIMA write on
+  the reload tick, a TIMA write in cycle B, a TMA write in cycle B, a TMA
+  write in cycle A; followed by reads of every register. Coverage is counted
+  inside this phase only and asserted: 36 overflows, each placement six
+  times, at least 25 interrupt pulses, at least three reloads from TMA=`$FF`,
+  and at least three write-induced increments of each perturbation kind.
 
-Bounds: 40,000 system edges (about 22,300 used), 120-second wall timeout.
+Bounds: 80,000 system edges (about 30,000 used), 120-second wall timeout.
 
 Run:
 
