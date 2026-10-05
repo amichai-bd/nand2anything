@@ -364,11 +364,33 @@ either joins the entry that already serves its line (a read or write merge:
 one outstanding fill per line, write bytes into the entry's merge buffer, a
 read's context replaces the entry's) or allocates the first free entry. The
 chosen entry and the merge flag return to the pipe's Q2 and travel to the Q3
-response and far-memory request; a merged lookup's own response is ignored
-and requests no fill. Every term of the merge and allocation cone starts at a
+response and far-memory request; a merged lookup requests no additional fill.
+Its array response does not release the entry. Every term of the merge and allocation cone starts at a
 flop, so the request's Q1 address/data path (TLB, PMA, bus decode) ends at the
 pipe's Q2 registers and the tag-RAM address. The I-side queue admits in Q1
 and leaves the Q2 admission port tied off.
+
+For an ordinary core load joining an entry, Q2 compares the nonempty requested
+byte mask with the entry's modified-byte mask. If all requested bytes are
+present, it snapshots the older buffered data and request identity into Q3,
+using that lookup's response slot. The entry retains its pending fill and
+store bytes, but clears the read indication so installation cannot respond a
+second time. A younger store cannot change the registered response snapshot.
+Only the requested word bytes are valid in this early response; its line field
+is a buffer snapshot, not a complete cache line. A load missing any requested
+byte retains its read context until the fill. Probes and other requester tags
+do not use this ordinary-load forwarding path.
+
+The bus supplies `ram_read_byte_en_Q103H`, a four-bit mask positioned within the
+32-bit word, to the D-cache's `read_byte_en_Q103H` input. It is qualified by the
+validated load request; PTE accesses retain full-word coverage. The bus owns
+byte selection and sign extension at Q105. The D-cache recognizes a matching
+merged Q3 response as load completion even when the array lookup misses, and
+does not create a fill wait for that completed load. If Q105 cannot advance,
+the adapter retains the forwarded word until `ready_Q103H` consumes that owner;
+subsequent buffer changes and fill installation cannot replace it. Reset clears
+both early-response and retained-response valid bits along with transaction
+state.
 
 Admission in Q2 keeps one request per cycle against registered entry state
 that already includes the previous request, so back-to-back requests to one
@@ -998,9 +1020,11 @@ owns handshake, pipeline and reset behavior.
 ## Pending-store concurrency contract (issue 175)
 
 This section specifies the target of [issue 175](https://github.com/amichai-bd/nand2anything/issues/175).
-It is not a claim that the milestone-1 RTL implements it. The existing
-[transaction-queue description](#data-cache-transaction-queue) remains the
-baseline until the corresponding implementation milestones land.
+It is not a claim that all five milestones are implemented. The
+[transaction-queue description](#data-cache-transaction-queue) describes the
+current RTL; the capacity and controller changes below remain targets until
+their corresponding implementation milestones land. Validation status and
+exact tested commits belong to the issue execution ledger.
 
 ### Capacity and ownership
 

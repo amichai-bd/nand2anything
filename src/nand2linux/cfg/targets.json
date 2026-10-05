@@ -6043,6 +6043,100 @@
       "testcase": "full_writeback_forward",
       "default_seed": 175,
       "max_cycles": 128
+    },
+    "n2l_tq_forwarding_contract": {
+      "kind": "cocotb",
+      "description": "Issue 175 byte coverage, negative coverage, old/new store response identity and fill-edge races",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_tq_forwarding",
+      "testcase": "tq_forwarding_contract",
+      "default_seed": 175,
+      "max_cycles": 12000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_load_byte_mask": {
+      "kind": "cocotb",
+      "description": "Issue 175 bus load-byte mask, signed/unsigned extraction and held response context",
+      "top": "n2l_vga_bus_fixture",
+      "sources": [
+        "src/nand2linux/dv/display/n2l_vga_bus_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/nand2linux/rtl/other/n2l_vga_ram.sv",
+        "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv",
+        "src/nand2linux/rtl/other/n2l_vga_engine.sv",
+        "src/nand2linux/rtl/other/n2l_vga.sv",
+        "src/nand2linux/rtl/other/n2l_bus.sv",
+        "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_load_byte_mask",
+      "testcase": "load_byte_mask",
+      "default_seed": 175,
+      "max_cycles": 128,
+      "public_depth": 1,
+      "parameters": {
+        "RAM_READ_WORD": 2180939941
+      }
+    },
+    "n2l_forwarded_hold": {
+      "kind": "cocotb",
+      "description": "Issue 175: preserve forwarded load through CPU hold and fill installation",
+      "top": "n2l_pmon_dcache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_dcache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_forwarded_hold",
+      "testcase": "forwarded_hold",
+      "default_seed": 175,
+      "max_cycles": 4000,
+      "public_depth": 1,
+      "parameters": {
+        "CACHE_SET_ADRS_WIDTH": 6
+      }
     }
   }
 }

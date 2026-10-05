@@ -52,7 +52,8 @@ class Admission(Transactions):
     def cone_snapshot(self):
         values = [int(self.tq.allocate_entry.value), int(self.tq.rd_req_hit_mb.value),
                   int(self.tq.wr_req_hit_mb.value), int(self.tq.pipe_lu_admit_Q2H.value),
-                  int(self.d.merged.value)]
+                  int(self.d.merged.value), int(self.tq.rd_req_forward.value),
+                  int(self.tq.next_early_rsp.value)]
         for entry in self.entries:
             values += [int(entry.next_merge_buffer_data.value),
                        int(entry.next_merge_buffer_e_modified.value),
@@ -103,7 +104,7 @@ class Admission(Transactions):
     async def store(self, address, data, mask):
         await self.send(address, data, mask, write=True)
 
-    async def load(self, address):
+    async def load(self, address, *, full_line=False):
         """A core read: nothing else issues until its response (the core holds)."""
         start = len(self.responses)
         await self.send(address)
@@ -117,7 +118,11 @@ class Admission(Transactions):
         assert len(self.responses) == start + 1, self.responses[start:]
         assert not rsp['miss'] and rsp['address'] == address, (hex(address), rsp)
         assert rsp['data'] == self.oracle.read(address), (hex(address), rsp, hex(self.oracle.read(address)))
-        assert rsp['line'] == self.oracle.line(address), (hex(address), rsp)
+        # An ordinary load requires its word only: an early merge-buffer
+        # response need not contain the other twelve bytes. Drained checks
+        # below and probes retain the independent full-line obligation.
+        if full_line:
+            assert rsp['line'] == self.oracle.line(address), (hex(address), rsp)
 
     async def probe_check(self, address):
         """A drained probe: a hit returns the line, a miss leaves it in far memory."""
@@ -151,7 +156,7 @@ class Admission(Transactions):
         await self.drain()
         for line in lines:
             for word in range(4):
-                await self.load(line + 4 * word)
+                await self.load(line + 4 * word, full_line=True)
             await self.drain()
 
 

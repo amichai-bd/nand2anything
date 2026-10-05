@@ -56,6 +56,8 @@ module n2l_dcache #(
     // Access side (n2l_bus, Q103H) and the Q105H answer
     input  logic                             ready_Q103H,
     input  n2l_pkg::t_mem_word_req            req_Q103H,
+    // Positioned byte lanes of the validated ordinary load; PTEs use all lanes.
+    input  logic [3:0]                       read_byte_en_Q103H,
     output logic [n2l_pkg::RV_XLEN-1:0]       rd_word_Q105H,
     output logic                             mem_hold_Q105H,
     output logic                             pte_retry_Q105H,
@@ -411,7 +413,8 @@ module n2l_dcache #(
             core2cache_req.opcode  = req_Q103H.wr_en ? n2l_cache_pkg::CACHE_WR_OP : n2l_cache_pkg::CACHE_RD_OP;
             core2cache_req.address = acc_addr;
             core2cache_req.data    = req_Q103H.wr_word;
-            core2cache_req.byte_en = req_Q103H.wr_en ? req_Q103H.lane_wr_en : 4'hf;
+            core2cache_req.byte_en = req_Q103H.wr_en ? req_Q103H.lane_wr_en :
+                                      (acc_pte ? 4'hf : read_byte_en_Q103H);
         end else if (warm_issue) begin
             core2cache_req.valid   = 1'b1;
             core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_WARM;
@@ -467,7 +470,28 @@ module n2l_dcache #(
 
     assign answered_Q3H     = iss_valid_Q3H && (pipe_hit_Q3H || pipe_miss_Q3H) && (pipe_lu_op_Q3H != n2l_cache_pkg::CACHE_FILL_LU);
     assign miss_now_Q3H     = answered_Q3H && pipe_miss_Q3H && !pipe_probe_Q3H;
-    assign core_rd_miss_Q3H = answered_Q3H && iss_read_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) && pipe_miss_Q3H;
+    // A covered merged load owns the normal Q105 response even though the
+    // array lookup misses. It must not create a hold that waits for a fill
+    // whose read indication was already discharged by the TQ snapshot.
+    logic core_merged_rsp_Q3H;
+    assign core_merged_rsp_Q3H = iss_valid_Q3H && iss_read_Q3H && iss_merged_Q3H &&
+                               (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) &&
+                               cache2core_rsp.valid && !cache2core_rsp.probe_miss &&
+                               (cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_CORE) &&
+                               (pipe_lu_op_Q3H == n2l_cache_pkg::CACHE_RD_LU) &&
+                               (cache2core_rsp.address[n2l_pkg::RV_ADDR_W-1:2] == {iss_line_Q3H, iss_word_Q3H});
+    assign core_rd_miss_Q3H = answered_Q3H && iss_read_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) &&
+                             pipe_miss_Q3H && !core_merged_rsp_Q3H;
+    // The TQ response pulses independently of the CPU pipeline advance.
+    // If Q105 is held, preserve its word until that owner can consume it;
+    // later fill installation or merge-buffer updates must not replace it.
+    logic forwarded_hold_valid, next_forwarded_hold_valid;
+    logic [n2l_pkg::RV_XLEN-1:0] forwarded_hold_word;
+    logic capture_forwarded_hold;
+    assign capture_forwarded_hold = core_merged_rsp_Q3H && !ready_Q103H && !forwarded_hold_valid;
+    assign next_forwarded_hold_valid = !ready_Q103H && (forwarded_hold_valid || capture_forwarded_hold);
+    `N2A_DFF_RST(forwarded_hold_valid, next_forwarded_hold_valid, clk, rst)
+    `N2A_DFF_RST_EN(forwarded_hold_word, cache2core_rsp.data, clk, capture_forwarded_hold, rst, '0)
     assign pte_rd_miss_Q3H  = answered_Q3H && iss_read_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_PTE) && pipe_miss_Q3H;
     assign warm_hit_Q3H     = answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_WARM) && pipe_hit_Q3H;
     assign warm_fill_rsp    = cache2core_rsp.valid && (cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_WARM) && !cache2core_rsp.probe_miss;
@@ -517,8 +541,12 @@ module n2l_dcache #(
         if (bypass)
             rd_word_Q105H = byp_valid_Q105H ? byp_word_Q105H :
                 n2l_cache_pkg::cache_word_of_line(line_late_line, byp_word_Q1H);
+        else if (forwarded_hold_valid)
+            rd_word_Q105H = forwarded_hold_word;
         else if (hold_rsp_now)
             rd_word_Q105H = hold_word;
+        else if (core_merged_rsp_Q3H)
+            rd_word_Q105H = cache2core_rsp.data;
         else
             rd_word_Q105H = pipe_rd_word_Q3H;
     end

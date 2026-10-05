@@ -48,6 +48,7 @@ module n2l_pmon_dcache_fixture #(
     // Access side (n2l_bus, Q103H) and the Q104H answer
     input  logic                             ready_Q103H,
     input  n2l_pkg::t_mem_word_req            req_Q103H,
+    input  logic [3:0]                       read_byte_en_Q103H,
     output logic [n2l_pkg::RV_XLEN-1:0]       rd_word_Q105H,
     output logic                             mem_hold_Q105H,
     output logic                             pte_retry_Q105H,

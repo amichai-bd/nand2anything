@@ -282,6 +282,7 @@ module n2l_soc #(
     n2l_pkg::t_core2mem_resp       mem_resp_Q105H;
 
     n2l_pkg::t_mem_word_req        ram_req_Q103H;
+    logic [3:0]                  ram_read_byte_en_Q103H;
     n2l_pkg::t_mem_word_req        host_ram_req;
     logic [n2l_pkg::RV_XLEN-1:0]   ram_rd_word_Q105H;
     logic [n2l_pkg::RV_XLEN-1:0]   host_ram_rd_word;
@@ -527,6 +528,7 @@ module n2l_soc #(
         .ps2_req_Q103H       (ps2_req_Q103H),
         .warm_reset_rd_word_Q104H (warm_reset_rd_word_Q104H),
         .ram_req_Q103H       (ram_req_Q103H),
+        .ram_read_byte_en_Q103H (ram_read_byte_en_Q103H),
         .clint_req_Q103H     (clint_req_Q103H),
         .plic_req_Q103H      (plic_req_Q103H),
         .uart_req_Q103H      (uart_req_Q103H),
@@ -609,6 +611,7 @@ module n2l_soc #(
         .busy_Q102H            (dmem_busy_Q102H),
         .ready_Q103H           (core2dmem_ready_Q103H),
         .req_Q103H             (ram_req_Q103H),
+        .read_byte_en_Q103H    (ram_read_byte_en_Q103H),
         .rd_word_Q105H         (ram_rd_word_Q105H),
         .mem_hold_Q105H        (mem_hold_Q105H),
         .pte_retry_Q105H       (dmem_pte_retry_Q105H),

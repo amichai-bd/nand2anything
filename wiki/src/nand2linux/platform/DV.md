@@ -3096,15 +3096,22 @@ substitutes for that evidence.
 | Early halfword coverage | `n2l_tq_forward_halfword`, cache/TQ | Store/load lanes 2–3; other word bytes remain unknown. |
 | Early word coverage | `n2l_tq_forward_word`, cache/TQ | Store/load all four word lanes, without waiting for other line words. |
 | Entry survives early load | All three TQ targets | Drain original fill, require no duplicate response, then read full installed word/line against independent byte memory. |
+| Coverage and response ownership | `n2l_tq_forwarding_contract`, cache/TQ | All four word offsets with byte, aligned halfword and word masks; incomplete-coverage negatives; overlapping older stores; sequential early loads; younger-store snapshot isolation; verified Q2 overlap with fill arrival, fill-ready state and installation's data write. Require one fill and no duplicate response after drain; force early-answered dirty lines through eviction and full-line reload. |
+| Load mask and extraction | `n2l_load_byte_mask`, production bus | All legal byte/halfword/word offsets, signed and unsigned extraction, positioned read mask, held response metadata and no read obligation for stores. |
+| Forwarded response held by CPU | `n2l_forwarded_hold`, CPU-facing D adapter, concurrency gate | Admit a load to an older store's line as soon as ready; require its response before the sole cold-line fill, hold Q105 while varying inactive younger-store payloads with read/write enables clear, preserve the word through installation and consumption, then verify no duplicate fill or unintended store. Public memory timing establishes forwarding coverage; the accepted store supplies expected data. The serial adapter cannot exercise this path before installation; this witness requires the concurrent admission change. |
 | Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | Post full line with backend acceptance held low; matching read returns within 12 clocks. Release backend and require exactly one physical operation, the retained write with exact address/data. |
 | Existing admission and merging | `n2l_dcache_tq_admission`, `_4k` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
 
 The TQ witness uses public request/response records and the existing independent
 byte-memory model; it does not inspect TQ internals to determine the expected
-load. Byte/sign extraction is separately owned by the bus and gains CPU-level
-cases in the implementation milestones. Initial masks cover distinct widths;
-implementation acceptance extends offsets, overlap, missing-byte negatives,
-sequential responses and exact arrival/install coincidences.
+load. For an early response the oracle compares requested bytes only, because
+unrequested buffer bytes need not be populated. After installation, readback
+still checks the entire word and line. Byte/sign extraction is separately
+owned by the bus; its focused target drives the production bus without a CPU.
+CPU-level cases remain part of integration acceptance. Timing witnesses must
+prove the intended accepted-request and fill-return overlap, not only eventual
+data correctness. These targets are coverage obligations; their presence does
+not establish a passing result, which is recorded in the issue ledger.
 
 The adapter witness counts actual accepted requests before any response is
 possible. Readback alone cannot pass its concurrency condition. Queue-full and

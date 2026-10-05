@@ -28,6 +28,7 @@ module n2l_dcache_tq_entry (
     input  logic                            first_fill,
     output n2l_cache_pkg::t_cache_tq_entry   tq_entry,
     output logic                            rd_req_hit_mb,
+    output logic                            rd_req_forward,
     output logic                            wr_req_hit_mb,
     output logic                            free_entry,
     output logic                            fill_entry
@@ -136,10 +137,11 @@ module n2l_dcache_tq_entry (
                     tq_entry.merge_buffer_e_modified[b] ? tq_entry.merge_buffer_data[b*8 +: 8]
                                                         : fm2cache_rd_rsp.data[b*8 +: 8];
         end
-        // Read after write to the waiting line: the read is answered by the fill
+        // A covered core load is answered from a registered snapshot in the
+        // TQ. Its completion does not end this entry's store/fill lifetime.
         if (rd_req_hit_mb) begin
             en_rd_context                = 1'b1;
-            next_tq_entry.rd_indication  = 1'b1;
+            next_tq_entry.rd_indication  = !rd_req_forward;
             next_tq_entry.byte_en        = admit_req_Q2H.byte_en;
             next_tq_entry.sign_extend    = admit_req_Q2H.sign_extend;
             next_tq_entry.cl_word_offset = new_alloc_word_offset;
@@ -182,6 +184,11 @@ module n2l_dcache_tq_entry (
                         ((tq_entry.state == n2l_cache_pkg::CACHE_S_MB_WAIT_FILL) || (tq_entry.state == n2l_cache_pkg::CACHE_S_MB_FILL_READY) ||
                          (tq_entry.state == n2l_cache_pkg::CACHE_S_LU_CORE));
     end
+
+    assign rd_req_forward = rd_req_hit_mb &&
+                            (admit_req_Q2H.tag == n2l_cache_pkg::CACHE_REQ_CORE) &&
+                            (|req_byte_lanes) &&
+                            ((tq_entry.merge_buffer_e_modified & req_byte_lanes) == req_byte_lanes);
 
     assign free_entry = tq_entry.state == n2l_cache_pkg::CACHE_S_IDLE;
     assign fill_entry = tq_entry.state == n2l_cache_pkg::CACHE_S_MB_FILL_READY;

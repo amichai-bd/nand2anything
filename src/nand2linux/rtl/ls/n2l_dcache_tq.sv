@@ -48,6 +48,8 @@ module n2l_dcache_tq (
     logic                                fill_hold;
     logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] free_count;
     logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       rd_req_hit_mb;
+    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       rd_req_forward;
+    n2l_cache_pkg::t_cache_rd_rsp early_rsp_Q3H, next_early_rsp;
     logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       wr_req_hit_mb;
     logic                                any_rd_hit_mb;
     logic                                any_wr_hit_mb;
@@ -104,13 +106,37 @@ module n2l_dcache_tq (
     assign probe_miss_rsp_Q3H = pipe_lu_rsp_Q3H.valid && pipe_lu_rsp_Q3H.probe &&
                                 (pipe_lu_rsp_Q3H.lu_result == n2l_cache_pkg::CACHE_MISS);
 
-    assign cache2core_rsp.valid      = rd_hit_pipe_rsp_Q3H || fill_with_rd_indication_Q3H || probe_miss_rsp_Q3H;
-    assign cache2core_rsp.cl_data    = pipe_lu_rsp_Q3H.cl_data;
-    assign cache2core_rsp.data       = n2l_cache_pkg::cache_word_of_line(pipe_lu_rsp_Q3H.cl_data,
+    // The snapshot is made from the registered Q2 request and older entry
+    // bytes. Q3 still belongs to that same lookup, so forwarding consumes
+    // its normal response slot and cannot collide with a different lookup.
+    always_comb begin
+        next_early_rsp = '0;
+        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++) begin
+            if (rd_req_forward[i]) begin
+                next_early_rsp.valid   = 1'b1;
+                next_early_rsp.address = admit_req_Q2H.address;
+                next_early_rsp.tag     = admit_req_Q2H.tag;
+                next_early_rsp.cl_data = tq_entry[i].merge_buffer_data;
+                next_early_rsp.data    = n2l_cache_pkg::cache_word_of_line(
+                    tq_entry[i].merge_buffer_data,
+                    admit_req_Q2H.address[n2l_cache_pkg::CACHE_MSB_WORD_OFFSET:n2l_cache_pkg::CACHE_LSB_WORD_OFFSET]);
+            end
+        end
+    end
+    `N2A_DFF_RST(early_rsp_Q3H, next_early_rsp, clk, rst)
+
+    always_comb begin
+        cache2core_rsp = '0;
+        cache2core_rsp.valid      = rd_hit_pipe_rsp_Q3H || fill_with_rd_indication_Q3H || probe_miss_rsp_Q3H;
+        cache2core_rsp.cl_data    = pipe_lu_rsp_Q3H.cl_data;
+        cache2core_rsp.data       = n2l_cache_pkg::cache_word_of_line(pipe_lu_rsp_Q3H.cl_data,
                                                           pipe_lu_rsp_Q3H.address[n2l_cache_pkg::CACHE_MSB_WORD_OFFSET:n2l_cache_pkg::CACHE_LSB_WORD_OFFSET]);
-    assign cache2core_rsp.address    = pipe_lu_rsp_Q3H.address;
-    assign cache2core_rsp.tag        = pipe_lu_rsp_Q3H.tag;
-    assign cache2core_rsp.probe_miss = probe_miss_rsp_Q3H;
+        cache2core_rsp.address    = pipe_lu_rsp_Q3H.address;
+        cache2core_rsp.tag        = pipe_lu_rsp_Q3H.tag;
+        cache2core_rsp.probe_miss = probe_miss_rsp_Q3H;
+        if (early_rsp_Q3H.valid)
+            cache2core_rsp = early_rsp_Q3H;
+    end
 
     //----------------------------------------------------------
     // Entries
@@ -136,6 +162,7 @@ module n2l_dcache_tq (
                 .first_fill      (first_fill[entry]),
                 .tq_entry        (tq_entry[entry]),
                 .rd_req_hit_mb   (rd_req_hit_mb[entry]),
+                .rd_req_forward  (rd_req_forward[entry]),
                 .wr_req_hit_mb   (wr_req_hit_mb[entry]),
                 .free_entry      (free_entries[entry]),
                 .fill_entry      (fill_entries[entry])
@@ -254,6 +281,11 @@ module n2l_dcache_tq (
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(dcache_tq_ready_known, clk, rst, ready)
+    `N2A_ASSERT_ERROR(dcache_tq_forward_owns_response, clk, rst,
+                 early_rsp_Q3H.valid |-> (pipe_lu_rsp_Q3H.valid &&
+                     pipe_lu_rsp_Q3H.mb_hit_cancel &&
+                     (pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_RD_LU) &&
+                     (pipe_lu_rsp_Q3H.address == early_rsp_Q3H.address)))
     // The pipe's early answer names the entry it looked up: a fill's
     // entry, the entry a read miss joined, or the entry it allocates now
     `N2A_ASSERT_ERROR(dcache_tq_early_rsp_names_entry, clk, rst,
