@@ -4218,7 +4218,18 @@
       "artifacts": [
         "software/program.gb",
         "software/symbols.json"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system:test",
+        "run_id": "a40665f19ec144c5aafc270c955d89b5",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 24.490258942125365,
+        "result": "PASS",
+        "recipe_sha256": "9b76d79ed98631cee8043bfeeca9621d444400288736a31173289b9c9b8ca924",
+        "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
+      }
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4343,7 +4354,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_background:test",
+        "run_id": "238a4f6fdeaa40fcba3eb983324de4db",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 44.01388896210119,
+        "result": "PASS",
+        "recipe_sha256": "d7cbed2beb32bb6a5d81e83b26bc3072b8984e588b2642dc5832f3dcc0787b9c",
+        "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
+      }
     },
     "registry:n2m_ppu:test": {
       "level": "level1",
@@ -4371,9 +4393,57 @@
         "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
       }
     },
-    "registry:n2m_joypad:test": {},
-    "registry:n2m_serial:test": {},
-    "check:diagram-build:mario:joypad": {},
-    "check:diagram-build:mario:serial": {}
+    "registry:n2m_joypad:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_joypad:test",
+        "run_id": "6744a040707440428306756b29161622",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 14.541593729984015,
+        "result": "PASS",
+        "recipe_sha256": "c7405fc092e9539a9d6303b326a22be3b18fea20fb2b18aa1061362bf5546cf3",
+        "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
+      }
+    },
+    "registry:n2m_serial:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_serial:test",
+        "run_id": "043e59430420407796825c32bd837d2d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 17.38153386907652,
+        "result": "PASS",
+        "recipe_sha256": "6398a122fe84d2092c2c8f9b779b19bf942dad3c1361e10371c40ae47ea45366",
+        "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
+      }
+    },
+    "check:diagram-build:mario:joypad": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:joypad",
+        "run_id": "06edff23f83e4154b11ff5018e10f8ab",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6834670740645379,
+        "result": "PASS",
+        "recipe_sha256": "1fb3830fc9c521c6b855d13c4667084879b2af14132d6e446200c226c26120b3",
+        "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
+      }
+    },
+    "check:diagram-build:mario:serial": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:serial",
+        "run_id": "566b7b40c46e401999a1e510891fb2bd",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.5798169018235058,
+        "result": "PASS",
+        "recipe_sha256": "7cce1f103ccdb25d3e4799cf7c3cbed7650420c20684c97016c27a3362f08c33",
+        "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
+      }
+    }
   }
 }
