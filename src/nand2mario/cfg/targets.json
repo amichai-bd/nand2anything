@@ -157,7 +157,7 @@
     },
     "n2m_system": {
       "kind": "cocotb",
-      "description": "First n2m_system composition: timebase, CPU and memory map run a local program to an exact memory signature",
+      "description": "n2m_system composition: timebase, CPU, memory map, timer and interrupt flags run a local program through a timer interrupt to an exact memory signature",
       "top": "n2m_system",
       "sources": [
         "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
@@ -174,6 +174,8 @@
         "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
         "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
         "src/nand2mario/rtl/memory/n2m_memory.sv",
+        "src/nand2mario/rtl/timer/n2m_timer.sv",
+        "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
         "src/nand2mario/rtl/system/n2m_system.sv"
       ],
       "clock_hz": 25000000,
@@ -182,6 +184,36 @@
       "testcase": "system_smoke",
       "default_seed": 42,
       "max_cycles": 150000
+    },
+    "n2m_timer": {
+      "kind": "cocotb",
+      "description": "nand2mario Game Boy timer: DIV/TIMA/TMA/TAC rates, write-induced edges, overflow reload and interrupt pulse",
+      "top": "n2m_timer",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/timer/n2m_timer.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2mario.dv.timer.test_timer",
+      "testcase": "timer_contract",
+      "default_seed": 53,
+      "max_cycles": 40000
+    },
+    "n2m_interrupts": {
+      "kind": "cocotb",
+      "description": "nand2mario interrupt-flag register: source set, CPU write, acknowledge priority and IF readback",
+      "top": "n2m_interrupts",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2mario.dv.interrupts.test_interrupts",
+      "testcase": "interrupt_flags_contract",
+      "default_seed": 59,
+      "max_cycles": 20000
     }
   }
 }

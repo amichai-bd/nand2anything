@@ -1,4 +1,7 @@
 {
   "schema_version": 1,
-  "sections": [{"unit": "memory_smoke", "section": "code", "region": "ROM0", "address": 336}]
+  "sections": [
+    {"unit": "system_smoke", "section": "code", "region": "ROM0", "address": 336},
+    {"unit": "system_smoke", "section": "timer_vector", "region": "ROM0", "vector": "TIMER"}
+  ]
 }

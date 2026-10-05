@@ -24,7 +24,7 @@ engineering tools, not a mandate for a new complete compiler/OS stack.
 - The integrated test uses an owned generated image, reaches an exact memory
   signature, and exposes bounded CPU, input, frame, UART, and audio activity.
 
-## First composition: `n2m_system`
+## Composition: `n2m_system`
 
 [`n2m_system`](../../../../src/nand2mario/rtl/system/n2m_system.sv) is the
 single growing full-system simulation top. There are no per-subsystem proof
@@ -34,7 +34,12 @@ wrappers; later subsystems attach inside this module. Today it composes:
   from the 25 MHz clock ([core HAS](../core/HAS.md#initial-timebase-interface));
 - `n2m_cpu`, the complete LR35902 core ([core HAS](../core/HAS.md#complete-cpu-interface));
 - `n2m_memory`, the Game Boy memory map ([memory HAS](../memory/HAS.md#system-memory-map)),
-  whose IE register drives the CPU's `interrupt_enable_i`.
+  whose IE register drives the CPU's `interrupt_enable_i`;
+- `n2m_timer`, the DIV/TIMA/TMA/TAC registers ([timer HAS](../timer/HAS.md)),
+  counting the same machine-cycle enable and reset by the CPU's
+  `divider_reset_o` on STOP entry;
+- `n2m_interrupts`, the IF register ([interrupts HAS](../interrupts/HAS.md)),
+  driving the CPU's `interrupt_flags_i` and cleared by its `interrupt_ack_o`.
 
 Ports and tie-offs:
 
@@ -45,29 +50,50 @@ Ports and tie-offs:
 | `retirement_o` | The CPU's 143-bit architectural observation record; observation only. |
 | `halted_o`, `stopped_o`, `locked_o`, `fault_o` | CPU execution status. |
 
-Inside: `interrupt_flags_i` is zero (no interrupt source exists), the joypad
-selected-active and wake inputs are zero, and the memory's
-[peripheral port](../memory/HAS.md#peripheral-port) is tied to the default
-responder (every `$FF00-$FF7F` read returns `$FF`, writes are ignored). The
-CPU's interrupt acknowledge and divider reset are left unconnected until the
-interrupt controller and timer attach. No boot ROM exists: the CPU starts at
-`$0100` and the loaded image's header entry stub reaches the program.
+Inside: the joypad selected-active and wake inputs are zero, so STOP is
+terminal in this composition. No boot ROM exists: the CPU starts at `$0100`
+and the loaded image's header entry stub reaches the program.
 
 Reset enters the CPU at `$0100` with the memory map's stores unchanged; the
 ROM holds whatever the load port wrote. Without a loaded image the CPU
 executes undefined store contents, so the system is defined only after a
 load.
 
+## I/O fan-out
+
+The memory map forwards every `$FF00-$FF7F` access to its
+[peripheral port](../memory/HAS.md#peripheral-port). `n2m_system` fans that
+port out to the register-mapped blocks: each block receives the forwarded
+request, raises `io_selected_o` for the addresses it claims and answers in
+the same cycle; the fan-out returns the response of the selected block, and
+for an unclaimed address the default of open-bus `$FF`, no fault, write
+ignored. Claims are disjoint (an assertion checks it) and the register map
+inside the window is:
+
+| Addresses | Block |
+| --- | --- |
+| `$FF04-$FF07` | [timer](../timer/HAS.md#registers) |
+| `$FF0F` | [interrupt flags](../interrupts/HAS.md#flags) |
+| other | unclaimed: reads `$FF`, writes ignored |
+
+A later block (PPU registers, joypad, serial) joins by adding its
+selected/response pair to the fan-out and its set-request pulse to the
+interrupt-source vector; the interrupt-flag block's `source_set_i` bit order
+is VBlank, STAT, timer, serial, joypad, and the unconnected sources are tied
+to zero.
+
 ## Acceptance tiers
 
 Subsystem acceptance precedes the CPU/program smoke, the composed system
 smoke, and the structural/Quartus board work. The CPU/program smoke is
 implemented by the [`n2m_system` smoke](DV.md): a locally assembled program
-runs out of RTL memory with the real timebase, every retirement matches the
-Python CPU oracle over the Python memory map, and WRAM/HRAM end in an exact
-signature. The composed system smoke with input, frame, UART and audio
-observables, and the board work, are later tiers. Quartus evidence does not
-replace Verilator behavior, and physical behavior is not claimed without
-separate authorization.
+runs out of RTL memory with the real timebase, exercises the timer and
+interrupt-flag registers, sleeps in HALT until the timer interrupt and
+returns through its handler, every retirement matches the Python CPU oracle
+over the Python memory map with the timer and interrupt-flag models, and
+WRAM/HRAM end in an exact signature. The composed system smoke with input,
+frame, UART and audio observables, and the board work, are later tiers.
+Quartus evidence does not replace Verilator behavior, and physical behavior
+is not claimed without separate authorization.
 
 Reference file lineage is in the [source lineage](../source-lineage.md).

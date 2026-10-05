@@ -4211,24 +4211,13 @@
       "timeout": 155,
       "stage": null,
       "inputs": [
-        "src/nand2mario/sw/system/memory_smoke.asm",
+        "src/nand2mario/sw/system/system_smoke.asm",
         "src/nand2mario/sw/system/layout.json",
         "src/nand2mario/sw/cpu/interfaces.inc"
       ],
       "artifacts": [
         "software/program.gb"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system:test",
-        "run_id": "43e4053181fb453c90a4535b4c82c68a",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 19.531958588166162,
-        "result": "PASS",
-        "recipe_sha256": "050e71abf5be9cb056a39ddedf2cb5bf1a1882d0e2ad7d25c83bd1cc633edafc",
-        "revision": "37f4a1fcc7668814eb1700c368cb8e203255f110"
-      }
+      ]
     },
     "registry:n2m_memory:test": {
       "level": "level0",

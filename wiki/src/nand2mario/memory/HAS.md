@@ -29,7 +29,7 @@ decodes to exactly one destination:
 | `$FEA0-$FEFF` | Unusable | none | Reads return `$FF`; writes are ignored. |
 | `$FF00-$FF7F` | Peripheral port | 128 B | Forwarded to the peripheral request/response port below. |
 | `$FF80-$FFFE` | HRAM | 127 B | Read/write store. |
-| `$FFFF` | IE | 1 B | Eight-bit register; all bits read back, bits `[4:0]` drive the CPU's `interrupt_enable_i`. Reset clears it. |
+| `$FFFF` | IE | 1 B | Eight-bit register; all bits read back, bits `[4:0]` drive the CPU's `interrupt_enable_i`. Reset clears it. IE stays here rather than in the [interrupt block](../interrupts/HAS.md#ie-stays-in-the-memory-map). |
 
 The open-bus value `$FF` is the project choice for every destination without
 storage. The region bounds and store sizes are published in
@@ -66,9 +66,12 @@ The responder consumes `bus_request_t` and produces `bus_response_t` from the
 
 ## Peripheral port
 
-`io_request_o`/`io_response_i` is the attachment point for the later timer,
-interrupt-flag, PPU-register, joypad and serial subsystems; those issues own
-the register map inside `$FF00-$FF7F`.
+`io_request_o`/`io_response_i` is the attachment point of the register-mapped
+peripherals. The [system I/O fan-out](../system/HAS.md#io-fan-out) owns the
+register map inside `$FF00-$FF7F` and routes each access to the block that
+claims it (today the [timer](../timer/HAS.md) and the
+[interrupt flags](../interrupts/HAS.md)); PPU-register, joypad and serial
+blocks join there.
 
 - From the cycle after acceptance, `io_request_o` presents the held request
   (`valid`, `write`, `kind`, full 16-bit `address`, `write_data`) while it
@@ -80,9 +83,8 @@ the register map inside `$FF00-$FF7F`.
   peripheral access is one edge plus the peripheral's own response delay. A
   combinational responder therefore gives the same one-edge latency as the
   internal stores.
-- Until peripherals exist, the system attaches a **default responder** that
-  answers every forwarded request in the same cycle with `$FF`, no fault, and
-  ignores writes.
+- For an address no block claims, the fan-out's **default responder**
+  answers in the same cycle with `$FF`, no fault, and ignores the write.
 
 ## ROM load port
 
@@ -161,7 +163,7 @@ verification are specified in [MAS.md](MAS.md) and [DV.md](DV.md).
 ## Out of scope here
 
 MBC banking, cartridge RAM, SDRAM and the UART cartridge loader; PPU
-mode-based VRAM/OAM blocking; OAM DMA and OAM corruption; the timer, interrupt
-flags and any register inside `$FF00-$FF7F`; the boot ROM; and host peek.
-Each belongs to its own later issue and attaches through the ports above
-without changing the CPU.
+mode-based VRAM/OAM blocking; OAM DMA and OAM corruption; every register
+inside `$FF00-$FF7F` (owned by the blocks behind the peripheral port); the
+boot ROM; and host peek. Each belongs to its own issue and attaches through
+the ports above without changing the CPU.

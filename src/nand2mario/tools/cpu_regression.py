@@ -19,8 +19,8 @@ PROGRAMS = {
     'cpu': dict(source='src/nand2mario/sw/cpu/smoke.asm', layout='src/nand2mario/sw/cpu/layout.json',
                 entry='smoke::start', target='n2m_cpu', variable='N2M_CPU_IMAGE',
                 action='mario-cpu-preparation'),
-    'system': dict(source='src/nand2mario/sw/system/memory_smoke.asm',
-                   layout='src/nand2mario/sw/system/layout.json', entry='memory_smoke::start',
+    'system': dict(source='src/nand2mario/sw/system/system_smoke.asm',
+                   layout='src/nand2mario/sw/system/layout.json', entry='system_smoke::start',
                    target='n2m_system', variable='N2M_SYSTEM_IMAGE',
                    action='mario-system-preparation'),
 }

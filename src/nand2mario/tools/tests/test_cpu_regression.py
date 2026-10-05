@@ -33,8 +33,8 @@ class PreparationTests(unittest.TestCase):
             output, build = Path(name)/'workdir/artifacts', Path(name)/'workdir/build'
             def run(argv, **kwargs):
                 if 'src/nand2mario/tools/cpu_sw.py' in argv:
-                    self.assertIn('src/nand2mario/sw/system/memory_smoke.asm', argv)
-                    self.assertIn('memory_smoke::start', argv)
+                    self.assertIn('src/nand2mario/sw/system/system_smoke.asm', argv)
+                    self.assertIn('system_smoke::start', argv)
                     image = Path(argv[-1])/'program.gb'
                     image.parent.mkdir()
                     image.write_bytes(bytes(32768))
