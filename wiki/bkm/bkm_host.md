@@ -5,10 +5,15 @@
 This page owns the host toolchain inventory and how to install it. It covers
 the two supported host kinds:
 
-| Host kind | Distribution | Package manager |
-| --- | --- | --- |
-| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` |
-| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted |
+| Host kind | Distribution | Package manager | Role |
+| --- | --- | --- | --- |
+| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
+| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
+
+Herdr reaches both hosts (`herdr --machine <label> ...`), so route work by role:
+compute-heavy jobs to the build host, and every physical action (programming,
+UART, webcam evidence) to a session on the board host. A build host never
+claims physical evidence.
 
 [`tools/host/host_check.py`](../../tools/host/host_check.py) verifies this
 inventory: `python3 tools/host/host_check.py check` prints `READY` when every
