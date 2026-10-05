@@ -22,7 +22,9 @@ from src.nand2doom.dv.platform.event_monitors import (
     FramebufferBanks, observe_completion_events, observe_framebuffer_events,
     observe_trap_events, observe_gameplay_retirements, next_writable_input_cycle,
 )
-from src.nand2doom.dv.software.doom_gameplay import GameplayTrace, elf_symbols
+from src.nand2doom.dv.software.doom_gameplay import (
+    GameplayTrace, elf_symbols, frame_statistics,
+)
 from src.nand2doom.dv.software.input_witness import InputABI, InputWitness
 
 
@@ -39,8 +41,19 @@ RASTER_CYCLES = 800 * 525
 POST_INPUT_MAX_CYCLES = 50_000_000
 EXPECTED_SCENE_CRC = 0x9DA80229
 EXPECTED_SCENE_VGA_CRC = 0x516470A8
-EXPECTED_GAMEPLAY_CRC = 0xD0AC473A
-EXPECTED_GAMEPLAY_VGA_CRC = 0xFFD8F329
+# Gameplay after the injected turns is real-time play, so its exact pixels
+# depend on CPU timing and are not pinned. The settled frame after both turns
+# must instead be a sane rendered scene. Observed values on passing runs: 129
+# to 136 palette indices, about 58,000 of 64,000 non-black pixels on all 200
+# rows; the VGA raster of that frame showed 96 RGB444 colors, 210,228 non-black
+# visible pixels on all 400 rows. Each bound is at most 80% of the lowest
+# observed value.
+GAMEPLAY_FRAME_MIN_COLORS = 64
+GAMEPLAY_FRAME_MIN_NONBLACK_PIXELS = 32_000
+GAMEPLAY_FRAME_MIN_NONBLACK_ROWS = 160
+GAMEPLAY_VGA_MIN_COLORS = 48
+GAMEPLAY_VGA_MIN_NONBLACK_PIXELS = 640 * 160
+GAMEPLAY_VGA_MIN_NONBLACK_ROWS = 320
 
 
 async def _preload_segment(dut, address: int, payload: bytes) -> None:
@@ -415,31 +428,49 @@ async def _run_doom_contract(dut, evidence, artifact) -> None:
     await _wait_gameplay(dut, gameplay, "frame", 1, health)
     gameplay.check_final()
     input_witness.check_final()
-    later_crc = gameplay.settled_frame(1)["crc"]
+    settled = gameplay.settled_frame(1)
+    later_crc = settled["crc"]
     assert later_crc != before_uart_crc, "UART gameplay turn did not change the rendered state"
+    # The settled frame is the first one drawn after the UART turn, its break
+    # and the neutral barrier; every earlier completed frame predates it.
+    earlier_crcs = [frame["crc"] for frame in gameplay.frames[:gameplay.frames.index(settled)]]
+    assert before_uart_crc in earlier_crcs
+    assert later_crc not in earlier_crcs, "UART gameplay turn repeated an earlier rendered frame"
+    settled_image = (REPO_ROOT / "workdir/cocotb/n2d_doom_system"
+                     / f"gameplay-frame-{len(earlier_crcs) + 1:03d}.bin").read_bytes()
+    assert len(settled_image) == FRAME_BYTES
+    assert zlib.crc32(settled_image) & 0xffffffff == later_crc, "settled frame artifact mismatch"
+    frame_colors, frame_nonblack, frame_rows = frame_statistics(settled_image)
     await FallingEdge(dut.clk_i)
     response = await _exchange(dut, request(CMD_HALT, sequence))
     assert response.status == ST_OK
     gameplay_vga_crc, gameplay_colors, gameplay_nonblack, gameplay_rows = (
         await _capture_vga_crc(dut, "doom-gameplay-vga.ppm")
     )
-    assert gameplay_colors >= 8
-    assert gameplay_nonblack >= 640 * 160
-    assert gameplay_rows >= 320
     assert gameplay_vga_crc != vga_crc, "input did not change the committed VGA scene"
     gameplay.check_final()
     gameplay.save(artifact)
-    # Capture and report the actual image before strict CRC assertions, so a
-    # timing-driven mismatch has inspectable evidence rather than only a hash.
+    # Report the actual images before the sanity assertions, so a failing run
+    # has inspectable evidence rather than only counts. The CRCs are evidence
+    # of what was rendered, not expectations: real-time play after injected
+    # input depends on CPU timing, so correct speed changes move them.
     cocotb.log.info(
-        "DOOM GAMEPLAY OBSERVED indexed=%08x vga=%08x colors=%d pixels=%d rows=%d "
-        "angles=%s barriers=%s", later_crc, gameplay_vga_crc, gameplay_colors,
-        gameplay_nonblack, gameplay_rows, gameplay.angles, gameplay.barriers,
+        "DOOM GAMEPLAY OBSERVED indexed=%08x vga=%08x frame_colors=%d "
+        "frame_pixels=%d frame_rows=%d vga_colors=%d vga_pixels=%d vga_rows=%d "
+        "angles=%s barriers=%s", later_crc, gameplay_vga_crc, frame_colors,
+        frame_nonblack, frame_rows, gameplay_colors, gameplay_nonblack,
+        gameplay_rows, gameplay.angles, gameplay.barriers,
     )
-    assert later_crc == EXPECTED_GAMEPLAY_CRC, f"unexpected gameplay CRC {later_crc:08x}"
-    assert gameplay_vga_crc == EXPECTED_GAMEPLAY_VGA_CRC, (
-        f"unexpected gameplay VGA CRC {gameplay_vga_crc:08x}"
+    assert frame_colors >= GAMEPLAY_FRAME_MIN_COLORS, f"gameplay frame colors {frame_colors}"
+    assert frame_nonblack >= GAMEPLAY_FRAME_MIN_NONBLACK_PIXELS, (
+        f"gameplay frame is mostly black: {frame_nonblack} non-black pixels"
     )
+    assert frame_rows >= GAMEPLAY_FRAME_MIN_NONBLACK_ROWS, f"gameplay frame rows {frame_rows}"
+    assert gameplay_colors >= GAMEPLAY_VGA_MIN_COLORS, f"gameplay VGA colors {gameplay_colors}"
+    assert gameplay_nonblack >= GAMEPLAY_VGA_MIN_NONBLACK_PIXELS, (
+        f"gameplay VGA raster is mostly black: {gameplay_nonblack} non-black pixels"
+    )
+    assert gameplay_rows >= GAMEPLAY_VGA_MIN_NONBLACK_ROWS, f"gameplay VGA rows {gameplay_rows}"
     retirement_monitor.cancel()
     frame_observer.cancel()
     trap_monitor.cancel()

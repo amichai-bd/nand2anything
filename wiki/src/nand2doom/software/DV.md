@@ -226,20 +226,36 @@ cycle-accurate CPU.
 The first completed-scene VGA raster is also written as a disposable binary PPM
 below `workdir/cocotb/n2d_doom_system/` for recognizable-frame inspection;
 the artifact is evidence, never checked-in source.
-The post-input raster is captured and its spatial checks and observed CRCs are
-reported before strict expected-CRC assertions, so a failing timing-sensitive
-run retains inspectable image evidence without relaxing acceptance.
+The post-input indexed frame and VGA raster are captured, and their observed
+CRCs and spatial statistics are reported, before the sanity assertions, so a
+failing run retains inspectable image evidence rather than only counts.
 The deterministic seed-37 completed scene is pinned to indexed-frame CRC
 `9da80229` and VGA-raster CRC `516470a8`; the spatial gates additionally require
-at least 102,400 nonblack visible pixels across at least 320 rows. After both
-input transports turn the actual player, the pinned indexed-frame CRC is
-`d0ac473a` and the turned VGA-raster CRC is `ffd8f329`. These pins describe
-the exact two-turn, phase-separated scenario above; the initial scene pins
-are independent of the input sequence. The gate keeps the real-time image
-because its input arrives at a test-bench cycle, which makes post-input frames
-depend on CPU timing. The ordinary deterministic image defines an
-instruction-count time policy; it does not guarantee identical game state or
-frame ordinals across execution schedules. The separate no-input
+at least 102,400 nonblack visible pixels across at least 320 rows. These
+initial scene pins precede all input and are independent of the input sequence.
+
+Gameplay after the injected turns is accepted on playability, by owner
+decision, not on exact pixels. The gate keeps the real-time production image,
+and its input arrives at a test-bench cycle, so the game tic at which a turn
+lands and the tic of the final capture depend on CPU timing: any correct
+performance change moves the post-input pixel CRCs even though rendering is
+unchanged. The gate therefore requires, after both transports, exactly the
+two expected angles with their consumed breaks and neutral barriers, the
+settled UART frame differing from the settled physical frame and from every
+earlier completed frame, the final VGA raster differing from the committed
+scene raster, and a sane settled frame: at least 64 distinct palette indices,
+32,000 nonblack indexed pixels on at least 160 rows, and at least 48 RGB444
+colors, 102,400 nonblack visible pixels on at least 320 rows in its VGA
+raster. The bounds derive from the retained passing and bit-identical
+faster-run evidence (129 to 136 indices, about 58,000 nonblack pixels on all
+200 rows; 96 VGA colors, 210,228 nonblack visible pixels on all 400 rows);
+every bound is at most 80% of the lowest observed value, so a blank,
+single-color, letterboxed or half-drawn frame fails while legitimate timing
+drift passes. The observed
+gameplay CRCs remain logged evidence, never expectations. The ordinary
+deterministic image defines an instruction-count time policy; it does not
+guarantee identical game state or frame ordinals across execution schedules.
+The separate no-input
 [native rendering oracle](../platform/DV.md#native-performance-harness)
 requires matching game state and raw pixels in explicit render-verification
 mode. It does not replace this production input gate.
@@ -320,9 +336,10 @@ block, and preserve healthy cleanup between 105 and 120 seconds. A 16ms response
 latency plus 1Mbaud byte model and sequence-wrap controls are host evidence only.
 
 After focused tests, run the exact-head complete opt-in Doom gate described
-above once, preserving scene/two-turn pins, neutral barriers, both transports,
-cache acceptance and public raster checks. Physical capture and curated media
-are separately owned by the firstmate and are not inferred from these tests.
+above once, preserving the scene pins, the two-turn playability checks,
+neutral barriers, both transports, cache acceptance and public raster checks.
+Physical capture and curated media are separately owned by the firstmate and
+are not inferred from these tests.
 
 The compiled capture-helper probe requires an accepted sequence in PREPARING
 before acquisition, and requires that same acquired sequence before observing

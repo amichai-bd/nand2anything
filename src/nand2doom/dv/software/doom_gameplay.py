@@ -15,6 +15,15 @@ TURN = 0xD00D4001
 EXPECTED_ANGLES = tuple(((-320 * (1 << 16) * count) & 0xFFFFFFFF) >> 20
                         for count in (1, 2))
 COUNTERS = ("gametic", "maketic", "ticdup")
+FRAME_WIDTH, FRAME_HEIGHT = 320, 200
+
+
+def frame_statistics(frame: bytes, width: int = FRAME_WIDTH) -> tuple[int, int, int]:
+    """Distinct palette indices, non-black (nonzero index) pixels and rows
+    containing at least one non-black pixel of one indexed framebuffer image."""
+    assert width > 0 and len(frame) % width == 0, len(frame)
+    rows = {index // width for index, value in enumerate(frame) if value}
+    return len(set(frame)), sum(1 for value in frame if value), len(rows)
 
 
 def parse_symbols(text: str, names: tuple[str, ...] = COUNTERS) -> dict[str, int]:

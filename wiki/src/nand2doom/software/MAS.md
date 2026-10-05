@@ -212,7 +212,8 @@ status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
 Input is outside this contract: a key's arrival time relative to the
 instruction stream is set by the test bench, so frames after injected input
 remain timing-dependent. The cocotb Doom gate therefore still uses the
-production image.
+production image and accepts post-input gameplay on
+[playability](DV.md#actual-doom-selectable-gate), not on exact pixels.
 
 ## Validation image behavior
 
