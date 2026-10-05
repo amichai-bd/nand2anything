@@ -39,7 +39,7 @@ The mapper reads three header bytes on the load port:
 | --- | --- | --- |
 | `$0147` | cartridge type | `$00` ROM-only; `$01` MBC1; `$02` MBC1+RAM; `$03` MBC1+RAM+BATTERY (battery treated as RAM). **Every other value behaves as ROM-only without cartridge RAM**; later mappers extend this table. |
 | `$0148` | ROM size code | `n` in `0..6` means `2 << n` banks of 16 KiB (32 KiB to 2 MiB) and masks the effective ROM bank to that count. Codes above `6` (including `$52-$54`) keep all seven bank bits (the MBC1 reach). |
-| `$0149` | RAM size code | `$03` (32 KiB) and the larger codes `$04`/`$05` bank the RAM in four 8 KiB banks; every other code gives one 8 KiB bank. RAM exists only when the type says so. |
+| `$0149` | RAM size code | `$00` (and the unused `$01`) declare **no RAM**; `$02` is one 8 KiB bank; `$03` (32 KiB) and the larger codes `$04`/`$05` bank the RAM in four 8 KiB banks; any other code also means no RAM. Cartridge RAM exists only when the type has RAM **and** the size code declares capacity. |
 
 The header registers have no reset or power-up value: they hold the last
 bytes loaded at those offsets, survive `reset_i` (a console reset keeps the
@@ -49,8 +49,11 @@ loaded. Loads at other offsets never change them.
 ### ROM-only behavior
 
 Reads of `$0000-$7FFF` return the backing byte at the same physical
-address (the first 32 KiB). Writes inside the ROM window are answered and
-ignored. Cartridge RAM reads return `$FF` and writes are ignored.
+address (the first 32 KiB), regardless of what the MBC1 registers hold: a
+header reloaded to a ROM-only or unsupported type without an intervening
+reset selects the identity translation explicitly. Writes inside the ROM
+window are answered and ignored. Cartridge RAM reads return `$FF` and
+writes are ignored.
 
 ### MBC1 behavior (Pan Docs)
 
@@ -72,10 +75,11 @@ Translation, with `rom_mask` and `ram_mask` from the header:
 - `$4000-$7FFF` reads bank `{BANK2, BANK1'} & rom_mask`.
 - `$0000-$3FFF` reads bank `0` in mode 0 and bank `(BANK2 << 5) & rom_mask`
   in mode 1.
-- `$A000-$BFFF` with RAM present and enabled reads/writes RAM bank `0` in
-  mode 0 and `BANK2 & ram_mask` in mode 1. With RAM absent or disabled,
-  reads return `$FF` and writes are dropped; RAMG writes are accepted even
-  without RAM.
+- `$A000-$BFFF` with RAM present (type and size code both declare it) and
+  enabled reads/writes RAM bank `0` in mode 0 and `BANK2 & ram_mask` in
+  mode 1. With RAM absent (including a RAM-bearing type whose size code is
+  `$00`) or disabled, reads return `$FF` and writes are dropped; RAMG writes
+  are accepted even without RAM.
 - The physical ROM address is `bank * 16 KiB + address[13:0]` (21 bits);
   the physical RAM address is `bank * 8 KiB + address[12:0]` (15 bits).
 

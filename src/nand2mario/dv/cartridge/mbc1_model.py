@@ -36,6 +36,11 @@ def ram_bank_mask(code):
     return 3 if code in (3, 4, 5) else 0
 
 
+def has_ram_capacity(code):
+    """Header $0149: $00 (and the unused $01) declare no RAM at all."""
+    return code in (2, 3, 4, 5)
+
+
 def is_mbc1(cartridge_type):
     return cartridge_type in (MBC1, MBC1_RAM, MBC1_RAM_BATTERY)
 
@@ -96,7 +101,8 @@ class Cartridge:
 
     @property
     def ram_present(self):
-        return has_ram(self.cartridge_type)
+        """RAM exists only when the type has RAM and the size declares capacity."""
+        return has_ram(self.cartridge_type) and has_ram_capacity(self.header_byte(HEADER_RAM_SIZE))
 
     @property
     def rom_mask(self):
@@ -108,7 +114,11 @@ class Cartridge:
 
     # -- translation ---------------------------------------------------------
     def rom_bank(self, address):
-        """Effective ROM bank of a CPU address in $0000-$7FFF."""
+        """Effective ROM bank of a CPU address in $0000-$7FFF. A ROM-only or
+        unsupported type is the identity whatever the (possibly stale) MBC1
+        registers hold."""
+        if not self.mbc1:
+            return (1 if address & 0x4000 else 0) & self.rom_mask
         bank1 = self.registers[BANK1] or 1
         bank2 = self.registers[BANK2]
         if address & 0x4000:
@@ -118,6 +128,8 @@ class Cartridge:
         return bank & self.rom_mask
 
     def ram_bank(self):
+        if not self.mbc1:
+            return 0
         return (self.registers[BANK2] if self.registers[MODE] else 0) & self.ram_mask
 
     def translate(self, address, write):

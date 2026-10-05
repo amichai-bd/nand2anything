@@ -66,7 +66,7 @@ module n2m_cartridge (
   `N2A_DFF_EN(header_rom_size_q, load_data_i, clk_i, rom_size_load)
   `N2A_DFF_EN(header_ram_size_q, load_data_i, clk_i, ram_size_load)
   assign mbc1 = is_mbc1(header_type_q);
-  assign ram_present = has_ram(header_type_q);
+  assign ram_present = has_ram(header_type_q) && has_ram_capacity(header_ram_size_q);
   assign rom_mask = rom_bank_mask(header_rom_size_q);
   assign ram_mask = ram_bank_mask(header_ram_size_q);
 
@@ -102,13 +102,14 @@ module n2m_cartridge (
   // five-bit register is compared). The low ROM window is bank zero in mode
   // 0 and BANK2 << 5 in mode 1; the high window is {BANK2, BANK1}; both are
   // masked to the header's bank count. RAM is bank zero in mode 0 and BANK2
-  // in mode 1, masked to the RAM bank count. ROM-only images keep the reset
-  // registers, so the translation is the identity on their 32 KiB.
+  // in mode 1, masked to the RAM bank count. A ROM-only (or unsupported)
+  // type selects the identity explicitly: the MBC1 registers may hold stale
+  // values from an earlier header without an intervening reset.
   assign bank1_effective = (bank1_q == 5'd0) ? 5'd1 : bank1_q;
-  assign low_bank = mode_q ? {bank2_q, 5'd0} : 7'd0;
-  assign high_bank = {bank2_q, bank1_effective};
+  assign low_bank = (mbc1 && mode_q) ? {bank2_q, 5'd0} : 7'd0;
+  assign high_bank = mbc1 ? {bank2_q, bank1_effective} : 7'd1;
   assign rom_bank = (request_i.address[14] ? high_bank : low_bank) & rom_mask;
-  assign ram_bank = (mode_q ? bank2_q : 2'b00) & ram_mask;
+  assign ram_bank = (mbc1 && mode_q ? bank2_q : 2'b00) & ram_mask;
   assign rom_address = {rom_bank, request_i.address[13:0]};
   assign ram_address = {6'd0, ram_bank, request_i.address[12:0]};
   assign backing_address = ram_window ? ram_address : rom_address;

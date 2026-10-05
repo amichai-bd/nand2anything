@@ -365,6 +365,56 @@ async def mbc1_contract(dut):
     await b.write(0x6000, 0x01)
     assert await b.expect_ram(0xA000, 2) == 0xC2
 
+    # --- RAM-bearing types with RAM size $00 (or the unused $01) have no RAM:
+    # RAMG is accepted, an enabled read is local $FF and a write is dropped.
+    for cartridge_type in (m.MBC1_RAM, m.MBC1_RAM_BATTERY):
+        for ram_code in (0x00, 0x01):
+            await b.load_header(cartridge_type, 0x06, ram_code)
+            await b.reset()
+            await b.write(0x0000, 0x0A)
+            assert b.model.registers[m.RAMG] and not b.model.ram_present
+            data, _, _ = await b.expect_local(0xA000)
+            assert data == m.OPEN_BUS
+            await b.expect_local(0xBFFF, write=True, data=0x5A)
+            data, _, _ = await b.expect_local(0xBFFF)
+            assert data == m.OPEN_BUS
+            await b.write(0x6000, 0x01)
+            await b.write(0x4000, 0x02)
+            await b.expect_local(0xA000, write=True, data=0x5B)
+            await b.expect_rom(0x0000, 64)                # the ROM side still banks
+    await b.load_header(m.MBC1_RAM, 0x06, 0x02)          # size $02: one bank exists
+    await b.reset()
+    await b.write(0x0000, 0x0A)
+    await b.write(0xA000, 0x2C)
+    assert await b.expect_ram(0xA000, 0) == 0x2C
+
+    # --- A header reloaded to ROM-only (or an unsupported type) without a
+    # reset: the stale MBC1 registers must not reach the translation.
+    await b.load_header(m.MBC1_RAM_BATTERY, 0x06, 0x03)
+    await b.reset()
+    await b.write(0x2000, 0x02)
+    await b.write(0x4000, 0x03)
+    await b.write(0x6000, 0x01)
+    await b.write(0x0000, 0x0A)
+    await b.expect_rom(0x0000, 96)
+    await b.expect_rom(0x4000, 98)
+    await b.write(0xA000, 0x77)
+    assert await b.expect_ram(0xA000, 3) == 0x77
+    for cartridge_type in (m.ROM_ONLY, 0x13):
+        await b.load_header(cartridge_type, 0x00, 0x00)   # no reset
+        assert b.model.registers[m.BANK1] == 2, 'the stale registers stay'
+        for address in (0x0000, 0x3FFF, 0x4000, 0x4123, 0x7FFF):
+            assert b.model.translate(address, False) == ('rom', address)
+            await b.read(address)
+        data, _, _ = await b.expect_local(0xA000)
+        assert data == m.OPEN_BUS
+        await b.expect_local(0x2000, write=True, data=0x05)
+        await b.expect_local(0xA000, write=True, data=0x11)
+    await b.load_header(m.MBC1_RAM_BATTERY, 0x06, 0x03)   # back to MBC1: the stale state applies again
+    await b.expect_rom(0x0000, 96)
+    await b.expect_rom(0x4000, 98)
+    assert await b.expect_ram(0xA000, 3) == 0x77
+
     # --- 8 KiB RAM has one bank in either mode; 1 MiB ROM uses BANK2 bit 0.
     await b.load_header(m.MBC1_RAM, 0x05, 0x02)
     await b.reset()

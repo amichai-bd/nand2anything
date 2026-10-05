@@ -93,8 +93,14 @@ package n2m_cartridge_pkg;
     return mask;
   endfunction
 
-  // Header $0149: $03 (32 KiB) and the larger codes bank the RAM in four 8 KiB
-  // banks; every other code gives one bank.
+  // Header $0149: $00 (and the unused $01) declare no RAM; $02 is one 8 KiB
+  // bank; $03 (32 KiB) and the larger codes bank the RAM in four 8 KiB banks.
+  // Cartridge RAM exists only when the type has RAM and the size declares it.
+  function automatic logic has_ram_capacity(input logic [7:0] ram_size_code);
+    return (ram_size_code == 8'h02) || (ram_size_code == 8'h03) ||
+           (ram_size_code == 8'h04) || (ram_size_code == 8'h05);
+  endfunction
+
   function automatic ram_bank_t ram_bank_mask(input logic [7:0] ram_size_code);
     return ((ram_size_code == 8'h03) || (ram_size_code == 8'h04) || (ram_size_code == 8'h05)) ?
            2'b11 : 2'b00;

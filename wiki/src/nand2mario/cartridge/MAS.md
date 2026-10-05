@@ -18,8 +18,9 @@
 
 Header capture is three `N2A_DFF_EN` byte registers (no reset) enabled by a
 load write whose address equals `$0147`, `$0148` or `$0149`. The derived
-facts `mbc1`, `ram_present`, `rom_mask` (7 bits) and `ram_mask` (2 bits) are
-combinational package-helper results on those registers.
+facts `mbc1`, `ram_present` (`has_ram(type) && has_ram_capacity(size)`),
+`rom_mask` (7 bits) and `ram_mask` (2 bits) are combinational package-helper
+results on those registers.
 
 The MBC1 registers are `N2A_DFF_RST_EN` registers (`bank1_q[4:0]` reset
 `1`, `bank2_q[1:0]`, `mode_q`, `ramg_q` reset `0`) enabled by
@@ -34,9 +35,11 @@ ram_present && ramg_q` and `local_request = rom_window ? write :
 otherwise, so the backing's acceptance is the mapper's acceptance.
 
 Translation: `bank1_effective` is `bank1_q` or `1` when it is zero;
-`high_bank = {bank2_q, bank1_effective}`, `low_bank = mode_q ? {bank2_q,
-5'd0} : 0`; `rom_bank = (address[14] ? high_bank : low_bank) & rom_mask`;
-`ram_bank = (mode_q ? bank2_q : 0) & ram_mask`. The backing request carries
+`high_bank = mbc1 ? {bank2_q, bank1_effective} : 1`, `low_bank = (mbc1 &&
+mode_q) ? {bank2_q, 5'd0} : 0`; `rom_bank = (address[14] ? high_bank :
+low_bank) & rom_mask`; `ram_bank = (mbc1 && mode_q ? bank2_q : 0) &
+ram_mask`. The `mbc1` qualifiers make a ROM-only or unsupported header the
+identity even while the registers hold values from an earlier MBC1 header. The backing request carries
 `ram = ram_window`, `address = ram_window ? {ram_bank, address[12:0]} :
 {rom_bank, address[13:0]}`, and `valid = request_i.valid && !local_request`.
 The whole path from the CPU request through the memory decode and the mapper

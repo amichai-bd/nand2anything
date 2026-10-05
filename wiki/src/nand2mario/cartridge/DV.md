@@ -12,7 +12,9 @@ byte-level behavior the [memory map model](../memory/DV.md) and the CPU
 oracle consume. A header byte that was never loaded raises; a physical byte
 read before it was defined raises. The model is unit-tested against Pan Docs
 facts in
-[`test_cartridge_model.py`](../../../../src/nand2mario/tools/tests/test_cartridge_model.py).
+[`test_cartridge_model.py`](../../../../src/nand2mario/tools/tests/test_cartridge_model.py),
+including RAM size `$00` on RAM-bearing types and the ROM-only identity with
+stale MBC1 registers, so the two views cannot share those mistakes.
 
 ## `n2m_cartridge` (mapper)
 
@@ -49,6 +51,13 @@ Directed checks, in order:
   reset; `$0A`, `$1A`, `$FA` enable and `$0B`, `$A0`, `$00` disable; a
   disabled write is dropped; both RAM window ends; RAM bank 0 in mode 0
   regardless of BANK2, banks 2 and 3 in mode 1, and back.
+- RAM-bearing types `$02` and `$03` with RAM size `$00` and `$01`: RAMG is
+  accepted, an enabled RAM read is local `$FF`, writes are dropped (no
+  backing request), the ROM side still banks; size `$02` gives one bank.
+- Header reloaded to ROM-only and to an unsupported type without a reset
+  while BANK1=2, BANK2=3, MODE=1 and RAM enabled: both windows translate to
+  the identity, RAM is local, register writes are local; reloading the MBC1
+  header restores the stale banking and RAM contents.
 - MBC1+RAM, 1 MiB / 8 KiB: one RAM bank in mode 1; BANK2 bit 0 only
   (96 & 63 = 32, 64 & 63 = 0).
 - ROM size codes `$07`, `$08`, `$52`, `$54`, `$FF` keep seven bank bits;

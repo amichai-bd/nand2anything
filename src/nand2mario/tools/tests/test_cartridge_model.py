@@ -25,6 +25,40 @@ class CartridgeModelTests(unittest.TestCase):
         self.assertEqual([m.rom_bank_mask(code) for code in range(8)], [1, 3, 7, 15, 31, 63, 127, 127])
         self.assertEqual(m.rom_bank_mask(0x52), 127)
         self.assertEqual([m.ram_bank_mask(code) for code in range(6)], [0, 0, 0, 3, 3, 3])
+        self.assertEqual([m.has_ram_capacity(code) for code in range(7)],
+                         [False, False, True, True, True, True, False])
+
+    def test_ram_size_zero_means_no_ram(self):
+        # Pan Docs $0149: $00 is no RAM even for a RAM-bearing type.
+        for cartridge_type in (m.MBC1_RAM, m.MBC1_RAM_BATTERY):
+            for code in (0x00, 0x01):
+                c = cartridge(cartridge_type, 6, code)
+                c.write(0x0000, 0x0A)
+                self.assertTrue(c.registers[m.RAMG])
+                self.assertFalse(c.ram_present)
+                self.assertEqual(c.translate(0xA000, False), ('local', None))
+                self.assertEqual(c.translate(0xA000, True), ('local', None))
+                c.write(0xA000, 0x55)
+                self.assertEqual((c.read(0xA000), c.defined_ram_bytes()), (0xFF, []))
+        c = cartridge(m.MBC1_RAM, 6, 2)
+        c.write(0x0000, 0x0A)
+        self.assertEqual(c.translate(0xA000, False), ('ram', 0))
+
+    def test_rom_only_header_ignores_stale_registers(self):
+        c = cartridge(m.MBC1_RAM_BATTERY, 6, 3)
+        c.write(0x2000, 2)
+        c.write(0x4000, 3)
+        c.write(0x6000, 1)
+        c.write(0x0000, 0x0A)
+        self.assertEqual((c.rom_bank(0x0000), c.rom_bank(0x4000), c.ram_bank()), (96, 98, 3))
+        for cartridge_type in (m.ROM_ONLY, 0x13):
+            c.load(m.HEADER_TYPE, cartridge_type)   # no reset: registers stay
+            self.assertEqual(c.registers[m.BANK1], 2)
+            self.assertEqual((c.rom_bank(0x0000), c.rom_bank(0x4000)), (0, 1))
+            self.assertEqual(c.translate(0x4123, False), ('rom', 0x4123))
+            self.assertEqual(c.translate(0xA000, False), ('local', None))
+        c.load(m.HEADER_TYPE, m.MBC1_RAM_BATTERY)
+        self.assertEqual((c.rom_bank(0x0000), c.rom_bank(0x4000), c.ram_bank()), (96, 98, 3))
 
     def test_rom_only_ignores_registers_and_has_no_ram(self):
         c = cartridge(m.ROM_ONLY, 0, 0)
