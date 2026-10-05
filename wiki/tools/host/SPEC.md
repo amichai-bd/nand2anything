@@ -26,10 +26,12 @@ otherwise. WARN never fails. `--json` prints a list of
 `quartus-shims` writes one executable POSIX `sh` forwarder,
 `DIR/quartus_<x>`, for every `quartus_<x>.exe` in `--source`. The default
 source is the first `cfg/host.json` Windows glob match containing
-`quartus_sh.exe`. Each forwarder carries the marker
+`quartus_sh.exe`. The source is resolved to an absolute path, so each
+forwarder works from any working directory. Each forwarder carries the marker
 `# n2a quartus-wsl shim` and runs `exec "<source>/quartus_<x>.exe" "$@"`.
-Before any write, it validates all targets. If a target exists without the
-marker, it writes nothing and exits 2. Rewriting its own shims is idempotent.
+Before any write, it validates all targets. If any target is a symlink
+(including a dangling one) or exists without the marker, it writes nothing
+and exits 2. Rewriting its own shims is idempotent.
 `--dry-run` lists the count and writes nothing. A missing source exits 2.
 
 ## Items
@@ -43,7 +45,8 @@ marker, it writes nothing and exits 2. Rewriting its own shims is idempotent.
 | `cocotb` | installed distribution | equals the `cocotb==` pin in `dv_requirements` | FAIL: `pip install --user [--break-system-packages] -r ...`; the flag is added when the interpreter is externally managed (PEP 668) |
 | `pillow` | installed distribution | any version installed | WARN: `pip install --user pillow==<pillow_baseline>`; nand2doom frame decode and nand2linux capture encoding need it |
 | `verilator` | `VERILATOR`, then `PATH` (same order as `tools/build/build.py`) | `--version` major.minor equals the pin | FAIL: source build of the pinned tag into the configured prefix plus `export VERILATOR` |
-| `quartus` | `QUARTUS_SH`, then `quartus_sh` on `PATH` (nand2doom and nand2linux order) | `--version` starts with the configured release | FAIL: on WSL2 with a Windows install, `quartus-shims` plus `PATH`/`QUARTUS_BIN` exports; else install Linux Quartus |
+| `quartus` | `quartus_sh` on `PATH` (nand2linux runs bare `quartus_*` names; nand2doom falls back to it) | `--version` starts with the configured release | FAIL: on WSL2 with a Windows install, `quartus-shims` plus `PATH`/`QUARTUS_BIN` exports; else install Linux Quartus |
+| `quartus-sh` | only when `QUARTUS_SH` is set (nand2doom override) | the override resolves and its version matches | FAIL: fix or unset `QUARTUS_SH`; a valid override never masks a missing `PATH` entry |
 | `quartus-bin` | `QUARTUS_BIN` (nand2tetris default `~/intelFPGA_lite/25.1/quartus/bin`) | `quartus_sh` exists there | WARN |
 | `quartus-rootdir` | `QUARTUS_ROOTDIR` | `libraries/megafunctions/sld_hub.vhd` exists there | WARN: needed by nand2linux JTAG staging |
 
@@ -70,6 +73,8 @@ missing git-lfs and cocotb with PEP 668 remediation; Python without
 `compression.zstd` and missing Pillow as WARN only; wrong cocotb, Python
 and Quartus versions; a WSL2 host with only a Windows install (shim and
 `QUARTUS_ROOTDIR` suggestions); a shimmed WSL2 host that passes; a native
-host without Quartus; CLI exit status for PASS, WARN-only and FAIL; JSON
-output; shim dry run, write, idempotent rewrite, foreign-file refusal and
-empty source.
+host without Quartus; a valid `QUARTUS_SH` with `quartus_sh` absent from
+`PATH` (and the reverse); CLI exit status for PASS, WARN-only and FAIL; JSON
+output; shim dry run, write, idempotent rewrite, foreign-file and dangling-symlink
+refusal with nothing written, a relative source whose shim runs from another
+directory with arguments preserved, and empty source.

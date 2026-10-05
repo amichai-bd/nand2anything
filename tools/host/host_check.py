@@ -219,23 +219,30 @@ def quartus_version(host, executable: str) -> str | None:
     return match.group(1) if rc == 0 and match else None
 
 
-def check_quartus(host, cfg) -> Item:
-    # nand2doom honours QUARTUS_SH then PATH; nand2linux uses PATH.
-    candidate = host.env.get("QUARTUS_SH") or "quartus_sh"
+def check_quartus_executable(host, cfg, name: str, candidate: str, source: str, fix: list[str]) -> Item:
     resolved = host.which(os.path.expanduser(candidate))
     release = cfg["quartus"]["release"]
     if resolved is None:
         where = "a Windows install was found; it needs shims" if windows_quartus_bins(host, cfg) and is_wsl(host) \
             else "no install found"
-        return Item("quartus", "FAIL", f"'{candidate}' not found (QUARTUS_SH, then PATH); {where}",
-                    shim_fix(host, cfg))
+        return Item(name, "FAIL", f"'{candidate}' not found ({source}); {where}", fix)
     version = quartus_version(host, resolved)
     if version is None:
-        return Item("quartus", "FAIL", f"{resolved} --version failed", shim_fix(host, cfg))
+        return Item(name, "FAIL", f"{resolved} --version failed", fix)
     if not version.startswith(release):
-        return Item("quartus", "FAIL", f"Quartus {version} at {resolved}; the repository uses {release}",
-                    shim_fix(host, cfg))
-    return Item("quartus", "PASS", f"Quartus {version} at {resolved}")
+        return Item(name, "FAIL", f"Quartus {version} at {resolved}; the repository uses {release}", fix)
+    return Item(name, "PASS", f"Quartus {version} at {resolved}")
+
+
+def check_quartus(host, cfg) -> list[Item]:
+    # nand2linux runs bare quartus_* names from PATH, so PATH is required even
+    # when nand2doom's QUARTUS_SH override is set; that override is checked on its own.
+    items = [check_quartus_executable(host, cfg, "quartus", "quartus_sh", "PATH", shim_fix(host, cfg))]
+    override = host.env.get("QUARTUS_SH")
+    if override:
+        items.append(check_quartus_executable(host, cfg, "quartus-sh", override, "QUARTUS_SH",
+                                              ["unset QUARTUS_SH, or point it at a working quartus_sh"]))
+    return items
 
 
 def check_quartus_bin(host, cfg) -> Item:
@@ -264,7 +271,7 @@ def check_quartus_rootdir(host, cfg) -> Item:
 
 def run_checks(host, cfg, root: Path = ROOT) -> list[Item]:
     return [check_host_kind(host), check_python(host, cfg), check_zstd(host, cfg), check_git_lfs(host),
-            check_cocotb(host, cfg, root), check_pillow(host, cfg), check_verilator(host, cfg), check_quartus(host, cfg),
+            check_cocotb(host, cfg, root), check_pillow(host, cfg), check_verilator(host, cfg), *check_quartus(host, cfg),
             check_quartus_bin(host, cfg), check_quartus_rootdir(host, cfg)]
 
 
@@ -273,13 +280,17 @@ def shim_text(executable: str) -> str:
 
 
 def write_shims(source: Path, directory: Path, dry_run: bool) -> list[str]:
-    """Write one forwarder per quartus_*.exe; refuse to replace a foreign file."""
+    """Write one forwarder per quartus_*.exe; refuse to replace a foreign file or
+    any symlink, and embed absolute paths so a shim works from any directory."""
+    source = source.resolve()
     executables = sorted(source.glob("quartus_*.exe"))
     if not executables:
         raise ValueError(f"no quartus_*.exe in {source}")
     planned = []
     for executable in executables:
         target = directory / executable.stem
+        if target.is_symlink():
+            raise ValueError(f"refusing to write through symlink {target}")
         if target.exists() and SHIM_MARKER not in target.read_text(encoding="utf-8", errors="replace"):
             raise ValueError(f"refusing to overwrite non-shim file {target}")
         planned.append((target, shim_text(str(executable))))

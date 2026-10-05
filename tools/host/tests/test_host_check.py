@@ -1,7 +1,9 @@
 """Host readiness detection and remediation against injected native-Linux and WSL2 hosts."""
 import contextlib
 import io
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -148,6 +150,20 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(item.status, 'FAIL')
         self.assertIn('for Linux', item.fix[0])
 
+    def test_quartus_sh_override_does_not_mask_missing_path(self):
+        host = ready_native()
+        host.env.update(PATH='/usr/bin', QUARTUS_SH='/opt/quartus/bin/quartus_sh')
+        items = by_name(host)
+        self.assertEqual((items['quartus'].status, items['quartus-sh'].status), ('FAIL', 'PASS'))
+        self.assertIn('(PATH)', items['quartus'].detail)
+        self.assertTrue(any('PATH' in line for line in items['quartus'].fix))
+
+    def test_broken_quartus_sh_override_fails_on_its_own(self):
+        host = ready_native()
+        host.env['QUARTUS_SH'] = '/missing/quartus_sh'
+        items = by_name(host)
+        self.assertEqual((items['quartus'].status, items['quartus-sh'].status), ('PASS', 'FAIL'))
+
     def test_wrong_quartus_release_fails(self):
         host = ready_native()
         host.executables['/opt/quartus/bin/quartus_sh'] = (0, 'Version 23.1std.1 Build 993\n')
@@ -207,6 +223,31 @@ class ShimTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'refusing'):
             host_check.write_shims(self.source, self.target, dry_run=False)
         self.assertFalse((self.target / 'quartus_sta').exists())
+
+    def test_refuses_dangling_symlink_without_writing(self):
+        self.target.mkdir()
+        outside = Path(self.tmp.name, 'outside')
+        (self.target / 'quartus_sta').symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            host_check.write_shims(self.source, self.target, dry_run=False)
+        self.assertFalse(outside.exists())
+        self.assertFalse((self.target / 'quartus_sh').exists())
+
+    def test_relative_source_shim_runs_from_any_directory(self):
+        script = self.source / 'quartus_sh.exe'
+        script.write_text('#!/bin/sh\nprintf "%s|" "$@"\n')
+        script.chmod(0o755)
+        cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        try:
+            host_check.write_shims(Path('bin64'), self.target, dry_run=False)
+        finally:
+            os.chdir(cwd)
+        elsewhere = Path(self.tmp.name, 'elsewhere')
+        elsewhere.mkdir()
+        done = subprocess.run([str(self.target / 'quartus_sh'), '--flow', 'compile', 'a b'],
+                              cwd=elsewhere, capture_output=True, text=True, timeout=30)
+        self.assertEqual((done.returncode, done.stdout), (0, '--flow|compile|a b|'))
 
     def test_empty_source_rejected(self):
         with self.assertRaisesRegex(ValueError, 'no quartus_'):
