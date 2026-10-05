@@ -183,10 +183,12 @@ input transports turn the actual player, the pinned indexed-frame CRC is
 the exact two-turn, phase-separated scenario above; the initial scene pins
 are independent of the input sequence. The gate keeps the real-time image
 because its input arrives at a test-bench cycle, which makes post-input frames
-depend on CPU timing. The deterministic-time image renders the same scene
-(`9da80229`/`516470a8`) on every core and backend; the
-[native performance harness](../platform/DV.md#native-performance-harness)
-owns those microarchitecture-independent pins.
+depend on CPU timing. The ordinary deterministic image defines an
+instruction-count time policy; it does not guarantee identical game state or
+frame ordinals across execution schedules. The separate no-input
+[native rendering oracle](../platform/DV.md#native-performance-harness)
+requires matching game state and raw pixels in explicit render-verification
+mode. It does not replace this production input gate.
 Cache acceptance latches the presence of at least one instruction hit, one
 instruction miss, one data hit, and one data miss; it does not count every
 per-access pulse in Python during this long simulation.
@@ -291,3 +293,10 @@ or a different elapsed-time schedule alone does not justify CRC changes.
 The chosen profile must pass `n2d_doom_system`; retained older-platform or
 instruction-set-model results do not satisfy final timing or physical evidence.
 The default stays `Os` until this evidence justifies another selection.
+
+Render verification resolves its call witnesses from each actual ELF before
+native compilation or simulation. Optimized/LTO images that remove `G_Ticker`
+or `D_Display` cannot supply that witness and fail closed. Any verification-only
+retained/noinline policy for the compiler matrix needs separately identified,
+symmetric correctness evidence; it must not affect production FPS images.
+The default `Os` no-input proof does not approve optimized input goldens.
