@@ -91,10 +91,10 @@ producing 640x400 image pixels with 40 black lines above and below. Porch,
 sync, and border pixels drive RGB zero. Sync timing continues even when the
 framebuffer is being modified.
 
-The scan port fetches each source byte once for a horizontal pixel pair and
-retains it for the second pixel. It may reread the source row for the vertically
-duplicated output line; all of that traffic stays in embedded RAM and consumes
-no SDRAM bandwidth. An implementation pipeline delays RGB, active indication,
+The scan port reads the raster word on every clock and selects the source
+byte for the current output pixel. The front bank is immutable during scanout,
+so duplicated pixels need no hold register. Repeated horizontal and vertical
+reads stay in embedded RAM and consume no SDRAM bandwidth. An implementation pipeline delays RGB, active indication,
 and sync together so the externally observed coordinates remain aligned.
 The implemented pipeline is exactly two 25 MHz clocks: one synchronous
 front-bank read followed by one synchronous palette lookup. Coordinates,
