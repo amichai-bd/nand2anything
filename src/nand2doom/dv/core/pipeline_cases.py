@@ -193,9 +193,9 @@ async def check_divide_pairs(dut, rng: random.Random) -> None:
     """Quotient/remainder pairs that may and may not share one division.
 
     A remainder over unchanged operands follows its quotient directly, after
-    an independent instruction, and after a multiply; an operand rewrite
-    (same value, different value), a signedness change, or an intervening
-    divide with other operands must each recompute.
+    an independent instruction, after a multiply, and after an operand is
+    rewritten with the same value. A changed operand value, a signedness
+    change, or an intervening divide with other operands must recompute.
     """
     body = [
         *load_immediate(1, -100_003),
