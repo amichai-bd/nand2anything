@@ -4217,7 +4217,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system:test",
+        "run_id": "9a68a33a0222431d8cc22323daeb940a",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 18.219839457189664,
+        "result": "PASS",
+        "recipe_sha256": "ef27e770f71045e633bec76e330ba486d1f7e56fe82ee16364253509c8f85a0a",
+        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
+      }
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4269,6 +4280,58 @@
         "result": "PASS",
         "recipe_sha256": "3a0359e65718801092c4b0feba18186663a3ec3745a0949797876cd5af500e66",
         "revision": "37f4a1fcc7668814eb1700c368cb8e203255f110"
+      }
+    },
+    "registry:n2m_timer:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_timer:test",
+        "run_id": "d3321763d0b9435f95ae870de8625062",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 12.886183913098648,
+        "result": "PASS",
+        "recipe_sha256": "48af7c8c3d3f66bff585fb3ada5781fb5d7e58a2dded7cc0d8492c7f20c80cc4",
+        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
+      }
+    },
+    "registry:n2m_interrupts:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_interrupts:test",
+        "run_id": "de5f2106cdbf4cb6a122d5a7853740d9",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 12.228621778078377,
+        "result": "PASS",
+        "recipe_sha256": "fabc27373fd10f1974679641633e1a2cb60fdeb031c1914e1597421c06621050",
+        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
+      }
+    },
+    "check:diagram-build:mario:timer": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:timer",
+        "run_id": "5e763feb379f4a8bb7fa0283def6b1e6",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.6251430958509445,
+        "result": "PASS",
+        "recipe_sha256": "629e558d3c219c4f6e7fb1a51f55fe8f039b63a5a85c84b8d9248d66d7a639ba",
+        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
+      }
+    },
+    "check:diagram-build:mario:interrupts": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:interrupts",
+        "run_id": "35b7a8bf8e1a47b09378ce2f0f6e262b",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.3704201839864254,
+        "result": "PASS",
+        "recipe_sha256": "bf1e772d639ac57dbe7c9f10e86bcf198eb62528f823732ccc26c108a45f0162",
+        "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
       }
     }
   }
