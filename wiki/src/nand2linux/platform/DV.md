@@ -3091,7 +3091,9 @@ substitutes for that evidence.
 
 | Requirement | Smallest target / boundary | Initial witness and later gate |
 | --- | --- | --- |
-| Four pending store misses | `n2l_four_store_misses`, CPU-facing D adapter | Withhold responses for 512 clocks, admit four distinct lines within 16 admission clocks per store; then complete and read back each store. `STORE_CONCURRENCY` identifies serialization. |
+| Four pending store misses | `n2l_four_store_misses`, CPU-facing D adapter | Withhold responses for 512 clocks, admit and retire four distinct stores within 16 admission clocks each. Before the first fill, require a warm unrelated hit, covered byte/halfword/word reads and a same-line byte store at quota. A fifth-line demand must stall then return its own data as older stores progress. In a second phase, a fifth distinct store must hold Q105 until an older fill installs, then resume. Check exact physical fill addresses/counts and all stored words; bound the complete test to 4,000 cycles. `STORE_CONCURRENCY` identifies serialization. |
+| Dirty replacement and randomized bytes | `n2l_dirty_store_pressure`, CPU-facing D adapter | Fill four dirty ways, withhold writeback credit, accept four same-set store misses and return their fills. Require no writeback or premature drain during 80 held cycles; buffered load remains usable. Release credit, require four dirty replacements, evict/reload all eight lines and check every byte. Then run 128 seeded masked operations without per-operation drain, with 1–9 cycle memory delays, comparing loads and final full-line contents to independent architectural bytes. Evidence includes seed, complete random stimulus and public transactions. |
+| Fill installation progress | `n2l_tq_forwarding_contract`, public cache/TQ | Offer a warm store every cycle across a cold fill return. Require observable backpressure and exactly one fill write within six cycles of return (three eligible competing lookups plus pipeline latency), then independently read both lines. Also return four old fills with installation credit withheld, release credit and continuously offer new cold misses to other sets for 64 cycles; every old set must install before the bound, with final data checked. This detects both core-priority and low-entry-reuse starvation. |
 | Early byte coverage | `n2l_tq_forward_byte`, cache/TQ | Store lane 1, load only lane 1, require one response within eight clocks while fill latency is 80. |
 | Early halfword coverage | `n2l_tq_forward_halfword`, cache/TQ | Store/load lanes 2–3; other word bytes remain unknown. |
 | Early word coverage | `n2l_tq_forward_word`, cache/TQ | Store/load all four word lanes, without waiting for other line words. |
@@ -3114,8 +3116,8 @@ data correctness. These targets are coverage obligations; their presence does
 not establish a passing result, which is recorded in the issue ledger.
 
 The adapter witness counts actual accepted requests before any response is
-possible. Readback alone cannot pass its concurrency condition. Queue-full and
-fifth-demand tests extend that boundary in milestone 3. MC coverage adds all
+possible. Readback alone cannot pass its concurrency condition. The fifth-demand
+and fifth-store phases check load capacity and store retirement backpressure. MC coverage adds all
 traffic classes, partial-overlay cases, wraparound, simultaneous pop/merge,
 response contention and fairness in milestone 4, before the SDRAM model or CPU
 is introduced. Existing write-only MC witness is not evidence for these reads.

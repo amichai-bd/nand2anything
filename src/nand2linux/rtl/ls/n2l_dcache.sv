@@ -122,7 +122,7 @@ module n2l_dcache #(
     logic              pipe_probe_Q3H;
     n2l_cache_pkg::t_cache_fm_req     cache2fm_req_Q3H;
     n2l_cache_pkg::t_cache_fm_rd_rsp  fm2cache_rd_rsp;
-    logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count;
+    logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count;
 
     // Access decode
     logic [n2l_pkg::RV_ADDR_W-1:0]         acc_addr;
@@ -175,6 +175,8 @@ module n2l_dcache #(
     logic                                 hold_merged_Q1H;
     n2l_cache_pkg::t_cache_word       hold_word;
 
+    logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] pending_store_lines;
+    logic store_quota_miss, store_hold, next_store_hold, store_hold_wait;
     logic ordinary_ram_Q103H, ordinary_ram_Q104H, ordinary_ram_Q105H;
     logic ordinary_ram_pending;
     logic ordinary_tag_hit_Q104H;
@@ -226,14 +228,21 @@ module n2l_dcache #(
     // Far memory: one fill outstanding, its line address; fills requested
     // and not yet installed by their FILL lookup
     logic                                 fill_outstanding_Q1H;
-    logic [2:0]                           fill_pending_count_Q1H;
-    logic [2:0]                           next_fill_pending_count_Q1H;
+    logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] fill_pending_count_Q1H;
+    logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] next_fill_pending_count_Q1H;
     logic                                 fill_installing_Q3H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_line_Q1H;
     logic                                 fill_request;
     logic                                 evict_request;
-    // A second fill request while one is outstanding (the access promised
-    // before the first one's miss was known) waits in a one-entry buffer
+    // Five pending line reads plus one active channel owner. The TQ keeps
+    // returned data; this queue contains addresses, not cache-line copies.
+    localparam int FILL_QUEUE_DEPTH = 5;
+    localparam int FILL_QUEUE_INDEX_W = $clog2(FILL_QUEUE_DEPTH);
+    logic [FILL_QUEUE_INDEX_W-1:0] fill_q_read, next_fill_q_read;
+    logic [FILL_QUEUE_INDEX_W-1:0] fill_q_write, next_fill_q_write;
+    logic [$clog2(FILL_QUEUE_DEPTH+1)-1:0] fill_q_count, next_fill_q_count;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_q_line [FILL_QUEUE_DEPTH];
+    logic fill_q_push, fill_q_pop;
     logic                                 fm_buf_valid_Q1H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fm_buf_line_Q1H;
     logic                                 fill_start;
@@ -323,18 +332,22 @@ module n2l_dcache #(
     assign byp_latch_hit_lookup[1] = byp_latch_valid_Q1H[1] && (byp_latch_line_Q1H[1] == lookup_line);
     assign byp_latch_match_lookup  = |byp_latch_hit_lookup;
 
-    // Cache mode: the cache admits (two free entries: the previous cycle's
-    // access may still be allocating), no fill outstanding or about to be
-    // (a miss answered now, a request raised now), no read held, and an
-    // atomic's line warmed. Bypass: no RAM read outstanding; an atomic or
-    // the walker's PTE at latency > 0 needs the latch
+    // Ordinary cache accesses reserve two pipeline credits and wait for any
+    // held CPU owner, but can proceed during older store fills. PTE/atomic
+    // accesses additionally drain pending fills; atomics need a warmed line.
+    // Bypass requires no RAM read outstanding; an atomic or the walker's PTE
+    // at latency > 0 needs the latch.
     always_comb begin
         if ((lookup_pte_Q102H || lookup_atomic_Q102H) && !lookup_is_ram)
             ready_Q102H = 1'b1;
         else if (!bypass)
             ready_Q102H = !(lookup_pte_Q102H || lookup_atomic_Q102H ? ordinary_ram_pending :
-                            ordinary_ram_admission_blocked) && cache_ready && (tq_free_count >= 2) && !fill_outstanding_Q1H && !fm_buf_valid_Q1H &&
-                          !fill_request && !miss_now_Q3H && !hold_wait_Q1H && (!lookup_atomic_Q102H || warm_match);
+                            ordinary_ram_admission_blocked) && cache_ready && (tq_free_count >= 2) &&
+                          !miss_now_Q3H && !hold_wait_Q1H && !store_hold &&
+                          (!(lookup_pte_Q102H || lookup_atomic_Q102H) ||
+                           (!fill_outstanding_Q1H && !fm_buf_valid_Q1H && !fill_request &&
+                            (fill_pending_count_Q1H == '0))) &&
+                          (!lookup_atomic_Q102H || warm_match);
         else
             // (and no bypass core read issuing this cycle, known from last cycle's admitted lookup:
             // a slot admitted now would sit in Q103H through that read's
@@ -357,19 +370,19 @@ module n2l_dcache #(
     // core_issue does in cache mode: a walk that started into it had its
     // first PTE check refused and paid a retry that was not a miss, breaking
     // the per-level bound; found by the caches-off latency-8 Linux boot)
-    assign busy_Q102H = ordinary_ram_pending || iss_valid_Q2H || core_issue || miss_now_Q3H || fill_request || fm_buf_valid_Q1H ||
-                        fill_outstanding_Q1H || (fill_pending_count_Q1H != 3'd0) ||
+    assign busy_Q102H = store_hold || ordinary_ram_pending || iss_valid_Q2H || core_issue || miss_now_Q3H || fill_request || fm_buf_valid_Q1H ||
+                        fill_outstanding_Q1H || (fill_pending_count_Q1H != '0) ||
                         byp_pending_Q1H || (bypass && (byp_core_read_expected_Q1H || host_bypass_issue)) ||
                         warm_pending_Q1H || hold_wait_Q1H;
-    // TQ entries free when a fill is selected, and the pending count ends
-    // at its Q2 tag install. Its Q3 response/data write (including a dirty
-    // victim posted to memory) must still finish before reset may stop us.
+    // Fill owners and the pending count remain live through the Q3 data
+    // write and dirty-victim handoff. All other pipeline, probe and response
+    // obligations must also finish before reset may stop us.
     // This completion predicate does not change lookup busy/ready or gate
     // admitted requests: the MC must capture the final eviction normally.
-    assign drained = !busy_Q102H && (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)) &&
+    assign drained = !busy_Q102H && (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY)) &&
                      !iprobe_pending_Q1H && !host_pending_Q1H && !fill_outstanding_Q1H &&
                      !iss_valid_Q2H && !iss_valid_Q3H && !fill_installing_Q3H && !evict_request &&
-                     !cache2core_rsp.valid && !write_complete;
+                     !cache2core_rsp.valid && !write_complete && !forwarded_hold_valid;
 
     //----------------------------------------------------------
     // Issue arbiter (cache mode)
@@ -391,7 +404,7 @@ module n2l_dcache #(
     // line would report the pre-store RAM line)
     assign iprobe_issue = !ordinary_ram_pending && !bypass && iprobe_req.valid && !iprobe_pending_Q1H && !core_issue && !warm_issue &&
                           cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
-                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == 3'd0);
+                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == '0);
     // (a host probe is non-allocating: issued while a store miss's fill is
     // outstanding, buffered, pending, or about to be requested it would miss
     // and read the memory's stale line while the store's bytes wait in the
@@ -401,7 +414,7 @@ module n2l_dcache #(
     // and pipe state in the term, like iprobe_issue)
     assign host_issue   = !ordinary_ram_pending && !bypass && host_rd_req.rd_en && !host_pending_Q1H && !core_issue && !warm_issue &&
                           !iprobe_issue && cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
-                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == 3'd0) &&
+                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == '0) &&
                           !fill_request && !miss_now_Q3H;
 
     always_comb begin
@@ -492,6 +505,16 @@ module n2l_dcache #(
     assign next_forwarded_hold_valid = !ready_Q103H && (forwarded_hold_valid || capture_forwarded_hold);
     `N2A_DFF_RST(forwarded_hold_valid, next_forwarded_hold_valid, clk, rst)
     `N2A_DFF_RST_EN(forwarded_hold_word, cache2core_rsp.data, clk, capture_forwarded_hold, rst, '0)
+    // Q102 has no translated line address, so reserve a speculative lookup
+    // even at the four-store quota. Hits and same-line merges retire normally.
+    // A fifth distinct miss occupies a pipeline reservation and holds Q105
+    // until an older line installs; it cannot retire and admit another owner.
+    assign store_quota_miss = answered_Q3H && iss_write_Q3H && !iss_merged_Q3H &&
+        (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) && pipe_miss_Q3H &&
+        (pending_store_lines >= ($bits(pending_store_lines))'(4));
+    assign store_hold_wait = store_hold && (pending_store_lines > ($bits(pending_store_lines))'(4));
+    assign next_store_hold = store_quota_miss || store_hold_wait;
+    `N2A_DFF_RST(store_hold, next_store_hold, clk, rst)
     assign pte_rd_miss_Q3H  = answered_Q3H && iss_read_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_PTE) && pipe_miss_Q3H;
     assign warm_hit_Q3H     = answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_WARM) && pipe_hit_Q3H;
     assign warm_fill_rsp    = cache2core_rsp.valid && (cache2core_rsp.tag == n2l_cache_pkg::CACHE_REQ_WARM) && !cache2core_rsp.probe_miss;
@@ -529,7 +552,7 @@ module n2l_dcache #(
 
     // The pipeline freezes while a core read has no data yet (cache miss,
     // or a bypass read still in flight); the walker's missing PTE is retried
-    assign mem_hold_Q105H  = core_rd_miss_Q3H || (hold_wait_Q1H && !hold_rsp_now) ||
+    assign mem_hold_Q105H  = store_quota_miss || store_hold_wait || core_rd_miss_Q3H || (hold_wait_Q1H && !hold_rsp_now) ||
                              (bypass && byp_core_rd_Q105H && !acc_pte_Q105H && !byp_complete_Q105H);
     assign pte_retry_Q105H = pte_rd_miss_Q3H ||
                              (byp_core_rd_Q105H && bypass && !byp_complete_Q105H && acc_pte_Q105H);
@@ -626,25 +649,37 @@ module n2l_dcache #(
     assign wr_line_req.line_addr = cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
     assign wr_line_req.line      = cache2fm_req_Q3H.data;
 
-    // One fill outstanding on the fill channel, addressed from the pipe's
-    // Q3H request alone. ready_Q102H keeps further misses away until it
-    // lands, but the access promised in the cycle before the first miss was
-    // known may miss too: its request waits in the one-entry buffer and
-    // starts when the first lands (at latency 0 nothing is ever outstanding).
-    // The host's RAM read and the bypass share the data channel
-    assign fill_start      = !fill_outstanding_Q1H && (fm_buf_valid_Q1H || fill_request);
-    assign fill_start_line = fm_buf_valid_Q1H ? fm_buf_line_Q1H
-                                              : cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
-    logic next_fm_buf_valid_Q1H;
-    assign next_fm_buf_valid_Q1H = (fill_request && (fill_outstanding_Q1H || fm_buf_valid_Q1H)) ? 1'b1 :
-                               ((fill_start && fm_buf_valid_Q1H) ? 1'b0 : fm_buf_valid_Q1H);
-    `N2A_DFF_RST(fm_buf_valid_Q1H, next_fm_buf_valid_Q1H, clk, rst)
-    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_fm_buf_line_Q1H;
-    assign next_fm_buf_line_Q1H = cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
-    logic fill_buffer_capture;
-    assign fill_buffer_capture = fill_request && (fill_outstanding_Q1H || fm_buf_valid_Q1H);
-    `N2A_DFF_RST_EN(fm_buf_line_Q1H, next_fm_buf_line_Q1H, clk,
-                fill_buffer_capture, rst, '0)
+    // Keep the physical channel serial while logical misses wait in FIFO
+    // order. Empty-queue fall-through preserves same-cycle memory service.
+    // Every line remains uniquely owned by its TQ entry through installation.
+    assign fm_buf_valid_Q1H = fill_q_count != '0;
+    assign fm_buf_line_Q1H = fill_q_line[fill_q_read];
+    assign fill_start = !fill_outstanding_Q1H && (fm_buf_valid_Q1H || fill_request);
+    assign fill_start_line = fm_buf_valid_Q1H ? fm_buf_line_Q1H :
+        cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W];
+    assign fill_q_pop = fill_start && fm_buf_valid_Q1H;
+    assign fill_q_push = fill_request && !(fill_start && !fm_buf_valid_Q1H);
+    assign next_fill_q_count = fill_q_count + ($bits(fill_q_count))'(fill_q_push) -
+        ($bits(fill_q_count))'(fill_q_pop);
+    assign next_fill_q_read = !fill_q_pop ? fill_q_read :
+        ((fill_q_read == FILL_QUEUE_INDEX_W'(FILL_QUEUE_DEPTH-1)) ? '0 : fill_q_read + 1'b1);
+    assign next_fill_q_write = !fill_q_push ? fill_q_write :
+        ((fill_q_write == FILL_QUEUE_INDEX_W'(FILL_QUEUE_DEPTH-1)) ? '0 : fill_q_write + 1'b1);
+    `N2A_DFF_RST(fill_q_count, next_fill_q_count, clk, rst)
+    `N2A_DFF_RST(fill_q_read, next_fill_q_read, clk, rst)
+    `N2A_DFF_RST(fill_q_write, next_fill_q_write, clk, rst)
+    generate
+        genvar fill_slot;
+        for (fill_slot = 0; fill_slot < FILL_QUEUE_DEPTH; fill_slot++) begin : gen_fill_queue
+            logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line_q;
+            logic capture;
+            assign capture = fill_q_push && (fill_q_write == FILL_QUEUE_INDEX_W'(fill_slot));
+            assign fill_q_line[fill_slot] = line_q;
+            `N2A_DFF_RST_EN(line_q,
+                cache2fm_req_Q3H.address[n2l_pkg::RV_ADDR_W-1:n2l_pkg::CACHE_LINE_OFFSET_W],
+                clk, capture, rst, '0)
+        end
+    endgenerate
     assign fill_req.valid     = fill_start;
     assign fill_req.line_addr = fill_start_line;
     assign line_req.valid     = host_ram_read_Q1H || byp_issue_core || byp_issue_pte || byp_issue_warm || byp_issue_host;
@@ -659,9 +694,10 @@ module n2l_dcache #(
     `N2A_DFF_RST(fill_outstanding_Q1H, next_fill_outstanding_Q1H, clk, rst)
     `N2A_DFF_RST_EN(fill_line_Q1H, fill_start_line, clk, fill_start, rst, '0)
 
-    // Requested fills not yet installed (the FILL lookup at Q2H installs)
+    // Requested fills remain pending through the FILL completion at Q3H.
     assign fill_installing_Q3H = pipe_lu_op_Q3H == n2l_cache_pkg::CACHE_FILL_LU;
-    assign next_fill_pending_count_Q1H = fill_pending_count_Q1H + {2'b00, fill_request} - {2'b00, fill_installing_Q3H};
+    assign next_fill_pending_count_Q1H = fill_pending_count_Q1H + ($bits(fill_pending_count_Q1H))'(fill_request) -
+        ($bits(fill_pending_count_Q1H))'(fill_installing_Q3H);
     `N2A_DFF_RST(fill_pending_count_Q1H, next_fill_pending_count_Q1H, clk, rst)
 
     // The fill response is presented to the TQ the cycle the memory answers
@@ -828,6 +864,8 @@ module n2l_dcache #(
         .cache2core_rsp   (cache2core_rsp),
         .tq_idle          (tq_idle),
         .tq_free_count    (tq_free_count),
+        .pending_store_lines (pending_store_lines),
+        .install_ready (ram_wr_ready),
         .req_merged       (req_merged),
         .pipe_tag_rsp_Q2H (pipe_tag_rsp_Q2H),
         .pipe_hit_Q3H     (pipe_hit_Q3H),
@@ -902,7 +940,7 @@ module n2l_dcache #(
 
     // An already promised younger request may follow only a proved hit.
     `N2A_ASSERT_ERROR_NEVER(dcache_no_younger_ram_during_older_miss, clk, rst,
-        ordinary_ram_Q103H && (core_rd_miss_Q3H || hold_wait_Q1H))
+        ordinary_ram_Q103H && (core_rd_miss_Q3H || hold_wait_Q1H || store_quota_miss || store_hold_wait))
     `N2A_ASSERT_ERROR(dcache_early_credit_has_owner, clk, rst,
         ordinary_tag_hit_Q104H |-> (ordinary_ram_Q104H && !bypass))
     `N2A_ASSERT_ERROR_KNOWN(dcache_ready_known, clk, rst, {ready_Q102H, busy_Q102H, mem_hold_Q105H, pte_retry_Q105H})
@@ -920,13 +958,18 @@ module n2l_dcache #(
     // (never with the blocking adapters: asserted in the TQ)
     `N2A_ASSERT_ERROR(dcache_issue_answered, clk, rst,
                  iss_valid_Q3H |-> (pipe_hit_Q3H || pipe_miss_Q3H))
-    // One fill outstanding and at most one waiting behind it
-    `N2A_ASSERT_ERROR_NEVER(dcache_fill_overflow, clk, rst, fill_request && fill_outstanding_Q1H && fm_buf_valid_Q1H)
+    `N2A_ASSERT_ERROR(dcache_fifth_store_is_held, clk, rst,
+        (pending_store_lines > ($bits(pending_store_lines))'(4)) |-> store_hold)
+    `N2A_ASSERT_ERROR(dcache_store_pending_bound, clk, rst,
+        pending_store_lines <= ($bits(pending_store_lines))'(5))
+    `N2A_ASSERT_ERROR(dcache_dirty_victim_has_credit, clk, rst, evict_request |-> ram_wr_ready)
+    // One physical fill; bounded logical requests with simultaneous pop/push
+    `N2A_ASSERT_ERROR_NEVER(dcache_fill_overflow, clk, rst, fill_q_push && !fill_q_pop && (fill_q_count == ($bits(fill_q_count))'(FILL_QUEUE_DEPTH)))
     `N2A_ASSERT_ERROR_NEVER(dcache_fill_start_while_outstanding, clk, rst, fill_start && fill_outstanding_Q1H)
     // Every installed fill was requested; at most the queue's depth pend
     `N2A_ASSERT_ERROR_NEVER(dcache_fill_pending_underflow, clk, rst,
-                       fill_installing_Q3H && !fill_request && (fill_pending_count_Q1H == 3'd0))
-    `N2A_ASSERT_ERROR(dcache_fill_pending_bounded, clk, rst, fill_pending_count_Q1H <= 3'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY))
+                       fill_installing_Q3H && !fill_request && (fill_pending_count_Q1H == '0))
+    `N2A_ASSERT_ERROR(dcache_fill_pending_bounded, clk, rst, fill_pending_count_Q1H <= ($bits(fill_pending_count_Q1H))'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY))
     `N2A_ASSERT_ERROR_NEVER(dcache_line_channel_double_request, clk, rst,
                        (host_ram_read_Q1H + byp_issue_core + byp_issue_pte + byp_issue_warm + byp_issue_host) > 1)
     // The fill channel answers only the fill it was asked for

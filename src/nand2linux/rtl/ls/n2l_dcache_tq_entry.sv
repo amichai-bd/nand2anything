@@ -3,7 +3,7 @@
 // One entry: IDLE -> LU_CORE (looked up) -> hit: IDLE, miss: MB_WAIT_FILL
 // (the merge buffer holds the write bytes of a write-allocate) ->
 // MB_FILL_READY (the far-memory line arrived and was merged) -> the fill
-// lookup -> IDLE. A read or write to the same line while the entry waits
+// lookup -> MB_INSTALL -> Q3 completion -> IDLE. A read or write to the same line while the entry waits
 // merges into it (rd/wr merge hits). Adapted: 32-bit line addresses, the
 // requester tag, and the non-allocating probe (a probe that misses returns
 // to IDLE instead of waiting for a fill). The byte-wise merges are loops.
@@ -124,6 +124,12 @@ module n2l_dcache_tq_entry (
                 // merge lands at this edge, after the fill lookup would have
                 // read the merge buffer and read context: hold one cycle)
                 if (first_fill && !core_req_valid_Q1H && !rd_req_hit_mb && !wr_req_hit_mb)
+                    next_tq_entry.state = n2l_cache_pkg::CACHE_S_MB_INSTALL;
+            end
+            n2l_cache_pkg::CACHE_S_MB_INSTALL: begin
+                // Keep the ID and data owned through the final array write
+                // and dirty-victim handoff, not just fill lookup selection.
+                if (rsp_for_me_Q3H && (pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU))
                     next_tq_entry.state = n2l_cache_pkg::CACHE_S_IDLE;
             end
             default: next_tq_entry.state = tq_entry.state;

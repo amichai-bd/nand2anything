@@ -71,6 +71,7 @@ module n2l_icache #(
     logic cache_ready, write_complete, tq_idle, req_merged, clear_tags;
     n2l_cache_pkg::t_cache_rd_rsp cache2core_rsp;
     n2l_cache_pkg::t_cache_tag_rsp unused_tag_rsp_Q2H;
+    logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] unused_pending_store_lines;
     logic pipe_hit_Q3H, pipe_miss_Q3H, pipe_probe_Q3H;
     n2l_cache_pkg::t_cache_word pipe_rd_word_Q3H;
     n2l_cache_pkg::t_cache_cl pipe_rd_line_Q3H;
@@ -498,6 +499,8 @@ module n2l_icache #(
         .cache2core_rsp   (cache2core_rsp),
         .tq_idle          (tq_idle),
         .tq_free_count    (tq_free_count),
+        .pending_store_lines (unused_pending_store_lines),
+        .install_ready (1'b1),
         .req_merged       (req_merged),
         .pipe_tag_rsp_Q2H (unused_tag_rsp_Q2H),
         .pipe_hit_Q3H     (pipe_hit_Q3H),

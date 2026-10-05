@@ -53,7 +53,7 @@ async def forwarded_hold(dut):
         # The production bus suppresses rd_en/wr_en when the CPU cannot
         # advance. Vary the inactive younger payload, retaining that contract;
         # a qualified request at this port would actually issue a store.
-        for index in range(8):
+        for index in range(max(8, fill_due + 8 - b.n)):
             younger = (((BASE + 4) >> 2) << 36) | (15 << 32) | index
             out = await b.tick(ready_Q103H=0, req_Q103H=younger, read_byte_en_Q103H=0)
             assert not out["mem_hold_Q105H"] and out["rd_word_Q105H"] == expected, (

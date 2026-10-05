@@ -297,15 +297,20 @@ access that is not issued in Q103 (MMIO, or replayed) releases its promise
 and only an issued access becomes the Q104 owner. A Q104 tag result returns early credit only when valid, unmerged, a nonprobe
 CORE read/write, a hit, and associated with that ordinary Q104 owner. A Q103
 owner always blocks another admission. A Q104 miss blocks admission before it
-moves to Q105; the Q105 miss then holds the pipeline. This permits independent
+moves to Q105. At Q105, an unresolved load holds the pipeline, whereas an
+ordinary store miss retires if its pending-line quota allows it; a fully covered
+merge-buffer load can also complete there. This permits independent
 ready hit promises every two cycles: A selected-data read/B promise, then A
 retirement/B tag read, then B selected-data read/next promise. The earlier
 response is consumed before the next data read can replace the sole output.
-No response queue is assumed. Admission/refill waits and this scheduling interval
-are separate from the two-edge array latency.
+Ordinary array hits use that consumption schedule. An early merge-buffer load
+has a separate retained word when its CPU owner cannot advance, as specified
+below. Admission/refill waits and this scheduling interval are separate from
+the two-edge array latency.
 
-All existing queue-space/refill/hold constraints still apply at admission.
-PTE/atomic lookup and bypass paths use full ordinary-owner occupancy; early
+Queue-space and held-owner constraints apply to ordinary admission without a
+global pending-fill barrier. PTE/atomic lookup and bypass paths use full
+ordinary-owner occupancy; early
 credit never admits those special owners. Busy, halt/reset drain and probe/host/
 warm-up exclusion include all Q103/Q104/Q105 owners, even a hit whose admission
 credit was returned. A request promised in Q102 still issues from advancing
@@ -357,7 +362,7 @@ is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
 
 ### Data-cache transaction queue
 
-The data-side transaction queue (`n2l_dcache_tq`, four `n2l_dcache_tq_entry`
+The data-side transaction queue (`n2l_dcache_tq`, eight `n2l_dcache_tq_entry`
 entries) admits each core lookup in the cache pipe's Q2, from the pipe's
 registered lookup, never from the live Q1 request. In that cycle the lookup
 either joins the entry that already serves its line (a read or write merge:
@@ -406,6 +411,24 @@ warm-up, I-cache and host probes) keep their meaning. `req_merged` is a Q2
 signal. Assertions check that a Q2 lookup always finds an entry, that a fill
 never issues past a merge into its own entry, and that the early Q2 answer
 names the entry the lookup joined or allocates.
+
+A selected D fill enters an installation state and keeps its entry through the
+Q3 array write and dirty-victim handoff. Only that matching fill completion
+releases the entry. I-cache storage remains four entries; shared lookup IDs
+are three bits so they can name all eight D-side entries. I-side array indices
+remain two bits; assertions require returned I-side IDs to be less than four.
+
+The D adapter queues up to five physical line addresses behind its active
+memory-channel owner. It can pass a request straight through an empty queue,
+including zero-latency memory service. Simultaneous dequeue/enqueue preserves
+FIFO order, and the active line address stays captured until the response.
+The TQ stores returned data. Ordinary CPU accesses can proceed while these
+fills are pending, subject to pipeline credits and the four-store retirement
+quota. PTE, atomic and coherent-probe service retain their drain requirements.
+A fill is selected only with downstream writeback credit and no earlier fill
+installation in flight. After three competing core lookups while a fill is
+eligible, the TQ withdraws ready to provide an installation slot. A same-entry
+Q2 merge can delay that selection by one more cycle without losing its bytes.
 
 ### Data-side VIPT and late faults
 
@@ -1038,6 +1061,15 @@ store cannot consume the demand or maintenance reservation. Queue occupancy
 alone is not sufficient to admit an access. Same-line stores may merge while
 the four store-line quota is occupied, provided a lookup credit exists.
 
+The quota limits retired pending store lines. Q102 admission precedes the
+translated address and hit/merge verdict, so a lookup at quota may consume a
+pipeline reservation. If it is a fifth distinct store miss, Q105 holds that
+store and prevents younger admission until an older line completes installation.
+The transient fifth owner is unretired; hits and same-line stores instead
+complete normally. Thus a full quota does not force every store to drain before
+its address can be classified. A demand load uses its separate reserved owner
+when the four older store lines remain pending.
+
 The CPU interface still permits only one unresolved ordinary load. A pending
 store does not globally block loads: resident hits and completely covered
 merge-buffer reads complete normally. A partially covered merge-buffer read
@@ -1081,7 +1113,12 @@ subsequent stores cannot change that snapshot. A Q2 merge into an entry being
 selected for installation delays installation or uses an explicitly verified
 forwarding path; it must not install the pre-merge snapshot. Returned fills
 receive a reserved issue opportunity after at most three competing core
-lookups, so sustained traffic cannot permanently prevent entry retirement.
+lookups. Ready entries are selected in round-robin order, advancing the cursor
+only when a fill actually issues. An eligible entry waits at most seven other
+fill selections, so reuse of lower-numbered entries cannot starve it. With
+continuous writeback credit, the eight-entry scan and three-cycle installation
+reservation bound each ready entry's installation within 64 cycles, including
+a possible same-entry merge delay.
 
 ### Memory queues and line completion
 

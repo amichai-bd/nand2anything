@@ -114,11 +114,11 @@ mirrors them and the unit tests check both profiles):
 | Term | Expression | 25 MHz (160/195, capture 2) | 12.5 MHz (62/97, capture 1) |
 | --- | --- | --- | --- |
 | `T_op` | `max(1+tRCD+(capture+8)+1+tRP+1, 1+tRCD+8+tWR+1+tRP+1) + 2` | 19 | 19 |
-| `N_read`, `N_write` | `3+2+2+1+(TQ+1)+TQ+3`, `3+2+2+(TQ+1)+WB+1` (v5 §2 rows, TQ = 4, WB = 4) | 20, 17 | 20, 17 |
-| `T_ops` | `(N_read + N_write) x T_op` | 703 | 703 |
-| `N_refresh` | `ceil((2I + T_ops + D) / (I - (1+tRC)))`, a post-fixed-point bound of `T = T_ops + (1+tRC)(1 + ceil((T+D)/I))` | 8 | 16 |
-| `T_drain` | `T_ops + (1+tRC) x N_refresh` (dominates the exact fixed point 731 / 763) | 735 | 767 |
-| `QUIESCE_BOUND` | `2 x T_drain` | 1470 | 1534 |
+| `N_read`, `N_write` | `3+2+2+1+(D_TQ+1)+I_TQ+3`, `3+2+2+(D_TQ+1)+WB+1` (D_TQ = 8, I_TQ = 4, WB = 4) | 24, 21 | 24, 21 |
+| `T_ops` | `(N_read + N_write) x T_op` | 855 | 855 |
+| `N_refresh` | `ceil((2I + T_ops + D) / (I - (1+tRC)))`, a post-fixed-point bound of `T = T_ops + (1+tRC)(1 + ceil((T+D)/I))` | 9 | 19 |
+| `T_drain` | `T_ops + (1+tRC) x N_refresh` (dominates the exact fixed point 887 / 927) | 891 | 931 |
+| `QUIESCE_BOUND` | `2 x T_drain` | 1782 | 1862 |
 | `SAFE_BOUND` | `2 x (T_op + 2(1+tRC) + 4)` (finish the operation in flight, at most two refreshes, offer, commit) | 62 | 62 |
 | `RESET_PULSE` | 16 | 16 | 16 |
 | `REINIT_BOUND` | `2 x (T_reinit + RESET_PULSE)`, `T_reinit = 1+tRP+8(1+tRC)+1+tMRD = 38` | 108 | 108 |

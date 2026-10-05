@@ -178,6 +178,53 @@ async def tq_forwarding_contract(dut):
         for address in conflicts:
             for word in range(4):
                 await b.read(address + 4 * word)
+        # Continuous warm stores occupy every offered lookup slot. A returned
+        # fill must force a bubble after at most three eligible competitors;
+        # otherwise fixed core priority starves installation indefinitely.
+        warm = BASE + 0x380
+        cold = BASE + 0x390
+        await b.send(warm, 0x11112222, 15, write=True)
+        await b.drain()
+        b.latency = 16
+        await b.send(cold, 0x33334444, 15, write=True)
+        due = await b.waiting_fill(cold)
+        refused = []
+        start = len(b.writes)
+        while b.cycle <= due + 10:
+            accepted = await b.tick((warm, 0xABC00000 + b.cycle, 15, 1, 0))
+            if not accepted:
+                refused.append(b.cycle - 1)
+        set_mask = (1 << int(dut.set_bits.value)) - 1
+        installs = [row for row in b.writes[start:]
+                    if row["data_address"] >> 2 == (cold >> 4) & set_mask]
+        assert len(installs) == 1, ("FILL_STARVATION", due, installs, b.trace[-16:])
+        assert due < installs[0]["cycle"] <= due + 6, (
+            "FILL_SERVICE_BOUND", due, installs[0], b.trace[-16:])
+        assert refused, ("continuous traffic never backpressured", due, b.trace[-16:])
+        await b.drain()
+        await b.read(cold)
+        await b.read(warm)
+        # All four old fills are ready before a stream of fresh cold misses.
+        # Reusing low-numbered entries must not starve any older ready owner.
+        dut.install_ready.value = 0
+        b.latency = 1
+        old_lines = [BASE + 0x10000 + 16 * i for i in range(4)]
+        for i, address in enumerate(old_lines):
+            await b.send(address, 0xEFEF0000 + i, 15, write=True)
+        for _ in range(8):
+            await b.tick()
+        assert not b.pending, ("all old fills must have returned", b.pending)
+        start = len(b.writes)
+        dut.install_ready.value = 1
+        for i in range(64):
+            address = BASE + 0x20000 + 16 * (8 + i % 48) + stride * (i // 48)
+            await b.tick((address, 0xDCBA0000 + i, 15, 1, 0))
+        serviced = {row["data_address"] >> 2 for row in b.writes[start:]}
+        old_sets = {(address >> 4) & set_mask for address in old_lines}
+        assert old_sets <= serviced, ("OLD_FILL_STARVATION", old_sets, serviced, b.trace[-20:])
+        await b.drain()
+        for address in old_lines:
+            await b.read(address)
         dut._log.info("TQ_FORWARDING PASS seed=175 cycles=%d coverage_cases=%d", b.cycle, len(b.cases))
     finally:
         (Path(os.environ["COCOTB_RESULTS_RELATIVE_TO"]) / "tq-forwarding.json").write_text(

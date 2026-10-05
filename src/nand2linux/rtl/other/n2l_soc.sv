@@ -382,11 +382,12 @@ module n2l_soc #(
     // One accepted operation plus the MC handoff
     localparam int WARM_T_OP      = ((WARM_T_READ > WARM_T_WRITE) ? WARM_T_READ : WARM_T_WRITE) + 2;
     // Admitted work at the stop (v5 §2 rows): three data stages, two PTE reads
-    // of a data walk, two of a fetch walk, one fetch, D-cache TQ fills plus the
-    // fm_buf second fill, I-cache TQ fills, three MC read slots; victims of the
+    // of a data walk, two of a fetch walk, one fetch, D-cache TQ fill owners
+    // plus one conservative transient, I-cache TQ fills, three MC read slots;
+    // queued/active D fill addresses remain covered by their TQ owners. Victims of the
     // same rows, the MC write buffer and its one in-flight write
-    localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 3;
-    localparam int WARM_N_WRITE   = 3 + 2 + 2 + (n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 1) + n2l_sdram_pkg::MC_WB_DEPTH + 1;
+    localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 3;
+    localparam int WARM_N_WRITE   = 3 + 2 + 2 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_sdram_pkg::MC_WB_DEPTH + 1;
     localparam int WARM_T_OPS     = (WARM_N_READ + WARM_N_WRITE) * WARM_T_OP;
     localparam int WARM_T_REFRESH = 1 + n2l_sdram_pkg::SDRAM_TRC;
     // Post-fixed-point bound of T = T_ops + T_ref x (1 + ceil((T + D) / I)):

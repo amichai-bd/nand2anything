@@ -510,12 +510,12 @@ class ComposedSemanticsTests(unittest.TestCase):
                                                          engine_ready=True), core=request_access())["accepted"])
 
     def test_bound_derivation_for_both_profiles(self):
-        # v5 §1-2 estimates: 37 operations x 19 cycles, drain 731 (sim) / 763 (board)
-        expected_fixed = {id(SIM_PROFILE): 731, id(BOARD_PROFILE): 763}
+        # v5 §1-2 estimates: 45 operations x 19 cycles, drain 887 (sim) / 927 (board)
+        expected_fixed = {id(SIM_PROFILE): 887, id(BOARD_PROFILE): 927}
         for profile in (SIM_PROFILE, BOARD_PROFILE):
             b = derive_bounds(profile)
             with self.subTest(profile=profile):
-                self.assertEqual((b["n_read"], b["n_write"], b["t_op"], b["t_ops"]), (20, 17, 19, 703))
+                self.assertEqual((b["n_read"], b["n_write"], b["t_op"], b["t_ops"]), (24, 21, 19, 855))
                 fixed = drain_fixed_point(b["t_ops"], b["t_refresh"], profile.refresh_interval, profile.refresh_deadline)
                 self.assertEqual(fixed, expected_fixed[id(profile)])
                 # the closed-form post-fixed bound dominates the exact fixed point
@@ -527,8 +527,8 @@ class ComposedSemanticsTests(unittest.TestCase):
                 self.assertGreaterEqual(b["reinit_bound"], b["reset_pulse"])
                 # the derived bounds elaborate the block model
                 WarmResetBlock(**{k: b[k] for k in ("quiesce_bound", "safe_bound", "reset_pulse", "reinit_bound", "ready_bound")})
-        self.assertEqual(derive_bounds(SIM_PROFILE)["t_drain"], 735)
-        self.assertEqual(derive_bounds(BOARD_PROFILE)["t_drain"], 767)
+        self.assertEqual(derive_bounds(SIM_PROFILE)["t_drain"], 891)
+        self.assertEqual(derive_bounds(BOARD_PROFILE)["t_drain"], 931)
         # Release readiness covers one tag sweep of the configured set count
         self.assertEqual(derive_bounds(SIM_PROFILE)["ready_bound"], 2 * (256 + 8))
         self.assertEqual(derive_bounds(SIM_PROFILE, cache_num_set=64)["ready_bound"], 2 * (64 + 8))

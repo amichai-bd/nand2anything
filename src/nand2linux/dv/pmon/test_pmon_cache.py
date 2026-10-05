@@ -301,8 +301,9 @@ async def pmon_dcache_fill_blocked(dut):
 
         b.delay = 12
         begin = b.count[28]
-        # Two distinct cold stores remain checked. A cold miss cannot return
-        # early-hit credit: finish its public fill before admitting the next.
+        # Two distinct cold stores remain checked. The first response cycle
+        # refuses admission; later ordinary traffic may proceed during fills.
+        # PTE/atomic lookups still wait for the complete pending fill.
         for address, value in ((a, 0x11223344), (c, 0x55667788)):
             accepted = b.n
             o = await b.tick(lookup_valid_Q102H=1, lookup_write_Q102H=1,
@@ -324,9 +325,10 @@ async def pmon_dcache_fill_blocked(dut):
             # E+3 is the response following tag and selected-data edges. The
             # known cold address must start exactly one public fill here.
             # A delay of12 keeps it outstanding through the consuming return
-            # edge:13 fill-pressure edges, two deliberately unqualified.
+            # edge:13 sampled edges. Idle/non-RAM and one admitted ordinary
+            # lookup are negatives; maintenance lookups remain fill-refused.
             for offset in range(b.delay + 1):
-                kind = ('normal', 'normal', 'idle', 'nonram', 'pte', 'atomic')[offset] if offset < 6 else 'normal'
+                kind = ('normal', 'normal', 'idle', 'nonram', 'pte', 'atomic')[offset] if offset < 6 else ('pte' if offset % 2 == 0 else 'atomic')
                 o = await b.tick(lookup_valid_Q102H=kind != 'idle',
                     lookup_addr_Q102H=0 if kind == 'nonram' else BASE + 0x3000,
                     lookup_write_Q102H=kind not in ('pte', 'atomic'),
@@ -342,34 +344,36 @@ async def pmon_dcache_fill_blocked(dut):
                 if offset == b.delay:
                     assert row['fill_late_line'] == pattern(address >> 4), row
                     episode['fill_return'] = row['cycle']
-                expected = kind not in ('idle', 'nonram')
+                expected = offset == 0 or kind in ('pte', 'atomic')
                 # Expected count comes from the fixed public lifetime and
                 # independent qualifiers, never from !ready or the PMON bit.
                 if expected:
                     assert not o['ready_Q102H'], row
                     episode['qualified'].append(row['cycle'])
                 else:
+                    if offset == 1:
+                        assert o['ready_Q102H'], ('ordinary lookup should proceed during fill', row)
                     episode['excluded'].append(dict(cycle=row['cycle'], kind=kind))
                 assert ((row['pmon_events'] >> (35 - 28)) & 1) == expected, (kind, row)
                 assert b.count[28] - begin == sum(len(e['qualified']) for e in episodes)
-            assert len(episode['qualified']) == 11, episode
+            assert len(episode['qualified']) == 10, episode
             await b.tick(lookup_valid_Q102H=0, lookup_pte_Q102H=0,
                          lookup_atomic_Q102H=0)
             await b.drain()
             assert b.count[28] - begin == sum(len(e['qualified']) for e in episodes)
 
-        assert b.count[28] - begin == 22, (episodes, b.count)
+        assert b.count[28] - begin == 20, (episodes, b.count)
         # Both stores and every untouched word are independently visible.
         for address, value in ((a, 0x11223344), (c, 0x55667788)):
             for offset in range(0, 16, 4):
                 await b.data(address + offset, expected_word=value if offset == 0
                              else (address + offset) ^ 0x13579bdf)
-        assert b.count[28] - begin == 22
+        assert b.count[28] - begin == 20
         # Bypass RAM lookup has no cache-fill event; change mode only drained.
         for _ in range(3):
             await b.tick(enable=0, lookup_valid_Q102H=1, lookup_addr_Q102H=BASE)
-        assert b.count[28] - begin == 22
-        dut._log.info('PMON_DFILL PASS cycles=%d blocked=22 token_only=4 warm_only_refused=%d', b.n, refused)
+        assert b.count[28] - begin == 20
+        dut._log.info('PMON_DFILL PASS cycles=%d blocked=20 token_only=4 warm_only_refused=%d', b.n, refused)
     finally:
         (Path(os.environ['COCOTB_RESULTS_RELATIVE_TO']) / 'dcache-fill-witness.json').write_text(
             json.dumps(dict(episodes=episodes, events=dict(b.count), edges=b.edges), indent=2) + '\n')
