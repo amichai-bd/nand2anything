@@ -263,3 +263,21 @@ After focused tests, run the exact-head complete opt-in Doom gate described
 above once, preserving scene/two-turn pins, neutral barriers, both transports,
 cache acceptance and public raster checks. Physical capture and curated media
 are separately owned by the firstmate and are not inferred from these tests.
+
+## Engine compiler experiment acceptance
+
+[#75](https://github.com/amichai-bd/nand2anything/issues/75) owns selection of
+engine compiler flags. Cheap planner/unit checks cover all `Os`/`O2`/`O3`
+profiles with and without LTO, local objects remaining `-Os` outside LTO,
+serial LTO link options, strict local diagnostics, explicit CLI selection,
+output confinement and plans with no compiler/download/write side effects.
+
+Final acceptance requires actual builds with the pinned dependency digests and
+recorded compiler versions, successful capture BSS/read-only-symbol checks,
+and timing-faithful measurements on the same final integrated platform.
+Record cycles per frame, IPC, I-cache misses and image size for the compared
+profiles. Compare rendering at matching game state and tics; fewer instructions
+or a different elapsed-time schedule alone does not justify CRC changes.
+The chosen profile must pass `n2d_doom_system`; retained older-platform or
+instruction-set-model results do not satisfy final timing or physical evidence.
+The default stays `Os` until this evidence justifies another selection.

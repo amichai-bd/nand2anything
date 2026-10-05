@@ -159,6 +159,24 @@ variant's behavior is owned by the
 the performance harness uses it for its CRC oracle. The cocotb Doom gate and
 board loading use the production image.
 
+Engine compiler experiments are explicit: `build --engine-opt Os|O2|O3`
+selects the upstream engine's optimization level (default `Os`), and
+`--engine-lto` enables serial `-flto=1` compilation/linking with one LTO
+partition. Platform, startup, memory, clock, capture and generated capture
+identity objects retain `-Os` and explicitly disable LTO for an LTO experiment.
+The selected `compiler_options` are recorded both in the image manifest and
+its pre-link capture identity inputs, alongside pinned dependency digests and
+actual compiler identities. Prefix maps, warnings and capture symbol/layout
+checks remain required. This option changes no engine algorithms.
+
+`build --plan [--variant ...] [--engine-opt ...] [--engine-lto]` validates
+output confinement and prints the selected recipe without downloads, compiler
+discovery or writes. Compiler experiments use distinct explicit `--output`
+directories during measurement. Options do not apply to `prepare`.
+The default remains size optimization until [#75](https://github.com/amichai-bd/nand2anything/issues/75)
+records matched timing-faithful cycles/IPC/I-cache misses/image-size evidence,
+semantic frame comparisons and the `n2d_doom_system` gate on the final platform.
+
 Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
 
 ```text
