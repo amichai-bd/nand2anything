@@ -46,13 +46,32 @@ package n2d_core_pkg;
     } t_run_state;
 
     // Q101H instruction slot (the instruction-queue head or the bypassed
-    // fetch response) and the Q102H instruction register.
+    // fetch response) and the Q102H instruction register. predicted_taken
+    // records that fetch was redirected to this JAL's or backward branch's
+    // target when the slot entered Q102H (static backward-taken prediction);
+    // Q102H then redirects only when the resolved direction differs.
     typedef struct packed {
         logic        valid;
         logic [31:0] pc;
         logic [31:0] instruction;
         logic        fetch_error;
+        logic        predicted_taken;
     } t_fetch_slot;
+
+    // Sign-extended B- and J-format immediates, shared by the Q102H decode
+    // and the Q101H static branch predictor so both compute one target.
+    // Each format reads only its own instruction bits.
+    /* verilator lint_off UNUSEDSIGNAL */
+    function automatic logic [31:0] imm_b(input logic [31:0] instruction);
+        return {{19{instruction[31]}}, instruction[31], instruction[7],
+                instruction[30:25], instruction[11:8], 1'b0};
+    endfunction
+
+    function automatic logic [31:0] imm_j(input logic [31:0] instruction);
+        return {{11{instruction[31]}}, instruction[31], instruction[19:12],
+                instruction[20], instruction[30:21], 1'b0};
+    endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Q102H decode of the instruction register. Base OP/OP-IMM legality comes
     // from n2d_rv32i_decode_alu in n2d_exe; every other class is decided here.

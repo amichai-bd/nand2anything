@@ -33,11 +33,9 @@ module n2d_dec (
         dec_o.csr_address = instruction_i[31:20];
         dec_o.imm_i = {{20{instruction_i[31]}}, instruction_i[31:20]};
         dec_o.imm_s = {{20{instruction_i[31]}}, instruction_i[31:25], instruction_i[11:7]};
-        dec_o.imm_b = {{19{instruction_i[31]}}, instruction_i[31], instruction_i[7],
-                       instruction_i[30:25], instruction_i[11:8], 1'b0};
+        dec_o.imm_b = imm_b(instruction_i);
         dec_o.imm_u = {instruction_i[31:12], 12'b0};
-        dec_o.imm_j = {{11{instruction_i[31]}}, instruction_i[31], instruction_i[19:12],
-                       instruction_i[20], instruction_i[30:21], 1'b0};
+        dec_o.imm_j = imm_j(instruction_i);
 
         case (opcode)
             OPCODE_LUI: begin

@@ -7,8 +7,10 @@
 //    forwardable; n2d_ctrl stalls its consumer for one cycle instead.
 // 2. Form the Q102H result: base OP/OP-IMM through n2d_rv32i_decode_alu,
 //    upper immediates, link value, CSR read value or divide result.
-// 3. Resolve branches, JAL, JALR and MRET (predict not-taken) and report a
-//    redirect with its target.
+// 3. Resolve branches, JAL, JALR and MRET and report the architectural
+//    next PC. Fetch followed the slot's static prediction (predicted_taken:
+//    JAL and backward branches taken, everything else sequential), so a
+//    redirect is reported only when the resolved direction differs.
 // 4. Form the effective address, byte lanes and aligned store word.
 // 5. Report the precise synchronous exception of the Q102H slot, if any.
 //----------------------------------------------------------
@@ -40,6 +42,7 @@ module n2d_exe (
     output logic [31:0]              rs2_value_o,
     output logic [31:0]              csr_operand_o,
     output logic [31:0]              result_o,
+    output logic                     taken_o,
     output logic                     redirect_o,
     output logic [31:0]              next_pc_o,
     output logic [31:0]              mem_address_o,
@@ -138,10 +141,13 @@ module n2d_exe (
             control_target = (rs1_value_o + dec_Q102H_i.imm_i) & 32'hFFFF_FFFE;
         else if (dec_Q102H_i.is_mret) control_target = mepc_i;
 
-        redirect_o = dec_Q102H_i.is_jal || dec_Q102H_i.is_jalr || dec_Q102H_i.is_mret ||
+        taken_o = dec_Q102H_i.is_jal || dec_Q102H_i.is_jalr || dec_Q102H_i.is_mret ||
             (dec_Q102H_i.is_branch && taken);
-        next_pc_o = redirect_o ? control_target : pc_plus4;
-        target_misaligned = redirect_o && (control_target[1:0] != 2'b00);
+        next_pc_o = taken_o ? control_target : pc_plus4;
+        target_misaligned = taken_o && (control_target[1:0] != 2'b00);
+        // Fetch is on the wrong path: an unpredicted transfer, or a
+        // predicted-taken branch that falls through (next_pc_o = pc + 4).
+        redirect_o = taken_o != slot_Q102H_i.predicted_taken;
 
         mem_address_o = rs1_value_o + (dec_Q102H_i.is_store ? dec_Q102H_i.imm_s : dec_Q102H_i.imm_i);
         mem_write_data_o = rs2_value_o << {mem_address_o[1:0], 3'b000};

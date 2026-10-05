@@ -204,7 +204,12 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   and nonzero SYSTEM_SERIALIZE_HOLD behind serialized counter reads;
 - a platform event counted from exactly ten input pulses, an unsupported ID
   that never reaches a counter, and a per-cycle check that `pmon_events_o`
-  shows the previous clock's legal events.
+  shows the previous clock's legal events;
+- BRANCH_PREDICT_TAKEN, BRANCH_MISPREDICT and BRANCH_REDIRECT over a
+  predicted three-iteration loop, a forward taken branch, a JAL and a
+  never-taken backward branch: exactly 5, 3 and 4 under one- and three-cycle
+  fetch latency, and under one-cycle responses IFETCH_WAIT of exactly one
+  clock per correct prediction plus two per mispredict (9).
 
 - the `n2d_pmon.h` configure sequence, compiled from
   `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
@@ -282,6 +287,15 @@ Directed cases (`dv/core/pipeline_cases.py`):
 - taken BEQ, BNE, JAL, and JALR over three younger stores under random port
   timing, requiring that none reaches memory, and a not-taken branch whose
   store must;
+- static prediction: a backward loop storing each count then exiting by
+  mispredict recovery; a never-taken backward branch whose speculatively
+  fetched target stores must not reach memory while the fall-through store
+  must; a backward JAL with its link consumed at once, forward taken branches
+  and a predicted loop around a forward branch; misaligned backward branch
+  and JAL targets trapping with cause 0 and no misaligned fetch request; a
+  predicted target at a fetch-fault address trapping with cause 1 only when
+  the branch is taken; and a 32-iteration two-instruction loop under
+  one-cycle responses bounded near three clocks per iteration;
 - serialized CSR access behind an in-flight load, multiply and store, exact
   `minstret` reads, a `minstret` write overriding its own count, an `mcycle`
   read, and ECALL through a trap handler;
@@ -292,14 +306,18 @@ Directed cases (`dv/core/pipeline_cases.py`):
   including a halt requested while a fetch is owed;
 - halt and reset during DIV/DIVU/REM/REMU;
 - a halt swept across every cycle offset of a program with a load, store,
-  multiply, divide, taken branch, misaligned-load trap, and JAL, then double
+  multiply, divide, forward taken branch, predicted backward loop,
+  never-taken backward branch, misaligned-load trap, and JAL, then double
   halts at random offsets under random port timing;
 - Reset-PC while halted at several offsets, after which execution restarts at
   zero with registers and CSRs preserved; and
 - seeded random 160-instruction streams over ALU, upper-immediate, load,
-  store, multiply, divide, forward branch and jump, CSR, misaligned, ECALL,
-  and illegal instructions with injected fetch and data access errors and a
-  trap handler that resumes past each trap (12 programs).
+  store, multiply, divide, forward branch and jump, bounded backward loops
+  (an `x10` count decremented modulo 4, so a forward jump into the loop
+  still exits), never-taken backward branches, CSR, misaligned, ECALL, and
+  illegal instructions with injected fetch and data access errors (never on
+  a loop-count update) and a trap handler that resumes past each trap
+  (12 programs).
 
 Finally the regression logs IPC (observations per cycle from reset) under an
 always-ready, one-cycle responder for the compiled C signature, the generated

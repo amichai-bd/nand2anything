@@ -10,6 +10,13 @@
 //    the take instead.
 // 4. Issue only when every response already owed, plus the new one, has a
 //    queue entry after this edge even if Q102H takes nothing more.
+// 5. Predict the Q101H slot statically: a JAL or a backward conditional
+//    branch (negative B immediate) with a word-aligned target is marked
+//    predicted_taken and its target is published. n2d_ctrl turns that into
+//    a flush and redirect on the edge the slot enters Q102H, so a correctly
+//    predicted transfer costs one refill clock instead of two. A fetch
+//    error or a misaligned target is never predicted: fetch stays on the
+//    sequential path and Q102H traps or redirects as usual.
 //----------------------------------------------------------
 // The request may be withdrawn or its address changed only while it has not
 // been accepted and only because of a flush (redirect, trap, halt or
@@ -41,9 +48,12 @@ module n2d_if (
     input  logic                      instruction_response_error_i,
 
     output n2d_core_pkg::t_fetch_slot slot_Q101H_o,
+    // Static prediction target of the Q101H slot (valid with predicted_taken)
+    output logic [31:0]               predict_target_Q101H_o,
     // An accepted fetch whose response has not arrived (halt must wait)
     output logic                      fetch_owed_o
 );
+    import n2d_core_pkg::*;
 
     typedef struct packed {
         logic [31:0]               pc;
@@ -78,6 +88,10 @@ module n2d_if (
     logic                      request_accept;
     n2d_core_pkg::t_fetch_slot entry0_after_pop;
     n2d_core_pkg::t_fetch_slot entry1_after_pop;
+    n2d_core_pkg::t_fetch_slot head_slot;
+    logic                      predict_jal;
+    logic                      predict_branch;
+    logic                      predict_target_aligned;
 
     always_comb begin
         response_now = instruction_response_valid_i && if_q.outstanding;
@@ -87,8 +101,24 @@ module n2d_if (
         response_slot.pc = if_q.outstanding_pc;
         response_slot.instruction = instruction_response_data_i;
         response_slot.fetch_error = instruction_response_error_i;
+        response_slot.predicted_taken = 1'b0;
 
-        slot_Q101H_o = if_q.entry0.valid ? if_q.entry0 : response_slot;
+        head_slot = if_q.entry0.valid ? if_q.entry0 : response_slot;
+
+        // Static backward-taken/forward-not-taken prediction of the head.
+        // Fetch PCs are word aligned, so the target is aligned exactly when
+        // bit 1 of the immediate is zero; only such transfers are predicted.
+        predict_jal = head_slot.instruction[6:0] == OPCODE_JAL;
+        predict_branch = (head_slot.instruction[6:0] == OPCODE_BRANCH) &&
+            head_slot.instruction[31];
+        predict_target_aligned = predict_jal ? !head_slot.instruction[21]
+                                             : !head_slot.instruction[8];
+        predict_target_Q101H_o = head_slot.pc +
+            (predict_jal ? imm_j(head_slot.instruction) : imm_b(head_slot.instruction));
+
+        slot_Q101H_o = head_slot;
+        slot_Q101H_o.predicted_taken = head_slot.valid && !head_slot.fetch_error &&
+            (predict_jal || predict_branch) && predict_target_aligned;
     end
 
     // Queue movement and issue depend on take_i, which n2d_ctrl derives
@@ -149,4 +179,7 @@ module n2d_if (
         !(push && entry0_after_pop.valid && entry1_after_pop.valid && !flush_i))
     `N2A_ASSERT(if_take_needs_slot, clk_i, rst_i, !take_i || slot_Q101H_o.valid)
     `N2A_ASSERT(if_redirect_flushes, clk_i, rst_i, !redirect_valid_i || flush_i)
+    `N2A_ASSERT(if_fetch_pc_aligned, clk_i, rst_i, if_q.pc[1:0] == 2'b00)
+    `N2A_ASSERT(if_predicted_target_aligned, clk_i, rst_i,
+        !slot_Q101H_o.predicted_taken || (predict_target_Q101H_o[1:0] == 2'b00))
 endmodule

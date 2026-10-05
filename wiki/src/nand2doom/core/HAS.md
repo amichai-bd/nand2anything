@@ -36,9 +36,10 @@ stack.
 
 The nand2doom composition explicitly excludes supervisor and user privilege,
 virtual memory, an MMU, TLBs, page tables, address translation, atomics,
-floating point, compressed instructions, multiple harts, branch prediction,
-and speculative architectural side effects. Those exclusions cannot be
-relaxed by a nand2linux consumer.
+floating point, compressed instructions, multiple harts, dynamic branch
+prediction state, and speculative architectural side effects. Instruction
+fetch may follow a static prediction; it never changes architectural state.
+Those exclusions cannot be relaxed by a nand2linux consumer.
 
 ## External interfaces
 
@@ -122,12 +123,18 @@ aligned-word data and byte-lane masks. `halt_request_i`, `reset_pc_request_i`,
 and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
 cancels either transaction epoch.
 
-Instruction requests are speculative along the predicted sequential path and
-may be discarded. Data requests are never speculative: a data request,
+Instruction requests are speculative along the predicted path and may be
+discarded. The prediction is static: fetch follows a JAL and a conditional
+branch with a negative offset (backward) to its target, and every other
+instruction sequentially. A predicted target is always four-byte aligned; a
+JAL or branch whose target is misaligned is fetched sequentially and traps
+as specified below. Data requests are never speculative: a data request,
 including any uncached device access, is presented only when no older
 instruction can still trap, and a younger instruction behind a taken branch,
-jump, or trap never produces one. Taken branches, JAL, JALR, and MRET cost two
-clocks; load-use and multiply-use cost one; a divide costs its iterations.
+jump, or trap never produces one, whether or not it was fetched. A correctly
+predicted JAL or backward branch costs one clock; a mispredicted transfer
+(forward taken branch, backward branch not taken, JALR, MRET) costs two;
+load-use and multiply-use cost one; a divide costs its iterations.
 Retirement order, the observation record, `order`, and `minstret` are
 independent of this timing: one observation per retirement or trap, in
 program order, and no observation for discarded work.
@@ -212,7 +219,7 @@ platform supplies its event sources through `pmon_platform_events_i`, indexed
 the same way; IDs owned by the core are generated inside it.
 
 Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
-Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 77)
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 79)
 read back as 0 when written. Events overlap: wait events are not an exclusive
 cycle partition, and a CPI stack is derived by a priority classifier over
 `pmon_events_o`, not by summing counters.
@@ -221,12 +228,12 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | -- | -- | -- | -- | -- |
 | 1 | CYCLES | clocks | core | Every clock |
 | 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
-| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones |
+| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones. Includes the refill clocks: one per correct prediction (78 less the wrong ones), two per mispredict (79) |
 | 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
 | 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
 | 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
 | 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
-| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
+| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR, whether or not fetch predicted it |
 | 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
 | 12 | ICACHE_DEMAND_ACCESS | occurrences | platform | I-cache lookup (hit or miss event) |
 | 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event |
@@ -249,6 +256,8 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
+| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A fetched JAL or backward branch redirects fetch to its predicted target as it enters execute |
+| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR whose direction differs from the fetched path: an unpredicted taken transfer or a predicted-taken branch that falls through; each costs two refill clocks |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
 refresh) are reserved for their owning blocks and are unsupported until those
