@@ -138,6 +138,28 @@ that keeps the author moving through routine in-scope prompts, follow
 `../herdr-babysit/SKILL.md`. It builds on the launch and communication
 commands above and adds the babysitter's decision boundary and handoff.
 
+## Multiple machines
+
+Herdr 0.9.3 reaches every saved SSH machine, so one firstmate can observe and
+direct agents on any of them. A machine's label comes from `herdr machine
+list`. Any command takes `--machine <label>` to run there:
+
+```text
+herdr machine list
+herdr machine status
+herdr --machine <label> agent list
+herdr --machine <label> agent read <agent-name> --source visible
+herdr --machine <label> agent prompt <agent-name> '<task>'
+```
+
+Address remote agents by name: pane IDs change as the remote layout changes.
+Reading is always safe. Before prompting another machine's agent, check that
+it is not mid-task for its own firstmate. Each machine keeps its own clone,
+worktrees, `workdir/` and host locks; GitHub branches, PRs and issues are the
+only state they share. Route work by the host roles in the
+[host setup BKM](../../../wiki/bkm/bkm_host.md#scope): compute to the build
+host, and physical actions to an agent on the board host.
+
 ## Close safely
 
 Before stopping a completed crewmate, read its handoff and retain needed evidence
