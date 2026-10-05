@@ -3,9 +3,9 @@
 ## `n2m_system` smoke
 
 The `n2m_system` cocotb target runs the composed top (timebase, CPU, memory
-map, timer, interrupt flags, background PPU and the I/O fan-out) with
-Verilator 5.052 at the 25 MHz clock contract. It is directed; the registry seed 42 is recorded for
-reproducible builder evidence.
+map, timer, interrupt flags, background PPU, joypad, serial port and the I/O
+fan-out) with Verilator 5.052 at the 25 MHz clock contract. It is directed;
+the registry seed 42 is recorded for reproducible builder evidence.
 
 Inputs: `N2M_SYSTEM_IMAGE` names the 32 KiB direct-entry image built from
 [`system_smoke.asm`](../../../../src/nand2mario/sw/system/system_smoke.asm)
@@ -21,22 +21,50 @@ and reads it twice about 90 machine cycles apart, then arms TIMA=`$FC` at
 reloads TMA=`$A5`, the interrupt wakes the CPU into the handler at `$0050`
 (placed by the layout's `TIMER` vector slot), which counts the entry and
 records TIMA and IF, returns with RETI, after which the main program reads
-TIMA and IF, disables the timer, checks an eight-bit IE readback and HALTs
-with IME clear.
+TIMA and IF, disables the timer and checks an eight-bit IE readback. It then
+reads P1 with no row selected, selects the direction row, and at the label
+`joypad_press_1` the bench presses Right, Up, A and Start: the program reads
+the direction row, selects the action row (exposing A and Start, which
+raises the joypad flag with IE zero), reads it, reads both rows, reads IF,
+deselects and reads P1, clears IF; at `joypad_release` the bench releases
+everything, the program reselects the direction row (nothing falls), reads
+IF, arms IE=joypad and HALTs; at `joypad_woken` (the HALT retirement) the
+bench presses Down, whose fall wakes the CPU into the joypad handler at
+`$0060` (vector slot `JOYPAD`), which counts, records P1 and IF and returns;
+the program reads P1 and IF, selects the action row (Down is unselected: no
+fall) and reads IF. It then arms IE=serial and transmits `"N2M"` and the P1
+byte the handler recorded, each by writing SB and SC=`$81` and HALTing until
+the serial handler at `$0058` (slot `SERIAL`) counts and records SB and SC;
+reads SB and SC after the last byte; starts an external-clock transfer
+(SC=`$80`), waits about 100 machine cycles, reads SC and SB, cancels it and
+reads SC and IF; and HALTs with IME clear.
 
 Oracle: the independent Python [CPU model](../../../../src/nand2mario/dv/core/cpu_model.py)
 steps over the Python [memory map](../../../../src/nand2mario/dv/memory/memory_model.py)
-whose peripheral hooks are the [timer](../../../../src/nand2mario/dv/timer/timer_model.py)
-and [interrupt-flag](../../../../src/nand2mario/dv/interrupts/interrupts_model.py)
-models behind [`peripheral_model.py`](../../../../src/nand2mario/dv/system/peripheral_model.py).
+whose peripheral hooks are the [timer](../../../../src/nand2mario/dv/timer/timer_model.py),
+[interrupt-flag](../../../../src/nand2mario/dv/interrupts/interrupts_model.py),
+[joypad](../../../../src/nand2mario/dv/joypad/joypad_model.py) and
+[serial](../../../../src/nand2mario/dv/serial/serial_model.py) models behind
+[`peripheral_model.py`](../../../../src/nand2mario/dv/system/peripheral_model.py).
 The test derives the tick count at every retirement edge from the edge count
 since reset release (`floor(edges * 16384 / 390625)`, the timebase contract)
-and advances the timer model to the machine cycle in which the retiring
-instruction touched the bus: two ticks before the completing edge for loads
-and stores (their last machine cycle fetches the next opcode) and for an
-interrupt entry's vector selection, one tick before it for HALT's pending
-sample. The program only accesses timer and IF registers with instructions
-whose single data access is in that cycle (`LDH`, `LD A,[nn]`, `LD [nn],A`).
+and advances the tick-driven models (timer, serial, scheduled presses) to
+the machine cycle in which the retiring instruction touched the bus: two
+ticks before the completing edge for loads and stores (their last machine
+cycle fetches the next opcode) and for an interrupt entry's vector
+selection, one tick before it for HALT's pending sample. The program only
+accesses peripheral registers with instructions whose single data access is
+in that cycle (`LDH`, `LD A,[nn]`, `LD [nn],A`).
+
+Button script: the test reads the program labels from the `symbols.json`
+the assembler writes next to the image. When a retirement's PC-after equals
+a scripted label (each once, never an interrupt entry), the bench sets
+`buttons_i` on the following falling edge and gives the oracle the same
+buttons: the joypad samples them on the next edge `R+1` (after the
+retirement edge `R`), a selected line falling sets IF bit 4 on edge `R+2`,
+so the oracle raises the flag at tick `ticks_at(R+2) + 1`, the first machine
+boundary at which the CPU can see it. A press on a HALT retirement must
+enter the handler at that tick plus six.
 
 Sequence and checks:
 
@@ -60,11 +88,20 @@ Sequence and checks:
    oracle's summed machine cycles times `390625/16384` within one machine
    cycle, proving the real 23/24-edge cadence drives the CPU and the one-edge
    memory and peripheral latency causes no stall.
-4. Interrupt timing: exactly one interrupt retirement occurs, for bit 2
-   (vector `$50`), after the HALT, and its tick equals the oracle's TIMA
-   reload tick plus seven: the flag becomes visible at the next machine
-   boundary, the HALT wake fetch completes at the one after, then the
-   five-cycle entry ([core HAS](../core/HAS.md#complete-cpu-interface)).
+4. Interrupt timing: every interrupt retirement is a timer (bit 2, vector
+   `$50`), joypad (bit 4, `$60`) or serial (bit 3, `$58`) entry taken from
+   HALT exactly seven machine cycles after its source tick: the flag becomes
+   visible at the next machine boundary, the HALT wake fetch completes at
+   the one after, then the five-cycle entry
+   ([core HAS](../core/HAS.md#complete-cpu-interface)). Exactly one timer
+   entry at the oracle's TIMA reload tick plus seven; exactly one joypad
+   entry at the scheduled press tick plus six (the press edge is one tick
+   earlier than a source tick); one serial entry per oracle completion at
+   its tick plus seven, four in all. The oracle must have scheduled exactly
+   two selected-line falls from the bench (the first press and the wake).
+   Serial observation: the bytes seen on `serial_tx_valid_o`/
+   `serial_tx_data_o` are exactly `"N2M"` + `$E7` and each is presented on
+   the tick of the oracle's completion.
 5. Exact signature: for WRAM, HRAM, VRAM and OAM, every byte the program
    defined (the model's defined set) is read back from the RTL store through
    the simulator hierarchy and compared with the model byte for byte; bytes
@@ -76,13 +113,22 @@ Sequence and checks:
    `$C011`=`$00` and `$C012`=`$01` (DIV after its reset and 90 cycles later),
    `$C013`=`$A5` and `$C014`=`$E0` (reloaded TIMA and acknowledged IF after
    the interrupt), `$C0F0`=1, `$C0F1`=`$A5`, `$C0F2`=`$E0` (handler count and
-   its TIMA/IF reads).
-7. Negative control: the WRAM comparison is re-run against the expected
-   signature with one bit flipped and must raise, proving the check can fail.
+   its TIMA/IF reads); joypad `$C017-$C020` = `FF EA D6 C2 F0 FF E0 E7 E0 E0`
+   (no row; direction row, action row and both rows under Right+Up+A+Start;
+   the raised flag; deselected; nothing raised after release; Down after the
+   wake; acknowledged; no fall on the unselected row) and `$C0F3-$C0F5` =
+   `01 E7 E0` (handler count, P1, IF); serial `$C021-$C026` =
+   `FF 7F FE 5A 7E E0` (SB and SC after the last byte, SC and SB during the
+   external-clock wait, SC after the cancel, IF) and `$C0F6-$C0F8` =
+   `04 FF 7F` (handler count, SB, SC).
+7. Negative controls: the WRAM comparison is re-run against the expected
+   signature with one bit flipped and the serial string against one wrong
+   byte; both must raise, proving the checks can fail.
 
-Bounds: 150,000 system edges, 1,200 retirements, and the builder's 120-second
-wall timeout. The expected run is about 83,400 edges including the 32,768-edge
-load and 1,043 retirements.
+Bounds: 260,000 system edges, 1,500 retirements, and the builder's 120-second
+wall timeout. The expected run is about 193,400 edges including the
+32,768-edge load and 1,247 retirements; the four 1024-tick serial transfers
+are most of it.
 
 Run:
 
@@ -173,9 +219,11 @@ system_background` in fresh output directories.
 ## Limits
 
 These tiers prove CPU execution out of RTL memory with the real timebase, the
-timer and the interrupt-flag path through one timer interrupt, and the
+timer, joypad and serial paths through the interrupt-flag register, the
+bench-driven button input and the serial observation port, and the
 background layer of one static frame through CPU-written VRAM with one VBlank
 interrupt. They do not exercise STAT interrupts end to end (covered by the
-[video DV plan](../video/DV.md)), window, objects, DMA, input, UART, audio,
-banking, STOP wake, Quartus synthesis or the board; those are later tiers of
-the [system HAS](HAS.md#acceptance-tiers).
+[video DV plan](../video/DV.md)), window, objects, DMA, UART forwarding,
+audio, banking, STOP entry and wake in the composition (the core test owns
+the STOP policy and wake contract), Quartus synthesis or the board; those are
+later tiers of the [system HAS](HAS.md#acceptance-tiers).

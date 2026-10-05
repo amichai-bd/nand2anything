@@ -65,8 +65,9 @@ map presents for exactly one cycle. Reads have no side effect.
 
 ## Consumers
 
-[`n2m_system`](../system/HAS.md) instantiates one register, wires the timer's
-pulse to bit 2 and ties bits 0, 1, 3 and 4 to zero until the PPU, serial and
-joypad subsystems exist; those issues add their set-request pulses without
-changing this block. The [DV plan](DV.md) and [MAS](MAS.md) own verification
+[`n2m_system`](../system/HAS.md) instantiates one register, wires the
+[timer](../timer/HAS.md)'s pulse to bit 2, the [serial port](../serial/HAS.md)'s
+to bit 3 and the [joypad](../joypad/HAS.md)'s to bit 4, and ties bits 0 and
+1 to zero until the PPU exists; that issue adds its set-request pulses
+without changing this block. The [DV plan](DV.md) and [MAS](MAS.md) own verification
 and implementation.

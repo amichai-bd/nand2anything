@@ -4216,19 +4216,9 @@
         "src/nand2mario/sw/cpu/interfaces.inc"
       ],
       "artifacts": [
-        "software/program.gb"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system:test",
-        "run_id": "4b39afd17d7f4347a5ecac96e18d1365",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 18.21927893999964,
-        "result": "PASS",
-        "recipe_sha256": "783164da562663d52e1e2469852d5a72b30e675bf635dd1c6cdb5e1a50a0f777",
-        "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
-      }
+        "software/program.gb",
+        "software/symbols.json"
+      ]
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4353,18 +4343,7 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system_background:test",
-        "run_id": "6d5d59f3088942bab7bc4c02d5a9c685",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 39.01253423304297,
-        "result": "PASS",
-        "recipe_sha256": "d6b1fabaff76fa9f054cd99c23031d690431bc4eb8d4fae64ba4acc53ba4d2ab",
-        "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
-      }
+      ]
     },
     "registry:n2m_ppu:test": {
       "level": "level1",
@@ -4391,6 +4370,10 @@
         "recipe_sha256": "c383dfd8ee0dbcb2b5c9d7e938ff9a9938baa827ed910649115dad696d2b2ef4",
         "revision": "2d93910cacaec9796ab0aeb06d51c0ac947f25be"
       }
-    }
+    },
+    "registry:n2m_joypad:test": {},
+    "registry:n2m_serial:test": {},
+    "check:diagram-build:mario:joypad": {},
+    "check:diagram-build:mario:serial": {}
   }
 }

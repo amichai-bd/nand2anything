@@ -43,6 +43,6 @@ program read IF back as `$E0`.
 
 ## Limits
 
-Only the timer source is connected in the system today; VBlank, STAT,
-serial and joypad requests are exercised through the focused test's source
-inputs until their subsystems attach.
+The timer, serial and joypad sources are connected in the system today and
+each wakes HALT in the smoke; VBlank and STAT requests are exercised through
+the focused test's source inputs until the PPU attaches.

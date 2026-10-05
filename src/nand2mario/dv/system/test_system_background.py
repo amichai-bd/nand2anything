@@ -102,6 +102,7 @@ async def system_background_frame(dut):
     power_up(dut, random.Random(seed))
 
     dut.reset_i.value = 1
+    dut.buttons_i.value = 0
     dut.rom_load_write_i.value = 0
     dut.rom_load_address_i.value = 0
     dut.rom_load_data_i.value = 0
