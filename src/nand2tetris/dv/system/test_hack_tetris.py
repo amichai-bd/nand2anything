@@ -134,12 +134,15 @@ async def tetris_plays(dut) -> None:
         return rows
 
     async def tap(scan: int) -> None:
-        """Press and release an arrow key, each held for two frames so one
-        game step sees the make and a later one the break."""
+        """Press and release an arrow key. Capture returns at the vsync just
+        before a frame boundary, which is when the game steps, so one frame
+        of make contains that step and one frame of break contains the
+        release. A second idle frame on each edge only repeated the same
+        sample."""
         await press(dut, scan, extended=True)
-        await wait_ns(2 * FRAME_NS)
+        await wait_ns(FRAME_NS)
         await release(dut, scan, extended=True)
-        await wait_ns(2 * FRAME_NS)
+        await wait_ns(FRAME_NS)
 
     # The game reads the seed when it starts and the gravity period at every
     # drop; 100 frames parks gravity while frames are compared.
@@ -150,13 +153,20 @@ async def tetris_plays(dut) -> None:
         assert spent_ns < 10 * FRAME_NS, f"no title after boot budget: {uart.bytes}"
         await wait_ns(FRAME_NS // 4)
     assert uart.framing_errors == 0
-    await wait_ns(FRAME_NS)
+    # The title goes out before newGame finishes drawing. Spawn capture
+    # records the next full frame after the following vsync, which is the
+    # same post-title wait an extra idle frame used to add.
 
     spawn = await capture("spawn")
     assert cells(spawn) == SPAWN_CELLS, f"spawn cells {sorted(cells(spawn))}"
 
-    await poke(GRAVITY_WORD, 2)
-    await wait_ns(6 * FRAME_NS)
+    # Period 1 drops on the second step after the word is seen (the first
+    # step only shortens the countdown). Three frames cover that step plus
+    # a frame of phase slack. Six frames at period 2 dropped the same I
+    # three rows; the check is only that it is lower and still in columns
+    # 3-6.
+    await poke(GRAVITY_WORD, 1)
+    await wait_ns(3 * FRAME_NS)
     await poke(GRAVITY_WORD, 100)
     fell = await capture("fell")
     rows_before = {r for r, _ in cells(spawn)}

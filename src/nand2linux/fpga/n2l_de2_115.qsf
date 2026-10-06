@@ -74,6 +74,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
 # Memory controller, SDRAM controller, boot ROM (the flat RAM and the SDRAM
 # device model are simulation-only and not listed)
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_read_queue.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mem_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_manifest_check.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_epoch.sv
@@ -378,8 +379,8 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_WE_N
 
 # JTAG keyboard endpoint (vendor wrapper is deliberately absent from simulation).
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_reset_sync.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_jtag_keyboard.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_jtag_virtual.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_keyboard.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_virtual.sv
 # Native staging resolves these portable paths and records vendor provenance.
 set_global_assignment -name SEARCH_PATH @QUARTUS_MEGAFUNCTIONS@
 set_global_assignment -name VHDL_FILE @QUARTUS_MEGAFUNCTIONS@/sld_hub.vhd -library altera_sld

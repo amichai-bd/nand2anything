@@ -53,7 +53,7 @@ class BootBuildTests(unittest.TestCase):
         sh.write_text('#!/bin/sh\necho "Info: fake compile of $3 in $(pwd)"\nmkdir -p output_files\necho bits > output_files/$3.sof\n'); sh.chmod(0o755)
         step = SimpleNamespace(log=[], cancel=threading.Event(), fraction=None); step.note = step.log.append
         with unittest.mock.patch.object(q.time, 'strftime', return_value='test-' + Path(self.temp.name).name):
-            result = q.synthesize(step, quartus_bin=bin_dir, checkout=bb.ROOT)   # default run dir: below this checkout's workdir
+            result = q.synthesize(step, board='de10_lite', quartus_bin=bin_dir, checkout=bb.ROOT)   # default run dir: below this checkout's workdir
         out = Path(result['log']).parent
         self.assertTrue(out.is_relative_to(bb.ROOT / 'workdir/console/quartus'), out)
         self.addCleanup(lambda: __import__('shutil').rmtree(out, ignore_errors=True))

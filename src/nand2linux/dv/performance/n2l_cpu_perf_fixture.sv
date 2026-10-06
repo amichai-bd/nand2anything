@@ -36,7 +36,7 @@ logic unused_dmem_word_Q102H;
 logic [31:0] unused_dmem_wr_data_check_Q102H;
 logic unused_dmem_atomic_Q102H;
 logic unused_fence_i_Q102H;
-logic [31:0] unused_dmem_addr_Q102H, unused_dmem_check_addr_Q102H;
+logic [31:0] unused_dmem_addr_Q102H, unused_dmem_check_addr_Q102H, unused_dmem_pte_check_addr_Q102H;
 logic unused_dmem_check_write_Q102H;
  logic [31:0] mem[0:32767];
  logic [31:0] iaddr, instruction, rdata, response_Q105H;
@@ -122,7 +122,7 @@ logic unused_dmem_check_write_Q102H;
  .platform_pmon_events('0),
  .clk(clk),.rst(rst),.debug_halt_req(1'b0),.debug_pc_rst(1'b0),.debug_halt_ack(unused_debug_halt_ack),
  .irq_lines('0),.mtime(64'b0),.imem_instruction_Q101H(instruction),
- .imem_access_fault_Q101H(1'b0),.dmem_access_fault_Q102H(1'b0),.dmem_rd_data_Q105H(response_Q105H),
+ .imem_access_fault_Q101H(1'b0),.dmem_access_fault_Q102H(1'b0),.dmem_pte_access_fault_Q102H(1'b0),.dmem_pte_check_addr_Q102H(unused_dmem_pte_check_addr_Q102H),.dmem_rd_data_Q105H(response_Q105H),
  .imem_ready_Q101H(1'b1),.dmem_ready_Q102H(1'b1),.dmem_busy_Q102H(1'b0),
  .mem_hold_Q105H(force_hold),.dmem_pte_retry_Q105H(1'b0),
  .imem_word_addr_Q100H(iaddr),.imem_rd_en_Q100H(ird),.imem_lookup_Q100H(unused_imem_lookup_Q100H),

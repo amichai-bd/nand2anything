@@ -15,17 +15,17 @@ PS2 = 'src/nand2linux/rtl/other/n2l_ps2.sv'
 # n2l_ps2 gates acceptance during reset and takes keyboard injection from JTAG.
 # The inner DUT ties injection idle.
 PINS = {FIXTURE: '0f641311900f72b5b2cba6aaa83a57ab6e75d4004db0a7598fca9ea97de78b63',
-        INNER: '0e0e67aeb235d25bbf56266617a6112c88fabc6dbfa61c8a44fe0184c5baaf12',  # ties off the eight hostwin/mailbox bus arms
+        INNER: 'f5538badf0bb3dde33b3fa031726875bcedcd77c81bb1612fc26b3ae8e14f6db',  # ties off the eight hostwin/mailbox bus arms
         PS2: '6127fbe642d7a935a291e0a47e5e21809d27bc878c6b595a71dfe85da8e19848',
         'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
         'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
-        CONTROL: '3f9ba3ca78455910c85b2dc4397b0216a7588e87c8371eb829be647acf34dbdf',
-        BUS: '2027635f2fad3a9f4b0f707716cf73c78ed62e0d7d9a330ad96d2f56b44de474'}
+        CONTROL: 'c07a730813716926df1cc83c223f07369a1e3821419821399fc9ac31453b0bc0',
+        BUS: '38323287568ff0aac350ee241ed76b982b7753617f5b42b5111bef9aa1c90ade'}
 NETS = ('clint_req_o', 'vga_req_o', 'host_ram_req_o', 'host_clint_req_o',
         'host_vga_req_o', 'warm_reset_req_o', 'host_warm_reset_req_o')
 # The uncontrolled Verilator inventory of this closure has 314 exact subjects; the control
 # waives exactly those, including the two reset/assertion subjects of the controlled run.
-CLOSURE_SHA = '04766e0f4e1f2a601a54c7b58bff7555a5d9c131a7543d070b93c530a9d4044a'
+CLOSURE_SHA = '21f6f933aba70cd6b75e4c51bded41c8415b2b1166eb9680e62a20178d630c8e'
 
 
 def check_closure(sources, reader):
@@ -46,7 +46,13 @@ def check_rules(text):
     assert reset == [['lint_off', '-rule', 'SYNCASYNCNET', '-file', prefix + FIXTURE,
                       '-match', "Signal flopped as both synchronous and async: 'n2l_ps2_bus_fixture.reset_i'"]
                      for prefix in ('', '*/')]
-    assert len(rules) == 22
+    # The package helper's unused aggregate bits, in both Verilator wordings
+    # (5.052 "function variable", 5.032 "signal"), exact subject and range.
+    access = [r for r in rules if 'UNUSEDSIGNAL' in r and r[4].endswith('n2l_pkg.sv')]
+    assert access == [['lint_off', '-rule', 'UNUSEDSIGNAL', '-file', prefix + 'src/nand2linux/rtl/core/n2l_pkg.sv',
+                       '-match', f"*Bits of {kind} are not used: 'access'[67:36,31:0]*"]
+                      for kind in ('function variable', 'signal') for prefix in ('', '*/')]
+    assert len(rules) == 24
     return actual
 
 

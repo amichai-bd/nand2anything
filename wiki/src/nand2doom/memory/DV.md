@@ -1,7 +1,8 @@
 # nand2doom memory design-verification plan
 
-Cache hit tests assert two rising edges from acceptance to response for
-instruction reads and data reads/partial stores. Dirty eviction, retry, and
+Cache hit tests assert exactly one rising edge from acceptance to the edge
+that samples the response, for instruction reads and data reads/partial
+stores, including back-to-back hits accepted on each response edge. Dirty eviction, retry, and
 the existing maintenance bound remain checked. The [board DV](../fpga/DV.md)
 also checks SDRAM capture with the inverted external clock and real UART
 requests, including a newly presented request while refresh backpressures it.
@@ -16,7 +17,16 @@ byte array. It derives set, tag, word selection, invalid-first replacement,
 dirty writeback, refill, byte merging, and maintenance from the architecture
 contract. It does not inspect RTL arrays or generated Verilator state. The
 line responders add deterministic request backpressure and delayed responses,
-check held payloads, and record every externally visible line transaction.
+or seeded random readiness and two- to six-edge latency, check held payloads,
+and record every externally visible line transaction.
+
+`cache_driver.py` provides a single-access helper and `run_stream`, a
+pipelined requester that obeys the one-outstanding contract: it presents the
+next request in the cycle the current response is valid, optionally inserts
+seeded random gaps, rejects a response with nothing outstanding, and records
+each completion's accept-to-response edge count. Tests replay completions
+through the oracle in acceptance order and require one edge for every oracle
+hit.
 
 ## Focused instruction-cache target
 
@@ -25,7 +35,13 @@ uses three tags in one set to prove deterministic conflict replacement. The
 transaction trace is compared with the Python oracle. A complete invalidation
 must force a new refill. Directed checks cover delayed ready/response, held
 line payload, refill errors, unaligned requests, and addresses outside the
-26-bit physical space. The target uses seed 30 and a 2,048-cycle bound.
+26-bit physical space; local errors respond one edge after acceptance.
+Streams prove twelve back-to-back hits and hits accepted on the response edge
+of interleaved refills. A request presented while maintenance holds ready low
+and then withdrawn must produce no response. A final 400-access stream over
+four tags and four sets runs with seeded random gaps and random line
+readiness/latency and must match the oracle's data and line transactions. The
+target uses seed 30.
 
 ## Focused data-cache target
 
@@ -35,7 +51,15 @@ complete flush/invalidate walk. Its line transaction sequence and final byte
 array are compared against the independent model. Directed checks also cover
 backpressure, delayed response, refill errors, byte-addressed lane selection,
 physical range errors, and a failed maintenance writeback followed by a
-successful lossless retry. The target uses seed 30 and a 4,096-cycle bound.
+successful lossless retry. A store-then-load stream interleaves both ways of
+one set so every load or store is accepted on the edge that writes the
+preceding store hit, exercising the write-forward record for loads, merged
+store pairs, and the other way. A second stream proves back-to-back hits and
+hits accepted on the response edge of a clean refill and of a dirty
+writeback plus refill. A final 500-access stream with 40 percent random
+partial and full stores runs under seeded random gaps and line
+readiness/latency, then maintenance after that traffic must leave the
+external byte array identical to the oracle's. The target uses seed 30.
 
 ## Composed memory-traffic smoke
 
@@ -45,9 +69,12 @@ test observes architectural retirement only through public ports, requires
 both instruction hits/misses and data hits/misses, and proves that two loads
 reuse one write-allocated D-cache line. After EBREAK, D-cache maintenance must
 write the signature into external byte-array memory and I-cache maintenance
-must finish within its bounded scan. Separate delayed instruction and data
-line responders preserve the future arbiter boundary. The target uses seed 30
-and a 4,096-cycle bound.
+must finish within its bounded scan. Separate instruction and data line
+responders with seeded random readiness and latency preserve the future
+arbiter boundary. Monitors on the internal cache CPU ports require that the
+number of one-edge completions equals each cache's hit-event count, proving
+that the core sees one-edge hits through the composition. The
+target uses seed 30 and a 4,096-cycle bound.
 
 Run:
 
@@ -73,14 +100,28 @@ byte-mask placement. The integrated `n2d_uart_debug_memory` serial target
 injects the second-publication failure and proves full reverse rollback,
 no premature response, retained grant, explicit error, and recovery.
 
-`n2d_sdram_controller` uses an independent Python x16 command/data model. It
-requires exact precharge/refresh/refresh/MRS initialization order, decodes the
-burst/CAS mode fields, and cycle-checks CAS-two data, tRCD, tRP, tRFC, tWR,
-tMRD, same-bank tRC, row-open legality, DQ enable, and DQM. It then checks
-eight-beat full and masked lines across banks/rows, rejects a misaligned
-request, and drives 36 back-to-back worst-case transfers while requiring every
-refresh gap to remain at most 195 clocks. It uses seed 31 and a
-12,000-clock bound. The fast model is intentionally absent from this target.
+`n2d_sdram_controller` uses the independent Python x16 pin model
+`sdram_pin_model.py`, written from the MAS address map and command rules
+rather than the RTL. The model requires exact precharge/refresh/refresh/MRS
+initialization order and the burst-eight, sequential, CAS-two mode value. It
+cycle-checks tRCD, tRP, tRC, tRAS, tWR, tRFC and tMRD (two clocks each),
+per-bank row-open legality, single-bank versus all-bank precharge, refresh
+with every bank closed, uninterrupted eight-beat bursts, DQ drive only on
+write beats and one idle clock after read data. Read beats are returned on
+the second edge after READ and each following edge. The `n2d_halt_sdram`
+fixtures and the DE10-Lite and DE2-115 board tests reuse the same model.
+
+The test first checks directed bursts: a full write and its read-back, the
+beat order at the mapped bank/row/column, per-beat DQM for middle and edge
+beats, a same-bank row miss that leaves another bank open, and a closed-bank
+read. Each directed line must take exactly the MAS latency for its case
+(read 11/9/13 and write 10/8/12 clocks for closed bank, row hit and row miss)
+and the matching ACTIVE/row-hit count. It rejects a misaligned request and a
+read with byte enables. It then drives 160 back-to-back random full and
+masked lines over three random 64 KiB regions against a byte-level shadow
+memory, requiring row hits, row misses and at least eight refreshes with every
+refresh gap at most 195 clocks. It uses seed 31 and a 12,000-clock bound. The
+fast model is intentionally absent from this target.
 
 Run:
 
@@ -90,3 +131,19 @@ python3 tools/build/build.py test n2d_debug_memory --verilator /path/to/verilato
 python3 tools/build/build.py test n2d_sdram_controller --verilator /path/to/verilator
 python3 tools/build/build.py test n2d_uart_debug_memory --verilator /path/to/verilator
 ```
+
+### Independent board-clock capture window
+
+`n2d_sdram_board_timing` (seed 166, 12,000-clock registry bound, 500 us
+simulation timeout) composes only the product controller and resolved public
+SDRAM pins. The device registers READ on the inverted clock and drives beat
+zero 46 ns later (device n+1 plus 6 ns tAC), then seven beats 40 ns apart.
+DQ is explicit poison outside read windows. Memory is seeded with distinct
+halfwords independently of controller writes, proving first/last beat and full
+ordering. Masked writes are compared directly with device storage before
+readback, covering all bytes, first/last bytes, alternating bytes and zero
+enables. Addresses exercise row hits, banks and row misses; refresh spacing
+is checked. The inherited extra read-wait state is a negative control: it
+drops the first halfword and captures final poison, whereas the corrected
+controller returns the complete line. Both full board targets retain their
+UART/streaming integration checks with the same physical launch window.

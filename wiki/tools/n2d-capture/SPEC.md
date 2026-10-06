@@ -151,6 +151,15 @@ reload masks lost time. Long successful captures advance real elapsed game time.
 
 ## Artifacts and verification
 
+The framebuffer blocks read the back-bank window. The firmware makes the back
+bank equal to the displayed frame before READY (it completes the pending swap
+and copies the front bank back), so the snapshot is the displayed image. The
+window always reads a 320x200 index image: on half-width hardware (the
+DE10-Lite) each stored even-x pixel is returned for both of its columns, so
+`indices.bin` is already the 320-wide image reconstructed by pixel doubling.
+`capture.json` records `horizontal_pairs_equal`, which is always true for a
+half-width capture.
+
 Successful fresh output contains `indices.bin`, `palette.bin`, and
 `capture.json`: exact raw hashes; source/build recipe, ELF, firmware, WAD and
 operator-selected hardware-image hashes; sequence, frame, committed video status,

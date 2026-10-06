@@ -144,10 +144,8 @@ builds of the same inputs give identical bytes (a unit test checks it).
   (`n2l1.PAYLOAD_SETS['monitor']`) loads `monitor.bin` at `0x8020_0000` and
   enters it with `G 0x80200000 0`; the Session's `go`/`monitor` operations
   ([console SPEC](../../../tools/n2l-console/SPEC.md#explicit-session-loader-operations))
-  establish the profile console rate **before** `G` (500000 needs no
-  switch; explicit 115200 uses `B108`; the banner follows
-  the jump within microseconds, so a host baud change after the `G` ACK would
-  lose it), offer the `uart` check its one byte right after the ACK, collect
+  keep the one 500000 loader rate through `G` (the banner follows the jump
+  within microseconds, so a host baud change after the `G` ACK would lose it), offer the `uart` check its one byte right after the ACK, collect
   the lines to `REPORT`, verify the banner digest against
   the loaded bytes and recompute the `REPORT` digest, then leave the session
   in mode `monitor`. The TUI's **Monitor** chip runs that transaction with one

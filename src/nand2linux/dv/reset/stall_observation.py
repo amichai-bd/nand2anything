@@ -1,7 +1,9 @@
 """Public-port warm-stall placement and exact acceptance/first-retire checks."""
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
-LIVE_MASK = {'dirty_eviction': 4, 'lr_sc': 1, 'sv32_walk': 2, 'uart_tx': 0}
+# dirty_eviction needs a queued MC writeback and an accepted, unreturned
+# D store fill at acceptance: reset must drain both.
+LIVE_MASK = {'dirty_eviction': 12, 'lr_sc': 1, 'sv32_walk': 2, 'uart_tx': 0}
 
 
 def acceptance_check(name, before, count, live):

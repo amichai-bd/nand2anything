@@ -7,6 +7,7 @@
 | [`crt0.S`](../../../../src/nand2doom/sw/crt0.S) | Reset stack, initialized-data copy, BSS clear, and `main` entry. |
 | [`n2d_runtime.ld`](../../../../src/nand2doom/sw/n2d_runtime.ld) | SDRAM load/run addresses, heap, stack, and overlap assertions. |
 | [`runtime.c`](../../../../src/nand2doom/sw/runtime.c) | Byte-exact memory primitives and a 16-byte-aligned bounded bump allocator. |
+| [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) | Header-only access to the machine-mode [performance monitor](../core/HAS.md#performance-monitor): event IDs, counter configuration, 64-bit reads and a stopped-group snapshot. |
 | [`validation.c`](../../../../src/nand2doom/sw/validation.c) | Owned ABI, RV32M, memory, and indexed-framebuffer acceptance workload. |
 | [`doom/`](../../../../src/nand2doom/sw/doom/) | Actual-Doom startup/link layout, fixed-memory WAD, platform callbacks, and fail-closed host calls. |
 
@@ -26,10 +27,58 @@ The linker reserves `.tdata`/`.tbss` before BSS, startup initializes `tp` and
 zeros the TLS/BSS span, and a pre-engine errno/allocator self-check publishes a
 distinct failure marker rather than silently corrupting address zero.
 
+## Engine compiler experiments
+
+The [build specification](../../../tools/build/SPEC.md) owns the explicit
+`--engine-opt`/`--engine-lto` recipes. The default engine and local adapters
+remain `-Os`; engine-only LTO experiments leave platform, capture, startup,
+clock, memory and capture identity objects outside LTO. In particular, the
+mailbox remains a real 1120-byte aligned BSS symbol and its identity remains a
+32-byte read-only symbol; existing post-link checks reject changed layouts.
+Compiler options contribute to pre-link identity and are exposed in the final
+manifest. They do not alter engine algorithms, timing variants or CRC oracles.
+[#75](https://github.com/amichai-bd/nand2anything/issues/75) must establish
+matched final-platform measurements before choosing different default flags.
+
 Networking is out of scope. The platform adaptation therefore returns the
 deterministic zero WAD-directory checksum instead of performing network peer
 compatibility hashing; it does not bypass WAD parsing, texture initialization,
 level setup, rendering, or gameplay.
+
+## Direct framebuffer rendering
+
+`n2d_doom.py` generates the direct-render adaptation in the disposable
+extracted engine source, like the other upstream patches, so the build stays
+reproducible from the pinned archive:
+
+- `doomgeneric.c` sets `DG_ScreenBuffer` to the back framebuffer window
+  `0x1000_0000` instead of allocating it.
+- `i_video.c` points `I_VideoBuffer` at `DG_ScreenBuffer`, drops its zone
+  allocation and release, and reduces `I_FinishUpdate` to `DG_DrawFrame`; the
+  engine-to-`DG_ScreenBuffer` copy is gone.
+- `d_main.c` calls `N2D_FramebufferAcquire` right after the `nodrawers`
+  return at the start of `D_Display`, and before each melt-wipe step draws.
+
+Each patch checks its exact pinned seam and unique count, is idempotent, and
+fails the build on an ambiguous seam.
+
+In [`doom/platform.c`](../../../../src/nand2doom/sw/doom/platform.c),
+`DG_DrawFrame` uploads a changed palette, writes the swap request to video
+control `0x2000_1008` with bit 1 set when a palette was uploaded, records an
+outstanding swap and returns. The capture upload's commit hook
+`N2D_CaptureCommit` only marks the commit for that write, so a frame and its
+palette always flip at the same vertical blank.
+`N2D_FramebufferAcquire` does nothing without an outstanding swap; otherwise
+it polls the swap-pending bit, copies the 16,000 words of the front view
+`0x1002_0000` into the back window in four-word groups, and clears the
+outstanding flag. Game ticks between the request and the acquire never draw,
+so nothing writes the back bank while the swap is pending; the native harness
+fails a run that does. An eligible host capture request calls `N2D_CaptureAcquire` from
+the capture helper after accepting its sequence at the gameplay seam, before
+READY, so the host reads the displayed frame from the back window. Eligibility
+and acquisition do not depend on two separate request snapshots.
+The screenshot path reads the back bank too, but writes only to files, which
+this platform does not have.
 
 Startup copies and clears one byte at a time, so linker symbols need not hide
 padding or impose word-sized section ends. The validation link deliberately
@@ -60,6 +109,111 @@ Only the focused verification build defines `N2D_CLOCK_TRACE` to link a
 software timestamp source instead of the MMIO read. It changes neither
 production RTL nor its counter. Both callbacks and the exact production helper
 are compiled into that probe; the normal Doom builder never sets this define.
+
+## Doom keyboard map
+
+[`doom/keymap.h`](../../../../src/nand2doom/sw/doom/keymap.h) owns the single
+table from Set-2 input events to DoomGeneric key codes. `DG_GetKey` pops one
+ten-bit event `{extended, break, scan_code}` from the
+[input FIFO](../io/MAS.md#ps2-keyboard-receiver), looks up
+`{extended, scan_code}` in a 512-entry byte table (plain keys first, then
+`E0`-prefixed keys), reports press when the break bit is clear, and returns
+no key for a zero entry, which consumes and ignores the event. Values are the
+pinned engine's `doomkeys.h` constants and lowercase ASCII, which the engine's
+default bindings use.
+
+| Keys | Set-2 (plain unless E0) | Doom key | Default use |
+| --- | --- | --- | --- |
+| Arrows | E0 75/72/6b/74, keypad 75/72/6b/74 | `KEY_UP/DOWN/LEFT/RIGHTARROW` | move, turn, menu |
+| Ctrl left/right | 14, E0 14 | `KEY_FIRE` | fire |
+| Space | 29 | `KEY_USE` | use |
+| Shift left/right | 12, 59, E0 12 | `KEY_RSHIFT` | run |
+| Alt left/right | 11, E0 11 | `KEY_LALT` | strafe |
+| Enter, keypad Enter | 5a, E0 5a | `KEY_ENTER` | menu select |
+| Escape | 76 | `KEY_ESCAPE` | menu |
+| Tab | 0d | `KEY_TAB` | automap |
+| Backspace | 66 | `KEY_BACKSPACE` | menu back |
+| `-`, `=` | 4e, 55 | `KEY_MINUS`, `KEY_EQUALS` | automap zoom, view size |
+| `0`-`9` | 45, 16, 1e, 26, 25, 2e, 36, 3d, 3e, 46 | `'0'`-`'9'` | weapons 1-7, automap max zoom |
+| `a`-`z` | standard Set-2 letter codes | `'a'`-`'z'` | Y/N prompts, automap f/g/m/c, cheats |
+
+Other E0 keys, including multimedia keys that share a letter's low byte, map
+to nothing. Every action of the [local controls](../../../tools/n2d-control/SPEC.md)
+has a non-zero entry. The table is static read-only data, so the per-event cost
+is one indexed load.
+
+## Deterministic-time verification build
+
+`n2d_doom.py` builds production and deterministic firmware by default. An
+explicit `--variant render-verification` adds the no-input rendering oracle
+workload; `--variant all` builds all three. Production
+(`workdir/software/n2d_doom`) is the real-time firmware described above. The
+deterministic-time variant (`workdir/software/n2d_doom_deterministic`) is
+compiled with `-DN2D_DETERMINISTIC_TIME=1` and is for verification only: its
+clock follows retired instructions rather than elapsed hardware cycles. This
+is a reproducible input/time policy, not a guarantee of identical frame
+ordinals or game states across execution schedules. The manifest's
+`variant` object records the name, defines and time source, and the define is
+part of the capture identity inputs. The verification-only define change does not alter the production clock or
+game loop; source hashes still affect its capture identity words. This
+statement scopes the verification-mode selection, not the production
+direct-rendering changes described above.
+
+Render verification adds `-DN2D_VERIFY_SINGLETICS=1` to the deterministic
+define. The port includes upstream `d_loop.h` and sets its typed `singletics`
+boolean before `doomgeneric_Create`, which itself performs the initial Tick
+and display. The pinned engine exposes no generic `-singletics` argument.
+Startup executes two `G_Ticker` calls before its first display, then one per
+subsequent display. The engine source is unchanged. This conditional override
+is absent from production and ordinary deterministic firmware. Actual port
+bytes and both defines participate in capture identity; the loaded binary and
+ELF are checked against that identity. The [platform DV](../platform/DV.md)
+state/pixel fixture applies only to the explicit no-input verification workload.
+Its FPS is verification throughput, not a performance acceptance metric.
+
+In this variant the clock tick is `minstret` plus a software offset, at the
+nominal 25,000 ticks per millisecond of the production cycle counter, which
+is IPC 1 at 25 MHz. The existing accumulator converts ticks to milliseconds
+unchanged. `DG_SleepMs` advances the offset by the requested time instead of
+spinning. Each wait on video or host hardware runs paused: `N2D_ClockPause`
+freezes the tick and `N2D_ClockResume` subtracts the instructions retired
+during the wait, so a variable number of polling iterations never reaches game
+time. Pauses nest. The paused waits are the capture palette settle, the
+capture PREPARING-to-release sequence, and the three video waits below. Their
+100-millisecond timeouts use real milliseconds from the cycle counter
+(`N2D_ClockRealMs`), so a hung display still fails finitely.
+
+Firmware changes that add or remove unpaused work (including framebuffer
+copies), and differences in execution schedule, can change tic boundaries and
+later gameplay images. Cross-architecture and cross-revision rendering
+equivalence require matching-state evidence from the explicit witnessed
+render-verification workload. Ordinary timing measurements keep their original
+clock and loop and cannot count that workload's verification FPS.
+
+The variant also makes the displayed raster independent of CPU speed. Video
+status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
+(bit 1) and a frame-start sequence (bits 31:2):
+
+- After uploading a palette and requesting the framebuffer swap,
+  `DG_DrawFrame` waits until neither the palette commit nor the swap is
+  pending. A request issued during vertical blank otherwise applies one frame
+  later, so the raster after the frame marker could show the old frame or
+  palette.
+- The end of every frame and scene seam records the video sequence. Before
+  requesting the next swap, `DG_DrawFrame` waits for two frame starts after
+  that record, so at least one complete raster shows the finished frame before
+  it is replaced. When rendering takes longer than two rasters, as it does
+  on current designs, this wait ends immediately.
+- `N2D_FramebufferAcquire` polls the swap status as a paused video wait. In
+  this variant the swap has already completed in `DG_DrawFrame`, so the poll
+  ends at once; the front-to-back copy that follows is ordinary instruction
+  work and is the same on every design.
+
+Input is outside this contract: a key's arrival time relative to the
+instruction stream is set by the test bench, so frames after injected input
+remain timing-dependent. The cocotb Doom gate therefore still uses the
+production image and accepts post-input gameplay on
+[playability](DV.md#actual-doom-selectable-gate), not on exact pixels.
 
 ## Validation image behavior
 

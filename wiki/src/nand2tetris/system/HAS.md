@@ -78,8 +78,16 @@ raster position whose sync and blank state is on the same clock.
 ## Keyboard
 
 `ps2_clk_i` and `ps2_data_i` are a PS/2 keyboard in scan-code set 2,
-received by the common [`n2a_ps2_rx`](../../common/ps2/HAS.md). KBD holds the
-Hack code of the key currently held and 0 when none is held. The last key
+received by the common [`n2a_ps2_rx`](../../common/ps2/HAS.md). The
+`scan_inject_*` port offers one further set-2 scan byte per cycle
+(`scan_inject_valid_i`, `scan_inject_byte_i`, taken when `scan_inject_ready_o`
+is high in that cycle) into the same decoder: on the DE2-115 the common
+[Virtual JTAG keyboard endpoint](../../common/jtag/HAS.md) drives it, so host
+scan codes typed over the USB-Blaster cable are indistinguishable from a
+physical keyboard. A physical frame completing in the offered cycle wins and
+refuses the offer; the endpoint resubmits the refused byte. Simulation tops
+may tie the port off. KBD holds the Hack code of the key currently held and 0
+when none is held. The last key
 made wins; releasing it returns 0 even when another key remains pressed;
 releasing a key that is not the reported one changes nothing. Shift
 (`0x12`, `0x59`) selects the shifted code of the held key and is never

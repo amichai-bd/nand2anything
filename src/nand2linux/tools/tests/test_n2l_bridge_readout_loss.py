@@ -10,7 +10,7 @@ from unittest.mock import patch
 from src.nand2linux.tools import n2l_bridge_session as bridge
 from src.nand2linux.tools import n2l_bridge_stream as stream
 from src.nand2linux.tools import n2l_hostbridge_client as hb
-from src.nand2linux.tools import n2l_jtag_keyboard as jtag
+from tools.jtag import n2a_jtag_keyboard as jtag
 from src.nand2linux.tools import n2l_live_session as live
 from src.nand2linux.tools import n2l_console as core
 from .test_n2l_bridge_session import FakeBridgeTransport, FakeSession

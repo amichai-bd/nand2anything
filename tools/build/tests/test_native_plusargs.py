@@ -37,10 +37,24 @@ class NativePlusargsTests(unittest.TestCase):
         # Fields added after the identity was fixed are omitted while unset,
         # so an unconfigured target keeps its original identity
         self.assertEqual((target.native_plusargs, target.parameters), ((), ()))
-        for name in ('name', 'description', 'regression_action', 'native_plusargs', 'parameters'):
+        for name in ('name', 'description', 'regression_action', 'native_plusargs', 'parameters', 'trace_fst'):
             old.pop(name)
         entry = next(e for e in inventory.discover(ROOT)['entries'] if e['id'] == 'registry:build_fixture:test')
         self.assertEqual(entry['configuration_sha256'], inventory.identity(old))
+
+    def test_trace_fst_is_native_compile_switch_only(self):
+        target = build._load_target('unit', self.raw() | {'trace_fst': True}, ROOT)
+        plan = build.make_plan(target, 'test', '/verilator', ROOT/'workdir/trace-unit', ROOT)
+        self.assertIn('--trace-fst', plan.commands[0])
+        self.assertNotIn('--trace-fst', plan.commands[1])
+        plain = build._load_target('unit', self.raw(), ROOT)
+        self.assertNotIn('--trace-fst', build.make_plan(plain, 'compile', '/verilator', ROOT/'workdir/trace-unit', ROOT).commands[0])
+        for value in (False, 1, 'yes', None):
+            with self.subTest(value=value), self.assertRaises(build.BuildError):
+                build._load_target('unit', self.raw() | {'trace_fst': value}, ROOT)
+        cocotb = json.loads((ROOT/'cfg/targets.json').read_text())['targets']['cocotb_fixture']
+        with self.assertRaises(build.BuildError):
+            build._load_target('unit', cocotb | {'trace_fst': True}, ROOT)
 
     def test_linux_image_binding_is_explicit(self):
         target = build.load_targets(ROOT/'cfg/targets.json', ROOT)['n2l_boot_rom_plusarg']

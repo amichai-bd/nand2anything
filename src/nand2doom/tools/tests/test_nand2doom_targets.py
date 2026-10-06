@@ -1,12 +1,16 @@
 """Project target compatibility and product source-closure checks."""
 from pathlib import Path
-import json
+import importlib.util
 import sys
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT / "tools/build"))
 import build
+
+_spec = importlib.util.spec_from_file_location("quartus", REPO_ROOT / "src/nand2doom/tools/quartus.py")
+quartus = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(quartus)
 
 
 class ProjectTargetTests(unittest.TestCase):
@@ -26,9 +30,9 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertFalse(list((project / "fpga").rglob("*.sv")))
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         consumers = {source for target in targets.values() for source in target.sources}
-        # Intel backend files are consumed only by the Quartus source list.
-        quartus_sources = set(json.loads(
-            (project / "cfg/n2d_quartus.json").read_text())["sources"])
+        # Intel backend files are consumed only by a board's Quartus source list.
+        quartus_sources = {source for board in quartus.BOARDS for source in quartus.load_config(
+            REPO_ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)["sources"]}
         for source in files:
             relative = source.relative_to(REPO_ROOT).as_posix()
             if relative.endswith("_intel.sv"):
@@ -41,25 +45,27 @@ class ProjectTargetTests(unittest.TestCase):
         # Finite backend selection: no Verilator target lists an Intel backend,
         # and every board-top target lists exactly one clock backend (portable).
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
-        clock_files = ("src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv",
-                       "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv")
-        board_targets = 0
-        for target in targets.values():
-            if not target.name.startswith("n2d_"):
-                continue  # common stub targets deliberately lint Intel wiring
-            with self.subTest(target=target.name):
-                self.assertFalse([s for s in target.sources if s.endswith("_intel.sv")])
-                if "src/nand2doom/rtl/other/n2d_de10_lite.sv" in target.sources:
-                    board_targets += 1
-                    self.assertEqual([clock_files[0]],
-                                     [s for s in target.sources if s in clock_files])
-        self.assertGreaterEqual(board_targets, 1)
+        other = "src/nand2doom/rtl/other"
+        for board in ("de10_lite", "de2_115"):
+            clock_files = (f"{other}/n2d_{board}_clock_portable.sv",
+                           f"{other}/n2d_{board}_clock_intel.sv")
+            board_targets = 0
+            for target in targets.values():
+                if not target.name.startswith("n2d_"):
+                    continue  # common stub targets deliberately lint Intel wiring
+                with self.subTest(board=board, target=target.name):
+                    self.assertFalse([s for s in target.sources if s.endswith("_intel.sv")])
+                    if f"{other}/n2d_{board}.sv" in target.sources:
+                        board_targets += 1
+                        self.assertEqual([clock_files[0]],
+                                         [s for s in target.sources if s in clock_files])
+            self.assertGreaterEqual(board_targets, 1)
 
     def test_project_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         self.temp_path = REPO_ROOT / "workdir/unit-tests"
-        self.assertEqual(1_600_000, targets["n2d_c_runtime_system"].max_cycles)
-        self.assertEqual(1_600_000, targets["n2d_integrated_system"].max_cycles)
+        self.assertEqual(2_400_000, targets["n2d_c_runtime_system"].max_cycles)
+        self.assertEqual(2_400_000, targets["n2d_integrated_system"].max_cycles)
         clock = targets["n2d_doom_clock"]
         self.assertEqual(targets["n2d_rv32im_core"].sources, clock.sources)
         self.assertEqual("n2d_rv32im_core", clock.top)
@@ -144,7 +150,7 @@ class ProjectTargetTests(unittest.TestCase):
             targets["n2d_framebuffer_vga"].testcase,
         )
         self.assertEqual(
-            900_000, targets["n2d_framebuffer_vga_frame"].max_cycles
+            2_300_000, targets["n2d_framebuffer_vga_frame"].max_cycles
         )
         self.assertEqual(
             "framebuffer_actual_frame_crc_contract",

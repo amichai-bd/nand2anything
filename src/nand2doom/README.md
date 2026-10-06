@@ -13,8 +13,9 @@ Implemented slices:
   320x200x8 embedded framebuffer, atomic dual-bank RGB444 palette, and centered
   2x VGA scanout through the common timing block.
 - [`rtl/other/n2d_system.sv`](rtl/other/n2d_system.sv): synthesizable RV32IM,
-  caches, precise UART debug, PS/2 MMIO, uncached framebuffer/palette, VGA,
-  system registers, and external line-memory boundary.
+  caches, precise UART debug, PS/2 MMIO with the JTAG keyboard endpoint,
+  uncached framebuffer/palette, VGA, system registers, and external
+  line-memory boundary.
 - [`dv/platform/n2d_c_runtime_system.sv`](dv/platform/n2d_c_runtime_system.sv):
   serial-load wrapper around the product top and fast SDRAM model.
 - [`dv/platform/n2d_integrated_system.sv`](dv/platform/n2d_integrated_system.sv):

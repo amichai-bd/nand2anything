@@ -1,4 +1,8 @@
 from pathlib import Path
+import contextlib
+import io
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,6 +16,68 @@ from src.nand2doom.tools import n2d_doom  # noqa: E402
 
 
 class N2dDoomToolTests(unittest.TestCase):
+    def test_engine_experiments_leave_platform_and_capture_outside_lto(self) -> None:
+        args = ("gcc", Path("engine"), Path("include"), Path("output"), REPO_ROOT)
+        for level in ("Os", "O2", "O3"):
+            for lto in (False, True):
+                with self.subTest(level=level, lto=lto):
+                    engine = n2d_doom._compiler_flags(*args, upstream=True,
+                                                     engine_opt=level, engine_lto=lto)
+                    local = n2d_doom._compiler_flags(*args, upstream=False,
+                                                    engine_opt=level, engine_lto=lto)
+                    self.assertIn("-" + level, engine)
+                    self.assertEqual([flag for flag in local if flag.startswith("-O")], ["-Os"])
+                    self.assertEqual("-flto=1" in engine, lto)
+                    self.assertNotIn("-flto=1", local)
+                    self.assertEqual("-fno-lto" in local, lto)
+                    self.assertIn("-Werror", local)
+                    self.assertFalse(any(flag.startswith("-Wno-") for flag in local))
+                    link = n2d_doom.compiler_options(level, lto)["link_flags"]
+                    self.assertEqual(link, ["-" + level, "-flto=1", "-flto-partition=one"] if lto else [])
+        defaults = n2d_doom._compiler_flags(*args, upstream=False)
+        self.assertEqual(defaults[:5], ["gcc", "-march=rv32im", "-mabi=ilp32", "-Os", "-ffreestanding"])
+        for level, lto in (("O0", False), ("O2 -ffast-math", False), ("O2", 1)):
+            with self.assertRaisesRegex(ValueError, "compiler options"):
+                n2d_doom.compiler_options(level, lto)
+
+    def test_plan_never_downloads_discovers_compilers_or_writes(self) -> None:
+        workdir = REPO_ROOT / "workdir"
+        workdir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=workdir) as temporary:
+            output = Path(temporary) / "not-created"
+            stdout = io.StringIO()
+            with mock.patch.object(n2d_doom, "prepare") as prepare, \
+                    mock.patch.object(n2d_doom, "build") as build, \
+                    mock.patch.object(n2d_doom.shutil, "which") as which, \
+                    mock.patch.object(n2d_doom, "_download") as download, \
+                    mock.patch.object(n2d_doom, "_version") as version, \
+                    contextlib.redirect_stdout(stdout):
+                self.assertEqual(n2d_doom.main(["build", "--plan", "--variant", "deterministic",
+                                                "--output", str(output), "--engine-opt", "O2",
+                                                "--engine-lto"]), 0)
+                for action in (prepare, build, which, download, version):
+                    action.assert_not_called()
+            self.assertFalse(output.exists())
+            recipe = json.loads(stdout.getvalue())
+            self.assertEqual(recipe["compiler_options"]["engine_flags"], ["-O2", "-flto=1"])
+            self.assertEqual(recipe["compiler_options"]["platform_flags"], ["-Os", "-fno-lto"])
+            self.assertIn("capture.c", recipe["platform_sources"])
+            self.assertEqual(recipe["identity_object"], "capture_identity.o")
+            self.assertEqual(recipe["defines"], ["-DN2D_DETERMINISTIC_TIME=1"])
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                n2d_doom.main(["prepare", "--engine-lto"])
+
+    def test_cli_build_passes_explicit_options_without_environment_hooks(self) -> None:
+        with mock.patch.object(n2d_doom, "build", return_value={}) as build, \
+                mock.patch.dict(os.environ, {"N2D_OPT": "-O3", "N2D_EXTRA_CFLAGS": "-ffast-math"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(n2d_doom.main(["build", "--variant", "production", "--engine-opt", "O2",
+                                           "--engine-lto"]), 0)
+            self.assertEqual(build.call_args.kwargs, {"engine_opt": "O2", "engine_lto": True})
+            self.assertEqual(n2d_doom.main(["build", "--variant", "production"]), 0)
+            self.assertEqual(build.call_args.kwargs, {"engine_opt": "Os", "engine_lto": False})
+
     def test_local_archive_preferred_and_corruption_never_fetches(self) -> None:
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:
@@ -193,6 +259,32 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn('display = engine_dir / "d_main.c"', source)
         self.assertIn("N2D_RecordSceneReady", source)
 
+    def test_direct_render_hooks_are_generated_patches(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn("text = _adapt_framebuffer_acquire(text)", source)
+        self.assertIn("text = _adapt_direct_video(text)", source)
+        self.assertIn('f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"', source)
+        display = ('#include "doomstat.h"\n' + n2d_doom.DISPLAY_SEAM
+                   + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM)
+        adapted = n2d_doom._adapt_framebuffer_acquire(display)
+        self.assertEqual(adapted, n2d_doom._adapt_framebuffer_acquire(adapted))
+        self.assertIn(n2d_doom.DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n", adapted)
+        self.assertIn(n2d_doom.WIPE_SEAM + "\tN2D_FramebufferAcquire();\n", adapted)
+        for invalid in (display.replace("nodrawers", "other"), display + display):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_framebuffer_acquire(invalid)
+        video = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, PU_STATIC, "
+                 "NULL);  // For DOOM to draw on\n\tZ_Free (I_VideoBuffer);\n"
+                 "void I_FinishUpdate (void)\n{\n    int y;\n    memcpy(a, b, c);\n\n"
+                 "\tDG_DrawFrame();\n}\n")
+        direct = n2d_doom._adapt_direct_video(video)
+        self.assertEqual(direct, n2d_doom._adapt_direct_video(direct))
+        self.assertIn("I_VideoBuffer = (byte *)DG_ScreenBuffer;", direct)
+        self.assertNotIn("Z_Free", direct)
+        self.assertNotIn("memcpy", direct)
+        with self.assertRaises(RuntimeError):
+            n2d_doom._adapt_direct_video(video.replace("Z_Malloc", "malloc"))
+
     def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
         source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
         self.assertIn("-ffile-prefix-map={output.resolve()}=/n2d-doom-build", source)
@@ -208,6 +300,132 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn("__wad_start = 0x02000000", script)
         self.assertIn("__wad_end = 0x03b760c4", script)
         self.assertIn("ASSERT(__tls_end <= __bss_start", script)
+
+    def test_variants_are_production_and_deterministic(self) -> None:
+        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic", "render-verification"})
+        self.assertEqual(n2d_doom.VARIANTS["production"]["defines"], [])
+        self.assertEqual(n2d_doom.VARIANTS["production"]["output"],
+                         "workdir/software/n2d_doom")
+        self.assertEqual(n2d_doom.VARIANTS["deterministic"]["defines"],
+                         ["-DN2D_DETERMINISTIC_TIME=1"])
+        self.assertNotEqual(n2d_doom.VARIANTS["deterministic"]["output"],
+                            n2d_doom.VARIANTS["production"]["output"])
+        with self.assertRaisesRegex(ValueError, "unknown Doom firmware variant"):
+            n2d_doom.build(REPO_ROOT / "workdir/software/x", REPO_ROOT, None, "fast")
+
+    def test_variant_selection(self) -> None:
+        select = n2d_doom.selected_variants
+        self.assertEqual(select("build", None, None), ["production", "deterministic"])
+        self.assertEqual(select("build", "all", None),
+                         ["production", "deterministic", "render-verification"])
+        self.assertEqual(select("build", "deterministic", None), ["deterministic"])
+        # An explicit output without a variant keeps meaning the production image.
+        self.assertEqual(select("build", None, "workdir/software/x"), ["production"])
+        self.assertEqual(select("build", "deterministic", "workdir/software/x"),
+                         ["deterministic"])
+        self.assertEqual(select("prepare", None, None), ["production"])
+        with self.assertRaisesRegex(ValueError, "--output requires a single --variant"):
+            select("build", "all", "workdir/software/x")
+
+    def test_variant_cli_rejects_one_output_for_all_variants(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "src/nand2doom/tools/n2d_doom.py"),
+             "build", "--variant", "all", "--output", "workdir/software/x"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("--output requires a single --variant", result.stderr)
+
+    def test_seed_inputs_hard_links_production_downloads_and_toolchain(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir") as temporary:
+            repository = Path(temporary)
+            (repository / "workdir/software").mkdir(parents=True)
+            source = repository / n2d_doom.VARIANTS["production"]["output"]
+            (source / "downloads").mkdir(parents=True)
+            (source / "downloads/archive.zip").write_bytes(b"pinned")
+            (source / "downloads/partial.zip.part").write_bytes(b"x")
+            libc = source / "toolchain" / n2d_doom.TOOLCHAIN_LIBC
+            libc.parent.mkdir(parents=True)
+            libc.write_bytes(b"libc")
+            target = repository / n2d_doom.VARIANTS["deterministic"]["output"]
+            n2d_doom._seed_inputs(target.resolve(), repository)
+            self.assertEqual((target / "downloads/archive.zip").read_bytes(), b"pinned")
+            self.assertFalse((target / "downloads/partial.zip.part").exists())
+            self.assertEqual((target / "toolchain" / n2d_doom.TOOLCHAIN_LIBC).read_bytes(),
+                             b"libc")
+            self.assertEqual((target / "downloads/archive.zip").stat().st_ino,
+                             (source / "downloads/archive.zip").stat().st_ino)
+            # Production itself and an already-populated tree are left alone.
+            n2d_doom._seed_inputs(source.resolve(), repository)
+            (source / "downloads/new.zip").write_bytes(b"new")
+            n2d_doom._seed_inputs(target.resolve(), repository)
+            self.assertFalse((target / "downloads/new.zip").exists())
+    def test_partial_production_toolchain_is_never_shared_or_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "workdir") as temporary:
+            repository = Path(temporary)
+            source = repository / n2d_doom.VARIANTS["production"]["output"]
+            # Interrupted production extraction: some files, no libc.a.
+            partial = source / "toolchain/usr/include/stdio.h"
+            partial.parent.mkdir(parents=True)
+            partial.write_bytes(b"production")
+            target = (repository / n2d_doom.VARIANTS["deterministic"]["output"]).resolve()
+            n2d_doom._seed_inputs(target, repository)
+            self.assertFalse((target / "toolchain").exists())
+            # A partial tree that does share a link is re-extracted from
+            # scratch: the link is removed, never written through.
+            shared = target / "toolchain/usr/include/stdio.h"
+            shared.parent.mkdir(parents=True)
+            os.link(partial, shared)
+            package = target / "downloads" / f"picolibc-{n2d_doom.PICOLIBC_VERSION}.deb"
+
+            def extract(_package, root):
+                (root / "usr/include").mkdir(parents=True)
+                (root / "usr/include/stdio.h").write_bytes(b"extracted")
+                (root / n2d_doom.TOOLCHAIN_LIBC).parent.mkdir(parents=True)
+                (root / n2d_doom.TOOLCHAIN_LIBC).write_bytes(b"libc")
+
+            with mock.patch.object(n2d_doom, "_download"), \
+                 mock.patch.object(n2d_doom, "_extract_deb_data", side_effect=extract):
+                n2d_doom._picolibc(target, None)
+            self.assertFalse(package.exists())  # download mocked
+            self.assertEqual(shared.read_bytes(), b"extracted")
+            self.assertEqual(partial.read_bytes(), b"production")
+
+    @staticmethod
+    def _guarded(source: str, line: str) -> bool:
+        """True when `line` sits inside an #ifdef N2D_DETERMINISTIC_TIME block."""
+        guarded = []
+        for text in source.splitlines():
+            stripped = text.strip()
+            if stripped.startswith("#if"):
+                guarded.append(stripped == "#ifdef N2D_DETERMINISTIC_TIME")
+            elif stripped.startswith("#endif"):
+                guarded.pop()
+            if text == line:
+                return any(guarded)
+        return False
+
+    def test_deterministic_time_is_compiled_out_of_production(self) -> None:
+        doom = REPO_ROOT / "src/nand2doom/sw/doom"
+        clock = (doom / "clock.c").read_text()
+        # Production reads only the cycle counter; minstret is variant-only.
+        production = clock.split("#elif defined(N2D_DETERMINISTIC_TIME)")[0] + \
+            clock.split("#else\nstatic uint32_t n2d_clock_read_tick")[1]
+        self.assertNotIn("minstret", production)
+        self.assertIn("csrr %0, minstret", clock)
+        # The production binary's byte identity is the real guarantee; this
+        # only checks that the frame-seam waits are compiled out of it.
+        platform = (doom / "platform.c").read_text()
+        for symbol in ("video_wait(", "video_mark("):
+            for line in platform.splitlines():
+                if symbol in line and not line.startswith(("static", "/*")):
+                    self.assertTrue(self._guarded(platform, line), line)
+        capture = (doom / "capture.c").read_text()
+        self.assertIn("#define N2D_WAIT_BEGIN() ((void)0)", capture)
+        # Production capture.c must not need clock.h: host probes copy only
+        # capture.c and capture.h.
+        self.assertTrue(capture.index('#include "clock.h"') > capture.index(
+            "#ifdef N2D_DETERMINISTIC_TIME"))
 
 
 if __name__ == "__main__":

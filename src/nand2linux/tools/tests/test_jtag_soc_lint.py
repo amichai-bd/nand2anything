@@ -9,10 +9,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
 RESET = 'src/common/rtl/n2a_reset_sync.sv'
-ENDPOINT = 'src/nand2linux/rtl/other/n2l_jtag_keyboard.sv'
-PINS = {CONTROL: '023be9872128338fe616ab9eb511103c50ee5fb0bed39a00aa4e29bfd48cd5a4',
+ENDPOINT = 'src/common/rtl/n2a_jtag_keyboard.sv'
+PINS = {CONTROL: '7c01fc1198eadeabe9fc95f8082cbe2de744114af8bc268a272d9e45996d4ffa',
         RESET: '205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160',
-        ENDPOINT: 'bd2544ac5d646b9ecd13b5b36d5cae78844b51abadc7fbb812c3b2632066e161'}
+        ENDPOINT: '7c982f4a2b0c650e5328f6757b143c70dc586acc9c43be02f255d3795a81a327'}
 
 
 def check_rules(text):

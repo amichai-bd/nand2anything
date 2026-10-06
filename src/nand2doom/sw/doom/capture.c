@@ -1,5 +1,12 @@
 /* Firmware writer owns pixels and palette until READY, then parks until release. */
 #include "capture.h"
+#ifdef N2D_DETERMINISTIC_TIME
+/* Verification-only deterministic time: waits run with game time paused. */
+#include "clock.h"
+#else
+#define N2D_WAIT_BEGIN() ((void)0)
+#define N2D_WAIT_END() ((void)0)
+#endif
 
 volatile n2d_capture_mailbox n2d_capture __attribute__((aligned(32)));
 _Static_assert(sizeof(n2d_capture_mailbox) == 4u * N2D_CAPTURE_WORDS,
@@ -19,6 +26,10 @@ static uint32_t service(void) {
     uint32_t now = N2D_CaptureTime();
     /* Generation is evidence of a completed sample, never of a Resume command. */
     ++n2d_capture.generation;
+#ifdef N2D_DETERMINISTIC_TIME
+    /* Game time is paused during waits; their timeouts use real time. */
+    now = N2D_ClockRealMs();
+#endif
     return now;
 }
 
@@ -51,7 +62,7 @@ void N2D_CaptureInit(void) {
 }
 
 /* Never require pending=1: the commit may coincide with vertical blank. */
-static int settle(uint32_t sequence) {
+static int settle_wait(uint32_t sequence) {
     uint32_t start = service();
     for (;;) {
         if (sequence && n2d_capture.request != sequence) {
@@ -75,6 +86,14 @@ static int settle(uint32_t sequence) {
     }
 }
 
+/* Deterministic-time builds pause game time for the whole hardware wait. */
+static int settle(uint32_t sequence) {
+    N2D_WAIT_BEGIN();
+    int settled = settle_wait(sequence);
+    N2D_WAIT_END();
+    return settled;
+}
+
 int N2D_CaptureUpload(const uint32_t *colors) {
     if (fatal_error || !settle(0)) return 0;
     uint32_t bank = N2D_CaptureVideo() & 1u;
@@ -92,6 +111,10 @@ int N2D_CaptureUpload(const uint32_t *colors) {
 
 void N2D_CaptureFrame(void) { ++n2d_capture.frame; }
 
+#ifdef N2D_DETERMINISTIC_TIME
+static void capture_scene(uint32_t sequence);
+#endif
+
 void N2D_CaptureScene(int gameplay) {
     service();
     uint32_t sequence = n2d_capture.request;
@@ -102,10 +125,23 @@ void N2D_CaptureScene(int gameplay) {
     if (sequence <= n2d_capture.last) { fail(CAP_SEQUENCE); return; }
     /* The exact completed D_Display seam grants eligibility, never past history. */
     if (!gameplay) return;
+#ifdef N2D_DETERMINISTIC_TIME
+    /* PREPARING through release only waits on the host and video hardware;
+       deterministic-time builds run it with game time paused. */
+    N2D_ClockPause();
+    capture_scene(sequence);
+    N2D_ClockResume();
+}
+
+static void capture_scene(uint32_t sequence) {
+#endif
     n2d_capture.last = sequence;
     n2d_capture.ready = 0;
     n2d_capture.state = CAP_PREPARING;
     if (!n2d_capture.palette_known) { fail(CAP_UNKNOWN_PALETTE); return; }
+    /* Acquire after eligibility, using the same accepted request. A host can
+       write request at any instruction boundary, including the scene seam. */
+    N2D_CaptureAcquire();
     if (!settle(sequence)) return;
     uint32_t start = service();
     uint32_t first = N2D_CaptureVideo();

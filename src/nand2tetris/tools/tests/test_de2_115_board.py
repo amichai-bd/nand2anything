@@ -5,7 +5,7 @@ DE2-115.md). These checks prove that every pin/electrical line is copied
 verbatim from the reviewed nand2linux DE2-115 project, that every source the
 Quartus project names exists, and that the board top lints clean under
 Verilator -Wall with the same file list (portable memory backends in place of
-the Intel ones, and a port stub for the vendor PLL).
+the Intel ones, and port stubs for the vendor PLL and Virtual JTAG primitives).
 """
 from pathlib import Path
 import re
@@ -20,6 +20,7 @@ N2L_QSF = ROOT / "src/nand2linux/fpga/n2l_de2_115.qsf"
 LINT_PREFIX = (
     "src/nand2tetris/dv/fpga/hack_de2_115_lint.vlt",
     "src/nand2tetris/dv/fpga/altpll_lint_stub.sv",
+    "src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv",
 )
 PORTABLE = {
     "n2a_rom_intel.sv": "n2a_rom_portable.sv",

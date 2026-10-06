@@ -153,7 +153,10 @@ containing credentials or submitted payloads.
 Runtime placement is `N2L_CONSOLE_RUNTIME` when explicitly set, otherwise
 `$XDG_RUNTIME_DIR/n2l-console`, or `/tmp/n2l-console-UID` when no suitable XDG
 runtime is configured. Every selected directory is verified private and owned
-by the current user. The default client attachment file is runtime `client.json`
+by the current user. The instance socket is `<runtime>/<32-hex instance>.sock`,
+and AF_UNIX bounds its path to 107 bytes, so the runtime directory path is at
+most 69 bytes. A longer path is refused as `unsafe_path` before anything is
+created or bound. The default client attachment file is runtime `client.json`
 with mode 0600; separate clients use separate explicit session files. Run logs
 are `workdir/console-control/instances/UUID/` in the hosting checkout.
 The event ring holds 1024 entries; JSONL rotates at 1 MiB with four retained

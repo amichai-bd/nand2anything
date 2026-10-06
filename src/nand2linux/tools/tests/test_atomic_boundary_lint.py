@@ -8,12 +8,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_atomic_boundary_lint.v'
-CONTROL_SHA = '55260c07c475334f24857e66502a91de19f622072242e10e27c9bc15486727d7'
+CONTROL_SHA = 'bfaaea5e4d240c40ae377d0e774473e6ad93a64ead91c3089e5800599dbf2a26'
 # The closure includes the Q105 port and READ/WAIT/MODIFY timing.
 # These pins bind the lint input, not a behavioral PASS.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': 'f3f340d1533feb000ae1a6d860af7a0bed0b2777ee2c64fcb24265f79d5bba21',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486',
     'src/nand2linux/rtl/ls/n2l_atomic.sv': 'f8c94213d5765596a822474254419965bdd3cd98b1dda3a3722c3396e19041b4',
     'src/nand2linux/dv/memory/n2l_atomic_boundary_fixture.sv': '9793a5afe479c84b62927b21c7de629fc454d5c93b5fa4e69bc4ba31ba8566de',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
@@ -34,7 +34,7 @@ def rules(text):
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA
     rows = rules(text)
-    assert len(rows) == len(set(rows)) == 618
+    assert len(rows) == len(set(rows)) == 620
     for a,b in zip(rows[::2],rows[1::2]):
         assert a[1] == 'src/nand2linux/rtl/core/n2l_pkg.sv'
         assert b == (a[0], '*/' + a[1], a[2])

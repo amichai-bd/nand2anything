@@ -3,6 +3,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
 
+from src.nand2doom.dv.memory.sdram_pin_model import NOP, WRITE, SdramPinModel, join
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_PING, CMD_POKE, CMD_PEEK, request, decode_response,
 )
@@ -20,16 +21,16 @@ async def board_serial_sdram_contract(dut):
     await Timer(100, unit="ns")
     assert int(dut.LEDR.value) & 8
     dut.RESET_N.value = 1
-    memory, rows, initial = {}, {}, []
-    refresh_edges = []
-    writes = []
+    model, initial = SdramPinModel(), []
 
-    async def read_return(value):
-        # CL2 from the external rising edge, then the datasheet's max tAC.
-        await Timer(86, unit="ns")
-        dut.dram_data_i.value = value
-        dut.dram_drive_i.value = 1
-        await Timer(34, unit="ns")
+    async def read_return(beats):
+        # CL2 data is valid by device n+2, launched after n+1+tAC;
+        # each later beat follows one device clock after the previous one.
+        await Timer(46, unit="ns")
+        for index, value in enumerate(beats):
+            dut.dram_data_i.value = value
+            dut.dram_drive_i.value = 1
+            await Timer(34 if index == len(beats) - 1 else 40, unit="ns")
         dut.dram_drive_i.value = 0
 
     async def sdram():
@@ -41,35 +42,14 @@ async def board_serial_sdram_contract(dut):
                    int(dut.DRAM_WE_N.value))
             bank, address = int(dut.DRAM_BA.value), int(dut.DRAM_ADDR.value)
             assert int(dut.DRAM_CKE.value) and not int(dut.DRAM_CS_N.value)
-            if cmd != (1, 1, 1) and len(initial) < 4:
+            if cmd != NOP and len(initial) < 4:
                 initial.append(cmd)
-            if cmd == (0, 1, 0):
-                assert address & 1024
-                rows.clear()
-            elif cmd == (0, 0, 1):
-                assert not rows
-                refresh_edges.append(edge)
-            elif cmd == (0, 0, 0):
-                assert address == 0x20 and bank == 0
-            elif cmd == (0, 1, 1):
-                assert not rows
-                rows[bank] = address
-            elif cmd in ((1, 0, 0), (1, 0, 1)):
-                key = (bank, rows[bank], address & 1023)
-                if cmd == (1, 0, 1):
-                    cocotb.start_soon(read_return(memory.get(key, 0)))
-                else:
-                    assert not int(dut.dram_drive_i.value), "DQ bus contention"
-                    value = int(dut.dram_data_o.value)
-                    old = memory.get(key, 0)
-                    if not int(dut.DRAM_LDQM.value):
-                        old = (old & 0xff00) | (value & 0xff)
-                    if not int(dut.DRAM_UDQM.value):
-                        old = (old & 0xff) | (value & 0xff00)
-                    memory[key] = old
-                    writes.append(key)
-            else:
-                assert cmd == (1, 1, 1)
+            if cmd == WRITE or model.write_burst is not None:
+                assert not int(dut.dram_drive_i.value), "DQ bus contention"
+            beats = model.edge(edge, cmd, bank, address, int(dut.dram_data_o.value),
+                               int(dut.DRAM_UDQM.value) << 1 | int(dut.DRAM_LDQM.value))
+            if beats is not None:
+                cocotb.start_soon(read_return(beats))
 
     task = cocotb.start_soon(sdram())
     await Timer(190, unit="us")
@@ -106,16 +86,18 @@ async def board_serial_sdram_contract(dut):
 
     assert await exchange(CMD_PING, 1) == (0x3144324e, 1)
     for bank in range(4):
-        address = (bank << 24) | 0x7fc
+        # The last word of each bank's row 0; the two-word poke crosses into
+        # the next bank (or into row 1 after bank 3).
+        address = join(bank, 0, 1022)
         value = 0x12345678 ^ (bank * 0x11111111)
         await exchange(CMD_POKE, 2 + bank * 3, address=address,
                        words=(value, 0xabcdef01), byte_enable=15)
         assert await exchange(CMD_PEEK, 3 + bank * 3, address=address, count=2) == (value, 0xabcdef01)
         await exchange(CMD_POKE, 4 + bank * 3, address=address,
                        words=(0xdeadbeef,), byte_enable=5)
-        assert memory[(bank, 0, 1022)] == ((value & 0xff00) | 0xef)
-        assert memory[(bank, 0, 1023)] == (((value >> 16) & 0xff00) | 0xad)
-    assert writes and len(refresh_edges) > 5
-    assert max(b - a for a, b in zip(refresh_edges, refresh_edges[1:])) <= 195
+        assert model.words[address] == ((value & 0xff00) | 0xef)
+        assert model.words[address + 2] == (((value >> 16) & 0xff00) | 0xad)
+    assert model.writes and model.bursts and len(model.refresh) > 5
+    assert max(b - a for a, b in zip(model.refresh, model.refresh[1:])) <= 195
     task.cancel()
-    cocotb.log.info("PASS external falling-phase SDRAM, four banks, row crossing, DQM, UART")
+    cocotb.log.info("PASS external falling-phase SDRAM, burst-eight, four banks, row crossing, DQM, UART")

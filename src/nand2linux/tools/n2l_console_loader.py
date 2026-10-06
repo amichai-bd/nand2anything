@@ -18,26 +18,26 @@ from . import n2l_monitor_report as report_lib
 OPERATIONS = ('load', 'go', 'monitor')
 BOOT_SECONDS = 120
 MONITOR_SECONDS = 60    # G ACK to the REPORT line; the monitor's own check budgets sum to a few seconds
-# Argument shapes after the optional `V2_PROFILE APPROVED_SHA256` pair, by payload set.
+# Argument shapes after the required `V2_PROFILE APPROVED_SHA256` pair, by payload set.
 SHAPES = {'linux': ('BINDING_ROOT', 'FIRMWARE', 'KERNEL', 'DTB', 'ROOTFS', 'BAUD', 'LOADER_READY'),
           'monitor': ('BINDING_ROOT', 'MONITOR', 'BAUD', 'LOADER_READY')}
 ACTIONS = {('load', 'linux'): 'write-and-readback-only', ('load', 'monitor'): 'write-and-readback-only',
            ('go', 'linux'): 'full-readback-then-one-G-and-Linux-sync',
-           ('go', 'monitor'): 'full-readback-then-B-{console_baud}-one-G-and-monitor-report',
-           ('monitor', 'monitor'): 'write-and-readback-then-B-{console_baud}-one-G-and-monitor-report'}
+           ('go', 'monitor'): 'full-readback-then-one-G-and-monitor-report',
+           ('monitor', 'monitor'): 'write-and-readback-then-one-G-and-monitor-report'}
 
 
 @dataclass(frozen=True)
 class Prepared:
     image: n2l1.Image
     provenance_json: str
-    profile: object = None  # Immutable explicitly approved v2; None retains v1.
+    profile: object = None  # The immutable explicitly approved v2 profile (required).
 
 
 def plan(prepared, operation, baud, prompt):
     if not isinstance(prepared, Prepared) or not isinstance(prepared.image, n2l1.Image):
         raise ValueError('prepared immutable hardware image required')
-    profile = n2l1.PROFILE if prepared.profile is None else prepared.profile
+    profile = n2l1._required(prepared.profile)
     validated = n2l1.prepare_image(prepared.image.segments, profile=profile)
     if validated != prepared.image or any(hashlib.sha256(s.data).hexdigest() != profile['payloads'][s.role]
                                            for s in prepared.image.segments):
@@ -58,7 +58,7 @@ def plan(prepared, operation, baud, prompt):
               'provenance': json.loads(prepared.provenance_json),
               'segments': [{'role': s.role, 'address': s.address, 'bytes': len(s.data),
                             'sha256': hashlib.sha256(s.data).hexdigest()} for s in prepared.image.segments],
-              'action': ACTIONS[(operation, payload_set)].format(console_baud=profile['uart']['console_baud'])}
+              'action': ACTIONS[(operation, payload_set)]}
     if payload_set == 'monitor':
         # The banner must name the loaded bytes: the build digest is recomputable from the image
         # (monitor/HAS.md "Build digest"); bytes without the slot are not a monitor image.
@@ -73,22 +73,21 @@ def plan(prepared, operation, baud, prompt):
 
 
 def read_plan(operation, arguments, prompt='# '):
-    """`[V2_PROFILE APPROVED_SHA256] BINDING FW KERNEL DTB ROOTFS BAUD LOADER_READY` for a Linux profile
-    (the default profile needs no explicit selection), `V2_PROFILE APPROVED_SHA256 BINDING MONITOR BAUD
-    LOADER_READY` for a monitor profile; the profile's roles select the shape."""
-    profile = None
-    if len(arguments) in (len(SHAPES['linux']) + 2, len(SHAPES['monitor']) + 2):
-        profile = n2l1.load_profile(arguments[0], approved_sha256=arguments[1])
-        if profile['schema'] != 'n2l.console-loader.v2':
-            raise ValueError('explicit profile selection requires v2')
-        arguments = arguments[2:]
-    payload_set = 'linux' if profile is None else profile['payload_set']
+    """`V2_PROFILE APPROVED_SHA256 BINDING FW KERNEL DTB ROOTFS BAUD LOADER_READY` for a Linux profile,
+    `V2_PROFILE APPROVED_SHA256 BINDING MONITOR BAUD LOADER_READY` for a monitor profile; the profile's
+    roles select the shape. There is no default profile."""
+    usage = ('loader requires V2_PROFILE APPROVED_SHA256 ' + ' '.join(SHAPES['linux']) +
+             ' (Linux payload set) or V2_PROFILE APPROVED_SHA256 ' + ' '.join(SHAPES['monitor']) +
+             ' (monitor payload set), the shape selected by the profile roles; '
+             'LOADER_READY asserts external current loader state, never Linux/unknown discovery')
+    if len(arguments) not in (len(SHAPES['linux']) + 2, len(SHAPES['monitor']) + 2):
+        raise ValueError(usage)
+    profile = n2l1.load_profile(arguments[0], approved_sha256=arguments[1])
+    arguments = arguments[2:]
+    payload_set = profile['payload_set']
     shape = SHAPES[payload_set]
     if len(arguments) != len(shape) or arguments[-1] != 'LOADER_READY':
-        raise ValueError('loader requires [V2_PROFILE APPROVED_SHA256] ' + ' '.join(SHAPES['linux']) +
-                         ' (Linux payload set) or V2_PROFILE APPROVED_SHA256 ' + ' '.join(SHAPES['monitor']) +
-                         ' (monitor payload set), the shape selected by the profile roles; '
-                         'LOADER_READY asserts external current loader state, never Linux/unknown discovery')
+        raise ValueError(usage)
     if payload_set == 'linux':
         root, firmware, kernel, dtb, rootfs, baud, _ = arguments
         paths = dict(firmware=firmware, kernel=kernel, dtb=dtb, rootfs_provenance_only=rootfs)
@@ -238,7 +237,7 @@ def execute(session, prepared, operation, baud, *, confirmation, loader_ready, p
         raise ValueError('external loader-ready admission and exact plan confirmation required')
     if any(not callable(getattr(session.t, name, None)) for name in ('write_loader', 'read_binary', 'set_baud')):
         raise ValueError('transport lacks bounded same-owner loader operations')
-    profile = n2l1.PROFILE if prepared.profile is None else prepared.profile
+    profile = n2l1._required(prepared.profile)
 
     def operation_body():
         if session.status.mode not in ('unknown', 'loader'):
@@ -258,17 +257,12 @@ def execute(session, prepared, operation, baud, *, confirmation, loader_ready, p
             session.status.mode = 'loader'
             session.status.identity = {'kind':'protocol', 'protocol':'N2L1',
                                        'note':'hardware binding is retained provenance, not a live identity query'}
-            if baud != profile['uart']['fast_baud']:
-                codec.switch_to_500k(set_baud=adapter.set_baud, sleep=adapter.sleep)
             result = codec.verify_existing() if operation == 'go' else codec.load_verified()
             session.event('loader-image-verified', **result)
             if operation == 'load':
                 return dict(details, **result, mode='loader', entry_sent=False)
-            if details['payload_set'] == 'monitor':
-                # The monitor banner follows G immediately: establish its declared rate first.
-                # The admitted policies have console == control; 500k needs no B roundtrip.
-                if profile['uart']['console_baud'] != profile['uart']['fast_baud']:
-                    codec.switch_to_control(set_baud=adapter.set_baud, sleep=adapter.sleep)
+            # Single-rate contract: the entered image's first bytes are already at the
+            # host rate, so G follows verification with no `B` and no baud change.
             codec.go()
             session.status.mode = 'boot-pending'
             session.event('mode', mode='boot-pending')
@@ -277,8 +271,6 @@ def execute(session, prepared, operation, baud, *, confirmation, loader_ready, p
                 return dict(details, **result, **report, mode='monitor', entry_sent=True,
                             seconds=session.clock() - started)
             boot_end = min(end, session.clock() + BOOT_SECONDS)
-            if session.t.baudrate != profile['uart']['console_baud']:
-                adapter.set_baud(profile['uart']['console_baud'], deadline=min(boot_end, session.clock() + 2))
             # Observe only: no shell command until a complete prompt at a line boundary.
             boot_bytes = adapter.boot_prompt(boot_end)
             adapter.check(boot_end)

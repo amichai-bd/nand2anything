@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from .n2l_jtag_keyboard import JTAG_KEYS, settings as jtag_settings
+from tools.jtag.n2a_jtag_keyboard import JTAG_KEYS, settings as jtag_settings
 
 CHECKOUT = Path(__file__).resolve().parents[3]   # where tools/launchers lives
 ROOT = CHECKOUT                                    # where the settings file and defaults live (tests point it elsewhere)
@@ -44,23 +44,26 @@ HINTS = {
     'quartus_bin': 'Quartus bin directory with jtagconfig, quartus_sh, quartus_pgm (.exe under WSL); blank = machine default. Existence checked only.',
     'wsl_distro': 'WSL distribution name for the Windows tools\' \\\\wsl.localhost paths (Ubuntu).',
     'boot_dir': 'Boot ROM directory that Synthesize stages; blank = build it from the current sources (n2l_boot_build).',
+    'board': 'auto = the detected FPGA (DE10-Lite 031050DD, DE2-115 020F70DD); or fix de10_lite / de2_115. N2L_BOARD overrides. Programming refuses a mismatched device.',
     'loader_profile': 'Qualified Linux v2 loader profile JSON of the programmed bitstream; Monitor derives its profile from it.',
     'loader_profile_sha256': 'The reviewed SHA256 of that profile file (64 hex digits); never discovered from a device.',
     'loader_binding': 'Binding root holding the retained compile evidence the profile names. Existence checked only.',
-    'doctor_harness': 'Crewmate the Doctor (Ctrl-D) launches in its Herdr tab: codex (--yolo) or claude (Fable 5.1, auto mode).',
+    'doctor_harness': 'Crewmate the Doctor (Ctrl-D) launches in its Herdr tab: codex (--yolo) or claude (Opus 5.5, auto mode).',
 }
 FILES_BACKENDS = ('mailbox', 'relay')
 # Not a setting (there is no D2XX backend): the launcher still reads it from an older
 # file; retire_serial_backend() drops it once.
 LEGACY_SERIAL_BACKEND = 'serial_backend'
 CONSOLE_INPUTS = ('legacy', 'persistent-v1')
+BOARDS = ('auto', 'de10_lite', 'de2_115')   # n2l_console_quartus.BOARD_SETTINGS
 DOCTOR_HARNESSES = ('codex', 'claude')
 KEYS = (*JTAG_KEYS, 'port', 'transport', 'windows_python', 'host_directory', 'sdk_manifest', 'prompt', 'helper', 'console_input', 'files_backend',
-        'quartus_bin', 'wsl_distro', 'boot_dir', 'loader_profile', 'loader_profile_sha256', 'loader_binding',
+        'quartus_bin', 'wsl_distro', 'boot_dir', 'board', 'loader_profile', 'loader_profile_sha256', 'loader_binding',
         'doctor_harness')   # the launcher's settings schema (tools/launchers/launch.py)
 DEFAULTS = {'jtag_cable': '', 'jtag_device': '', 'jtag_tck_hz': '6000000', 'jtag_clock_mode': 'fixed-original-6mhz', 'jtag_cable_index': '', 'jtag_instance': '0', 'transport': 'Native Windows Python (COM port)', 'port': 'COM7', 'windows_python': '',
             'host_directory': '', 'sdk_manifest': '', 'prompt': '# ', 'helper': '', 'console_input': 'legacy', 'files_backend': 'mailbox',
             'quartus_bin': '', 'wsl_distro': 'Ubuntu', 'boot_dir': '',   # '' = the checkout root / machine default
+            'board': 'auto',
             'loader_profile': '', 'loader_profile_sha256': '', 'loader_binding': '',   # '' = the Monitor action asks for them
             'doctor_harness': 'codex'}
 LOADER_KEYS = ('loader_profile', 'loader_profile_sha256', 'loader_binding')
@@ -204,6 +207,9 @@ def validate(data, root=None):
     if out.get('console_input', 'legacy') not in CONSOLE_INPUTS:
         raise ValueError('console_input: legacy or persistent-v1')
     out['console_input'] = out.get('console_input', 'legacy')
+    if (out.get('board') or 'auto') not in BOARDS:
+        raise ValueError('board: auto, de10_lite or de2_115')
+    out['board'] = out.get('board') or 'auto'
     out.pop(LEGACY_SERIAL_BACKEND, None)
     quartus_bin = out.get('quartus_bin', '').strip()
     if quartus_bin and not Path(quartus_bin).expanduser().is_dir():   # blank keeps the machine default; the runners check the tools at action time

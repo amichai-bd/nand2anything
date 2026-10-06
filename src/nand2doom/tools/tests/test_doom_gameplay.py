@@ -2,7 +2,7 @@
 import unittest
 
 from src.nand2doom.dv.software.doom_gameplay import (
-    BREAK, COMPLETION, GameplayTrace, MAKE, TURN, parse_symbols,
+    BREAK, COMPLETION, GameplayTrace, MAKE, TURN, frame_statistics, parse_symbols,
 )
 
 SYMBOLS = {"gametic": 0x100, "maketic": 0x104, "ticdup": 0x108}
@@ -71,6 +71,17 @@ class GameplayTests(unittest.TestCase):
         trace.check_final()
         with self.assertRaisesRegex(AssertionError, "extra or out-of-phase angle"):
             self.store(trace, 30, COMPLETION, 0xD00D5FC4)
+
+    def test_frame_statistics_count_colors_nonblack_pixels_and_rows(self):
+        self.assertEqual((1, 0, 0), frame_statistics(bytes(320 * 200)))
+        frame = bytearray(320 * 200)
+        frame[0] = 7                      # row 0
+        frame[320 * 5 + 3] = 7            # row 5, repeated color
+        frame[320 * 199 + 319] = 200      # last row, last column
+        self.assertEqual((3, 3, 3), frame_statistics(bytes(frame)))
+        self.assertEqual((3, 2, 2), frame_statistics(b"\x00\x01\x00\x02", width=2))
+        with self.assertRaises(AssertionError):
+            frame_statistics(b"\x00\x01\x00", width=2)
 
     def test_repeated_equal_command_stores_are_not_collapsed(self):
         trace = self.trace()

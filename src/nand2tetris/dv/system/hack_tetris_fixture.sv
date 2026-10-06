@@ -41,6 +41,7 @@ module hack_tetris_fixture (
     output logic [7:0]  capture_count_o
 );
     localparam int unsigned VISIBLE_WIDTH = 640;
+    logic unused_scan_inject_ready;
 
     hack_computer #(
         .ROM_INIT_FILE("hack_tetris_rom.hex")
@@ -49,6 +50,9 @@ module hack_tetris_fixture (
         .rst_i           (rst_i),
         .ps2_clk_i       (ps2_clk_i),
         .ps2_data_i      (ps2_data_i),
+        .scan_inject_valid_i(1'b0),        // keys arrive on the PS/2 pins only
+        .scan_inject_byte_i (8'h00),
+        .scan_inject_ready_o(unused_scan_inject_ready),
         .uart_rx_i       (1'b1),           // debug bridge idle: Tetris needs no host commands
         .uart_tx_o       (uart_tx_o),
         .vga_r_o         (vga_r_o),

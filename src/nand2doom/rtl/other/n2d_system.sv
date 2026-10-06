@@ -6,7 +6,14 @@
 /* verilator lint_off SYNCASYNCNET */
 module n2d_system
     import n2d_pkg::*;
-(
+#(
+    // Debug/load UART rate; a board top selects N2D_UART_LOAD_BAUD for fast
+    // streaming loads (io/MAS.md "Link rate").
+    parameter int unsigned UART_BAUD = N2D_UART_BAUD,
+    // Framebuffer bank geometry: 320x200 banks, or 160x200 half-width banks
+    // (video/HAS.md). Board tops select it.
+    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1
+) (
     input  logic        clk_i,
     input  logic        reset_i,
     input  logic        uart_rx_i,
@@ -38,6 +45,8 @@ module n2d_system
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0]  framebuffer_write_strobe_o,
+    output logic        framebuffer_front_bank_o,
+    output logic        framebuffer_swap_pending_o,
     output logic        instruction_hit_event_o,
     output logic        instruction_miss_event_o,
     output logic        data_hit_event_o,
@@ -178,6 +187,11 @@ module n2d_system
     logic [31:0] ps2_response_data;
     logic uart_input_valid, uart_input_ready;
     logic [9:0] uart_input_event;
+    logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift;
+    logic jtag_update, jtag_update_ir;
+    logic [1:0] jtag_ir;
+    logic scan_inject_valid, scan_inject_ready;
+    logic [7:0] scan_inject_byte;
     logic system_request_valid;
     // Uncached system/video-control register file and its response.
     typedef struct packed {
@@ -209,15 +223,23 @@ module n2d_system
     logic [31:0] palette_request_write_data_mux;
     logic [3:0] palette_request_write_strobe_mux;
     logic framebuffer_address_selected, palette_address_selected;
+    logic framebuffer_back_address_selected, framebuffer_front_address_selected;
+    logic framebuffer_swap_request;
     logic system_address_selected, video_control_address_selected;
     logic ps2_address_selected, sdram_address_selected;
     logic invalid_response_q, invalid_response_d;
     data_owner_t data_owner_q, data_owner_d;
 
     assign sdram_address_selected = data_request_address < 32'h0400_0000;
-    assign framebuffer_address_selected =
+    assign framebuffer_back_address_selected =
         (data_request_address >= 32'h1000_0000) &&
         (data_request_address < 32'h1001_0000);
+    // The front-bank view is read-only; a write there is unmapped.
+    assign framebuffer_front_address_selected =
+        (data_request_address >= 32'h1002_0000) &&
+        (data_request_address < 32'h1003_0000) && !data_request_write;
+    assign framebuffer_address_selected = framebuffer_back_address_selected ||
+        framebuffer_front_address_selected;
     assign palette_address_selected =
         (data_request_address >= 32'h1001_0000) &&
         (data_request_address < 32'h1001_1000);
@@ -314,12 +336,16 @@ module n2d_system
         endcase
     end
 
-    // One outstanding uncached data transaction owner; an unmapped address
-    // returns a one-cycle error response.
+    // One outstanding data transaction owner; an unmapped address returns a
+    // one-cycle error response. A request accepted on the edge that samples
+    // the current owner's response takes ownership, so the response clear
+    // comes first and a same-cycle acceptance overrides it.
     always_comb begin
         data_owner_d = data_owner_q;
-        invalid_response_d = invalid_response_q;
         invalid_response_d = 1'b0;
+        if (data_response_valid) begin
+            data_owner_d = DATA_NONE;
+        end
         if (data_request_valid && data_request_ready) begin
             if (sdram_address_selected) begin
                 data_owner_d = DATA_SDRAM;
@@ -337,13 +363,38 @@ module n2d_system
                 invalid_response_d = 1'b1;
             end
         end
-        if (data_response_valid) begin
-            data_owner_d = DATA_NONE;
-        end
     end
 
     `N2A_DFF_RST_VAL(data_owner_q, data_owner_d, clk_i, reset_i, DATA_NONE)
     `N2A_DFF_RST(invalid_response_q, invalid_response_d, clk_i, reset_i)
+
+    // Platform PMON event sources (core/HAS.md "Performance monitor"),
+    // derived from existing handshakes. pmon_events is the core's registered
+    // vector of all events, observed hierarchically by simulation harnesses.
+    logic [127:0] pmon_platform_events;
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic [127:0] pmon_events;
+    /* verilator lint_on UNUSEDSIGNAL */
+
+    n2d_pmon_platform_events u_pmon_events (
+        .clk_i, .rst_i(reset_i),
+        .instruction_hit_event_i(instruction_hit_event_o),
+        .instruction_miss_event_i(instruction_miss_event_o),
+        .data_hit_event_i(data_hit_event_o),
+        .data_miss_event_i(data_miss_event_o),
+        .line_request_valid_i(memory_request_valid_o),
+        .line_request_ready_i(memory_request_ready_i),
+        .line_request_write_i(memory_request_write_o),
+        .line_response_valid_i(memory_response_valid_i),
+        .line_response_error_i(memory_response_error_i),
+        .data_accept_i(data_request_valid && data_request_ready),
+        .data_write_i(data_request_write),
+        .data_sdram_i(sdram_address_selected),
+        .data_framebuffer_i(framebuffer_address_selected),
+        .uncached_wait_i((data_owner_q != DATA_NONE) &&
+            (data_owner_q != DATA_SDRAM) && !data_response_valid),
+        .events_o(pmon_platform_events)
+    );
 
     n2d_rv32im_core u_core (
         .clk_i, .rst_i(reset_i), .enable_i(1'b1),
@@ -372,7 +423,9 @@ module n2d_system
         .observation_memory_read_data_o, .observation_memory_write_data_o,
         .observation_memory_read_mask_o, .observation_memory_write_mask_o,
         .observation_trap_o, .observation_cause_o, .observation_trap_value_o,
-        .halt_ack_o
+        .halt_ack_o,
+        .pmon_platform_events_i(pmon_platform_events),
+        .pmon_events_o(pmon_events)
     );
 
     n2d_icache u_icache (
@@ -432,11 +485,16 @@ module n2d_system
     assign framebuffer_write_data_o = framebuffer_request_write_data_mux;
     assign framebuffer_write_strobe_o = framebuffer_request_write_strobe_mux;
 
-    n2d_framebuffer_vga u_framebuffer (
+    n2d_framebuffer_vga #(.FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH)) u_framebuffer (
         .clk_i, .reset_i,
         .framebuffer_request_valid_i(framebuffer_request_valid),
         .framebuffer_request_ready_o(framebuffer_request_ready),
         .framebuffer_request_write_i(framebuffer_request_write_mux),
+        .framebuffer_request_front_i(!debug_framebuffer_request_valid &&
+            framebuffer_front_address_selected),
+        .swap_request_i(framebuffer_swap_request),
+        .swap_pending_o(framebuffer_swap_pending_o),
+        .front_bank_o(framebuffer_front_bank_o),
         .framebuffer_request_address_i(framebuffer_request_address_mux),
         .framebuffer_request_write_data_i(framebuffer_request_write_data_mux),
         .framebuffer_request_write_strobe_i(framebuffer_request_write_strobe_mux),
@@ -463,6 +521,9 @@ module n2d_system
         .inject_valid_i(uart_input_valid),
         .inject_ready_o(uart_input_ready),
         .inject_event_i(uart_input_event),
+        .scan_inject_valid_i(scan_inject_valid),
+        .scan_inject_ready_o(scan_inject_ready),
+        .scan_inject_byte_i(scan_inject_byte),
         .mmio_request_valid_i(ps2_request_valid),
         .mmio_request_ready_o(ps2_request_ready),
         .mmio_request_write_i(data_request_write),
@@ -475,13 +536,38 @@ module n2d_system
         .mmio_response_error_o(ps2_response_error)
     );
 
+    // Host keyboard over Virtual JTAG (io/MAS.md): the common mailbox endpoint
+    // offers raw Set-2 bytes as the input FIFO's lowest-priority producer. The
+    // scan backend is selected by source list (idle portable TAP in simulation).
+    n2d_jtag_tap u_jtag_tap (
+        .tck_o(jtag_tck), .tdi_o(jtag_tdi), .capture_o(jtag_capture),
+        .shift_o(jtag_shift), .update_o(jtag_update),
+        .update_ir_o(jtag_update_ir), .ir_o(jtag_ir), .tdo_i(jtag_tdo)
+    );
+    n2a_jtag_keyboard u_jtag_keyboard (
+        .clk_i, .reset_i, .tck_i(jtag_tck), .ir_i(jtag_ir),
+        .capture_i(jtag_capture), .shift_i(jtag_shift), .update_i(jtag_update),
+        .update_ir_i(jtag_update_ir), .tdi_i(jtag_tdi), .tdo_o(jtag_tdo),
+        .inject_valid_o(scan_inject_valid), .inject_byte_o(scan_inject_byte),
+        .inject_ready_i(scan_inject_ready)
+    );
+
     // Small system and video-control registers stay uncached. The completion
     // marker is an observable software handshake; the durable result signature
     // remains in SDRAM and is checked after a precise UART halt.
-    assign palette_commit = system_request_valid && data_request_ready &&
+    // Offset 0x000 bit 0 commits the palette alone. Offset 0x008 bit 0
+    // requests a framebuffer swap and bit 1 commits the palette with it: one
+    // write arms both on the same clock, so they flip at the same vertical
+    // blank (video/HAS.md).
+    logic video_control_write_lane0;
+    assign video_control_write_lane0 = system_request_valid && data_request_ready &&
         data_request_write && video_control_address_selected &&
-        (data_request_address[11:0] == 12'h000) && data_request_byte_enable[0] &&
-        data_request_write_data[0];
+        data_request_byte_enable[0];
+    assign palette_commit = video_control_write_lane0 &&
+        (((data_request_address[11:0] == 12'h000) && data_request_write_data[0]) ||
+         ((data_request_address[11:0] == 12'h008) && data_request_write_data[1]));
+    assign framebuffer_swap_request = video_control_write_lane0 &&
+        (data_request_address[11:0] == 12'h008) && data_request_write_data[0];
     assign system_completion_o = sys_q.completion;
     assign system_tick_o = sys_q.tick;
     assign ps2_event_consumed_o = ps2_response_valid &&
@@ -534,6 +620,12 @@ module n2d_system
                             palette_commit_pending, active_palette_bank};
                         sys_d.response_error = data_request_write;
                     end
+                    12'h008: begin
+                        sys_d.response_data = {30'b0, framebuffer_swap_pending_o,
+                            framebuffer_front_bank_o};
+                        sys_d.response_error = data_request_write &&
+                            !data_request_byte_enable[0];
+                    end
                     default: sys_d.response_error = 1'b1;
                 endcase
             end
@@ -581,7 +673,7 @@ module n2d_system
 
     // Full-cache writeback uses a separately derived bound; short memory
     // transactions retain their original watchdog (memory/MAS.md).
-    n2d_uart_debug #(.OP_TIMEOUT_CYCLES(4096),
+    n2d_uart_debug #(.BAUD(UART_BAUD), .OP_TIMEOUT_CYCLES(4096),
                      .HALT_TIMEOUT_CYCLES(65536)) u_debug (
         .clk_i, .reset_i, .uart_rx_i, .uart_tx_o,
         .debug_control_o(debug_control),
@@ -768,7 +860,8 @@ module n2d_system
 
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(framebuffer_request_valid && dcache_cpu_valid))
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, ($onehot0({sdram_address_selected,
-                              framebuffer_address_selected,
+                              framebuffer_back_address_selected,
+                              framebuffer_front_address_selected,
                               palette_address_selected,
                               system_address_selected,
                               video_control_address_selected,

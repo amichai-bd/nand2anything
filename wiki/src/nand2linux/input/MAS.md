@@ -77,10 +77,13 @@ sources; its regeneration is a recorded gate in [DV](DV.md).
 
 ## JTAG endpoint
 
-`n2l_jtag_keyboard` is instantiated in `n2l_soc` on `rst_func_i`, alongside
-`n2l_ps2`. `n2l_jtag_virtual` is the board-only Intel primitive wrapper;
-Verilator fixtures drive the neutral scan ports directly. The two-bit IR and
-wire fields are owned by [HAS](HAS.md#jtag-keyboard-wire-contract).
+The common [`n2a_jtag_keyboard`](../../common/jtag/MAS.md) is instantiated
+in `n2l_soc` as `u_jtag_keyboard` on `rst_func_i`, alongside `n2l_ps2`. The
+common `n2a_jtag_virtual` is the board-only Intel primitive wrapper bound by
+`n2l_de2_115` and `n2l_de10_lite`; Verilator fixtures drive the neutral scan
+ports directly. The two-bit IR and wire fields are owned by
+[HAS](HAS.md#jtag-keyboard-wire-contract); the paragraphs below describe the
+endpoint as this SoC uses it.
 
 The TCK domain holds command and response buses and a toggling request.
 The system domain captures the command after `u_req` synchronization, validates

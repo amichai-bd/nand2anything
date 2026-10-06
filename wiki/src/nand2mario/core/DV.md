@@ -3,19 +3,23 @@
 ## Strategy
 
 The `n2m_timebase` focused target uses cocotb with Verilator and observes only
-the public clock, reset, and machine-cycle-enable ports. An independent Python
-phase model derives expected pulses from the specified `16,384/390,625` ratio;
-it does not inspect the RTL accumulator.
+the public clock, reset, dot-enable and machine-cycle-enable ports. Two
+independent Python phase models derive expected pulses from the specified
+`65,536/390,625` dot ratio and `16,384/390,625` machine ratio; neither
+inspects the RTL accumulator.
 
 ## Required checks
 
-- Hold active-high synchronous reset across rising edges and require the enable
-  low, then require the first pulse on active system edge 24.
-- Compare every edge through the first five pulses with the Python model.
+- Hold active-high synchronous reset across rising edges and require both
+  enables low, then require the first machine pulse on active system edge 24
+  and the first dot pulses on edges 6, 12, 18, 24, 30, 36, 42, 48.
+- Compare every edge through the first five machine pulses with both Python
+  models; every machine pulse must coincide with a dot pulse and be the
+  fourth dot since the previous machine pulse.
 - Assert reset from a nonzero phase and require the same phase-zero restart.
 - Observe every pulse in one complete 390,625-system-edge reduced-ratio period:
-  exactly 16,384 pulses, each at `ceil(k * 390625 / 16384)`, with only 23- or
-  24-edge gaps.
+  exactly 16,384 machine pulses, each at `ceil(k * 390625 / 16384)`, with only
+  23- or 24-edge gaps, and exactly 65,536 dot pulses in the same period.
 - Observe the first pulse after that full period to reject cumulative phase
   drift.
 - Compile with Verilator assertions and warnings enabled; any warning, model
@@ -27,9 +31,10 @@ Generated results and logs remain below `workdir/`.
 
 ## Limits
 
-This test establishes normal-speed machine-cycle cadence only. Dot/PPU timing,
-double-speed mode, host pause, CPU sequencing, board clock accuracy, and
-physical timing are owned by later subsystem issues.
+This test establishes the dot and normal-speed machine-cycle cadences only.
+PPU raster timing belongs to the [video DV plan](../video/DV.md); double-speed
+mode, host pause, CPU sequencing, board clock accuracy, and physical timing
+are owned by later subsystem issues.
 
 Run:
 

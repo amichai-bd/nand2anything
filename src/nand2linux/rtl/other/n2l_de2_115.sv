@@ -5,9 +5,10 @@
 // keyboard endpoint and status logic are the same composition with the same
 // parameters; only what the board forces differs.
 // 1. Clock: the 50 MHz CLOCK_50 into a Cyclone IV E PLL (n2l_de2_115_pll)
-//    with the DE10-Lite ratios: 12.5 MHz SoC clock, 12.5 MHz 180-degree
+//    at twice the DE10-Lite SoC clock: 25 MHz SoC clock, 25 MHz 180-degree
 //    SDRAM device clock, 25 MHz pixel clock, plus a 180-degree pixel clock
-//    for the ADV7123 VGA_CLK. KEY[0] is the reset button.
+//    for the ADV7123 VGA_CLK. KEY[0] is the reset button. Every rate
+//    software and the host see is the DE10-Lite's (CLK_SCALE below).
 // 2. SDRAM: the board's two IS42S16320 chips share address/command pins on a
 //    32-bit bus. Only the low chip (DQ[15:0], DQM[1:0]) is used, so the
 //    controller and the 64 MB memory map are unchanged; DQM[3:2] are held
@@ -78,12 +79,18 @@ module n2l_de2_115 #(
     output logic        DRAM_WE_N
 );
 
-    // The one board clock value, identical to the DE10-Lite board so the
-    // software, DTB timebase and UART divisors are unchanged: the PLL divides
-    // 50 MHz by 4 for it (n2l_de2_115_pll) and the SDRAM refresh scheduling
-    // scales to it
-    localparam int SOC_CLK_HZ = 12_500_000;
+    // The one board clock value: the PLL divides 50 MHz by 2 for it
+    // (n2l_de2_115_pll) and the SDRAM refresh scheduling and the PS/2 timeout
+    // scale to it. CLK_SCALE (the clock over the DE10-Lite's 12.5 MHz) keeps
+    // every software- and host-visible rate: the 16550 prescale (each
+    // divisor keeps its baud, 2 Mbaud stays exact at 12.5 clocks per bit),
+    // the CLINT's 12.5 MHz mtime timebase (the device tree is unchanged) and
+    // the boot-DMA wall-clock limits
+    localparam int SOC_CLK_HZ = 25_000_000;
+    localparam int CLK_SCALE  = SOC_CLK_HZ / 12_500_000;
     localparam bit UART_EXACT_2M_DIVISOR6 = 1'b1;
+    // Quarter-clocks per exact 2 Mbaud bit: 50 = 12.5 clocks (12, 13, 12, 13)
+    localparam int UART_EXACT_2M_QUARTERS = SOC_CLK_HZ / 500_000;
     // 8192 rows in 64 ms: a REFRESH at most every SOC_CLK_HZ / 128000 clocks;
     // the interval leaves the package profile's 35-cycle margin for the
     // operation in flight (25 MHz: 195/160; 12.5 MHz: 97/62)
@@ -193,15 +200,17 @@ module n2l_de2_115 #(
 
     logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift, jtag_update, jtag_update_ir;
     logic [1:0] jtag_ir;
-    n2l_jtag_virtual u_jtag_virtual (
+    n2a_jtag_virtual u_jtag_virtual (
         .tck_o(jtag_tck), .tdi_o(jtag_tdi), .tdo_i(jtag_tdo), .ir_o(jtag_ir),
         .capture_o(jtag_capture), .shift_o(jtag_shift), .update_o(jtag_update),
         .update_ir_o(jtag_update_ir));
 
     n2l_soc #(
         .UART16550_SIM_FAST_TX      (1'b0),
-        .UART16550_DIVISOR_PRESCALE (1),
+        .UART16550_DIVISOR_PRESCALE (CLK_SCALE),
         .UART_EXACT_2M_DIVISOR6     (UART_EXACT_2M_DIVISOR6),
+        .UART_EXACT_2M_QUARTERS     (UART_EXACT_2M_QUARTERS),
+        .CLINT_MTIME_DIVIDE         (CLK_SCALE),
         .BOOT_DMA_ENABLE            (BOOT_DMA_ENABLE),
         .CACHE_SET_ADRS_WIDTH       (CACHE_SET_ADRS_WIDTH),
         .BOOT_ROM_ENABLE            (1'b1),
@@ -210,7 +219,7 @@ module n2l_de2_115 #(
         .SDRAM_REFRESH_DEADLINE_CYCLES (REFRESH_DEADLINE_CYCLES),
         .SDRAM_READ_CAPTURE_CYCLES     (READ_CAPTURE_CYCLES),
         // The PS/2 receiver's timeout domain is this SoC clock:
-        // 12.5 MHz, 2500 clocks for 200 us, never the 25 MHz default
+        // 25 MHz, 5000 clocks for 200 us
         .SOC_CLK_HZ                 (SOC_CLK_HZ)
     ) u_n2l_soc (
         .clk                (clk),
@@ -284,7 +293,8 @@ module n2l_de2_115 #(
     // so a warm reset restarts the shifter and FIFO with the 16550)
     //----------------------------------------------------------
 
-    n2l_uart_phy #(.EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6)) u_n2l_uart_phy (
+    n2l_uart_phy #(.EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6),
+                   .EXACT_2M_QUARTERS (UART_EXACT_2M_QUARTERS)) u_n2l_uart_phy (
         .clk             (clk),
         .rst             (rst_func),
         .bit_clks        (console_bit_clks),
@@ -305,7 +315,7 @@ module n2l_de2_115 #(
         if (BOOT_DMA_ENABLE) begin : gen_boot_dma_board
             logic [31:0] unused_boot_writes, unused_boot_reads, unused_boot_waits;
             logic unused_boot_phy_tx_busy;
-            n2l_boot_dma_board u_n2l_boot_dma_board (
+            n2l_boot_dma_board #(.CLK_SCALE(CLK_SCALE)) u_n2l_boot_dma_board (
                 .clk(clk), .rst(rst || (!boot_link_ready && !boot_cpu_run)),
                 .rx_valid(boot_rx_valid), .rx_byte(boot_rx_byte),
                 .rx_errors(boot_rx_errors), .rx_idle(!boot_rx_busy),
@@ -332,7 +342,7 @@ module n2l_de2_115 #(
                 .line_reads(unused_boot_reads),
                 .wait_cycles(unused_boot_waits)
             );
-            n2l_boot_uart_handoff u_boot_uart_handoff (
+            n2l_boot_uart_handoff #(.EXACT_2M_QUARTERS(UART_EXACT_2M_QUARTERS)) u_boot_uart_handoff (
                 .clk(clk), .rst(rst || boot_cpu_run),
                 .rx_valid(boot_phy_rx_valid), .rx_byte(boot_phy_rx_byte),
                 .rx_errors(boot_rx_errors), .rx_idle(!boot_rx_busy),
@@ -346,7 +356,8 @@ module n2l_de2_115 #(
                 .high_rate(boot_link_ready), .fault(boot_handoff_fault)
             );
             assign boot_rx_byte = boot_phy_rx_byte;
-            n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1)) u_boot_uart_phy (
+            n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1),
+                           .EXACT_2M_QUARTERS(UART_EXACT_2M_QUARTERS)) u_boot_uart_phy (
                 .clk(clk), .rst(rst || boot_cpu_run),
                 .bit_clks(boot_phy_bit_clks),
                 .tx_valid(boot_phy_tx_valid), .tx_byte(boot_phy_tx_byte),
@@ -383,7 +394,7 @@ module n2l_de2_115 #(
             assign boot_phy_tx_valid = 1'b0;
             assign boot_phy_tx_byte = '0;
             assign boot_phy_tx_ready = 1'b0;
-            assign boot_phy_bit_clks = 20'd25;
+            assign boot_phy_bit_clks = 20'(25 * CLK_SCALE);
             assign boot_link_ready = 1'b0;
             assign boot_handoff_fault = 1'b0;
             assign boot_engine_fault = 1'b0;
@@ -416,8 +427,8 @@ module n2l_de2_115 #(
     // Status LEDs
     //----------------------------------------------------------
 
-    // Free-running heartbeat (bit 22 toggles about 1.5 times a second at
-    // 12.5 MHz) and a retire-driven counter (the core is executing)
+    // Free-running heartbeat (bit 23 toggles about 1.5 times a second at
+    // 25 MHz) and a retire-driven counter (the core is executing)
     logic [23:0] heartbeat_Q1H_next;
     assign heartbeat_Q1H_next = heartbeat_Q1H + 24'd1;
     `N2A_DFF_RST(heartbeat_Q1H, heartbeat_Q1H_next, clk, rst)
@@ -438,7 +449,7 @@ module n2l_de2_115 #(
     assign tx_stretch_Q1H_next = phy_tx_busy ? '1 : (tx_stretch_Q1H - 22'(tx_stretch_Q1H != '0));
     `N2A_DFF_RST(tx_stretch_Q1H, tx_stretch_Q1H_next, clk, rst)
 
-    assign LEDR[0] = heartbeat_Q1H[22];
+    assign LEDR[0] = heartbeat_Q1H[23];
     assign LEDR[1] = pll_locked;
     assign LEDR[2] = sdram_initialized;
     assign LEDR[3] = rx_stretch_Q1H != '0;

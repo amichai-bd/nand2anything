@@ -24,6 +24,8 @@ module n2l_cache_pipe_wrap #(
     // TQ interface
     input  n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q1H,
     output n2l_cache_pkg::t_cache_early_lu_rsp pipe_early_lu_rsp_Q2H,
+    output n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q2H,
+    input  n2l_cache_pkg::t_cache_lu_admit     pipe_lu_admit_Q2H,
     output n2l_cache_pkg::t_cache_lu_rsp       pipe_lu_rsp_Q3H,
     // Requester's Q3H selected-data answer
     output n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H,
@@ -60,6 +62,8 @@ module n2l_cache_pipe_wrap #(
         .rst                     (rst),
         .pipe_lu_req_Q1H         (pipe_lu_req_Q1H),
         .pipe_early_lu_rsp_Q2H   (pipe_early_lu_rsp_Q2H),
+        .pipe_lu_req_Q2H         (pipe_lu_req_Q2H),
+        .pipe_lu_admit_Q2H       (pipe_lu_admit_Q2H),
         .pipe_lu_rsp_Q3H         (pipe_lu_rsp_Q3H),
         .pipe_tag_rsp_Q2H        (pipe_tag_rsp_Q2H),
         .pipe_hit_Q3H            (pipe_hit_Q3H),

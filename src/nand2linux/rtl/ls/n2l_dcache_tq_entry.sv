@@ -3,10 +3,13 @@
 // One entry: IDLE -> LU_CORE (looked up) -> hit: IDLE, miss: MB_WAIT_FILL
 // (the merge buffer holds the write bytes of a write-allocate) ->
 // MB_FILL_READY (the far-memory line arrived and was merged) -> the fill
-// lookup -> IDLE. A read or write to the same line while the entry waits
+// lookup -> MB_INSTALL -> Q3 completion -> IDLE. A read or write to the same line while the entry waits
 // merges into it (rd/wr merge hits). Adapted: 32-bit line addresses, the
 // requester tag, and the non-allocating probe (a probe that misses returns
 // to IDLE instead of waiting for a fill). The byte-wise merges are loops.
+// Admission (allocation and the rd/wr merge hits) answers the pipe's
+// registered Q2H lookup, never the live Q1H request: every term of the merge
+// and allocation cone starts at a flop (MAS "Data-cache transaction queue").
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"
@@ -15,13 +18,17 @@ module n2l_dcache_tq_entry (
     input  logic                            clk,
     input  logic                            rst,
     input  n2l_cache_pkg::t_cache_tq_id      entry_id,
-    input  n2l_cache_pkg::t_cache_req        core2cache_req,
+    // The registered core lookup in the pipe's Q2H (allocate or merge now)
+    input  n2l_cache_pkg::t_cache_req        admit_req_Q2H,
+    // A core lookup takes the pipe in Q1H this cycle (a fill lookup waits)
+    input  logic                            core_req_valid_Q1H,
     input  logic                            allocate_entry,
     input  n2l_cache_pkg::t_cache_fm_rd_rsp  fm2cache_rd_rsp,
     input  n2l_cache_pkg::t_cache_lu_rsp     pipe_lu_rsp_Q3H,
     input  logic                            first_fill,
     output n2l_cache_pkg::t_cache_tq_entry   tq_entry,
     output logic                            rd_req_hit_mb,
+    output logic                            rd_req_forward,
     output logic                            wr_req_hit_mb,
     output logic                            free_entry,
     output logic                            fill_entry
@@ -39,11 +46,11 @@ module n2l_dcache_tq_entry (
     logic [n2l_cache_pkg::CACHE_NUM_BYTES_IN_CL-1:0] req_byte_lanes;
 
     // The write bytes of the request positioned in the line
-    assign new_alloc_word_offset = core2cache_req.address[n2l_cache_pkg::CACHE_MSB_WORD_OFFSET:n2l_cache_pkg::CACHE_LSB_WORD_OFFSET];
+    assign new_alloc_word_offset = admit_req_Q2H.address[n2l_cache_pkg::CACHE_MSB_WORD_OFFSET:n2l_cache_pkg::CACHE_LSB_WORD_OFFSET];
     always_comb begin
         req_byte_lanes = '0;
         for (int b = 0; b < 4; b++)
-            req_byte_lanes[new_alloc_word_offset*4 + b] = core2cache_req.byte_en[b];
+            req_byte_lanes[new_alloc_word_offset*4 + b] = admit_req_Q2H.byte_en[b];
     end
 
     // A merged lookup's response names the entry it joined but is not the
@@ -72,22 +79,22 @@ module n2l_dcache_tq_entry (
                     en_context                   = 1'b1;
                     en_rd_context                = 1'b1;
                     en_merge_buffer              = 1'b1;
-                    next_tq_entry.rd_indication  = core2cache_req.opcode == n2l_cache_pkg::CACHE_RD_OP;
-                    next_tq_entry.wr_indication  = core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP;
-                    next_tq_entry.byte_en        = core2cache_req.byte_en;
-                    next_tq_entry.sign_extend    = core2cache_req.sign_extend;
-                    next_tq_entry.tag            = core2cache_req.tag;
-                    next_tq_entry.probe          = core2cache_req.probe;
-                    next_tq_entry.cl_address     = n2l_cache_pkg::cache_cl_address(core2cache_req.address);
+                    next_tq_entry.rd_indication  = admit_req_Q2H.opcode == n2l_cache_pkg::CACHE_RD_OP;
+                    next_tq_entry.wr_indication  = admit_req_Q2H.opcode == n2l_cache_pkg::CACHE_WR_OP;
+                    next_tq_entry.byte_en        = admit_req_Q2H.byte_en;
+                    next_tq_entry.sign_extend    = admit_req_Q2H.sign_extend;
+                    next_tq_entry.tag            = admit_req_Q2H.tag;
+                    next_tq_entry.probe          = admit_req_Q2H.probe;
+                    next_tq_entry.cl_address     = n2l_cache_pkg::cache_cl_address(admit_req_Q2H.address);
                     next_tq_entry.cl_word_offset = new_alloc_word_offset;
-                    next_tq_entry.cl_byte_offset = core2cache_req.address[n2l_cache_pkg::CACHE_MSB_BYTE_OFFSET:n2l_cache_pkg::CACHE_LSB_BYTE_OFFSET];
+                    next_tq_entry.cl_byte_offset = admit_req_Q2H.address[n2l_cache_pkg::CACHE_MSB_BYTE_OFFSET:n2l_cache_pkg::CACHE_LSB_BYTE_OFFSET];
                     // A write's bytes land in the merge buffer, marked modified
                     next_tq_entry.merge_buffer_data       = '0;
                     next_tq_entry.merge_buffer_e_modified = '0;
-                    if (core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP) begin
+                    if (admit_req_Q2H.opcode == n2l_cache_pkg::CACHE_WR_OP) begin
                         for (int b = 0; b < n2l_cache_pkg::CACHE_NUM_BYTES_IN_CL; b++) begin
                             if (req_byte_lanes[b]) begin
-                                next_tq_entry.merge_buffer_data[b*8 +: 8]  = core2cache_req.data[(b % 4)*8 +: 8];
+                                next_tq_entry.merge_buffer_data[b*8 +: 8]  = admit_req_Q2H.data[(b % 4)*8 +: 8];
                                 next_tq_entry.merge_buffer_e_modified[b]   = 1'b1;
                             end
                         end
@@ -112,8 +119,17 @@ module n2l_dcache_tq_entry (
                     next_tq_entry.state = n2l_cache_pkg::CACHE_S_MB_FILL_READY;
             end
             n2l_cache_pkg::CACHE_S_MB_FILL_READY: begin
-                // The fill lookup takes the pipe when no core request wants it
-                if (first_fill && !core2cache_req.valid)
+                // The fill lookup takes the pipe when no core request wants
+                // it and no Q2H request merges into this entry now (that
+                // merge lands at this edge, after the fill lookup would have
+                // read the merge buffer and read context: hold one cycle)
+                if (first_fill && !core_req_valid_Q1H && !rd_req_hit_mb && !wr_req_hit_mb)
+                    next_tq_entry.state = n2l_cache_pkg::CACHE_S_MB_INSTALL;
+            end
+            n2l_cache_pkg::CACHE_S_MB_INSTALL: begin
+                // Keep the ID and data owned through the final array write
+                // and dirty-victim handoff, not just fill lookup selection.
+                if (rsp_for_me_Q3H && (pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU))
                     next_tq_entry.state = n2l_cache_pkg::CACHE_S_IDLE;
             end
             default: next_tq_entry.state = tq_entry.state;
@@ -127,15 +143,16 @@ module n2l_dcache_tq_entry (
                     tq_entry.merge_buffer_e_modified[b] ? tq_entry.merge_buffer_data[b*8 +: 8]
                                                         : fm2cache_rd_rsp.data[b*8 +: 8];
         end
-        // Read after write to the waiting line: the read is answered by the fill
+        // A covered core load is answered from a registered snapshot in the
+        // TQ. Its completion does not end this entry's store/fill lifetime.
         if (rd_req_hit_mb) begin
             en_rd_context                = 1'b1;
-            next_tq_entry.rd_indication  = 1'b1;
-            next_tq_entry.byte_en        = core2cache_req.byte_en;
-            next_tq_entry.sign_extend    = core2cache_req.sign_extend;
+            next_tq_entry.rd_indication  = !rd_req_forward;
+            next_tq_entry.byte_en        = admit_req_Q2H.byte_en;
+            next_tq_entry.sign_extend    = admit_req_Q2H.sign_extend;
             next_tq_entry.cl_word_offset = new_alloc_word_offset;
-            next_tq_entry.cl_byte_offset = core2cache_req.address[n2l_cache_pkg::CACHE_MSB_BYTE_OFFSET:n2l_cache_pkg::CACHE_LSB_BYTE_OFFSET];
-            next_tq_entry.tag            = core2cache_req.tag;
+            next_tq_entry.cl_byte_offset = admit_req_Q2H.address[n2l_cache_pkg::CACHE_MSB_BYTE_OFFSET:n2l_cache_pkg::CACHE_LSB_BYTE_OFFSET];
+            next_tq_entry.tag            = admit_req_Q2H.tag;
         end
         // Write after write to the waiting line: merge the bytes
         if (wr_req_hit_mb) begin
@@ -144,7 +161,7 @@ module n2l_dcache_tq_entry (
             next_tq_entry.wr_indication = 1'b1;
             for (int b = 0; b < n2l_cache_pkg::CACHE_NUM_BYTES_IN_CL; b++) begin
                 if (req_byte_lanes[b]) begin
-                    next_tq_entry.merge_buffer_data[b*8 +: 8] = core2cache_req.data[(b % 4)*8 +: 8];
+                    next_tq_entry.merge_buffer_data[b*8 +: 8] = admit_req_Q2H.data[(b % 4)*8 +: 8];
                     next_tq_entry.merge_buffer_e_modified[b]  = 1'b1;
                 end
             end
@@ -162,17 +179,22 @@ module n2l_dcache_tq_entry (
     // another requester (PTE walker, I-cache refill, host) admits no merge.
     assign core_read_entry = tq_entry.tag == n2l_cache_pkg::CACHE_REQ_CORE;
     always_comb begin
-        rd_req_hit_mb = core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_RD_OP) &&
-                        (!tq_entry.rd_indication || core_read_entry) && !tq_entry.probe && !core2cache_req.probe &&
-                        (n2l_cache_pkg::cache_cl_address(core2cache_req.address) == tq_entry.cl_address) &&
+        rd_req_hit_mb = admit_req_Q2H.valid && (admit_req_Q2H.opcode == n2l_cache_pkg::CACHE_RD_OP) &&
+                        (!tq_entry.rd_indication || core_read_entry) && !tq_entry.probe && !admit_req_Q2H.probe &&
+                        (n2l_cache_pkg::cache_cl_address(admit_req_Q2H.address) == tq_entry.cl_address) &&
                         ((tq_entry.state == n2l_cache_pkg::CACHE_S_MB_WAIT_FILL) || (tq_entry.state == n2l_cache_pkg::CACHE_S_MB_FILL_READY) ||
                          (tq_entry.state == n2l_cache_pkg::CACHE_S_LU_CORE));
-        wr_req_hit_mb = core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP) &&
+        wr_req_hit_mb = admit_req_Q2H.valid && (admit_req_Q2H.opcode == n2l_cache_pkg::CACHE_WR_OP) &&
                         (!tq_entry.rd_indication || core_read_entry) && !tq_entry.probe &&
-                        (n2l_cache_pkg::cache_cl_address(core2cache_req.address) == tq_entry.cl_address) &&
+                        (n2l_cache_pkg::cache_cl_address(admit_req_Q2H.address) == tq_entry.cl_address) &&
                         ((tq_entry.state == n2l_cache_pkg::CACHE_S_MB_WAIT_FILL) || (tq_entry.state == n2l_cache_pkg::CACHE_S_MB_FILL_READY) ||
                          (tq_entry.state == n2l_cache_pkg::CACHE_S_LU_CORE));
     end
+
+    assign rd_req_forward = rd_req_hit_mb &&
+                            (admit_req_Q2H.tag == n2l_cache_pkg::CACHE_REQ_CORE) &&
+                            (|req_byte_lanes) &&
+                            ((tq_entry.merge_buffer_e_modified & req_byte_lanes) == req_byte_lanes);
 
     assign free_entry = tq_entry.state == n2l_cache_pkg::CACHE_S_IDLE;
     assign fill_entry = tq_entry.state == n2l_cache_pkg::CACHE_S_MB_FILL_READY;

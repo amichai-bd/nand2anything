@@ -1,16 +1,22 @@
 from __future__ import annotations
 
 import os
+import random
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge
 
+from src.nand2doom.dv.memory.sdram_pin_model import (
+    MRS, NOP, PRECHARGE, REFRESH, SdramPinModel, join, split,
+)
 
-MAX_CYCLES = int(os.environ.get("MAX_CYCLES", "12000"))
-NOP, ACTIVE, READ, WRITE = (1, 1, 1), (0, 1, 1), (1, 0, 1), (1, 0, 0)
-PRECHARGE, REFRESH, MRS = (0, 1, 0), (0, 0, 1), (0, 0, 0)
+
+MAX_CYCLES = int(os.environ.get("DV_MAX_CYCLES", "12000"))
 POISON = 0xD15A
+# Line service from acceptance edge to registered response (memory MAS).
+LATENCY = {("read", "closed"): 11, ("read", "hit"): 9, ("read", "miss"): 13,
+           ("write", "closed"): 10, ("write", "hit"): 8, ("write", "miss"): 12}
 
 
 def command(dut) -> tuple[int, int, int]:
@@ -19,7 +25,8 @@ def command(dut) -> tuple[int, int, int]:
 
 @cocotb.test()
 async def sdram_pin_timing_contract(dut):
-    seed = int(os.environ.get("SEED", "31"))
+    seed = int(os.environ.get("DV_SEED", "31"))
+    rng = random.Random(seed)
     cocotb.log.info("seed=%d max_cycles=%d", seed, MAX_CYCLES)
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
     dut.reset_i.value = 1
@@ -33,80 +40,25 @@ async def sdram_pin_timing_contract(dut):
     dut.reset_i.value = 0
 
     cycle = {"value": 0}
-    memory: dict[tuple[int, int, int], int] = {}
-    open_row: dict[int, int] = {}
-    due_reads: dict[int, int] = {}
+    model = SdramPinModel()
     init_commands: list[tuple[int, int, int]] = []
-    refresh_cycles: list[int] = []
-    last_active: dict[int, int] = {}
-    last_precharge = -100
-    last_refresh = -100
-    last_write = -100
-    last_mrs = -100
 
     async def drive_read_data():
         while True:
             await FallingEdge(dut.clk_i)
-            dut.sdram_dq_i.value = due_reads.get(cycle["value"] + 1, POISON)
+            dut.sdram_dq_i.value = model.due.pop(cycle["value"] + 1, POISON)
 
     async def strict_device():
-        nonlocal last_precharge, last_refresh, last_write, last_mrs
         while True:
             await RisingEdge(dut.clk_i)
             cycle["value"] += 1
-            now = cycle["value"]
             cmd = command(dut)
-            bank = int(dut.sdram_bank_o.value)
-            address = int(dut.sdram_address_o.value)
             if not int(dut.init_done_o.value) and cmd != NOP:
                 init_commands.append(cmd)
-            if cmd == ACTIVE:
-                assert not open_row, f"ACTIVE at cycle {now} while a row remains open"
-                assert now - last_precharge >= 2, f"tRP violation at cycle {now}"
-                assert now - last_refresh >= 2, f"tRFC violation at cycle {now}"
-                assert now - last_mrs >= 2, f"tMRD violation at cycle {now}"
-                assert now - last_active.get(bank, -100) >= 2, f"tRC violation at cycle {now}"
-                open_row[bank] = address
-                last_active[bank] = now
-            elif cmd in (READ, WRITE):
-                assert bank in open_row, f"column command without open row at cycle {now}"
-                assert now - last_active[bank] >= 2, f"tRCD violation at cycle {now}"
-                column = address & 0x3FF
-                key = (bank, open_row[bank], column)
-                if cmd == READ:
-                    due_reads[now + 2] = memory.get(key, 0)
-                else:
-                    value = memory.get(key, 0)
-                    data = int(dut.sdram_dq_o.value)
-                    dqm = int(dut.sdram_dqm_o.value)
-                    assert int(dut.sdram_dq_oe_o.value), f"WRITE without DQ drive at cycle {now}"
-                    if not (dqm & 1): value = (value & 0xFF00) | (data & 0xFF)
-                    if not (dqm & 2): value = (value & 0x00FF) | (data & 0xFF00)
-                    memory[key] = value
-                    last_write = now
-            elif cmd == PRECHARGE:
-                assert address & (1 << 10), "controller must use precharge-all"
-                assert now - last_write >= 2, f"tWR violation at cycle {now}"
-                open_row.clear()
-                last_precharge = now
-            elif cmd == REFRESH:
-                assert not open_row, f"REFRESH with an open row at cycle {now}"
-                assert now - last_precharge >= 2, f"refresh tRP violation at cycle {now}"
-                assert now - last_refresh >= 2, f"tRFC violation at cycle {now}"
-                refresh_cycles.append(now)
-                last_refresh = now
-            elif cmd == MRS:
-                assert not open_row
-                assert bank == 0
-                assert address & 0x7 == 0, "MRS burst length is not one"
-                assert (address >> 3) & 1 == 0, "MRS burst type is not sequential"
-                assert (address >> 4) & 0x7 == 2, "MRS CAS latency is not two"
-                assert address & ~0x7F == 0, "unexpected MRS reserved bits"
-                assert now - last_refresh >= 2, f"MRS tRFC violation at cycle {now}"
-                last_mrs = now
-            else:
-                assert cmd == NOP
-                assert not int(dut.sdram_dq_oe_o.value), f"DQ driven outside WRITE at cycle {now}"
+            assert int(dut.sdram_cke_o.value) and not int(dut.sdram_cs_n_o.value)
+            model.edge(cycle["value"], cmd, int(dut.sdram_bank_o.value),
+                       int(dut.sdram_address_o.value), int(dut.sdram_dq_o.value),
+                       int(dut.sdram_dqm_o.value), int(dut.sdram_dq_oe_o.value))
 
     cocotb.start_soon(drive_read_data())
     cocotb.start_soon(strict_device())
@@ -115,47 +67,100 @@ async def sdram_pin_timing_contract(dut):
         if int(dut.init_done_o.value): break
     else: raise AssertionError("SDRAM initialization timeout")
     assert init_commands == [PRECHARGE, REFRESH, REFRESH, MRS], init_commands
+    assert int(dut.init_done_o.value)
 
     async def transact(write: bool, address: int, data: int = 0, enables: int = 0):
-        while not int(dut.request_ready_o.value): await RisingEdge(dut.clk_i)
+        """One request; returns (data, error, clocks from acceptance to response)."""
         dut.request_write_i.value = write
         dut.request_address_i.value = address
         dut.request_write_data_i.value = data
         dut.request_byte_enable_i.value = enables
         dut.request_valid_i.value = 1
-        await RisingEdge(dut.clk_i)
+        for _ in range(MAX_CYCLES):
+            await RisingEdge(dut.clk_i)
+            if int(dut.request_ready_o.value): break
+        else: raise AssertionError("SDRAM request was never accepted")
+        accepted = cycle["value"]
         dut.request_valid_i.value = 0
         for _ in range(MAX_CYCLES):
             await RisingEdge(dut.clk_i)
             if int(dut.response_valid_o.value):
-                return int(dut.response_data_o.value), int(dut.response_error_o.value)
+                return (int(dut.response_data_o.value), int(dut.response_error_o.value),
+                        cycle["value"] - accepted - 1)
         raise AssertionError("SDRAM transaction timeout")
 
-    line0 = int.from_bytes(bytes((seed + i) & 0xFF for i in range(16)), "little")
-    _, error = await transact(True, 0x001230, line0, 0xFFFF)
-    assert not error
-    observed, error = await transact(False, 0x001230)
-    assert not error and observed == line0, f"CAS-two read expected={line0:032x} observed={observed:032x}"
-    patch = int.from_bytes(bytes(0xE0 + i for i in range(16)), "little")
-    _, error = await transact(True, 0x1001230, patch, 0x00F0)
-    assert not error
-    observed, error = await transact(False, 0x1001230)
-    expected = sum((((0xE0 + i) if 4 <= i < 8 else 0) & 0xFF) << (8*i) for i in range(16))
-    assert not error and observed == expected, "DQM masked write mismatch"
-    _, error = await transact(False, 0x1003)
-    assert error, "misaligned line request was not rejected"
+    # Directed bursts: byte enables become per-beat DQM, the line lands at
+    # the mapped bank/row/column, and each open-row case has its latency.
+    async def directed(write, address, data=0, enables=0, case="hit"):
+        hits, activates = model.row_hits, model.activates
+        observed, error, latency = await transact(write, address, data, enables)
+        assert not error, f"unexpected error at {address:#x}"
+        kind = "write" if write else "read"
+        assert latency == LATENCY[(kind, case)], (kind, case, hex(address), latency)
+        assert (model.row_hits - hits, model.activates - activates) == \
+            {"hit": (1, 0), "closed": (0, 1), "miss": (0, 1)}[case], (kind, case)
+        return observed
 
-    # Keep the request path busy across several refresh deadlines. Alternating
-    # reads and writes also covers worst-case write recovery and CAS latency.
-    for index in range(36):
-        address = ((index % 4) << 24) | ((index * 0x810) & 0x00FFFFF0)
-        if index & 1:
-            _, error = await transact(True, address, (index + 1) * ((1 << 128) // 257), 0xFFFF)
+    line0 = int.from_bytes(bytes((seed + i) & 0xFF for i in range(16)), "little")
+    await directed(True, 0x001230, line0, 0xFFFF, "closed")
+    bank, row, column = split(0x001230)
+    assert (bank, row, column) == (2, 0, 0x118)
+    assert [model.words[join(bank, row, column + beat)] for beat in range(8)] == \
+        [(line0 >> (16 * beat)) & 0xFFFF for beat in range(8)], "burst write beat order"
+    observed = await directed(False, 0x001230, case="hit")
+    assert observed == line0, f"CAS-two burst read expected={line0:032x} observed={observed:032x}"
+    # Same bank, different row: precharge only that bank, then activate.
+    patch = int.from_bytes(bytes(0xE0 + i for i in range(16)), "little")
+    other_row = 0x1001230
+    assert split(other_row)[0] == bank and split(other_row)[1] != row
+    await directed(True, 0x000800, 0, 0x0000, "closed")  # open bank one
+    await directed(True, other_row, patch, 0x00F0, "miss")
+    assert 1 in model.rows, "single-bank precharge must keep other banks open"
+    observed = await directed(False, other_row, case="hit")
+    expected = sum((((0xE0 + i) if 4 <= i < 8 else 0) & 0xFF) << (8*i) for i in range(16))
+    assert observed == expected, "DQM masked burst write mismatch"
+    observed = await directed(False, 0x001230, case="miss")
+    assert observed == line0, "row-miss read data"
+    await directed(True, 0x001240, ~line0 & ((1 << 128) - 1), 0x8001, "hit")
+    observed = await directed(False, 0x001240, case="hit")
+    assert observed == (((~line0) & 0xFF) | (((~line0) >> 120 & 0xFF) << 120)), "edge-beat DQM"
+    await directed(False, join(3, 0x0C00, 0x118), case="closed")
+    _, error, _ = await transact(False, 0x1003)
+    assert error, "misaligned line request was not rejected"
+    _, error, _ = await transact(False, 0x1000, 0, 0x0001)
+    assert error, "read with byte enables was not rejected"
+
+    # Back-to-back random traffic (each request presented on the clock after
+    # the previous response): every response matches a byte-level reference,
+    # refresh interrupts open rows, and the deadline holds across intervals.
+    regions = [rng.randrange(0, 1 << 26, 1 << 16) for _ in range(3)]
+    shadow: dict[int, int] = {}
+    hits_before, activates_before = model.row_hits, model.activates
+    for _ in range(160):
+        region = rng.choice(regions)
+        offset = rng.randrange(0, 1 << 16, 16) if rng.random() < 0.3 else \
+            rng.choice((0x0000, 0x0010, 0x0800, 0x2000, 0x4810))
+        address = region + offset
+        if rng.random() < 0.5:
+            data = rng.getrandbits(128)
+            enables = rng.choice((0xFFFF, rng.getrandbits(16)))
+            _, error, _ = await transact(True, address, data, enables)
+            for lane in range(16):
+                if enables >> lane & 1:
+                    shadow[address + lane] = (data >> (8 * lane)) & 0xFF
         else:
-            _, error = await transact(False, address)
+            observed, error, _ = await transact(False, address)
+            expected = sum(shadow.get(address + lane, 0) << (8 * lane) for lane in range(16))
+            assert observed == expected, f"random read {address:#x} expected={expected:032x} observed={observed:032x}"
         assert not error
-    gaps = [right - left for left, right in zip(refresh_cycles, refresh_cycles[1:])]
-    assert len(gaps) >= 3
+    dut.request_valid_i.value = 0
+    gaps = [right - left for left, right in zip(model.refresh, model.refresh[1:])]
+    assert len(gaps) >= 8
     assert max(gaps) <= 195, f"refresh deadline exceeded: gaps={gaps}"
-    cocotb.log.info("PASS init=%s refresh_count=%d max_gap=%d beats=%d",
-                    init_commands, len(refresh_cycles), max(gaps), len(memory))
+    assert model.row_hits - hits_before >= 10 and model.activates - activates_before >= 20
+    for _ in range(64):
+        await RisingEdge(dut.clk_i)
+    assert not model.due, "read beats left after the last burst"
+    cocotb.log.info("PASS init=%s refresh_count=%d max_gap=%d bursts=%d row_hits=%d "
+                    "activates=%d precharges=%d", init_commands, len(model.refresh),
+                    max(gaps), model.bursts, model.row_hits, model.activates, model.precharges)

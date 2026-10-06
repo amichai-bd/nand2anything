@@ -8,9 +8,13 @@ POISON = 0xdead
 
 
 class Device:
-    def __init__(self, delay):
+    def __init__(self, delay, clock_hz=12_500_000):
         assert delay in (1, 2)
         self.delay = delay
+        # 8192 rows in 64 ms at this clock (97 at 12.5 MHz, 195 at 25 MHz);
+        # the controller's periodic request comes 35 cycles before it
+        self.refresh_deadline = clock_hz * 64 // (8192 * 1000)
+        self.refresh_min = self.refresh_deadline - 35
         self.memory = {}
         self.row = None
         self.reads = {}
@@ -32,7 +36,7 @@ class Device:
                 assert cycle == 5000, ('powerup cycles', cycle)
             self.init.append(command)
         if self.mode is not None:
-            assert cycle - self.last_ref <= 97, ('refresh deadline', cycle, self.last_ref)
+            assert cycle - self.last_ref <= self.refresh_deadline, ('refresh deadline', cycle, self.last_ref)
         if self.write is not None:
             assert command == NOP, 'interrupted write burst'
         if command == ACT:
@@ -62,7 +66,7 @@ class Device:
             assert self.row is None and cycle - self.last_pre >= 2
             assert cycle - self.last_ref >= 3
             if self.mode is not None:
-                assert cycle - self.last_ref >= 62, 'early periodic refresh'
+                assert cycle - self.last_ref >= self.refresh_min, 'early periodic refresh'
                 self.refresh.append(cycle)
             self.last_ref = cycle
         elif command == MRS:

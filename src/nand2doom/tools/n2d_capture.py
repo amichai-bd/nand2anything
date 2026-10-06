@@ -282,6 +282,7 @@ def parser():
     result.add_argument('--hardware-image',type=Path,required=True,help='local validated SOF for provenance only')
     result.add_argument('--port')
     result.add_argument('--timeout',type=float,default=0.5)
+    uart.add_baud_option(result)
     result.add_argument('--clock-history-attested',action='store_true',
                         help='operator attests no prior lost period and current sample age <=10s')
     result.add_argument('--dry-run','--plan',action='store_true')
@@ -311,11 +312,14 @@ def main(argv=None, *, opener=uart.open_serial):
         return 2
     operation=None
     try:
-        with opener(args.port,args.timeout) as transport:
+        with opener(args.port,args.timeout,args.baud) as transport:
             operation=Capture(uart.Client(transport,args.timeout),layout)
             report=operation.run(continuity_attested=args.clock_history_attested)
         indices,palette=bytes(operation.partial_indices),bytes(operation.partial_palette)
+        # The framebuffer window always reads a 320x200 image: half-width
+        # (DE10-Lite) hardware returns each stored even-x pixel for both columns.
         report.update(schema_version=1,status='success',width=320,height=200,
+            horizontal_pairs_equal=all(indices[i]==indices[i+1] for i in range(0,len(indices),2)),
             indices_sha256=digest(indices),palette_sha256=digest(palette),
             layout=layout,hardware_sha256=hardware_hash,events=operation.events,
             timestamp_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()))

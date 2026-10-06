@@ -171,8 +171,8 @@ Host adversaries reject altered sources/headers, target scope or budgets,
 missing/duplicate/broadened directives and changed reset hierarchy. No runtime
 oracle, product logic, phase schedule or physical qualification follows from
 these controls. Both runtime cases still require the continuous reset/consumer
-oracle under separate120-second,320065-cycle,seed88 target budgets. The serial
-campaign is bounded240 seconds/640130 cycles and requires BOTH targets PASS.
+oracle under separate120-second,320599-cycle,seed88 target budgets. The serial
+campaign is bounded240 seconds/641198 cycles and requires BOTH targets PASS.
 
 ## Seeded consumer and coincidence discriminator
 
@@ -227,7 +227,7 @@ stays high, fault remains clear, and independently derived phase bounds and
 the minimum reset pulse remain mandatory. CPU halt stays asserted: ROM restart
 and first retirement belong to the separate serial-ROM gate, not this one.
 
-The finite budget is two320065-cycle cases,640130 total, seed88/120s each and
+The finite budget is two320599-cycle cases,641198 total, seed88/120s each and
 240s for the serial campaign. Each case
 accounts for6500 cold-start clocks,32768 separately bounded initial-ROM work
 clocks,16384 unchanged per-response work allowance,39 physical
@@ -465,7 +465,7 @@ observed as `warm_busy`, `rst_func` held for the pulse, the device CKE pin
 never lowered, no fault, readiness and STATUS accepting again and retirement
 from the reset vector in the new epoch. Its It also polls STATUS from the host arm while the
 supervisor is quiescing (ERROR replies) and requires the commit to happen
-anyway. `max_cycles` (23913) is the derived budget
+anyway. `max_cycles` (24933) is the derived budget
 `startup + 2 x (warm bounds + startup) + 23 host calls x 3 + load` and the
 test asserts the equality. Seed 88, 25 MHz, 600 s. Its executed result is
 recorded above; the integrated map constants remain part of its source closure.
@@ -549,8 +549,11 @@ forcing Sv32 walks; encodings checked by
 [`test_rv32_words.py`](../../../../src/nand2linux/dv/reset/test_rv32_words.py)),
 the program is loaded under reset, then a finite phase search uses the original
 per-program cycle allowance (400/300/300/600). Absence of the required phase
-fails, not skips. The read-only fixture `warm_live` bits witness a queued MC
-writeback, a live LR reservation, or an active Sv32 walker. Their source
+fails, not skips. The read-only fixture `warm_live` bits witness an accepted,
+unreturned D-cache fill owner (bit 3), a queued MC writeback (bit 2), an active
+Sv32 walker (bit 1) or a live LR reservation (bit 0). The dirty-eviction phase
+requires bits 3 and 2 together, so reset is requested while a store-miss fill
+and a dirty writeback are both outstanding. Their source
 bindings are checked in `test_warm_stall_fixture.py`; there is no force or
 product RTL modification. At a falling edge after device sampling, the test
 selects a live phase, drives the single keyed host request after a 1ns settling
@@ -579,7 +582,7 @@ UART observes a byte before the request on the 16550 byte interface only.
 The halt fixture has no serial PHY and uses fast simulated TX. Actual PHY
 shifter/FIFO reset, truncation, and per-clock board release are an explicit
 separate acceptance gate; this case is not a substitute or a PHY PASS.
-`max_cycles` (64388) is the summed derived budget, asserted in-test.
+`max_cycles` (66428) is the summed derived budget, asserted in-test.
 
 The stress observer adds only DV public outputs and passive source-hierarchy
 taps; Python never reads generated simulator internals. The ROM wrapper has

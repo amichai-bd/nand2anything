@@ -70,6 +70,8 @@ module n2l_irq_core_fixture (
     logic [31:0] unused_wcheck, unused_lookup_addr;
     logic unused_check_write;
     logic data_fault;
+    logic [31:0] pte_address;
+    logic pte_fault;
     // Lane shaping like n2l_bus: a narrow store lands in its positioned lanes,
     // a narrow load is extracted and extended from its word in Q105H
     n2l_pkg::t_mmio_access access_Q103H, access_Q104H, access_Q105H;
@@ -93,6 +95,11 @@ module n2l_irq_core_fixture (
     assign data_fault  = fault_force ||
                          !((data_address < 32'h0001_0000) || (data_address == MSIP_ADDR) ||
                            (data_address == SOURCE_ADDR));
+    // The walker's PTE check port: the same windows (the cone knob forces
+    // both checks)
+    assign pte_fault   = fault_force ||
+                         !((pte_address < 32'h0001_0000) || (pte_address == MSIP_ADDR) ||
+                           (pte_address == SOURCE_ADDR));
 
     always @(posedge clk) begin
         if (rst) begin
@@ -152,6 +159,7 @@ module n2l_irq_core_fixture (
                      s_ext_irq:1'b0}),
         .mtime(64'b0), .imem_instruction_Q101H(memory[iaddr[13:0]]),
         .imem_access_fault_Q101H(1'b0), .dmem_access_fault_Q102H(data_fault),
+        .dmem_pte_access_fault_Q102H(pte_fault), .dmem_pte_check_addr_Q102H(pte_address),
         .dmem_rd_data_Q105H(response_Q105H ^ rdata_flip), .imem_ready_Q101H(1'b1), .dmem_ready_Q102H(data_ready),
         .dmem_busy_Q102H(1'b0), .mem_hold_Q105H(1'b0), .dmem_pte_retry_Q105H(1'b0),
         .imem_word_addr_Q100H(iaddr), .imem_rd_en_Q100H(rd), .imem_lookup_Q100H(unused_ilookup),

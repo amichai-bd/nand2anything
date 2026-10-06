@@ -3,7 +3,8 @@
 //----------------------------------------------------------
 // 1. ready = out of reset, tag sweep done, transaction queue admits.
 // 2. The accepted request enters the TQ; the TQ drives the pipe with core
-//    lookups and fill lookups and returns the Q3H response.
+//    lookups and fill lookups and returns the Q3H response. The data-side
+//    TQ admits (allocates or merges) the pipe's registered Q2H lookup.
 // 3. write_complete: a store landed (hit) or its merged fill installed.
 // 4. The pipe's Q3H selected-data answer is exported without another
 //    register; the TQ's Q3H response carries fills and probe results.
@@ -26,7 +27,9 @@ module n2l_cache_top #(
     output n2l_cache_pkg::t_cache_rd_rsp       cache2core_rsp, // Q3H: fills, probe results, hits
     output logic                              tq_idle,        // no transaction in flight
     output logic                              tags_ready,     // the reset/clear tag sweep is complete (warm-reset readiness)
-    output logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count,
+    output logic [$clog2((DATA_SIDE ? n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY : n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)+1)-1:0] tq_free_count,
+    input logic install_ready,
+    output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] pending_store_lines,
     output logic                              req_merged,     // the accepted request joins an entry in flight
     output n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H,
     // Q3H answer after tag and selected-data read edges
@@ -44,6 +47,8 @@ module n2l_cache_top #(
 
     n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q1H;
     n2l_cache_pkg::t_cache_early_lu_rsp pipe_early_lu_rsp_Q2H;
+    n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q2H;
+    n2l_cache_pkg::t_cache_lu_admit     pipe_lu_admit_Q2H;
     n2l_cache_pkg::t_cache_lu_rsp       pipe_lu_rsp_Q3H;
     logic                init_done;
     logic                tq_ready;
@@ -70,13 +75,23 @@ module n2l_cache_top #(
                 .tq_idle               (tq_idle),
                 .tq_free_count         (tq_free_count),
                 .req_merged            (req_merged),
+                .pending_store_lines   (pending_store_lines),
+                .install_ready         (install_ready),
                 .cache2core_rsp        (cache2core_rsp),
                 .fm2cache_rd_rsp       (fm2cache_rd_rsp),
                 .pipe_lu_req_Q1H       (pipe_lu_req_Q1H),
+                .pipe_lu_req_Q2H       (pipe_lu_req_Q2H),
+                .pipe_lu_admit_Q2H     (pipe_lu_admit_Q2H),
                 .pipe_early_lu_rsp_Q2H (pipe_early_lu_rsp_Q2H),
                 .pipe_lu_rsp_Q3H       (pipe_lu_rsp_Q3H)
             );
         end else begin : gen_fetch_tq
+            // The I-side TQ admits in Q1H: no Q2H admission, and the
+            // registered lookup is not read
+            logic pipe_lu_req_Q2H_unused;
+            assign pipe_lu_admit_Q2H = '0;
+            assign pending_store_lines = '0;
+            assign pipe_lu_req_Q2H_unused = ^{pipe_lu_req_Q2H, install_ready};
             n2l_icache_tq u_rv_icache_tq (
                 .clk                   (clk),
                 .rst                   (rst),
@@ -101,6 +116,8 @@ module n2l_cache_top #(
         .init_done             (init_done),
         .pipe_lu_req_Q1H       (pipe_lu_req_Q1H),
         .pipe_early_lu_rsp_Q2H (pipe_early_lu_rsp_Q2H),
+        .pipe_lu_req_Q2H       (pipe_lu_req_Q2H),
+        .pipe_lu_admit_Q2H     (pipe_lu_admit_Q2H),
         .pipe_lu_rsp_Q3H       (pipe_lu_rsp_Q3H),
         .pipe_tag_rsp_Q2H        (pipe_tag_rsp_Q2H),
         .pipe_hit_Q3H          (pipe_hit_Q3H),

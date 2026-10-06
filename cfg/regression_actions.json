@@ -5,12 +5,23 @@
       "id": "check:linux:workbench-host-c",
       "area": "linux",
       "purpose": "Compile and exercise host-only service, file integrity, fd isolation and child cleanup; excludes optional frozen wire/child codec variants and target execution.",
-      "argv": ["python3", "-B", "src/nand2linux/tools/n2l_workbench_guest_test.py", "--output", "{output}"],
-      "stages": ["compile", "test"],
+      "argv": [
+        "python3",
+        "-B",
+        "src/nand2linux/tools/n2l_workbench_guest_test.py",
+        "--output",
+        "{output}"
+      ],
+      "stages": [
+        "compile",
+        "test"
+      ],
       "timeout_seconds": 75,
       "source": "src/nand2linux/tools/n2l_workbench_guest_test.py",
       "physical": false,
-      "tools": {"N2L_HOST_CC": "/usr/bin/cc"},
+      "tools": {
+        "N2L_HOST_CC": "/usr/bin/cc"
+      },
       "inputs": [
         "src/nand2linux/sw/workbench/service.c",
         "src/nand2linux/sw/workbench/service.h",
@@ -26,7 +37,13 @@
         "src/nand2linux/tools/n2l_file_service.py",
         "src/nand2linux/tools/tests/test_n2l_file_service.py"
       ],
-      "artifacts": ["pins.json", "commands.json", "result.json", "host_test", "fixtures/large.bin"]
+      "artifacts": [
+        "pins.json",
+        "commands.json",
+        "result.json",
+        "host_test",
+        "fixtures/large.bin"
+      ]
     },
     {
       "id": "check:diagram-build:tetris:hack-smoke",
@@ -40,6 +57,39 @@
         "nand2tetris",
         "--profile",
         "hack-smoke",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2tetris/nand2tetris-rtl-diagram.json",
+        "rtl_diagram/nand2tetris/nand2tetris-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:tetris:hack-computer",
+      "area": "tetris",
+      "purpose": "Elaborate and render the nand2tetris/hack-computer profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2tetris",
+        "--profile",
+        "hack-computer",
         "--workdir",
         "{output}"
       ],
@@ -139,6 +189,336 @@
         "nand2mario",
         "--profile",
         "timebase",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:memory-map",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/memory-map profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "memory-map",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:system",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/system profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "system",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:timer",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/timer profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "timer",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:interrupts",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/interrupts profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "interrupts",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:video",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/video profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "video",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:dma",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/dma profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "dma",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:cartridge",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/cartridge profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "cartridge",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:joypad",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/joypad profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "joypad",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:serial",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/serial profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "serial",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
+      "id": "check:diagram-build:mario:display",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/display profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "display",
         "--workdir",
         "{output}"
       ],
@@ -428,8 +808,15 @@
       "id": "check:linux:vendor-inputs",
       "area": "linux",
       "purpose": "Verify all pinned software source bundles and download hashes without staging, compilation or network access.",
-      "argv": ["python3", "-B", "src/nand2linux/tools/vendor_inputs.py", "verify"],
-      "stages": ["verify"],
+      "argv": [
+        "python3",
+        "-B",
+        "src/nand2linux/tools/vendor_inputs.py",
+        "verify"
+      ],
+      "stages": [
+        "verify"
+      ],
       "timeout_seconds": 60,
       "source": "src/nand2linux/tools/vendor_inputs.py",
       "physical": false,

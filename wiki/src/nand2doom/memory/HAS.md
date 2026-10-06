@@ -47,19 +47,42 @@ writeback uses all byte enables; halted-host word writes select only their four
 lanes so image segments need no read-modify-write. A requester holds its
 complete payload until acceptance; a response names its captured owner.
 
-The implemented cache ports use one request-ready/request-valid handshake and
-one later response-valid pulse. A cache accepts a CPU request only when both
-request signals are high on a rising edge, captures the complete payload, and
-deasserts ready until the response. The CPU holds a request payload while
-valid is high and ready is low. The cache similarly holds every line request
-payload while line-valid is high and line-ready is low. A line response is
-accepted only after the matching request handshake; the first implementation
-allows exactly one outstanding transaction per cache. Response errors complete
-the captured CPU request with error and do not install a refill. Physical
-addresses outside the 26-bit SDRAM space complete locally with error.
-Instruction requests must be word-aligned. Data requests retain their byte
-address low bits so legal byte and halfword accesses select the proper lanes
-of the returned aligned word.
+The cache CPU ports implement the pipelined extension of the
+[shared request and response boundary](../../riscv/ownership.md#request-and-response-boundary).
+The [core architecture](../core/HAS.md#pipelined-memory-handshake) owns the
+matching requester obligations.
+
+- A request is accepted only on a rising edge with reset low and both request
+  valid and ready high; the cache captures the complete payload on that edge.
+- At most one request is outstanding per port. The rising edge that samples a
+  response completes that transaction, and the same edge may accept the next
+  request. No other overlap is allowed.
+- A hit responds exactly one edge after acceptance: its response pulse is
+  valid in the cycle following the accept edge and is sampled by the next
+  edge. A request completed locally with error also responds one edge after
+  acceptance. A miss responds later, after its writeback and refill.
+- Request ready is a function of cache state only, never of request valid. It
+  is high when the cache is idle and during a hit's response cycle, and low
+  while a miss is serviced and while maintenance is requested or active.
+- An instruction request may be withdrawn, or replaced by a different address,
+  before it is accepted, for example on a redirect. An unaccepted request has
+  no effect. A data request may not be withdrawn: once presented, it and its
+  payload stay stable until accepted, so no uncached device access is
+  speculative.
+- Response valid has no ready. Each edge on which response valid is sampled high
+  completes exactly one accepted request: the oldest pending one, carrying that
+  cycle's data and error. Under back-to-back hits, response valid therefore stays
+  high across consecutive cycles with a new completion on every edge. It never
+  holds one response for longer than one cycle or repeats it.
+
+The cache holds every line request payload while line-valid is high and
+line-ready is low. A line response is accepted only after the matching
+request handshake; each cache has exactly one outstanding line transaction.
+Response errors complete the captured CPU request with error and do not
+install a refill. Physical addresses outside the 26-bit SDRAM space complete
+locally with error. Instruction requests must be word-aligned. Data requests
+retain their byte address low bits so legal byte and halfword accesses select
+the proper lanes of the returned aligned word.
 
 Each cache exposes a maintenance valid/ready handshake and a completion pulse.
 I-cache maintenance invalidates all sets. D-cache maintenance scans set zero
@@ -108,7 +131,9 @@ contract defines an error response as having no write side effect. This gives
 the UART bridge an all-or-original-image result, including failures after an
 earlier word was published.
 
-External memory is the DE10-Lite 64 MiB, x16 SDRAM. The SDRAM controller runs
+External memory is a 64 MiB, x16 SDRAM: the DE10-Lite chip, or the low chip
+of the DE2-115 32-bit bus ([board contract](../fpga/HAS.md#de2-115-board-contract)).
+The SDRAM controller runs
 at the 25 MHz system rate, performs initialization and refresh, and converts one
 128-bit line into eight 16-bit beats. It uses 13 row bits, two bank bits, and
 ten x16 column bits. The vendor-independent fast model implements the same
@@ -128,7 +153,7 @@ serial C target independently retains end-to-end proof of the real load path.
 
 The first controller profile uses a 26-bit byte address. At 25 MHz it waits
 5,000 clocks (200 us) at power-up, precharges all banks, emits two auto-refresh
-commands, programs sequential burst-length-one/CAS-two mode, and keeps every
+commands, programs sequential burst-length-eight/CAS-two mode, and keeps every
 refresh-command gap at or below 195 clocks (7.8 us), including continuous
 worst-case traffic. Exact state timing and address
 mapping are in the MAS. Board pin constraints and clock-generation proof remain
@@ -136,13 +161,17 @@ owned by the DE10-Lite Quartus delivery issue.
 
 ## DE10-Lite embedded-memory budget
 
+The [FPGA specification](../fpga/HAS.md#embedded-memory-budget) compares the
+DE10-Lite and DE2-115 M9K budgets. The DE10-Lite is the tighter board.
+
+
 The board provides 1,638 Kbit of M9K memory and 64 MiB of external SDRAM. The
 following logical-bit budget must be considered before Quartus packing and
 parity/width overhead:
 
 | Consumer | Logical storage | Bits |
 | --- | ---: | ---: |
-| 320x200 framebuffer, rounded to 64 KiB | 65,536 x 8 | 524,288 |
+| Two half-width 160x200 framebuffer banks, rounded to 64 KiB | 65,536 x 8 | 524,288 |
 | I-cache data | 16 KiB | 131,072 |
 | D-cache data | 16 KiB | 131,072 |
 | Approximate I/D tags, valid/dirty, and replacement state | two 512-set, two-way caches | under 48,000 |
@@ -151,22 +180,27 @@ parity/width overhead:
 
 The subtotal is about 51 percent of the advertised embedded-memory bits before
 packing overhead and leaves roughly 797 Kbit for register files, FIFOs, and
-other inferred memories. A second full framebuffer would add another 524,288
-bits and leave too little margin before synthesis evidence, so double buffering
-is excluded from the first implementation.
+other inferred memories. A second full-width framebuffer bank would add another
+524,288 bits and leave too little margin, so the DE10-Lite double-buffers at
+[half horizontal resolution](../video/HAS.md#framebuffer-and-palette): two
+160x200 banks occupy the storage of one 320x200 image.
 
-The MAX 10 implementation physically replicates the single framebuffer's
-read ports to retain software read-first semantics and independent scanout.
-This adds 524,288 bits without creating a second software-visible frame.
-The implemented packing is 128 framebuffer M9Ks, 16 I-cache M9Ks with tags
-packed alongside data, and 18 D-cache M9Ks (16 data plus two tags): 162 of
-182 blocks (89.0 percent), leaving 20 M9Ks (11.0 percent). Replication uses
-1,048,576 physical framebuffer bits for one logical 320x200x8 frame plus its
-reserved tail. Resettable palette/control state remains
+The MAX 10 implementation physically replicates each framebuffer lane's
+read port to retain software read-first semantics and independent scanout.
+This adds 524,288 bits without creating another software-visible bank.
+The configured framebuffer/cache subtotal is 128 framebuffer M9Ks, 16
+I-cache M9Ks with tags packed alongside data, and 18 D-cache M9Ks (16 data
+plus two tags): 162 of 182 blocks. The configured UART staging RAM adds four
+M9Ks and stream payload RAM adds two, making 168 configured blocks and 14
+nominal blocks remaining. These are configuration expectations, not an actual
+fitter utilization claim; inferred memories and packing must be checked in the
+canonical DE10-Lite report. Replication uses
+1,048,576 physical framebuffer bits for two logical 160x200x8 banks plus
+their reserved tails. Resettable palette/control state remains
 registers. The [FPGA specification](../fpga/MAS.md) owns the implementation
 and actual fitter evidence; the logical budget above is not a packing claim.
 
-This calculation selects one on-chip framebuffer instead of an SDRAM scanout
+This calculation selects an on-chip framebuffer instead of an SDRAM scanout
 DMA and line buffers. It removes display traffic and framebuffer coherency from
 the SDRAM controller while retaining external SDRAM for executable code, static
 data, heap, stack, and authorized game data. Quartus reports, not this estimate,
@@ -180,10 +214,12 @@ Board capacity facts come from the
 ## Verification obligations
 
 - I-cache tests cover cold fill, all word offsets, same-line hits, conflicts,
-  invalidation, delayed response, and held requests.
+  invalidation, delayed response, held requests, back-to-back one-edge hits,
+  a hit accepted on a refill's response edge, and a withdrawn request.
 - D-cache tests use an independent Python byte-array oracle for byte lanes,
   write allocation, dirty eviction, conflicting lines, flush/invalidate, delay,
-  and errors.
+  errors, back-to-back one-edge hits, store-then-load to the same line and
+  set, and maintenance after random traffic under random backpressure.
 - Controller tests issue simultaneous I/D demand, vary readiness and response
   delay, check response ownership and payload stability, and bound starvation.
 - The fast SDRAM model checks architectural data only. The pin-level Python BFM

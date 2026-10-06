@@ -55,10 +55,13 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     # The SDRAM command-engine warm-reset fixture leaves the data bus
     # undriven (no burst is issued); the pin keeps its resolved type.
     'src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv': ('dram_dq',),
-    # nand2doom: the same SDRAM data pins on the Doom board top and its
-    # pin-level board fixture.
+    # nand2doom: the same SDRAM data pins on the Doom board tops (DE10-Lite
+    # and the DE2-115 low chip) and their pin-level board fixtures.
     'src/nand2doom/rtl/other/n2d_de10_lite.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_de10_lite_fixture.sv': ('DRAM_DQ',),
+    'src/nand2doom/rtl/other/n2d_de2_115.sv': ('DRAM_DQ',),
+    'src/nand2doom/dv/fpga/n2d_de2_115_fixture.sv': ('DRAM_DQ',),
+    'src/nand2doom/dv/fpga/n2d_sdram_board_timing.sv': ('dq',),
 }
 
 # Rules, in report order. Each maps to one owner-visible sentence.

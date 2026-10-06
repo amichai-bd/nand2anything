@@ -11,6 +11,15 @@ import subprocess
 
 def compile_signature_program() -> tuple[tuple[int, ...], str]:
     """Compile the owned freestanding C source and return little-endian words."""
+    words, provenance, _ = compile_c_program("c_signature", "rv32im_signature")
+    return words, provenance
+
+
+def compile_c_program(
+    output_name: str, program: str, include_dirs: tuple[Path, ...] = ()
+) -> tuple[tuple[int, ...], str, Path]:
+    """Compile programs/<program>.c with the shared start file and linker
+    script; return little-endian words, provenance and the ELF path."""
     compiler = shutil.which(
         os.environ.get("N2D_RISCV_GCC", "riscv64-unknown-elf-gcc")
     )
@@ -24,11 +33,11 @@ def compile_signature_program() -> tuple[tuple[int, ...], str]:
         )
 
     source_dir = Path(__file__).resolve().parent / "programs"
-    output_dir = Path.cwd() / "c_signature"
+    output_dir = Path.cwd() / output_name
     output_dir.mkdir(parents=True, exist_ok=False)
-    elf_path = output_dir / "rv32im_signature.elf"
-    binary_path = output_dir / "rv32im_signature.bin"
-    map_path = output_dir / "rv32im_signature.map"
+    elf_path = output_dir / f"{program}.elf"
+    binary_path = output_dir / f"{program}.bin"
+    map_path = output_dir / f"{program}.map"
     command = [
         compiler,
         "-march=rv32im",
@@ -40,11 +49,12 @@ def compile_signature_program() -> tuple[tuple[int, ...], str]:
         "-mno-relax",
         "-nostdlib",
         "-nostartfiles",
+        *(f"-I{path}" for path in include_dirs),
         f"-Wl,-T,{source_dir / 'rv32im_signature.ld'}",
         "-Wl,--build-id=none",
         f"-Wl,-Map,{map_path}",
         str(source_dir / "rv32im_signature_start.S"),
-        str(source_dir / "rv32im_signature.c"),
+        str(source_dir / f"{program}.c"),
         "-o",
         str(elf_path),
     ]
@@ -69,4 +79,4 @@ def compile_signature_program() -> tuple[tuple[int, ...], str]:
         int.from_bytes(image[index : index + 4], "little")
         for index in range(0, len(image), 4)
     )
-    return words, f"{version}; {' '.join(command)}"
+    return words, f"{version}; {' '.join(command)}", elf_path

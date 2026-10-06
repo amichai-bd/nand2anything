@@ -164,7 +164,21 @@ selected output. Build failures propagate; no shell simulation starts on failure
 Flat image assembly (reset stub, combined `memory.hex`) is not an action of the
 canonical tool; the canonical SoC boots through the N2L1 ROM/DT preparation owned
 by [`n2l_boot.py`](../n2l-boot/SPEC.md). The `n2l_linux_shell` target consumes
-its image set through `N2L_SHELL_IMAGES`.
+its image set through `N2L_SHELL_IMAGES`. That DV-only set is assembled from
+this tool's checked `buildroot` and `opensbi` outputs by
+[`shell_assemble.py`](../../../src/nand2linux/dv/platform/shell_assemble.py):
+
+```sh
+python3 -m src.nand2linux.dv.platform.shell_assemble \
+  --buildroot <output>/buildroot --opensbi <output>/opensbi --output workdir/<run>/shell-images
+```
+
+It verifies both build records, derives the 25 MHz simulation DTB from the
+platform DTS with five exact, asserted substitutions (timebase and UART
+reference 25 MHz, 115200 baud, `console=ttyS0,115200 earlycon=sbi`), checks
+the result against the [shell contract](../../../src/nand2linux/cfg/shell_image.json)
+and writes `memory.hex`, `nand2linux.dtb` and a component manifest. Changing
+the contract's pins is a separate, reviewed qualification step.
 
 A repository-owned userspace binary (for example `n2l-hostd`) may be refreshed in
 a qualified payload by a kernel-only rebuild instead of a cold Buildroot build.
@@ -245,7 +259,7 @@ neither `bootrom` nor `n2l_data`, disjoint from the other reservations.
 | Set | `roles` | `entry_role` | `dtb_role` | `payloads` keys | `G` sent | Ends in |
 | --- | --- | --- | --- | --- | --- | --- |
 | `linux` | `["firmware","kernel","dtb"]` | `firmware` | `dtb` | the three roles + `rootfs_provenance_only` | `G <firmware> <dtb>` | passive boot prompt, strict `:` sync, mode `linux` |
-| `monitor` | `["monitor"]` | `monitor` | `null` | `monitor` only (no rootfs provenance) | profile console rate before `G <firmware base> 0` (`B108` for explicit legacy) | the monitor's UART report at the profile rate, mode `monitor` |
+| `monitor` | `["monitor"]` | `monitor` | `null` | `monitor` only (no rootfs provenance) | `G <firmware base> 0` at the one 500000 rate | the monitor's UART report at the profile rate, mode `monitor` |
 
 The `monitor` role is bound to `regions.firmware` (`0x8020_0000`, 2 MiB): the
 [monitor](../../src/nand2linux/monitor/HAS.md) image's TEXT, `.bss` and stack
@@ -253,12 +267,12 @@ all live inside that window (`sw/monitor/monitor.ld`), so nothing of the
 kernel, dtb, `payload_data`, ROM or loader workspace is written. The image
 itself must carry the build-digest slot (the plan recomputes the build digest
 the banner will print; plain bytes are refused as "not a monitor image") and
-is admitted by exact SHA-256 like every payload. The monitor set exists only
-as an explicitly approved `n2l.console-loader.v2` profile: the default v1
-profile stays the Linux tuple, a v1 monitor profile is refused, and a v2
-profile must still preserve the canonical `layout`, `layout_sha256`, `uart`
-and `limits` of the default profile; its roles must be exactly one of the two
-shapes (the Linux shape is the default profile's own). The hardware binding
+is admitted by exact SHA-256 like every payload. Both sets exist only as
+explicitly approved `n2l.console-loader.v2` profiles (there is no default
+profile and no other schema); every profile declares the canonical `layout`,
+the current `layout_sha256` and the current wire contract (`uart`, `limits`,
+codec prototype) of `src/nand2linux/cfg/console_uart.json`, and its roles must
+be exactly one of the two shapes. The hardware binding
 block and `verify_binding` are identical for both sets — a monitor profile is
 derived from a qualified Linux profile of the same bitstream, never from a
 device.
@@ -266,8 +280,8 @@ device.
 Argument shapes (CLI `load`/`go`/`monitor` and TUI `/load`/`/go`/`/monitor`):
 
 ```text
-[V2_PROFILE APPROVED_SHA256] BINDING_ROOT FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY   # linux set (default profile or explicit v2)
-V2_PROFILE APPROVED_SHA256 BINDING_ROOT MONITOR BAUD LOADER_READY                       # monitor set (explicit v2 only)
+V2_PROFILE APPROVED_SHA256 BINDING_ROOT FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY     # linux set
+V2_PROFILE APPROVED_SHA256 BINDING_ROOT MONITOR BAUD LOADER_READY                       # monitor set
 ```
 
 The profile's roles select the shape: a Linux profile with the monitor shape,
@@ -283,22 +297,17 @@ Linux v2 profile whose `layout_sha256` predates a later map edition is refused b
 `load_profile` for both sets until a reviewer re-pins it
 (`layout_sha256=` / `--layout-sha256`), which is a reviewed decision, not a
 tool default; `load_profile` names a stale pin explicitly (`profile
-layout_sha256 differs from the current memory map …`). The monitor set's entry
+layout_sha256 differs from the current memory map`). The monitor set's entry
 uses the profile console rate before G because its banner follows the jump
-immediately. 500000 needs no switch; explicit 115200 uses
-`B108` and the guarded host switch before G. `test_loader_monitor.py` covers
-the baud-aware handoff; `test_n2l_console_loader.py` checks current
-500000 entry without a B/post-G switch. Profiles generated by
-`n2l_console_binding.py` default to `--uart-policy current`; explicit `legacy`
-is source-validated and cannot bind a newly compiled500000 ROM. Generation
-runs full profile admission and hardware binding before writing any profile.
+immediately; at the one 500000 rate no switch is needed. `test_loader_monitor.py`
+covers the one-rate handoff on a baud-aware transport model;
+`test_n2l_console_loader.py` checks 500000 entry without a B/post-G switch.
+Profiles generated by `n2l_console_binding.py` take the current wire contract
+and can bind only a newly compiled ROM built from the current sources.
+Generation runs full profile admission and hardware binding before writing any
+profile.
 The current DTB payload must equal the boot build's DTB output; kernel/rootfs
 and firmware remain bound by their exact artifact hashes.
-
-The frozen v1 N2L1 Linux profile remains readable after the DMA map's UART
-diagnostic-register addition only when its exact recorded map hash, legacy
-UART policy, and six image/loader region extents match the pinned geometry;
-this exception does not admit a v2 profile or bind the old SOF to new RTL.
 
 ## Verification
 
@@ -397,8 +406,8 @@ hand-written `result.json`) is not a valid binding root for an approved
 profile; it may be used only as a test fixture.
 
 The form requires an explicitly approved `n2l.console-loader.v2` profile;
-`load_profile` refuses it in v1, refuses an unknown `binding_form`, and keeps
-the retained-replay keys unchanged when `binding_form` is absent. The
+`load_profile` refuses an unknown `binding_form` and keeps the retained-replay
+keys unchanged when `binding_form` is absent. The
 verifier's return carries the hardware digests plus `files_sha256` (the
 canonical digest of the file manifest) into the plan provenance, never the
 manifest itself. The file manifest lives inside the profile, which
@@ -407,33 +416,32 @@ manifest itself. The file manifest lives inside the profile, which
 larger run directory can exceed the cap; the builder's self-check then
 reports `loadable: false` rather than failing silently.
 
-**Layout re-pin rule.** A v2 profile must pin the current memory map
-(`layout_sha256` equals the current pinned map hash). Deriving a profile from a
-base profile that pinned an earlier map edition is allowed only when that
-edition is found in this checkout's git history and its `bootrom`,
-`n2l_data`, `firmware`, `kernel`, `dtb` and `ram` regions equal the current
-pinned layout (`n2l_console_binding.repin_layout`); a moved or resized
-reservation is a new qualification, not a re-pin.
+**Layout pin rule.** A v2 profile must pin the current memory map
+(`layout_sha256` equals the current pinned map hash). An optional base profile
+must already pin it (`n2l_console_binding.repin_layout`); an earlier map
+edition is a new qualification and is never looked up in git history.
 
 **Builder.**
 [`n2l_console_binding.py`](../../../src/nand2linux/tools/n2l_console_binding.py)
-`profile_from_console_fit(fit_dir, base_profile=, payloads=, roles=)` reads
-one run directory (never writes into it), copies `uart`, `limits` and the codec
-prototype from the base profile, re-pins the layout, fills the
+`profile_from_console_fit(fit_dir, payloads=, roles=, base_profile=None)` reads
+one run directory (never writes into it), takes `uart`, `limits` and the codec
+prototype digest from the current wire contract (an optional reviewed v2 base
+profile must pin the current map and declare the same digest, or it is
+refused), pins the current layout, fills the
 `console-synth-v1` hardware block, proves `source_head` (default: this
 checkout's HEAD) by comparing every staged `src/` input with that commit's
 blobs, and self-checks the result with `verify_binding` before returning.
 `roles` selects the payload set: `linux` (firmware/kernel/dtb plus rootfs
-provenance, the default loader shape) or `monitor` (`roles ["monitor"]`,
+provenance) or `monitor` (`roles ["monitor"]`,
 entry `monitor`, no dtb role, `payloads.monitor`; the monitor shape). `write_outputs` puts
 `profile.json` and `binding-manifest.json` (the relied-on digests and the
 file manifest) in an output directory outside the run directory and never
 replaces an existing profile or manifest with different bytes.
 
 ```text
-python3 src/nand2linux/tools/n2l_console_binding.py --fit-dir RUN --base-profile BASE [--base-sha256 S] \
+python3 src/nand2linux/tools/n2l_console_binding.py --fit-dir RUN [--base-profile BASE [--base-sha256 S]] \
     --set linux --firmware FW --kernel IMAGE --dtb DTB --rootfs CPIO --output DIR
-python3 src/nand2linux/tools/n2l_console_binding.py --fit-dir RUN --base-profile BASE --set monitor --monitor monitor.bin --output DIR
+python3 src/nand2linux/tools/n2l_console_binding.py --fit-dir RUN [--base-profile BASE] --set monitor --monitor monitor.bin --output DIR
 ```
 
 The CLI prints the profile path and SHA256 (the `APPROVED_SHA256` the loader

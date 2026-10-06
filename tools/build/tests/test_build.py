@@ -448,15 +448,36 @@ class BuildToolTests(unittest.TestCase):
             build.subprocess.TimeoutExpired(plan.command, plan.target.timeout_seconds),
             0,
         ]
+        stderr = io.StringIO()
         with mock.patch.object(build.subprocess, "Popen", return_value=process):
             with mock.patch.object(build.os, "killpg") as killpg:
-                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
                     status = build.run_cocotb_plan(
                         plan, REPO_ROOT, "/usr/bin/verilator"
                     )
 
         self.assertEqual(124, status)
         killpg.assert_called_once_with(1234, build.signal.SIGTERM)
+        self.assertIn("not an acceptance limit", stderr.getvalue())
+        self.assertIn("--timeout-seconds", stderr.getvalue())
+
+    def test_timeout_override_replaces_recommended_bound(self) -> None:
+        args = build.create_parser().parse_args(
+            ["test", "build_fixture", "--timeout-seconds", "900"])
+        self.assertEqual(900, args.timeout_seconds)
+        for bad in ("0", "-5"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                build.create_parser().parse_args(
+                    ["compile", "build_fixture", "--timeout-seconds", bad])
+        seen = []
+        with mock.patch.object(build, "run_plan",
+                               side_effect=lambda plan, root: seen.append(plan) or 0):
+            with mock.patch.object(build, "find_verilator", return_value="/usr/bin/verilator"):
+                with redirect_stdout(io.StringIO()):
+                    status = build.main(["--workdir", str(self.temp_path), "compile",
+                                         "build_fixture", "--timeout-seconds", "900"], REPO_ROOT)
+        self.assertEqual(0, status)
+        self.assertEqual(900, seen[0].target.timeout_seconds)
 
     def test_unknown_target_is_actionable_and_nonzero(self) -> None:
         stderr = io.StringIO()

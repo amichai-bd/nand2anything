@@ -151,14 +151,16 @@ class Composed(unittest.TestCase):
         def validate(text):
             assert not re.search(r'\.\w+\(\)',text)
             sinks=re.findall(r'\.(\w+)\(unused_(\w+)\)',text)
-            assert len(sinks)==54
+            assert len(sinks)==55
+            assert types['perf_events']=='logic [11:0]'
             assert types['csr_observe']=='logic [69:0]'
             assert types['warm_drain_sample']=='logic [16:0]'
             for port,name in sinks:
                 assert port==name
                 assert types[port]+' unused_'+name+';' in text
         validate(source)
-        for bad in (source.replace('.tx_valid(unused_tx_valid)','.tx_valid()'),
+        for bad in (source.replace('logic [11:0] unused_perf_events;', 'logic [10:0] unused_perf_events;'),
+                    source.replace('.tx_valid(unused_tx_valid)','.tx_valid()'),
                     source.replace('logic unused_tx_valid;','int unused_tx_valid;'),
                     source.replace('.tx_valid(unused_tx_valid)','.tx_valid(unused_tx_byte)'),
                     source.replace('logic [69:0] unused_csr_observe;', 'logic [68:0] unused_csr_observe;'),

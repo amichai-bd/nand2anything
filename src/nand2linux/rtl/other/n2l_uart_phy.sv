@@ -18,9 +18,12 @@
 
 module n2l_uart_phy #(
     parameter int TX_FIFO_DEPTH = 16,
-    // Board-only divisor-6 mapping: 12.5 MHz / 6.25 clocks = exact-average 2 Mbaud.
-    // Other divisors and the default configuration retain their integer timing.
-    parameter bit EXACT_2M_DIVISOR6 = 1'b0
+    // Board-only exact-average 2 Mbaud: a bit_clks of EXACT_2M_QUARTERS / 4
+    // (6 at 12.5 MHz, 12 at 25 MHz) runs EXACT_2M_QUARTERS quarter-clocks per
+    // bit (6.25 = 6,6,6,7; 12.5 = 12,13,12,13). Other divisors and the
+    // default configuration retain their integer timing.
+    parameter bit EXACT_2M_DIVISOR6 = 1'b0,
+    parameter int EXACT_2M_QUARTERS = 25
 )
 (
     input  logic        clk,
@@ -50,6 +53,22 @@ module n2l_uart_phy #(
 
     localparam int PTR_W = $clog2(TX_FIFO_DEPTH);
     localparam int CNT_W = PTR_W + 1;
+
+    // Exact 2 Mbaud: the nominal bit_clks, and the extra clock of each bit in
+    // the four-bit quarter cycle. Transmit bit k (k = quarter + 1, the first
+    // bit after a burst start being k = 0) ends at floor((k + 1) Q / 4); a
+    // receive sample k sits at floor((2k + 1) Q / 8), the middle of bit k
+    localparam int Q_2M        = EXACT_2M_QUARTERS;
+    localparam int N_2M        = Q_2M / 4;
+    localparam int RX_HALF_2M  = Q_2M / 8;
+    localparam logic [3:0] TX_EXTRA_2M = {1'(((5 * Q_2M) / 4) - ((4 * Q_2M) / 4) - N_2M),
+                                          1'(((4 * Q_2M) / 4) - ((3 * Q_2M) / 4) - N_2M),
+                                          1'(((3 * Q_2M) / 4) - ((2 * Q_2M) / 4) - N_2M),
+                                          1'(((2 * Q_2M) / 4) - ((1 * Q_2M) / 4) - N_2M)};
+    localparam logic [3:0] RX_EXTRA_2M = {1'(((9 * Q_2M) / 8) - ((7 * Q_2M) / 8) - N_2M),
+                                          1'(((7 * Q_2M) / 8) - ((5 * Q_2M) / 8) - N_2M),
+                                          1'(((5 * Q_2M) / 8) - ((3 * Q_2M) / 8) - N_2M),
+                                          1'(((3 * Q_2M) / 8) - ((1 * Q_2M) / 8) - N_2M)};
 
     // Effective bit period (at least one clock)
     logic [19:0] period;
@@ -98,7 +117,7 @@ module n2l_uart_phy #(
 
     assign period      = (bit_clks == '0) ? 20'd1 : bit_clks;
     assign half_period = {1'b0, period[19:1]};
-    assign exact_2m    = EXACT_2M_DIVISOR6 && (bit_clks == 20'd6);
+    assign exact_2m    = EXACT_2M_DIVISOR6 && (bit_clks == 20'(N_2M));
 
     //----------------------------------------------------------
     // Transmitter
@@ -147,12 +166,13 @@ module n2l_uart_phy #(
     assign tx_bits_left_Q1H_update_enable = tx_pop || tx_bit_done;
     `N2A_DFF_RST_EN(tx_bits_left_Q1H, tx_bits_left_Q1H_next, clk,
                     tx_bits_left_Q1H_update_enable, rst, '0)
-    // A quarter-clock residue gives 6,6,6,7 clocks per bit. Keep it across
-    // contiguous frames; resetting at each start would make every 10-bit
-    // frame 62 clocks and run fast. A drained new burst starts at phase zero.
+    // A quarter-clock residue gives 6,6,6,7 (12,13,12,13) clocks per bit.
+    // Keep it across contiguous frames; resetting at each start would make
+    // every 10-bit frame short and run fast. A drained new burst starts at
+    // phase zero.
     assign tx_next_period = tx_pop && !(tx_active_Q1H && tx_exact_Q1H && exact_2m) ?
-                            (exact_2m ? 20'd6 : period) :
-                            (tx_exact_Q1H ? ((tx_quarter_Q1H == 2'd2) ? 20'd7 : 20'd6) : tx_period_Q1H);
+                            (exact_2m ? 20'(N_2M) : period) :
+                            (tx_exact_Q1H ? (20'(N_2M) + 20'(TX_EXTRA_2M[tx_quarter_Q1H])) : tx_period_Q1H);
     logic tx_period_Q1H_update_enable;
     assign tx_period_Q1H_update_enable = tx_pop || (tx_bit_done && tx_exact_Q1H);
     `N2A_DFF_RST_EN(tx_period_Q1H, tx_next_period, clk,
@@ -216,8 +236,8 @@ module n2l_uart_phy #(
                                           (rx_tick ? RX_IDLE : RX_STOP);
     `N2A_DFF_RST(rx_state_Q1H, rx_state_Q1H_next, clk, rst)
     // Half a period to the middle of the start bit, then whole periods
-    assign rx_next_period = (rx_state_Q1H == RX_IDLE) ? (exact_2m ? 20'd3 : half_period) :
-                            (rx_exact_Q1H ? ((rx_quarter_Q1H == 2'd3) ? 20'd7 : 20'd6) : period);
+    assign rx_next_period = (rx_state_Q1H == RX_IDLE) ? (exact_2m ? 20'(RX_HALF_2M) : half_period) :
+                            (rx_exact_Q1H ? (20'(N_2M) + 20'(RX_EXTRA_2M[rx_quarter_Q1H])) : period);
     logic rx_period_Q1H_update_enable;
     assign rx_period_Q1H_update_enable = rx_state_Q1H == RX_IDLE || rx_tick;
     `N2A_DFF_RST_EN(rx_period_Q1H, rx_next_period, clk,
@@ -259,6 +279,9 @@ module n2l_uart_phy #(
     // Assertions
     //----------------------------------------------------------
 
+    // Exact 2 Mbaud: at least 2 clocks per bit, each bit N or N + 1 clocks
+    `N2A_ASSERT_PARAM(g_uart_phy_exact_2m_quarters, (EXACT_2M_QUARTERS >= 8) && (EXACT_2M_QUARTERS <= 4096),
+                      "n2l_uart_phy: EXACT_2M_QUARTERS must be 8..4096 quarter-clocks per bit")
     `N2A_ASSERT_ERROR(uart_phy_tx_count_in_range, clk, rst, tx_count_Q1H <= CNT_W'(TX_FIFO_DEPTH))
     `N2A_ASSERT_ERROR(uart_phy_tx_bits_in_range, clk, rst, !tx_active_Q1H || (tx_bits_left_Q1H <= 4'd9))
     `N2A_ASSERT_ERROR_KNOWN(uart_phy_rx_valid_known, clk, rst, rx_valid)

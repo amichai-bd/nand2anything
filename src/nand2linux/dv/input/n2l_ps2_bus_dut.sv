@@ -99,7 +99,9 @@ module n2l_ps2_bus_dut #(
   // The shared window and mailbox arms are tied off: decode sentinels only
   t_mem_word_req hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused;
   logic unused_hostwin_arms;
-  assign unused_hostwin_arms = ^{hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused};
+  logic unused_pte_fault;
+  logic [3:0] ram_read_byte_en_unused;
+  assign unused_hostwin_arms = ^{ram_read_byte_en_unused, hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused};
 
   n2l_bus u_n2l_bus (
     .clk                 (clk_i),
@@ -113,6 +115,8 @@ module n2l_ps2_bus_dut #(
     .data_pte_Q102H      (data_pte_Q102H_i),
     .fetch_access_fault_Q101H (fetch_access_fault_Q101H_o),
     .data_access_fault_Q102H  (data_access_fault_Q102H_o),
+    .pte_addr_Q102H           (data_addr_Q102H_i),
+    .pte_access_fault_Q102H   (unused_pte_fault),
     .ready_Q103H         (ready_Q103H_i),
     .mem_req_Q103H       (mem_req_Q103H),
     .mem_req_valid_Q103H (req_valid_Q103H_i),
@@ -126,6 +130,7 @@ module n2l_ps2_bus_dut #(
     .ps2_rd_error_Q104H  (ps2_rd_error_Q104H),
     .ps2_req_Q103H       (ps2_req_Q103H),
     .ram_req_Q103H       (ram_req_o),
+    .ram_read_byte_en_Q103H (ram_read_byte_en_unused),
     .clint_req_Q103H     (clint_req_o),
     .plic_req_Q103H      (plic_req_Q103H),
     .uart_req_Q103H      (uart_req_o),
