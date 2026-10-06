@@ -65,11 +65,15 @@ class Oracle:
         self.act_cycle = self.column_cycle = self.pre_cycle = None
         self.act_cycles = []
         self.response_due = deque()
+        self.act_due = deque()
 
-    def accept(self, operation):
+    def accept(self, operation, act_due=None):
+        # act_due: the cycle whose pins must carry this operation's ACT (the
+        # one after the accepting edge), when the driver knows it
         assert self.mode_cycle is not None, 'accepted before MODE initialization'
         self.accepted += 1
         self.pin_queue.append(operation)
+        self.act_due.append(act_due)
         if operation.write:
             self.accepted_writes += 1
             for i in range(16):
@@ -135,6 +139,8 @@ class Oracle:
             self.act_cycle = cycle
             self.act_cycles.append(cycle)
             self.active = self.pin_queue.popleft()
+            due = self.act_due.popleft()
+            assert due is None or cycle == due, ('ACT not the cycle after capture', cycle, due)
             b, row, _ = geometry(self.active.address)
             assert (bank, address) == (b, row), ('ACT geometry', bank, address, b, row)
             self.column_seen = False

@@ -9,7 +9,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from src.nand2linux.dv.memory.sdram_g3_oracle import (
-    INTERVAL, MAX_CYCLES, REFRESH, Operation, Oracle, addresses, pattern)
+    INTERVAL, MAX_CYCLES, OP_PERIOD, REFRESH, Operation, Oracle, addresses, pattern)
 
 
 class Driver:
@@ -43,7 +43,7 @@ class Driver:
             if self.cycle - reference >= INTERVAL + 1:
                 assert not int(d.request_ready.value), ('ready when refresh due', self.cycle, reference)
         if accepted:
-            self.oracle.accept(op)
+            self.oracle.accept(op, self.cycle + 1)
         d.clk.value = 1
         await Timer(1, unit='ns')
         if not reset:
@@ -122,9 +122,14 @@ async def canonical_sdram_directed(dut):
                         pattern(100 + n), 0xaaaa if n % 2 else 0x5555)
               for n in range(96)]
     index = 0
+    first_act = len(drive.oracle.act_cycles)
     while index < len(stream):
         if await drive.step(stream[index], valid=True):
             index += 1
+    # Chained operations (captured at a read's response or a write's
+    # precharge) start every 13 cycles; a refresh only ever adds to a gap
+    gaps = [b - a for a, b in zip(drive.oracle.act_cycles[first_act:], drive.oracle.act_cycles[first_act + 1:])]
+    assert min(gaps) == OP_PERIOD and gaps.count(OP_PERIOD) >= 64, ('chained ACT spacing', gaps)
     while not int(dut.idle.value):
         await drive.step()
     # Hold no request across two more refresh intervals: duplicate responses
