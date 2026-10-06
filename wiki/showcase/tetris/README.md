@@ -69,12 +69,14 @@ bytes.
 Physical media is labelled separately from the simulation samples above and
 is never derived from them.
 
-### DE2-115 webcam photograph (pending)
+### DE2-115 webcam photograph (tracked in #230)
 
-**Pending:** a webcam photograph of the current Tetris image running on the
-DE2-115 has not been captured yet; it is scheduled for a separate board
-session. No image is shown here and none of the simulation media stands in
-for it. The reserved slot is:
+**Not captured.** A webcam photograph of the current Tetris image running on
+the DE2-115 is tracked in
+[issue #230](https://github.com/amichai-bd/nand2anything/issues/230), which owns
+the deferred physical checks. This entry makes no physical claim: no image is
+shown here and none of the simulation media stands in for it. #230 fills the
+reserved slot:
 
 | Field | Reserved value |
 | --- | --- |
@@ -82,7 +84,7 @@ for it. The reserved slot is:
 | Provenance | `wiki/showcase/tetris/webcam-de2-115-provenance.json`: capture UTC time, source commit, programmed SOF SHA-256, photo SHA-256, size, board and observation |
 | Caption | Physical DE2-115 VGA output photographed by the DV20 USB webcam, with the source commit and what the image does and does not establish |
 
-Publishing it adds the exact file names to the
+Publishing it under #230 adds the exact file names to the
 [DevOps output policy](../../bkm/bkm_devops.md#output-and-evidence) in the
 same change.
 
