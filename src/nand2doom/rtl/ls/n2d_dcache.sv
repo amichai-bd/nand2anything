@@ -63,34 +63,6 @@ module n2d_dcache #(
     end
     endgenerate
 
-    function automatic logic [WAY_WIDTH-1:0] plru_victim(input logic [PLRU_WIDTH-1:0] bits);
-        int unsigned node;
-        logic [WAY_WIDTH-1:0] victim;
-        node = 1;
-        victim = '0;
-        for (int level = 0; level < int'(WAY_WIDTH); level++) begin
-            victim = (victim << 1) | WAY_WIDTH'(bits[node - 1]);
-            node = 2 * node + 32'(bits[node - 1]);
-        end
-        return victim;
-    endfunction
-
-    // Point every node on the touched way's path at the other subtree.
-    function automatic logic [PLRU_WIDTH-1:0] plru_touch(
-            input logic [PLRU_WIDTH-1:0] bits, input logic [WAY_WIDTH-1:0] touched);
-        int unsigned node;
-        logic [PLRU_WIDTH-1:0] result;
-        logic branch;
-        node = 1;
-        result = bits;
-        for (int level = 0; level < int'(WAY_WIDTH); level++) begin
-            branch = touched[int'(WAY_WIDTH) - 1 - level];
-            result[node - 1] = !branch;
-            node = 2 * node + 32'(branch);
-        end
-        return result;
-    endfunction
-
     // The maintenance states stay last: the RAM read address selects the
     // walk set for every state at or after STATE_MAINTENANCE_READ.
     typedef enum logic [3:0] {
@@ -187,12 +159,25 @@ module n2d_dcache #(
     assign request_tag = regs_q.request_address[25:13];
     assign request_word = regs_q.request_address[3:2];
     assign accept_set = cpu_request_address_i[12:4];
+    // The pseudo-LRU victim follows the node bits from the root.
+    logic [WAY_WIDTH-1:0] plru_victim_way;
+    always_comb begin
+        int unsigned node;
+        node = 1;
+        plru_victim_way = '0;
+        for (int level = 0; level < int'(WAY_WIDTH); level++) begin
+            plru_victim_way = (plru_victim_way << 1) |
+                WAY_WIDTH'(replacement_q[request_set][node - 1]);
+            node = 2 * node + 32'(replacement_q[request_set][node - 1]);
+        end
+    end
+
     // At most one way holds a tag, so the hit way is the OR of the indices
     // of the hitting ways. The victim is the lowest invalid way, otherwise
     // the set's pseudo-LRU way.
     always_comb begin
         selected_hit_way = '0;
-        selected_victim_way = plru_victim(replacement_q[request_set]);
+        selected_victim_way = plru_victim_way;
         for (int way_index = WAYS - 1; way_index >= 0; way_index--) begin
             hit_ways[way_index] = valid_q[way_index][request_set] &&
                 (tag_read_q[way_index] == request_tag);
@@ -245,11 +230,20 @@ module n2d_dcache #(
     logic dirty_value;
     assign dirty_value = (refill_ok && regs_q.request_write) || store_hit;
 
-    // A hit or an installing refill makes its way the most recently used.
+    // A hit or an installing refill makes its way the most recently used:
+    // every node on the way's path points at the other subtree.
+    logic [WAY_WIDTH-1:0] touched_way;
+    assign touched_way = lookup_hit ? selected_hit_way : regs_q.victim_way;
     always_comb begin
+        int unsigned node;
+        logic branch;
+        node = 1;
         replacement_d = replacement_q;
-        replacement_d[request_set] = plru_touch(replacement_q[request_set],
-            lookup_hit ? selected_hit_way : regs_q.victim_way);
+        for (int level = 0; level < int'(WAY_WIDTH); level++) begin
+            branch = touched_way[int'(WAY_WIDTH) - 1 - level];
+            replacement_d[request_set][node - 1] = !branch;
+            node = 2 * node + 32'(branch);
+        end
     end
     logic replacement_update;
     assign replacement_update = lookup_hit || refill_ok;
