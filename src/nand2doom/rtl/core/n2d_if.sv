@@ -352,10 +352,11 @@ module n2d_if #(
         `N2A_DFF_RST(valid_q, valid_d, clk_i, rst_i)
         `N2A_DFF_ARRAY_EN(entry_q, entry_d, clk_i, write)
 
-        // PC bits above the partial tag and the byte offset are not stored.
-        logic unused_update_pc;
-        assign unused_update_pc = ^{btb_update_pc_i[31:TAG_LOW+BTB_TAG_BITS],
-                                    btb_update_pc_i[1:0]};
+        // PC bits above the partial tag and the byte offsets are not stored
+        // (the target offset is checked only by the assertion below).
+        logic unused_update_bits;
+        assign unused_update_bits = ^{btb_update_pc_i[31:TAG_LOW+BTB_TAG_BITS],
+                                      btb_update_pc_i[1:0], btb_update_target_i[1:0]};
 
         // A misaligned target traps in Q102H and never trains the buffer.
         `N2A_ASSERT(if_btb_target_aligned, clk_i, rst_i,
