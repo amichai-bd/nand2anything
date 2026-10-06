@@ -412,6 +412,23 @@ pre-input scene framebuffer and VGA CRCs, which must match the pinned scene
 pair; the gameplay frames after the scene run on real time and are not
 pinned.
 
+The static-prediction comparison
+([issue #143](https://github.com/amichai-bd/nand2anything/issues/143)) uses
+the same base-then-head discipline. On the SDRAM backend it runs the
+production command above and the state-qualified render-verification
+workload; on the fast backend it runs render-verification only:
+
+```sh
+python3 src/nand2doom/tools/n2d_perf.py --backend <sdram|fast> --variant render-verification --frames 2
+```
+
+Render-verification renders identical tics at both commits, so its gameplay
+IPC and scene cycles are a like-for-like comparison, and its oracle (states,
+CRCs, pixel hashes) must pass at both. The comparison reads the gameplay
+IFETCH_WAIT share, BRANCH_REDIRECT, BRANCH_PREDICT_TAKEN and BRANCH_MISPREDICT
+summed over the gameplay PMON intervals, and cycles per frame with the same
+raster quantization as above.
+
 Actual Quartus embedded-multiplier mapping, resource use and 25 MHz timing
 qualification for both supported boards are deferred to
 [issue #126](https://github.com/amichai-bd/nand2anything/issues/126), alongside

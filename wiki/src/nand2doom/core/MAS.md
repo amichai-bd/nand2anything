@@ -370,7 +370,23 @@ two short branches to the fetch side: the instruction response data feeds an
 opcode compare and three instruction bits, ANDed with the take into the flush
 (queue clear, stale mark, request-valid gate), and a 32-bit add from the slot PC
 and immediate into the fetch-PC register only. Neither extends the Q102H
-operand path, and the adder is off the request and take controls. The
+operand path, and the adder is off the request and take controls.
+
+Expected impact for the deferred 25 MHz Quartus timing pass
+([issue #76](https://github.com/amichai-bd/nand2anything/issues/76) baseline,
+[issue #126](https://github.com/amichai-bd/nand2anything/issues/126) board
+qualification):
+the take already reached the flush and the request valid through the Q102H
+redirect, so the predicted flush adds one AND level beside it on the
+data-ready-to-request-valid path. The new path is the bypassed instruction
+response: response data, a 7-bit opcode compare and the immediate sign and
+alignment bits, into the flush, then the instruction request valid back to
+the I-cache. That is a cache-response-to-cache-request combinational path of
+a few LUT levels, which the timing report must show with slack at 40 ns; if
+it does not, registering the prediction one stage later (decoding only the
+queue head, not the bypass) removes it at the cost of the bypassed case. The
+target adder ends at the fetch-PC register and does not reach the request
+address. The stale mark is one flop and replaces the epoch flop. The
 divider's setup cycle (negate, leading-one encode, shift) starts from
 registered operands and its iteration is one 33-bit subtract; neither touches
 the pipeline control paths, and the multiplier is bounded by its operand and
