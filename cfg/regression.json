@@ -4218,18 +4218,7 @@
       "artifacts": [
         "software/program.gb",
         "software/symbols.json"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system:test",
-        "run_id": "ce1776ba3ac84bcd91483fdc15a780d7",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 77.49955811398104,
-        "result": "PASS",
-        "recipe_sha256": "0cc1af6807fa35feb1ea8c81a0f29822bba4dfddf0b0d99edcdf91fbe7f9d323",
-        "revision": "6d90491a004db4307b961c6688ba63952df21a48"
-      }
+      ]
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4354,18 +4343,7 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system_background:test",
-        "run_id": "f3d5a3a7b1934a5ba462a707d8eebfab",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 105.39991571102291,
-        "result": "PASS",
-        "recipe_sha256": "9b526fe38618713acb0923a198f9f311c7376c8e0e6e0270de0d0b8c46fa2be5",
-        "revision": "6d90491a004db4307b961c6688ba63952df21a48"
-      }
+      ]
     },
     "registry:n2m_ppu:test": {
       "level": "level1",
@@ -4601,18 +4579,7 @@
       "artifacts": [
         "software/program.gb",
         "software/cartridge.gb"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system_mbc1:test",
-        "run_id": "bdacee4ff9d24b059c1c8ebfa9013048",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 100.39957535499707,
-        "result": "PASS",
-        "recipe_sha256": "35dd3fb41e470927d8849db57f5b28070d0d28219c0b1262ed98351773c2cd7f",
-        "revision": "6d90491a004db4307b961c6688ba63952df21a48"
-      }
+      ]
     },
     "registry:n2m_cartridge:test": {
       "level": "level0",
@@ -4771,18 +4738,7 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ],
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2m_system_vga:test",
-        "run_id": "38c9fa5b64f545789b218c4b1b5e9e92",
-        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 52.38635230413638,
-        "result": "PASS",
-        "recipe_sha256": "2bef7112bb643bc96ed897c0d6486300679e1ad1de0849681e66d914adac5c26",
-        "revision": "6d90491a004db4307b961c6688ba63952df21a48"
-      }
+      ]
     },
     "registry:n2m_display:test": {
       "level": "level1",
