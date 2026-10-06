@@ -214,7 +214,12 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   returns, so calls and stack-predicted returns are all predicted: exactly
   13 predicted, 1 mispredict (the loop exit) and 12 taken under one- and
   three-cycle fetch latency, and IFETCH_WAIT of exactly 14 under one-cycle
-  responses.
+  responses;
+- the same four events over a four-iteration loop around an always-taken
+  forward branch and an indirect call (`JALR ra, 4(x7)`) to a returning
+  leaf with the default 16-entry BTB: the first iteration trains the buffer,
+  so exactly 15 predicted, 3 mispredicts and 16 taken, and IFETCH_WAIT of
+  exactly 20 under one-cycle responses.
 
 - the `n2d_pmon.h` configure sequence, compiled from
   `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
@@ -314,6 +319,13 @@ Directed cases (`dv/core/pipeline_cases.py`):
   trapping with cause 0, and back-to-back calls to a bare return; under the
   one-cycle responder, 16 seeds of random port timing, and a debug halt
   at every second clock offset, all model-checked with exact memory markers;
+- branch-target-buffer aliasing: code 1 MiB and 2 MiB above a trained
+  forward branch and a trained indirect jump shares their index and
+  partial tag, so the buffer predicts a never-taken branch taken, a taken
+  branch to another target and an indirect jump to another register target;
+  each recovers in Q102H with no poison store retired and an exact marker
+  sum, under the one-cycle responder and five random port timings. Removing
+  the Q102H target check makes this case (and the return case) fail;
 - serialized CSR access behind an in-flight load, multiply and store, exact
   `minstret` reads, a `minstret` write overriding its own count, an `mcycle`
   read, and ECALL through a trap handler;
@@ -428,7 +440,9 @@ pair; the gameplay frames after the scene run on real time and are not
 pinned.
 
 The static-prediction comparison
-([issue #143](https://github.com/amichai-bd/nand2anything/issues/143)) uses
+([issue #143](https://github.com/amichai-bd/nand2anything/issues/143)) and
+the return-address stack and branch target buffer comparison
+([issue #259](https://github.com/amichai-bd/nand2anything/issues/259)) use
 the same base-then-head discipline. On the SDRAM backend it runs the
 production command above and the state-qualified render-verification
 workload; on the fast backend it runs render-verification only:

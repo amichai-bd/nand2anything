@@ -130,7 +130,7 @@ decomposition and timing.
 | Stage | Module | Responsibility |
 | --- | --- | --- |
 | Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
-| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static and return-address-stack prediction of the slot entering Q102H. |
+| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static, return-address-stack and branch-target-buffer prediction of the slot entering Q102H. |
 | Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM work. |
 | Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select and extension, data-access trap; registered multiply operands feed the multiplier. |
 | Q104H | `n2d_muldiv` | Registered result; registered multiply product and its word select. |
@@ -179,8 +179,9 @@ only record.
 
 ### Return-address stack
 
-`n2d_if` also predicts function returns from an eight-entry
-(`RAS_DEPTH` in `n2d_core_pkg`) circular return-address stack: a 32-bit
+`n2d_if` also predicts function returns from a circular return-address
+stack of `RAS_DEPTH` entries (an `n2d_rv32im_core` parameter, default 8 from
+`RAS_DEPTH_DEFAULT` in `n2d_core_pkg`; 0 removes it): a 32-bit
 entry array, a top index and an occupancy count (0..8). It is updated on
 the edge a Q101H slot is taken into Q102H, from the same decode as the
 static prediction:
@@ -205,6 +206,30 @@ debug halt drains Q102H and keeps the stack. Correctness never depends on the
 entries: Q102H checks every predicted return (see
 [control transfer](#control-transfer)), so an overwritten, stale or cleared
 entry costs one mispredict and nothing else.
+
+### Branch target buffer
+
+Forward conditional branches and JALRs other than the canonical return are
+predicted by a direct-mapped branch target buffer of `BTB_ENTRIES` entries
+(an `n2d_rv32im_core` parameter, default 16 from `BTB_ENTRIES_DEFAULT`; 0
+removes it). Each entry holds a valid bit, a partial tag of `BTB_TAG_BITS`
+(14) PC bits above the index, and a word target (`target[31:2]`). The
+lookup indexes with the Q101H slot PC (`pc[5:2]` at 16 entries), which is
+always a register (the queue head or the owed request's PC), and a hit on a
+slot whose opcode is a forward branch or such a JALR, with no fetch error,
+marks it `predicted_taken` with the stored target. The return-address stack
+has priority over the buffer, and the buffer over the static target adder.
+
+`n2d_ctrl` trains the buffer only from a forward branch or non-return JALR
+that commits in Q102H without an exception (`btb_update`): taken writes the
+entry with its tag and resolved next PC; not taken invalidates the entry
+only if its tag matches, so an alias is not evicted by a branch it never
+predicted. A committed control transfer has no memory access, so nothing
+discards it after it leaves Q102H, and wrong-path and trapping instructions
+never train the buffer. The 14-bit tag covers 1 MiB of code, so two
+transfers 1 MiB apart alias; Q102H checks every predicted target, so an
+alias, a stale target or a JALR whose register changed costs one mispredict
+and nothing else.
 
 ### Forwarding and hazards
 
@@ -246,15 +271,15 @@ and registers the result into Q104H.
 
 Branches, JAL, JALR, and MRET resolve in Q102H. The resolved direction is
 compared with the slot's `predicted_taken` bit: fetch is redirected only when
-they differ, or when a predicted return resolves to a target other than its
-`predicted_target`. Because a predicted return is always `JALR x0, 0(ra)`,
-its target is `ra` with bit 0 cleared, so the check compares the forwarded
-`rs1[31:1]` with the stacked address beside the target adder. A JAL,
-backward branch or return predicted taken and taken to the predicted target
-continues without a flush. A forward taken branch, an unpredicted JALR, or
-MRET flushes the queue and loads the fetch PC with the target on its commit
-edge; so does a predicted return with a wrong stacked address, and a
-predicted-taken branch that falls through flushes and loads `pc + 4`;
+they differ, or when a predicted-taken transfer resolves taken to a target
+other than its `predicted_target` (bits 31..1 of the resolved target are
+compared). Static JAL and branch targets always match; a stacked or buffered
+target may not. A transfer predicted taken and taken to the predicted target
+continues without a flush. An unpredicted taken transfer (a forward branch
+or JALR the buffers missed) or MRET flushes the queue and loads the fetch PC
+with the target on its commit edge; so does a predicted transfer with a
+wrong target, and a predicted-taken branch that falls through flushes and
+loads `pc + 4`;
 with one-edge hits the corrected path reaches Q102H two cycles later (two
 bubbles). The architectural `next_pc`, the misaligned-target check, and the
 trap behavior use the resolved direction only. Younger instructions, whether
@@ -422,23 +447,32 @@ queue head, not the bypass) removes it at the cost of the bypassed case. The
 target adder ends at the fetch-PC register and does not reach the request
 address.
 
-The return-address stack (issue #259) widens that same path and adds two
-short ones. The return match is a 32-bit equality of the bypassed response
-with `0x00008067` plus the registered count-nonzero bit, about one LUT level
-more than the 7-bit opcode compare it joins in front of the flush. The
-predicted target is an 8:1 multiplexer of registered entries by a registered
-index, then a 2:1 multiplexer with the static target adder, ending at the
-fetch-PC register; neither touches the request valid. In Q102H the return
-check compares the forwarded `rs1[31:1]` with the 31-bit stacked target in
-parallel with the JALR target adder and ORs into `redirect`, adding one
-compare-tree level beside the existing direction compare on the Q102H
-operand path. The storage is 256 entry flops plus a 3-bit index and a 4-bit
-count; the Q102H slot gains the 32-bit `predicted_target` (queue entries hold
-it at constant zero and synthesis removes it there). Expected impact: no
-change in the critical-path class; each compare path gains about one LUT
-level (on the order of 1 ns of the 40 ns period). If either path lacks slack, the return
-match can decode only the queue head (as above) and the Q102H check can
-compare registered copies. The stale mark is one flop and replaces the epoch flop. The
+The return-address stack and branch target buffer (issue #259) widen that
+path and add three others. The return match is a 32-bit equality of the
+bypassed response with `0x00008067` plus the registered count-nonzero bit,
+about one LUT level more than the 7-bit opcode compare it joins in front of
+the flush. The BTB lookup starts from registers only (the slot PC is the
+queue head's or the owed request's PC): a 16:1 multiplexer of valid bit and
+14-bit tag, a tag compare, then an AND with the opcode class of the
+bypassed response, so the response-to-flush path gains about one AND level
+beside the existing opcode compare. The predicted target is a multiplexer of
+registered stack and buffer entries ahead of a 3:1 choice with the static
+adder, ending at the fetch-PC register; it does not reach the request valid.
+In Q102H the target check compares the resolved target with the 31-bit
+predicted target and ORs into `redirect`. For a JALR that puts the
+forwarded `rs1` plus immediate adder in front of a 31-bit compare and the
+redirect, flush and instruction request valid: the longest new path, about
+a 32-bit carry chain plus two compare levels longer than the previous JALR
+redirect (which did not depend on the adder). Buffer training ends at
+registers (the resolved next PC and the Q102H advance into the entry and
+valid flops). Storage: 256 stack entry flops plus 7 control bits, and 16 x
+(1 + 14 + 30) = 720 buffer flops; the Q102H slot gains the 32-bit
+`predicted_target` (queue entries hold it at constant zero). Expected
+impact: still well inside 40 ns at 25 MHz, with the Q102H JALR
+forward-add-compare-redirect path the one to inspect in the timing report.
+If it lacks slack, `BTB_ENTRIES = 0` and `RAS_DEPTH = 0` remove the
+lookups without an RTL change, and the check can compare registered
+`rs1`-relative targets. The stale mark is one flop and replaces the epoch flop. The
 divider's setup cycle (negate, leading-one encode, shift) starts from
 registered operands and its iteration is one 33-bit subtract; neither touches
 the pipeline control paths, and the multiplier is bounded by its operand and
