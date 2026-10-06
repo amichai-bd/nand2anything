@@ -139,9 +139,10 @@ def host_facts():
 
 
 def memory_bounded_jobs(requested, windows, per_job_mib):
-    """Host budget: at most HOST_SIM_LIMIT simulators, and only as many as
-    MemAvailable (less a reserve for the rest of the host) can hold."""
-    jobs = min(requested or HOST_SIM_LIMIT, windows)
+    """Host budget: at most HOST_SIM_LIMIT simulators (an explicit request
+    can only lower it), and only as many as MemAvailable (less a reserve for
+    the rest of the host) can hold."""
+    jobs = min(requested or HOST_SIM_LIMIT, HOST_SIM_LIMIT, windows)
     available = 0
     for line in open('/proc/meminfo'):
         if line.startswith('MemAvailable:'):
@@ -158,16 +159,56 @@ MEMORY_RESERVE_MIB = 1536   # left for agents, editors and the builder
 WINDOW_RSS_MIB = 256        # measured simulator peak ~115 MiB per window, with headroom
 
 
+BUILD_STAMP = 'n2l_perf_build.json'
+
+
+def build_digest(target):
+    """Content identity of a target's compiled closure: every registry source,
+    the top, parameters and the include headers it can reach."""
+    if str(ROOT / 'tools/build') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools/build'))
+    import build as builder
+    spec = builder.load_targets(ROOT / REGISTRY, ROOT)[target]
+    digest = hashlib.sha256(json.dumps({'top': spec.top, 'parameters': list(spec.parameters)},
+                                       sort_keys=True).encode())
+    for path in list(spec.sources) + ['src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh',
+                                      'src/nand2linux/dv/performance/n2l_perf_snapshot.svh',
+                                      'src/nand2linux/dv/performance/n2l_perf_trace.svh']:
+        digest.update(path.encode() + b'\0' + (ROOT / path).read_bytes())
+    return digest.hexdigest()
+
+
+def stamp_build(build_dir, target):
+    """Record which target and source closure a compiled simulator was built from."""
+    write_json(Path(build_dir) / BUILD_STAMP, {'target': target, 'source_digest': build_digest(target),
+                                               **ident_sha()})
+
+
+def check_build(build_dir, target):
+    """Refuse a reused simulator unless it was built from this target and closure."""
+    stamp_path = Path(build_dir) / BUILD_STAMP
+    if not stamp_path.is_file():
+        raise SystemExit(f'{build_dir} has no {BUILD_STAMP}: not a build this tool recorded')
+    stamp = json.loads(stamp_path.read_text())
+    if stamp.get('target') != target:
+        raise SystemExit(f'{build_dir} was built for {stamp.get("target")}, not {target}')
+    if stamp.get('source_digest') != build_digest(target):
+        raise SystemExit(f'{build_dir} was built from a different source closure; rebuild')
+    return stamp
+
+
 def precompile(target, out):
     """Compile the target once before parallel jobs: their own compiles then hit
     the compiler cache instead of compiling the same closure concurrently."""
     started = time.monotonic()
+    out.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, 'tools/build/build.py', '--registry', REGISTRY,
                '--workdir', str((out / 'build').resolve().relative_to(ROOT)), 'compile', target]
     with open(out / 'precompile.out', 'w') as log:
         code = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT).returncode
     if code:
         raise SystemExit(f'precompile of {target} failed; see {out / "precompile.out"}')
+    stamp_build(out / 'build' / 'cocotb' / target / 'build', target)
     return round(time.monotonic() - started, 1)
 
 
@@ -175,7 +216,7 @@ GROUP_GRACE_SECONDS = 120
 PAGE_MIB = os.sysconf('SC_PAGE_SIZE') / (1 << 20)
 
 
-def tree_rss(root):
+def tree_rss(root, extra=None):
     """Descendant pids of root (inclusive) with resident MiB: the builder may
     place the simulator in its own process group, so walk parent links."""
     parent, rss, names = {}, {}, {}
@@ -190,7 +231,7 @@ def tree_rss(root):
             names[int(entry)] = stat[stat.index('(') + 1:stat.rindex(')')]
         except (OSError, ValueError, IndexError):
             continue
-    tree = {root}
+    tree = {root} | {pid for pid in (extra or {}) if pid in parent}
     grew = True
     while grew:
         grew = False
@@ -201,38 +242,76 @@ def tree_rss(root):
     return {pid: (names.get(pid, '?'), rss.get(pid, 0.0)) for pid in tree}
 
 
-def run_group(command, env, log, timeout):
-    """Run a command in its own process group, sampling the resident memory of
-    its whole process tree. On timeout every process group of the tree is
-    terminated, then killed; no retry."""
+def _start_time(pid):
+    try:
+        stat = open(f'/proc/{pid}/stat').read()
+        return int(stat[stat.rindex(')') + 2:].split()[19])   # field 22: start time
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def kill_tree(seen, grace=10.0):
+    """Terminate, then kill, every process ever seen in the job's tree (by pid
+    and start time, so a reused pid is never signalled); returns survivors."""
     import signal
+
+    def alive():
+        return {pid: start for pid, start in seen.items() if _start_time(pid) == start}
+
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, grace)):
+        for pid in alive():
+            try:
+                os.kill(pid, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        deadline = time.monotonic() + wait
+        while alive() and time.monotonic() < deadline:
+            for pid in alive():
+                try:
+                    os.waitpid(pid, os.WNOHANG)       # reap our own children
+                except ChildProcessError:
+                    pass
+            time.sleep(0.1)
+        if not alive():
+            return {}
+    return alive()
+
+
+def run_group(command, env, log, timeout, poll=0.5, grace=10.0):
+    """Run a command in its own session, sampling the resident memory of its
+    whole process tree. Every descendant ever observed is remembered (pid and
+    start time), even after it is reparented or leaves the session; on timeout
+    all of them are terminated, then killed, and the survivors checked. No retry."""
     process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
                                start_new_session=True)
     peak = {'group': 0.0, 'simulator': 0.0, 'by_process': {}}
+    seen = {}
     deadline = time.monotonic() + timeout
     while process.poll() is None:
-        tree = tree_rss(process.pid)
+        tree = tree_rss(process.pid, extra=seen)
+        for pid in tree:
+            start = _start_time(pid)
+            if start is not None:
+                seen.setdefault(pid, start)
         peak['group'] = max(peak['group'], round(sum(r for _n, r in tree.values()), 1))
         for name, rss in tree.values():
             peak['by_process'][name] = max(peak['by_process'].get(name, 0.0), round(rss, 1))
             if name.startswith('n2l_perf_fixtur'):
                 peak['simulator'] = max(peak['simulator'], round(rss, 1))
         if time.monotonic() > deadline:
-            for sig in (signal.SIGTERM, signal.SIGKILL):
-                for pid in tree_rss(process.pid):
-                    try:
-                        os.killpg(os.getpgid(pid), sig)
-                    except (ProcessLookupError, PermissionError):
-                        pass
-                try:
-                    process.wait(10)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-            log.write(f'\nn2l_perf: wall-clock bound {timeout}s expired; process group killed '
-                      '(a recommendation: rerun with a larger --timeout)\n')
+            survivors = kill_tree(seen, grace)
+            process.wait()
+            log.write(f'\nn2l_perf: wall-clock bound {timeout}s expired; process tree killed '
+                      f'(survivors: {sorted(survivors) or "none"}; a recommendation: rerun with a larger '
+                      '--timeout)\n')
+            peak['timeout_survivors'] = sorted(survivors)
             return 124, peak
-        time.sleep(0.5)
+        time.sleep(poll)
+    # A normal exit can leave detached descendants behind: never leak them.
+    leftovers = {pid: start for pid, start in seen.items() if pid != process.pid and _start_time(pid) == start}
+    if leftovers:
+        peak['leftover_killed'] = sorted(leftovers)
+        kill_tree(leftovers, grace)
     return process.returncode, peak
 
 
@@ -262,6 +341,8 @@ def run_job(name, spec, target, out, timeout, seed, build_dir=None):
     with open(job / 'build.out', 'w') as log:
         code, peak = run_group(command, env, log, timeout + GROUP_GRACE_SECONDS)
     wall = time.monotonic() - started
+    if build_dir is None and code == 0 and (job / 'cocotb' / target / 'build' / 'n2l_perf_fixture').is_file():
+        stamp_build(job / 'cocotb' / target / 'build', target)
     facts = {'name': name, 'returncode': code, 'host_wall_seconds': round(wall, 1), 'test_dir': str(test),
              'peak_rss_mib': peak['group'], 'peak_simulator_rss_mib': peak['simulator'],
              'peak_rss_by_process_mib': peak['by_process']}
@@ -413,8 +494,8 @@ def cmd_run(args):
             build_dir = Path(args.build_dir).resolve()
             if not (build_dir / 'n2l_perf_fixture').is_file():
                 raise SystemExit(f'no compiled n2l_perf_fixture in {build_dir}')
+            ident['reused_build'] = dict(check_build(build_dir, profile['target']), path=str(build_dir))
             ident['precompile_seconds'] = 0
-            ident['reused_build_dir'] = str(build_dir)
         else:
             ident['precompile_seconds'] = precompile(profile['target'], out)
             build_dir = out / 'build' / 'cocotb' / profile['target'] / 'build'
@@ -631,9 +712,26 @@ def cmd_summarize(args):
     summary = report.summarize(report.merge_raw(raws), phase_names(config), identity=run['identity'],
                                weights=weights)
     summary['phase_weights'] = weights
-    summary['run'] = old.get('run', {})
+    if run.get('tier') == 'long' or run['identity'].get('tier') == 'long':
+        summary['consistency'] = report.consistency(report.merge_raw(raws), from_reset=True)
+        summary['signatures'] = raws[0].signatures if raws else {}
+        if weights:
+            summary['weighted_total'] = report.weighted_total(summary, weights)
+    else:
+        per_job = [report.consistency(r, from_reset=False) for r in raws]
+        summary['consistency'] = {'checks': [c for job in per_job for c in job['checks'] if not c['pass']],
+                                  'pass': all(job['pass'] for job in per_job), 'jobs': len(per_job)}
+    run['passed'] = all(j['returncode'] == 0 for j in run['jobs']) and summary['consistency']['pass']
+    summary['run'] = dict(old.get('run', {}), passed=run['passed'])
+    run['resummarized_by'] = ident_sha()
     write_json(out / 'summary.json', summary)
+    write_json(out / 'run.json', run)
     return 0
+
+
+def ident_sha():
+    return {'git_sha': _command(['git', 'rev-parse', 'HEAD']),
+            'source_dirty': bool(_command(['git', 'status', '--porcelain']))}
 
 
 def cmd_compare(args):

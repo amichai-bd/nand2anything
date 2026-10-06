@@ -104,6 +104,22 @@ class SummaryTest(unittest.TestCase):
         broken = counters(synthetic(1, 100, 40, 30, 20) + ['C cpi.CPI_OTHER 1 1'])
         self.assertFalse(report.consistency(broken, from_reset=False)['pass'])
 
+    def test_in_flight_operation_at_dump(self):
+        base = synthetic(0, 10, 5, 3, 1) + ['R retire_count 5']
+        def checks(extra):
+            raw = counters(base + extra)
+            return {c['check'].split(' ==')[0]: c for c in report.consistency(raw, from_reset=True)['checks']}
+        # One granted, activated operation still waiting for its column command.
+        ok = checks(['C mc.grant.fill 0 3', 'C sdram.cmd.activate 0 3', 'C sdram.cmd.read 0 2'])
+        self.assertTrue(ok['MC grants']['pass'] and ok['MC grants']['in_flight_at_dump'] == 1)
+        self.assertTrue(ok['SDRAM activates']['pass'])
+        # Two missing column commands cannot be one in-flight operation.
+        bad = checks(['C mc.grant.fill 0 4', 'C sdram.cmd.activate 0 4', 'C sdram.cmd.read 0 2'])
+        self.assertFalse(bad['MC grants']['pass'])
+        # An activate without a grant is not explained by an in-flight operation.
+        odd = checks(['C mc.grant.fill 0 2', 'C sdram.cmd.activate 0 3', 'C sdram.cmd.read 0 2'])
+        self.assertFalse(odd['SDRAM activates']['pass'])
+
     def test_rtl_equalities_wrap_at_32_bits(self):
         raw = counters(synthetic(0, 10, 5, 3, 1) + [f'C ifetch.qualified 0 {(1 << 32) + 7}',
                                                      'R icache.hit_count 7', 'R retire_count 5'])
@@ -140,6 +156,26 @@ class CompareTest(unittest.TestCase):
         flipped = counters(synthetic(1, 1000, 300, 50, 600))
         bad = report.summarize(flipped, NAMES, identity=long['identity'])
         self.assertFalse(report.convergence({'long': long, 'fast': bad})['all_pass'])
+
+
+class ConvergenceIdentityTest(unittest.TestCase):
+    def summary(self, **identity):
+        ident = {'image': 'i', 'workload': 'w', 'tier': 't', 'windows': 'x', 'phase_table': 'p', 'profile': '16k'}
+        ident.update(identity)
+        return report.summarize(counters(synthetic(1, 1000, 300, 400, 200)), NAMES, identity=ident)
+
+    def test_inputs_recorded_and_mixing_rejected(self):
+        result = report.convergence({'long': self.summary(git_sha='a'), 'fast': self.summary(git_sha='b')})
+        self.assertEqual(result['inputs']['fast']['git_sha'], 'b')
+        self.assertEqual(result['inputs']['long']['schema'], report.SUMMARY_SCHEMA)
+        with self.assertRaisesRegex(ValueError, 'image differs'):
+            report.convergence({'long': self.summary(), 'fast': self.summary(image='other')})
+        with self.assertRaisesRegex(ValueError, 'profile'):
+            report.convergence({'long': self.summary(), 'fast': self.summary(profile='4k')})
+        old = self.summary()
+        old['schema'] = 'n2l-perf-summary/0'
+        with self.assertRaisesRegex(ValueError, 'schema'):
+            report.convergence({'long': old})
 
 
 class TieBandTest(unittest.TestCase):
@@ -276,6 +312,10 @@ class ToolTest(unittest.TestCase):
     def test_memory_bounded_jobs(self):
         jobs, available = n2l_perf.memory_bounded_jobs(None, 14, 1)
         self.assertEqual(jobs, min(n2l_perf.HOST_SIM_LIMIT, 14))
+        self.assertEqual(n2l_perf.HOST_SIM_LIMIT, 2, 'current host rule: two simulators')
+        # An explicit request can lower the ceiling, never raise it.
+        self.assertEqual(n2l_perf.memory_bounded_jobs(8, 18, 1)[0], n2l_perf.HOST_SIM_LIMIT)
+        self.assertEqual(n2l_perf.memory_bounded_jobs(1, 18, 1)[0], 1)
         self.assertGreater(available, 0)
         with self.assertRaises(SystemExit):
             n2l_perf.memory_bounded_jobs(4, 4, 1 << 30)
@@ -285,6 +325,47 @@ class ToolTest(unittest.TestCase):
         tree = n2l_perf.tree_rss(os.getpid())
         self.assertIn(os.getpid(), tree)
         self.assertGreater(tree[os.getpid()][1], 0)
+
+    def test_timeout_kills_detached_term_ignoring_descendants(self):
+        import os
+        import uuid
+        marker = f'n2lperf{uuid.uuid4().hex[:8]}'
+        script = (f"setsid bash -c \"trap '' TERM; exec -a {marker} sleep 60\" & "
+                  f"bash -c \"trap '' TERM; exec -a {marker} sleep 60\" & sleep 60")
+        with tempfile.TemporaryFile('w+') as log:
+            code, peak = n2l_perf.run_group(['bash', '-c', script], dict(os.environ), log, 1.5,
+                                            poll=0.1, grace=1.0)
+        self.assertEqual(code, 124)
+        self.assertEqual(peak['timeout_survivors'], [])
+        def cmdline(pid):
+            try:
+                return open(f'/proc/{pid}/cmdline', 'rb').read().decode(errors='ignore')
+            except OSError:
+                return ''
+        survivors = [p for p in os.listdir('/proc') if p.isdigit() and marker in cmdline(p)]
+        self.assertEqual(survivors, [], 'a TERM-ignoring descendant survived the timeout')
+
+    def test_precompile_creates_its_directory(self):
+        with tempfile.TemporaryDirectory(dir=n2l_perf.ROOT / 'workdir') as tmp:
+            out = Path(tmp) / 'fresh' / 'target'
+            with self.assertRaises(SystemExit):      # unknown target: the builder fails cleanly
+                n2l_perf.precompile('no_such_target', out)
+            self.assertTrue((out / 'precompile.out').is_file())
+
+    def test_reused_build_must_match_target_and_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(SystemExit, 'no n2l_perf_build.json'):
+                n2l_perf.check_build(tmp, 'n2l_perf_linux')
+            n2l_perf.stamp_build(tmp, 'n2l_perf_linux')
+            self.assertEqual(n2l_perf.check_build(tmp, 'n2l_perf_linux')['target'], 'n2l_perf_linux')
+            with self.assertRaisesRegex(SystemExit, 'built for n2l_perf_linux, not n2l_perf_linux_4k'):
+                n2l_perf.check_build(tmp, 'n2l_perf_linux_4k')
+            stamp = json.loads((Path(tmp) / n2l_perf.BUILD_STAMP).read_text())
+            stamp['source_digest'] = '0' * 64
+            (Path(tmp) / n2l_perf.BUILD_STAMP).write_text(json.dumps(stamp))
+            with self.assertRaisesRegex(SystemExit, 'different source closure'):
+                n2l_perf.check_build(tmp, 'n2l_perf_linux')
+        self.assertNotEqual(n2l_perf.build_digest('n2l_perf_linux'), n2l_perf.build_digest('n2l_perf_linux_4k'))
 
     def test_long_spec_captures(self):
         config = n2l_perf.load_config()

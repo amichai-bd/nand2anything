@@ -414,9 +414,18 @@ def consistency(raw, from_reset):
                 add(f'{monitor} == RTL {rtl}', total(monitor) % (1 << 32), raw.rtl[rtl] % (1 << 32))
         add('instret + trap retirements == retire_count',
             total('pmon.INSTRET') + total('cpi.CPI_TRAP_RETIRE'), raw.rtl.get('retire_count'))
-        add('SDRAM activates == reads + writes (closed row)', total('sdram.cmd.activate'), reads + writes)
-        add('MC grants == SDRAM column commands', sum(total(f'mc.grant.{k}') for k in
-                                                     ('fetch', 'fill', 'data', 'write')), reads + writes)
+        # The MC has one SDRAM operation in flight at a time and the closed-row
+        # controller issues ACTIVATE then one column command per operation, so
+        # at an arbitrary dump cutoff at most one granted, activated operation
+        # can still lack its column command: account for it explicitly.
+        grants = sum(total(f'mc.grant.{k}') for k in ('fetch', 'fill', 'data', 'write'))
+        activates = total('sdram.cmd.activate')
+        in_flight = grants - (reads + writes)
+        checks.append({'check': 'MC grants == SDRAM column commands + operation in flight at dump (0 or 1)',
+                       'got': grants, 'expected': reads + writes + in_flight, 'in_flight_at_dump': in_flight,
+                       'pass': in_flight in (0, 1)})
+        add('SDRAM activates == column commands + the same in-flight operation (closed row)',
+            activates, reads + writes + (in_flight if in_flight in (0, 1) else 0))
     return {'checks': checks, 'pass': all(c['pass'] for c in checks)}
 
 
@@ -551,6 +560,34 @@ def _direction(a, b, tolerance=0.005):
     return 'b_faster' if b > a else 'a_faster'
 
 
+COMMON_IDENTITY = ('image', 'workload', 'phase_table')
+RUN_IDENTITY = ('git_sha', 'source_dirty', 'profile', 'tier', 'seed', 'simulator', 'windows', 'reused_build')
+
+
+def convergence_inputs(tiers, ab=None):
+    """Schema and identity of every compared run; mixing incompatible runs fails."""
+    inputs = {}
+    for tier, summary in tiers.items():
+        if summary.get('schema') != SUMMARY_SCHEMA:
+            raise ValueError(f'{tier}: summary schema {summary.get("schema")!r} != {SUMMARY_SCHEMA}')
+        ident = summary.get('identity', {})
+        inputs[tier] = {'schema': summary['schema'], **{k: ident.get(k) for k in COMMON_IDENTITY + RUN_IDENTITY}}
+    reference = inputs['long']
+    for tier, entry in inputs.items():
+        for key in COMMON_IDENTITY:
+            if entry[key] != reference[key]:
+                raise ValueError(f'{tier} ran different work than long: {key} differs')
+        if entry['profile'] != reference['profile']:
+            raise ValueError(f'{tier} profile {entry["profile"]} != long profile {reference["profile"]}')
+    if ab:
+        for tier, comparison in ab.items():
+            if comparison.get('schema') != 'n2l-perf-compare/1':
+                raise ValueError(f'A/B {tier}: compare schema {comparison.get("schema")!r}')
+            inputs[f'ab_{tier}'] = {'schema': comparison['schema'], 'a': comparison.get('a'),
+                                    'b': comparison.get('b')}
+    return inputs
+
+
 # Long stall groups whose CPI is within this fraction of the top group are a
 # tie; phases below this share of the windowed instructions are reported but do
 # not gate (they are cold-start dominated in Long itself).
@@ -567,9 +604,10 @@ def convergence(tiers, ab=None, histograms=('dc.read_hold.len', 'mc.latency.fetc
     the same top-3 stall ranking per phase (and for the weighted run), and the
     same A/B IPC direction per phase and overall."""
     long = tiers['long']
+    inputs = convergence_inputs(tiers, ab)
     phases = [p for p in long['phases'] if p not in ('warmup', 'firmware') and long['phases'][p]['instret']]
     long_instret = sum(long['phases'][p]['instret'] for p in phases)
-    report = {'schema': CONVERGENCE_SCHEMA, 'tiers': sorted(tiers), 'phases': {}, 'checks': [],
+    report = {'schema': CONVERGENCE_SCHEMA, 'tiers': sorted(tiers), 'inputs': inputs, 'phases': {}, 'checks': [],
               'warmup_bias': ('Window tiers restore architectural snapshots with cold caches, TLBs, '
                               'fetch buffer and predictors-free pipeline; each window first retires its '
                               'warmup instructions in phase 15 (excluded). Residual cold-start misses '
