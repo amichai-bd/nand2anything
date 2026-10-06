@@ -26,7 +26,8 @@ presenting an apparent M write and proves the write is suppressed. It then steps
 
 Before every edge the test compares write enable/address/data with the model.
 After every edge it compares A, D, and PC. The target uses seed 22, a 16-cycle
-bound, 25 MHz, and a 30-second process timeout.
+bound, 25 MHz, and a 300-second process timeout that covers a cold
+Verilator build on a loaded shared host.
 
 ## Step-enable target
 
