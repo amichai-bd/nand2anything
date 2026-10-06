@@ -249,6 +249,7 @@ async def halt_boundaries_contract(dut):
     _geometry(dut)
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
     results = []
+    held_prefetch = {}
     for label, lines, outstanding, fault in (
         ("clean", 0, False, None),
         ("partial", 17, False, None),
@@ -295,8 +296,13 @@ async def halt_boundaries_contract(dut):
             await Timer(4, unit="us")
             # Early permanent stall catches the first instruction refill;
             # the later bounded stall catches an outstanding data request.
-            expected_master = 1 if fault else 2
-            assert int(dut.memory_request_valid_o.value) == expected_master
+            # The D-cache prefetches the line after each install, so a held
+            # D-cache prefetch may sit beside the instruction refill, and the
+            # owed load may wait behind its own line's prefetch.
+            valid = int(dut.memory_request_valid_o.value)
+            prefetch = int(dut.memory_request_prefetch_o.value)
+            assert valid & ~prefetch == 1 if fault else valid == 2, (label, valid, prefetch)
+            held_prefetch[label] = bool(prefetch & 2)
             assert not int(dut.halt_ack_o.value)
             assert int(dut.line_valid_o.value) and not int(dut.line_ready_o.value)
 
@@ -370,7 +376,8 @@ async def halt_boundaries_contract(dut):
                         "wait_after_request_end_cycles": wait, **halt_times,
                         "halfwords_at_response_start": first["halfwords"],
                         "errors": memory.errors, "final_halfwords": len(writes),
-                        "resume_without_store_replay": True})
+                        "resume_without_store_replay": True,
+                        "held_dcache_prefetch": held_prefetch.get(label)})
         cocotb.log.info("HALT_BOUNDARY %s", results[-1])
         monitor.cancel()
     Path("halt-boundaries.json").write_text(json.dumps(results, indent=2) + "\n")

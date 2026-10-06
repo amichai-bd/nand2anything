@@ -39,7 +39,11 @@ D-cache needs 16 more M9Ks than its 14 remaining
   one complete 128-bit line. Host image writes invalidate it before resume.
 - The D-cache is blocking, write-back, and write-allocate. It merges byte and
   halfword stores using byte enables, writes back a dirty victim before fill,
-  and returns one completion for every accepted load or store.
+  and returns one completion for every accepted load or store. On both boards
+  it prefetches the next sequential line after each install into a two-line
+  buffer, at the lowest memory arbitration priority
+  ([next-line prefetch](MAS.md#next-line-prefetch)); `n2d_system`
+  `DCACHE_PREFETCH_LINES` 0 disables it.
 - SDRAM is cached and executable. Framebuffer, palette, and peripheral windows
   are uncached and bypass the D-cache.
 - Cache state resets invalid. Data RAM contents need not reset. The debug halt

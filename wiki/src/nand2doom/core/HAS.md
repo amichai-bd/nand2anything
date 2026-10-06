@@ -243,10 +243,10 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 15 | DCACHE_READ_ACCESS | occurrences | platform | D-cache lookup for a load |
 | 16 | DCACHE_READ_MISS | occurrences | platform | D-cache miss for a load |
 | 17 | DCACHE_WRITE_MISS | occurrences | platform | D-cache miss for a store |
-| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache refill response |
+| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache line read response, including prefetch responses |
 | 19 | DCACHE_WRITEBACK | lines | platform | Accepted D-cache dirty-line write |
 | 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
-| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read |
+| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read, including prefetches |
 | 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
 | 33 | MEM_BACKPRESSURE | clocks | platform | Downstream memory request valid without `ready`, as in nand2linux; never arbitration contention |
 | 34 | MEM_READ_SERVICE | clocks | platform | An accepted I or D line read awaits its response |
@@ -260,6 +260,9 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
 | 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A fetched JAL or backward branch redirects fetch to its predicted target as it enters execute |
 | 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR whose direction differs from the fetched path: an unpredicted taken transfer or a predicted-taken branch that falls through; each costs two refill clocks |
+| 80 | DCACHE_PREFETCH_ISSUE | occurrences | platform | D-cache next-line prefetch started ([memory MAS](../memory/MAS.md#next-line-prefetch)) |
+| 81 | DCACHE_PREFETCH_USEFUL | occurrences | platform | D-cache miss refilled from the prefetch buffer |
+| 82 | DCACHE_PREFETCH_DROP | lines | platform | Prefetched line dropped unused: discarded or failed response, replaced, dropped by a writeback of its line, or cleared by maintenance |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
 refresh) are reserved for their owning blocks and are unsupported until those
