@@ -50,6 +50,7 @@ class Translator:
         self.world = 0
         self.loc_ver: dict[tuple, int] = {}
         self.base_gen = {"this": 0, "that": 0}
+        self.frame_locals: int | None = None  # locals of the current function
 
     def emit(self, *lines: str) -> None:
         self.out.extend(lines)
@@ -215,12 +216,11 @@ class Translator:
         return True
 
     def note_write(self, seg: str, idx: int) -> None:
-        """A write invalidates delayed reads of that word. Indirect writes
-        (`pop this` / `pop that`) can land on any RAM word, so they invalidate
-        every delayed read. Distinct local/argument/temp/static slots do not
-        alias each other in a valid VM frame. THIS/THAT reads are spilled
-        before every write because their addresses can alias any segment."""
-        if seg in ("this", "that"):
+        """A write invalidates delayed reads of that word. A write to a word
+        that may be anywhere (`may_alias`) invalidates every delayed read.
+        Distinct frame, temp and static words do not alias each other. Reads
+        that may be anywhere are spilled before every write."""
+        if self.may_alias(seg, idx):
             self.world += 1
             return
         if seg == "pointer":
@@ -228,6 +228,22 @@ class Translator:
             self.base_gen[which] += 1
         key = self.loc_key(seg, idx)
         self.loc_ver[key] = self.loc_ver.get(key, 0) + 1
+
+    def may_alias(self, seg: str, idx: int) -> bool:
+        """True when the word may be any RAM word: SP, a pointer, another
+        segment or the operand stack. THIS/THAT can point anywhere. In a
+        function frame, local i below the local count and argument i below
+        5 + local count (arguments, saved frame, locals) lie under the working
+        stack; outside a function, or past those words, LCL/ARG words are
+        treated like THIS/THAT."""
+        if seg in ("this", "that"):
+            return True
+        if seg not in ("local", "argument"):
+            return False
+        if self.frame_locals is None:
+            return True
+        limit = self.frame_locals + (5 if seg == "argument" else 0)
+        return idx >= limit
 
     def contains_loc(self, node: tuple, seg: str, idx: int) -> bool:
         kind = node[0]
@@ -237,6 +253,17 @@ class Translator:
             return self.contains_loc(node[2], seg, idx)
         if kind == "bop":
             return self.contains_loc(node[2], seg, idx) or self.contains_loc(node[3], seg, idx)
+        return False
+
+    def contains_anywhere(self, node: tuple) -> bool:
+        """True when `node` reads a word that may be anywhere (`may_alias`)."""
+        kind = node[0]
+        if kind == "m":
+            return self.may_alias(node[1], node[2])
+        if kind == "uop":
+            return self.contains_anywhere(node[2])
+        if kind == "bop":
+            return self.contains_anywhere(node[2]) or self.contains_anywhere(node[3])
         return False
 
     def contains_indirect(self, node: tuple, base: str) -> bool:
@@ -378,6 +405,9 @@ class Translator:
             self.emit_d_op_const("add", const)
 
     def emit_value_in_d(self, node: tuple) -> None:
+        if node[0] == "real":
+            self.emit(*POP_D)
+            return
         if node[0] == "k":
             self.emit_const_d(node[1])
             return
@@ -496,17 +526,18 @@ class Translator:
             self.note_write(seg, idx)
             return
         value = self.vstack.pop()
-        # Snapshot delayed reads the write would change. Indirect stores can
-        # land anywhere; writing a pointer changes every later this/that read.
+        # Snapshot delayed reads the write would change. A store that may land
+        # anywhere, including a stack word under a delayed push, writes the
+        # delayed pushes first; writing a pointer changes every later
+        # this/that read.
         if seg == "pointer":
             base = "this" if idx == 0 else "that"
             sensitive = any(self.contains_indirect(v, base) for v in self.vstack)
-        elif seg in ("this", "that"):
+        elif self.may_alias(seg, idx):
             sensitive = bool(self.vstack)
         else:
             sensitive = any(self.contains_loc(v, seg, idx) for v in self.vstack)
-        sensitive |= any(self.contains_indirect(v, "this") or
-                         self.contains_indirect(v, "that") for v in self.vstack)
+        sensitive |= any(self.contains_anywhere(v) for v in self.vstack)
         if sensitive:
             self.flush()
         if self.try_inplace(value, seg, idx):
@@ -556,11 +587,14 @@ class Translator:
     def do_bop(self, op: str) -> None:
         right = self.pop_val()
         left = self.pop_val()
+        if left[0] == "real" and right[0] != "real":
+            # The left operand is the real stack top: update it in place.
+            self.emit_value_in_d(right)
+            self.emit("@SP", "A=M-1", BINARY[op])
+            return
         if left[0] == "real" or right[0] == "real":
             if left[0] != "real":
                 self.emit_push_value(left)
-            if right[0] != "real":
-                self.emit_push_value(right)
             self.arithmetic(op)
             return
         self.vstack.append(self.fold_bop(op, left, right))
@@ -578,6 +612,8 @@ class Translator:
         return None
 
     def can_inline(self, op: str, left: tuple, right: tuple) -> bool:
+        if left[0] == "real" and right[0] == "k":
+            return True  # pop the real top into D, compare with the constant
         if left[0] == "real" or right[0] == "real":
             return False
         if op == "eq":
@@ -759,11 +795,18 @@ class Translator:
             if kind == "unit":
                 self.barrier()
                 self.unit = cmd[1]
+                self.frame_locals = None
                 index += 1
             elif kind == "push":
                 if cmd[1] == "constant":
                     self.vstack.append(("k", cmd[2]))
                 else:
+                    # Delayed pushes are not in RAM yet. A read that may land
+                    # on the stack (or SP) must see them, so write them first.
+                    # The read then sits at the bottom of the delayed stack and
+                    # is evaluated before anything above it is written.
+                    if self.vstack and self.may_alias(cmd[1], cmd[2]):
+                        self.flush()
                     self.vstack.append(self.mem_node(cmd[1], cmd[2]))
                 index += 1
             elif kind == "pop":
@@ -786,6 +829,7 @@ class Translator:
             elif kind == "function":
                 self.barrier()
                 self.emit_function(cmd[1], cmd[2])
+                self.frame_locals = cmd[2]
                 index += 1
             elif kind == "call":
                 self.flush()

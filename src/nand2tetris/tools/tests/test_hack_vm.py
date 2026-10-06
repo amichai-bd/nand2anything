@@ -8,11 +8,11 @@ from src.nand2tetris.tools.hack_vm import VmError, translate
 STACK = 256
 
 
-def run(units, bootstrap=False, budget=200_000, setup=None):
+def run(units, bootstrap=False, budget=200_000, setup=None, jit=True):
     """Translate, assemble and run; the emulator stops at the halt loop."""
     if isinstance(units, str):
         units = [("Test", units)]
-    emulator = HackEmulator(assemble(translate(units, bootstrap=bootstrap)))
+    emulator = HackEmulator(assemble(translate(units, bootstrap=bootstrap)), jit=jit)
     if not bootstrap:
         emulator.ram[0] = STACK
     for address, value in (setup or {}).items():
@@ -377,6 +377,94 @@ class PeepholeTests(unittest.TestCase):
                         program = program.replace("pop pointer 0\n", "pop pointer 1\n", 1)
                         program = program.replace("push this 0", "push that 0")
                     self.assertEqual([3], stack(run(program, setup=setup)))
+
+    def test_indirect_push_sees_preceding_stack_writes(self):
+        # THIS/THAT at 256 reads the word the previous push wrote. Interpreted
+        # and JIT emulator paths execute the same assembly independently.
+        for pointer, reader in ((0, "this"), (1, "that")):
+            prefix = f"""
+                push constant 256
+                pop pointer {pointer}
+                push constant 1
+                push {reader} 0
+            """
+            for jit in (False, True):
+                with self.subTest(reader=reader, jit=jit, consumer="add"):
+                    self.assertEqual([2], stack(run(prefix + "add\n", jit=jit)))
+                with self.subTest(reader=reader, jit=jit, consumer="pop temp 0"):
+                    emulator = run(prefix + "pop temp 0\n", jit=jit)
+                    self.assertEqual([1], stack(emulator))
+                    self.assertEqual(1, emulator.ram[5])
+
+    def test_segment_reads_of_sp_and_stack_words_see_delayed_pushes(self):
+        # Outside a function LCL/ARG may point anywhere; THIS = 0 reads SP.
+        cases = [("this 0", {3: 0}, 257), ("this 1", {3: 255}, 7),
+                 ("local 0", {1: 256}, 7), ("argument 1", {2: 255}, 7),
+                 ("local 0", {1: 0}, 257)]
+        for read, setup, expected in cases:
+            for jit in (False, True):
+                with self.subTest(read=read, setup=setup, jit=jit):
+                    program = f"push constant 7\npush {read}\npop temp 0\n"
+                    emulator = run(program, setup=setup, jit=jit)
+                    self.assertEqual(expected, emulator.ram[5])
+                    self.assertEqual([7], stack(emulator))
+
+    def test_out_of_frame_words_alias_pointers_and_stack_words(self):
+        # Outside a function ARG = 0 makes argument 3 the THIS register. In a
+        # function with no locals, local 0 is the first working-stack word.
+        top = "push argument 3\npush constant 7\npop pointer 0\n"
+        framed = [("Sys", "function Sys.init 0\ncall T.f 0\npop temp 0\nlabel L\ngoto L\n"),
+                  ("T", "function T.f 0\npush constant 1\npush constant 2\npop local 0\nreturn\n")]
+        for jit in (False, True):
+            with self.subTest(jit=jit, case="argument 3 is THIS"):
+                self.assertEqual([254], stack(run(top, setup={2: 0, 3: 254}, jit=jit)))
+            with self.subTest(jit=jit, case="local 0 is a stack word"):
+                emulator = run(framed, bootstrap=True, budget=2000, jit=jit)
+                self.assertEqual(2, emulator.ram[5])
+
+    def test_real_stack_top_compares_with_a_constant(self):
+        # A label spills the stack; the comparison then pops the real top.
+        for op, value, expected in (("eq", 5, 1), ("lt", 32768 - 1, 0), ("gt", 7, 1)):
+            program = f"""
+                push constant {value}
+                label L
+                push constant 5
+                {op}
+                if-goto Y
+                push constant 10
+                goto E
+                label Y
+                push constant 1
+                label E
+            """
+            with self.subTest(op=op):
+                self.assertEqual([10 if expected == 0 else 1], stack(run(program)))
+                self.assertEqual([0xFFFF if expected else 0],
+                                 stack(run(f"push constant {value}\nlabel L\npush constant 5\n{op}\n")))
+
+    def test_frame_local_reads_still_fold(self):
+        # In-frame locals and arguments cannot lie on the working stack, so a
+        # sum of them is still one D=M / D=D+M chain without stack writes.
+        program = """
+            function Test.f 2
+            push local 0
+            push local 1
+            add
+            push argument 0
+            add
+            pop local 0
+            push local 0
+            return
+            function Test.main 0
+            push constant 3
+            call Test.f 1
+            pop temp 0
+            label END
+            goto END
+        """
+        asm = translate([("Test", program)], bootstrap=False)
+        body = asm.split("(Test.f)")[1].split("(Test.main)")[0]
+        self.assertEqual(2, body.count("D=D+M"))
 
     def test_long_runtime_expressions_preserve_stack_semantics(self):
         # Both previously valid programs fit in Hack ROM. Expression lowering
