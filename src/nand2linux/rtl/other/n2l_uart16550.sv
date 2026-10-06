@@ -52,8 +52,9 @@ module n2l_uart16550 #(
     // clocks per bit)
     parameter bit SIM_FAST_TX = 1'b1,
     // Clocks per bit per divisor unit: 16 is the 16550's reference-clock
-    // convention (simulation, clock_hz = the SoC clock); the board uses 1 so
-    // a 25 MHz SoC clock reaches 1 Mbaud with an exact divisor
+    // convention (simulation, clock_hz = the SoC clock); the board uses the
+    // SoC clock over the 12.5 MHz timebase unit (2 on the 25 MHz DE2-115),
+    // so every divisor keeps its baud
     parameter int DIVISOR_PRESCALE = 16,
     parameter bit EXACT_2M_DIVISOR6 = 1'b0,
     // Quarter-clocks per exact 2 Mbaud bit (n2l_uart_phy): 25 at 12.5 MHz
