@@ -77,11 +77,16 @@ class ContractTests(unittest.TestCase):
     def test_exact_priority_and_owner(self):
         c = self.primed()
         c.edge(1, reads={'fetch': 0, 'data': 16, 'fill': 32})
-        for cycle, channel, address in ((2, 'fill', 32), (5, 'data', 16), (8, 'fetch', 0)):
-            c.edge(cycle, op=Operation(address), ready=True)
-            data = int.from_bytes(bytes(c.memory[address+i] for i in range(16)), 'little')
-            c.edge(cycle+1, raw=data)
-            c.edge(cycle+2, replies={channel: data}, op=Operation({'fill': 16, 'data': 0}[channel]) if channel != 'fetch' else None)
+        line = lambda a: int.from_bytes(bytes(c.memory[a+i] for i in range(16)), 'little')
+        c.edge(2, op=Operation(32), ready=True)
+        # Each response cycle is also the next grant (capture point)
+        c.edge(3, raw=line(32), op=Operation(16), ready=True)
+        c.edge(4, replies={'fill': line(32)})
+        c.edge(5, raw=line(16), op=Operation(0), ready=True)
+        c.edge(6, replies={'data': line(16)})
+        c.edge(7, raw=line(0))
+        c.edge(8, replies={'fetch': line(0)})
+        self.assertEqual([a[0] for a in c.accepts], [2, 3, 5])
         c.finish()
 
     def test_bad_priority_and_duplicated_or_dropped_response(self):
@@ -120,7 +125,7 @@ class ContractTests(unittest.TestCase):
         want = merge(merge(original, 0xbbaa, 3), 0xddcc00, 6)
         with self.assertRaises(AssertionError):
             c.edge(5, raw=original, replies={'data': original})
-        c.edge(5, raw=original, post=Operation(0, True, 0xee, 1))
+        c.edge(5, raw=original, post=Operation(0, True, 0xee, 1), op=c.buffer[0])
         c.edge(6, replies={'data': want}, op=c.buffer[0])
         self.assertEqual(c.forwarded, 1)
         self.assertEqual(c.memory[0], 0xee)
@@ -135,10 +140,10 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             c.edge(4, op=c.buffer[0], wr_ready=True)
         c.edge(4, op=c.buffer[0], ready=True, wr_ready=False)
-        c.edge(5, idle=True)
+        c.edge(5, idle=True, op=c.buffer[0])
         self.assertEqual(c.choice(), ('write', 16))
         c.edge(6, op=c.buffer[0], ready=True)
-        c.edge(7, idle=True)
+        c.edge(7, idle=True, op=Operation(32))
         self.assertEqual(c.choice(), ('fetch', 32))
 
     def test_no_same_cycle_admission_or_duplicate_channel(self):
@@ -231,10 +236,12 @@ class ContractTests(unittest.TestCase):
             c.edge(3, replies={'data': old.data})
         c.edge(3)
         self.assertEqual(c.busy, ('write', 0))
-        c.edge(4, idle=True)
-        c.edge(5, op=Operation(0), ready=True)
-        c.edge(6, raw=old.data)
-        c.edge(7, replies={'data': old.data})
+        # The write's completion cycle grants the read, which must use the
+        # device: the popped write is no longer forwardable
+        c.edge(4, idle=True, op=Operation(0), ready=True)
+        self.assertEqual(c.full_forwards, 0)
+        c.edge(5, raw=old.data)
+        c.edge(6, replies={'data': old.data})
         self.assertEqual(c.admitted, c.completed)
 
     def test_exact_edge_pop_alloc_same_line_replacement(self):
@@ -245,7 +252,7 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(c.concurrent,1)
             self.assertEqual(c.buffer,[new])
             self.assertEqual(c.concurrent_events[0][1:3],(old_address,new_address))
-            c.edge(3,idle=True)
+            c.edge(3,idle=True,op=new)
             with self.assertRaises(AssertionError):c.edge(4,op=old,ready=True)
             c.edge(4,op=new,ready=True);c.edge(5,idle=True)
             c.edge(6,reads={'data':new_address});c.edge(7,op=Operation(new_address),ready=True)
