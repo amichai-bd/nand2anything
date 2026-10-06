@@ -3,7 +3,7 @@ import unittest
 
 from src.nand2linux.dv.memory.sdram_g3_oracle import (
     ACT, MODE, NOP, PRECHARGE, READ, REFRESH, WRITE,
-    Operation, Oracle, addresses, geometry, pattern)
+    READ_TO_RESPONSE, Operation, Oracle, addresses, geometry, pattern)
 
 
 def initialized():
@@ -88,7 +88,8 @@ class SDRAMOracleTests(unittest.TestCase):
 
     def test_sequencer_spacing_rejected(self):
         # Column off tRCD, a truncating or late read precharge, an early
-        # write precharge, ACT inside tRP, a response off READ + CL + BL
+        # write precharge, ACT inside tRP, a response one cycle late (the
+        # capture-CL timing); the response is due at READ + (CL - 1) + BL
         for mutation in ('trcd', 'read_pre_early', 'read_pre_late', 'write_pre_early',
                          'trp', 'response_cycle'):
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
@@ -113,13 +114,13 @@ class SDRAMOracleTests(unittest.TestCase):
                     continue
                 o.pins(5062, READ)
                 if mutation == 'response_cycle':
-                    o.response(pattern(4), 5071)
+                    o.response(pattern(4), 5062 + READ_TO_RESPONSE + 1)
                     continue
                 o.pins(5069 if mutation == 'read_pre_early' else 5071, PRECHARGE, 0x400)
         o = initialized()
         emit(o, Operation(0, True, pattern(4)), 5040)
         emit(o, Operation(0), 5053)
-        o.response(pattern(4), 5065)
+        o.response(pattern(4), 5055 + READ_TO_RESPONSE)
 
     def test_wrong_bank_and_unowned_column_rejected(self):
         o = initialized()

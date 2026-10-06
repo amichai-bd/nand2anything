@@ -1260,7 +1260,8 @@ The oracle also owns the [command sequencer](MAS.md#sdram-command-sequencer)
 spacing from public pins alone: every column command exactly tRCD (2) after
 its ACT, a read's PRECHARGE ALL exactly at READ + BL (inside the burst), a
 write's exactly tWR after its last beat, every ACT at least tRP after the
-preceding PRECHARGE, and every response exactly READ + CL + BL. A periodic
+preceding PRECHARGE, and every response exactly READ + (CL - 1) + BL; chained
+ACTs follow a read by 12 cycles and a write by 13. A periodic
 refresh earlier than the interval is accepted only from interval - 32 and
 only in a cycle with no request presented. The continuous-valid stream
 therefore also proves capture in a read's response cycle and a write's
@@ -1284,6 +1285,14 @@ directed proof that the model's beat 0 leaves at device edge n + CL - 1, the
 part's edge ([read capture](MAS.md#sdram-device-clock-and-read-capture)): a
 model one edge late or early fails on the first read, independently of the
 controller's capture offset.
+
+The fixture also holds a probe `n2l_sdram_model` instance on the same device
+clock whose command pins the test scripts directly (`FATAL_TRUNCATE` 0, so a
+truncating PRECHARGE is counted instead of ending the simulation). After its
+own initialization it runs two reads: its drive must rise exactly at device
+edges READ + 1 .. READ + BL, a PRECHARGE at READ + BL must not count and one
+at READ + BL - 1 must count once. The truncation rule therefore keys on the
+READ edge, not on the launch edge it is derived from.
 
 This controller gate, the independent board match/wrong-capture gates and the
 composed MC arbitration, forwarding and pre-initialization ownership gates

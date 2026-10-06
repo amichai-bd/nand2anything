@@ -2,7 +2,9 @@
 
 A shadow of the independent board device (Device(delay=1)) runs on the same
 pins: every read beat it drives must be on the model's DQ at the same device
-edge (platform DV "G3 directed SDRAM controller boundary").
+edge (platform DV "G3 directed SDRAM controller boundary"). A scripted probe
+model instance (truncation fatal off) shows beat 0 at READ + 1 and counts a
+PRECHARGE at READ + BL - 1, but not one at READ + BL, as a truncation.
 
 One proposed target:25MHz/seed102/20,000cycles/60s. Source checkpoint only;
 actual compile/run requires the firstmate's separate inventory/run gates.
@@ -14,7 +16,17 @@ from cocotb.triggers import Timer
 
 from src.nand2linux.dv.memory.sdram_board_device import Device
 from src.nand2linux.dv.memory.sdram_g3_oracle import (
-    INTERVAL, MAX_CYCLES, OP_PERIOD, REFRESH, Operation, Oracle, addresses, pattern)
+    ACT, BL, INTERVAL, MAX_CYCLES, MODE, NOP, PRECHARGE, READ, READ_PERIOD, REFRESH, WRITE_PERIOD,
+    Operation, Oracle, addresses, pattern)
+
+# Probe model script, by controller cycle (the device edge that follows it):
+# its own power-up tail and initialization, then a read precharged at READ + BL
+# (legal) and a read precharged at READ + BL - 1 (truncating); reset after.
+PROBE_READ_OK, PROBE_READ_CUT, PROBE_END = 5135, 5148, 5160
+PROBE = {5100: (PRECHARGE, 0x400), **{5103 + 3 * k: (REFRESH, 0) for k in range(8)},
+         5130: (MODE, 0x023), 5133: (ACT, 5), PROBE_READ_OK: (READ, 0),
+         PROBE_READ_OK + BL: (PRECHARGE, 0x400), 5146: (ACT, 5), PROBE_READ_CUT: (READ, 0),
+         PROBE_READ_CUT + BL - 1: (PRECHARGE, 0x400)}
 
 
 class Driver:
@@ -25,6 +37,7 @@ class Driver:
         self.read_beats = 0
         self.cycle = 0
         self.priority_refreshes = 0
+        self.probe = {}
 
     async def step(self, operation=None, *, valid=False, reset=False):
         d = self.d
@@ -58,11 +71,18 @@ class Driver:
             assert self.cycle <= MAX_CYCLES, 'G3 cycle cap'
             if int(d.response_valid.value):
                 self.oracle.response(int(d.response_data.value), self.cycle)
+        # Probe pins for this cycle's device edge
+        command, address = PROBE.get(self.cycle, (NOP, 0)) if not reset else (NOP, 0)
+        d.probe_rst.value = int(not reset and self.cycle >= PROBE_END)
+        d.probe_ras_n.value, d.probe_cas_n.value, d.probe_we_n.value = (command >> 2) & 1, (command >> 1) & 1, command & 1
+        d.probe_addr.value = address
+        d.probe_bank.value = 0
         await Timer(19, unit='ns')
         d.clk.value = 0  # actual DRAM_CLK rising edge; device samples pins
         await Timer(1, unit='ns')
         if not reset:
             assert int(d.dram_cke.value) == 1 and int(d.dram_cs_n.value) == 0
+            self.probe[self.cycle] = (int(d.probe_drive.value), int(d.probe_truncations.value))
             command = (int(d.dram_ras_n.value) * 4 +
                        int(d.dram_cas_n.value) * 2 + int(d.dram_we_n.value))
             self.oracle.pins(self.cycle, command, int(d.dram_addr.value),
@@ -146,9 +166,14 @@ async def canonical_sdram_directed(dut):
         if await drive.step(stream[index], valid=True):
             index += 1
     # Chained operations (captured at a read's response or a write's
-    # precharge) start every 13 cycles; a refresh only ever adds to a gap
+    # precharge) start READ_PERIOD (12) or WRITE_PERIOD (13) cycles after the
+    # previous ACT; a refresh only ever adds to a gap
     gaps = [b - a for a, b in zip(drive.oracle.act_cycles[first_act:], drive.oracle.act_cycles[first_act + 1:])]
-    assert min(gaps) == OP_PERIOD and gaps.count(OP_PERIOD) >= 64, ('chained ACT spacing', gaps)
+    periods = [WRITE_PERIOD if op.write else READ_PERIOD for op in stream[:-1]]
+    assert len(gaps) == len(periods) and all(g >= p for g, p in zip(gaps, periods)), ('chained ACT spacing', gaps)
+    exact = [g == p for g, p in zip(gaps, periods)]
+    assert sum(exact) >= 64 and any(e and not op.write for e, op in zip(exact, stream)) and \
+        any(e and op.write for e, op in zip(exact, stream)), ('chained ACT spacing', gaps)
     while not int(dut.idle.value):
         await drive.step()
     # Hold no request across two more refresh intervals: duplicate responses
@@ -165,6 +190,15 @@ async def canonical_sdram_directed(dut):
     assert drive.board.read_commands == drive.oracle.accepted_reads
     assert drive.board.write_commands == drive.oracle.accepted_writes
     assert drive.read_beats == 8 * drive.oracle.accepted_reads
+    # Probe: beats leave at device edges READ + 1 .. READ + BL; a PRECHARGE at
+    # READ + BL is legal, one at READ + BL - 1 truncates (the rule keys on the
+    # READ edge, not on the launch edge)
+    for read in (PROBE_READ_OK, PROBE_READ_CUT):
+        drives = [drive.probe[c][0] for c in range(read, read + BL + 2)]
+        assert drives == [0] + [1] * BL + [0], ('probe read-launch edge', read, drives)
+    assert drive.probe[PROBE_READ_CUT + BL - 2][1] == 0, ('legal precharge counted', drive.probe)
+    assert drive.probe[PROBE_READ_CUT + BL - 1][1] == 1, ('truncating precharge not counted', drive.probe)
+    assert int(dut.probe_reads.value) == 2 and int(dut.probe_truncations.value) == 1
     # These diagnostic counts corroborate, never replace, observed command pins.
     # The diagnostic count publishes at the next controller edge after a pin
     # REFRESH command. Compare that declared observation timing explicitly.

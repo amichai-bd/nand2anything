@@ -454,12 +454,11 @@ controller is ready again or `idle`. `idle` keeps its meaning (the IDLE
 phase) for the boot-DMA owner, which admits a request only with nothing
 pending and so always starts from IDLE.
 
-With cycle 0 the capture, the simulation profile (`READ_CAPTURE` = CL, see
-the read-capture section above) gives: read ACT 1, READ 3, PRECHARGE 11,
-beats 5..12, response 13 (the memory controller's late register makes the line
-visible at 14), next capture 13 and its ACT 14, so 13 cycles per line. A write
-gives ACT 1, WRITE 3, beats 3..10, PRECHARGE 12, next ACT 14, also 13 cycles.
-The board profile (`READ_CAPTURE` = CL - 1) is one cycle shorter for reads.
+With cycle 0 the capture and `READ_CAPTURE` = CL - 1 (simulation and boards,
+see the read-capture section above), a read gives ACT 1, READ 3, PRECHARGE 11,
+beats 4..11, response 12 (the memory controller's late register makes the line
+visible at 13), next capture 12 and its ACT 13, so 12 cycles per line. A write
+gives ACT 1, WRITE 3, beats 3..10, PRECHARGE 12, next ACT 14, so 13 cycles.
 Mixed reads and writes cost no turnaround because each operation closes its
 row and owns the data bus alone.
 
