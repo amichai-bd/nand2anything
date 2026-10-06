@@ -16,7 +16,7 @@
 // the period), honours DQM as a write mask, and adds the poison and the
 // backdoor to the protocol checks
 // (MAS_memory_controller.md). Simulation-only behavioral
-// model, like n2l_ram; the DE10-Lite part is the ISSI IS42S16320D.
+// model, like n2l_ram; the board part is the ISSI IS42S16320D.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"

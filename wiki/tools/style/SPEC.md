@@ -55,8 +55,8 @@ numbers.
 | `pragma-prose` (all classes, raw comments) | a comment whose first word is `synthesis`, `synopsys`, `pragma`, `altera`, or `verilator` and whose second word is not a known directive (Quartus reads it as a malformed pragma; Verilator reports BADVLTPRAGMA) | `// synthesis translate_off`, `// synopsys full_case`, `/* verilator lint_off X */`, `// verilator public_flat_rw`, prose that does not start with the keyword |
 
 The resolved-net inventory is a Python mapping from file path to net names in
-`rtl_style.py`. It lists only the DE10-Lite SDRAM data bus (`DRAM_DQ`
-and its pin-level DV model nets) in the Linux and Doom board tops, SoC, SDRAM
+`rtl_style.py`. It lists only the board SDRAM data buses (`DRAM_DQ`
+and their pin-level DV model nets) in the Linux and Doom board tops, SoC, SDRAM
 controller, and board fixtures. Adding an entry is a reviewed change owned by
 the project that owns the bus; ordinary `wire` is never inventoried. Every
 `check` report prints the inventory.

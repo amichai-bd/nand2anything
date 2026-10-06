@@ -1,6 +1,6 @@
 // Pin-level boot UART and backing-SDRAM composition without the board PLL.
 // This copies the product top's reset and owner wiring at a driven 12.5 MHz
-// (the DE10-Lite), or at 25 MHz (the DE2-115: EXACT_2M_QUARTERS = 50,
+// (the timebase unit, CLK_SCALE = 1), or at 25 MHz (the DE2-115: EXACT_2M_QUARTERS = 50,
 // CLK_SCALE = 2, SDRAM refresh 160/195).
 module n2l_boot_dma_pin_fixture #(
     parameter int EXACT_2M_QUARTERS = 25,

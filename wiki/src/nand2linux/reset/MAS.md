@@ -122,7 +122,7 @@ mirrors them and the unit tests check both profiles):
 | `SAFE_BOUND` | `2 x (T_op + 2(1+tRC) + 4)` (finish the operation in flight, at most two refreshes, offer, commit) | 62 | 62 |
 | `RESET_PULSE` | 16 | 16 | 16 |
 | `REINIT_BOUND` | `2 x (T_reinit + RESET_PULSE)`, `T_reinit = 1+tRP+8(1+tRC)+1+tMRD = 38` | 108 | 108 |
-| `READY_BOUND` | `2 x (2^CACHE_SET_ADRS_WIDTH + 8)` (both tag sweeps, one set per cycle, plus the engine's IDLE; [cache geometry](../platform/MAS.md#cache-geometry)) | 528 (256 sets; 144 with the DE10-Lite's 64) | 528 (256 sets; 144 with 64) |
+| `READY_BOUND` | `2 x (2^CACHE_SET_ADRS_WIDTH + 8)` (both tag sweeps, one set per cycle, plus the engine's IDLE; [cache geometry](../platform/MAS.md#cache-geometry)) | 528 (256 sets; 144 with 64) | 528 (256 sets; 144 with 64) |
 
 The MC read allowance explicitly counts five pending D fills, two I fetches
 and one auxiliary slot. Active and returned cache reads retain their cache

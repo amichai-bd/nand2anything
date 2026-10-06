@@ -48,7 +48,7 @@ module n2l_halt_fixture #(
     parameter bit BOOT_ROM_ENABLE = 1'b0,
     parameter bit DV_PS2_INPUTS = 1'b0,
     // I-/D-cache set count (n2l_soc CACHE_SET_ADRS_WIDTH): the product
-    // default 16 KiB; a 4 KiB (DE10-Lite) target overrides it with 6
+    // default 16 KiB; 6 selects the smallest (4 KiB) geometry
     parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
 ) (
     output bit          clk,

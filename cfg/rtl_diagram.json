@@ -245,13 +245,13 @@
           "top": "n2l_loader_fixture",
           "timeout_seconds": 30
         },
-        "de10-lite-synthesis": {
+        "de2-115-synthesis": {
           "kind": "synthesis",
-          "summary": "Canonical DE10-Lite top from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock and memory backends expose altpll and altsyncram as opaque boundaries, never simulated vendor internals. The older base-platform fit acceptance contract expects 27 altsyncram instances; the shared host window adds four more. Actual elaborated boundary counts are recorded by the frontend and do not establish a new fit acceptance.",
+          "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock and memory backends expose altpll and altsyncram as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
           "sources": {
-            "qsf": "src/nand2linux/fpga/n2l_de10_lite.qsf"
+            "qsf": "src/nand2linux/fpga/n2l_de2_115.qsf"
           },
-          "top": "n2l_de10_lite",
+          "top": "n2l_de2_115",
           "timeout_seconds": 30,
           "opaque_modules": [
             "altpll",

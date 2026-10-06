@@ -322,7 +322,7 @@ visible command field without leaving the Files service, and rapid view changes
 must ignore obsolete tab-activation events. Native
 guest tests do not count as physical evidence. Physical acceptance checks
 both directions and SHA-256, collision choices, busy-shell refusal and VGA
-return on the DE10-Lite with the exact installed image and selected service
+return on the DE2-115 with the exact installed image and selected service
 identified: daemon/driver provenance for mailbox, exact relay artifact for relay.
 
 The host transport boundaries are exercised by

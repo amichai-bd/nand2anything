@@ -1,14 +1,13 @@
 // nand2linux board top for the Terasic DE2-115 (EP4CE115F29C7,
 // wiki/src/nand2linux/fpga/DE2-115.md)
 //----------------------------------------------------------
-// A board port of n2l_de10_lite: the SoC, console PHY, boot-DMA path, JTAG
-// keyboard endpoint and status logic are the same composition with the same
-// parameters; only what the board forces differs.
+// The only nand2linux board top (wiki/project/architecture.md): the SoC,
+// console PHY, boot-DMA path, JTAG keyboard endpoint and status logic.
 // 1. Clock: the 50 MHz CLOCK_50 into a Cyclone IV E PLL (n2l_de2_115_pll)
-//    at twice the DE10-Lite SoC clock: 25 MHz SoC clock, 25 MHz 180-degree
+//    at 25 MHz: 25 MHz SoC clock, 25 MHz 180-degree
 //    SDRAM device clock, 25 MHz pixel clock, plus a 180-degree pixel clock
 //    for the ADV7123 VGA_CLK. KEY[0] is the reset button. Every rate
-//    software and the host see is the DE10-Lite's (CLK_SCALE below).
+//    software and the host see is in 12.5 MHz units (CLK_SCALE below).
 // 2. SDRAM: the board's two IS42S16320 chips share address/command pins on a
 //    32-bit bus. Only the low chip (DQ[15:0], DQM[1:0]) is used, so the
 //    controller and the 64 MB memory map are unchanged; DQM[3:2] are held
@@ -20,7 +19,7 @@
 //    replicated ({c, c}) so full scale stays full scale. VGA_BLANK_N is held
 //    high (the SoC already drives black outside the active area) and
 //    VGA_SYNC_N low (no sync on green).
-// 6. LEDs: LEDR[9:0] carry the DE10-Lite status meanings; the remaining
+// 6. LEDs: LEDR[9:0] carry the status bits (fpga/DE2-115.md); the remaining
 //    LEDs and the 7-segment digits are off.
 //----------------------------------------------------------
 
@@ -81,7 +80,7 @@ module n2l_de2_115 #(
 
     // The one board clock value: the PLL divides 50 MHz by 2 for it
     // (n2l_de2_115_pll) and the SDRAM refresh scheduling and the PS/2 timeout
-    // scale to it. CLK_SCALE (the clock over the DE10-Lite's 12.5 MHz) keeps
+    // scale to it. CLK_SCALE (the clock over the 12.5 MHz timebase unit) keeps
     // every software- and host-visible rate: the 16550 prescale (each
     // divisor keeps its baud, 2 Mbaud stays exact at 12.5 clocks per bit),
     // the CLINT's 12.5 MHz mtime timebase (the device tree is unchanged) and
@@ -101,10 +100,10 @@ module n2l_de2_115 #(
     // period (20 ns, PLL c1) behind this clock, that beat is on DQ from
     // 1.5 periods + tAC to 2.5 periods + tOH after the READ edge at any
     // period, so the controller samples it CL - 1 beats after the READ
-    // command (two periods after the edge), as on the DE10-Lite. A device
+    // command (two periods after the edge). A device
     // clock in phase with this one would move the beat one period later and
     // past this capture (the #222 defect). The cycle-level simulation model
-    // is one device cycle later (DE10-Lite bench finding, #223).
+    // is one device cycle later (IS42S16320D bench finding, #223).
     localparam int READ_CAPTURE_CYCLES = n2l_sdram_pkg::SDRAM_CAS_LATENCY - 1;
 
     logic        clk;

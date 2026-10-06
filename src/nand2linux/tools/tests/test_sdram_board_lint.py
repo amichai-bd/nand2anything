@@ -65,7 +65,7 @@ class BoardLintTests(unittest.TestCase):
                  'n2l_boot_dma_pin_host', 'n2l_boot_dma_pin_bad_digest',
                  'n2l_boot_dma_pin_mutation', 'n2l_boot_dma_pin_scan_abort',
                  'n2l_boot_dma_pin_cold_500k', 'n2l_boot_dma_pin_25mhz',
-                 'n2l_sdram_phase_capture_12m5', 'n2l_sdram_phase_capture_25mhz',
+                 'n2l_sdram_phase_capture_25mhz',
                  'n2l_sdram_phase_in_phase_negative']
         warm_names = ['n2l_boot_dma_warm_rearm', 'n2l_boot_dma_warm_incomplete']
         terminal = 'n2l_boot_dma_pin_terminal'

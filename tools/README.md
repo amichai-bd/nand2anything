@@ -119,7 +119,7 @@ Available entry points:
 
 - [`nand2linux boot ROM`](../src/nand2linux/tools/n2l_boot.py) and
   [`Quartus preparation`](../src/nand2linux/tools/n2l_quartus.py) provide the
-  DE10-Lite boot ROM/DT and synthesis preparation. Their owning specifications are
+  DE2-115 boot ROM/DT and synthesis preparation. Their owning specifications are
   [boot](../wiki/tools/n2l-boot/SPEC.md) and
   [synthesis preparation](../wiki/tools/n2l-quartus/SPEC.md). Preparation
   launches neither Quartus nor a physical device.

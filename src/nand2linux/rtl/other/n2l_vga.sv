@@ -36,7 +36,7 @@ module n2l_vga #(
     output logic [n2l_pkg::RV_XLEN-1:0]   host_rd_word,
 
     // Pixel domain: the 25.175 MHz (25 MHz in simulation) pixel clock and the
-    // DE10-Lite 4-bit-per-channel DAC lanes with active-low syncs
+    // 4-bit-per-channel DAC lanes with active-low syncs
     input  logic                         pix_clk,
     output logic                         vga_hsync,
     output logic                         vga_vsync,

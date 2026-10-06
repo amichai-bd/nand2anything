@@ -146,7 +146,7 @@ consumers of this ownership contract.
 MUL, MULH, MULHSU and MULHU capture one full-width unsigned 32×32 inferred
 product in a 64-bit register. Existing sign correction selects the signed or
 unsigned high half; MUL selects the low half. The inferred multiplication is
-compatible with the DE10-Lite embedded multipliers; actual resource mapping
+compatible with the Cyclone IV E embedded multipliers; actual resource mapping
 and timing are synthesis acceptance evidence, not a simulation claim.
 
 Multiplication spends one RUN cycle after admission and then presents DONE:
@@ -234,14 +234,14 @@ store byte merges and load/probe visibility.
 
 ### Cache geometry
 
-Both caches share one geometry, selected per board by `CACHE_SET_ADRS_WIDTH`
+Both caches share one geometry, selected by `CACHE_SET_ADRS_WIDTH`
 (the `n2l_soc`, `n2l_icache`/`n2l_dcache` and `n2l_cache_pipe_wrap` set-index
 width; [package](../../../../src/nand2linux/rtl/ls/n2l_cache_pkg.sv)):
 
 | Board | Width | Sets | Size per cache | Split: tag / set / offset | Tag RAM | Data RAM |
 | --- | --- | --- | --- | --- | --- | --- |
 | DE2-115 (product default) | 8 | 256 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
-| DE10-Lite | 6 | 64 | 4 KiB | `[31:10]` / `[9:4]` / `[3:0]` | 64x100 | 256x128 |
+| Smallest legal (DV eviction-pressure targets only, no product consumer) | 6 | 64 | 4 KiB | `[31:10]` / `[9:4]` / `[3:0]` | 64x100 | 256x128 |
 
 The way is chosen by tag match or replacement, never by an address bit. One
 way (sets x 16 bytes) must not exceed one 4 KiB Sv32 page; the cache pipe
@@ -252,10 +252,10 @@ same set, so a virtually-indexed, physically-tagged lookup needs no alias
 handling. The data side uses this ([data-side VIPT](#data-side-vipt-and-late-faults)).
 Growth beyond 16 KiB adds ways; the address split does not change. Line size,
 associativity, replacement, write-back/write-allocate, the I-cache probe of the
-D-cache and every hit/miss/fill/evict edge are identical in both geometries.
+D-cache and every hit/miss/fill/evict edge are identical in every geometry.
 The reset and `fence.i` tag sweeps clear one set per cycle, so they last 256
-cycles in the product geometry and 64 on the DE10-Lite; the warm-reset release
-bound scales with the set count.
+cycles in the product geometry; the warm-reset release bound scales with the
+set count.
 
 The tag reset/clear sweep has write-port priority and suppresses admission
 until complete. Data storage is not reset. Backend selection remains in the
@@ -341,10 +341,10 @@ owned until physical completion. Forwarding waits behind any in-flight device
 operation, but can proceed alongside a held, unaccepted write.
 Its drain indication stays low until that registered response is delivered.
 This bounds the combinational path from SDRAM and write-buffer forwarding into
-the CPU/cache response path; it adds one read-response cycle. Each board
+the CPU/cache response path; it adds one read-response cycle. The board
 derives its refresh from `SOC_CLK_HZ` (deadline `SOC_CLK_HZ / 128000`,
-interval 35 cycles earlier): 62/97 on the 12.5 MHz DE10-Lite, the package's
-160/195 on the 25 MHz DE2-115, both with read capture CL-1. Other reference
+interval 35 cycles earlier): the package's 160/195 on the 25 MHz DE2-115,
+with read capture CL-1. Other reference
 minimum cycle counts remain unchanged, including power-up 5000 cycles
 (400 us at 12.5 MHz, 200 us at 25 MHz).
 
@@ -352,11 +352,11 @@ minimum cycle counts remain unchanged, including power-up 5000 cycles
 
 The controller launches every command on the SoC clock edge and the device
 registers it on its own clock, the board PLL's c1 output, which must lag the
-SoC clock by exactly half a period (180 degrees): 40000 ps at the DE10-Lite's
-12.5 MHz, 20000 ps at the DE2-115's 25 MHz. An `altpll` phase shift is a
+SoC clock by exactly half a period (180 degrees): 20000 ps at the DE2-115's
+25 MHz. An `altpll` phase shift is a
 picosecond count, so it is re-derived whenever that output's divider changes;
 `src/nand2linux/tools/n2l_pll_facts.py` reads the periods and shifts from the
-PLL sources and its unit test pins c1 (and the DE2-115's c3 DAC clock) to
+PLL source and its unit test pins c1 (and the c3 DAC clock) to
 half their period.
 
 With period T and the READ launched at controller edge C0, the device
@@ -382,15 +382,15 @@ timed board-capture targets in the [DV plan](DV.md#physically-timed-board-clock-
 are the simulation of this section.
 
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
-[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the
-DE10-Lite, 25 000 000 on the DE2-115) is the receiver's timeout domain.
+[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (25 000 000 on the
+DE2-115) is the receiver's timeout domain.
 
 RAM spans `0x80000000..0x83ffffff`; the boot ROM overlays the first 4 KiB for
 reads. `n2l_boot_rom` composes the common `n2a_rom` contract
 (256 rows x `CACHE_LINE_W`) for its storage and keeps its data > fill > fetch
 arbitration and two-edge response around it. The image is named by the
 `BOOT_ROM_HEX_NAME` parameter, forwarded unchanged from
-`n2l_de10_lite` through `n2l_soc` (default
+`n2l_de2_115` through `n2l_soc` (default
 `n2l_boot_rom.hex`). The canonical SoC fixes `PLUSARG_INIT=0`; only the
 standalone ROM contract fixture exercises the optional `+BOOT_ROM_HEX=<file>`
 initialization branch. The board build assigns the
@@ -403,10 +403,11 @@ and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
 `kernel` and `dtb` regions, mirrored in `n2l_pkg`. The old destination local ROM/workspace addresses do
 not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
 is 12,500,000; ns16550 clock-frequency is 200,000,000. Both are board-neutral:
-the SoC clock over 12.5 MHz (`CLK_SCALE`: 1 on the DE10-Lite, 2 on the
-DE2-115) is the 16550 prescale (`UART16550_DIVISOR_PRESCALE`) and the CLINT's
-`mtime` divide (`CLINT_MTIME_DIVIDE`), so every divisor and the timebase keep
-their rates on both boards ([DE2-115 board port](../fpga/DE2-115.md)).
+the SoC clock over 12.5 MHz (`CLK_SCALE`: 2 on the DE2-115, 1 in the
+12.5 MHz simulation profile) is the 16550 prescale
+(`UART16550_DIVISOR_PRESCALE`) and the CLINT's `mtime` divide
+(`CLINT_MTIME_DIVIDE`), so every divisor and the timebase keep their rates
+([DE2-115 board](../fpga/DE2-115.md)).
 
 ### Data-cache transaction queue
 
@@ -687,10 +688,10 @@ hostbridge bytes; its contract is in [hostbridge HAS](../hostbridge/HAS.md).
 
 The board's explicit `EXACT_2M_DIVISOR6` policy maps a programmed divisor
 of 6 (bit_clks = divisor x prescale = `EXACT_2M_QUARTERS` / 4) to
-`EXACT_2M_QUARTERS` quarter-clocks per bit. On the 12.5 MHz DE10-Lite
-(25 quarters) that is **6.25 SoC clocks per bit**, a repeating 6, 6, 6, 7
-sequence; on the 25 MHz DE2-115 (50 quarters, prescale 2) it is **12.5
-clocks**, 12, 13, 12, 13. Both give exact-average 2 Mbaud; divisor 25
+`EXACT_2M_QUARTERS` quarter-clocks per bit. On the 25 MHz DE2-115 (50
+quarters, prescale 2) it is **12.5 clocks**, 12, 13, 12, 13; in the 12.5 MHz
+simulation profile (25 quarters) it is **6.25 SoC clocks per bit**, a
+repeating 6, 6, 6, 7 sequence. Both give exact-average 2 Mbaud; divisor 25
 remains 500 kbaud with integer 25 (50) clock bits. Transmit bit k ends at
 floor((k + 1) Q / 4) clocks and receive sample k sits at floor((2k + 1) Q / 8),
 the middle of bit k. A divider change must wait until TX and RX frames and
@@ -1049,14 +1050,11 @@ word behave identically with `rst` high, and no storage is reset or
 initialized. A same-word cross-clock collision yields unspecified pixel data
 for that read only. The simulation registry lists the portable backends; the
 QSF lists the Intel backends and the shared wrapper. The fitted
-expectation (`Single Port` / `Port A RDW Old data` for the bus lanes,
+mapping (`Single Port` / `Port A RDW Old data` for the bus lanes,
 `Simple Dual Port` / `Dual Clock` / `Mixed Width RDW Don't care` for the
-replicas, eight M9K instances per RAM) is declared per instance in
-[`cfg/fit_acceptance.json`](../../../../src/nand2linux/cfg/fit_acceptance.json)
-(33 rows, 113 M9Ks in total with the boot ROM, caches, host window and DMA
-payload RAM) and verified by the
-[native acceptance](../../../tools/n2l-quartus/SPEC.md#native-acceptance) of a
-fresh fit. A recorded native run does not imply a fit of a later source head.
+replicas) is read from the DE2-115 Quartus fit and timing reports
+([DE2-115 fit](../fpga/DE2-115.md#fit-and-timing)). A recorded fit does not
+imply a fit of a later source head.
 
 Preserve the reference Buildroot external recipe and GPL VT driver, RV32IMA
 ilp32 musl/static userspace, embedded initramfs, VT/font/PTY/script support,

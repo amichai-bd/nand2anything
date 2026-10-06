@@ -2,7 +2,7 @@
 // compile the full cached package under a small top: n2l_vga_ram_contract,
 // n2l_boot_rom_contract, n2l_boot_rom_plusarg, n2l_mem_ctrl_witness,
 // n2l_boot_sdram_mux,
-// n2l_warm_reset_contract, n2l_sdram_warm_engine and n2l_sdram_warm_engine_board
+// n2l_warm_reset_contract and n2l_sdram_warm_engine
 // (wiki/src/nand2linux/reset/DV.md), plus the nine canonical G5 scanout
 // targets explicitly listed in test_rtl_paths.py and platform/DV.md. G5 adds
 // no rules; n2l_uart_observed_overrun likewise adds no rules: its exact293

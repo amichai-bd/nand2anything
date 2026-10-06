@@ -11,7 +11,7 @@ DEVICE = 'src/nand2linux/rtl/other/n2l_vga.sv'
 SIGNALS = ('scanout_enable', 'text_char_code', 'font_row', 'pix_rst', 'pixel_x',
            'pixel_y', 'raw_hsync', 'raw_vsync', 'raw_status')
 PINS = {
-    DEVICE: '5a60ee9daf3a69794e581674f4ee1baf42f94ee441aa9dc988fa1cc1dd95f779',
+    DEVICE: 'af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d',
     'src/nand2linux/dv/display/n2l_vga_scanout_fixture.sv': '50dc279db5801d73dd07af2f0eabeb0710bcc61c610e7b84dc655898a3909744',
     'src/nand2linux/dv/display/n2l_vga_scanout_disabled_fixture.sv': '5649a5860fe8264c19263ceec60ce3343f931bac30f0462c24a34fdcb48ac22c',
 }

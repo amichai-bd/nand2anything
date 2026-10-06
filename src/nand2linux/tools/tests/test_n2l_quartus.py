@@ -47,8 +47,8 @@ class QuartusPreparationTests(unittest.TestCase):
         self.assertFalse(output.exists())
         plan = json.loads(out)
         self.assertEqual(plan['profile'], quartus.PROFILE)
-        self.assertEqual(plan['qsf'], 'src/nand2linux/fpga/n2l_de10_lite.qsf')
-        self.assertEqual(plan['scheduled_commands'][-2:], [['quartus_sh', '--flow', 'compile', 'n2l_de10_lite'], ['quartus_sta', '-t', 'audit.tcl']])
+        self.assertEqual(plan['qsf'], 'src/nand2linux/fpga/n2l_de2_115.qsf')
+        self.assertEqual(plan['scheduled_commands'][-1], ['quartus_sh', '--flow', 'compile', 'n2l_de2_115'])
         # `--profile cached` is the recorded evidence spelling of the only profile: identical plan.
         rc2, out2, _ = self.run_cli(['--plan', '--profile', 'cached', '--boot', str(self.boot), '--output', str(output)])
         self.assertEqual((rc2, json.loads(out2)), (0, plan))
@@ -113,10 +113,10 @@ class CanonicalSimulationFactsTests(unittest.TestCase):
                      'n2l_vga_color_before7', 'n2l_vga_color_after19',
                      'n2l_vga_disable_before19', 'n2l_vga_enable_after7',
                      'n2l_vga_reset_reacquire', 'n2l_vga_bus_contract',
-                     'n2l_jtag_keyboard_contract', 'n2l_jtag_keyboard_contract_12m5',
-                     'n2l_ps2_contract', 'n2l_ps2_contract_12m5', 'n2l_ps2_bus_contract', 'n2l_ps2_soc_fault', 'n2l_software_console',
+                     'n2l_jtag_keyboard_contract',
+                     'n2l_ps2_contract', 'n2l_ps2_bus_contract', 'n2l_ps2_soc_fault', 'n2l_software_console',
                      'n2l_warm_reset_contract', 'n2l_warm_reset_soc', 'n2l_host_write_rejection',
-                     'n2l_warm_reset_soc_stalls', 'n2l_sdram_warm_engine', 'n2l_sdram_warm_engine_board'}
+                     'n2l_warm_reset_soc_stalls', 'n2l_sdram_warm_engine'}
         self.assertTrue(canonical <= set(targets))
         for name, target in targets.items():
             product = any(source.startswith('src/nand2linux/rtl/') for source in target['sources'])

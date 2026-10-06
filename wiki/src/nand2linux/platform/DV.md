@@ -289,10 +289,10 @@ a separate requirement.
 
 ### DE2-115 25 MHz clock-derived checks
 
-The [DE2-115 port](../fpga/DE2-115.md) doubles the SoC clock and keeps every
-software- and host-visible rate through `CLK_SCALE`. The DE10-Lite 12.5 MHz
-targets above are unchanged and keep proving the 25-quarter (6.25-clock)
-mode; these twins run the DE2-115 parameters at a 40 ns clock against
+The [DE2-115 board](../fpga/DE2-115.md) runs the SoC at 25 MHz and keeps every
+software- and host-visible rate in 12.5 MHz units through `CLK_SCALE`. The
+12.5 MHz (`CLK_SCALE` 1) targets above keep proving the 25-quarter
+(6.25-clock) mode; these twins run the DE2-115 parameters at a 40 ns clock against
 host models that know only wall-clock time:
 
 - `n2l_uart_exact_2m_25mhz` (seed 301, `EXACT_2M_QUARTERS` 50): sixteen
@@ -305,11 +305,10 @@ host models that know only wall-clock time:
 - `n2l_uart_exact_2m_16550_25mhz` (seed 302, prescale 2): the unchanged
   software divisor 6 paces one character every 125 clocks (5 us); divisor
   25 hands the PHY a byte every 501 clocks.
-- `n2l_uart_16550_500k` (12.5 MHz, seed 309) and
-  `n2l_uart_16550_500k_25mhz` (seed 308) run one cadence test at both
-  clocks: the integer-mode scheduler loads the character time and pops at
-  zero, so divisor 25 gives 251 and 501 clocks per byte, 10 x 25 x prescale
-  plus the same one-clock pop at both clocks. The wire bits stay exact
+- `n2l_uart_16550_500k_25mhz` (seed 308) runs the cadence test: the
+  integer-mode scheduler loads the character time and pops at zero, so
+  divisor 25 gives 501 clocks per byte, 10 x 25 x prescale plus a one-clock
+  pop. The wire bits stay exact
   (the PHY check above).
 - `n2l_uart_exact_2m_mux_25mhz` (seed 303): mux TX pacing at 125 clocks per
   character, a bounded 64-byte RX drain and 500-clock pacing at bit_clks 50.
@@ -519,36 +518,35 @@ inventories above describe the sources they were captured from.
 
 ## Physically timed board-clock capture boundary
 
-`n2l_sdram_phase_capture_12m5`, `n2l_sdram_phase_capture_25mhz` and
+`n2l_sdram_phase_capture_25mhz` and
 `n2l_sdram_phase_in_phase_negative` (`test_sdram_phase.py`, seed 222, 20,000
 aggregate cycles, 4 ms simulated-time and 60 s wall caps) compose the
 unchanged controller in `n2l_sdram_board_fixture` (capture CL-1; refresh
-62/97 at 12.5 MHz, 160/195 at 25 MHz through the fixture parameters) with the
+160/195 at 25 MHz through the fixture parameters) with the
 independent public-pin Python device of the
 [G3 board-profile boundary](#g3-board-profile-capture-boundary), driven at
 physical times instead of a fixed device phase. The driver toggles the
 controller clock at the target clock and places the device edge at the board
 PLL's c1 phase shift modulo the period, read from the PLL source by
-`n2l_pll_facts` (40000 ps on the DE10-Lite, 20000 ps on the DE2-115); when the
+`n2l_pll_facts` (20000 ps on the DE2-115); when the
 two edges coincide the device registers the pins of the period that ends
 there, as the FPGA clock-to-output exceeds the device hold time. CL2 beat k is
 driven 6 ns (tAC) after device edge n+1+k and the bus is poisoned 2.5 ns (tOH)
 after the following device edge
 ([device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)).
-The fixture's `dram_clk` (the controller's `~clk`) is not either board's
+The fixture's `dram_clk` (the controller's `~clk`) is not the board's
 `DRAM_CLK` and is ignored.
 
-The two capture targets write and read back the G3 pattern, geometry and
+The capture target writes and read back the G3 pattern, geometry and
 per-byte masks, then wait three refresh deadlines and check the device's
 refresh, burst and response counts. The negative control forces a
 whole-period shift at 25 MHz (the #161 DE2-115 PLL, 40000 ps on a 40 ns
 period) and requires the first read-back to mismatch; it documents the board
 failure mode of #222 (beat 0 lost, poison captured as the last beat) and is
 not board timing. The 25 MHz capture target fails against that PLL source
-(the #222 mutation evidence) and passes with 20000 ps; the 12.5 MHz target
-passes with the unchanged DE10-Lite PLL.
-`src/nand2linux/tools/tests/test_n2l_pll_phase.py` (level0) pins both PLL
-sources to the half-period rule independently of simulation.
+(the #222 mutation evidence) and passes with 20000 ps.
+`src/nand2linux/tools/tests/test_n2l_pll_phase.py` (level0) pins the PLL
+source to the half-period rule independently of simulation.
 
 ## Boot DMA digest primitive
 
@@ -3106,13 +3104,14 @@ hold, independent write enable and OLD_DATA on a same-address collision.
 
 ### Cache geometry coverage
 
-The [cache geometry](MAS.md#cache-geometry) is a parameter, so the cache DV
-runs in both configurations. Default targets build the product 16 KiB geometry
-(256 sets, tag = Sv32 physical page number); each `_4k` twin
-(`n2l_selected_cache_4k`, `n2l_pipeline_dcache_4k`, `n2l_pipeline_icache_4k`,
-`n2l_pipeline_tq_4k`, `n2l_dcache_tq_admission_4k`, `n2l_pipeline_composed_4k`) overrides the fixture's
-`CACHE_SET_ADRS_WIDTH` to 6 through the builder's `parameters` field and
-compiles the DE10-Lite 4 KiB geometry with the same oracle. Fixtures export the
+The [cache geometry](MAS.md#cache-geometry) is a parameter. The cache targets
+build the product 16 KiB geometry (256 sets, tag = Sv32 physical page number);
+the issue-175 store-miss, forwarding and D-cache/MC targets (for example
+`n2l_four_store_misses`, `n2l_tq_forwarding_contract`, `n2l_dcache_mc_composed`)
+override the fixture's `CACHE_SET_ADRS_WIDTH` to 6 through the builder's
+`parameters` field, so the 4 KiB (64-set) geometry reaches eviction pressure
+quickly with the same oracle. No product configuration uses that geometry.
+Fixtures export the
 configured set width on a constant port; the
 [geometry oracle](../../../../src/nand2linux/dv/cache/cache_geometry.py)
 derives set index, tag, tag-entry layout and `{set, way}` data address from it
@@ -3183,7 +3182,7 @@ substitutes for that evidence.
 | Partial WB ordering | `n2l_mc_partial_write_order`, MC public ports | Hold a read before a partial post, overlay only registered bytes at response capture, merge a younger byte on that edge, then pop the write while allocating a younger same-line byte. A subsequent read must wait for the in-flight write and combine physically committed bytes with the retained newer byte. Check exact masks/data for two READs, two WRITEs and exactly two correctly identified responses. |
 | Mixed MC class service | `n2l_mc_mixed_classes`, MC public ports | Sustain 20 D, 20 I and 20 auxiliary reads plus 24 full-line writes. Independently track accepted owners, queued classes and posted data; check all 84 physical operations and 60 responses, eight-opportunity class bounds, and at most two consecutive writes while reads wait. Require coverage of two consecutive urgent writes. Initial and recurring backend pauses test handshake stability; actual SDRAM refresh remains a separate composed-model gate. |
 | Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | For each fill/data/fetch channel, post a full line with backend acceptance held low; the matching read returns within 12 clocks to exactly its owner. Two cases post a younger line update on the response capture edge: require the old immutable response and updated eventual write. Release backend and require exactly one physical operation, the retained write with exact address/data. |
-| Existing admission and merging | `n2l_dcache_tq_admission`, `_4k` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
+| Existing admission and merging | `n2l_dcache_tq_admission` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
 
 The TQ witness uses public request/response records and the existing independent
 byte-memory model; it does not inspect TQ internals to determine the expected

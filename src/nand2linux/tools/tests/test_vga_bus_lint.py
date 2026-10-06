@@ -22,7 +22,7 @@ PINS = {
     "src/nand2linux/rtl/other/n2l_vga_ram.sv": "b30c042a3cd7cc31269d5ac65e5fc2b110e256eb99b890d5ad2717fd176b34a2",
     "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv": "557eacf250f7b3ada4441c5292d8d347adbb602dc881377cf54effe2b589bfbd",
     "src/nand2linux/rtl/other/n2l_vga_engine.sv": "257f14d025e456fb3b3d5fe150f6c65ff9694bf99666fba1f226b8da549c70eb",
-    "src/nand2linux/rtl/other/n2l_vga.sv": "5a60ee9daf3a69794e581674f4ee1baf42f94ee441aa9dc988fa1cc1dd95f779",
+    "src/nand2linux/rtl/other/n2l_vga.sv": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d",
     "src/nand2linux/rtl/other/n2l_bus.sv": "5def294a39b517b1f854a05cc14e59d79e25b43fa77c919170efdd2116ba1926",
     "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "ee19a654bad61e858b42a5bc384fa3b25c6fee41380f49fb840ba9cfedf50005",
     "src/common/rtl/macros.vh": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105",

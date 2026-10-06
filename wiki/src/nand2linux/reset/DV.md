@@ -292,14 +292,14 @@ uncontrolled strict inventory and an independently admitted behavior run.
 
 `n2l_warm_rom_handshake` is a separately admitted, executed composed gate
 over the existing loader/SoC/real UART PHY/pin-level SDRAM model. It uses
-`n2l_warm_rom_fixture` to select the explicit DE10-Lite SoC clock12.5MHz,
-pixel25MHz and refresh62/97 profile. Model capture remains CL2; this is not
+`n2l_warm_rom_fixture` to select the explicit 12.5 MHz-unit SoC clock
+(`CLK_SCALE` 1), pixel25MHz and refresh62/97 profile. Model capture remains CL2; this is not
 physical SDRAM CL1 or PLL/reset-pin timing proof. Existing loader targets retain
 their prior default refresh160/195 and SOC_CLK_HZ parameter values; they are
 not retrospectively relabeled board-profile executions.
 
 The loader fixture connects its PHY reset to the SoC's exported `rst_func`,
-matching `n2l_de10_lite`, not only the external cold reset. This is a DV wiring
+matching `n2l_de2_115`, not only the external cold reset. This is a DV wiring
 correction, not a product reset change. Passive public observations sample actual
 supervisor acceptance and the first architectural Q104 offer at their consuming
 edge. Acceptance count is cold-reset-only; retirement count and first-record
@@ -485,13 +485,13 @@ has no injection hook and none was added: forcing SoC internals would break
 its public-port contract, so these four cases are not repeated on the
 composed SoC.
 
-`n2l_sdram_warm_engine` and `n2l_sdram_warm_engine_board` (unit control file
-first; the production `n2l_sdram_ctrl` under
-[`n2l_sdram_warm_fixture`](../../../../src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv) /
-its board-profile wrapper, no device model; the oracle
+`n2l_sdram_warm_engine` (unit control file first; the production
+`n2l_sdram_ctrl` under
+[`n2l_sdram_warm_fixture`](../../../../src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv),
+no device model; the oracle
 [`test_sdram_warm_engine.py`](../../../../src/nand2linux/dv/reset/test_sdram_warm_engine.py)
-decodes CS#/RAS#/CAS#/WE#/A10/mode word/CKE every cycle) cover the 25 MHz
-(160/195) and the DE10-Lite 12.5 MHz (62/97) refresh profiles: park from IDLE,
+decodes CS#/RAS#/CAS#/WE#/A10/mode word/CKE every cycle) covers the 25 MHz
+(160/195) refresh profile of the DE2-115 and simulation: park from IDLE,
 pending-qualified offer within the derived SAFE bound (offer visible only at
 age <= R-2), one-cycle commit never on a REFRESH edge nor at age >= R, the
 REINIT chain PRECHARGE ALL / eight REFRESH / MODE with CKE high, `initialized`

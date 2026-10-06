@@ -1,7 +1,7 @@
 // Core-local interruptor (CLINT): msip, mtimecmp, mtime
 //----------------------------------------------------------
 // 1. Count mtime once every MTIME_DIVIDE SoC clocks (the timebase
-//    N2L_CLINT_TIMEBASE_HZ: 1 on the 12.5 MHz DE10-Lite, 2 on the 25 MHz
+//    N2L_CLINT_TIMEBASE_HZ: 1 in simulation, 2 on the 25 MHz
 //    DE2-115, so the device tree's timebase-frequency is board-neutral), or,
 //    in golden-model compare runs (MTIME_SOURCE = CLINT_MTIME_SOURCE_RETIRE),
 //    by Spike's constants: +50 every 5000 retired steps.

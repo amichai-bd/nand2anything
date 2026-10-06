@@ -1,7 +1,12 @@
 # Quartus full-fit conditional diagnostic contract
 
-This page owns the Quartus diagnostic contracts of the one canonical `n2l_`
-implementation. Three exact ordered inventories are tracked:
+This page owns the recorded Quartus diagnostic contracts of the one canonical
+`n2l_` implementation. All three exact ordered inventories were captured from
+fits of the retired DE10-Lite (MAX 10) board top; nand2linux now targets the
+[DE2-115 only](DE2-115.md), so they are recorded evidence whose dispositions
+classify the shared design's subjects, not inventories a DE2-115 fit is
+matched against ([DE2-115 warnings](DE2-115.md#quartus-warnings)). Three
+inventories are tracked:
 
 | Inventory | Subjects | Scope |
 | --- | ---: | --- |
@@ -272,8 +277,8 @@ compile and separate timing audit produced SOF SHA256
 `8be0680f490afc2b3a67fece8c88dedbffd54f11a8a42c2969ed6b52c4ea6d8f`.
 The compiled QSF differs from the staged QSF only by Quartus's two documented
 version and unused-pin assignments after line-ending normalization. Its exact
-manifest/before/after/tool/fitted-policy tuple is separately pinned in
-`fit_acceptance.json`.
+manifest/before/after/tool/fitted-policy tuple was pinned in the retired
+DE10-Lite fit acceptance contract.
 
 The fit uses 45,130 logic elements, 18,161 registers and 113 M9Ks across 33
 RAM rows. The 108 warning occurrences have exactly the code counts in the

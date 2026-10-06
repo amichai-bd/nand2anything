@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PROJECT = ROOT / 'src/nand2linux'
-STAGING = PROJECT / 'cfg/de10_lite.json'          # declares the producer inputs/outputs the staging owner checks
+STAGING = PROJECT / 'cfg/de2_115.json'            # declares the producer inputs/outputs the staging owner checks
 PLATFORM = PROJECT / 'cfg/platform.json'          # pinned tool versions
 INCLUDE = PROJECT / 'sw/include'
 START_S = PROJECT / 'sw/firmware/boot_loader_start.S'

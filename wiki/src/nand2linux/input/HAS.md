@@ -62,7 +62,7 @@ diagnostics alone never assert it.
 | STATUS | `+0x50`, read-only, mask `0xfff` | `registers.board.offsets.ps2_status` |
 | CONTROL | `+0x54`, write mask `0x7`, read mask `0x1`, reset 0 | `registers.board.offsets.ps2_control` |
 | Interrupt | PLIC source 2, level `enable && nonempty`; UART stays source 1 | `registers.n2l_ps2.plic_source` |
-| Receiver clock | the SoC clock (`n2l_soc.SOC_CLK_HZ`): 25 MHz simulation default, **12.5 MHz** on the DE10-Lite, 25 MHz on the DE2-115 | this page, [platform HAS](../platform/HAS.md) |
+| Receiver clock | the SoC clock (`n2l_soc.SOC_CLK_HZ`): 25 MHz simulation default and on the DE2-115 | this page, [platform HAS](../platform/HAS.md) |
 
 The window occupies the legacy `mmio`/`uart_ctrl` bytes only numerically:
 those regions are platform `legacy` and never decoded by `n2l_soc`; the map's
@@ -105,8 +105,8 @@ host completion and is out of scope.
 
 ## Board and clock
 
-DE10-Lite `PS2_CLK`/`PS2_DAT` are GPIO[0]/GPIO[1] (`PIN_V10`/`PIN_W10`, 3.3 V
-LVTTL, weak pull-ups, SDC false paths; [qsf](../../../../src/nand2linux/fpga/n2l_de10_lite.qsf)).
+DE2-115 `PS2_CLK`/`PS2_DAT` are the on-board PS/2 connector (`PIN_G6`/`PIN_H5`,
+3.3 V LVTTL, weak pull-ups, SDC false paths; [qsf](../../../../src/nand2linux/fpga/n2l_de2_115.qsf)).
 They enter `n2l_soc.ps2_clk/ps2_data` and are synchronised only inside
 `n2a_ps2_rx`. The PS/2 blocks (`n2l_ps2`, `n2a_ps2_rx`, `n2a_cdc_bit_sync`) use
 the common asynchronous active-high reset contract
@@ -114,18 +114,17 @@ the common asynchronous active-high reset contract
 integrating domain), while `n2l_bus`, `n2l_plic` and the SoC assertions sample
 `rst` synchronously, so one reset net is deliberately used both ways. On the
 board that net is `n2l_reset_sync`'s registered, synchronized output
-(`n2l_de10_lite` -> `n2l_soc.rst`), which meets the contract. The DV fixtures
+(`n2l_de2_115` -> `n2l_soc.rst`), which meets the contract. The DV fixtures
 (`n2l_ps2_bus_fixture.reset_i`, the `rst` inputs of `n2l_halt_fixture` and
 `n2l_loader_fixture`) drive the reset directly from the testbench and hold it
 for several clocks. Verilator's strict inventory therefore reports SYNCASYNCNET
 on this net; the report reflects the contract rather than a board hazard, and
 its disposition (an exact-message control entry or a registered reset copy) is
-the SoC owner's decision after the fresh inventory, not granted here. The DE10-Lite
-passes `SOC_CLK_HZ = 12_500_000`, so the receiver's
-200 us frame timeout is **2500 clocks** (the 25 MHz DE2-115 and simulation: 5000); the
-receiver's own `TIMEOUT_US` default is unchanged. A 5 V open-drain keyboard
-needs level shifting; electrical, synthesis, timing and physical keyboard
-evidence are separate, not implied by this page.
+the SoC owner's decision after the fresh inventory, not granted here. The DE2-115
+passes `SOC_CLK_HZ = 25_000_000`, so the receiver's
+200 us frame timeout is **5000 clocks** (as in simulation); the
+receiver's own `TIMEOUT_US` default is unchanged. Electrical, synthesis,
+timing and physical keyboard evidence are separate, not implied by this page.
 
 ## Linux driver
 
@@ -159,7 +158,7 @@ Linux VT delivery or a physical keyboard. DTS plus FIFO reads do not prove it.
 `n2l_soc` (`ps2_clk`, `ps2_data` inputs, `SOC_CLK_HZ` parameter, PLIC source
 2), `n2l_bus` (Q102H metadata inputs, `ps2_req_Q103H`, `ps2_rd_*_Q104H`),
 `n2l_cpu` (`dmem_word_Q102H`, `dmem_wr_data_check_Q102H`, `dmem_atomic_Q102H`
-outputs), `n2l_de10_lite`, the DV fixtures `n2l_halt_fixture`/`n2l_loader_fixture`
+outputs), `n2l_de2_115`, the DV fixtures `n2l_halt_fixture`/`n2l_loader_fixture`
 (pins tied idle high). UART16550 (source 1), VGA, CLINT, PLIC register layout,
 boot ROM, host RAM/CLINT/PLIC/UART/VGA paths and the debug ports are unchanged.
 
@@ -202,7 +201,7 @@ Cold and functional warm reset reset the FIFO and both endpoint domains.
 Assertion is asynchronous, release uses common synchronizers independently for
 the system clock and TCK. Stopping TCK does not stall the system clock or FIFO:
 an admitted command completes and holds its response until TCK resumes.
-The DE10-Lite stays at 12.5 MHz; the DE2-115 and simulation run 25 MHz, TCK <=10 MHz.
+The DE2-115 and simulation run 25 MHz, TCK <=10 MHz.
 The endpoint uses held-bus request/ack CDC and registers byte/valid before FIFO
 arbitration and the acceptance result afterward. No acceptance is reported for
 a merely staged byte. The UART opcode 0x20 is unsupported and explicitly rejected;

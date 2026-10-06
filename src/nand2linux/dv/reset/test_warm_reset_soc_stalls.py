@@ -14,8 +14,7 @@ write drained by the model between the request and the reset (a dirty
 victim), for the UART program at least one byte-interface output before the
 request (no PHY is instantiated; physical shifter reset remains pending).
 The first retirement after functional reset is latched, not sampled later.
-The 25 MHz simulation profile only; the board profile bounds are
-covered at the engine level (n2l_sdram_warm_engine_board).
+The 25 MHz simulation profile only.
 
 The drain observer additionally checks actual pre-edge producer/MC handoff
 and independently counted exactly-once acceptance; no request is injected.

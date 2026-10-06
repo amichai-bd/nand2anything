@@ -6,7 +6,7 @@
 //    compare in Q2 enables its only read port, yielding one full line in Q3.
 //    SET_ADRS_WIDTH selects the set count (n2l_cache_pkg "Geometry"):
 //    256 sets (16 KiB, 1024x128 data, 256x92 tags) by default, 64 sets
-//    (4 KiB, 256x128 data, 64x100 tags) for the DE10-Lite.
+//    (4 KiB, 256x128 data, 64x100 tags) at the smallest geometry.
 // 3. The rv_cache_pipe between them.
 //----------------------------------------------------------
 

@@ -37,7 +37,7 @@
 // console/MMIO-to-PLIC-to-fetch path. The bit-serial line is outside this
 // module: the board top pairs it with n2l_uart_phy, which shifts at
 // DIVISOR_PRESCALE x `divisor` clocks per bit (the board prescale is the SoC
-// clock over 12.5 MHz: 1 on the DE10-Lite, 2 on the 25 MHz DE2-115, so the
+// clock over 12.5 MHz: 2 on the 25 MHz DE2-115, so the
 // device tree announces 16 x 12.5 MHz as the UART clock and the standard
 // divisor formula yields the same baud on both); the simulation harness
 // keeps the byte-level console.

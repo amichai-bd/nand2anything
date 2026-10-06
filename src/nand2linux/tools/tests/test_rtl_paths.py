@@ -34,7 +34,7 @@ class LinuxPathsTests(unittest.TestCase):
                         self.check_includes(ROOT/source)
 
     def test_cached_qsf_sources_and_top_resolve(self):
-        path = ROOT/'src/nand2linux/fpga/n2l_de10_lite.qsf'
+        path = ROOT/'src/nand2linux/fpga/n2l_de2_115.qsf'
         sources = []
         top = None
         for line in path.read_text().splitlines():
@@ -48,13 +48,13 @@ class LinuxPathsTests(unittest.TestCase):
                 sources.append(source)
             if words[2] == 'TOP_LEVEL_ENTITY':
                 top = words[3]
-        self.assertEqual(top, 'n2l_de10_lite')
+        self.assertEqual(top, 'n2l_de2_115')
         self.assertIn(top+'.sv', [p.name for p in sources])
         self.assertEqual(len(sources), len(set(sources)))
-        self.assertTrue((path.parent/'n2l_de10_lite.sdc').is_file())
+        self.assertTrue((path.parent/'n2l_de2_115.sdc').is_file())
 
     def _cached_qsf_sources(self):
-        path = ROOT/'src/nand2linux/fpga/n2l_de10_lite.qsf'
+        path = ROOT/'src/nand2linux/fpga/n2l_de2_115.qsf'
         qsf = []
         for line in path.read_text().splitlines():
             words = shlex.split(line, comments=True)
@@ -327,17 +327,16 @@ class LinuxPathsTests(unittest.TestCase):
         self.assertNotIn('n2l_board_memory_contract', retained)
 
     def test_image_parameter_forwarding_is_pinned_per_profile(self):
-        # Retained: n2l_de10_lite.BOOT_FILE -> board_system -> board_memory -> n2a_rom.INIT_FILE
         # Cached: cached top.BOOT_ROM_HEX_NAME -> soc -> cached boot rom -> n2a_rom.INIT_FILE
         sys.path.insert(0, str(ROOT/'src/nand2linux/tools'))
         import n2l_quartus as quartus
         # Only the current canonical board ROM chain remains selectable.
-        qsf = ROOT/'src/nand2linux/fpga/n2l_de10_lite.qsf'
+        qsf = ROOT/'src/nand2linux/fpga/n2l_de2_115.qsf'
         sources = quartus._qsf_rows(qsf.read_text(), qsf.parent)[0]
         cmodules = quartus._modules({s: (ROOT/s).read_text() for s in sources})
-        self.assertEqual(quartus.check_instance_chain('u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom', 'n2l_de10_lite',
+        self.assertEqual(quartus.check_instance_chain('u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom', 'n2l_de2_115',
                                                       'BOOT_ROM_HEX_NAME', cmodules)[:2], ('n2l_boot_rom', 'u_rom'))
-        owner = json.loads((ROOT/'src/nand2linux/cfg/de10_lite.json').read_text())
+        owner = json.loads((ROOT/'src/nand2linux/cfg/de2_115.json').read_text())
         self.assertEqual(list(owner['rom_images']), ['u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom'])
 
     def test_cached_backend_selection_rejects_both_and_neither(self):
@@ -365,7 +364,7 @@ class LinuxPathsTests(unittest.TestCase):
                                                        'src/nand2linux/rtl/other/n2l_soc.sv'),
             'Intel file without a registry consumer': qsf + ['src/common/rtl/n2a_rom_intel.sv'],
             'DV stub in QSF': qsf + ['src/common/dv/memory/n2a_altsyncram_port_stub.sv'],
-            'board-only extra missing': [s for s in qsf if not s.endswith('n2l_de10_pll.sv')],
+            'board-only extra missing': [s for s in qsf if not s.endswith('n2l_de2_115_pll.sv')],
         }
         for name, bad_qsf in qsf_cases.items():
             with self.subTest(case=name), self.assertRaises(AssertionError):
@@ -410,8 +409,8 @@ CACHED_REQUIRED_PORTABLE = {'src/common/rtl/n2a_sync_ram.sv', 'src/common/rtl/n2
                             'src/common/rtl/n2a_sdp_ram_portable.sv', 'src/common/rtl/n2a_rom_portable.sv'}
 CACHED_REQUIRED_NEUTRAL = {'src/common/rtl/n2a_sync_ram_held.sv'}
 CACHED_QSF_ONLY = (
-    'src/nand2linux/rtl/other/n2l_de10_pll.sv',
-    'src/nand2linux/rtl/other/n2l_de10_lite.sv',
+    'src/nand2linux/rtl/other/n2l_de2_115_pll.sv',
+    'src/nand2linux/rtl/other/n2l_de2_115.sv',
     'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
     *('src/nand2linux/rtl/ls/' + name + '.sv' for name in (
         'n2l_boot_dma_manifest_check', 'n2l_boot_dma_epoch',
@@ -574,13 +573,13 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   'n2l_boot_dma_write_check',
                                   'n2l_boot_dma_rx', 'n2l_boot_dma_writer',
                                   'n2l_mem_ctrl_witness', 'n2l_boot_sdram_mux',
-                                  'n2l_warm_reset_contract', 'n2l_sdram_warm_engine', 'n2l_sdram_warm_engine_board',
+                                  'n2l_warm_reset_contract', 'n2l_sdram_warm_engine',
                                   'n2l_uart_observed_overrun', 'n2l_uart_exact_2m_16550',
                                   'n2l_uart_exact_2m_phy_stream', 'n2l_uart_exact_2m_phy_duplex_seed',
                                   'n2l_uart_exact_2m_16550_stream', 'n2l_uart_irq_registered',
                                   'n2l_uart_diag',
                                   # DE2-115 25 MHz twins and clock-derived checks
-                                  'n2l_uart_exact_2m_16550_25mhz', 'n2l_uart_16550_500k',
+                                  'n2l_uart_exact_2m_16550_25mhz',
                                   'n2l_uart_16550_500k_25mhz', 'n2l_boot_dma_rx_gap_25m',
                                   'n2l_clint_divide') + G5_TARGET_NAMES)
 CACHED_UNIT_LINT_TARGET_NAMES = tuple(t for _, t in CACHED_UNIT_LINT_TARGETS)

@@ -1,6 +1,6 @@
 // nand2linux SDRAM stack package (MAS_memory_controller.md)
 //----------------------------------------------------------
-// 1. The SDR SDRAM timing profile of the DE10-Lite part (ISSI IS42S16320D,
+// 1. The SDR SDRAM timing profile of the board part (ISSI IS42S16320D,
 //    64 MB, 16-bit): conservative 25 MHz / CL2 / BL8 timings, kept as cycle
 //    counts (run at 25 MHz).
 // 2. The 26-bit device geometry: bank[25:24], row[23:11], column[10:1].

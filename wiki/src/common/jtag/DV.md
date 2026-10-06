@@ -20,7 +20,7 @@ this test as it failed on the board. Seed 74 is fixed; the run is bounded to
 500000 cycles / 120 s; `timescale` is `1ns/1ps`.
 
 The `Bench` is the base for consumer compositions. nand2linux
-`n2l_jtag_keyboard_contract` (+`_12m5`) and `n2l_jtag_host_session` extend it
+`n2l_jtag_keyboard_contract` and `n2l_jtag_host_session` extend it
 with the `n2l_ps2` FIFO, MMIO CONTROL/DATA and the physical receiver
 ([nand2linux input DV](../../nand2linux/input/DV.md#jtag-and-physical-input-composition));
 nand2tetris `hack_jtag_keys` extends it with `hack_ps2_keys` and checks KBD

@@ -96,21 +96,16 @@ class ConfigTests(unittest.TestCase):
         # No retained-* cacheless profile exists; the single implementation has one synthesis
         # view and one asserted simulation view.
         self.assertFalse([n for n in linux if n.startswith("retained-")], sorted(linux))
-        self.assertEqual(set(linux), {"loader-simulation", "de10-lite-synthesis"})
-        # The Linux synthesis closure selects Intel memory backends, so the vendor RAM is an opaque
-        # boundary that must be instantiated; the expected instance count is the fit contract's rows.
-        import json
-        for name, contract in (("de10-lite-synthesis", "src/nand2linux/cfg/fit_acceptance.json"),):
+        self.assertEqual(set(linux), {"loader-simulation", "de2-115-synthesis"})
+        # The Linux synthesis closure (the DE2-115, the only board) selects Intel memory backends,
+        # so the vendor RAM is an opaque boundary that must be instantiated.
+        for name in ("de2-115-synthesis",):
             self.assertEqual(set(linux[name].opaque_modules), {"altpll", "altsyncram"}, name)
-            expected = json.loads((REPO_ROOT / contract).read_text())["resources"]["ram_instances"]
-            self.assertIn(f"expects {expected} altsyncram instances", linux[name].summary, name)
             intel = [s for s in linux[name].sources if s.startswith("src/common/rtl/n2a_") and s.endswith("_intel.sv")]
             self.assertTrue(intel, f"{name}: no Intel memory backend in the synthesis closure")
             self.assertFalse(any(s.endswith(("_portable.sv", "/n2a_sync_ram.sv")) for s in linux[name].sources), name)
-        # the retained contract was deleted at R0; its path now holds the single profile's contract (C5)
-        self.assertFalse((REPO_ROOT / "src/nand2linux/cfg/cached/fit_acceptance.json").exists())
-        self.assertEqual(json.loads((REPO_ROOT / "src/nand2linux/cfg/fit_acceptance.json").read_text())["profile"], "cached")
-        self.assertEqual(json.loads((REPO_ROOT / "src/nand2linux/cfg/fit_acceptance.json").read_text())["resources"]["ram_instances"], 27)
+        # The DE10-Lite fit acceptance contract was retired with the DE10-Lite target
+        self.assertFalse((REPO_ROOT / "src/nand2linux/cfg/fit_acceptance.json").exists())
         doom = {profile.name: profile for profile in cfg.project("nand2doom").profiles}
         self.assertIn("SYNTHESIS=1", doom["de10-lite-synthesis"].defines)
         self.assertEqual(doom["de10-lite-synthesis"].source_origin, "src/nand2doom/cfg/n2d_quartus.json#sources")
@@ -232,16 +227,16 @@ class CuratedSummaryTests(unittest.TestCase):
         profiles = raw["projects"]["nand2linux"]["profiles"]
 
         def check(value):
-            self.assertEqual(set(value), {"loader-simulation", "de10-lite-synthesis"})
-            sim, board = value["loader-simulation"], value["de10-lite-synthesis"]
+            self.assertEqual(set(value), {"loader-simulation", "de2-115-synthesis"})
+            sim, board = value["loader-simulation"], value["de2-115-synthesis"]
             for profile in value.values():
                 self.assertNotIn("blocked", profile)
                 self.assertEqual(profile["timeout_seconds"], 30)
                 self.assertNotIn("defines", profile, "macros come only from each real source owner")
             self.assertEqual(sim["sources"], {"registry": "src/nand2linux/cfg/targets.json", "target": "n2l_loader_smoke"})
             self.assertEqual(sim["top"], "n2l_loader_fixture")
-            self.assertEqual(board["sources"], {"qsf": "src/nand2linux/fpga/n2l_de10_lite.qsf"})
-            self.assertEqual(board["top"], "n2l_de10_lite")
+            self.assertEqual(board["sources"], {"qsf": "src/nand2linux/fpga/n2l_de2_115.qsf"})
+            self.assertEqual(board["top"], "n2l_de2_115")
             self.assertEqual(board["opaque_modules"], ["altpll", "altsyncram"])
 
         check(profiles)
@@ -250,8 +245,8 @@ class CuratedSummaryTests(unittest.TestCase):
             ("loader-simulation", "defines", ["N2A_DISABLE_ASSERTIONS"]),
             ("loader-simulation", "timeout_seconds", 300),
             ("loader-simulation", "top", "n2l_soc"),
-            ("de10-lite-synthesis", "opaque_modules", ["altpll"]),
-            ("de10-lite-synthesis", "sources", profiles["loader-simulation"]["sources"]),
+            ("de2-115-synthesis", "opaque_modules", ["altpll"]),
+            ("de2-115-synthesis", "sources", profiles["loader-simulation"]["sources"]),
         ):
             bad = copy.deepcopy(profiles)
             bad[profile][field] = replacement
@@ -260,7 +255,7 @@ class CuratedSummaryTests(unittest.TestCase):
         cfg = diagram_config.load_config(REPO_ROOT / "cfg/rtl_diagram.json", REPO_ROOT)
         resolved = {p.name: p for p in cfg.project("nand2linux").profiles}
         self.assertEqual(resolved["loader-simulation"].defines, ())
-        self.assertEqual(resolved["de10-lite-synthesis"].defines, ("N2A_DISABLE_ASSERTIONS",))
+        self.assertEqual(resolved["de2-115-synthesis"].defines, ("N2A_DISABLE_ASSERTIONS",))
         summaries = json.loads((REPO_ROOT / "wiki/src/nand2linux/rtl-diagram/summaries.json").read_text())
         for name in ("n2l_ps2", "n2l_warm_reset", "n2l_reset_sync"):
             self.assertTrue(summaries[name])
@@ -303,12 +298,12 @@ class GeneratedQuartusDefineTests(unittest.TestCase):
         import n2l_quartus  # noqa: E402
 
         cfg = diagram_config.load_config(REPO_ROOT / "cfg" / "rtl_diagram.json", REPO_ROOT)
-        profile = {p.name: p for p in cfg.project("nand2linux").profiles}["de10-lite-synthesis"]
+        profile = {p.name: p for p in cfg.project("nand2linux").profiles}["de2-115-synthesis"]
         # The single implementation's QSF is checked in and copied verbatim by n2l_quartus.stage_cached
         # (only a ROM parameter trailer is appended), so its VERILOG_MACRO lines are the profile defines.
         self.assertFalse([line for line in inspect.getsource(n2l_quartus.stage_cached).splitlines() if "VERILOG_MACRO" in line],
                          "stage_cached must not inject macros the QSF does not carry")
-        fragment = self._macros((REPO_ROOT / "src/nand2linux/fpga/n2l_de10_lite.qsf").read_text(encoding="utf-8"))
+        fragment = self._macros((REPO_ROOT / "src/nand2linux/fpga/n2l_de2_115.qsf").read_text(encoding="utf-8"))
         self.assertEqual(fragment, set(profile.defines))
         self.assertIn("N2A_DISABLE_ASSERTIONS", fragment)
 

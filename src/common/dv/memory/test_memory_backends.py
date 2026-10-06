@@ -181,7 +181,7 @@ STUB_MESSAGES = (
 # through the root composition.
 EXTRA_REGISTRIES = ()
 # Hand-maintained Quartus settings files that are a synthesis source list.
-QUARTUS_QSF_FILES = ("src/nand2linux/fpga/n2l_de10_lite.qsf",)
+QUARTUS_QSF_FILES = ("src/nand2linux/fpga/n2l_de2_115.qsf",)
 
 
 def _registries():
@@ -739,7 +739,7 @@ class BackendSelectionTests(unittest.TestCase):
         self.assertGreaterEqual(len(configs), 2)
         names = [name for name, _ in configs]
         self.assertFalse(any("/dv/" in p for _, sources in configs for p in sources))
-        self.assertIn("src/nand2linux/fpga/n2l_de10_lite.qsf", names)
+        self.assertIn("src/nand2linux/fpga/n2l_de2_115.qsf", names)
         registries = dict(_registries())
         self.assertIn("n2l_loader_smoke", registries["src/nand2linux/cfg/targets.json"])
         for name, sources in configs:
@@ -751,7 +751,7 @@ class BackendSelectionTests(unittest.TestCase):
         case; each pair with a consumer present must fail when its selection is
         portable, both, or absent, and a list may not carry a backend nobody
         instantiates."""
-        board = _qsf_sources(ROOT / "src/nand2linux/fpga/n2l_de10_lite.qsf")
+        board = _qsf_sources(ROOT / "src/nand2linux/fpga/n2l_de2_115.qsf")
         _check_quartus_selection(board)
         cases = {}
         for portable, intel, module in PAIRS:
@@ -808,7 +808,7 @@ class BackendSelectionTests(unittest.TestCase):
         conversion and its equivalence record)."""
         # A hand-maintained QSF cannot carry the staging record itself; its ROM
         # selection is owned by an explicit JSON staging owner that names it.
-        QSF_OWNERS = {"src/nand2linux/fpga/n2l_de10_lite.qsf": "src/nand2linux/cfg/de10_lite.json"}
+        QSF_OWNERS = {"src/nand2linux/fpga/n2l_de2_115.qsf": "src/nand2linux/cfg/de2_115.json"}
         for name, sources in _quartus_configs():
             if ROM_INTEL in set(sources):
                 owner_name = QSF_OWNERS.get(name, name) if name.endswith(".qsf") else name
