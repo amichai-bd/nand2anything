@@ -63,6 +63,7 @@ class Oracle:
         self.last_refresh = None
         self.periodic_refreshes = []
         self.act_cycle = self.column_cycle = self.pre_cycle = None
+        self.pre_was_write = False
         self.act_cycles = []
         self.response_due = deque()
         self.act_due = deque()
@@ -139,7 +140,11 @@ class Oracle:
             self.act_cycle = cycle
             self.act_cycles.append(cycle)
             self.active = self.pin_queue.popleft()
+            # ACT follows the capture edge directly, except for a capture in a
+            # write's PRECHARGE cycle, where one WAIT cycle keeps tRP
             due = self.act_due.popleft()
+            if due is not None and self.pre_was_write and self.pre_cycle == due - 1:
+                due += TRP - 1
             assert due is None or cycle == due, ('ACT not the cycle after capture', cycle, due)
             b, row, _ = geometry(self.active.address)
             assert (bank, address) == (b, row), ('ACT geometry', bank, address, b, row)
@@ -168,6 +173,7 @@ class Oracle:
             want = BL if not self.active.write else BL - 1 + TWR
             assert cycle - self.column_cycle == want, ('PRECHARGE spacing', cycle, self.column_cycle, want)
             self.pre_cycle = cycle
+            self.pre_was_write = self.active.write
             self.active = None
         elif command == MODE:
             raise AssertionError('unexpected second MODE')
