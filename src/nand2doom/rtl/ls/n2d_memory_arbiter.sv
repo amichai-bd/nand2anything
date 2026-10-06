@@ -5,6 +5,9 @@ module n2d_memory_arbiter (
     input  logic         reset_i,
 
     input  logic [2:0]   master_request_valid_i,
+    // A valid request marked prefetch competes only when no other master
+    // presents a demand request (D-cache next-line prefetch, memory/MAS.md).
+    input  logic [2:0]   master_request_prefetch_i,
     output logic [2:0]   master_request_ready_o,
     input  logic [2:0]   master_request_write_i,
     input  logic [77:0]  master_request_address_i,
@@ -39,6 +42,12 @@ module n2d_memory_arbiter (
     logic       stalled_d;
     logic [1:0] stalled_owner_q;
     logic [1:0] stalled_owner_d;
+    // Candidates for a new selection: demand requests first, prefetches only
+    // when no demand is valid. A stalled selection is kept either way.
+    logic [2:0] demand_valid;
+    logic [2:0] candidate_valid;
+    assign demand_valid = master_request_valid_i & ~master_request_prefetch_i;
+    assign candidate_valid = (|demand_valid) ? demand_valid : master_request_valid_i;
 
     always_comb begin
         selected_valid = 1'b0;
@@ -48,19 +57,19 @@ module n2d_memory_arbiter (
             selected_owner = stalled_owner_q;
         end else case (next_owner_q)
             2'd0: begin
-                if (master_request_valid_i[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
-                else if (master_request_valid_i[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
-                else if (master_request_valid_i[2]) begin selected_valid = 1'b1; selected_owner = 2'd2; end
+                if (candidate_valid[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
+                else if (candidate_valid[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
+                else if (candidate_valid[2]) begin selected_valid = 1'b1; selected_owner = 2'd2; end
             end
             2'd1: begin
-                if (master_request_valid_i[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
-                else if (master_request_valid_i[2]) begin selected_valid = 1'b1; selected_owner = 2'd2; end
-                else if (master_request_valid_i[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
+                if (candidate_valid[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
+                else if (candidate_valid[2]) begin selected_valid = 1'b1; selected_owner = 2'd2; end
+                else if (candidate_valid[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
             end
             default: begin
-                if (master_request_valid_i[2]) begin selected_valid = 1'b1; selected_owner = 2'd2; end
-                else if (master_request_valid_i[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
-                else if (master_request_valid_i[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
+                if (candidate_valid[2]) begin selected_valid = 1'b1; selected_owner = 2'd2; end
+                else if (candidate_valid[0]) begin selected_valid = 1'b1; selected_owner = 2'd0; end
+                else if (candidate_valid[1]) begin selected_valid = 1'b1; selected_owner = 2'd1; end
             end
         endcase
     end

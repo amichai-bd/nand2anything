@@ -7,13 +7,15 @@ the existing maintenance bound remain checked. The [board DV](../fpga/DV.md)
 also checks SDRAM capture with the inverted external clock and real UART
 requests, including a newly presented request while refresh backpressures it.
 The [full-cache Halt tests](../io/DV.md#full-cache-maintained-halt) additionally
-compose the real controller with all 1,024 dirty lines and public serial Halt,
+compose the real controller with every line of the product four-way D-cache
+(2,048) dirty and public serial Halt,
 including clean/partial walks, outstanding CPU work, and retained failures.
 
 ## Independent oracle
 
-`cache_model.py` models two ways as ordinary Python entries over an independent
-byte array. It derives set, tag, word selection, invalid-first replacement,
+`cache_model.py` models two or four ways as ordinary Python entries over an
+independent byte array. It derives set, tag, word selection, invalid-first then
+tree pseudo-LRU replacement,
 dirty writeback, refill, byte merging, and maintenance from the architecture
 contract. It does not inspect RTL arrays or generated Verilator state. The
 line responders add deterministic request backpressure and delayed responses,
@@ -45,9 +47,12 @@ target uses seed 30.
 
 ## Focused data-cache target
 
-`n2d_dcache` covers cold loads, same-line hits, partial-byte store merging,
-write allocation, two-way conflicts, dirty eviction, clean refill, and a
-complete flush/invalidate walk. Its line transaction sequence and final byte
+`n2d_dcache` (`WAYS` 4, the DE2-115 geometry) and `n2d_dcache_2way`
+(`WAYS` 2, the DE10-Lite geometry) run the same test, which reads the
+geometry from the top-level parameter. Both keep the module default
+`PREFETCH_LINES` 0, so their line traffic is the plain cache's. It covers cold loads, same-line hits,
+partial-byte store merging, write allocation, conflicts beyond the way count,
+dirty eviction, clean refill, and a complete flush/invalidate walk. Its line transaction sequence and final byte
 array are compared against the independent model. Directed checks also cover
 backpressure, delayed response, refill errors, byte-addressed lane selection,
 physical range errors, and a failed maintenance writeback followed by a
@@ -59,7 +64,50 @@ hits accepted on the response edge of a clean refill and of a dirty
 writeback plus refill. A final 500-access stream with 40 percent random
 partial and full stores runs under seeded random gaps and line
 readiness/latency, then maintenance after that traffic must leave the
-external byte array identical to the oracle's. The target uses seed 30.
+external byte array identical to the oracle's. Its six tags over four sets
+overflow either way count. Both targets use seed 30.
+
+A replacement-order trace on one set is checked against hand-derived line
+transactions as well as the oracle, so a shared oracle/RTL error cannot pass.
+In the four-way trace every way is filled, a hit on way zero then makes the
+next miss evict way two (true LRU would evict way one), stores dirty two ways,
+and later misses write those dirty victims back in tree order before their
+refills; the final four lines then all hit in one edge. The two-way trace
+proves the single victim bit the same way. Every way of that set is then made
+dirty: the following maintenance walk must write them back in ascending way
+order and invalidate the set, so each line refills again.
+
+### Data-cache prefetch target
+
+`n2d_dcache_prefetch` (`WAYS` 4, `PREFETCH_LINES` 2, seed 30) runs
+`dcache_prefetch_contract`. The responder records which line requests the
+cache marked as prefetches. Every CPU result is compared with the same
+oracle, which has no prefetch: prefetch must not change any architectural
+result or the array hit/miss and replacement sequence. The cache's demand
+line traffic must equal the oracle's with only the refills served from the
+buffer removed, and only lines previously prefetched may be removed; no
+prefetch is ever a write. Directed checks cover:
+
+- a demand miss followed by exactly one prefetch of the next line;
+- a prefetch hit that installs without a line request and responds three
+  edges after acceptance, then prefetches the following line;
+- a miss on the line still being prefetched, which waits for that response
+  and is served from the buffer rather than by a second read;
+- a store to a buffered line, which installs it with the store merged and
+  dirty; later loads and a flush see the stored bytes;
+- a stale buffered copy: a dirty line is prefetched again by the miss on the
+  line before it, then evicted; its writeback must drop the buffered copy so
+  the next miss reads the written-back line from memory;
+- maintenance while a prefetch is in flight (its response is discarded) and
+  after a prefetch completed (the buffer is cleared): each drops exactly one
+  line, and the next access to that line issues a demand read.
+
+Three phases of 400 mostly sequential accesses over three streams with 35
+percent random stores then run under random gaps and line readiness and
+latency, each followed by maintenance that must leave the byte array equal to
+the oracle's. The issue event count must equal the prefetch requests, the
+useful count the refills served from the buffer, and after the final
+maintenance every issued line is either useful or dropped.
 
 ## Composed memory-traffic smoke
 
@@ -81,17 +129,21 @@ Run:
 ```text
 python3 tools/build/build.py test n2d_icache --verilator /path/to/verilator
 python3 tools/build/build.py test n2d_dcache --verilator /path/to/verilator
+python3 tools/build/build.py test n2d_dcache_prefetch --verilator /path/to/verilator
 python3 tools/build/build.py test n2d_cached_rv32im --verilator /path/to/verilator
 ```
 
-All three targets use cocotb 2.1.0, Verilator only, a 25 MHz clock, and a
-30-second wall timeout. Generated logs and artifacts remain below `workdir/`.
+These targets use cocotb 2.1.0, Verilator only, a 25 MHz clock, and a
+30-second wall timeout (60 seconds for `n2d_dcache_prefetch`). Generated logs and artifacts remain below `workdir/`.
 
 ## Shared controller and fast-model targets
 
 `n2d_memory_fast` keeps all three masters continuously active across distinct
 lines, seeds and reads back six lines per master, exercises a partial-line
 write, checks response ownership/data, and requires equal bounded progress.
+It then presents the D-cache master's read marked as a prefetch together with
+demand reads from the other masters: whatever the round-robin pointer, every
+demand is granted first, and a prefetch alone is granted.
 The seed is 31 and the bound is 4,096 clocks.
 
 `n2d_debug_memory` proves two staged writes become visible only after commit

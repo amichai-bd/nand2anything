@@ -5,6 +5,7 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
+from cocotb.triggers import FallingEdge, RisingEdge
 
 from .cache_driver import LineResponder, Op, cpu_access, maintain, reset_cache, run_stream
 from .cache_model import CacheModel, read_word
@@ -44,14 +45,58 @@ def _check_transactions(responder: LineResponder, oracle: CacheModel, label: str
     )
 
 
+def _plru_line(tag: int) -> int:
+    # Every tag of the replacement-order checks maps to set 0x50.
+    return (tag << 13) | 0x500
+
+
+# Hand-derived replacement traces for set 0x50, independent of the oracle:
+# (operation, expected new (write, address) line transactions). In the
+# four-way trace, the miss after "hit 0" evicts tag 2 where true LRU would
+# evict tag 1, and dirty victims leave in tree-PLRU order.
+_PLRU_TRACES = {
+    2: [
+        (Op(_plru_line(0)), [(False, 0)]),
+        (Op(_plru_line(1)), [(False, 1)]),
+        (Op(_plru_line(0)), []),
+        (Op(_plru_line(1), True, 0x1111_0001, 0b1111), []),
+        (Op(_plru_line(2)), [(False, 2)]),           # victim tag 0 (way 0)
+        (Op(_plru_line(3)), [(True, 1), (False, 3)]),  # dirty tag 1 (way 1)
+        (Op(_plru_line(2)), []),
+        (Op(_plru_line(3)), []),
+    ],
+    4: [
+        (Op(_plru_line(0)), [(False, 0)]),
+        (Op(_plru_line(1)), [(False, 1)]),
+        (Op(_plru_line(2)), [(False, 2)]),
+        (Op(_plru_line(3)), [(False, 3)]),             # all four ways full
+        (Op(_plru_line(0)), []),
+        (Op(_plru_line(4)), [(False, 4)]),             # victim tag 2 (way 2)
+        (Op(_plru_line(1), True, 0x1111_0001, 0b1111), []),
+        (Op(_plru_line(3), True, 0x3333_0003, 0b1111), []),
+        (Op(_plru_line(5)), [(False, 5)]),             # victim tag 0 (way 0)
+        (Op(_plru_line(6)), [(False, 6)]),             # victim tag 4 (way 2)
+        (Op(_plru_line(7)), [(True, 1), (False, 7)]),  # dirty tag 1 (way 1)
+        (Op(_plru_line(4)), [(True, 3), (False, 4)]),  # dirty tag 3 (way 3)
+        (Op(_plru_line(5)), []),
+        (Op(_plru_line(6)), []),
+        (Op(_plru_line(7)), []),
+        (Op(_plru_line(4)), []),
+    ],
+}
+
+
 @cocotb.test(timeout_time=3000, timeout_unit="us")
 async def dcache_contract(dut):
     seed = int(os.environ.get("DV_SEED", "30"))
     rng = random.Random(seed)
+    ways = int(dut.WAYS.value)
+    assert ways in _PLRU_TRACES, f"unsupported D-cache WAYS={ways}"
+    cocotb.log.info("D-cache geometry: %d ways, %d KiB", ways, ways * 8)
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
-    initial = bytearray((index * 19 + 3) & 0xFF for index in range(0x8000))
+    initial = bytearray((index * 19 + 3) & 0xFF for index in range(0x10000))
     memory = bytearray(initial)
-    oracle = CacheModel(bytearray(initial), writable=True)
+    oracle = CacheModel(bytearray(initial), writable=True, ways=ways)
     responder = LineResponder(dut, memory, latency=3)
     service = cocotb.start_soon(responder.run())
     await reset_cache(dut)
@@ -116,11 +161,48 @@ async def dcache_contract(dut):
     _check_stream(oracle, await run_stream(dut, stream), "hit under refill")
     _check_transactions(responder, oracle, "hit under refill")
 
+    # Replacement order, dirty-victim writeback and an all-ways-full set,
+    # against the hand-derived trace as well as the oracle.
+    for op, wanted in _PLRU_TRACES[ways]:
+        before = len(responder.transactions)
+        hits_before = oracle.hits
+        expected = oracle.access(op.address, write=op.write, write_data=op.write_data,
+                                 byte_enable=op.byte_enable)
+        observed, error = await cpu_access(
+            dut, op.address, write=op.write, write_data=op.write_data,
+            byte_enable=op.byte_enable,
+            expected_cycles=1 if oracle.hits > hits_before else None)
+        assert not error and observed == expected, f"PLRU trace at {op.address:#x}"
+        seen = [(wr, addr) for wr, addr, _ in _transactions(responder)[before:]]
+        assert seen == [(wr, _plru_line(tag)) for wr, tag in wanted], (
+            f"PLRU trace at {op.address:#x}: line transactions {seen}")
+    _check_transactions(responder, oracle, "replacement order")
+
+    # Every way of set 0x50 dirty: the maintenance walk below must write all
+    # of them back, in way order, and invalidate the set.
+    resident = [_plru_line(tag) for tag in ((2, 3) if ways == 2 else (5, 7, 6, 4))]
+    for way, address in enumerate(resident):
+        expected = oracle.access(address + 4, write=True, write_data=0x5A00_0000 | way,
+                                 byte_enable=0b1111)
+        observed, error = await cpu_access(dut, address + 4, write=True,
+                                           write_data=0x5A00_0000 | way,
+                                           byte_enable=0b1111, expected_cycles=1)
+        assert not error and observed == expected
+    walk_start = len(responder.transactions)
+
     oracle.maintain()
     assert not await maintain(dut)
     actual = [(wr, addr, payload) for wr, addr, payload, _ in responder.transactions]
     assert actual == oracle.line_transactions
     assert memory == oracle.memory, "flush did not make dirty bytes visible in line memory"
+    set_50 = [addr for wr, addr, _ in actual[walk_start:] if wr and (addr >> 4) & 0x1FF == 0x50]
+    assert set_50 == resident, f"dirty set 0x50 walk order {[hex(a) for a in set_50]}"
+    for way, address in enumerate(resident):
+        assert read_word(memory, address + 4) == 0x5A00_0000 | way
+    before = len(responder.transactions)
+    for address in resident:
+        assert (await cpu_access(dut, address))[0] == oracle.access(address)
+    assert len(responder.transactions) == before + len(resident), "set 0x50 was not invalidated"
     assert read_word(memory, 0x2010) == 0x5566_7788
     assert read_word(memory, 0x4010) == 0xDEAD_BEEF
 
@@ -161,7 +243,8 @@ async def dcache_contract(dut):
     oracle.line_transactions.clear()
     stream = []
     for _ in range(500):
-        address = (rng.randrange(4) << 13) | (rng.randrange(4) << 4) | (rng.randrange(4) << 2)
+        # Six tags over four sets overflow four ways as well as two.
+        address = (rng.randrange(6) << 13) | (rng.randrange(4) << 4) | (rng.randrange(4) << 2)
         if rng.random() < 0.4:
             byte_enable = rng.choice((0b0001, 0b0010, 0b0100, 0b1000, 0b0011, 0b1100, 0b1111))
             stream.append(Op(address, True, rng.getrandbits(32), byte_enable))
@@ -175,3 +258,189 @@ async def dcache_contract(dut):
     assert memory == oracle.memory, "maintenance after random traffic lost dirty bytes"
     service.cancel()
     cocotb.log.info("seed=%d hits=%d misses=%d line_transactions=%d", seed, oracle.hits, oracle.misses, len(responder.transactions))
+
+
+async def _count_prefetch_events(dut, counts: dict[str, int]) -> None:
+    while True:
+        await FallingEdge(dut.clk_i)
+        for name in counts:
+            counts[name] += int(getattr(dut, f"prefetch_{name}_event_o").value)
+
+
+def _check_demand_traffic(responder: LineResponder, oracle: CacheModel, label: str) -> int:
+    """The cache's demand line traffic is the oracle's, less refills served
+    from the prefetch buffer; return how many refills the buffer served."""
+    demand = [t for t, pf in zip(_transactions(responder), responder.prefetches) if not pf]
+    prefetched = {addr for (_, addr, _), pf in zip(_transactions(responder), responder.prefetches)
+                  if pf}
+    for (write, addr, _), pf in zip(_transactions(responder), responder.prefetches):
+        assert not (pf and write), f"{label}: prefetch write at {addr:#x}"
+    index = 0
+    served = 0
+    for wanted in oracle.line_transactions:
+        if index < len(demand) and demand[index] == wanted:
+            index += 1
+            continue
+        assert not wanted[0] and wanted[1] in prefetched, (
+            f"{label}: oracle transaction (write={wanted[0]}, address={wanted[1]:#x}) "
+            f"missing at demand index {index}")
+        served += 1
+    assert index == len(demand), f"{label}: {len(demand) - index} unexpected demand transactions"
+    return served
+
+
+async def _settle(dut, cycles: int = 12) -> None:
+    for _ in range(cycles):
+        await RisingEdge(dut.clk_i)
+
+
+@cocotb.test(timeout_time=3000, timeout_unit="us")
+async def dcache_prefetch_contract(dut):
+    """Next-line prefetch: buffer hits, store coherence, writeback and
+    maintenance drops, and data and demand traffic equal to the plain cache."""
+    seed = int(os.environ.get("DV_SEED", "30"))
+    rng = random.Random(seed)
+    ways = int(dut.WAYS.value)
+    lines = int(dut.PREFETCH_LINES.value)
+    assert lines in (1, 2), f"prefetch target needs PREFETCH_LINES 1 or 2, not {lines}"
+    cocotb.log.info("D-cache geometry: %d ways, %d prefetch buffer lines", ways, lines)
+    cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
+    initial = bytearray((index * 23 + 5) & 0xFF for index in range(0x20000))
+    memory = bytearray(initial)
+    oracle = CacheModel(bytearray(initial), writable=True, ways=ways)
+    responder = LineResponder(dut, memory, latency=3)
+    service = cocotb.start_soon(responder.run())
+    await reset_cache(dut)
+    counts = {"issue": 0, "useful": 0, "drop": 0}
+    cocotb.start_soon(_count_prefetch_events(dut, counts))
+
+    def prefetch_addresses() -> list[int]:
+        return [addr for (_, addr, _), pf in zip(_transactions(responder), responder.prefetches)
+                if pf]
+
+    async def access(address: int, *, write: bool = False, data: int = 0,
+                     byte_enable: int = 0, latency: int | None = None) -> None:
+        expected = oracle.access(address, write=write, write_data=data, byte_enable=byte_enable)
+        observed, error = await cpu_access(dut, address, write=write, write_data=data,
+                                           byte_enable=byte_enable, expected_cycles=latency)
+        assert not error and observed == expected, (
+            f"write={write} address={address:#x} expected={expected:#010x} "
+            f"observed={observed:#010x}")
+
+    # A demand miss refills its line and then prefetches the next one.
+    await access(0x1000)
+    await _settle(dut)
+    assert _transactions(responder) == [(False, 0x1000, 0), (False, 0x1010, 0)]
+    assert responder.prefetches == [False, True]
+    assert counts["issue"] == 1
+
+    # Prefetch hit: the buffered line installs without a line request and
+    # responds three edges after acceptance, then prefetches the next line.
+    before = len(responder.transactions)
+    await access(0x1014, latency=3)
+    # Back-to-back: the next line's prefetch is still in flight; the miss
+    # waits for it and is served from the buffer, not by a second read.
+    await access(0x1020)
+    await access(0x1024, latency=1)
+    await _settle(dut)
+    assert _transactions(responder)[before:] == [(False, 0x1020, 0), (False, 0x1030, 0)]
+    assert responder.prefetches[before:] == [True, True]
+    assert counts["useful"] == 2 and counts["issue"] == 3, counts
+
+    # Prefetch then store: a store to a buffered line installs it with the
+    # store merged; the line is dirty and a later load and flush see it.
+    await access(0x1034, write=True, data=0xA5A5_5A5A, byte_enable=0b1111, latency=3)
+    await access(0x1034, latency=1)
+    await access(0x1036, write=True, data=0x00C3_0000, byte_enable=0b0100, latency=1)
+    await access(0x1034, latency=1)
+    _check_demand_traffic(responder, oracle, "prefetch then store")
+
+    oracle.maintain()
+    assert not await maintain(dut)
+    assert memory == oracle.memory, "flush lost a store to a prefetched line"
+    await _settle(dut)
+
+    # A stale buffered copy: line C is dirty in the cache when its previous
+    # line's miss prefetches C from memory. Evicting C writes it back and
+    # must drop that copy, so the next miss on C reads the written-back line.
+    line_c = 0x0500
+    others = [(tag << 13) | line_c for tag in range(1, ways + 1)]
+    await access(line_c + 4, write=True, data=0xC0DE_0001, byte_enable=0b1111)
+    for address in others[:-1]:
+        await access(address)
+    await access(line_c - 0x10)
+    await _settle(dut)
+    assert prefetch_addresses()[-1] == line_c, "previous-line miss did not prefetch line C"
+    drops = counts["drop"]
+    before = len(responder.transactions)
+    await access(others[-1])  # evicts dirty line C (tree PLRU after C, others)
+    await _settle(dut)
+    assert (True, line_c) in [(w, a) for (w, a, _) in _transactions(responder)[before:]], (
+        "line C was not written back")
+    assert counts["drop"] > drops, "writeback did not drop the buffered copy of line C"
+    before = len(responder.transactions)
+    await access(line_c + 4)
+    assert (False, line_c, 0) in _transactions(responder)[before:], (
+        "line C was served from a stale prefetch buffer")
+    _check_demand_traffic(responder, oracle, "stale copy")
+
+    # Maintenance while a prefetch is in flight discards its response, and
+    # maintenance after a prefetch completed clears the buffer.
+    for address, settle in ((0x3000, 0), (0x5000, 12)):
+        oracle.maintain()
+        assert not await maintain(dut)
+        await _settle(dut)
+        await access(address)
+        await _settle(dut, settle)
+        drops = counts["drop"]
+        oracle.maintain()
+        assert not await maintain(dut)
+        await _settle(dut)
+        assert prefetch_addresses()[-1] == address + 0x10
+        assert counts["drop"] == drops + 1, f"maintenance after {address:#x} dropped no line"
+        before = len(responder.transactions)
+        await access(address + 0x10)
+        assert _transactions(responder)[before] == (False, address + 0x10, 0), (
+            f"line {address + 0x10:#x} was served from the buffer after maintenance")
+        assert not responder.prefetches[before]
+    _check_demand_traffic(responder, oracle, "maintenance")
+
+    # Random mostly-sequential traffic over a few streams, with stores,
+    # random line backpressure and latency, and maintenance in between.
+    responder.rng = random.Random(seed + 1)
+    for phase in range(3):
+        stream = []
+        cursors = [rng.randrange(0x400) << 4 for _ in range(3)]
+        for _ in range(400):
+            pick = rng.randrange(3)
+            if rng.random() < 0.1:
+                cursors[pick] = rng.randrange(0x1000) << 4
+            elif rng.random() < 0.3:
+                cursors[pick] = (cursors[pick] + 0x10) & 0xFFF0
+            address = cursors[pick] | (rng.randrange(4) << 2)
+            if rng.random() < 0.35:
+                byte_enable = rng.choice((0b0001, 0b0010, 0b0100, 0b1000, 0b0011, 0b1100, 0b1111))
+                stream.append(Op(address, True, rng.getrandbits(32), byte_enable))
+            else:
+                stream.append(Op(address))
+        for done in await run_stream(dut, stream, rng=rng, gap_probability=0.2):
+            op = done.op
+            expected = oracle.access(op.address, write=op.write, write_data=op.write_data,
+                                     byte_enable=op.byte_enable)
+            assert not done.error and done.data == expected, (
+                f"random {phase}: write={op.write} address={op.address:#x} "
+                f"expected={expected:#010x} observed={done.data:#010x}")
+        oracle.maintain()
+        assert not await maintain(dut)
+        assert memory == oracle.memory, f"random {phase}: maintenance lost dirty bytes"
+    await _settle(dut)
+    served = _check_demand_traffic(responder, oracle, "random")
+    issued = responder.prefetches.count(True)
+    assert counts["issue"] == issued, f"issue events {counts['issue']} != prefetches {issued}"
+    assert counts["useful"] == served, f"useful events {counts['useful']} != buffer refills {served}"
+    # After the final maintenance every issued line was used or dropped.
+    assert counts["useful"] + counts["drop"] == issued, counts
+    assert served > 100, f"random traffic used only {served} prefetched lines"
+    service.cancel()
+    cocotb.log.info("seed=%d hits=%d misses=%d prefetches=%d useful=%d dropped=%d",
+                    seed, oracle.hits, oracle.misses, issued, counts["useful"], counts["drop"])

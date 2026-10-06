@@ -5,8 +5,8 @@
 // cache events, framebuffer CRCs and VGA rasters. N2D_PERF_SDRAM selects the
 // real memory controller with a cycle-level SDRAM device; otherwise the
 // two-cycle fast line model is used. N2D_PERF_HALF_WIDTH selects the
-// half-width framebuffer geometry of the DE10-Lite; otherwise the full-width
-// DE2-115 geometry is used. A frame ends at a framebuffer bank swap. All file
+// half-width framebuffer and two-way D-cache geometry of the DE10-Lite;
+// otherwise the full-width, four-way DE2-115 geometry is used. A frame ends at a framebuffer bank swap. All file
 // paths come from plusargs.
 module n2d_perf_tb;
     localparam int unsigned CLKS_PER_BIT = 25;
@@ -108,8 +108,9 @@ module n2d_perf_tb;
     // PMON event totals from the core's registered per-ID event vector, and
     // the exclusive per-clock cycle classification. Both read only the event
     // vector, never core state encodings.
-    localparam int PMON_IDS [31] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
-                                     19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77, 78, 79};
+    localparam int PMON_IDS [34] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
+                                     19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77, 78, 79,
+                                     80, 81, 82};
     localparam int CYCLE_CLASSES = 11;
     localparam string CYCLE_NAMES [CYCLE_CLASSES] = '{"retire", "divide", "uncached_wait",
         "dmiss_wait", "load_use", "mul_use", "data_admission", "serialize", "ifetch_wait",

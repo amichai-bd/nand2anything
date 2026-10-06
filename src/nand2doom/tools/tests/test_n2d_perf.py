@@ -94,7 +94,7 @@ class N2dPerfTests(unittest.TestCase):
 
     def test_pmon_and_cycle_lines(self) -> None:
         events = ("e2=100 e3=20 e4=60 e12=200 e13=2 e15=40 e16=4 e17=1 e19=1 e29=2 e30=5 "
-                  "e34=70 e64=10 e65=3 e66=1 e67=6 e99=7")
+                  "e34=70 e64=10 e65=3 e66=1 e67=6 e80=4 e81=3 e82=1 e99=7")
         classes = ("retire=100 divide=10 uncached_wait=6 dmiss_wait=54 load_use=100 "
                    "mul_use=100 data_admission=0 serialize=5 ifetch_wait=20 halted=0 other=5")
         frame_classes = classes.replace("retire=100", "retire=50")
@@ -126,6 +126,8 @@ class N2dPerfTests(unittest.TestCase):
         self.assertEqual(stack["imiss_penalty_cycles"], 10.0)     # 20 / 2
         self.assertEqual(stack["line_read_latency_cycles"], 10.0)  # 70 / 7
         self.assertEqual(stack["uncached_wait_per_access"], 1.5)
+        self.assertEqual(total["events"]["DCACHE_PREFETCH_DROP"], 1)
+        self.assertEqual(stack["dcache_prefetch_accuracy"], 0.75)  # 3 / 4
         gameplay = summary["pmon_gameplay"]
         self.assertEqual(gameplay["frames"], 1)
         self.assertEqual(gameplay["cycles"], 350)

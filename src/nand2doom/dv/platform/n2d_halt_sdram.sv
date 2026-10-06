@@ -1,4 +1,8 @@
-module n2d_halt_sdram (
+module n2d_halt_sdram #(
+    // The product default (DE2-115) D-cache; the test reads it for its
+    // dirty-line count and Halt budget.
+    parameter int unsigned DCACHE_WAYS = 4
+) (
     input logic stall_i,
     input logic reject_write_i,
     input logic [15:0] sdram_dq_i,
@@ -64,6 +68,7 @@ module n2d_halt_sdram (
     output logic [31:0] frame_sequence_o,
 
     output logic [2:0]   memory_request_valid_o,
+    output logic [2:0]   memory_request_prefetch_o,
     output logic [2:0]   memory_request_ready_i,
     output logic [2:0]   memory_request_write_o,
     output logic [77:0]  memory_request_address_o,
@@ -79,10 +84,12 @@ module n2d_halt_sdram (
     logic reject;
     assign reject = reject_write_i && line_write_o;
     // Public system observation ports and explicit memory interfaces only.
-    n2d_system u_system (.*, .reset_i(reset_i || !init_done_o));
+    n2d_system #(.DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
+        .reset_i(reset_i || !init_done_o));
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,
         .master_request_valid_i(memory_request_valid_o),
+        .master_request_prefetch_i(memory_request_prefetch_o),
         .master_request_ready_o(memory_request_ready_i),
         .master_request_write_i(memory_request_write_o),
         .master_request_address_i(memory_request_address_o),

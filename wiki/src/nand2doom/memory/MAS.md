@@ -3,11 +3,15 @@
 ## Fixed organization
 
 `n2d_icache` and `n2d_dcache` are separate, blocking, physically addressed
-caches. Each owns 512 sets and two ways. A way entry contains a 13-bit tag and
-a 128-bit line; valid and one deterministic replacement bit are kept per set.
-The D-cache adds one dirty bit per way. This fixed geometry is 1,024 lines, or
-16 KiB of data, in each cache. Byte address bits `[3:0]` select within a line,
-bits `[12:4]` select a set, and bits `[25:13]` are the SDRAM tag.
+caches. Each owns 512 sets. The I-cache has two ways (1,024 lines, 16 KiB).
+The D-cache has `WAYS` ways, two or four, which the board top selects
+([geometry](HAS.md#cache-and-line-contracts)): 1,024 lines (16 KiB) or 2,048
+lines (32 KiB). A way entry contains a 13-bit tag and a 128-bit line; valid is
+kept per way and deterministic replacement state per set (one bit in a
+two-way cache, three tree pseudo-LRU bits in a four-way D-cache). The D-cache
+adds one dirty bit per way. Byte address bits `[3:0]` select within a line,
+bits `[12:4]` select a set, and bits `[25:13]` are the SDRAM tag; the way
+count changes neither the index nor the tag.
 
 Data arrays are not reset. Synchronous active-high reset clears valid, dirty,
 replacement, protocol, and response state. Storage uses the
@@ -26,8 +30,8 @@ addresses, one-edge read latency and old-data collision behavior follow the
 
 Both caches drive their RAM read address directly from the CPU request
 address bits `[12:4]` whenever they can accept, so the accept edge performs
-the tag and data reads of both ways in parallel. The cycle after acceptance is
-the LOOKUP state: it compares both tags against the captured request, selects
+the tag and data reads of all ways in parallel. The cycle after acceptance is
+the LOOKUP state: it compares every way's tag against the captured request, selects
 the hit way and word, and drives the hit response combinationally from the
 RAM outputs. A hit keeps request ready high in LOOKUP, so the next request is
 accepted on the edge that samples the response and LOOKUP repeats; hits
@@ -76,8 +80,16 @@ the per-set state lives in flops written on the same edge. The forward line
 shares the victim-line register, which a miss loads on the edge that ends the
 forwarded lookup.
 
-A miss uses the same invalid-first, otherwise replacement-bit selection as the
-I-cache. A valid dirty victim is captured and written back with all sixteen
+A miss victimizes the lowest-numbered invalid way, otherwise the set's tree
+pseudo-LRU way. The tree has `WAYS - 1` node bits, heap-ordered from the root
+(node `n` at bit `n-1`, children `2n` and `2n+1`); each bit names the subtree
+that holds the next victim, so the victim is found by following the bits from
+the root. A hit or an installing refill makes its way most recently used by
+pointing every node on that way's path at the other subtree. With two ways
+the tree is one bit and behaves exactly as the I-cache's replacement bit.
+Replacement state is not reset by maintenance: invalid-first refills rewrite
+every node of a set before its tree is consulted again. A simulation assertion
+checks that no tag is present in two ways of a set. A valid dirty victim is captured and written back with all sixteen
 byte enables before refill. Clean and invalid victims proceed directly to
 refill. A successful refill installs the line; a pending store is merged
 before installation and marks it dirty. A writeback or refill error completes
@@ -85,13 +97,63 @@ the CPU operation with error and never installs the new tag. A presented data
 request is never withdrawn; a simulation assertion checks that an unaccepted
 request and its payload stay stable.
 
-Maintenance begins with one RAM-read cycle, then visits way zero and way one
-in ascending set order. The next set is prefetched as way one retires, keeping
+Maintenance begins with one RAM-read cycle, then visits every way of each
+set in ascending way and set order. The next set is prefetched as the last way retires, keeping
 the clean scan at one entry per cycle. Clean entries
 are invalidated immediately. Dirty entries issue one full-line write and are
 invalidated only after its successful response. An error terminates the walk,
 pulses both done and error, and preserves the failing entry. A retry therefore
 resumes a new complete scan without data loss.
+
+### Next-line prefetch
+
+`n2d_dcache` `PREFETCH_LINES` (0, 1 or 2; module default 0) enables a
+next-line prefetch into a buffer of that many lines. `n2d_system`
+`DCACHE_PREFETCH_LINES` selects it; both board tops pass 2, the two-line
+buffer of the issue #74 study (PR #142). The buffer lives in flops beside the
+arrays and uses no M9K.
+
+- **Trigger.** Every install, from memory or from the buffer, starts a
+  prefetch of the next sequential 16-byte line (the 26-bit line address
+  plus one) unless maintenance is requested, a prefetch is already owed, or
+  that line is already buffered or being prefetched. The prefetch does not
+  check the arrays, so it may read a line the cache holds.
+- **One line transaction.** The cache still owns one line transaction. A
+  prefetch is presented with `line_request_prefetch_o` high and holds its
+  payload until accepted, like every line request. While a prefetch is
+  presented or owed its response, a demand writeback or refill waits, so a
+  miss waits at most one prefetch line service.
+- **Buffer hit.** A miss in the arrays proceeds as before (victim choice and
+  any dirty writeback). In the refill-request cycle, a buffered copy of the
+  miss line installs exactly as a refill would, with a pending store merged
+  and marked dirty, without a line request; the entry is freed and the
+  registered response follows one edge later (three edges after acceptance
+  with a clean victim). A miss on the line being prefetched waits in that
+  cycle for the response, which fills the buffer, and then installs it.
+  Hit/miss events are unchanged: a buffer hit is an array miss.
+- **Fill and replacement.** A successful prefetch response fills the lowest
+  free slot (including one freed in the same cycle), otherwise the
+  round-robin slot, replacing its line. An error response is dropped.
+- **Coherence.** Memory changes only by this cache's writebacks while the
+  core runs; the debug master writes only after the halt flush. A buffered
+  line may be stale only if it was read while the cache held it dirty, so a
+  successful demand writeback drops any buffered copy of its victim line;
+  the writeback cannot overlap a prefetch, so the copy is already buffered.
+  Store hits update only the arrays: a line in the arrays is never looked up
+  in the buffer, and leaves them only by a writeback (dirty) or unchanged
+  (clean).
+- **Maintenance.** Maintenance start clears the buffer and marks a presented
+  or in-flight prefetch discarded: its response is dropped. No prefetch
+  starts while maintenance is requested. A presented prefetch is still held
+  until accepted, so the first maintenance writeback may wait one line
+  service ([Halt bound](#maintained-halt-bound)).
+- **Events.** `prefetch_issue_event_o` pulses for each prefetch started,
+  `prefetch_useful_event_o` for each refill served from the buffer and
+  `prefetch_drop_event_o` once per line dropped unused (a discarded or
+  failed response, a replaced slot, a writeback match or a maintenance
+  clear). Several lines dropped in one clock are reported on consecutive
+  clocks from a small backlog counter. They feed PMON events 80..82
+  ([core HAS](../core/HAS.md#performance-monitor)).
 
 ## Maintained Halt bound
 
@@ -106,11 +168,11 @@ The conservative healthy-path calculation is:
 
 | Contribution | Maximum budget, clocks | Reason |
 | --- | ---: | --- |
-| CPU drain | 256 | The pipelined core drains its execute stage and one owed data operation and receives one owed fetch: worst case five 24-clock line services (an instruction refill, plus a dirty victim and refill for the owed data operation and again for the execute-stage access) and 16 clocks of pipeline stages, 136 clocks. An executing divide (34 clocks) excludes the second data access. |
-| D-cache walk | 1024 x 24 = 24,576 | One slot for each way/set, including scan, request, writeback response, and refresh. |
+| CPU drain | 256 | The pipelined core drains its execute stage and one owed data operation and receives one owed fetch: worst case five 24-clock line services (an instruction refill, plus a dirty victim and refill for the owed data operation and again for the execute-stage access) and 16 clocks of pipeline stages, 136 clocks. An executing divide (34 clocks) excludes the second data access. A D-cache prefetch presented or in flight when maintenance starts adds one more line service, 160 clocks. |
+| D-cache walk | 2,048 x 24 = 49,152 (two-way: 1,024 x 24 = 24,576) | One slot for each way/set, including scan, request, writeback response, and refresh. |
 | I-cache walk | 514 | 512 invalidation steps plus acceptance/completion; conservatively added although concurrent with the D-cache walk. |
 | Coordination | 16 | Request-edge detection, synchronous RAM startup and completion propagation. |
-| **Total** | **25,362** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
+| **Total** | **49,938 (two-way: 25,362)** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
 
 The slot uses the slowest line service in the
 [SDRAM latency table](#sdram-controller): a row-miss read takes 13 clocks
@@ -128,7 +190,7 @@ arbiter serializes their line services. The 256-clock drain budget covers
 those services, not arbitrary external backpressure.
 
 Even without these overheads, 1,024 dirty writes require at least 8,192
-controller clocks of write bursts. A 4,096-clock Halt allowance cannot cover
+controller clocks of write bursts (2,048 dirty writes, 16,384). A 4,096-clock Halt allowance cannot cover
 this case.
 Ping reports core acknowledgement only, not completion of this walk. An
 executor timeout leaves Halt requested and maintenance active; late internal
@@ -158,8 +220,12 @@ contract in fixed owner order: instruction, data, then debug/loader. A
 round-robin pointer names the first candidate after the last completed owner.
 The chosen request handshakes directly with the downstream controller; its
 owner index is captured and all new requests are backpressured until the one
-response is routed. A chosen request that the controller stalls stays chosen
-until accepted, so a higher-priority master that raises its request later
+response is routed. A request the
+D-cache marks as a prefetch (`master_request_prefetch_i`) is a candidate only
+when no master presents a demand request, so the prefetch has the lowest
+priority, below instruction, data and debug demand; the round-robin pointer
+still advances past it on completion. A chosen request that the controller
+stalls stays chosen until accepted, even a prefetch, so a higher-priority master that raises its request later
 cannot change a stalled downstream payload; this matters because the
 pipelined core can have instruction and data misses requesting together. The bounded-progress proof assumes the SDRAM controller
 eventually completes every accepted legal request.
