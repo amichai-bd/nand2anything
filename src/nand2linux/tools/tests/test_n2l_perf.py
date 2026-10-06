@@ -151,7 +151,8 @@ class TieBandTest(unittest.TestCase):
         tier = report.summarize(counters(synthetic(1, 1000, 100, 300, 500) + synthetic(2, 100000, 50000, 30000, 1000)),
                                 NAMES, identity=ident)
         result = report.convergence({'long': long, 'fast': tier})
-        check = [c for c in result['checks'] if c['phase'] == 'linux_early'][0]
+        check = [c for c in result['checks'] if c['phase'] == 'linux_early'
+                 and c['check'] == 'dominant_stall_group'][0]
         self.assertTrue(check['pass'] and check['tie'])
         self.assertFalse(check['gating'], 'phase under 2% of the windowed instructions')
         self.assertTrue(result['all_pass'])

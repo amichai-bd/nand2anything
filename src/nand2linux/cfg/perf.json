@@ -109,18 +109,16 @@
     },
     "standard": {
       "kind": "windows",
-      "windows_per_phase": 3,
-      "warmup_instret": 400000,
-      "window_instret": 1600000,
-      "jobs": 16,
+      "windows_total": 16,
+      "warmup_instret": 500000,
+      "window_instret": 2000000,
       "timeout_seconds": 1800
     },
     "fast": {
       "kind": "windows",
-      "windows_per_phase": 2,
+      "windows_total": 14,
       "warmup_instret": 250000,
       "window_instret": 500000,
-      "jobs": 14,
       "timeout_seconds": 900
     }
   },

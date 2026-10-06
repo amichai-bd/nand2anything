@@ -612,6 +612,15 @@ def convergence(tiers, ab=None, histograms=('dc.read_hold.len', 'mc.latency.fetc
             # same engineering conclusion.
             tie = (long_cpi.get(mine) or 0) >= (1 - TIE_BAND) * (long_cpi.get(top) or 0)
             share = reference['instret'] / long_instret if long_instret else 0
+            # Top-3 set: every group the tier ranks in its top three is in
+            # Long's top three or ties Long's third group within the band.
+            long_rank = reference['stall_group_rank']
+            third = (long_cpi.get(long_rank[2]) or 0) if len(long_rank) >= 3 else 0
+            top3_ok = all(g in long_rank[:3] or (long_cpi.get(g) or 0) >= (1 - TIE_BAND) * third
+                          for g in row[tier]['stall_group_rank'][:3])
+            report['checks'].append({'check': 'top3_stall_groups', 'phase': phase, 'tier': tier,
+                                     'pass': top3_ok, 'gating': share >= MIN_PHASE_SHARE,
+                                     'tier_value': row[tier]['stall_group_rank'][:3], 'long_value': long_rank[:3]})
             report['checks'].append({'check': 'dominant_stall_group', 'phase': phase, 'tier': tier,
                                      'pass': mine == top or tie, 'tie': mine != top and tie,
                                      'gating': share >= MIN_PHASE_SHARE, 'phase_instret_share': share,

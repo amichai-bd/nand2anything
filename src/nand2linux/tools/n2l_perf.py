@@ -138,6 +138,26 @@ def host_facts():
     return {'cpus': os.cpu_count(), 'system': platform.system(), 'machine': platform.machine()}
 
 
+def memory_bounded_jobs(requested, windows, per_job_mib):
+    """Host budget: at most HOST_SIM_LIMIT simulators, and only as many as
+    MemAvailable (less a reserve for the rest of the host) can hold."""
+    jobs = min(requested or HOST_SIM_LIMIT, windows)
+    available = 0
+    for line in open('/proc/meminfo'):
+        if line.startswith('MemAvailable:'):
+            available = int(line.split()[1]) // 1024
+    fit = int((available - MEMORY_RESERVE_MIB) // per_job_mib)
+    if fit < 1:
+        raise SystemExit(f'refusing to start: MemAvailable {available} MiB cannot hold one window '
+                         f'({per_job_mib} MiB + {MEMORY_RESERVE_MIB} MiB reserve)')
+    return min(jobs, fit), available
+
+
+HOST_SIM_LIMIT = 4          # host-wide simulator budget on the 7.6 GiB WSL host
+MEMORY_RESERVE_MIB = 1536   # left for agents, editors and the builder
+WINDOW_RSS_MIB = 256        # measured simulator peak ~115 MiB per window, with headroom
+
+
 def precompile(target, out):
     """Compile the target once before parallel jobs: their own compiles then hit
     the compiler cache instead of compiling the same closure concurrently."""
@@ -151,8 +171,75 @@ def precompile(target, out):
     return round(time.monotonic() - started, 1)
 
 
-def run_job(name, spec, target, out, timeout, seed):
-    """One build.py test of the perf target in its own workdir; returns facts."""
+GROUP_GRACE_SECONDS = 120
+PAGE_MIB = os.sysconf('SC_PAGE_SIZE') / (1 << 20)
+
+
+def tree_rss(root):
+    """Descendant pids of root (inclusive) with resident MiB: the builder may
+    place the simulator in its own process group, so walk parent links."""
+    parent, rss, names = {}, {}, {}
+    for entry in os.listdir('/proc'):
+        if not entry.isdigit():
+            continue
+        try:
+            stat = open(f'/proc/{entry}/stat').read()
+            fields = stat[stat.rindex(')') + 2:].split()
+            parent[int(entry)] = int(fields[1])   # field 4: parent pid
+            rss[int(entry)] = int(fields[21]) * PAGE_MIB
+            names[int(entry)] = stat[stat.index('(') + 1:stat.rindex(')')]
+        except (OSError, ValueError, IndexError):
+            continue
+    tree = {root}
+    grew = True
+    while grew:
+        grew = False
+        for pid, ppid in parent.items():
+            if ppid in tree and pid not in tree:
+                tree.add(pid)
+                grew = True
+    return {pid: (names.get(pid, '?'), rss.get(pid, 0.0)) for pid in tree}
+
+
+def run_group(command, env, log, timeout):
+    """Run a command in its own process group, sampling the resident memory of
+    its whole process tree. On timeout every process group of the tree is
+    terminated, then killed; no retry."""
+    import signal
+    process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+                               start_new_session=True)
+    peak = {'group': 0.0, 'simulator': 0.0, 'by_process': {}}
+    deadline = time.monotonic() + timeout
+    while process.poll() is None:
+        tree = tree_rss(process.pid)
+        peak['group'] = max(peak['group'], round(sum(r for _n, r in tree.values()), 1))
+        for name, rss in tree.values():
+            peak['by_process'][name] = max(peak['by_process'].get(name, 0.0), round(rss, 1))
+            if name.startswith('n2l_perf_fixtur'):
+                peak['simulator'] = max(peak['simulator'], round(rss, 1))
+        if time.monotonic() > deadline:
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                for pid in tree_rss(process.pid):
+                    try:
+                        os.killpg(os.getpgid(pid), sig)
+                    except (ProcessLookupError, PermissionError):
+                        pass
+                try:
+                    process.wait(10)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+            log.write(f'\nn2l_perf: wall-clock bound {timeout}s expired; process group killed '
+                      '(a recommendation: rerun with a larger --timeout)\n')
+            return 124, peak
+        time.sleep(0.5)
+    return process.returncode, peak
+
+
+def run_job(name, spec, target, out, timeout, seed, build_dir=None):
+    """One window or run in its own workdir; returns facts. With build_dir the
+    precompiled simulator is executed (n2l_perf_job.py, no compile); without,
+    build.py compiles and tests (Long, gates)."""
     job = out / 'jobs' / name
     if job.exists():
         shutil.rmtree(job)
@@ -160,15 +247,24 @@ def run_job(name, spec, target, out, timeout, seed):
     spec_path = job / 'spec.json'
     spec_path.write_text(json.dumps(spec, indent=2) + '\n')
     env = dict(os.environ, N2L_PERF_SPEC=str(spec_path.resolve()))
-    command = [sys.executable, 'tools/build/build.py', '--registry', REGISTRY,
-               '--workdir', str(job.resolve().relative_to(ROOT)), 'test', target,
-               '--timeout-seconds', str(timeout), '--seed', str(seed)]
+    if build_dir is None:
+        command = [sys.executable, 'tools/build/build.py', '--registry', REGISTRY,
+                   '--workdir', str(job.resolve().relative_to(ROOT)), 'test', target,
+                   '--timeout-seconds', str(timeout), '--seed', str(seed)]
+        test = job / 'cocotb' / target / 'test'
+    else:
+        test = job / 'test'
+        command = [sys.executable, str(ROOT / 'src/nand2linux/tools/n2l_perf_job.py'),
+                   '--build-dir', str(build_dir), '--test-dir', str(test), '--top', 'n2l_perf_fixture',
+                   '--test-module', 'src.nand2linux.dv.performance.test_perf_linux', '--testcase', 'perf_run',
+                   '--seed', str(seed), '--max-cycles', str(spec['max_cycles']), '--spec', str(spec_path)]
     started = time.monotonic()
     with open(job / 'build.out', 'w') as log:
-        code = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+        code, peak = run_group(command, env, log, timeout + GROUP_GRACE_SECONDS)
     wall = time.monotonic() - started
-    test = job / 'cocotb' / target / 'test'
-    facts = {'name': name, 'returncode': code, 'host_wall_seconds': round(wall, 1), 'test_dir': str(test)}
+    facts = {'name': name, 'returncode': code, 'host_wall_seconds': round(wall, 1), 'test_dir': str(test),
+             'peak_rss_mib': peak['group'], 'peak_simulator_rss_mib': peak['simulator'],
+             'peak_rss_by_process_mib': peak['by_process']}
     run_file = test / 'perf-run.json'
     if run_file.exists():
         facts['run'] = json.loads(run_file.read_text())
@@ -279,6 +375,7 @@ def cmd_run(args):
             index_path = out / 'snapshots' / 'index.json'
             index = json.loads(index_path.read_text())
             index['phase_weights'] = weights
+            index['phase_cpi'] = {p: m['cpi'] for p, m in summary['phases'].items() if m.get('cpi')}
             write_json(index_path, index)
     else:
         snaps = Path(args.snapshots).resolve()
@@ -288,6 +385,8 @@ def cmd_run(args):
             raise SystemExit('snapshot set identity does not match this image/workload/phase table; '
                              'regenerate snapshots with a Long run')
         windows = select_windows(index, tier)
+        if args.phase:
+            windows = [w for w in windows if w['phase_name'] in args.phase]
         ident['windows'] = {'snapshots_index_sha256': sha256(snaps / 'index.json'),
                             'warmup_instret': tier['warmup_instret'], 'window_instret': tier['window_instret'],
                             'selected': [(w['phase_name'], w['index']) for w in windows]}
@@ -307,12 +406,21 @@ def cmd_run(args):
                 'warmup_instret': tier['warmup_instret'], 'window_instret': tier['window_instret'],
                 'max_cycles': 60 * (tier['warmup_instret'] + tier['window_instret']) + 2_000_000,
                 'commands': len(COMMANDS), 'triggers': triggers(config), 'marker_phases': config['markers'],
-                'snapshot': meta['index'], **trace}
+                'snapshot': meta['index'], 'phase_name': meta['phase_name'], **trace}
         jobs = []
         ident['precompile_seconds'] = precompile(profile['target'], out)
-        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs or tier['jobs']) as pool:
+        build_dir = out / 'build' / 'cocotb' / profile['target'] / 'build'
+        # Longest windows first (instructions x the Long phase CPI) so the
+        # bounded worker pool finishes together.
+        cpi = index.get('phase_cpi', {})
+        order = sorted(specs, key=lambda n: -cpi.get(specs[n]['phase_name'], 4.0))
+        specs = {name: specs[name] for name in order}
+        workers, available = memory_bounded_jobs(args.jobs, len(specs), WINDOW_RSS_MIB)
+        ident['parallel_jobs'] = workers
+        ident['mem_available_mib_at_start'] = available
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             futures = {pool.submit(run_job, name, spec, profile['target'], out,
-                                   args.timeout or tier['timeout_seconds'], args.seed): name
+                                   args.timeout or tier['timeout_seconds'], args.seed, build_dir): name
                        for name, spec in specs.items()}
             for future in concurrent.futures.as_completed(futures):
                 jobs.append(future.result())
@@ -342,15 +450,27 @@ def cmd_run(args):
     return 0 if run['passed'] else 1
 
 
+def window_counts(index, tier):
+    """Windows per phase: windows_per_phase each, or windows_total split by the
+    Long phase instruction weights (at least one per phase with snapshots)."""
+    phases = sorted({m['phase_name'] for m in index['snapshots']})
+    if 'windows_total' not in tier:
+        return {p: tier['windows_per_phase'] for p in phases}
+    weights = index.get('phase_weights', {})
+    total = sum(weights.get(p, 0) for p in phases) or 1
+    return {p: max(1, round(tier['windows_total'] * weights.get(p, 0) / total)) for p in phases}
+
+
 def select_windows(index, tier):
-    """windows_per_phase snapshots per phase, evenly spread over the phase."""
+    """Snapshots per phase, evenly spread over the phase."""
     by_phase = {}
     for meta in index['snapshots']:
         by_phase.setdefault(meta['capture']['phase'], []).append(meta)
+    counts = window_counts(index, tier)
     windows = []
-    per = tier['windows_per_phase']
     for phase in sorted(by_phase):
         snaps = sorted(by_phase[phase], key=lambda m: m['cycle'])
+        per = counts.get(snaps[0]['phase_name'], 1)
         picks = sorted({min(len(snaps) - 1, int((k + 0.5) * len(snaps) / per)) for k in range(per)})
         for pick in picks:
             windows.append({'phase': phase, 'phase_name': snaps[pick]['phase_name'], 'index': snaps[pick]['index']})
@@ -407,8 +527,15 @@ def cmd_equivalence(args):
                                               trace_limit=config['equivalence']['trace_limit'])),
     }
     jobs = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        futures = {pool.submit(run_job, name, spec, target, out, args.timeout or 3600, args.seed): name
+    # Compile each build once, serially; then run the three simulators.
+    builds = {}
+    for target in sorted({t for t, _spec in variants.values()}):
+        precompile(target, out / target)
+        builds[target] = out / target / 'build' / 'cocotb' / target / 'build'
+    workers, _available = memory_bounded_jobs(None, len(variants), WINDOW_RSS_MIB)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(run_job, name, spec, target, out, args.timeout or 3600, args.seed,
+                               builds[target]): name
                    for name, (target, spec) in variants.items()}
         for future in concurrent.futures.as_completed(futures):
             jobs[futures[future]] = future.result()
@@ -441,7 +568,7 @@ def cmd_equivalence(args):
 
 
 def cmd_calibrate(args):
-    """One-time Long calibration: Long 16k and 4k from reset, Standard and Fast
+    """One-time Long calibration: Long 16k then 4k from reset, Standard and Fast
     for both profiles from the 16k snapshots, the three A/B comparisons and the
     convergence report, all below one directory."""
     out = output_dir(args.out)
@@ -451,10 +578,9 @@ def cmd_calibrate(args):
     def tool(argv):
         return main(argv)
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        longs = [pool.submit(tool, ['run', '--tier', 'long', '--profile', p, '--out', str(out / f'long-{p}')] +
-                             common + (['--no-snapshots'] if p == '4k' else [])) for p in ('16k', '4k')]
-        codes = [f.result() for f in longs]
+    # Long runs alone and serially (host memory budget), then each tier.
+    codes = [tool(['run', '--tier', 'long', '--profile', p, '--out', str(out / f'long-{p}')] + common +
+                  (['--no-snapshots'] if p == '4k' else [])) for p in ('16k', '4k')]
     snaps = str(out / 'long-16k' / 'snapshots')
     for tier in ('standard', 'fast'):
         for profile in ('16k', '4k'):
@@ -544,7 +670,8 @@ def create_parser():
     run.add_argument('--out', required=True, help='run directory below workdir/')
     run.add_argument('--snapshots', help='snapshot directory of a Long run (window tiers)')
     run.add_argument('--profile', default='16k', choices=('16k', '4k', 'off'))
-    run.add_argument('--jobs', type=int, help='parallel window jobs (default: tier setting)')
+    run.add_argument('--jobs', type=int, help='parallel window simulators (default and ceiling: 4, then bounded by MemAvailable)')
+    run.add_argument('--phase', action='append', help='only windows of this phase (repeatable; diagnosis)')
     run.add_argument('--seed', type=int, default=221)
     run.add_argument('--timeout', type=int, help='per-job wall-clock bound (a recommendation)')
     run.add_argument('--images', help='pinned shell image directory (default N2L_SHELL_IMAGES)')

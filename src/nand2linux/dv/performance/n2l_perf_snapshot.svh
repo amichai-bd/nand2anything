@@ -128,40 +128,37 @@ function automatic void snap_memory(input string path);
     logic [31:0] run [$];
     logic [31:0] run_base, offset, word;
     logic [SNAP_TAG_W*4+11:0] set_word;
-    logic have_low;
-    logic [15:0] low;
-    logic [31:0] low_offset;
     sfd = $fopen(path, "wb");
     if (sfd == 0) $fatal(1, "n2l_perf_fixture: cannot open %s", path);
-    have_low = 1'b0;
     run_base = 0;
-    // Storage: whole words extend the current run; a lone halfword is masked.
-    if (`N2L_SNAP_MODEL.storage.first(key) != 0) begin
-        do begin
+    // Storage: whole written words extend the current run; a word with one
+    // written halfword is a masked record. Unwritten words are skipped 16 at
+    // a time through the model's written bits.
+    for (int w = 0; w < `N2L_SNAP_MODEL.HALVES / 32; w++) begin
+        logic [31:0] bits;
+        bits = `N2L_SNAP_MODEL.written[w];
+        if (bits == 0) continue;
+        for (int pair = 0; pair < 16; pair++) begin
+            logic [1:0] present;
+            present = bits[2*pair +: 2];
+            if (present == 0) continue;
+            key = n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(32 * w + 2 * pair);
             offset = {6'd0, key, 1'b0};
-            if (!key[0]) begin
-                if (have_low) snap_masked(sfd, low_offset, {16'd0, low}, 4'b0011);
-                have_low = 1'b1;
-                low = `N2L_SNAP_MODEL.storage[key];
-                low_offset = offset;
-            end else if (have_low && low_offset == offset - 32'd2) begin
-                word = {`N2L_SNAP_MODEL.storage[key], low};
-                have_low = 1'b0;
-                if (run.size() != 0 && run_base + 32'(4 * run.size()) != low_offset) begin
+            if (present == 2'b11) begin
+                word = {`N2L_SNAP_MODEL.storage[key + 1'b1], `N2L_SNAP_MODEL.storage[key]};
+                if (run.size() != 0 && run_base + 32'(4 * run.size()) != offset) begin
                     snap_word(sfd, SNAP_RUN); snap_word(sfd, run_base); snap_word(sfd, 32'(run.size()));
                     foreach (run[i]) snap_word(sfd, run[i]);
                     run.delete();
                 end
-                if (run.size() == 0) run_base = low_offset;
+                if (run.size() == 0) run_base = offset;
                 run.push_back(word);
-            end else begin
-                if (have_low) snap_masked(sfd, low_offset, {16'd0, low}, 4'b0011);
-                have_low = 1'b0;
-                snap_masked(sfd, offset - 32'd2, {`N2L_SNAP_MODEL.storage[key], 16'd0}, 4'b1100);
-            end
-        end while (`N2L_SNAP_MODEL.storage.next(key) != 0);
+            end else if (present == 2'b01)
+                snap_masked(sfd, offset, {16'd0, `N2L_SNAP_MODEL.storage[key]}, 4'b0011);
+            else
+                snap_masked(sfd, offset, {`N2L_SNAP_MODEL.storage[key + 1'b1], 16'd0}, 4'b1100);
+        end
     end
-    if (have_low) snap_masked(sfd, low_offset, {16'd0, low}, 4'b0011);
     if (run.size() != 0) begin
         snap_word(sfd, SNAP_RUN); snap_word(sfd, run_base); snap_word(sfd, 32'(run.size()));
         foreach (run[i]) snap_word(sfd, run[i]);
