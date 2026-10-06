@@ -1,4 +1,4 @@
-# Tetris: simulation samples and a physical photograph
+# Tetris: simulation samples and physical photographs
 
 ## Simulation screen samples
 
@@ -6,14 +6,20 @@ These three images are **Hack emulator simulation** stills, not a physical
 board capture or webcam photograph. They show the original nand2tetris Tetris
 Jack program rendered from the 512x256 1-bit screen memory by
 [`hack_emu.py`](../../../src/nand2tetris/tools/hack_emu.py). No game pixels were
-traced, drawn or AI-generated. The separately labelled historical webcam photograph below shows the
-DE2-115 first board run; it is a different acquisition.
+traced, drawn or AI-generated. The separately labelled
+[webcam photographs](#physical-photographs) below are a different acquisition.
 
 | Sequence | Simulation still | PNG |
 | --- | --- | --- |
-| 1 | Spawn: horizontal I at columns 3..6 | ![Simulation frame 1 spawn](frame-001.png) |
-| 2 | After gravity: piece dropped three rows | ![Simulation frame 2 fell](frame-002.png) |
-| 3 | One left move and the next gravity drop: I at row 4, columns 2..5 | ![Simulation frame 3 left](frame-003.png) |
+| 1 | Initialized spawn: I piece at row 0, columns 3..6 | ![Simulation frame 1 spawn](frame-001.png) |
+| 2 | After three gravity drops: I piece at row 3, columns 3..6 | ![Simulation frame 2 fell](frame-002.png) |
+| 3 | One left move and the next gravity drop: I piece at row 4, columns 2..5 | ![Simulation frame 3 left](frame-003.png) |
+
+The captions are the `label` fields in [provenance.json](provenance.json). The
+capture tool derives them from the screen pixels: every board cell is checked
+against the [Tetris SPEC](../../tools/n2t-sw/SPEC.md#showcase-capture) block
+geometry and the spawned piece is identified from the SPEC piece masks, so a
+different `--seed` yields captions naming that seed's piece.
 
 ![Three sampled Tetris simulation frames](sampled.gif)
 
@@ -25,9 +31,11 @@ not prove physical VGA timing or electrical output.
 
 ## Provenance
 
-Seed **15** selects the documented first piece (horizontal I). Gravity is
-parked at 100 frames between samples except for a short directed drop between
-frames 1 and 2. Capture used the project-local
+Seed **15** selects the documented first piece (horizontal I). Capture
+starts only after the game reaches its frame-wait loop with the piece drawn.
+Gravity is parked at 100 frames between samples except for a short directed
+period of one frame between frames 1 and 2; that period still drops the piece
+once more on the step that applies the left move of frame 3. Capture used the project-local
 [`tetris_showcase_capture.py`](../../../src/nand2tetris/tools/tetris_showcase_capture.py)
 helper, which builds the ROM from `src/nand2tetris/sw/{tetris,os}` and reuses
 the existing emulator `screen_png` path.
@@ -53,9 +61,32 @@ Promote only the three PNGs, `sampled.gif` and `provenance.json` after checking
 that the PNG/GIF SHA256 values match [provenance.json](provenance.json). The GIF
 pixels are verified against the source PNGs by the capture tool; encoded GIF
 bytes can vary with the Pillow version even when decoded pixels match.
-Pillow 12.3.0 produced the committed GIF bytes recorded here.
+`provenance.json` records the Pillow version that produced the committed GIF
+bytes.
 
-## Historical webcam photograph
+## Physical photographs
+
+Physical media is labelled separately from the simulation samples above and
+is never derived from them.
+
+### DE2-115 webcam photograph (pending)
+
+**Pending:** a webcam photograph of the current Tetris image running on the
+DE2-115 has not been captured yet; it is scheduled for a separate board
+session. No image is shown here and none of the simulation media stands in
+for it. The reserved slot is:
+
+| Field | Reserved value |
+| --- | --- |
+| Path | `wiki/showcase/tetris/webcam-de2-115.jpg` (unmodified DV20 USB still) |
+| Provenance | `wiki/showcase/tetris/webcam-de2-115-provenance.json`: capture UTC time, source commit, programmed SOF SHA-256, photo SHA-256, size, board and observation |
+| Caption | Physical DE2-115 VGA output photographed by the DV20 USB webcam, with the source commit and what the image does and does not establish |
+
+Publishing it adds the exact file names to the
+[DevOps output policy](../../bkm/bkm_devops.md#output-and-evidence) in the
+same change.
+
+### Historical webcam photograph
 
 ![Physical first Tetris board run](webcam-vga.jpg)
 

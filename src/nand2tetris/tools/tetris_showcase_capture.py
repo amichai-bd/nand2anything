@@ -4,7 +4,7 @@
 Reuses `hack_emu.screen_png` / the 1-bit screen words already used by the
 emulator and RTL tests. Output is **simulation** media: Hack screen memory
 rendered by the software emulator, not a physical VGA photograph or board
-readback. The webcam photograph is out of scope (firstmate).
+readback. Webcam photographs are captured separately in board sessions.
 
 Writes under a fresh directory below `workdir/` by default; promote only the
 reviewed PNG/GIF/provenance files named by wiki/bkm/bkm_devops.md.
@@ -180,6 +180,11 @@ def capture_frames(emu: HackEmulator, out: Path, bounds: tuple[int, int]) -> lis
     return frames
 
 
+def pillow_version() -> str:
+    from PIL import __version__
+    return __version__
+
+
 def write_gif(png_paths: list[Path], gif_path: Path) -> None:
     """Sampled GIF at 1000 ms/frame; not measured real-time FPS."""
     try:
@@ -265,6 +270,7 @@ def run(output: Path, seed: int, summary: dict | None = None) -> dict:
         "tool": "src/nand2tetris/tools/tetris_showcase_capture.py",
         "tool_sha256": sha256(Path(__file__).resolve()),
         "emulator": "src/nand2tetris/tools/hack_emu.py",
+        "pillow_version": pillow_version(),
         "pillow_note": "GIF pixels verified against source PNGs; encoded bytes depend on Pillow",
         "frames": frames,
         "gif": "sampled.gif",
