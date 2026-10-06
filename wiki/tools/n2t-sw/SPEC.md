@@ -224,6 +224,12 @@ several times a direct `pop that` word write.
 hand-written VM function `Cell.fill(address, value)` that writes one cell's
 ten pixel rows with `pop that <row>` (17 instructions per word against
 about 60 for a compiled Jack array store), the hot path of a line clear.
+`Cell.move(source, target, shown, address)` is the line-clear row shift:
+it copies ten 0/1 board words from `source` to `target` and, for each cell
+whose `shown` flag differs, updates the flag and writes the same ten pixel
+rows from `address + c` with `(-value) & 0x7FFE`. `Tetris.moveRow` copies the
+fill count and passes the source row, or a ten-word empty row for rows
+vacated at the top, to this helper.
 `Cell.preview(addresses, shown, mask, bits)` scans exactly 16 preview cells,
 compares each 0/1 cached flag with the mask, and writes the same ten pixel
 rows only for changed cells. `Tetris.initHud` caches the 16 first-lit-row
@@ -272,7 +278,7 @@ Boot (OS initialization including the screen clear, the font and cached
 row addresses, the game tables, the HUD labels, the preview cell addresses,
 the first spawn and the first HUD fields) takes about 526000 instructions,
 under three frames; the first step runs at the first frame change after it.
-The ROM is 12837 words. Ordinary directed steps use well under half of the
+The ROM is 12972 words. Ordinary directed steps use well under half of the
 210000-instruction frame budget. The costliest steps are line clears, which
 shift and redraw the rows above the cleared ones. Because each step refreshes
 the HUD for the state the previous step left, a clear's frame does no HUD
@@ -281,21 +287,19 @@ comparisons that find nothing to redraw. The next step redraws both
 five-digit fields and up to six changed preview cells in about 7200
 instructions.
 
-The frame limit is 210000 instructions. Half a frame, 105000, is the
-[toolchain headroom target](https://github.com/amichai-bd/nand2anything/issues/93),
-which the directed cases below meet only in part:
+The frame limit is 210000 instructions. Every directed clear step below
+keeps half a frame, the
+[toolchain headroom target](https://github.com/amichai-bd/nand2anything/issues/93)
+of 105000 instructions, free; the emulator test asserts 105000 on each:
 
-| Clear step (vertical I locked in column 9) | Instructions | 105000 |
-| --- | --- | --- |
-| Zero counters, soft drop, four rows under a 19-row stack | 98048 (256-instruction samples) | within |
-| Score 29100, lines 195, newly pressed UP whose rotation fails, gravity due, four rows under a 19-row stack (review reproducer probe) | 104066 | within |
-| As above with a partly filled top row (sixteen rows shift) | 106812 | exceeds |
-| As above, a single floor clear (nineteen rows shift) | 113089 | exceeds |
+| Clear step (vertical I locked in column 9) | Instructions |
+| --- | --- |
+| Zero counters, soft drop, four rows under a 19-row stack | 75264 (256-instruction samples) |
+| Score 29100, lines 195, newly pressed UP whose rotation fails, gravity due, four rows under a 15-row stack | 80958 |
+| As above with a partly filled top row (sixteen rows shift; seeds 15 and 351) | 82917, 83071 |
+| As above, a single floor clear (nineteen rows shift) | 86192 |
 
-All are within the 210000 frame limit; the largest leaves 96911. The last
-two exceed half a frame with or without the HUD (106444 and 112721 without
-it); reducing the row shift is tracked by
-[#231](https://github.com/amichai-bd/nand2anything/issues/231). The fixture places
+The largest leaves 123808 of the frame. The fixture places
 blocks without drawing them, so every lit destination cell of a shift is
 redrawn, close to a shift in which every destination cell changes. These are
 directed measurements, not an exhaustive proof over every reachable state.
@@ -383,13 +387,13 @@ those frames are the same one-row budget already sampled.
 
 The nonzero-counter boundary cases (a newly pressed UP whose rotation fails
 with gravity due, from score 29100 and lines 195) are a four-row clear under
-a fifteen-row stack and a partial top row at seeds 15 and 351 (two and six
-changed preview cells), and the single floor clear that shifts nineteen
-rows. Each single-steps the exact instructions from the frame boundary
+a fifteen-row stack (seed 15), the same with a partial top row at seeds 15
+and 351 (two and six changed preview cells), and the single floor clear that
+shifts nineteen rows. Each single-steps the exact instructions from the frame boundary
 through first re-entry into the frame-wait loop, even if that crosses another
 frame boundary, asserts the UART, the reference-cleared board and that
 the HUD still shows the old counters and preview, and requires the step to
-finish within the 210000-instruction frame. The following step is
+finish within 105000 instructions, half the frame. The following step is
 measured the same way and must draw the new counters and preview within half
 the budget. A deliberate edge-bit marker checks that an unchanged preview
 cell is not rewritten. An independent specification model then compares all
@@ -398,8 +402,9 @@ glyphs and unchanged words outside the drawing regions. A separate Output
 fixture checks decimal carry boundaries and every digit across 0–32767
 against Python decimal strings. Screens are written to
 `workdir/n2t/tetris/png/` (`spawn`, `fell`, `left`, `right`, `rotated`,
-`cleared`, `game_over`, `restarted`, `tetris`, `simultaneous_clear4_15`,
-`simultaneous_clear4_351`, `simultaneous_clear1_351`). It is a `level1`
+`cleared`, `game_over`, `restarted`, `tetris`, `simultaneous_four_15`,
+`simultaneous_four_top_15`, `simultaneous_four_top_351`,
+`simultaneous_floor_351`). It is a `level1`
 entry of the `tetris` area.
 
 `registry:hack_tetris:test` declares both `Output.jack` and `Font.vm` as
