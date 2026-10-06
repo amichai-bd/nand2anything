@@ -116,10 +116,10 @@ class Composed(unittest.TestCase):
     def test_source_binding_and_registry(self):
         root=Path(__file__).resolve().parents[4]
         pins={
-            'src/nand2linux/dv/platform/n2l_halt_fixture.sv':'d1c859811691b4352ea8cd102720a7134a31c4a44ab29845fe5626c9b9c52dbb',
+            'src/nand2linux/dv/platform/n2l_halt_fixture.sv':'a155ee3fa5ee79d7248fc368bf335b7478572ef8101f2e7d244a84866c1e3902',
             'src/nand2linux/rtl/ls/n2l_ma.sv':'a688b40706e084350ce2a9515a892592aa983d02460cbaebe5440f487f15ff90',
             'src/nand2linux/rtl/core/n2l_ctrl.sv':'a8cd7911d4514bc00391e5f6f7451dfa52f23d166b081f5b58f7a2165b905185',
-            'src/nand2linux/rtl/ls/n2l_dcache.sv':'78c38111d4011044ec9c32d6fc31bf0081fa86f24244100b7ed0ac7571b32f8f',
+            'src/nand2linux/rtl/ls/n2l_dcache.sv':'9ce36035ca3788a9f71a23bb6330bfbe93efab6d80d8444b88e42c4d6e8d2195',
         }
         for path,digest in pins.items():
             self.assertEqual(hashlib.sha256((root/path).read_bytes()).hexdigest(),digest,path)

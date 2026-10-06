@@ -28,7 +28,7 @@ module n2l_pipeline_tq_fixture #(
     output logic data_read, data_write,
     output logic [DCACHE_SET_ADRS_WIDTH+DCACHE_WAY_WIDTH-1:0] data_read_address, data_write_address,
     output logic [127:0] data_write_line,
-    output logic [7:0] set_bits
+    output logic [7:0] set_bits, way_bits
 );
     n2l_cache_pkg::t_cache_req request;
     n2l_cache_pkg::t_cache_fm_rd_rsp fill;
@@ -64,4 +64,5 @@ module n2l_pipeline_tq_fixture #(
     assign data_write_line = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;
     assign num_entries = 8'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY);
     assign set_bits = 8'(DCACHE_SET_ADRS_WIDTH);
+    assign way_bits = 8'(DCACHE_WAY_WIDTH);
 endmodule

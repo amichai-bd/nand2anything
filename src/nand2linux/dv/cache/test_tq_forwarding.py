@@ -7,6 +7,7 @@ from pathlib import Path
 import cocotb
 
 from src.nand2linux.dv.performance.test_pipeline_tq import Transactions
+from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
 
 BASE = 0x80040000
 
@@ -163,10 +164,12 @@ async def tq_forwarding_contract(dut):
             await b.read(address)
 
         # Every early response leaves a dirty line obligation. Force those
-        # lines out of a four-way set, checking full writebacks against the
-        # independent settled-byte oracle in Transactions, then reload them.
-        stride = 1 << (int(dut.set_bits.value) + 4)
-        conflicts = [BASE + 0x300 + stride * way for way in range(5)]
+        # lines out of one set (ways + 1 congruent lines), checking full
+        # writebacks against the independent settled-byte oracle in
+        # Transactions, then reload them.
+        geometry = CacheGeometry.from_port(dut.set_bits, dut.way_bits)
+        stride = geometry.way_bytes
+        conflicts = [BASE + 0x300 + stride * way for way in range(geometry.ways + 1)]
         eviction_start = len(b.evictions)
         b.latency = 24
         for number, address in enumerate(conflicts):
@@ -194,9 +197,8 @@ async def tq_forwarding_contract(dut):
             accepted = await b.tick((warm, 0xABC00000 + b.cycle, 15, 1, 0))
             if not accepted:
                 refused.append(b.cycle - 1)
-        set_mask = (1 << int(dut.set_bits.value)) - 1
         installs = [row for row in b.writes[start:]
-                    if row["data_address"] >> 2 == (cold >> 4) & set_mask]
+                    if row["data_address"] >> geometry.way_bits == geometry.set_of(cold)]
         assert len(installs) == 1, ("FILL_STARVATION", due, installs, b.trace[-16:])
         assert due < installs[0]["cycle"] <= due + 6, (
             "FILL_SERVICE_BOUND", due, installs[0], b.trace[-16:])
@@ -219,8 +221,8 @@ async def tq_forwarding_contract(dut):
         for i in range(64):
             address = BASE + 0x20000 + 16 * (8 + i % 48) + stride * (i // 48)
             await b.tick((address, 0xDCBA0000 + i, 15, 1, 0))
-        serviced = {row["data_address"] >> 2 for row in b.writes[start:]}
-        old_sets = {(address >> 4) & set_mask for address in old_lines}
+        serviced = {row["data_address"] >> geometry.way_bits for row in b.writes[start:]}
+        old_sets = {geometry.set_of(address) for address in old_lines}
         assert old_sets <= serviced, ("OLD_FILL_STARVATION", old_sets, serviced, b.trace[-20:])
         await b.drain()
         for address in old_lines:

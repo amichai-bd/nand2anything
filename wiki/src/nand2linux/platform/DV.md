@@ -3146,6 +3146,14 @@ pressure quickly with the same oracle. No product configuration uses them.
   6. `n2l_pipeline_icache_large` runs it with 10 (1024 sets x 4 ways, 64 KiB,
   16 KiB per way), which shows that a large physically indexed I geometry is
   accepted.
+- **Non-default D way count.** `n2l_selected_cache_8way` and
+  `n2l_pipeline_tq_8way` (256 sets x 8 ways) and
+  `n2l_tq_forwarding_contract_8way` (64 sets x 8 ways) set
+  `DCACHE_WAY_WIDTH` 3. The selected-cache, pipeline-TQ and TQ-forwarding
+  oracles take the way count from the fixture: way-derived stimulus (one line
+  per way, ways + 1 conflict lines) and `{set, way}` data addresses. The
+  selected-cache test also uses an independent MRU bit-flip model of the set,
+  which must name the dirty line as the fill victim.
 
 Fixtures export the configured set and way widths on constant ports. The
 [geometry oracle](../../../../src/nand2linux/dv/cache/cache_geometry.py)

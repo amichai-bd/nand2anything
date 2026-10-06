@@ -15,7 +15,7 @@ module n2l_selected_cache_fixture #(
     output logic [127:0] read_line,
     output logic tag_read, data_read,
     output logic [DCACHE_SET_ADRS_WIDTH+DCACHE_WAY_WIDTH-1:0] data_address,
-    output logic [7:0] set_bits,
+    output logic [7:0] set_bits, way_bits,
     output logic response_valid,
     output logic evict_valid,
     output logic [127:0] evict_line
@@ -54,6 +54,7 @@ module n2l_selected_cache_fixture #(
     assign data_address = dut.u_rv_cache_array_data.u_ram.read_address_i;
     assign response_valid = response.valid;
     assign set_bits = 8'(DCACHE_SET_ADRS_WIDTH);
+    assign way_bits = 8'(DCACHE_WAY_WIDTH);
     assign evict_valid = far_request.valid && far_request.opcode == n2l_cache_pkg::CACHE_DIRTY_EVICT_OP;
     assign evict_line = far_request.data;
     logic unused;

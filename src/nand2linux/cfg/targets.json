@@ -4348,6 +4348,29 @@
       "default_seed": 21,
       "max_cycles": 600
     },
+    "n2l_selected_cache_8way": {
+      "kind": "cocotb",
+      "description": "Selected-cache contract at a non-default D way count: 256 sets x 8 ways (32 KiB), way-derived stimulus and MRU-model victim",
+      "top": "n2l_selected_cache_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/dv/cache/n2l_selected_cache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.cache.test_selected_cache",
+      "testcase": "selected_cache_contract",
+      "default_seed": 21,
+      "max_cycles": 600,
+      "parameters": {
+        "DCACHE_WAY_WIDTH": 3
+      }
+    },
     "n2l_selected_cache_dcache_page_negative": {
       "kind": "cocotb",
       "description": "Negative elaboration: a D-cache way larger than the 4 KiB page (512 sets) must be rejected by the D-side page rule",
@@ -4396,6 +4419,35 @@
       "default_seed": 101,
       "max_cycles": 10000,
       "public_depth": 1
+    },
+    "n2l_pipeline_tq_8way": {
+      "kind": "cocotb",
+      "description": "Public cache TQ concurrent byte RMW/refill merge and once-only writes; at 256 sets x 8 D ways",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 90,
+      "test_module": "src.nand2linux.dv.performance.test_pipeline_tq",
+      "testcase": "pipeline_tq",
+      "default_seed": 101,
+      "max_cycles": 10000,
+      "public_depth": 1,
+      "parameters": {
+        "DCACHE_WAY_WIDTH": 3
+      }
     },
     "n2l_dcache_tq_admission": {
       "kind": "cocotb",
@@ -5996,6 +6048,36 @@
       "public_depth": 1,
       "parameters": {
         "DCACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_tq_forwarding_contract_8way": {
+      "kind": "cocotb",
+      "description": "Issue 175 byte coverage, negative coverage, old/new store response identity and fill-edge races; at 64 sets x 8 D ways (ways + 1 conflict lines)",
+      "top": "n2l_pipeline_tq_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.cache.test_tq_forwarding",
+      "testcase": "tq_forwarding_contract",
+      "default_seed": 175,
+      "max_cycles": 12000,
+      "public_depth": 1,
+      "parameters": {
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 3
       }
     },
     "n2l_load_byte_mask": {
