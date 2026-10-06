@@ -37,7 +37,10 @@ class BoardDeviceTests(unittest.TestCase):
             m, value = written(delay)
             m.pins(5055, ACT, 0, 0, 0, 0)
             self.assertEqual(m.pins(5058, READ, 0, 0, 0, 0), POISON)
-            samples = [m.pins(5058 + n, NOP, 0, 0, 0, 0) for n in range(1, 11)]
+            # The controller's PRECHARGE ALL at READ + BL overlaps the last
+            # beats without truncating them
+            samples = [m.pins(5058 + n, PRE if n == 8 else NOP, 0x400 if n == 8 else 0, 0, 0, 0)
+                       for n in range(1, 11)]
             self.assertEqual(samples[delay - 1:delay + 7],
                              [(value >> (16 * i)) & 0xffff for i in range(8)])
             self.assertEqual(samples[-1], POISON)
@@ -52,7 +55,8 @@ class BoardDeviceTests(unittest.TestCase):
             self.assertEqual(m.memory[(0, 0, i)], ((value >> (16 * i)) & 0xff00) | 0x34)
 
     def test_unwritten_and_timing_adversaries(self):
-        for mutation in ('powerup', 'mode', 'deadline', 'unwritten', 'early_column', 'interrupted'):
+        for mutation in ('powerup', 'mode', 'deadline', 'unwritten', 'early_column', 'interrupted',
+                         'truncating_precharge'):
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
                 if mutation == 'powerup':
                     Device(1).pins(2500, PRE, 0x400, 0, 0, 0)
@@ -68,6 +72,11 @@ class BoardDeviceTests(unittest.TestCase):
                             m.pins(5043, READ, 0, 0, 0, 0)
                         elif mutation == 'early_column':
                             m.pins(5041, WRITE, 0, 0, 0, 0)
+                        elif mutation == 'truncating_precharge':
+                            m, _ = written()
+                            m.pins(5055, ACT, 0, 0, 0, 0)
+                            m.pins(5058, READ, 0, 0, 0, 0)
+                            m.pins(5065, PRE, 0x400, 0, 0, 0)
                         else:
                             m.pins(5043, WRITE, 0, 0, 0, 0)
                             m.pins(5044, PRE, 0x400, 0, 0, 0)

@@ -12,9 +12,10 @@ class Device:
         assert delay in (1, 2)
         self.delay = delay
         # 8192 rows in 64 ms at this clock (97 at 12.5 MHz, 195 at 25 MHz);
-        # the controller's periodic request comes 35 cycles before it
+        # the controller's periodic request comes 35 cycles before it, and an
+        # idle controller may refresh 32 cycles earlier still (opportunistic)
         self.refresh_deadline = clock_hz * 64 // (8192 * 1000)
-        self.refresh_min = self.refresh_deadline - 35
+        self.refresh_min = self.refresh_deadline - 35 - 32
         self.memory = {}
         self.row = None
         self.reads = {}
@@ -22,7 +23,7 @@ class Device:
         self.init = []
         self.refresh = []
         self.mode = None
-        self.last_pre = self.last_ref = self.last_write = -100
+        self.last_pre = self.last_ref = self.last_write = self.last_read = -100
         self.act = None
         self.read_commands = self.write_commands = self.write_beats = 0
 
@@ -54,11 +55,16 @@ class Device:
                     assert key in self.memory, ('unwritten read', key)
                     self.reads[cycle + self.delay + i] = self.memory[key]
                 self.read_commands += 1
+                self.last_read = cycle
             else:
                 self.write = (keys, 0)
                 self.write_commands += 1
         elif command == PRE:
-            assert address & 0x400 and self.write is None and not self.reads
+            # JEDEC: a PRECHARGE at READ + BL or later never truncates the
+            # burst (its last beat is valid CL - 1 cycles after it); earlier
+            # would. The scheduled beats keep coming.
+            assert address & 0x400 and self.write is None
+            assert cycle - self.last_read >= 8, ('precharge truncates read burst', cycle, self.last_read)
             assert cycle - self.last_write >= 2
             self.row = None
             self.last_pre = cycle

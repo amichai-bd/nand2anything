@@ -1,4 +1,4 @@
-// nand2linux memory controller (MAS_memory_controller.md)
+// nand2linux memory controller (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. Present the n2l_ram port contract of MAS_cache.md to the caches (three
 //    line-read channels answered on late/late_line, the posted word-write
@@ -9,7 +9,8 @@
 // 3. Accept every posted write in its cycle into a byte-masked write buffer
 //    that merges writes to one line; export wr_ready for the bypass store.
 // 4. Rotate one SDRAM operation at a time across writes, D fills, auxiliary
-//    reads and I fetches. An urgent write may retain its turn once. A read
+//    reads and I fetches; the next grant may coincide with the completion
+//    of the operation in flight. An urgent write may retain its turn once. A read
 //    response carries queued buffered bytes of its line. A complete queued line
 //    can answer without a device read; a popped write completes before any
 //    subsequent read/forward. Pending physical requests retain their owner.
@@ -58,7 +59,7 @@ module n2l_mem_ctrl (
     // Never: every response is a late one
     output logic                            resp_same_cycle,
     // A posted write is not yet in the device (buffered or bursting): the
-    // DV backdoor contract of MAS_memory_controller.md (a backdoor read of
+    // DV backdoor contract of platform/MAS.md "SDRAM command sequencer" (a backdoor read of
     // the device alone is stale while this is set; the harness merges the
     // buffered and in-flight bytes instead)
     output logic                            writes_pending,
@@ -133,7 +134,14 @@ module n2l_mem_ctrl (
 
     // Capture: set by the pulse, cleared when this slot's read returns
     assign read_done  = inflight_Q1H && !inflight_write_Q1H && sdram_resp_valid;
-    assign write_done = inflight_Q1H && inflight_write_Q1H && sdram_idle;
+    // A write is in the device once the controller can take another
+    // operation (a write's PRECHARGE capture point) or is idle again
+    assign write_done = inflight_Q1H && inflight_write_Q1H && (sdram_req_ready || sdram_idle);
+    // The arbiter may grant in the cycle the operation in flight completes
+    // (the controller's capture point); forwarding still needs no operation
+    // in flight, so two completions never meet in one cycle
+    logic op_free;
+    assign op_free = !inflight_Q1H || read_done || write_done;
     logic [2:0] fetch_candidate_id, fill_candidate_id;
     logic [2:0] pick_id, held_id_Q1H, active_id_Q1H, late_id_Q1H;
     logic [2:0] forward_id, complete_id;
@@ -322,10 +330,10 @@ module n2l_mem_ctrl (
             end
         end
     end
-    assign arb_write = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd0);
-    assign arb_fill  = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd1);
-    assign arb_data  = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd2);
-    assign arb_fetch = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd3);
+    assign arb_write = op_free && !quiesce && arb_found && (arb_kind == 2'd0);
+    assign arb_fill  = op_free && !quiesce && arb_found && (arb_kind == 2'd1);
+    assign arb_data  = op_free && !quiesce && arb_found && (arb_kind == 2'd2);
+    assign arb_fetch = op_free && !quiesce && arb_found && (arb_kind == 2'd3);
     assign service_valid = accept || forward_valid;
     assign service_kind = forward_valid ? read_kind :
         (held_Q1H ? held_kind_Q1H : arb_kind);
@@ -547,7 +555,10 @@ module n2l_mem_ctrl (
     `N2A_ASSERT_ERROR(mem_ctrl_request_dropped, clk, rst, slot_age_Q1H < 32'(n2l_sdram_pkg::MC_SLOT_TIMEOUT))
     // A popped write is in the device before any later read is issued
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_read_after_popped_write, clk, rst,
-                       accept && !pick_write && inflight_Q1H)
+                       accept && !pick_write && inflight_Q1H && !(read_done || write_done))
+    // Every accepted operation completes once before the next is accepted
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_accept_while_busy, clk, rst,
+                       accept && inflight_Q1H && !(read_done || write_done))
     // A response carries every buffered byte of its line. The expected line is
     // computed by continuous assignment outside the property: Verilator 5.032
     // cannot apply the assertion's implicit $sampled to the unpacked write

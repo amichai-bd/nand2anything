@@ -1,4 +1,4 @@
-// nand2linux pin-level SDR SDRAM device model (MAS_memory_controller.md)
+// nand2linux pin-level SDR SDRAM device model (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
 //    the controller) and check the protocol: power-up length, tRP, tRCD,
@@ -15,7 +15,7 @@
 // and no fixed delay (the controller samples half a cycle later, whatever
 // the period), honours DQM as a write mask, and adds the poison and the
 // backdoor to the protocol checks
-// (MAS_memory_controller.md). Simulation-only behavioral
+// (platform/MAS.md "SDRAM command sequencer"). Simulation-only behavioral
 // model, like n2l_ram; the board part is the ISSI IS42S16320D.
 //----------------------------------------------------------
 
@@ -169,7 +169,7 @@ module n2l_sdram_model #(
     endfunction
 
     //----------------------------------------------------------
-    // Backdoor (DV harness image load, MAS_memory_controller.md "Backdoor load")
+    // Backdoor (DV harness image load, platform/DV.md)
     //----------------------------------------------------------
 
     // `offset` is the byte offset inside the RAM window (word aligned); its
@@ -225,6 +225,11 @@ module n2l_sdram_model #(
                     if (cycle < POWERUP_MIN) $fatal(1, "n2l_sdram_model: powerup too short");
                     if (write_remaining != 0 || cycle - last_write < 1)
                         $fatal(1, "n2l_sdram_model: early write precharge");
+                    // JEDEC: a PRECHARGE before READ + BL truncates the burst
+                    // (one at READ + BL lets the remaining beats finish)
+                    if (read_remaining != 0 &&
+                        cycle - (read_due - n2l_sdram_pkg::SDRAM_CAS_LATENCY) < n2l_sdram_pkg::SDRAM_BURST_BEATS)
+                        $fatal(1, "n2l_sdram_model: precharge truncates a read burst");
                     for (int b = 0; b < 4; b++) begin
                         if (addr[10] || (b == int'(bank))) begin
                             if (bank_open[b] && (cycle - last_activate[b] < 2))

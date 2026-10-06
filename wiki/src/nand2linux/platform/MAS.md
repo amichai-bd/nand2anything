@@ -409,6 +409,62 @@ the SoC clock over 12.5 MHz (`CLK_SCALE`: 2 on the DE2-115, 1 in the
 (`CLINT_MTIME_DIVIDE`), so every divisor and the timebase keep their rates
 ([DE2-115 board](../fpga/DE2-115.md)).
 
+### SDRAM command sequencer
+
+`n2l_sdram_ctrl` executes one 16-byte line operation at a time on the x16
+IS42S16320D with a closed row: every operation activates its row and ends
+with PRECHARGE ALL, so every bank is closed whenever the engine is IDLE,
+refreshes, parks or reinitializes. `n2l_sdram_pkg` owns the profile (CL2,
+BL8, tRCD 2, tRP 2, tWR 2, tRC 3, refresh interval 160 and deadline 195 at
+25 MHz) and the geometry (bank `[25:24]`, row `[23:11]`, column `[10:1]`).
+Commands are decoded from registered state only; no request input reaches a
+command pin in the same cycle.
+
+| Phase | Command and action | Next |
+|---|---|---|
+| IDLE | none; capture point | refresh due: REFRESH; `mem_quiesce`: SAFE_HOLD; request: ACTIVATE; age at least `REFRESH_INTERVAL - SDRAM_REFRESH_EARLY_MARGIN`: REFRESH |
+| ACTIVATE | ACT of the row | WAIT, then READ or WRITE exactly tRCD after ACT |
+| READ | READ at count 0; PRECHARGE ALL at count BL; beats captured at counts `READ_CAPTURE .. READ_CAPTURE + BL - 1` | COMPLETE |
+| COMPLETE | `response_valid` with the line; capture point | request: ACTIVATE; else IDLE |
+| WRITE | WRITE with beat 0, beats 1..7 with their DQM masks | RECOVERY |
+| RECOVERY | none | PRECHARGE exactly tWR after the last beat |
+| PRECHARGE | PRECHARGE ALL; the write is in the device; capture point | WAIT, then ACTIVATE (request captured) or IDLE, tRP after the precharge |
+
+The read precharge at READ + BL is the earliest one that does not truncate a
+CL2 burst (JEDEC: data continues CL - 1 cycles after a PRECHARGE issued
+during a read burst), so it overlaps the last beats and the response does not
+wait for tRP. A capture in COMPLETE meets tRP because the next ACTIVATE
+follows at READ + `READ_CAPTURE` + BL + 1, at least READ + BL + tRP whenever
+`READ_CAPTURE + 1 >= tRP`; the controller asserts this together with
+tRCD, tRP and tWR of at least 2 and `READ_CAPTURE` of at least 1.
+
+`request_ready` is asserted only at the three capture points and only while
+the refresh age is below `REFRESH_INTERVAL`. At every capture point the
+previous operation is complete: a read has presented its response and a
+write's last beat is in the device. A consumer that tracks completion
+therefore completes a read on `response_valid` and a write when the
+controller is ready again or `idle`. `idle` keeps its meaning (the IDLE
+phase) for the boot-DMA owner, which admits a request only with nothing
+pending and so always starts from IDLE.
+
+With cycle 0 the capture, the simulation profile (`READ_CAPTURE` = CL, see
+the read-capture section above) gives: read ACT 1, READ 3, PRECHARGE 11,
+beats 5..12, response 13 (the memory controller's late register makes the line
+visible at 14), next capture 13 and its ACT 14, so 13 cycles per line. A write
+gives ACT 1, WRITE 3, beats 3..10, PRECHARGE 12, next ACT 14, also 13 cycles.
+The board profile (`READ_CAPTURE` = CL - 1) is one cycle shorter for reads.
+Mixed reads and writes cost no turnaround because each operation closes its
+row and owns the data bus alone.
+
+Refresh is mandatory once the age reaches `REFRESH_INTERVAL`: no capture
+point is offered, and IDLE issues REFRESH (then tRC) before anything else. A
+capture is accepted at age `REFRESH_INTERVAL - 1` at the latest, and the
+longest operation returns to IDLE 14 cycles later, so the REFRESH command is
+issued by age `REFRESH_INTERVAL + 15` (175), inside the 195-cycle deadline that
+the controller asserts. An IDLE engine with no request also refreshes from
+age `REFRESH_INTERVAL - SDRAM_REFRESH_EARLY_MARGIN` (128), so a periodic
+refresh rarely has to be forced in front of a request.
+
 ### Data-cache transaction queue
 
 The data-side transaction queue (`n2l_dcache_tq`, eight `n2l_dcache_tq_entry`
@@ -1229,8 +1285,9 @@ that itself needs a free read entry.
 All read returns carry stable owner identity. A return is held until accepted,
 or a credit proves the destination can always capture it. The adapter must
 not use the baseline single `fill_line` register to identify several requests.
-The SDRAM engine continues executing one transaction at a time with unchanged
-profiles. Logical queues do not imply physical bank concurrency.
+The SDRAM engine executes one transaction at a time
+([command sequencer](#sdram-command-sequencer)). Logical queues do not imply
+physical bank concurrency.
 
 ### Writeback forwarding and bounded arbitration
 
@@ -1256,7 +1313,11 @@ retain the cursor for one additional consecutive write, then an eligible
 read gets a turn. Urgency does not restart rotation ahead of waiting reads. Within D reads, waiting demand may bypass unrelated queued
 stores, but after two demand grants an eligible older store fill receives a
 grant. A previously presented request is immutable until accepted; arbitration
-never replaces it while SDRAM is not ready. An eligible class is serviced
+never replaces it while SDRAM is not ready. A grant may coincide with the
+completion of the operation in flight (a read's response cycle or a write's
+precharge cycle, the controller's capture points); a buffered-line forward
+still requires no operation in flight, so at most one completion enters the
+response register per cycle. An eligible class is serviced
 within eight completed arbitration opportunities (excluding an operation
 already in flight). The oldest eligible D store receives service within three D grants. With
 `k` older queued stores, a store is selected within `3*(k+1)` D grants; the

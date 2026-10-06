@@ -16,18 +16,21 @@ def initialized():
 
 
 def emit(oracle, op, cycle):
+    # Command sequencer: column at ACT + tRCD; read PRECHARGE at READ + BL,
+    # write PRECHARGE tWR after the last beat
     oracle.accept(op)
     bank, row, column = geometry(op.address)
     oracle.pins(cycle, ACT, row, bank)
     if op.write:
         for beat in range(8):
-            oracle.pins(cycle + 3 + beat, WRITE if beat == 0 else NOP,
+            oracle.pins(cycle + 2 + beat, WRITE if beat == 0 else NOP,
                         column, bank, (op.data >> (16 * beat)) & 0xffff,
                         1 - ((op.mask >> (2 * beat)) & 1),
                         1 - ((op.mask >> (2 * beat + 1)) & 1))
+        oracle.pins(cycle + 11, PRECHARGE, 0x400, bank)
     else:
-        oracle.pins(cycle + 3, READ, column, bank)
-    oracle.pins(cycle + 14, PRECHARGE, 0x400, bank)
+        oracle.pins(cycle + 2, READ, column, bank)
+        oracle.pins(cycle + 10, PRECHARGE, 0x400, bank)
 
 
 class SDRAMOracleTests(unittest.TestCase):
@@ -82,6 +85,41 @@ class SDRAMOracleTests(unittest.TestCase):
         emit(o, Operation(0), 5060)
         o.response(pattern(3))
         with self.assertRaises(AssertionError): o.response(pattern(3))
+
+    def test_sequencer_spacing_rejected(self):
+        # Column off tRCD, a truncating or late read precharge, an early
+        # write precharge, ACT inside tRP, a response off READ + CL + BL
+        for mutation in ('trcd', 'read_pre_early', 'read_pre_late', 'write_pre_early',
+                         'trp', 'response_cycle'):
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                o = initialized()
+                if mutation == 'write_pre_early':
+                    op = Operation(0, True, pattern(4))
+                    o.accept(op)
+                    o.pins(5040, ACT)
+                    for beat in range(8):
+                        o.pins(5042 + beat, WRITE if beat == 0 else NOP, 0, 0,
+                               (op.data >> (16 * beat)) & 0xffff, 0, 0)
+                    o.pins(5050, PRECHARGE, 0x400)
+                    continue
+                emit(o, Operation(0, True, pattern(4)), 5040)
+                o.accept(Operation(0))
+                if mutation == 'trp':
+                    o.pins(5052, ACT)
+                    continue
+                o.pins(5060, ACT)
+                if mutation == 'trcd':
+                    o.pins(5063, READ)
+                    continue
+                o.pins(5062, READ)
+                if mutation == 'response_cycle':
+                    o.response(pattern(4), 5071)
+                    continue
+                o.pins(5069 if mutation == 'read_pre_early' else 5071, PRECHARGE, 0x400)
+        o = initialized()
+        emit(o, Operation(0, True, pattern(4)), 5040)
+        emit(o, Operation(0), 5053)
+        o.response(pattern(4), 5065)
 
     def test_wrong_bank_and_unowned_column_rejected(self):
         o = initialized()

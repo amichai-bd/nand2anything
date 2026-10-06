@@ -33,7 +33,7 @@ BOOT_MUX = 'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv'
 BOOT_FIXTURE = 'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv'
 BOOT_PINS = {
     BOOT_CONTROL: '2860bd1b6bda207614398fbdb6592083b9d46bf9c160652b142cd1adf7915141',
-    BOOT_MUX: '7b712d18002c12a56df4efa96efc2f0ff63f6bb3038db9ce0b3b458b7757ef03',
+    BOOT_MUX: 'a6eb4e2bb0ebab28294de8efe238d103d44d51ccc85b6853f60e30cc8f201086',
     BOOT_FIXTURE: '2c6f34e6fc483be7aed027dbd293d5cb278efc325d9d72e2c2206d48f4b16c70',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv': '8474ac367f965d38d6d193ba4f17cfcd6273623fc527a900cb363067a96d8ba9',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v': 'ba4c149aa1d557bd1ae83490004226d76000f534e2aa5ac29b5fd058256badb0',
