@@ -71,11 +71,23 @@ incremented, decremented, or combined with a constant (`M=M+1`, `M=M-1`).
 A comparison followed by `not` and `if-goto` becomes one conditional jump.
 A label, goto, call, return, or indirect `pop this`/`pop that` ends the
 run, and a `push` reads the segment at that command, so a later write
-cannot change the value already pushed. Delayed `this`/`that` reads are
-spilled before every segment store because their addresses may alias direct
-segments or pointer registers. Expression runs spill after at most 32
-operators, bounding recursive lowering for arbitrarily long VM input. R13-R15
-are translator scratch. The bootstrap
+cannot change the value already pushed. A `this`/`that` word, and a
+`local` or `argument` word outside the current function's frame (any such
+word before the first `function`, `local` i at or above the local count,
+`argument` i at or above 5 + the local count), may be any RAM word: SP, a
+pointer, another segment or an operand-stack word. Before such a word is
+pushed or popped, the pushes still held in registers are written to the
+stack, so the read or store sees and preserves every live stack word and SP
+exactly as the unoptimized code would; delayed reads of such words are
+spilled before every segment store. Frame words (`local` below the local
+count, `argument` below 5 + the local count), `temp`, `static` and `pointer`
+cannot lie on the working stack while LCL and ARG are the call frame's. A
+real stack top consumed by an operator with a delayed right operand is
+updated in place, and compared with a constant by popping it into D.
+Expression runs spill after at most 32 operators, bounding recursive
+lowering for arbitrarily long VM input. R13-R15 are translator scratch, and
+words at or above SP hold no defined value: neither the unoptimized nor the
+optimized code promises what a temporary left there. The bootstrap
 sets SP = 256, calls `Sys.init` with no arguments and halts if it returns.
 Without bootstrap, execution starts at the first unit's first command and the
 caller initializes SP. After the last unit the translator emits the halt loop
@@ -223,7 +235,7 @@ existing, nested or outside path, or an unknown target, exits 1 with
 `tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
 Boot (OS initialization including the screen clear, the game tables, the
-title line and the first spawn) takes about 375000 instructions, under
+title line and the first spawn) takes about 390000 instructions, under
 two frames; the first step runs at the first frame change after it.
 Ordinary steps use well under half of the 210000-instruction frame; the
 worst case, four rows cleared from a 19-row stack with fifteen rows shifted
@@ -236,7 +248,11 @@ values.
 units: assembler encodings checked against the Hack ALU reference model in
 `src/nand2tetris/dv/core/hack_model.py`, symbols and errors; VM arithmetic,
 segments, branching, recursion, frame restoration and bootstrap executed on
-the emulator; Jack exact code generation, error diagnostics and semantics
+the emulator, plus the optimizer's snapshot and aliasing cases (pushes held
+across direct and indirect stores, `this`/`that` and out-of-frame
+`local`/`argument` reads of SP and of operand-stack words under delayed pushes
+on both emulator paths, long expressions) and 40 random straight-line programs
+against a direct interpreter; Jack exact code generation, error diagnostics and semantics
 (operators, control flow, objects, arrays, strings, recursion) executed with
 the stub OS; emulator ALU and random-program equivalence with the DV step
 model on both execution paths, I/O words, FRAME timing, PNG structure, halt
