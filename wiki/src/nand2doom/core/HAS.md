@@ -130,8 +130,14 @@ address its matching call (`JAL` or `JALR` with `rd` = `ra`) linked, from an
 eight-entry return-address stack; a forward conditional branch or another
 JALR to the target it last committed taken with, from a 16-entry branch
 target buffer; and every other instruction sequentially. A predicted target
-is always four-byte aligned; a JAL or branch whose target is misaligned is
-fetched sequentially and traps as specified below. Both buffers are hints:
+is always four-byte aligned. Static prediction never follows a misaligned
+target: a JAL or backward branch whose target is misaligned is fetched
+sequentially and traps as specified below. A stacked or buffered target is
+aligned but may be stale: when the resolved target of a predicted return,
+branch or JALR is misaligned (a buffer alias, or a register whose bit 1 is
+set), fetch may follow the aligned stale target until that instruction
+traps in Q102H. The trap has priority, and nothing from the predicted path
+retires or makes a data request. Both buffers are hints:
 a prediction whose target or direction differs from the resolved one (an
 empty or overflowed stack, a buffer alias, a changed register target) is
 redirected like any other mispredict, and neither buffer changes

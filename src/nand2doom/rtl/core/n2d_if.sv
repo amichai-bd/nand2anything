@@ -36,6 +36,11 @@
 //    instructions train it. Q102H checks every predicted target, so a
 //    partial-tag alias or a stale target costs a mispredict, never
 //    correctness. BTB_ENTRIES = 0 removes it.
+// 8. The misaligned-target rule of item 5 is static prediction's only.
+//    Stacked and buffered targets are word aligned but may be stale, so a
+//    predicted return, forward branch or JALR whose resolved target is
+//    misaligned is fetched along the stale aligned target until it traps
+//    in Q102H; the trap has priority and the predicted path never retires.
 //----------------------------------------------------------
 // The request may be withdrawn or its address changed only while it has not
 // been accepted and only because of a flush (redirect, trap, halt or

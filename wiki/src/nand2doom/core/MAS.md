@@ -494,9 +494,10 @@ instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
 Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
 a hold, divider busy clocks, data admission, a committed taken branch or jump,
 a committed or Q103H trap, a serialization wait outside a hold, the halted
-state, the Q101H predicted redirect, static or return (BRANCH_PREDICT_TAKEN), and a
-committed branch or jump that left the fetched path, by direction or by a
-wrong stacked return address (BRANCH_MISPREDICT). The top level forms INSTRET from the same term that advances
+state, the Q101H predicted redirect, static, return-address stack or branch
+target buffer (BRANCH_PREDICT_TAKEN), and a committed branch or jump that
+left the fetched path, by direction or by a wrong stacked or buffered
+target (BRANCH_MISPREDICT). The top level forms INSTRET from the same term that advances
 `minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the
 selected and non-inhibited event of the current clock, and adds it on the next
 edge. The flop between the event sources and the 64-bit adders keeps the
