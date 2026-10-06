@@ -451,9 +451,12 @@ def cmd_run(args):
 
 
 def window_counts(index, tier):
-    """Windows per phase: windows_per_phase each, or windows_total split by the
-    Long phase instruction weights (at least one per phase with snapshots)."""
+    """Windows per phase: an explicit per-phase map, windows_per_phase each, or
+    windows_total split by the Long phase instruction weights (at least one
+    per phase with snapshots)."""
     phases = sorted({m['phase_name'] for m in index['snapshots']})
+    if 'windows' in tier:
+        return {p: tier['windows'].get(p, 1) for p in phases}
     if 'windows_total' not in tier:
         return {p: tier['windows_per_phase'] for p in phases}
     weights = index.get('phase_weights', {})

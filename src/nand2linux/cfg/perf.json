@@ -110,13 +110,21 @@
     "standard": {
       "kind": "windows",
       "windows_total": 16,
-      "warmup_instret": 500000,
-      "window_instret": 2000000,
+      "warmup_instret": 400000,
+      "window_instret": 1600000,
       "timeout_seconds": 1800
     },
     "fast": {
       "kind": "windows",
-      "windows_total": 14,
+      "windows": {
+        "linux_early": 1,
+        "mm_init": 1,
+        "kernel_setup": 1,
+        "kernel_init": 2,
+        "initramfs": 2,
+        "user_init": 2,
+        "shell": 2
+      },
       "warmup_instret": 250000,
       "window_instret": 500000,
       "timeout_seconds": 900

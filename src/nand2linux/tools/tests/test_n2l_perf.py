@@ -266,6 +266,26 @@ class ToolTest(unittest.TestCase):
         one = n2l_perf.select_windows(index, {'windows_per_phase': 1})
         self.assertEqual([w['index'] for w in one], [5])
 
+    def test_weighted_window_counts(self):
+        index = {'snapshots': [{'index': i, 'cycle': i, 'phase_name': n, 'capture': {'phase': k}}
+                               for k, n in enumerate(('a', 'b')) for i in range(10 * k, 10 * k + 10)],
+                 'phase_weights': {'a': 1, 'b': 9}}
+        self.assertEqual(n2l_perf.window_counts(index, {'windows_total': 10}), {'a': 1, 'b': 9})
+        self.assertEqual(len(n2l_perf.select_windows(index, {'windows_total': 10})), 10)
+
+    def test_memory_bounded_jobs(self):
+        jobs, available = n2l_perf.memory_bounded_jobs(None, 14, 1)
+        self.assertEqual(jobs, min(n2l_perf.HOST_SIM_LIMIT, 14))
+        self.assertGreater(available, 0)
+        with self.assertRaises(SystemExit):
+            n2l_perf.memory_bounded_jobs(4, 4, 1 << 30)
+
+    def test_tree_rss_includes_self(self):
+        import os
+        tree = n2l_perf.tree_rss(os.getpid())
+        self.assertIn(os.getpid(), tree)
+        self.assertGreater(tree[os.getpid()][1], 0)
+
     def test_long_spec_captures(self):
         config = n2l_perf.load_config()
         spec = n2l_perf.long_spec(config, Path('/images'), config['tiers']['long'])
