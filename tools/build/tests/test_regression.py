@@ -143,6 +143,30 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(peak[2], 1)
         self.assertGreater(peak[0], 1)
 
+    def test_adapter_bound_serializes_and_is_bound_into_digests(self):
+        lock = threading.Lock()
+        active, peak = 0, 0
+        def execute(job, _):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.01)
+            with lock:
+                active -= 1
+            return Outcome("PASS", 0.01)
+        jobs = [entry(str(i), workers=1) for i in range(8)]
+        result = run(jobs, execute, adapters=1)
+        self.assertEqual(result["returncode"], 0)
+        self.assertEqual(peak, 1)
+        self.assertEqual(result["adapters"], 1)
+        self.assertEqual(result["groups"][0]["membership_sha256"], membership_digest(jobs, 1))
+        self.assertNotEqual(membership_digest(jobs, 1), membership_digest(jobs))
+        self.assertEqual(run(jobs, lambda *_: Outcome("PASS", 0.01))["adapters"], 4)
+        for bad in (0, 5, 2.0):
+            with self.assertRaises(ValueError):
+                run(jobs, lambda *_: self.fail("must not execute"), adapters=bad)
+
     def test_soft_budget_never_changes_correctness(self):
         values = iter([0, 1, 32, 33])
         result = run([entry("a")], lambda *_: Outcome("PASS", 31), clock=lambda: next(values))

@@ -68,6 +68,57 @@ class RegressCLITests(unittest.TestCase):
                 self.assertEqual(main(['list', *flags]), 0)
             self.assertEqual([e['id'] for e in json.loads(output.getvalue())['entries']], expected)
 
+    def run_selection(self, flags, env=None):
+        """Selection and jobs that reach the scheduler, or the usage exit."""
+        from tools.build.tests.test_regression import entry
+        entries = [entry('one'), entry('two', area='common', level='level1'),
+                   entry('pending', level=None, measurement=None),
+                   entry('board', physical=True, level=None, measurement=None)]
+        seen = {}
+        def run(selected, _execute, **kwargs):
+            seen.update(ids=[e.id for e in selected], adapters=kwargs.get('adapters'))
+            return dict(returncode=0, outcomes={}, groups=[], elapsed=0.01)
+        with mock.patch('tools.build.regress.load', return_value=(entries, {}, {})), \
+                mock.patch('tools.build.regress.regression.run', side_effect=run), \
+                mock.patch.dict(os.environ, env or {}), redirect_stdout(io.StringIO()), \
+                mock.patch('sys.stderr', io.StringIO()):
+            if env is None:
+                os.environ.pop('N2A_REGRESS_JOBS', None)
+            try:
+                code = main(['run', *flags])
+            except SystemExit as error:
+                return error.code, None
+        return code, seen
+
+    def test_run_entry_selects_exactly_or_errors(self):
+        for flags, expected in [(['--entry', 'one'], ['one']),
+                                (['--entry', 'pending'], ['pending']),
+                                (['--entry', 'one', '--level', 'level0'], ['one']),
+                                (['--entry', 'one', '--area', 'infra', '--level', 'all-tests'], ['one']),
+                                (['--entry', 'one', '--entry', 'two', '--level', 'level0', '--level', 'level1'],
+                                 ['one', 'two'])]:
+            code, seen = self.run_selection(flags)
+            self.assertEqual((code, seen['ids']), (0, expected), flags)
+        for flags in (['--entry', 'one', '--level', 'level1'],
+                      ['--entry', 'one', '--area', 'common'],
+                      ['--entry', 'two', '--area', 'infra', '--level', 'level1'],
+                      ['--entry', 'pending', '--level', 'level0'],
+                      ['--entry', 'missing'],
+                      ['--entry', 'board']):
+            self.assertEqual(self.run_selection(flags), (2, None), flags)
+
+    def test_jobs_bound_reaches_scheduler_from_flag_or_environment(self):
+        self.assertEqual(self.run_selection(['--level', 'level0'])[1]['adapters'], 4)
+        self.assertEqual(self.run_selection(['--level', 'level0', '--jobs', '1'])[1]['adapters'], 1)
+        self.assertEqual(self.run_selection(['--level', 'level0'], {'N2A_REGRESS_JOBS': '2'})[1]['adapters'], 2)
+        self.assertEqual(self.run_selection(['--level', 'level0', '--jobs', '3'],
+                                            {'N2A_REGRESS_JOBS': '2'})[1]['adapters'], 3)
+        for flags, env in [(['--jobs', '0'], None), (['--jobs', '5'], None),
+                           ([], {'N2A_REGRESS_JOBS': 'many'}), ([], {'N2A_REGRESS_JOBS': '9'})]:
+            self.assertEqual(self.run_selection(['--level', 'level0', *flags], env), (2, None), (flags, env))
+        with mock.patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
+            main(['list', '--jobs', '1'])
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(dir=ROOT / "workdir")
         self.addCleanup(temporary.cleanup)

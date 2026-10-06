@@ -24,6 +24,9 @@ except ImportError:
     import execution_identity
     import negative_oracle
 
+# Host-wide default for --jobs, so a shared host can bound every campaign.
+JOBS_ENV = "N2A_REGRESS_JOBS"
+
 
 def load(root, *, read_source=None, walk=None):
     discovered = inventory.discover(root, read_source=read_source, walk=walk)
@@ -241,8 +244,24 @@ def main(argv=None):
     parser.add_argument("action", choices=("list", "plan", "run", "calibrate"))
     parser.add_argument("--area", action="append", choices=inventory.AREAS)
     parser.add_argument("--level", action="append", choices=(*regression.LEVELS, "all-tests"))
-    parser.add_argument("--entry", action="append", help="exact candidate identity; required for bounded calibration")
+    parser.add_argument("--entry", action="append",
+                        help="exact candidate identity (repeatable); required for bounded calibration. "
+                             "With plan/run it selects exactly these entries, and with --level/--area "
+                             "every named entry must lie in that selection")
+    parser.add_argument("--jobs", type=int,
+                        help=f"concurrent entries for plan/run/calibrate, 1..{regression.MAX_ADAPTERS} "
+                             f"(default ${JOBS_ENV} or {regression.MAX_ADAPTERS})")
     args = parser.parse_args(argv)
+    if args.jobs is not None and args.action == "list":
+        parser.error("--jobs applies to plan, run and calibrate, not list")
+    jobs = args.jobs
+    if jobs is None and args.action != "list":
+        try:
+            jobs = int(os.environ.get(JOBS_ENV, regression.MAX_ADAPTERS))
+        except ValueError:
+            parser.error(f"{JOBS_ENV} must be an integer")
+    if jobs is not None and not 1 <= jobs <= regression.MAX_ADAPTERS:
+        parser.error(f"--jobs/{JOBS_ENV} must be in 1..{regression.MAX_ADAPTERS}, got {jobs}")
     root = Path(__file__).resolve().parents[2]
     entries, discovered, aliases = load(root)
     if args.action == "list":
@@ -263,6 +282,21 @@ def main(argv=None):
         selected = [e for e in entries if e.id in args.entry]
         if set(args.entry) != {e.id for e in selected}:
             parser.error("unknown entry (an alias must use its canonical identity)")
+    elif args.entry:
+        # Exact entries never fall back to a whole campaign: each must exist
+        # and lie inside any --level/--area selection given with it.
+        by_id = {e.id: e for e in entries}
+        if set(args.entry) - set(by_id):
+            parser.error("unknown entry (an alias must use its canonical identity)")
+        named = [by_id[key] for key in dict.fromkeys(args.entry)]
+        if any(e.physical for e in named):
+            parser.error("physical entries require a separate authorized runner")
+        levels = set(regression.LEVELS) if "all-tests" in (args.level or ()) else set(args.level or ())
+        outside = [e.id for e in named
+                   if (args.area and e.area not in args.area) or (levels and e.level not in levels)]
+        if outside:
+            parser.error("entry not in the selected --level/--area: " + ", ".join(outside))
+        selected = named
     else:
         levels = set(args.level or ())
         if not levels:
@@ -270,7 +304,8 @@ def main(argv=None):
         if "all-tests" in levels:
             levels = set(regression.LEVELS)
         selected = regression.select(entries, set(args.area or inventory.AREAS), levels)
-    print(json.dumps(dict(entries=[e.id for e in selected], cost=regression.cost(selected)), indent=2), flush=True)
+    print(json.dumps(dict(entries=[e.id for e in selected], jobs=jobs, cost=regression.cost(selected)), indent=2),
+          flush=True)
     if args.action == "plan":
         return 0
     campaign = root / "workdir/regression" / uuid.uuid4().hex
@@ -281,14 +316,14 @@ def main(argv=None):
     def run_campaign():
         nonlocal report
         report = regression.run(selected, lambda entry, cancellation: execute(root, campaign, entry, cancellation),
-                                cancelled=cancelled.is_set)
+                                cancelled=cancelled.is_set, adapters=jobs)
         return report['returncode']
     try:
         if args.action == 'run':
             groups = sorted({(e.area, e.level) for e in selected})
             metadata = dict(schema_version=1, campaign=campaign.name,
                             groups=[dict(area=a, level=l) for a, l in groups],
-                            membership_sha256=regression.membership_digest(selected),
+                            membership_sha256=regression.membership_digest(selected, jobs), jobs=jobs,
                             members=sorted(e.id for e in selected),
                             timing_scope='whole campaign including scheduling and recording setup')
             run_history.record_action(root, 'regression-campaign', metadata, run_campaign,
