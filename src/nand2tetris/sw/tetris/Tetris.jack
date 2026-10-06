@@ -20,6 +20,7 @@ class Tetris {
     static int shownScore, shownLines, shownNext;
     static Array previewAt, previewOn;    // 16 cell word addresses, shown flags
     static int upcoming;                  // piece of the generator's latest value
+    static Array blank;                   // an empty board row, the source of vacated rows
 
     /** Initialize tables and the screen, then play forever. */
     function void run() {
@@ -37,11 +38,15 @@ class Tetris {
         let shown = Array.new(200);
         let rowOff = Array.new(20);
         let rowAddr = Array.new(20);
+        let blank = Array.new(10);
         let i = 0;
         while (i < 220) {
             let board[i] = 0;
             if (i < 200) {
                 let shown[i] = 0;
+            }
+            if (i < 10) {
+                let blank[i] = 0;
             }
             let i = i + 1;
         }
@@ -454,36 +459,17 @@ class Tetris {
     }
 
     /** Copy board row src (an empty row when src < 0) into row dst with its
-     *  fill count, redrawing only the destination cells that change. */
+     *  fill count, redrawing only the destination cells that change. The
+     *  cell loop is Cell.move (Cell.vm). */
     function void moveRow(int src, int dst) {
-        var int c, i, sbase, dbase, daddr, v;
+        var int dbase;
         let dbase = rowOff[dst];
-        let daddr = rowAddr[dst] + 32;
         if (src < 0) {
-            let sbase = -1;
             let board[200 + dst] = 0;
+            do Cell.move(blank, board + dbase, shown + dbase, rowAddr[dst] + 32);
         } else {
-            let sbase = rowOff[src];
             let board[200 + dst] = board[200 + src];
-        }
-        let c = 0;
-        while (c < 10) {
-            if (sbase < 0) {
-                let v = 0;
-            } else {
-                let v = board[sbase + c];
-            }
-            let i = dbase + c;
-            let board[i] = v;
-            if (~(shown[i] = v)) {
-                let shown[i] = v;
-                if (v = 0) {
-                    do Cell.fill(daddr + c, 0);
-                } else {
-                    do Cell.fill(daddr + c, 32766);
-                }
-            }
-            let c = c + 1;
+            do Cell.move(board + rowOff[src], board + dbase, shown + dbase, rowAddr[dst] + 32);
         }
         return;
     }

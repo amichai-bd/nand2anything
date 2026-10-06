@@ -20,6 +20,7 @@ SEED_WORD, GRAVITY_WORD, BOARD_WORD = 0x3FF0, 0x3FF1, 0x3FF2
 ROWS, COLS = 20, 10
 BOARD_X, BOARD_Y, CELL_W, CELL_H = 176, 8, 16, 12
 BUDGET = FRAME_INSTRUCTIONS
+CLEAR_BUDGET = BUDGET // 2     # every measured clear step keeps half a frame free
 
 # Reference piece generator and shapes (I O T S Z J L; bit = row * 4 + col).
 MASKS = [[15, 4369, 15, 4369], [51] * 4, [39, 562, 114, 305], [54, 561, 54, 561],
@@ -439,8 +440,7 @@ class TetrisTests(unittest.TestCase):
         print(f"\nper-frame busy instructions: ordinary max {worst}, min {min(busy)}; "
               f"tall-stack tetris frame {max(tall)}; budget {BUDGET}; "
               f"headroom {BUDGET / worst:.1f}x ordinary, {BUDGET / max(tall):.1f}x worst")
-        self.assertLessEqual(max(tall), 105000, "tall-stack clear keeps half a frame free")
-        self.assertLess(max(tall), BUDGET)
+        self.assertLessEqual(max(tall), CLEAR_BUDGET, "tall-stack clear keeps half a frame free")
 
     def test_numeric_hud_boundaries(self):
         """Independent decimal strings check all glyphs and carry boundaries
@@ -485,21 +485,23 @@ class TetrisTests(unittest.TestCase):
 
     def test_simultaneous_rotation_gravity_clear_budget(self):
         """At high counters, a newly pressed UP whose rotation fails and a due
-        gravity lock clear rows in the same frame. The largest shifts are a
-        four-row clear under a fifteen-row stack plus a partial top row, and
+        gravity lock clear rows in the same frame. The shifts are a four-row
+        clear under a fifteen-row stack, the same plus a partial top row, and
         a single floor clear that moves nineteen rows down. That frame must
-        fit the budget without HUD work; the following step must draw the new
-        counters and preview, rewriting only changed preview cells."""
-        stack = {(r, c) for r in range(1, 16) for c in range(COLS - 1)} | {(0, c) for c in range(3)}
-        four = stack | {(r, c) for r in range(16, ROWS) for c in range(COLS - 1)}
-        one = stack | {(ROWS - 1, c) for c in range(COLS - 1)} | \
+        keep half the budget free without HUD work; the following step must
+        draw the new counters and preview, rewriting only changed preview
+        cells."""
+        stack = {(r, c) for r in range(1, 16) for c in range(COLS - 1)}
+        under = {(r, c) for r in range(16, ROWS) for c in range(COLS - 1)}
+        top = {(0, c) for c in range(3)}
+        holes = {(ROWS - 1, c) for c in range(COLS - 1)} | \
             {(r, c) for r in range(16, ROWS - 1) for c in range(1, COLS - 1)}  # column 0 holes
-        cases = ((15, four, 2, "lines=199 score=29900", "29900", "  199"),
-                 (351, four, 6, "lines=199 score=29900", "29900", "  199"),
-                 (351, one, 6, "lines=196 score=29200", "29200", "  196"))
-        for seed, board, expected_changes, uart, score, lines in cases:
-            cleared = 4 if board is four else 1
-            with self.subTest(seed=seed, cleared=cleared):
+        cases = (("four", 15, stack | under, 2, "lines=199 score=29900", "29900", "  199"),
+                 ("four_top", 15, stack | top | under, 2, "lines=199 score=29900", "29900", "  199"),
+                 ("four_top", 351, stack | top | under, 6, "lines=199 score=29900", "29900", "  199"),
+                 ("floor", 351, stack | top | holes, 6, "lines=196 score=29200", "29200", "  196"))
+        for name, seed, board, expected_changes, uart, score, lines in cases:
+            with self.subTest(seed=seed, case=name):
                 _, before = upcoming(seed, 1)
                 _, after = upcoming(seed, 2)
                 changed = cells_of(MASKS[before][0], 0, 0) ^ cells_of(MASKS[after][0], 0, 0)
@@ -577,10 +579,10 @@ class TetrisTests(unittest.TestCase):
                 self.assertEqual([], differences[:20], "full screen differs from the specification model")
                 self.assertEqual(1, game.emu.ram[untouched], "unchanged preview cell was not rewritten")
                 game.emu.ram[untouched] = 0  # restore the oracle marker for the PNG
-                game.png(f"simultaneous_clear{cleared}_{seed}")
-                print(f"\nsimultaneous UP + gravity {cleared}-row clear seed {seed}: {busy} instructions, "
+                game.png(f"simultaneous_{name}_{seed}")
+                print(f"\nsimultaneous UP + gravity {name} clear seed {seed}: {busy} instructions, "
                       f"headroom {BUDGET - busy}; next-step HUD refresh {hud}; budget {BUDGET}")
-                self.assertLess(busy, BUDGET, "input, lock and clear fit one frame")
+                self.assertLessEqual(busy, CLEAR_BUDGET, "input, lock and clear keep half a frame free")
                 self.assertLess(hud, BUDGET // 2, "the HUD refresh step keeps half the budget free")
 
     @staticmethod

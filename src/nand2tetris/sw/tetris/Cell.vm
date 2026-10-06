@@ -105,3 +105,76 @@ goto LOOP
 label DONE
 push constant 0
 return
+
+// Cell.move(source, target, shown, address): copy the ten board words at
+// source to target and, for each cell whose shown flag differs from the new
+// value, update the flag and write the ten pixel rows from address + c with
+// the Cell.fill pattern ((-value) & 32766: 0 or 32766 for a 0/1 cell). This is
+// the line-clear row shift, where a compiled Jack loop spent about 370
+// instructions per cell before any drawing.
+function Cell.move 3
+label LOOP
+push local 0
+push constant 10
+eq
+if-goto DONE
+push argument 0
+push local 0
+add
+pop pointer 0
+push this 0
+pop local 1
+push argument 1
+push local 0
+add
+pop pointer 1
+push local 1
+pop that 0
+push argument 2
+push local 0
+add
+pop pointer 1
+push that 0
+push local 1
+eq
+if-goto NEXT
+push local 1
+pop that 0
+push argument 3
+push local 0
+add
+pop pointer 1
+push local 1
+neg
+push constant 32766
+and
+pop local 2
+push local 2
+pop that 0
+push local 2
+pop that 32
+push local 2
+pop that 64
+push local 2
+pop that 96
+push local 2
+pop that 128
+push local 2
+pop that 160
+push local 2
+pop that 192
+push local 2
+pop that 224
+push local 2
+pop that 256
+push local 2
+pop that 288
+label NEXT
+push local 0
+push constant 1
+add
+pop local 0
+goto LOOP
+label DONE
+push constant 0
+return
