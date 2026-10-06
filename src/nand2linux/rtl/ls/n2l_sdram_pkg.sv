@@ -1,4 +1,4 @@
-// nand2linux SDRAM stack package (MAS_memory_controller.md)
+// nand2linux SDRAM stack package (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. The SDR SDRAM timing profile of the board part (ISSI IS42S16320D,
 //    64 MB, 16-bit): conservative 25 MHz / CL2 / BL8 timings, kept as cycle
@@ -7,7 +7,7 @@
 // 3. The command, phase, and state records of n2l_sdram_ctrl.
 // 4. The write-buffer depth and records of n2l_mem_ctrl.
 //----------------------------------------------------------
-// Constants use the SDRAM_ prefix; see MAS_memory_controller.md.
+// Constants use the SDRAM_ prefix; see platform/MAS.md "SDRAM command sequencer".
 //----------------------------------------------------------
 
 package n2l_sdram_pkg;
@@ -20,6 +20,9 @@ package n2l_sdram_pkg;
     // (8192 rows in 64 ms at 25 MHz is 195 cycles)
     localparam int SDRAM_REFRESH_INTERVAL = 160;
     localparam int SDRAM_REFRESH_DEADLINE = 195;
+    // An idle engine refreshes once the age reaches the interval minus this
+    // margin, so a refresh rarely has to be forced in front of a request
+    localparam int SDRAM_REFRESH_EARLY_MARGIN = 32;
     localparam int SDRAM_CAS_LATENCY      = 2;
     // Beats after the READ command at which the controller samples the first
     // data beat. Settled by -mem_ctrl_smoke (mc-read-word-*): the device

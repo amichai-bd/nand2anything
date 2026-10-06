@@ -130,7 +130,7 @@ decomposition and timing.
 | Stage | Module | Responsibility |
 | --- | --- | --- |
 | Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
-| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; fetch epoch. |
+| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static prediction of the slot entering Q102H. |
 | Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM work. |
 | Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select and extension, data-access trap; registered multiply operands feed the multiplier. |
 | Q104H | `n2d_muldiv` | Registered result; registered multiply product and its word select. |
@@ -152,12 +152,30 @@ enters the queue. Responses have no ready, so a new request is issued only when
 no response is owed (or the owed one arrives on this edge) and at most one
 queue entry will remain occupied after this edge without counting on a later
 take. That rule keeps one instruction per cycle with one-edge hits and makes
-overflow impossible. Every flush (Q102H redirect, Q103H trap, halt entry,
-resume) empties the queue and flips a one-bit fetch epoch; a response whose
-recorded epoch differs is dropped. One bit suffices because a second
-redirect needs a current-epoch instruction, which cannot arrive before the
-single owed stale response. A request is suppressed in the cycle of a flush,
+overflow impossible. Every flush (Q101H predicted redirect, Q102H redirect,
+Q103H trap, halt entry, resume) empties the queue and, while a response is
+owed, marks that response stale; a stale response is dropped when it
+arrives. The mark is sticky rather than a one-bit epoch because a predicted
+redirect and the Q102H mispredict of the same branch, which was already
+queued, can flush twice before one slow response arrives. A request is suppressed in the cycle of a flush,
 so a redirect never spends the outstanding slot on the wrong path.
+
+### Static prediction
+
+`n2d_if` decodes the Q101H slot (queue head or bypassed response) for the
+prediction: opcode `JAL`, or opcode `BRANCH` with a negative immediate
+(bit 31 set), without a fetch error, and with bit 1 of the immediate clear so
+the target is word aligned. It marks such a slot `predicted_taken` and
+publishes the target, `pc` plus the J or B immediate, computed by the package
+functions `imm_j`/`imm_b` that `n2d_dec` also uses. On the edge the slot is
+taken into Q102H, `n2d_ctrl` flushes the queue and loads the fetch PC with
+that target, so the target arrives in Q102H one cycle after the predicted
+instruction leaves it: one refill clock instead of two. The take itself
+depends only on the late flush sources (resume, Q103H trap, Q102H redirect,
+halt entry), never on the prediction, so the prediction adds no loop and is
+exclusive with them. Nothing is predicted while fetch is stopped (halt
+request or drain), and a prediction never adds state: the slot bit is the
+only record.
 
 ### Forwarding and hazards
 
@@ -197,11 +215,17 @@ and registers the result into Q104H.
 
 ### Control transfer
 
-Branches are predicted not taken and resolve in Q102H together with JAL,
-JALR, and MRET. A taken transfer flushes the queue and loads the fetch PC on
-its commit edge: with one-edge hits the target reaches Q102H two cycles later
-(two bubbles). Younger instructions never reach Q102H before the flush, so
-they produce no data request or other effect.
+Branches, JAL, JALR, and MRET resolve in Q102H. The resolved direction is
+compared with the slot's `predicted_taken` bit: fetch is redirected only when
+they differ. A JAL or backward branch predicted taken and taken continues
+without a flush. A forward taken branch, JALR, or MRET (never predicted)
+flushes the queue and loads the fetch PC with the target on its commit edge,
+and a predicted-taken branch that falls through flushes and loads `pc + 4`;
+with one-edge hits the corrected path reaches Q102H two cycles later (two
+bubbles). The architectural `next_pc`, the misaligned-target check, and the
+trap behavior use the resolved direction only. Younger instructions, whether
+fetched from the predicted or the sequential path, never reach Q102H before
+the flush, so they produce no data request or other effect.
 
 ### Traps
 
@@ -341,10 +365,32 @@ Q102H operand path (forwarding multiplexer, ALU or branch compare, redirect
 and data-request controls) and the response-dependent controls: the data
 response and data ready reach the Q102H advance, which reaches the
 instruction-queue take and the instruction request valid. The data request
-address is formed from the forwarded operands in Q102H. The divider's setup
-cycle (negate, leading-one encode, shift) starts from registered operands and
-its iteration is one 33-bit subtract; neither touches the pipeline control
-paths, and the multiplier is bounded by its operand and product registers.
+address is formed from the forwarded operands in Q102H. The prediction adds
+two short branches to the fetch side: the instruction response data feeds an
+opcode compare and three instruction bits, ANDed with the take into the flush
+(queue clear, stale mark, request-valid gate), and a 32-bit add from the slot PC
+and immediate into the fetch-PC register only. Neither extends the Q102H
+operand path, and the adder is off the request and take controls.
+
+Expected impact for the deferred 25 MHz Quartus timing pass
+([issue #76](https://github.com/amichai-bd/nand2anything/issues/76) baseline,
+[issue #126](https://github.com/amichai-bd/nand2anything/issues/126) board
+qualification):
+the take already reached the flush and the request valid through the Q102H
+redirect, so the predicted flush adds one AND level beside it on the
+data-ready-to-request-valid path. The new path is the bypassed instruction
+response: response data, a 7-bit opcode compare and the immediate sign and
+alignment bits, into the flush, then the instruction request valid back to
+the I-cache. That is a cache-response-to-cache-request combinational path of
+a few LUT levels, which the timing report must show with slack at 40 ns; if
+it does not, registering the prediction one stage later (decoding only the
+queue head, not the bypass) removes it at the cost of the bypassed case. The
+target adder ends at the fetch-PC register and does not reach the request
+address. The stale mark is one flop and replaces the epoch flop. The
+divider's setup cycle (negate, leading-one encode, shift) starts from
+registered operands and its iteration is one 33-bit subtract; neither touches
+the pipeline control paths, and the multiplier is bounded by its operand and
+product registers.
 
 ## Performance monitor implementation
 
@@ -361,8 +407,10 @@ core IDs from its stage terms: Q102H left empty for the next clock because no
 instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
 Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
 a hold, divider busy clocks, data admission, a committed taken branch or jump,
-a committed or Q103H trap, a serialization wait outside a hold, and the
-halted state. The top level forms INSTRET from the same term that advances
+a committed or Q103H trap, a serialization wait outside a hold, the halted
+state, the Q101H predicted redirect (BRANCH_PREDICT_TAKEN) and a committed
+branch or jump whose direction differed from the fetched path
+(BRANCH_MISPREDICT). The top level forms INSTRET from the same term that advances
 `minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the
 selected and non-inhibited event of the current clock, and adds it on the next
 edge. The flop between the event sources and the 64-bit adders keeps the

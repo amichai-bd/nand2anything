@@ -88,7 +88,8 @@ PMON_EVENTS = {
     32: "MEM_WRITE", 33: "MEM_BACKPRESSURE", 34: "MEM_READ_SERVICE",
     64: "DCACHE_WRITE_ACCESS", 65: "UNCACHED_FB_STORE", 66: "UNCACHED_MMIO_ACCESS",
     67: "UNCACHED_WAIT", 68: "SYSTEM_SERIALIZE_HOLD", 69: "MUL_USE_HOLD",
-    76: "DEBUG_HALTED", 77: "MEM_MASTER_WAIT",
+    76: "DEBUG_HALTED", 77: "MEM_MASTER_WAIT", 78: "BRANCH_PREDICT_TAKEN",
+    79: "BRANCH_MISPREDICT",
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
 # the unattributed remainder.

@@ -46,6 +46,17 @@ class Contract:
         classes = ('write', 'fill', 'data', 'fetch')
         return classes[self.cursor:] + classes[:self.cursor]
 
+    def choice_at(self, raw=None, idle=False, ready=False):
+        # The choice of an edge that may complete the operation in flight:
+        # the controller's capture point frees it for this edge's grant
+        if self.busy is not None and (raw is not None or (self.busy[0] == 'write' and (idle or ready))):
+            busy, self.busy = self.busy, None
+            try:
+                return self.choice()
+            finally:
+                self.busy = busy
+        return self.choice()
+
     def choice(self):
         if self.busy is not None:
             return None
@@ -59,8 +70,10 @@ class Contract:
                 return channel, self.pending[channel][0]
         return None
 
-    def full_forward(self):
-        if self.busy is not None or (self.held and self.held[0] != 'write'):
+    def full_forward(self, was_busy):
+        # A forward needs no operation in flight at the start of the cycle,
+        # even one completing in it (one completion per cycle)
+        if was_busy or self.busy is not None or (self.held and self.held[0] != 'write'):
             return None
         # Only the next eligible read class may bypass the device.
         for channel in self.rotation():
@@ -100,8 +113,14 @@ class Contract:
                 self.forwarded += 1
             self.reply_due = (owner, address, raw, expected)
             del self.pending[owner]
+        # The controller's capture points: a read completes in its response
+        # cycle, a write once the controller is ready again (or idle), and
+        # the next grant may be presented in that same cycle
+        was_busy = self.busy is not None
+        if raw is not None or (was_busy and self.busy[0] == 'write' and (idle or ready)):
+            self.busy = None
         choice = self.choice()
-        forward = self.full_forward()
+        forward = self.full_forward(was_busy)
         if forward and choice[0] != 'write':
             choice = None
         assert (op is not None) == (choice is not None), ('request presence', cycle, choice, op)
@@ -129,9 +148,6 @@ class Contract:
             self.reply_due = (owner, address, None, data)
             del self.pending[owner]
             self.full_forwards += 1
-        # Completion consumed at this edge releases the old operation only next cycle.
-        if raw is not None or (self.busy is not None and self.busy[0] == 'write' and idle and op is None):
-            self.busy = None
         for owner, address in reads.items():
             assert owner not in self.pending, ('duplicate admitted channel', cycle, owner)
             Operation(address)

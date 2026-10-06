@@ -132,9 +132,11 @@ observed by DV from owner occupancy and public request/admission edges. It does
 not redefine event27 or add a PMON selector.
 
 The catalog observes accepted SDRAM owner traffic, downstream backpressure,
-read service and pending writes. It does not yet observe per-owner arbitration
+read service and pending writes. It does not observe per-owner arbitration
 wait, occupancy integrals, refresh-only interference or useful burst length;
-these remain candidates in the [performance roadmap](../performance-roadmap.md).
+the simulation-only [performance-analysis regression](../perf/HAS.md) observes
+them in Verilator, and hardware counters for them remain candidates in the
+[performance roadmap](../performance-roadmap.md).
 
 ## Implementation and verification
 

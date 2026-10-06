@@ -142,7 +142,7 @@ module n2l_soc #(
     output n2l_pkg::t_retire          retire_Q105H,
     output logic                     retire_valid_Q105H,
 
-    // SDR SDRAM pins (MAS_memory_controller.md; Terasic DRAM_* names):
+    // SDR SDRAM pins (platform/MAS.md "SDRAM command sequencer"; Terasic DRAM_* names):
     // the harness attaches n2l_sdram_model, the board the IS42S16320D
     output logic [12:0]              DRAM_ADDR,
     output logic [1:0]               DRAM_BA,

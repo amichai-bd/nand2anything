@@ -539,7 +539,11 @@ The fixture's `dram_clk` (the controller's `~clk`) is not the board's
 
 The capture target writes and read back the G3 pattern, geometry and
 per-byte masks, then wait three refresh deadlines and check the device's
-refresh, burst and response counts. The negative control forces a
+refresh, burst and response counts. The read-back also proves the
+in-burst read precharge at physical times: the device accepts a PRECHARGE at
+READ + BL or later and keeps driving the remaining beats, rejects an earlier
+one as burst truncation, and the last captured beat is still the line's.
+The negative control forces a
 whole-period shift at 25 MHz (the #161 DE2-115 PLL, 40000 ps on a 40 ns
 period) and requires the first read-back to mismatch; it documents the board
 failure mode of #222 (beat 0 lost, poison captured as the last beat) and is
@@ -940,7 +944,10 @@ pending request per read channel, and an ordered list of undrained masked
 writes. It does not use product packing helpers or private implementation state.
 Every controller rising edge observes OLD public ready/request/response values;
 completion and acceptance are checked before this edge's new request pulses or
-posted writes enter the reference. A post on the response edge cannot alter
+posted writes enter the reference. A read completes on the SDRAM response
+edge and a write when the controller is ready again or idle; the next grant
+is required on that same edge, while a full-line forward requires that no
+operation was in flight at the start of the edge. A post on the response edge cannot alter
 that response's expected bytes. The independent scoreboard holds the expected
 owner and forwarded bytes for one edge after the SDRAM response, then requires
 exactly that cache response before the controller is considered drained.
@@ -1250,6 +1257,16 @@ while busy, and exactly one response per read and none per write. Every line
 is initialized by actual writes before masked readback. This20-mask matrix
 does not enumerate all65,536 masks.
 
+The oracle also owns the [command sequencer](MAS.md#sdram-command-sequencer)
+spacing from public pins alone: every column command exactly tRCD (2) after
+its ACT, a read's PRECHARGE ALL exactly at READ + BL (inside the burst), a
+write's exactly tWR after its last beat, every ACT at least tRP after the
+preceding PRECHARGE, and every response exactly READ + CL + BL. A periodic
+refresh earlier than the interval is accepted only from interval - 32 and
+only in a cycle with no request presented. The continuous-valid stream
+therefore also proves capture in a read's response cycle and a write's
+precharge cycle. The host oracle tests reject each spacing mutation.
+
 Continuous-valid demand proves refresh arbitration with at least three loaded
 due-idle witnesses. Refresh age and ownership derive from public commands;
 the model/controller counters only corroborate them. An independent public
@@ -1349,6 +1366,13 @@ negative file/message/category mutations. Strict rc1 stays inventory evidence,
 never behavior PASS. A separate zero-diagnostic, assertion-enabled finite run
 is required; full G3 remains PENDING.
 
+
+The [command sequencer](MAS.md#sdram-command-sequencer) change re-pins the
+SDRAM package, controller, memory controller, device model and boot-owner mux
+in the direct-G3, composed-MC-G3, board and loader guards. A fresh
+uncontrolled strict frontend of every composition naming each control
+(`--lint-only --Wall --timing --assert`) gives the same uncovered-diagnostic
+and unused-rule sets as the base commit, so no rule changes.
 ## Memory-controller write-buffer witness
 
 The native target allows 180 seconds per build/run command for compilation

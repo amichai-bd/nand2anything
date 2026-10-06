@@ -1,10 +1,10 @@
-// nand2linux pin-level SDR SDRAM device model (MAS_memory_controller.md)
+// nand2linux pin-level SDR SDRAM device model (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
 //    the controller) and check the protocol: power-up length, tRP, tRCD,
 //    tRC, tWR, tRAS, the refresh interval, the mode word, closed/open banks,
 //    8-aligned columns, no overlapping bursts.
-// 2. Serve CL2 BL8 read bursts from a sparse halfword storage over the whole
+// 2. Serve CL2 BL8 read bursts from a halfword storage (with written bits) over the whole
 //    64 MiB (index = (bank << 23) | (row << 10) | column = byte offset >> 1)
 //    and apply masked write bursts (DQML/DQMH per beat, JEDEC write mask).
 // 3. Return a poison halfword for never-written locations (the two halves
@@ -15,7 +15,7 @@
 // and no fixed delay (the controller samples half a cycle later, whatever
 // the period), honours DQM as a write mask, and adds the poison and the
 // backdoor to the protocol checks
-// (MAS_memory_controller.md). Simulation-only behavioral
+// (platform/MAS.md "SDRAM command sequencer"). Simulation-only behavioral
 // model, like n2l_ram; the board part is the ISSI IS42S16320D.
 //----------------------------------------------------------
 
@@ -57,8 +57,24 @@ module n2l_sdram_model #(
     localparam int REFRESH_MAX     = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE;
     localparam int MODE_REFRESHES  = 8;
 
-    // Sparse storage keyed by the halfword index (byte offset >> 1)
-    logic [15:0] storage [logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0]];
+    // Storage indexed by the halfword index (byte offset >> 1), with one
+    // written bit per halfword: never-written halfwords read the poison. A
+    // dense array (64 MiB + 4 MiB) instead of an associative one: a loaded
+    // Linux image is ~10^7 halfwords, which a per-key tree held in ~0.5 GiB.
+    localparam int HALVES = 1 << n2l_sdram_pkg::SDRAM_HALF_ADDR_W;
+    logic [15:0] storage [0:HALVES-1];
+    logic [31:0] written [0:HALVES/32-1];
+    initial foreach (written[i]) written[i] = '0;
+
+    function automatic bit is_written(input logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0] key);
+        return written[key[n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:5]][key[4:0]];
+    endfunction
+
+    function automatic void store_half(input logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0] key,
+                                       input logic [15:0] value);
+        storage[key] = value;
+        written[key[n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:5]][key[4:0]] = 1'b1;
+    endfunction
 
     logic [15:0] device_data;
     logic        device_drive;
@@ -88,7 +104,7 @@ module n2l_sdram_model #(
     // owes a refresh and may hold a burst. `reinitialize` is the DV-only
     // protocol reset for that harness (n2l_halt_fixture calls it under
     // SoC reset, from its image-load edge): it restores the time-0 protocol
-    // state and counters exactly, keeps the sparse storage (the loaded image
+    // state and counters exactly, keeps the storage (the loaded image
     // and every written halfword survive, as the flat RAM's did), and relaxes
     // no timing check: the following power-up must again be POWERUP_MIN device
     // cycles, eight refreshes and the mode word.
@@ -123,15 +139,13 @@ module n2l_sdram_model #(
     initial reinitialize();
 
     // The poison-aware halfword read. `index` is an int for its arithmetic
-    // callers; only its halfword-address bits select a key. exists() returns
-    // an int count, so each presence test compares it explicitly (Verilator
-    // 5.032 rejects an int as a 1-bit condition).
+    // callers; only its halfword-address bits select a key.
     /* verilator lint_off UNUSEDSIGNAL */
     function automatic logic [15:0] read_half(input int index);
     /* verilator lint_on UNUSEDSIGNAL */
         logic [n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:0] key;
         key = n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(index);
-        return (storage.exists(key) != 0) ? storage[key] : UNWRITTEN_HALF;
+        return is_written(key) ? storage[key] : UNWRITTEN_HALF;
     endfunction
 
     // A masked write of one beat: unmasked bytes must be known; a masked byte
@@ -151,11 +165,11 @@ module n2l_sdram_model #(
             if ($isunknown(beat[15:8])) $fatal(1, "n2l_sdram_model: unknown %s (high)", what);
             merged[15:8] = beat[15:8];
         end
-        if (!mask_low || !mask_high) storage[key] = merged;
+        if (!mask_low || !mask_high) store_half(key, merged);
     endfunction
 
     //----------------------------------------------------------
-    // Backdoor (DV harness image load, MAS_memory_controller.md "Backdoor load")
+    // Backdoor (DV harness image load, platform/DV.md)
     //----------------------------------------------------------
 
     // `offset` is the byte offset inside the RAM window (word aligned); its
@@ -164,8 +178,8 @@ module n2l_sdram_model #(
     function automatic void backdoor_write_word(input logic [n2l_sdram_pkg::SDRAM_ADDR_W-1:0] offset,
                                                 input logic [31:0] word);
     /* verilator lint_on UNUSEDSIGNAL */
-        storage[offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1]]         = word[15:0];
-        storage[offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1] + 1'b1]  = word[31:16];
+        store_half(offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1], word[15:0]);
+        store_half(offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1] + 1'b1, word[31:16]);
     endfunction
 
     /* verilator lint_off UNUSEDSIGNAL */
@@ -176,9 +190,9 @@ module n2l_sdram_model #(
         logic [15:0] low_half;
         logic [15:0] high_half;
         low_key   = offset[n2l_sdram_pkg::SDRAM_ADDR_W-1:1];
-        high_key  = low_key + 1'b1;   // a key-width sum (5.032 sized it to the element inside exists())
-        low_half  = (storage.exists(low_key) != 0) ? storage[low_key] : UNWRITTEN_HALF;
-        high_half = (storage.exists(high_key) != 0) ? storage[high_key] : UNWRITTEN_HALF;
+        high_key  = low_key + 1'b1;
+        low_half  = is_written(low_key) ? storage[low_key] : UNWRITTEN_HALF;
+        high_half = is_written(high_key) ? storage[high_key] : UNWRITTEN_HALF;
         return {high_half, low_half};
     endfunction
 
@@ -211,6 +225,11 @@ module n2l_sdram_model #(
                     if (cycle < POWERUP_MIN) $fatal(1, "n2l_sdram_model: powerup too short");
                     if (write_remaining != 0 || cycle - last_write < 1)
                         $fatal(1, "n2l_sdram_model: early write precharge");
+                    // JEDEC: a PRECHARGE before READ + BL truncates the burst
+                    // (one at READ + BL lets the remaining beats finish)
+                    if (read_remaining != 0 &&
+                        cycle - (read_due - n2l_sdram_pkg::SDRAM_CAS_LATENCY) < n2l_sdram_pkg::SDRAM_BURST_BEATS)
+                        $fatal(1, "n2l_sdram_model: precharge truncates a read burst");
                     for (int b = 0; b < 4; b++) begin
                         if (addr[10] || (b == int'(bank))) begin
                             if (bank_open[b] && (cycle - last_activate[b] < 2))
@@ -277,7 +296,7 @@ module n2l_sdram_model #(
             // Read beats leave at this edge; the controller samples them half
             // a cycle later on its own rising edge
             if ((read_remaining != 0) && (cycle >= read_due)) begin
-                if (storage.exists(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index)) == 0) begin
+                if (!is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index))) begin
                     if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");
                     unwritten_reads++;
                 end
