@@ -137,6 +137,26 @@ class FakeToolTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'timeout'):
             q.program(step(), sof=sof, cable='USB-Blaster [USB-0]', board='de2_115', idcode='020F70DD', quartus_bin=self.bin, output=Path(self.temp.name) / 'run4', timeout=0.5)
 
+    def test_worktree_console_offers_its_own_newer_sof_and_checks_its_own_sources(self):
+        main = Path(self.temp.name) / 'main'
+        gitdir = main / '.git/worktrees/wt'; gitdir.mkdir(parents=True)
+        (gitdir / 'commondir').write_text('../..\n')
+        tree = main / 'worktrees/wt'; (tree / 'src/x').mkdir(parents=True)
+        (tree / '.git').write_text(f'gitdir: {gitdir}\n')
+        self.assertEqual(q.repository_root(tree), main)
+        (tree / 'src/x/a.sv').write_text('module a; endmodule // worktree\n')
+        old = main / 'workdir/run/project/output_files'; old.mkdir(parents=True)
+        (old / 'n2l_de2_115.sof').write_bytes(b'main bits')
+        os.utime(old / 'n2l_de2_115.sof', (1, 1))
+        project = tree / 'workdir/run/project'; (project / 'output_files').mkdir(parents=True)
+        sof = project / 'output_files/n2l_de2_115.sof'; sof.write_bytes(b'worktree bits')
+        (project / 'inputs.json').write_text(json.dumps({'files': {'src/x/a.sv': q.sha256(tree / 'src/x/a.sv')}}))
+        status = q.sof_status(tree)
+        self.assertEqual(Path(status['path']), sof)                    # the worktree's newer SOF, not main's
+        self.assertIs(status['stale'], False)                          # compared with the worktree's sources
+        (tree / 'src/x/a.sv').write_text('module a; endmodule // edited\n')
+        self.assertIs(q.sof_status(tree)['stale'], True)
+
     def test_sof_status_reads_the_snapshot_and_flags_changed_sources(self):
         root = Path(self.temp.name) / 'root'
         (root / '.git').mkdir(parents=True)

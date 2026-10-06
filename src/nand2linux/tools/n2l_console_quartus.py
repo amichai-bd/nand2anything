@@ -269,8 +269,9 @@ def _snapshot_files(sof):
 
 def sof_status(root=None, sof=None, board='de2_115'):
     """Newest SOF of the board's project with age and a stale flag: stale when any recorded `src/` input
-    hash differs from the working tree (a SOF without a recorded snapshot is unverifiable, not stale)."""
-    root = repository_root(root or CHECKOUT)
+    hash differs from the console's own working tree (a SOF without a recorded snapshot is unverifiable,
+    not stale). `root` is the console's checkout, a worktree included; the scan also covers the main one."""
+    root = Path(root) if root else CHECKOUT
     sof = Path(sof) if sof else newest_sof(root, board)
     if sof is None:
         return {'path': None, 'stale': None, 'board': board, 'detail': f'no {sof_name(board)} found below workdir/ — Synthesize'}
