@@ -27,8 +27,13 @@ package n2d_core_pkg;
     localparam logic [31:0] INSN_RET    = 32'h0000_8067;
     localparam logic [4:0]  REG_RA      = 5'd1;
 
-    // Return-address stack entries (core/MAS.md "Return-address stack")
-    localparam int RAS_DEPTH = 8;
+    // Fetch predictor sizes (core/MAS.md "Return-address stack" and
+    // "Branch target buffer"); n2d_rv32im_core parameters default to these,
+    // and 0 removes either predictor.
+    localparam int RAS_DEPTH_DEFAULT = 8;
+    localparam int BTB_ENTRIES_DEFAULT = 16;
+    // BTB partial tag: PC bits above the index; an alias is verified in Q102H.
+    localparam int BTB_TAG_BITS = 14;
 
     localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;
 

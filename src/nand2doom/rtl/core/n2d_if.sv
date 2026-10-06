@@ -27,7 +27,15 @@
 //    wraps on overflow (the oldest entry is overwritten) and an empty stack
 //    predicts nothing. A trap clears it (ras_clear_i), because the only
 //    instruction that can update it and then not retire is the one a trap
-//    discards or the trapping one itself.
+//    discards or the trapping one itself. RAS_DEPTH = 0 removes it.
+// 7. Predict forward conditional branches and JALRs other than returns with
+//    a direct-mapped branch target buffer indexed and tagged by the slot PC.
+//    A hit marks the slot predicted_taken with the stored target. n2d_ctrl
+//    writes an entry when such a transfer commits taken and invalidates a
+//    matching entry when it commits not taken, so only retiring
+//    instructions train it. Q102H checks every predicted target, so a
+//    partial-tag alias or a stale target costs a mispredict, never
+//    correctness. BTB_ENTRIES = 0 removes it.
 //----------------------------------------------------------
 // The request may be withdrawn or its address changed only while it has not
 // been accepted and only because of a flush (redirect, trap, halt or
@@ -37,7 +45,12 @@
 
 `include "src/common/rtl/macros.vh"
 
-module n2d_if (
+module n2d_if #(
+    // Return-address stack entries: 0 (disabled) or a power of two >= 2
+    parameter int RAS_DEPTH = n2d_core_pkg::RAS_DEPTH_DEFAULT,
+    // Branch target buffer entries: 0 (disabled) or a power of two >= 2
+    parameter int BTB_ENTRIES = n2d_core_pkg::BTB_ENTRIES_DEFAULT
+) (
     input  logic                      clk_i,
     input  logic                      rst_i,
     input  logic                      enable_i,
@@ -52,6 +65,11 @@ module n2d_if (
     input  logic                      take_i,
     // Empty the return-address stack (a trap discarded or is the Q102H slot)
     input  logic                      ras_clear_i,
+    // A forward branch or non-return JALR commits in Q102H: train the BTB
+    input  logic                      btb_update_i,
+    input  logic [31:0]               btb_update_pc_i,
+    input  logic                      btb_update_taken_i,
+    input  logic [31:0]               btb_update_target_i,
 
     output logic                      instruction_request_valid_o,
     input  logic                      instruction_request_ready_i,
@@ -68,11 +86,7 @@ module n2d_if (
 );
     import n2d_core_pkg::*;
 
-    localparam int RAS_INDEX_BITS = $clog2(RAS_DEPTH);
-
     typedef struct packed {
-        logic [RAS_INDEX_BITS-1:0] ras_top;    // entry the next pop returns
-        logic [RAS_INDEX_BITS:0]   ras_count;  // valid entries, 0..RAS_DEPTH
         logic [31:0]               pc;
         logic                      outstanding;
         logic                      outstanding_stale;
@@ -82,8 +96,6 @@ module n2d_if (
     } t_if_regs;
 
     localparam t_if_regs IF_RESET = '{
-        ras_top: '0,
-        ras_count: '0,
         pc: 32'h0000_0000,
         outstanding: 1'b0,
         outstanding_stale: 1'b0,
@@ -92,9 +104,6 @@ module n2d_if (
         entry1: '0};
 
     t_if_regs if_q, if_d;
-    // Return-address stack storage; ras_count says which entries are live.
-    logic [31:0] ras_q [RAS_DEPTH];
-    logic [31:0] ras_d [RAS_DEPTH];
 
     logic                      response_now;
     logic                      response_current;
@@ -114,9 +123,14 @@ module n2d_if (
     logic                      predict_target_aligned;
     logic                      head_call;
     logic                      head_return;
+    logic                      head_indirect;
+    logic                      head_btb;
     logic                      ras_push;
     logic                      ras_pop;
-    logic [RAS_INDEX_BITS-1:0] ras_push_index;
+    logic                      ras_valid;    // the stack holds an entry
+    logic [31:0]               ras_top_target;
+    logic                      btb_hit;      // the slot PC matches a valid entry
+    logic [31:0]               btb_target;
 
     always_comb begin
         response_now = instruction_response_valid_i && if_q.outstanding;
@@ -130,7 +144,11 @@ module n2d_if (
         response_slot.predicted_target = 32'b0;
 
         head_slot = if_q.entry0.valid ? if_q.entry0 : response_slot;
+    end
 
+    // Prediction of the head; a separate process from the head itself
+    // because the BTB lookup reads the head PC and feeds the prediction.
+    always_comb begin
         // Static backward-taken/forward-not-taken prediction of the head.
         // Fetch PCs are word aligned, so the target is aligned exactly when
         // bit 1 of the immediate is zero; only such transfers are predicted.
@@ -146,16 +164,24 @@ module n2d_if (
              (head_slot.instruction[6:0] == OPCODE_JALR)) &&
             (head_slot.instruction[11:7] == REG_RA);
         head_return = head_slot.valid && !head_slot.fetch_error &&
-            (head_slot.instruction == INSN_RET) && (if_q.ras_count != '0);
+            (head_slot.instruction == INSN_RET) && ras_valid;
+        // The BTB covers what static prediction cannot: forward branches and
+        // JALRs other than the canonical return.
+        head_indirect = (head_slot.instruction[6:0] == OPCODE_JALR) &&
+            (head_slot.instruction != INSN_RET);
+        head_btb = head_slot.valid && !head_slot.fetch_error && btb_hit &&
+            (((head_slot.instruction[6:0] == OPCODE_BRANCH) && !head_slot.instruction[31]) ||
+             head_indirect);
 
-        // Stack entries are pushed from word-aligned PCs, so a predicted
-        // return target is word aligned too.
-        if (head_return) predict_target_Q101H_o = ras_q[if_q.ras_top];
+        // Stack entries are pushed from word-aligned PCs and BTB targets are
+        // stored word aligned, so every predicted target is word aligned.
+        if (head_return) predict_target_Q101H_o = ras_top_target;
+        else if (head_btb) predict_target_Q101H_o = btb_target;
         else predict_target_Q101H_o = head_slot.pc +
             (predict_jal ? imm_j(head_slot.instruction) : imm_b(head_slot.instruction));
 
         slot_Q101H_o = head_slot;
-        slot_Q101H_o.predicted_taken = head_return || (head_slot.valid &&
+        slot_Q101H_o.predicted_taken = head_return || head_btb || (head_slot.valid &&
             !head_slot.fetch_error && (predict_jal || predict_branch) && predict_target_aligned);
         slot_Q101H_o.predicted_target = slot_Q101H_o.predicted_taken ? predict_target_Q101H_o
                                                                       : 32'b0;
@@ -166,6 +192,9 @@ module n2d_if (
     always_comb begin
 
         pop = take_i && if_q.entry0.valid;
+        // The return-address stack is updated as the slot enters Q102H.
+        ras_push = take_i && head_call;
+        ras_pop = take_i && head_return;
         bypass = take_i && !if_q.entry0.valid;
         push = response_current && !flush_i && !bypass;
 
@@ -215,26 +244,129 @@ module n2d_if (
         if (redirect_valid_i) if_d.pc = redirect_pc_i;
         else if (request_accept) if_d.pc = if_q.pc + 32'd4;
 
-        // Return-address stack: updated as the slot enters Q102H.
-        ras_push = take_i && head_call;
-        ras_pop = take_i && head_return;
-        ras_push_index = if_q.ras_top + RAS_INDEX_BITS'(1);
-        ras_d = ras_q;
-        if (ras_clear_i) begin
-            if_d.ras_count = '0;
-        end else if (ras_push) begin
-            ras_d[ras_push_index] = head_slot.pc + 32'd4;
-            if_d.ras_top = ras_push_index;
-            if (if_q.ras_count != (RAS_INDEX_BITS+1)'(RAS_DEPTH))
-                if_d.ras_count = if_q.ras_count + (RAS_INDEX_BITS+1)'(1);
-        end else if (ras_pop) begin
-            if_d.ras_top = if_q.ras_top - RAS_INDEX_BITS'(1);
-            if_d.ras_count = if_q.ras_count - (RAS_INDEX_BITS+1)'(1);
-        end
     end
 
     `N2A_DFF_RST_VAL(if_q, if_d, clk_i, rst_i, IF_RESET)
-    `N2A_DFF_ARRAY_EN(ras_q, ras_d, clk_i, ras_push)
+
+    //----------------------------------------------------------
+    // Return-address stack: circular, so a push when full overwrites the
+    // oldest entry; count says how many entries are live.
+    //----------------------------------------------------------
+    if (RAS_DEPTH > 0) begin : g_ras
+        localparam int INDEX_BITS = $clog2(RAS_DEPTH);
+
+        typedef struct packed {
+            logic [INDEX_BITS-1:0] top;    // entry the next pop returns
+            logic [INDEX_BITS:0]   count;  // live entries, 0..RAS_DEPTH
+        } t_ras_regs;
+
+        t_ras_regs ras_q, ras_d;
+        logic [31:0] entry_q [RAS_DEPTH];
+        logic [31:0] entry_d [RAS_DEPTH];
+        logic [INDEX_BITS-1:0] push_index;
+
+        // Lookup and update are separate processes: the update depends on the
+        // take, which depends on the lookup through the prediction.
+        always_comb begin
+            ras_valid = ras_q.count != '0;
+            ras_top_target = entry_q[ras_q.top];
+        end
+
+        always_comb begin
+            push_index = ras_q.top + INDEX_BITS'(1);
+            ras_d = ras_q;
+            entry_d = entry_q;
+            if (ras_clear_i) begin
+                ras_d.count = '0;
+            end else if (ras_push) begin
+                entry_d[push_index] = head_slot.pc + 32'd4;
+                ras_d.top = push_index;
+                if (ras_q.count != (INDEX_BITS+1)'(RAS_DEPTH))
+                    ras_d.count = ras_q.count + (INDEX_BITS+1)'(1);
+            end else if (ras_pop) begin
+                ras_d.top = ras_q.top - INDEX_BITS'(1);
+                ras_d.count = ras_q.count - (INDEX_BITS+1)'(1);
+            end
+        end
+
+        `N2A_DFF_RST(ras_q, ras_d, clk_i, rst_i)
+        `N2A_DFF_ARRAY_EN(entry_q, entry_d, clk_i, ras_push)
+
+        `N2A_ASSERT(if_ras_count_bounded, clk_i, rst_i,
+            ras_q.count <= (INDEX_BITS+1)'(RAS_DEPTH))
+    end else begin : g_no_ras
+        assign ras_valid = 1'b0;
+        assign ras_top_target = 32'b0;
+        logic unused_ras;
+        assign unused_ras = ^{ras_clear_i, ras_push, ras_pop};
+    end
+
+    //----------------------------------------------------------
+    // Branch target buffer: direct mapped by PC[INDEX+1:2], tagged by the
+    // next BTB_TAG_BITS PC bits; an entry holds a word-aligned target.
+    //----------------------------------------------------------
+    if (BTB_ENTRIES > 0) begin : g_btb
+        localparam int INDEX_BITS = $clog2(BTB_ENTRIES);
+        localparam int TAG_LOW = INDEX_BITS + 2;
+
+        typedef struct packed {
+            logic [BTB_TAG_BITS-1:0] tag;
+            logic [29:0]             target;   // target[31:2]
+        } t_btb_entry;
+
+        logic [BTB_ENTRIES-1:0] valid_q, valid_d;
+        t_btb_entry entry_q [BTB_ENTRIES];
+        t_btb_entry entry_d [BTB_ENTRIES];
+        logic [INDEX_BITS-1:0] lookup_index;
+        logic [INDEX_BITS-1:0] update_index;
+        logic                  update_tag_match;
+        logic                  write;
+
+        always_comb begin
+            lookup_index = head_slot.pc[TAG_LOW-1:2];
+            btb_hit = valid_q[lookup_index] &&
+                (entry_q[lookup_index].tag == head_slot.pc[TAG_LOW +: BTB_TAG_BITS]);
+            btb_target = {entry_q[lookup_index].target, 2'b00};
+        end
+
+        // Separate from the lookup: the update follows the Q102H advance,
+        // which the lookup reaches through the prediction and the take.
+        always_comb begin
+            // Taken: (re)write the entry. Not taken: drop the entry only if
+            // it is this instruction's, so an alias is not evicted.
+            update_index = btb_update_pc_i[TAG_LOW-1:2];
+            update_tag_match = entry_q[update_index].tag ==
+                btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
+            write = btb_update_i && btb_update_taken_i;
+            valid_d = valid_q;
+            entry_d = entry_q;
+            if (write) begin
+                valid_d[update_index] = 1'b1;
+                entry_d[update_index].tag = btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
+                entry_d[update_index].target = btb_update_target_i[31:2];
+            end else if (btb_update_i && update_tag_match) begin
+                valid_d[update_index] = 1'b0;
+            end
+        end
+
+        `N2A_DFF_RST(valid_q, valid_d, clk_i, rst_i)
+        `N2A_DFF_ARRAY_EN(entry_q, entry_d, clk_i, write)
+
+        // PC bits above the partial tag and the byte offset are not stored.
+        logic unused_update_pc;
+        assign unused_update_pc = ^{btb_update_pc_i[31:TAG_LOW+BTB_TAG_BITS],
+                                    btb_update_pc_i[1:0]};
+
+        // A misaligned target traps in Q102H and never trains the buffer.
+        `N2A_ASSERT(if_btb_target_aligned, clk_i, rst_i,
+            !write || (btb_update_target_i[1:0] == 2'b00))
+    end else begin : g_no_btb
+        assign btb_hit = 1'b0;
+        assign btb_target = 32'b0;
+        logic unused_btb;
+        assign unused_btb = ^{btb_update_i, btb_update_pc_i, btb_update_taken_i,
+                              btb_update_target_i};
+    end
 
     `N2A_ASSERT(if_queue_no_overflow, clk_i, rst_i,
         !(push && entry0_after_pop.valid && entry1_after_pop.valid && !flush_i))
@@ -243,8 +375,8 @@ module n2d_if (
     `N2A_ASSERT(if_fetch_pc_aligned, clk_i, rst_i, if_q.pc[1:0] == 2'b00)
     `N2A_ASSERT(if_predicted_target_aligned, clk_i, rst_i,
         !slot_Q101H_o.predicted_taken || (predict_target_Q101H_o[1:0] == 2'b00))
-    `N2A_ASSERT(if_ras_count_bounded, clk_i, rst_i,
-        if_q.ras_count <= (RAS_INDEX_BITS+1)'(RAS_DEPTH))
-    `N2A_ASSERT_PARAM(g_invalid_ras_depth, (RAS_DEPTH >= 2) &&
-        ((RAS_DEPTH & (RAS_DEPTH - 1)) == 0), "RAS_DEPTH must be a power of two")
+    `N2A_ASSERT_PARAM(g_invalid_ras_depth, (RAS_DEPTH == 0) || ((RAS_DEPTH >= 2) &&
+        ((RAS_DEPTH & (RAS_DEPTH - 1)) == 0)), "RAS_DEPTH must be 0 or a power of two >= 2")
+    `N2A_ASSERT_PARAM(g_invalid_btb_entries, (BTB_ENTRIES == 0) || ((BTB_ENTRIES >= 2) &&
+        ((BTB_ENTRIES & (BTB_ENTRIES - 1)) == 0)), "BTB_ENTRIES must be 0 or a power of two >= 2")
 endmodule

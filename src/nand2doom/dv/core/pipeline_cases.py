@@ -905,6 +905,79 @@ async def check_return_prediction(dut, rng: random.Random) -> None:
                     reference.cycles, (reference.cycles + 1) // 2)
 
 
+# BTB alias sites: the same index and partial tag (PC bits 19..2) at 1 MiB
+# and 2 MiB strides, so the default 16-entry, 14-bit-tag buffer confuses them.
+ALIAS_BRANCH = 0x400
+ALIAS_JUMP = 0x440
+MIB = 0x10_0000
+
+
+def btb_alias_program() -> list[int]:
+    """Train BTB entries, then execute different control transfers that
+    alias them: a never-taken forward branch hitting a taken entry, a taken
+    branch whose target differs, and an indirect jump whose register target
+    differs. Every wrong prediction must recover without retiring the
+    predicted path. x6 accumulates one marker per executed block; 0x600
+    receives it. Poison stores (0x5fc) sit on every wrong predicted path."""
+    poison = encode_s(0x5FC, RA, 0, 2)
+    ret = RET
+
+    def call_abs(address: int) -> list[int]:
+        return [*load_immediate(5, address), encode_i(0, 5, 0, RA, 0x67)]
+
+    main = assemble([
+        encode_i(0x7FC, 0, 0, SP),
+        encode_i(0, 0, 0, 6),
+        *link_to(8, "t1"),
+        *call_abs(ALIAS_BRANCH), *call_abs(ALIAS_BRANCH),        # train: taken to +12
+        *call_abs(ALIAS_BRANCH + MIB),                           # alias, not taken
+        *call_abs(ALIAS_BRANCH), *call_abs(ALIAS_BRANCH),        # retrain
+        *call_abs(ALIAS_BRANCH + 2 * MIB),                       # alias, taken to +8
+        *call_abs(ALIAS_BRANCH),                                 # entry now holds +8 target
+        *call_abs(ALIAS_JUMP), *call_abs(ALIAS_JUMP),            # train: jump to t1
+        *link_to(8, "t2"),
+        *call_abs(ALIAS_JUMP + MIB),                             # alias jump to t2
+        encode_s(0x600, 6, 0, 2),
+        EBREAK,
+        "t1:", encode_i(16, 6, 0, 6), ret, poison,
+        "t2:", encode_i(256, 6, 0, 6), ret, poison,
+    ])
+    assert 4 * len(main) <= ALIAS_BRANCH
+    blocks = {
+        ALIAS_BRANCH: [encode_b(12, 0, 0, 0), poison, poison, encode_i(1024, 6, 0, 6), ret],
+        ALIAS_BRANCH + MIB: [encode_b(12, 0, 0, 1), encode_i(1, 6, 0, 6), ret, poison],
+        ALIAS_BRANCH + 2 * MIB: [encode_b(8, 0, 0, 0), poison, encode_i(4, 6, 0, 6), ret],
+        ALIAS_JUMP: [encode_i(0, 8, 0, 0, 0x67), poison],
+        ALIAS_JUMP + MIB: [encode_i(0, 8, 0, 0, 0x67), poison],
+    }
+    words = main + [NOP] * ((ALIAS_BRANCH + 2 * MIB) // 4 + 8 - len(main))
+    for address, block in blocks.items():
+        words[address // 4: address // 4 + len(block)] = block
+    return words
+
+
+# Five ALIAS_BRANCH calls, one per alias, two jumps to t1 and one to t2.
+BTB_ALIAS_SUM = 5 * 1024 + 1 + 4 + 2 * 16 + 256
+
+
+async def check_btb_aliasing(dut, rng: random.Random) -> None:
+    """Partial-tag BTB aliases and stale targets recover in Q102H: a hit on
+    a not-taken branch, a taken branch with another target and an indirect
+    jump with another register target each retire only the architectural
+    path, under the one-cycle responder and random port timing."""
+    program = btb_alias_program()
+    for seed in range(6):
+        if seed == 0:
+            instruction, data = PortTiming(), PortTiming()
+        else:
+            instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        result = await run_program(dut, program, stop_cause=3, max_cycles=3000,
+                                   instruction=instruction, data=data, seed=seed)
+        assert word(result.memory, 0x5FC) == 0, "speculative poison store retired"
+        assert word(result.memory, 0x600) == BTB_ALIAS_SUM, hex(word(result.memory, 0x600))
+    cocotb.log.info("BTB aliasing: 6 timings, last run %d clocks", result.cycles)
+
+
 # ---------------------------------------------------------------------------
 # Seeded random instruction streams
 # ---------------------------------------------------------------------------

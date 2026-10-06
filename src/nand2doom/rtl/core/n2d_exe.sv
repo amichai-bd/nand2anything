@@ -12,8 +12,9 @@
 // 3. Resolve branches, JAL, JALR and MRET and report the architectural
 //    next PC. Fetch followed the slot's prediction (predicted_taken: JAL,
 //    backward branches and returns with a stacked address taken, everything
-//    else sequential), so a redirect is reported only when the resolved
-//    direction differs or a predicted return resolves to another target.
+//    else sequential; forward branches and other JALRs taken on a BTB hit),
+//    so a redirect is reported only when the resolved direction differs or
+//    a predicted transfer resolves to another target.
 // 4. Form the effective address, byte lanes and aligned store word.
 // 5. Report the precise synchronous exception of the Q102H slot, if any.
 //----------------------------------------------------------
@@ -150,12 +151,12 @@ module n2d_exe (
         target_misaligned = taken_o && (control_target[1:0] != 2'b00);
         // Fetch is on the wrong path: an unpredicted transfer, a
         // predicted-taken branch that falls through (next_pc_o = pc + 4), or
-        // a predicted return whose stacked address is wrong. A predicted
-        // JALR is always JALR x0, 0(ra), so its target is rs1 with bit 0
-        // cleared and the check compares rs1 beside the target adder.
+        // a predicted transfer whose stacked or buffered target differs
+        // (a stale entry, a BTB partial-tag alias, or a JALR whose rs1
+        // changed). Static JAL and branch targets always match.
         redirect_o = (taken_o != slot_Q102H_i.predicted_taken) ||
-            (slot_Q102H_i.predicted_taken && dec_Q102H_i.is_jalr &&
-             (rs1_value_o[31:1] != slot_Q102H_i.predicted_target[31:1]));
+            (slot_Q102H_i.predicted_taken && taken_o &&
+             (control_target[31:1] != slot_Q102H_i.predicted_target[31:1]));
 
         mem_address_o = rs1_value_o + (dec_Q102H_i.is_store ? dec_Q102H_i.imm_s : dec_Q102H_i.imm_i);
         mem_write_data_o = rs2_value_o << {mem_address_o[1:0], 3'b000};
