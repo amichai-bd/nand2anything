@@ -134,7 +134,7 @@
     "16k": {
       "target": "n2l_perf_linux",
       "cache_set_adrs_width": 8,
-      "description": "canonical 16 KiB I/D caches (n2l_cache_pkg default)"
+      "description": "canonical product caches (n2l_cache_pkg defaults: 64 KiB 8-way I, 16 KiB 4-way D)"
     },
     "4k": {
       "target": "n2l_perf_linux_4k",
@@ -144,7 +144,7 @@
     "off": {
       "target": "n2l_perf_linux_off",
       "cache_set_adrs_width": 8,
-      "description": "canonical 16 KiB caches, telemetry monitors not built (equivalence/overhead reference)"
+      "description": "canonical product caches, telemetry monitors not built (equivalence/overhead reference)"
     }
   },
   "equivalence": {

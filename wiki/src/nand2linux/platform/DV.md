@@ -3148,8 +3148,9 @@ hold, independent write enable and OLD_DATA on a same-address collision.
 ### Cache geometry coverage
 
 The [cache geometry](MAS.md#cache-geometry) is a parameter of each side. The
-cache targets build the product 16 KiB geometry (256 sets x 4 ways, tag = Sv32
-physical page number).
+cache targets build each side's product geometry: the I-cache 64 KiB (512
+sets x 8 ways) and the D-cache 16 KiB (256 sets x 4 ways, tag = Sv32 physical
+page number).
 
 Small eviction-pressure profiles override one side's set width to 6 (64 sets,
 4 KiB) through the builder's `parameters` field, so that side reaches eviction
