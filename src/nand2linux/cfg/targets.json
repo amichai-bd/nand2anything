@@ -7059,7 +7059,7 @@
     },
     "n2l_perf_linux_4k": {
       "kind": "cocotb",
-      "description": "DV-only n2l performance-analysis regression with the 4 KiB I/D cache geometry (CACHE_SET_ADRS_WIDTH=6): the configuration B side of A/B tier checks",
+      "description": "DV-only n2l performance-analysis regression with the 4 KiB I/D cache geometry (ICACHE_SET_ADRS_WIDTH = DCACHE_SET_ADRS_WIDTH = 6): the configuration B side of A/B tier checks",
       "top": "n2l_perf_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -7148,7 +7148,8 @@
       "public_depth": 1,
       "timescale": "1ns/1ps",
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "ICACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_perf_linux_off": {
