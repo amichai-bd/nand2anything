@@ -107,10 +107,13 @@ class Bench:
         await FallingEdge(self.dut.clk_i)
         self.dut.lcd_enable_i.value = int(on)
 
-    async def drive_frame(self, frame, gap_max=3, last_pixel_edge=None):
+    async def drive_frame(self, frame, gap_max=3, last_pixel_edge=None, lcd_after_last=None):
         """Emit every pixel of ``frame`` in raster order as one-cycle pulses
         separated by 0..gap_max idle cycles. With ``last_pixel_edge`` the
-        final pixel (159, 143) is sampled exactly at that rising edge."""
+        final pixel (159, 143) is sampled exactly at that rising edge; with
+        ``lcd_after_last`` the LCD enable takes that value on the falling
+        edge that withdraws the final pixel, so it is sampled at the very
+        next rising edge after the pixel's."""
         d = self.dut
         for y in range(m.FRAME_HEIGHT):
             for x in range(m.FRAME_WIDTH):
@@ -129,7 +132,9 @@ class Bench:
                 d.pixel_y_i.value = y
                 await FallingEdge(d.clk_i)
                 d.pixel_valid_i.value = 0
-                gap = self.rng.randrange(gap_max + 1)
+                if last and lcd_after_last is not None:
+                    d.lcd_enable_i.value = int(lcd_after_last)
+                gap = 0 if last else self.rng.randrange(gap_max + 1)
                 if gap:
                     # Idle cycles; the next falling edge awaited is unambiguous.
                     await Timer(gap * CLOCK_PERIOD_NS - 10, unit='ns')
@@ -353,8 +358,7 @@ async def display_contract(dut):
         # the cycle after that edge and is sampled together with the origin
         # (coincident) or long before it.
         sample = origin if coincident else origin - 100_000
-        await b.drive_frame(random_frame(b.rng), gap_max=1, last_pixel_edge=sample)
-        await b.set_lcd(True)
+        await b.drive_frame(random_frame(b.rng), gap_max=1, last_pixel_edge=sample, lcd_after_last=True)
         assert b.now_edge() == sample, (b.now_edge(), sample)
         _, captured = await b.capture_lines(b.sample_lines())
         check_pulses(b.events_since(phase_edge), ('frame_complete_o',), f'phase 7 coincident={coincident}')
