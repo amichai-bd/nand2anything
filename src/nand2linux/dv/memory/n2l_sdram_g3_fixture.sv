@@ -21,7 +21,7 @@ module n2l_sdram_g3_fixture (
     logic unused_memory_safe, unused_reinit_done, unused_engine_ready;
     assign dram_data = dram_dq;
     n2l_sdram_ctrl #(
-        .REFRESH_INTERVAL(160), .REFRESH_DEADLINE(195), .READ_CAPTURE(2)
+        .REFRESH_INTERVAL(160), .REFRESH_DEADLINE(195), .READ_CAPTURE(n2l_sdram_pkg::SDRAM_READ_CAPTURE)
     ) u_controller (
         .clk(clk), .rst(rst), .request_valid(request_valid),
         .mem_quiesce(1'b0), .commit_pending(1'b0), .reset_commit(1'b0),

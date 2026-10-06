@@ -53,8 +53,8 @@ module n2l_soc #(
     // default; the board scales them to its clock)
     parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
     parameter int  SDRAM_REFRESH_DEADLINE_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
-    // The SDRAM read-capture beat (the package's CL for the model, CL - 1 for
-    // the real part)
+    // The SDRAM read-capture beat (the package's CL - 1, the same for the
+    // simulation model and the real part)
     parameter int  SDRAM_READ_CAPTURE_CYCLES     = n2l_sdram_pkg::SDRAM_READ_CAPTURE,
     // VGA text console scan-out (MAS_vga.md): 0 keeps the window's
     // registers and RAMs and ties the display lanes off (no pixel-domain

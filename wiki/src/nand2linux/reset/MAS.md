@@ -111,7 +111,7 @@ are covered by the same expressions
 ([`derive_bounds`](../../../../src/nand2linux/dv/reset/warm_reset_block_model.py)
 mirrors them and the unit tests check both profiles):
 
-| Term | Expression | 25 MHz (160/195, capture 2) | 12.5 MHz (62/97, capture 1) |
+| Term | Expression | 25 MHz (160/195, capture 1) | 12.5 MHz (62/97, capture 1) |
 | --- | --- | --- | --- |
 | `T_op` | `max(1+tRCD+(capture+8)+1+tRP+1, 1+tRCD+8+tWR+1+tRP+1) + 2` | 19 | 19 |
 | `N_read`, `N_write` | `3+2+2+1+(D_TQ+1)+I_TQ+(5+2+1)`, `3+2+2+(D_TQ+1)+WB+1` (D_TQ = 8, I_TQ = 4, WB = 4) | 29, 21 | 29, 21 |

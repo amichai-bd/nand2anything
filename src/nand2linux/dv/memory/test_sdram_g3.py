@@ -1,4 +1,8 @@
-"""Directed canonical controller + existing CL2 pin model; no storage backdoor.
+"""Directed canonical controller + CL2 pin model; no storage backdoor.
+
+A shadow of the independent board device (Device(delay=1)) runs on the same
+pins: every read beat it drives must be on the model's DQ at the same device
+edge (platform DV "G3 directed SDRAM controller boundary").
 
 One proposed target:25MHz/seed102/20,000cycles/60s. Source checkpoint only;
 actual compile/run requires the firstmate's separate inventory/run gates.
@@ -8,6 +12,7 @@ import os
 import cocotb
 from cocotb.triggers import Timer
 
+from src.nand2linux.dv.memory.sdram_board_device import Device
 from src.nand2linux.dv.memory.sdram_g3_oracle import (
     INTERVAL, MAX_CYCLES, OP_PERIOD, REFRESH, Operation, Oracle, addresses, pattern)
 
@@ -16,6 +21,8 @@ class Driver:
     def __init__(self, dut):
         self.d = dut
         self.oracle = Oracle()
+        self.board = Device(delay=1, clock_hz=25_000_000)
+        self.read_beats = 0
         self.cycle = 0
         self.priority_refreshes = 0
 
@@ -61,6 +68,18 @@ class Driver:
             self.oracle.pins(self.cycle, command, int(d.dram_addr.value),
                              int(d.dram_bank.value), int(d.dram_data.value),
                              int(d.dram_dqml.value), int(d.dram_dqmh.value))
+            # The board device's beat for this device edge, then its step on
+            # the same pins; a model beat one edge early or late carries
+            # another halfword of the line (all eight are distinct)
+            expected = self.board.reads.get(self.cycle)
+            self.board.pins(self.cycle, command, int(d.dram_addr.value),
+                            int(d.dram_bank.value), int(d.dram_data.value),
+                            int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+            if expected is not None:
+                assert int(d.dram_data.value) == expected, (
+                    'read beat edge differs from the board device', self.cycle,
+                    hex(int(d.dram_data.value)), hex(expected))
+                self.read_beats += 1
             if due_idle:
                 assert not accepted and command == REFRESH, ('refresh priority', self.cycle, command)
                 if valid:
@@ -142,6 +161,10 @@ async def canonical_sdram_directed(dut):
     assert int(dut.model_reads.value) == drive.oracle.accepted_reads
     assert int(dut.model_writes.value) == drive.oracle.accepted_writes
     assert int(dut.model_refreshes.value) == 8 + len(drive.oracle.periodic_refreshes)
+    # The shadow board device saw every column command and checked every beat
+    assert drive.board.read_commands == drive.oracle.accepted_reads
+    assert drive.board.write_commands == drive.oracle.accepted_writes
+    assert drive.read_beats == 8 * drive.oracle.accepted_reads
     # These diagnostic counts corroborate, never replace, observed command pins.
     # The diagnostic count publishes at the next controller edge after a pin
     # REFRESH command. Compare that declared observation timing explicitly.
@@ -149,7 +172,8 @@ async def canonical_sdram_directed(dut):
     assert int(dut.refresh_count.value) == sum(
         cycle < drive.cycle for cycle in drive.oracle.periodic_refreshes)
     drive.oracle.finish()
-    dut._log.info('G3 cycles=%d accepted=%d reads=%d writes=%d pin_refreshes=%d loaded_priority=%d',
+    dut._log.info('G3 cycles=%d accepted=%d reads=%d writes=%d pin_refreshes=%d loaded_priority=%d '
+                  'board_beats=%d',
                   drive.cycle, drive.oracle.accepted, drive.oracle.accepted_reads,
                   drive.oracle.accepted_writes, len(drive.oracle.periodic_refreshes),
-                  drive.priority_refreshes)
+                  drive.priority_refreshes, drive.read_beats)

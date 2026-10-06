@@ -375,11 +375,18 @@ coincident edge, and moves the beat-0 window to C0 + 2T + tAC .. C0 + 3T + tOH,
 past the C0 + 2T capture: every read returns a released bus while writes,
 whose data travel with their command, still land. Capturing one period later
 with that clock would leave only tOH of hold margin and is not a board
-configuration. The cycle-level simulation model `n2l_sdram_model` drives
-beat 0 one device edge later than the part (edge n + 2), which is why the
-composed simulations run `READ_CAPTURE` CL with it (#223); the physically
-timed board-capture targets in the [DV plan](DV.md#physically-timed-board-clock-capture-boundary)
-are the simulation of this section.
+configuration.
+
+One capture rule holds for simulation and boards:
+`n2l_sdram_pkg::SDRAM_READ_CAPTURE` = CL - 1, the `n2l_sdram_ctrl` and
+`n2l_soc` default and the value every composed fixture and the DE2-115 top
+use. The cycle-level simulation model `n2l_sdram_model` drives beat k with no
+delay at device edge n + 1 + k, the earliest edge after which the part
+launches it, so the controller samples it half a period later exactly as on
+the board; it does not model tAC/tOH, whose margins the physically timed
+board-capture targets in the [DV plan](DV.md#physically-timed-board-clock-capture-boundary)
+simulate. Capture CL appears only in the documented negative-control fixture
+`n2l_sdram_board_wrong_fixture`.
 
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
 [input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (25 000 000 on the

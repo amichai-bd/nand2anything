@@ -439,7 +439,7 @@ authorize silent control rebinding or claim integrated canonical execution.
 
 `n2l_sdram_board_capture` and `n2l_sdram_board_wrong_capture` compose the
 unchanged canonical controller with a resolved DQ fixture and independent
-Python device, not the existing delayed CL2 SV model. Both targets use
+Python device, not the SV model `n2l_sdram_model`. Both targets use
 12.5MHz/80ns, refresh interval62/deadline97, seed102, 20,000 aggregate cycles,
 2ms simulated-time and60s wall caps. The package power-up remains5000 cycles:
 400us at this clock, not200us. Mode remains CL2/sequential BL8 (0x023).
@@ -461,8 +461,7 @@ Host tests validate device timing/poison/masks, malformed schedules, wrong
 capture discrimination and the actual driver's80ns clock period. They are not
 RTL proof. Both closures use only the board-specific package control below;
 strict inventories remain mandatory before behavioral acceptance. Do not
-inherit the existing CL2 model's diagnostic exemptions. Existing retained phase tests,
-G3 CL2 oracle/model and product RTL remain unchanged. These gates do not prove
+inherit the `n2l_sdram_model` closures' diagnostic exemptions. These gates do not prove
 physical setup/hold, PCB timing, native timing closure, analog bus contention,
 composed memory-controller arbitration/forwarding or reset cancellation.
 
@@ -931,7 +930,7 @@ miss is not waived by simulation.
 controller/device child `n2l_sdram_g3_fixture`. Only public request, response,
 SDRAM handshake and pin signals cross the new thin fixture. No CPU, cached
 state inspection, forced ready, unwritten-memory allowance or storage backdoor
-is used. This is the 25MHz CL2/160/195 profile, not the separate board capture
+is used. This is the 25MHz CL2/capture CL-1/160/195 profile, not the separate board capture
 profile. Seed102,20000 cycles (including5000-cycle initialization),60seconds
 bound the entire target; a wait additionally fails after400 cycles except the
 explicit5100-cycle initialization wait. The original pin oracle is reused
@@ -1240,7 +1239,7 @@ the same NBA clock form for the same reason.
 `n2l_sdram_g3_directed` in the project registry joins the actual canonical
 `n2l_sdram_ctrl` to the unchanged strict `n2l_sdram_model` through
 [`n2l_sdram_g3_fixture.sv`](../../../../src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv).
-It is a controller-only gate: 25 MHz, CL2 capture, refresh160/deadline195,
+It is a controller-only gate: 25 MHz, CL2 with capture CL-1, refresh160/deadline195,
 seed102,20,000 cycles and60 seconds. The registry lists the two packages,
 controller, device model and fixture, preceded only by the G3-specific
 exact-message control below. No SoC or general unit waiver is inherited.
@@ -1274,6 +1273,17 @@ age check rejects always-ready behavior, and400 idle cycles detect duplicate
 responses/phantom commands. Per-operation250-cycle bounds supplement the
 global cap; only the device's initial reset epoch is exercised. Host oracle
 rejection tests do not prove HDL behavior.
+
+The same driver steps a shadow of the independent board device
+([`sdram_board_device.Device(delay=1)`](../../../../src/nand2linux/dv/memory/sdram_board_device.py),
+the [board-profile boundary](#g3-board-profile-capture-boundary)'s schedule)
+with the pins it observes after every device edge. Wherever that device drives
+a read beat, the resolved DQ must carry the same halfword at the same device
+edge; at every other edge outside a write burst DQ must be released. This is the
+directed proof that the model's beat 0 leaves at device edge n + CL - 1, the
+part's edge ([read capture](MAS.md#sdram-device-clock-and-read-capture)): a
+model one edge late or early fails on the first read, independently of the
+controller's capture offset.
 
 This controller gate, the independent board match/wrong-capture gates and the
 composed MC arbitration, forwarding and pre-initialization ownership gates
@@ -1484,8 +1494,8 @@ silent hash replacement. The shared observer captures combinational Q105 before
 its commit edge, with an actual-coroutine post-edge-poison adversary. Original
 protocol vectors, signature/DTB/hart/G effects and bounded timing are unchanged.
 Both tuples are12.5MHz/6Mcycles/300seconds/seed85, physical-pin UART108→25clocks
-per bit and simulation SDRAMCL2. New-ROM normal behavior is pending actual run;
-it does not cover composed overflow or boardCL1 behavior.
+per bit and simulation SDRAM CL2 with capture CL-1. New-ROM normal behavior is pending actual run;
+it does not cover composed overflow or physical board read timing.
 
 ### Composed R-reply observed-OE case (source prepared, execution pending)
 
@@ -1577,9 +1587,9 @@ runner is imported. The SoC's public retire record is projected to scalar ports;
 no cache/MC internal state is forced or observed.
 
 The canonical SoC has no flat RAM, n2l_uart_host_ctrl or packet-UART modules;
-it is the board composition. Caches/ROM/SDRAM stay enabled. The unchanged pin model requires
-READ_CAPTURE=CL2 and retained160/195 refresh; physical boardCL1 and62/97 remain
-separate obligations. Actual SoC clock80ns gives12.5MHz, pixel clock40ns gives
+it is the board composition. Caches/ROM/SDRAM stay enabled. The pin model runs the board's
+READ_CAPTURE=CL-1 with retained160/195 refresh; board62/97 refresh and physical
+read timing remain separate obligations. Actual SoC clock80ns gives12.5MHz, pixel clock40ns gives
 25MHz; connecting the previously undriven donor pixel input is fixture-only and
 does not establish raster behavior. Private simulation cwd must contain the
 hash-bound production `n2l_boot_rom.hex` before process launch. No ROM rebuild,
@@ -1744,7 +1754,7 @@ before it becomes a byte offset), `BOOT_ROM_ENABLE = 0` (the
 programs link at the RAM base the 4 KiB overlay would intercept; the overlay
 is the boot ROM contract's and the loader smoke's obligation),
 `VGA_ENABLE = 0` (scan-out not generated; the VGA window's registers and RAMs
-remain instantiated), the package's 25 MHz SDRAM profile and the model's CL2.
+remain instantiated), the package's 25 MHz SDRAM profile and CL2 with the package capture CL-1.
 The fixture declares its own time unit and precision (1 ns / 1 ps) for its
 clock and sampling delays; its closure's diagnostic inventory is separate
 from the loader smoke's and is not inherited. The
@@ -1806,7 +1816,7 @@ derivation and the shared closure.
 
 Composition and limits are those of the halt fixture (canonical SDRAM image load
 through the model backdoor, ROM overlay off, scan-out off, 25 MHz SDRAM
-profile, CL2 model, pinned toolchain), plus: the programs address only
+profile, CL2 model with capture CL-1, pinned toolchain), plus: the programs address only
 canonical RAM at 0x8000_0000 and its page tables at 0x8000_4c00, so no
 relocation is involved; MMU walks and atomics run through the data cache and
 memory controller, which is the point of the port; the host helper is not
@@ -1970,11 +1980,11 @@ Its independent fresh inventory supports the ROM digest above; the disabled
 G2 run alone would not authorize rebinding the ROM guard.
 
 This gate does not prove a hidden cache-ready cycle, TLB hit from absent SDRAM
-traffic, arbitrary atomic waits, MMU flush/redirect cancellation, boardCL-1,
+traffic, arbitrary atomic waits, MMU flush/redirect cancellation, physical board read timing,
 or completeG2. Canonical atomic admission warms the line before its fixed
 sequence; canonical MMU cancels/retries on `pte_retry`, not `backend_wait`.
 Precise miss/cancellation composition is a separate obligation. Simulation remains
-the existing CL2/160/195 profile, not board62/97/CL-1.
+the CL2/capture CL-1/160/195 profile, not the board's62/97 refresh.
 
 ## Platform register paths on the canonical SoC
 

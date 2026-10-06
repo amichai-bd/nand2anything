@@ -56,7 +56,7 @@ module n2l_loader_fixture #(
         .UART16550_DIVISOR_PRESCALE (1),
         .BOOT_ROM_ENABLE            (1'b1),
         .CACHES_ENABLE              (1'b1),
-        .SDRAM_READ_CAPTURE_CYCLES   (2),
+        .SDRAM_READ_CAPTURE_CYCLES   (n2l_sdram_pkg::SDRAM_READ_CAPTURE),
         .SDRAM_REFRESH_INTERVAL_CYCLES (REFRESH_INTERVAL),
         .SDRAM_REFRESH_DEADLINE_CYCLES (REFRESH_DEADLINE),
         .SOC_CLK_HZ                 (SOC_CLK_HZ)

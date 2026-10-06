@@ -64,7 +64,6 @@ module n2l_perf_mem (
     localparam logic [2:0] CMD_NOP = 3'b111, CMD_READ = 3'b101, CMD_WRITE = 3'b100, CMD_ACT = 3'b011,
         CMD_PRE = 3'b010, CMD_REF = 3'b001, CMD_MRS = 3'b000;
     localparam logic [1:0] OWN_FETCH = 2'd1, OWN_DATA = 2'd2, OWN_FILL = 2'd3;
-    localparam int CAS_LATENCY = 2;
 
     logic [31:0] now, accept_at, fetch_enq [8], fill_enq [8], data_enq;
     logic [12:0] open_row [4];
@@ -200,10 +199,11 @@ module n2l_perf_mem (
     n2l_perf_hist #(.NAME("sdram.act_row_log2"), .BINS(15), .LOG2(1'b1)) u_row_hist (
         .clk, .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump, .fd);
 
-    // Service latencies: MC acceptance to the first read beat at the pins
-    // (READ command + CAS latency), to read completion, and write completion.
+    // Service latencies: MC acceptance to the controller's capture of the
+    // first read beat (READ command + the package read capture), to read
+    // completion, and write completion.
     n2l_perf_hist #(.NAME("sdram.read_first_data"), .BINS(66), .LOG2(1'b0)) u_first (
-        .clk, .en, .phase, .valid(rd_cmd), .value(now - accept_at + CAS_LATENCY), .dump, .fd);
+        .clk, .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'(n2l_sdram_pkg::SDRAM_READ_CAPTURE)), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.read_service"), .BINS(66), .LOG2(1'b0)) u_rsvc (
         .clk, .en, .phase, .valid(read_done), .value(now - accept_at), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.write_service"), .BINS(66), .LOG2(1'b0)) u_wsvc (
