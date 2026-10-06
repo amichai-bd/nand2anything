@@ -146,4 +146,8 @@ module n2l_boot_sdram_mux (
                       (owner_Q1H == BOOT_FAULT) |-> !cpu_run)
     `N2A_ASSERT_ERROR(boot_mux_dma_address_aligned, clk, rst,
                       dma_accept |-> (dma_req_address[3:0] == 4'b0))
+    // DMA never chains: it is admitted only with nothing pending, so every
+    // DMA operation starts from an idle controller and a write completes on
+    // ctrl_idle (the controller's other capture points serve the CPU side)
+    `N2A_ASSERT_ERROR(boot_mux_dma_from_idle, clk, rst, dma_accept |-> ctrl_idle)
 endmodule

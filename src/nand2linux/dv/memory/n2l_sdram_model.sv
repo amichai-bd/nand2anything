@@ -1,4 +1,4 @@
-// nand2linux pin-level SDR SDRAM device model (MAS_memory_controller.md)
+// nand2linux pin-level SDR SDRAM device model (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
 //    the controller) and check the protocol: power-up length, tRP, tRCD,
@@ -15,7 +15,7 @@
 // and no fixed delay (the controller samples half a cycle later, whatever
 // the period), honours DQM as a write mask, and adds the poison and the
 // backdoor to the protocol checks
-// (MAS_memory_controller.md). Simulation-only behavioral
+// (platform/MAS.md "SDRAM command sequencer"). Simulation-only behavioral
 // model, like n2l_ram; the board part is the ISSI IS42S16320D.
 //----------------------------------------------------------
 
@@ -169,7 +169,7 @@ module n2l_sdram_model #(
     endfunction
 
     //----------------------------------------------------------
-    // Backdoor (DV harness image load, MAS_memory_controller.md "Backdoor load")
+    // Backdoor (DV harness image load, platform/DV.md)
     //----------------------------------------------------------
 
     // `offset` is the byte offset inside the RAM window (word aligned); its
