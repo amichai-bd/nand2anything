@@ -438,7 +438,8 @@ class TetrisTests(unittest.TestCase):
         game.png("tetris")
         print(f"\nper-frame busy instructions: ordinary max {worst}, min {min(busy)}; "
               f"tall-stack tetris frame {max(tall)}; budget {BUDGET}; "
-              f"headroom {BUDGET / worst:.1f}x ordinary, {BUDGET / max(tall):.1f}x tall-stack")
+              f"headroom {BUDGET / worst:.1f}x ordinary, {BUDGET / max(tall):.1f}x worst")
+        self.assertLessEqual(max(tall), 105000, "tall-stack clear keeps half a frame free")
         self.assertLess(max(tall), BUDGET)
 
     def test_numeric_hud_boundaries(self):

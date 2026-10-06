@@ -60,10 +60,38 @@ pairs and returns one assembly program. It implements the standard stack VM:
 `return` with the standard frame (return address, LCL, ARG, THIS, THAT below
 the callee's arguments). Each call site is 16 words that jump to one shared
 `$CALL` routine (R13 = argument count, R14 = callee); `return` is a jump to
-one shared `$RETURN` routine; `gt` and `lt` are signed comparisons through
-shared `$GT`/`$LT` routines that decide mixed-sign operands by the sign of
-the first operand, so they are exact over the whole 16-bit range. R13-R15
-are translator scratch. The bootstrap
+one shared `$RETURN` routine. `gt` and `lt` of two runtime values are signed
+comparisons through shared `$GT`/`$LT` routines that decide mixed-sign
+operands by the sign of the first operand, so they are exact over the whole
+16-bit range; `eq`, and `gt`/`lt` against a constant, are emitted inline and
+are exact the same way. Within a straight-line run the translator folds
+constant arithmetic, keeps a push in a register until the pop or operator
+that consumes it, and updates a segment word in place when it is only
+incremented, decremented, or combined with a constant (`M=M+1`, `M=M-1`).
+A comparison followed by `not` and `if-goto` becomes one conditional jump.
+A label, goto, call or return ends the run, and a `push` reads the segment
+at that command, so a later write cannot change the value already pushed.
+Alias rule: two segment words are assumed distinct only when both use the
+same base pointer (`local`, `argument`, `this` or `that`) with different
+indices, or both are fixed-address words (`temp`, `static`, `pointer`) at
+different addresses. Every other pair may be the same RAM word, including a
+pointer-based word against SP or an operand-stack word. Hence a delayed read
+is written out before any store that may name the same word, and the pushes
+still held in registers are written to the stack before any `local`,
+`argument`, `this` or `that` word is pushed or popped. The program then reads
+and writes every live stack word, SP, pointer and segment word exactly as the
+unoptimized code would, for any LCL, ARG, THIS and THAT. A real stack top
+consumed by an operator with a delayed right operand is updated in place, and
+compared with a constant by popping it into D. A store of a constant or one
+segment word to `local`/`argument`/`this`/`that` index 2 or more computes the
+address into R13 first. A final pass drops stack traffic that only writes a
+word above SP: a push popped at once, and a stack-top update popped at once,
+across constant stores to `temp`/`static`, become one `@SP AM=M-1` with the
+result in D.
+Expression runs spill after at most 32 operators, bounding recursive
+lowering for arbitrarily long VM input. R13-R15 are translator scratch, and
+words at or above SP hold no defined value: neither the unoptimized nor the
+optimized code promises what a temporary left there. The bootstrap
 sets SP = 256, calls `Sys.init` with no arguments and halts if it returns.
 Without bootstrap, execution starts at the first unit's first command and the
 caller initializes SP. After the last unit the translator emits the halt loop
@@ -242,27 +270,37 @@ existing, nested or outside path, or an unknown target, exits 1 with
 
 Boot (OS initialization including the screen clear, the font and cached
 row addresses, the game tables, the HUD labels, the preview cell addresses,
-the first spawn and the first HUD fields) takes about 1.23 million
-instructions, under six frames; the first step runs at the first frame
-change after it. Ordinary directed steps use well under half of the
+the first spawn and the first HUD fields) takes about 526000 instructions,
+under three frames; the first step runs at the first frame change after it.
+The ROM is 12837 words. Ordinary directed steps use well under half of the
 210000-instruction frame budget. The costliest steps are line clears, which
 shift and redraw the rows above the cleared ones. Because each step refreshes
 the HUD for the state the previous step left, a clear's frame does no HUD
-drawing: it costs what it cost before the HUD plus the comparisons that find
-nothing to redraw. The next step redraws both five-digit fields and up to six
-changed preview cells in about 12500 instructions.
+drawing: it costs what it cost before the HUD plus about 370 instructions of
+comparisons that find nothing to redraw. The next step redraws both
+five-digit fields and up to six changed preview cells in about 7200
+instructions.
 
-The directed boundary combines, at initial score 29100 and lines 195, a newly
-pressed UP whose rotation fails with gravity due, so a vertical I in column 9
-locks at rows 16–19 in the same step. With a fifteen-row stack and a partial
-top row, the four-row clear shifts sixteen rows: 193643 instructions at seed
-351. A single floor clear instead shifts nineteen rows: 202620 instructions,
-7380 below the budget, the largest measured step. The fixture places blocks
-without drawing them, so every lit destination cell of a shift is redrawn,
-close to a shift in which every destination cell changes. These are directed
-measurements, not an exhaustive proof over every reachable state. The budget
-remains 210000; drawing changes must keep HUD work out of the clear's frame
-or show that it still fits. The emulator test prints the measured values.
+The frame limit is 210000 instructions. Half a frame, 105000, is the
+[toolchain headroom target](https://github.com/amichai-bd/nand2anything/issues/93),
+which the directed cases below meet only in part:
+
+| Clear step (vertical I locked in column 9) | Instructions | 105000 |
+| --- | --- | --- |
+| Zero counters, soft drop, four rows under a 19-row stack | 98048 (256-instruction samples) | within |
+| Score 29100, lines 195, newly pressed UP whose rotation fails, gravity due, four rows under a 19-row stack (review reproducer probe) | 104066 | within |
+| As above with a partly filled top row (sixteen rows shift) | 106812 | exceeds |
+| As above, a single floor clear (nineteen rows shift) | 113089 | exceeds |
+
+All are within the 210000 frame limit; the largest leaves 96911. The last
+two exceed half a frame with or without the HUD (106444 and 112721 without
+it); reducing the row shift is tracked by
+[#231](https://github.com/amichai-bd/nand2anything/issues/231). The fixture places
+blocks without drawing them, so every lit destination cell of a shift is
+redrawn, close to a shift in which every destination cell changes. These are
+directed measurements, not an exhaustive proof over every reachable state.
+Drawing changes must keep HUD work out of the clear's frame or show that it
+still fits. The emulator test prints the measured values.
 
 ## Showcase capture
 
@@ -299,7 +337,17 @@ python3 -B src/nand2tetris/tools/tetris_showcase_capture.py \
 units: assembler encodings checked against the Hack ALU reference model in
 `src/nand2tetris/dv/core/hack_model.py`, symbols and errors; VM arithmetic,
 segments, branching, recursion, frame restoration and bootstrap executed on
-the emulator; Jack exact code generation, error diagnostics and semantics
+the emulator, plus the optimizer's snapshot and aliasing cases (pushes held
+across direct and indirect stores, `this`/`that` and `local`/`argument` reads
+of SP and of operand-stack words under delayed pushes, `argument 5` against
+`local 0` of a zero-argument call in both directions, all on both emulator
+paths; long expressions) and seeded random programs run on both emulator paths
+against a direct VM interpreter in the test: seeds 93 and 102, 800 top-level
+programs each with branches, pointer writes and LCL/ARG/THIS/THAT aimed at SP,
+the stack and the heap, and 1200 function bodies each on a frame of 0-3
+arguments and 0-3 locals whose `local`/`argument` indices reach every frame
+word and one past it (programs that read unallocated or scratch words are
+skipped; 1605 are checked, in about 9 seconds); Jack exact code generation, error diagnostics and semantics
 (operators, control flow, objects, arrays, strings, recursion) executed with
 the stub OS; emulator ALU and random-program equivalence with the DV step
 model on both execution paths, I/O words, FRAME timing, PNG structure, halt
@@ -322,7 +370,8 @@ a key restarting it, the HUD (`SCORE`/`LINES`, the digit fields after a
 one-line and a four-line clear, the preview matching the next piece of the
 seeded sequence, and a digit left dark when a frame does not change the
 score), and the per-frame instruction counts (ordinary frames below half the
-budget, the zero-counter tall-stack four-row clear within one frame).
+budget, the zero-counter tall-stack four-row clear within 105000
+instructions, half a frame).
 The budget sample is the instructions each measured frame spends outside
 `Tetris.waitFrame`, at 256-instruction resolution. Once that return to the
 wait loop is observed, and once a game frame's step has returned there, the
@@ -338,8 +387,9 @@ a fifteen-row stack and a partial top row at seeds 15 and 351 (two and six
 changed preview cells), and the single floor clear that shifts nineteen
 rows. Each single-steps the exact instructions from the frame boundary
 through first re-entry into the frame-wait loop, even if that crosses another
-frame boundary, and asserts the UART, the reference-cleared board and that
-the HUD still shows the old counters and preview. The following step is
+frame boundary, asserts the UART, the reference-cleared board and that
+the HUD still shows the old counters and preview, and requires the step to
+finish within the 210000-instruction frame. The following step is
 measured the same way and must draw the new counters and preview within half
 the budget. A deliberate edge-bit marker checks that an unchanged preview
 cell is not rewritten. An independent specification model then compares all

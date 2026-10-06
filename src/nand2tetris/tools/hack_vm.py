@@ -5,6 +5,9 @@ argument, this, that, temp, pointer and static segments; add, sub, neg, eq,
 gt, lt, and, or, not; label, goto, if-goto; function, call, return. Calls and
 returns share one `$CALL` and one `$RETURN` routine so each call site costs
 16 ROM words. The optional bootstrap sets SP=256 and calls `Sys.init`.
+
+Straight-line code is lowered with local peepholes (constant folding, direct
+push/pop, in-place add/sub, compare-and-branch). They do not change results.
 See wiki/tools/n2t-sw/SPEC.md.
 """
 from __future__ import annotations
@@ -14,12 +17,19 @@ SEGMENT_BASE = {"local": "LCL", "argument": "ARG", "this": "THIS", "that": "THAT
 BINARY = {"add": "M=D+M", "sub": "M=M-D", "and": "M=D&M", "or": "M=D|M"}
 UNARY = {"neg": "M=-M", "not": "M=!M"}
 ORDER = {"gt": "JGT", "lt": "JLT"}  # signed, via the shared $GT/$LT routines
+OPS = set(BINARY) | set(UNARY) | set(ORDER) | {"eq"}
 PUSH_D = ["@SP", "AM=M+1", "A=A-1", "M=D"]
 POP_D = ["@SP", "AM=M-1", "D=M"]
+_ALU = {"add": "D=D+M", "sub": "D=M-D", "and": "D=D&M", "or": "D=D|M"}
 
 
 class VmError(ValueError):
     """Translation failed; the message names the unit and line."""
+
+
+def _signed(value: int) -> int:
+    value &= 0xFFFF
+    return value - 0x10000 if value & 0x8000 else value
 
 
 class Translator:
@@ -32,6 +42,9 @@ class Translator:
         self.uses_order: set[str] = set()
         self.defined: set[str] = set()
         self.called: set[str] = set()
+        self.cmds: list[tuple] = []
+        self.vstack: list[tuple] = []
+        self.expr_ops = 0
 
     def emit(self, *lines: str) -> None:
         self.out.extend(lines)
@@ -42,7 +55,7 @@ class Translator:
 
     # -- segments ------------------------------------------------------------
     def address(self, segment: str, index: int) -> list[str]:
-        """Leave the target address in A (and, for D-free forms, nothing else)."""
+        """Leave the target address in A."""
         if segment in SEGMENT_BASE:
             base = SEGMENT_BASE[segment]
             if index == 0:
@@ -61,6 +74,9 @@ class Translator:
         if segment == "static":
             return [f"@{self.unit}.{index}"]
         raise VmError(f"unknown segment '{segment}'")
+
+    def addr_clobbers_d(self, segment: str, index: int) -> bool:
+        return segment in SEGMENT_BASE and index > 1
 
     def push(self, segment: str, index: int) -> None:
         if segment == "constant":
@@ -97,23 +113,17 @@ class Translator:
             raise VmError(f"unknown command '{op}'")
 
     # -- flow ----------------------------------------------------------------
-    def scoped(self, label: str) -> str:
-        return f"{self.function}${label}"
-
     def label(self, name: str) -> None:
-        self.emit(f"({self.scoped(name)})")
+        self.emit(f"({self.function}${name})")
 
     def goto(self, name: str) -> None:
-        self.emit(f"@{self.scoped(name)}", "0;JMP")
+        self.emit(f"@{self.function}${name}", "0;JMP")
 
     def if_goto(self, name: str) -> None:
-        self.emit(*POP_D, f"@{self.scoped(name)}", "D;JNE")
+        self.emit(*POP_D, f"@{self.function}${name}", "D;JNE")
 
     # -- functions -----------------------------------------------------------
-    def function_decl(self, name: str, locals_count: int) -> None:
-        if name in self.defined:
-            raise VmError(f"function '{name}' defined twice")
-        self.defined.add(name)
+    def emit_function(self, name: str, locals_count: int) -> None:
         self.function = name
         self.emit(f"({name})")
         if locals_count:
@@ -174,6 +184,588 @@ class Translator:
                   f"({name}.FALSE)", "@SP", "A=M-1", "M=0", "@R15", "A=M", "0;JMP",
                   f"({name}.TRUE)", "@SP", "A=M-1", "M=-1", "@R15", "A=M", "0;JMP")
 
+    # -- peephole lowering ---------------------------------------------------
+    def mem_node(self, seg: str, idx: int) -> tuple:
+        return ("m", seg, idx, self.unit)
+
+    def fixed_address(self, seg: str, idx: int, unit: str) -> tuple:
+        if seg == "static":
+            return ("static", unit, idx)
+        return ("R", (3 if seg == "pointer" else 5) + idx)
+
+    def may_overlap(self, node: tuple, seg: str, idx: int) -> bool:
+        """True unless the delayed value `node` provably reads no word that
+        `seg idx` names. Two words are disjoint only when both use the same
+        base pointer (one of local/argument/this/that) with different indices,
+        or both are fixed (temp/static/pointer) at different addresses. A
+        pointer-based word and a fixed word, or two different base pointers,
+        may name the same word."""
+        kind = node[0]
+        if kind == "m":
+            nseg, nidx = node[1], node[2]
+            if nseg in SEGMENT_BASE or seg in SEGMENT_BASE:
+                return nseg != seg or nidx == idx
+            return self.fixed_address(nseg, nidx, node[3]) == self.fixed_address(seg, idx, self.unit)
+        if kind == "uop":
+            return self.may_overlap(node[2], seg, idx)
+        if kind == "bop":
+            return self.may_overlap(node[2], seg, idx) or self.may_overlap(node[3], seg, idx)
+        return False
+
+    def flush(self) -> None:
+        """Spill delayed values to the real stack, oldest first."""
+        pending = self.vstack
+        self.vstack = []
+        self.expr_ops = 0
+        for node in pending:
+            self.emit_push_value(node)
+
+    def emit_const_d(self, value: int) -> None:
+        value &= 0xFFFF
+        if value == 0:
+            self.emit("D=0")
+        elif value == 1:
+            self.emit("D=1")
+        elif value == 0xFFFF:
+            self.emit("D=-1")
+        elif value <= 0x7FFF:
+            self.emit(f"@{value}", "D=A")
+        elif value == 0x8000:
+            self.emit("@32767", "D=!A")  # -32768
+        else:
+            self.emit(f"@{0x10000 - value}", "D=-A")
+
+    def emit_d_op_const(self, op: str, const: int) -> None:
+        """D = D <op> const. D holds the left operand."""
+        const &= 0xFFFF
+        if op == "add":
+            if const == 0:
+                return
+            if const == 1:
+                self.emit("D=D+1")
+                return
+            if const == 0xFFFF:
+                self.emit("D=D-1")
+                return
+            if const == 0x8000:  # + (-32768); 32768 is not an A-instruction
+                self.emit("@32767", "D=D+A", "D=D+1")
+            elif const <= 0x7FFF:
+                self.emit(f"@{const}", "D=D+A")
+            else:
+                self.emit(f"@{0x10000 - const}", "D=D-A")
+            return
+        if op == "sub":
+            self.emit_d_minus_const(const)
+            return
+        if op == "and" and const == 0:
+            self.emit("D=0")
+            return
+        if op == "or" and const == 0xFFFF:
+            self.emit("D=-1")
+            return
+        if (op == "and" and const == 0xFFFF) or (op == "or" and const == 0):
+            return
+        comp = "D=D&A" if op == "and" else "D=D|A"
+        if const <= 0x7FFF:
+            self.emit(f"@{const}", comp)
+            return
+        self.emit("@R14", "M=D")
+        self.emit_const_d(const)
+        self.emit("@R14", "D=D&M" if op == "and" else "D=D|M")
+
+    def emit_d_minus_const(self, const: int) -> None:
+        """D = D - const, exact modulo 2^16."""
+        const &= 0xFFFF
+        if const == 0:
+            return
+        if const == 1:
+            self.emit("D=D-1")
+        elif const == 0xFFFF:
+            self.emit("D=D+1")
+        elif const == 0x8000:
+            self.emit("@32767", "D=D+A", "D=D+1")  # D - (-32768)
+        elif const <= 0x7FFF:
+            self.emit(f"@{const}", "D=D-A")
+        else:
+            self.emit(f"@{0x10000 - const}", "D=D+A")
+
+    def emit_mem_d(self, node: tuple) -> None:
+        saved = self.unit
+        if node[1] == "static":
+            self.unit = node[3]
+        self.emit(*self.address(node[1], node[2]), "D=M")
+        self.unit = saved
+
+    def emit_add_mem(self, node: tuple) -> None:
+        """D = D + segment word. The word's address may use R13."""
+        saved = self.unit
+        if node[1] == "static":
+            self.unit = node[3]
+        seg, idx = node[1], node[2]
+        if self.addr_clobbers_d(seg, idx):
+            self.emit("@R13", "M=D", *self.address(seg, idx), "D=M", "@R13", "D=D+M")
+        else:
+            self.emit(*self.address(seg, idx), "D=D+M")
+        self.unit = saved
+
+    def as_sum(self, node: tuple):
+        """(const, [mem nodes]) when `node` is a sum of those, else None."""
+        if node[0] == "k":
+            return node[1] & 0xFFFF, []
+        if node[0] == "m":
+            return 0, [node]
+        if node[0] == "bop" and node[1] == "add":
+            left, right = self.as_sum(node[2]), self.as_sum(node[3])
+            if left is None or right is None:
+                return None
+            return (left[0] + right[0]) & 0xFFFF, left[1] + right[1]
+        return None
+
+    def emit_sum(self, const: int, mems: list[tuple]) -> None:
+        if not mems:
+            self.emit_const_d(const)
+            return
+        ordered = sorted(mems, key=lambda m: 0 if self.addr_clobbers_d(m[1], m[2]) else 1)
+        self.emit_mem_d(ordered[0])
+        for mem in ordered[1:]:
+            self.emit_add_mem(mem)
+        if const:
+            self.emit_d_op_const("add", const)
+
+    def emit_value_in_d(self, node: tuple) -> None:
+        if node[0] == "real":
+            self.emit(*POP_D)
+            return
+        if node[0] == "k":
+            self.emit_const_d(node[1])
+            return
+        if node[0] == "m":
+            self.emit_mem_d(node)
+            return
+        if node[0] == "uop":
+            self.emit_value_in_d(node[2])
+            self.emit("D=-D" if node[1] == "neg" else "D=!D")
+            return
+        if node[0] == "bop" and node[1] == "add":
+            summed = self.as_sum(node)
+            if summed is not None:
+                self.emit_sum(*summed)
+                return
+        if node[0] != "bop":
+            raise VmError("internal: bad value")
+        op, left, right = node[1], node[2], node[3]
+        if right[0] == "k" and op in ("add", "sub", "and", "or"):
+            self.emit_value_in_d(left)
+            self.emit_d_op_const(op, right[1])
+            return
+        if left[0] == "k" and op in ("add", "and", "or"):
+            self.emit_value_in_d(right)
+            self.emit_d_op_const(op, left[1])
+            return
+        self.emit_push_value(left)
+        self.emit_value_in_d(right)
+        self.emit("@SP", "AM=M-1", _ALU[op])
+
+    def emit_push_value(self, node: tuple) -> None:
+        self.emit_value_in_d(node)
+        self.emit(*PUSH_D)
+
+    def emit_addr_in_d(self, seg: str, idx: int) -> None:
+        if seg in SEGMENT_BASE:
+            base = SEGMENT_BASE[seg]
+            if idx == 0:
+                self.emit(f"@{base}", "D=M")
+            elif idx == 1:
+                self.emit(f"@{base}", "D=M+1")
+            else:
+                self.emit(f"@{idx}", "D=A", f"@{base}", "D=D+M")
+            return
+        if seg == "temp":
+            self.emit(f"@R{5 + idx}", "D=A")
+            return
+        if seg == "pointer":
+            self.emit("@THIS" if idx == 0 else "@THAT", "D=A")
+            return
+        if seg == "static":
+            self.emit(f"@{self.unit}.{idx}", "D=A")
+            return
+        raise VmError(f"unknown segment '{seg}'")
+
+    def emit_store_value(self, node: tuple, seg: str, idx: int) -> None:
+        if node[0] == "k" and not self.addr_clobbers_d(seg, idx):
+            imm = {0: "0", 1: "1", 0xFFFF: "-1"}.get(node[1] & 0xFFFF)
+            if imm is not None:
+                self.emit(*self.address(seg, idx), f"M={imm}")
+                return
+        if not self.addr_clobbers_d(seg, idx):
+            self.emit_value_in_d(node)
+            self.emit(*self.address(seg, idx), "M=D")
+            return
+        if node[0] in ("k", "m"):  # a single word needs neither R13 nor R14
+            self.emit_addr_in_d(seg, idx)
+            self.emit("@R13", "M=D")
+            self.emit_value_in_d(node)
+            self.emit("@R13", "A=M", "M=D")
+            return
+        # Address computation needs D, and the value may need R13. Park the
+        # value in R14, then the address in R13.
+        self.emit_value_in_d(node)
+        self.emit("@R14", "M=D")
+        self.emit_addr_in_d(seg, idx)
+        self.emit("@R13", "M=D", "@R14", "D=M", "@R13", "A=M", "M=D")
+
+    def emit_inplace_add(self, seg: str, idx: int, const: int) -> None:
+        """Add `const` (mod 2^16) to the segment word."""
+        const &= 0xFFFF
+        if const == 0:
+            return
+        if const == 1:
+            self.emit(*self.address(seg, idx), "M=M+1")
+            return
+        if const == 0xFFFF:
+            self.emit(*self.address(seg, idx), "M=M-1")
+            return
+        if not self.addr_clobbers_d(seg, idx):
+            self.emit(*self.address(seg, idx), "D=M")
+            self.emit_d_op_const("add", const)
+            self.emit(*self.address(seg, idx), "M=D")
+            return
+        self.emit_addr_in_d(seg, idx)
+        self.emit("@R13", "M=D", "A=M", "D=M")
+        self.emit_d_op_const("add", const)
+        self.emit("@R13", "A=M", "M=D")
+
+    def try_inplace(self, node: tuple, seg: str, idx: int) -> bool:
+        """pop of (same word + const) or (same word - const) updates in place."""
+        if node[0] != "bop":
+            return False
+        op, left, right = node[1], node[2], node[3]
+        if op == "add" and left[0] == "k" and right[0] == "m":
+            left, right = right, left
+        mem = const = None
+        if op == "add" and left[0] == "m" and right[0] == "k":
+            mem, const = left, right[1]
+        elif op == "sub" and left[0] == "m" and right[0] == "k":
+            mem, const = left, (-right[1]) & 0xFFFF
+        if mem is None or (mem[1], mem[2]) != (seg, idx):
+            return False
+        if seg == "static" and mem[3] != self.unit:
+            return False
+        self.emit_inplace_add(seg, idx, const)
+        return True
+
+    def pop_to(self, seg: str, idx: int) -> None:
+        if not self.vstack:
+            self.pop(seg, idx)
+            return
+        value = self.vstack.pop()
+        # A pointer-based store may land on a stack word a delayed push has
+        # not written yet: write the delayed pushes first. Any other store
+        # first spills delayed reads that may name the stored word.
+        if seg in SEGMENT_BASE:
+            sensitive = bool(self.vstack)
+        else:
+            sensitive = any(self.may_overlap(v, seg, idx) for v in self.vstack)
+        if sensitive:
+            self.flush()
+        if self.try_inplace(value, seg, idx):
+            return
+        self.emit_store_value(value, seg, idx)
+
+    def fold_bop(self, op: str, left: tuple, right: tuple) -> tuple:
+        if left[0] == "k" and right[0] == "k":
+            x, y = left[1] & 0xFFFF, right[1] & 0xFFFF
+            if op == "add":
+                return ("k", (x + y) & 0xFFFF)
+            if op == "sub":
+                return ("k", (x - y) & 0xFFFF)
+            if op == "and":
+                return ("k", x & y)
+            return ("k", x | y)
+        if op == "add" and right[0] == "k" and right[1] == 0:
+            return left
+        if op == "add" and left[0] == "k" and left[1] == 0:
+            return right
+        if op == "sub" and right[0] == "k" and right[1] == 0:
+            return left
+        if op == "and" and ((left[0] == "k" and left[1] == 0) or (right[0] == "k" and right[1] == 0)):
+            return ("k", 0)
+        if op == "or" and ((left[0] == "k" and (left[1] & 0xFFFF) == 0xFFFF)
+                           or (right[0] == "k" and (right[1] & 0xFFFF) == 0xFFFF)):
+            return ("k", 0xFFFF)
+        if op == "and" and right[0] == "k" and (right[1] & 0xFFFF) == 0xFFFF:
+            return left
+        if op == "and" and left[0] == "k" and (left[1] & 0xFFFF) == 0xFFFF:
+            return right
+        if op == "or" and right[0] == "k" and right[1] == 0:
+            return left
+        if op == "or" and left[0] == "k" and left[1] == 0:
+            return right
+        if op in ("add", "and", "or") and left[0] == "k" and right[0] != "k":
+            left, right = right, left
+        return ("bop", op, left, right)
+
+    def pop_val(self) -> tuple:
+        if self.vstack:
+            return self.vstack.pop()
+        return ("real",)
+
+    def do_bop(self, op: str) -> None:
+        right = self.pop_val()
+        left = self.pop_val()
+        if left[0] == "real" and right[0] != "real":
+            # The left operand is the real stack top: update it in place.
+            self.emit_value_in_d(right)
+            self.emit("@SP", "A=M-1", BINARY[op])
+            return
+        if left[0] == "real" or right[0] == "real":
+            if left[0] != "real":
+                self.emit_push_value(left)
+            self.arithmetic(op)
+            return
+        self.vstack.append(self.fold_bop(op, left, right))
+
+    def lookahead_if(self, index: int):
+        """A run of `not` then `if-goto` consumes the comparison as a branch.
+        Even number of `not`s jumps when the comparison is true."""
+        cursor = index + 1
+        negs = 0
+        while cursor < len(self.cmds) and self.cmds[cursor] == ("op", "not"):
+            negs += 1
+            cursor += 1
+        if cursor < len(self.cmds) and self.cmds[cursor][0] == "if-goto":
+            return cursor + 1, negs % 2 == 0, self.cmds[cursor][1]
+        return None
+
+    def can_inline(self, op: str, left: tuple, right: tuple) -> bool:
+        if left[0] == "real" and right[0] == "k":
+            return True  # pop the real top into D, compare with the constant
+        if left[0] == "real" or right[0] == "real":
+            return False
+        if op == "eq":
+            return True
+        return left[0] == "k" or right[0] == "k"
+
+    def emit_inline_cmp_branch(self, op: str, left: tuple, right: tuple, label: str, when_true: bool) -> None:
+        if op != "eq" and left[0] == "k" and right[0] != "k":
+            op = {"lt": "gt", "gt": "lt"}[op]
+            left, right = right, left
+        if op == "eq":
+            self.emit_eq_branch(left, right, label, when_true)
+            return
+        if right[0] != "k":
+            raise VmError("internal: unordered compare")
+        self.emit_value_in_d(left)
+        self.emit_ordered_branch(op, right[1], label, when_true)
+
+    def emit_eq_branch(self, left: tuple, right: tuple, label: str, when_true: bool) -> None:
+        if right[0] == "k" and left[0] != "k":
+            self.emit_value_in_d(left)
+            self.emit_d_minus_const(right[1])
+        elif left[0] == "k" and right[0] != "k":
+            self.emit_value_in_d(right)
+            self.emit_d_minus_const(left[1])
+        else:
+            self.emit_push_value(left)
+            self.emit_value_in_d(right)
+            self.emit("@SP", "AM=M-1", "D=M-D")
+        self.emit(f"@{label}", "D;JEQ" if when_true else "D;JNE")
+
+    def emit_ordered_branch(self, op: str, const: int, label: str, when_true: bool) -> None:
+        """D holds x. Branch on the signed comparison x < const or x > const.
+        A negative x against a non-negative constant (and the reverse) is
+        decided by the sign, so the subtraction never overflows."""
+        const &= 0xFFFF
+        if const == 0:
+            jump = {("lt", True): "JLT", ("lt", False): "JGE",
+                    ("gt", True): "JGT", ("gt", False): "JLE"}[(op, when_true)]
+            self.emit(f"@{label}", f"D;{jump}")
+            return
+        negative = const >= 0x8000
+        if not negative and op == "lt" and when_true:
+            self.emit(f"@{label}", "D;JLT")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JLT")
+            return
+        if not negative and op == "lt" and not when_true:
+            skip = self.unique("GE")
+            self.emit(f"@{skip}", "D;JLT")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JGE", f"({skip})")
+            return
+        if not negative and op == "gt" and when_true:
+            skip = self.unique("GT")
+            self.emit(f"@{skip}", "D;JLT")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JGT", f"({skip})")
+            return
+        if not negative and op == "gt" and not when_true:
+            self.emit(f"@{label}", "D;JLT")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JLE")
+            return
+        if negative and op == "gt" and when_true:
+            self.emit(f"@{label}", "D;JGE")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JGT")
+            return
+        if negative and op == "gt" and not when_true:
+            skip = self.unique("LE")
+            self.emit(f"@{skip}", "D;JGE")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JLE", f"({skip})")
+            return
+        if negative and op == "lt" and when_true:
+            skip = self.unique("LT")
+            self.emit(f"@{skip}", "D;JGE")
+            self.emit_d_minus_const(const)
+            self.emit(f"@{label}", "D;JLT", f"({skip})")
+            return
+        # negative const, x >= const
+        self.emit(f"@{label}", "D;JGE")
+        self.emit_d_minus_const(const)
+        self.emit(f"@{label}", "D;JGE")
+
+    def emit_cmp_boolean(self, op: str, left: tuple, right: tuple) -> None:
+        """Leave -1 or 0 in D for a comparison that is not consumed by a branch."""
+        true_l, done_l = self.unique("TRUE"), self.unique("TF")
+        self.emit_inline_cmp_branch(op, left, right, true_l, True)
+        self.emit("D=0", f"@{done_l}", "0;JMP", f"({true_l})", "D=-1", f"({done_l})")
+
+    def do_cmp(self, op: str, index: int) -> int:
+        right = self.pop_val()
+        left = self.pop_val()
+        fuse = self.lookahead_if(index)
+        if left[0] == "k" and right[0] == "k":
+            sa, sb = _signed(left[1]), _signed(right[1])
+            truth = sa > sb if op == "gt" else sa < sb if op == "lt" else sa == sb
+            node = ("k", 0xFFFF if truth else 0)
+            if fuse is None:
+                self.vstack.append(node)
+                return index + 1
+            nxt, when_true, label = fuse
+            self.flush()
+            if (node[1] != 0) == when_true:
+                self.emit(f"@{label}", "0;JMP")
+            return nxt
+        # Operands were taken off the delayed stack. Spill what sits under
+        # them before emitting, so the result lands on top.
+        if fuse is not None and self.can_inline(op, left, right):
+            nxt, when_true, label = fuse
+            self.flush()
+            self.emit_inline_cmp_branch(op, left, right, label, when_true)
+            return nxt
+        if self.can_inline(op, left, right):
+            self.flush()
+            self.emit_cmp_boolean(op, left, right)
+            self.emit(*PUSH_D)
+            return index + 1
+        self.flush()
+        if left[0] != "real":
+            self.emit_push_value(left)
+        if right[0] != "real":
+            self.emit_push_value(right)
+        self.arithmetic(op)
+        return index + 1
+
+    def do_op(self, op: str, index: int) -> int:
+        # Bound recursive expression lowering, independently of input length.
+        # Spill before the next operator so its operands become real stack words.
+        self.expr_ops += 1
+        if self.expr_ops >= 32:
+            self.flush()
+        if op in ("neg", "not"):
+            if not self.vstack:
+                self.arithmetic(op)
+                return index + 1
+            value = self.vstack.pop()
+            if value[0] == "k":
+                result = (~value[1] if op == "not" else -value[1]) & 0xFFFF
+                self.vstack.append(("k", result))
+            elif value[0] == "uop" and value[1] == op:
+                self.vstack.append(value[2])  # not/not and neg/neg cancel
+            else:
+                self.vstack.append(("uop", op, value))
+            return index + 1
+        if op in ("add", "sub", "and", "or"):
+            self.do_bop(op)
+            return index + 1
+        if op in ("eq", "gt", "lt"):
+            return self.do_cmp(op, index)
+        raise VmError(f"unknown command '{op}'")
+
+    def do_ifgoto(self, label: str) -> None:
+        if self.vstack:
+            cond = self.vstack.pop()
+            self.flush()
+            if cond[0] == "k":
+                if cond[1] & 0xFFFF:
+                    self.emit(f"@{label}", "0;JMP")
+                return
+            self.emit_value_in_d(cond)
+            self.emit(f"@{label}", "D;JNE")
+            return
+        self.emit(*POP_D, f"@{label}", "D;JNE")
+
+    def barrier(self) -> None:
+        """Control joins here: spill the stack."""
+        self.flush()
+
+    def lower(self, cmds: list[tuple]) -> None:
+        self.cmds = cmds
+        index = 0
+        while index < len(cmds):
+            cmd = cmds[index]
+            kind = cmd[0]
+            if kind == "unit":
+                self.barrier()
+                self.unit = cmd[1]
+                index += 1
+            elif kind == "push":
+                if cmd[1] == "constant":
+                    self.vstack.append(("k", cmd[2]))
+                else:
+                    # Delayed pushes are not in RAM yet. A pointer-based read
+                    # may land on the stack (or SP) and must see them, so write
+                    # them first. The read then sits at the bottom of the
+                    # delayed stack and is evaluated before anything above it
+                    # is written.
+                    if self.vstack and cmd[1] in SEGMENT_BASE:
+                        self.flush()
+                    self.vstack.append(self.mem_node(cmd[1], cmd[2]))
+                index += 1
+            elif kind == "pop":
+                self.pop_to(cmd[1], cmd[2])
+                index += 1
+            elif kind == "op":
+                index = self.do_op(cmd[1], index)
+            elif kind == "label":
+                self.barrier()
+                self.emit(f"({cmd[1]})")
+                index += 1
+            elif kind == "goto":
+                self.flush()
+                self.emit(f"@{cmd[1]}", "0;JMP")
+                index += 1
+            elif kind == "if-goto":
+                self.do_ifgoto(cmd[1])
+                index += 1
+            elif kind == "function":
+                self.barrier()
+                self.emit_function(cmd[1], cmd[2])
+                index += 1
+            elif kind == "call":
+                self.flush()
+                self.call(cmd[1], cmd[2])
+                index += 1
+            elif kind == "return":
+                self.flush()
+                self.return_()
+                index += 1
+            else:
+                raise VmError(f"internal: {kind}")
+        self.flush()
+
     # -- driver --------------------------------------------------------------
     def bootstrap(self) -> None:
         self.emit("@256", "D=A", "@SP", "M=D")
@@ -183,32 +775,87 @@ class Translator:
     def unit_text(self, unit: str, text: str) -> None:
         self.unit = unit
         self.function = unit
+        self.cmds.append(("unit", unit))
         for number, raw in enumerate(text.splitlines(), 1):
             parts = raw.split("//", 1)[0].split()
             if not parts:
                 continue
             try:
-                self.command(parts)
+                self.cmds.append(self.parse_command(parts))
             except (VmError, ValueError, IndexError) as error:
                 message = error if isinstance(error, VmError) else f"malformed '{raw.strip()}'"
                 raise VmError(f"{unit}.vm line {number}: {message}") from None
 
-    def command(self, parts: list[str]) -> None:
+    def parse_command(self, parts: list[str]) -> tuple:
         op = parts[0]
         if op in ("push", "pop") and len(parts) == 3:
-            (self.push if op == "push" else self.pop)(parts[1], int(parts[2]))
-        elif op in ("label", "goto", "if-goto") and len(parts) == 2:
-            {"label": self.label, "goto": self.goto, "if-goto": self.if_goto}[op](parts[1])
-        elif op == "function" and len(parts) == 3:
-            self.function_decl(parts[1], int(parts[2]))
-        elif op == "call" and len(parts) == 3:
-            self.call(parts[1], int(parts[2]))
-        elif op == "return" and len(parts) == 1:
-            self.return_()
-        elif len(parts) == 1:
-            self.arithmetic(op)
-        else:
-            raise ValueError(op)
+            segment, index = parts[1], int(parts[2])
+            if op == "push" and segment == "constant":
+                if not 0 <= index <= 0x7FFF:
+                    raise VmError(f"constant {index} out of range 0..32767")
+            elif segment == "constant":
+                raise VmError("cannot pop to constant")
+            else:
+                self.address(segment, index)  # validates the segment
+            return (op, segment, index)
+        if op in ("label", "goto", "if-goto") and len(parts) == 2:
+            return (op, f"{self.function}${parts[1]}")
+        if op == "function" and len(parts) == 3:
+            name, locals_count = parts[1], int(parts[2])
+            if name in self.defined:
+                raise VmError(f"function '{name}' defined twice")
+            self.defined.add(name)
+            self.function = name
+            return ("function", name, locals_count)
+        if op == "call" and len(parts) == 3:
+            self.uses_calls = True
+            self.called.add(parts[1])
+            return ("call", parts[1], int(parts[2]))
+        if op == "return" and len(parts) == 1:
+            self.uses_calls = True
+            return ("return",)
+        if len(parts) == 1:
+            if op in OPS:
+                return ("op", op)
+            raise VmError(f"unknown command '{op}'")
+        raise ValueError(op)
+
+
+def tighten(lines: list[str]) -> list[str]:
+    """Drop stack traffic whose only effect is a word above SP, which holds
+    no defined value: a push popped at once becomes `@SP A=M`, and a
+    stack-top update popped at once (`@SP A=M-1 M=x` then `@SP AM=M-1 D=M`)
+    becomes `@SP AM=M-1 D=x`; a binary operator popped at once likewise
+    leaves its result in D. All leave D, SP and A as the pop does. Constant
+    stores to temp or static words (`@R5 M=0`) between the update and the pop
+    touch neither D nor the stack and stay in place."""
+    out: list[str] = []
+    for line in lines:
+        out.append(line)
+        if out[-3:] != POP_D:
+            continue
+        if out[-7:-3] == PUSH_D:  # POP_D leaves A = SP; keep that
+            out[-7:] = ["@SP", "A=M"]
+            continue
+        end = len(out) - 3
+        while (end >= 2 and out[end - 1] in ("M=0", "M=1", "M=-1")
+               and _fixed_symbol(out[end - 2])):
+            end -= 2
+        if end >= 3 and out[end - 3:end - 1] == ["@SP", "A=M-1"] and out[end - 1].startswith("M="):
+            update = "D=" + out[end - 1][2:]
+            out[end - 3:] = out[end:-3] + ["@SP", "AM=M-1", update]
+        elif end >= 5 and out[end - 5:end - 1] == ["@SP", "AM=M-1", "D=M", "A=A-1"] and out[end - 1].startswith("M="):
+            update = "D=" + out[end - 1][2:]  # a binary operator popped at once
+            out[end - 2:] = out[end:-3] + ["@SP", "AM=M-1", update]
+    return out
+
+
+def _fixed_symbol(line: str) -> bool:
+    """`@R5`..`@R12` (temp) or `@Unit.n` (static)."""
+    if line in [f"@R{n}" for n in range(5, 13)]:
+        return True
+    name = line[1:]
+    return line.startswith("@") and "." in name and not name.startswith("$") and name.rsplit(".", 1)[1].isdigit()
 
 
 def translate(units: list[tuple[str, str]], bootstrap: bool = True) -> str:
@@ -221,5 +868,7 @@ def translate(units: list[tuple[str, str]], bootstrap: bool = True) -> str:
     missing = sorted(translator.called - translator.defined)
     if missing:
         raise VmError(f"call to undefined function(s): {', '.join(missing)}")
+    translator.lower(translator.cmds)
+    translator.out = tighten(translator.out)
     translator.runtime()
     return "\n".join(translator.out) + "\n"

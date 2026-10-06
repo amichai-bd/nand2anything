@@ -96,10 +96,15 @@ module n2l_de2_115 #(
     // operation in flight (25 MHz: 195/160; 12.5 MHz: 97/62)
     localparam int REFRESH_DEADLINE_CYCLES = SOC_CLK_HZ / 128000;
     localparam int REFRESH_INTERVAL_CYCLES = REFRESH_DEADLINE_CYCLES - 35;
-    // The IS42S16320D drives the first read beat after device edge n + CL - 1
-    // (valid by edge n + CL, JEDEC), so with the 180-degree device clock the
-    // controller samples it CL - 1 beats after the READ command; the
-    // simulation model is one device cycle later (DE10-Lite bench finding)
+    // The IS42S16320D drives the first read beat tAC after device edge
+    // n + CL - 1 (valid by edge n + CL, JEDEC). With the device clock half a
+    // period (20 ns, PLL c1) behind this clock, that beat is on DQ from
+    // 1.5 periods + tAC to 2.5 periods + tOH after the READ edge at any
+    // period, so the controller samples it CL - 1 beats after the READ
+    // command (two periods after the edge), as on the DE10-Lite. A device
+    // clock in phase with this one would move the beat one period later and
+    // past this capture (the #222 defect). The cycle-level simulation model
+    // is one device cycle later (DE10-Lite bench finding, #223).
     localparam int READ_CAPTURE_CYCLES = n2l_sdram_pkg::SDRAM_CAS_LATENCY - 1;
 
     logic        clk;

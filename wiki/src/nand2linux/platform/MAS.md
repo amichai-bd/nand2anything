@@ -348,6 +348,39 @@ interval 35 cycles earlier): 62/97 on the 12.5 MHz DE10-Lite, the package's
 minimum cycle counts remain unchanged, including power-up 5000 cycles
 (400 us at 12.5 MHz, 200 us at 25 MHz).
 
+### SDRAM device clock and read capture
+
+The controller launches every command on the SoC clock edge and the device
+registers it on its own clock, the board PLL's c1 output, which must lag the
+SoC clock by exactly half a period (180 degrees): 40000 ps at the DE10-Lite's
+12.5 MHz, 20000 ps at the DE2-115's 25 MHz. An `altpll` phase shift is a
+picosecond count, so it is re-derived whenever that output's divider changes;
+`src/nand2linux/tools/n2l_pll_facts.py` reads the periods and shifts from the
+PLL sources and its unit test pins c1 (and the DE2-115's c3 DAC clock) to
+half their period.
+
+With period T and the READ launched at controller edge C0, the device
+registers it at C0 + T/2 (device edge n). The IS42S16320D launches CL2 beat 0
+tAC (6 ns max) after device edge n + 1 and holds it tOH (2.5 ns min) after
+edge n + 2, so beat 0 is valid on DQ from C0 + 1.5T + tAC to
+C0 + 2.5T + tOH and beat k follows one period later. The controller samples
+beat 0 at C0 + 2T, i.e. `READ_CAPTURE` = CL - 1 counts after the command,
+with T/2 - tAC of setup and T/2 + tOH of hold margin at any period (14/22 ns
+at 25 MHz, 34/42 ns at 12.5 MHz). The capture offset therefore does not
+change with the clock; only the phase shift does.
+
+A device clock in phase with the controller (a whole-period shift) registers
+every command one period later, because the command changes after the
+coincident edge, and moves the beat-0 window to C0 + 2T + tAC .. C0 + 3T + tOH,
+past the C0 + 2T capture: every read returns a released bus while writes,
+whose data travel with their command, still land. Capturing one period later
+with that clock would leave only tOH of hold margin and is not a board
+configuration. The cycle-level simulation model `n2l_sdram_model` drives
+beat 0 one device edge later than the part (edge n + 2), which is why the
+composed simulations run `READ_CAPTURE` CL with it (#223); the physically
+timed board-capture targets in the [DV plan](DV.md#physically-timed-board-clock-capture-boundary)
+are the simulation of this section.
+
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
 [input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the
 DE10-Lite, 25 000 000 on the DE2-115) is the receiver's timeout domain.

@@ -41,7 +41,11 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                      'n2l_boot_dma_pin_bad_digest',
                                                      'n2l_boot_dma_pin_mutation',
                                                      'n2l_boot_dma_pin_scan_abort',
-                                                     'n2l_boot_dma_pin_cold_500k'),
+                                                     'n2l_boot_dma_pin_cold_500k',
+                                                     'n2l_boot_dma_pin_25mhz',
+                                                     'n2l_sdram_phase_capture_12m5',
+                                                     'n2l_sdram_phase_capture_25mhz',
+                                                     'n2l_sdram_phase_in_phase_negative'),
  'src/nand2linux/dv/memory/n2l_mc_g3_lint.v': ('n2l_mc_g3_directed',),
  'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v': ('n2l_sdram_g3_directed',),
  'src/nand2linux/dv/performance/n2l_cpu_perf_lint.v': ('n2l_muldiv_fast',
@@ -84,7 +88,7 @@ class UARTDiagnosticLintExtension(unittest.TestCase):
         check_extension(lambda path: (ROOT/path).read_bytes())
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         self.assertEqual(len(CONTROL_TARGETS), 9)
-        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 46)
+        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 50)
         for control, expected in CONTROL_TARGETS.items():
             actual = tuple(name for name, target in targets.items()
                            if control in target.get('sources', []))

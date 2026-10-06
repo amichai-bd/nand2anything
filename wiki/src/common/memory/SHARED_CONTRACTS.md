@@ -453,7 +453,7 @@ currently a common implementation.
 | Line transfer | One eight-beat READ or WRITE burst | Eight separately commanded single-beat READs or WRITEs |
 | Completion | Read response-valid; writes complete through the existing idle/busy sequencing | One completion response with error status for an accepted read or write |
 | Phase and capture | Device clock inverted relative to controller; board read capture is CL-1, distinct from the simulation package profile | Preserve its separate command/CAS capture state sequence and board adapter timing |
-| Current board profile | 12.5 MHz SoC/controller, 180-degree SDRAM phase, 25 MHz pixel clock | 25 MHz system/controller profile |
+| Current board profile | DE10-Lite 12.5 MHz and DE2-115 25 MHz SoC/controller, SDRAM clock half a period behind (picosecond PLL phase shift per board), 25 MHz pixel clock | 25 MHz system/controller profile |
 
 Linux's [platform HAS](../../nand2linux/platform/HAS.md) and
 [MAS](../../nand2linux/platform/MAS.md) own its profile, captured request channels,

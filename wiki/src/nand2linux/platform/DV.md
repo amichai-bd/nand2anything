@@ -517,6 +517,39 @@ model-only `SDRAM_HALF_ADDR_W` addition. Both board-capture behavioral tests
 and the strict host guard require fresh execution; the raw warning
 inventories above describe the sources they were captured from.
 
+## Physically timed board-clock capture boundary
+
+`n2l_sdram_phase_capture_12m5`, `n2l_sdram_phase_capture_25mhz` and
+`n2l_sdram_phase_in_phase_negative` (`test_sdram_phase.py`, seed 222, 20,000
+aggregate cycles, 4 ms simulated-time and 60 s wall caps) compose the
+unchanged controller in `n2l_sdram_board_fixture` (capture CL-1; refresh
+62/97 at 12.5 MHz, 160/195 at 25 MHz through the fixture parameters) with the
+independent public-pin Python device of the
+[G3 board-profile boundary](#g3-board-profile-capture-boundary), driven at
+physical times instead of a fixed device phase. The driver toggles the
+controller clock at the target clock and places the device edge at the board
+PLL's c1 phase shift modulo the period, read from the PLL source by
+`n2l_pll_facts` (40000 ps on the DE10-Lite, 20000 ps on the DE2-115); when the
+two edges coincide the device registers the pins of the period that ends
+there, as the FPGA clock-to-output exceeds the device hold time. CL2 beat k is
+driven 6 ns (tAC) after device edge n+1+k and the bus is poisoned 2.5 ns (tOH)
+after the following device edge
+([device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)).
+The fixture's `dram_clk` (the controller's `~clk`) is not either board's
+`DRAM_CLK` and is ignored.
+
+The two capture targets write and read back the G3 pattern, geometry and
+per-byte masks, then wait three refresh deadlines and check the device's
+refresh, burst and response counts. The negative control forces a
+whole-period shift at 25 MHz (the #161 DE2-115 PLL, 40000 ps on a 40 ns
+period) and requires the first read-back to mismatch; it documents the board
+failure mode of #222 (beat 0 lost, poison captured as the last beat) and is
+not board timing. The 25 MHz capture target fails against that PLL source
+(the #222 mutation evidence) and passes with 20000 ps; the 12.5 MHz target
+passes with the unchanged DE10-Lite PLL.
+`src/nand2linux/tools/tests/test_n2l_pll_phase.py` (level0) pins both PLL
+sources to the half-period rule independently of simulation.
+
 ## Boot DMA digest primitive
 
 `n2l_boot_dma_crc` checks the CRC32 and CRC128-N2P byte updates through a
