@@ -16,10 +16,17 @@ def compile_signature_program() -> tuple[tuple[int, ...], str]:
 
 
 def compile_c_program(
-    output_name: str, program: str, include_dirs: tuple[Path, ...] = ()
+    output_name: str,
+    program: str,
+    include_dirs: tuple[Path, ...] = (),
+    *,
+    start: str = "rv32im_signature_start",
+    optimization: str = "-O1",
+    libgcc: bool = False,
 ) -> tuple[tuple[int, ...], str, Path]:
-    """Compile programs/<program>.c with the shared start file and linker
-    script; return little-endian words, provenance and the ELF path."""
+    """Compile programs/<program>.c with programs/<start>.S and the shared
+    linker script (optionally linking libgcc); return little-endian words,
+    provenance and the ELF path."""
     compiler = shutil.which(
         os.environ.get("N2D_RISCV_GCC", "riscv64-unknown-elf-gcc")
     )
@@ -42,7 +49,7 @@ def compile_c_program(
         compiler,
         "-march=rv32im",
         "-mabi=ilp32",
-        "-O1",
+        optimization,
         "-ffreestanding",
         "-fno-builtin",
         "-fno-pic",
@@ -53,8 +60,9 @@ def compile_c_program(
         f"-Wl,-T,{source_dir / 'rv32im_signature.ld'}",
         "-Wl,--build-id=none",
         f"-Wl,-Map,{map_path}",
-        str(source_dir / "rv32im_signature_start.S"),
+        str(source_dir / f"{start}.S"),
         str(source_dir / f"{program}.c"),
+        *(("-lgcc",) if libgcc else ()),
         "-o",
         str(elf_path),
     ]

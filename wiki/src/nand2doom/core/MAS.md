@@ -131,9 +131,9 @@ decomposition and timing.
 | --- | --- | --- |
 | Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
 | Q101H | `n2d_if` | Two-entry instruction queue and response bypass; fetch epoch. |
-| Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, divide, serialized SYSTEM work. |
-| Q103H | `n2d_ma` | Data response, load lane select and extension, multiply product, data-access trap. |
-| Q104H | — | Registered result. |
+| Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM work. |
+| Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select and extension, data-access trap; registered multiply operands feed the multiplier. |
+| Q104H | `n2d_muldiv` | Registered result; registered multiply product and its word select. |
 | Q105H | `n2d_wb` | Register-file write and the registered observation record. |
 
 `n2d_ctrl` owns every valid, stall, flush, redirect, and halt decision;
@@ -164,12 +164,14 @@ so a redirect never spends the outstanding slot on the wrong path.
 Q102H reads the register file and forwards the newest in-flight value: Q103H
 results formed in Q102H (ALU, link, upper immediate, CSR read, divide), then
 Q104H, then Q105H. The Q105H path is required because the common register
-file has no write-through.
+file has no write-through. A multiply's Q104H record carries no result; the
+core substitutes the selected word of the `n2d_muldiv` product register
+before Q104H forwarding and before the record moves to Q105H.
 
 | Hazard | Condition | Cost |
 | --- | --- | --- |
-| Load-use / MUL-use | A Q102H source is the destination of a Q103H load or multiply. | One bubble; the value forwards from Q104H. |
-| Divide | Q102H holds DIV/DIVU/REM/REMU. | Start plus 32 iterations in Q102H, then advance with the result. |
+| Load-use / MUL-use | A Q102H source is the destination of a Q103H load or multiply. | One bubble; the value forwards from Q104H (the product register for a multiply). |
+| Divide | Q102H holds DIV/DIVU/REM/REMU. | Two to 35 cycles in Q102H by operands (see [multiply and divide](#multiply-and-divide)), then advance with the result. |
 | D admission | The data request is valid and not ready. | Q102H holds; Q103H receives a bubble. |
 | Memory hold | Q103H owes a data response. | Q100H..Q103H hold; Q104H and Q105H drain. |
 | Serialization | CSR access, ECALL, EBREAK, MRET, an illegal or fetch-faulted instruction, or a misaligned access or jump target. | Waits in Q102H until Q103H..Q105H are empty, then commits. |
@@ -212,16 +214,88 @@ one observation, in program order.
 
 ### Multiply and divide
 
-`n2d_muldiv` has a small issue interface. A multiply issues on the
-Q102H-to-Q103H edge, which registers its operands; the product word is
-selected in Q103H and registered into Q104H. A divide issues while Q102H holds
-it, keeps `busy` for 32 restoring iterations, then holds `result_valid` until
-the instruction leaves Q102H; a Q103H trap kills it. `MULH`, `MULHSU`, and
-`MULHU` form the explicitly signed/unsigned 64-bit product before selecting
-the high word. The restoring divider captures unsigned operand magnitudes and
-computes one quotient bit per clock, then sign-corrects. Divide-by-zero
-returns all ones for quotient and the dividend for remainder; signed
-`0x80000000 / -1` returns `0x80000000` with zero remainder.
+`n2d_muldiv` has one issue interface for both units. `n2d_ctrl` issues a
+multiply on the Q102H-to-Q103H advance edge and a divide while Q102H holds
+it; a Q103H data trap kills an in-flight divide.
+
+| Operation | Q102H occupancy | Result |
+| --- | --- | --- |
+| MUL, MULH, MULHSU, MULHU | One cycle; one issue per cycle, back to back. | Product register on the Q103H-to-Q104H edge (two edges after issue); Q104H forwards it. A consumer at distance one takes one bubble; at distance two or more none. |
+| Divide whose operands and signedness equal the last completed divide | Two cycles (one bubble). | Reuses that divide's quotient and remainder. |
+| Divide by zero | Two cycles. | Quotient all ones, remainder the dividend. |
+| Divide with `msb(\|n\|) < msb(\|d\|)` or `n = 0` | Three cycles. | Quotient zero, remainder the dividend. |
+| Other divide | `3 + s` cycles, `s = msb(\|n\|) - msb(\|d\|) + 1`, at most 35. | Restoring quotient and remainder, sign corrected. |
+
+`n` and `d` are the dividend and divisor magnitudes; `msb` is the index of
+the leading one. Divide-by-zero returns all ones for the quotient and the
+dividend for the remainder; signed `0x80000000 / -1` returns `0x80000000`
+with zero remainder.
+
+**Multiply datapath and inference intent.** The issue edge registers both
+operands as 33-bit signed values: rs1 is sign-extended for MULH and MULHSU,
+rs2 only for MULH, and every other operand is zero-extended (the low word of
+MUL is the same either way). The registered operands feed one plain signed
+`*`, and the next edge registers the low 64 bits of the product with the
+high-word select. The operand registers have only the issue clock enable;
+the product register is free running; neither has a reset. This is the
+intended inference form for Quartus embedded multipliers on MAX 10 and
+Cyclone IV E. A 33-bit signed product can be decomposed into four 18x18
+partial products; the actual block count and input/output register placement
+must be checked in the fitted design rather than inferred from RTL syntax.
+
+The multiply path is bounded by operand and product registers. After the
+product register a 32-bit word select feeds Q104H forwarding.
+[Issue #70](https://github.com/amichai-bd/nand2anything/issues/70) requires
+simulation verification of RV32M results, registered latency, forwarding,
+hold/busy, kill/reset and divide/remainder reuse in the unit and affected
+consumers, plus matched production Doom PMON and timing-faithful simulated
+frame-rate measurements. Interfaces remain at 25 MHz with DE10-Lite
+compatibility.
+
+Deferred FPGA implementation qualification in
+[issue #126](https://github.com/amichai-bd/nand2anything/issues/126) requires
+the fitted multiplier to use embedded multipliers and its path to be absent
+from the top critical paths at the 40 ns period (25 MHz), on both MAX 10 and
+Cyclone IV E. These synthesis and timing measurements are not a merge gate
+for issue #70's simulation delivery. Simulation does not establish DSP
+mapping, fit resources, timing closure or physical frame rate.
+
+**Divider.** The divide issue edge registers the raw operands and
+signedness; a setup cycle forms the magnitudes and leading-one indices. When
+the dividend has fewer significant bits than the divisor the result is ready
+after setup. Otherwise setup loads `{remainder, quotient}` with the dividend
+magnitude shifted left by `32 - s`: the dividend bits above the quotient
+window already form a partial remainder below the divisor, so only `s`
+one-bit restoring iterations remain. `busy` (and MULDIV_HOLD) covers setup
+and the iterations; `result_valid` then holds the sign-corrected quotient or
+remainder until the instruction leaves Q102H. A divide by zero finishes at
+issue.
+
+The unit keeps the last completed divide's raw operands, signedness,
+quotient, and remainder magnitudes, marked reusable. A divide that issues
+with identical operands and signedness finishes at issue from those
+registers, so REM after DIV and REMU after DIVU over the same operands cost
+one bubble instead of a second division. The result depends only on the
+operand values, so the reuse is architecturally invisible. A divide that
+starts computing clears the reusable mark until it completes; a kill keeps
+the mark only for a divide that had already completed; reset clears it.
+
+The divider choice follows the Doom image. Its renderer divides in
+`FixedDiv` through libgcc's `__divdi3`, whose `__udiv_qrnnd_c` issues each
+DIVU immediately followed by a REMU over the same operands, with a 16-bit
+normalized divisor half (leading one at bit 15), and in `SlopeDiv` (one
+DIVU). The early out reduces the iterations when the dividend and divisor have
+nearby leading-one positions, and reuse removes the paired remainder's
+second division. The [DV plan](DV.md#pipeline-cases) measures the compiled
+fixed-point kernel and the full Doom performance harness to quantify the
+benefit. The implementation uses one radix-2 subtractor per iteration;
+radix-4 is outside this implementation.
+
+Divider resources: about 175 flip-flops (raw operands, quotient, remainder,
+divisor magnitude, count, state), two 32-bit negators and two leading-one
+encoders for setup, a 64-bit left shifter, one 33-bit subtractor for the
+iteration, a 65-bit operand comparator for reuse, and one result negator.
+No embedded multiplier or memory block.
 
 ### Debug drain
 
@@ -267,7 +341,10 @@ Q102H operand path (forwarding multiplexer, ALU or branch compare, redirect
 and data-request controls) and the response-dependent controls: the data
 response and data ready reach the Q102H advance, which reaches the
 instruction-queue take and the instruction request valid. The data request
-address is formed from the forwarded operands in Q102H.
+address is formed from the forwarded operands in Q102H. The divider's setup
+cycle (negate, leading-one encode, shift) starts from registered operands and
+its iteration is one 33-bit subtract; neither touches the pipeline control
+paths, and the multiplier is bounded by its operand and product registers.
 
 ## Performance monitor implementation
 
@@ -283,7 +360,7 @@ Events travel as one 128-bit vector indexed by event ID. `n2d_ctrl` drives the
 core IDs from its stage terms: Q102H left empty for the next clock because no
 instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
 Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
-a hold, divider iterations, data admission, a committed taken branch or jump,
+a hold, divider busy clocks, data admission, a committed taken branch or jump,
 a committed or Q103H trap, a serialization wait outside a hold, and the
 halted state. The top level forms INSTRET from the same term that advances
 `minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the

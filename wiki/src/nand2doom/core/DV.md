@@ -195,8 +195,8 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
 - HPM inhibit, where a stopping writer counts and a resuming writer does not,
   and CY/IR inhibit of `mcycle` and `minstret`;
 - CYCLES advancing exactly with `mcycle`;
-- DATA_HOLD (exactly 3), MULDIV_HOLD (exactly 32) and BRANCH_REDIRECT
-  (exactly 2) under three-cycle fetch and four-cycle data latency, with
+- DATA_HOLD (exactly 3), MULDIV_HOLD (exactly 30 for `0x80001000 / 9`:
+  setup plus 29 iterations) and BRANCH_REDIRECT (exactly 2) under three-cycle fetch and four-cycle data latency, with
   IFETCH_WAIT bounded between one and three clocks per straight-line
   instruction;
 - LOAD_USE_HOLD and MUL_USE_HOLD of exactly one each for distance-one
@@ -233,8 +233,9 @@ Protocol checks hold both request types under backpressure, apply three-cycle
 instruction and five-cycle data response latency, and halt on the first
 accepted data request, requiring acknowledgement only at a drained boundary
 and model-equivalent retirement after resume. The target records 25 MHz, seed
-29, a 4,096-cycle logical budget, and a 60-second process timeout. The cocotb
-test has a 20-millisecond simulated-time bound.
+29, a 4,096-cycle logical budget, and a 180-second process timeout covering
+the Verilator build, the M corner vectors and the compiled Doom fixed-point
+kernel. The cocotb test has a 20-millisecond simulated-time bound.
 
 Run:
 
@@ -290,7 +291,25 @@ Directed cases (`dv/core/pipeline_cases.py`):
   access trap first and no younger effect;
 - pin-level reset, halt, resume and Reset-PC without core-specific timing,
   including a halt requested while a fetch is owed;
-- halt and reset during DIV/DIVU/REM/REMU;
+- halt and reset during DIV/DIVU/REM/REMU over operands that need about 30
+  divider iterations even with the early out;
+- RV32M corner vectors: every ordered pair of twelve corner operands (zero,
+  one, minus one, two, minus two, `INT_MIN`, `INT_MAX`, `INT_MIN + 1`,
+  `0xFFFF`, `0x10000`, a mixed pattern, minus seven) plus 48 seeded random
+  pairs, a third with 4- to 16-bit divisors, run through all eight M
+  operations in one stream per 24 pairs. DIV is followed by REM and DIVU by
+  REMU over the same operands; each pair's MUL feeds a MUL and that MULH an
+  ADD at distance one, so MUL-to-MUL and MUL-use are crossed with every
+  corner. This covers divide by zero and `INT_MIN / -1` overflow;
+- quotient/remainder pairs that may share one division (adjacent, after an
+  independent instruction, after a multiply, after an operand rewritten with
+  its own value) and that must not (signedness change, changed operand,
+  intervening divide over other operands), plus divide by zero and signed
+  overflow pairs, under random port timing;
+- an older load that faults while the younger DIVU is in flight, with the
+  data latency swept so the kill lands in each divide phase; the handler
+  resumes after the load and the re-executed DIVU and its REMU must match
+  the model;
 - a halt swept across every cycle offset of a program with a load, store,
   multiply, divide, taken branch, misaligned-load trap, and JAL, then double
   halts at random offsets under random port timing;
@@ -303,6 +322,115 @@ Directed cases (`dv/core/pipeline_cases.py`):
 
 Finally the regression logs IPC (observations per cycle from reset) under an
 always-ready, one-cycle responder for the compiled C signature, the generated
-signature, a 200-instruction random stream, and two Doom-shaped inner loops: a
-64-pixel column draw (texture byte load, colormap byte load, byte store,
-fixed-point step) and a 32-element multiply-accumulate dot product.
+signature, a 200-instruction random stream, two Doom-shaped inner loops (a
+64-pixel column draw with texture byte load, colormap byte load, byte store
+and fixed-point step, and a 32-element multiply-accumulate dot product), and
+the compiled Doom fixed-point kernel.
+
+The Doom fixed-point kernel `programs/doom_math.c` (with
+`doom_math_start.S`, stack at `0x2000`) is compiled with the Doom image's
+`-Os` and linked with libgcc, so `FixedMul` is MUL plus MULH, `FixedDiv`
+calls libgcc's `__divdi3` (DIVU/REMU pairs over 16-bit normalized divisor
+halves, and the `__clz_tab` table), and `SlopeDiv` is one DIVU, the
+sequences the Doom image executes. Its loop applies the per-seg and per-span
+arithmetic of `R_ScaleFromGlobalAngle`, `R_PointToAngle` and `R_MapPlane` to
+24 pseudo-random distances and angles. The image is also loaded as data
+memory so the table loads read it. Every observation is model checked and
+the stored signature must equal `0xA17419B9`, the value the same C source
+produces on the host.
+
+A directed multiply lifetime sweep places a load or store immediately after
+MUL, then an ALU and second MUL that consume its result, followed by a
+consumer of both results. Responses take 1, 2, 3, 8, 17 or 31 cycles, with
+both successful and access-fault outcomes (24 programs). The independent
+retirement model checks the older product, precise fault/handler restart and
+all dependent values; an explicit stored-signature check confirms the final
+result. This targets Q104 product lifetime while the multiplier registers keep
+clocking under a memory hold, including younger-work cancellation on a fault.
+
+### Fixed-point fixture provenance
+
+The fixture adapts `FixedMul` and `FixedDiv` from `doomgeneric/m_fixed.c`
+and `SlopeDiv` from `doomgeneric/tables.c` in the pinned DoomGeneric archive
+owned by the [third-party manifest](../../../../src/nand2doom/sw/third_party/manifest.json).
+Its source header preserves Id Software and Simon Howard's copyright notices
+and declares GPL-2.0-or-later; the [existing license text](../../../../src/nand2doom/sw/third_party/DOOMGENERIC-LICENSE)
+applies to this adapted fixture. The freestanding type substitutions, local
+absolute-value helper, casts and `noinline` attributes keep the arithmetic
+useful for RV32M verification. The deterministic loop and signature store
+are the project-owned test driver. The independent RV32M retirement model
+and the fixed signature check verify the adapted arithmetic after compilation.
+
+The regression reports IPC, retired instructions and divide hold cycles for
+each kernel. [Issue #70](https://github.com/amichai-bd/nand2anything/issues/70)
+requires final-head focused and affected-consumer RV32M checks, plus matched
+production Doom before/after PMON multiply/divide busy fractions, IPC and
+frame-rate measurements on the timing-faithful SDRAM backend at 25 MHz.
+Record actual firmware, source, configuration and tool identities; retain
+separate matching-state semantic and pixel correctness gates. Kernel results
+alone do not satisfy this integrated simulation acceptance.
+
+The production comparison runs the
+[native performance harness](../platform/DV.md#native-performance-harness)
+once at the base commit and once at the review head, sequentially and with
+the same command:
+
+```sh
+python3 src/nand2doom/tools/n2d_perf.py --backend sdram --variant production --frames 2
+```
+
+Both runs must report the same production image, ELF and capture identity
+from their `manifest.json`, so only the RTL differs. The comparison reads the
+two complete gameplay PMON intervals: the `divide` class (MULDIV_HOLD) and
+the `mul_use` class (MUL_USE_HOLD) as the multiply/divide busy fractions, the
+gameplay IPC, cycles per frame and frames per second at 25 MHz. Gameplay
+frames end at a framebuffer bank swap that waits for the VGA raster, so
+cycles per frame move in whole 420,000-cycle rasters and a saving shows up
+only when the render time crosses a raster boundary; the per-frame
+`swap_wait_cycles_per_frame` records the slack. The run also reports the
+pre-input scene framebuffer and VGA CRCs, which must match the pinned scene
+pair; the gameplay frames after the scene run on real time and are not
+pinned.
+
+Actual Quartus embedded-multiplier mapping, resource use and 25 MHz timing
+qualification for both supported boards are deferred to
+[issue #126](https://github.com/amichai-bd/nand2anything/issues/126), alongside
+physical validation. They are not merge gates for issue #70's simulation
+delivery. Preserve DE10-Lite compatibility; simulation performance is not
+physical FPS or evidence of DSP mapping, fit or timing closure.
+
+## Multiply/divide unit
+
+The `n2d_muldiv` target drives the unit's issue interface exactly as
+`n2d_ctrl` does and checks results against `m_result` in `rv32im_model.py`.
+An independent latency model of the documented early-out rules gives the
+exact edge on which each divide result becomes valid, and a model of the
+reuse rule says which divides must finish at issue.
+
+- 400 operand pairs (the 144 ordered corner pairs above plus 256 seeded
+  random pairs, a third with short divisors) through MUL, MULH, MULHSU and
+  MULHU in one shuffled stream with up to one issue per cycle and random
+  idle gaps; every product word must appear exactly two edges after its
+  issue edge.
+- The same pairs through DIV, REM, DIVU, REMU, REM, DIV, so each signedness
+  is first computed and then reused, with exact latency, results held for
+  zero to three cycles before consume, and operand ports scribbled after
+  issue.
+- Kill on every edge from issue to after completion for five operand
+  classes (long, signed small, overflow, quotient zero, divide by zero) and
+  both signednesses, then the paired REM/REMU and a repeat: only a divide
+  that completed before the kill may be reused. Kill on the issue edge wins
+  over the issue.
+- Reset during iterations cancels the divide. A separate signed/unsigned
+  case completes and consumes a divide and paired remainder, proves reuse
+  latency before reset, then repeats identical operands after reset and
+  requires fresh latency before the remainder may reuse again. Multiplies
+  issue back to back while a divide iterates.
+
+The target records 25 MHz, seed 70, a 60,000-cycle bound and a 120-second
+process timeout.
+
+```text
+python3 tools/build/build.py plan n2d_muldiv --action test
+python3 tools/build/build.py test n2d_muldiv
+```

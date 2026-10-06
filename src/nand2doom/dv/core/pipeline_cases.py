@@ -22,6 +22,7 @@ from .rv32im_model import (
     encode_s,
     encode_u,
     load_immediate,
+    m_result,
 )
 
 NOP = encode_i(0, 0, 0, 0)
@@ -131,6 +132,171 @@ async def check_divide_under_hold(dut, rng: random.Random) -> None:
             instruction=PortTiming(ready_probability=0.7, latency=(1, 4)),
             data=PortTiming(ready_probability=0.5, latency=(2, 8)),
             seed=rng.getrandbits(32) ^ seed,
+        )
+
+
+async def check_multiply_under_memory_hold(dut, rng: random.Random) -> None:
+    """A MUL result must survive an intervening delayed/faulting memory op.
+
+    The immediate memory instruction holds the pipeline while the multiplier
+    product register keeps clocking. Independent retirement checking covers
+    both the older product and its dependent ALU/MUL after release or trap.
+    """
+    left, right = 0x1357_9BDF, 0xFFFF_FFF9
+    product = m_result(0, left, right)
+    expected = (m_result(0, product, right) + product + 3) & 0xFFFF_FFFF
+    address = 0x80
+    count = 0
+    for store in (False, True):
+        memory = encode_s(address, 1, 0, 2) if store else encode_i(address, 0, 2, 6, 0x03)
+        body = [
+            *load_immediate(1, left), *load_immediate(2, right),
+            encode_r(1, 2, 1, 0, 5),       # MUL x5: retained older product
+            memory,                       # immediate delayed/faulting memory
+            encode_i(3, 5, 0, 11),         # dependent ALU consumes x5
+            encode_r(1, 2, 5, 0, 7),       # dependent MUL consumes x5
+            encode_r(0, 11, 7, 0, 8),      # dependent ALU consumes both
+            encode_s(0x4C, 8, 0, 2),
+        ]
+        for fault in (False, True):
+            for latency in (1, 2, 3, 8, 17, 31):
+                result = await run_program(
+                    dut, with_handler(body), stop_cause=3, max_cycles=600,
+                    initial_memory=bytes(range(256)),
+                    instruction=PortTiming(), data=PortTiming(latency=latency),
+                    data_error_addresses=(address,) if fault else (),
+                    seed=rng.getrandbits(32),
+                )
+                context = f"store={store} fault={fault} latency={latency}"
+                assert word(result.memory, 0x4C) == expected, context
+                errors = [o for o in result.observations if o.trap and o.cause in (5, 7)]
+                assert len(errors) == int(fault), context
+                if fault:
+                    assert errors[0].cause == (7 if store else 5), context
+                count += 1
+    cocotb.log.info("MUL memory lifetime: %d model-checked delayed/faulting programs", count)
+
+
+# ---------------------------------------------------------------------------
+# RV32M corner vectors, back-to-back multiply and divide/remainder pairs
+# ---------------------------------------------------------------------------
+
+M_CORNERS = (
+    0x0000_0000, 0x0000_0001, 0xFFFF_FFFF, 0x0000_0002, 0xFFFF_FFFE,
+    0x8000_0000, 0x7FFF_FFFF, 0x8000_0001, 0x0000_FFFF, 0x0001_0000,
+    0x1234_5678, 0xFFFF_FFF9,
+)
+
+# MUL, MULH, MULHSU, MULHU, then DIV/REM and DIVU/REMU in pairs over the
+# same operands, so each remainder follows its quotient.
+_M_ORDER = (0, 1, 2, 3, 4, 6, 5, 7)
+
+
+def m_corner_pairs(rng: random.Random, random_pairs: int = 48) -> list[tuple[int, int]]:
+    """Every ordered corner pair plus seeded random and small-magnitude pairs."""
+    pairs = [(left, right) for left in M_CORNERS for right in M_CORNERS]
+    for index in range(random_pairs):
+        if index % 3 == 2:
+            pairs.append((rng.getrandbits(32), rng.getrandbits(rng.choice((4, 9, 16)))))
+        else:
+            pairs.append((rng.getrandbits(32), rng.getrandbits(32)))
+    return pairs
+
+
+def m_vector_program(pairs) -> list[int]:
+    """Each pair: x1, x2 operands; all eight ops into x3..x10; dependents.
+
+    The MUL result feeds the next MUL at distance one (MUL-to-MUL and
+    MUL-use), and a store consumes the last remainder.
+    """
+    words: list[int] = []
+    for left, right in pairs:
+        words += load_immediate(1, left) + load_immediate(2, right)
+        for offset, funct3 in enumerate(_M_ORDER):
+            words.append(encode_r(1, 2, 1, funct3, 3 + offset))
+        words.append(encode_r(1, 4, 3, 0, 11))   # MUL x11 = x3 * x4, MULH just before
+        words.append(encode_r(1, 11, 11, 1, 12))  # MULH x12 = x11 * x11, back to back
+        words.append(encode_r(0, 12, 10, 0, 13))  # ADD consumes the MULH immediately
+        words.append(encode_s(0x40, 13, 0, 2))
+    return words + [EBREAK]
+
+
+async def check_m_corners(dut, rng: random.Random) -> int:
+    """All eight M ops over the corner cross product, model-checked."""
+    pairs = m_corner_pairs(rng)
+    chunk = 24
+    for start in range(0, len(pairs), chunk):
+        program = m_vector_program(pairs[start:start + chunk])
+        await run_program(dut, program, stop_cause=3, max_cycles=8000)
+    cocotb.log.info("M corner vectors: %d pairs x 8 ops", len(pairs))
+    return len(pairs)
+
+
+async def check_divide_pairs(dut, rng: random.Random) -> None:
+    """Quotient/remainder pairs that may and may not share one division.
+
+    A remainder over unchanged operands follows its quotient directly, after
+    an independent instruction, after a multiply, and after an operand is
+    rewritten with the same value. A changed operand value, a signedness
+    change, or an intervening divide with other operands must recompute.
+    """
+    body = [
+        *load_immediate(1, -100_003),
+        encode_i(77, 0, 0, 2),
+        encode_r(1, 2, 1, 4, 3),         # DIV x3
+        encode_r(1, 2, 1, 6, 4),         # REM x4, same operands, adjacent
+        encode_r(1, 2, 1, 5, 5),         # DIVU: signedness changes
+        encode_i(1, 0, 0, 9),            # independent ALU work
+        encode_r(1, 2, 1, 7, 6),         # REMU after one instruction
+        encode_r(1, 2, 1, 4, 7),         # DIV
+        encode_i(1, 2, 0, 2),            # x2 changes
+        encode_r(1, 2, 1, 6, 8),         # REM must recompute
+        encode_i(0, 2, 0, 2),            # x2 rewritten with its own value
+        encode_r(1, 2, 1, 6, 10),        # REM: same operands again
+        encode_r(1, 2, 2, 4, 11),        # DIV x2/x2: other operands
+        encode_r(1, 2, 1, 0, 12),        # MUL between
+        encode_r(1, 2, 1, 4, 13),        # DIV x1/x2
+        encode_r(1, 2, 1, 6, 14),        # REM x1/x2
+        encode_r(0, 14, 13, 0, 15),      # immediate consumer of both
+        encode_i(0, 0, 0, 2),            # divide by zero
+        encode_r(1, 2, 1, 4, 16),
+        encode_r(1, 2, 1, 6, 17),        # remainder of divide by zero
+        *load_immediate(1, 0x8000_0000),
+        encode_i(-1, 0, 0, 2),
+        encode_r(1, 2, 1, 4, 18),        # signed overflow
+        encode_r(1, 2, 1, 6, 19),
+        encode_s(0x40, 19, 0, 2),
+    ]
+    for seed in range(3):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        await run_program(
+            dut, with_handler(body), stop_cause=3, max_cycles=1500,
+            instruction=instruction, data=data, seed=seed,
+        )
+
+
+async def check_divide_killed_by_older_trap(dut, rng: random.Random) -> None:
+    """An older load faults while the younger divide is in flight.
+
+    The handler resumes after the load, so the divide re-executes and the
+    following remainder must use a fully computed quotient/remainder. The
+    data latency sweep places the fault at every divide phase.
+    """
+    error_address = 0x80
+    body = [
+        *load_immediate(1, 0x7654_3210),
+        encode_i(13, 0, 0, 2),
+        encode_i(error_address, 0, 2, 5, 0x03),  # faulting load
+        encode_r(1, 2, 1, 5, 6),                 # DIVU issues under the load hold
+        encode_r(1, 2, 1, 7, 7),                 # REMU over the same operands
+        encode_r(0, 7, 6, 0, 8),
+        encode_s(0x40, 8, 0, 2),
+    ]
+    for latency in range(1, 40, 3):
+        await run_program(
+            dut, with_handler(body), stop_cause=3, max_cycles=600,
+            data_error_addresses=(error_address,),
+            data=PortTiming(latency=latency), seed=rng.getrandbits(32),
         )
 
 
@@ -312,7 +478,9 @@ async def check_divide_halt_and_reset(dut, rng: random.Random) -> None:
     from cocotb.triggers import FallingEdge, RisingEdge
 
     for funct3 in range(4, 8):
-        program = [encode_i(-13, 0, 0, 1), encode_i(5, 0, 0, 2), encode_r(1, 2, 1, funct3, 3),
+        # x1 = 0x80001000, x2 = 5: a 29- or 30-iteration early-out divide, so
+        # the halt sweep and the reset land inside it.
+        program = [encode_u(0x8000_1000, 1, 0x37), encode_i(5, 0, 0, 2), encode_r(1, 2, 1, funct3, 3),
                    encode_i(1, 3, 0, 4), EBREAK]
         acknowledged = 0
         for offset in range(0, 48, 2):

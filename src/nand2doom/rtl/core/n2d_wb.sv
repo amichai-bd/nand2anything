@@ -63,5 +63,5 @@ module n2d_wb (
     end
 
     logic unused_wb;
-    assign unused_wb = record.counted_at_commit;
+    assign unused_wb = ^{record.counted_at_commit, record.is_mul};
 endmodule

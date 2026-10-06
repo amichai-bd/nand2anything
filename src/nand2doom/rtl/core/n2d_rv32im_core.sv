@@ -9,8 +9,9 @@
 //   Q102H  n2d_dec, n2d_exe, n2d_csr, n2d_muldiv (divide)
 //          register read and forwarding, ALU, branch resolution, data
 //          request, serialized SYSTEM work
-//   Q103H  n2d_ma    data response, load align, multiply product, data trap
-//   Q104H            registered result
+//   Q103H  n2d_ma    data response, load align, data trap;
+//                    n2d_muldiv multiply operand registers
+//   Q104H            registered result; n2d_muldiv product register
 //   Q105H  n2d_wb    register write and observation
 //
 // n2d_ctrl owns every valid, stall, flush, redirect and halt decision.
@@ -150,6 +151,7 @@ module n2d_rv32im_core (
     logic        trap_Q103H;
     logic [31:0] trap_cause_Q103H;
     t_retire     retire_Q104H;
+    t_retire     q104_Q104H;
     t_q103       q103_next;
 
     //----------------------------------------------------------
@@ -204,7 +206,7 @@ module n2d_rv32im_core (
         .rf_rs1_data_i(rf_rs1_data),
         .rf_rs2_data_i(rf_rs2_data),
         .q103_i(pipe_q.q103),
-        .q104_i(pipe_q.q104),
+        .q104_i(q104_Q104H),
         .q105_i(pipe_q.q105),
         .csr_read_data_i(csr_read_data),
         .csr_legal_i(csr_legal),
@@ -290,7 +292,6 @@ module n2d_rv32im_core (
         .data_response_valid_i(data_response_valid_i),
         .data_response_read_data_i(data_response_read_data_i),
         .data_response_error_i(data_response_error_i),
-        .mul_result_i(mul_result),
         .mtvec_i(mtvec),
         .hold_Q103H_o(hold_Q103H),
         .trap_Q103H_o(trap_Q103H),
@@ -354,6 +355,14 @@ module n2d_rv32im_core (
     // Stage advance
     //----------------------------------------------------------
 
+    // Q104H record with a multiply's registered product: the source of
+    // Q104H forwarding and of the Q105H record.
+    always_comb begin
+        q104_Q104H = pipe_q.q104;
+        if (pipe_q.q104.valid && pipe_q.q104.is_mul && pipe_q.q104.rd_write)
+            q104_Q104H.rd_write_data = mul_result;
+    end
+
     always_comb begin
         // Q102H to Q103H record; a trap record carries no effect.
         q103_next = '0;
@@ -392,7 +401,7 @@ module n2d_rv32im_core (
 
         pipe_d.q104 = retire_Q104H;
 
-        pipe_d.q105 = pipe_q.q104;
+        pipe_d.q105 = q104_Q104H;
         pipe_d.q105.order = pipe_q.order;
         if (pipe_q.q104.valid) pipe_d.order = pipe_q.order + 64'd1;
     end
