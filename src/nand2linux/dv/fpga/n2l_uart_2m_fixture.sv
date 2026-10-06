@@ -1,5 +1,8 @@
 // Public pin/byte interface with the board's exact-rate divisor-6 policy.
-module n2l_uart_2m_fixture (
+module n2l_uart_2m_fixture #(
+    // Quarter-clocks per exact 2 Mbaud bit: 25 at 12.5 MHz, 50 at 25 MHz
+    parameter int EXACT_2M_QUARTERS = 25
+) (
     input  logic        clk,
     input  logic        rst,
     input  logic [19:0] bit_clks,
@@ -15,5 +18,5 @@ module n2l_uart_2m_fixture (
     output logic        rx_busy,
     output logic [15:0] rx_frame_errors
 );
-    n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1)) u_phy (.*);
+    n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1), .EXACT_2M_QUARTERS(EXACT_2M_QUARTERS)) u_phy (.*);
 endmodule

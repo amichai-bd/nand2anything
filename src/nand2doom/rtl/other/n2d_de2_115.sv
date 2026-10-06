@@ -68,8 +68,11 @@ module n2d_de2_115
 
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
-    // The whole debug link runs at the 3 Mbaud load rate (io/MAS.md "Link rate").
-    n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD)) u_system (
+    // The whole debug link runs at the 3 Mbaud load rate (io/MAS.md "Link
+    // rate"); two full-width 320x200 framebuffer banks fit the DE2-115 M9K
+    // budget (video/HAS.md).
+    n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD),
+                 .FRAMEBUFFER_FULL_WIDTH(1'b1)) u_system (
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RX),
@@ -99,6 +102,8 @@ module n2d_de2_115
         .framebuffer_write_address_o(),
         .framebuffer_write_data_o(),
         .framebuffer_write_strobe_o(),
+        .framebuffer_front_bank_o(),
+        .framebuffer_swap_pending_o(),
         .instruction_hit_event_o(),
         .instruction_miss_event_o(),
         .data_hit_event_o(),

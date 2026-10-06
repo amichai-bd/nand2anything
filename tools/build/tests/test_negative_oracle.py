@@ -93,6 +93,15 @@ class NegativeOracleTests(unittest.TestCase):
                     self.assertIn('`N2A_ASSERT_NEVER(p_forbidden,', text)
                     self.assertIn('"'+rule['message']+'"', (root / 'src/common/rtl/assertion_macros.vh').read_text())
                     continue
+                if rule['message'] == 'N2A assertion failed':
+                    # A project RTL assertion through a common macro: the message
+                    # text lives in the macro header, the label in the RTL file.
+                    hierarchy = rule['hierarchy'].split('.')
+                    self.assertEqual(hierarchy[0], target.top)
+                    self.assertTrue(any('`'+macro+'('+hierarchy[-1]+',' in text
+                                        for macro in ('N2A_ASSERT', 'N2A_ASSERT_NEVER')))
+                    self.assertIn('"'+rule['message']+'"', (root / 'src/common/rtl/assertion_macros.vh').read_text())
+                    continue
                 self.assertIn('"'+rule['message']+'"', text)
                 if target.name in ('common_clocked_assertion_fail', 'common_sim_init', 'common_rom_missing_plusarg'):
                     scope = target.top + ('.dut.g_init_plusarg' if target.name == 'common_rom_missing_plusarg' else '')

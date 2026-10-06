@@ -54,29 +54,11 @@ contract is 25 MHz. See the [FPGA BKM](bkm_fpga.md).
 
 ## Host setup
 
-A host is ready when `python3 tools/host/host_check.py check` prints `READY`.
-It is read-only and reports native Linux or WSL2. Run it first on a new host
-and whenever a simulation or Quartus flow fails before reaching the design.
-Apply each printed `fix:` line. The [host readiness SPEC](../tools/host/SPEC.md)
-owns the items and their resolution order. [`cfg/host.json`](../../cfg/host.json)
-owns the pinned versions.
-
-- **Simulation (both host kinds):** the pinned Verilator built from source into a
-  user prefix and exported as `VERILATOR`, since distribution packages are
-  usually older; the pinned cocotb from `tools/build/requirements-dv.txt`
-  installed for the user; and `git-lfs`, which worktree checkout requires.
-  Pillow and a Python release providing `compression.zstd` are needed only by
-  the tools that the check names, and they report as WARN.
-- **Quartus on native Linux:** install the configured Quartus Prime Lite
-  release, put its `quartus/bin` on `PATH`, and set `QUARTUS_BIN` and
-  `QUARTUS_ROOTDIR`.
-- **Quartus on WSL2 with a Windows install:** run
-  `python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`,
-  put that directory on `PATH`, export it as `QUARTUS_BIN`, and point
-  `QUARTUS_ROOTDIR` at the Windows `quartus` directory under `/mnt/<drive>/`.
-  The project flows then run unchanged.
-
-Keep these exports in the shell profile so that agent sessions inherit them.
+The [host setup BKM](bkm_host.md) owns the toolchain inventory and install
+procedures for the WSL2 desktop and the native Arch/Omarchy laptop, including
+the canonical native Quartus at `~/intelFPGA_lite/25.1/quartus`. A host is
+ready when `python3 tools/host/host_check.py check` prints `READY`. Run it on a
+new host and whenever a flow fails before it reaches the design.
 
 ## Regression evidence
 
@@ -162,6 +144,20 @@ redistribution review before promotion. These images are sequential
 memory-derived digital reconstructions, not photographs or atomic raster
 captures. Raw captures and build/run logs remain ignored. The webcam and
 UART-replay records retain their original evidence attribution.
+
+The Tetris showcase permits exactly `wiki/showcase/tetris/frame-{001,002,003}.png`
+and `wiki/showcase/tetris/sampled.gif`: three lossless Hack-emulator screen stills
+(512x256, 1 bpp) and their sampled animation, accompanied by sanitized
+`provenance.json`. The [Tetris capture entry](../showcase/tetris/README.md)
+owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
+These images are **simulation** media from the software emulator screen memory,
+not physical VGA readback or a webcam photograph. Raw emulator build trees,
+ROMs, logs and other captures remain ignored. It separately permits exactly
+`wiki/showcase/tetris/webcam-vga.jpg`, an unmodified 1280x720 DV20 USB still
+retained from the first DE2-115 Tetris board run (63694 bytes), with sanitized
+`webcam-provenance.json`. The [physical entry](../showcase/tetris/README.md#historical-webcam-photograph)
+distinguishes that historical photograph from simulation and current software.
+No other raw captures or vendor output are allowed.
 
 Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not

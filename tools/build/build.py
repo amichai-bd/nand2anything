@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import importlib.metadata
 import importlib.util
 import json
@@ -847,10 +847,7 @@ def run_plan(plan: BuildPlan, repo_root: Path) -> int:
                 lambda: subprocess.run(command, cwd=repo_root, check=False,
                                        timeout=plan.target.timeout_seconds).returncode)
         except subprocess.TimeoutExpired:
-            print(
-                f"error: command timed out after {plan.target.timeout_seconds} seconds",
-                file=sys.stderr,
-            )
+            print(_timeout_message("command", plan.target.timeout_seconds), file=sys.stderr)
             return 124
         except OSError as error:
             print(f"error: could not execute {command[0]}: {error}", file=sys.stderr)
@@ -957,11 +954,8 @@ def run_cocotb_plan(plan: CocotbPlan, repo_root: Path, verilator: str) -> int:
                 process.wait()
             if isinstance(interrupted, KeyboardInterrupt):
                 raise
-            print(
-                f"error: cocotb action timed out after "
-                f"{plan.target.timeout_seconds} seconds",
-                file=sys.stderr,
-            )
+            print(_timeout_message("cocotb action", plan.target.timeout_seconds),
+                  file=sys.stderr)
             return 124
     except OSError as error:
         print(f"error: could not execute {plan.command[0]}: {error}", file=sys.stderr)
@@ -998,6 +992,20 @@ def run_cocotb_plan(plan: CocotbPlan, repo_root: Path, verilator: str) -> int:
             )
             return 1
     return 0
+
+
+def _timeout_override(text: str) -> int:
+    value = int(text)
+    if value <= 0:
+        raise argparse.ArgumentTypeError("timeout must be a positive number of seconds")
+    return value
+
+
+def _timeout_message(what: str, seconds: int) -> str:
+    # Registry wall-clock bounds are recommendations, not acceptance limits.
+    return (f"error: {what} timed out after {seconds} seconds (recommended wall-clock "
+            "bound, not an acceptance limit; if the run was progressing, rerun with "
+            "a larger --timeout-seconds and record the measured duration)")
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -1047,6 +1055,10 @@ def create_parser() -> argparse.ArgumentParser:
         action_parser.add_argument(
             "--waves", action="store_true", help="enable cocotb wave generation"
         )
+        action_parser.add_argument(
+            "--timeout-seconds", type=_timeout_override,
+            help="wall-clock bound override; the registry value is a recommendation",
+        )
         if action == "test":
             action_parser.add_argument(
                 "--seed", type=int, help="cocotb random seed override"
@@ -1078,6 +1090,8 @@ def main(argv: Sequence[str] | None = None, repo_root: Path | None = None) -> in
 
         workdir = resolve_workdir(args.workdir, root)
         target = targets[args.target]
+        if getattr(args, "timeout_seconds", None) is not None:
+            target = replace(target, timeout_seconds=args.timeout_seconds)
         if args.command == "plan":
             if target.kind == "native":
                 if args.seed is not None or args.waves:

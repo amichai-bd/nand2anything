@@ -18,8 +18,9 @@ ROOT = Path(__file__).resolve().parents[3]
 # Board selection: the configuration's top level is the DE10-Lite board; each
 # entry of its "boards" object overrides only the board facts (project, top,
 # device, settings, constraints, pins, I/O standards, clock wiring, reviewed
-# warnings) and swaps board-specific sources by "source_replacements". The
-# shared source closure and RAM requirements are written once.
+# warnings, and the fitted RAM requirements where the board's framebuffer
+# geometry differs) and swaps board-specific sources by "source_replacements".
+# The shared source closure is written once.
 BASE_BOARD = "de10_lite"
 BOARDS = (BASE_BOARD, "de2_115")
 DEFAULT_IO_STANDARD = "3.3-V LVTTL"
@@ -33,7 +34,8 @@ BOARD_DEFAULTS = {
     "io_standards": {"RESET_N": None},
 }
 BOARD_KEYS = {"project", "top", "family", "device", "settings", "constraints", "pins",
-              "reviewed_warnings", "source_replacements", "timeout_seconds", *BOARD_DEFAULTS}
+              "reviewed_warnings", "source_replacements", "ram_requirements",
+              "timeout_seconds", *BOARD_DEFAULTS}
 
 
 @contextmanager

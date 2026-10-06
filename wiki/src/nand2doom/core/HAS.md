@@ -134,7 +134,9 @@ instruction can still trap, and a younger instruction behind a taken branch,
 jump, or trap never produces one, whether or not it was fetched. A correctly
 predicted JAL or backward branch costs one clock; a mispredicted transfer
 (forward taken branch, backward branch not taken, JALR, MRET) costs two;
-load-use and multiply-use cost one; a divide costs its iterations.
+load-use and multiply-use cost one; a divide holds execute for two to 35
+clocks depending on its operands ([core MAS](MAS.md#multiply-and-divide)).
+A multiply is pipelined and issues every clock.
 Retirement order, the observation record, `order`, and `minstret` are
 independent of this timing: one observation per retirement or trap, in
 program order, and no observation for discarded work.
@@ -231,7 +233,7 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones. Includes the refill clocks: one per correct prediction (78 less the wrong ones), two per mispredict (79) |
 | 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
 | 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
-| 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
+| 6 | MULDIV_HOLD | clocks | core | Divider busy clocks (setup and iterations) |
 | 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
 | 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR, whether or not fetch predicted it |
 | 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |

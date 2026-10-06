@@ -1,0 +1,169 @@
+// Whole-word text for the few HUD words Tetris draws. Not a text engine:
+// one glyph is seven 16-bit screen words (a 5-pixel shape in bits 0-4, bit 0
+// leftmost), and the only strings are SCORE and LINES. The shapes are written
+// here; they are not a course font. Font.paint copies a glyph in one column.
+class Output {
+    static Array font;   // 19 glyphs, 8 words apart (7 rows used)
+    static Array glyphs; // addresses, avoiding repeated offset arithmetic
+
+    /** Glyph indices: 0-9 digits, then C E I L N O R S, then blank. */
+    function void init() {
+        var int i;
+        let font = Array.new(152);
+        do Output.rows(0, 14, 25, 21, 17, 21, 19, 14);  // slashed, distinct from O
+        do Output.rows(1, 4, 10, 4, 4, 4, 4, 14);
+        do Output.rows(2, 14, 17, 16, 8, 4, 2, 31);
+        do Output.rows(3, 14, 17, 16, 12, 16, 17, 14);
+        do Output.rows(4, 8, 12, 10, 9, 31, 8, 8);
+        do Output.rows(5, 31, 1, 15, 16, 16, 17, 14);
+        do Output.rows(6, 14, 1, 1, 15, 17, 17, 14);
+        do Output.rows(7, 31, 16, 8, 4, 2, 2, 2);
+        do Output.rows(8, 14, 17, 17, 14, 17, 17, 14);
+        do Output.rows(9, 14, 17, 17, 31, 16, 16, 14);
+        do Output.rows(10, 14, 17, 1, 1, 1, 17, 14);          // C
+        do Output.rows(11, 31, 1, 1, 15, 1, 1, 31);           // E
+        do Output.rows(12, 14, 4, 4, 4, 4, 4, 14);            // I
+        do Output.rows(13, 1, 1, 1, 1, 1, 1, 31);             // L
+        do Output.rows(14, 17, 19, 21, 25, 17, 17, 17);       // N
+        do Output.rows(15, 14, 17, 17, 17, 17, 17, 14);       // O
+        do Output.rows(16, 15, 17, 17, 15, 5, 9, 17);         // R
+        do Output.rows(17, 31, 1, 1, 14, 16, 16, 15);         // S
+        do Output.rows(18, 0, 0, 0, 0, 0, 0, 0);
+        let glyphs = Array.new(19);
+        let i = 0;
+        while (i < 19) {
+            let glyphs[i] = Output.glyphAddress(i);
+            let i = i + 1;
+        }
+        return;
+    }
+
+    /** Store one glyph's seven rows at index * 8 (shifts, no multiply). */
+    function void rows(int index, int a, int b, int c, int d, int e, int f, int g) {
+        var int base;
+        let base = index + index;
+        let base = base + base;
+        let base = base + base;
+        let font[base] = a;
+        let font[base + 1] = b;
+        let font[base + 2] = c;
+        let font[base + 3] = d;
+        let font[base + 4] = e;
+        let font[base + 5] = f;
+        let font[base + 6] = g;
+        return;
+    }
+
+    /** Address of glyph index's first row. */
+    function int glyphAddress(int index) {
+        var int base;
+        let base = index + index;
+        let base = base + base;
+        let base = base + base;
+        return font + base;
+    }
+
+    /** Draw glyph index with its top row at the screen word address. */
+    function void glyph(int address, int index) {
+        do Font.paint(address, Output.glyphAddress(index));
+        return;
+    }
+
+    /** SCORE when which is 0, otherwise LINES. Five glyphs, one word each. */
+    function void word(int address, int which) {
+        if (which = 0) {
+            do Output.glyph(address, 17);
+            do Output.glyph(address + 1, 10);
+            do Output.glyph(address + 2, 15);
+            do Output.glyph(address + 3, 16);
+            do Output.glyph(address + 4, 11);
+        } else {
+            do Output.glyph(address, 13);
+            do Output.glyph(address + 1, 12);
+            do Output.glyph(address + 2, 14);
+            do Output.glyph(address + 3, 11);
+            do Output.glyph(address + 4, 17);
+        }
+        return;
+    }
+
+    /** value >= 0 in five positions at address, leading blanks, ones place shown. */
+    function void number(int address, int value) {
+        var int digit;
+        var boolean started;
+        let started = false;
+        let digit = 0;
+        while (~(value < 10000)) {
+            let value = value - 10000;
+            let digit = digit + 1;
+        }
+        if (digit > 0) { let started = true; }
+        do Font.put(address, digit, started, glyphs);
+        let address = address + 1;
+        let digit = 0;
+        // Four bounded comparisons replace up to nine subtractions.
+        if (~(value < 8000)) {
+            let value = value - 8000;
+            let digit = digit + 8;
+        }
+        if (~(value < 4000)) {
+            let value = value - 4000;
+            let digit = digit + 4;
+        }
+        if (~(value < 2000)) {
+            let value = value - 2000;
+            let digit = digit + 2;
+        }
+        if (~(value < 1000)) {
+            let value = value - 1000;
+            let digit = digit + 1;
+        }
+        if (digit > 0) { let started = true; }
+        do Font.put(address, digit, started, glyphs);
+        let address = address + 1;
+        let digit = 0;
+        // Four bounded comparisons replace up to nine subtractions.
+        if (~(value < 800)) {
+            let value = value - 800;
+            let digit = digit + 8;
+        }
+        if (~(value < 400)) {
+            let value = value - 400;
+            let digit = digit + 4;
+        }
+        if (~(value < 200)) {
+            let value = value - 200;
+            let digit = digit + 2;
+        }
+        if (~(value < 100)) {
+            let value = value - 100;
+            let digit = digit + 1;
+        }
+        if (digit > 0) { let started = true; }
+        do Font.put(address, digit, started, glyphs);
+        let address = address + 1;
+        let digit = 0;
+        // Four bounded comparisons replace up to nine subtractions.
+        if (~(value < 80)) {
+            let value = value - 80;
+            let digit = digit + 8;
+        }
+        if (~(value < 40)) {
+            let value = value - 40;
+            let digit = digit + 4;
+        }
+        if (~(value < 20)) {
+            let value = value - 20;
+            let digit = digit + 2;
+        }
+        if (~(value < 10)) {
+            let value = value - 10;
+            let digit = digit + 1;
+        }
+        if (digit > 0) { let started = true; }
+        do Font.put(address, digit, started, glyphs);
+        let address = address + 1;
+        do Font.put(address, value, true, glyphs);
+        return;
+    }
+}

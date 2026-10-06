@@ -1,5 +1,7 @@
 // Actual canonical bus and VGA storage; no CPU, raster or fake VGA reply.
-module n2l_vga_bus_fixture (
+module n2l_vga_bus_fixture #(
+    parameter logic [31:0] RAM_READ_WORD = 32'h11223344
+) (
     input logic clk, rst, valid, advance, signed_read,
     input logic [1:0] command, host_command,
     input logic [31:0] address, write_data, lookup_address,
@@ -13,6 +15,7 @@ module n2l_vga_bus_fixture (
     output logic vga_read, vga_write,
     output logic [31:0] vga_word_index, vga_write_data,
     output logic [3:0] vga_lanes,
+    output logic [3:0] ram_read_byte_en_Q103H,
     output logic [5:0] other_core_select, other_host_select,
     output logic hsync, vsync,
     output logic [3:0] red, green, blue
@@ -61,11 +64,12 @@ module n2l_vga_bus_fixture (
         .fetch_access_fault_Q101H(fetch_fault), .data_access_fault_Q102H(data_fault),
         .pte_addr_Q102H(lookup_address), .pte_access_fault_Q102H(unused_pte_fault),
         .ready_Q103H(advance), .mem_req_Q103H(request), .mem_req_valid_Q103H(valid),
-        .ram_rd_word_Q105H(32'h11223344), .clint_rd_word_Q104H(32'h22334455),
+        .ram_rd_word_Q105H(RAM_READ_WORD), .clint_rd_word_Q104H(32'h22334455),
         .plic_rd_word_Q104H(32'h33445566), .uart_rd_word_Q104H(32'h44556677),
         .vga_rd_word_Q104H(vga_response), .ps2_rd_word_Q104H(32'h55667788),
         .ps2_rd_error_Q104H(1'b0), .ps2_req_Q103H(ps2_req),
         .warm_reset_rd_word_Q104H(32'h66778899), .ram_req_Q103H(ram_req),
+        .ram_read_byte_en_Q103H(ram_read_byte_en_Q103H),
         .clint_req_Q103H(clint_req), .plic_req_Q103H(plic_req), .uart_req_Q103H(uart_req),
         .vga_req_Q103H(vga_req), .warm_reset_req_Q103H(warm_req), .mem_resp_Q105H(response),
         .hostwin_rd_word_Q104H(32'h77889900), .mailbox_rd_word_Q104H(32'h8899aa11),

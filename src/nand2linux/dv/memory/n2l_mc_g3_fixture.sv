@@ -1,8 +1,14 @@
-// Public-port composition only. The reviewed CL2 child and product RTL are unchanged.
+// Public-port MC composition with the unchanged CL2 controller/model child.
 module n2l_mc_g3_fixture (
     output n2l_pkg::t_pmon_events pmon_events,
     input logic clk, rst, mc_reset,
     input n2l_pkg::t_mem_line_req fetch_req, data_req, fill_req,
+    input logic [2:0] fetch_req_id, fill_req_id,
+    input logic fill_req_demand, fill_promote_valid,
+    input logic [27:0] fill_promote_line,
+    output logic fetch_req_ready, data_req_ready, fill_req_ready,
+    output logic [2:0] fetch_late_id, fill_late_id,
+    output logic [27:0] fill_late_addr,
     input n2l_pkg::t_mem_word_req word_req,
     input n2l_pkg::t_mem_line_wr line_req,
     output n2l_pkg::t_mem_line_resp fetch_resp, data_resp, fill_resp,
@@ -25,6 +31,10 @@ module n2l_mc_g3_fixture (
 );
     logic unused_drained;
     n2l_mem_ctrl u_memory (
+        .fetch_req_ready(fetch_req_ready), .data_req_ready(data_req_ready), .fill_req_ready(fill_req_ready),
+        .fetch_req_id(fetch_req_id), .fill_req_id(fill_req_id), .fill_req_demand(fill_req_demand),
+        .fill_promote_valid(fill_promote_valid), .fill_promote_line(fill_promote_line),
+        .fetch_late_id(fetch_late_id), .fill_late_id(fill_late_id), .fill_late_addr(fill_late_addr),
         .pmon_events (pmon_events),
         .clk(clk), .rst(rst || mc_reset),
         .quiesce(1'b0), .drained(unused_drained),

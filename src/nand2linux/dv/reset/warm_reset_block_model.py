@@ -282,6 +282,7 @@ class SdramProfile:
 SIM_PROFILE = SdramProfile(refresh_interval=160, refresh_deadline=195, read_capture=2)
 BOARD_PROFILE = SdramProfile(refresh_interval=62, refresh_deadline=97, read_capture=1)
 CACHE_NUM_TQ_ENTRY = 4
+DCACHE_NUM_TQ_ENTRY = 8
 # Product cache set count (n2l_soc CACHE_SET_ADRS_WIDTH default 8: 256 sets,
 # 16 KiB); the release-readiness bound covers one tag sweep (one set per cycle)
 CACHE_NUM_SET = 256
@@ -309,8 +310,8 @@ def derive_bounds(profile, cache_num_set=CACHE_NUM_SET):
     t_read = 1 + profile.trcd + (profile.read_capture + profile.burst_beats) + 1 + profile.trp + 1
     t_write = 1 + profile.trcd + profile.burst_beats + profile.twr + 1 + profile.trp + 1
     t_op = max(t_read, t_write) + 2
-    n_read = 3 + 2 + 2 + 1 + (CACHE_NUM_TQ_ENTRY + 1) + CACHE_NUM_TQ_ENTRY + 3
-    n_write = 3 + 2 + 2 + (CACHE_NUM_TQ_ENTRY + 1) + MC_WB_DEPTH + 1
+    n_read = 3 + 2 + 2 + 1 + (DCACHE_NUM_TQ_ENTRY + 1) + CACHE_NUM_TQ_ENTRY + (5 + 2 + 1)
+    n_write = 3 + 2 + 2 + (DCACHE_NUM_TQ_ENTRY + 1) + MC_WB_DEPTH + 1
     t_ops = (n_read + n_write) * t_op
     t_refresh = 1 + profile.trc
     denominator = profile.refresh_interval - t_refresh

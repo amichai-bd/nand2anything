@@ -1,5 +1,10 @@
 // Public register writes and byte output with the board's divisor-6 policy.
-module n2l_uart_2m_16550_fixture (
+module n2l_uart_2m_16550_fixture #(
+    // The board prescale and exact 2 Mbaud quarters: 1/25 at 12.5 MHz,
+    // 2/50 at 25 MHz
+    parameter int DIVISOR_PRESCALE = 1,
+    parameter int EXACT_2M_QUARTERS = 25
+) (
     input  logic        clk,
     input  logic        rst,
     input  logic        wr_valid,
@@ -32,8 +37,9 @@ module n2l_uart_2m_16550_fixture (
     end
     n2l_uart16550 #(
         .SIM_FAST_TX (1'b0),
-        .DIVISOR_PRESCALE (1),
-        .EXACT_2M_DIVISOR6 (1'b1)
+        .DIVISOR_PRESCALE (DIVISOR_PRESCALE),
+        .EXACT_2M_DIVISOR6 (1'b1),
+        .EXACT_2M_QUARTERS (EXACT_2M_QUARTERS)
     ) u_uart (
         .clk (clk), .rst (rst), .ready_Q103H (1'b1),
         .req_Q103H (core_req), .host_req (host_req),

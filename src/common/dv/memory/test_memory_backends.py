@@ -3,8 +3,10 @@
 These run without Verilator or Quartus. They pin the exact vendor parameters
 and pin ties the Intel backends request, keep the portable and Intel files of
 one contract mutually exclusive in every registry and Quartus configuration,
-keep the DV-only altsyncram port stub out of every synthesis source list,
-and check that the stub rejects the shapes each contract forbids.
+keep the third n2a_sync_ram ASIC file exclusive of those two and out of every
+Quartus list, forbid `ifdef inside every backend file, keep the DV-only
+altsyncram port stub out of every synthesis source list, and check that the
+stub rejects the shapes each contract forbids.
 """
 import json
 from pathlib import Path
@@ -14,6 +16,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 STUB = "src/common/dv/memory/n2a_altsyncram_port_stub.sv"
 HELD = "src/common/rtl/n2a_sync_ram_held.sv"
+SYNC_ASIC = "src/common/rtl/n2a_sync_ram_asic.sv"
+# Portable, Intel, and ASIC files of n2a_sync_ram. At most one may be listed.
+SYNC_BACKENDS = (
+    "src/common/rtl/n2a_sync_ram.sv",
+    "src/common/rtl/n2a_sync_ram_intel.sv",
+    SYNC_ASIC,
+)
 ROM_INTEL = "src/common/rtl/n2a_rom_intel.sv"
 TDP_INTEL = "src/common/rtl/n2a_tdp_ram_intel.sv"
 # The single Linux implementation's Quartus list is its checked-in QSF (QUARTUS_QSF_FILES).
@@ -246,13 +255,23 @@ def _consumers_present(sources, module, read=None):
     return found
 
 
+def _sync_backends_listed(sources):
+    """At most one n2a_sync_ram backend file (portable, Intel, or ASIC)."""
+    listed = [path for path in SYNC_BACKENDS if path in set(sources)]
+    assert len(listed) <= 1, f"more than one n2a_sync_ram backend: {listed}"
+    return listed
+
+
 def _check_quartus_selection(sources):
     """Quartus lists: no DV source or stub; for every backend pair whose module
     is instantiated by a listed consumer (or, for n2a_sync_ram, by the held
     composition) exactly the Intel file is listed; a backend nobody
-    instantiates is not listed at all; never both files of a pair."""
+    instantiates is not listed at all; never both files of a pair; never the
+    ASIC n2a_sync_ram file."""
     listed = set(sources)
     assert STUB not in listed, "DV port stub in a Quartus list"
+    assert SYNC_ASIC not in listed, "ASIC sync RAM backend in a Quartus list"
+    _sync_backends_listed(sources)
     assert not any("/dv/" in s for s in listed), "DV source in a Quartus list"
     for portable, intel, module in PAIRS:
         assert not ({portable, intel} <= listed), f"{module}: portable and Intel backends both listed"
@@ -327,6 +346,31 @@ class BackendSourceTests(unittest.TestCase):
                 # Same contract parameters, in order; the Intel file adds only its two vendor facts.
                 params = [re.findall(r"^\s+parameter\s+(?:int unsigned\s+)?(\w+)", t, re.M) for t in texts]
                 self.assertEqual(params[1], params[0] + ["INTEL_DEVICE_FAMILY", "INTEL_RAM_BLOCK_TYPE"])
+
+    def test_asic_sync_backend_matches_portable_and_stays_exclusive(self):
+        portable = (ROOT / "src/common/rtl/n2a_sync_ram.sv").read_text()
+        asic = (ROOT / SYNC_ASIC).read_text()
+        self.assertEqual(re.findall(r"^module\s+(\w+)", asic, re.M), ["n2a_sync_ram"])
+        self.assertEqual(asic.count("lint_off DECLFILENAME"), 1)
+        self.assertEqual(len(re.findall(r"lint_off (?!DECLFILENAME|PINMISSING)", asic)), 0)
+        self.assertNotIn("`ifdef", asic)
+        self.assertNotIn("`ifndef", asic)
+        self.assertNotIn("altsyncram", asic)
+        self.assertNotRegex(_code_text(asic), r"(?i)openram")
+        self.assertEqual(_module_ports(portable), _module_ports(asic))
+        params = [re.findall(r"^\s+parameter\s+(?:int unsigned\s+)?(\w+)", source, re.M)
+                  for source in (portable, asic)]
+        self.assertEqual(params[0], params[1])
+        self.assertEqual(params[0], ["DATA_WIDTH", "DEPTH", "ADDR_WIDTH"])
+        for label in ("g_invalid_data_width", "g_invalid_depth", "g_invalid_addr_width"):
+            self.assertEqual(_fatal_literal_for_label(portable, label),
+                             _fatal_literal_for_label(asic, label))
+        self.assertIn("`N2A_MEM_READ(read_data_o, memory, clk_i, implementation_address)", asic)
+        self.assertIn("`N2A_MEM_WRITE(memory, clk_i, write_enable_i, implementation_address,", asic)
+        self.assertEqual(_sync_backends_listed([SYNC_ASIC]), [SYNC_ASIC])
+        for extra in SYNC_BACKENDS[:2]:
+            with self.subTest(extra=extra), self.assertRaises(AssertionError):
+                _sync_backends_listed([SYNC_ASIC, extra])
 
     def test_rom_backends_share_image_selector_parameters(self):
         portable = (ROOT / "src/common/rtl/n2a_rom_portable.sv").read_text()
@@ -428,7 +472,7 @@ class BackendSourceTests(unittest.TestCase):
         # Quartus treats a comment whose first word is synthesis/synopsys/altera/
         # pragma/translate_* as a directive (Warning 10335 for unknown attributes).
         directive = re.compile(r"//\s*(synthesis|synopsys|altera|pragma|translate_\w*)\b", re.I)
-        for name in [f for pair in PAIRS for f in pair[:2]] + [STUB, HELD]:
+        for name in [f for pair in PAIRS for f in pair[:2]] + [STUB, HELD, SYNC_ASIC]:
             with self.subTest(file=name):
                 for number, line in enumerate((ROOT / name).read_text().splitlines(), 1):
                     self.assertIsNone(directive.search(line), f"{name}:{number}: {line.strip()}")
@@ -674,6 +718,7 @@ class BackendSelectionTests(unittest.TestCase):
                 with self.subTest(registry=registry, target=name):
                     for portable, intel, _ in PAIRS:
                         self.assertFalse({portable, intel} <= sources, "both backends listed")
+                    _sync_backends_listed(sources)
                     if sources & intel_files:
                         seen_intel_targets += 1
                         self.assertIn(STUB, sources, "Intel backend needs the DV port stub")
@@ -782,6 +827,7 @@ class BackendSelectionTests(unittest.TestCase):
         targets = json.loads((ROOT / "cfg/targets.json").read_text())["targets"]
         for name in ("common_sdp_ram", "common_sdp_ram_16384x8", "common_sdp_ram_512x141",
                      "common_sdp_ram_intel_stub", "common_sync_ram_intel_stub",
+                     "common_sync_ram_asic",
                      "common_sync_ram_512x141", "common_sync_ram_16384x8",
                      "common_sdp_ram_invalid_depth", "common_sdp_ram_invalid_data_width",
                      "common_sdp_ram_invalid_addr_width",
@@ -803,6 +849,11 @@ class BackendSelectionTests(unittest.TestCase):
             self.assertEqual(targets[name]["testcase"], "sdp_ram_contract")
         self.assertEqual(targets["common_sync_ram_intel_stub"]["test_module"],
                          "src.common.dv.memory.test_sync_ram")
+        self.assertEqual(targets["common_sync_ram_asic"]["sources"], [SYNC_ASIC])
+        self.assertEqual(targets["common_sync_ram_asic"]["test_module"],
+                         "src.common.dv.memory.test_sync_ram")
+        self.assertEqual(targets["common_sync_ram_asic"]["testcase"], "sync_ram_contract")
+        self.assertNotIn(STUB, targets["common_sync_ram_asic"]["sources"])
         for relationship in ("aligned", "half", "fast", "offset"):
             target = targets[f"common_sdp_ram_dc_{relationship}"]
             self.assertEqual(target["test_module"], "src.common.dv.memory.test_sdp_ram_dc")

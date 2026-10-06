@@ -110,7 +110,8 @@ package n2d_core_pkg;
 
     // Q103H record: an instruction that left Q102H. A memory operation's
     // request was accepted on the Q102H-to-Q103H edge and its response is
-    // owed to this stage; a multiply's product forms in this stage.
+    // owed to this stage; a multiply's operands are registered in n2d_muldiv
+    // and its product is registered on the Q103H-to-Q104H edge.
     typedef struct packed {
         logic        valid;
         logic [31:0] pc;
@@ -133,7 +134,10 @@ package n2d_core_pkg;
     } t_q103;
 
     // Q104H/Q105H retirement record; field meanings follow the shared
-    // observation contract and every field without an effect is zero.
+    // observation contract and every field without an effect is zero. In
+    // the registered Q104H record a multiply's rd_write_data is zero; the
+    // core substitutes the n2d_muldiv product register before forwarding
+    // and before the record moves to Q105H.
     typedef struct packed {
         logic        valid;
         logic [63:0] order;
@@ -154,6 +158,7 @@ package n2d_core_pkg;
         logic [31:0] cause;
         logic [31:0] trap_value;
         logic        counted_at_commit;
+        logic        is_mul;           // Q104H: rd_write_data is the muldiv product
     } t_retire;
 
 endpackage

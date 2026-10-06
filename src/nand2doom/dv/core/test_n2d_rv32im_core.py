@@ -32,6 +32,8 @@ from .rv32im_model import (
 
 CLOCK_HZ = 25_000_000
 CLOCK_PERIOD_NS = 40
+# Signature of programs/doom_math.c, computed on the host from the C source.
+DOOM_MATH_SIGNATURE = 0xA174_19B9
 
 
 async def _run(
@@ -497,8 +499,9 @@ async def _check_pmon(dut) -> None:
     ])
     words = words[:-1]
     words += [
+        encode_u(0x8000_1000, 5, 0x37),       # lui x5, 0x80001
         encode_i(0, 0, 2, 2, opcode=0x03),    # lw x2, 0(x0)
-        encode_r(1, 1, 1, 4, 3),              # div x3, x1, x1
+        encode_r(1, 1, 5, 5, 3),              # divu x3, x5, x1 (x1 = 9)
         encode_b(8, 0, 0, 0),                 # beq x0, x0, +8
         nop,                                  # skipped
         encode_j(4, 0),                       # jal x0, +4
@@ -516,7 +519,8 @@ async def _check_pmon(dut) -> None:
     # instruction outside the divide and the serialized CSR writers.
     straight_line = len(words) - 1
     assert straight_line <= reads[10] <= 3 * straight_line, reads
-    assert reads[11] == 3 and reads[12] == 32 and reads[13] == 2, reads
+    # 0x80001000 / 9: setup plus msb(31) - msb(3) + 1 = 29 iterations.
+    assert reads[11] == 3 and reads[12] == 30 and reads[13] == 2, reads
 
     # Platform events are counted from the input vector; unsupported IDs are
     # neither selectable nor visible on the registered pmon_events_o vector.
@@ -697,6 +701,10 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_divide_halt_and_reset(dut, rng)
     await pipeline_cases.check_raw_distances(dut, rng)
     await pipeline_cases.check_divide_under_hold(dut, rng)
+    await pipeline_cases.check_multiply_under_memory_hold(dut, rng)
+    await pipeline_cases.check_m_corners(dut, rng)
+    await pipeline_cases.check_divide_pairs(dut, rng)
+    await pipeline_cases.check_divide_killed_by_older_trap(dut, rng)
     await pipeline_cases.check_flush_suppresses_younger_store(dut, rng)
     await pipeline_cases.check_system_serialization(dut, rng)
     await pipeline_cases.check_data_error_precedes_younger_work(dut, rng)
@@ -719,5 +727,22 @@ async def _report_ipc(dut) -> None:
         dut, "doom_like_kernels", pipeline_cases.kernel_program(), stop_cause=3,
         initial_memory=kernel_memory, max_cycles=8000,
     )
+    await _measure_doom_math(dut)
     program, _, _ = pipeline_cases.random_program(random.Random(0x1D0), length=200)
     await pipeline_cases.measure_ipc(dut, "random_stream", program, stop_cause=3, max_cycles=8000)
+
+
+async def _measure_doom_math(dut) -> None:
+    """Compiled Doom fixed-point kernel (FixedMul, FixedDiv through libgcc's
+    64-bit divide, SlopeDiv), model-checked, with its IPC reported."""
+    words, provenance, _ = compile_c_program(
+        "doom_math", "doom_math", start="doom_math_start", optimization="-Os", libgcc=True,
+    )
+    cocotb.log.info("Doom fixed-point image words=%d provenance=%s", len(words), provenance)
+    image = b"".join(item.to_bytes(4, "little") for item in words)
+    result = await pipeline_cases.measure_ipc(
+        dut, "doom_fixed_math", words, stop_cause=3,
+        initial_memory=image + bytes(0x2000 - len(image)), max_cycles=40000,
+    )
+    signature = _word(result.memory, 0x80)
+    assert signature == DOOM_MATH_SIGNATURE, f"doom_math signature 0x{signature:08x}"

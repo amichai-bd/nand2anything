@@ -70,6 +70,7 @@ module n2l_halt_fixture #(
     input  logic [4095:0] image_path,
     output logic        image_loaded,
     output int          image_words,
+    output logic [11:0] perf_events,
     output logic [63:0] cycles,
     output logic [63:0] retire_count,
     output logic        retire_valid,
@@ -99,8 +100,8 @@ module n2l_halt_fixture #(
     // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
-    output logic [2:0]  warm_live,
-    output logic [2:0]  warm_accept_live,
+    output logic [3:0]  warm_live,
+    output logic [3:0]  warm_accept_live,
     output int          warm_accept_count,
     output int          warm_accept_writes,
     output logic        warm_first_seen,
@@ -132,6 +133,20 @@ module n2l_halt_fixture #(
     // declared here, not inherited from source order
     timeunit 1ns;
     timeprecision 1ps;
+
+    // Passive PMON events; bit mapping belongs to performance/store_miss_events.py.
+    assign perf_events[0] = u_n2l_soc.u_rv_cpu.pmon_events.ifetch_wait;
+    assign perf_events[1] = u_n2l_soc.u_rv_cpu.pmon_events.data_hold;
+    assign perf_events[2] = u_n2l_soc.u_rv_cpu.pmon_events.data_admission_hold;
+    assign perf_events[3] = u_n2l_soc.u_rv_cpu.pmon_events.icache_queue_blocked;
+    assign perf_events[4] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_fill_blocked;
+    assign perf_events[5] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_read_miss;
+    assign perf_events[6] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_write_miss;
+    assign perf_events[7] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_refill;
+    assign perf_events[8] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_writeback;
+    assign perf_events[9] = u_n2l_soc.u_rv_cpu.pmon_events.mem_backpressure;
+    assign perf_events[10] = u_n2l_soc.u_rv_cpu.pmon_events.mem_read_service;
+    assign perf_events[11] = u_n2l_soc.u_rv_cpu.pmon_events.mem_write_pending;
     // Before-edge CSR association only: no counter or CSR response values.
     assign csr_observe = {u_n2l_soc.u_rv_cpu.ma_ctrl_Q103H.ready_Q103H,
         u_n2l_soc.u_rv_cpu.u_rv_csr.csr_req_valid_Q102H,
@@ -191,7 +206,9 @@ module n2l_halt_fixture #(
     assign boot_rom_enabled = BOOT_ROM_ENABLE;
 
     // Read-only diagnostic taps, not a product interface or control hook.
-    assign warm_live = {u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,
+    // Bit 3: an accepted D fill owner (registered) has not yet returned.
+    assign warm_live = {|u_n2l_soc.u_rv_dcache.fill_owned,
+                        u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,
                         u_n2l_soc.u_rv_cpu.mmu_Q102H.busy,
                         u_n2l_soc.u_rv_cpu.u_rv_ma.u_rv_atomic.reservation_valid};
     always @(posedge clk) begin

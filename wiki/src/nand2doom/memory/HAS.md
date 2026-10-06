@@ -171,7 +171,7 @@ parity/width overhead:
 
 | Consumer | Logical storage | Bits |
 | --- | ---: | ---: |
-| 320x200 framebuffer, rounded to 64 KiB | 65,536 x 8 | 524,288 |
+| Two half-width 160x200 framebuffer banks, rounded to 64 KiB | 65,536 x 8 | 524,288 |
 | I-cache data | 16 KiB | 131,072 |
 | D-cache data | 16 KiB | 131,072 |
 | Approximate I/D tags, valid/dirty, and replacement state | two 512-set, two-way caches | under 48,000 |
@@ -180,22 +180,27 @@ parity/width overhead:
 
 The subtotal is about 51 percent of the advertised embedded-memory bits before
 packing overhead and leaves roughly 797 Kbit for register files, FIFOs, and
-other inferred memories. A second full framebuffer would add another 524,288
-bits and leave too little margin before synthesis evidence, so double buffering
-is excluded from the first implementation.
+other inferred memories. A second full-width framebuffer bank would add another
+524,288 bits and leave too little margin, so the DE10-Lite double-buffers at
+[half horizontal resolution](../video/HAS.md#framebuffer-and-palette): two
+160x200 banks occupy the storage of one 320x200 image.
 
-The MAX 10 implementation physically replicates the single framebuffer's
-read ports to retain software read-first semantics and independent scanout.
-This adds 524,288 bits without creating a second software-visible frame.
-The implemented packing is 128 framebuffer M9Ks, 16 I-cache M9Ks with tags
-packed alongside data, and 18 D-cache M9Ks (16 data plus two tags): 162 of
-182 blocks (89.0 percent), leaving 20 M9Ks (11.0 percent). Replication uses
-1,048,576 physical framebuffer bits for one logical 320x200x8 frame plus its
-reserved tail. Resettable palette/control state remains
+The MAX 10 implementation physically replicates each framebuffer lane's
+read port to retain software read-first semantics and independent scanout.
+This adds 524,288 bits without creating another software-visible bank.
+The configured framebuffer/cache subtotal is 128 framebuffer M9Ks, 16
+I-cache M9Ks with tags packed alongside data, and 18 D-cache M9Ks (16 data
+plus two tags): 162 of 182 blocks. The configured UART staging RAM adds four
+M9Ks and stream payload RAM adds two, making 168 configured blocks and 14
+nominal blocks remaining. These are configuration expectations, not an actual
+fitter utilization claim; inferred memories and packing must be checked in the
+canonical DE10-Lite report. Replication uses
+1,048,576 physical framebuffer bits for two logical 160x200x8 banks plus
+their reserved tails. Resettable palette/control state remains
 registers. The [FPGA specification](../fpga/MAS.md) owns the implementation
 and actual fitter evidence; the logical budget above is not a packing claim.
 
-This calculation selects one on-chip framebuffer instead of an SDRAM scanout
+This calculation selects an on-chip framebuffer instead of an SDRAM scanout
 DMA and line buffers. It removes display traffic and framebuffer coherency from
 the SDRAM controller while retaining external SDRAM for executable code, static
 data, heap, stack, and authorized game data. Quartus reports, not this estimate,

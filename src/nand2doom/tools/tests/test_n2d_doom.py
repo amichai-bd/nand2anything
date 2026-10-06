@@ -259,6 +259,32 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn('display = engine_dir / "d_main.c"', source)
         self.assertIn("N2D_RecordSceneReady", source)
 
+    def test_direct_render_hooks_are_generated_patches(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn("text = _adapt_framebuffer_acquire(text)", source)
+        self.assertIn("text = _adapt_direct_video(text)", source)
+        self.assertIn('f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"', source)
+        display = ('#include "doomstat.h"\n' + n2d_doom.DISPLAY_SEAM
+                   + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM)
+        adapted = n2d_doom._adapt_framebuffer_acquire(display)
+        self.assertEqual(adapted, n2d_doom._adapt_framebuffer_acquire(adapted))
+        self.assertIn(n2d_doom.DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n", adapted)
+        self.assertIn(n2d_doom.WIPE_SEAM + "\tN2D_FramebufferAcquire();\n", adapted)
+        for invalid in (display.replace("nodrawers", "other"), display + display):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_framebuffer_acquire(invalid)
+        video = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, PU_STATIC, "
+                 "NULL);  // For DOOM to draw on\n\tZ_Free (I_VideoBuffer);\n"
+                 "void I_FinishUpdate (void)\n{\n    int y;\n    memcpy(a, b, c);\n\n"
+                 "\tDG_DrawFrame();\n}\n")
+        direct = n2d_doom._adapt_direct_video(video)
+        self.assertEqual(direct, n2d_doom._adapt_direct_video(direct))
+        self.assertIn("I_VideoBuffer = (byte *)DG_ScreenBuffer;", direct)
+        self.assertNotIn("Z_Free", direct)
+        self.assertNotIn("memcpy", direct)
+        with self.assertRaises(RuntimeError):
+            n2d_doom._adapt_direct_video(video.replace("Z_Malloc", "malloc"))
+
     def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
         source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
         self.assertIn("-ffile-prefix-map={output.resolve()}=/n2d-doom-build", source)
@@ -276,7 +302,7 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn("ASSERT(__tls_end <= __bss_start", script)
 
     def test_variants_are_production_and_deterministic(self) -> None:
-        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic"})
+        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic", "render-verification"})
         self.assertEqual(n2d_doom.VARIANTS["production"]["defines"], [])
         self.assertEqual(n2d_doom.VARIANTS["production"]["output"],
                          "workdir/software/n2d_doom")
@@ -290,7 +316,8 @@ class N2dDoomToolTests(unittest.TestCase):
     def test_variant_selection(self) -> None:
         select = n2d_doom.selected_variants
         self.assertEqual(select("build", None, None), ["production", "deterministic"])
-        self.assertEqual(select("build", "all", None), ["production", "deterministic"])
+        self.assertEqual(select("build", "all", None),
+                         ["production", "deterministic", "render-verification"])
         self.assertEqual(select("build", "deterministic", None), ["deterministic"])
         # An explicit output without a variant keeps meaning the production image.
         self.assertEqual(select("build", None, "workdir/software/x"), ["production"])

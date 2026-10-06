@@ -401,8 +401,9 @@ its relevant source, configuration, tool/compiler and test dependencies unchange
 at the new head. Rerun affected checks and retain original base/candidate
 failures. Preserve prior synthesis/physical evidence as historical evidence,
 without treating it as qualification of the new head. The firstmate schedules
-bounded heavy work with the shared lock, exclusive process ownership and
-cleanup; do not overlap heavy jobs or silently queue retries.
+bounded heavy work with explicit process ownership and cleanup; do not
+silently queue retries. The WSL build host has no heavy lock, so heavy jobs
+there run in parallel; board-host coordination is unchanged.
 
 ## Reproducing historical measurements and projections
 
@@ -413,14 +414,13 @@ single-beat baseline requires its original inputs and cannot be reproduced by
 substituting current burst RTL.
 
 ```text
-flock /tmp/n2l-heavy.lock env MAKEFLAGS=-j1 \
-  python3 tools/build/build.py compile n2d_perf_sdram
+env MAKEFLAGS=-j1 python3 tools/build/build.py compile n2d_perf_sdram
 python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --check-pins
 ```
 
-The build example uses the shared heavy lock. Coordinate the long simulation
-with the firstmate as the sole heavy service; the command itself does not
-establish exclusive ownership. The example selects deterministic firmware;
+The WSL build host has no heavy lock, so the build example acquires none and
+the long simulation may run in parallel with other work there; board-host
+coordination is unchanged. The example selects deterministic firmware;
 `--check-pins` applies only to that variant. Use `--backend fast` for the
 ideal-memory figure. To measure real-time production firmware, select
 `--variant production` and omit `--check-pins`; the historical tables require

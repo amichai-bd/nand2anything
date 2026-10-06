@@ -14,12 +14,19 @@ under `src/nand2linux/rtl/{core,ls,other}/` (CPU, MMU/TLB, I/D caches,
 `n2l_mem_ctrl`/`n2l_sdram_ctrl`, boot ROM, UART, CLINT/PLIC, VGA, `n2l_soc`,
 board top `n2l_de10_lite`), with board constraints under `src/nand2linux/fpga/`
 and software under `src/nand2linux/sw/`. The [DE2-115 port](../fpga/DE2-115.md)
-wraps the same composition in board top `n2l_de2_115` with the same clocks. The [layout map](../rtl-layout.md)
+wraps the same composition in board top `n2l_de2_115` at a 25 MHz SoC clock
+with the same software-visible rates. The [layout map](../rtl-layout.md)
 records the groups and exact source identities.
 
-The board uses a 12.5 MHz CPU/CLINT/controller clock, a 12.5 MHz SDRAM clock
-shifted 180 degrees (40 ns), and a 25 MHz pixel clock. This is the explicit
-board exception to the repository's 25 MHz default. The board composition enables
+The DE10-Lite uses a 12.5 MHz CPU/CLINT/controller clock, a 12.5 MHz SDRAM
+clock shifted 180 degrees (40 ns), and a 25 MHz pixel clock; this is the
+explicit board exception to the repository's 25 MHz default. The DE2-115 runs
+the repository's 25 MHz for all three with its SDRAM clock shifted 180 degrees
+(20 ns); its `CLK_SCALE` (2) keeps the 16550 baud, the 12.5 MHz CLINT
+timebase and the boot-DMA wall-clock limits
+([DE2-115 port](../fpga/DE2-115.md)). On both boards the SDRAM clock shift is
+a picosecond PLL parameter that must equal half the SDRAM clock period
+([device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)). The board composition enables
 caches, SDRAM and the boot ROM and ties off the external DV host inputs.
 The SoC has no selectable flat-RAM or packet-host implementation; see
 [canonical composition](MAS.md#canonical-composition).
@@ -29,7 +36,8 @@ N2L2 and cache performance comparisons are not dependencies.
 The receive-only PS/2 keyboard window is owned by
 the [input HAS](../input/HAS.md): `0x2000_0000/0x100`, word-only accesses
 faulting precisely before issue, PLIC source 2, board pins GPIO[0]/GPIO[1],
-receiver timeout 2500 clocks at the 12.5 MHz SoC clock, host port ERROR, and a
+receiver timeout 200 us (2500 clocks at the DE10-Lite's 12.5 MHz, 5000 at the
+DE2-115's 25 MHz), host port ERROR, and a
 receive-only Set 2 Linux driver. The memory map assigns
 `0x2000_0100/0x100` to the integrated warm-reset supervisor;
 the [reset HAS](../reset/HAS.md) owns its decoded register contract and
@@ -119,8 +127,8 @@ loader into a sticky fault (see the control exchange below).
 ### N2L1 UART-loader and PMON UART build policy
 
 The N2L1 UART-loader ROM reset/banner, monitor and base board DTS select 500000
-baud at the 12.5 MHz SoC / 25 MHz VGA board clocks. The 200 MHz
-16550 reference gives divisor 25, hence 25 SoC clocks per bit. OpenSBI reads
+baud on both boards. The 200 MHz 16550 reference gives divisor 25, hence
+25 SoC clocks per bit at 12.5 MHz (50 at the DE2-115's 25 MHz, prescale 2). OpenSBI reads
 `current-speed` from the DTB; Linux uses `stdout-path` and serial bootargs;
 the boot PTY and relay preserve termios. The
 [boot build policy](../../../tools/n2l-boot/SPEC.md#uart-build-policy) owns
@@ -131,9 +139,10 @@ only explicitly (`--baud 500000` or `115200`).
 
 ### Exact 2 Mbaud mode and DTB
 
-The board RTL has an explicit divisor-6 exact-average 2 Mbaud timing mode
-at the same 12.5 MHz SoC clock: bit periods of 6, 6, 6 and 7 clocks average
-6.25 clocks (500 ns). The 16550 and the runtime and boot PHYs share it.
+The board RTL has an explicit divisor-6 exact-average 2 Mbaud timing mode:
+at the DE10-Lite's 12.5 MHz, bit periods of 6, 6, 6 and 7 clocks average
+6.25 clocks (500 ns); at the DE2-115's 25 MHz, 12 and 13 clocks average
+12.5. The 16550 and the runtime and boot PHYs share it.
 
 [`nand2linux_2m.dts`](../../../../src/nand2linux/sw/platform/nand2linux_2m.dts)
 includes the 500 kbaud base tree and overrides only `current-speed`,
@@ -160,8 +169,8 @@ answers `I` with the exact eight bytes `N2DMA\x01\x02\n` (version 1, two
 receive credits). After receiving all eight bytes, the host sends ASCII `B`;
 hardware answers ASCII `b`. `B` hands the link to the DMA engine; it does
 not change rate. The FPGA waits for that byte's stop bit and FIFO to drain,
-an idle RX shifter, and 250 quiet 12.5 MHz clocks (20 us, four characters)
-before the engine owns the link.
+an idle RX shifter, and 20 us of quiet (four characters: 250 clocks at
+12.5 MHz, 500 at 25 MHz) before the engine owns the link.
 
 The host adds its own quiet guard of at least 20 ms, measured from the
 receipt of the last byte, after the complete hello and before `B`, and
@@ -296,8 +305,9 @@ writes and replies. It reads the existing 16-byte SDRAM lines through the DMA
 mux, buffers one line, and streams at most 4 KiB back with CRC32. It leaves the
 verified epoch unchanged. A malformed request, SDRAM wait timeout, UART fault
 or extra byte faults the epoch; a diagnostic read never substitutes for `V`.
-At 12.5 MHz a 2 Mbaud 8N1 byte spans 62.5 SoC cycles. Product receive gaps
-allow at least one whole second; the short fixture limits are simulation-only.
+At 12.5 MHz a 2 Mbaud 8N1 byte spans 62.5 SoC cycles (125 at 25 MHz). Product
+receive gaps allow at least one whole second on both boards (the engine's
+`CLK_SCALE` scales every limit); the short fixture limits are simulation-only.
 
 ### Verified CPU release
 

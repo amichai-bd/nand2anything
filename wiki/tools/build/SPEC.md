@@ -282,8 +282,8 @@ The exact electrical and clock assumptions are owned by the
 
 ```text
 python3 src/nand2doom/tools/n2d_timing.py --plan
-flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
-flock /tmp/n2l-quartus.lock python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
+python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--paths 20] [--sta-only]
+python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
 ```
 
 `n2d_timing.py` is analysis only; it neither gates nor programs. `--board`
@@ -304,8 +304,9 @@ it analyzes another compiled project below `workdir/`, such as the
 the period of the system clock actually analyzed and fails, writing no
 tables, when it differs from the requested `--mhz`; a 25 MHz database is
 never labeled as a what-if. Table cells escape hierarchy pipes (`\|`) so
-GitHub-flavored Markdown keeps one cell per column. Serialize Quartus on a shared host
-with the `flock` wrapper shown.
+GitHub-flavored Markdown keeps one cell per column. The WSL build host has no
+Quartus or heavy lock, so timing runs there take none and may run in parallel;
+board-host coordination is unchanged.
 
 ## Verilator registry schema
 
@@ -337,7 +338,7 @@ exactly these base fields:
 | `top` | HDL module identifier. |
 | `sources` | Ordered, non-empty list of existing repository-relative `.sv` or `.v` files; absolute paths and `..` are rejected. |
 | `clock_hz` | Positive integer; system targets use `25000000`. |
-| `timeout_seconds` | Positive wall-clock bound for the complete compile or test action. |
+| `timeout_seconds` | Positive recommended wall-clock bound for the complete compile or test action; `compile`/`test --timeout-seconds N` overrides it for one run (see [wall-clock bounds](#wall-clock-bounds-are-recommendations)). |
 
 A native target may declare `trace_fst: true`. It adds `--trace-fst` to the Verilator compile command only, so the testbench can dump FST waveforms; dumping itself stays under the testbench's control. Any other value, or the field on a cocotb target, is rejected, and leaving it out preserves the previous target identity.
 
@@ -484,6 +485,19 @@ disabled.
 | `124` | Configured wall-clock timeout expired; the child process group was terminated. |
 | `127` | A planned command could not execute after discovery. |
 | other nonzero | Child-process status propagated. |
+
+### Wall-clock bounds are recommendations
+
+Registry `timeout_seconds`, outer `timeout` wrappers and wall-time budgets in
+skills or DV plans are recommended safety envelopes for unattended runs, not
+acceptance limits. Host load, cold compilation and Quartus jobs can push an
+otherwise healthy run past them. A wall timeout (status `124`) is not a test
+failure by itself and must not stop progress: check whether the run was
+advancing (compile versus simulation split, simulated time or cycles
+reached), then rerun with `compile`/`test --timeout-seconds N` and record the
+measured duration. The timeout message states this. Simulated-cycle budgets
+such as `max_cycles` are different: they are functional bounds owned by each
+DV plan, so diagnose an exhausted cycle budget before changing it.
 
 ## Verification
 
@@ -1016,6 +1030,24 @@ separate. Preparation is included in measured time and must produce the complete
 32768-byte image; its hash is retained as an artifact. The software command has a
 30-second bound, the builder 120 seconds and the outer entry 155 seconds. This
 executes existing CPU simulation coverage, not gameplay or physical hardware.
+
+The Mario system entry prepares the checked-in memory-map smoke assembly with
+`src/nand2mario/tools/system_regression.py` (the same preparation code with the
+system program recipe) before invoking the unchanged `n2m_system` registry
+test through `N2M_SYSTEM_IMAGE`. The same fresh-directory, image-size, hash
+and timeout rules apply. This executes the first composed CPU/memory smoke,
+not gameplay or physical hardware. The Mario background entry
+(`registry:n2m_system_background:test`) uses the same preparation code with
+`--program system_background`, assembling the background frame program before
+the unchanged `n2m_system_background` registry test; it executes one captured
+background frame against the Python renderer, not gameplay. The Mario MBC1
+entry (`registry:n2m_system_mbc1:test`) uses `--program system_mbc1`: after
+the 30-second assembly it runs `src/nand2mario/tools/mbc1_image.py` (a
+recorded `expand` stage, 30-second bound) to grow the direct image into the
+complete 1,048,576-byte 64-bank cartridge image, which must exist with that
+exact size before the unchanged `n2m_system_mbc1` registry test receives it
+through `N2M_SYSTEM_IMAGE`; it executes banked cartridge code in
+simulation, not gameplay or physical hardware.
 
 The canonical Linux compiled ABI entry uses
 `src/nand2linux/tools/abi_regression.py` to invoke the existing owned checkpoint
