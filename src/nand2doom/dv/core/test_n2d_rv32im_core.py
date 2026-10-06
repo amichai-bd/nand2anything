@@ -420,8 +420,8 @@ async def _check_pmon(dut) -> None:
     steps = [(write(0x320, MASK32), None), (read(0x320), 0x7D),
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
-                         (70, 0), (75, 0), (76, 76), (77, 77), (78, 0), (130, 0),
-                         (0x8000_0002, 0)):
+                         (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
+                         (80, 0), (130, 0), (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
         steps += [(write(0x323 + index, 64 + index), None), (read(0x323 + index), 64 + index)]
@@ -573,6 +573,44 @@ async def _check_pmon_pipeline_events(dut) -> None:
     assert reads[14] >= 6, reads
 
 
+async def _check_pmon_prediction_events(dut) -> None:
+    """BRANCH_PREDICT_TAKEN (78), BRANCH_MISPREDICT (79), BRANCH_REDIRECT (9)
+    and IFETCH_WAIT (3) over a program with a predicted loop, a forward
+    taken branch, a JAL and a never-taken backward branch: exact occurrence
+    counts, and under one-cycle responses exactly one refill clock per
+    correct prediction and two per mispredict."""
+    csrrw, csrrs = 1, 2
+
+    def write(csr: int, value: int) -> list[int]:
+        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
+
+    nop = encode_i(0, 0, 0, 0)
+    body = [
+        encode_i(3, 0, 0, 2),                 # x2 = 3
+        encode_i(-1, 2, 0, 2),                # loop: x2 -= 1
+        encode_b(-4, 0, 2, 1),                # bne x2, x0, loop: predicted, taken twice
+        encode_b(8, 0, 0, 0),                 # beq x0, x0, +8: forward taken, not predicted
+        nop,                                  # skipped
+        encode_j(8, 0),                       # jal +8: predicted, taken
+        nop,                                  # skipped
+        encode_b(-8, 0, 2, 1),                # bne x2, x0, -8: predicted, never taken
+        encode_csr(0xB03, 0, csrrs, 11),
+        encode_csr(0xB04, 0, csrrs, 12),
+        encode_csr(0xB05, 0, csrrs, 13),
+        encode_csr(0xB06, 0, csrrs, 14),
+        0x0010_0073,
+    ]
+    predicted, correct, mispredicted, taken = 5, 3, 3, 4
+    for latency in (1, 3):
+        words = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3) + body
+        result = await _run(dut, words, stop_trap=True, max_cycles=400,
+                            instruction_latency=latency)
+        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+        assert reads[11] == predicted and reads[12] == mispredicted and reads[13] == taken, reads
+        if latency == 1:
+            assert reads[14] == correct + 2 * mispredicted, reads
+
+
 def _configure_window(elf_path: Path) -> tuple[int, int]:
     """Fetch range of pmon_configure_under_test before its inhibit restore."""
     objdump = shutil.which(os.environ.get("N2D_RISCV_OBJDUMP", "riscv64-unknown-elf-objdump"))
@@ -655,6 +693,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_pmon(dut)
     await _check_pmon_accessor(dut)
     await _check_pmon_pipeline_events(dut)
+    await _check_pmon_prediction_events(dut)
     await _check_generated_signature(dut)
     await _check_compiled_c_signature(dut)
     await _check_variable_latency_halt_drain(dut)
@@ -669,6 +708,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_flush_suppresses_younger_store(dut, rng)
     await pipeline_cases.check_system_serialization(dut, rng)
     await pipeline_cases.check_data_error_precedes_younger_work(dut, rng)
+    await pipeline_cases.check_static_prediction(dut, rng)
     await pipeline_cases.check_halt_sweep(dut, rng, stride=1)
     await pipeline_cases.check_reset_pc(dut, rng)
     await pipeline_cases.check_random_streams(dut, seed, 12)

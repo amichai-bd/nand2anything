@@ -10,7 +10,10 @@
 // 3. Issue a data request from Q102H only when Q103H owes no response or
 //    its response arrives on this edge without error; never speculatively.
 // 4. Own flushes and redirects: a Q103H data-access trap, then a Q102H
-//    redirect (taken branch, JAL, JALR, MRET or trap), then halt entry.
+//    redirect (a control transfer fetch did not predict, a predicted-taken
+//    branch that falls through, MRET or trap), then halt entry, and finally
+//    the early redirect of a Q101H slot predicted taken (JAL or backward
+//    branch) on the edge it enters Q102H.
 // 5. Run the debug drain: a halt request stops fetch and discards Q101H;
 //    Q102H..Q105H and any owed fetch response finish before halt_ack_o.
 //    Resume restarts fetch at the architectural next PC (or zero after a
@@ -37,6 +40,8 @@ module n2d_ctrl (
     input  n2d_core_pkg::t_fetch_slot slot_Q102H_i,
     input  n2d_core_pkg::t_dec        dec_Q102H_i,
     input  logic                      exception_Q102H_i,
+    // Resolved control transfer, and whether fetch must leave its path
+    input  logic                      taken_Q102H_i,
     input  logic                      redirect_Q102H_i,
     input  logic [31:0]               next_pc_Q102H_i,
     input  n2d_core_pkg::t_q103       q103_i,
@@ -48,6 +53,7 @@ module n2d_ctrl (
     input  logic                      div_busy_i,
     input  logic                      div_result_valid_i,
     input  logic [31:0]               mtvec_i,
+    input  logic [31:0]               predict_target_Q101H_i,
     input  logic                      data_request_ready_i,
 
     // Fetch steering
@@ -92,6 +98,9 @@ module n2d_ctrl (
     logic younger_empty;
     logic source_hazard_Q102H;
     logic redirect_commit_Q102H;
+    logic late_redirect;
+    logic late_flush;
+    logic predict_redirect_Q101H;
     logic halt_enter;
     logic resume_now;
     logic resume_reset_pc;
@@ -147,21 +156,30 @@ module n2d_ctrl (
         resume_now = ((ctrl_q.state == RUN_STATE_HALTED) && resume_i) || drain_abandon;
         resume_reset_pc = (ctrl_q.state == RUN_STATE_HALTED) && reset_pc_request_i;
 
-        // Redirect priority: resume, Q103H data trap, Q102H redirect.
+        // Redirect priority: resume, Q103H data trap, Q102H redirect. Each
+        // of these (and halt entry) also blocks the Q101H take, so the early
+        // predicted redirect below is exclusive with them by construction
+        // and never depends on itself through the take.
+        late_redirect = resume_now || trap_Q103H_i || redirect_commit_Q102H;
+        late_flush = late_redirect || halt_enter;
+
+        fetch_allow_o = (ctrl_q.state == RUN_STATE_RUN) && !halt_request_i;
+        take_Q101H_o = fetch_allow_o && slot_Q101H_i.valid && !late_flush &&
+            (!slot_valid || advance_Q102H_o);
+        // The slot entering Q102H was predicted taken: fetch its target now.
+        predict_redirect_Q101H = take_Q101H_o && slot_Q101H_i.predicted_taken;
+
         if_redirect_valid_o = 1'b1;
         if (resume_now) if_redirect_pc_o = resume_reset_pc ? 32'h0000_0000 : ctrl_q.arch_pc;
         else if (trap_Q103H_i) if_redirect_pc_o = mtvec_i;
         else if (redirect_commit_Q102H)
             if_redirect_pc_o = exception_Q102H_i ? mtvec_i : next_pc_Q102H_i;
+        else if (predict_redirect_Q101H) if_redirect_pc_o = predict_target_Q101H_i;
         else begin
             if_redirect_valid_o = 1'b0;
             if_redirect_pc_o = 32'h0000_0000;
         end
-        if_flush_o = if_redirect_valid_o || halt_enter;
-
-        fetch_allow_o = (ctrl_q.state == RUN_STATE_RUN) && !halt_request_i;
-        take_Q101H_o = fetch_allow_o && slot_Q101H_i.valid && !if_flush_o &&
-            (!slot_valid || advance_Q102H_o);
+        if_flush_o = late_flush || predict_redirect_Q101H;
     end
 
     always_comb begin
@@ -198,13 +216,19 @@ module n2d_ctrl (
         pmon_events_o[5] = source_hazard_Q102H && q103_i.is_load && !hold_Q103H_i;
         pmon_events_o[6] = div_busy_i;
         pmon_events_o[8] = data_request_valid_o && !data_request_ready_i;
-        pmon_events_o[9] = advance_Q102H_o && !exception_Q102H_i && redirect_Q102H_i &&
+        pmon_events_o[9] = advance_Q102H_o && !exception_Q102H_i && taken_Q102H_i &&
             !dec_Q102H_i.is_mret;
         pmon_events_o[10] = trap_commit_Q102H_o || trap_Q103H_i;
         pmon_events_o[68] = slot_valid && serialize_Q102H && !younger_empty &&
             !hold_Q103H_i && !trap_Q103H_i;
         pmon_events_o[69] = source_hazard_Q102H && q103_i.is_mul && !hold_Q103H_i;
         pmon_events_o[76] = ctrl_q.state == RUN_STATE_HALTED;
+        // Static prediction: a Q101H slot redirecting fetch to its predicted
+        // target, and a resolved branch, JAL or JALR whose direction differed
+        // from the fetched path (two refill clocks instead of one or none).
+        pmon_events_o[78] = predict_redirect_Q101H;
+        pmon_events_o[79] = advance_Q102H_o && !exception_Q102H_i && redirect_Q102H_i &&
+            !dec_Q102H_i.is_mret;
     end
 
     // Halted means drained: nothing in flight and no observation owed.
@@ -212,4 +236,6 @@ module n2d_ctrl (
         (ctrl_q.state != RUN_STATE_HALTED) || drained)
     `N2A_ASSERT_NEVER(ctrl_q102_trap_and_q103_trap, clk_i, rst_i,
         trap_commit_Q102H_o && trap_Q103H_i)
+    `N2A_ASSERT_NEVER(ctrl_predict_redirect_with_late_flush, clk_i, rst_i,
+        predict_redirect_Q101H && late_flush)
 endmodule

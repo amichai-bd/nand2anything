@@ -406,8 +406,12 @@ def _halt_program() -> list[int]:
         encode_i(0, 3, 2, 4, 0x03),
         encode_r(1, 2, 4, 0, 5),
         encode_r(1, 2, 1, 4, 6),          # divide
-        encode_b(8, 2, 1, 1),             # taken
+        encode_b(8, 2, 1, 1),             # taken, forward: not predicted
         encode_s(4, 1, 3, 2),             # squashed
+        encode_i(2, 0, 0, 10),            # x10 = 2
+        encode_i(-1, 10, 0, 10),          # loop: x10 -= 1
+        encode_b(-4, 0, 10, 1),           # backward, predicted taken; exits by mispredict
+        encode_b(-12, 0, 10, 1),          # backward, predicted taken, never taken
         encode_r(0, 6, 5, 0, 7),
         encode_csr(0x340, 7, 1, 0),
         encode_i(1, 0, 2, 8, 0x03),       # misaligned load trap and return
@@ -608,6 +612,143 @@ async def check_reset_and_halt_ports(dut) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Static branch prediction: backward taken, JAL early redirect, recovery
+# ---------------------------------------------------------------------------
+
+def _countdown_loop(count: int, body: list[int]) -> list[int]:
+    """x10 = count; loop: body; x10 -= 1; bne x10, x0, loop (backward)."""
+    loop = body + [encode_i(-1, 10, 0, 10)]
+    return [encode_i(count, 0, 0, 10), *loop, encode_b(-4 * len(loop), 0, 10, 1)]
+
+
+async def check_static_prediction(dut, rng: random.Random) -> None:
+    """Predicted-taken transfers retire the architectural stream, a
+    predicted-taken branch that falls through recovers, speculative fetch
+    on the predicted path has no effect, misaligned or faulting predicted
+    targets trap exactly as unpredicted ones, and a correct prediction
+    costs one refill clock."""
+    # A loop storing its count each iteration, then the fall-through store;
+    # the backward branch exits by mispredict recovery.
+    loop_store = _countdown_loop(5, [
+        encode_i(0, 3, 2, 4, 0x03),       # lw x4, 0(x3)
+        encode_r(0, 10, 4, 0, 4),         # x4 += x10
+        encode_s(0, 4, 3, 2),             # sw x4, 0(x3)
+    ])
+    program = [encode_i(0x40, 0, 0, 3), *loop_store, encode_i(1, 0, 0, 5),
+               encode_s(4, 5, 3, 2), EBREAK]
+    for seed in range(3):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        result = await run_program(dut, program, stop_cause=3, max_cycles=600,
+                                   instruction=instruction, data=data, seed=seed)
+        assert word(result.memory, 0x40) == 15 and word(result.memory, 0x44) == 1
+
+    # Slow, stalling fetch: the predicted redirect of the loop branch and its
+    # Q102H mispredict flush twice while one stale response is still owed;
+    # that response must be dropped, never retired (seeds 30, 38, 45, 49
+    # and 59 reach this window).
+    slow_fetch = PortTiming(ready_probability=0.5, latency=(1, 3))
+    slow_data = PortTiming(ready_probability=0.8, latency=(1, 6))
+    for seed in range(64):
+        result = await run_program(dut, program, stop_cause=3, max_cycles=600,
+                                   instruction=slow_fetch, data=slow_data, seed=seed)
+        assert word(result.memory, 0x40) == 15 and word(result.memory, 0x44) == 1
+
+    # A never-taken backward branch is predicted taken: its target block of
+    # stores is fetched speculatively but must never reach memory, and the
+    # fall-through store must. The same for a never-taken backward JAL-free
+    # block reached only through a forward JAL (predicted, taken).
+    prefix = [*load_immediate(1, 0x5555_AAAA), encode_i(1, 0, 0, 2)]
+    poison = [encode_s(0x40, 1, 0, 2), encode_s(0x44, 1, 0, 2), encode_s(0x48, 1, 0, 2)]
+    program = prefix + [encode_j(4 * (len(poison) + 1), 0)] + poison
+    program += [encode_b(-4 * len(poison), 0, 2, 0),     # beq x2, x0: never taken
+                encode_s(0x4C, 1, 0, 2), EBREAK]
+    for seed in range(3):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        result = await run_program(dut, program, stop_cause=3, max_cycles=300,
+                                   instruction=instruction, data=data, seed=seed)
+        for address in (0x40, 0x44, 0x48):
+            assert word(result.memory, address) == 0, "speculative store reached memory"
+        assert word(result.memory, 0x4C) == 0x5555_AAAA
+
+    # Backward JAL (predicted taken, always taken) with its link consumed at
+    # once, a forward taken branch (not predicted) and a predicted loop
+    # whose body is a forward not-taken branch.
+    program = with_handler([
+        encode_i(0x40, 0, 0, 3),
+        encode_j(16, 0),                  # 1: forward JAL to 5
+        encode_i(1, 0, 0, 4),             # 2: target of the backward JAL
+        encode_i(0, 1, 0, 6),             # 3: x6 = link
+        encode_j(16, 0),                  # 4: forward JAL to 8
+        encode_j(-12, 1),                 # 5: backward JAL to 2 (link x1 = pc + 4)
+        encode_s(0, 1, 3, 2),             # 6: skipped
+        encode_s(4, 1, 3, 2),             # 7: skipped
+        encode_b(8, 0, 4, 1),             # 8: bne x4, x0, +8: forward taken
+        encode_s(8, 1, 3, 2),             # 9: skipped
+        *_countdown_loop(3, [encode_b(8, 10, 4, 0),  # beq x4, x10: taken once (x10 == 1)
+                             encode_s(12, 10, 3, 2)]),  # sw x10, 12(x3): skipped once
+        encode_s(16, 6, 3, 2),
+    ])
+    for seed in range(3):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        result = await run_program(dut, program, stop_cause=3, max_cycles=400,
+                                   instruction=instruction, data=data, seed=seed)
+        assert word(result.memory, 0x40) == 0 and word(result.memory, 0x44) == 0
+        assert word(result.memory, 0x48) == 0
+        assert word(result.memory, 0x4C) == 2          # stored for x10 = 3 then 2
+        assert word(result.memory, 0x50) != 0          # the backward JAL's link
+
+    # Misaligned backward targets are not predicted and trap precisely
+    # (cause 0, mtval = target); the handler resumes past them.
+    program = with_handler([
+        encode_i(0x40, 0, 0, 3),
+        encode_b(-2, 0, 0, 0),            # beq x0, x0, -2: misaligned target
+        encode_j(-6, 0),                  # misaligned backward JAL
+        encode_i(1, 0, 0, 5),
+        encode_s(0, 5, 3, 2),
+    ])
+    result = await run_program(dut, program, stop_cause=3, max_cycles=300)
+    traps = [item for item in result.observations if item.trap and item.cause == 0]
+    assert len(traps) == 2 and all(item.trap_value & 2 for item in traps)
+    assert word(result.memory, 0x40) == 1
+
+    # A predicted target that fetch-faults: taken, the faulting instruction
+    # traps with cause 1 after the branch retires; not taken, the stale
+    # error response is dropped and nothing traps.
+    body = [
+        encode_i(0x40, 0, 0, 3),
+        encode_i(2, 0, 0, 2),
+        encode_j(8, 0),                   # over the faulting word
+        0,                                # fetch-error target (word F)
+        encode_i(1, 5, 0, 5),             # x5 += 1 (also the handler's return point)
+        encode_b(-8, 0, 5, 0),            # beq x5, x0, F: never taken
+        encode_b(-12, 2, 5, 1),           # bne x5, x2, F: taken once, then falls through
+        encode_s(0, 5, 3, 2),
+    ]
+    program = with_handler(body)
+    fault_word = 1 + len(HANDLER) + 2 + 3
+    assert program[fault_word] == 0
+    for seed in range(2):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        result = await run_program(dut, program, stop_cause=3, max_cycles=400,
+                                   instruction_error_addresses=(4 * fault_word,),
+                                   instruction=instruction, data=data, seed=seed)
+        causes = [item.cause for item in result.observations if item.trap]
+        assert causes == [1, 3], causes
+        assert word(result.memory, 0x40) == 2
+
+    # Refill cost under the one-cycle responder: a two-instruction loop of
+    # 32 iterations costs two retirements plus one refill clock per
+    # iteration, so the span is bounded near 3 clocks per iteration.
+    iterations = 32
+    program = [*_countdown_loop(iterations, []), EBREAK]
+    result = await run_program(dut, program, stop_cause=3, max_cycles=300,
+                               instruction=PortTiming(), data=PortTiming())
+    span = result.last_observation_cycle - result.first_observation_cycle + 1
+    assert span <= 3 * iterations + 12, f"loop span {span} clocks for {iterations} iterations"
+    cocotb.log.info("predicted loop: %d iterations in %d clocks", iterations, span)
+
+
+# ---------------------------------------------------------------------------
 # Seeded random instruction streams
 # ---------------------------------------------------------------------------
 
@@ -622,14 +763,15 @@ def random_program(rng: random.Random, length: int = 160) -> tuple[list[int], se
     """
     regs = range(1, 8)
     body: list[int] = []
+    loop_counts: list[int] = []  # body indices of loop-count updates, never fetch faults
     for register in regs:
         body += load_immediate(register, rng.getrandbits(32))
     body += load_immediate(8, DATA_BASE)
     while len(body) < length:
         kind = rng.choices(
             ("alu", "alui", "lui", "load", "store", "mul", "div", "branch", "jal",
-             "csr", "misaligned", "ecall", "illegal"),
-            weights=(20, 14, 3, 14, 12, 8, 3, 8, 3, 4, 2, 1, 1),
+             "csr", "misaligned", "ecall", "illegal", "loop", "backward_not_taken"),
+            weights=(20, 14, 3, 14, 12, 8, 3, 8, 3, 4, 2, 1, 1, 3, 2),
         )[0]
         rd = rng.choice((0, *regs, *regs))
         rs1 = rng.choice((0, *regs, *regs))
@@ -678,12 +820,33 @@ def random_program(rng: random.Random, length: int = 160) -> tuple[list[int], se
             )))
         elif kind == "ecall":
             body.append(ECALL)
+        elif kind == "loop":
+            # x10 counts a bounded loop closed by a backward branch, which
+            # the core predicts taken: correct until the exit mispredicts.
+            # The count is decremented modulo 4, so the loop also exits
+            # within four iterations when a forward jump enters it.
+            iterations = rng.randint(1, 3)
+            inner = [encode_r(0, rs2, rs1, rng.choice((0, 4, 6, 7)), rd)
+                     for _ in range(rng.randint(0, 2))]
+            body.append(encode_i(iterations, 0, 0, 10))
+            body += inner
+            loop_counts += [len(body), len(body) + 1]
+            body += [encode_i(-1, 10, 0, 10), encode_i(3, 10, 7, 10)]
+            body.append(encode_b(-4 * (len(inner) + 2), 0, 10, 1))
+        elif kind == "backward_not_taken":
+            # x10 is zero outside a loop, so this backward branch is always
+            # predicted taken and never taken.
+            body.append(encode_b(-4 * rng.randint(1, min(8, len(body))), 0, 10, 1))
         else:
             body.append(0xFFFF_FFFF)
     program = with_handler(body + [NOP] * 4)
     data_errors = {DATA_BASE + 4 * rng.randrange(16) for _ in range(2)}
     prologue = 1 + len(HANDLER) + 2
-    fetch_errors = {4 * rng.randrange(prologue + 40, len(program) - 2)}
+    # A fetch fault skips its word when the handler returns, which must not
+    # be a loop-count update (the loop might never exit).
+    candidates = [index for index in range(prologue + 40, len(program) - 2)
+                  if index - prologue not in loop_counts]
+    fetch_errors = {4 * rng.choice(candidates)}
     return program, data_errors, fetch_errors
 
 

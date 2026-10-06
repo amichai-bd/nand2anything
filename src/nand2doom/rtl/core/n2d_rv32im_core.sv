@@ -97,6 +97,7 @@ module n2d_rv32im_core (
     logic        if_redirect_valid;
     logic [31:0] if_redirect_pc;
     logic        take_Q101H;
+    logic [31:0] predict_target_Q101H;
 
     t_dec        dec_Q102H;
     logic [4:0]  rf_rs1_index;
@@ -111,6 +112,7 @@ module n2d_rv32im_core (
     logic [31:0] rs2_value_Q102H;
     logic [31:0] csr_operand_Q102H;
     logic [31:0] result_Q102H;
+    logic        taken_Q102H;
     logic        redirect_Q102H;
     logic [31:0] next_pc_Q102H;
     logic [31:0] mem_address_Q102H;
@@ -174,6 +176,7 @@ module n2d_rv32im_core (
         .instruction_response_data_i(instruction_response_data_i),
         .instruction_response_error_i(instruction_response_error_i),
         .slot_Q101H_o(slot_Q101H),
+        .predict_target_Q101H_o(predict_target_Q101H),
         .fetch_owed_o(fetch_owed)
     );
 
@@ -216,6 +219,7 @@ module n2d_rv32im_core (
         .rs2_value_o(rs2_value_Q102H),
         .csr_operand_o(csr_operand_Q102H),
         .result_o(result_Q102H),
+        .taken_o(taken_Q102H),
         .redirect_o(redirect_Q102H),
         .next_pc_o(next_pc_Q102H),
         .mem_address_o(mem_address_Q102H),
@@ -315,6 +319,7 @@ module n2d_rv32im_core (
         .slot_Q102H_i(pipe_q.slot_Q102H),
         .dec_Q102H_i(dec_Q102H),
         .exception_Q102H_i(exception_Q102H),
+        .taken_Q102H_i(taken_Q102H),
         .redirect_Q102H_i(redirect_Q102H),
         .next_pc_Q102H_i(next_pc_Q102H),
         .q103_i(pipe_q.q103),
@@ -325,6 +330,7 @@ module n2d_rv32im_core (
         .div_busy_i(div_busy),
         .div_result_valid_i(div_result_valid),
         .mtvec_i(mtvec),
+        .predict_target_Q101H_i(predict_target_Q101H),
         .data_request_ready_i(data_request_ready_i),
         .fetch_allow_o(fetch_allow),
         .if_flush_o(if_flush),
@@ -443,4 +449,8 @@ module n2d_rv32im_core (
         hold_Q103H && !(pipe_q.q103.is_load || pipe_q.q103.is_store))
     `N2A_ASSERT_NEVER(pipe_q102_advance_under_q103_trap, clk_i, rst_i,
         advance_Q102H && trap_Q103H)
+    // Only a fetched JAL or conditional branch is ever predicted taken.
+    `N2A_ASSERT(pipe_prediction_is_jal_or_branch, clk_i, rst_i,
+        !(pipe_q.slot_Q102H.valid && pipe_q.slot_Q102H.predicted_taken) ||
+        ((dec_Q102H.is_jal || dec_Q102H.is_branch) && !pipe_q.slot_Q102H.fetch_error))
 endmodule
