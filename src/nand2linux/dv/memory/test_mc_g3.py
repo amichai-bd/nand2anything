@@ -117,6 +117,26 @@ class Driver:
         assert not self.value('writes_pending')
 
 
+async def stream_until_held(d, fetch_address, fill_address, want=None, limit=1500):
+    # Keep the fetch and fill channels loaded so every completion is also a
+    # grant (the controller never idles, so no opportunistic refresh): the
+    # refresh then becomes mandatory at a capture point and holds the
+    # presented request. Returns the held (owner, address) with nothing busy.
+    deadline = d.cycle + limit
+    while True:
+        held = d.contract.held
+        if held is not None and d.contract.busy is None and want in (None, held[0]):
+            return held
+        assert d.cycle < deadline, ('no refresh-held request', d.cycle)
+        reads = {}
+        if held is None:
+            if 'fetch' not in d.contract.pending:
+                reads['fetch'] = fetch_address
+            if 'fill' not in d.contract.pending:
+                reads['fill'] = fill_address
+        await d.step(reads)
+
+
 @cocotb.test(timeout_time=800, timeout_unit='us')
 async def canonical_mc_composed(dut):
     assert (int(os.environ['DV_SEED']), int(os.environ['DV_CLOCK_HZ']),
@@ -177,19 +197,18 @@ async def canonical_mc_composed(dut):
     await d.drain()
     assert d.contract.responses[-1][3] == d.contract.responses[-1][4]
 
-    # Observe (do not force) a real refresh stall. Fetch is presented before
-    # the younger higher-priority fill. Hold the chosen owner across not-ready.
+    # Observe (do not force) a real refresh stall under continuous load: the
+    # request presented at the refused capture point is held, and a younger
+    # request of the other class never replaces it across not-ready.
     held = []
     for _ in range(3):
-        await d.until(lambda: d.value('initialized') and d.value('idle') and not d.value('request_ready'))
-        await d.step({'fetch': 0})
-        await d.step()
-        assert d.contract.held == ('fetch', 0), 'refresh did not produce held request'
+        owner, _address = await stream_until_held(d, 0, 16)
+        other = 'fill' if owner == 'fetch' else 'fetch'
         start = len(d.contract.accepts)
-        await d.step({'fill': 16})
+        await d.step({} if other in d.contract.pending else {other: {'fetch': 0, 'fill': 16}[other]})
         await d.drain()
         order = [x[1] for x in d.contract.accepts[start:]]
-        assert order == ['fetch', 'fill'], order
+        assert order == [owner, other], order
         held.append(d.contract.accepts[start:])
     # Exact public acceptance edge: replace the popped head with a younger
     # full-line post to that SAME line, then repeat with a distinct line.
@@ -223,10 +242,10 @@ async def canonical_mc_composed(dut):
     assert d.contract.responses[-1][1:] == ('data', 176, pattern(60), pattern(60))
     # Reset only MC ownership while the real SDRAM refresh withholds acceptance.
     # Controller/device keep running; no model restart or RAM retention claim.
-    await d.until(lambda: d.value('initialized') and d.value('idle') and not d.value('request_ready'))
-    await d.step({'fetch': 160})
+    await stream_until_held(d, 144, 16, want='fetch')
+    assert 'fill' not in d.contract.pending
     await d.step(post=Operation(160, True, pattern(50)))
-    assert d.contract.held == ('fetch', 160) and d.contract.busy is None
+    assert d.contract.held == ('fetch', 144) and d.contract.busy is None
     assert d.value('request_valid') and not d.value('request_ready')
     assert d.value('writes_pending') and len(d.contract.buffer) == 1
     before = len(d.contract.accepts)
