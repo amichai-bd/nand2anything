@@ -60,10 +60,38 @@ pairs and returns one assembly program. It implements the standard stack VM:
 `return` with the standard frame (return address, LCL, ARG, THIS, THAT below
 the callee's arguments). Each call site is 16 words that jump to one shared
 `$CALL` routine (R13 = argument count, R14 = callee); `return` is a jump to
-one shared `$RETURN` routine; `gt` and `lt` are signed comparisons through
-shared `$GT`/`$LT` routines that decide mixed-sign operands by the sign of
-the first operand, so they are exact over the whole 16-bit range. R13-R15
-are translator scratch. The bootstrap
+one shared `$RETURN` routine. `gt` and `lt` of two runtime values are signed
+comparisons through shared `$GT`/`$LT` routines that decide mixed-sign
+operands by the sign of the first operand, so they are exact over the whole
+16-bit range; `eq`, and `gt`/`lt` against a constant, are emitted inline and
+are exact the same way. Within a straight-line run the translator folds
+constant arithmetic, keeps a push in a register until the pop or operator
+that consumes it, and updates a segment word in place when it is only
+incremented, decremented, or combined with a constant (`M=M+1`, `M=M-1`).
+A comparison followed by `not` and `if-goto` becomes one conditional jump.
+A label, goto, call or return ends the run, and a `push` reads the segment
+at that command, so a later write cannot change the value already pushed.
+Alias rule: two segment words are assumed distinct only when both use the
+same base pointer (`local`, `argument`, `this` or `that`) with different
+indices, or both are fixed-address words (`temp`, `static`, `pointer`) at
+different addresses. Every other pair may be the same RAM word, including a
+pointer-based word against SP or an operand-stack word. Hence a delayed read
+is written out before any store that may name the same word, and the pushes
+still held in registers are written to the stack before any `local`,
+`argument`, `this` or `that` word is pushed or popped. The program then reads
+and writes every live stack word, SP, pointer and segment word exactly as the
+unoptimized code would, for any LCL, ARG, THIS and THAT. A real stack top
+consumed by an operator with a delayed right operand is updated in place, and
+compared with a constant by popping it into D. A store of a constant or one
+segment word to `local`/`argument`/`this`/`that` index 2 or more computes the
+address into R13 first. A final pass drops stack traffic that only writes a
+word above SP: a push popped at once, and a stack-top update popped at once,
+across constant stores to `temp`/`static`, become one `@SP AM=M-1` with the
+result in D.
+Expression runs spill after at most 32 operators, bounding recursive
+lowering for arbitrarily long VM input. R13-R15 are translator scratch, and
+words at or above SP hold no defined value: neither the unoptimized nor the
+optimized code promises what a temporary left there. The bootstrap
 sets SP = 256, calls `Sys.init` with no arguments and halts if it returns.
 Without bootstrap, execution starts at the first unit's first command and the
 caller initializes SP. After the last unit the translator emits the halt loop
@@ -211,11 +239,11 @@ existing, nested or outside path, or an unknown target, exits 1 with
 `tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
 Boot (OS initialization including the screen clear, the game tables, the
-title line and the first spawn) takes about 1.1 million instructions, under
-six frames; the first step runs at the first frame change after it.
+title line and the first spawn) takes about 480000 instructions, under
+three frames; the first step runs at the first frame change after it.
 Ordinary steps use well under half of the 210000-instruction frame; the
 worst case, four rows cleared from a 19-row stack with fifteen rows shifted
-and redrawn, stays inside one frame. The emulator test prints the measured
+and redrawn, stays within 105000 instructions (half a frame). The emulator test prints the measured
 values.
 
 ## Showcase capture
@@ -253,7 +281,17 @@ python3 -B src/nand2tetris/tools/tetris_showcase_capture.py \
 units: assembler encodings checked against the Hack ALU reference model in
 `src/nand2tetris/dv/core/hack_model.py`, symbols and errors; VM arithmetic,
 segments, branching, recursion, frame restoration and bootstrap executed on
-the emulator; Jack exact code generation, error diagnostics and semantics
+the emulator, plus the optimizer's snapshot and aliasing cases (pushes held
+across direct and indirect stores, `this`/`that` and `local`/`argument` reads
+of SP and of operand-stack words under delayed pushes, `argument 5` against
+`local 0` of a zero-argument call in both directions, all on both emulator
+paths; long expressions) and seeded random programs run on both emulator paths
+against a direct VM interpreter in the test: seeds 93 and 102, 800 top-level
+programs each with branches, pointer writes and LCL/ARG/THIS/THAT aimed at SP,
+the stack and the heap, and 1200 function bodies each on a frame of 0-3
+arguments and 0-3 locals whose `local`/`argument` indices reach every frame
+word and one past it (programs that read unallocated or scratch words are
+skipped; 1605 are checked, in about 9 seconds); Jack exact code generation, error diagnostics and semantics
 (operators, control flow, objects, arrays, strings, recursion) executed with
 the stub OS; emulator ALU and random-program equivalence with the DV step
 model on both execution paths, I/O words, FRAME timing, PNG structure, halt
@@ -273,7 +311,7 @@ one move per key press with a second frame of the same key proving that
 holding does not repeat, rotation with a wall kick, soft drop, a single line
 clear with the rows above shifting down, a blocked spawn ending the game and
 a key restarting it, and the per-frame instruction counts (ordinary frames
-below half the budget, the tall-stack four-row clear within one frame).
+below half the budget, the tall-stack four-row clear within 105000 instructions, half a frame).
 The budget sample is the instructions each measured frame spends outside
 `Tetris.waitFrame`, at 256-instruction resolution. Once that return to the
 wait loop is observed, and once a game frame's step has returned there, the
