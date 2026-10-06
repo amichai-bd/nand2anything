@@ -121,7 +121,7 @@ module n2d_cached_rv32im (
         .pmon_events_o(pmon_events)
     );
 
-    n2d_icache u_icache (
+    n2d_icache #(.PREFETCH(1)) u_icache (
         .clk_i(clk_i), .rst_i(rst_i),
         .cpu_request_valid_i(instruction_request_valid),
         .cpu_request_ready_o(instruction_request_ready),

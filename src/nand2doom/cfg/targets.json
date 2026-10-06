@@ -734,7 +734,7 @@
     },
     "n2d_icache": {
       "kind": "cocotb",
-      "description": "nand2doom 16 KiB two-way blocking instruction-cache contract without prefetch",
+      "description": "nand2doom 16 KiB two-way blocking instruction-cache contract",
       "top": "n2d_icache",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
@@ -745,9 +745,6 @@
       "timeout_seconds": 30,
       "test_module": "src.nand2doom.dv.memory.test_n2d_icache",
       "testcase": "icache_contract",
-      "parameters": {
-        "PREFETCH": 0
-      },
       "default_seed": 30,
       "max_cycles": 2048
     },
@@ -764,6 +761,9 @@
       "timeout_seconds": 30,
       "test_module": "src.nand2doom.dv.memory.test_n2d_icache",
       "testcase": "icache_prefetch_contract",
+      "parameters": {
+        "PREFETCH": 1
+      },
       "default_seed": 30,
       "max_cycles": 8192
     },

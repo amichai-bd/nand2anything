@@ -63,7 +63,8 @@ data RAM and completes after set 511.
 
 ### Next-line prefetch
 
-With parameter `PREFETCH` set (the product default), every demand line that
+With parameter `PREFETCH` set (as `n2d_system` and `n2d_cached_rv32im`
+instantiate it; the module default 0 is the plain cache), every demand line that
 misses the arrays requests the next sequential line (address bits `[25:4]`
 plus one, wrapping) as a prefetch when that demand line is installed. One line
 transaction is tracked at a time, demand or prefetch; it presents

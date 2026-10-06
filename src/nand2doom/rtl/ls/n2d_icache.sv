@@ -21,7 +21,8 @@
 // Maintenance clears the buffer and discards the response of a prefetch in
 // flight, so it never waits for a prefetch.
 module n2d_icache #(
-    parameter int unsigned PREFETCH = 1
+    // Product compositions set 1; 0 keeps the plain blocking cache.
+    parameter int unsigned PREFETCH = 0
 ) (
     input  logic         clk_i,
     input  logic         rst_i,

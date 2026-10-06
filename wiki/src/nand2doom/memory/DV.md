@@ -41,7 +41,7 @@ of interleaved refills. A request presented while maintenance holds ready low
 and then withdrawn must produce no response. A final 400-access stream over
 four tags and four sets runs with seeded random gaps and random line
 readiness/latency and must match the oracle's data and line transactions. The
-target uses seed 30. It builds the cache with `PREFETCH=0`, so the exact
+target uses seed 30. It builds the module default `PREFETCH=0`, so the exact
 demand transaction trace stays the oracle; prefetch has its own target.
 
 ## Instruction-cache prefetch target
