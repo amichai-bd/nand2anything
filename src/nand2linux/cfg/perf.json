@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "owner": "wiki/src/nand2linux/perf/HAS.md",
+  "purpose": "Simulation performance-analysis regression: phases, snapshot points and the Fast/Standard/Long tiers over the pinned 25 MHz preloaded shell image (src/nand2linux/cfg/shell_image.json)",
+  "vmlinux_sha256": "d8637ed0b448a1ba8961cb7cfa7ea9ec937d31b0a40816c9f3998a86ff922999",
+  "phases": [
+    {
+      "index": 0,
+      "name": "firmware",
+      "entry": "reset: reset stub and OpenSBI (machine mode)"
+    },
+    {
+      "index": 1,
+      "name": "linux_early",
+      "symbol": "_start",
+      "pc": "0x80400000",
+      "entry": "first retirement of the kernel image entry (physical, MMU off): head.S, setup_vm, start_kernel, early setup_arch"
+    },
+    {
+      "index": 2,
+      "name": "mm_init",
+      "symbol": "paging_init",
+      "pc": "0xc0405e74",
+      "entry": "page tables, bootmem and mm_core_init (memblock_free_all page freeing)"
+    },
+    {
+      "index": 3,
+      "name": "kernel_setup",
+      "symbol": "sched_init",
+      "pc": "0xc0408d68",
+      "entry": "scheduler, IRQ, timer and console setup to rest_init"
+    },
+    {
+      "index": 4,
+      "name": "kernel_init",
+      "symbol": "rest_init",
+      "pc": "0xc02c3b3c",
+      "entry": "kernel_init_freeable, early initcalls and driver probing"
+    },
+    {
+      "index": 5,
+      "name": "initramfs",
+      "symbol": "do_populate_rootfs",
+      "pc": "0xc04038c4",
+      "entry": "initramfs unpack (copy/decompress) and the remaining initcalls"
+    },
+    {
+      "index": 6,
+      "name": "user_init",
+      "symbol": "free_initmem",
+      "pc": "0xc0002994",
+      "entry": "init memory release, /init, BusyBox init scripts to the first prompt"
+    },
+    {
+      "index": 7,
+      "name": "shell",
+      "marker": "# ",
+      "after": "Run /init as init process",
+      "entry": "first shell prompt: the seven deterministic shell commands"
+    },
+    {
+      "index": 15,
+      "name": "warmup",
+      "entry": "cold-cache warmup of a snapshot window (excluded from measurements)"
+    }
+  ],
+  "markers": [
+    {
+      "marker": "Run /init as init process",
+      "phase": -1
+    },
+    {
+      "marker": "# ",
+      "phase": 7
+    }
+  ],
+  "tiers": {
+    "long": {
+      "kind": "boot",
+      "max_cycles": 320000000,
+      "phase_captures": {
+        "phase": 1,
+        "every_cycles": 3000000,
+        "count": 74,
+        "first_index": 0
+      },
+      "prompt_captures": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "prompt_first_index": 250,
+      "timeout_seconds": 7200,
+      "entry_captures": {
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "offset_cycles": 200000,
+        "first_index": 200
+      }
+    },
+    "standard": {
+      "kind": "windows",
+      "windows_per_phase": 3,
+      "warmup_instret": 400000,
+      "window_instret": 1600000,
+      "jobs": 16,
+      "timeout_seconds": 1800
+    },
+    "fast": {
+      "kind": "windows",
+      "windows_per_phase": 2,
+      "warmup_instret": 250000,
+      "window_instret": 500000,
+      "jobs": 14,
+      "timeout_seconds": 900
+    }
+  },
+  "profiles": {
+    "16k": {
+      "target": "n2l_perf_linux",
+      "cache_set_adrs_width": 8,
+      "description": "canonical 16 KiB I/D caches (n2l_cache_pkg default)"
+    },
+    "4k": {
+      "target": "n2l_perf_linux_4k",
+      "cache_set_adrs_width": 6,
+      "description": "4 KiB I/D cache geometry (the existing CACHE_SET_ADRS_WIDTH = 6 override)"
+    },
+    "off": {
+      "target": "n2l_perf_linux_off",
+      "cache_set_adrs_width": 8,
+      "description": "canonical 16 KiB caches, telemetry monitors not built (equivalence/overhead reference)"
+    }
+  },
+  "equivalence": {
+    "max_cycles": 40000000,
+    "trace_limit": 2000000
+  }
+}

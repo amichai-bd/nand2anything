@@ -1,0 +1,257 @@
+# nand2linux simulation performance-analysis regression
+
+This page owns the simulation performance-analysis contract: what the
+telemetry observes, how runs are tiered and identified, the artifact schemas,
+and how a performance issue runs the regression and cites its evidence. The
+[DV plan](DV.md) owns how the monitors themselves are verified. The
+[performance roadmap](../performance-roadmap.md) owns which optimizations are
+pursued; this regression only measures. Board IPC and physical PMON intervals
+are separate evidence ([PMON](../pmon/HAS.md)); a simulation result here is
+never a board result.
+
+The regression is observability only. It changes no RTL behavior, geometry,
+queue depth, arbitration, prefetch, TLB/MMU or SDRAM policy. Every probe is a
+read-only hierarchical observation in a simulation-only composition, and the
+architectural snapshot machinery touches only the SDRAM model backdoor and the
+device-tree-reserved boot window.
+
+## Composition
+
+`n2l_perf_fixture` ([source](../../../../src/nand2linux/dv/performance/n2l_perf_fixture.sv))
+wraps the unchanged `n2l_halt_fixture` closure: `n2l_soc` with caches over the
+pin-level SDRAM model at 25 MHz, boot ROM overlay disabled, image preloaded.
+It adds passive monitors, a phase register, signatures, the snapshot capture
+and restore loader, and the optional streams. `TELEMETRY = 0` builds the same
+closure without any monitor (registry target `n2l_perf_linux_off`); the
+smallest (4 KiB) cache geometry is the existing `CACHE_SET_ADRS_WIDTH = 6`
+override (`n2l_perf_linux_4k`), used as a configuration A/B.
+
+Monitors accumulate exact 64-bit counters and histogram bins per phase bank in
+memory and write `perf_counters.txt` once, on a dump request: no per-cycle text
+or JSON is produced in the default path. Duplicate names written by per-entry
+instances add. Line forms (order-independent):
+
+| Line | Meaning |
+| --- | --- |
+| `C name phase count` | event or cycle counter |
+| `K name lin\|log2 bins` | histogram kind: linear bins hold `min(v, bins-1)`; log2 bin `k` holds `[2^(k-1), 2^k-1]`, bin 0 holds 0 |
+| `H name phase bin count` | nonzero histogram bin |
+| `S name phase samples sum max` | histogram sample count, exact sum and maximum |
+| `P phase cycle instret` | entry cycle and retired count of a phase |
+| `G name count hash` | architectural signature |
+| `R name value` | SoC/SDRAM-model DV counter used as an independent oracle |
+| `T stream written dropped` | optional stream record counts |
+
+## Telemetry groups
+
+The [monitor sources](../../../../src/nand2linux/dv/performance/) name every
+counter. Groups and their key observations:
+
+| Group | Observations |
+| --- | --- |
+| CPU/pipeline | All 35 [PMON](../pmon/HAS.md) event sources concurrently (`pmon.*`, catalog semantics), privilege splits of cycles and retirement, replays, refetches, trap-cause histogram (exceptions 0..15, interrupts 16..31) |
+| Exclusive CPI | One class per cycle (next section) and its causality sub-tag |
+| Retained fetch buffer | Qualified fetches, buffer hits/misses, hit-slot histogram, valid-line occupancy, insertions, evictions, evicted-before-use, words used per evicted line, redirect-target hit/miss, fetch-wait runs |
+| I-cache | Demand lookups/hits/misses, refills, D-cache probe issue/hit, far reads (sequential and recently re-requested shares), fence.i, demand blocked by owner credits or cache/TQ admission, per-set miss histogram, demand and prefetch owner lifetimes, owner and I-TQ occupancy |
+| Instruction prefetch | Issued, cache hit, refill required, completed, inserted, consumed, promoted to demand while outstanding, evicted or invalidated unused, unused at cutoff, demand cycles behind committed speculation |
+| D-cache | Read/write lookups, hits and misses (core and PTE), refills, dirty writebacks, same-line merges, store-to-load forwards, warm and probe lookups, per-set misses, fill sequential/re-request shares, blocking read-hold and store-quota run lengths |
+| D-TQ / fill machinery | Entry occupancy 0..8, free-after-lookup, pending store lines, entries waiting for fill, fill owners, fill offer queue, entry and store-miss lifetimes, fill latency (MC acceptance to response) |
+| Admission | D-cache Q102 refusal cycles split by the first refusing term (pipeline credit, TQ not ready, TQ free, miss hold, store hold, fill drain, atomic warm) |
+| Backpressure boundaries | Per boundary: valid, accepted, idle-ready, blocked cycles and blocked-run histogram for CPU fetch→I-cache, CPU→D-cache, I-cache probe→D-cache, I-cache→MC fetch, D-cache→MC fill, aux data→MC, MC→SDRAM |
+| Memory controller | Enqueue per class, grants per class (urgent writes separately), full-line write-buffer forwards, posted line/word writes, merges, per-class waiting cycles, in-flight read/write, idle-with-work, refresh vs busy SDRAM refusal, queue occupancies (fetch 2, fill 5, data 1, write buffer 4, outstanding reads), per-class queue wait and end-to-end latency, read and write service |
+| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), read/write turnarounds, sequencer idle/timing/data/refresh cycles, request-to-first-data latency |
+| TLB/MMU | PMON TLB/walk events, fetch vs data walks, PTE1/PTE0/evaluation cycles, megapage vs 4 KiB leaves, faults, dropped walks, walk latency by side, PTE read misses, translation CPI share |
+| Stall causality | Chain stage of every CPU-visible memory stall cycle (below) and blocking overlap |
+| Locality | Sequential and recently re-requested line shares (32-line history), per-set miss histograms, words used per fetched line |
+
+Useful-versus-transferred D-side bytes and reuse distance are not observed:
+they need per-line address state the default path does not keep. The optional
+event stream carries line addresses for offline reuse analysis instead.
+
+## Exclusive CPI stack
+
+`n2l_perf_cpi` assigns every enabled cycle exactly one class (`CPI_*` in
+[n2l_perf_pkg](../../../../src/nand2linux/dv/performance/n2l_perf_pkg.sv)). It
+tracks bubble provenance: each Q101..Q105 slot carries a tag, valid for an
+instruction or the cause that created the bubble, and tags advance with exactly
+the enables and kills of the n2l_ctrl/n2l_if slot registers. A frozen pipe is
+`CPI_DCACHE_MISS`, `CPI_STORE_QUOTA` or `CPI_HALTED`; a Q105 instruction is
+`CPI_RETIRE` or `CPI_TRAP_RETIRE`; otherwise the cycle takes the Q105 bubble's
+tag. Bubble causes, in priority: fetch (I-TLB walk, then the fetch owner state:
+L1 lookup, D-cache probe, memory, not yet admitted, fence.i, uncached), redirects
+(replay refetch, trap/xret, taken branch, serializing refetch), Q102 stalls
+(load-use, counter CSR, interrupt settle, guard, mul/div, data walk, held
+translation, atomic, D-cache admission, wfi) and Q103 replays (D-TLB miss or
+other). Classes sum to cycles by construction; the tracker checks every cycle
+that each tag is valid exactly when the mirrored RTL valid bit is set
+(`cpi.tracker_mismatch` must be zero). Offline groups are retire, trap,
+frontend, translation, dcache_miss, mem_admission, load_use, muldiv, atomic,
+redirect, serialize, idle, halted and other. PMON wait events overlap and are
+never summed; the exclusive stack is the only additive cycle partition.
+
+A bubble also carries a causality sub-tag captured when it is created: the
+chain stage of a front-end memory wait, the D-cache admission reason of an
+admission stall; a frozen D-miss uses the current stage. The chain stage of the
+critical line is: offered but not accepted by the MC, queued in the MC behind a
+write, behind another read, behind refresh/held decision, waiting arbitration,
+in SDRAM service, or returning/installing. `chain.*` shares therefore attribute
+CPU-visible stall cycles to their downstream limiter, e.g. CPU load stalled →
+fill in SDRAM service, or CPU fetch stalled → MC queue behind a write.
+
+## Phases
+
+[`cfg/perf.json`](../../../../src/nand2linux/cfg/perf.json) owns the phase
+table. A phase is entered at the first retirement of a pinned kernel symbol
+(PCs checked against the pinned `vmlinux`) or at a UART marker; only a later
+phase is entered. Phases: 0 firmware (reset stub, OpenSBI), 1 linux_early
+(`_start`), 2 mm_init (`paging_init`), 3 kernel_setup (`sched_init`),
+4 kernel_init (`rest_init`), 5 initramfs (`do_populate_rootfs`), 6 user_init
+(`free_initmem`), 7 shell (first prompt; the seven shell oracle commands) and
+15 warmup. The triggering cycle counts in the old phase. Every counter and
+histogram has a bank per phase, so per-phase results add exactly to the run.
+
+## Snapshots and tiers
+
+Fast and Standard cannot reach later boot phases from reset within their budget,
+and truncating at an arbitrary boot point is not representative. They restore
+**architectural snapshots** captured by a Long run instead:
+
+- **Capture.** At the first clean boundary after a request, `n2l_perf_snapshot.svh`
+  writes the PC of the next instruction, privilege, GPRs, all CSR state, PMON
+  selectors/counts, CLINT, PLIC and UART registers, and memory: SDRAM model
+  storage plus, in age order, the in-flight SDRAM write, MC write-buffer entries
+  and dirty D-cache lines. A clean boundary has Q103..Q105 empty, no hold or
+  replay kill, no atomic sequence, an idle D-cache pipeline and TQ with no fill
+  in flight, an idle UART, no PLIC source pending or claimed, and a
+  non-machine privilege; no younger side effect has then landed.
+- **Restore.** Under reset the loader applies the snapshot records and a stub
+  generated by [perf_snapshot.py](../../../../src/nand2linux/dv/performance/perf_snapshot.py)
+  into the 4 KiB boot window at the 0x8000_0000 reset vector, which the device
+  tree reserves (`no-map`) so Linux never uses it. The machine-mode stub restores
+  devices, CSRs (minstret exactly continuous), loads x1..x31 and executes `mret`
+  into the snapshot privilege and PC. Because that privilege is never machine,
+  `mepc` and `mstatus.MPP/MPIE/MPRV` are architecturally dead and mret's values
+  replace them. Caches, TLBs, fetch buffer and queues start cold.
+- **Continuity.** The first clean restored boundary is dumped and compared:
+  every restored field must equal the snapshot except the dead fields and the
+  free-running mcycle, mtime, LFSR and PMON counts (bounded by the stub's few
+  thousand cold cycles). The restore gate also runs the rest of the workload to
+  completion and passes the unchanged shell oracle over the console prefix plus
+  the restored output.
+- **Identity.** A snapshot carries the image, workload and phase-table identity
+  and its memory hash; a window tier rejects a mismatched set. Snapshots are
+  architectural, so an RTL or configuration A/B reuses the same set. A Long run
+  regenerates them under `workdir/`; they are never committed.
+
+| Tier | Work | Contract on the reference host |
+| --- | --- | --- |
+| Long (calibration) | Reset boot, all phases, seven commands, oracle; captures periodic (every 3 M cycles from phase 1), phase-entry and after-prompt (0..5) snapshots | Rare calibration, about 30-60 minutes; host wall time recorded |
+| Standard | Three windows per phase 1..7, each 0.4 M warmup + 1.6 M measured retired instructions, 16 parallel jobs | At most 10 minutes |
+| Fast | Two windows per phase 1..7, each 0.25 M warmup + 0.5 M measured retired instructions, 14 parallel jobs | About 1-2 minutes |
+
+The reference host is the project's 16-CPU WSL2 build host. Tier wall time
+includes one precompile of the target followed by the parallel jobs, whose own
+compiles then hit the compiler cache; the first run after an RTL change also
+pays the cold compile.
+Windows are instruction-defined: the fixture switches from the warmup bank to
+the snapshot phase and stops counting at exact retirement counts. A window
+tier's whole-run estimate weights each phase's CPI by the Long run's phase
+instruction share. Firmware runs in machine mode, so it has no snapshot; it is
+measured only by Long and excluded from window estimates.
+
+**Cold-cache warmup bias.** Each window retires its warmup instructions in
+phase 15 before measuring, but residual cold-start misses still bias window
+miss rates, fetch waits and memory stall shares upward relative to the
+continuous Long run. Conclusions are therefore compared, not raw magnitudes.
+
+## Run identity and artifacts
+
+`src/nand2linux/tools/n2l_perf.py` ([source](../../../../src/nand2linux/tools/n2l_perf.py))
+writes each run directory below the worktree `workdir/`:
+
+| Artifact | Content |
+| --- | --- |
+| `run.json` (`n2l-perf-run/1`) | Identity: git SHA and dirty state, simulator and Python versions, seed, profile, board composition, 25 MHz clock, cache geometry, line width, I/D TQ depths, retained lines and owners, MC queue depths and policy, SDRAM timing, firmware/kernel/DTB/memory hashes, rootfs and `vmlinux` identity, workload commands and hash, phase-table hash, tier and window selection; host CPU count; per-job return code, host wall time and raw run facts (phase stamps, captures, total cycles and retirements, UART hash, simulator wall time) |
+| `summary.json` (`n2l-perf-summary/1`) | Per phase, total and weighted total: cycles, retirements, IPC/CPI, CPI classes and groups (cycles, shares, CPI contribution), dominant and ranked stall groups, every group's rates, misses per kilo-instruction (`mpki`), occupancies (capacity, mean, max, empty/partial/full shares), backpressure shares and chain shares; histograms with bins, mean, max and p50/p95/p99; phase entries and spans; consistency checks; signatures; `run` (tier, host wall time, host facts, job count, pass) |
+| `jobs/*/…/perf_counters.txt` | Raw telemetry |
+| `events.bin`, `retire.bin` | Optional streams, below |
+| `snapshots/` | Long only: `snap_<n>.{state,mem,console,stub,json}` and `index.json` with phase weights |
+
+The summary schema is versioned; consumers fail on an unknown version. New
+metrics are added under new keys; an existing key keeps its meaning.
+
+**Consistency.** Every summary carries conservation checks: CPI classes equal
+cycles per phase, every occupancy histogram has one sample per cycle, zero
+tracker mismatches and, for runs counted from reset, monitor totals equal the
+SoC's own DV counters and the SDRAM model's command counters (fetch qualified,
+demand lookups, refills, prefetch fills and hits, probe hits, fetch waits,
+fence.i, evictions, D refills, MC grants and posted writes, refreshes, reads,
+writes), retirements plus trap records equal the retirement count, and closed-row
+activates equal column commands. A failed check fails the run.
+
+## Optional streams
+
+Off by default and written only while counting, capped by `--trace-limit`
+records per stream (dropped records are counted):
+
+- `events.bin`: 16-byte records (cycle, type/phase/id, address, aux) for
+  retained-buffer misses, I-cache hit/miss/refill, prefetch issue/use/unused
+  eviction, TLB misses, walk start/end, D-cache misses, TQ allocate/free, MC
+  enqueue/grant/response, SDRAM commands, CPU resume after a blocking miss and
+  phase changes. `n2l_perf_report.miss_lifetimes` reconstructs D-miss lifetimes
+  (miss, MC enqueue, grant, response, CPU resume).
+- `retire.bin`: 20-byte records (cycle, PC, instruction, privilege/trap/memory
+  flags/phase, memory address), symbolized offline with `decode_retire`.
+
+Enabling either stream changes no counter, histogram or signature (checked by
+`n2l_perf.py equivalence`).
+
+## Comparison and convergence
+
+`compare A B` refuses runs of different work: image, workload, tier, window
+selection or phase table differ (`--allow-profile-change` admits a
+configuration A/B of the same work). It reports per phase IPC/CPI, key rates and
+CPI-group deltas and the IPC direction. Linux is timer driven, so equal work is
+defined by the image and windows, not an identical retirement count; the
+retirement difference is reported.
+
+`convergence --long --standard --fast [--ab-long --ab-standard --ab-fast]`
+reports, per phase, each key metric's absolute and relative difference from
+Long, the dominant stall group and top-three ranking, histogram total-variation
+distance and p50/p95, and the weighted run. The tiers are representative when
+they reach Long's engineering conclusions: the same dominant stall group per
+phase and for the weighted run, and the same A/B IPC direction per phase and
+overall. Magnitudes may differ (see the warmup bias). Long cannot separate stall
+groups whose CPI is within 10% of its top group, so a tier naming any of them is
+a tie, not a different conclusion. Phases under 2% of the windowed
+instructions (the cold-start dominated linux_early and kernel_setup) are
+reported but do not gate.
+
+## Relation to directed performance checks
+
+The focused microbenchmark checks remain separate and unchanged: the pipeline
+cache, fetch-metric and composed-program comparisons
+(`dv/performance/pipeline_compare.py`, `pipeline_fetch_metrics.py`), the store-miss
+event decoders (`store_miss_compare.py`, `store_miss_events.py`), the VIPT IPC
+gate (`dv/platform/test_vipt_ipc.py`) and the donut CPU benchmark
+(`dv/performance/test_donut_cpu.py`). They isolate one mechanism on a
+synthetic program with exact expectations; this regression measures whole-system
+Linux behavior. Both use the PMON event semantics; the regression adds
+simulation-only observations the 12-bit passive event bus and PMON selectors
+do not carry.
+
+## Using the regression as evidence
+
+A performance issue cites this regression as follows:
+
+1. Run Long once for the image (`run --tier long --out workdir/perf/long`); it
+   produces snapshots and the calibration reference. Reuse its snapshots for
+   every candidate of the same image, workload and phase table.
+2. Run Standard (or Fast for iteration) on the base and the candidate with the
+   same snapshots, then `compare` them. Cite both `summary.json` identities,
+   the per-phase IPC direction, the CPI-group deltas that explain it, and the
+   relevant occupancy, backpressure and chain shares.
+3. When the decision is material, confirm with Long on both sides and attach
+   the `convergence` report; recalibrate when the image, workload, simulator or
+   configuration changes materially.
+4. Report simulation, Quartus and board evidence in separate columns.

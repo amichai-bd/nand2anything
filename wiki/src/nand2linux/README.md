@@ -16,7 +16,9 @@ timebase, and scoped evidence. nand2linux supports the DE2-115 only
 ([owner decision](../../project/architecture.md#nand2linux-board)).
 [RTL layout](rtl-layout.md) and the [diagram](rtl-diagram/README.md) index it.
 The [hardware performance roadmap](performance-roadmap.md) records selected
-measurement and optimization directions without changing the current contract.
+measurement and optimization directions without changing the current contract;
+the [simulation performance-analysis regression](perf/HAS.md) is their evidence
+source.
 
 The [exact image003 qualification](../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
 records the supervisor FAIL separately from accepted source/artifact

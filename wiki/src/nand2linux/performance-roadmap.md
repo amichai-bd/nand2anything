@@ -42,6 +42,18 @@ baseline with hardware-wide cycle/instret intervals and pressure probes. Its
 1/5/15-minute budgets include copying and setup; native checks do not establish
 physical timing or hardware miss/stall attribution.
 
+## Measurement methodology
+
+Simulation evidence for every runtime item below comes from the
+[performance-analysis regression](perf/HAS.md): full-fidelity passive telemetry
+(all PMON sources, an exclusive CPI stack, per-structure occupancy, latency and
+backpressure, SDRAM command behavior, TLB/walker work) per boot phase, Fast,
+Standard and Long-calibration tiers over architectural snapshots, a versioned
+`summary.json`, and A/B `compare` and tier `convergence` reports. A proposal
+names its expected metric movement; its issue cites the base and candidate
+summaries of the same work and the per-phase CPI-group deltas that explain the
+result. Board PMON intervals remain the physical counterpart.
+
 ## First measurement foundation: CSR performance monitor
 
 The [PMON contract](pmon/HAS.md) specifies four 64-bit programmable counters

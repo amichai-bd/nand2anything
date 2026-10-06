@@ -1,0 +1,91 @@
+# nand2linux performance-regression verification
+
+The [HAS](HAS.md) is the oracle for telemetry meaning, tiers, snapshots and
+artifacts. This plan owns how the monitors, the snapshot machinery and the
+analysis are verified. Generated output stays below the worktree `workdir/`;
+simulation is Verilator only at 25 MHz with assertions, seed 221 unless noted.
+No result here is a board or Quartus result.
+
+## Monitor DV
+
+`n2l_perf_monitor` ([test](../../../../src/nand2linux/dv/performance/test_perf_monitor.py),
+[fixture](../../../../src/nand2linux/dv/performance/n2l_perf_unit_fixture.sv))
+drives every primitive and the CPI classifier through ports; expectations come
+from independent Python counting of the same seeded stimulus:
+
+| Check | Obligation |
+| --- | --- |
+| Primitives | Counters, linear and log2 histograms (bins, sums, maxima), run counters and run-length histograms, handshake valid/accept/idle/blocked, occupancy with one sample per enabled cycle and full runs, counter banks and recent-line hit/sequence outputs are exact per phase, including a stretch that changes phase every cycle and a disabled window |
+| CPI classes | A reference slot model with the n2l_ctrl enables drives directed fetch stalls (L1, memory, I-TLB), branch/trap/refetch redirects, load-use, mul/div, data-walk, admission and CSR stalls, D-miss, store-quota and halt holds; each costs its hand-derived cycles, classes sum to cycles, no other class appears, zero tracker mismatches |
+| Sub-tags | Front-end memory, admission and D-miss bubbles keep the causality sub-tag captured at creation |
+| Self-check | A one-cycle slot-valid disagreement increments the mismatch count |
+
+## Directed SoC exactness
+
+`n2l_perf_directed` ([test](../../../../src/nand2linux/dv/performance/test_perf_directed.py))
+runs the two [G2 programs](../../../../src/nand2linux/dv/platform/g2_programs.py)
+on `n2l_perf_fixture` with telemetry on, each in its own phase bank. An
+independent Python oracle decodes the public SDRAM pins every cycle (command,
+bank, row at ACTIVATE, column at column commands) into line addresses and
+splits reads into the programs' data lines and code. With no replacement-policy
+assumption, the monitor must report: every SDRAM command count; MC grants equal
+to closed-row column commands and activates; D-cache read + write + atomic warm
+misses equal to data-line reads and to fill grants; I-cache far reads equal to
+code reads and fetch grants; dirty writebacks equal to SDRAM writes and posted
+line writes; five write misses (four never-touched lines of one set and the
+signature line); no TLB access for bare accesses. The Sv32 program must show one
+logical D-TLB miss and two accesses, a walk attempt per PTE retry plus one, PTE
+retries equal to PTE read misses, dropped walks equal to retries, one 4 KiB
+leaf and no megapage, one walk-latency sample per attempt, two serializing
+refetches and nonzero atomic cycles. Per-phase consistency holds in both banks.
+
+## SoC-level checks
+
+Run by `n2l_perf.py` on the full composition:
+
+| Check | Obligation |
+| --- | --- |
+| Consistency (every run) | Per phase: CPI classes equal cycles and every occupancy histogram has one sample per cycle; zero tracker mismatches. From reset: 19 monitor totals equal the SoC's own DV counters and the SDRAM model's pin-level command counters (fetch-buffer qualified fetches, demand lookups, refills, prefetch fills and hits, probe hits, fetch waits, fence.i, evictions, D refills, MC grants per class, posted line writes, merges, refreshes, reads, writes); retirements plus trap records equal the retirement count; closed-row activates and MC grants equal column commands |
+| Telemetry on/off (`equivalence`) | `TELEMETRY = 0` and `1` builds of the same boot produce identical retirement (content and cycle-timed) and SDRAM-command signatures: telemetry changes neither architectural results nor request order. With both optional streams enabled, signatures, counters and histograms are identical and the streams hold records. The on/off simulator wall ratio is the recorded telemetry overhead |
+| Snapshot continuity (every restore) | The first clean restored boundary equals the snapshot in every field except the dead machine fields and the bounded free-running counters; minstret is exactly continuous and the next PC is the snapshot PC |
+| Restore gate (`gate`) | A restored snapshot reaches the shell prompt, completes every remaining command and the unchanged shell oracle (`verify_reply` per command, `verify_transcript` over the captured console prefix plus restored output) passes; continuity as above. Gated snapshots: one kernel-phase and one user-init snapshot of the current Long run |
+| Phase boundaries | Phase banks add exactly to run totals by construction; `P` entries are monotonic; the same consistency checks hold per phase |
+| Convergence (`convergence`) | Fast and Standard reach Long's dominant stall group (or a group Long ties within 10%) per gating phase and for the weighted run, and the same A/B (16 KiB vs 4 KiB caches) IPC direction per gating phase and overall; phases under 2% of windowed instructions are informational |
+| Tier runtime | Fast and Standard host wall time on the reference host, recorded in `run.json`; exceeding the HAS contract is a defect of the tier definition or telemetry cost |
+
+## Analysis unit tests
+
+[test_n2l_perf.py](../../../../src/nand2linux/tools/tests/test_n2l_perf.py)
+covers parsing (duplicate instances add, malformed and inconsistent records
+fail), bin ranges and percentiles, distribution distance, CPI groups and
+dominance, instruction-weighted totals, occupancy derivation, merging and
+consistency including 32-bit counter wrap, compare direction and different-work
+rejection, convergence pass/fail, event and retire decoding with miss-lifetime
+reconstruction, the restore stub layout and minstret offset, record format,
+restored-state comparison classes, snapshot identity rejection, window
+selection, Long capture specification, output-path restriction and CLI help.
+
+## Reproduction
+
+```sh
+export N2L_SHELL_IMAGES=<pinned 25 MHz shell image directory>   # cfg/shell_image.json
+export N2L_SHELL_VMLINUX=<pinned vmlinux>                       # cfg/perf.json
+python3 tools/build/build.py --workdir workdir/perf/monitor test n2l_perf_monitor
+python3 tools/build/build.py --workdir workdir/perf/directed test n2l_perf_directed
+python3 -m unittest src.nand2linux.tools.tests.test_n2l_perf
+python3 src/nand2linux/tools/n2l_perf.py equivalence --out workdir/perf/equivalence
+python3 src/nand2linux/tools/n2l_perf.py run --tier long --out workdir/perf/long
+python3 src/nand2linux/tools/n2l_perf.py gate --snapshots workdir/perf/long/snapshots --index <n> --out workdir/perf/gate
+python3 src/nand2linux/tools/n2l_perf.py run --tier standard --snapshots workdir/perf/long/snapshots --out workdir/perf/standard
+python3 src/nand2linux/tools/n2l_perf.py run --tier fast --snapshots workdir/perf/long/snapshots --out workdir/perf/fast
+python3 src/nand2linux/tools/n2l_perf.py convergence --long workdir/perf/long --standard workdir/perf/standard --fast workdir/perf/fast --out workdir/perf/convergence
+```
+
+For the A/B check run the same tiers with `--profile 4k` (Long from reset,
+windows from the 16 KiB snapshots), `compare --allow-profile-change` each pair
+and pass the three `compare` outputs as `--ab-long/--ab-standard/--ab-fast`.
+Record exact commands, seeds, source SHA, host wall times and results.
+
+The `n2l_perf_linux*` registry targets need a run specification
+(`N2L_PERF_SPEC`) and the pinned images, like the shell gates; they are run
+through `n2l_perf.py`, not as standalone regression entries.

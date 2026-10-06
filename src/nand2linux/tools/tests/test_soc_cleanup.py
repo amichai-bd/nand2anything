@@ -32,7 +32,9 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              # composed warm-reset targets share the halt closure
              'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls',
              # issue-175 pending-store witnesses over the halt/G2 closures
-             'n2l_store_miss_soc', 'n2l_pending_stores_fault', 'n2l_pending_stores_maint'}
+             'n2l_store_miss_soc', 'n2l_pending_stores_fault', 'n2l_pending_stores_maint',
+             # issue-221 performance-analysis compositions wrap the halt closure
+             'n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed'}
 
 
 def tokens(source):
