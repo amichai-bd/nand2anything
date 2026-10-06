@@ -14,7 +14,8 @@ class PolicyCache(ObservedCache):
         self.label = label
         self.speculative_delay = speculative_delay
         self.owners = {}
-        self.probe_owner = self.ram_owner = None
+        self.probe_owner = None
+        self.ram_owners = {}
         self.admissions = []
         self.returns = []
 
@@ -70,10 +71,12 @@ class PolicyCache(ObservedCache):
             self.owners[self.probe_owner]['stage'] = 'ram_ready'
             self.probe_owner = None
         if r['line_response']:
-            assert self.ram_owner is not None and previous_stage[self.ram_owner] == 'ram', (r,self.owners)
-            self.returns.append((self.n,'ram',self.ram_owner))
-            self.owners[self.ram_owner]['stage'] = 'returned'
-            self.ram_owner = None
+            ident = int(self.d.line_late_id.value)
+            assert ident in self.ram_owners, (r,self.ram_owners)
+            line = self.ram_owners.pop(ident)
+            assert previous_stage[line] == 'ram', (r,self.owners)
+            self.returns.append((self.n,'ram',line))
+            self.owners[line]['stage'] = 'returned'
         if r['probe_accepted']:
             assert r['iprobe_request'] >> 28 and self.probe_owner is None, r
             line = r['iprobe_request'] & ((1 << 28)-1)
@@ -84,15 +87,16 @@ class PolicyCache(ObservedCache):
             owner['stage'] = 'probe'
             self.probe_owner = line
             self.admissions.append((self.n,'probe',line,int(owner['demand'])))
-        if r['line_request'] >> 28:
+        if r['line_request'] >> 28 and int(self.d.line_req_ready.value):
             line = r['line_request'] & ((1 << 28)-1)
-            assert self.ram_owner is None and line in self.owners, (r,self.owners)
+            ident = int(self.d.line_req_id.value)
+            assert ident not in self.ram_owners and line in self.owners, (r,self.owners)
             owner = self.owners[line]
             assert previous_stage.get(line) == 'ram_ready', (r,self.owners)
             if not owner['demand']:
                 assert not registered_demand, (r,self.owners)
             owner['stage'] = 'ram'
-            self.ram_owner = line
+            self.ram_owners[ident] = line
             self.admissions.append((self.n,'ram',line,int(owner['demand'])))
         if promote and fetch_line in self.owners:
             self.owners[fetch_line]['demand'] = True

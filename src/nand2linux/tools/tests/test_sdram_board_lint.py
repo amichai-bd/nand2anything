@@ -11,7 +11,7 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'f3f340d1533feb000ae1a6d860af7a0bed0b2777ee2c64fcb24265f79d5bba21', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f49bf478fb3a7bbf69a862702f0b4a5b2d92013dfefc55f9ed37c31d47cf21be', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '351c562d95e04d51031622270f829d34345cdc146a346f00c1710f79be526a3d', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
     'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': '7b712d18002c12a56df4efa96efc2f0ff63f6bb3038db9ce0b3b458b7757ef03',
@@ -64,7 +64,7 @@ class BoardLintTests(unittest.TestCase):
                  'n2l_boot_dma_pin_full', 'n2l_boot_dma_pin_fault',
                  'n2l_boot_dma_pin_host', 'n2l_boot_dma_pin_bad_digest',
                  'n2l_boot_dma_pin_mutation', 'n2l_boot_dma_pin_scan_abort',
-                 'n2l_boot_dma_pin_cold_500k']
+                 'n2l_boot_dma_pin_cold_500k', 'n2l_boot_dma_pin_25mhz']
         warm_names = ['n2l_boot_dma_warm_rearm', 'n2l_boot_dma_warm_incomplete']
         terminal = 'n2l_boot_dma_pin_terminal'
         self.assertEqual([name for name, t in targets.items() if CONTROL in t.get('sources', [])],

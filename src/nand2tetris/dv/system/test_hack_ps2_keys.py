@@ -27,6 +27,8 @@ SCAN_UP = 0x75
 SCAN_RIGHT = 0x74
 SCAN_DOWN = 0x72
 SCAN_DELETE = 0x71
+SCAN_BACKSLASH = 0x5D
+SCAN_QUOTE = 0x52
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
@@ -81,6 +83,8 @@ async def ps2_key_codes(dut) -> None:
         (SCAN_BACKSPACE, 129, "backspace"),
         (SCAN_ESC, 140, "esc"),
         (SCAN_F1, 141, "F1"),
+        (SCAN_BACKSLASH, ord("\\"), "backslash"),
+        (SCAN_QUOTE, ord("'"), "quote"),
         (SCAN_TAB, 0, "unmapped key held"),
     ):
         await press(dut, scan)
@@ -99,6 +103,14 @@ async def ps2_key_codes(dut) -> None:
         expect(code, what)
         await release(dut, scan, extended=True)
         expect(0, f"{what} break")
+
+    # The two codes the decoder spells numerically (Quartus rejects their string escapes).
+    await press(dut, SCAN_SHIFT_LEFT)
+    await press(dut, SCAN_QUOTE)
+    expect(ord('"'), "shifted quote")
+    await release(dut, SCAN_QUOTE)
+    await release(dut, SCAN_SHIFT_LEFT)
+    expect(0, "shifted quote break")
 
     # Extended prefix distinguishes keys that share a scan byte.
     await press(dut, SCAN_ENTER, extended=True)

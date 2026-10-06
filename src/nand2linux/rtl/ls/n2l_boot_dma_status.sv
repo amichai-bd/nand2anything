@@ -39,7 +39,7 @@ module n2l_boot_dma_status #(
         t_phase phase;
         logic [3:0] rx_index;
         logic [4:0] tx_index;
-        logic [23:0] age;
+        logic [24:0] age;
         logic [31:0] rx_crc;
         logic [31:0] received_crc;
         logic [31:0] query_generation;
@@ -54,14 +54,14 @@ module n2l_boot_dma_status #(
     logic [31:0] complete_crc, final_tx_crc;
 
     `N2A_ASSERT_PARAM(g_status_gap,
-        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 16_777_215,
-        "status RX gap must fit 24 bits")
+        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 33_554_431,
+        "status RX gap must fit 25 bits")
     `N2A_ASSERT_PARAM(g_status_drain,
-        DRAIN_TIMEOUT_CYCLES >= 2 && DRAIN_TIMEOUT_CYCLES <= 16_777_215,
-        "status drain timeout must fit 24 bits")
+        DRAIN_TIMEOUT_CYCLES >= 2 && DRAIN_TIMEOUT_CYCLES <= 33_554_431,
+        "status drain timeout must fit 25 bits")
     `N2A_ASSERT_PARAM(g_status_tx,
-        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 16_777_215,
-        "status TX stall must fit 24 bits")
+        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 33_554_431,
+        "status TX stall must fit 25 bits")
 
     assign complete_crc = {rx_byte, state_q.received_crc[23:0]};
     assign final_tx_crc = ~state_q.tx_crc;
@@ -111,7 +111,7 @@ module n2l_boot_dma_status #(
                         else begin
                             state_d.phase = ST_RECEIVE;
                             state_d.rx_index = 4'd1;
-                            state_d.age = 24'b0;
+                            state_d.age = 25'b0;
                             state_d.rx_crc = n2l_boot_dma_pkg::crc32_byte(
                                 32'hffffffff, 8'h51);
                             state_d.query_generation = 32'b0;
@@ -123,11 +123,11 @@ module n2l_boot_dma_status #(
                     if (!manifest_valid || generation == 32'b0) begin
                         state_d.phase = ST_FAULT;
                     end else if (!rx_valid) begin
-                        if (state_q.age >= 24'(RX_GAP_CYCLES - 1))
+                        if (state_q.age >= 25'(RX_GAP_CYCLES - 1))
                             state_d.phase = ST_FAULT;
-                        else state_d.age = state_q.age + 24'd1;
+                        else state_d.age = state_q.age + 25'd1;
                     end else begin
-                        state_d.age = 24'b0;
+                        state_d.age = 25'b0;
                         if (state_q.rx_index <= 4'd4) begin
                             state_d.query_generation[
                                 8*(int'(state_q.rx_index)-1) +: 8] = rx_byte;
@@ -158,26 +158,26 @@ module n2l_boot_dma_status #(
                         state_d.reply_offset = committed_next_offset;
                         state_d.tx_index = 5'b0;
                         state_d.tx_crc = 32'hffffffff;
-                        state_d.age = 24'b0;
-                    end else if (state_q.age >= 24'(DRAIN_TIMEOUT_CYCLES - 1))
+                        state_d.age = 25'b0;
+                    end else if (state_q.age >= 25'(DRAIN_TIMEOUT_CYCLES - 1))
                         state_d.phase = ST_FAULT;
-                    else state_d.age = state_q.age + 24'd1;
+                    else state_d.age = state_q.age + 25'd1;
                 end
                 ST_SEND: begin
                     if (rx_valid || !manifest_valid ||
                         generation != state_q.reply_generation)
                         state_d.phase = ST_FAULT;
                     else if (tx_ready) begin
-                        state_d.age = 24'b0;
+                        state_d.age = 25'b0;
                         if (state_q.tx_index <= 5'd14)
                             state_d.tx_crc = n2l_boot_dma_pkg::crc32_byte(
                                 state_q.tx_crc, tx_byte);
                         if (state_q.tx_index == 5'd18)
                             state_d.phase = ST_IDLE;
                         else state_d.tx_index = state_q.tx_index + 5'd1;
-                    end else if (state_q.age >= 24'(TX_STALL_CYCLES - 1))
+                    end else if (state_q.age >= 25'(TX_STALL_CYCLES - 1))
                         state_d.phase = ST_FAULT;
-                    else state_d.age = state_q.age + 24'd1;
+                    else state_d.age = state_q.age + 25'd1;
                 end
                 default: state_d.phase = ST_FAULT;
             endcase

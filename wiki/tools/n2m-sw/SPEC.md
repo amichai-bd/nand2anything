@@ -30,7 +30,30 @@ python3 src/nand2mario/tools/cpu_sw.py \
   --output workdir/nand2mario/cpu/software
 N2M_CPU_IMAGE=workdir/nand2mario/cpu/software/program.gb \
   python3 tools/build/build.py test n2m_cpu --verilator /path/to/verilator
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/system_smoke.asm \
+  --layout src/nand2mario/sw/system/layout.json --entry system_smoke::start \
+  --output workdir/nand2mario/system/software
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system/software/program.gb \
+  python3 tools/build/build.py test n2m_system --verilator /path/to/verilator
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/background.asm \
+  --layout src/nand2mario/sw/system/background_layout.json --entry background::start \
+  --output workdir/nand2mario/system_background/software
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system_background/software/program.gb \
+  python3 tools/build/build.py test n2m_system_background --verilator /path/to/verilator
 ```
+
+The second program is the system smoke (memory map, timer, interrupt
+flags, joypad and serial port) and the third the background frame program
+(PPU and the VBlank interrupt), both consumed by the
+[system DV plan](../../src/nand2mario/system/DV.md); their layouts place the
+handlers in the `TIMER`, `SERIAL`, `JOYPAD` and `VBLANK` vector slots, and
+the system test reads the program labels of its button script from the
+`symbols.json` written next to the image. A source that uses the
+`LDH` high-RAM forms defines `GB_IO_START` and `GB_IE_END` with `EQU`, as the
+assembler bounds those operands by these symbols; they are software placement
+facts, not a memory-controller implementation.
 
 The shared build command requires the repository's cocotb 2.1.0 environment.
 The CPU target requires `N2M_CPU_IMAGE` to name the explicit image created above

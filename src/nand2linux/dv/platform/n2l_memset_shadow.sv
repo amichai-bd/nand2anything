@@ -25,8 +25,8 @@ module n2l_memset_shadow (
     timeunit 1ns;
     timeprecision 1ps;
     // These exact constants are checked against the pinned ELF contract by DV.
-    assign code_base = 32'hc01e8ea0;
-    assign code_end = 32'hc01e8fb0;
+    assign code_base = 32'hc02be020;
+    assign code_end = 32'hc02be130;
     logic [191:0] next_registers;
     logic [5:0] next_known;
     always_comb begin

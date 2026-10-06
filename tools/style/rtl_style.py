@@ -61,6 +61,7 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     'src/nand2doom/dv/fpga/n2d_de10_lite_fixture.sv': ('DRAM_DQ',),
     'src/nand2doom/rtl/other/n2d_de2_115.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_de2_115_fixture.sv': ('DRAM_DQ',),
+    'src/nand2doom/dv/fpga/n2d_sdram_board_timing.sv': ('dq',),
 }
 
 # Rules, in report order. Each maps to one owner-visible sentence.

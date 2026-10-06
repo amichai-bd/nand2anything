@@ -1,7 +1,11 @@
 // Public resolved-pin boundary for the independent Python board-phase device.
 // Capture2 is a deliberate negative-control top, not the board configuration.
 module n2l_sdram_board_fixture #(
-    parameter int CAPTURE = 1
+    parameter int CAPTURE = 1,
+    // Refresh scheduling in fixture clocks: the 12.5 MHz board values by
+    // default, 160/195 for a 25 MHz fixture
+    parameter int REFRESH_INTERVAL = 62,
+    parameter int REFRESH_DEADLINE = 97
 ) (
     input logic clk, rst, request_valid, request_write,
     input logic [25:0] request_address,
@@ -23,7 +27,7 @@ module n2l_sdram_board_fixture #(
     assign dram_dq = device_drive ? device_data : 16'bz;
     assign dram_data = dram_dq;
     n2l_sdram_ctrl #(
-        .REFRESH_INTERVAL(62), .REFRESH_DEADLINE(97), .READ_CAPTURE(CAPTURE)
+        .REFRESH_INTERVAL(REFRESH_INTERVAL), .REFRESH_DEADLINE(REFRESH_DEADLINE), .READ_CAPTURE(CAPTURE)
     ) u_controller (
         .clk(clk), .rst(rst), .request_valid(request_valid),
         .mem_quiesce(1'b0), .commit_pending(1'b0), .reset_commit(1'b0),

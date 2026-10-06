@@ -49,13 +49,15 @@ async def pmon_mmu(dut):
         await tick(retry=1)
         await tick(retry=0)
         await start(fetch)
-        await tick(pte_data=POINTER)
+        await tick(pte_data=POINTER)  # registered
+        await tick(pte_data=0)  # decoded: the level-zero read is issued
         await tick()  # level-zero response alignment
         # Second-level cache miss retries again; still the same logical miss.
         await tick(retry=1)
         await tick(retry=0, pte_data=0)
         await start(fetch)
-        await tick(pte_data=POINTER)
+        await tick(pte_data=POINTER)  # registered
+        await tick(pte_data=0)  # decoded: the level-zero read is issued
         await tick()  # level-zero response alignment
         await tick(pte_data=FRESH_LEAF)
         await tick(pte_data=0)
@@ -63,7 +65,8 @@ async def pmon_mmu(dut):
         await tick(advance=0)
         assert counts[miss] == counts[access] == 1, counts
         assert counts[24] == 3 and counts[26] == 2, counts
-        assert counts[25] == 13, counts  # root retry3 + leaf retry5 + successful walk5
+        # root retry 3 + leaf retry 6 + successful walk 7 (a decode cycle per PTE)
+        assert counts[25] == 16, counts
         # A new access hits the filled entry; no new walk or miss.
         await tick(advance=1)
         await tick(advance=0)

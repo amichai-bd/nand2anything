@@ -53,6 +53,9 @@ module n2l_pmon_icache_fixture #(
     input  logic                             invalidate,
 
     // Memory side (n2l_ram fetch line channel) and the D-cache probe
+    input logic line_req_ready,
+    output logic [2:0] line_req_id,
+    input logic [2:0] line_late_id,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)

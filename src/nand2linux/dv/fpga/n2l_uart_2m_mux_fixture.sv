@@ -1,5 +1,8 @@
 // Public byte-side mux pacing with the board's exact divisor-6 policy.
-module n2l_uart_2m_mux_fixture (
+module n2l_uart_2m_mux_fixture #(
+    // Quarter-clocks per exact 2 Mbaud bit: 25 at 12.5 MHz, 50 at 25 MHz
+    parameter int EXACT_2M_QUARTERS = 25
+) (
     input  logic        clk,
     input  logic        rst,
     input  logic [19:0] bit_clks,
@@ -24,7 +27,7 @@ module n2l_uart_2m_mux_fixture (
     output logic [15:0] con_rx_dropped,
     output logic [23:0] char_clks
 );
-    n2l_uart_mux #(.EXACT_2M_DIVISOR6 (1'b1)) u_mux (
+    n2l_uart_mux #(.EXACT_2M_DIVISOR6 (1'b1), .EXACT_2M_QUARTERS (EXACT_2M_QUARTERS)) u_mux (
         .clk (clk), .rst (rst), .bit_clks (bit_clks), .escape_i (1'b0),
         .con_tx_valid (con_tx_valid), .con_tx_byte (con_tx_byte),
         .con_rx_valid (con_rx_valid), .con_rx_byte (con_rx_byte),
@@ -44,7 +47,7 @@ module n2l_uart_2m_mux_fixture (
     logic unused_phy_rx_busy;
     logic [7:0] unused_phy_rx_byte;
     logic [15:0] unused_phy_rx_errors;
-    n2l_uart_phy #(.EXACT_2M_DIVISOR6 (1'b1)) u_phy (
+    n2l_uart_phy #(.EXACT_2M_DIVISOR6 (1'b1), .EXACT_2M_QUARTERS (EXACT_2M_QUARTERS)) u_phy (
         .clk (clk), .rst (rst), .bit_clks (bit_clks),
         .tx_valid (phy_tx_valid), .tx_byte (phy_tx_byte),
         .tx_ready (unused_phy_tx_ready), .tx_drained (phy_tx_drained),

@@ -19,10 +19,16 @@
 //    every cycle; a hit answers the fetch address (or page fault 12 when the
 //    entry's X/A/U bits deny the current privilege), a miss asks rv_ctrl for
 //    the walker.
-// 3. PTE1_READ / PTE1_CHECK / PTE0_CHECK: one walk for either side, PTE loads
-//    on the Q103H bus request slot. The data slot has priority; the fetch is
-//    served only while rv_ctrl guarantees no data access can reach the bus.
-//    The side that requested the walk is captured for its whole duration.
+// 3. PTE1_READ / PTE1_CHECK / PTE1_EVAL / PTE0_CHECK / PTE0_EVAL: one walk
+//    for either side, PTE loads on the Q103H bus request slot. A CHECK cycle
+//    registers the PTE word the bus returns (Q105H); the EVAL cycle after it
+//    decodes that register and, for a pointer, issues the next level's load
+//    from it, so no PTE word reaches the next request, a fill or the outcome
+//    combinationally. The platform check of a PTE address is the walker's own
+//    (pte_access_fault_Q102H of check_addr, from registered state only). The
+//    data slot has priority; the fetch is served only while rv_ctrl
+//    guarantees no data access can reach the bus. The side that requested the
+//    walk is captured for its whole duration.
 // 4. A data walk ends straight into IDLE: its outcome (the translated
 //    address, after filling the D-TLB, or its fault) becomes the held
 //    slot's registered answer. A fetch walk fills the I-TLB (the held PC
@@ -71,8 +77,9 @@ module n2l_mmu
     input  logic                         replay_walk_write,
     // satp.PPN, SUM, MXR, effective privilege (data), fetch enable/user
     input  n2l_pkg::t_csr_mmu             csr_mmu_Q102H,
-    // The platform's access check of mmu_Q102H.check_addr (a PTE outside
-    // RAM/CLINT is an access fault of the original access type)
+    // The platform's access check of mmu_Q102H.check_addr, on its own port
+    // (never the load/store check port): a PTE outside the mapped windows,
+    // or in the PS/2 window, is an access fault of the original access type
     input  logic                         pte_access_fault_Q102H,
     // Bus response to the PTE load issued one cycle earlier
     input  logic [n2l_pkg::RV_XLEN-1:0]   mem_rd_data_Q105H,
@@ -117,6 +124,8 @@ module n2l_mmu
     logic                                pte1_read_Q102H;
     logic                                pte1_check_Q102H;
     logic                                pte0_check_Q102H;
+    logic                                pte1_eval_Q102H;
+    logic                                pte0_eval_Q102H;
     logic                                walk_ends_Q102H;
     logic                                fetch_walk_Q102H;
     logic                                fetch_kill_Q102H;
@@ -133,30 +142,31 @@ module n2l_mmu
     logic                                captured_mxr_Q102H;
     logic                                captured_user_Q102H;
 
-    // PTE under evaluation (the Q105H word) and its decoded fields
-    logic [n2l_pkg::RV_XLEN-1:0]          pte_Q105H;
-    logic [n2l_pkg::SV32_PTE_PPN_W-1:0]   pte_ppn_Q105H;
-    logic                                pte_v_Q105H;
-    logic                                pte_r_Q105H;
-    logic                                pte_w_Q105H;
-    logic                                pte_x_Q105H;
-    logic                                pte_u_Q105H;
-    logic                                pte_a_Q105H;
-    logic                                pte_d_Q105H;
-    logic                                pte_invalid_Q105H;
-    logic                                pte_leaf_Q105H;
-    logic                                pte_pointer_Q105H;
-    logic                                pte_pointer_reserved_Q105H;
-    logic                                pte_unreachable_Q105H;
-    logic                                leaf_permission_fault_Q105H;
-    logic                                superpage_misaligned_Q105H;
+    // PTE under evaluation (the Q105H word registered in its CHECK cycle)
+    // and its decoded fields
+    logic [n2l_pkg::RV_XLEN-1:0]          pte_Q106H;
+    logic [n2l_pkg::SV32_PTE_PPN_W-1:0]   pte_ppn_Q106H;
+    logic                                pte_v_Q106H;
+    logic                                pte_r_Q106H;
+    logic                                pte_w_Q106H;
+    logic                                pte_x_Q106H;
+    logic                                pte_u_Q106H;
+    logic                                pte_a_Q106H;
+    logic                                pte_d_Q106H;
+    logic                                pte_invalid_Q106H;
+    logic                                pte_leaf_Q106H;
+    logic                                pte_pointer_Q106H;
+    logic                                pte_pointer_reserved_Q106H;
+    logic                                pte_unreachable_Q106H;
+    logic                                leaf_permission_fault_Q106H;
+    logic                                superpage_misaligned_Q106H;
 
     // PTE addresses and the translated address
     logic                                root_unreachable_Q102H;
     logic [n2l_pkg::RV_ADDR_W-1:0]        pte1_addr_Q102H;
-    logic [n2l_pkg::RV_ADDR_W-1:0]        pte0_addr_Q105H;
-    logic [n2l_pkg::RV_ADDR_W-1:0]        superpage_paddr_Q105H;
-    logic [n2l_pkg::RV_ADDR_W-1:0]        page_paddr_Q105H;
+    logic [n2l_pkg::RV_ADDR_W-1:0]        pte0_addr_Q106H;
+    logic [n2l_pkg::RV_ADDR_W-1:0]        superpage_paddr_Q106H;
+    logic [n2l_pkg::RV_ADDR_W-1:0]        page_paddr_Q106H;
 
     // Outcome of the cycle that ends the walk
     logic                                next_page_fault_Q102H;
@@ -237,6 +247,8 @@ module n2l_mmu
     assign pte1_read_Q102H  = mmu_state_Q102H == n2l_pkg::MMU_PTE1_READ;
     assign pte1_check_Q102H = mmu_state_Q102H == n2l_pkg::MMU_PTE1_CHECK;
     assign pte0_check_Q102H = mmu_state_Q102H == n2l_pkg::MMU_PTE0_CHECK;
+    assign pte1_eval_Q102H  = mmu_state_Q102H == n2l_pkg::MMU_PTE1_EVAL;
+    assign pte0_eval_Q102H  = mmu_state_Q102H == n2l_pkg::MMU_PTE0_EVAL;
     assign fetch_walk_Q102H = (mmu_state_Q102H != n2l_pkg::MMU_IDLE) && captured_fetch_Q102H;
     // A redirected PC drops the fetch walk in flight, and a flush drops any
     // walk in flight (its root and PTEs predate the fence: no fill, no
@@ -271,10 +283,14 @@ module n2l_mmu
                                                                               n2l_pkg::MMU_IDLE;
             n2l_pkg::MMU_PTE1_WAIT: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_PTE1_CHECK;
             n2l_pkg::MMU_PTE0_WAIT: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_PTE0_CHECK;
-            n2l_pkg::MMU_PTE1_CHECK: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE :
+            // CHECK registers the returned PTE (a PTE the data cache missed
+            // drops the walk here); EVAL decodes the register
+            n2l_pkg::MMU_PTE1_CHECK: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_PTE1_EVAL;
+            n2l_pkg::MMU_PTE0_CHECK: next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE : n2l_pkg::MMU_PTE0_EVAL;
+            n2l_pkg::MMU_PTE1_EVAL:  next_mmu_state_Q102H = walk_drop_Q102H ? n2l_pkg::MMU_IDLE :
                                                            pte0_issue_Q102H ? n2l_pkg::MMU_PTE0_WAIT :
                                                                               n2l_pkg::MMU_IDLE;
-            n2l_pkg::MMU_PTE0_CHECK: next_mmu_state_Q102H = n2l_pkg::MMU_IDLE;
+            n2l_pkg::MMU_PTE0_EVAL:  next_mmu_state_Q102H = n2l_pkg::MMU_IDLE;
             default:                next_mmu_state_Q102H = n2l_pkg::MMU_IDLE;
         endcase
     end
@@ -282,8 +298,8 @@ module n2l_mmu
     // The cycle a walk reaches its outcome (a dropped walk has none)
     assign walk_ends_Q102H = !walk_drop_Q102H &&
                              ((pte1_read_Q102H && !pte1_issue_Q102H) ||
-                              (pte1_check_Q102H && !pte0_issue_Q102H) ||
-                              pte0_check_Q102H);
+                              (pte1_eval_Q102H && !pte0_issue_Q102H) ||
+                              pte0_eval_Q102H);
     assign data_walk_ends_Q102H  = walk_ends_Q102H && !captured_fetch_Q102H;
     assign fetch_walk_ends_Q102H = walk_ends_Q102H && captured_fetch_Q102H;
 
@@ -330,38 +346,40 @@ module n2l_mmu
     // PTE decode ("Sv32 page table entry")
     //----------------------------------------------------------
 
-    assign pte_Q105H     = mem_rd_data_Q105H;
-    assign pte_ppn_Q105H = pte_Q105H[n2l_pkg::SV32_PTE_PPN_MSB:n2l_pkg::SV32_PTE_PPN_LSB];
-    assign pte_v_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_V_BIT];
-    assign pte_r_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_R_BIT];
-    assign pte_w_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_W_BIT];
-    assign pte_x_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_X_BIT];
-    assign pte_u_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_U_BIT];
-    assign pte_a_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_A_BIT];
-    assign pte_d_Q105H   = pte_Q105H[n2l_pkg::SV32_PTE_D_BIT];
+    // The returned PTE is registered in its CHECK cycle and decoded in the
+    // EVAL cycle that follows (the register holds outside those cycles)
+    `N2A_DFF_RST_EN(pte_Q106H, mem_rd_data_Q105H, clk, pte1_check_Q102H || pte0_check_Q102H, rst, '0)
+    assign pte_ppn_Q106H = pte_Q106H[n2l_pkg::SV32_PTE_PPN_MSB:n2l_pkg::SV32_PTE_PPN_LSB];
+    assign pte_v_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_V_BIT];
+    assign pte_r_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_R_BIT];
+    assign pte_w_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_W_BIT];
+    assign pte_x_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_X_BIT];
+    assign pte_u_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_U_BIT];
+    assign pte_a_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_A_BIT];
+    assign pte_d_Q106H   = pte_Q106H[n2l_pkg::SV32_PTE_D_BIT];
 
     // Step 3: V = 0, or the reserved W-without-R encoding
-    assign pte_invalid_Q105H = !pte_v_Q105H || (!pte_r_Q105H && pte_w_Q105H);
+    assign pte_invalid_Q106H = !pte_v_Q106H || (!pte_r_Q106H && pte_w_Q106H);
     // Step 4: a leaf has R or X set, anything else points to the next level
-    assign pte_leaf_Q105H    = pte_r_Q105H || pte_x_Q105H;
-    assign pte_pointer_Q105H = !pte_invalid_Q105H && !pte_leaf_Q105H;
+    assign pte_leaf_Q106H    = pte_r_Q106H || pte_x_Q106H;
+    assign pte_pointer_Q106H = !pte_invalid_Q106H && !pte_leaf_Q106H;
     // D, A, and U are reserved in a non-leaf PTE (step 3: "any bits or
     // encodings that are reserved for future standard use")
-    assign pte_pointer_reserved_Q105H = pte_pointer_Q105H &&
-                                        (pte_d_Q105H || pte_a_Q105H || pte_u_Q105H);
+    assign pte_pointer_reserved_Q106H = pte_pointer_Q106H &&
+                                        (pte_d_Q106H || pte_a_Q106H || pte_u_Q106H);
     // A PPN above the 32-bit bus can never be accessed (physical-memory
     // attribute violation, "access fault")
-    assign pte_unreachable_Q105H =
-        pte_ppn_Q105H[n2l_pkg::SV32_PTE_PPN_W-1:n2l_pkg::SV32_PPN_UNREACHABLE_LSB] != '0;
+    assign pte_unreachable_Q106H =
+        pte_ppn_Q106H[n2l_pkg::SV32_PTE_PPN_W-1:n2l_pkg::SV32_PPN_UNREACHABLE_LSB] != '0;
 
     // Steps 6, 8, and 9 (step 7, shadow stacks, does not exist without
     // Zicfiss): the shared leaf check of rv_pkg, so a TLB hit is permitted
     // exactly when this walk would permit it
-    assign leaf_permission_fault_Q105H =
-        !n2l_pkg::sv32_leaf_permitted(pte_Q105H[7:0], captured_fetch_Q102H, captured_write_Q102H,
+    assign leaf_permission_fault_Q106H =
+        !n2l_pkg::sv32_leaf_permitted(pte_Q106H[7:0], captured_fetch_Q102H, captured_write_Q102H,
                                      captured_user_Q102H, captured_sum_Q102H, captured_mxr_Q102H);
     // Step 5: a level-1 leaf (4 MiB megapage) must have PPN[0] = 0
-    assign superpage_misaligned_Q105H = pte_ppn_Q105H[VPN0_W-1:0] != '0;
+    assign superpage_misaligned_Q106H = pte_ppn_Q106H[VPN0_W-1:0] != '0;
 
     //----------------------------------------------------------
     // Addresses
@@ -375,15 +393,15 @@ module n2l_mmu
     assign pte1_addr_Q102H = {captured_root_ppn_Q102H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0],
                               captured_vaddr_Q102H[n2l_pkg::SV32_VPN1_MSB:n2l_pkg::SV32_VPN1_LSB],
                               2'b00};
-    assign pte0_addr_Q105H = {pte_ppn_Q105H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0],
+    assign pte0_addr_Q106H = {pte_ppn_Q106H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0],
                               captured_vaddr_Q102H[n2l_pkg::SV32_VPN0_MSB:n2l_pkg::SV32_VPN0_LSB],
                               2'b00};
     // Step 10: pa.pgoff = va.pgoff; a megapage also takes VPN[0] from the va
-    assign superpage_paddr_Q105H =
-        {pte_ppn_Q105H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:VPN0_W],
+    assign superpage_paddr_Q106H =
+        {pte_ppn_Q106H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:VPN0_W],
          captured_vaddr_Q102H[n2l_pkg::SV32_VPN0_MSB:0]};
-    assign page_paddr_Q105H =
-        {pte_ppn_Q105H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0],
+    assign page_paddr_Q106H =
+        {pte_ppn_Q106H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0],
          captured_vaddr_Q102H[n2l_pkg::SV32_PAGE_SHIFT-1:0]};
 
     //----------------------------------------------------------
@@ -393,8 +411,8 @@ module n2l_mmu
     // A PTE is loaded only when its address passed the platform check
     assign pte1_issue_Q102H = pte1_read_Q102H && !issue_withdraw_Q102H && !root_unreachable_Q102H &&
                               !pte_access_fault_Q102H;
-    assign pte0_issue_Q102H = pte1_check_Q102H && !issue_withdraw_Q102H && pte_pointer_Q105H &&
-                              !pte_pointer_reserved_Q105H && !pte_unreachable_Q105H &&
+    assign pte0_issue_Q102H = pte1_eval_Q102H && !issue_withdraw_Q102H && pte_pointer_Q106H &&
+                              !pte_pointer_reserved_Q106H && !pte_unreachable_Q106H &&
                               !pte_access_fault_Q102H;
 
     // Mux for the outcome of the cycle the walk ends: page-fault conditions
@@ -403,30 +421,30 @@ module n2l_mmu
     always_comb begin
         next_page_fault_Q102H   = 1'b0;
         next_access_fault_Q102H = 1'b0;
-        next_paddr_Q102H        = page_paddr_Q105H;
+        next_paddr_Q102H        = page_paddr_Q106H;
         unique case (mmu_state_Q102H)
             n2l_pkg::MMU_PTE1_READ: begin
                 // The only exit here is a root PTE address that cannot be read
                 next_access_fault_Q102H = 1'b1;
             end
-            n2l_pkg::MMU_PTE1_CHECK: begin
-                next_paddr_Q102H = superpage_paddr_Q105H;
-                if (pte_invalid_Q105H || pte_pointer_reserved_Q105H)
+            n2l_pkg::MMU_PTE1_EVAL: begin
+                next_paddr_Q102H = superpage_paddr_Q106H;
+                if (pte_invalid_Q106H || pte_pointer_reserved_Q106H)
                     next_page_fault_Q102H = 1'b1;
-                else if (pte_leaf_Q105H)
-                    if (superpage_misaligned_Q105H || leaf_permission_fault_Q105H)
+                else if (pte_leaf_Q106H)
+                    if (superpage_misaligned_Q106H || leaf_permission_fault_Q106H)
                         next_page_fault_Q102H = 1'b1;
                     else
-                        next_access_fault_Q102H = pte_unreachable_Q105H;
+                        next_access_fault_Q102H = pte_unreachable_Q106H;
                 else
                     // A pointer whose level-0 PTE cannot be read
                     next_access_fault_Q102H = 1'b1;
             end
-            n2l_pkg::MMU_PTE0_CHECK: begin
-                if (pte_invalid_Q105H || !pte_leaf_Q105H || leaf_permission_fault_Q105H)
+            n2l_pkg::MMU_PTE0_EVAL: begin
+                if (pte_invalid_Q106H || !pte_leaf_Q106H || leaf_permission_fault_Q106H)
                     next_page_fault_Q102H = 1'b1;
                 else
-                    next_access_fault_Q102H = pte_unreachable_Q105H;
+                    next_access_fault_Q102H = pte_unreachable_Q106H;
             end
             default: begin end
         endcase
@@ -510,9 +528,9 @@ module n2l_mmu
     // the caches hold only translations software must fence before
     // changing); a flush in any walk cycle drops the walk, so no fill lands
     assign fill_entry_Q102H.vpn       = captured_vaddr_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
-    assign fill_entry_Q102H.ppn       = pte_ppn_Q105H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0];
-    assign fill_entry_Q102H.megapage  = pte1_check_Q102H;
-    assign fill_entry_Q102H.pte_flags = pte_Q105H[7:0];
+    assign fill_entry_Q102H.ppn       = pte_ppn_Q106H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0];
+    assign fill_entry_Q102H.megapage  = pte1_eval_Q102H;
+    assign fill_entry_Q102H.pte_flags = pte_Q106H[7:0];
     assign itlb_fill_Q100H = fetch_walk_ends_Q102H && !next_fault_Q102H;
     assign dtlb_fill_Q102H = data_walk_ends_Q102H && !next_fault_Q102H;
 
@@ -623,9 +641,10 @@ module n2l_mmu
     //----------------------------------------------------------
 
     // The PTE address is checked in the cycle it would be issued, so an
-    // unmapped PTE never reaches the bus (n2l_bus_core_request_is_mapped)
-    assign mmu_Q102H.check_valid = pte1_read_Q102H || (pte1_check_Q102H && pte_pointer_Q105H);
-    assign mmu_Q102H.check_addr  = pte1_read_Q102H ? pte1_addr_Q102H : pte0_addr_Q105H;
+    // unmapped PTE never reaches the bus (n2l_bus_core_request_is_mapped);
+    // both addresses are registered state (captured root/VA, registered PTE)
+    assign mmu_Q102H.check_valid = pte1_read_Q102H || (pte1_eval_Q102H && pte_pointer_Q106H);
+    assign mmu_Q102H.check_addr  = pte1_read_Q102H ? pte1_addr_Q102H : pte0_addr_Q106H;
 
     // One word load per level
     assign mmu_mem_req_valid_Q103H     = pte1_issue_Q102H || pte0_issue_Q102H;
@@ -722,6 +741,11 @@ module n2l_mmu
                  pte0_check_Q102H |-> $past(pte0_issue_Q102H, 2))
     `N2A_ASSERT_ERROR(mmu_level1_check_follows_root_read, clk, rst,
                  pte1_check_Q102H |-> $past(pte1_issue_Q102H, 2))
+    // Each PTE is decoded from its register in the cycle after it returned
+    `N2A_ASSERT_ERROR(mmu_eval_follows_check, clk, rst,
+                 (pte1_eval_Q102H |-> $past(pte1_check_Q102H)) and (pte0_eval_Q102H |-> $past(pte0_check_Q102H)))
+    `N2A_ASSERT_ERROR(mmu_eval_decodes_returned_pte, clk, rst,
+                 (pte1_eval_Q102H || pte0_eval_Q102H) |-> (pte_Q106H == $past(mem_rd_data_Q105H)))
     // The data slot has priority: a fetch walk never starts while a data
     // request is pending, and a data walk is never dropped by a redirect.
     `N2A_ASSERT_ERROR(mmu_data_request_wins, clk, rst,
@@ -733,7 +757,8 @@ module n2l_mmu
     // it already retried for in the cache, so one held request retries at
     // most once per level (twice per Sv32 walk) and never for the same line
     `N2A_ASSERT_ERROR(mmu_pte_retry_only_while_walking, clk, rst,
-                 mmu_pte_retry_Q102H |-> (pte1_read_Q102H || pte1_check_Q102H || pte0_check_Q102H))
+                 mmu_pte_retry_Q102H |-> (pte1_read_Q102H || pte1_check_Q102H || pte0_check_Q102H ||
+                                          pte1_eval_Q102H))
     `N2A_ASSERT_ERROR(mmu_pte_retry_returns_idle, clk, rst,
                  $past(mmu_pte_retry_Q102H && mmu_Q102H.busy) |->
                      (mmu_state_Q102H == n2l_pkg::MMU_IDLE))
@@ -840,6 +865,7 @@ module n2l_mmu
         pmon_events.walk_attempt = mmu_start_Q102H;
         // PTE response alignment is part of the active walk, not DONE/idle.
         pmon_events.walk_active = pte1_read_Q102H || pte1_check_Q102H || pte0_check_Q102H ||
+            pte1_eval_Q102H || pte0_eval_Q102H ||
             (mmu_state_Q102H == n2l_pkg::MMU_PTE1_WAIT) ||
             (mmu_state_Q102H == n2l_pkg::MMU_PTE0_WAIT);
         pmon_events.pte_retry = pmon_events.walk_active && mmu_pte_retry_Q102H;
