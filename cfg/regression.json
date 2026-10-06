@@ -4135,6 +4135,19 @@
         "revision": "a656e81f188ecf673c4f6894ac68294f6757095c"
       }
     },
+    "python:src/nand2tetris/tools/tests/test_tetris_showcase_capture.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_tetris_showcase_capture.py",
+        "run_id": "40008d41406a4a72a7f2b4d60b33a85c",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.590968348999013,
+        "result": "PASS",
+        "recipe_sha256": "6b49c852be587fccec6132e9c42cd311fc4a78e3664c1cfc9dd88ac7f21cfbae",
+        "revision": "e8492785df866a280e6336df91f15a2f639e2370"
+      }
+    },
     "python:src/nand2tetris/tools/tests/test_n2t_quartus.py": {
       "level": "level0",
       "measurement": {

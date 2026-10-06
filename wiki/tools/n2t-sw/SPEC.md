@@ -218,6 +218,35 @@ worst case, four rows cleared from a 19-row stack with fifteen rows shifted
 and redrawn, stays inside one frame. The emulator test prints the measured
 values.
 
+## Showcase capture
+
+[`tetris_showcase_capture.py`](../../../src/nand2tetris/tools/tetris_showcase_capture.py)
+builds the Tetris ROM, boots it in the Hack emulator with a recorded seed
+(default 15), writes three 512x256 1-bit screen PNGs and a sampled GIF
+(1000 ms/frame, loop=0), and records provenance (commit, seed, command,
+hashes) under a fresh directory strictly below `workdir/`. It reuses
+`hack_emu.screen_png`; it does not run RTL or touch a board. Boot waits for
+the real `Tetris.waitFrame` function, after initialization. Each sample waits
+for drawing to finish: initialized spawn, three gravity drops (after one
+counter-clamp step), then a left move with the next pending gravity drop.
+An independent oracle written from the Board row above checks every pixel of
+all 200 cells against the exact block or empty pattern (any other content
+fails), identifies the spawned piece from the Pieces row's rotation-0 masks at
+row 0, column 3, and asserts the expected translations. Labels name that piece
+and its observed rows and columns, so they are truthful for every accepted
+seed 0..65535; provenance records the piece, each sample's occupied cells and
+the Pillow version. `test_tetris_showcase_capture.py` (level0) covers the
+default seed, the 0, 1 and 65535 boundary seeds, partial-cell and
+uninitialized-screen rejection, and out-of-range seed/output rejection. Output is
+**simulation** media for [`wiki/showcase/tetris/`](../../showcase/tetris/README.md).
+Only the curated stills, GIF and provenance named by the DevOps output policy
+may be promoted; ROMs, build trees and logs stay ignored.
+
+```sh
+python3 -B src/nand2tetris/tools/tetris_showcase_capture.py \
+  --output workdir/n2t/tetris-showcase/capture --seed 15
+```
+
 ## Tests and regression
 
 `python3 -m unittest discover -s src/nand2tetris/tools/tests` runs the

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "label": "Historical physical DV20 USB photograph of first DE2-115 Tetris VGA output; not simulation or current software evidence",
+  "file": "webcam-vga.jpg",
+  "sha256": "923a37dd6fe28e5b3b8939a33e0d5c8f06a313269ba8ae67e847a99d1e9a11d9",
+  "width": 1280,
+  "height": 720,
+  "bytes": 63694,
+  "capture_time_utc": null,
+  "capture_time_note": "Original UTC timestamp was not retained in the reviewed evidence bundle. No new capture performed.",
+  "acquisition": "DV20 USB board camera still, unmodified original JPEG",
+  "source_evidence": "https://github.com/amichai-bd/nand2anything/pull/97",
+  "independent_review": "https://github.com/amichai-bd/nand2anything/pull/97#issuecomment-5973899768",
+  "programmed_sof_sha256": "0803ff390e43f18678a519ac8f84ae5770125e049a703a038b7b8c14b3ec72b7",
+  "source_state": "First-run compiled source snapshot recorded in PR #97; later merged heads were not physically tested by this still",
+  "observation": "VGA Tetris well with falling and landed cells; board LEDs visible above. Physical keyboard input not established."
+}
