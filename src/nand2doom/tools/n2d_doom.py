@@ -284,6 +284,109 @@ def _adapt_direct_video(text: str) -> str:
     return text
 
 
+# Register-resident drawers (software/MAS.md). Upstream reloads dc_source,
+# dc_colormap (ds_*) from globals after every byte store, which may alias them.
+# These bodies hold them in locals and unroll 4x; per-pixel arithmetic, the
+# pixel order and RANGECHECK are unchanged, so the output is bit-identical.
+DRAW_LOOPS_MARKER = "/* n2d: register-resident drawer */"
+DRAW_COLUMN = DRAW_LOOPS_MARKER + """
+void R_DrawColumn (void)
+{
+    int count = dc_yh - dc_yl;
+    byte *dest;
+    const byte *source = dc_source;
+    const lighttable_t *colormap = dc_colormap;
+    fixed_t frac, fracstep;
+
+    if (count < 0)
+\treturn;
+#ifdef RANGECHECK
+    if ((unsigned)dc_x >= SCREENWIDTH || dc_yl < 0 || dc_yh >= SCREENHEIGHT)
+\tI_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
+#endif
+    dest = ylookup[dc_yl] + columnofs[dc_x];
+    fracstep = dc_iscale;
+    frac = dc_texturemid + (dc_yl-centery)*fracstep;
+    count++;
+    while (count >= 4)
+    {
+\tbyte a = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+\tbyte b = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+\tbyte c = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+\tbyte d = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+\tdest[0] = a; dest[SCREENWIDTH] = b; dest[2*SCREENWIDTH] = c; dest[3*SCREENWIDTH] = d;
+\tdest += 4*SCREENWIDTH;
+\tcount -= 4;
+    }
+    while (count-- > 0)
+    {
+\t*dest = colormap[source[(frac>>FRACBITS)&127]];
+\tdest += SCREENWIDTH;
+\tfrac += fracstep;
+    }
+}
+"""
+DRAW_SPAN = DRAW_LOOPS_MARKER + """
+void R_DrawSpan (void)
+{
+    unsigned int position, step;
+    byte *dest;
+    int count;
+    const byte *source = ds_source;
+    const lighttable_t *colormap = ds_colormap;
+
+#ifdef RANGECHECK
+    if (ds_x2 < ds_x1 || ds_x1<0 || ds_x2>=SCREENWIDTH || (unsigned)ds_y>SCREENHEIGHT)
+\tI_Error( "R_DrawSpan: %i to %i at %i", ds_x1,ds_x2,ds_y);
+#endif
+    position = ((ds_xfrac << 10) & 0xffff0000) | ((ds_yfrac >> 6)  & 0x0000ffff);
+    step = ((ds_xstep << 10) & 0xffff0000) | ((ds_ystep >> 6)  & 0x0000ffff);
+    dest = ylookup[ds_y] + columnofs[ds_x1];
+    count = ds_x2 - ds_x1 + 1;
+#define N2D_SPOT(p) ((((p) >> 4) & 0x0fc0) | ((p) >> 26))
+    while (count >= 4)
+    {
+\tbyte a = colormap[source[N2D_SPOT(position)]]; position += step;
+\tbyte b = colormap[source[N2D_SPOT(position)]]; position += step;
+\tbyte c = colormap[source[N2D_SPOT(position)]]; position += step;
+\tbyte d = colormap[source[N2D_SPOT(position)]]; position += step;
+\tdest[0] = a; dest[1] = b; dest[2] = c; dest[3] = d;
+\tdest += 4;
+\tcount -= 4;
+    }
+    while (count-- > 0)
+    {
+\t*dest++ = colormap[source[N2D_SPOT(position)]];
+\tposition += step;
+    }
+#undef N2D_SPOT
+}
+"""
+# SHA-256 of each replaced upstream body (the first, active definition).
+DRAW_LOOPS_UPSTREAM = {
+    "R_DrawColumn": ("3ee968f69352aa98d7494dea3c98c221c8163c6a5d7a61fcb26485a1212db17c",
+                     DRAW_COLUMN),
+    "R_DrawSpan": ("0c88d10ccc7e9edf2f7b909148c6418ee4a2883ea13fda42b431741debaee95c",
+                   DRAW_SPAN),
+}
+
+
+def _adapt_draw_loops(text: str) -> str:
+    """Replace the active R_DrawColumn and R_DrawSpan with local-pointer bodies."""
+    if text.count(DRAW_LOOPS_MARKER) == 2 and DRAW_COLUMN in text and DRAW_SPAN in text:
+        return text
+    if DRAW_LOOPS_MARKER in text:
+        raise RuntimeError("partial or modified r_draw.c drawer rewrite")
+    for name, (digest, body) in DRAW_LOOPS_UPSTREAM.items():
+        # The first match is the active definition; later ones sit in #if 0.
+        match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
+                          text, flags=re.MULTILINE | re.DOTALL)
+        if match is None or hashlib.sha256(match.group().encode()).hexdigest() != digest:
+            raise RuntimeError(f"pinned r_draw.c {name} seam changed")
+        text = text[:match.start()] + body + text[match.end():]
+    return text
+
+
 def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     repository = (Path(__file__).resolve().parents[3]
                   if repository is None else repository)
@@ -457,6 +560,9 @@ void I_PrintBanner"""
         if count != 1:
             raise RuntimeError("pinned w_checksum.c single-player seam changed")
     checksum.write_text(text, encoding="utf-8")
+
+    draw = engine_dir / "r_draw.c"
+    draw.write_text(_adapt_draw_loops(draw.read_text(encoding="utf-8")), encoding="utf-8")
 
     manifest = {
         "engine": {
