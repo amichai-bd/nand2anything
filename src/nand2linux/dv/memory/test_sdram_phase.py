@@ -18,6 +18,7 @@ import os
 
 import cocotb
 from cocotb.triggers import Timer
+from cocotb.utils import get_sim_time
 
 from src.nand2linux.dv.memory.sdram_board_device import Device, POISON, WRITE
 from src.nand2linux.dv.memory.sdram_g3_oracle import Operation, addresses, pattern
@@ -40,47 +41,45 @@ class Driver:
         self.cycle = 0
         self.responses = []
         self.model = None
+        # The beat the device launches tAC after its latest edge, and whether
+        # the latest controller edge sampled reset (its device edge follows)
+        self.driven = POISON
+        self.edge_reset = True
+        # Simulation times of every controller rising edge and device edge:
+        # the campaign asserts the spacing is exactly one period and the
+        # device edge sits exactly shift_ps after the controller edge
+        self.rise_times = []
+        self.device_edge_times = []
 
     def _device_edge(self, reset):
+        """The device registers the pins now; returns the beat it will launch."""
         d = self.d
         cmd = int(d.dram_ras_n.value) * 4 + int(d.dram_cas_n.value) * 2 + int(d.dram_we_n.value)
         if reset:
             return POISON
         assert int(d.dram_cke.value) == 1 and int(d.dram_cs_n.value) == 0
+        self.cycle += 1
         return self.model.pins(self.cycle, cmd, int(d.dram_addr.value),
                                int(d.dram_bank.value), int(d.dram_data.value),
                                int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
 
     async def step(self, op=None, valid=False, reset=False):
-        """One controller period starting 1 ns after its rising edge."""
+        """Exactly one controller period: starts 1 ns after rising edge k
+        (the request inputs for edge k+1 are applied), runs edge k's device
+        events, samples the pre-edge state 1 ns before edge k+1, raises the
+        clock at k+1 and returns 1 ns after it."""
         d = self.d
         op = op or Operation(0)
         for name, value in (('request_valid', valid), ('request_write', op.write),
                             ('request_address', op.address), ('request_data', op.data),
                             ('request_mask', op.mask)):
             getattr(d, name).value = int(value)
-        await Timer(self.period_ps - 2_000, unit='ps')
-        accepted = valid and not reset and bool(int(d.request_ready.value))
-        if self.shift_ps == 0:
-            # Coincident edges: the device registers the pins of the period
-            # that ends here, one period after a shifted device clock would
-            # have (every command, so its spacing checks are unchanged)
-            driven = self._device_edge(reset)
-        if not reset:
-            self.cycle += 1
-        d.clk.value = 1
-        await Timer(1_000, unit='ps')
-        self.total += 1
-        assert self.total <= MAX_CYCLES
-        if not reset and int(d.response_valid.value):
-            self.responses.append(int(d.response_data.value))
-        cmd = int(d.dram_ras_n.value) * 4 + int(d.dram_cas_n.value) * 2 + int(d.dram_we_n.value)
-        # Release the device's DQ drive while the controller drives a WRITE burst
-        d.device_drive.value = int(reset or not (cmd == WRITE or self.model.write is not None))
         now = 1_000
         events = [(self.period_ps // 2, 'fall')]
         if self.shift_ps:
             events.append((self.shift_ps, 'edge'))
+        # A coincident device edge was sampled just before edge k; its beat
+        # still leaves tAC after that edge and the old one holds tOH
         events += [(self.shift_ps + T_OH_PS, 'hold'), (self.shift_ps + T_AC_PS, 'drive')]
         for at, what in sorted(events):
             if at > now:
@@ -89,23 +88,64 @@ class Driver:
             if what == 'fall':
                 d.clk.value = 0
             elif what == 'edge':
-                driven = self._device_edge(reset)
+                # This device edge follows controller edge k: the reset flag
+                # is the one that edge sampled, not this step's
+                self.device_edge_times.append(get_sim_time('ps'))
+                self.driven = self._device_edge(self.edge_reset)
             elif what == 'hold':
                 d.device_data.value = POISON
             else:
-                d.device_data.value = driven
+                d.device_data.value = self.driven
         await Timer(self.period_ps - 1_000 - now, unit='ps')
+        accepted = valid and not reset and bool(int(d.request_ready.value))
+        if self.shift_ps == 0:
+            # Coincident edges: the device registers the pins of the period
+            # that ends at the next controller edge, one period after a
+            # shifted device clock would have (every command, so the model's
+            # spacing checks are unchanged); recorded at that edge's time.
+            # The period belongs to the edge that opened it (edge_reset).
+            self.driven = self._device_edge(self.edge_reset)
+            self.device_edge_times.append(get_sim_time('ps') + 1_000)
+        await Timer(1_000, unit='ps')
+        d.clk.value = 1
+        self.edge_reset = reset
+        self.rise_times.append(get_sim_time('ps'))
+        await Timer(1_000, unit='ps')
+        self.total += 1
+        assert self.total <= MAX_CYCLES
+        if not reset and int(d.response_valid.value):
+            self.responses.append(int(d.response_data.value))
+        cmd = int(d.dram_ras_n.value) * 4 + int(d.dram_cas_n.value) * 2 + int(d.dram_we_n.value)
+        # Release the device's DQ drive while the controller drives a WRITE burst
+        d.device_drive.value = int(reset or not (cmd == WRITE or self.model.write is not None))
         return accepted
+
+    def check_timing(self):
+        """Every controller edge one period after the previous one; every
+        device edge exactly shift_ps after a controller edge."""
+        gaps = {b - a for a, b in zip(self.rise_times, self.rise_times[1:])}
+        assert gaps == {self.period_ps}, f'rising-edge spacing {sorted(gaps)} != {self.period_ps} ps'
+        rises = set(self.rise_times)
+        for when in self.device_edge_times:
+            assert (when - self.shift_ps) in rises, f'device edge at {when} ps is not {self.shift_ps} ps after a controller edge'
+        # One device edge per controller period; the last rise's period is open
+        assert len(self.device_edge_times) == len(self.rise_times) - 1
 
     async def reset(self, clock_hz):
         self.model = Device(1, clock_hz=clock_hz)
         self.cycle = 0
         self.responses = []
-        self.d.clk.value = 0
+        self.driven = POISON
+        self.edge_reset = True
+        self.rise_times = []
+        self.device_edge_times = []
+        # The first step starts as if 1 ns after a rising edge
+        self.d.clk.value = 1
         self.d.rst.value = 1
         self.d.device_data.value = POISON
         self.d.device_drive.value = 1
         await Timer(1_000, unit='ps')
+        self.rise_times.append(get_sim_time('ps') - 1_000)
         for _ in range(4):
             await self.step(reset=True)
         self.d.rst.value = 0
@@ -142,6 +182,7 @@ async def campaign(dut, shift_ps, expect_match):
     assert len(driver.responses) == driver.model.read_commands, 'late/duplicate response'
     if not expect_match:
         assert observed != value, 'in-phase device clock did not discriminate'
+        driver.check_timing()
         dut._log.info('NEGATIVE shift=%d ps period=%d ps expected=%032x observed=%032x',
                       driver.shift_ps, driver.period_ps, value, observed)
         return
@@ -162,9 +203,11 @@ async def campaign(dut, shift_ps, expect_match):
     assert driver.model.write_beats == driver.model.write_commands * 8
     assert len(driver.responses) == driver.model.read_commands
     assert not driver.model.reads and driver.model.write is None
-    dut._log.info('PASS board=%s clock=%d shift=%d ps reads=%d refreshes=%d total_cycles=%d',
+    driver.check_timing()
+    dut._log.info('PASS board=%s clock=%d shift=%d ps reads=%d refreshes=%d total_cycles=%d sim_ns=%d',
                   n2l_pll_facts.BOARD_CLOCK_HZ[clock_hz], clock_hz, driver.shift_ps,
-                  driver.model.read_commands, len(driver.model.refresh), driver.total)
+                  driver.model.read_commands, len(driver.model.refresh), driver.total,
+                  get_sim_time('ns'))
 
 
 @cocotb.test(timeout_time=4, timeout_unit='ms')
