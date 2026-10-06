@@ -699,12 +699,16 @@ controlled post-reset Linux boot above does not relax those evidence boundaries.
 
 
 For the current 500000-baud warm-consumer refresh-coincidence stimulus, shift
-the TX start phase by 56 falling SoC edges. After the registered memory reply,
-the seed-88 diagnostic with a 26-edge phase showed PHY FIFO
-pre-count one at cycles 210288–210289, followed by physical REFRESH at 210319;
-the extra 30 edges align the occupied acceptance edge with REFRESH. The mux
-paces bytes every 250 clocks, while PHY frame boundaries expose only a brief
-nonempty queue window. Waiting for two queued bytes is therefore inappropriate.
+the TX start phase by 39 falling SoC edges (`TX_PHASE_CLKS`). The seed-88
+diagnostic at the previous 56-edge phase showed physical REFRESH every 64 edges
+(210302, 210366) and the PHY FIFO occupied (pre-count one) only at 210319, one
+edge per 250-clock mux slot; the case then requested warm reset at the 210366
+REFRESH with an empty FIFO and failed its seeded precondition (#187). The TX
+start, host writes and mux pacing move with this phase while REFRESH does not,
+so 17 fewer edges align the occupied acceptance edge with REFRESH. The phase is
+stimulus placement only: memory-controller refresh timing changes move it, and
+the acceptance oracle independently requires real REFRESH, a busy shifter and
+FIFO data. Waiting for two queued bytes is inappropriate.
 The response case retains its existing TX phase. It observes the loader's
 console-to-PHY offer while the shifter is busy, places the VGA host read on
 that rising edge, checks its registered reply and the newly occupied PHY FIFO,
