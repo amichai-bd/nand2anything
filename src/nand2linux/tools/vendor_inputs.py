@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,32 @@ def verify(root=VENDOR):
     return manifest
 
 
+def tag_release(source, commit, tag, log=None):
+    """Recreate the pinned release tag the vendored bundle lacks (it carries only HEAD).
+
+    Buildroot's setlocalversion and OpenSBI's Makefile take their version from a plain
+    `git describe`, which needs an annotated tag; without it they fall back to `-g<commit>`
+    or an empty string and the rebuilt bytes differ from a tagged checkout. The tag date is
+    the commit's own, so staging stays deterministic.
+    """
+    if not re.fullmatch(r'v?[0-9][0-9A-Za-z.]*', tag):
+        raise ValueError(f'unexpected release tag: {tag!r}')
+    git = ['git', '-C', str(source)]
+    # The bundle omits the commit's parents, so read its committer stamp from the object itself.
+    committer = [line for line in software.run(git + ['cat-file', 'commit', commit]).splitlines()
+                 if line.startswith('committer ')]
+    date = ' '.join(committer[0].split()[-2:]) if committer else None
+    if not date or not re.fullmatch(r'[0-9]+ [+-][0-9]{4}', date):
+        raise ValueError('pinned commit has no readable committer date')
+    software.run(['env', f'GIT_COMMITTER_DATE={date}', *git, '-c', 'user.name=nand2anything vendor stage',
+                  '-c', 'user.email=vendor-stage@localhost', 'tag', '-a', tag, '-m',
+                  f'{tag}: recreated at the pinned commit (the vendored bundle carries no tags)', commit],
+                 log=log)
+    described = software.run(git + ['describe']).strip()
+    if described != tag:
+        raise ValueError(f'staged source describes as {described!r}, not the pinned tag {tag!r}')
+
+
 def stage(output):
     manifest = verify()
     output = software.output_path(output)
@@ -61,7 +88,9 @@ def stage(output):
             software.run(['git', '-C', str(target), 'checkout', '--detach', row['commit']], timeout=60,
                          log=output / (target.name + '-checkout.log'))
             software.run(['git', '-C', str(target), 'remote', 'remove', 'origin'])
-            software.check_pinned_source(output, target.name.removesuffix('-source'), cfg)
+            kind = target.name.removesuffix('-source')
+            tag_release(target, row['commit'], cfg[kind]['tag'], log=output / (target.name + '-tag.log'))
+            software.check_pinned_source(output, kind, cfg)
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
