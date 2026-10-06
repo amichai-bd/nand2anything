@@ -176,11 +176,11 @@ source or any tool error exits 2 with `n2t_build: <reason>`. Success writes
 ## Jack OS
 
 [`src/nand2tetris/sw/os/`](../../../src/nand2tetris/sw/os/) is the minimal
-Jack OS: seven classes written here from the public Jack semantics, limited
+Jack OS: eight classes written here from the public Jack semantics, limited
 to what the compiler's conventions and [Tetris](#tetris) need. A program
 builds by naming its own directory and the OS directory together. The VM
-bootstrap calls `Sys.init`, which initializes Memory, Math and Screen, calls
-the program's `Main.main()` and then halts.
+bootstrap calls `Sys.init`, which initializes Memory, Math, Screen and
+Output, calls the program's `Main.main()` and then halts.
 
 | Class | Services |
 | --- | --- |
@@ -191,8 +191,31 @@ the program's `Main.main()` and then halts.
 | `String` | `new(maxLength)`, `length()`, `charAt(i)`, `appendChar(c)` (ignored when full). Since nothing is freed, a program creates its constant strings once at start-up and keeps them. |
 | `Screen` | `init()` clears the screen; `clear()`; `wordAddress(x, y)` is the address of the word holding pixel `x` on row `y`; `fillColumn(address, value, count)` writes `count` words one row apart; `fillRow(address, value, count)` writes consecutive words. There is no pixel-level drawing. |
 | `Keyboard` | `keyPressed()` returns the KBD word. |
+| `Output` | `init()` builds the font below. `word(address, which)` draws `SCORE` when `which` is 0 and `LINES` otherwise, five glyphs starting at the screen word `address`. `number(address, value)` draws a non-negative value in five positions there: leading blanks, and the ones place always drawn. There is no cursor and no arbitrary string. |
 
 Error codes: 1 heap exhausted, 2 division by zero.
+
+`Font.paint(address, rows)` copies seven words from `rows` to the screen
+words `address`, `address + 32`, ... . Each glyph is those seven words, a
+5-pixel shape in bits 0-4 (bit 0 is the leftmost pixel) and the rest dark,
+one screen word wide. Glyphs are stored eight words apart; initialization
+also caches their row addresses in a 19-entry table. `Font.put(address, digit, show, glyphs)`
+selects a digit or the leading blank through that table and copies the seven
+rows directly, avoiding nested Jack calls and repeated offset arithmetic.
+`Output.number` extracts thousands, hundreds and tens with four bounded
+comparisons (8, 4, 2 and 1 units) rather than up to nine single subtractions;
+its five positions and leading-blank behavior are unchanged. Indices 0-9 are
+the digits, then C E I L N O R S, then a blank. Rows, top to bottom: 0
+`14 25 21 17 21 19 14` (slashed, so it is not O), 1 `4 10 4 4 4 4 14`, 2
+`14 17 16 8 4 2 31`, 3 `14 17 16 12 16 17 14`, 4 `8 12 10 9 31 8 8`, 5
+`31 1 15 16 16 17 14`, 6 `14 1 1 15 17 17 14`, 7 `31 16 8 4 2 2 2`, 8
+`14 17 17 14 17 17 14`, 9 `14 17 17 31 16 16 14`, C `14 17 1 1 1 17 14`, E
+`31 1 1 15 1 1 31`, I `14 4 4 4 4 4 14`, L `1 1 1 1 1 1 31`, N
+`17 19 21 25 17 17 17`, O `14 17 17 17 17 17 14`, R `15 17 17 15 5 9 17`,
+S `31 1 1 14 16 16 15`. The shapes are written for this OS, not taken from
+a course font. `Font.paint` is VM rather than a Jack loop because a line
+clear already uses most of the frame budget and a compiled array store is
+several times a direct `pop that` word write.
 
 ## Tetris
 
@@ -201,6 +224,12 @@ Error codes: 1 heap exhausted, 2 division by zero.
 hand-written VM function `Cell.fill(address, value)` that writes one cell's
 ten pixel rows with `pop that <row>` (17 instructions per word against
 about 60 for a compiled Jack array store), the hot path of a line clear.
+`Cell.preview(addresses, shown, mask, bits)` scans exactly 16 preview cells,
+compares each 0/1 cached flag with the mask, and writes the same ten pixel
+rows only for changed cells. `Tetris.initHud` caches the 16 first-lit-row
+addresses; `Tetris.paintPreview` passes the rotation-zero mask to this local
+VM helper. The helper changes drawing costs without consuming RNG state or
+altering the sequence, board rules, colors, geometry or unchanged-cell policy.
 
 ```sh
 python3 src/nand2tetris/tools/n2t_build.py src/nand2tetris/sw/tetris src/nand2tetris/sw/os \
@@ -214,12 +243,13 @@ python3 src/nand2tetris/tools/hack_emu.py workdir/n2t/tetris/rom.hex --frames 60
 | Board | 10 columns by 20 rows. Cell `(r, c)` is the 16 by 12 pixel block at `x = 176 + 16c`, `y = 8 + 12r`: exactly one screen word per pixel row. A block lights the cell's pixel rows 1-10 with the word `0x7FFE` (pixels 1-14), so blocks stay separated by one dark pixel; an empty cell is dark. One-pixel border lines at `x = 175`, `x = 336`, `y = 7` and `y = 248`. Every drawing operation is a whole-word write, and only cells whose state changes are rewritten. |
 | Pieces | I, O, T, S, Z, J, L as 4x4 masks (bit `4r + c`), four clockwise rotations each, normalized to the top-left of the box: I `15 4369 15 4369`, O `51`, T `39 562 114 305`, S `54 561 54 561`, Z `99 306 99 306`, J `113 275 71 802`, L `116 785 23 547`. A piece spawns at column 3, row 0, rotation 0. |
 | Sequence | 16-bit linear congruential generator `seed = seed * 25173 + 13849`; `piece = (seed & 32767) mod 7` in the order above. The default seed is 12345; a non-zero word at `0x3FF0` when the game starts overrides it. The state continues across games, so the sequence is reproducible from power-up. |
-| Timing | One game step per change of FRAME: read the key, apply input, gravity and locking. A step that overruns one frame period simply delays the next step. Gravity drops the piece one row every `G` frames, where `G` is the word at `0x3FF1` when positive, else `20 - lines / 10` with a floor of 4; `G` is read every frame and a running countdown longer than it is shortened to it, so a change of the word takes effect within a frame. |
+| Timing | One game step per change of FRAME: refresh the HUD, read the key, apply input, gravity and locking. A step that overruns one frame period simply delays the next step. Gravity drops the piece one row every `G` frames, where `G` is the word at `0x3FF1` when positive, else `20 - lines / 10` with a floor of 4; `G` is read every frame and a running countdown longer than it is shortened to it, so a change of the word takes effect within a frame. |
 | Keys | Left 130 and right 132 move one cell per key press: a key code acts once when it differs from the previous frame's code, holding does not repeat. Up 131 rotates clockwise, kicked sideways by the first fitting offset of `0 -1 1 -2 2 -3 3`. Down 133 soft-drops one row per frame while held. Other codes are ignored. |
 | Locking and lines | A piece that cannot move down locks. Full rows are removed and the rows above shift down; 1, 2, 3 or 4 rows score 100, 300, 500 or 800 and transmit `lines=<n> score=<s>` with a newline over UART. |
 | Game over | When the next piece does not fit at its spawn position the game transmits `GAME OVER lines=<n> score=<s>` and a newline and waits; the next key press (after release) clears the board and starts again. |
 | UART | `TETRIS` and a newline when the game starts, then the score lines above. |
 | Debug word | `0x3FF2` holds the address of the board array once the game has started: 200 row-major cell words (1 = block) followed by 20 per-row block counts. Tests may place blocks there before a lock; the screen is not updated for them. |
+| HUD | Left of the board, drawn with `Output` and the same cell pattern as the board. `SCORE` at (0, 8) and its five-digit field at (0, 16); `LINES` at (0, 28) and its field at (0, 36). The next piece, rotation 0, occupies the 4x4 whose cell `(r, c)` is the 16 by 12 block at `x = 16c`, `y = 56 + 12r`. Labels and the initial fields are drawn at start. Each step first refreshes the HUD for the state the previous step left: a digit field is rewritten only when its number changes, and the preview only when the next piece index changes. A lock's new score, lines and preview therefore appear one frame later and never share the line clear's frame. The generator runs one value ahead: each spawn takes the cached next piece and steps the generator once, so the sequence is unchanged and the preview needs no arithmetic of its own. |
 
 The same ROM boots on the Hack computer RTL. No built image is tracked:
 [`tetris_sim.py`](../../../src/nand2tetris/tools/tetris_sim.py) builds it
@@ -238,13 +268,39 @@ Both directories must not exist yet and must lie below `workdir/`; an
 existing, nested or outside path, or an unknown target, exits 1 with
 `tetris_sim: <reason>`, and the builder's status is returned otherwise.
 
-Boot (OS initialization including the screen clear, the game tables, the
-title line and the first spawn) takes about 480000 instructions, under
-three frames; the first step runs at the first frame change after it.
-Ordinary steps use well under half of the 210000-instruction frame; the
-worst case, four rows cleared from a 19-row stack with fifteen rows shifted
-and redrawn, stays within 105000 instructions (half a frame). The emulator test prints the measured
-values.
+Boot (OS initialization including the screen clear, the font and cached
+row addresses, the game tables, the HUD labels, the preview cell addresses,
+the first spawn and the first HUD fields) takes about 526000 instructions,
+under three frames; the first step runs at the first frame change after it.
+The ROM is 12837 words. Ordinary directed steps use well under half of the
+210000-instruction frame budget. The costliest steps are line clears, which
+shift and redraw the rows above the cleared ones. Because each step refreshes
+the HUD for the state the previous step left, a clear's frame does no HUD
+drawing: it costs what it cost before the HUD plus about 370 instructions of
+comparisons that find nothing to redraw. The next step redraws both
+five-digit fields and up to six changed preview cells in about 7200
+instructions.
+
+The frame limit is 210000 instructions. Half a frame, 105000, is the
+[toolchain headroom target](https://github.com/amichai-bd/nand2anything/issues/93),
+which the directed cases below meet only in part:
+
+| Clear step (vertical I locked in column 9) | Instructions | 105000 |
+| --- | --- | --- |
+| Zero counters, soft drop, four rows under a 19-row stack | 98048 (256-instruction samples) | within |
+| Score 29100, lines 195, newly pressed UP whose rotation fails, gravity due, four rows under a 19-row stack (review reproducer probe) | 104066 | within |
+| As above with a partly filled top row (sixteen rows shift) | 106812 | exceeds |
+| As above, a single floor clear (nineteen rows shift) | 113089 | exceeds |
+
+All are within the 210000 frame limit; the largest leaves 96911. The last
+two exceed half a frame with or without the HUD (106444 and 112721 without
+it); reducing the row shift is tracked by
+[#231](https://github.com/amichai-bd/nand2anything/issues/231). The fixture places
+blocks without drawing them, so every lit destination cell of a shift is
+redrawn, close to a shift in which every destination cell changes. These are
+directed measurements, not an exhaustive proof over every reachable state.
+Drawing changes must keep HUD work out of the clear's frame or show that it
+still fits. The emulator test prints the measured values.
 
 ## Showcase capture
 
@@ -310,16 +366,45 @@ period (period 2: one row per period and no drop on the in-between frame),
 one move per key press with a second frame of the same key proving that
 holding does not repeat, rotation with a wall kick, soft drop, a single line
 clear with the rows above shifting down, a blocked spawn ending the game and
-a key restarting it, and the per-frame instruction counts (ordinary frames
-below half the budget, the tall-stack four-row clear within 105000 instructions, half a frame).
+a key restarting it, the HUD (`SCORE`/`LINES`, the digit fields after a
+one-line and a four-line clear, the preview matching the next piece of the
+seeded sequence, and a digit left dark when a frame does not change the
+score), and the per-frame instruction counts (ordinary frames below half the
+budget, the zero-counter tall-stack four-row clear within 105000
+instructions, half a frame).
 The budget sample is the instructions each measured frame spends outside
 `Tetris.waitFrame`, at 256-instruction resolution. Once that return to the
 wait loop is observed, and once a game frame's step has returned there, the
 rest of the frame is the spin and is not executed; the 210000-instruction
 FRAME period remains the emulator unit test's contract. Compiled blocks
-depend only on the ROM words and are reused across the games in this module.
-The soft-drop down a 19-row well is not re-measured: those frames are the
-same one-row budget already sampled, and the four-row clear is the worst
-case. Screens are written to `workdir/n2t/tetris/png/`
-(`spawn`, `fell`, `left`, `right`, `rotated`, `cleared`, `game_over`,
-`restarted`, `tetris`). It is a `level1` entry of the `tetris` area.
+depend only on the ROM words and are reused across the games of the same
+ROM in this module. The soft-drop down a 19-row well is not re-measured:
+those frames are the same one-row budget already sampled.
+
+The nonzero-counter boundary cases (a newly pressed UP whose rotation fails
+with gravity due, from score 29100 and lines 195) are a four-row clear under
+a fifteen-row stack and a partial top row at seeds 15 and 351 (two and six
+changed preview cells), and the single floor clear that shifts nineteen
+rows. Each single-steps the exact instructions from the frame boundary
+through first re-entry into the frame-wait loop, even if that crosses another
+frame boundary, asserts the UART, the reference-cleared board and that
+the HUD still shows the old counters and preview, and requires the step to
+finish within the 210000-instruction frame. The following step is
+measured the same way and must draw the new counters and preview within half
+the budget. A deliberate edge-bit marker checks that an unchanged preview
+cell is not rewritten. An independent specification model then compares all
+8192 screen words, including all ten lit pixel rows, cell gaps, numeric
+glyphs and unchanged words outside the drawing regions. A separate Output
+fixture checks decimal carry boundaries and every digit across 0–32767
+against Python decimal strings. Screens are written to
+`workdir/n2t/tetris/png/` (`spawn`, `fell`, `left`, `right`, `rotated`,
+`cleared`, `game_over`, `restarted`, `tetris`, `simultaneous_clear4_15`,
+`simultaneous_clear4_351`, `simultaneous_clear1_351`). It is a `level1`
+entry of the `tetris` area.
+
+`registry:hack_tetris:test` declares both `Output.jack` and `Font.vm` as
+ROM build inputs. That changed its execution recipe, so it was re-measured
+with a clean `python3 tools/build/regress.py calibrate --entry
+registry:hack_tetris:test` run under the
+[build SPEC](../build/SPEC.md#execution-and-bounded-calibration) and remains a
+`level1` entry of the `tetris` area.

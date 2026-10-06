@@ -54,9 +54,10 @@ Software in [`sw/`](sw/), specified by the same SPEC
 [Tetris](../../wiki/tools/n2t-sw/SPEC.md#tetris)):
 
 - [`sw/os/`](sw/os/) is the minimal Jack OS (Sys, Memory, Math, Array,
-  String, Screen, Keyboard) with UART printing;
+  String, Screen, Keyboard, Output) with UART printing and a small
+  whole-word font;
 - [`sw/tetris/`](sw/tetris/) is Tetris in Jack with a word-level renderer,
-  FRAME-paced gravity and a seedable piece sequence;
+  a score/lines/next-piece HUD, FRAME-paced gravity and a seedable piece sequence;
 - [`tools/tests/test_tetris_emulator.py`](tools/tests/test_tetris_emulator.py)
   plays it in the emulator and writes screens to `workdir/n2t/tetris/png/`;
 - [`tools/tetris_sim.py`](tools/tetris_sim.py) builds the ROM and runs
