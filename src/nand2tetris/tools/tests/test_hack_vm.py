@@ -442,29 +442,33 @@ class PeepholeTests(unittest.TestCase):
                 self.assertEqual([0xFFFF if expected else 0],
                                  stack(run(f"push constant {value}\nlabel L\npush constant 5\n{op}\n")))
 
-    def test_frame_local_reads_still_fold(self):
-        # In-frame locals and arguments cannot lie on the working stack, so a
-        # sum of them is still one D=M / D=D+M chain without stack writes.
-        program = """
-            function Test.f 2
-            push local 0
-            push local 1
-            add
-            push argument 0
-            add
-            pop local 0
-            push local 0
-            return
-            function Test.main 0
-            push constant 3
-            call Test.f 1
-            pop temp 0
-            label END
-            goto END
-        """
-        asm = translate([("Test", program)], bootstrap=False)
-        body = asm.split("(Test.f)")[1].split("(Test.main)")[0]
-        self.assertEqual(2, body.count("D=D+M"))
+    def test_local_and_argument_words_may_alias(self):
+        # A zero-argument call puts ARG + 5 at LCL: argument 5 is local 0.
+        # Reads of one stay snapshots across stores to the other, both ways.
+        variants = [("", "push constant 9\npop {w}\n", 1),
+                    ("push constant 2\nadd\n", "push constant 9\npop {w}\n", 3),
+                    ("", "push {w}\npush constant 1\nadd\npop {w}\n", 1)]
+        for read, write in (("argument 5", "local 0"), ("local 0", "argument 5")):
+            for middle, store, expected in variants:
+                body = f"push constant 1\npop local 0\npush {read}\n{middle}" + store.format(w=write)
+                program = [("Sys", "function Sys.init 1\n" + body + "pop temp 0\npush constant 0\nreturn\n")]
+                for jit in (False, True):
+                    with self.subTest(read=read, store=store, middle=middle, jit=jit):
+                        emulator = run(program, bootstrap=True, budget=5000, jit=jit)
+                        self.assertTrue(emulator.halted)
+                        self.assertEqual(expected, emulator.ram[5])
+
+    def test_words_with_one_base_or_fixed_addresses_still_fold(self):
+        # Same base with different indices, and distinct fixed words, are
+        # disjoint: these sums stay in D with no stack traffic.
+        for program, folds in (("push local 0\npush constant 1\nadd\npop local 1\n", "D=D+1"),
+                               ("push temp 0\npush temp 1\nadd\npush static 2\nadd\npop temp 3\n", "D=D+M"),
+                               ("push this 0\npush constant 1\nadd\npop this 0\n", "M=M+1")):
+            with self.subTest(program=program):
+                asm = translate([("Test", "function Test.f 2\n" + program)], bootstrap=False)
+                self.assertIn(folds, asm)
+                self.assertNotIn("AM=M+1", asm.split("(Test.f)")[1].split("($HALT)")[0].replace(
+                    "@SP\nAM=M+1\nA=A-1\nM=D\n@SP\nAM=M+1\nA=A-1\nM=D\n", ""))
 
     def test_long_runtime_expressions_preserve_stack_semantics(self):
         # Both previously valid programs fit in Hack ROM. Expression lowering
@@ -478,38 +482,65 @@ class PeepholeTests(unittest.TestCase):
 
     def test_random_programs_match_a_direct_vm_interpreter(self):
         """Seeded random programs with branches, pointer writes and LCL/ARG/
-        THIS/THAT aimed at SP, the stack and the heap: optimized translation on
-        both emulator paths against `interpret`. Programs that read an
-        unallocated word (at or above SP) or R13-R15 have no defined result
-        and are skipped; about a sixth remain (138 of 800 for each seed)."""
+        THIS/THAT aimed at SP, the stack and the heap, at top level and as a
+        function body on a frame of 0-3 arguments and 0-3 locals: optimized
+        translation on both emulator paths against `interpret`. Programs that
+        read an unallocated word (at or above SP) or R13-R15 have no defined
+        result and are skipped."""
         import random
         checked = 0
-        for seed in (93, 102):
+        for seed, framed in ((93, False), (102, False), (93, True), (102, True)):
             rng = random.Random(seed)
-            for _ in range(800):
-                lines, setup = random_program(rng)
+            for _ in range(1200 if framed else 800):
+                lines, setup = random_program(rng, framed)
                 expected = interpret(lines, setup)
                 if expected is None:
                     continue
                 checked += 1
                 text = "\n".join(lines) + "\n"
+                rom = assemble(translate([("Test", text)], bootstrap=False))
                 for jit in (False, True):
-                    emulator = run(text, setup=setup, jit=jit)
+                    emulator = HackEmulator(rom, jit=jit)
+                    emulator.ram[0] = STACK
+                    for address, value in setup.items():
+                        emulator.ram[address] = value
+                    emulator.run(200_000)
+                    self.assertTrue(emulator.halted)
                     actual = (emulator.ram[0], emulator.ram[1:13], stack(emulator),
                               emulator.ram[3000:3004])
-                    self.assertEqual(expected, actual, f"seed {seed} jit {jit}\n{text}")
-        self.assertEqual(276, checked)
+                    self.assertEqual(expected, actual, f"seed {seed} framed {framed} jit {jit}\n{text}")
+        self.assertEqual(CHECKED, checked)
 
 
 SEGMENT_POINTER = {"local": 1, "argument": 2, "this": 3, "that": 4}
+CHECKED = 1605  # programs with a defined result across the four seeded runs
 
 
-def random_program(rng):
-    """Random top-level VM text plus initial LCL/ARG/THIS/THAT."""
-    lines, depth = [], 0
+def random_program(rng, framed=False):
+    """Random VM text plus initial RAM. A framed program starts with
+    `function T.f k` on a frame built in RAM: n arguments, five saved words,
+    LCL = SP. Its local and argument indices reach one word past the frame."""
+    lines, depth, setup = [], 0, {}
+    sp, pointers, locals_count, arguments = STACK, [0, 250, 255, 256, 257, 258, 3000], 4, 4
+    if framed:
+        arguments, locals_count = rng.randrange(4), rng.randrange(4)
+        sp = STACK + arguments + 5
+        setup = {0: sp, 1: sp, 2: STACK}
+        setup.update({address: 1000 + address for address in range(STACK, sp)})
+        pointers = [0, 1, 2, STACK, sp - 1, sp, sp + 1, 3000]
+        lines.append(f"function T.f {locals_count}")
+    frame_local = arguments + 5  # argument index of local 0 (ARG + n + 5 = LCL)
+    if framed:
+        locals_count += 1
+        arguments += 5 + locals_count
+    limits = {"local": locals_count, "argument": arguments, "this": 4, "that": 4, "temp": 4, "pointer": 2}
+    segments = list(limits) + (["local", "argument"] * 6 if framed else [])
     for _ in range(rng.randrange(5, 30)):
-        kind = rng.choice(["const", "push", "push", "op", "pop", "label", "branch"] if depth
-                          else ["const", "push", "label"])
+        if framed:  # no labels: they would spill the reads that may alias
+            kind = rng.choice(["const", "push", "push", "op", "pop"] if depth else ["const", "push"])
+        else:
+            kind = rng.choice(["const", "push", "push", "op", "pop", "label", "branch"] if depth
+                              else ["const", "push", "label"])
         if kind == "label":
             lines.append(f"label B{len(lines)}")
         elif kind == "branch":
@@ -522,14 +553,13 @@ def random_program(rng):
         elif kind == "const":
             lines.append(f"push constant {rng.choice([0, 1, 2, 255, 256, 257, 258, 3000, 32767, rng.randrange(20)])}")
             depth += 1
-        elif kind == "push":
-            segment = rng.choice(["local", "argument", "this", "that", "temp", "pointer"])
-            lines.append(f"push {segment} {rng.randrange(2 if segment == 'pointer' else 4)}")
-            depth += 1
-        elif kind == "pop":
-            segment = rng.choice(["local", "argument", "this", "that", "temp", "pointer"])
-            lines.append(f"pop {segment} {rng.randrange(2 if segment == 'pointer' else 4)}")
-            depth -= 1
+        elif kind in ("push", "pop"):
+            segment = rng.choice(segments)
+            index = rng.randrange(limits[segment])
+            if framed and segment == "argument" and rng.random() < 0.5:
+                index = frame_local + rng.randrange(locals_count)  # also a local word
+            lines.append(f"{kind} {segment} {index}")
+            depth += 1 if kind == "push" else -1
         else:
             op = rng.choice(["neg", "not", "add", "sub", "and", "or", "eq", "gt", "lt"])
             if op not in ("neg", "not"):
@@ -538,7 +568,9 @@ def random_program(rng):
                     depth += 1
                 depth -= 1
             lines.append(op)
-    setup = {r: rng.choice([0, 250, 255, 256, 257, 258, 3000]) for r in SEGMENT_POINTER.values()}
+    setup.update({r: rng.choice(pointers) for r in (3, 4)})
+    if not framed:
+        setup.update({r: rng.choice(pointers) for r in (1, 2)})
     setup.update({address: address for address in range(3000, 3004)})
     return lines, setup
 
@@ -565,6 +597,11 @@ def interpret(lines, setup):
         words = lines[pc].split()
         pc += 1
         if words[0] == "label":
+            continue
+        if words[0] == "function":
+            for _ in range(int(words[2])):
+                ram[ram[0]] = 0
+                ram[0] += 1
             continue
         if words[0] == "goto":
             pc = labels[words[1]]

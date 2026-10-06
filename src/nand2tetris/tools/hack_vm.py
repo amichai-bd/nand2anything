@@ -45,12 +45,6 @@ class Translator:
         self.cmds: list[tuple] = []
         self.vstack: list[tuple] = []
         self.expr_ops = 0
-        # world / loc_ver / base_gen stamp every segment read. A write bumps
-        # the stamp so a delayed read cannot see memory from before the write.
-        self.world = 0
-        self.loc_ver: dict[tuple, int] = {}
-        self.base_gen = {"this": 0, "that": 0}
-        self.frame_locals: int | None = None  # locals of the current function
 
     def emit(self, *lines: str) -> None:
         self.out.extend(lines)
@@ -191,93 +185,31 @@ class Translator:
                   f"({name}.TRUE)", "@SP", "A=M-1", "M=-1", "@R15", "A=M", "0;JMP")
 
     # -- peephole lowering ---------------------------------------------------
-    def loc_key(self, seg: str, idx: int, unit: str | None = None) -> tuple:
-        if seg != "static":
-            return (seg, idx, "")
-        return (seg, idx, self.unit if unit is None else unit)
-
     def mem_node(self, seg: str, idx: int) -> tuple:
-        key = self.loc_key(seg, idx)
-        base = 0
-        if seg in ("this", "that"):
-            base = self.base_gen[seg]
-        elif seg == "pointer":
-            base = self.base_gen["this" if idx == 0 else "that"]
-        return ("m", seg, idx, self.world, self.loc_ver.get(key, 0), base, self.unit)
+        return ("m", seg, idx, self.unit)
 
-    def epoch_ok(self, node: tuple) -> bool:
-        _, seg, idx, world, ver, base, unit = node
-        if world != self.world or self.loc_ver.get(self.loc_key(seg, idx, unit), 0) != ver:
-            return False
-        if seg in ("this", "that"):
-            return self.base_gen[seg] == base
-        if seg == "pointer":
-            return self.base_gen["this" if idx == 0 else "that"] == base
-        return True
+    def fixed_address(self, seg: str, idx: int, unit: str) -> tuple:
+        if seg == "static":
+            return ("static", unit, idx)
+        return ("R", (3 if seg == "pointer" else 5) + idx)
 
-    def note_write(self, seg: str, idx: int) -> None:
-        """A write invalidates delayed reads of that word. A write to a word
-        that may be anywhere (`may_alias`) invalidates every delayed read.
-        Distinct frame, temp and static words do not alias each other. Reads
-        that may be anywhere are spilled before every write."""
-        if self.may_alias(seg, idx):
-            self.world += 1
-            return
-        if seg == "pointer":
-            which = "this" if idx == 0 else "that"
-            self.base_gen[which] += 1
-        key = self.loc_key(seg, idx)
-        self.loc_ver[key] = self.loc_ver.get(key, 0) + 1
-
-    def may_alias(self, seg: str, idx: int) -> bool:
-        """True when the word may be any RAM word: SP, a pointer, another
-        segment or the operand stack. THIS/THAT can point anywhere. In a
-        function frame, local i below the local count and argument i below
-        5 + local count (arguments, saved frame, locals) lie under the working
-        stack; outside a function, or past those words, LCL/ARG words are
-        treated like THIS/THAT."""
-        if seg in ("this", "that"):
-            return True
-        if seg not in ("local", "argument"):
-            return False
-        if self.frame_locals is None:
-            return True
-        limit = self.frame_locals + (5 if seg == "argument" else 0)
-        return idx >= limit
-
-    def contains_loc(self, node: tuple, seg: str, idx: int) -> bool:
+    def may_overlap(self, node: tuple, seg: str, idx: int) -> bool:
+        """True unless the delayed value `node` provably reads no word that
+        `seg idx` names. Two words are disjoint only when both use the same
+        base pointer (one of local/argument/this/that) with different indices,
+        or both are fixed (temp/static/pointer) at different addresses. A
+        pointer-based word and a fixed word, or two different base pointers,
+        may name the same word."""
         kind = node[0]
         if kind == "m":
-            return node[1] == seg and node[2] == idx and (seg != "static" or node[6] == self.unit)
+            nseg, nidx = node[1], node[2]
+            if nseg in SEGMENT_BASE or seg in SEGMENT_BASE:
+                return nseg != seg or nidx == idx
+            return self.fixed_address(nseg, nidx, node[3]) == self.fixed_address(seg, idx, self.unit)
         if kind == "uop":
-            return self.contains_loc(node[2], seg, idx)
+            return self.may_overlap(node[2], seg, idx)
         if kind == "bop":
-            return self.contains_loc(node[2], seg, idx) or self.contains_loc(node[3], seg, idx)
-        return False
-
-    def contains_anywhere(self, node: tuple) -> bool:
-        """True when `node` reads a word that may be anywhere (`may_alias`)."""
-        kind = node[0]
-        if kind == "m":
-            return self.may_alias(node[1], node[2])
-        if kind == "uop":
-            return self.contains_anywhere(node[2])
-        if kind == "bop":
-            return self.contains_anywhere(node[2]) or self.contains_anywhere(node[3])
-        return False
-
-    def contains_indirect(self, node: tuple, base: str) -> bool:
-        """True when `node` reads `this`/`that` or the pointer that selects it.
-        Changing that pointer changes what a delayed read would see."""
-        kind = node[0]
-        if kind == "m":
-            if node[1] == base:
-                return True
-            return node[1] == "pointer" and node[2] == (0 if base == "this" else 1)
-        if kind == "uop":
-            return self.contains_indirect(node[2], base)
-        if kind == "bop":
-            return self.contains_indirect(node[2], base) or self.contains_indirect(node[3], base)
+            return self.may_overlap(node[2], seg, idx) or self.may_overlap(node[3], seg, idx)
         return False
 
     def flush(self) -> None:
@@ -358,21 +290,17 @@ class Translator:
             self.emit(f"@{0x10000 - const}", "D=D+A")
 
     def emit_mem_d(self, node: tuple) -> None:
-        if not self.epoch_ok(node):
-            raise VmError("internal: stale segment read")
         saved = self.unit
         if node[1] == "static":
-            self.unit = node[6]
+            self.unit = node[3]
         self.emit(*self.address(node[1], node[2]), "D=M")
         self.unit = saved
 
     def emit_add_mem(self, node: tuple) -> None:
         """D = D + segment word. The word's address may use R13."""
-        if not self.epoch_ok(node):
-            raise VmError("internal: stale segment read")
         saved = self.unit
         if node[1] == "static":
-            self.unit = node[6]
+            self.unit = node[3]
         seg, idx = node[1], node[2]
         if self.addr_clobbers_d(seg, idx):
             self.emit("@R13", "M=D", *self.address(seg, idx), "D=M", "@R13", "D=D+M")
@@ -385,7 +313,7 @@ class Translator:
         if node[0] == "k":
             return node[1] & 0xFFFF, []
         if node[0] == "m":
-            return (0, [node]) if self.epoch_ok(node) else None
+            return 0, [node]
         if node[0] == "bop" and node[1] == "add":
             left, right = self.as_sum(node[2]), self.as_sum(node[3])
             if left is None or right is None:
@@ -473,6 +401,12 @@ class Translator:
             self.emit_value_in_d(node)
             self.emit(*self.address(seg, idx), "M=D")
             return
+        if node[0] in ("k", "m"):  # a single word needs neither R13 nor R14
+            self.emit_addr_in_d(seg, idx)
+            self.emit("@R13", "M=D")
+            self.emit_value_in_d(node)
+            self.emit("@R13", "A=M", "M=D")
+            return
         # Address computation needs D, and the value may need R13. Park the
         # value in R14, then the address in R13.
         self.emit_value_in_d(node)
@@ -513,9 +447,9 @@ class Translator:
             mem, const = left, right[1]
         elif op == "sub" and left[0] == "m" and right[0] == "k":
             mem, const = left, (-right[1]) & 0xFFFF
-        if mem is None or (mem[1], mem[2]) != (seg, idx) or not self.epoch_ok(mem):
+        if mem is None or (mem[1], mem[2]) != (seg, idx):
             return False
-        if seg == "static" and mem[6] != self.unit:
+        if seg == "static" and mem[3] != self.unit:
             return False
         self.emit_inplace_add(seg, idx, const)
         return True
@@ -523,28 +457,20 @@ class Translator:
     def pop_to(self, seg: str, idx: int) -> None:
         if not self.vstack:
             self.pop(seg, idx)
-            self.note_write(seg, idx)
             return
         value = self.vstack.pop()
-        # Snapshot delayed reads the write would change. A store that may land
-        # anywhere, including a stack word under a delayed push, writes the
-        # delayed pushes first; writing a pointer changes every later
-        # this/that read.
-        if seg == "pointer":
-            base = "this" if idx == 0 else "that"
-            sensitive = any(self.contains_indirect(v, base) for v in self.vstack)
-        elif self.may_alias(seg, idx):
+        # A pointer-based store may land on a stack word a delayed push has
+        # not written yet: write the delayed pushes first. Any other store
+        # first spills delayed reads that may name the stored word.
+        if seg in SEGMENT_BASE:
             sensitive = bool(self.vstack)
         else:
-            sensitive = any(self.contains_loc(v, seg, idx) for v in self.vstack)
-        sensitive |= any(self.contains_anywhere(v) for v in self.vstack)
+            sensitive = any(self.may_overlap(v, seg, idx) for v in self.vstack)
         if sensitive:
             self.flush()
         if self.try_inplace(value, seg, idx):
-            self.note_write(seg, idx)
             return
         self.emit_store_value(value, seg, idx)
-        self.note_write(seg, idx)
 
     def fold_bop(self, op: str, left: tuple, right: tuple) -> tuple:
         if left[0] == "k" and right[0] == "k":
@@ -782,9 +708,8 @@ class Translator:
         self.emit(*POP_D, f"@{label}", "D;JNE")
 
     def barrier(self) -> None:
-        """Control joins here: spill the stack and forget delayed reads."""
+        """Control joins here: spill the stack."""
         self.flush()
-        self.world += 1
 
     def lower(self, cmds: list[tuple]) -> None:
         self.cmds = cmds
@@ -795,17 +720,17 @@ class Translator:
             if kind == "unit":
                 self.barrier()
                 self.unit = cmd[1]
-                self.frame_locals = None
                 index += 1
             elif kind == "push":
                 if cmd[1] == "constant":
                     self.vstack.append(("k", cmd[2]))
                 else:
-                    # Delayed pushes are not in RAM yet. A read that may land
-                    # on the stack (or SP) must see them, so write them first.
-                    # The read then sits at the bottom of the delayed stack and
-                    # is evaluated before anything above it is written.
-                    if self.vstack and self.may_alias(cmd[1], cmd[2]):
+                    # Delayed pushes are not in RAM yet. A pointer-based read
+                    # may land on the stack (or SP) and must see them, so write
+                    # them first. The read then sits at the bottom of the
+                    # delayed stack and is evaluated before anything above it
+                    # is written.
+                    if self.vstack and cmd[1] in SEGMENT_BASE:
                         self.flush()
                     self.vstack.append(self.mem_node(cmd[1], cmd[2]))
                 index += 1
@@ -821,7 +746,6 @@ class Translator:
             elif kind == "goto":
                 self.flush()
                 self.emit(f"@{cmd[1]}", "0;JMP")
-                self.world += 1
                 index += 1
             elif kind == "if-goto":
                 self.do_ifgoto(cmd[1])
@@ -829,17 +753,14 @@ class Translator:
             elif kind == "function":
                 self.barrier()
                 self.emit_function(cmd[1], cmd[2])
-                self.frame_locals = cmd[2]
                 index += 1
             elif kind == "call":
                 self.flush()
                 self.call(cmd[1], cmd[2])
-                self.world += 1
                 index += 1
             elif kind == "return":
                 self.flush()
                 self.return_()
-                self.world += 1
                 index += 1
             else:
                 raise VmError(f"internal: {kind}")
@@ -900,6 +821,43 @@ class Translator:
         raise ValueError(op)
 
 
+def tighten(lines: list[str]) -> list[str]:
+    """Drop stack traffic whose only effect is a word above SP, which holds
+    no defined value: a push popped at once becomes `@SP A=M`, and a
+    stack-top update popped at once (`@SP A=M-1 M=x` then `@SP AM=M-1 D=M`)
+    becomes `@SP AM=M-1 D=x`; a binary operator popped at once likewise
+    leaves its result in D. All leave D, SP and A as the pop does. Constant
+    stores to temp or static words (`@R5 M=0`) between the update and the pop
+    touch neither D nor the stack and stay in place."""
+    out: list[str] = []
+    for line in lines:
+        out.append(line)
+        if out[-3:] != POP_D:
+            continue
+        if out[-7:-3] == PUSH_D:  # POP_D leaves A = SP; keep that
+            out[-7:] = ["@SP", "A=M"]
+            continue
+        end = len(out) - 3
+        while (end >= 2 and out[end - 1] in ("M=0", "M=1", "M=-1")
+               and _fixed_symbol(out[end - 2])):
+            end -= 2
+        if end >= 3 and out[end - 3:end - 1] == ["@SP", "A=M-1"] and out[end - 1].startswith("M="):
+            update = "D=" + out[end - 1][2:]
+            out[end - 3:] = out[end:-3] + ["@SP", "AM=M-1", update]
+        elif end >= 5 and out[end - 5:end - 1] == ["@SP", "AM=M-1", "D=M", "A=A-1"] and out[end - 1].startswith("M="):
+            update = "D=" + out[end - 1][2:]  # a binary operator popped at once
+            out[end - 2:] = out[end:-3] + ["@SP", "AM=M-1", update]
+    return out
+
+
+def _fixed_symbol(line: str) -> bool:
+    """`@R5`..`@R12` (temp) or `@Unit.n` (static)."""
+    if line in [f"@R{n}" for n in range(5, 13)]:
+        return True
+    name = line[1:]
+    return line.startswith("@") and "." in name and not name.startswith("$") and name.rsplit(".", 1)[1].isdigit()
+
+
 def translate(units: list[tuple[str, str]], bootstrap: bool = True) -> str:
     """Translate (unit name, VM text) pairs into one Hack assembly program."""
     translator = Translator()
@@ -911,5 +869,6 @@ def translate(units: list[tuple[str, str]], bootstrap: bool = True) -> str:
     if missing:
         raise VmError(f"call to undefined function(s): {', '.join(missing)}")
     translator.lower(translator.cmds)
+    translator.out = tighten(translator.out)
     translator.runtime()
     return "\n".join(translator.out) + "\n"
