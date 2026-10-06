@@ -28,7 +28,9 @@ create_generated_clock -name sdram_clk \
 # 25 MHz clock leaves 20 ns per direction): command/address/data setup tIS 1.5 ns, hold tIH 0.8 ns, read data
 # access tAC 6.0 ns (CL2) and hold tOH 2.7 ns, each with 1 ns of board margin.
 # The controller launches on the SoC clock (0 degrees), the device samples on
-# the 180-degree clock.
+# the 180-degree clock (c1 phase shift 20000 ps = half the 40 ns period; the
+# single-cycle analysis below assumes that phase and does not check CAS
+# latency, which n2l_pll_facts.py and the board-capture simulation own).
 set_output_delay -clock sdram_clk -max 2.5 [get_ports {DRAM_ADDR[*] DRAM_BA[*] DRAM_CAS_N DRAM_CKE DRAM_CS_N DRAM_DQ[*] DRAM_DQM[*] DRAM_RAS_N DRAM_WE_N}]
 set_output_delay -clock sdram_clk -min -1.8 [get_ports {DRAM_ADDR[*] DRAM_BA[*] DRAM_CAS_N DRAM_CKE DRAM_CS_N DRAM_DQ[*] DRAM_DQM[*] DRAM_RAS_N DRAM_WE_N}]
 set_input_delay -clock sdram_clk -max 7.0 [get_ports {DRAM_DQ[*]}]

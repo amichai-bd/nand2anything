@@ -6992,6 +6992,71 @@
         "DIVISOR_PRESCALE": 2,
         "EXACT_2M_QUARTERS": 50
       }
+    },
+    "n2l_sdram_phase_capture_12m5": {
+      "kind": "cocotb",
+      "description": "DE10-Lite 12.5 MHz physically timed CL-1 capture: device edge at the n2l_de10_pll c1 phase shift, CL2 beat tAC after device edge n+1, poison tOH after the next edge, refresh 62/97",
+      "top": "n2l_sdram_board_fixture",
+      "sources": [
+        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv"
+      ],
+      "clock_hz": 12500000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.memory.test_sdram_phase",
+      "testcase": "pll_phase_capture",
+      "default_seed": 222,
+      "max_cycles": 20000,
+      "public_depth": 1
+    },
+    "n2l_sdram_phase_capture_25mhz": {
+      "kind": "cocotb",
+      "description": "DE2-115 25 MHz physically timed CL-1 capture: device edge at the n2l_de2_115_pll c1 phase shift, CL2 beat tAC after device edge n+1, poison tOH after the next edge, refresh 160/195; fails with a whole-period (in-phase) c1 shift",
+      "top": "n2l_sdram_board_fixture",
+      "sources": [
+        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.memory.test_sdram_phase",
+      "testcase": "pll_phase_capture",
+      "default_seed": 222,
+      "max_cycles": 20000,
+      "public_depth": 1,
+      "parameters": {
+        "REFRESH_INTERVAL": 160,
+        "REFRESH_DEADLINE": 195
+      }
+    },
+    "n2l_sdram_phase_in_phase_negative": {
+      "kind": "cocotb",
+      "description": "Negative control at 25 MHz: a device clock in phase with the controller (whole-period PLL shift, the #161 DE2-115 PLL) must make CL-1 capture miss the CL2 window; not board timing",
+      "top": "n2l_sdram_board_fixture",
+      "sources": [
+        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.memory.test_sdram_phase",
+      "testcase": "in_phase_device_clock_misses_cl2",
+      "default_seed": 222,
+      "max_cycles": 20000,
+      "public_depth": 1,
+      "parameters": {
+        "REFRESH_INTERVAL": 160,
+        "REFRESH_DEADLINE": 195
+      }
     }
   }
 }
