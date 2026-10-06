@@ -59,5 +59,33 @@ class VendorTests(unittest.TestCase):
                 with self.assertRaises(ValueError): vendor.stage(Path('/tmp/not-project-output'))
                 run.assert_not_called()
 
+    def test_stage_recreates_the_release_tag_from_a_tagless_bundle(self):
+        with tempfile.TemporaryDirectory(dir=vendor.software.ROOT/'workdir') as tmp:
+            tmp = Path(tmp); upstream = tmp/'upstream'; upstream.mkdir()
+            git = ['git', '-C', str(upstream), '-c', 'user.name=t', '-c', 'user.email=t@t']
+            vendor.software.run(git[:3] + ['init', '-q'])
+            (upstream/'Makefile').write_text('all:\n')
+            vendor.software.run(git + ['add', 'Makefile'])
+            vendor.software.run(git + ['commit', '-q', '-m', 'release'])
+            commit = vendor.software.run(git[:3] + ['rev-parse', 'HEAD']).strip()
+            vendored = tmp/'third_party'; vendored.mkdir()
+            vendor.software.run(git[:3] + ['bundle', 'create', '-q', str(vendored/'opensbi.bundle'), 'HEAD'])
+            self.assertNotIn('refs/tags', vendor.software.run(['git', 'bundle', 'list-heads', str(vendored/'opensbi.bundle')]))
+            manifest = dict(schema=1, files=[dict(kind='git-bundle', file='opensbi.bundle',
+                                                   output='opensbi-source', commit=commit)])
+            cfg = dict(opensbi=dict(commit=commit, tag='v1.3.1'),
+                       buildroot=dict(commit=commit, inputs_sha256='x'))
+            with patch.object(vendor, 'VENDOR', vendored), patch.object(vendor, 'verify', return_value=manifest), \
+                    patch.object(vendor.software, 'config', return_value=cfg), \
+                    patch.object(vendor.software, 'check_pinned_source') as check:
+                vendor.stage(tmp/'out')
+            source = tmp/'out/opensbi-source'
+            check.assert_called_once()
+            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'describe']).strip(), 'v1.3.1')
+            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'cat-file', '-t', 'v1.3.1']).strip(), 'tag')
+            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'rev-parse', 'v1.3.1^{commit}']).strip(), commit)
+            with self.assertRaisesRegex(ValueError, 'unexpected release tag'):
+                vendor.tag_release(source, commit, '--force')
+
 
 if __name__ == '__main__': unittest.main()
