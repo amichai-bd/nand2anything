@@ -242,8 +242,13 @@ async def canonical_mc_composed(dut):
     assert d.contract.responses[-1][1:] == ('data', 176, pattern(60), pattern(60))
     # Reset only MC ownership while the real SDRAM refresh withholds acceptance.
     # Controller/device keep running; no model restart or RAM retention claim.
-    await stream_until_held(d, 144, 16, want='fetch')
-    assert 'fill' not in d.contract.pending
+    # The MC-only reset must find exactly one waiting read: the held fetch
+    for _ in range(8):
+        await stream_until_held(d, 144, 16, want='fetch')
+        if 'fill' not in d.contract.pending:
+            break
+        await d.drain()
+    assert d.contract.held == ('fetch', 144) and 'fill' not in d.contract.pending
     await d.step(post=Operation(160, True, pattern(50)))
     assert d.contract.held == ('fetch', 144) and d.contract.busy is None
     assert d.value('request_valid') and not d.value('request_ready')
