@@ -12,8 +12,10 @@
 // 4. Own flushes and redirects: a Q103H data-access trap, then a Q102H
 //    redirect (a control transfer fetch did not predict, a predicted-taken
 //    branch that falls through, MRET or trap), then halt entry, and finally
-//    the early redirect of a Q101H slot predicted taken (JAL or backward
-//    branch) on the edge it enters Q102H.
+//    the early redirect of a Q101H slot predicted taken (JAL, backward
+//    branch, return or BTB hit) on the edge it enters Q102H. A trap also
+//    clears the return-address stack in n2d_if, and only a forward branch or
+//    non-return JALR that commits without a trap trains the BTB.
 // 5. Run the debug drain: a halt request stops fetch and discards Q101H;
 //    Q102H..Q105H and any owed fetch response finish before halt_ack_o.
 //    Resume restarts fetch at the architectural next PC (or zero after a
@@ -62,6 +64,8 @@ module n2d_ctrl (
     output logic                      if_redirect_valid_o,
     output logic [31:0]               if_redirect_pc_o,
     output logic                      take_Q101H_o,
+    output logic                      ras_clear_o,
+    output logic                      btb_update_o,
 
     // Q102H steering
     output logic                      advance_Q102H_o,
@@ -180,6 +184,16 @@ module n2d_ctrl (
             if_redirect_pc_o = 32'h0000_0000;
         end
         if_flush_o = late_flush || predict_redirect_Q101H;
+        // The Q102H slot is discarded by a Q103H trap or traps itself; either
+        // may have updated the return-address stack as it was taken.
+        ras_clear_o = trap_Q103H_i || trap_commit_Q102H_o;
+        // A committed, non-trapping forward branch or non-return JALR trains
+        // the BTB with its resolved direction and next PC. advance_Q102H
+        // excludes a Q103H trap, and the instruction cannot be discarded
+        // after it leaves Q102H (it has no memory access to fault).
+        btb_update_o = advance_Q102H_o && !exception_Q102H_i &&
+            ((dec_Q102H_i.is_branch && !dec_Q102H_i.imm_b[31]) ||
+             (dec_Q102H_i.is_jalr && (slot_Q102H_i.instruction != INSN_RET)));
     end
 
     always_comb begin

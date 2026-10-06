@@ -124,16 +124,32 @@ and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
 cancels either transaction epoch.
 
 Instruction requests are speculative along the predicted path and may be
-discarded. The prediction is static: fetch follows a JAL and a conditional
-branch with a negative offset (backward) to its target, and every other
-instruction sequentially. A predicted target is always four-byte aligned; a
-JAL or branch whose target is misaligned is fetched sequentially and traps
-as specified below. Data requests are never speculative: a data request,
+discarded. Fetch follows a JAL and a conditional branch with a negative
+offset (backward) to its target; a function return (`JALR x0, 0(ra)`) to the
+address its matching call (`JAL` or `JALR` with `rd` = `ra`) linked, from an
+eight-entry return-address stack; a forward conditional branch or another
+JALR to the target it last committed taken with, from a 16-entry branch
+target buffer; and every other instruction sequentially. A predicted target
+is always four-byte aligned. Static prediction never follows a misaligned
+target: a JAL or backward branch whose target is misaligned is fetched
+sequentially and traps as specified below. A stacked or buffered target is
+aligned but may be stale: when the resolved target of a predicted return,
+branch or JALR is misaligned (a buffer alias, or a register whose bit 1 is
+set), fetch may follow the aligned stale target until that instruction
+traps in Q102H. The trap has priority, and nothing from the predicted path
+retires or makes a data request. Both buffers are hints:
+a prediction whose target or direction differs from the resolved one (an
+empty or overflowed stack, a buffer alias, a changed register target) is
+redirected like any other mispredict, and neither buffer changes
+architectural state. The core parameters `RAS_DEPTH` and `BTB_ENTRIES` size
+them, and 0 removes either. Data requests are never speculative: a data request,
 including any uncached device access, is presented only when no older
 instruction can still trap, and a younger instruction behind a taken branch,
 jump, or trap never produces one, whether or not it was fetched. A correctly
-predicted JAL or backward branch costs one clock; a mispredicted transfer
-(forward taken branch, backward branch not taken, JALR, MRET) costs two;
+predicted transfer costs one clock; a mispredicted transfer (an
+unpredicted taken transfer such as a forward branch or JALR missing in the
+buffers, a predicted branch not taken, a predicted target that differs, and
+MRET) costs two;
 load-use and multiply-use cost one; a divide holds execute for two to 35
 clocks depending on its operands ([core MAS](MAS.md#multiply-and-divide)).
 A multiply is pipelined and issues every clock.
@@ -258,8 +274,8 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
-| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A fetched JAL or backward branch redirects fetch to its predicted target as it enters execute |
-| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR whose direction differs from the fetched path: an unpredicted taken transfer or a predicted-taken branch that falls through; each costs two refill clocks |
+| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A fetched JAL, backward branch, return (return-address stack) or BTB hit redirects fetch to its predicted target as it enters execute |
+| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR that leaves the fetched path: an unpredicted taken transfer, a predicted-taken branch that falls through, or a predicted transfer whose target was wrong; each costs two refill clocks |
 | 80 | DCACHE_PREFETCH_ISSUE | occurrences | platform | D-cache next-line prefetch started ([memory MAS](../memory/MAS.md#next-line-prefetch)) |
 | 81 | DCACHE_PREFETCH_USEFUL | occurrences | platform | D-cache miss refilled from the prefetch buffer |
 | 82 | DCACHE_PREFETCH_DROP | lines | platform | Prefetched line dropped unused: discarded or failed response, replaced, dropped by a writeback of its line, or cleared by maintenance |

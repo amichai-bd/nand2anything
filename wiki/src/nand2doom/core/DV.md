@@ -209,7 +209,17 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   predicted three-iteration loop, a forward taken branch, a JAL and a
   never-taken backward branch: exactly 5, 3 and 4 under one- and three-cycle
   fetch latency, and under one-cycle responses IFETCH_WAIT of exactly one
-  clock per correct prediction plus two per mispredict (9).
+  clock per correct prediction plus two per mispredict (9);
+- the same four events over a four-iteration loop calling a leaf that only
+  returns, so calls and stack-predicted returns are all predicted: exactly
+  13 predicted, 1 mispredict (the loop exit) and 12 taken under one- and
+  three-cycle fetch latency, and IFETCH_WAIT of exactly 14 under one-cycle
+  responses;
+- the same four events over a four-iteration loop around an always-taken
+  forward branch and an indirect call (`JALR ra, 4(x7)`) to a returning
+  leaf with the default 16-entry BTB: the first iteration trains the buffer,
+  so exactly 15 predicted, 3 mispredicts and 16 taken, and IFETCH_WAIT of
+  exactly 20 under one-cycle responses.
 
 - the `n2d_pmon.h` configure sequence, compiled from
   `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
@@ -299,6 +309,23 @@ Directed cases (`dv/core/pipeline_cases.py`):
   predicted target at a fetch-fault address trapping with cause 1 only when
   the branch is taken; and a 32-iteration two-instruction loop under
   one-cycle responses bounded near three clocks per iteration;
+- return-address-stack prediction over one call/return program: a return
+  with an empty stack, three-deep nesting with `ra` spilled to the stack,
+  recursion twelve deep (overflowing the eight entries), a callee that
+  replaces its return address so the stacked target is wrong and the
+  speculatively fetched stores behind its call must not retire, a predicted
+  return discarded by an older load's data trap and re-executed by the
+  handler with a cleared stack, a predicted return to a misaligned `ra`
+  trapping with cause 0, and back-to-back calls to a bare return; under the
+  one-cycle responder, 16 seeds of random port timing, and a debug halt
+  at every second clock offset, all model-checked with exact memory markers;
+- branch-target-buffer aliasing: code 1 MiB and 2 MiB above a trained
+  forward branch and a trained indirect jump shares their index and
+  partial tag, so the buffer predicts a never-taken branch taken, a taken
+  branch to another target and an indirect jump to another register target;
+  each recovers in Q102H with no poison store retired and an exact marker
+  sum, under the one-cycle responder and five random port timings. Removing
+  the Q102H target check makes this case (and the return case) fail;
 - serialized CSR access behind an in-flight load, multiply and store, exact
   `minstret` reads, a `minstret` write overriding its own count, an `mcycle`
   read, and ECALL through a trap handler;
@@ -413,7 +440,9 @@ pair; the gameplay frames after the scene run on real time and are not
 pinned.
 
 The static-prediction comparison
-([issue #143](https://github.com/amichai-bd/nand2anything/issues/143)) uses
+([issue #143](https://github.com/amichai-bd/nand2anything/issues/143)) and
+the return-address stack and branch target buffer comparison
+([issue #259](https://github.com/amichai-bd/nand2anything/issues/259)) use
 the same base-then-head discipline. On the SDRAM backend it runs the
 production command above and the state-qualified render-verification
 workload; on the fast backend it runs render-verification only:
