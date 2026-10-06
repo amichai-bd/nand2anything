@@ -4833,6 +4833,58 @@
         "recipe_sha256": "672972b425eab7b945d72d387d2230596852da913ab194a9d7dfe79519c3d3d9",
         "revision": "519cca42da7aeeaa3fd0ce216b6f329f42803c67"
       }
+    },
+    "registry:n2l_sdram_phase_capture_12m5:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_sdram_phase_capture_12m5:test",
+        "run_id": "19fdefb456504cb8a0d4be07224b76ba",
+        "profile": "cocotb210-verilator5052-gcc1621-python3148-linux-x86_64-2workers-v1",
+        "cache": "clean",
+        "elapsed": 92.3644772451371,
+        "result": "PASS",
+        "recipe_sha256": "1b61d2bd79e99251edce77c7284bf5025c49228972b9b5d4f1b7eff60d88c772",
+        "revision": "3fbdf280a5358c5babd72a909d30401940c1fb5d"
+      }
+    },
+    "registry:n2l_sdram_phase_capture_25mhz:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_sdram_phase_capture_25mhz:test",
+        "run_id": "2062571d35e046b98882c655c3298ee7",
+        "profile": "cocotb210-verilator5052-gcc1621-python3148-linux-x86_64-2workers-v1",
+        "cache": "clean",
+        "elapsed": 91.75800332799554,
+        "result": "PASS",
+        "recipe_sha256": "7a4e2a9b378211cc16083dc1ccfeebef9d2a4e9369f7be10d57dc6f06f4848da",
+        "revision": "3fbdf280a5358c5babd72a909d30401940c1fb5d"
+      }
+    },
+    "registry:n2l_sdram_phase_in_phase_negative:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_sdram_phase_in_phase_negative:test",
+        "run_id": "4dd0674348d84e03b569d021c9cb30b7",
+        "profile": "cocotb210-verilator5052-gcc1621-python3148-linux-x86_64-2workers-v1",
+        "cache": "clean",
+        "elapsed": 89.85942064295523,
+        "result": "PASS",
+        "recipe_sha256": "f124b3b445b3bb506ba6cb8d8f940f7f6ce23cb09626a8e47b31786fedbbf36d",
+        "revision": "3fbdf280a5358c5babd72a909d30401940c1fb5d"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_pll_phase.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_pll_phase.py",
+        "run_id": "7aa4b8c319d4487f9d3480573561045d",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 1.209380169864744,
+        "result": "PASS",
+        "recipe_sha256": "6e6c697f550d11b733415c3d04aae1f4998fe42784411e7e57392a564a49dd0a",
+        "revision": "7e084c55cf87bd16c74a82df9ba55224b83b2661"
+      }
     }
   }
 }

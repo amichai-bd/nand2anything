@@ -21,9 +21,12 @@ records the groups and exact source identities.
 The DE10-Lite uses a 12.5 MHz CPU/CLINT/controller clock, a 12.5 MHz SDRAM
 clock shifted 180 degrees (40 ns), and a 25 MHz pixel clock; this is the
 explicit board exception to the repository's 25 MHz default. The DE2-115 runs
-the repository's 25 MHz for all three; its `CLK_SCALE` (2) keeps the 16550
-baud, the 12.5 MHz CLINT timebase and the boot-DMA wall-clock limits
-([DE2-115 port](../fpga/DE2-115.md)). The board composition enables
+the repository's 25 MHz for all three with its SDRAM clock shifted 180 degrees
+(20 ns); its `CLK_SCALE` (2) keeps the 16550 baud, the 12.5 MHz CLINT
+timebase and the boot-DMA wall-clock limits
+([DE2-115 port](../fpga/DE2-115.md)). On both boards the SDRAM clock shift is
+a picosecond PLL parameter that must equal half the SDRAM clock period
+([device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)). The board composition enables
 caches, SDRAM and the boot ROM and ties off the external DV host inputs.
 The SoC has no selectable flat-RAM or packet-host implementation; see
 [canonical composition](MAS.md#canonical-composition).
