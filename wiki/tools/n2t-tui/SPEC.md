@@ -59,7 +59,8 @@ owns cable detection inside the programming transaction. The console does not
 call `write_mif` or `detect_cable` independently. Timeouts are
 the module defaults unless `--timeout SECONDS` is set on that command.
 Quartus is not invoked by this console itself; `n2t_quartus` holds
-`/tmp/n2l-heavy.lock` and `/tmp/n2l-quartus.lock` for compile/update;
+`/tmp/n2l-quartus.lock` for compile/update, plus `/tmp/n2l-heavy.lock` on
+the board host only (the WSL build host has no heavy lock);
 programming holds only `/tmp/n2l-quartus.lock`. The helper is integrated and
 loads lazily on the first FPGA action, so software builds and fake transports
 do not require vendor tools. Older checkouts that omit the helper return
@@ -160,10 +161,18 @@ python3 -m unittest src.nand2tetris.tools.tests.test_n2t_console \
   src.nand2tetris.tools.tests.test_n2t_console_tui
 ```
 
-Physical checks (firstmate, under separate board authorization):
-build Tetris, update the MIF, program the board, read a frame and compare it
-with the webcam, and move a piece from keyboard mode. Those steps are not run
-by the unit tests.
+Without a board, the CLI's `build`, `fpga-build` and `mif-update` actions
+run real Quartus on the build host. The bridge and keyboard paths are proven
+against RTL by composition, not by a console-specific simulation: the console
+calls `hack_uart.Bridge` and `read_frame`, whose encoders the `hack_uart_bridge`
+Verilator test drives into the bridge over the running Hack computer, and it
+passes key bytes to the JTAG sender's `type_text`, whose `key_strokes` the
+`hack_jtag_keys` test delivers into the Hack KBD register. The console tests
+fix the console side of both seams with fake transports.
+
+Physical acceptance is tracked in [#230](https://github.com/amichai-bd/nand2anything/issues/230): program Tetris through the CLI, compare
+a frame readout with a webcam still of the VGA monitor, and move a piece from
+keyboard mode. No unit or simulation test stands in for it.
 
 Verification must cover an in-flight print injected after command write:
 without CPU-quiet acknowledgement no bridge write occurs, and a falsely
@@ -178,4 +187,4 @@ keyboard events (including distinct Delete/Backspace events and ordinary
 text-input editing) must demonstrate literal log rendering, supported-key mapping
 and unsupported-key rejection with zero transmitted bytes. Missing dependencies
 are mocked rather than inferred from
-the current checkout. Physical acceptance remains a separate firstmate action.
+the current checkout.

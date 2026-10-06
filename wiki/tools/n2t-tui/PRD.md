@@ -30,8 +30,9 @@ SOF. Nothing is loaded over UART.
 - Build writes a ROM hex under `workdir/`.
 - FPGA build, MIF update and programming delegate to the integrated
   `n2t_quartus` helper, imported lazily on first FPGA use. An
-  absent module returns `not available on this branch`. Compile/update own
-  the heavy and Quartus locks; programming owns only the Quartus lock.
+  absent module returns `not available on this branch`. Locking is the
+  helper's: compile/update hold the Quartus lock, plus the heavy lock on the
+  board host only; programming holds only the Quartus lock.
 - The screen is the Hack 512x256 frame from `hack_uart.read_frame`, drawn
   at 2x downscale with Unicode half-blocks in a scrollable viewport. Every
   control and the full frame must be accessible at 120×40. Refresh is manual;
@@ -50,6 +51,7 @@ SOF. Nothing is loaded over UART.
 
 ## Out of scope
 
-Attached sessions, control handoff, file transfer, UART program loading, and
-physical Quartus or board operation by this agent. Programming the board is a
-pending physical check.
+Attached sessions, control handoff, file transfer and UART program loading.
+Physical acceptance (programming the board, comparing a frame readout with the
+VGA monitor and moving a piece from keyboard mode) is tracked in [#230](https://github.com/amichai-bd/nand2anything/issues/230); the
+console's delivery makes no physical claim.
