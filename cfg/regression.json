@@ -4265,6 +4265,32 @@
         "revision": "ac758eadbfb235b1aae89e77006e0df49159337b"
       }
     },
+    "python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py",
+        "run_id": "ac6c0a2765b845539dde36b13ee7d15b",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.21040144099970348,
+        "result": "PASS",
+        "recipe_sha256": "ad3478cef909d7322f60a78bbeee27129c4508337711983c42e832537afbfb52",
+        "revision": "8b3a535521b01bbd2d6aba6cbd9b4fd462011415"
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_uart.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2tetris/tools/tests/test_hack_uart.py",
+        "run_id": "6816a3d3eea344eabdb4848a8b593b6b",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.24729855400073575,
+        "result": "PASS",
+        "recipe_sha256": "97004f98a50b6caa84ce23f9578cc649028cff589d35e0ee94705b01c05a6c16",
+        "revision": "8b3a535521b01bbd2d6aba6cbd9b4fd462011415"
+      }
+    },
     "python:tools/jtag/tests/test_n2a_jtag_keyboard.py": {
       "level": "level0",
       "measurement": {
