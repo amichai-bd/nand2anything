@@ -46,6 +46,17 @@ class Contract:
         classes = ('write', 'fill', 'data', 'fetch')
         return classes[self.cursor:] + classes[:self.cursor]
 
+    def choice_at(self, raw=None, idle=False, ready=False):
+        # The choice of an edge that may complete the operation in flight:
+        # the controller's capture point frees it for this edge's grant
+        if self.busy is not None and (raw is not None or (self.busy[0] == 'write' and (idle or ready))):
+            busy, self.busy = self.busy, None
+            try:
+                return self.choice()
+            finally:
+                self.busy = busy
+        return self.choice()
+
     def choice(self):
         if self.busy is not None:
             return None

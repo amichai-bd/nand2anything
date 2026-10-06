@@ -58,7 +58,7 @@ class Driver:
         # PMON oracle uses the transaction model's old pending/owner state,
         # independently of the controller's internal arbitration signals.
         if not reset and not mc_reset:
-            choice = self.contract.choice()
+            choice = self.contract.choice_at(raw, idle, ready)
             selected = choice[0] if choice and valid and ready else None
             expected = {29: selected == 'fetch', 30: selected == 'data',
                         31: selected == 'fill', 32: selected == 'write',
