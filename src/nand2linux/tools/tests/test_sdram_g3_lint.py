@@ -12,10 +12,10 @@ CONTROL_SHA = '2bcf4ec91aad79ca94c4632e0c25fb154b35aceb2d95f3ec9a9865cf42a543c8'
 # The package pin covers the host-window/mailbox constants and predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486',
-    'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc',
-    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04',
-    'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a262f42da9a0eb608faa8b1837081ae6129ba19d6931ea059701d4065a1b397',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': 'b38350f01c024000ed3ecb058d7532d01c86767fa5e1073e236159e722c6555e',
+    'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '99b59f30beb9e2caceb02b7b0bc6de181fcdb563823a0489610b2b00299ae475',
+    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'cbec453477dad3e51f5b5da65cf1831c909c18316f45cc1e9e7d8b8a29cf48c6',
+    'src/nand2linux/dv/memory/n2l_sdram_model.sv': '682e024891816d88b1d6fcb0d0806e7748ef057042dffa6929301f9207d04c52',
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '5edb62cf4dd49dc380e182941e9b0f4237e16168e72e3e15a18ee7b9e75cde08',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
     'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
