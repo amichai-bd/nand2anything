@@ -1,6 +1,6 @@
 # nand2linux DE2-115 timing constraints (wiki/src/nand2linux/fpga/DE2-115.md),
 # the DE10-Lite constraints with the board's port and PLL names.
-# 50 MHz board oscillator; the PLL makes the 12.5 MHz SoC clock (c0), the
+# 50 MHz board oscillator; the PLL makes the 25 MHz SoC clock (c0), the
 # 180-degree SDRAM device clock (c1) that leaves on DRAM_CLK, the 25 MHz pixel
 # clock (c2) and its 180-degree copy (c3) that leaves on VGA_CLK.
 
@@ -25,7 +25,7 @@ create_generated_clock -name sdram_clk \
     [get_ports {DRAM_CLK}]
 
 # IS42S16320 -7 against the device clock (the DE10-Lite budget; the
-# 12.5 MHz clock leaves 40 ns per direction): command/address/data setup tIS 1.5 ns, hold tIH 0.8 ns, read data
+# 25 MHz clock leaves 20 ns per direction): command/address/data setup tIS 1.5 ns, hold tIH 0.8 ns, read data
 # access tAC 6.0 ns (CL2) and hold tOH 2.7 ns, each with 1 ns of board margin.
 # The controller launches on the SoC clock (0 degrees), the device samples on
 # the 180-degree clock.

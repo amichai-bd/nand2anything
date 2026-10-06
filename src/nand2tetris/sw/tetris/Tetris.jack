@@ -19,6 +19,7 @@ class Tetris {
     static int scoreAt, linesAt;          // screen word of the first digit
     static int shownScore, shownLines, shownNext;
     static Array previewAt, previewOn;    // 16 cell word addresses, shown flags
+    static int upcoming;                  // piece of the generator's latest value
 
     /** Initialize tables and the screen, then play forever. */
     function void run() {
@@ -59,6 +60,7 @@ class Tetris {
         if (seed = 0) {
             let seed = 12345;
         }
+        do Tetris.advance();                         // the first piece, spawned next
         do Tetris.drawFrame();
         do Tetris.initHud();
         do Sys.putc('T');
@@ -69,6 +71,7 @@ class Tetris {
         do Sys.putc('S');
         do Sys.println();
         do Tetris.newGame();
+        do Tetris.refreshHud();                      // complete before the first frame
         let lastFrame = ram[24578];                  // first step at the next frame change
         while (true) {
             do Tetris.waitFrame();
@@ -134,7 +137,6 @@ class Tetris {
 
     /** Rewrite a digit field or the preview only when that value changed. */
     function void refreshHud() {
-        var int upcoming;
         if (~(shownScore = score)) {
             let shownScore = score;
             do Output.number(scoreAt, score);
@@ -143,7 +145,6 @@ class Tetris {
             let shownLines = lines;
             do Output.number(linesAt, lines);
         }
-        let upcoming = Tetris.peekPiece();
         if (~(shownNext = upcoming)) {
             let shownNext = upcoming;
             do Tetris.paintPreview(upcoming);
@@ -151,13 +152,16 @@ class Tetris {
         return;
     }
 
-    /** Piece index the generator will produce next, without consuming seed. */
-    function int peekPiece() {
-        var int s, value, q;
-        let s = (seed * 25173) + 13849;
-        let value = s & 32767;
+    /** Step the generator once and keep its piece in upcoming. The game runs
+     *  one value ahead, so each spawn computes the sequence once and the HUD
+     *  preview reads upcoming without repeating the multiply and divide. */
+    function void advance() {
+        var int value, q;
+        let seed = (seed * 25173) + 13849;
+        let value = seed & 32767;
         let q = value / 7;
-        return value - (((q + q) + (q + q)) + ((q + q) + q));
+        let upcoming = value - (((q + q) + (q + q)) + ((q + q) + q));
+        return;
     }
 
     /** Draw rotation 0 of piece id in the 4x4 preview, changed cells only. */
@@ -189,11 +193,15 @@ class Tetris {
         return period;
     }
 
-    /** Per-frame input, gravity and locking. The gravity period is read
-     *  every frame and a longer running countdown is shortened to it, so a
-     *  change of the period word takes effect within a frame. */
+    /** Per-frame HUD refresh, input, gravity and locking. The HUD shows the
+     *  state the previous step left, so a lock's new score, lines and
+     *  preview appear one frame later and never share the line clear's
+     *  frame budget. The gravity period is read every frame and a longer
+     *  running countdown is shortened to it, so a change of the period word
+     *  takes effect within a frame. */
     function void step() {
         var int key, period;
+        do Tetris.refreshHud();                      // the previous step's changes
         let key = Keyboard.keyPressed();
         if (over) {
             if ((~(key = 0)) & (lastKey = 0)) {
@@ -252,11 +260,8 @@ class Tetris {
 
     /** Next piece from the generator at the top center; game over if blocked. */
     function void spawn() {
-        var int value;
-        let seed = (seed * 25173) + 13849;
-        let value = seed & 32767;
-        let piece = value / 7;
-        let piece = value - (((piece + piece) + (piece + piece)) + ((piece + piece) + piece));
+        let piece = upcoming;
+        do Tetris.advance();
         let rot = 0;
         let mask = masks[piece + piece + piece + piece];
         let px = 3;
@@ -269,7 +274,6 @@ class Tetris {
             do Sys.print(sOver);
             do Tetris.printScore();
         }
-        do Tetris.refreshHud();
         return;
     }
 

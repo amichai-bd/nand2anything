@@ -32,7 +32,7 @@ return
 // Cell.preview(addresses, shown, mask, bits): scan the 16 preview cells,
 // rewriting only changed flags with the same ten-row pattern as Cell.fill.
 // Addresses already point at each cell's first lit row. This bounded local
-// HUD path avoids Jack array-store and per-cell call costs during a clear.
+// HUD path avoids Jack array-store and per-cell call costs.
 function Cell.preview 3
 label LOOP
 push local 0

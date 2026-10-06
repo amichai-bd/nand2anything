@@ -15,13 +15,22 @@ TURN = 0xD00D4001
 EXPECTED_ANGLES = tuple(((-320 * (1 << 16) * count) & 0xFFFFFFFF) >> 20
                         for count in (1, 2))
 COUNTERS = ("gametic", "maketic", "ticdup")
+FRAME_WIDTH, FRAME_HEIGHT = 320, 200
 
 
-def parse_symbols(text: str) -> dict[str, int]:
+def frame_statistics(frame: bytes, width: int = FRAME_WIDTH) -> tuple[int, int, int]:
+    """Distinct palette indices, non-black (nonzero index) pixels and rows
+    containing at least one non-black pixel of one indexed framebuffer image."""
+    assert width > 0 and len(frame) % width == 0, len(frame)
+    rows = {index // width for index, value in enumerate(frame) if value}
+    return len(set(frame)), sum(1 for value in frame if value), len(rows)
+
+
+def parse_symbols(text: str, names: tuple[str, ...] = COUNTERS) -> dict[str, int]:
     symbols = {}
     for line in text.splitlines():
         fields = line.split()
-        if len(fields) != 4 or fields[3] not in COUNTERS:
+        if len(fields) != 4 or fields[3] not in names:
             continue
         address, size, kind, name = fields
         assert name not in symbols, f"duplicate Doom symbol {name}"
@@ -29,18 +38,48 @@ def parse_symbols(text: str) -> dict[str, int]:
         assert size == 4 and kind.lower() == "b", line
         assert address % 4 == 0 and 0 <= address < 0x04000000, line
         symbols[name] = address
-    assert set(symbols) == set(COUNTERS), f"missing Doom counter symbols: {symbols}"
-    assert len(set(symbols.values())) == len(COUNTERS), symbols
+    assert set(symbols) == set(names), f"missing Doom counter symbols: {symbols}"
+    assert len(set(symbols.values())) == len(names), symbols
     return symbols
 
 
-def elf_symbols(elf: Path) -> dict[str, int]:
+def elf_symbols(elf: Path, names: tuple[str, ...] = COUNTERS) -> dict[str, int]:
     result = subprocess.run(
         [_tool("N2D_RISCV_NM", "riscv64-unknown-elf-nm"),
          "-S", "--defined-only", str(elf)],
         check=True, capture_output=True, text=True, timeout=30,
     )
-    return parse_symbols(result.stdout)
+    return parse_symbols(result.stdout, names)
+
+
+def parse_call_symbols(text: str) -> dict[str, int]:
+    """Unique RV32IM entry PCs and the typed upstream single-tic BSS flag."""
+    symbols = {}
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) != 4 or fields[3] not in ("G_Ticker", "D_Display", "singletics"):
+            continue
+        address, size, kind, name = fields
+        assert name not in symbols, f"duplicate call symbol {name}"
+        address, size = int(address, 16), int(size, 16)
+        assert address % 4 == 0 and 0 <= address < 0x04000000, line
+        if name == "singletics":
+            assert size == 4 and kind.lower() == "b", line
+        else:
+            assert size >= 4 and kind.lower() == "t", line
+        symbols[name] = address
+    assert set(symbols) == {"G_Ticker", "D_Display", "singletics"}, symbols
+    assert len(set(symbols.values())) == 3, symbols
+    return symbols
+
+
+def elf_call_symbols(elf: Path) -> dict[str, int]:
+    result = subprocess.run(
+        [_tool("N2D_RISCV_NM", "riscv64-unknown-elf-nm"),
+         "-S", "--defined-only", str(elf)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    return parse_call_symbols(result.stdout)
 
 
 class GameplayTrace:
@@ -175,12 +214,15 @@ class GameplayTrace:
         assert all(len(events) == 2 for events in self.events.values())
 
     def evidence(self) -> dict[str, object]:
-        return {"symbols": self.symbols, "counters": self.counters,
+        result = {"symbols": self.symbols, "counters": self.counters,
                 "known_bytes": self.known, "last_store": self.last_store,
                 "failure": self.failure,
                 "counter_events": self.counter_events,
                 "events": self.events, "angles": self.angles,
                 "barriers": self.barriers, "frames": self.frames}
+        if hasattr(self, "input_witness"):
+            result["uart_input_witness"] = self.input_witness.evidence()
+        return result
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(self.evidence(), indent=2) + "\n")

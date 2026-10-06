@@ -256,7 +256,7 @@ class Consumers(unittest.TestCase):
         targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']
         target=targets['n2l_warm_consumers_response']
         self.assertEqual((FRAME_PIXELS,FRAME_WAIT),(420000,210003))
-        self.assertEqual((CASE_BUDGET,MAX_CYCLES),(320065,640130))
+        self.assertEqual((CASE_BUDGET,MAX_CYCLES),(320599,641198))
         self.assertEqual((target['clock_hz'],target['max_cycles'],target['timeout_seconds'],target['default_seed']),
                          (12500000,CASE_BUDGET,120,88))
         other=targets['n2l_warm_consumers_refresh']
@@ -266,7 +266,8 @@ class Consumers(unittest.TestCase):
         self.assertEqual((target['testcase'],other['testcase']),('warm_consumers_response','warm_consumers_refresh'))
         self.assertNotIn('n2l_warm_consumers',targets)
         self.assertEqual([p for p in target['sources'] if p.endswith('_lint.v')],
-                         ['src/nand2linux/dv/reset/n2l_warm_consumers_lint.v'])
+                         ['src/nand2linux/dv/reset/n2l_warm_consumers_lint.v',
+                          'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'])
         fixture=(root/'src/nand2linux/dv/fpga/n2l_loader_fixture.sv').read_text()
         wrapper=(root/'src/nand2linux/dv/reset/n2l_warm_consumers_fixture.sv').read_text()
         boundary_contract(fixture,wrapper)

@@ -27,7 +27,7 @@ return
 
 // Font.put(address, digit, show, glyphs): select a digit or leading blank and
 // copy its seven rows directly. Avoid two nested Jack wrappers per position
-// in a numeric HUD refresh, including the simultaneous rotation/clear frame.
+// in a numeric HUD refresh.
 function Font.put 0
 push argument 2
 if-goto DIGIT

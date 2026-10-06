@@ -578,7 +578,11 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   'n2l_uart_observed_overrun', 'n2l_uart_exact_2m_16550',
                                   'n2l_uart_exact_2m_phy_stream', 'n2l_uart_exact_2m_phy_duplex_seed',
                                   'n2l_uart_exact_2m_16550_stream', 'n2l_uart_irq_registered',
-                                  'n2l_uart_diag') + G5_TARGET_NAMES)
+                                  'n2l_uart_diag',
+                                  # DE2-115 25 MHz twins and clock-derived checks
+                                  'n2l_uart_exact_2m_16550_25mhz', 'n2l_uart_16550_500k',
+                                  'n2l_uart_16550_500k_25mhz', 'n2l_boot_dma_rx_gap_25m',
+                                  'n2l_clint_divide') + G5_TARGET_NAMES)
 CACHED_UNIT_LINT_TARGET_NAMES = tuple(t for _, t in CACHED_UNIT_LINT_TARGETS)
 # Two exact -file patterns per exemption: the repository-relative path the native
 # compile passes, and the slash-bound absolute suffix the cocotb driver passes.

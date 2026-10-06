@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 RESIDUE = ('iss_valid_Q2H', 'iss_valid_Q3H', 'fill_installing_Q3H', 'evict_request',
-           'cache2core_rsp.valid', 'write_complete')
+           'cache2core_rsp.valid', 'write_complete', 'forwarded_hold_valid')
 
 
 def compact(text):
@@ -15,7 +15,7 @@ def compact(text):
 def check_source(text):
     text = compact(text)
     old = '''assign drained = !busy_Q102H &&
-        (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)) &&
+        (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY)) &&
         !iprobe_pending_Q1H && !host_pending_Q1H && !fill_outstanding_Q1H'''
     assert compact(old) + ''.join('&&!'+term for term in RESIDUE) + ';' in text
     assert ('`N2A_ASSERT_ERROR(dcache_drained_no_admission,clk,rst,'

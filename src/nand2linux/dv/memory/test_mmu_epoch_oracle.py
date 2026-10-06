@@ -43,13 +43,14 @@ class EpochOracle(unittest.TestCase):
             for level in (0, 1):
                 self.assertEqual({c for f, l, c, _ in CASES if f == fetch and l == level},
                                  {'retry', 'flush', 'rst', 'redirect'} if fetch else {'retry', 'flush', 'rst'})
-        self.assertEqual(sum(14 + (level == 0) for _, level, _, _ in CASES), 406)
+        # a decode cycle after each registered PTE: +1 per pointer, +1 per fresh leaf
+        self.assertEqual(sum(16 + 2 * (level == 0) for _, level, _, _ in CASES), 476)
 
     def test_registry_and_passive_fixture_boundary(self):
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         t = targets['n2l_mmu_epoch']
         self.assertEqual((t['clock_hz'], t['max_cycles'], t['timeout_seconds'], t['default_seed']),
-                         (25000000, 512, 60, 102))
+                         (25000000, 640, 60, 102))
         self.assertEqual(t['sources'], ['src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v',
             'src/nand2linux/rtl/core/n2l_pkg.sv',
             'src/nand2linux/rtl/ls/n2l_tlb.sv', 'src/nand2linux/rtl/ls/n2l_mmu.sv',
@@ -58,7 +59,9 @@ class EpochOracle(unittest.TestCase):
         self.assertNotIn('.backend_wait', text)
         self.assertNotIn('u_mmu.', text)
         self.assertIn('.mmu_pte_retry_Q102H(retry)', text)
-        self.assertIn('data_slot_Q102H:data_slot', text)
+        # the data walk starts like a replayed load/store miss (VIPT)
+        self.assertIn('.replay_walk_req(start_data)', text)
+        self.assertIn('data_slot_Q102H:1\'b0', text)
 
 
 if __name__ == '__main__': unittest.main()

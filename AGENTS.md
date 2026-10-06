@@ -106,8 +106,9 @@ the person who owns the mission and directs the crew. In this repository:
 The firstmate may implement an issue directly, but a different crewmate must
 review it. One crewmate may hold different roles on different issues, but no
 crewmate reviews its own work. Keep at most ten active crewmates, excluding the
-firstmate, and three open PRs in one orchestration tree. These are ceilings,
-not targets; finish and merge ready work before opening more.
+firstmate, in one orchestration tree. This is a ceiling, not a target. There is
+no limit on open PRs; open as many as the work needs, and keep driving each one
+through review and merge.
 
 The owner communicates with the firstmate. Crewmates communicate inside the
 orchestration tree. A crewmate that needs an owner decision raises it to the
@@ -138,7 +139,7 @@ Every newly launched Herdr crewmate runs in its harness's autonomous permission
 mode so routine in-scope work does not stall on interactive approvals:
 
 - Codex launches with `--yolo`.
-- Claude Code launches with `--model claude-fable-5-1 --permission-mode auto`.
+- Claude Code launches with `--model claude-opus-5-5 --permission-mode auto`.
   Literal `--yolo` is not a Claude Code option; Claude rejects it as an unknown
   option and the session does not start.
 
@@ -223,7 +224,17 @@ Evidence demonstrates behavior, not merely command success.
    acceptance. Quartus success does not replace Verilator behavior.
 
 Treat warnings as failures unless the owning spec documents why they are safe.
-Use bounded tests and explicit timeouts. Record randomized seeds. Keep logs,
+There is no heavy lock on the WSL build host: agents do not acquire or wait on
+`/tmp/n2l-heavy.lock` or any other WSL-only serialization lock for
+simulations, regressions, builds or Quartus there; such work runs in parallel.
+Board-host physical and resource coordination is unchanged (see the
+[host BKM](wiki/bkm/bkm_host.md)). `n2t_quartus.py` likewise takes the heavy
+lock only on the board host; its tool-private Quartus lock, which keeps its
+own transactions from interleaving, applies on every host.
+
+Use bounded tests and explicit timeouts. Wall-clock timeouts are recommended
+safety envelopes, not acceptance limits: when one expires on a progressing run,
+rerun with a larger bound and record the measured duration. Record randomized seeds. Keep logs,
 waves, and reports below the issue worktree's `workdir/`; summarize durable
 evidence in the PR instead of committing generated output.
 

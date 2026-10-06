@@ -22,8 +22,8 @@ counter definitions, and measurement interval. A simulation speedup is not a
 board speedup. Owner priority plus a resource estimate can select an
 implementation target; measured behavior determines whether it succeeded.
 
-The board profile uses a 12.5 MHz CPU/SoC/SDRAM-controller domain and 25 MHz
-pixels; see the [platform HAS](platform/HAS.md). Existing `mcycle` and
+The DE10-Lite profile uses a 12.5 MHz CPU/SoC/SDRAM-controller domain and the
+DE2-115 a 25 MHz one, both with 25 MHz pixels; see the [platform HAS](platform/HAS.md). Existing `mcycle` and
 `minstret` permit basic IPC measurement. The selected
 [N2DMA production profile](../../tools/n2l-console/SPEC.md) is 2 Mbaud-only:
 it identifies and transfers at exact 2 Mbaud, scans stored SDRAM and releases the

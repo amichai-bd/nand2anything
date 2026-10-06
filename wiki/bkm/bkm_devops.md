@@ -52,6 +52,14 @@ Quartus commands are separate synthesis, timing, assembly, or programming
 actions. They never silently invoke or require Questa. The default timing
 contract is 25 MHz. See the [FPGA BKM](bkm_fpga.md).
 
+## Host setup
+
+The [host setup BKM](bkm_host.md) owns the toolchain inventory and install
+procedures for the WSL2 desktop and the native Arch/Omarchy laptop, including
+the canonical native Quartus at `~/intelFPGA_lite/25.1/quartus`. A host is
+ready when `python3 tools/host/host_check.py check` prints `READY`. Run it on a
+new host and whenever a flow fails before it reaches the design.
+
 ## Regression evidence
 
 There is no hosted CI. The merge gate is the independent reviewer verdict plus

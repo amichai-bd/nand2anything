@@ -56,8 +56,9 @@ PICOLIBC_INCLUDE_TREE_SHA256 = (
 )
 # Firmware variants. Production keeps the real-time cycle clock. The
 # verification-only deterministic variant derives Doom time from retired
-# instructions (minstret) and pauses it across video waits, so frames and
-# their CRCs are identical on every microarchitecture.
+# instructions (minstret) and pauses it across video waits. This defines a
+# reproducible time policy, not a cross-architecture frame/state guarantee.
+# Render verification fixes one game tic per display and requires state witnesses.
 VARIANTS = {
     "production": {
         "defines": [],
@@ -68,6 +69,11 @@ VARIANTS = {
         "defines": ["-DN2D_DETERMINISTIC_TIME=1"],
         "time_source": "minstret_25000_per_ms_video_waits_paused",
         "output": "workdir/software/n2d_doom_deterministic",
+    },
+    "render-verification": {
+        "defines": ["-DN2D_DETERMINISTIC_TIME=1", "-DN2D_VERIFY_SINGLETICS=1"],
+        "time_source": "minstret_25000_per_ms_video_waits_paused",
+        "output": "workdir/software/n2d_doom_render_verification",
     },
 }
 UPSTREAM_WARNING_EXCEPTIONS = (
@@ -223,6 +229,61 @@ def _adapt_scene(text: str) -> str:
     return text
 
 
+# Doom draws straight into the back framebuffer bank (video/HAS.md); the
+# platform requests a bank swap at frame end and, before the next frame's first
+# screen access, waits for it and copies the displayed bank into the back bank.
+BACK_FRAMEBUFFER = "(pixel_t *)0x10000000u"
+ACQUIRE_DECLARATION = "extern void N2D_FramebufferAcquire(void);\n"
+DISPLAY_SEAM = ("    if (nodrawers)\n"
+                "    \treturn;                    // for comparative timing / profiling\n")
+WIPE_SEAM = "\twipestart = nowtime;\n"
+
+
+def _adapt_framebuffer_acquire(text: str) -> str:
+    """Acquire the back bank before D_Display and before each wipe step draws."""
+    if ACQUIRE_DECLARATION not in text:
+        seam = '#include "doomstat.h"\n'
+        if text.count(seam) != 1:
+            raise RuntimeError("pinned d_main.c declaration seam changed")
+        text = text.replace(seam, seam + ACQUIRE_DECLARATION, 1)
+    for seam, hook in ((DISPLAY_SEAM, "    N2D_FramebufferAcquire();\n"),
+                       (WIPE_SEAM, "\tN2D_FramebufferAcquire();\n")):
+        if seam + hook not in text:
+            if text.count(seam) != 1:
+                raise RuntimeError("pinned d_main.c framebuffer-acquire seam changed")
+            text = text.replace(seam, seam + hook, 1)
+    if (text.count(ACQUIRE_DECLARATION) != 1
+            or text.count("N2D_FramebufferAcquire();") != 2):
+        raise RuntimeError("ambiguous framebuffer-acquire hooks")
+    return text
+
+
+def _adapt_direct_video(text: str) -> str:
+    """Point I_VideoBuffer at DG_ScreenBuffer and make I_FinishUpdate a swap."""
+    allocation = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, "
+                  "PU_STATIC, NULL);  // For DOOM to draw on\n")
+    direct = "\tI_VideoBuffer = (byte *)DG_ScreenBuffer;  // back framebuffer bank\n"
+    if direct not in text:
+        if text.count(allocation) != 1:
+            raise RuntimeError("pinned i_video.c screen allocation seam changed")
+        text = text.replace(allocation, direct, 1)
+    release = "\tZ_Free (I_VideoBuffer);\n"
+    if release in text:
+        if text.count(release) != 1:
+            raise RuntimeError("pinned i_video.c screen release seam changed")
+        text = text.replace(release, "", 1)
+    finish = ("void I_FinishUpdate (void)\n{\n"
+              "    /* The frame is already in the back framebuffer bank. */\n"
+              "\tDG_DrawFrame();\n}\n")
+    if finish not in text:
+        text, count = re.subn(
+            r"void I_FinishUpdate \(void\)\n\{.*?\n\tDG_DrawFrame\(\);\n\}\n",
+            lambda _: finish, text, count=1, flags=re.DOTALL)
+        if count != 1:
+            raise RuntimeError("pinned i_video.c finish-update seam changed")
+    return text
+
+
 def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     repository = (Path(__file__).resolve().parents[3]
                   if repository is None else repository)
@@ -282,16 +343,22 @@ def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
         if needle not in text:
             raise RuntimeError("pinned i_video.c palette seam changed")
         text = text.replace(needle, replacement)
+    text = _adapt_direct_video(text)
     video.write_text(text, encoding="utf-8")
 
     generic = engine_dir / "doomgeneric.c"
     text = generic.read_text(encoding="utf-8")
-    old = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4)"
-    new = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * sizeof(pixel_t))"
+    new = f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"
     if new not in text:
-        if old not in text:
+        for old in ("DG_ScreenBuffer = malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4);",
+                    "DG_ScreenBuffer = malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY"
+                    " * sizeof(pixel_t));"):
+            if text.count(old) == 1:
+                text = text.replace(old, new)
+                break
+        else:
             raise RuntimeError("pinned doomgeneric.c allocation seam changed")
-        generic.write_text(text.replace(old, new), encoding="utf-8")
+        generic.write_text(text, encoding="utf-8")
 
     game = engine_dir / "g_game.c"
     text = game.read_text(encoding="utf-8")
@@ -329,6 +396,7 @@ def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     display = engine_dir / "d_main.c"
     text = display.read_text(encoding="utf-8")
     text = _adapt_scene(text)
+    text = _adapt_framebuffer_acquire(text)
     display.write_text(text, encoding="utf-8")
 
     misc = engine_dir / "m_misc.c"
@@ -516,10 +584,34 @@ def _tree_sha256(root: Path) -> str:
     return digest.hexdigest()
 
 
+ENGINE_OPT_LEVELS = ("Os", "O2", "O3")
+PLATFORM_SOURCES = ("w_file_stdc.c", "crt0.S", "fast_memory.c", "platform.c",
+                    "syscalls.c", "clock.c", "capture.c")
+
+
+def compiler_options(engine_opt: str = "Os", engine_lto: bool = False) -> dict:
+    """An explicit engine-only experiment; local ABI objects retain -Os."""
+    if engine_opt not in ENGINE_OPT_LEVELS or type(engine_lto) is not bool:
+        raise ValueError("invalid engine compiler options")
+    engine = [f"-{engine_opt}"]
+    platform = ["-Os"]
+    link = []
+    if engine_lto:
+        engine.append("-flto=1")
+        platform.append("-fno-lto")
+        # Keep link-time optimization deterministic and within one worker.
+        link = [f"-{engine_opt}", "-flto=1", "-flto-partition=one"]
+    return {"engine_opt": engine_opt, "engine_lto": engine_lto,
+            "engine_flags": engine, "platform_flags": platform, "link_flags": link}
+
+
 def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
-                    repository: Path, upstream: bool) -> list[str]:
+                    repository: Path, upstream: bool, *, engine_opt: str = "Os",
+                    engine_lto: bool = False) -> list[str]:
+    options = compiler_options(engine_opt, engine_lto)
+    optimization = options["engine_flags" if upstream else "platform_flags"]
     flags = [
-        gcc, "-march=rv32im", "-mabi=ilp32", "-Os", "-ffreestanding",
+        gcc, "-march=rv32im", "-mabi=ilp32", *optimization, "-ffreestanding",
         "-fno-builtin", "-fno-pic", "-fno-pie", "-mno-relax",
         "-msmall-data-limit=0",
         # Upstream diagnostics use __FILE__.  Keep the firmware byte-identical
@@ -540,9 +632,11 @@ def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
 
 def build(output: Path, repository: Path,
           picolibc_override: Path | None,
-          variant: str = "production") -> dict[str, object]:
+          variant: str = "production", *, engine_opt: str = "Os",
+          engine_lto: bool = False) -> dict[str, object]:
     if variant not in VARIANTS:
         raise ValueError(f"unknown Doom firmware variant: {variant}")
+    options = compiler_options(engine_opt, engine_lto)
     defines = list(VARIANTS[variant]["defines"])
     output = _confined_output(repository, output)
     _validate_output_tree(output)
@@ -570,10 +664,12 @@ def build(output: Path, repository: Path,
     if gcc is None or objcopy is None:
         raise RuntimeError("riscv64-unknown-elf GCC/binutils are required")
     common = _compiler_flags(
-        gcc, engine, include, output, repository, upstream=False
+        gcc, engine, include, output, repository, upstream=False,
+        engine_opt=engine_opt, engine_lto=engine_lto
     ) + defines
     upstream = _compiler_flags(
-        gcc, engine, include, output, repository, upstream=True
+        gcc, engine, include, output, repository, upstream=True,
+        engine_opt=engine_opt, engine_lto=engine_lto
     ) + defines
     # Input identity is computed BEFORE linking, so there is no self-hash cycle.
     # The final manifest binds this recipe identity to full ELF and binary hashes.
@@ -588,9 +684,10 @@ def build(output: Path, repository: Path,
         "sources": source_hashes, "engine_tree": _tree_sha256(engine),
         "libc": picolibc_hashes, "compiler": _version(gcc),
         "engine_archive": ENGINE_SHA256, "wad": WAD_SHA256,
+        "compiler_options": options,
     }
     if defines:
-        # Production identity is unchanged; other variants are distinct.
+        # Production has no timing defines; other variants are distinct.
         identity_inputs["variant_defines"] = defines
     identity = hashlib.sha256(json.dumps(
         identity_inputs, sort_keys=True, separators=(",", ":")
@@ -609,8 +706,7 @@ def build(output: Path, repository: Path,
         obj = build_dir / f"{name}.o"
         _run(upstream + ["-c", str(source), "-o", str(obj)])
         objects.append(obj)
-    for source in ("w_file_stdc.c", "crt0.S", "fast_memory.c", "platform.c",
-                   "syscalls.c", "clock.c", "capture.c"):
+    for source in PLATFORM_SOURCES:
         path = repository / "src/nand2doom/sw/doom" / source
         obj = build_dir / (Path(source).stem + ".o")
         _run(common + ["-c", str(path), "-o", str(obj)])
@@ -620,7 +716,7 @@ def build(output: Path, repository: Path,
     link_map = output / "n2d_doom.map"
     linker = repository / "src/nand2doom/sw/doom/n2d_doom.ld"
     _run([
-        gcc, "-march=rv32im", "-mabi=ilp32", "-nostdlib", "-nostartfiles",
+        gcc, "-march=rv32im", "-mabi=ilp32", *options["link_flags"], "-nostdlib", "-nostartfiles",
         "-fno-pic", "-fno-pie", "-mno-relax", f"-Wl,-T,{linker}",
         "-Wl,--gc-sections", "-Wl,--no-warn-rwx-segments",
         f"-Wl,-Map,{link_map}", *map(str, objects),
@@ -654,6 +750,7 @@ def build(output: Path, repository: Path,
     wad = output / "freedoom1.wad"
     manifest = {
         **inputs, "schema_version": 1, "architecture": "rv32im",
+        "compiler_options": options,
         "variant": {
             "name": variant, "defines": defines,
             "time_source": VARIANTS[variant]["time_source"],
@@ -713,22 +810,33 @@ def selected_variants(command: str, variant: str | None,
                 raise ValueError("--output requires a single --variant")
             return ["production"]
         return [variant or "production"]
-    return list(VARIANTS) if variant in (None, "all") else [variant]
+    if variant is None:
+        return ["production", "deterministic"]  # Preserve the ordinary default build.
+    return list(VARIANTS) if variant == "all" else [variant]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "build"))
     parser.add_argument("--variant", choices=(*VARIANTS, "all"), default=None,
-                        help="firmware variant to build: all (default, each into "
-                             "its own output directory), or production when "
+                        help="firmware variant: default builds production and deterministic; "
+                             "all includes render-verification, or production when "
                              "--output is given; prepare uses one directory")
     parser.add_argument("--output",
                         help="output directory for one variant (default: "
                              "workdir/software/n2d_doom or n2d_doom_deterministic)")
     parser.add_argument("--picolibc-prefix")
+    parser.add_argument("--engine-opt", choices=ENGINE_OPT_LEVELS, default="Os",
+                        help="engine-only optimization experiment (default Os)")
+    parser.add_argument("--engine-lto", action="store_true",
+                        help="LTO only upstream engine objects; platform/capture remain native")
+    parser.add_argument("--plan", action="store_true",
+                        help="show selected recipe without downloads, compiler discovery or writes")
     args = parser.parse_args(argv)
     repository = Path(__file__).resolve().parents[3]
+    if args.command == "prepare" and (args.engine_opt != "Os" or args.engine_lto):
+        parser.error("compiler options apply only to build")
+    options = compiler_options(args.engine_opt, args.engine_lto)
     try:
         variants = selected_variants(args.command, args.variant, args.output)
     except ValueError as error:
@@ -740,12 +848,21 @@ def main(argv: list[str] | None = None) -> int:
             output = _confined_output(repository, requested)
         except ValueError as error:
             parser.error(str(error))
-        if args.command == "prepare":
+        if args.plan:
+            manifests[variant] = {"command": args.command, "variant": variant,
+                                  "output": str(output.relative_to(repository)),
+                                  "defines": list(VARIANTS[variant]["defines"]),
+                                  "compiler_options": options,
+                                  "engine_objects": list(ENGINE_OBJECTS),
+                                  "platform_sources": list(PLATFORM_SOURCES),
+                                  "identity_object": "capture_identity.o"}
+        elif args.command == "prepare":
             manifests[variant] = prepare(output, repository)
         else:
             prefix = (Path(args.picolibc_prefix).resolve()
                       if args.picolibc_prefix else None)
-            manifests[variant] = build(output, repository, prefix, variant)
+            manifests[variant] = build(output, repository, prefix, variant,
+                                       engine_opt=args.engine_opt, engine_lto=args.engine_lto)
     result = manifests[variants[0]] if len(variants) == 1 else manifests
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0

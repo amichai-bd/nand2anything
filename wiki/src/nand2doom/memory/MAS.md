@@ -113,7 +113,7 @@ The conservative healthy-path calculation is:
 | **Total** | **25,362** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
 
 The slot uses the slowest line service in the
-[SDRAM latency table](#sdram-controller): a row-miss read takes 14 clocks
+[SDRAM latency table](#sdram-controller): a row-miss read takes 13 clocks
 from acceptance to registered response and a row-miss write 12. Allow four
 clocks for a refresh before acceptance and five for request/response/cache
 sequencing; 24 clocks covers either line service and the dirty-entry walk.
@@ -212,9 +212,17 @@ controller compares the request's bank and row with that table:
 - **Row miss:** PRECHARGE of that bank only (A10 low), one idle clock (tRP),
   ACTIVE, one idle clock, then the column command. Other banks stay open.
 
-A READ is followed by one CAS-latency clock; beats are then captured into the
-`read_data` register on eight consecutive edges, and the response pulses on
-the edge that captures the last beat. A WRITE command carries beat zero and
+READ enters at controller edge C0 and is registered by the inverted device
+clock at C0+20 ns. The ISSI [IS42S16320D datasheet, page 28](https://www.alldatasheet.com/html-pdf/2160567/ISSI/IS42S16320D-7TL/3521/28/IS42S16320D-7TL.html)
+CAS-latency section defines output launch at n+CL-1. For CAS latency
+two the first output is valid **by** device
+edge n+2: it launches after n+1 plus tAC, at C0+60 ns+tAC. With max tAC 6 ns,
+the controller captures beat zero at C0+80 ns and beat k at C0+(80+40k) ns.
+There is no extra read-wait state. Eight consecutive controller edges fill
+`read_data`; the response pulses on the edge that captures the last beat.
+Sampling one controller edge later drops beat zero and observes released DQ
+for the final beat. The cycle-level models decode the command on the next
+controller edge and therefore return beat k before edge N+1+k. A WRITE command carries beat zero and
 the following seven clocks carry beats one to seven; every beat drives DQ and
 its own DQM pair from the corresponding two byte enables, and the response
 pulses on the edge after the last beat. Auto-precharge is never used.
@@ -223,7 +231,7 @@ Latency from line acceptance to registered response, in 25 MHz clocks:
 
 | Line | Closed bank | Row hit | Row miss |
 | --- | ---: | ---: | ---: |
-| Read | 12 | 10 | 14 |
+| Read | 11 | 9 | 13 |
 | Write | 10 | 8 | 12 |
 
 A refresh that is due when a request arrives adds up to four clocks before
@@ -240,7 +248,7 @@ The refresh-age counter reserves 32 clocks for the bounded in-flight line
 path. It blocks new requests and schedules refresh once age reaches 163
 clocks, precharges all banks if any row is open, waits one clock, issues
 auto-refresh and resets age. The worst path, a row-miss read accepted at age
-162, reaches the REFRESH command 18 clocks later; a parameter check requires
+162, reaches the REFRESH command 17 clocks later; a parameter check requires
 the reserve to cover it, and a simulation assertion enforces the hard
 195-clock maximum even under continuous traffic. Refresh therefore also
 bounds how long a row stays open.

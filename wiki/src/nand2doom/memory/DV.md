@@ -115,7 +115,7 @@ The test first checks directed bursts: a full write and its read-back, the
 beat order at the mapped bank/row/column, per-beat DQM for middle and edge
 beats, a same-bank row miss that leaves another bank open, and a closed-bank
 read. Each directed line must take exactly the MAS latency for its case
-(read 12/10/14 and write 10/8/12 clocks for closed bank, row hit and row miss)
+(read 11/9/13 and write 10/8/12 clocks for closed bank, row hit and row miss)
 and the matching ACTIVE/row-hit count. It rejects a misaligned request and a
 read with byte enables. It then drives 160 back-to-back random full and
 masked lines over three random 64 KiB regions against a byte-level shadow
@@ -131,3 +131,19 @@ python3 tools/build/build.py test n2d_debug_memory --verilator /path/to/verilato
 python3 tools/build/build.py test n2d_sdram_controller --verilator /path/to/verilator
 python3 tools/build/build.py test n2d_uart_debug_memory --verilator /path/to/verilator
 ```
+
+### Independent board-clock capture window
+
+`n2d_sdram_board_timing` (seed 166, 12,000-clock registry bound, 500 us
+simulation timeout) composes only the product controller and resolved public
+SDRAM pins. The device registers READ on the inverted clock and drives beat
+zero 46 ns later (device n+1 plus 6 ns tAC), then seven beats 40 ns apart.
+DQ is explicit poison outside read windows. Memory is seeded with distinct
+halfwords independently of controller writes, proving first/last beat and full
+ordering. Masked writes are compared directly with device storage before
+readback, covering all bytes, first/last bytes, alternating bytes and zero
+enables. Addresses exercise row hits, banks and row misses; refresh spacing
+is checked. The inherited extra read-wait state is a negative control: it
+drops the first halfword and captures final poison, whereas the corrected
+controller returns the complete line. Both full board targets retain their
+UART/streaming integration checks with the same physical launch window.

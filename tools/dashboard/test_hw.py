@@ -335,3 +335,29 @@ class InputBoundaryTests(unittest.TestCase):
         self.assertEqual(job.state,'failed')
         self.assertIn('changed',job.message)
         self.assertEqual(self.store.snapshots(),saved)
+
+
+class DefaultToolTests(unittest.TestCase):
+    """quartus_sta discovery prefers native installs; Windows is the WSL2 fallback."""
+
+    def test_order_quartus_bin_path_native_windows(self):
+        import hw_extract
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bin_dir, path_dir = root / 'qbin', root / 'pathbin'
+            for directory in (bin_dir, path_dir):
+                directory.mkdir()
+                (directory / 'quartus_sta').write_text('#!/bin/sh\n')
+                (directory / 'quartus_sta').chmod(0o755)
+            native, windows = root / 'native_sta', root / 'windows_sta.exe'
+            native.write_text(''); windows.write_text('')
+            with patch.object(hw_extract, 'NATIVE_TOOL', str(native)), \
+                    patch.object(hw_extract, 'WINDOWS_TOOL', str(windows)):
+                env = {'QUARTUS_BIN': str(bin_dir), 'PATH': str(path_dir)}
+                self.assertEqual(hw_extract.default_tool(env), str(bin_dir / 'quartus_sta'))
+                self.assertEqual(hw_extract.default_tool({'PATH': str(path_dir)}), str(path_dir / 'quartus_sta'))
+                self.assertEqual(hw_extract.default_tool({'PATH': str(root / 'none')}), str(native))
+                native.unlink()
+                self.assertEqual(hw_extract.default_tool({'PATH': str(root / 'none')}), str(windows))
+                windows.unlink()
+                self.assertEqual(hw_extract.default_tool({'PATH': str(root / 'none')}), str(native))

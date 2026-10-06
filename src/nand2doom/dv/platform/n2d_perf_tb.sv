@@ -4,7 +4,10 @@
 // UART Reset-PC/Resume packets, then records per-frame cycles, retirements,
 // cache events, framebuffer CRCs and VGA rasters. N2D_PERF_SDRAM selects the
 // real memory controller with a cycle-level SDRAM device; otherwise the
-// two-cycle fast line model is used. All file paths come from plusargs.
+// two-cycle fast line model is used. N2D_PERF_HALF_WIDTH selects the
+// half-width framebuffer geometry of the DE10-Lite; otherwise the full-width
+// DE2-115 geometry is used. A frame ends at a framebuffer bank swap. All file
+// paths come from plusargs.
 module n2d_perf_tb;
     localparam int unsigned CLKS_PER_BIT = 25;
     localparam int unsigned FRAME_BYTES = 320 * 200;
@@ -39,6 +42,7 @@ module n2d_perf_tb;
     logic [15:0] framebuffer_write_address_o;
     logic [31:0] framebuffer_write_data_o;
     logic [3:0] framebuffer_write_strobe_o;
+    logic framebuffer_front_bank_o, framebuffer_swap_pending_o;
     logic instruction_hit_event_o, instruction_miss_event_o;
     logic data_hit_event_o, data_miss_event_o;
     logic debug_memory_request_valid_o, ps2_event_consumed_o;
@@ -50,11 +54,18 @@ module n2d_perf_tb;
     logic [31:0] frame_sequence_o;
     /* verilator lint_on UNUSEDSIGNAL */
 
+`ifdef N2D_PERF_HALF_WIDTH
+    localparam bit FULL_WIDTH = 1'b0;
+    localparam string GEOMETRY = "half";
+`else
+    localparam bit FULL_WIDTH = 1'b1;
+    localparam string GEOMETRY = "full";
+`endif
 `ifdef N2D_PERF_SDRAM
-    n2d_sdram_system u_dut (.*);
+    n2d_sdram_system #(.FRAMEBUFFER_FULL_WIDTH(FULL_WIDTH)) u_dut (.*);
     localparam string BACKEND = "sdram";
 `else
-    n2d_integrated_system u_dut (.*);
+    n2d_integrated_system #(.FRAMEBUFFER_FULL_WIDTH(FULL_WIDTH)) u_dut (.*);
     localparam string BACKEND = "fast";
 `endif
 
@@ -79,13 +90,18 @@ module n2d_perf_tb;
 `endif
     string ppm_dir;
     bit running;
-    logic [7:0] shadow [0:FRAME_BYTES-1];
-    bit written [0:FRAME_BYTES-1];
-    int unsigned written_count;
+    // Per-bank shadow of the displayed 320x200 index image. A half-width
+    // write of an even-x byte also fills the odd-x pixel it represents.
+    logic [7:0] shadow [0:1][0:FRAME_BYTES-1];
+    bit written [0:1][0:FRAME_BYTES-1];
+    int unsigned written_count [0:1];
+    bit last_front, swap_pending, swap_requested;
+    longint unsigned swap_request_cycle, spin_start_cycle;
+    longint unsigned swap_count, swap_wait_total, swap_spin_total, swap_guard_violations;
+    longint unsigned frame_wait, frame_spin;
     bit boot_seen, scene_marker_seen, scene_done;
     int unsigned frames_after_scene, frame_index;
     longint unsigned frame_start_cycle, frame_start_retire;
-    bit frame_open;
     longint unsigned ihit, imiss, dhit, dmiss;
     longint unsigned frame_ihit, frame_imiss, frame_dhit, frame_dmiss;
     bit [31:0] last_marker;
@@ -125,15 +141,32 @@ module n2d_perf_tb;
         return c;
     endfunction
 
-    function automatic logic [31:0] shadow_crc();
+    function automatic logic [31:0] shadow_crc(input bit bank);
         logic [31:0] c = 32'hFFFFFFFF;
-        for (int index = 0; index < FRAME_BYTES; index++) c = crc32_byte(c, shadow[index]);
+        for (int index = 0; index < FRAME_BYTES; index++) c = crc32_byte(c, shadow[bank][index]);
         return ~c;
     endfunction
 
+    // Observation fields are zero outside a valid retirement, so the count
+    // is the order of the last valid retirement plus one.
+    longint unsigned last_order_plus_one;
     function automatic longint unsigned retired();
-        return observation_order_o + 64'd1;
+        return last_order_plus_one;
     endfunction
+
+    `include "src/nand2doom/dv/platform/n2d_perf_state.svh"
+    `include "src/nand2doom/dv/platform/n2d_perf_singletics.svh"
+
+    // Dump the same passive FB shadow used by this harness's CRC oracle.
+    task automatic dump_single_tic_pixels(input string label);
+        int fd;
+        if (single_enabled) begin
+            fd = $fopen({ppm_dir, "/doom-", label, "-fb.bin"}, "wb");
+            if (fd == 0) $fatal(1, "cannot write framebuffer pixel artifact");
+            for (int index = 0; index < FRAME_BYTES; index++) $fwrite(fd, "%c", shadow[last_front][index]);
+            $fclose(fd);
+        end
+    endtask
 
     // ------------------------------------------------------------------
     // Stimulus: preload, reset release, UART start.
@@ -241,6 +274,8 @@ module n2d_perf_tb;
         end
         resume_cycle = cycle;
         resume_retired = retired();
+        frame_start_cycle = cycle;
+        frame_start_retire = resume_retired;
         running = 1;
         $fdisplay(report_fd, "resumed cycle=%0d retired=%0d", cycle, resume_retired);
     end
@@ -286,6 +321,8 @@ module n2d_perf_tb;
 
     task automatic finish_run(input string status);
         report_pmon("total", 0, 0);
+        $fdisplay(report_fd, "swap geometry=%s count=%0d wait=%0d spin=%0d guard_violations=%0d",
+                  GEOMETRY, swap_count, swap_wait_total, swap_spin_total, swap_guard_violations);
 `ifdef N2D_PERF_FST
         if (fst_end != 0 && !fst_started) status = "fst-window-not-reached";
 `endif
@@ -299,6 +336,9 @@ module n2d_perf_tb;
     endtask
 
     always @(negedge clk_i) begin
+        observe_game_state();
+        observe_single_tic_calls();
+        if (observation_valid_o) last_order_plus_one = observation_order_o + 64'd1;
         if (running) begin
             if (instruction_hit_event_o) ihit++;
             if (instruction_miss_event_o) imiss++;
@@ -328,57 +368,91 @@ module n2d_perf_tb;
                         || system_completion_o[31:12] == 20'hD00DE)
                     finish_run("runtime-failure-marker");
             end
-            if (framebuffer_write_valid_o) begin
-                if (framebuffer_write_address_o == 16'h0) begin
-                    frame_open = 1;
-                    frame_start_cycle = cycle;
-                    frame_start_retire = retired();
-                    frame_ihit = ihit; frame_imiss = imiss; frame_dhit = dhit; frame_dmiss = dmiss;
-                end
-                for (int lane = 0; lane < 4; lane++) begin
-                    if (framebuffer_write_strobe_o[lane]
-                            && 32'(framebuffer_write_address_o) + 32'(lane) < FRAME_BYTES) begin
-                        shadow[32'(framebuffer_write_address_o) + 32'(lane)] =
-                            framebuffer_write_data_o[lane*8 +: 8];
-                        if (!written[32'(framebuffer_write_address_o) + 32'(lane)]) begin
-                            written[32'(framebuffer_write_address_o) + 32'(lane)] = 1;
-                            written_count++;
-                        end
+            // Bank swap: the frame that was just drawn becomes the front
+            // bank. Writes sampled on this edge commit with the new front
+            // bank, so the swap is handled first.
+            swap_pending = framebuffer_swap_pending_o;
+            if (framebuffer_front_bank_o != last_front) begin
+                last_front = framebuffer_front_bank_o;
+                swap_count++;
+                frame_wait = swap_requested ? cycle - swap_request_cycle : 0;
+                frame_spin = (spin_start_cycle != 0) ? cycle - spin_start_cycle : 0;
+                swap_wait_total += frame_wait;
+                swap_spin_total += frame_spin;
+                swap_requested = 0;
+                spin_start_cycle = 0;
+                $fdisplay(report_fd,
+                    "frame index=%0d start=%0d end=%0d retired_start=%0d retired_end=%0d crc=0x%08h ihit=%0d imiss=%0d dhit=%0d dmiss=%0d after_scene=%0d wait=%0d spin=%0d",
+                    frame_index, frame_start_cycle - resume_cycle, cycle - resume_cycle,
+                    frame_start_retire, retired(), shadow_crc(last_front), ihit - frame_ihit,
+                    imiss - frame_imiss, dhit - frame_dhit, dmiss - frame_dmiss, scene_done,
+                    frame_wait, frame_spin);
+                if (stream_on)
+                    stream_record(8'd8, 8'(scene_done), 32'(frame_index), 32'(retired()), 32'h0);
+                // Per-frame PMON deltas run end to end between swaps,
+                // matching the cycles-per-frame interval.
+                if (frame_end_seen)
+                    report_pmon(scene_done ? "gameplay" : "frame", frame_index, 1);
+                frame_end_seen = 1;
+                foreach (pmon_count[k]) pmon_frame_base[k] = pmon_count[k];
+                foreach (cycle_count[k]) cycle_frame_base[k] = cycle_count[k];
+                frame_start_cycle = cycle;
+                frame_start_retire = retired();
+                frame_ihit = ihit; frame_imiss = imiss; frame_dhit = dhit; frame_dmiss = dmiss;
+                report_game_state("frame", frame_index);
+                if (scene_done) dump_single_tic_pixels($sformatf("frame-%03d", frames_after_scene + 1));
+                frame_index++;
+                if (scene_done) begin
+                    // Capture every gameplay frame's next raster; a frame
+                    // is millions of cycles, far longer than one raster.
+                    frames_after_scene++;
+                    if (!vga_armed && !vga_active) begin
+                        vga_armed = 1;
+                        vga_label = $sformatf("frame-%03d", frames_after_scene);
+                        finish_after_vga = (frames_after_scene >= frames_wanted);
                     end
                 end
-                if (32'(framebuffer_write_address_o) == FRAME_BYTES - 4 && frame_open) begin
-                    frame_open = 0;
-                    $fdisplay(report_fd,
-                        "frame index=%0d start=%0d end=%0d retired_start=%0d retired_end=%0d crc=0x%08h ihit=%0d imiss=%0d dhit=%0d dmiss=%0d after_scene=%0d",
-                        frame_index, frame_start_cycle - resume_cycle, cycle - resume_cycle,
-                        frame_start_retire, retired(), shadow_crc(), ihit - frame_ihit,
-                        imiss - frame_imiss, dhit - frame_dhit, dmiss - frame_dmiss, scene_done);
-                    if (stream_on)
-                        stream_record(8'd8, 8'(scene_done), 32'(frame_index), 32'(retired()), 32'h0);
-                    // Per-frame PMON deltas run end to end between completed
-                    // copies, matching the cycles-per-frame interval.
-                    if (frame_end_seen)
-                        report_pmon(scene_done ? "gameplay" : "frame", frame_index, 1);
-                    frame_end_seen = 1;
-                    foreach (pmon_count[k]) pmon_frame_base[k] = pmon_count[k];
-                    foreach (cycle_count[k]) cycle_frame_base[k] = cycle_count[k];
-                    frame_index++;
-                    if (scene_done) begin
-                        // Capture every gameplay frame's next raster; a frame
-                        // is ~13M cycles, far longer than one 420k raster.
-                        frames_after_scene++;
-                        if (!vga_armed && !vga_active) begin
-                            vga_armed = 1;
-                            vga_label = $sformatf("frame-%03d", frames_after_scene);
-                            finish_after_vga = (frames_after_scene >= frames_wanted);
+            end
+            if (u_dut.u_system.framebuffer_swap_request && !swap_requested) begin
+                swap_requested = 1;
+                swap_request_cycle = cycle;
+            end
+            // Software spins on the swap status (video control 0x008) only
+            // when it needs the back bank before the swap completed.
+            if (swap_pending && spin_start_cycle == 0 && u_dut.u_system.data_request_valid
+                    && !u_dut.u_system.data_request_write
+                    && u_dut.u_system.data_request_address == 32'h2000_1008)
+                spin_start_cycle = cycle;
+            if (framebuffer_write_valid_o) begin
+                // Guard: drawing must wait for a requested swap to complete.
+                if (swap_pending || u_dut.u_system.framebuffer_swap_request) begin
+                    swap_guard_violations++;
+                    $fdisplay(report_fd, "guard cycle=%0d address=0x%04h write while swap pending",
+                              cycle - resume_cycle, framebuffer_write_address_o);
+                    finish_run("write-while-swap-pending");
+                end
+                for (int lane = 0; lane < 4; lane++) begin
+                    int unsigned target;
+                    target = 32'(framebuffer_write_address_o) + 32'(lane);
+                    if (framebuffer_write_strobe_o[lane] && target < FRAME_BYTES
+                            && (FULL_WIDTH || lane[0] == 1'b0)) begin
+                        for (int pixel = 0; pixel < (FULL_WIDTH ? 1 : 2); pixel++) begin
+                            shadow[!last_front][target + 32'(pixel)] = framebuffer_write_data_o[lane*8 +: 8];
+                            if (!written[!last_front][target + 32'(pixel)]) begin
+                                written[!last_front][target + 32'(pixel)] = 1;
+                                written_count[!last_front]++;
+                            end
                         end
                     end
                 end
             end
-            if (!scene_done && scene_marker_seen && written_count == FRAME_BYTES) begin
+            if (!scene_done && scene_marker_seen && !swap_pending && !swap_requested
+                    && written_count[last_front] == FRAME_BYTES) begin
                 scene_done = 1;
+                report_game_state("scene", frame_index);
+                dump_single_tic_pixels("scene");
                 $fdisplay(report_fd, "scene cycle=%0d retired=%0d crc=0x%08h boot_seen=%0d ihit=%0d imiss=%0d dhit=%0d dmiss=%0d",
-                          cycle - resume_cycle, retired(), shadow_crc(), boot_seen, ihit, imiss, dhit, dmiss);
+                          cycle - resume_cycle, retired(), shadow_crc(last_front), boot_seen, ihit, imiss, dhit, dmiss);
                 vga_armed = 1; vga_label = "scene";
                 finish_after_vga = (frames_wanted == 0);
             end
@@ -442,7 +516,7 @@ module n2d_perf_tb;
     // I-cache request whose 16-byte line differs from the previous one
     // (address = line), 4 D-cache miss event, 5 I-cache miss event, 6 line
     // request accepted (aux = owner | write << 4, address = line), 7 line
-    // response (aux = owner), 8 completed frame copy (aux = after the first
+    // response (aux = owner), 8 completed frame (bank swap) (aux = after the first
     // scene, address = frame index, pc = retired count), 9 stream start (pc
     // = retired count). Retired memory operations are in program order,
     // which is the blocking D-cache's access order.

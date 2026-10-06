@@ -41,12 +41,14 @@ def _beq(rs1, rs2, offset):
         (rs1 << 15) | (((imm >> 1) & 0xf) << 8) | (((imm >> 11) & 1) << 7) | 0x63
 
 
-# Commit the palette, poll the input FIFO DATA register until a PS/2 event
-# arrives, store it at RESULT and park. x5/x6 are scratch registers.
+# Commit the palette and swap the framebuffer banks (the host poked the back
+# bank), poll the input FIFO DATA register until a PS/2 event arrives, store
+# it at RESULT and park. x5/x6 are scratch registers.
 PROGRAM = (
     (0x20001 << 12) | (5 << 7) | 0x37,  # lui  x5, 0x20001 (video control)
     _i(0x13, 6, 0, 0, 1),               # addi x6, x0, 1
     _s(6, 5, 0),                        # sw   x6, 0(x5): palette commit
+    _s(6, 5, 8),                        # sw   x6, 8(x5): framebuffer swap
     (0x20002 << 12) | (5 << 7) | 0x37,  # lui  x5, 0x20002 (input DATA)
     _i(0x03, 6, 2, 5, 0),               # lw   x6, 0(x5): pops one event
     _beq(6, 0, -4),                     # beq  x6, x0, -4: empty reads zero
@@ -80,9 +82,9 @@ async def board_serial_sdram_video_contract(dut):
         assert int(dut.VGA_BLANK_N.value) == 1 and int(dut.VGA_SYNC_N.value) == 0
 
     async def read_return(beats):
-        # CL2 from the external rising edge, then the datasheet's max tAC;
+        # CL2 data is valid by device n+2, launched after n+1+tAC;
         # each later beat follows one device clock after the previous one.
-        await Timer(86, unit="ns")
+        await Timer(46, unit="ns")
         for index, value in enumerate(beats):
             dut.dram_data_i.value = value
             dut.dram_drive_i.value = 1
@@ -205,8 +207,9 @@ async def board_serial_sdram_video_contract(dut):
     # bank, the first 16 source pixels of row 0 at index 0, then the program.
     await exchange(CMD_POKE, 20, address=PALETTE_ENTRY, words=(COLOR,), byte_enable=15)
     await exchange(CMD_POKE, 21, address=FRAMEBUFFER, words=(0, 0, 0, 0), byte_enable=15)
-    await exchange(CMD_POKE, 22, address=0, words=PROGRAM, byte_enable=15)
-    await exchange(CMD_RESUME, 23)
+    await exchange(CMD_POKE, 22, address=0, words=PROGRAM[:8], byte_enable=15)
+    await exchange(CMD_POKE, 23, address=32, words=PROGRAM[8:], byte_enable=15)
+    await exchange(CMD_RESUME, 24)
 
     # One Set-2 make code on the on-board PS/2 pins (device-clocked frame).
     await Timer(20, unit="us")
@@ -218,14 +221,15 @@ async def board_serial_sdram_video_contract(dut):
         dut.PS2_CLK.value = 1
     dut.PS2_DAT.value = 1
     await Timer(50, unit="us")
-    await exchange(CMD_HALT, 24, timeout_us=3000)
-    assert await exchange(CMD_PEEK, 25, address=RESULT, count=1) == ((1 << 31) | SCAN_CODE,), \
+    await exchange(CMD_HALT, 25, timeout_us=3000)
+    assert await exchange(CMD_PEEK, 26, address=RESULT, count=1) == ((1 << 31) | SCAN_CODE,), \
         "PS/2 event did not reach the program"
     assert model.writes and model.bursts and len(model.refresh) > 5
     assert max(b - a for a, b in zip(model.refresh, model.refresh[1:])) <= 195
     task.cancel()
 
-    # The committed palette becomes active at the vertical-blank boundary
+    # The committed palette and the swapped framebuffer bank become active at
+    # the same vertical-blank boundary
     # (line 480) that precedes the next vertical sync pulse. Scaled source
     # row 0 then appears on output lines 40 and 41 of the following frame.
     await FallingEdge(dut.VGA_VS)

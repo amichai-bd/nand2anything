@@ -112,8 +112,15 @@ module n2d_uart_debug
     // One memory owner: the idle engine sees no completions during a session.
     assign txn_req_o = stream_session ? stream_txn_req : engine_txn_req;
     assign mem_req_o = stream_session ? stream_mem_req : engine_mem_req;
-    assign engine_txn_status = stream_session ?
-        '{arb_grant: txn_status_i.arb_grant, txn_done: 1'b0, txn_error: 1'b0} : txn_status_i;
+    // Explicit field assignments: Quartus cannot type an assignment pattern
+    // that is an operand of the conditional operator.
+    always_comb begin
+        engine_txn_status = txn_status_i;
+        if (stream_session) begin
+            engine_txn_status.txn_done = 1'b0;
+            engine_txn_status.txn_error = 1'b0;
+        end
+    end
     assign engine_mem_rsp = stream_session ? '0 : mem_rsp_i;
 
     `N2A_ASSERT_CLOCKED_FATAL(clk_i, reset_i, (!$isunknown({rx_busy, tx_busy})),
