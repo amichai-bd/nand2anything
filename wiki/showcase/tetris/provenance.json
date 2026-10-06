@@ -2,23 +2,26 @@
   "schema_version": 1,
   "label": "Hack emulator simulation; not a physical board capture or webcam photograph",
   "acquisition": "software Hack emulator screen-memory PNG (1 bpp, 512x256)",
-  "source_commit": "0144058fa92fe0e016aee3c8a64603db973b3e1a",
+  "source_commit": "986fc6e08d6a572fbd6ddcca0934e84974ab9ae1",
   "seed": 15,
+  "piece": "I",
   "gravity_parked": 100,
   "width": 512,
   "height": 256,
   "playback": "3 samples, 1000ms each, loop=0; sampled animation, not measured FPS or physical VGA sync",
-  "command": "python3 -B src/nand2tetris/tools/tetris_showcase_capture.py --output workdir/final-capture --seed 15",
+  "command": "python3 -B src/nand2tetris/tools/tetris_showcase_capture.py --output workdir/n2t/tetris-showcase/capture --seed 15",
   "rom_words": 14196,
   "rom_sha256": "d8a1479e3b60d180dd2b174c3aaf2b799379a9991a1cb170cb4d4abed38486d1",
   "tool": "src/nand2tetris/tools/tetris_showcase_capture.py",
-  "tool_sha256": "53c943635d3b770db60224d5ff0c95f9d93dd9ed8ff45d973a37f9f97fa7488e",
+  "tool_sha256": "e6fb5b33263c17d88d269fb3fd8e3981af8a1fa697a32d4333aafb77ae214b58",
   "emulator": "src/nand2tetris/tools/hack_emu.py",
+  "pillow_version": "10.2.0",
   "pillow_note": "GIF pixels verified against source PNGs; encoded bytes depend on Pillow",
   "frames": [
     {
       "png": "frame-001.png",
-      "label": "initialized spawn (simulation)",
+      "label": "initialized spawn: I piece at row 0, columns 3..6 (simulation)",
+      "piece": "I",
       "occupied_cells": [
         [
           0,
@@ -44,7 +47,8 @@
     },
     {
       "png": "frame-002.png",
-      "label": "after three gravity drops (simulation)",
+      "label": "after three gravity drops: I piece at row 3, columns 3..6 (simulation)",
+      "piece": "I",
       "occupied_cells": [
         [
           3,
@@ -70,7 +74,8 @@
     },
     {
       "png": "frame-003.png",
-      "label": "one left move and the next gravity drop (simulation)",
+      "label": "one left move and the next gravity drop: I piece at row 4, columns 2..5 (simulation)",
+      "piece": "I",
       "occupied_cells": [
         [
           4,
