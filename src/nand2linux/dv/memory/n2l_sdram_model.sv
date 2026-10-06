@@ -225,6 +225,11 @@ module n2l_sdram_model #(
                     if (cycle < POWERUP_MIN) $fatal(1, "n2l_sdram_model: powerup too short");
                     if (write_remaining != 0 || cycle - last_write < 1)
                         $fatal(1, "n2l_sdram_model: early write precharge");
+                    // JEDEC: a PRECHARGE before READ + BL truncates the burst
+                    // (one at READ + BL lets the remaining beats finish)
+                    if (read_remaining != 0 &&
+                        cycle - (read_due - n2l_sdram_pkg::SDRAM_CAS_LATENCY) < n2l_sdram_pkg::SDRAM_BURST_BEATS)
+                        $fatal(1, "n2l_sdram_model: precharge truncates a read burst");
                     for (int b = 0; b < 4; b++) begin
                         if (addr[10] || (b == int'(bank))) begin
                             if (bank_open[b] && (cycle - last_activate[b] < 2))

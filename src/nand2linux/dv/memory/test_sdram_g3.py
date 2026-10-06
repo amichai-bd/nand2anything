@@ -50,7 +50,7 @@ class Driver:
             self.cycle += 1
             assert self.cycle <= MAX_CYCLES, 'G3 cycle cap'
             if int(d.response_valid.value):
-                self.oracle.response(int(d.response_data.value))
+                self.oracle.response(int(d.response_data.value), self.cycle)
         await Timer(19, unit='ns')
         d.clk.value = 0  # actual DRAM_CLK rising edge; device samples pins
         await Timer(1, unit='ns')
@@ -65,6 +65,9 @@ class Driver:
                 assert not accepted and command == REFRESH, ('refresh priority', self.cycle, command)
                 if valid:
                     self.priority_refreshes += 1
+            elif command == REFRESH and self.oracle.mode_cycle is not None:
+                # An early (opportunistic) refresh never displaces a request
+                assert not valid, ('early refresh in front of a request', self.cycle)
         return accepted
 
     async def operation(self, op):
