@@ -10,12 +10,14 @@ flow and reviews fit, timing, warnings and the per-instance
 `INTEL_DEVICE_FAMILY` override. `update_mif` re-targets the compiled design
 to a new program with `quartus_cdb --update_mif` and `quartus_asm`, no
 re-fit. `program` configures the board over the USB-Blaster with
-`quartus_pgm`. Each action holds the shared host locks (the same files as the
-shell `flock` convention) for its whole transaction: project inputs, the
-vendor tools in an owned process group that a timeout kills completely, and
-the artifact hashes and records. Lock waits never count against a tool's
-timeout or measured time. Programming holds only the Quartus lock (firstmate
-decision, see `program`).
+`quartus_pgm`. Each action holds its locks (the same files as the shell
+`flock` convention) for its whole transaction: project inputs, the vendor
+tools in an owned process group that a timeout kills completely, and the
+artifact hashes and records. Lock waits never count against a tool's timeout
+or measured time. The Quartus lock is held on every host; the heavy lock only
+for synthesis and the MIF update on the board host, because the WSL build
+host has no heavy lock (see `lock_paths`). Programming holds only the Quartus
+lock (firstmate decision, see `program`).
 The CLI exposes the same three actions; `--dry-run` prints the commands.
 """
 from __future__ import annotations
@@ -38,6 +40,8 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools/build"))
+sys.path.insert(0, str(ROOT / "tools/host"))
+import host_check  # noqa: E402
 import rom_image  # noqa: E402
 from src.nand2tetris.tools import n2t_build  # noqa: E402
 
@@ -47,7 +51,9 @@ ROM_MIF = "hack_rom.mif"                            # hack_de2_115's ROM_INIT_FI
 ROM_WIDTH, ROM_DEPTH = 16, 32768
 DEFAULT_SOURCES = (ROOT / "src/nand2tetris/sw/tetris", ROOT / "src/nand2tetris/sw/os")
 QUARTUS_BIN = Path(os.environ.get("QUARTUS_BIN", str(Path.home() / "intelFPGA_lite/25.1/quartus/bin")))
-# Shared host locks: heavy jobs run one at a time; Quartus also serializes with nand2linux.
+# The Quartus lock keeps this tool's synthesis/MIF-update/programming transactions
+# on one staged project from interleaving (correctness, every host). The heavy lock
+# is the board host's compute-pressure queue; the WSL build host has none.
 HEAVY_LOCK, QUARTUS_LOCK = "/tmp/n2l-heavy.lock", "/tmp/n2l-quartus.lock"
 COMPILE_TIMEOUT, UPDATE_TIMEOUT, PROGRAM_TIMEOUT = 3600, 900, 120
 PROGRAM_OK = ("Configuration succeeded", "Successfully performed operation(s)")
@@ -137,17 +143,24 @@ def quartus_argv(tool: str, *args: str) -> list[str]:
     return [str(QUARTUS_BIN / tool), *args]
 
 
-def lock_paths(heavy: bool) -> list[str]:
-    """The shared host locks an action holds: Quartus always, heavy for synthesis."""
-    return [HEAVY_LOCK, QUARTUS_LOCK] if heavy else [QUARTUS_LOCK]
+def build_host() -> bool:
+    """True on the WSL build host (wiki/bkm/bkm_host.md), which has no heavy lock."""
+    return host_check.is_wsl(host_check.Host())
+
+
+def lock_paths(heavy: bool, wsl: bool | None = None) -> list[str]:
+    """The locks an action holds: Quartus always; heavy for synthesis and the
+    MIF update, on the board host only. `wsl` defaults to `build_host()`."""
+    wsl = build_host() if wsl is None else wsl
+    return [HEAVY_LOCK, QUARTUS_LOCK] if heavy and not wsl else [QUARTUS_LOCK]
 
 
 @contextmanager
-def locked(heavy: bool = True):
-    """Hold the shared locks (same files as the shell `flock` convention) for
-    the vendor runs inside, so a wait for another job never counts against a
+def locked(heavy: bool = True, wsl: bool | None = None):
+    """Hold the locks (same files as the shell `flock` convention) for the
+    vendor runs inside, so a wait for another job never counts against a
     tool's timeout or measured time."""
-    handles = [open(path, "a") for path in lock_paths(heavy)]  # noqa: SIM115
+    handles = [open(path, "a") for path in lock_paths(heavy, wsl)]  # noqa: SIM115
     try:
         for handle in handles:
             fcntl.flock(handle, fcntl.LOCK_EX)
@@ -157,11 +170,11 @@ def locked(heavy: bool = True):
             handle.close()  # closing releases the flock
 
 
-def commands(action: str) -> list[list[str]]:
+def commands(action: str, wsl: bool | None = None) -> list[list[str]]:
     """The vendor commands an action runs, in order, with their locks as the
     equivalent shell `flock` prefix (the dry-run plan)."""
     heavy = action != "program"
-    prefix = [word for path in lock_paths(heavy) for word in ("flock", path)]
+    prefix = [word for path in lock_paths(heavy, wsl) for word in ("flock", path)]
     return [prefix + argv for argv in {
         "build": [quartus_argv("quartus_sh", "--flow", "compile", PROJECT)],
         "update": [quartus_argv("quartus_cdb", PROJECT, "--update_mif"), quartus_argv("quartus_asm", PROJECT)],
