@@ -320,7 +320,7 @@ def main(argv=None):
         return report['returncode']
     try:
         if args.action == 'run':
-            groups = sorted({(e.area, e.level) for e in selected})
+            groups = sorted({(e.area, e.level) for e in selected}, key=str)  # level None for pending entries
             metadata = dict(schema_version=1, campaign=campaign.name,
                             groups=[dict(area=a, level=l) for a, l in groups],
                             membership_sha256=regression.membership_digest(selected, jobs), jobs=jobs,

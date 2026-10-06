@@ -93,6 +93,7 @@ class RegressCLITests(unittest.TestCase):
     def test_run_entry_selects_exactly_or_errors(self):
         for flags, expected in [(['--entry', 'one'], ['one']),
                                 (['--entry', 'pending'], ['pending']),
+                                (['--entry', 'one', '--entry', 'pending'], ['one', 'pending']),
                                 (['--entry', 'one', '--level', 'level0'], ['one']),
                                 (['--entry', 'one', '--area', 'infra', '--level', 'all-tests'], ['one']),
                                 (['--entry', 'one', '--entry', 'two', '--level', 'level0', '--level', 'level1'],
