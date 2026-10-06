@@ -65,7 +65,7 @@ module n2l_mc_g3_fixture (
         .dram_cs_n(dram_cs_n), .dram_clk(dram_clk), .dram_dqml(dram_dqml),
         .dram_dqmh(dram_dqmh), .dram_data(dram_data), .model_refreshes(model_refreshes),
         .model_reads(model_reads), .model_writes(model_writes), .model_unwritten(model_unwritten),
-        .probe_rst(1'b1), .probe_addr('0), .probe_bank('0),
+        .probe_enable(1'b0), .probe_addr('0), .probe_bank('0),
         .probe_ras_n(1'b1), .probe_cas_n(1'b1), .probe_we_n(1'b1),
         .probe_drive(unused_probe_drive), .probe_reads(unused_probe_reads),
         .probe_truncations(unused_probe_truncations)

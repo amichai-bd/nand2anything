@@ -177,7 +177,7 @@ class ContractTests(unittest.TestCase):
         # Current canonical45db child: warm-engine inputs explicitly tied low;
         # unchanged by this MC-only fixture extension. Not lint requalification.
         self.assertEqual(hashlib.sha256((root/t['sources'][-2]).read_bytes()).hexdigest(),
-                         '489e782e5236300d248bf2dabe497bcbf03c98857cde3c1e2b7b1bd75d811c6e')
+                         '1037dca6547afccba09c52248fa4ed1a3914b15cab83298cdf620e54c6863d52')
         self.assertEqual(t['public_depth'], 1)
 
     def test_reset_requires_pending_unaccepted_read_and_buffer(self):

@@ -122,12 +122,23 @@ async def stream_until_held(d, fetch_address, fill_address, want=None, limit=150
     # grant (the controller never idles, so no opportunistic refresh): the
     # refresh then becomes mandatory at a capture point and holds the
     # presented request. Returns the held (owner, address) with nothing busy.
+    # A steady fetch/fill train can put the same owner at every refresh, so a
+    # hold of the other owner lets everything finish, idles a gap one cycle
+    # longer each time and restarts the train against a new refresh phase.
     deadline = d.cycle + limit
+    gap = 0
     while True:
         held = d.contract.held
         if held is not None and d.contract.busy is None and want in (None, held[0]):
             return held
         assert d.cycle < deadline, ('no refresh-held request', d.cycle)
+        if held is not None and d.contract.busy is None:
+            await d.until(lambda: d.contract.held is None and d.contract.busy is None
+                          and not d.contract.pending)
+            gap += 1
+            for _ in range(gap):
+                await d.step()
+            continue
         reads = {}
         if held is None:
             if 'fetch' not in d.contract.pending:
