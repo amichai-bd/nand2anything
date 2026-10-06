@@ -9,6 +9,7 @@ module n2d_cached_rv32im (
     output logic [25:0]  instruction_line_request_address_o,
     output logic [127:0] instruction_line_request_write_data_o,
     output logic [15:0]  instruction_line_request_byte_enable_o,
+    output logic         instruction_line_request_prefetch_o,
     input  logic         instruction_line_response_valid_i,
     input  logic [127:0] instruction_line_response_data_i,
     input  logic         instruction_line_response_error_i,
@@ -75,6 +76,8 @@ module n2d_cached_rv32im (
     // events and exposes no PMON port.
     /* verilator lint_off UNUSEDSIGNAL */
     logic [127:0] pmon_events;
+    // I-cache prefetch events feed only the platform PMON.
+    logic [2:0] prefetch_events;
     /* verilator lint_on UNUSEDSIGNAL */
 
     n2d_rv32im_core u_core (
@@ -132,6 +135,7 @@ module n2d_cached_rv32im (
         .line_request_address_o(instruction_line_request_address_o),
         .line_request_write_data_o(instruction_line_request_write_data_o),
         .line_request_byte_enable_o(instruction_line_request_byte_enable_o),
+        .line_request_prefetch_o(instruction_line_request_prefetch_o),
         .line_response_valid_i(instruction_line_response_valid_i),
         .line_response_data_i(instruction_line_response_data_i),
         .line_response_error_i(instruction_line_response_error_i),
@@ -139,7 +143,10 @@ module n2d_cached_rv32im (
         .maintenance_ready_o(instruction_maintenance_ready_o),
         .maintenance_done_o(instruction_maintenance_done_o),
         .hit_event_o(instruction_hit_event_o),
-        .miss_event_o(instruction_miss_event_o)
+        .miss_event_o(instruction_miss_event_o),
+        .prefetch_issue_event_o(prefetch_events[0]),
+        .prefetch_useful_event_o(prefetch_events[1]),
+        .prefetch_drop_event_o(prefetch_events[2])
     );
 
     n2d_dcache u_dcache (

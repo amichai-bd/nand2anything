@@ -210,14 +210,19 @@ async def cached_rv32im_memory_traffic(dut):
     assert service.d_hits > 0 and service.d_misses > 0
     assert len(service.i_transactions) >= 3
     assert len(service.d_transactions) == 1, "store allocation should serve both following loads"
-    # Every lookup hit completes exactly one edge after acceptance; misses
-    # take longer, so the one-edge count equals the hit-event count.
-    assert i_monitor.latencies.count(1) == service.i_hits, (i_monitor.latencies, service.i_hits)
-    assert d_monitor.latencies.count(1) == service.d_hits, (d_monitor.latencies, service.d_hits)
-    assert all(latency > 1 for latency in i_monitor.latencies if latency != 1)
-
     await FallingEdge(dut.clk_i)
     dut.enable_i.value = 0
+    # Every lookup hit completes exactly one edge after acceptance; misses
+    # take longer, so the one-edge count equals the hit-event count. A hit
+    # sampled on the final edge registers its event one edge later, so the
+    # counts are compared after that edge.
+    i_latencies = list(i_monitor.latencies)
+    d_latencies = list(d_monitor.latencies)
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    assert i_latencies.count(1) == service.i_hits, (i_latencies, service.i_hits)
+    assert d_latencies.count(1) == service.d_hits, (d_latencies, service.d_hits)
+    assert all(latency > 1 for latency in i_latencies if latency != 1)
     await _start_maintenance(dut, "data", 1400)
     assert not int(dut.data_maintenance_error_o.value)
     assert read_word(memory, 0x80) == 127, "D-cache maintenance did not write back signature"

@@ -2,6 +2,7 @@ module n2d_memory_controller (
     input  logic         clk_i,
     input  logic         reset_i,
     input  logic         instruction_request_valid_i,
+    input  logic         instruction_request_prefetch_i,
     output logic         instruction_request_ready_o,
     input  logic [25:0]  instruction_request_address_i,
     output logic         instruction_response_valid_o,
@@ -76,6 +77,7 @@ module n2d_memory_controller (
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,
         .master_request_valid_i(master_request_valid),
+        .master_request_prefetch_i({2'b00, instruction_request_prefetch_i}),
         .master_request_ready_o(master_request_ready),
         .master_request_write_i(master_request_write),
         .master_request_address_i(master_request_address),

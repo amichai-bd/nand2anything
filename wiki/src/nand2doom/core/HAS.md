@@ -214,7 +214,7 @@ platform supplies its event sources through `pmon_platform_events_i`, indexed
 the same way; IDs owned by the core are generated inside it.
 
 Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
-Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 77)
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 73..75 and every ID above 77)
 read back as 0 when written. Events overlap: wait events are not an exclusive
 cycle partition, and a CPI stack is derived by a priority classifier over
 `pmon_events_o`, not by summing counters.
@@ -231,14 +231,14 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
 | 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
 | 12 | ICACHE_DEMAND_ACCESS | occurrences | platform | I-cache lookup (hit or miss event) |
-| 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event |
-| 14 | ICACHE_REFILL | lines | platform | Error-free I-cache line response |
+| 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event: lookup misses both ways, including misses the prefetch serves |
+| 14 | ICACHE_REFILL | lines | platform | Error-free I-cache line response, prefetches included |
 | 15 | DCACHE_READ_ACCESS | occurrences | platform | D-cache lookup for a load |
 | 16 | DCACHE_READ_MISS | occurrences | platform | D-cache miss for a load |
 | 17 | DCACHE_WRITE_MISS | occurrences | platform | D-cache miss for a store |
 | 18 | DCACHE_REFILL | lines | platform | Error-free D-cache refill response |
 | 19 | DCACHE_WRITEBACK | lines | platform | Accepted D-cache dirty-line write |
-| 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
+| 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read, prefetches included |
 | 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read |
 | 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
 | 33 | MEM_BACKPRESSURE | clocks | platform | Downstream memory request valid without `ready`, as in nand2linux; never arbitration contention |
@@ -249,12 +249,14 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 67 | UNCACHED_WAIT | clocks | platform | Accepted non-SDRAM data request without its response |
 | 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | Serialized SYSTEM instruction or exception waiting for older instructions to drain, outside a data hold |
 | 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
+| 70 | ICACHE_PREFETCH_ISSUE | lines | platform | I-cache next-line prefetch started ([memory MAS](../memory/MAS.md#next-line-prefetch)) |
+| 71 | ICACHE_PREFETCH_USEFUL | lines | platform | Prefetched line used by a demand: buffer hit or adopted transaction |
+| 72 | ICACHE_PREFETCH_DROP | lines | platform | Prefetched line discarded unused: replaced, failed, or cleared/discarded by maintenance |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
 
-IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
-refresh) are reserved for their owning blocks and are unsupported until those
-blocks supply a source. Platform events are derived by
+IDs 73..75 (SDRAM row hit, row miss, refresh) are reserved for their owning
+blocks and are unsupported until those blocks supply a source. Platform events are derived by
 [`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
 inside `n2d_system` from the existing cache, line-memory and uncached
 handshakes; compositions without the platform supply none. The downstream

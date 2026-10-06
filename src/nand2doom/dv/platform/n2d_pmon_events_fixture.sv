@@ -26,6 +26,7 @@ module n2d_pmon_events_fixture (
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,
         .master_request_valid_i,
+        .master_request_prefetch_i(3'b000),
         .master_request_ready_o,
         .master_request_write_i,
         .master_request_address_i(78'b0),
@@ -49,6 +50,9 @@ module n2d_pmon_events_fixture (
         .clk_i, .rst_i(reset_i),
         .instruction_hit_event_i(1'b0),
         .instruction_miss_event_i(1'b0),
+        .instruction_prefetch_issue_event_i(1'b0),
+        .instruction_prefetch_useful_event_i(1'b0),
+        .instruction_prefetch_drop_event_i(1'b0),
         .data_hit_event_i(1'b0),
         .data_miss_event_i(1'b0),
         .line_request_valid_i(master_request_valid_i),

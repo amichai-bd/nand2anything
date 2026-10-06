@@ -88,6 +88,7 @@ PMON_EVENTS = {
     32: "MEM_WRITE", 33: "MEM_BACKPRESSURE", 34: "MEM_READ_SERVICE",
     64: "DCACHE_WRITE_ACCESS", 65: "UNCACHED_FB_STORE", 66: "UNCACHED_MMIO_ACCESS",
     67: "UNCACHED_WAIT", 68: "SYSTEM_SERIALIZE_HOLD", 69: "MUL_USE_HOLD",
+    70: "ICACHE_PREFETCH_ISSUE", 71: "ICACHE_PREFETCH_USEFUL", 72: "ICACHE_PREFETCH_DROP",
     76: "DEBUG_HALTED", 77: "MEM_MASTER_WAIT",
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
@@ -229,6 +230,9 @@ def cycle_breakdown(events: dict[str, int], classes: dict[str, int]) -> dict:
     fetch_miss_wait = max(0, events.get("IFETCH_WAIT", 0) - 2 * events.get("BRANCH_REDIRECT", 0))
     stack["imiss_penalty_cycles"] = ratio(fetch_miss_wait, i_miss, 2)
     stack["dmiss_penalty_cycles"] = ratio(classes.get("dmiss_wait", 0), d_miss, 2)
+    # Next-line I-prefetch (memory/MAS.md): share of issued lines a demand used.
+    stack["icache_prefetch_accuracy"] = ratio(events.get("ICACHE_PREFETCH_USEFUL", 0),
+                                              events.get("ICACHE_PREFETCH_ISSUE", 0), 4)
     stack["dcache_writebacks_per_miss"] = ratio(events.get("DCACHE_WRITEBACK", 0), d_miss, 3)
     stack["line_read_latency_cycles"] = ratio(
         events.get("MEM_READ_SERVICE", 0),

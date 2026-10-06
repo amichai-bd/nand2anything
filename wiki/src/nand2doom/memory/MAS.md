@@ -61,6 +61,49 @@ before acceptance leaves no state behind.
 The invalidation walk clears both ways of one set per cycle. It does not touch
 data RAM and completes after set 511.
 
+### Next-line prefetch
+
+With parameter `PREFETCH` set (the product default), every demand line that
+misses the arrays requests the next sequential line (address bits `[25:4]`
+plus one, wrapping) as a prefetch when that demand line is installed. One line
+transaction is tracked at a time, demand or prefetch; it presents
+`line_request_prefetch_o` with the request, and the request is held, payload
+and marker, until accepted. A completed error-free prefetch fills a one-line
+buffer (line address and 128 bits); a failed one is discarded. No prefetch is
+started while maintenance is requested or when the buffer already holds that
+line.
+
+LOOKUP checks the buffer beside both ways. An array hit wins. Otherwise:
+
+- A buffer hit enters FILL, which installs the buffered line into the chosen
+  victim way on the single-port RAM (ready is low, so no read is lost),
+  registers the word and returns to IDLE: the word is sampled three edges
+  after acceptance, against one for an array hit. The buffer empties.
+- A miss to the line of the prefetch in flight adopts that transaction, which
+  becomes the demand refill and keeps its place in the arbiter. If the
+  prefetch response arrives in that very LOOKUP cycle, the line goes through
+  the buffer and FILL instead.
+- Any other miss (a branch or redirect away from the prefetched line) requests
+  its own line as soon as the port is free. A presented prefetch is not
+  withdrawn, because the line contract holds requests until accepted, so such
+  a miss waits for at most one prefetch service. The prefetched line still
+  fills the buffer and is dropped when the next prefetch replaces it.
+
+A buffer hit or adoption is a useful prefetch. A line is dropped when an
+unused buffer line is replaced, when maintenance clears the buffer or
+discards a response, when the prefetch fails, or when its response arrives in
+the cycle of a buffer hit that still needs the old line. Every issued prefetch
+therefore ends as exactly one useful or one dropped event, or is still in the
+buffer or in flight. The miss event counts every array miss, including those
+the buffer or an adoption serves; the useful event says how many of them the
+prefetch covered.
+
+Maintenance is accepted in IDLE without waiting for a prefetch: it clears the
+buffer, and a prefetch still in flight is marked discarded and its response
+dropped whenever it arrives (debug writes follow the walk, so its data could
+be stale). Debug-halt maintenance is never delayed by the I-cache. A demand
+miss to a discarded line waits for that transaction and fetches again.
+
 ## Data-cache controller
 
 The D-cache hit path returns one word, or merges enabled bytes into the line
@@ -106,11 +149,11 @@ The conservative healthy-path calculation is:
 
 | Contribution | Maximum budget, clocks | Reason |
 | --- | ---: | --- |
-| CPU drain | 256 | The pipelined core drains its execute stage and one owed data operation and receives one owed fetch: worst case five 24-clock line services (an instruction refill, plus a dirty victim and refill for the owed data operation and again for the execute-stage access) and 16 clocks of pipeline stages, 136 clocks. An executing divide (34 clocks) excludes the second data access. |
-| D-cache walk | 1024 x 24 = 24,576 | One slot for each way/set, including scan, request, writeback response, and refresh. |
+| CPU drain | 256 | The pipelined core drains its execute stage and one owed data operation and receives one owed fetch: worst case six 24-clock line services (an instruction refill behind one I-cache prefetch, plus a dirty victim and refill for the owed data operation and again for the execute-stage access) and 16 clocks of pipeline stages, 160 clocks. An executing divide (34 clocks) excludes the second data access. |
+| D-cache walk | 1024 x 24 + 24 = 24,600 | One slot for each way/set, including scan, request, writeback response, and refresh, plus at most one I-cache prefetch service: none starts while maintenance is requested, and a pending one loses every selection the walk competes for. |
 | I-cache walk | 514 | 512 invalidation steps plus acceptance/completion; conservatively added although concurrent with the D-cache walk. |
 | Coordination | 16 | Request-edge detection, synchronous RAM startup and completion propagation. |
-| **Total** | **25,362** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
+| **Total** | **25,410** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
 
 The slot uses the slowest line service in the
 [SDRAM latency table](#sdram-controller): a row-miss read takes 13 clocks
@@ -158,7 +201,10 @@ contract in fixed owner order: instruction, data, then debug/loader. A
 round-robin pointer names the first candidate after the last completed owner.
 The chosen request handshakes directly with the downstream controller; its
 owner index is captured and all new requests are backpressured until the one
-response is routed. A chosen request that the controller stalls stays chosen
+response is routed. A request marked `master_request_prefetch_i` (only the
+I-cache's next-line prefetch) is a candidate only when no unmarked request is
+valid, so demand D-cache misses and debug traffic always win a new selection;
+the round-robin pointer orders the demand candidates. A chosen request that the controller stalls stays chosen
 until accepted, so a higher-priority master that raises its request later
 cannot change a stalled downstream payload; this matters because the
 pipelined core can have instruction and data misses requesting together. The bounded-progress proof assumes the SDRAM controller

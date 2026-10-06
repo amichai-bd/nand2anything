@@ -68,6 +68,8 @@ module n2d_system
     output logic [31:0] frame_sequence_o,
 
     output logic [2:0]   memory_request_valid_o,
+    // Per-master low-priority prefetch marker (only the I-cache sets it).
+    output logic [2:0]   memory_request_prefetch_o,
     input  logic [2:0]   memory_request_ready_i,
     output logic [2:0]   memory_request_write_o,
     output logic [77:0]  memory_request_address_o,
@@ -153,6 +155,9 @@ module n2d_system
     logic [127:0] icache_line_write_data, icache_line_response_data;
     logic [15:0] icache_line_byte_enable;
     logic icache_line_response_valid, icache_line_response_error;
+    logic icache_line_prefetch;
+    logic icache_prefetch_issue_event, icache_prefetch_useful_event;
+    logic icache_prefetch_drop_event;
     /* verilator lint_off UNUSEDSIGNAL */
     logic icache_maintenance_ready;
     /* verilator lint_on UNUSEDSIGNAL */
@@ -380,6 +385,9 @@ module n2d_system
         .clk_i, .rst_i(reset_i),
         .instruction_hit_event_i(instruction_hit_event_o),
         .instruction_miss_event_i(instruction_miss_event_o),
+        .instruction_prefetch_issue_event_i(icache_prefetch_issue_event),
+        .instruction_prefetch_useful_event_i(icache_prefetch_useful_event),
+        .instruction_prefetch_drop_event_i(icache_prefetch_drop_event),
         .data_hit_event_i(data_hit_event_o),
         .data_miss_event_i(data_miss_event_o),
         .line_request_valid_i(memory_request_valid_o),
@@ -442,6 +450,7 @@ module n2d_system
         .line_request_address_o(icache_line_address),
         .line_request_write_data_o(icache_line_write_data),
         .line_request_byte_enable_o(icache_line_byte_enable),
+        .line_request_prefetch_o(icache_line_prefetch),
         .line_response_valid_i(icache_line_response_valid),
         .line_response_data_i(icache_line_response_data),
         .line_response_error_i(icache_line_response_error),
@@ -449,7 +458,10 @@ module n2d_system
         .maintenance_ready_o(icache_maintenance_ready),
         .maintenance_done_o(icache_maintenance_done),
         .hit_event_o(instruction_hit_event_o),
-        .miss_event_o(instruction_miss_event_o)
+        .miss_event_o(instruction_miss_event_o),
+        .prefetch_issue_event_o(icache_prefetch_issue_event),
+        .prefetch_useful_event_o(icache_prefetch_useful_event),
+        .prefetch_drop_event_o(icache_prefetch_drop_event)
     );
 
     n2d_dcache u_dcache (
@@ -835,6 +847,7 @@ module n2d_system
 
     assign memory_request_valid_o = {debug_line_valid, dcache_line_valid,
                                    icache_line_valid};
+    assign memory_request_prefetch_o = {2'b00, icache_line_prefetch};
     assign memory_request_write_o = {debug_line_write, dcache_line_write,
                                    icache_line_write};
     assign memory_request_address_o = {debug_line_address, dcache_line_address,

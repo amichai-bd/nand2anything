@@ -41,7 +41,37 @@ of interleaved refills. A request presented while maintenance holds ready low
 and then withdrawn must produce no response. A final 400-access stream over
 four tags and four sets runs with seeded random gaps and random line
 readiness/latency and must match the oracle's data and line transactions. The
-target uses seed 30.
+target uses seed 30. It builds the cache with `PREFETCH=0`, so the exact
+demand transaction trace stays the oracle; prefetch has its own target.
+
+## Instruction-cache prefetch target
+
+`n2d_icache_prefetch` builds the product `PREFETCH=1` cache and records every
+accepted line request with its prefetch marker and every prefetch event
+pulse. Directed cases, each checking the exact request trace and the
+issued/useful/dropped counts:
+
+- prefetch hit: a miss prefetches the next line; the access to it makes no
+  line request, completes three edges after acceptance, installs the line (the
+  next word hits in one edge) and prefetches the following line;
+- adoption: with a ten-clock line memory, a demand for the line being
+  prefetched takes over that transaction;
+- redirect: a branch away while a prefetch is in flight waits behind it, the
+  prefetched line is dropped when the next prefetch replaces it, and a later
+  access to it is an ordinary demand miss;
+- invalidate during prefetch: maintenance is ready with a 30-clock prefetch
+  outstanding, the buffered line and the late response are both dropped, and
+  both lines are fetched again afterwards.
+
+A final stream of short sequential runs over eight tags and four sets, with
+seeded random gaps and random line readiness/latency, must return memory's
+data, and after a closing maintenance every issued prefetch must be counted
+as exactly one useful or one dropped line. The target uses seed 30.
+
+Arbiter priority is checked by `n2d_memory_fast`: a prefetch-marked master
+request loses to a demand data or debug request presented in the same cycle,
+whatever the round-robin pointer, and is granted alone once no demand is
+valid.
 
 ## Focused data-cache target
 
@@ -80,11 +110,12 @@ Run:
 
 ```text
 python3 tools/build/build.py test n2d_icache --verilator /path/to/verilator
+python3 tools/build/build.py test n2d_icache_prefetch --verilator /path/to/verilator
 python3 tools/build/build.py test n2d_dcache --verilator /path/to/verilator
 python3 tools/build/build.py test n2d_cached_rv32im --verilator /path/to/verilator
 ```
 
-All three targets use cocotb 2.1.0, Verilator only, a 25 MHz clock, and a
+All four targets use cocotb 2.1.0, Verilator only, a 25 MHz clock, and a
 30-second wall timeout. Generated logs and artifacts remain below `workdir/`.
 
 ## Shared controller and fast-model targets
