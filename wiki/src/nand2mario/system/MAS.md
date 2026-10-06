@@ -24,10 +24,20 @@ owned Verilator model where simulation needs the behavior.
 
 - `u_timebase` → `machine_cycle_enable` → `u_cpu`, `u_timer` and
   `u_serial`; `u_timebase` → `dot_enable` → `u_ppu`.
-- `u_cpu.request_o` → `u_memory.request_i`; `u_memory.response_o` →
-  `u_cpu.response_i`. The memory's one-edge registered response means the
-  CPU's early-response buffer, not a stall, absorbs the latency; the machine
-  enable arrives 23 or 24 edges apart, so no instruction is stretched.
+- `u_cpu.request_o` → `u_dma.cpu_request_i`; `u_dma.cpu_response_o` →
+  `u_cpu.response_i`; `u_dma.mem_request_o` → `u_memory.request_i`;
+  `u_memory.response_o` → `u_dma.mem_response_i`. The DMA block forwards
+  the CPU's request combinationally (or answers a restricted one itself one
+  edge after acceptance), so the memory's one-edge registered response
+  reaches the CPU with the same latency, two edges later at most when the
+  DMA engine holds the memory for one of its own reads; the CPU's
+  early-response buffer, not a stall, absorbs the latency, and the machine
+  enable arrives 23 or 24 edges apart, so no instruction is stretched. The
+  engine's reads take the same path as CPU reads, so a cartridge source
+  reaches the cartridge port as the single outstanding request.
+- `u_timebase` → `machine_cycle_enable` → `u_dma`; `u_dma.oam_write_o`/
+  `oam_address_o`/`oam_data_o` → `u_memory.dma_oam_*`; `u_dma.active_o` is
+  left to the system tests' observation.
 - `u_memory.cart_request_o` → `u_cartridge.request_i`;
   `u_cartridge.ready_o`/`response_o` → `u_memory.cart_ready_i`/
   `cart_response_i`; `u_cartridge.backing_request_o` →
@@ -44,12 +54,12 @@ owned Verilator model where simulation needs the behavior.
   `u_cpu.interrupt_ack_o` → `u_interrupts.interrupt_ack_i`;
   `u_cpu.divider_reset_o` → `u_timer.divider_reset_i`.
 - `u_memory.io_request_o` → `u_timer.io_request_i`,
-  `u_interrupts.io_request_i`, `u_ppu.io_request_i`, `u_joypad.io_request_i`
-  and `u_serial.io_request_i`. An `always_comb` selects `io_response`: the
+  `u_interrupts.io_request_i`, `u_ppu.io_request_i`, `u_joypad.io_request_i`,
+  `u_serial.io_request_i` and `u_dma.io_request_i`. An `always_comb` selects `io_response`: the
   timer's response when `timer_selected`, else the interrupt block's when
   `interrupts_selected`, else the PPU's when `ppu_selected`, else the
   joypad's when `joypad_selected`, else the serial port's when
-  `serial_selected`, else the default (`valid` mirrors `io_request.valid`,
+  `serial_selected`, else the DMA's when `dma_selected`, else the default (`valid` mirrors `io_request.valid`,
   `read_data = $FF`, `fault = 0`). Claims are disjoint, so the chain order
   carries no priority. Peripheral accesses therefore keep the memory map's
   one-edge latency.
@@ -57,8 +67,9 @@ owned Verilator model where simulation needs the behavior.
   `source_set_i[1]`, `u_timer.interrupt_o` → `source_set_i[2]`,
   `u_serial.interrupt_o` → `source_set_i[3]`, `u_joypad.interrupt_o` →
   `source_set_i[4]`.
-- `u_ppu.vram_read_o`/`vram_address_o` → `u_memory.ppu_vram_*`, whose data
-  and valid return to the PPU; `u_ppu.vram_blocked_o`/`oam_blocked_o` →
+- `u_ppu.vram_read_o`/`vram_address_o` → `u_memory.ppu_vram_*` and
+  `u_ppu.oam_read_o`/`oam_address_o` → `u_memory.ppu_oam_*`, whose data and
+  valid return to the PPU; `u_ppu.vram_blocked_o`/`oam_blocked_o` →
   `u_memory.vram_blocked_i`/`oam_blocked_i`.
 - `u_ppu` pixel stream and markers → outputs; `dot_o`, `ly_o` and `mode_o`
   are left unconnected (observed through the focused video target).
@@ -98,6 +109,8 @@ fact.
   and [its program](../../../../src/nand2mario/sw/system/system_smoke.asm)
 - [Background frame test](../../../../src/nand2mario/dv/system/test_system_background.py)
   and [its program](../../../../src/nand2mario/sw/system/background.asm)
+- [Objects frame test](../../../../src/nand2mario/dv/system/test_system_objects.py)
+  and [its program](../../../../src/nand2mario/sw/system/objects.asm)
 - [MBC1 test](../../../../src/nand2mario/dv/system/test_system_mbc1.py),
   [its program](../../../../src/nand2mario/sw/system/mbc1.asm) and the
   [image expander](../../../../src/nand2mario/tools/mbc1_image.py)

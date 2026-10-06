@@ -2,8 +2,8 @@
 `include "src/common/rtl/macros.vh"
 
 // LCD register file on the peripheral port: LCDC, STAT enables, SCY, SCX,
-// LYC and BGP are stored here; LY and the read-only STAT fields come from
-// the timing block. The port follows the memory peripheral contract: the
+// LYC, BGP, OBP0, OBP1, WY and WX are stored here; LY and the read-only
+// STAT fields come from the timing block. The port follows the memory peripheral contract: the
 // response is combinational from the presented request, a write lands on
 // the edge that samples the response, and io_selected_o decodes the address
 // alone so the system fan-out can route the request. Reset clears every
@@ -22,7 +22,11 @@ module n2m_ppu_registers (
   output logic [7:0]                          scy_o,
   output logic [7:0]                          scx_o,
   output logic [7:0]                          lyc_o,
-  output logic [7:0]                          bgp_o
+  output logic [7:0]                          bgp_o,
+  output logic [7:0]                          obp0_o,
+  output logic [7:0]                          obp1_o,
+  output logic [7:0]                          wy_o,
+  output logic [7:0]                          wx_o
 );
   import n2m_ppu_pkg::*;
 
@@ -31,7 +35,8 @@ module n2m_ppu_registers (
   logic [3:0]  stat_write_data;
   logic        write;
   logic        lcdc_write, stat_write, scy_write, scx_write, lyc_write, bgp_write;
-  logic [7:0]  lcdc_q, scy_q, scx_q, lyc_q, bgp_q;
+  logic        obp0_write, obp1_write, wy_write, wx_write;
+  logic [7:0]  lcdc_q, scy_q, scx_q, lyc_q, bgp_q, obp0_q, obp1_q, wy_q, wx_q;
   logic [3:0]  stat_enables_q;
   logic [7:0]  read_data;
 
@@ -42,8 +47,8 @@ module n2m_ppu_registers (
   always_comb begin
     io_selected_o = 1'b0;
     case (address)
-      LCDC_ADDRESS, STAT_ADDRESS, SCY_ADDRESS, SCX_ADDRESS,
-      LY_ADDRESS, LYC_ADDRESS, BGP_ADDRESS: io_selected_o = 1'b1;
+      LCDC_ADDRESS, STAT_ADDRESS, SCY_ADDRESS, SCX_ADDRESS, LY_ADDRESS, LYC_ADDRESS,
+      BGP_ADDRESS, OBP0_ADDRESS, OBP1_ADDRESS, WY_ADDRESS, WX_ADDRESS: io_selected_o = 1'b1;
       default: io_selected_o = 1'b0;
     endcase
   end
@@ -57,6 +62,10 @@ module n2m_ppu_registers (
   assign scx_write = write && (address == SCX_ADDRESS);
   assign lyc_write = write && (address == LYC_ADDRESS);
   assign bgp_write = write && (address == BGP_ADDRESS);
+  assign obp0_write = write && (address == OBP0_ADDRESS);
+  assign obp1_write = write && (address == OBP1_ADDRESS);
+  assign wy_write = write && (address == WY_ADDRESS);
+  assign wx_write = write && (address == WX_ADDRESS);
 
   `N2A_DFF_RST_EN(lcdc_q, write_data, clk_i, lcdc_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(stat_enables_q, stat_write_data, clk_i, stat_write, reset_i, 4'h0)
@@ -64,6 +73,10 @@ module n2m_ppu_registers (
   `N2A_DFF_RST_EN(scx_q, write_data, clk_i, scx_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(lyc_q, write_data, clk_i, lyc_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(bgp_q, write_data, clk_i, bgp_write, reset_i, 8'h00)
+  `N2A_DFF_RST_EN(obp0_q, write_data, clk_i, obp0_write, reset_i, 8'h00)
+  `N2A_DFF_RST_EN(obp1_q, write_data, clk_i, obp1_write, reset_i, 8'h00)
+  `N2A_DFF_RST_EN(wy_q, write_data, clk_i, wy_write, reset_i, 8'h00)
+  `N2A_DFF_RST_EN(wx_q, write_data, clk_i, wx_write, reset_i, 8'h00)
 
   // Reads: STAT bit 7 reads 1, bits 6:3 the stored enables, bit 2 the
   // coincidence flag and bits 1:0 the mode. LY is the timing counter. The
@@ -79,6 +92,10 @@ module n2m_ppu_registers (
       LY_ADDRESS:   read_data = ly_i;
       LYC_ADDRESS:  read_data = lyc_q;
       BGP_ADDRESS:  read_data = bgp_q;
+      OBP0_ADDRESS: read_data = obp0_q;
+      OBP1_ADDRESS: read_data = obp1_q;
+      WY_ADDRESS:   read_data = wy_q;
+      WX_ADDRESS:   read_data = wx_q;
       default:      read_data = 8'h00;
     endcase
     io_response_o.valid = io_request_i.valid && io_selected_o;
@@ -92,6 +109,10 @@ module n2m_ppu_registers (
   assign scx_o = scx_q;
   assign lyc_o = lyc_q;
   assign bgp_o = bgp_q;
+  assign obp0_o = obp0_q;
+  assign obp1_o = obp1_q;
+  assign wy_o = wy_q;
+  assign wx_o = wx_q;
 
   `N2A_ASSERT(io_request_known, clk_i, reset_i,
       !io_request_i.valid || !$isunknown(io_request_i))

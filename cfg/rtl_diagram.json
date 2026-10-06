@@ -70,7 +70,7 @@
         },
         "video": {
           "kind": "simulation",
-          "summary": "Background PPU product module elaborated alone from the n2m_ppu target sources: LCD registers, raster timing and the background renderer.",
+          "summary": "PPU product module elaborated alone from the n2m_ppu target sources: LCD registers, raster timing, window, objects, tile renderer and mixer.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_ppu"
@@ -86,9 +86,18 @@
           },
           "top": "n2m_memory"
         },
+        "dma": {
+          "kind": "simulation",
+          "summary": "OAM DMA product module elaborated alone from the n2m_dma target sources: register, transfer engine and CPU bus gate.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_dma"
+          },
+          "top": "n2m_dma"
+        },
         "system": {
           "kind": "simulation",
-          "summary": "Full-system composition from the n2m_system target: timebase, CPU, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, background PPU, joypad and serial port behind the I/O fan-out.",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_system"

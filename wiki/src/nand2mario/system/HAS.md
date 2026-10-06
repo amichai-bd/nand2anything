@@ -46,9 +46,14 @@ wrappers; later subsystems attach inside this module. Today it composes:
   `divider_reset_o` on STOP entry;
 - `n2m_interrupts`, the IF register ([interrupts HAS](../interrupts/HAS.md)),
   driving the CPU's `interrupt_flags_i` and cleared by its `interrupt_ack_o`;
-- `n2m_ppu`, the background PPU ([video HAS](../video/HAS.md)), consuming
-  the dot enable, answering its LCD registers through the fan-out, reading
-  VRAM through the memory map and blocking CPU VRAM/OAM access by mode, and
+- `n2m_dma`, the OAM DMA ([DMA HAS](../dma/HAS.md)), placed between the CPU
+  and the memory map as the second bus master: it forwards the CPU's
+  requests, restricts them to HRAM during a transfer, copies the source page
+  into OAM through the memory's DMA write port and answers `$FF46` through
+  the fan-out;
+- `n2m_ppu`, the PPU ([video HAS](../video/HAS.md)), consuming the dot
+  enable, answering its LCD registers through the fan-out, reading VRAM and
+  OAM through the memory map and blocking CPU VRAM/OAM access by mode, and
   requesting the VBlank and STAT interrupt flags;
 - `n2m_joypad`, the P1 register ([joypad HAS](../joypad/HAS.md)), sampling
   the system's button input and supplying the CPU's `joyp_selected_active_i`
@@ -102,8 +107,9 @@ inside the window is:
 | `$FF01-$FF02` | [serial](../serial/HAS.md#registers) |
 | `$FF04-$FF07` | [timer](../timer/HAS.md#registers) |
 | `$FF0F` | [interrupt flags](../interrupts/HAS.md#flags) |
-| `$FF40-$FF45`, `$FF47` | [PPU LCD registers](../video/HAS.md#registers) |
-| other | unclaimed: reads `$FF`, writes ignored (including OBP0/OBP1, WY/WX and DMA until their issues) |
+| `$FF40-$FF45`, `$FF47-$FF4B` | [PPU LCD registers](../video/HAS.md#registers) |
+| `$FF46` | [DMA register](../dma/HAS.md#register) |
+| other | unclaimed: reads `$FF`, writes ignored |
 
 The interrupt-flag block's `source_set_i` bit order is VBlank, STAT, timer,
 serial, joypad: the PPU's one-cycle VBlank and STAT pulses drive bits 0 and
@@ -126,7 +132,10 @@ and WRAM/HRAM end in an exact signature. The
 [background frame test](DV.md#n2m_system-background-frame) adds the first
 frame observable: an owned program draws a background, takes one VBlank
 interrupt and one captured frame matches the Python renderer. The
-[MBC1 test](DV.md#n2m_system-mbc1) runs an owned 1 MiB / 32 KiB-RAM
+[objects frame test](DV.md#n2m_system-objects-frame) completes the DMG
+picture: an owned program draws background, window and sprites whose OAM
+arrives by DMA from the VBlank handler, and the captured frame matches the
+renderer. The [MBC1 test](DV.md#n2m_system-mbc1) runs an owned 1 MiB / 32 KiB-RAM
 MBC1 image: code executes from switched banks, both banking modes and the
 RAM enable are exercised, and WRAM and the cartridge RAM end in an exact
 signature. The composed system smoke with UART and audio observables, and

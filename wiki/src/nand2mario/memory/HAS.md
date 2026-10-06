@@ -25,7 +25,7 @@ decodes to exactly one destination:
 | `$A000-$BFFF` | Cartridge RAM window | 8 KiB window | Forwarded to the [cartridge port](#cartridge-port): banked cartridge RAM when the image has RAM and it is enabled, otherwise reads `$FF` and writes are dropped. |
 | `$C000-$DFFF` | WRAM | 8 KiB | Read/write store. |
 | `$E000-$FDFF` | Echo RAM | alias | `$E000+n` is the same byte as `$C000+n` in both directions; `$DE00-$DFFF` have no alias. |
-| `$FE00-$FE9F` | OAM | 160 B | Read/write store; CPU access is blocked during PPU modes 2-3. No DMA or corruption behavior yet. |
+| `$FE00-$FE9F` | OAM | 160 B | Read/write store; the PPU reads it through a second port and CPU access is blocked during PPU modes 2-3; the [DMA block](../dma/HAS.md) writes it through its own port ([below](#ppu-access-and-blocking)). No corruption behavior. |
 | `$FEA0-$FEFF` | Unusable | none | Reads return `$FF`; writes are ignored. |
 | `$FF00-$FF7F` | Peripheral port | 128 B | Forwarded to the peripheral request/response port below. |
 | `$FF80-$FFFE` | HRAM | 127 B | Read/write store. |
@@ -77,11 +77,13 @@ The responder consumes `bus_request_t` and produces `bus_response_t` from the
 ## PPU access and blocking
 
 The PPU reads VRAM through `ppu_vram_read_i`, `ppu_vram_address_i[12:0]`,
-`ppu_vram_data_o[7:0]` and `ppu_vram_valid_o`: a read is sampled on every
-rising edge and its data and valid are presented during the next cycle (the
-VRAM store's port B contract, read-first against a same-edge CPU write of
-the same byte). The PPU owns no VRAM copy; the [video HAS](../video/HAS.md)
-guarantees it reads only while the CPU is blocked.
+`ppu_vram_data_o[7:0]` and `ppu_vram_valid_o`, and OAM through
+`ppu_oam_read_i`, `ppu_oam_address_i[7:0]`, `ppu_oam_data_o[7:0]` and
+`ppu_oam_valid_o`: a read is sampled on every rising edge and its data and
+valid are presented during the next cycle (the store's port B contract,
+read-first against a same-edge write of the same byte on port A). The PPU
+owns no copy of either store; the [video HAS](../video/HAS.md) guarantees
+it reads only while the CPU is blocked.
 
 `vram_blocked_i` and `oam_blocked_i` are the PPU's access levels (mode 3,
 and modes 2-3). They are sampled with the CPU request on its acceptance
@@ -89,6 +91,17 @@ edge: a blocked VRAM or OAM read returns `$FF` and a blocked write is
 dropped, each still answered exactly once with the ordinary one-edge
 latency. Other destinations are unaffected. A level that changes between
 acceptance and the response edge does not change the decision.
+
+The DMA block writes OAM through `dma_oam_write_i`, `dma_oam_address_i[7:0]`
+and `dma_oam_data_i[7:0]`: one byte lands on every edge where the write is
+sampled high, regardless of the PPU levels. The port shares the store's
+port A with the CPU; the DMA block is the bus owner in front of this
+responder and restricts every CPU access outside HRAM while it transfers
+([DMA HAS](../dma/HAS.md#cpu-access-during-a-transfer)), so the port is
+never contended (an assertion checks it). The DMA's source bytes come
+through the ordinary CPU request path, so they obey every rule of this
+page, including PPU VRAM blocking and the cartridge port's one-outstanding
+rule.
 
 ## Peripheral port
 
@@ -133,9 +146,10 @@ behavior and the backing store behind it.
   high only after acceptance and never combinationally from the request; its
   `read_data` completes the CPU response in the same cycle. `fault` is
   always low (an assertion checks it).
-- The memory responder is the port's only requester. A second memory-map
-  requester (OAM DMA) is arbitrated in front of or inside `n2m_memory`, never
-  on the cartridge port itself ([cartridge HAS](../cartridge/HAS.md#backing-port)).
+- The memory responder is the port's only requester. The second memory-map
+  requester, OAM DMA, is arbitrated in front of `n2m_memory` by the
+  [DMA block](../dma/HAS.md#bus-ownership), never on the cartridge port
+  itself ([cartridge HAS](../cartridge/HAS.md#backing-port)).
 
 The former ROM load port now belongs to the cartridge: `n2m_system` fans the
 load signals to the cartridge backing and mapper.
@@ -198,7 +212,7 @@ memory. Use the project substrate only when the second port, byte enables,
 valid strobes, or explicit dual-clock ownership is required. Common reset
 release, scalar CDC, and assertion definitions come from `src/common/`.
 
-Consumers of the memory map are the CPU through
+Consumers of the memory map are the CPU and the DMA block through
 [`n2m_system`](../system/HAS.md), the [cartridge](../cartridge/HAS.md) on
 the cartridge port and the focused tests. Source lineage and the
 independent-rewrite requirement are recorded in the
@@ -209,7 +223,8 @@ verification are specified in [MAS.md](MAS.md) and [DV.md](DV.md).
 
 MBC banking and cartridge RAM behavior (owned by the
 [cartridge block](../cartridge/HAS.md) behind the cartridge port), SDRAM and
-the UART cartridge loader; OAM DMA and OAM corruption; every register
+the UART cartridge loader; the DMA engine and the CPU restriction during a
+transfer (owned by the [DMA HAS](../dma/HAS.md)) and OAM corruption; every register
 inside `$FF00-$FF7F` (owned by the blocks behind the peripheral port); the
 boot ROM; and host peek. Each belongs to its own issue and attaches through
 the ports above without changing the CPU.

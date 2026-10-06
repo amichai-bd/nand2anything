@@ -27,6 +27,10 @@ PROGRAMS = {
                               layout='src/nand2mario/sw/system/background_layout.json',
                               entry='background::start', target='n2m_system_background',
                               variable='N2M_SYSTEM_IMAGE', action='mario-system-background-preparation'),
+    'system_objects': dict(source='src/nand2mario/sw/system/objects.asm',
+                           layout='src/nand2mario/sw/system/objects_layout.json',
+                           entry='objects::start', target='n2m_system_objects',
+                           variable='N2M_SYSTEM_IMAGE', action='mario-system-objects-preparation'),
     # The MBC1 program is assembled as a direct image and then expanded into
     # a 64-bank cartridge image; the simulation receives the expansion.
     'system_mbc1': dict(source='src/nand2mario/sw/system/mbc1.asm',

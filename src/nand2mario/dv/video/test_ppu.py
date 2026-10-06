@@ -15,7 +15,7 @@ from . import ppu_model as m
 
 CLOCK_PERIOD_NS = 40
 DATA = 1
-UNCLAIMED = (0xFF46, 0xFF48, 0xFF49, 0xFF4A, 0xFF4B, 0xFF00, 0xFF7F)
+UNCLAIMED = (0xFF46, 0xFF4C, 0xFF4F, 0xFF00, 0xFF7F)
 
 
 def request_word(valid, write, kind, address, data):
@@ -36,7 +36,9 @@ class Bench:
         self.stat_cursor = 0
         self.vblank_events = []
         self.vram = bytearray(8192)
-        self.regs = {m.LCDC: 0, m.SCY: 0, m.SCX: 0, m.LYC: 0, m.BGP: 0, 'stat': 0}
+        self.oam = bytearray(160)
+        self.regs = {address: 0 for address in m.STORED_REGISTERS}
+        self.regs['stat'] = 0
 
     def idle(self):
         d = self.dut
@@ -44,6 +46,9 @@ class Bench:
         d.vram_write_i.value = 0
         d.vram_address_i.value = 0
         d.vram_data_i.value = 0
+        d.oam_write_i.value = 0
+        d.oam_address_i.value = 0
+        d.oam_data_i.value = 0
 
     async def edge(self):
         self.cycles += 1
@@ -73,6 +78,20 @@ class Bench:
         await FallingEdge(d.clk_i)
         d.vram_write_i.value = 0
         self.vram[:] = image
+
+    async def load_oam(self, image):
+        """Fill the OAM store through its load port, one byte per edge."""
+        d = self.dut
+        assert len(image) == 160
+        for offset, byte in enumerate(image):
+            await FallingEdge(d.clk_i)
+            d.oam_write_i.value = 1
+            d.oam_address_i.value = offset
+            d.oam_data_i.value = byte
+            await self.edge()
+        await FallingEdge(d.clk_i)
+        d.oam_write_i.value = 0
+        self.oam[:] = image
 
     async def io(self, address, write=False, data=0):
         """Present one request for one cycle (the memory's peripheral contract)
@@ -220,9 +239,13 @@ async def ppu_background_contract(dut):
     cocotb.log.info('nand2mario PPU background seed=%d', seed)
     b = Bench(dut, seed)
     b.idle()
-    # VRAM has no power-up value: fill it with seeded garbage first.
+    # VRAM and OAM have no power-up value: fill them with seeded garbage
+    # first; the background frames run with LCDC.1 and LCDC.5 clear, so the
+    # scanned garbage objects and the window never reach the pixel stream.
     for index in range(8192):
         dut.u_vram.memory[index].value = b.rng.randrange(1, 256)
+    for index in range(256):
+        dut.u_oam.memory[index].value = b.rng.randrange(1, 256)
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await b.reset()
     cocotb.start_soon(b.monitor())
@@ -234,10 +257,12 @@ async def ppu_background_contract(dut):
     # retained), LY is read-only, unclaimed addresses are not selected.
     assert await b.read(m.LCDC) == 0 and await b.read(m.LY) == 0 and await b.read(m.STAT) == 0x80
     assert int(dut.vram_blocked_o.value) == 0 and int(dut.oam_blocked_o.value) == 0
-    for address in (m.SCY, m.SCX, m.LYC, m.BGP):
+    for address in (m.SCY, m.SCX, m.LYC, m.BGP, m.OBP0, m.OBP1, m.WY, m.WX):
         for value in (0xFF, 0x00, b.rng.randrange(256)):
             await b.write(address, value)
             assert await b.read(address) == value, f'{address:04x} readback'
+    for address in (m.OBP0, m.OBP1, m.WY, m.WX):
+        await b.write(address, 0)
     await b.write(m.LCDC, 0x7F)
     assert await b.read(m.LCDC) == 0x7F, 'LCDC readback with the LCD off'
     await b.write(m.STAT, 0xFF)

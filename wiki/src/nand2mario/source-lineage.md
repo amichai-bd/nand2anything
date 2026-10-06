@@ -90,14 +90,19 @@ package, dual-port RAM, the Game Boy memory map (`rtl/memory/n2m_memory_pkg.sv`,
 backing (`rtl/cartridge/n2m_cartridge_pkg.sv`, `n2m_cartridge.sv`,
 `n2m_cartridge_backing.sv`), the timer (`rtl/timer/n2m_timer.sv`),
 the interrupt-flag register (`rtl/interrupts/n2m_interrupts.sv`), the
-background PPU (`rtl/video/n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`,
-`n2m_ppu_timing.sv`, `n2m_ppu_background.sv`, `n2m_ppu.sv`), the joypad
+PPU (`rtl/video/n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`,
+`n2m_ppu_timing.sv`, `n2m_ppu_window.sv`, `n2m_ppu_objects.sv`,
+`n2m_ppu_background.sv`, `n2m_ppu_mix.sv`, `n2m_ppu.sv`), the OAM DMA
+(`rtl/dma/n2m_dma_pkg.sv`, `n2m_dma.sv`), the joypad
 (`rtl/joypad/n2m_joypad.sv`), the serial port (`rtl/serial/n2m_serial.sv`)
 and the system composition (`rtl/system/n2m_system.sv`: timebase, CPU,
-memory, cartridge, timer, interrupt flags, PPU, joypad and serial with the
-I/O fan-out). Other destinations are not yet implemented; the memory,
-cartridge, timer, interrupt, PPU, joypad and serial rows below name the
-behavior each reference file evidenced inside the rewritten blocks.
+DMA, memory, cartridge, timer, interrupt flags, PPU, joypad and serial with
+the I/O fan-out). Other destinations are not yet implemented; the memory,
+cartridge, timer, interrupt, PPU, DMA, joypad and serial rows below name
+the behavior each reference file evidenced inside the rewritten blocks. The
+PPU and DMA are independent rewrites from public Game Boy documentation
+(Pan Docs); the reference PPU and DMA files were read as behavior evidence
+only and no code was copied from them.
 
 | Subsystem | Source path | SHA-256 | License | Snapshot dependencies | Destination | Action |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -135,13 +140,13 @@ behavior each reference file evidenced inside the rewritten blocks.
 | `cpu` | `src/rtl/cpu/n2m_cpu_retire.sv` | `5fffa705b744286a3ca2d466dcc6f3a71a95dfb748e31913ab784e07aa2a75c5` | `O` | `M, n2m_cpu_pkg, n2m_interfaces_pkg` | `src/nand2mario/rtl/core/n2m_cpu_retire.sv` | **owner-adapt** |
 | `cpu` | `src/rtl/cpu/n2m_cpu_stop_policy.sv` | `f28c7cd56e59d232cf26127d26c5d399e4129a2e147d42fe0c233bf213c44159` | `O` | `n2m_cpu_pkg` | `src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv` | **owner-adapt** |
 | `display` | `src/rtl/display/dmg_tile_pixel.sv` | `006a26dfaddb37010805ab56d56d17d99b1a29530469a6e90d81e031b1eb465d` | `N` | `M` | `src/nand2mario/rtl/video/n2m_ppu_pkg.sv` | **rewrite**; tile bit extraction and BGP mapping are the package's pure helpers used by the renderer |
-| `dma` | `src/rtl/dma/n2m_dma.sv` | `aaac92e644a1227cf7d12d2c94c757a0a3485120355cfbbeec7177314ba8e5a0` | `N` | `M, n2m_cpu_pkg, n2m_dma_engine, n2m_dma_service, n2m_memory_cpu_port, n2m_memory_pkg, n2m_oam_pkg, n2m_oam_qualify` | `src/nand2mario/rtl/dma/n2m_dma.sv` | **rewrite** |
-| `dma` | `src/rtl/dma/n2m_dma_engine.sv` | `cc51dbcee8425cc1acb9128b764c4e8ba76ca9a9cf1e8de5f7fd01c7137dcaa7` | `N` | `M, n2m_dma_pkg, n2m_interfaces_pkg` | `src/nand2mario/rtl/dma/n2m_dma_engine.sv` | **rewrite** |
-| `dma` | `src/rtl/dma/n2m_dma_pkg.sv` | `872b14fe68aea5c770890644b61ddca127ff14455f2b3eea7997ec968c445f83` | `N` | `none` | `src/nand2mario/rtl/dma/n2m_dma_pkg.sv` | **rewrite** |
-| `dma` | `src/rtl/dma/n2m_dma_service.sv` | `f74ef8e681604bd43081f3d469c8326b5846ccd7ae0514d0e1684ced66936b7b` | `N` | `M, n2m_memory_decode, n2m_memory_pkg, n2m_oam_corrupt, n2m_oam_pkg` | `src/nand2mario/rtl/dma/n2m_dma_service.sv` | **rewrite** |
-| `dma` | `src/rtl/dma/n2m_oam_corrupt.sv` | `cdd5df0f8d1621c677d9c6e1e89f3f0b84a9df69e5bcc288f1db49b1cfc4f00b` | `N` | `M, n2m_oam_pkg` | `src/nand2mario/rtl/dma/n2m_oam_corrupt.sv` | **rewrite** |
-| `dma` | `src/rtl/dma/n2m_oam_pkg.sv` | `5ce76e6cf17f9f6f902b5be092be66017076b38e43a912c8d4b3dd639ed60239` | `N` | `none` | `src/nand2mario/rtl/dma/n2m_oam_pkg.sv` | **rewrite** |
-| `dma` | `src/rtl/dma/n2m_oam_qualify.sv` | `f6e10b480352fe432affd75e3c4246ee79873a7a67d6f26cf727b4f928969515` | `N` | `M, n2m_cpu_pkg, n2m_oam_pkg` | `src/nand2mario/rtl/dma/n2m_oam_qualify.sv` | **rewrite** |
+| `dma` | `src/rtl/dma/n2m_dma.sv` | `aaac92e644a1227cf7d12d2c94c757a0a3485120355cfbbeec7177314ba8e5a0` | `N` | `M, n2m_cpu_pkg, n2m_dma_engine, n2m_dma_service, n2m_memory_cpu_port, n2m_memory_pkg, n2m_oam_pkg, n2m_oam_qualify` | `src/nand2mario/rtl/dma/n2m_dma.sv` | **rewrite**; one block holding the register, the tick-stepped engine and the CPU bus gate in front of the memory map, no service/qualify split copied |
+| `dma` | `src/rtl/dma/n2m_dma_engine.sv` | `cc51dbcee8425cc1acb9128b764c4e8ba76ca9a9cf1e8de5f7fd01c7137dcaa7` | `N` | `M, n2m_dma_pkg, n2m_interfaces_pkg` | `src/nand2mario/rtl/dma/n2m_dma.sv` | **rewrite**; the one-machine-cycle arm delay, 160 bytes at one per machine cycle, page aliasing above `$DF` and restart on a new write are documented in the DMA HAS from Pan Docs and evidenced here |
+| `dma` | `src/rtl/dma/n2m_dma_pkg.sv` | `872b14fe68aea5c770890644b61ddca127ff14455f2b3eea7997ec968c445f83` | `N` | `none` | `src/nand2mario/rtl/dma/n2m_dma_pkg.sv` | **rewrite**; address, length, page alias and restriction helpers only |
+| `dma` | `src/rtl/dma/n2m_dma_service.sv` | `f74ef8e681604bd43081f3d469c8326b5846ccd7ae0514d0e1684ced66936b7b` | `N` | `M, n2m_memory_decode, n2m_memory_pkg, n2m_oam_corrupt, n2m_oam_pkg` | `src/nand2mario/rtl/dma/n2m_dma.sv` | **rewrite**; the CPU restriction is a bus gate answering open bus below `$FF00`, no OAM corruption |
+| `dma` | `src/rtl/dma/n2m_oam_corrupt.sv` | `cdd5df0f8d1621c677d9c6e1e89f3f0b84a9df69e5bcc288f1db49b1cfc4f00b` | `N` | `M, n2m_oam_pkg` | none (OAM corruption is out of scope) | **rewrite**; not implemented |
+| `dma` | `src/rtl/dma/n2m_oam_pkg.sv` | `5ce76e6cf17f9f6f902b5be092be66017076b38e43a912c8d4b3dd639ed60239` | `N` | `none` | `src/nand2mario/rtl/video/n2m_ppu_pkg.sv` | **rewrite**; OAM geometry and attribute bits live in the video package |
+| `dma` | `src/rtl/dma/n2m_oam_qualify.sv` | `f6e10b480352fe432affd75e3c4246ee79873a7a67d6f26cf727b4f928969515` | `N` | `M, n2m_cpu_pkg, n2m_oam_pkg` | none (OAM corruption is out of scope) | **rewrite**; not implemented |
 | `input` | `src/rtl/input/n2m_adc_backend.sv` | `07b1a58211c8afd18d72cb0773dc781fd8cb18ff99c21fc61168b3ad79766b7d` | `N` | `M, n2m_sim_adc_control, n2m_sim_adc_pll` | `src/nand2mario/rtl/input/n2m_adc_backend.sv` | **rewrite** |
 | `input` | `src/rtl/input/n2m_adc_pairs.sv` | `1098f11063d035d5d0d1636e7d8038a9f78122c235db0d78fb078a93a395acdc` | `N` | `M, n2m_controls_pkg` | `src/nand2mario/rtl/input/n2m_adc_pairs.sv` | **rewrite** |
 | `input` | `src/rtl/input/n2m_button_filter.sv` | `754b9312100ec2bb1f11ac0008cd045577b859183f98fafcf3e878b8fe0a0fd4` | `N` | `M` | `src/nand2mario/rtl/input/n2m_button_filter.sv` | **rewrite** |
@@ -162,15 +167,15 @@ behavior each reference file evidenced inside the rewritten blocks.
 | `memory` | `src/rtl/memory/n2m_memory_decode.sv` | `0a2281c51f2c3e8750eaa6da6ba640a6b4161e815f212bc134a1524ba64cb23b` | `N` | `n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory_decode.sv` | **rewrite**; destination/offset decode only, region enum reduced to the implemented map |
 | `memory` | `src/rtl/memory/n2m_memory_pkg.sv` | `69b0b33c42a4da11e1a09670f63d696d7cd7124b9dc00ca33b0e0fe928af09bb` | `N` | `n2m_interfaces_pkg` | `src/nand2mario/rtl/memory/n2m_memory_pkg.sv` | **rewrite**; bounds and destination enum only, no OAM row helpers or host peek selectors |
 | `memory` | `src/rtl/memory/n2m_memory_stores.sv` | `7a29a8e2afdd1424a595dbd17f89d9bd004fb9ac14b3b9066cb19f9b7803626e` | `N` | `M, n2m_intel_ram, n2m_interfaces_pkg, n2m_memory_pkg` | `src/nand2mario/rtl/memory/n2m_memory.sv`, `src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv` | **rewrite**; four single-clock map stores on the project RAM, the ROM store moved behind the cartridge backing port, no WRAM clear sequence, host peek, OAM row ports or wave store |
-| `ppu` | `src/rtl/ppu/n2m_ppu.sv` | `0a5e4ef729fbab7403566fbba64a52689ec39f27e748242d5d4b398a2ffc3d7e` | `G` | `M, n2m_ppu_fetch, n2m_ppu_mix, n2m_ppu_objects, n2m_ppu_position, n2m_ppu_registers, n2m_ppu_shift, n2m_ppu_timing, n2m_ppu_window` | `src/nand2mario/rtl/video/n2m_ppu.sv` | **rewrite**; composition of the owned register, timing and background blocks, no code copied |
+| `ppu` | `src/rtl/ppu/n2m_ppu.sv` | `0a5e4ef729fbab7403566fbba64a52689ec39f27e748242d5d4b398a2ffc3d7e` | `G` | `M, n2m_ppu_fetch, n2m_ppu_mix, n2m_ppu_objects, n2m_ppu_position, n2m_ppu_registers, n2m_ppu_shift, n2m_ppu_timing, n2m_ppu_window` | `src/nand2mario/rtl/video/n2m_ppu.sv` | **rewrite**; composition of the owned register, timing, window, object, tile and mixer blocks, no code copied |
 | `ppu` | `src/rtl/ppu/n2m_ppu_fetch.sv` | `071ef5c9f0bc31c63cbdcdbcef1e3f5c606e210c720dfaab158228b260c21428` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_background.sv` | **rewrite**; background tile fetch as a three-read sequence per tile, no FIFO fetcher copied |
-| `ppu` | `src/rtl/ppu/n2m_ppu_mix.sv` | `319c7ed2f25b6471480bfd253fbd4f807aa2a891e17b411f17afde61e924647f` | `G` | `none` | `src/nand2mario/rtl/video/n2m_ppu_background.sv` | **rewrite**; background-only shade selection through the package palette helper; object mixing is a later issue |
-| `ppu` | `src/rtl/ppu/n2m_ppu_objects.sv` | `5a64068d0b1af56f82b65882137e6887f1fb1be7471d1fcc5d2da740886dc489` | `G` | `M` | `src/nand2mario/rtl/video/` (objects issue) | **rewrite**; not implemented yet |
+| `ppu` | `src/rtl/ppu/n2m_ppu_mix.sv` | `319c7ed2f25b6471480bfd253fbd4f807aa2a891e17b411f17afde61e924647f` | `G` | `none` | `src/nand2mario/rtl/video/n2m_ppu_mix.sv` | **rewrite**; DMG object/tile priority and palettes written from Pan Docs, no code copied |
+| `ppu` | `src/rtl/ppu/n2m_ppu_objects.sv` | `5a64068d0b1af56f82b65882137e6887f1fb1be7471d1fcc5d2da740886dc489` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_objects.sv` | **rewrite**; four-byte OAM scan per entry in mode 2, a row fetch at the start of mode 3 and a per-pixel smallest-X chain, no code copied |
 | `ppu` | `src/rtl/ppu/n2m_ppu_position.sv` | `64b27796145e9d0422278bce7c5f04fb728b2ed239f559bb33b1473884b84fee` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_background.sv` | **rewrite**; pixel position derives from the dot counter and the latched fine scroll |
 | `ppu` | `src/rtl/ppu/n2m_ppu_registers.sv` | `83e1d6eeabea626a680f603381304cc4af1ece2332fee509819d1bbbd6e223f7` | `G` | `M, n2m_interfaces_pkg` | `src/nand2mario/rtl/video/n2m_ppu_registers.sv` | **rewrite**; LCDC/STAT/SCY/SCX/LYC/BGP on the memory peripheral-port contract |
 | `ppu` | `src/rtl/ppu/n2m_ppu_shift.sv` | `5f98c3dcdba9189c3d8d2eaffd4e76d0d6d84156bdc5a1589e0623d93c88bf63` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_background.sv` | **rewrite**; no shift register, the row bytes are indexed by the dot |
 | `ppu` | `src/rtl/ppu/n2m_ppu_timing.sv` | `e73e54b884d9874bc4589321f2873b2f96e7b53bd4bc6959aeac2660d7151240` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_timing.sv` | **rewrite**; dot/line counters, fixed-length mode 3 plus fine penalty, STAT line edge, VBlank entry |
-| `ppu` | `src/rtl/ppu/n2m_ppu_window.sv` | `b33082f07bfe86aaf4286d2fbdc4ca223874376f78e4f16f1ee79cdc3572f3fd` | `G` | `M` | `src/nand2mario/rtl/video/` (window issue) | **rewrite**; not implemented yet |
+| `ppu` | `src/rtl/ppu/n2m_ppu_window.sv` | `b33082f07bfe86aaf4286d2fbdc4ca223874376f78e4f16f1ee79cdc3572f3fd` | `G` | `M` | `src/nand2mario/rtl/video/n2m_ppu_window.sv` | **rewrite**; WY latch, per-line decision and window line counter written from Pan Docs, no code copied |
 | `serial` | `src/rtl/serial/n2m_serial.sv` | `3544765e24be90a1b0c6171bfa2b57263742d6a68f3296b78c06b109c960029a` | `N` | `M, n2m_interfaces_pkg` | `src/nand2mario/rtl/serial/n2m_serial.sv` | **rewrite**; the reference evidenced only the SB/SC storage and SC read mask, the internal-clock 8192 Hz transfer, completion interrupt and transmit observation are specified from DMG documentation |
 | `snapshot` | `src/rtl/snapshot/n2m_frame_snapshot.sv` | `6f261315bb8adbe73300ecd8755ce6218b3b9dc21b818b5c15dce2a9f7b8a4c8` | `N` | `M, n2m_intel_ram, n2m_interfaces_pkg, n2m_snapshot_pkg` | `src/nand2mario/rtl/snapshot/n2m_frame_snapshot.sv` | **rewrite** |
 | `snapshot` | `src/rtl/snapshot/n2m_snapshot_pkg.sv` | `c83d23330d81ce485422bf5fcb8f9df6420abbba77d27fd71f6137699276cc06` | `N` | `n2m_interfaces_pkg` | `src/nand2mario/rtl/snapshot/n2m_snapshot_pkg.sv` | **rewrite** |

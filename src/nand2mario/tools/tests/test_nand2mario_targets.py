@@ -34,15 +34,30 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertIn("src/nand2mario/rtl/core/n2m_timebase.sv", ppu.sources)
         self.assertEqual("src/nand2mario/dv/video/n2m_ppu_fixture.sv", ppu.sources[-1])
         video = [s for s in ppu.sources if s.startswith("src/nand2mario/rtl/video/")]
-        self.assertEqual(5, len(video))
-        for name in ("n2m_system", "n2m_system_background"):
+        self.assertEqual(8, len(video))
+        objects = targets["n2m_ppu_objects"]
+        self.assertEqual(("cocotb", "n2m_ppu_fixture", 73), (objects.kind, objects.top, objects.default_seed))
+        self.assertEqual("src.nand2mario.dv.video.test_ppu_objects", objects.test_module)
+        self.assertEqual(ppu.sources, objects.sources)
+        window = targets["n2m_ppu_window"]
+        self.assertEqual(("n2m_ppu_fixture", 83, "ppu_window_contract"), (window.top, window.default_seed, window.testcase))
+        self.assertEqual("src.nand2mario.dv.video.test_ppu_window", window.test_module)
+        self.assertEqual(ppu.sources, window.sources)
+        dma = targets["n2m_dma"]
+        self.assertEqual(("cocotb", "n2m_dma_fixture", 79, "dma_contract"), (dma.kind, dma.top, dma.default_seed, dma.testcase))
+        self.assertEqual("src.nand2mario.dv.dma.test_dma", dma.test_module)
+        self.assertIn("src/nand2mario/rtl/memory/n2m_memory.sv", dma.sources)
+        self.assertEqual("src/nand2mario/dv/dma/n2m_dma_fixture.sv", dma.sources[-1])
+        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects"):
             with self.subTest(target=name):
                 target = targets[name]
                 self.assertEqual("n2m_system", target.top)
                 self.assertEqual(42, target.default_seed)
                 self.assertEqual(video, [s for s in target.sources if s.startswith("src/nand2mario/rtl/video/")])
+                self.assertIn("src/nand2mario/rtl/dma/n2m_dma.sv", target.sources)
                 self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", target.sources[-1])
         self.assertEqual("system_background_frame", targets["n2m_system_background"].testcase)
+        self.assertEqual("system_objects_frame", targets["n2m_system_objects"].testcase)
 
     def test_interfaces_and_ram_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
