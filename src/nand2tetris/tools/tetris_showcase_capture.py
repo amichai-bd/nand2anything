@@ -33,6 +33,13 @@ from src.nand2tetris.tools import n2t_build  # noqa: E402
 
 SEED_WORD, GRAVITY_WORD = 0x3FF0, 0x3FF1
 DEFAULT_SEED = 15  # first piece: horizontal I at columns 3..6
+# Owning geometry and pieces: wiki/tools/n2t-sw/SPEC.md "Tetris" board and
+# piece rows. Kept literal here so the oracle never reads the game's own state.
+BOARD_ROWS, BOARD_COLS = 20, 10
+CELL_X0, CELL_Y0, CELL_W, CELL_H = 176, 8, 16, 12
+LIT_WORD = 0x7FFE  # pixel rows 1-10 of a block; rows 0 and 11 stay dark
+SPAWN_ROW, SPAWN_COL = 0, 3
+SPAWN_MASKS = {"I": 15, "O": 51, "T": 39, "S": 54, "Z": 99, "J": 113, "L": 116}
 SOURCES = (ROOT / "src/nand2tetris/sw/tetris", ROOT / "src/nand2tetris/sw/os")
 DURATION_MS = 1000
 FRAME_NAMES = ("frame-001.png", "frame-002.png", "frame-003.png")
@@ -94,18 +101,54 @@ def step(emu: HackEmulator, bounds: tuple[int, int]) -> None:
     wait_for_loop(emu, bounds)
 
 
+def cell_pixels(occupied: bool) -> list[int]:
+    """Expected 16-pixel rows of one cell (bit 0 = leftmost pixel)."""
+    return [LIT_WORD if occupied and 1 <= y <= 10 else 0 for y in range(CELL_H)]
+
+
 def cells(emu: HackEmulator) -> set[tuple[int, int]]:
-    """Independent visible-cell oracle from the owning screen geometry."""
-    return {(r, c) for r in range(20) for c in range(10)
-            if emu.pixel(176 + c * 16 + 8, 8 + r * 12 + 6)}
+    """Independent visible-cell oracle from the owning screen geometry.
+
+    Every pixel of every board cell must be exactly an empty or a block
+    pattern; a partly drawn or misplaced cell is an error, not a guess.
+    """
+    occupied = set()
+    for r in range(BOARD_ROWS):
+        for c in range(BOARD_COLS):
+            x0, y0 = CELL_X0 + CELL_W * c, CELL_Y0 + CELL_H * r
+            rows = [sum(emu.pixel(x0 + x, y0 + y) << x for x in range(CELL_W))
+                    for y in range(CELL_H)]
+            if rows == cell_pixels(True):
+                occupied.add((r, c))
+            elif rows != cell_pixels(False):
+                raise RuntimeError(f"cell {(r, c)} is neither empty nor a block: "
+                                   + " ".join(f"{w:04x}" for w in rows))
+    return occupied
+
+
+def spawn_piece(occupied: set[tuple[int, int]]) -> str:
+    """Name the piece whose SPEC rotation-0 mask occupies the spawn cells."""
+    for name, mask in SPAWN_MASKS.items():
+        expected = {(SPAWN_ROW + bit // 4, SPAWN_COL + bit % 4)
+                    for bit in range(16) if mask >> bit & 1}
+        if occupied == expected:
+            return name
+    raise RuntimeError(f"no SPEC spawn piece matches {sorted(occupied)}")
+
+
+def place(piece: str, occupied: set[tuple[int, int]]) -> str:
+    """Truthful, seed-derived placement text for a label."""
+    rows = sorted({r for r, _ in occupied})
+    cols = sorted({c for _, c in occupied})
+    span = lambda v: f"{v[0]}" if v[0] == v[-1] else f"{v[0]}..{v[-1]}"  # noqa: E731
+    return f"{piece} piece at row{'s' if len(rows) > 1 else ''} {span(rows)}, columns {span(cols)}"
 
 
 def capture_frames(emu: HackEmulator, out: Path, bounds: tuple[int, int]) -> list[dict]:
     """Capture the initialized piece, three gravity drops, then one left move."""
     frames: list[dict] = []
     spawn = cells(emu)
-    if len(spawn) != 4:
-        raise RuntimeError(f"expected four initialized spawn cells, observed {sorted(spawn)}")
+    piece = spawn_piece(spawn)
 
     def snap(name: str, label: str, expected: set[tuple[int, int]]) -> None:
         observed = cells(emu)
@@ -113,11 +156,12 @@ def capture_frames(emu: HackEmulator, out: Path, bounds: tuple[int, int]) -> lis
             raise RuntimeError(f"{label}: expected {sorted(expected)}, observed {sorted(observed)}")
         path = out / name
         emu.screen_png(path)
-        frames.append({"png": name, "label": label, "occupied_cells": sorted(observed),
+        frames.append({"png": name, "label": f"{label}: {place(piece, observed)} (simulation)",
+                       "piece": piece, "occupied_cells": sorted(observed),
                        "emulator_frame": emu.frame, "instructions": emu.instructions,
                        "png_sha256": sha256(path), "duration_ms": DURATION_MS})
 
-    snap(FRAME_NAMES[0], "initialized spawn (simulation)", spawn)
+    snap(FRAME_NAMES[0], "initialized spawn", spawn)
     emu.ram[GRAVITY_WORD] = 1
     # First step clamps the old parked counter to the new period.
     step(emu, bounds)
@@ -125,13 +169,13 @@ def capture_frames(emu: HackEmulator, out: Path, bounds: tuple[int, int]) -> lis
         step(emu, bounds)
     emu.ram[GRAVITY_WORD] = 100
     fell = {(r + 3, c) for r, c in spawn}
-    snap(FRAME_NAMES[1], "after three gravity drops (simulation)", fell)
+    snap(FRAME_NAMES[1], "after three gravity drops", fell)
     # The previous period was one, so the next step still drops once while
     # adopting the parked period. Label and assert both movements.
     emu.set_key(KEY_LEFT)
     step(emu, bounds)
     emu.set_key(0)
-    snap(FRAME_NAMES[2], "one left move and the next gravity drop (simulation)",
+    snap(FRAME_NAMES[2], "one left move and the next gravity drop",
          {(r + 1, c - 1) for r, c in fell})
     return frames
 
@@ -177,10 +221,11 @@ def write_gif(png_paths: list[Path], gif_path: Path) -> None:
                     raise RuntimeError("GIF duration mismatch")
 
 
-def run(output: Path, seed: int) -> dict:
+def run(output: Path, seed: int, summary: dict | None = None) -> dict:
+    """Capture under `output`; `summary` reuses an existing n2t_build result."""
     output.mkdir(parents=True)
-    build_dir = output / "build"
-    summary = n2t_build.build(list(SOURCES), build_dir)
+    if summary is None:
+        summary = n2t_build.build(list(SOURCES), output / "build")
     rom = [int(line, 16) for line in summary["rom"].read_text().splitlines()]
     emu = HackEmulator(rom)
     emu.ram[SEED_WORD] = seed
@@ -206,6 +251,7 @@ def run(output: Path, seed: int) -> dict:
         "acquisition": "software Hack emulator screen-memory PNG (1 bpp, 512x256)",
         "source_commit": git_head(),
         "seed": seed,
+        "piece": frames[0]["piece"],
         "gravity_parked": 100,
         "width": SCREEN_WIDTH,
         "height": SCREEN_HEIGHT,
@@ -242,7 +288,8 @@ def main(argv=None) -> int:
         "--seed",
         type=int,
         default=DEFAULT_SEED,
-        help=f"game seed word (default {DEFAULT_SEED}: first piece is the I)",
+        help=f"game seed word 0..65535 (default {DEFAULT_SEED}: first piece is the I); "
+        "labels name the piece each seed actually spawns",
     )
     args = parser.parse_args(argv)
     try:
