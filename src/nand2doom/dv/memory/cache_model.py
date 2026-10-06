@@ -31,13 +31,22 @@ class Entry:
 
 
 class CacheModel:
-    """Obvious transaction-level oracle for one fixed two-way cache."""
+    """Obvious transaction-level oracle for one 512-set cache of 2 or 4 ways.
 
-    def __init__(self, memory: bytearray, *, writable: bool) -> None:
+    Replacement is invalid-first (lowest way), otherwise tree pseudo-LRU:
+    per set, heap node n (root 1, children 2n and 2n+1) holds one bit naming
+    the subtree of the next victim; a hit or install points every node on
+    its way's path at the other subtree. Two ways reduce to one victim bit.
+    """
+
+    def __init__(self, memory: bytearray, *, writable: bool, ways: int = 2) -> None:
+        assert ways in (2, 4)
         self.memory = memory
         self.writable = writable
-        self.entries = [[Entry(), Entry()] for _ in range(SET_COUNT)]
-        self.victim = [0] * SET_COUNT
+        self.ways = ways
+        self.levels = ways.bit_length() - 1
+        self.entries = [[Entry() for _ in range(ways)] for _ in range(SET_COUNT)]
+        self.plru = [[0] * ways for _ in range(SET_COUNT)]
         self.hits = 0
         self.misses = 0
         self.line_transactions: list[tuple[bool, int, int]] = []
@@ -61,7 +70,8 @@ class CacheModel:
         hit = next((way for way, entry in enumerate(ways) if entry.valid and entry.tag == tag), None)
         if hit is None:
             self.misses += 1
-            hit = next((way for way, entry in enumerate(ways) if not entry.valid), self.victim[set_index])
+            hit = next((way for way, entry in enumerate(ways) if not entry.valid),
+                       self.plru_victim(set_index))
             victim = ways[hit]
             if victim.valid and victim.dirty:
                 victim_address = ((victim.tag << 9) | set_index) << 4
@@ -72,7 +82,7 @@ class CacheModel:
             ways[hit] = Entry(True, False, tag, read_line(self.memory, line_address))
         else:
             self.hits += 1
-        self.victim[set_index] = 1 - hit
+        self._touch(set_index, hit)
         entry = ways[hit]
         shift = word * 32
         result = (entry.data >> shift) & 0xFFFF_FFFF
@@ -87,6 +97,20 @@ class CacheModel:
             return 0
         return result
 
+    def plru_victim(self, set_index: int) -> int:
+        bits, node, way = self.plru[set_index], 1, 0
+        for _ in range(self.levels):
+            way = (way << 1) | bits[node]
+            node = 2 * node + bits[node]
+        return way
+
+    def _touch(self, set_index: int, way: int) -> None:
+        bits, node = self.plru[set_index], 1
+        for level in range(self.levels - 1, -1, -1):
+            branch = (way >> level) & 1
+            bits[node] = 1 - branch
+            node = 2 * node + branch
+
     def maintain(self) -> None:
         for set_index, ways in enumerate(self.entries):
             for entry in ways:
@@ -96,4 +120,5 @@ class CacheModel:
                     write_line(self.memory, address, entry.data)
                 entry.valid = False
                 entry.dirty = False
-        self.victim = [0] * SET_COUNT
+        # Replacement state is kept: invalid-first refills of a set rewrite
+        # every node before the tree is consulted again.

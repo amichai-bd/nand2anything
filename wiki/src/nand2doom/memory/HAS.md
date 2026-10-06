@@ -19,10 +19,21 @@ and arbiter never release accepted ownership to meet a host deadline.
 
 ## Cache and line contracts
 
-The first implementation uses separate 16 KiB, two-way set-associative
-instruction and data caches. Both use 16-byte lines, giving 512 sets and four
-32-bit words per line. Geometry is fixed for the first implementation rather
-than exposed as a broad parameter surface.
+The instruction and data caches are separate and set-associative. Both use
+16-byte lines and 512 sets, with four 32-bit words per line. The I-cache is
+16 KiB, two-way. The D-cache way count is the one geometry parameter, selected
+by the board top (`n2d_system` `DCACHE_WAYS`); there is no broader parameter
+surface:
+
+| Board | D-cache | Replacement | D-cache M9Ks |
+| --- | --- | --- | ---: |
+| DE2-115 (product default) | 32 KiB, four-way | tree pseudo-LRU (three bits per set) | 36 |
+| DE10-Lite | 16 KiB, two-way | one victim bit per set (the two-way tree) | 18 |
+
+The four-way 32 KiB D-cache is the measured winner of the issue #74 trace
+study (PR #142). The DE10-Lite keeps 16 KiB two-way: a 32 KiB two-way
+D-cache needs 16 more M9Ks than its 14 remaining
+([embedded-memory budget](../fpga/HAS.md#embedded-memory-budget)).
 
 - The I-cache is read-only, blocking, and physically addressed. A miss obtains
   one complete 128-bit line. Host image writes invalidate it before resume.
@@ -86,14 +97,15 @@ the proper lanes of the returned aligned word.
 
 Each cache exposes a maintenance valid/ready handshake and a completion pulse.
 I-cache maintenance invalidates all sets. D-cache maintenance scans set zero
-through 511 and way zero before way one, writes back every valid dirty line,
+through 511 and, within each set, the ways in ascending order, writes back every valid dirty line,
 then invalidates it. A writeback failure ends maintenance with an error and
 leaves that dirty entry valid, so software may retry rather than silently lose
 data. Maintenance is accepted only after the active CPU transaction drains;
 the cache accepts no CPU request until maintenance completes. The system debug
 controller must complete both cache operations before reporting precise halt.
 The [maintained Halt bound](MAS.md#maintained-halt-bound) reserves a separate
-65,536-cycle platform deadline for core drain and a full dirty-cache walk.
+65,536-cycle platform deadline for core drain and a full dirty-cache walk of
+either D-cache geometry.
 Short debug-memory transaction watchdogs remain 4,096 cycles. Expiry does not
 discard dirty entries or cancel the requested halt; maintenance may finish
 later, but no unsolicited success response or automatic Resume follows.
@@ -216,8 +228,9 @@ Board capacity facts come from the
 - I-cache tests cover cold fill, all word offsets, same-line hits, conflicts,
   invalidation, delayed response, held requests, back-to-back one-edge hits,
   a hit accepted on a refill's response edge, and a withdrawn request.
-- D-cache tests use an independent Python byte-array oracle for byte lanes,
-  write allocation, dirty eviction, conflicting lines, flush/invalidate, delay,
+- D-cache tests run both geometries and use an independent Python byte-array
+  oracle for byte lanes, write allocation, dirty eviction, conflicting lines,
+  hand-derived replacement order with every way full, flush/invalidate, delay,
   errors, back-to-back one-edge hits, store-then-load to the same line and
   set, and maintenance after random traffic under random backpressure.
 - Controller tests issue simultaneous I/D demand, vary readiness and response

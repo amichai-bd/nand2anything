@@ -1,9 +1,10 @@
 `include "src/common/rtl/macros.vh"
 
-// Blocking 16 KiB two-way write-back, write-allocate data cache with a
-// one-edge hit.
+// Blocking write-back, write-allocate data cache with a one-edge hit: 512
+// sets of 16-byte lines and WAYS ways (2 = 16 KiB, 4 = 32 KiB), replaced by
+// invalid-first, then tree pseudo-LRU. A board top selects WAYS.
 //
-// The accept edge reads both ways' tag and data RAMs at the set taken
+// The accept edge reads every way's tag and data RAMs at the set taken
 // directly from the request address. The following cycle (LOOKUP) compares
 // tags and drives a hit response combinationally; on a hit, ready stays high
 // so the next request may be accepted on the edge that samples this response.
@@ -13,7 +14,10 @@
 // record substitutes the written line in the immediately following lookup.
 // A miss drops ready, writes back a dirty victim, refills, and completes
 // through a registered response, as does a request outside the SDRAM space.
-module n2d_dcache (
+module n2d_dcache #(
+    // Supported geometries: 2 (16 KiB) and 4 (32 KiB) ways.
+    parameter int unsigned WAYS = 4
+) (
     input  logic         clk_i,
     input  logic         rst_i,
 
@@ -47,6 +51,45 @@ module n2d_dcache (
     localparam int unsigned SET_COUNT = 512;
     localparam int unsigned SET_WIDTH = 9;
     localparam int unsigned TAG_WIDTH = 13;
+    localparam int unsigned WAY_WIDTH = $clog2(WAYS);
+    // Tree pseudo-LRU: WAYS-1 node bits per set, heap-ordered from the root
+    // (node n at bit n-1, children 2n and 2n+1). A node bit names the subtree
+    // holding the next victim; a two-way set reduces to one victim bit.
+    localparam int unsigned PLRU_WIDTH = WAYS - 1;
+
+    generate
+    if (WAYS != 2 && WAYS != 4) begin : g_unsupported_ways
+        $error("n2d_dcache supports WAYS of 2 or 4");
+    end
+    endgenerate
+
+    function automatic logic [WAY_WIDTH-1:0] plru_victim(input logic [PLRU_WIDTH-1:0] bits);
+        int unsigned node;
+        logic [WAY_WIDTH-1:0] victim;
+        node = 1;
+        victim = '0;
+        for (int level = 0; level < int'(WAY_WIDTH); level++) begin
+            victim = (victim << 1) | WAY_WIDTH'(bits[node - 1]);
+            node = 2 * node + 32'(bits[node - 1]);
+        end
+        return victim;
+    endfunction
+
+    // Point every node on the touched way's path at the other subtree.
+    function automatic logic [PLRU_WIDTH-1:0] plru_touch(
+            input logic [PLRU_WIDTH-1:0] bits, input logic [WAY_WIDTH-1:0] touched);
+        int unsigned node;
+        logic [PLRU_WIDTH-1:0] result;
+        logic branch;
+        node = 1;
+        result = bits;
+        for (int level = 0; level < int'(WAY_WIDTH); level++) begin
+            branch = touched[int'(WAY_WIDTH) - 1 - level];
+            result[node - 1] = !branch;
+            node = 2 * node + 32'(branch);
+        end
+        return result;
+    endfunction
 
     // The maintenance states stay last: the RAM read address selects the
     // walk set for every state at or after STATE_MAINTENANCE_READ.
@@ -75,14 +118,14 @@ module n2d_dcache (
         logic                  request_write;
         logic [31:0]           request_write_data;
         logic [3:0]            request_byte_enable;
-        logic                  victim_way;
+        logic [WAY_WIDTH-1:0]  victim_way;
         logic [TAG_WIDTH-1:0]  victim_tag;
         logic [127:0]          line_buffer;
         logic                  forward_valid;
-        logic                  forward_way;
+        logic [WAY_WIDTH-1:0]  forward_way;
         logic [SET_WIDTH-1:0]  forward_set;
         logic [SET_WIDTH-1:0]  maintenance_set;
-        logic                  maintenance_way;
+        logic [WAY_WIDTH-1:0]  maintenance_way;
         logic                  cpu_response_valid;
         logic [31:0]           cpu_response_data;
         logic                  cpu_response_error;
@@ -97,14 +140,14 @@ module n2d_dcache (
         request_write: 1'b0,
         request_write_data: 32'b0,
         request_byte_enable: 4'b0,
-        victim_way: 1'b0,
+        victim_way: '0,
         victim_tag: '0,
         line_buffer: '0,
         forward_valid: 1'b0,
-        forward_way: 1'b0,
+        forward_way: '0,
         forward_set: '0,
         maintenance_set: '0,
-        maintenance_way: 1'b0,
+        maintenance_way: '0,
         cpu_response_valid: 1'b0,
         cpu_response_data: 32'b0,
         cpu_response_error: 1'b0,
@@ -114,20 +157,19 @@ module n2d_dcache (
         miss_event: 1'b0};
     regs_t regs_q, regs_d;
 
-    logic [TAG_WIDTH-1:0] tag_read_q [0:1];
-    logic [SET_COUNT-1:0] valid_q [0:1];
-    logic [SET_COUNT-1:0] dirty_q [0:1];
-    logic [127:0] data_read_q [0:1];
-    logic [127:0] lookup_line [0:1];
-    logic [SET_COUNT-1:0] replacement_q, replacement_d;
+    logic [TAG_WIDTH-1:0] tag_read_q [0:WAYS-1];
+    logic [SET_COUNT-1:0] valid_q [0:WAYS-1];
+    logic [SET_COUNT-1:0] dirty_q [0:WAYS-1];
+    logic [127:0] data_read_q [0:WAYS-1];
+    logic [127:0] lookup_line [0:WAYS-1];
+    logic [SET_COUNT-1:0][PLRU_WIDTH-1:0] replacement_q, replacement_d;
 
     logic [SET_WIDTH-1:0] request_set;
     logic [TAG_WIDTH-1:0] request_tag;
     logic [1:0] request_word;
-    logic hit_way0;
-    logic hit_way1;
-    logic selected_hit_way;
-    logic selected_victim_way;
+    logic [WAYS-1:0] hit_ways;
+    logic [WAY_WIDTH-1:0] selected_hit_way;
+    logic [WAY_WIDTH-1:0] selected_victim_way;
     logic [127:0] merged_refill_line;
     integer refill_lane;
     logic [127:0] merged_hit_line;
@@ -145,25 +187,34 @@ module n2d_dcache (
     assign request_tag = regs_q.request_address[25:13];
     assign request_word = regs_q.request_address[3:2];
     assign accept_set = cpu_request_address_i[12:4];
-    assign hit_way0 = valid_q[0][request_set] && (tag_read_q[0] == request_tag);
-    assign hit_way1 = valid_q[1][request_set] && (tag_read_q[1] == request_tag);
-    assign selected_hit_way = hit_way1;
-    assign selected_victim_way = !valid_q[0][request_set] ? 1'b0 :
-                                 !valid_q[1][request_set] ? 1'b1 :
-                                 replacement_q[request_set];
+    // At most one way holds a tag, so the hit way is the OR of the indices
+    // of the hitting ways. The victim is the lowest invalid way, otherwise
+    // the set's pseudo-LRU way.
+    always_comb begin
+        selected_hit_way = '0;
+        selected_victim_way = plru_victim(replacement_q[request_set]);
+        for (int way_index = WAYS - 1; way_index >= 0; way_index--) begin
+            hit_ways[way_index] = valid_q[way_index][request_set] &&
+                (tag_read_q[way_index] == request_tag);
+            if (hit_ways[way_index]) selected_hit_way |= WAY_WIDTH'(way_index);
+            if (!valid_q[way_index][request_set])
+                selected_victim_way = WAY_WIDTH'(way_index);
+        end
+    end
     assign lookup = regs_q.state == STATE_LOOKUP;
-    assign lookup_hit = lookup && (hit_way0 || hit_way1);
-    assign lookup_miss = lookup && !(hit_way0 || hit_way1);
+    assign lookup_hit = lookup && (hit_ways != '0);
+    assign lookup_miss = lookup && (hit_ways == '0);
     assign store_hit = lookup_hit && regs_q.request_write;
 
     // Store-hit write forward: the line written on the previous edge replaces
     // the old RAM word that this lookup read for the same set and way.
     genvar fwd_way;
     generate
-    for (fwd_way = 0; fwd_way < 2; fwd_way = fwd_way + 1) begin : g_forward
+    for (fwd_way = 0; fwd_way < WAYS; fwd_way = fwd_way + 1) begin : g_forward
         logic forward_match;
         assign forward_match = regs_q.forward_valid &&
-            (regs_q.forward_set == request_set) && (regs_q.forward_way == 1'(fwd_way));
+            (regs_q.forward_set == request_set) &&
+            (regs_q.forward_way == WAY_WIDTH'(fwd_way));
         assign lookup_line[fwd_way] = forward_match ? regs_q.line_buffer :
             data_read_q[fwd_way];
     end
@@ -184,7 +235,7 @@ module n2d_dcache (
          line_response_valid_i && !line_response_error_i);
     logic [SET_WIDTH-1:0] metadata_set;
     assign metadata_set = maintenance_clear ? regs_q.maintenance_set : request_set;
-    logic metadata_way;
+    logic [WAY_WIDTH-1:0] metadata_way;
     assign metadata_way = maintenance_clear ? regs_q.maintenance_way :
         lookup_hit ? selected_hit_way : regs_q.victim_way;
     logic valid_write;
@@ -194,22 +245,23 @@ module n2d_dcache (
     logic dirty_value;
     assign dirty_value = (refill_ok && regs_q.request_write) || store_hit;
 
-    // Pseudo-LRU bit per set: points at the way to victimize next.
+    // A hit or an installing refill makes its way the most recently used.
     always_comb begin
         replacement_d = replacement_q;
-        replacement_d[request_set] = ~(lookup_hit ? selected_hit_way : regs_q.victim_way);
+        replacement_d[request_set] = plru_touch(replacement_q[request_set],
+            lookup_hit ? selected_hit_way : regs_q.victim_way);
     end
     logic replacement_update;
     assign replacement_update = lookup_hit || refill_ok;
     `N2A_DFF_RST_EN(replacement_q, replacement_d, clk_i, replacement_update, rst_i, '0)
 
-    // Read the next set while retiring the current way-one entry. This keeps
+    // Read the next set while retiring the current last-way entry. This keeps
     // the clean maintenance walk at one entry per cycle with synchronous RAM.
-    assign maintenance_advance_set = regs_q.maintenance_way &&
-        ((regs_q.state == STATE_MAINTENANCE_SCAN &&
-          !(valid_q[1][regs_q.maintenance_set] && dirty_q[1][regs_q.maintenance_set])) ||
-         (regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE &&
-          line_response_valid_i && !line_response_error_i));
+    logic maintenance_last_way;
+    assign maintenance_last_way = regs_q.maintenance_way == WAY_WIDTH'(WAYS - 1);
+    logic maintenance_last_set;
+    assign maintenance_last_set = regs_q.maintenance_set == SET_WIDTH'(SET_COUNT - 1);
+    assign maintenance_advance_set = maintenance_last_way && maintenance_clear;
 
     always_comb begin
         merged_refill_line = line_response_data_i;
@@ -264,18 +316,18 @@ module n2d_dcache (
     // dual-port M9Ks. Only validity/control state resets, never RAM contents.
     genvar way;
     generate
-    for (way = 0; way < 2; way = way + 1) begin : g_way
+    for (way = 0; way < WAYS; way = way + 1) begin : g_way
         // Decode one metadata write address per way, rather than synthesizing
         // several independently indexed write networks for the same bit array.
         // Each way owns its actual metadata registers; outer arrays are read views.
         logic [SET_COUNT-1:0] valid_state_q, valid_state_d;
         assign valid_q[way] = valid_state_q;
         logic valid_update;
-        assign valid_update = (metadata_way == 1'(way)) && valid_write;
+        assign valid_update = (metadata_way == WAY_WIDTH'(way)) && valid_write;
         logic [SET_COUNT-1:0] dirty_state_q, dirty_state_d;
         assign dirty_q[way] = dirty_state_q;
         logic dirty_update;
-        assign dirty_update = (metadata_way == 1'(way)) && dirty_write;
+        assign dirty_update = (metadata_way == WAY_WIDTH'(way)) && dirty_write;
         always_comb begin
             valid_state_d = valid_state_q;
             valid_state_d[metadata_set] = refill_ok;
@@ -287,9 +339,9 @@ module n2d_dcache (
         `N2A_DFF_RST_EN(dirty_state_q, dirty_state_d, clk_i,
                         dirty_update, rst_i, '0)
         logic refill_write;
-        assign refill_write = !rst_i && refill_ok && regs_q.victim_way == 1'(way);
+        assign refill_write = !rst_i && refill_ok && regs_q.victim_way == WAY_WIDTH'(way);
         logic hit_write;
-        assign hit_write = !rst_i && store_hit && selected_hit_way == 1'(way);
+        assign hit_write = !rst_i && store_hit && selected_hit_way == WAY_WIDTH'(way);
         logic data_write;
         assign data_write = refill_write || hit_write;
         logic [127:0] write_line;
@@ -350,7 +402,7 @@ module n2d_dcache (
                         regs_d.state = STATE_IDLE;
                     end else if (!lookup && maintenance_valid_i) begin
                         regs_d.maintenance_set = '0;
-                        regs_d.maintenance_way = 1'b0;
+                        regs_d.maintenance_way = '0;
                         regs_d.state = STATE_MAINTENANCE_READ;
                     end
                 end
@@ -413,16 +465,16 @@ module n2d_dcache (
                     dirty_q[regs_q.maintenance_way][regs_q.maintenance_set]) begin
                     regs_d.state = STATE_MAINTENANCE_WRITEBACK_REQUEST;
                 end else begin
-                    if (regs_q.maintenance_way) begin
-                        if (regs_q.maintenance_set == 9'd511) begin
+                    if (maintenance_last_way) begin
+                        if (maintenance_last_set) begin
                             regs_d.maintenance_done = 1'b1;
                             regs_d.state = STATE_IDLE;
                         end else begin
                             regs_d.maintenance_set = regs_q.maintenance_set + 1'b1;
-                            regs_d.maintenance_way = 1'b0;
+                            regs_d.maintenance_way = '0;
                         end
                     end else begin
-                        regs_d.maintenance_way = 1'b1;
+                        regs_d.maintenance_way = regs_q.maintenance_way + 1'b1;
                     end
                 end
             end
@@ -438,17 +490,17 @@ module n2d_dcache (
                         regs_d.maintenance_done = 1'b1;
                         regs_d.state = STATE_IDLE;
                     end else begin
-                        if (regs_q.maintenance_way) begin
-                            if (regs_q.maintenance_set == 9'd511) begin
+                        if (maintenance_last_way) begin
+                            if (maintenance_last_set) begin
                                 regs_d.maintenance_done = 1'b1;
                                 regs_d.state = STATE_IDLE;
                             end else begin
                                 regs_d.maintenance_set = regs_q.maintenance_set + 1'b1;
-                                regs_d.maintenance_way = 1'b0;
+                                regs_d.maintenance_way = '0;
                                 regs_d.state = STATE_MAINTENANCE_SCAN;
                             end
                         end else begin
-                            regs_d.maintenance_way = 1'b1;
+                            regs_d.maintenance_way = regs_q.maintenance_way + 1'b1;
                             regs_d.state = STATE_MAINTENANCE_SCAN;
                         end
                     end
@@ -480,6 +532,8 @@ module n2d_dcache (
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
         !(lookup_hit && regs_q.cpu_response_valid),
         "D-cache hit and registered response coincide")
+    `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i, !lookup || $onehot0(hit_ways),
+        "D-cache tag present in more than one way")
     // Data requests are never withdrawn: an unaccepted request and its
     // payload stay presented until ready.
     `N2A_ASSERT_ERROR_STABLE_WHEN(data_request_held, clk_i, rst_i,

@@ -12,7 +12,10 @@ module n2d_system
     parameter int unsigned UART_BAUD = N2D_UART_BAUD,
     // Framebuffer bank geometry: 320x200 banks, or 160x200 half-width banks
     // (video/HAS.md). Board tops select it.
-    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1
+    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1,
+    // D-cache ways over 512 sets of 16-byte lines: 4 (32 KiB) on the DE2-115,
+    // 2 (16 KiB) on the DE10-Lite (memory/HAS.md). Board tops select it.
+    parameter int unsigned DCACHE_WAYS = 4
 ) (
     input  logic        clk_i,
     input  logic        reset_i,
@@ -452,7 +455,7 @@ module n2d_system
         .miss_event_o(instruction_miss_event_o)
     );
 
-    n2d_dcache u_dcache (
+    n2d_dcache #(.WAYS(DCACHE_WAYS)) u_dcache (
         .clk_i, .rst_i(reset_i),
         .cpu_request_valid_i(dcache_cpu_valid),
         .cpu_request_ready_o(dcache_cpu_ready),

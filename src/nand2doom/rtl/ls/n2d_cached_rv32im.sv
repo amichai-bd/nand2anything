@@ -1,4 +1,6 @@
-module n2d_cached_rv32im (
+module n2d_cached_rv32im #(
+    parameter int unsigned DCACHE_WAYS = 4
+) (
     input  logic         clk_i,
     input  logic         rst_i,
     input  logic         enable_i,
@@ -142,7 +144,7 @@ module n2d_cached_rv32im (
         .miss_event_o(instruction_miss_event_o)
     );
 
-    n2d_dcache u_dcache (
+    n2d_dcache #(.WAYS(DCACHE_WAYS)) u_dcache (
         .clk_i(clk_i), .rst_i(rst_i),
         .cpu_request_valid_i(data_request_valid),
         .cpu_request_ready_o(data_request_ready),

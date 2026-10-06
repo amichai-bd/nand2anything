@@ -16,6 +16,21 @@ from src.nand2doom.tools.n2d_uart_debug_host import (
 )
 
 BASE = 0x10000
+# D-cache geometry of the fixture, set by _geometry() at test start: dirty
+# lines that fill every way of every set, their byte span, and the
+# memory/MAS.md "Maintained Halt bound" for that many dirty lines.
+LINES = 1024
+SPAN = LINES * 16
+BUDGET = LINES * 24 + 786
+
+
+def _geometry(dut):
+    global LINES, SPAN, BUDGET
+    LINES = 512 * int(dut.DCACHE_WAYS.value)
+    SPAN = LINES * 16
+    BUDGET = LINES * 24 + 786
+    cocotb.log.info("D-cache %d ways: %d lines, Halt budget %d clocks",
+                    LINES // 512, LINES, BUDGET)
 
 
 def cycle():
@@ -23,13 +38,16 @@ def cycle():
 
 
 def fill_program(lines, outstanding=False):
-    # Contiguous sixteen-byte lines use both ways of every set without eviction.
-    prefix = (0x000100b7, encode_i(lines, 0, 0, 2),
+    # Contiguous sixteen-byte lines use every way of every set without
+    # eviction. A count above the 12-bit immediate is built as 4096 + low.
+    count = ((encode_i(lines, 0, 0, 2),) if lines < 2048 else
+             (0x00001137, encode_i(lines - 4096, 2, 0, 2)))
+    prefix = (0x000100b7, *count,
             encode_s(0, 1, 1), encode_i(16, 1, 0, 1),
             encode_i(-1, 2, 0, 2), encode_b(-12, 0, 2, 1),
             0x100001b7, encode_i(1, 0, 0, 4), encode_s(0, 4, 3))
     if not lines:
-        prefix = prefix[6:]
+        prefix = prefix[len(count) + 5:]
     if outstanding:
         # Repeated cold reads in a distinct tag, after the dirty stores finish.
         return prefix + (0x00040337, encode_i(0, 6, 2, 7, 0x03),
@@ -88,7 +106,7 @@ class PinMemory:
                 assert not int(d.observation_trap_o.value)
                 if int(d.observation_memory_write_o.value):
                     address = int(d.observation_memory_address_o.value)
-                    if BASE <= address < BASE + 16384:
+                    if BASE <= address < BASE + SPAN:
                         self.retired_stores.append((address, int(d.observation_memory_write_data_o.value)))
                 if int(d.observation_rd_write_o.value) and int(d.observation_rd_address_o.value) == 5:
                     value = int(d.observation_rd_write_data_o.value)
@@ -153,6 +171,7 @@ class SerialHost:
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
 async def full_dirty_halt_contract(dut):
+    _geometry(dut)
     cocotb.log.info("seed=%s maximum_cycles=%s", os.environ.get("SEED", "82"),
                     os.environ.get("DV_MAX_CYCLES", "500000"))
     dut.reset_i.value = 1
@@ -172,7 +191,7 @@ async def full_dirty_halt_contract(dut):
     host = SerialHost(dut)
     response, _ = await host.exchange(CMD_PING)
     assert response.status == 0 and response.words == (0x3144324e, 1)
-    program = fill_program(1024)
+    program = fill_program(LINES)
     for offset in range(0, len(program), 8):
         response, _ = await host.exchange(CMD_LOAD, address=offset * 4,
                                          words=program[offset:offset + 8], byte_enable=15)
@@ -184,16 +203,16 @@ async def full_dirty_halt_contract(dut):
             break
         await Timer(2, unit="us")
     assert memory.marker, "CPU did not retire complete dirty-line program"
-    assert memory.retired_stores == [(BASE + 16 * i, BASE + 16 * i) for i in range(1024)]
-    assert not [x for x in memory.writes if BASE <= x[1] < BASE + 16384], \
-        "all1024 lines must still be dirty, not already evicted to SDRAM"
+    assert memory.retired_stores == [(BASE + 16 * i, BASE + 16 * i) for i in range(LINES)]
+    assert not [x for x in memory.writes if BASE <= x[1] < BASE + SPAN], \
+        "every line must still be dirty, not already evicted to SDRAM"
     before = cycle()
     at_start = {}
     host.on_response_start = lambda: at_start.update(
-        halfwords=sum(BASE <= a < BASE + 16384 for _, a, _ in memory.writes))
+        halfwords=sum(BASE <= a < BASE + SPAN for _, a, _ in memory.writes))
     response, wait = await host.exchange(CMD_HALT)
     host.on_response_start = None
-    writes_at_reply = sum(BASE <= a < BASE + 16384 for _, a, _ in memory.writes)
+    writes_at_reply = sum(BASE <= a < BASE + SPAN for _, a, _ in memory.writes)
     assert int(dut.halt_ack_o.value)
     count = len(memory.counter)
     tx_edges = memory.tx_starts
@@ -201,10 +220,10 @@ async def full_dirty_halt_contract(dut):
     await Timer(2, unit="ms")
     assert len(memory.counter) == count, "timeout must retain CPU Halt"
     assert memory.tx_starts == tx_edges, "no unsolicited late response"
-    flushed = [(t, a, v) for t, a, v in memory.writes if BASE <= a < BASE + 16384]
-    assert len(flushed) == 8192, "each dirty line must publish exactly eight halfwords"
-    assert sorted(a for _, a, _ in flushed) == list(range(BASE, BASE + 16384, 2))
-    for offset in range(0, 16384, 4):
+    flushed = [(t, a, v) for t, a, v in memory.writes if BASE <= a < BASE + SPAN]
+    assert len(flushed) == LINES * 8, "each dirty line must publish exactly eight halfwords"
+    assert sorted(a for _, a, _ in flushed) == list(range(BASE, BASE + SPAN, 2))
+    for offset in range(0, SPAN, 4):
         expected = BASE + offset if offset % 16 == 0 else 0
         assert memory.word(BASE + offset) == expected, (hex(BASE + offset), expected)
     result = {"halt_status": response.status, "response_wait_cycles": wait,
@@ -219,14 +238,15 @@ async def full_dirty_halt_contract(dut):
     cocotb.log.info("HALT_DIAGNOSTIC %s", result)
     monitor.cancel()
     assert response.status == 0, f"maintained Halt deadline failure: {result}"
-    assert writes_at_reply == 8192, "success before complete backing-store publication"
-    assert at_start["halfwords"] == 8192, "ACK started before complete publication"
-    assert wait < 25362, "full dirty Halt exceeded the maintained budget"
+    assert writes_at_reply == LINES * 8, "success before complete backing-store publication"
+    assert at_start["halfwords"] == LINES * 8, "ACK started before complete publication"
+    assert wait < BUDGET, "full dirty Halt exceeded the maintained budget"
 
 
 @cocotb.test(timeout_time=60, timeout_unit="ms")
 async def halt_boundaries_contract(dut):
     """Finite negative diagnostics are explicit test actions, not host retries."""
+    _geometry(dut)
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
     results = []
     for label, lines, outstanding, fault in (
@@ -264,7 +284,7 @@ async def halt_boundaries_contract(dut):
             await Timer(2, unit="us")
         assert memory.marker and not memory.stall_after_marker_response, label
         assert memory.retired_stores == [(BASE + 16 * i, BASE + 16 * i) for i in range(lines)]
-        assert not [x for x in memory.writes if BASE <= x[1] < BASE + 16384]
+        assert not [x for x in memory.writes if BASE <= x[1] < BASE + SPAN]
         if fault == "stall":
             dut.stall_i.value = 1
         elif fault == "error":
@@ -288,7 +308,7 @@ async def halt_boundaries_contract(dut):
 
         first = {}
         host.on_response_start = lambda: first.update(
-            halfwords=sum(BASE <= a < BASE + 16384 for _, a, _ in memory.writes))
+            halfwords=sum(BASE <= a < BASE + SPAN for _, a, _ in memory.writes))
         reply, wait = await host.exchange(
             CMD_HALT, before_crc=block_cpu if outstanding else None,
             after_send=finish_cpu if outstanding and not fault else None)
@@ -324,15 +344,15 @@ async def halt_boundaries_contract(dut):
             assert int(dut.halt_ack_o.value)
             assert memory.tx_starts == tx_edges, "late completion must not emit an unsolicited reply"
         else:
-            assert reply.status == 0 and wait < 25362, (label, reply, wait)
+            assert reply.status == 0 and wait < BUDGET, (label, reply, wait)
             assert first["halfwords"] == lines * 8, "premature success at first ACK byte"
-        writes = [x for x in memory.writes if BASE <= x[1] < BASE + 16384]
+        writes = [x for x in memory.writes if BASE <= x[1] < BASE + SPAN]
         assert len(writes) == lines * 8
         assert sorted(a for _, a, _ in writes) == list(range(BASE, BASE + lines * 16, 2))
-        for offset in range(0, 16384, 4):
+        for offset in range(0, SPAN, 4):
             expected = BASE + offset if offset < lines * 16 and offset % 16 == 0 else 0
             assert memory.word(BASE + offset) == expected, (label, offset, expected)
-        for address in sorted({BASE, BASE + max(0, lines - 1) * 16, BASE + 16380}):
+        for address in sorted({BASE, BASE + max(0, lines - 1) * 16, BASE + SPAN - 4}):
             readback, _ = await host.exchange(CMD_PEEK, address=address, count=1)
             assert readback.status == 0 and readback.words == (memory.word(address),)
         # No retirement during maintained Halt; resume from saved PC/registers,

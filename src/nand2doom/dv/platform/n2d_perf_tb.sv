@@ -5,8 +5,8 @@
 // cache events, framebuffer CRCs and VGA rasters. N2D_PERF_SDRAM selects the
 // real memory controller with a cycle-level SDRAM device; otherwise the
 // two-cycle fast line model is used. N2D_PERF_HALF_WIDTH selects the
-// half-width framebuffer geometry of the DE10-Lite; otherwise the full-width
-// DE2-115 geometry is used. A frame ends at a framebuffer bank swap. All file
+// half-width framebuffer and two-way D-cache geometry of the DE10-Lite;
+// otherwise the full-width, four-way DE2-115 geometry is used. A frame ends at a framebuffer bank swap. All file
 // paths come from plusargs.
 module n2d_perf_tb;
     localparam int unsigned CLKS_PER_BIT = 25;

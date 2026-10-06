@@ -54,12 +54,14 @@ error-localizing UART target.
 arbiter and real SDRAM controller. Its independent Python burst-eight CAS-two
 pin model (shared with the controller test) checks commands, timing, masks,
 refresh and stored bytes. Ordinary UART-loaded RV32
-stores dirty all 1,024 cache lines, with every store retirement checked and
-no earlier eviction permitted. A public serial Halt must succeed only after
-all 8,192 halfword publications; all 16 KiB, including untouched word lanes,
-are compared against address-derived expectations. Checks at the first reply
+stores dirty every D-cache line (2,048 in the product four-way geometry, which
+the test reads from the fixture's `DCACHE_WAYS`), with every store retirement
+checked and no earlier eviction permitted. A public serial Halt must succeed
+only after all 16,384 halfword publications; all 32 KiB, including untouched
+word lanes, are compared against address-derived expectations. Checks at the first reply
 byte prevent a premature ACK from being hidden by later UART serialization.
-The reply must start within the 25,362-clock maintained Halt budget of the
+The reply must start within the 49,938-clock maintained Halt budget (25,362
+for two ways) of the
 [memory MAS](../memory/MAS.md#maintained-halt-bound).
 An old-code negative control must fail specifically for Halt timeout while
 retaining the request, eventually completing writeback and emitting no late
