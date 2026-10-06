@@ -104,21 +104,19 @@ class SummaryTest(unittest.TestCase):
         broken = counters(synthetic(1, 100, 40, 30, 20) + ['C cpi.CPI_OTHER 1 1'])
         self.assertFalse(report.consistency(broken, from_reset=False)['pass'])
 
-    def test_in_flight_operation_at_dump(self):
+    def test_in_flight_operation_at_each_cutoff(self):
         base = synthetic(0, 10, 5, 3, 1) + ['R retire_count 5']
-        def checks(extra):
-            raw = counters(base + extra)
-            return {c['check'].split(' ==')[0]: c for c in report.consistency(raw, from_reset=True)['checks']}
-        # One granted, activated operation still waiting for its column command.
-        ok = checks(['C mc.grant.fill 0 3', 'C sdram.cmd.activate 0 3', 'C sdram.cmd.read 0 2'])
-        self.assertTrue(ok['MC grants']['pass'] and ok['MC grants']['in_flight_at_dump'] == 1)
-        self.assertTrue(ok['SDRAM activates']['pass'])
-        # Two missing column commands cannot be one in-flight operation.
-        bad = checks(['C mc.grant.fill 0 4', 'C sdram.cmd.activate 0 4', 'C sdram.cmd.read 0 2'])
-        self.assertFalse(bad['MC grants']['pass'])
-        # An activate without a grant is not explained by an in-flight operation.
-        odd = checks(['C mc.grant.fill 0 2', 'C sdram.cmd.activate 0 3', 'C sdram.cmd.read 0 2'])
-        self.assertFalse(odd['SDRAM activates']['pass'])
+
+        def check(grants, activates, reads):
+            raw = counters(base + [f'C mc.grant.fill 0 {grants}', f'C sdram.cmd.activate 0 {activates}',
+                                   f'C sdram.cmd.read 0 {reads}'])
+            return [c for c in report.consistency(raw, from_reset=True)['checks']
+                    if c['check'].startswith('MC grants / SDRAM ACTIVATE')][0]
+        self.assertEqual(check(2, 2, 2)['in_flight_at_dump'], 'none')
+        self.assertEqual(check(3, 2, 2)['in_flight_at_dump'], 'granted, not yet activated')
+        self.assertEqual(check(3, 3, 2)['in_flight_at_dump'], 'activated, not yet column-commanded')
+        for illegal in ((4, 2, 2), (3, 3, 1), (4, 3, 2), (2, 3, 2), (2, 2, 3)):
+            self.assertFalse(check(*illegal)['pass'], illegal)
 
     def test_rtl_equalities_wrap_at_32_bits(self):
         raw = counters(synthetic(0, 10, 5, 3, 1) + [f'C ifetch.qualified 0 {(1 << 32) + 7}',
@@ -134,6 +132,12 @@ class CompareTest(unittest.TestCase):
         summary = report.summarize(raw, NAMES, identity=identity or {'image': 'i', 'workload': 'w', 'tier': 'fast',
                                                                    'windows': 'x', 'phase_table': 'p'})
         return summary
+
+    def test_compare_rejects_unknown_schema(self):
+        other = self.summary(800)
+        other['schema'] = 'foreign/9'
+        with self.assertRaisesRegex(ValueError, 'schema'):
+            report.compare(self.summary(1000), other)
 
     def test_direction_and_rejection(self):
         result = report.compare(self.summary(1000), self.summary(800))
@@ -339,7 +343,7 @@ class ToolTest(unittest.TestCase):
         self.assertEqual(peak['timeout_survivors'], [])
         def cmdline(pid):
             try:
-                return open(f'/proc/{pid}/cmdline', 'rb').read().decode(errors='ignore')
+                return Path(f'/proc/{pid}/cmdline').read_bytes().decode(errors='ignore')
             except OSError:
                 return ''
         survivors = [p for p in os.listdir('/proc') if p.isdigit() and marker in cmdline(p)]

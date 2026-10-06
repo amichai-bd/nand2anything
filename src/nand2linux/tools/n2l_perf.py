@@ -144,7 +144,7 @@ def memory_bounded_jobs(requested, windows, per_job_mib):
     the rest of the host) can hold."""
     jobs = min(requested or HOST_SIM_LIMIT, HOST_SIM_LIMIT, windows)
     available = 0
-    for line in open('/proc/meminfo'):
+    for line in Path('/proc/meminfo').read_text().splitlines():
         if line.startswith('MemAvailable:'):
             available = int(line.split()[1]) // 1024
     fit = int((available - MEMORY_RESERVE_MIB) // per_job_mib)
@@ -224,7 +224,7 @@ def tree_rss(root, extra=None):
         if not entry.isdigit():
             continue
         try:
-            stat = open(f'/proc/{entry}/stat').read()
+            stat = Path(f'/proc/{entry}/stat').read_text()
             fields = stat[stat.rindex(')') + 2:].split()
             parent[int(entry)] = int(fields[1])   # field 4: parent pid
             rss[int(entry)] = int(fields[21]) * PAGE_MIB
@@ -244,7 +244,7 @@ def tree_rss(root, extra=None):
 
 def _start_time(pid):
     try:
-        stat = open(f'/proc/{pid}/stat').read()
+        stat = Path(f'/proc/{pid}/stat').read_text()
         return int(stat[stat.rindex(')') + 2:].split()[19])   # field 22: start time
     except (OSError, ValueError, IndexError):
         return None
@@ -724,6 +724,8 @@ def cmd_summarize(args):
     run['passed'] = all(j['returncode'] == 0 for j in run['jobs']) and summary['consistency']['pass']
     summary['run'] = dict(old.get('run', {}), passed=run['passed'])
     run['resummarized_by'] = ident_sha()
+    if run['resummarized_by']['source_dirty']:
+        print('warning: resummarized from a dirty tree; the record says source_dirty=true', file=sys.stderr)
     write_json(out / 'summary.json', summary)
     write_json(out / 'run.json', run)
     return 0

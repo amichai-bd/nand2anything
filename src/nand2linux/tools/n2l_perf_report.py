@@ -414,18 +414,21 @@ def consistency(raw, from_reset):
                 add(f'{monitor} == RTL {rtl}', total(monitor) % (1 << 32), raw.rtl[rtl] % (1 << 32))
         add('instret + trap retirements == retire_count',
             total('pmon.INSTRET') + total('cpi.CPI_TRAP_RETIRE'), raw.rtl.get('retire_count'))
-        # The MC has one SDRAM operation in flight at a time and the closed-row
-        # controller issues ACTIVATE then one column command per operation, so
-        # at an arbitrary dump cutoff at most one granted, activated operation
-        # can still lack its column command: account for it explicitly.
+        # The MC has one SDRAM operation in flight at a time; the closed-row
+        # controller issues ACTIVATE (a cycle or more after the grant), then one
+        # column command. A dump cutoff can fall in either stage of that single
+        # operation: granted but not yet activated (grants = ACT + 1 = columns
+        # + 1), or activated but not yet column-commanded (grants = ACT =
+        # columns + 1). Each count is otherwise equal.
         grants = sum(total(f'mc.grant.{k}') for k in ('fetch', 'fill', 'data', 'write'))
         activates = total('sdram.cmd.activate')
-        in_flight = grants - (reads + writes)
-        checks.append({'check': 'MC grants == SDRAM column commands + operation in flight at dump (0 or 1)',
-                       'got': grants, 'expected': reads + writes + in_flight, 'in_flight_at_dump': in_flight,
-                       'pass': in_flight in (0, 1)})
-        add('SDRAM activates == column commands + the same in-flight operation (closed row)',
-            activates, reads + writes + (in_flight if in_flight in (0, 1) else 0))
+        columns = reads + writes
+        stage = {(0, 0): 'none', (1, 0): 'granted, not yet activated',
+                 (0, 1): 'activated, not yet column-commanded'}.get((grants - activates, activates - columns))
+        checks.append({'check': 'MC grants / SDRAM ACTIVATE / column commands agree up to one operation '
+                                'in flight at the dump cutoff',
+                       'got': [grants, activates, columns], 'expected': 'grants - ACT and ACT - columns in '
+                       '{(0,0), (1,0), (0,1)}', 'in_flight_at_dump': stage, 'pass': stage is not None})
     return {'checks': checks, 'pass': all(c['pass'] for c in checks)}
 
 
@@ -524,6 +527,9 @@ def _get(metrics, path):
 
 def compare(a, b):
     """A/B comparison of two summaries that ran the same work."""
+    for side, summary in (('a', a), ('b', b)):
+        if summary.get('schema') != SUMMARY_SCHEMA:
+            raise ValueError(f'{side}: summary schema {summary.get("schema")!r} != {SUMMARY_SCHEMA}')
     problems = []
     ida, idb = a.get('identity', {}), b.get('identity', {})
     for key in ('image', 'workload', 'tier', 'windows', 'phase_table'):

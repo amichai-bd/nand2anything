@@ -210,8 +210,12 @@ tracker mismatches and, for runs counted from reset, monitor totals equal the
 SoC's own DV counters and the SDRAM model's command counters (fetch qualified,
 demand lookups, refills, prefetch fills and hits, probe hits, fetch waits,
 fence.i, evictions, D refills, MC grants and posted writes, refreshes, reads,
-writes), retirements plus trap records equal the retirement count, and closed-row
-activates equal column commands. A failed check fails the run.
+writes), retirements plus trap records equal the retirement count, and MC grants,
+SDRAM ACTIVATEs and column commands agree except for the one operation the
+controller serves at a time, which a dump cutoff may catch granted but not yet
+activated or activated but not yet column-commanded (reported as
+`in_flight_at_dump`). `summarize` recomputes every check and the run's pass from
+the raw counters. A failed check fails the run.
 
 ## Optional streams
 
