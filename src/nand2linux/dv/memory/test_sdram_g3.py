@@ -73,7 +73,7 @@ class Driver:
                 self.oracle.response(int(d.response_data.value), self.cycle)
         # Probe pins for this cycle's device edge
         command, address = PROBE.get(self.cycle, (NOP, 0)) if not reset else (NOP, 0)
-        d.probe_rst.value = int(not reset and self.cycle >= PROBE_END)
+        d.probe_rst.value = int(reset or self.cycle >= PROBE_END)
         d.probe_ras_n.value, d.probe_cas_n.value, d.probe_we_n.value = (command >> 2) & 1, (command >> 1) & 1, command & 1
         d.probe_addr.value = address
         d.probe_bank.value = 0
@@ -128,6 +128,11 @@ async def canonical_sdram_directed(dut):
     assert int(os.environ['DV_CLOCK_HZ']) == 25_000_000
     assert int(os.environ['DV_MAX_CYCLES']) == MAX_CYCLES
     dut._log.info('G3 seed102 clock25MHz CL2 refresh160/195 max20000cycles')
+    # The probe holds NOP in reset from the first device edge
+    dut.probe_rst.value = 1
+    dut.probe_ras_n.value = dut.probe_cas_n.value = dut.probe_we_n.value = 1
+    dut.probe_addr.value = 0
+    dut.probe_bank.value = 0
     dut.clk.value = 0
     dut.rst.value = 1
     drive = Driver(dut)
