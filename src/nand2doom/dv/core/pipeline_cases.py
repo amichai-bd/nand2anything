@@ -642,6 +642,17 @@ async def check_static_prediction(dut, rng: random.Random) -> None:
                                    instruction=instruction, data=data, seed=seed)
         assert word(result.memory, 0x40) == 15 and word(result.memory, 0x44) == 1
 
+    # Slow, stalling fetch: the predicted redirect of the loop branch and its
+    # Q102H mispredict flush twice while one stale response is still owed;
+    # that response must be dropped, never retired (seeds 30, 38, 45, 49
+    # and 59 reach this window).
+    slow_fetch = PortTiming(ready_probability=0.5, latency=(1, 3))
+    slow_data = PortTiming(ready_probability=0.8, latency=(1, 6))
+    for seed in range(64):
+        result = await run_program(dut, program, stop_cause=3, max_cycles=600,
+                                   instruction=slow_fetch, data=slow_data, seed=seed)
+        assert word(result.memory, 0x40) == 15 and word(result.memory, 0x44) == 1
+
     # A never-taken backward branch is predicted taken: its target block of
     # stores is fetched speculatively but must never reach memory, and the
     # fall-through store must. The same for a never-taken backward JAL-free

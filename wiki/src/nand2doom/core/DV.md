@@ -289,7 +289,9 @@ Directed cases (`dv/core/pipeline_cases.py`):
   timing, requiring that none reaches memory, and a not-taken branch whose
   store must;
 - static prediction: a backward loop storing each count then exiting by
-  mispredict recovery; a never-taken backward branch whose speculatively
+  mispredict recovery, also over 64 seeds of slow, stalling fetch where the
+  predicted redirect and the mispredict flush twice while one stale response
+  is owed (that response must be dropped); a never-taken backward branch whose speculatively
   fetched target stores must not reach memory while the fall-through store
   must; a backward JAL with its link consumed at once, forward taken branches
   and a predicted loop around a forward branch; misaligned backward branch

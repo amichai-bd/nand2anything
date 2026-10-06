@@ -130,7 +130,7 @@ decomposition and timing.
 | Stage | Module | Responsibility |
 | --- | --- | --- |
 | Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
-| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; fetch epoch; static prediction of the slot entering Q102H. |
+| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static prediction of the slot entering Q102H. |
 | Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM work. |
 | Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select and extension, data-access trap; registered multiply operands feed the multiplier. |
 | Q104H | `n2d_muldiv` | Registered result; registered multiply product and its word select. |
@@ -152,11 +152,12 @@ enters the queue. Responses have no ready, so a new request is issued only when
 no response is owed (or the owed one arrives on this edge) and at most one
 queue entry will remain occupied after this edge without counting on a later
 take. That rule keeps one instruction per cycle with one-edge hits and makes
-overflow impossible. Every flush (Q102H redirect, Q103H trap, halt entry,
-resume) empties the queue and flips a one-bit fetch epoch; a response whose
-recorded epoch differs is dropped. One bit suffices because a second
-redirect needs a current-epoch instruction, which cannot arrive before the
-single owed stale response. A request is suppressed in the cycle of a flush,
+overflow impossible. Every flush (Q101H predicted redirect, Q102H redirect,
+Q103H trap, halt entry, resume) empties the queue and, while a response is
+owed, marks that response stale; a stale response is dropped when it
+arrives. The mark is sticky rather than a one-bit epoch because a predicted
+redirect and the Q102H mispredict of the same branch, which was already
+queued, can flush twice before one slow response arrives. A request is suppressed in the cycle of a flush,
 so a redirect never spends the outstanding slot on the wrong path.
 
 ### Static prediction
@@ -367,7 +368,7 @@ instruction-queue take and the instruction request valid. The data request
 address is formed from the forwarded operands in Q102H. The prediction adds
 two short branches to the fetch side: the instruction response data feeds an
 opcode compare and three instruction bits, ANDed with the take into the flush
-(queue clear, epoch, request-valid gate), and a 32-bit add from the slot PC
+(queue clear, stale mark, request-valid gate), and a 32-bit add from the slot PC
 and immediate into the fetch-PC register only. Neither extends the Q102H
 operand path, and the adder is off the request and take controls. The
 divider's setup cycle (negate, leading-one encode, shift) starts from

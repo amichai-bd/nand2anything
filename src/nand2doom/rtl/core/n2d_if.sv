@@ -1,10 +1,11 @@
 // Fetch stage (Q100H) and two-entry instruction queue (Q101H)
 //----------------------------------------------------------
 // 1. Own the fetch PC and issue one word-aligned instruction request.
-// 2. Track the single owed fetch response and its fetch epoch; a redirect,
-//    trap, halt or resume flips the epoch so a stale response is dropped.
+// 2. Track the single owed fetch response; a flush (redirect, predicted
+//    redirect, trap, halt or resume) while it is owed marks it stale, so it
+//    is dropped however many flushes happen before it arrives.
 // 3. Queue responses in a two-entry skid buffer, because responses have no
-//    ready. An empty queue bypasses a current-epoch response straight to
+//    ready. An empty queue bypasses a current response straight to
 //    the Q101H slot so a one-edge hit reaches Q102H with no extra stage.
 //    The Q101H slot never depends on this cycle's flush; n2d_ctrl gates
 //    the take instead.
@@ -32,7 +33,7 @@ module n2d_if (
     input  logic                      enable_i,
     // RUN state without a halt request: new fetches may issue
     input  logic                      fetch_allow_i,
-    // Drop the queue and every owed response (flip the epoch)
+    // Drop the queue and every owed response (mark it stale)
     input  logic                      flush_i,
     // Load the fetch PC (a flush always accompanies a redirect)
     input  logic                      redirect_valid_i,
@@ -57,9 +58,8 @@ module n2d_if (
 
     typedef struct packed {
         logic [31:0]               pc;
-        logic                      epoch;
         logic                      outstanding;
-        logic                      outstanding_epoch;
+        logic                      outstanding_stale;
         logic [31:0]               outstanding_pc;
         n2d_core_pkg::t_fetch_slot entry0;
         n2d_core_pkg::t_fetch_slot entry1;
@@ -67,9 +67,8 @@ module n2d_if (
 
     localparam t_if_regs IF_RESET = '{
         pc: 32'h0000_0000,
-        epoch: 1'b0,
         outstanding: 1'b0,
-        outstanding_epoch: 1'b0,
+        outstanding_stale: 1'b0,
         outstanding_pc: 32'h0000_0000,
         entry0: '0,
         entry1: '0};
@@ -95,7 +94,7 @@ module n2d_if (
 
     always_comb begin
         response_now = instruction_response_valid_i && if_q.outstanding;
-        response_current = response_now && (if_q.outstanding_epoch == if_q.epoch);
+        response_current = response_now && !if_q.outstanding_stale;
 
         response_slot.valid = response_current;
         response_slot.pc = if_q.outstanding_pc;
@@ -161,13 +160,16 @@ module n2d_if (
 
         if (request_accept) begin
             if_d.outstanding = 1'b1;
-            if_d.outstanding_epoch = if_q.epoch;
+            if_d.outstanding_stale = 1'b0;
             if_d.outstanding_pc = if_q.pc;
         end else if (response_now) begin
             if_d.outstanding = 1'b0;
+            if_d.outstanding_stale = 1'b0;
+        end else if (flush_i && if_q.outstanding) begin
+            // Sticky: a predicted redirect and the Q102H mispredict of the
+            // same branch can both flush before one slow response arrives.
+            if_d.outstanding_stale = 1'b1;
         end
-
-        if (flush_i) if_d.epoch = !if_q.epoch;
 
         if (redirect_valid_i) if_d.pc = redirect_pc_i;
         else if (request_accept) if_d.pc = if_q.pc + 32'd4;
