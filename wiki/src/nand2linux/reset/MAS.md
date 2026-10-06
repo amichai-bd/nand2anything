@@ -114,15 +114,22 @@ mirrors them and the unit tests check both profiles):
 | Term | Expression | 25 MHz (160/195, capture 2) | 12.5 MHz (62/97, capture 1) |
 | --- | --- | --- | --- |
 | `T_op` | `max(1+tRCD+(capture+8)+1+tRP+1, 1+tRCD+8+tWR+1+tRP+1) + 2` | 19 | 19 |
-| `N_read`, `N_write` | `3+2+2+1+(TQ+1)+TQ+3`, `3+2+2+(TQ+1)+WB+1` (v5 §2 rows, TQ = 4, WB = 4) | 20, 17 | 20, 17 |
-| `T_ops` | `(N_read + N_write) x T_op` | 703 | 703 |
-| `N_refresh` | `ceil((2I + T_ops + D) / (I - (1+tRC)))`, a post-fixed-point bound of `T = T_ops + (1+tRC)(1 + ceil((T+D)/I))` | 8 | 16 |
-| `T_drain` | `T_ops + (1+tRC) x N_refresh` (dominates the exact fixed point 731 / 763) | 735 | 767 |
-| `QUIESCE_BOUND` | `2 x T_drain` | 1470 | 1534 |
+| `N_read`, `N_write` | `3+2+2+1+(D_TQ+1)+I_TQ+(5+2+1)`, `3+2+2+(D_TQ+1)+WB+1` (D_TQ = 8, I_TQ = 4, WB = 4) | 29, 21 | 29, 21 |
+| `T_ops` | `(N_read + N_write) x T_op` | 950 | 950 |
+| `N_refresh` | `ceil((2I + T_ops + D) / (I - (1+tRC)))`, a post-fixed-point bound of `T = T_ops + (1+tRC)(1 + ceil((T+D)/I))` | 10 | 21 |
+| `T_drain` | `T_ops + (1+tRC) x N_refresh` (dominates the exact fixed point 986 / 1030) | 990 | 1034 |
+| `QUIESCE_BOUND` | `2 x T_drain` | 1980 | 2068 |
 | `SAFE_BOUND` | `2 x (T_op + 2(1+tRC) + 4)` (finish the operation in flight, at most two refreshes, offer, commit) | 62 | 62 |
 | `RESET_PULSE` | 16 | 16 | 16 |
 | `REINIT_BOUND` | `2 x (T_reinit + RESET_PULSE)`, `T_reinit = 1+tRP+8(1+tRC)+1+tMRD = 38` | 108 | 108 |
 | `READY_BOUND` | `2 x (2^CACHE_SET_ADRS_WIDTH + 8)` (both tag sweeps, one set per cycle, plus the engine's IDLE; [cache geometry](../platform/MAS.md#cache-geometry)) | 528 (256 sets; 144 with the DE10-Lite's 64) | 528 (256 sets; 144 with 64) |
+
+The MC read allowance explicitly counts five pending D fills, two I fetches
+and one auxiliary slot. Active and returned cache reads retain their cache
+owners until installation; the auxiliary slot remains owned through response
+capture. The sum deliberately counts queued cache work conservatively in both
+the TQ and MC allowances, rather than assuming their capacities are all
+independently reachable.
 
 These are estimates of the enumerated capacities, not proven limits: the
 per-term reachability, the MC handoff cost and the walk/atomic sequencing
@@ -140,7 +147,7 @@ canonical modules; the map constants come from the shared memory map).
 | `req_Q103H`/`rd_word_Q104H`, `host_req`/`host_rd_word` | the sixth `n2l_bus` window: `core_warm_reset_Q103H`/`host_warm_reset` decoded with `mem_addr_in_region(addr, N2L_N2L_WARM_RESET_BASE_ADDR, N2L_N2L_WARM_RESET_SIZE_BYTES)`; `data_access_fault_Q102H` excludes the window; the window-overlap assertion covers it |
 | `rst_cold` | the SoC `rst` (board: `u_n2l_reset_sync_soc`), never `rst_warm` |
 | `quiesce_req` | `n2l_cpu.debug_halt_req` OR term; `n2l_bus.quiesce` (every host request answers ERROR and is forwarded nowhere) |
-| `producers_stopped` | `debug_halt_ack && icache.drained && dcache.drained && mc.drained && !bus.host_inflight` (`host_inflight` counts admitted work only: a host poll refused while quiesced answers ERROR and never delays the drain, `n2l_bus_host_inflight_is_admitted`). `dcache.drained` requires no busy work, all four TQ entries free, no probe/host/fill pending, no Q2 issue or fill install, no Q3 read response or write completion, and no outgoing dirty eviction; `icache.drained = tq_free_count == 4 && fill_slots_busy == 0 && !demand/prefetch pending or issuing && no fence.i sweep`; `mc.drained = !wb_nonempty && !inflight && !held && no read slot valid`; `bus.host_inflight = request presented or reply pending`. `n2l_soc_warm_stop_no_admission` asserts no same-edge cache request |
+| `producers_stopped` | `debug_halt_ack && icache.drained && dcache.drained && mc.drained && !bus.host_inflight` (`host_inflight` counts admitted work only: a host poll refused while quiesced answers ERROR and never delays the drain, `n2l_bus_host_inflight_is_admitted`). `dcache.drained` requires no busy work, all eight D TQ entries free, no probe/host/fill pending, no Q2 issue or fill install, no Q3 read response or write completion, and no outgoing dirty eviction; `icache.drained` requires both lifetime owners free, TQ idle, no Q2/Q3 request or response, no held memory offer, no bypass response owed, no new demand/prefetch issue and no fence.i sweep; `mc.drained = !wb_nonempty && !inflight && !held && !late_valid && all read queues empty`; `bus.host_inflight = request presented or reply pending`. `n2l_soc_warm_stop_no_admission` asserts no same-edge cache request |
 | `mem_quiesce` | `n2l_sdram_ctrl.mem_quiesce` (park from IDLE only into SAFE_HOLD) and `n2l_mem_ctrl.quiesce` (no new arbitration; a held decision completes) |
 | `commit_pending`, `memory_safe`, `reset_commit`, `reinit_done` | the engine's registered offer `memory_safe(t+1) = SAFE_HOLD(t) && pending(t) && age(t)+2 < R && !reset_commit(t)`, `R = REFRESH_DEADLINE - (tRC+2)`; SAFE_HOLD priority commit > mandatory refresh (`age >= R`) > optional refresh (`age >= INTERVAL && !pending`) > hold; the commit starts REINIT = the cold chain from PRECHARGE ALL (tRP, eight REFRESH/tRC, MODE, tMRD) with `initialized` low from the commit until MODE (it rises at MODE entry, before the tMRD wait) and CKE/CS# ownership kept; `reinit_done` pulses when the tMRD wait returns to IDLE. `sdram_commit_only_parked`, `sdram_commit_with_refresh`, `sdram_safe_offer_invariant`, `sdram_mandatory_refresh_not_deferred`, `sdram_response_during_reinit`, `sdram_request_accepted_parked` assert it |
 | `rst_warm` | `rst_func = rst \|\| rst_warm` resets core, caches (MMU/TLB, atomic unit inside), boot ROM, bus, CLINT, PLIC, UART16550, VGA bus side (its pixel side follows through the two-flop `pix_rst`), and the memory controller (`sdram_rst_func = sdram_rst \|\| rst_warm`); the board top resets the console PHY with the exported `rst_func`. The SDRAM command engine keeps its unchanged `.rst (sdram_rst)` binding (cold only): it is never reset mid-burst and never lowers CKE (a source binding, not an assertion) |

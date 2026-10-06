@@ -97,7 +97,7 @@
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
-    "sha256": "026b6067c7151be99d27a80320f27c88eed28a0291731133a4dd760bb20a7059"
+    "sha256": "05c84bb168906c0859c7c4173f817f41e0512c9f62efbfc21e66151b941ef15e"
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
@@ -157,7 +157,7 @@
    }
   ]
  },
- "inventory_sha256": "9b2fe2d7ccab62304b2c6725b03d5fc25502609c2aa4399da059c73262a52d86",
+ "inventory_sha256": "df27457ce5aee53e135fcbd8fef94e4971e7bbcc05727109f8bf8e8cd79fc7b6",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -485,11 +485,11 @@
      "--top-module",
      "hack_computer_smoke",
      "--Mdir",
-     "workdir/diagram/rtl_diagram/nand2tetris/verilator/hack-smoke",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke",
      "--json-only-output",
-     "workdir/diagram/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.tree.json",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.tree.json",
      "--json-only-meta-output",
-     "workdir/diagram/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.meta.json",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.meta.json",
      "src/common/rtl/n2a_sync_ram.sv",
      "src/nand2tetris/rtl/core/hack_alu.sv",
      "src/nand2tetris/rtl/core/hack_cpu.sv",
@@ -615,7 +615,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 3,
-     "line": 57,
+     "line": 78,
      "module": "n2a_cdc_bit_sync__Rz2",
      "name": "rx_synchronizer",
      "nets": [
@@ -913,108 +913,108 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 565.6,
+    "height": 569.59,
     "nodes": {
      "0": {
       "h": 83.96,
       "w": 167.93,
-      "x": 563.65,
+      "x": 567.74,
       "y": 40.0
      },
      "1": {
       "h": 75.84,
       "w": 151.68,
-      "x": 192.89,
+      "x": 201.06,
       "y": 195.96
      },
      "10": {
       "h": 54.44,
       "w": 108.89,
-      "x": 1099.91,
+      "x": 1108.08,
       "y": 343.8
      },
      "11": {
       "h": 43.43,
       "w": 86.87,
-      "x": 1053.49,
-      "y": 482.17
+      "x": 1061.66,
+      "y": 486.16
      },
      "12": {
       "h": 43.43,
       "w": 86.87,
-      "x": 1168.36,
-      "y": 482.17
+      "x": 1176.53,
+      "y": 486.16
      },
      "13": {
       "h": 51.81,
       "w": 103.63,
-      "x": 50.63,
+      "x": 54.72,
       "y": 195.96
      },
      "14": {
-      "h": 62.45,
-      "w": 124.89,
+      "h": 66.53,
+      "w": 133.06,
       "x": 40.0,
       "y": 343.8
      },
      "15": {
       "h": 60.68,
       "w": 121.37,
-      "x": 902.7,
+      "x": 910.87,
       "y": 195.96
      },
      "16": {
       "h": 62.1,
       "w": 124.2,
-      "x": 901.29,
+      "x": 909.46,
       "y": 343.8
      },
      "2": {
-      "h": 66.37,
-      "w": 132.74,
-      "x": 202.36,
+      "h": 70.36,
+      "w": 140.72,
+      "x": 206.54,
       "y": 343.8
      },
      "3": {
       "h": 43.43,
       "w": 86.87,
-      "x": 225.29,
-      "y": 482.17
+      "x": 233.47,
+      "y": 486.16
      },
      "4": {
       "h": 61.75,
       "w": 123.5,
-      "x": 372.57,
+      "x": 380.74,
       "y": 195.96
      },
      "5": {
       "h": 45.92,
       "w": 91.84,
-      "x": 388.4,
+      "x": 396.57,
       "y": 343.8
      },
      "6": {
       "h": 49.95,
       "w": 99.9,
-      "x": 524.07,
+      "x": 532.24,
       "y": 195.96
      },
      "7": {
       "h": 46.71,
       "w": 93.42,
-      "x": 651.97,
+      "x": 660.14,
       "y": 195.96
      },
      "8": {
       "h": 49.95,
       "w": 99.9,
-      "x": 773.39,
+      "x": 781.56,
       "y": 195.96
      },
      "9": {
       "h": 75.84,
       "w": 151.68,
-      "x": 1078.52,
+      "x": 1086.69,
       "y": 195.96
      }
     },
@@ -1062,12 +1062,12 @@
       "top": 195.96
      },
      "2": {
-      "height": 66.37,
+      "height": 70.36,
       "top": 343.8
      },
      "3": {
       "height": 43.43,
-      "top": 482.17
+      "top": 486.16
      }
     },
     "sibling_links": [
@@ -1102,7 +1102,7 @@
       2
      ]
     ],
-    "width": 1295.23
+    "width": 1303.4
    },
    "modules": {
     "hack_alu": {
@@ -1263,10 +1263,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 140,
+     "end_line": 171,
      "instance_count": 1,
-     "line": 3,
-     "loc": 138,
+     "line": 7,
+     "loc": 165,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -1276,10 +1276,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 116,
+     "end_line": 143,
      "instance_count": 1,
-     "line": 3,
-     "loc": 114,
+     "line": 5,
+     "loc": 139,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -1344,16 +1344,16 @@
      "sha256": "4c895ac001de78b28ea0d9edd18c618a5948a8ec841049bd163a4cd2422b21f3"
     },
     {
-     "lines": 116,
+     "lines": 143,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "b18b5e86e6af5b873180ae112e5dd682c191467ee0a1bc978619576c84d6b93d"
+     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
     },
     {
-     "lines": 140,
+     "lines": 171,
      "path": "src/common/rtl/n2a_uart_rx.sv",
      "role": "design",
-     "sha256": "e901ec982f2e3dff28c1341fb7f5416c45c3af02d6eba16103e16045599a4445"
+     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
     },
     {
      "lines": 36,
@@ -1383,7 +1383,7 @@
      "lines": 221,
      "path": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
      "role": "design",
-     "sha256": "026b6067c7151be99d27a80320f27c88eed28a0291731133a4dd760bb20a7059"
+     "sha256": "05c84bb168906c0859c7c4173f817f41e0512c9f62efbfc21e66151b941ef15e"
     },
     {
      "lines": 117,
@@ -1437,11 +1437,11 @@
      "--top-module",
      "hack_computer",
      "--Mdir",
-     "workdir/diagram/rtl_diagram/nand2tetris/verilator/hack-computer",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-computer",
      "--json-only-output",
-     "workdir/diagram/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.tree.json",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.tree.json",
      "--json-only-meta-output",
-     "workdir/diagram/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.meta.json",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.meta.json",
      "src/common/rtl/n2a_rom_portable.sv",
      "src/common/rtl/n2a_sync_ram.sv",
      "src/common/rtl/n2a_tdp_ram_portable.sv",
@@ -1484,7 +1484,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "599bd15ae6db537489a9d0e3ed757c2f3a356325",
+ "repository_head": "107b79d229d197df57af992fb2c39b8de10fc900",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],

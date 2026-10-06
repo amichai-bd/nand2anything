@@ -26,6 +26,54 @@ class ProjectTargetTests(unittest.TestCase):
             targets["n2m_cpu_alu"].test_module,
         )
 
+    def test_video_and_system_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        ppu = targets["n2m_ppu"]
+        self.assertEqual(("cocotb", "n2m_ppu_fixture", 71), (ppu.kind, ppu.top, ppu.default_seed))
+        self.assertEqual("src.nand2mario.dv.video.test_ppu", ppu.test_module)
+        self.assertIn("src/nand2mario/rtl/core/n2m_timebase.sv", ppu.sources)
+        self.assertEqual("src/nand2mario/dv/video/n2m_ppu_fixture.sv", ppu.sources[-1])
+        video = [s for s in ppu.sources if s.startswith("src/nand2mario/rtl/video/")]
+        self.assertEqual(8, len(video))
+        objects = targets["n2m_ppu_objects"]
+        self.assertEqual(("cocotb", "n2m_ppu_fixture", 73), (objects.kind, objects.top, objects.default_seed))
+        self.assertEqual("src.nand2mario.dv.video.test_ppu_objects", objects.test_module)
+        self.assertEqual(ppu.sources, objects.sources)
+        window = targets["n2m_ppu_window"]
+        self.assertEqual(("n2m_ppu_fixture", 83, "ppu_window_contract"), (window.top, window.default_seed, window.testcase))
+        self.assertEqual("src.nand2mario.dv.video.test_ppu_window", window.test_module)
+        self.assertEqual(ppu.sources, window.sources)
+        dma = targets["n2m_dma"]
+        self.assertEqual(("cocotb", "n2m_dma_fixture", 79, "dma_contract"), (dma.kind, dma.top, dma.default_seed, dma.testcase))
+        self.assertEqual("src.nand2mario.dv.dma.test_dma", dma.test_module)
+        self.assertIn("src/nand2mario/rtl/memory/n2m_memory.sv", dma.sources)
+        self.assertEqual("src/nand2mario/dv/dma/n2m_dma_fixture.sv", dma.sources[-1])
+        display = targets["n2m_display"]
+        self.assertEqual(("cocotb", "n2m_display", 83), (display.kind, display.top, display.default_seed))
+        self.assertEqual("src.nand2mario.dv.video.test_display", display.test_module)
+        self.assertEqual("display_contract", display.testcase)
+        self.assertEqual(("src/common/rtl/n2a_vga_timing.sv", "src/common/rtl/n2a_sdp_ram_portable.sv"),
+                         display.sources[:2])
+        self.assertEqual("src/nand2mario/rtl/video/n2m_display.sv", display.sources[-1])
+        display_video = [s for s in display.sources if s.startswith("src/nand2mario/rtl/video/")]
+        self.assertEqual(5, len(display_video))
+        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects", "n2m_system_vga"):
+            with self.subTest(target=name):
+                target = targets[name]
+                self.assertEqual("n2m_system", target.top)
+                self.assertEqual(42, target.default_seed)
+                self.assertEqual(video + display_video,
+                                 [s for s in target.sources if s.startswith("src/nand2mario/rtl/video/")])
+                for source in display.sources:
+                    self.assertIn(source, target.sources)
+                self.assertIn("src/nand2mario/rtl/dma/n2m_dma.sv", target.sources)
+                self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", target.sources[-1])
+        self.assertEqual("system_background_frame", targets["n2m_system_background"].testcase)
+        self.assertEqual("system_objects_frame", targets["n2m_system_objects"].testcase)
+        self.assertEqual("src.nand2mario.dv.system.test_system_vga", targets["n2m_system_vga"].test_module)
+        self.assertEqual("system_vga_frame", targets["n2m_system_vga"].testcase)
+        self.assertEqual(targets["n2m_system_background"].sources, targets["n2m_system_vga"].sources)
+
     def test_interfaces_and_ram_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         self.assertEqual("native", targets["n2m_interfaces"].kind)
@@ -59,3 +107,66 @@ class ProjectTargetTests(unittest.TestCase):
                                  target.sources[0])
                 self.assertTrue(Path(target.sources[1]).is_relative_to(
                     Path("src/nand2mario/dv/memory")))
+
+    def test_cartridge_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        mapper = targets["n2m_cartridge"]
+        self.assertEqual(("cocotb", "n2m_cartridge", "mbc1_contract", 61),
+                         (mapper.kind, mapper.top, mapper.testcase, mapper.default_seed))
+        self.assertEqual("src.nand2mario.dv.cartridge.test_cartridge", mapper.test_module)
+        self.assertEqual("src/nand2mario/rtl/cartridge/n2m_cartridge.sv", mapper.sources[-1])
+        backing = targets["n2m_cartridge_backing"]
+        negative = targets["n2m_cartridge_backing_rom_write_fail"]
+        for target in (backing, negative):
+            self.assertEqual(("n2m_cartridge_backing", "src.nand2mario.dv.cartridge.test_cartridge_backing"),
+                             (target.top, target.test_module))
+            self.assertEqual("src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv", target.sources[-1])
+            self.assertIn("src/nand2mario/rtl/memory/n2m_dual_port_ram.sv", target.sources)
+            self.assertEqual((("RAM_BYTES", 16384), ("ROM_BYTES", 65536)), tuple(sorted(target.parameters)))
+        self.assertEqual(("backing_contract", "rom_write_is_rejected"), (backing.testcase, negative.testcase))
+        cartridge = [s for s in mapper.sources if s.startswith("src/nand2mario/rtl/cartridge/")]
+        for name, rom_bytes in (("n2m_system", 32768), ("n2m_system_background", 32768), ("n2m_system_mbc1", 1048576)):
+            with self.subTest(target=name):
+                target = targets[name]
+                self.assertEqual("n2m_system", target.top)
+                self.assertEqual(cartridge + ["src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"],
+                                 [s for s in target.sources if s.startswith("src/nand2mario/rtl/cartridge/")])
+                self.assertEqual(rom_bytes, dict(target.parameters)["CART_ROM_BYTES"])
+        self.assertEqual(("system_mbc1", "src.nand2mario.dv.system.test_system_mbc1"),
+                         (targets["n2m_system_mbc1"].testcase, targets["n2m_system_mbc1"].test_module))
+
+    def test_timer_interrupt_and_system_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        self.assertEqual("src.nand2mario.dv.timer.test_timer", targets["n2m_timer"].test_module)
+        self.assertEqual("timer_contract", targets["n2m_timer"].testcase)
+        self.assertEqual(53, targets["n2m_timer"].default_seed)
+        self.assertEqual("src.nand2mario.dv.interrupts.test_interrupts",
+                         targets["n2m_interrupts"].test_module)
+        self.assertEqual("interrupt_flags_contract", targets["n2m_interrupts"].testcase)
+        for name in ("n2m_timer", "n2m_interrupts"):
+            with self.subTest(target=name):
+                self.assertEqual("cocotb", targets[name].kind)
+                self.assertEqual(name, targets[name].top)
+                self.assertEqual(f"src/nand2mario/rtl/{name[4:]}/{name}.sv", targets[name].sources[-1])
+        system = targets["n2m_system"].sources
+        self.assertIn("src/nand2mario/rtl/timer/n2m_timer.sv", system)
+        self.assertIn("src/nand2mario/rtl/interrupts/n2m_interrupts.sv", system)
+        self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", system[-1])
+
+    def test_joypad_serial_and_system_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        self.assertEqual("src.nand2mario.dv.joypad.test_joypad", targets["n2m_joypad"].test_module)
+        self.assertEqual("joypad_contract", targets["n2m_joypad"].testcase)
+        self.assertEqual(61, targets["n2m_joypad"].default_seed)
+        self.assertEqual("src.nand2mario.dv.serial.test_serial", targets["n2m_serial"].test_module)
+        self.assertEqual("serial_contract", targets["n2m_serial"].testcase)
+        self.assertEqual(67, targets["n2m_serial"].default_seed)
+        for name in ("n2m_joypad", "n2m_serial"):
+            with self.subTest(target=name):
+                self.assertEqual("cocotb", targets[name].kind)
+                self.assertEqual(name, targets[name].top)
+                self.assertEqual(f"src/nand2mario/rtl/{name[4:]}/{name}.sv", targets[name].sources[-1])
+        system = targets["n2m_system"].sources
+        self.assertIn("src/nand2mario/rtl/joypad/n2m_joypad.sv", system)
+        self.assertIn("src/nand2mario/rtl/serial/n2m_serial.sv", system)
+        self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", system[-1])

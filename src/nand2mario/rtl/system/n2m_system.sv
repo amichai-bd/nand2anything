@@ -1,0 +1,330 @@
+`default_nettype none
+`include "src/common/rtl/macros.vh"
+
+// nand2mario system composition in the 25 MHz domain: the Game Boy rate
+// timebase, the LR35902 CPU, the OAM DMA block on the CPU bus, the Game Boy
+// memory map, the cartridge mapper with its on-chip backing store on the
+// memory's cartridge port and, on the memory's peripheral port, the timer,
+// the interrupt-flag register, the PPU's LCD registers, the DMA register,
+// the joypad and the serial port. A small I/O fan-out answers each forwarded
+// $FF00-$FF7F request from the block that claims its address and returns
+// open-bus $FF for unclaimed addresses. The PPU (VBlank, STAT), timer,
+// serial and joypad blocks request their interrupt flags; the joypad also
+// supplies the CPU's STOP policy input and wake request. The DMA block gates
+// the CPU's requests in front of the memory map and copies OAM through the
+// memory's DMA write port; the PPU reads VRAM and OAM through the memory
+// map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves on the
+// outputs and feeds the display tier, whose frame bridge stores complete
+// frames and whose scanout drives the 3x scaled 640x480 VGA output. The
+// cartridge backing is sized by parameter for simulation. This is the
+// single growing full-system simulation top; later subsystems attach here.
+module n2m_system #(
+  parameter int unsigned CART_ROM_BYTES = 2097152,
+  parameter int unsigned CART_RAM_BYTES = 32768
+) (
+  input  logic                               clk_i,
+  input  logic                               reset_i,
+  // Cartridge image load port into the ROM backing; the mapper reads the
+  // header bytes as they pass.
+  input  logic                               rom_load_write_i,
+  input  n2m_cartridge_pkg::rom_address_t    rom_load_address_i,
+  input  logic [7:0]                         rom_load_data_i,
+  // Active-high buttons: Right, Left, Up, Down, A, B, Select, Start.
+  input  logic [7:0]                         buttons_i,
+  // Each byte the serial port transmitted, for one cycle per completion.
+  output logic                               serial_tx_valid_o,
+  output logic [7:0]                         serial_tx_data_o,
+  // Architectural observation and execution status from the CPU.
+  output n2m_interfaces_pkg::retirement_t    retirement_o,
+  output logic                               halted_o,
+  output logic                               stopped_o,
+  output logic                               locked_o,
+  output logic                               fault_o,
+  // PPU pixel stream (one-cycle pulses) with line/frame markers.
+  output logic                               pixel_valid_o,
+  output logic [1:0]                         pixel_shade_o,
+  output logic [7:0]                         pixel_x_o,
+  output logic [7:0]                         pixel_y_o,
+  output logic                               line_start_o,
+  output logic                               frame_start_o,
+  // VGA output of the display tier: 4:4:4 RGB, active-low syncs, the pulse
+  // on the first clock of each output frame and the bank-policy observation.
+  output logic [3:0]                         vga_red_o,
+  output logic [3:0]                         vga_green_o,
+  output logic [3:0]                         vga_blue_o,
+  output logic                               vga_hsync_o,
+  output logic                               vga_vsync_o,
+  output logic                               pixel_start_o,
+  output logic                               frame_swapped_o,
+  output logic                               frame_dropped_o,
+  output logic                               frame_repeated_o,
+  output logic                               display_valid_o
+);
+  logic                                dot_enable, machine_cycle_enable;
+  logic [4:0]                          interrupt_enable;
+  logic [4:0]                          interrupt_flags;
+  logic [4:0]                          interrupt_ack;
+  logic [4:0]                          interrupt_sources;
+  logic                                divider_reset;
+  logic                                timer_interrupt, vblank_interrupt, stat_interrupt;
+  logic                                serial_interrupt, joypad_interrupt;
+  logic                                timer_selected, interrupts_selected, ppu_selected;
+  logic                                joypad_selected, serial_selected, dma_selected;
+  logic                                joyp_selected_active, wake;
+  n2m_interfaces_pkg::bus_request_t    cpu_request, request;
+  n2m_interfaces_pkg::bus_response_t   cpu_response, response;
+  n2m_interfaces_pkg::bus_request_t    io_request;
+  n2m_interfaces_pkg::bus_response_t   io_response;
+  n2m_interfaces_pkg::bus_response_t   timer_response, interrupts_response, ppu_response;
+  n2m_interfaces_pkg::bus_response_t   joypad_response, serial_response, dma_response;
+  logic                                ppu_vram_read, ppu_vram_valid;
+  logic [12:0]                         ppu_vram_address;
+  logic [7:0]                          ppu_vram_data;
+  logic                                ppu_oam_read, ppu_oam_valid;
+  logic [7:0]                          ppu_oam_address, ppu_oam_data;
+  logic                                dma_oam_write, dma_active;
+  logic [7:0]                          dma_oam_address, dma_oam_data;
+  logic                                vram_blocked, oam_blocked;
+  n2m_interfaces_pkg::bus_request_t    cart_request;
+  n2m_interfaces_pkg::bus_response_t   cart_response;
+  logic                                cart_ready, backing_ready;
+  n2m_cartridge_pkg::backing_request_t  backing_request;
+  n2m_cartridge_pkg::backing_response_t backing_response;
+  logic                                lcd_enable;
+
+  n2m_timebase u_timebase (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .dot_enable_o           (dot_enable),
+    .machine_cycle_enable_o (machine_cycle_enable)
+  );
+
+  n2m_cpu u_cpu (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .machine_cycle_enable_i (machine_cycle_enable),
+    .interrupt_enable_i     (interrupt_enable),
+    .interrupt_flags_i      (interrupt_flags),
+    .joyp_selected_active_i (joyp_selected_active),
+    .wake_i                 (wake),
+    .response_i             (cpu_response),
+    .request_o              (cpu_request),
+    .retirement_o           (retirement_o),
+    .interrupt_ack_o        (interrupt_ack),
+    .halted_o               (halted_o),
+    .stopped_o              (stopped_o),
+    .locked_o               (locked_o),
+    .fault_o                (fault_o),
+    .divider_reset_o        (divider_reset)
+  );
+
+  // The DMA block is the bus owner in front of the memory map: it forwards
+  // the CPU's requests, answers restricted ones during a transfer and
+  // injects its own source reads (which reach the cartridge port like any
+  // CPU read, one outstanding at a time).
+  n2m_dma u_dma (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .machine_cycle_enable_i (machine_cycle_enable),
+    .io_request_i           (io_request),
+    .io_response_o          (dma_response),
+    .io_selected_o          (dma_selected),
+    .cpu_request_i          (cpu_request),
+    .cpu_response_o         (cpu_response),
+    .mem_request_o          (request),
+    .mem_response_i         (response),
+    .oam_write_o            (dma_oam_write),
+    .oam_address_o          (dma_oam_address),
+    .oam_data_o             (dma_oam_data),
+    .active_o               (dma_active)
+  );
+
+  n2m_memory u_memory (
+    .clk_i              (clk_i),
+    .reset_i            (reset_i),
+    .request_i          (request),
+    .response_o         (response),
+    .io_request_o       (io_request),
+    .io_response_i      (io_response),
+    .interrupt_enable_o (interrupt_enable),
+    .ppu_vram_read_i    (ppu_vram_read),
+    .ppu_vram_address_i (ppu_vram_address),
+    .ppu_vram_data_o    (ppu_vram_data),
+    .ppu_vram_valid_o   (ppu_vram_valid),
+    .ppu_oam_read_i     (ppu_oam_read),
+    .ppu_oam_address_i  (ppu_oam_address),
+    .ppu_oam_data_o     (ppu_oam_data),
+    .ppu_oam_valid_o    (ppu_oam_valid),
+    .dma_oam_write_i    (dma_oam_write),
+    .dma_oam_address_i  (dma_oam_address),
+    .dma_oam_data_i     (dma_oam_data),
+    .vram_blocked_i     (vram_blocked),
+    .oam_blocked_i      (oam_blocked),
+    .cart_request_o     (cart_request),
+    .cart_ready_i       (cart_ready),
+    .cart_response_i    (cart_response)
+  );
+
+  // Cartridge: the mapper on the memory's cartridge port and the on-chip
+  // backing behind it; the load port writes the backing and the mapper
+  // observes the header bytes as they pass.
+  n2m_cartridge u_cartridge (
+    .clk_i              (clk_i),
+    .reset_i            (reset_i),
+    .request_i          (cart_request),
+    .ready_o            (cart_ready),
+    .response_o         (cart_response),
+    .backing_request_o  (backing_request),
+    .backing_ready_i    (backing_ready),
+    .backing_response_i (backing_response),
+    .load_write_i       (rom_load_write_i),
+    .load_address_i     (rom_load_address_i),
+    .load_data_i        (rom_load_data_i)
+  );
+
+  n2m_cartridge_backing #(
+    .ROM_BYTES (CART_ROM_BYTES),
+    .RAM_BYTES (CART_RAM_BYTES)
+  ) u_backing (
+    .clk_i          (clk_i),
+    .reset_i        (reset_i),
+    .request_i      (backing_request),
+    .ready_o        (backing_ready),
+    .response_o     (backing_response),
+    .load_write_i   (rom_load_write_i),
+    .load_address_i (rom_load_address_i),
+    .load_data_i    (rom_load_data_i)
+  );
+
+  n2m_timer u_timer (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .machine_cycle_enable_i (machine_cycle_enable),
+    .divider_reset_i        (divider_reset),
+    .io_request_i           (io_request),
+    .io_response_o          (timer_response),
+    .io_selected_o          (timer_selected),
+    .interrupt_o            (timer_interrupt)
+  );
+
+  n2m_joypad u_joypad (
+    .clk_i             (clk_i),
+    .reset_i           (reset_i),
+    .buttons_i         (buttons_i),
+    .io_request_i      (io_request),
+    .io_response_o     (joypad_response),
+    .io_selected_o     (joypad_selected),
+    .selected_active_o (joyp_selected_active),
+    .interrupt_o       (joypad_interrupt),
+    .wake_o            (wake)
+  );
+
+  n2m_serial u_serial (
+    .clk_i                  (clk_i),
+    .reset_i                (reset_i),
+    .machine_cycle_enable_i (machine_cycle_enable),
+    .io_request_i           (io_request),
+    .io_response_o          (serial_response),
+    .io_selected_o          (serial_selected),
+    .interrupt_o            (serial_interrupt),
+    .tx_valid_o             (serial_tx_valid_o),
+    .tx_data_o              (serial_tx_data_o)
+  );
+
+  // Interrupt sources in IF bit order: VBlank, STAT, timer, serial, joypad.
+  // Each source is a one-cycle pulse per event.
+  assign interrupt_sources = {joypad_interrupt, serial_interrupt, timer_interrupt,
+                              stat_interrupt, vblank_interrupt};
+
+  n2m_interrupts u_interrupts (
+    .clk_i             (clk_i),
+    .reset_i           (reset_i),
+    .io_request_i      (io_request),
+    .io_response_o     (interrupts_response),
+    .io_selected_o     (interrupts_selected),
+    .source_set_i      (interrupt_sources),
+    .interrupt_ack_i   (interrupt_ack),
+    .interrupt_flags_o (interrupt_flags)
+  );
+
+  // The raster observation ports are consumed by the focused video target.
+  /* verilator lint_off PINCONNECTEMPTY */
+  n2m_ppu u_ppu (
+    .clk_i          (clk_i),
+    .reset_i        (reset_i),
+    .dot_enable_i   (dot_enable),
+    .io_request_i   (io_request),
+    .io_response_o  (ppu_response),
+    .io_selected_o  (ppu_selected),
+    .vram_read_o    (ppu_vram_read),
+    .vram_address_o (ppu_vram_address),
+    .vram_valid_i   (ppu_vram_valid),
+    .vram_data_i    (ppu_vram_data),
+    .oam_read_o     (ppu_oam_read),
+    .oam_address_o  (ppu_oam_address),
+    .oam_valid_i    (ppu_oam_valid),
+    .oam_data_i     (ppu_oam_data),
+    .vram_blocked_o (vram_blocked),
+    .oam_blocked_o  (oam_blocked),
+    .vblank_irq_o   (vblank_interrupt),
+    .stat_irq_o     (stat_interrupt),
+    .pixel_valid_o  (pixel_valid_o),
+    .pixel_shade_o  (pixel_shade_o),
+    .pixel_x_o      (pixel_x_o),
+    .pixel_y_o      (pixel_y_o),
+    .line_start_o   (line_start_o),
+    .frame_start_o  (frame_start_o),
+    .lcd_enable_o   (lcd_enable),
+    .dot_o          (),
+    .ly_o           (),
+    .mode_o         ()
+  );
+  /* verilator lint_on PINCONNECTEMPTY */
+
+  // The frame-completion pulse is consumed by the focused display target.
+  /* verilator lint_off PINCONNECTEMPTY */
+  n2m_display u_display (
+    .clk_i            (clk_i),
+    .reset_i          (reset_i),
+    .lcd_enable_i     (lcd_enable),
+    .pixel_valid_i    (pixel_valid_o),
+    .pixel_shade_i    (pixel_shade_o),
+    .pixel_x_i        (pixel_x_o),
+    .pixel_y_i        (pixel_y_o),
+    .vga_red_o        (vga_red_o),
+    .vga_green_o      (vga_green_o),
+    .vga_blue_o       (vga_blue_o),
+    .vga_hsync_o      (vga_hsync_o),
+    .vga_vsync_o      (vga_vsync_o),
+    .pixel_start_o    (pixel_start_o),
+    .frame_complete_o (),
+    .frame_swapped_o  (frame_swapped_o),
+    .frame_dropped_o  (frame_dropped_o),
+    .frame_repeated_o (frame_repeated_o),
+    .display_valid_o  (display_valid_o)
+  );
+  /* verilator lint_on PINCONNECTEMPTY */
+
+  // I/O fan-out: the block that claims the forwarded address answers in the
+  // same cycle; an unclaimed address reads open-bus $FF and ignores writes.
+  // A later block joins by adding its selected/response pair here.
+  always_comb begin
+    io_response.valid = io_request.valid;
+    io_response.fault = 1'b0;
+    io_response.read_data = n2m_memory_pkg::OPEN_BUS_DATA;
+    if (timer_selected) io_response = timer_response;
+    else if (interrupts_selected) io_response = interrupts_response;
+    else if (ppu_selected) io_response = ppu_response;
+    else if (joypad_selected) io_response = joypad_response;
+    else if (serial_selected) io_response = serial_response;
+    else if (dma_selected) io_response = dma_response;
+  end
+
+  // The transfer level is observed by the system tests only.
+  logic unused_dma_active;
+  assign unused_dma_active = dma_active;
+
+  `N2A_ASSERT(system_io_claim_exclusive, clk_i, reset_i,
+      $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected,
+                serial_selected, dma_selected}))
+endmodule

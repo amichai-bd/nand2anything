@@ -82,8 +82,8 @@ conditional, or an ordinary `wire`, with the exceptions listed below.
 
 ### Board clock backend
 
-The DE10-Lite board uses `n2l_de10_pll` and the DE2-115 board `n2l_de2_115_pll`:
-12.5 MHz SoC/SDRAM and 25 MHz VGA, with the
+The DE10-Lite board uses `n2l_de10_pll` (12.5 MHz SoC/SDRAM) and the DE2-115
+board `n2l_de2_115_pll` (25 MHz SoC/SDRAM), both with 25 MHz VGA and the
 specified 200 MHz UART reference parameter. Simulation targets keep their
 explicit 25 MHz contracts. The public `n2l_reset_sync` qualification proves
 digital asynchronous assertion/two-edge release, not analog PLL or physical

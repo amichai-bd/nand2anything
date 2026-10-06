@@ -5,7 +5,7 @@
 The core is built from explicit, independently testable blocks rather than a
 monolithic top:
 
-1. `n2m_timebase` provides the fractional core clock-enable. Common
+1. `n2m_timebase` provides the fractional dot and machine-cycle clock-enables. Common
    `n2a_reset_sync` provides reset synchronization; project PLL, lock, delay,
    and board-reset policy belong to the FPGA wrapper.
 2. `n2m_interfaces_pkg` provides project interface records and
@@ -35,37 +35,45 @@ Package types may group these signals but may not hide direction, clock-domain
 ownership, or latency. The [source lineage](../source-lineage.md) owns the
 reference dependency evidence.
 
-## Machine-cycle timebase
+## Dot and machine-cycle timebase
 
-`n2m_timebase` is a fixed-rate fractional accumulator in the 25 MHz system
-domain. The exact fraction is reduced to `16,384/390,625`:
+`n2m_timebase` is one fixed-rate fractional accumulator in the 25 MHz system
+domain. The dot fraction is reduced to `65,536/390,625`:
 
 ```text
-1,048,576 / 25,000,000 = 16,384 / 390,625
+4,194,304 / 25,000,000 = 65,536 / 390,625
 ```
 
 The 19-bit phase starts at zero. Before each rising edge, the block computes
-`sum = phase + 16384`. `machine_cycle_enable_o` is high for that edge when
+`sum = phase + 65536`. `dot_enable_o` is high for that edge when
 `sum >= 390625`; the next phase is `sum - 390625` on a pulse and `sum`
-otherwise. The largest sum is 407,008, so the 19-bit unsigned arithmetic is
+otherwise. The largest sum is 456,160, so the 19-bit unsigned arithmetic is
 explicitly sufficient. The phase always remains below 390,625.
+
+A two-bit dot counter advances on every dot pulse; `machine_cycle_enable_o`
+is the dot pulse while the counter reads 3, so the machine enable is every
+fourth dot by construction. Because `floor(4x)` increments whenever
+`floor(x)` does, the machine pulse stream is exactly the
+`16,384/390,625` stream the CPU contract specifies (first pulse on edge 24,
+gaps of 23 or 24 edges), and an assertion requires every machine pulse to
+coincide with a dot pulse.
 
 Reset is active-high and synchronous because this block consumes the released
 system-domain reset; board/asynchronous requests use the common reset
-synchronizer before this boundary. Reset has priority, loads phase zero, and
-combinationally suppresses the output while asserted. The common synchronous
-reset register macro owns the single phase register. No generated clock,
-clock gate, secondary domain, parameterized alternative rate, pause state, or
-hidden history state exists.
+synchronizer before this boundary. Reset has priority, loads phase zero and
+dot count zero, and combinationally suppresses both outputs while asserted.
+The common synchronous reset register macro owns the phase and dot-count
+registers. No generated clock, clock gate, secondary domain, parameterized
+alternative rate, pause state, or hidden history state exists.
 
-This direct machine-cycle cadence is the initial CPU-facing contract. The
-pinned timing evidence uses an exact 4,194,304 Hz dot/T-cycle cadence and notes
-that four such enables form one 23/24-system-edge normal-speed machine cycle;
-reducing that four-dot cadence gives the selected ratio above. Later PPU integration must not reinterpret this enable as a dot clock or add an
-extra pipeline edge.
+The pinned timing evidence uses an exact 4,194,304 Hz dot/T-cycle cadence and
+notes that four such enables form one 23/24-system-edge normal-speed machine
+cycle; the implementation here derives the machine enable from that dot
+cadence. The PPU consumes the dot enable as a data signal and never
+reinterprets either enable as a clock.
 
-The [DV plan](DV.md) checks the public pulse stream through one complete reduced
-ratio period and the first pulse after it.
+The [DV plan](DV.md) checks both public pulse streams through one complete
+reduced ratio period and the first pulse after it.
 
 ## Initial ALU slice
 

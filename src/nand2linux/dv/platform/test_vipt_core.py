@@ -9,7 +9,8 @@ re-execution walks or traps. The program exercises, with exact expected
 * synonyms: two virtual pages on one physical page (store through one,
   load through the other, back to back);
 * load/store page faults (invalid PTE, read-only page, U page from S),
-  load/store access faults (a frame outside the fixture's memory),
+  load/store access faults (a frame outside the fixture's memory, and a
+  level-0 table outside it: the walker's own PTE address check),
   misaligned load/store and a misaligned jalr target (carried to Q103H);
 * the guard: a csrw right behind a faulting load must not commit before the
   trap (the handler logs sscratch at entry);
@@ -131,6 +132,9 @@ def setup():
     lines = ['    la t0, mhandler', '    csrw mtvec, t0', f'    li t0, {LOG}', '    sw zero, 0(t0)',
              f'    li t0, {PAGE_ROOT}', '    li t1, 0xcf', '    sw t1, 0(t0)',
              f'    li t1, {((PAGE_L0 >> 12) << 10) | 1:#x}', '    sw t1, 0x400(t0)',
+             # VA 0x40400000: a level-1 pointer to a level-0 table outside
+             # memory (the walker's own PTE check: access fault)
+             f'    li t1, {((0x20000 >> 12) << 10) | 1:#x}', '    sw t1, 0x404(t0)',
              f'    li t0, {PAGE_L0}', '    li t2, 1024', '    mv t3, t0', 'clear_l0:',
              '    sw zero, 0(t3)', '    addi t3, t3, 4', '    addi t2, t2, -1', '    bnez t2, clear_l0']
     for index, pte in sorted(MAP.items()):
@@ -169,6 +173,11 @@ af_load:
     lw t2, 8(s11)
 af_store:
     sw t1, 12(s11)
+    li t3, 0x40400000
+af_pte_load:
+    lw t2, 0(t3)
+af_pte_store:
+    sw t1, 4(t3)
 mis_load:
     lw t2, 2(s0)
 mis_store:
@@ -266,7 +275,8 @@ lr_invalid:
     j pass_end
 '''
 
-LABELS = ('ma_amo', 'ma_lr', 'ma_sc', 'ma_swap', 'ma_load_af', 'pf_load', 'pf_store', 'pf_user', 'af_load', 'af_store', 'mis_load', 'mis_store',
+LABELS = ('ma_amo', 'ma_lr', 'ma_sc', 'ma_swap', 'ma_load_af', 'pf_load', 'pf_store', 'pf_user', 'af_load', 'af_store',
+          'af_pte_load', 'af_pte_store', 'mis_load', 'mis_store',
           'mis_jump', 'jump_target', 'gd_load', 'mm_ro_store', 'mm_mis_load', 'amo_ro', 'amo_mis',
           'lr_invalid')
 
@@ -278,7 +288,8 @@ def expected(t):
             (t['ma_load_af'], 5, 0x20000, None),
             (t['pf_load'], 13, VA + 0x8000, None), (t['pf_store'], 15, VA + 0x9004, None),
             (t['pf_user'], 13, VA + 0xa008, None), (t['af_load'], 5, VA + 0xb008, None),
-            (t['af_store'], 7, VA + 0xb00c, None), (t['mis_load'], 4, VA + 2, None),
+            (t['af_store'], 7, VA + 0xb00c, None),
+            (t['af_pte_load'], 5, 0x40400000, None), (t['af_pte_store'], 7, 0x40400004, None), (t['mis_load'], 4, VA + 2, None),
             (t['mis_store'], 6, VA + 1, None), (t['mis_jump'], 0, t['jump_target'] + 2, None),
             (t['gd_load'], 13, VA + 0x8000, 0x111), (t['mm_ro_store'], 15, VA + 0x6000, None),
             (t['mm_mis_load'], 4, VA + 0x7002, None), (t['amo_ro'], 15, VA + 0x9000, None),

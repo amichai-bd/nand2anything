@@ -3,7 +3,10 @@
 The model follows the memory MAS, not the controller RTL: mode register
 burst length eight, sequential, CAS latency two; byte address bits [25:13]
 select the row, [10:1] the x16 column and [12:11] XOR [14:13] the bank. Callers decode
-one command per device edge and pass the controller's DQ/DQM pins. Every
+one command per device edge and pass the controller's DQ/DQM pins.
+The due table is a controller-edge abstraction: a command sampled at edge N
+returns beat k before controller edge N+1+k. Board tests instead drive DQ
+after the actual inverted device edge n+CL-1 plus tAC. Every
 command spacing (tRCD, tRP, tRC, tRAS, tWR, tRFC, tMRD) must be at least
 two edges, bursts must be uninterrupted, and violations raise
 AssertionError with the edge number.
@@ -105,9 +108,9 @@ class SdramPinModel:
                 beats = [self.words.get(self._beat_address(bank, row, column, beat), 0)
                          for beat in range(BURST)]
                 for beat, value in enumerate(beats):
-                    self.due[now + 2 + beat] = value
+                    self.due[now + 1 + beat] = value
                 self.read_burst_end = now + BURST
-                self.last_read_beat = now + 1 + BURST
+                self.last_read_beat = now + BURST
                 return beats
             assert dq_oe in (None, 1), f"WRITE without DQ drive at edge {now}"
             assert now - self.last_read_beat >= MIN_GAP, f"DQ turnaround violation at edge {now}"

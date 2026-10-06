@@ -1,6 +1,6 @@
 // Data-cache transaction queue (MAS_cache.md "Module mapping")
 //----------------------------------------------------------
-// 1. n2l_cache_pkg::CACHE_NUM_TQ_ENTRY entries (n2l_dcache_tq_entry) tracking every
+// 1. n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY entries (n2l_dcache_tq_entry) tracking every
 //    accepted request from lookup to completion; misses wait for their
 //    fill in the merge buffer and re-enter the pipe as a FILL_LU.
 // 2. The pipe lookup mux: a core request wins over a ready fill.
@@ -31,7 +31,9 @@ module n2l_dcache_tq (
     output logic                             ready,
     output logic                             tq_idle,
     // Free entries less the Q2H core lookup (counted as allocating)
-    output logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count,
+    output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count,
+    output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] pending_store_lines,
+    input logic install_ready,
     output logic                             req_merged,     // Q2H: the core lookup joins an entry in flight
     output n2l_cache_pkg::t_cache_rd_rsp      cache2core_rsp,
     input  n2l_cache_pkg::t_cache_fm_rd_rsp   fm2cache_rd_rsp,
@@ -46,17 +48,22 @@ module n2l_dcache_tq (
     n2l_cache_pkg::t_cache_req                          admit_req_Q2H;
     logic                                core_lu_Q2H;
     logic                                fill_hold;
-    logic [$clog2(n2l_cache_pkg::CACHE_NUM_TQ_ENTRY+1)-1:0] free_count;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       rd_req_hit_mb;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       wr_req_hit_mb;
+    logic install_inflight, fill_can_issue, fill_force, fill_issue;
+    logic [1:0] fill_competitors, next_fill_competitors;
+    n2l_cache_pkg::t_cache_tq_id fill_cursor, next_fill_cursor;
+    logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] free_count;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       rd_req_hit_mb;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       rd_req_forward;
+    n2l_cache_pkg::t_cache_rd_rsp early_rsp_Q3H, next_early_rsp;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       wr_req_hit_mb;
     logic                                any_rd_hit_mb;
     logic                                any_wr_hit_mb;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       free_entries;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       allocate_entry;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       first_free;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       fill_entries;
-    logic [n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1:0]       first_fill;
-    n2l_cache_pkg::t_cache_tq_entry                     tq_entry [0:n2l_cache_pkg::CACHE_NUM_TQ_ENTRY-1];
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       free_entries;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       allocate_entry;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       first_free;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       fill_entries;
+    logic [n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1:0]       first_fill;
+    n2l_cache_pkg::t_cache_tq_entry                     tq_entry [0:n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1];
     logic                                tq_full;
     logic                                rd_hit_pipe_rsp_Q3H;
     logic                                fill_with_rd_indication_Q3H;
@@ -104,13 +111,37 @@ module n2l_dcache_tq (
     assign probe_miss_rsp_Q3H = pipe_lu_rsp_Q3H.valid && pipe_lu_rsp_Q3H.probe &&
                                 (pipe_lu_rsp_Q3H.lu_result == n2l_cache_pkg::CACHE_MISS);
 
-    assign cache2core_rsp.valid      = rd_hit_pipe_rsp_Q3H || fill_with_rd_indication_Q3H || probe_miss_rsp_Q3H;
-    assign cache2core_rsp.cl_data    = pipe_lu_rsp_Q3H.cl_data;
-    assign cache2core_rsp.data       = n2l_cache_pkg::cache_word_of_line(pipe_lu_rsp_Q3H.cl_data,
+    // The snapshot is made from the registered Q2 request and older entry
+    // bytes. Q3 still belongs to that same lookup, so forwarding consumes
+    // its normal response slot and cannot collide with a different lookup.
+    always_comb begin
+        next_early_rsp = '0;
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++) begin
+            if (rd_req_forward[i]) begin
+                next_early_rsp.valid   = 1'b1;
+                next_early_rsp.address = admit_req_Q2H.address;
+                next_early_rsp.tag     = admit_req_Q2H.tag;
+                next_early_rsp.cl_data = tq_entry[i].merge_buffer_data;
+                next_early_rsp.data    = n2l_cache_pkg::cache_word_of_line(
+                    tq_entry[i].merge_buffer_data,
+                    admit_req_Q2H.address[n2l_cache_pkg::CACHE_MSB_WORD_OFFSET:n2l_cache_pkg::CACHE_LSB_WORD_OFFSET]);
+            end
+        end
+    end
+    `N2A_DFF_RST(early_rsp_Q3H, next_early_rsp, clk, rst)
+
+    always_comb begin
+        cache2core_rsp = '0;
+        cache2core_rsp.valid      = rd_hit_pipe_rsp_Q3H || fill_with_rd_indication_Q3H || probe_miss_rsp_Q3H;
+        cache2core_rsp.cl_data    = pipe_lu_rsp_Q3H.cl_data;
+        cache2core_rsp.data       = n2l_cache_pkg::cache_word_of_line(pipe_lu_rsp_Q3H.cl_data,
                                                           pipe_lu_rsp_Q3H.address[n2l_cache_pkg::CACHE_MSB_WORD_OFFSET:n2l_cache_pkg::CACHE_LSB_WORD_OFFSET]);
-    assign cache2core_rsp.address    = pipe_lu_rsp_Q3H.address;
-    assign cache2core_rsp.tag        = pipe_lu_rsp_Q3H.tag;
-    assign cache2core_rsp.probe_miss = probe_miss_rsp_Q3H;
+        cache2core_rsp.address    = pipe_lu_rsp_Q3H.address;
+        cache2core_rsp.tag        = pipe_lu_rsp_Q3H.tag;
+        cache2core_rsp.probe_miss = probe_miss_rsp_Q3H;
+        if (early_rsp_Q3H.valid)
+            cache2core_rsp = early_rsp_Q3H;
+    end
 
     //----------------------------------------------------------
     // Entries
@@ -119,7 +150,7 @@ module n2l_dcache_tq (
     generate
         // Quartus rejects an inline genvar declaration (synthesis finding)
         genvar entry;
-        for (entry = 0; entry < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; entry++) begin : gen_tq_entries
+        for (entry = 0; entry < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; entry++) begin : gen_tq_entries
             // The entry's id as a typed wire (a package-scoped cast in the port
             // list becomes an implicit net in Quartus)
             n2l_cache_pkg::t_cache_tq_id entry_id;
@@ -133,9 +164,10 @@ module n2l_dcache_tq (
                 .allocate_entry  (allocate_entry[entry]),
                 .fm2cache_rd_rsp (fm2cache_rd_rsp),
                 .pipe_lu_rsp_Q3H (pipe_lu_rsp_Q3H),
-                .first_fill      (first_fill[entry]),
+                .first_fill      (first_fill[entry] && fill_can_issue),
                 .tq_entry        (tq_entry[entry]),
                 .rd_req_hit_mb   (rd_req_hit_mb[entry]),
+                .rd_req_forward  (rd_req_forward[entry]),
                 .wr_req_hit_mb   (wr_req_hit_mb[entry]),
                 .free_entry      (free_entries[entry]),
                 .fill_entry      (fill_entries[entry])
@@ -145,7 +177,7 @@ module n2l_dcache_tq (
 
     // Allocate the first free entry to a Q2H lookup that merges nowhere
     always_comb begin
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             allocate_entry[i] = first_free[i] && core_lu_Q2H && !any_rd_hit_mb && !any_wr_hit_mb;
     end
 
@@ -155,12 +187,34 @@ module n2l_dcache_tq (
     // finds a free entry in its Q2H; only flops feed these terms
     always_comb begin
         free_count = '0;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             if (free_entries[i]) free_count = free_count + 1'b1;
     end
     assign tq_free_count = free_count - ($bits(free_count))'(core_lu_Q2H);
     assign tq_full = tq_free_count == '0;
-    assign ready   = !tq_full;
+    // Count pending store lines independently of any early load completion.
+    // LU_CORE is speculative; its eventual miss is charged at Q3.
+    always_comb begin
+        pending_store_lines = '0;
+        install_inflight = 1'b0;
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++) begin
+            if (tq_entry[i].state == n2l_cache_pkg::CACHE_S_MB_INSTALL)
+                install_inflight = 1'b1;
+            if (tq_entry[i].wr_indication &&
+                ((tq_entry[i].state == n2l_cache_pkg::CACHE_S_MB_WAIT_FILL) ||
+                 (tq_entry[i].state == n2l_cache_pkg::CACHE_S_MB_FILL_READY) ||
+                 (tq_entry[i].state == n2l_cache_pkg::CACHE_S_MB_INSTALL)))
+                pending_store_lines = pending_store_lines + 1'b1;
+        end
+    end
+    // One installation reserves one downstream write slot through Q3.
+    assign fill_can_issue = install_ready && !install_inflight;
+    assign fill_force = fill_exists && fill_can_issue && (fill_competitors == 2'd3);
+    assign fill_issue = pipe_lu_req_Q1H.valid && (pipe_lu_req_Q1H.lu_op == n2l_cache_pkg::CACHE_FILL_LU);
+    assign next_fill_competitors = (!fill_exists || !fill_can_issue || fill_issue) ? 2'd0 :
+        ((core2cache_req.valid && (fill_competitors != 2'd3)) ? fill_competitors + 1'b1 : fill_competitors);
+    `N2A_DFF_RST(fill_competitors, next_fill_competitors, clk, rst)
+    assign ready   = !tq_full && !fill_force;
     assign tq_idle = (&free_entries) && !core_lu_Q2H;
 
     assign any_rd_hit_mb = |rd_req_hit_mb;
@@ -169,33 +223,41 @@ module n2l_dcache_tq (
 
     always_comb begin
         first_free = '0;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             first_free[i] = free_entries[i] & (!(|first_free));
     end
+    // Rotate after each selected fill so newly reused low entries cannot
+    // starve older returned lines. The cursor changes only on actual issue.
+    assign next_fill_cursor = (enc_first_fill == n2l_cache_pkg::t_cache_tq_id'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY-1)) ?
+        '0 : enc_first_fill + 1'b1;
+    `N2A_DFF_RST_EN(fill_cursor, next_fill_cursor, clk, fill_issue, rst, '0)
     always_comb begin
         first_fill = '0;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
-            first_fill[i] = fill_entries[i] & (!(|first_fill));
+        for (int offset = 0; offset < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; offset++) begin
+            n2l_cache_pkg::t_cache_tq_id index;
+            index = n2l_cache_pkg::t_cache_tq_id'((int'(fill_cursor) + offset) % n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY);
+            first_fill[index] = fill_entries[index] & (!(|first_fill));
+        end
     end
     always_comb begin
         enc_first_free = '0;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             if (first_free[i]) enc_first_free = n2l_cache_pkg::t_cache_tq_id'(i);
     end
     always_comb begin
         enc_first_fill = '0;
         fill_exists    = |first_fill;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             if (first_fill[i]) enc_first_fill = n2l_cache_pkg::t_cache_tq_id'(i);
     end
     always_comb begin
         enc_wr_req_hit_mb = '0;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             if (wr_req_hit_mb[i]) enc_wr_req_hit_mb = n2l_cache_pkg::t_cache_tq_id'(i);
     end
     always_comb begin
         enc_rd_req_hit_mb = '0;
-        for (int i = 0; i < n2l_cache_pkg::CACHE_NUM_TQ_ENTRY; i++)
+        for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             if (rd_req_hit_mb[i]) enc_rd_req_hit_mb = n2l_cache_pkg::t_cache_tq_id'(i);
     end
 
@@ -232,7 +294,7 @@ module n2l_dcache_tq (
             pipe_lu_req_Q1H.byte_en       = core2cache_req.byte_en;
             pipe_lu_req_Q1H.sign_extend   = core2cache_req.sign_extend;
             pipe_lu_req_Q1H.probe         = core2cache_req.probe;
-        end else if (fill_exists && !fill_hold) begin
+        end else if (fill_exists && fill_can_issue && !fill_hold) begin
             pipe_lu_req_Q1H.valid         = 1'b1;
             pipe_lu_req_Q1H.lu_op         = n2l_cache_pkg::CACHE_FILL_LU;
             pipe_lu_req_Q1H.tq_id         = enc_first_fill;
@@ -254,6 +316,14 @@ module n2l_dcache_tq (
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(dcache_tq_ready_known, clk, rst, ready)
+    `N2A_ASSERT_ERROR(dcache_tq_install_has_owner, clk, rst,
+                 (pipe_lu_rsp_Q3H.valid && (pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU)) |->
+                     (tq_entry[pipe_lu_rsp_Q3H.tq_id].state == n2l_cache_pkg::CACHE_S_MB_INSTALL))
+    `N2A_ASSERT_ERROR(dcache_tq_forward_owns_response, clk, rst,
+                 early_rsp_Q3H.valid |-> (pipe_lu_rsp_Q3H.valid &&
+                     pipe_lu_rsp_Q3H.mb_hit_cancel &&
+                     (pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_RD_LU) &&
+                     (pipe_lu_rsp_Q3H.address == early_rsp_Q3H.address)))
     // The pipe's early answer names the entry it looked up: a fill's
     // entry, the entry a read miss joined, or the entry it allocates now
     `N2A_ASSERT_ERROR(dcache_tq_early_rsp_names_entry, clk, rst,

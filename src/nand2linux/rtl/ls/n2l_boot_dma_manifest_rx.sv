@@ -31,7 +31,7 @@ module n2l_boot_dma_manifest_rx #(
     typedef struct packed {
         logic         receiving;
         logic [6:0]   index;
-        logic [23:0]  gap_cycles;
+        logic [24:0]  gap_cycles;
         logic [31:0]  crc_state;
         logic [31:0]  received_crc;
         logic [7:0]   version;
@@ -55,8 +55,8 @@ module n2l_boot_dma_manifest_rx #(
     logic [31:0] complete_crc;
 
     `N2A_ASSERT_PARAM(g_manifest_gap,
-        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 16_777_215,
-        "boot manifest gap timeout must fit 24 bits")
+        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 33_554_431,
+        "boot manifest gap timeout must fit 25 bits")
 
     assign ready = !rst && !state_q.receiving && !state_q.fault &&
                    rx_errors == 16'b0;
@@ -95,11 +95,11 @@ module n2l_boot_dma_manifest_rx #(
                 32'hffffffff, 8'h4d);
         end else if (state_q.receiving && !state_d.fault) begin
             if (!rx_valid) begin
-                if (state_q.gap_cycles >= 24'(RX_GAP_CYCLES - 1))
+                if (state_q.gap_cycles >= 25'(RX_GAP_CYCLES - 1))
                     state_d.fault = 1'b1;
-                else state_d.gap_cycles = state_q.gap_cycles + 24'd1;
+                else state_d.gap_cycles = state_q.gap_cycles + 25'd1;
             end else begin
-                state_d.gap_cycles = 24'b0;
+                state_d.gap_cycles = 25'b0;
                 if (state_q.index <= 7'd81)
                     state_d.crc_state = n2l_boot_dma_pkg::crc32_byte(
                         state_q.crc_state, rx_byte);

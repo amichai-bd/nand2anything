@@ -75,6 +75,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
 # Memory controller, SDRAM controller, boot ROM (the flat RAM and the SDRAM
 # device model are simulation-only and not listed)
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_read_queue.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mem_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_manifest_check.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_epoch.sv

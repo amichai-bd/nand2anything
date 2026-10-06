@@ -1,5 +1,7 @@
 `ifndef SYNTHESIS
-module n2d_sdram_system (
+module n2d_sdram_system #(
+    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1
+) (
     input logic clk_i, input logic reset_i, input logic uart_rx_i,
     input logic sdram_force_error_i, input logic ps2_clk_i,
     input logic ps2_data_i, input logic preload_mode_i,
@@ -28,6 +30,8 @@ module n2d_sdram_system (
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0] framebuffer_write_strobe_o,
+    output logic framebuffer_front_bank_o,
+    output logic framebuffer_swap_pending_o,
     output logic instruction_hit_event_o, instruction_miss_event_o,
     output logic data_hit_event_o, data_miss_event_o,
     output logic debug_memory_request_valid_o, ps2_event_consumed_o,
@@ -62,7 +66,7 @@ module n2d_sdram_system (
     assign preload_response_valid_o = preload_mode_i && preload_valid_i;
     assign preload_response_error_o = 1'b0;
 
-    n2d_system u_system (.*,
+    n2d_system #(.FRAMEBUFFER_FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH)) u_system (.*,
         .reset_i(system_reset),
         .memory_request_valid_o(memory_request_valid),
         .memory_request_ready_i(memory_request_ready),

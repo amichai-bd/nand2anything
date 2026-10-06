@@ -914,9 +914,14 @@ recorded `.qpf` and compiled `db/`. Complete repository stages are identified by
 project using parent-relative references is refused without that complete stage.
 Preview identifies tool version/hash, report recipe, compiled/staged input
 identity, scope, command, timeout, temporary output and persistent destination.
-`HW_QUARTUS_STA` overrides tool discovery; the existing WSL Quartus 25.1std
-installation is the default. `HW_NATIVE_PYTHON` overrides the installed native
-Windows Python used for ownership. Preview's version probe is explicit; no
+`HW_QUARTUS_STA` overrides tool discovery. Otherwise discovery takes the first
+existing `quartus_sta` from `QUARTUS_BIN`, then `PATH`, then the canonical native
+install `~/intelFPGA_lite/25.1/quartus/bin`, then the Windows Quartus 25.1std seen
+from WSL2 (`/mnt/c/altera_lite/25.1std/quartus/bin64/quartus_sta.exe`). This is the
+order of the [host setup BKM](../../bkm/bkm_host.md). A native tool runs through
+`hw_posix.py`. Only a Windows `.exe` uses `hw_native.py`, and
+`HW_NATIVE_PYTHON` overrides the installed native Windows Python it uses for
+ownership. Preview's version probe is explicit; no
 passive path probes or invokes Quartus.
 
 Start holds one shared extraction lock and re-enumerates the complete compiled

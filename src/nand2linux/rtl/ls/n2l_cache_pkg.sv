@@ -46,11 +46,11 @@ package n2l_cache_pkg;
     parameter int CACHE_LSB_SET         = CACHE_OFFSET_WIDTH;                         // 4
     parameter int CACHE_MSB_TAG         = CACHE_ADDRESS_WIDTH - 1;                    // 31
 
-    // Transaction queue: the blocking data-side adapter admits one core
-    // request plus its fill lookup, the fetch-side adapter one demand lookup
-    // plus one next-line prefetch; tq_full needs one spare entry
-    parameter int CACHE_TQ_ID_WIDTH     = 2;
-    parameter int CACHE_NUM_TQ_ENTRY    = 2 ** CACHE_TQ_ID_WIDTH;                     // 4 by default
+    // Shared lookup records can name every D-side owner. I-side storage
+    // remains four entries; widening the ID does not widen its queue depth.
+    parameter int CACHE_NUM_TQ_ENTRY    = 4;  // instruction side
+    parameter int DCACHE_NUM_TQ_ENTRY   = 8;  // four stores, demand, maintenance, two pipeline credits
+    parameter int CACHE_TQ_ID_WIDTH     = $clog2(DCACHE_NUM_TQ_ENTRY);
 
     // Requester tag carried through a lookup: who asked
     parameter int CACHE_TAG_ID_WIDTH    = 3;
@@ -83,6 +83,7 @@ package n2l_cache_pkg;
         CACHE_S_LU_CORE       = 3'h1,
         CACHE_S_MB_WAIT_FILL  = 3'h2,
         CACHE_S_MB_FILL_READY = 3'h3,
+        CACHE_S_MB_INSTALL    = 3'h4,
         CACHE_S_ERROR         = 3'h7
     } t_cache_tq_state;
 

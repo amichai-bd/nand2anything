@@ -398,11 +398,9 @@ async def _run_system(dut, *, preload: bool, capture_vga: bool) -> None:
     framebuffer_crc = zlib.crc32(framebuffer) & 0xFFFFFFFF
     vga_crc = None
     if capture_vga:
-        displayed_frame = bytearray(expected_frame)
-        displayed_frame[1] = 0xAA
-        displayed_frame[5] = 0xBB
+        # The host pokes landed in the back bank: the display is unchanged.
         vga_crc = await _capture_actual_frame_crc(dut)
-        assert vga_crc == _expected_vga_crc(displayed_frame)
+        assert vga_crc == _expected_vga_crc(expected_frame)
     assert state["retirements"] > 64_000
     assert state["instruction_hits"] and state["instruction_misses"]
     assert state["data_hits"] and state["data_misses"]

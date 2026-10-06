@@ -48,7 +48,7 @@ HINTS = {
     'loader_profile': 'Qualified Linux v2 loader profile JSON of the programmed bitstream; Monitor derives its profile from it.',
     'loader_profile_sha256': 'The reviewed SHA256 of that profile file (64 hex digits); never discovered from a device.',
     'loader_binding': 'Binding root holding the retained compile evidence the profile names. Existence checked only.',
-    'doctor_harness': 'Crewmate the Doctor (Ctrl-D) launches in its Herdr tab: codex (--yolo) or claude (Fable 5.1, auto mode).',
+    'doctor_harness': 'Crewmate the Doctor (Ctrl-D) launches in its Herdr tab: codex (--yolo) or claude (Opus 5.5, auto mode).',
 }
 FILES_BACKENDS = ('mailbox', 'relay')
 # Not a setting (there is no D2XX backend): the launcher still reads it from an older

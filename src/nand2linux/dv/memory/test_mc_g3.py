@@ -123,28 +123,32 @@ async def canonical_mc_composed(dut):
             int(os.environ['DV_MAX_CYCLES'])) == (102, 25_000_000, MAX_CYCLES)
     dut.clk.value = 0
     dut.rst.value = 1
+    for name in ('fetch_req_id','fill_req_id','fill_req_demand','fill_promote_valid','fill_promote_line'):
+        getattr(dut,name).value = 0
     d = Driver(dut)
     for _ in range(4):
         await d.step(reset=True)
     dut.rst.value = 0
 
     # A held full write is older than every pending pre-initialization read.
-    # Its physical burst initializes ALL bytes before those reads can reach pins.
+    # All three reads forward before initialization; the posted write still drains.
     await d.step(post=Operation(0, True, pattern(1)))
     await d.step()
     assert d.contract.held == ('write', 0) and not d.value('initialized')
     await d.step(dict.fromkeys(CHANNELS, 0))
     await d.until(lambda: d.value('initialized'), 5100)
     await d.drain()
-    assert [x[1] for x in d.contract.accepts[:4]] == ['write', 'fill', 'data', 'fetch']
-    preinit = list(d.contract.accepts[:4])
+    assert [x[1] for x in d.contract.accepts] == ['write']
+    assert d.contract.full_forwards == 3
+    assert [x[1] for x in d.contract.responses] == ['fill', 'data', 'fetch']
+    preinit = list(d.contract.accepts)
 
     # Establish independent known device contents by real complete writes.
     for i in range(1, 9):
         await d.step(post=Operation(16*i, True, pattern(i+1)))
         await d.drain()
 
-    # One nonurgent write cannot outrank simultaneously captured read demand.
+    # After a completed write, rotation serves the three waiting read classes.
     start = len(d.contract.accepts)
     await d.step({'fill': 16, 'data': 32, 'fetch': 48}, Operation(64, True, pattern(20)))
     await d.drain()
@@ -158,7 +162,7 @@ async def canonical_mc_composed(dut):
     await d.step(post=Operation(96, True, pattern(22)))
     start = len(d.contract.accepts)
     await d.drain()
-    assert [x[1] for x in d.contract.accepts[start:]] == ['write', 'fill', 'data', 'write']
+    assert [x[1] for x in d.contract.accepts[start:]] == ['write', 'write', 'fill', 'data']
 
     # Buffered updates are younger than the accepted raw read but older than
     # its response. Overlapping byte1 must use the most recent value; bytes
@@ -209,8 +213,8 @@ async def canonical_mc_composed(dut):
     # Reset only MC ownership while the real SDRAM refresh withholds acceptance.
     # Controller/device keep running; no model restart or RAM retention claim.
     await d.until(lambda: d.value('initialized') and d.value('idle') and not d.value('request_ready'))
-    await d.step({'fetch': 160}, Operation(160, True, pattern(50)))
-    await d.step()
+    await d.step({'fetch': 160})
+    await d.step(post=Operation(160, True, pattern(50)))
     assert d.contract.held == ('fetch', 160) and d.contract.busy is None
     assert d.value('request_valid') and not d.value('request_ready')
     assert d.value('writes_pending') and len(d.contract.buffer) == 1
@@ -241,7 +245,7 @@ async def canonical_mc_composed(dut):
     Path('mc-g3.json').write_text(json.dumps(dict(cycles=d.cycle, preinit=preinit,
         accepted=d.contract.accepts, responses=d.contract.responses,
         admitted=dict(d.contract.admitted), completed=dict(d.contract.completed),
-        forwarded=d.contract.forwarded, overlaps=d.contract.overlaps,
+        forwarded=d.contract.forwarded, full_forwards=d.contract.full_forwards, overlaps=d.contract.overlaps,
         refresh_held=held, loaded_refreshes=d.loaded_refreshes,
         concurrent=concurrent, cancellation=cancellation,
         cancelled=dict(d.contract.cancelled), reallocated=d.contract.responses[-1]), indent=2) + '\n')
