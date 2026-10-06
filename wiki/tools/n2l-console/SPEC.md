@@ -2349,7 +2349,8 @@ copies under the same run tree, and the retained `workdir/*/project/output_files
 locations, rescanned every 5 s; the stale check reads the run's `stage/inputs.json` and
 ignores the entries the staging generates itself — the rewritten QSF, the QPF, `audit.tcl`
 and the ROM MIF) with its age, and a **stale** flag when any `src/` input hash recorded in
-the staged snapshot's `inputs.json` differs from the working tree (a SOF without
+the staged snapshot's `inputs.json` differs from the console's own working tree, a
+worktree checkout included (a SOF without
 a recorded snapshot is reported as unverifiable, not stale); its action
 **Synthesize** first builds the boot ROM directory from the current sources
 ([n2l_boot_build.py](../n2l-boot/SPEC.md), into `<run>/boot`, ≈1 s) unless a
