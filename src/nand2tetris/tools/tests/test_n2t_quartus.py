@@ -6,6 +6,7 @@ report tables in the Quartus format (wiki/src/nand2tetris/fpga/DE2-115.md).
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -203,30 +204,53 @@ class QuartusFlowTests(unittest.TestCase):
         with self.assertRaisesRegex(QuartusError, "program build"):
             q.build_rom([self.tree / "missing"], self.tree / "c")
 
-    def test_commands_run_under_the_shared_locks(self):
-        build, = q.commands("build")
+    def test_commands_run_under_the_board_host_locks(self):
+        build, = q.commands("build", wsl=False)
         self.assertEqual(["flock", q.HEAVY_LOCK, "flock", q.QUARTUS_LOCK], build[:4])
         self.assertEqual([str(q.QUARTUS_BIN / "quartus_sh"), "--flow", "compile", PROJECT], build[4:])
-        cdb, asm = q.commands("update")
+        cdb, asm = q.commands("update", wsl=False)
         self.assertEqual([PROJECT, "--update_mif"], cdb[-2:])
         self.assertEqual("quartus_asm", Path(asm[4]).name)
-        jtag, pgm = q.commands("program")
+        jtag, pgm = q.commands("program", wsl=False)
         self.assertEqual(["flock", q.QUARTUS_LOCK], jtag[:2], "board actions do not wait for heavy jobs")
         self.assertNotIn(q.HEAVY_LOCK, pgm)
         self.assertEqual(["-m", "jtag", "-o", "p;<sof>@1"], pgm[-4:])
-        self.assertEqual([q.HEAVY_LOCK, q.QUARTUS_LOCK], q.lock_paths(True))
-        self.assertEqual([q.QUARTUS_LOCK], q.lock_paths(False))
+        self.assertEqual([q.HEAVY_LOCK, q.QUARTUS_LOCK], q.lock_paths(True, wsl=False))
+        self.assertEqual([q.QUARTUS_LOCK], q.lock_paths(False, wsl=False))
+
+    def test_build_host_takes_no_heavy_lock(self):
+        for action in ("build", "update", "program"):
+            for argv in q.commands(action, wsl=True):
+                self.assertEqual(["flock", q.QUARTUS_LOCK], argv[:2], action)
+                self.assertNotIn(q.HEAVY_LOCK, argv, action)
+        self.assertEqual([q.QUARTUS_LOCK], q.lock_paths(True, wsl=True))
+        self.assertEqual([q.QUARTUS_LOCK], q.lock_paths(False, wsl=True))
+        for wsl in (True, False):
+            with mock.patch.object(q, "build_host", return_value=wsl):
+                self.assertEqual(q.lock_paths(True, wsl=wsl), q.lock_paths(True), "defaults to the detected host")
+
+    def test_build_host_is_detected_from_the_wsl_kernel(self):
+        for release, wsl in (("6.6.87.2-microsoft-standard-WSL2", True), ("6.9.1-arch1-1", False)):
+            with mock.patch.object(q.host_check.Host, "osrelease", return_value=release), \
+                    mock.patch.dict(os.environ):
+                os.environ.pop("WSL_DISTRO_NAME", None)
+                self.assertEqual(wsl, q.build_host(), release)
 
     def test_locked_holds_the_lock_files_around_the_tools(self):
         heavy, quartus = q.HEAVY_LOCK, q.QUARTUS_LOCK
-        with q.locked():
+        with q.locked(wsl=False):
             probe = subprocess.run(["flock", "-n", quartus, "true"])
             self.assertEqual(1, probe.returncode, "the Quartus lock is held while inside")
             probe = subprocess.run(["flock", "-n", heavy, "true"])
-            self.assertEqual(1, probe.returncode, "the heavy lock is held while inside")
+            self.assertEqual(1, probe.returncode, "the heavy lock is held on the board host")
         self.assertEqual(0, subprocess.run(["flock", "-n", quartus, "true"]).returncode)
         self.assertEqual(0, subprocess.run(["flock", "-n", heavy, "true"]).returncode)
-        with q.locked(heavy=False):
+        for heavy_action in (True, False):
+            with q.locked(heavy=heavy_action, wsl=True):
+                self.assertEqual(0, subprocess.run(["flock", "-n", heavy, "true"]).returncode,
+                                 "the build host takes no heavy lock")
+                self.assertEqual(1, subprocess.run(["flock", "-n", quartus, "true"]).returncode)
+        with q.locked(heavy=False, wsl=False):
             self.assertEqual(0, subprocess.run(["flock", "-n", heavy, "true"]).returncode)
             self.assertEqual(1, subprocess.run(["flock", "-n", quartus, "true"]).returncode)
         stdout = io.StringIO()
