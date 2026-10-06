@@ -146,18 +146,41 @@ and truncating at an arbitrary boot point is not representative. They restore
 | Tier | Work | Contract on the reference host |
 | --- | --- | --- |
 | Long (calibration) | Reset boot, all phases, seven commands, oracle; captures periodic (every 3 M cycles from phase 1), phase-entry and after-prompt (0..5) snapshots | Rare calibration, about 30-60 minutes; host wall time recorded |
-| Standard | Three windows per phase 1..7, each 0.4 M warmup + 1.6 M measured retired instructions, 16 parallel jobs | At most 10 minutes |
-| Fast | Two windows per phase 1..7, each 0.25 M warmup + 0.5 M measured retired instructions, 14 parallel jobs | About 1-2 minutes |
+| Standard | 18 windows split over phases 1..7 by Long instruction share (`windows_total` 16, at least one per phase), each 0.4 M warmup + 1.6 M measured retired instructions | At most 10 minutes at 4 jobs |
+| Fast | 11 windows (one each in linux_early, mm_init, kernel_setup; two each in kernel_init, initramfs, user_init, shell), each 0.25 M warmup + 0.5 M measured retired instructions | About 2 minutes at 4 jobs |
 
-The reference host is the project's 16-CPU WSL2 build host. Tier wall time
-includes one precompile of the target followed by the parallel jobs, whose own
-compiles then hit the compiler cache; the first run after an RTL change also
-pays the cold compile.
+The reference host is the project's 16-CPU, 7.6 GiB WSL2 build host. A window
+tier compiles its target once through the builder, then runs every window on
+that one compiled simulator (`n2l_perf_job.py`): no window compiles, so window
+batches never overlap a compile. Parallelism defaults to, and never exceeds,
+four simulators, and is further limited to what `MemAvailable` holds at a
+256 MiB per-window allowance above a 1.5 GiB reserve; the tool refuses to
+start below one window. A window's simulator peaks near 112 MiB resident.
+`run.json` records each job's peak resident memory (whole process tree,
+simulator, and per process name), host wall time and the parallelism used.
+A wall-clock bound terminates, then kills, every process group of the job's
+tree; nothing is retried. Long runs one simulator and is never run alongside
+another tier; `calibrate` runs Long 16 KiB, then Long 4 KiB, then each tier.
+Host load changes wall time but never cycle counts: compare tiers by the
+recorded per-instruction simulator cost when the host was shared.
+
+The pin-level SDRAM model keeps a dense 64 MiB halfword array plus a 4 MiB
+written bitmap (unchanged read, poison and backdoor semantics); a loaded Linux
+image no longer costs a per-halfword tree node, which had made each simulator
+about 0.6 GiB.
 Windows are instruction-defined: the fixture switches from the warmup bank to
 the snapshot phase and stops counting at exact retirement counts. A window
 tier's whole-run estimate weights each phase's CPI by the Long run's phase
 instruction share. Firmware runs in machine mode, so it has no snapshot; it is
 measured only by Long and excluded from window estimates.
+
+**Known limitation: phase-internal bursts.** A few short windows can miss
+bursts that dominate a stall group within a long phase. Fast's two
+initramfs and two user_init windows under-sample Long's D-cache miss bursts,
+so Fast's top-three stall ranking differs from Long's there, while its
+dominant stall group matches; Standard's larger, weight-allocated sample
+matches both. The convergence report states this check as failed; it is
+not tuned away.
 
 **Cold-cache warmup bias.** Each window retires its warmup instructions in
 phase 15 before measuring, but residual cold-start misses still bias window

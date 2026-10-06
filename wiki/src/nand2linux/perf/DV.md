@@ -50,8 +50,8 @@ Run by `n2l_perf.py` on the full composition:
 | Snapshot continuity (every restore) | The first clean restored boundary equals the snapshot in every field except the dead machine fields and the bounded free-running counters; minstret is exactly continuous and the next PC is the snapshot PC |
 | Restore gate (`gate`) | A restored snapshot reaches the shell prompt, completes every remaining command and the unchanged shell oracle (`verify_reply` per command, `verify_transcript` over the captured console prefix plus restored output) passes; continuity as above. Gated snapshots: one kernel-phase and one user-init snapshot of the current Long run |
 | Phase boundaries | Phase banks add exactly to run totals by construction; `P` entries are monotonic; the same consistency checks hold per phase |
-| Convergence (`convergence`) | Fast and Standard reach Long's dominant stall group (or a group Long ties within 10%) per gating phase and for the weighted run, and the same A/B (16 KiB vs 4 KiB caches) IPC direction per gating phase and overall; phases under 2% of windowed instructions are informational |
-| Tier runtime | Fast and Standard host wall time on the reference host, recorded in `run.json`; exceeding the HAS contract is a defect of the tier definition or telemetry cost |
+| Convergence (`convergence`) | Per gating phase (at least 2% of windowed instructions) and for the weighted run: the tier's dominant stall group equals Long's or ties it within 10%; its top-three stall groups are in Long's top three or tie Long's third within 10%; and the A/B (16 KiB vs 4 KiB caches) IPC direction matches per phase and overall. Standard must pass every check. Fast must pass the dominant-stall and A/B checks; its top-three failures in initramfs and user_init are the documented burst-sampling limitation (HAS) and remain visible as failed checks |
+| Tier runtime and memory | Fast and Standard host wall time, parallelism and per-job peak resident memory on the reference host, recorded in `run.json`; exceeding the HAS contract is a defect of the tier definition or telemetry cost |
 
 ## Analysis unit tests
 
