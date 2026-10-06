@@ -70,8 +70,10 @@ time. The test uses seed82, 500,000 cycles/20 ms and180s wall cap.
 `n2d_halt_boundaries` reuses the same public-port fixture for clean and partially
 dirty caches, an outstanding CPU data request held across Halt, and stalled or
 repeatedly failing maintenance. The fetch-stall case blocks the controller
-port on the first line response after the program marker, so the blocked
-request is the loop's instruction refill regardless of SDRAM latency. The
+port on the first data-cache line response after the program marker (the
+loop's first data refill; an earlier I-cache prefetch response does not
+count), so the blocked request is the loop's instruction refill regardless of
+SDRAM latency. The
 loop's second instruction line is reached by a jump to a non-sequential line
 (`0x80`): the I-cache's [next-line prefetch](../memory/MAS.md#next-line-prefetch)
 has already fetched the sequential line, so only a jump target keeps that

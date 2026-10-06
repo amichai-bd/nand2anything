@@ -68,10 +68,10 @@ class PinMemory:
         self.retired_stores = []
         self.counter = []
         self.marker = False
-        # Stall the controller port on the first line response after the
-        # marker (the outstanding loop's first data refill), so the next
-        # request, the loop's instruction refill, is the blocked one
-        # independent of SDRAM latency.
+        # Stall the controller port on the first data-cache line response
+        # after the marker (the outstanding loop's first data refill), so the
+        # next request, the loop's instruction refill, is the blocked one
+        # independent of SDRAM latency and of I-cache prefetch traffic.
         self.stall_after_marker_response = False
         self.errors = 0
         self.retired = 0
@@ -118,7 +118,10 @@ class PinMemory:
                 self.marker = True
             if int(d.line_response_o.value) and int(d.line_error_o.value):
                 self.errors += 1
-            if self.stall_after_marker_response and self.marker and int(d.line_response_o.value):
+            # Data-cache line responses only (master 1): an earlier I-cache
+            # prefetch response must not trigger the stall.
+            if (self.stall_after_marker_response and self.marker
+                    and int(d.memory_response_valid_i.value) & 2):
                 d.stall_i.value = 1
                 self.stall_after_marker_response = False
 
@@ -299,7 +302,10 @@ async def halt_boundaries_contract(dut):
             # Early permanent stall catches the first instruction refill;
             # the later bounded stall catches an outstanding data request.
             expected_master = 1 if fault else 2
-            assert int(dut.memory_request_valid_o.value) == expected_master
+            assert int(dut.memory_request_valid_o.value) == expected_master, (
+                label, int(dut.memory_request_valid_o.value),
+                int(dut.memory_request_prefetch_o.value),
+                hex(int(dut.memory_request_address_o.value)))
             assert not int(dut.halt_ack_o.value)
             assert int(dut.line_valid_o.value) and not int(dut.line_ready_o.value)
 
