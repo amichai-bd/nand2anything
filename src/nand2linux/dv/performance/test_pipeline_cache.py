@@ -21,6 +21,10 @@ class ObservedCache(Cache):
         self.pending_array = None
         self.fetch_metrics = FetchMetrics() if instruction else None
         self.geometry = None
+        # I side: an independent tree-PLRU model per set, checked against
+        # every fill's data-array way (victim choice) and touched by hits
+        self.plru = {}
+        self.plru_fills = 0
 
     def observe_edge(self, phase):
         if int(self.d.rst.value):
@@ -48,6 +52,7 @@ class ObservedCache(Cache):
                        line_response=int(self.d.line_late.value))
             if phase == 'before':
                 self.fetch_metrics.edge(row)
+                self.check_plru(row)
         self.edges.append(row)
         if phase == 'before' and int(self.d.init_done.value):
             assert row['tag_read_en'] == row['lookup_valid'], row
@@ -86,6 +91,25 @@ class ObservedCache(Cache):
                 self.pending_array = dict(address=selected_data_address(address, before['lookup_op'], tags, self.geometry),
                     op=before['lookup_op'], expected_word=self.oracle.read(address & ~3),
                     expected_line=self.oracle.line(address), cycle=self.n)
+
+    def check_plru(self, row):
+        """A fill writes the data array in Q3, one edge after its Q2 victim
+        choice; a hit reads it in Q2. So this edge's write was chosen before
+        this edge's read touched its set."""
+        geometry = CacheGeometry.from_port(self.d.obs_set_bits, self.d.obs_way_bits, data_side=False)
+        if row['invalidate']:
+            for model in self.plru.values():
+                model.invalidate()
+        mask = geometry.ways - 1
+        if row['data_write_en']:
+            index, way = row['data_write_address'] >> geometry.way_bits, row['data_write_address'] & mask
+            model = self.plru.setdefault(index, geometry.tree_plru())
+            assert way == model.victim(), ('tree-PLRU victim', index, way, model.victim(), model.bits, bin(model.valid))
+            model.fill(way)
+            self.plru_fills += 1
+        if row['data_read_en']:
+            index, way = row['data_address'] >> geometry.way_bits, row['data_address'] & mask
+            self.plru.setdefault(index, geometry.tree_plru()).touch(way)
 
     def save(self, name):
         counts = Counter()
@@ -224,25 +248,33 @@ async def pipeline_icache(dut):
 
 @cocotb.test()
 async def pipeline_icache_set_pressure(dut):
-    """I-side eviction pressure: ways + 1 congruent lines in one set.
+    """I-side eviction pressure, tree-PLRU order and the one-cycle invalidate.
 
     The fixture's I geometry (set and way counts, physically indexed, no page
-    rule) comes from its constant ports. Fetching ways + 1 lines that share a
-    set, three rounds, must evict: every line is refilled at least once and
-    some line more than once. The per-edge oracle checks every tag read,
-    selected data address and returned line against the addressed memory.
+    rule) comes from its constant ports. ways + 1 lines share one set and are
+    fetched in forward, reverse and interleaved rounds: every line refills and
+    some refill repeats. The per-edge oracle checks every tag read, selected
+    data address and returned line against the addressed memory, and an
+    independent tree-PLRU model checks every fill's victim way. A fence.i
+    invalidate then empties the cache at once: every line refills again and
+    the first refetch costs no more than the cold miss (no tag sweep).
     """
     b = ObservedCache(dut, True)
     geometry = CacheGeometry.from_port(dut.obs_set_bits, dut.obs_way_bits, data_side=False)
 
     async def fetch(address):
+        start = b.n
         for _ in range(256):
             response = await b.tick(fetch_word_addr_Q100H=address >> 2,
                                    fetch_lookup_Q100H=1, fetch_rd_en_Q100H=1)
             if response['ready_Q101H']:
                 assert response['instruction_Q101H'] == (address ^ 0x13579bdf), (address, response)
-                return
+                return b.n - start
         raise AssertionError(f'fetch timeout at {address:08x}')
+
+    async def quiet():
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
+        await b.drain()
 
     try:
         await b.init()
@@ -251,17 +283,34 @@ async def pipeline_icache_set_pressure(dut):
         # set, never this one.
         lines = [BASE + k * geometry.way_bytes for k in range(geometry.ways + 1)]
         assert len({geometry.set_of(a) for a in lines}) == 1, (geometry, lines)
-        before = len(b.reads)
-        for _ in range(3):
-            for address in lines:
-                await fetch(address)
-                await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
-                await b.drain()
         target = {a >> 4 for a in lines}
+        before = len(b.reads)
+        cold = await fetch(lines[0])
+        await quiet()
+        orders = [lines, lines[::-1], lines[0::2] + lines[1::2]]
+        for order in orders:
+            for address in order:
+                await fetch(address)
+                await quiet()
         refills = Counter(line for _, line in b.reads[before:] if line in target)
         assert set(refills) == target, (geometry, refills)
         assert sum(refills.values()) > len(lines), ('no eviction under set pressure', geometry, refills)
-        b.cases.append(dict(name='set_pressure', geometry=repr(geometry),
+        assert b.plru_fills >= len(lines), ('tree-PLRU checker saw too few fills', b.plru_fills)
+        # fence.i: invalidate once the cache is idle; the cache must be empty
+        # and ready again without a tag sweep
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0, invalidate=1)
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0, invalidate=0)
+        start = len(b.reads)
+        after = await fetch(lines[-1])
+        await quiet()
+        for address in lines[:-1]:
+            await fetch(address)
+            await quiet()
+        again = Counter(line for _, line in b.reads[start:] if line in target)
+        assert set(again) == target, ('a line survived the invalidate', again)
+        assert after <= cold + 4, ('invalidate costs more than one cycle', cold, after, geometry)
+        b.cases.append(dict(name='set_pressure', geometry=repr(geometry), cold_latency=cold,
+                            post_invalidate_latency=after, plru_fills=b.plru_fills,
                             lines=[hex(a) for a in lines], refills={hex(k << 4): v for k, v in refills.items()}))
     finally:
         b.save('pipeline-icache-set-pressure')

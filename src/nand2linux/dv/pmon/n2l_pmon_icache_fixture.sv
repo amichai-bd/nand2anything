@@ -108,10 +108,12 @@ module n2l_pmon_icache_fixture #(
     // Observe the actual enabled RAM ports, not a downstream mux/hold.
     assign obs_tag_read_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_enable_i;
     assign obs_tag_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_address_i;
-    assign obs_tag_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_data_o;
+    // The I-side set record {tags, valid, modified, tree-PLRU}: the array holds
+    // tags and tree-PLRU bits, the valid bits are flops (n2l_cache_pipe_wrap)
+    assign obs_tag_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.rd_data_set_rsp_Q2H;
     assign obs_tag_write_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_enable_i;
     assign obs_tag_write_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_address_i;
-    assign obs_tag_write_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_data_i;
+    assign obs_tag_write_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.wr_set_data_Q2H;
     assign obs_data_write_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
     assign obs_data_write_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
     assign obs_data_write_line = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;

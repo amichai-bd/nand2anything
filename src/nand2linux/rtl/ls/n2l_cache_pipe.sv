@@ -160,6 +160,8 @@ module n2l_cache_pipe #(
     t_ways                    set_ways_free_Q2H;
     t_ways                    first_free_way_Q2H;
     t_ways                    first_lru_way_Q2H;
+    t_ways                    plru_victim_Q2H;
+    t_ways                    plru_touched_Q2H;
     t_ways                    victim_and_modified_Q2H;
     logic                           dirty_evict_Q2H;
     logic                           any_free_way_Q2H;
@@ -239,8 +241,34 @@ module n2l_cache_pipe #(
     assign is_rd_Q2H   = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU;
     assign is_wr_Q2H   = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU;
 
-    // Victim for a fill: the first invalid way, else the first not-MRU way
-    assign set_ways_lru_Q2H  = ~rd_data_set_rsp_Q2H.mru;
+    // Victim for a fill: the first invalid way, else the replacement choice.
+    // D side: the first way whose MRU bit is clear (the MRU bit flip). I side:
+    // tree-PLRU. The record's mru field then holds NUM_WAYS-1 tree bits in heap
+    // order: node n has children 2n+1 and 2n+2, the leaves after the last
+    // node are the ways, a clear bit sends the victim search to the left
+    // subtree and a set bit to the right. The field's top bit is unused (0).
+    always_comb begin : plru_victim
+        int node;
+        node = 0;
+        for (int level = 0; level < WAY_WIDTH; level++)
+            node = 2 * node + 1 + int'(rd_data_set_rsp_Q2H.mru[node]);
+        plru_victim_Q2H = '0;
+        plru_victim_Q2H[node - (NUM_WAYS - 1)] = 1'b1;
+    end
+    // An access (the hit way, else the fill victim) points every node on its
+    // path away from itself
+    always_comb begin : plru_touch
+        int node;
+        logic [WAY_WIDTH-1:0] way;
+        way = hit_Q2H ? way_tag_enc_match_Q2H : set_ways_enc_victim_Q2H;
+        plru_touched_Q2H = rd_data_set_rsp_Q2H.mru;
+        node = 0;
+        for (int level = 0; level < WAY_WIDTH; level++) begin
+            plru_touched_Q2H[node] = !way[WAY_WIDTH-1-level];
+            node = 2 * node + 1 + int'(way[WAY_WIDTH-1-level]);
+        end
+    end
+    assign set_ways_lru_Q2H  = DATA_SIDE ? ~rd_data_set_rsp_Q2H.mru : plru_victim_Q2H;
     assign set_ways_free_Q2H = ~rd_data_set_rsp_Q2H.valid;
     always_comb begin
         first_free_way_Q2H = '0;
@@ -265,8 +293,9 @@ module n2l_cache_pipe #(
         dirty_evict_Q2H         = DATA_SIDE && (|victim_and_modified_Q2H);
     end
 
-    // Set update: MRU on a read or write hit, modified on a write hit,
-    // tag/valid/mru/modified on a fill, the MRU bit flip when all are MRU
+    // Set update: replacement state on a read or write hit, modified on a
+    // write hit, tag/valid/replacement/modified on a fill; on the D side the
+    // MRU bit flip when all are MRU, on the I side the tree-PLRU touch
     always_comb begin
         set_ways_valid_Q2H    = rd_data_set_rsp_Q2H.valid;
         set_ways_mru_Q2H      = rd_data_set_rsp_Q2H.mru;
@@ -274,13 +303,14 @@ module n2l_cache_pipe #(
         set_ways_tags_Q2H     = rd_data_set_rsp_Q2H.tags;
         og_set_ways_tags_Q2H  = rd_data_set_rsp_Q2H.tags;
         if (is_rd_Q2H && hit_Q2H)
-            set_ways_mru_Q2H = way_tag_match_Q2H | rd_data_set_rsp_Q2H.mru;
+            set_ways_mru_Q2H = DATA_SIDE ? (way_tag_match_Q2H | rd_data_set_rsp_Q2H.mru) : plru_touched_Q2H;
         if (DATA_SIDE && is_wr_Q2H && hit_Q2H) begin
             set_ways_mru_Q2H      = way_tag_match_Q2H | rd_data_set_rsp_Q2H.mru;
             set_ways_modified_Q2H = way_tag_match_Q2H | rd_data_set_rsp_Q2H.modified;
         end
         if (is_fill_Q2H) begin
-            set_ways_mru_Q2H                          = set_ways_victim_Q2H | rd_data_set_rsp_Q2H.mru;
+            set_ways_mru_Q2H                          = DATA_SIDE ? (set_ways_victim_Q2H | rd_data_set_rsp_Q2H.mru)
+                                                                  : plru_touched_Q2H;
             set_ways_valid_Q2H                        = set_ways_victim_Q2H | rd_data_set_rsp_Q2H.valid;
             set_ways_tags_Q2H[set_ways_enc_victim_Q2H] = pre_cache_pipe_lu_Q2H.lu_tag;
             if (pre_cache_pipe_lu_Q2H.fill_modified)
@@ -288,7 +318,7 @@ module n2l_cache_pipe #(
             else
                 set_ways_modified_Q2H = ~set_ways_victim_Q2H & rd_data_set_rsp_Q2H.modified;
         end
-        if (&set_ways_mru_Q2H)
+        if (DATA_SIDE && (&set_ways_mru_Q2H))
             set_ways_mru_Q2H = hit_Q2H ? way_tag_match_Q2H : set_ways_victim_Q2H;
     end
 
@@ -524,9 +554,15 @@ module n2l_cache_pipe #(
     `N2A_ASSERT_ERROR(cache_pipe_fill_has_victim, clk, rst,
                  (cache_pipe_lu_Q2H.lu_valid && (cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_FILL_LU)) |->
                      $onehot(set_ways_victim_Q2H))
-    // The MRU vector never saturates after an update (the bit flip)
+    // The D-side MRU vector never saturates after an update (the bit flip);
+    // the I side keeps the unused top bit of its tree-PLRU field clear and
+    // never marks a line modified
     `N2A_ASSERT_ERROR(cache_pipe_mru_not_saturated, clk, rst,
-                 wr_data_set_Q2H.en |-> !(&wr_data_set_Q2H.mru))
+                 (DATA_SIDE && wr_data_set_Q2H.en) |-> !(&wr_data_set_Q2H.mru))
+    `N2A_ASSERT_ERROR(cache_pipe_plru_top_bit_clear, clk, rst,
+                 (!DATA_SIDE && wr_data_set_Q2H.en) |-> !wr_data_set_Q2H.mru[NUM_WAYS-1])
+    `N2A_ASSERT_ERROR_NEVER(cache_pipe_i_side_modified, clk, rst,
+                       !DATA_SIDE && wr_data_set_Q2H.en && (|wr_data_set_Q2H.modified))
     // A probe never asks far memory and never changes the set on a miss
     `N2A_ASSERT_ERROR_NEVER(cache_pipe_probe_requests_fill, clk, rst,
                        cache2fm_req_Q3H.valid && cache_pipe_lu_Q3H.probe &&

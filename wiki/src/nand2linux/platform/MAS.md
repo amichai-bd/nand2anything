@@ -49,7 +49,8 @@ release module's continuous epoch-stability condition.
 The RV32IMA/Sv32 CPU has six stages: Q100 Fetch, Q101 Decode, Q102 Execute,
 Q103 MA1/tag, Q104 MA2/data and Q105 Writeback/retirement. MMU/TLB,
 reservations, exceptions and fences retain their architectural contracts.
-Each cache has 16-byte lines and MRU replacement; the board top selects each
+Each cache has 16-byte lines; the D-cache replaces by the MRU bit flip and the
+I-cache by tree-PLRU (see [cache geometry](#cache-geometry)). The board top selects each
 side's set and way counts through the `n2l_soc` parameters
 `ICACHE_SET_ADRS_WIDTH`/`ICACHE_WAY_WIDTH` and
 `DCACHE_SET_ADRS_WIDTH`/`DCACHE_WAY_WIDTH` (both four-way in the product; see
@@ -136,7 +137,8 @@ fetch-buffer policy.
 Fence.i immediately suppresses delivery/insertion and stops new lookups/wanted
 prefetches. All owed probes, RAM reads, retained returns and TQ installations
 continue during drain. Only after both owners and all cache response effects
-have completed does the existing tag sweep start. Old responses cannot repopulate
+have completed are the I-cache valid flops cleared, in one cycle (no tag sweep).
+Old responses cannot repopulate
 the buffer. Warm-reset drained likewise includes final installation and pending
 bypass service. CPU/SoC, the D-cache probe port and passive cache fixtures are
 consumers of this ownership contract.
@@ -220,8 +222,10 @@ advancing slot. The control and fetch stages implement this contract; a
 taken branch consumed during the
 drain without its redirect would retire and lose its target across the halt.
 
-Each cache has one tag RAM with one row per set, containing one
-tag/valid/modified/MRU record per way, and **one (sets x ways)x128 data RAM**,
+Each cache has one tag RAM with one row per set, and **one (sets x ways)x128
+data RAM**. The D-cache row holds one tag/valid/modified/MRU record per way. The
+I-cache row holds the tags and the set's tree-PLRU bits; its valid bits are one
+flop per way and set, and it has no modified state. The data RAM is
 addressed by `{set, way}` (1024x128 and `{set[7:0], way[1:0]}` in the 16 KiB
 four-way geometry, 256x128 and `{set[5:0], way[1:0]}` in the 4 KiB one).
 Each is an `n2l_cache_array` backed by the common
@@ -266,14 +270,28 @@ side has an elaboration rule in the cache pipe:
   its set index may use translated address bits.
 - **Both sides** need at least two sets and two ways.
 
-Line size, replacement, write-back/write-allocate, the I-cache probe of the
-D-cache and every hit/miss/fill/evict edge are identical in every geometry.
-The reset and `fence.i` tag sweeps clear one set per cycle, so they last 256
-cycles in the product geometry. The warm-reset release bound covers the larger
-of the two sides' set counts, because both sweeps run in parallel.
+Line size, write-back/write-allocate, the I-cache probe of the D-cache and
+every hit/miss/fill/evict edge are identical in every geometry.
 
-The tag reset/clear sweep has write-port priority and suppresses admission
-until complete. Data storage is not reset. Backend selection remains in the
+Replacement differs per side. A fill takes the first invalid way, else:
+
+- **D-cache: the MRU bit flip.** An access sets its way's MRU bit; when every
+  bit would be set, only the accessed way stays set. The victim is the first
+  way whose bit is clear.
+- **I-cache: tree-PLRU** with ways - 1 bits per set, stored in the set's
+  record. The bits are in heap order: node n has children 2n+1 and 2n+2, and
+  the leaves after the last node are the ways. A clear bit sends the victim
+  search to the left subtree and a set bit to the right. A hit or fill points
+  every node on its path away from the accessed way.
+
+Invalidation differs per side:
+
+- **D-cache.** The reset tag sweep clears one set per cycle (256 cycles in the
+  product geometry). It has write-port priority and suppresses admission until
+  complete. The warm-reset release bound covers this sweep.
+- **I-cache.** Reset and `fence.i` clear the valid flops in one cycle; its tag
+  RAM is never swept. The stale tags and PLRU bits are harmless, because a way
+  is valid only after a fill writes its tag. Data storage is not reset. Backend selection remains in the
 source registry/QSF; Intel read enable reaches primitive `rden_b`. A 128-bit
 logical port is not a claim of one physical M9K or any power/area improvement.
 The changed geometry requires a future fit before hardware qualification.

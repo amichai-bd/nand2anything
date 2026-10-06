@@ -415,9 +415,10 @@ module n2l_soc #(
     // Park after the operation in flight, at most two refreshes, offer, commit
     localparam int WARM_SAFE_BOUND    = WARM_BOUND_K * (WARM_T_OP + 2 * WARM_T_REFRESH + 4);
     localparam int WARM_REINIT_BOUND  = WARM_BOUND_K * (WARM_T_REINIT + WARM_RESET_PULSE);
-    // Release readiness: each side's tag sweep (one set per cycle, both sides
-    // in parallel, so the larger set count) and the engine's IDLE
-    localparam int WARM_READY_I_SETS  = 2 ** ICACHE_SET_ADRS_WIDTH;
+    // Release readiness: the D-side tag sweep (one set per cycle) and the
+    // engine's IDLE. The I side clears its flop valid bits in one cycle and
+    // has no sweep, so its set count does not bound readiness
+    localparam int WARM_READY_I_SETS  = 1;
     localparam int WARM_READY_D_SETS  = 2 ** DCACHE_SET_ADRS_WIDTH;
     localparam int WARM_READY_BOUND   = WARM_BOUND_K *
         (((WARM_READY_I_SETS > WARM_READY_D_SETS) ? WARM_READY_I_SETS : WARM_READY_D_SETS) + 8);
