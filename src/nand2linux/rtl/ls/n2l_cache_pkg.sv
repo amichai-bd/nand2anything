@@ -27,8 +27,8 @@ package n2l_cache_pkg;
     // Set count per side: a lookup-pipe parameter (n2l_cache_pipe_wrap), so
     // the board top selects it. The product default is 256 sets x 4 ways x
     // 16 B = 16 KiB with tag = address[31:12], the Sv32 physical page number
-    // (VIPT-ready: one way spans exactly one 4 KiB page); the DE10-Lite top
-    // keeps 64 sets (4 KiB, tag address[31:10]). The tag width, set-entry
+    // (VIPT-ready: one way spans exactly one 4 KiB page); the smallest
+    // geometry is 64 sets (4 KiB, tag address[31:10]). The tag width, set-entry
     // width and {set, way} data address derive from it inside the pipe.
     parameter int CACHE_SET_ADRS_WIDTH  = 8;
     // A way never spans more than one Sv32 page, so the set index stays within

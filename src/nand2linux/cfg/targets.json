@@ -2760,25 +2760,6 @@
       "default_seed": 74,
       "max_cycles": 250000
     },
-    "n2l_ps2_contract_12m5": {
-      "kind": "cocotb",
-      "description": "Isolated Linux PS2 peripheral full contract at the board 12.5 MHz",
-      "top": "n2l_ps2_12m5_fixture",
-      "sources": [
-        "src/common/rtl/n2a_cdc_bit_sync.sv",
-        "src/common/rtl/n2a_ps2_rx.sv",
-        "src/nand2linux/rtl/other/n2l_ps2.sv",
-        "src/nand2linux/dv/input/n2l_ps2_fixture.sv",
-        "src/nand2linux/dv/input/n2l_ps2_12m5_fixture.sv"
-      ],
-      "clock_hz": 12500000,
-      "timeout_seconds": 120,
-      "timescale": "1ns/1ps",
-      "test_module": "src.nand2linux.dv.input.test_ps2",
-      "testcase": "public_port_fifo",
-      "default_seed": 74,
-      "max_cycles": 250000
-    },
     "n2l_ps2_bus_contract": {
       "kind": "cocotb",
       "description": "Canonical PS2 window through the real n2l_bus and n2l_plic at the board 12.5 MHz (80 ns, 1ns/1ps): Q102H legality/pre-handshake fault, one-shot acceptance under held requests and stalls, distinct back-to-back pops, host ERROR, make/break/extended bytes, parity/stop/incomplete-frame diagnostics, FIFO full/overflow, reset, PLIC source 2 claim/complete with UART source 1 preserved; target-local control file first (input/DV.md)",
@@ -3064,26 +3045,6 @@
       "testcase": "sdram_warm_engine",
       "default_seed": 88,
       "max_cycles": 7895,
-      "public_depth": 1
-    },
-    "n2l_sdram_warm_engine_board": {
-      "kind": "cocotb",
-      "description": "The same command-engine warm-reset oracle on the DE10-Lite 12.5 MHz refresh profile (62/97, capture CL-1) through n2l_sdram_warm_board_fixture; max_cycles = POWERUP + 64 + (DEADLINE + 8) + 3 x (3 x DEADLINE + 88 + DEADLINE + 8) with DEADLINE 97; prepared, not yet run",
-      "top": "n2l_sdram_warm_board_fixture",
-      "sources": [
-        "src/nand2linux/dv/other/n2l_unit_lint.v",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-        "src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv",
-        "src/nand2linux/dv/reset/n2l_sdram_warm_board_fixture.sv"
-      ],
-      "clock_hz": 12500000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.reset.test_sdram_warm_engine",
-      "testcase": "sdram_warm_engine",
-      "default_seed": 88,
-      "max_cycles": 6621,
       "public_depth": 1
     },
     "n2l_warm_reset_soc_stalls": {
@@ -4157,43 +4118,6 @@
       "max_cycles": 10000,
       "public_depth": 1
     },
-    "n2l_pipeline_icache_4k": {
-      "kind": "cocotb",
-      "description": "CPU pipeline I cache access-edge and addressed-data comparison; DE10-Lite 4 KiB cache geometry (64 sets)",
-      "top": "n2l_pmon_icache_fixture",
-      "sources": [
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/common/rtl/n2a_sync_ram.sv",
-        "src/common/rtl/n2a_sync_ram_held.sv",
-        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/common/rtl/n2a_tdp_ram_portable.sv",
-        "src/common/rtl/n2a_rom_portable.sv",
-        "src/common/rtl/n2a_cdc_bit_sync.sv",
-        "src/common/rtl/n2a_ps2_rx.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/rtl/ls/n2l_icache.sv",
-        "src/nand2linux/dv/pmon/n2l_pmon_icache_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 90,
-      "test_module": "src.nand2linux.dv.performance.test_pipeline_cache",
-      "testcase": "pipeline_icache",
-      "default_seed": 101,
-      "max_cycles": 10000,
-      "public_depth": 1,
-      "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
-      }
-    },
     "n2l_pipeline_fetch_policy": {
       "kind": "cocotb",
       "description": "Four-line fetch reuse, LRU, demand priority and controlled admitted-prefetch latency",
@@ -4296,43 +4220,6 @@
       "max_cycles": 10000,
       "public_depth": 1
     },
-    "n2l_pipeline_dcache_4k": {
-      "kind": "cocotb",
-      "description": "CPU pipeline D cache access-edge and addressed-data comparison; DE10-Lite 4 KiB cache geometry (64 sets)",
-      "top": "n2l_pmon_dcache_fixture",
-      "sources": [
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/common/rtl/n2a_sync_ram.sv",
-        "src/common/rtl/n2a_sync_ram_held.sv",
-        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/common/rtl/n2a_tdp_ram_portable.sv",
-        "src/common/rtl/n2a_rom_portable.sv",
-        "src/common/rtl/n2a_cdc_bit_sync.sv",
-        "src/common/rtl/n2a_ps2_rx.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache.sv",
-        "src/nand2linux/dv/pmon/n2l_pmon_dcache_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 90,
-      "test_module": "src.nand2linux.dv.performance.test_pipeline_cache",
-      "testcase": "pipeline_dcache",
-      "default_seed": 101,
-      "max_cycles": 10000,
-      "public_depth": 1,
-      "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
-      }
-    },
     "n2l_selected_cache": {
       "kind": "cocotb",
       "description": "two-edge selected-line cache contract",
@@ -4352,29 +4239,6 @@
       "testcase": "selected_cache_contract",
       "default_seed": 21,
       "max_cycles": 600
-    },
-    "n2l_selected_cache_4k": {
-      "kind": "cocotb",
-      "description": "two-edge selected-line cache contract; DE10-Lite 4 KiB cache geometry (64 sets)",
-      "top": "n2l_selected_cache_fixture",
-      "sources": [
-        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/dv/cache/n2l_selected_cache_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 60,
-      "test_module": "src.nand2linux.dv.cache.test_selected_cache",
-      "testcase": "selected_cache_contract",
-      "default_seed": 21,
-      "max_cycles": 600,
-      "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
-      }
     },
     "n2l_pipeline_tq": {
       "kind": "cocotb",
@@ -4402,35 +4266,6 @@
       "max_cycles": 10000,
       "public_depth": 1
     },
-    "n2l_pipeline_tq_4k": {
-      "kind": "cocotb",
-      "description": "Public cache TQ concurrent byte RMW/refill merge and once-only writes; DE10-Lite 4 KiB cache geometry (64 sets)",
-      "top": "n2l_pipeline_tq_fixture",
-      "sources": [
-        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 90,
-      "test_module": "src.nand2linux.dv.performance.test_pipeline_tq",
-      "testcase": "pipeline_tq",
-      "default_seed": 101,
-      "max_cycles": 10000,
-      "public_depth": 1,
-      "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
-      }
-    },
     "n2l_dcache_tq_admission": {
       "kind": "cocotb",
       "description": "D-cache TQ Q2H admission: back-to-back same-line merges, the fill/merge hold, credit, merged dirty evictions, random store/load/fill stress vs a byte memory and the live-request merge-cone perturbation check",
@@ -4455,34 +4290,6 @@
       "testcase": "dcache_tq_admission",
       "default_seed": 391,
       "max_cycles": 40000
-    },
-    "n2l_dcache_tq_admission_4k": {
-      "kind": "cocotb",
-      "description": "D-cache TQ Q2H admission: back-to-back same-line merges, the fill/merge hold, credit, merged dirty evictions, random store/load/fill stress vs a byte memory and the live-request merge-cone perturbation check; DE10-Lite 4 KiB cache geometry (64 sets)",
-      "top": "n2l_pipeline_tq_fixture",
-      "sources": [
-        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 240,
-      "test_module": "src.nand2linux.dv.cache.test_dcache_tq_admission",
-      "testcase": "dcache_tq_admission",
-      "default_seed": 391,
-      "max_cycles": 40000,
-      "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
-      }
     },
     "n2l_pipeline_composed": {
       "kind": "cocotb",
@@ -4558,85 +4365,6 @@
       "default_seed": 101,
       "max_cycles": 60000,
       "public_depth": 1,
-      "timescale": "1ns/1ps"
-    },
-    "n2l_pipeline_composed_4k": {
-      "kind": "cocotb",
-      "description": "CPU six-stage/cache admission, held MMIO and precise older-load boundary; DE10-Lite 4 KiB cache geometry (64 sets)",
-      "top": "n2l_g2_composed_fixture",
-      "sources": [
-        "src/nand2linux/dv/platform/n2l_g2_composed_lint.v",
-        "src/nand2linux/rtl/other/n2l_reset_sync.sv",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
-        "src/common/rtl/n2a_sync_ram.sv",
-        "src/common/rtl/n2a_sync_ram_held.sv",
-        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/common/rtl/n2a_tdp_ram_portable.sv",
-        "src/common/rtl/n2a_rom_portable.sv",
-        "src/common/rtl/n2a_cdc_bit_sync.sv",
-        "src/common/rtl/n2a_ps2_rx.sv",
-        "src/nand2linux/rtl/core/n2l_regfile.sv",
-        "src/nand2linux/rtl/core/n2l_ctrl.sv",
-        "src/nand2linux/rtl/core/n2l_if.sv",
-        "src/nand2linux/rtl/core/n2l_dec.sv",
-        "src/nand2linux/rtl/core/n2l_exe.sv",
-        "src/nand2linux/rtl/core/n2l_muldiv.sv",
-        "src/nand2linux/rtl/ls/n2l_atomic.sv",
-        "src/nand2linux/rtl/ls/n2l_tlb.sv",
-        "src/nand2linux/rtl/ls/n2l_mmu.sv",
-        "src/nand2linux/rtl/core/n2l_csr.sv",
-        "src/nand2linux/rtl/ls/n2l_ma.sv",
-        "src/nand2linux/rtl/core/n2l_wb.sv",
-        "src/nand2linux/rtl/core/n2l_cpu.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/rtl/ls/n2l_icache.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
-        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
-        "src/nand2linux/rtl/other/n2l_boot_rom.sv",
-        "src/nand2linux/rtl/other/n2l_bus.sv",
-        "src/nand2linux/rtl/other/n2l_clint.sv",
-        "src/nand2linux/rtl/other/n2l_plic.sv",
-        "src/nand2linux/rtl/other/n2l_uart16550.sv",
-        "src/nand2linux/rtl/other/n2l_vga_ram.sv",
-        "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv",
-        "src/nand2linux/rtl/other/n2l_vga_engine.sv",
-        "src/nand2linux/rtl/other/n2l_vga.sv",
-        "src/nand2linux/rtl/other/n2l_ps2.sv",
-        "src/nand2linux/rtl/other/n2l_warm_reset.sv",
-        "src/nand2linux/rtl/other/n2l_uart_mux.sv",
-        "src/nand2linux/rtl/other/n2l_hostbridge.sv",
-        "src/nand2linux/rtl/other/n2l_hostwin.sv",
-        "src/nand2linux/rtl/other/n2l_soc.sv",
-        "src/common/rtl/n2a_reset_sync.sv",
-        "src/common/rtl/n2a_jtag_keyboard.sv",
-        "src/nand2linux/dv/input/n2l_jtag_soc_lint.v",
-        "src/nand2linux/dv/memory/n2l_sdram_model.sv",
-        "src/nand2linux/dv/platform/n2l_memset_shadow.sv",
-        "src/nand2linux/dv/platform/n2l_halt_fixture.sv",
-        "src/nand2linux/dv/platform/n2l_g2_composed_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.performance.test_pipeline_composed",
-      "testcase": "pipeline_composed",
-      "default_seed": 101,
-      "max_cycles": 60000,
-      "public_depth": 1,
-      "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
-      },
       "timescale": "1ns/1ps"
     },
     "n2l_pipeline_trap": {
@@ -5700,27 +5428,6 @@
         "src/nand2linux/dv/input/n2l_jtag_keyboard_fixture.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 120,
-      "timescale": "1ns/1ps",
-      "test_module": "src.nand2linux.dv.input.test_jtag_keyboard",
-      "testcase": "jtag_keyboard_contract",
-      "default_seed": 74,
-      "max_cycles": 500000
-    },
-    "n2l_jtag_keyboard_contract_12m5": {
-      "kind": "cocotb",
-      "description": "JTAG endpoint and physical/FIFO/MMIO composition at native board 12.5 MHz",
-      "top": "n2l_jtag_keyboard_12m5_fixture",
-      "sources": [
-        "src/common/rtl/n2a_cdc_bit_sync.sv",
-        "src/common/rtl/n2a_reset_sync.sv",
-        "src/common/rtl/n2a_ps2_rx.sv",
-        "src/nand2linux/rtl/other/n2l_ps2.sv",
-        "src/common/rtl/n2a_jtag_keyboard.sv",
-        "src/nand2linux/dv/input/n2l_jtag_keyboard_fixture.sv",
-        "src/nand2linux/dv/input/n2l_jtag_keyboard_12m5_fixture.sv"
-      ],
-      "clock_hz": 12500000,
       "timeout_seconds": 120,
       "timescale": "1ns/1ps",
       "test_module": "src.nand2linux.dv.input.test_jtag_keyboard",
@@ -6953,24 +6660,6 @@
       "max_cycles": 2000,
       "public_depth": 1
     },
-    "n2l_uart_16550_500k": {
-      "kind": "cocotb",
-      "description": "16550 integer-mode 500 kbaud character cadence at the DE10-Lite 12.5 MHz (251 clocks per byte)",
-      "top": "n2l_uart_2m_16550_fixture",
-      "sources": [
-        "src/nand2linux/dv/other/n2l_unit_lint.v",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/other/n2l_uart16550.sv",
-        "src/nand2linux/dv/fpga/n2l_uart_2m_16550_fixture.sv"
-      ],
-      "clock_hz": 12500000,
-      "timeout_seconds": 60,
-      "test_module": "src.nand2linux.dv.fpga.test_uart_2m_25mhz",
-      "testcase": "integer_500k_16550_cadence",
-      "default_seed": 309,
-      "max_cycles": 4000,
-      "public_depth": 1
-    },
     "n2l_uart_16550_500k_25mhz": {
       "kind": "cocotb",
       "description": "16550 integer-mode 500 kbaud character cadence at the DE2-115 25 MHz, prescale 2 (501 clocks per byte)",
@@ -6992,25 +6681,6 @@
         "DIVISOR_PRESCALE": 2,
         "EXACT_2M_QUARTERS": 50
       }
-    },
-    "n2l_sdram_phase_capture_12m5": {
-      "kind": "cocotb",
-      "description": "DE10-Lite 12.5 MHz physically timed CL-1 capture: device edge at the n2l_de10_pll c1 phase shift, CL2 beat tAC after device edge n+1, poison tOH after the next edge, refresh 62/97",
-      "top": "n2l_sdram_board_fixture",
-      "sources": [
-        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-        "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv"
-      ],
-      "clock_hz": 12500000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.memory.test_sdram_phase",
-      "testcase": "pll_phase_capture",
-      "default_seed": 222,
-      "max_cycles": 20000,
-      "public_depth": 1
     },
     "n2l_sdram_phase_capture_25mhz": {
       "kind": "cocotb",

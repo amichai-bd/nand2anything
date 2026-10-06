@@ -1,7 +1,7 @@
 // Simulation memory always returns on the late-response interface.
 module n2l_pmon_icache_fixture #(
     // I-/D-cache geometry under test (n2l_cache_pkg "Geometry"): 8 = 256
-    // sets (16 KiB, the product default), 6 = 64 sets (4 KiB, DE10-Lite)
+    // sets (16 KiB, the product default), 6 = 64 sets (4 KiB, smallest)
     parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
     // One tag-array entry: four {tag, valid, modified, mru} ways
     parameter int TAG_ENTRY_WIDTH = 4 * (28 - CACHE_SET_ADRS_WIDTH + 3)

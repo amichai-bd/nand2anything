@@ -1,7 +1,7 @@
 // nand2linux DE2-115 PLL (wiki/src/nand2linux/fpga/DE2-115.md)
 //----------------------------------------------------------
 // One Cyclone IV E altpll from the 50 MHz CLOCK_50 oscillator. The SoC runs
-// at 25 MHz, twice the DE10-Lite's 12.5 MHz (n2l_de10_pll); the board top
+// at 25 MHz, twice the 12.5 MHz timebase unit; the board top
 // scales the 16550 prescale, the CLINT timebase divide and the boot-DMA
 // limits so software, the device tree and the host see the same rates:
 //   c0  25 MHz, 0 degrees     the SoC clock (n2l_soc, the 16550, the SDRAM
@@ -13,9 +13,8 @@
 //   c3  25 MHz, 180 degrees   the ADV7123 DAC clock on VGA_CLK: the DAC
 //                             latches RGB half a pixel after the raster's edge
 // An altpll phase shift is a picosecond count, not an angle: 180 degrees of
-// a 25 MHz output is 20000 ps (the DE10-Lite's 40000 ps is 180 degrees of
-// its 80 ns period and a whole period here). src/nand2linux/tools/
-// n2l_pll_facts.py derives the phases from this file; its unit test pins
+// a 25 MHz output is 20000 ps (40000 ps would be a whole period).
+// src/nand2linux/tools/n2l_pll_facts.py derives the phases from this file; its unit test pins
 // c1 and c3 to half their period, and the board-capture simulation places
 // the device edge where this file puts it (platform/DV.md).
 // Vendor primitive: this file is board-only, never simulated.

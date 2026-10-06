@@ -63,5 +63,5 @@ class CacheGeometry:
 
 # The product (DE2-115) geometry: 256 sets, 16 KiB, tag = Sv32 PPN address[31:12]
 PRODUCT = CacheGeometry(8)
-# The DE10-Lite geometry: 64 sets, 4 KiB, tag address[31:10]
-DE10_LITE = CacheGeometry(6)
+# The smallest legal geometry: 64 sets, 4 KiB, tag address[31:10]
+SMALLEST = CacheGeometry(6)

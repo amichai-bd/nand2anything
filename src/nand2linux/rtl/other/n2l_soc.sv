@@ -22,8 +22,7 @@ module n2l_soc #(
     // Spike compare runs, everything else keeps the clock-driven default
     parameter int  CLINT_MTIME_SOURCE = n2l_pkg::CLINT_MTIME_SOURCE_CLOCK,
     // SoC clocks per clock-driven mtime tick: the SoC clock over the
-    // 12.5 MHz timebase (1 on the DE10-Lite and in simulation, 2 on the
-    // 25 MHz DE2-115)
+    // 12.5 MHz timebase unit (1 in simulation, 2 on the 25 MHz DE2-115)
     parameter int  CLINT_MTIME_DIVIDE = 1,
     // 16550 console TX: immediate drain (default) or the programmed baud
     parameter bit  UART16550_SIM_FAST_TX = 1'b1,
@@ -32,11 +31,11 @@ module n2l_soc #(
     parameter bit  CACHES_ENABLE = 1'b1,
     // I- and D-cache set count (n2l_cache_pkg "Geometry"): the default 8 is
     // 256 sets x 4 ways x 16 B = 16 KiB per cache, tag = the Sv32 PPN
-    // (DE2-115); the DE10-Lite top passes 6 (64 sets, 4 KiB)
+    // (DE2-115); 6 (64 sets, 4 KiB) is the smallest legal geometry
     parameter int  CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
     // 16550 clocks per bit per divisor unit (MAS_uart16550.md): 16 in
-    // simulation; on the board the SoC clock over 12.5 MHz (1 on the
-    // DE10-Lite, 2 on the 25 MHz DE2-115), so every divisor keeps its baud
+    // simulation; on the board the SoC clock over the 12.5 MHz timebase
+    // unit (2 on the 25 MHz DE2-115), so every divisor keeps its baud
     parameter int  UART16550_DIVISOR_PRESCALE = 16,
     // Board-only exact 2 Mbaud for divisor 6: EXACT_2M_QUARTERS quarter-clocks
     // per bit (25 = 6.25 clocks at 12.5 MHz, 50 = 12.5 clocks at 25 MHz)
@@ -64,7 +63,7 @@ module n2l_soc #(
     // The frequency of `clk`, the domain the PS/2 receiver times its 200 us
     // frame timeout in (common/ps2/MAS.md): the repository's 25 MHz
     // default in simulation (5000 clocks); each board passes its own clock
-    // (DE10-Lite 12.5 MHz, 2500 clocks; DE2-115 25 MHz). Never the pixel or
+    // (DE2-115 25 MHz, 5000 clocks). Never the pixel or
     // SDRAM clock.
     parameter int  SOC_CLK_HZ = 25_000_000
 )
@@ -96,9 +95,8 @@ module n2l_soc #(
     // bit-serial PHY (n2l_uart_phy)
     output logic [19:0]              console_bit_clks,
 
-    // VGA text console (MAS_vga.md): the pixel clock (25.175 MHz on the
-    // DE10-Lite PLL, 25 MHz in simulation) and the board's 4-bit-per-channel
-    // DAC lanes with active-low syncs; the reset is synchronized inside
+    // VGA text console (MAS_vga.md): the 25 MHz pixel clock and the
+    // 4-bit-per-channel DAC lanes (the DE2-115 top widens them to the ADV7123) with active-low syncs; the reset is synchronized inside
     input  logic                     vga_pix_clk,
     output logic                     vga_hsync,
     output logic                     vga_vsync,
@@ -144,7 +142,7 @@ module n2l_soc #(
     output n2l_pkg::t_retire          retire_Q105H,
     output logic                     retire_valid_Q105H,
 
-    // SDR SDRAM pins (MAS_memory_controller.md; the DE10-Lite names):
+    // SDR SDRAM pins (MAS_memory_controller.md; Terasic DRAM_* names):
     // the harness attaches n2l_sdram_model, the board the IS42S16320D
     output logic [12:0]              DRAM_ADDR,
     output logic [1:0]               DRAM_BA,
@@ -910,10 +908,10 @@ module n2l_soc #(
         end
     endgenerate
 
-    // SDR SDRAM controller on the DE10-Lite pin set; the device behind the
+    // SDR SDRAM controller on the DRAM_* pin set; the device behind the
     // pins is the harness's n2l_sdram_model or the board's IS42S16320D. On
     // the board the top drives DRAM_CLK from the PLL's phase-shifted output
-    // and leaves this DRAM_CLK (= ~clk) unconnected (n2l-de10-lite.md).
+    // and leaves this DRAM_CLK (= ~clk) unconnected (fpga/DE2-115.md).
     n2l_sdram_ctrl #(
         .REFRESH_INTERVAL      (SDRAM_REFRESH_INTERVAL_CYCLES),
         .REFRESH_DEADLINE      (SDRAM_REFRESH_DEADLINE_CYCLES),

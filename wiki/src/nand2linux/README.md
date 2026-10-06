@@ -10,8 +10,10 @@ this final destination from the implemented checkpoints.
 
 One `n2l_` implementation provides Sv32 MMU, I/D TLBs, I/D caches, SDRAM,
 boot ROM, UART, PLIC/CLINT and VGA. The [platform HAS](platform/HAS.md),
-[MAS](platform/MAS.md) and [DV](platform/DV.md) own composition, the approved
-12.5 MHz DE10-Lite SoC/controller clock and 25 MHz pixel clock, and scoped evidence.
+[MAS](platform/MAS.md) and [DV](platform/DV.md) own composition, the 25 MHz
+DE2-115 SoC/controller and pixel clocks with the 12.5 MHz-unit software
+timebase, and scoped evidence. nand2linux supports the DE2-115 only
+([owner decision](../../project/architecture.md#nand2linux-board)).
 [RTL layout](rtl-layout.md) and the [diagram](rtl-diagram/README.md) index it.
 The [hardware performance roadmap](performance-roadmap.md) records selected
 measurement and optimization directions without changing the current contract.
@@ -50,8 +52,8 @@ full Linux image for Linux-specific behaviour and the real end-to-end flow.
 - [Reset HAS](reset/HAS.md) and [DV](reset/DV.md) own integrated reset behavior
   and its scoped simulations; physical reset acceptance is not
   established. A specified or simulated restart is not physical completion.
-- The [DE2-115 port](fpga/DE2-115.md) owns the second board's pins, clocks
-  and deltas from the DE10-Lite composition.
+- The [DE2-115 board](fpga/DE2-115.md) owns the board's pins, clocks, build
+  and fit/timing facts.
 - Tool owners: [boot ROM](../../tools/n2l-boot/SPEC.md),
   [Quartus](../../tools/n2l-quartus/SPEC.md),
   [Linux software](../../tools/n2l-linux/SPEC.md).

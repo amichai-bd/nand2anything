@@ -33,15 +33,15 @@
 module n2l_sdram_ctrl #(
     // Refresh scheduling in clocks: the package holds the 25 MHz simulation
     // profile; the board derives both from its SoC clock
-    // (n2l-de10-lite.md "Clocks": 8192 rows in 64 ms = clock / 128000 cycles
+    // (fpga/DE2-115.md: 8192 rows in 64 ms = clock / 128000 cycles
     // between refreshes at most)
     parameter int REFRESH_INTERVAL = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
     parameter int REFRESH_DEADLINE = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
     // Beats after the READ command at which the first data beat is sampled.
-    // The package value (CL = 2) matches n2l_sdram_model; the DE10-Lite part
+    // The package value (CL = 2) matches n2l_sdram_model; the board part
     // returns the first beat one device cycle earlier (JEDEC: data is valid
     // *by* edge n + CL, driven after edge n + CL - 1), so the board passes
-    // CL - 1 (bench finding, n2l-de10-lite.md "SDRAM PHY And Timing").
+    // CL - 1 (bench finding, fpga/DE2-115.md "SDRAM").
     parameter int READ_CAPTURE     = n2l_sdram_pkg::SDRAM_READ_CAPTURE
 )
 (
@@ -73,7 +73,7 @@ module n2l_sdram_ctrl #(
     output logic                                      reinit_done,
     output logic                                      engine_ready,
 
-    // Device pins (DE10-Lite names)
+    // Device pins (Terasic DRAM_* names)
     output logic [12:0]                               DRAM_ADDR,
     output logic [1:0]                                DRAM_BA,
     output logic                                      DRAM_CAS_N,

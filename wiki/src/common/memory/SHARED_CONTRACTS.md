@@ -271,7 +271,7 @@ Rules enforced by
   or ASIC). Quartus configurations do not list
   `n2a_sync_ram_asic.sv`. The checked Quartus configurations are
   `src/*/cfg/*quartus*.json` and the Linux checked-in QSF
-  `src/nand2linux/fpga/n2l_de10_lite.qsf`.
+  `src/nand2linux/fpga/n2l_de2_115.qsf`.
 - Vendor simulation models never enter the Verilator flow. The only Verilator
   view of an Intel backend is the DV-only
   [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
@@ -373,8 +373,8 @@ forces mixed-port `DONT_CARE` with two clocks and ROM mode takes a `.mif`,
 and inferred Linux fits were parameterized by Quartus itself as
 `DUAL_PORT`/`ADDRESS_REG_B=CLOCK1`/`OUTDATA_REG_B=UNREGISTERED` and `ROM`
 with a `.mif`. Their fitted expectation (`Simple Dual Port`, `Dual Clock`,
-`Mixed Width RDW Don't care`; `ROM`) and every M9K count are declared per
-instance in the Linux [fit acceptance contracts](../../../tools/n2l-quartus/SPEC.md#native-acceptance)
+`Mixed Width RDW Don't care`; `ROM`) and every M9K count are read from the
+Linux [DE2-115 fit and timing reports](../../nand2linux/fpga/DE2-115.md#fit-and-timing)
 and established only by a fresh fit of the explicit backends. The true-dual-port shape is grounded in the same
 rule set: `altsyncram.tdf` accepts `BIDIR_DUAL_PORT` with any `OLD_DATA` /
 `DONT_CARE` mixed-port value and no constraint on the two same-port values,

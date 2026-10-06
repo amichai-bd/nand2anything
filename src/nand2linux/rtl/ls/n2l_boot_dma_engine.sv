@@ -4,7 +4,7 @@
 // The board supplies one existing 16-byte SDRAM controller request leg.
 module n2l_boot_dma_engine #(
     parameter bit FAST_SIM_TIMEOUTS = 1'b0,
-    // SoC clock over 12.5 MHz (1 on the DE10-Lite, 2 on the 25 MHz DE2-115):
+    // SoC clock over the 12.5 MHz timebase unit (2 on the 25 MHz DE2-115):
     // every hardware wall-clock limit (one-second UART gaps and stalls, the
     // 20 s scan, the 10 ms line waits, the release quiet guard) keeps its time
     parameter int CLK_SCALE = 1

@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.nand2linux.dv.cache.cache_geometry import DE10_LITE, PRODUCT, CacheGeometry
+from src.nand2linux.dv.cache.cache_geometry import SMALLEST, PRODUCT, CacheGeometry
 from .pipeline_cache_oracle import ByteMemory, selected_data_address
 
 
@@ -27,7 +27,7 @@ class CacheOracle(unittest.TestCase):
 
     def test_distinct_way_and_set_addresses(self):
         tags = [0x123, 0x234, 0x345, 0x456]
-        for geometry in (PRODUCT, DE10_LITE):
+        for geometry in (PRODUCT, SMALLEST):
             packed = geometry.encode_entry(tags, valid=15)
             for way, tag in enumerate(tags):
                 for index in (0, 1, geometry.sets-1):
@@ -40,20 +40,20 @@ class CacheOracle(unittest.TestCase):
         # 16 KiB: offset [3:0], set [11:4], tag [31:12] = the Sv32 PPN
         self.assertEqual((PRODUCT.sets, PRODUCT.tag_bits, PRODUCT.way_bytes, PRODUCT.size_bytes),
                          (256, 20, 4096, 16384))
-        self.assertEqual((DE10_LITE.sets, DE10_LITE.tag_bits, DE10_LITE.way_bytes, DE10_LITE.size_bytes),
+        self.assertEqual((SMALLEST.sets, SMALLEST.tag_bits, SMALLEST.way_bytes, SMALLEST.size_bytes),
                          (64, 22, 1024, 4096))
         address = 0x8123_4567
         self.assertEqual((PRODUCT.tag_of(address), PRODUCT.set_of(address)), (0x81234, 0x56))
         self.assertEqual(PRODUCT.entry_bits, 92)
-        self.assertEqual(DE10_LITE.entry_bits, 100)
+        self.assertEqual(SMALLEST.entry_bits, 100)
         # The 4 KiB tag RAM layout is unchanged: tag[way] at 12 + 22*way
-        self.assertEqual(DE10_LITE.encode_entry([0, 1, 0, 0]), 1 << 34)
+        self.assertEqual(SMALLEST.encode_entry([0, 1, 0, 0]), 1 << 34)
         # A way larger than one page is rejected (VIPT-ready bound)
         with self.assertRaises(ValueError):
             CacheGeometry(9)
 
     def test_fill_only_reads_dirty_victim(self):
-        for geometry in (PRODUCT, DE10_LITE):
+        for geometry in (PRODUCT, SMALLEST):
             tags = geometry.encode_entry([1, 2, 3, 4])
             self.assertIsNone(selected_data_address(0, 3, 0, geometry))
             self.assertIsNone(selected_data_address(0, 3, tags | (15 << 8), geometry))

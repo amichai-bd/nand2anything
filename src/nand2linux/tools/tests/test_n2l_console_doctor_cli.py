@@ -453,7 +453,7 @@ class RecoverTests(Base):
 
     def test_board_reload_confirms_every_board_step_even_with_yes(self):
         self.tui(mode='loader', connection='connected')
-        self.client.confirm_for = {'pipeline.program': [{'token': 'p1', 'sof': 'n2l_de10_lite.sof'}],
+        self.client.confirm_for = {'pipeline.program': [{'token': 'p1', 'sof': 'n2l_de2_115.sof'}],
                                    'console.command.dma-load': [{'token': 'd1', 'digest': 'abc'}]}
         payload = self.payloads()
         worker, asked, run = self.recover('board-reload', yes=True, board=True, payload_dir=payload)

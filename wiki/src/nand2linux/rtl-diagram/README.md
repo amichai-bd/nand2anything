@@ -13,7 +13,7 @@ of the single canonical implementation, not selectable product variants:
 | Profile | Top / source owner | Boundary |
 | --- | --- | --- |
 | `loader-simulation` | `n2l_loader_fixture`; registry target `n2l_loader_smoke` | Portable memories and SDRAM device model; assertions enabled. |
-| `de10-lite-synthesis` | `n2l_de10_lite`; checked-in `n2l_de10_lite.qsf` sources and macros | Intel backends; QSF `N2A_DISABLE_ASSERTIONS` preserved; vendor `altpll` and `altsyncram` opaque. |
+| `de2-115-synthesis` | `n2l_de2_115` (the only nand2linux board); checked-in `n2l_de2_115.qsf` sources and macros | Intel backends; QSF `N2A_DISABLE_ASSERTIONS` preserved; vendor `altpll` and `altsyncram` opaque. |
 
 The earlier assertion elaboration blocker is obsolete: the memory controller
 uses explicitly asserted scalar aliases instead of `$past` on unpacked
@@ -23,12 +23,18 @@ or assertion-disable macro is supplied for it. Published models bind their
 actual extraction head and source hashes; `check` verifies current freshness.
 
 The synthesis view includes the UART mux, hardware host bridge and shared
-host-window/mailbox block. The shared window adds four true-dual-port RAM
-byte planes to the base platform's 27 vendor RAM instances. The published
-metadata records the actual opaque-boundary counts; these are module instances,
-not M9K usage or simulated RAM implementations. The older
-[fit acceptance contract](../../../../src/nand2linux/cfg/fit_acceptance.json)
-covers the base platform; this diagram does not establish a new fit acceptance.
+host-window/mailbox block. The published metadata records the actual
+opaque-boundary counts; these are module instances, not M9K usage or
+simulated RAM implementations, and the diagram does not establish fit
+acceptance ([DE2-115 fit and timing](../fpga/DE2-115.md#fit-and-timing)).
+
+The committed HTML/JSON were published from the retired DE10-Lite synthesis
+profile and are stale until regenerated
+([#24](https://github.com/amichai-bd/nand2anything/issues/24)); `check`
+reports them stale. The profile elaborates past the DE2-115 PLL; a
+`sld_virtual_jtag` opaque boundary (already missing for the retired profile)
+is part of that regeneration.
+
 The extractor fails if a declared opaque module is absent. Opaque bodies do
 not establish FPGA implementation or timing.
 

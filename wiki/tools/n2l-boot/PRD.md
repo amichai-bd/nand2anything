@@ -1,6 +1,7 @@
-# DE10-Lite boot artifact tool
+# DE2-115 boot artifact tool
 
-Produce destination loader ROM and the matching 12.5 MHz board device tree from
+Produce destination loader ROM and the matching board device tree (12.5 MHz
+timebase units) from
 explicit repository source. Plans do not write files or open hardware. Build
 outputs, tool versions and input/output hashes are recoverable below workdir.
 This tool neither builds a donor artifact nor programs a device. Kernel and

@@ -7,7 +7,7 @@
  * and idles: VGA status line, UART echo, PS/2 key echo and host drops through
  * the shared window and mailbox (`DROP <name> <size> ok|bad`, `ACK <seq>`).
  * The same bytes run in Verilator (dv/platform/test_monitor.py) and on the
- * DE10-Lite. Every address comes from the generated memory map; the report
+ * DE2-115. Every address comes from the generated memory map; the report
  * format, budgets and PASS/FAIL semantics are owned by
  * wiki/src/nand2linux/monitor/HAS.md. No dynamic allocation, no libc: the
  * only external code is the workbench SHA-256 (sw/workbench/sha256.c).

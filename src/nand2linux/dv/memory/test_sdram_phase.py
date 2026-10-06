@@ -1,7 +1,7 @@
 """Physically timed board-clock capture: the device edge comes from the PLL source.
 
-The driver toggles the controller clock at DV_CLOCK_HZ (the DE10-Lite's
-12.5 MHz or the DE2-115's 25 MHz). The SDRAM device edge is placed at the
+The driver toggles the controller clock at DV_CLOCK_HZ (the DE2-115's
+25 MHz). The SDRAM device edge is placed at the
 board PLL's c1 phase shift (picoseconds, read from the altpll source by
 n2l_pll_facts) modulo the period after the controller edge, not at a
 position the test assumes. The device sees the command pins as they are at
@@ -9,10 +9,10 @@ its edge; when the two edges coincide it sees the pre-edge values, because
 the FPGA clock-to-output exceeds the device hold time. CL2 beat k leaves the
 device tAC after device edge n+1+k (valid by edge n+2+k) and the bus is
 invalid (poison) tOH after the following device edge. The controller's
-capture offset is the boards' CL-1: DQ is sampled two controller periods
+capture offset is the board's CL-1: DQ is sampled two controller periods
 after the READ edge, which is inside the beat-0 window only with the
 180-degree device clock. The fixture's dram_clk (the controller's ~clk) is
-not either board's DRAM_CLK pin and is ignored.
+not the board's DRAM_CLK pin and is ignored.
 """
 import os
 

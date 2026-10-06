@@ -32,13 +32,12 @@ MACRO_FILES = ('src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh')
 # a (path, net name) pair owned by the project that documents it. Ordinary
 # `wire` is never permitted; only the listed tri/inout nets pass.
 RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
-    # nand2linux: the DE10-Lite SDRAM data bus is the only resolved
+    # nand2linux: the DE2-115 SDRAM data bus is the only resolved
     # bidirectional net; it is driven by the board pad logic and the SDRAM
     # device (or its pin-level DV model) and must stay a tri net.
     'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': ('DRAM_DQ',),
     'src/nand2linux/rtl/other/n2l_soc.sv': ('DRAM_DQ',),
-    'src/nand2linux/rtl/other/n2l_de10_lite.sv': ('DRAM_DQ',),
-    # The DE2-115 board top: the same SDRAM data pins (low chip of the board's bus).
+    # The DE2-115 board top (low chip of the board's bus).
     'src/nand2linux/rtl/other/n2l_de2_115.sv': ('DRAM_DQ',),
     'src/nand2linux/dv/memory/n2l_sdram_model.sv': ('dq',),
     # Controller/model compositions: the same real resolved DQ bus.

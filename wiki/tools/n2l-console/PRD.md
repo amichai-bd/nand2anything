@@ -1,6 +1,6 @@
 # nand2linux console — product requirements
 
-Project: nand2linux on DE10-Lite. The [console specification](SPEC.md) owns
+Project: nand2linux on the DE2-115 (its only board). The [console specification](SPEC.md) owns
 device-facing behavior; the [shared-control contract](CONTROL.md) owns attached
 CLI interaction. The [live contract](LIVE.md) owns relay framing and lifecycle.
 

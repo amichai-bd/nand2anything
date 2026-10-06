@@ -43,7 +43,6 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                      'n2l_boot_dma_pin_scan_abort',
                                                      'n2l_boot_dma_pin_cold_500k',
                                                      'n2l_boot_dma_pin_25mhz',
-                                                     'n2l_sdram_phase_capture_12m5',
                                                      'n2l_sdram_phase_capture_25mhz',
                                                      'n2l_sdram_phase_in_phase_negative'),
  'src/nand2linux/dv/memory/n2l_mc_g3_lint.v': ('n2l_mc_g3_directed',),

@@ -1,8 +1,8 @@
 """Stage an immutable destination Quartus project; never execute vendor tools.
 
 One board profile exists: the single nand2linux implementation (CPU with MMU,
-TLB, caches and SDRAM controller), staged from the checked-in QSF under
-fpga bound by cfg/de10_lite.json. It selects the Intel
+TLB, caches and SDRAM controller) on the DE2-115, the only nand2linux board,
+staged from the checked-in QSF under fpga bound by cfg/de2_115.json. It selects the Intel
 backend of the common ROM exclusively and stages the boot image as an exact
 Intel .mif (word for word from the producer's hex, never padded) selected
 through a top-level parameter. verify_snapshot compares a staged directory with
@@ -30,11 +30,10 @@ sys.path.insert(0, str(ROOT/'tools/build'))
 from linux_software import output_path, check_destination
 import rom_image
 
-CACHED_STAGING = ROOT/'src/nand2linux/cfg/de10_lite.json'
-# Board selection: each board has its own checked-in QSF bound by its own
-# staging owner; the source closure, ROM chain and boot contract are shared.
-BOARD_STAGING = {'de10_lite': None,  # CACHED_STAGING, read at call time
-                 'de2_115': ROOT/'src/nand2linux/cfg/de2_115.json'}
+CACHED_STAGING = ROOT/'src/nand2linux/cfg/de2_115.json'
+# The one board (wiki/project/architecture.md): its checked-in QSF bound by
+# its staging owner. --board names it explicitly and accepts nothing else.
+BOARD_STAGING = {'de2_115': None}   # CACHED_STAGING, read at call time
 PROFILE = 'cached'   # the manifest/contract identity of the single implementation
 RETIRED_PROFILE = ('the "retained" board profile is not supported; '
                    'n2l_quartus stages exactly one profile and does not map other inputs onto it')
@@ -256,14 +255,6 @@ def _overrides_map(overrides):
     return dict(pairs)
 
 
-def _audit_script():
-    """The STA collection script, generated from the declarative fit acceptance
-    contract so the collected reports are exactly what n2l_fit_accept.accept
-    consumes (per-pad singletons, exact inventories)."""
-    import n2l_fit_accept
-    return n2l_fit_accept.render_audit_tcl(n2l_fit_accept.load_config()).encode()
-
-
 # ------------------------------------------------------------------ cached
 
 def _lexical_repo_path(qsf_dir_relative, value):
@@ -380,7 +371,7 @@ def validate_cached(boot, staging=None):
     """Cached profile: the checked-in QSF is the source/constraint authority; the
     staging owner binds its project, top, ROM image geometry and the producer
     manifest of a fresh current-source cached boot build. `staging` selects a
-    board's owner (default: the DE10-Lite owner)."""
+    board's owner (default: the DE2-115 owner)."""
     from n2l_boot import pinned_layout, render_linker, pack_rom, MAP, PROJECT
     staging = staging or CACHED_STAGING
     owner = json.loads(staging.read_text())
@@ -482,7 +473,6 @@ def stage_cached(output, owner, quartus_root=None):
         rom_records[instance] = record
     files[owner['qsf']] = (qsf_text.rstrip('\n') + '\n' + '\n'.join(trailer) + '\n').encode()
     files[f'{qsf_dir}/{owner["project"]}.qpf'] = f'PROJECT_REVISION = "{owner["project"]}"\n'.encode()
-    files[f'{qsf_dir}/audit.tcl'] = _audit_script()
     return _write_snapshot(output, files, {'profile': PROFILE, 'project': owner['project'],
                                             'qsf': owner['qsf'], 'rom_images': rom_records,
                                             'vendor_libraries': vendor})
@@ -583,8 +573,8 @@ def main(argv=None):
     # only profile. Any other value is an unsupported selector and is refused, never remapped.
     parser.add_argument('--profile', default=PROFILE, help=argparse.SUPPRESS)
     parser.add_argument('--boot', type=Path)
-    parser.add_argument('--board', choices=sorted(BOARD_STAGING), default='de10_lite',
-                        help='board whose QSF and staging owner to stage (default de10_lite)')
+    parser.add_argument('--board', choices=sorted(BOARD_STAGING), default='de2_115',
+                        help='board whose QSF and staging owner to stage (the only board, de2_115)')
     parser.add_argument('--quartus-root', type=Path, help='installed Quartus root; stages the explicit JTAG vendor library with its hash')
     parser.add_argument('--expected-manifest-sha256', help='required with --verify: the manifest hash pinned at stage time')
     parser.add_argument('--output', default='workdir/nand2linux/quartus')
@@ -603,8 +593,7 @@ def main(argv=None):
                   'input_sha256': {name: digest(data) for name, data in owner['_files'].items()},
                   'rom_images': {instance: {k: v for k, v in record.items()} for instance, (record, _) in owner['_rom'].items()},
                   'scheduled_commands': [['quartus_map', owner['project'], '--analysis_and_elaboration'],
-                                         ['quartus_sh', '--flow', 'compile', owner['project']],
-                                         ['quartus_sta', '-t', 'audit.tcl']]}
+                                         ['quartus_sh', '--flow', 'compile', owner['project']]]}
         if args.stage:
             result['staged'] = stage_cached(output, owner, args.quartus_root)
         print(json.dumps(result, indent=2))

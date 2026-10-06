@@ -81,7 +81,7 @@ A dirty eviction is checked against the stores accepted at least two cycles
 earlier: a store accepted in the eviction's preceding cycle is in Q2, misses
 on the evicted line and waits in a merge buffer for its own refill.
 
-`n2l_dcache_tq_admission` (and `_4k`) drives the same cache/TQ fixture with
+`n2l_dcache_tq_admission` drives the same cache/TQ fixture with
 the Q2 admission obligations: consecutive stores to one cold line join one
 entry with one fill and report the merge in each later store's Q2; a store and
 a load that merge into the entry whose fill is ready with Q1 empty fire the

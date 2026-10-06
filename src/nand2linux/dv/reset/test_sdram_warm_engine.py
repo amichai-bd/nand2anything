@@ -20,8 +20,8 @@ refresh-boundary contract, checked on n2l_sdram_warm_fixture's public ports:
   withdrawn (age + 2 >= R), and the offer and the one-cycle commit follow it;
   the mandatory refresh precedes the commit, and no commit lands at age >= R;
 - dropping mem_quiesce without a commit returns the engine to IDLE.
-The same test runs on the 25 MHz simulation profile and the 12.5 MHz board
-profile (n2l_sdram_warm_board_fixture); the profile is read back from ports.
+The test runs on the 25 MHz simulation profile; the profile is read back
+from ports.
 
 Prepared and NOT yet run under Verilator; nothing here is RTL evidence.
 """
@@ -166,7 +166,7 @@ async def sdram_warm_engine(dut) -> None:
     cocotb.log.info("sdram_warm_engine seed=%d clock_hz=%d profile=%d/%d R=%d budget=%d max_cycles=%d",
                     seed, clock_hz, interval, deadline, R, budget, max_cycles)
     assert max_cycles == budget, (max_cycles, budget)
-    assert (interval, deadline) in ((160, 195), (62, 97)), (interval, deadline)
+    assert (interval, deadline) == (160, 195), (interval, deadline)
 
     cycles = 0
     age = None            # post-host-edge age; zero after consuming REFRESH

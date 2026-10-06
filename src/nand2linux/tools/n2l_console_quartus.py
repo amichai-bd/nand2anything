@@ -32,19 +32,20 @@ WSL_QUARTUS_BIN = '/mnt/c/altera_lite/25.1std/quartus/bin64'   # Windows Quartus
 NATIVE_QUARTUS_BIN = str(Path.home() / 'intelFPGA_lite/25.1/quartus/bin')   # native Linux install
 # The machine default (setting): the native Linux install when present, else the WSL one
 QUARTUS_BIN = NATIVE_QUARTUS_BIN if Path(NATIVE_QUARTUS_BIN).is_dir() else WSL_QUARTUS_BIN
-# Board selection. The persisted console setting `board` is `auto` (default), `de10_lite` or
-# `de2_115`; the N2L_BOARD environment variable is an explicit per-process override of it. `auto`
-# takes the board from the last jtagconfig detection (the first device's IDCODE). Each board has
+# Board selection. nand2linux has one board, the DE2-115 (wiki/project/architecture.md). The
+# persisted console setting `board` is `auto` (default) or `de2_115`; the N2L_BOARD environment
+# variable is an explicit per-process override of it. `auto` takes the board from the last
+# jtagconfig detection (the first device's IDCODE) and refuses any other device. The board has
 # exactly one n2l_quartus.py --board value, Quartus project and FPGA IDCODE; programming refuses
-# a detected device that is not the selected board's.
-BOARD_PROJECTS = {'de10_lite': 'n2l_de10_lite', 'de2_115': 'n2l_de2_115'}
-BOARD_IDCODES = {'de10_lite': '031050DD', 'de2_115': '020F70DD'}   # MAX 10 10M50 / Cyclone IV EP4CE115
+# a detected device that is not the board's.
+BOARD_PROJECTS = {'de2_115': 'n2l_de2_115'}
+BOARD_IDCODES = {'de2_115': '020F70DD'}   # Cyclone IV EP4CE115
 BOARD_SETTINGS = ('auto', *BOARD_PROJECTS)
 QSF_DIR = 'src/nand2linux/fpga'                                 # where n2l_quartus stages the project (the QSF's directory)
 LEGACY_QSF_DIR = 'src/nand2linux/fpga/cached'                    # recorded evidence runs of the earlier board profile
-# Compile cap per board: the DE2-115 n2l compile takes ~45-60 min on a 4-core host
-# (DE10-Lite a few minutes); the cap only stops a hung flow, never a healthy one.
-SYNTH_TIMEOUTS = {'de10_lite': 1800, 'de2_115': 5400}
+# Compile cap: the DE2-115 n2l compile takes ~45-60 min on a 4-core host; the cap only stops a
+# hung flow, never a healthy one.
+SYNTH_TIMEOUTS = {'de2_115': 5400}
 
 
 def normal_idcode(idcode):
@@ -76,7 +77,8 @@ def resolve_board(setting='auto', detected_idcode=None, env=None):
     if board is None:
         raise ValueError('board unknown: detect the FPGA (FPGA chip) or choose the board in Settings'
                          if not detected_idcode else
-                         f'detected IDCODE {detected_idcode} is neither board; choose the board in Settings')
+                         f'detected IDCODE {detected_idcode} is not the DE2-115 ({BOARD_IDCODES["de2_115"]}); '
+                         'nand2linux supports only the DE2-115')
     return board
 
 
@@ -218,7 +220,7 @@ def detect_fpga(quartus_bin=QUARTUS_BIN, *, timeout=DETECT_TIMEOUT_S, note=lambd
             'idcode': first['chain'][0]['idcode'], 'cables': 1, 'text': text}
 
 
-def newest_sof(root=None, board='de10_lite'):
+def newest_sof(root=None, board='de2_115'):
     """The newest board project SOF below the known locations (mtime), or None; other projects' bitstreams never qualify."""
     roots = {repository_root(root or CHECKOUT), Path(root) if root else CHECKOUT}   # main checkout and this checkout
     found = []
@@ -231,8 +233,8 @@ def newest_sof(root=None, board='de10_lite'):
 
 
 def _generated_entries(manifest):
-    """Files the staging itself generates under the QSF directory (rewritten QSF, QPF, audit script,
-    ROM MIFs): they are not working-tree sources and never make a SOF stale."""
+    """Files the staging itself generates under the QSF directory (rewritten QSF, QPF, the audit
+    script of earlier stagings, ROM MIFs): they are not working-tree sources and never make a SOF stale."""
     if not isinstance(manifest, dict) or not isinstance(manifest.get('qsf'), str):
         return set()
     qsf = Path(manifest['qsf']); qsf_dir = qsf.parent.as_posix()
@@ -265,7 +267,7 @@ def _snapshot_files(sof):
     return {}
 
 
-def sof_status(root=None, sof=None, board='de10_lite'):
+def sof_status(root=None, sof=None, board='de2_115'):
     """Newest SOF of the board's project with age and a stale flag: stale when any recorded `src/` input
     hash differs from the working tree (a SOF without a recorded snapshot is unverifiable, not stale)."""
     root = repository_root(root or CHECKOUT)

@@ -9,7 +9,7 @@ import tempfile
 from unittest.mock import AsyncMock, patch
 
 from .g2_events import BASE, Pins, apply_store, check_write, load_value, one_retirement, read_window
-from src.nand2linux.dv.cache.cache_geometry import DE10_LITE, PRODUCT
+from src.nand2linux.dv.cache.cache_geometry import SMALLEST, PRODUCT
 from .g2_programs import ALLOCATE, ATOMIC, DIRTY, LEAF_PTE, ROOT_PTE, TRANSLATED, VIRTUAL, program_a, program_b
 
 
@@ -82,7 +82,7 @@ class EventTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(len(atom_names), 6)
         self.assertEqual([e[2] & 3 for e in effects if e[0].startswith('sb_')], list(range(4)))
-        for geometry in (PRODUCT, DE10_LITE):
+        for geometry in (PRODUCT, SMALLEST):
             self.assertEqual({geometry.set_of(address) for address in (*DIRTY, ALLOCATE)},
                              {geometry.set_of(ALLOCATE)})
             self.assertEqual(len({geometry.tag_of(address) for address in (*DIRTY, ALLOCATE)}), 5)

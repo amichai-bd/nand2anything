@@ -1,9 +1,9 @@
-"""Clock facts of the nand2linux board PLLs, read from their altpll sources.
+"""Clock facts of the nand2linux board PLL, read from their altpll sources.
 
 An ``altpll`` ``clkN_phase_shift`` is a picosecond count, not an angle: a
 shift is 180 degrees only relative to that output's own period, so changing
-an output's divider silently moves its phase. The SDRAM device clock (c1 on
-both boards) must stay half a period behind the SoC clock (c0) because the
+an output's divider silently moves its phase. The SDRAM device clock (c1)
+must stay half a period behind the SoC clock (c0) because the
 controller launches commands on c0 and samples CL2 read data two c0 periods
 after the READ edge (wiki/src/nand2linux/platform/MAS.md, SDRAM device
 clock and read capture). This module is the one place that derives the
@@ -18,12 +18,11 @@ import re
 ROOT = Path(__file__).resolve().parents[3]
 
 PLL_SOURCES = {
-    'de10_lite': 'src/nand2linux/rtl/other/n2l_de10_pll.sv',
     'de2_115': 'src/nand2linux/rtl/other/n2l_de2_115_pll.sv',
 }
-# altpll output index of the SDRAM device clock on both boards
+# altpll output index of the SDRAM device clock
 SDRAM_OUTPUT = 1
-BOARD_CLOCK_HZ = {12_500_000: 'de10_lite', 25_000_000: 'de2_115'}
+BOARD_CLOCK_HZ = {25_000_000: 'de2_115'}
 
 
 def _parameter(text: str, name: str) -> int:

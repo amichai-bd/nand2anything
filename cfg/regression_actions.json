@@ -772,9 +772,9 @@
       }
     },
     {
-      "id": "check:diagram-build:linux:de10-lite-synthesis",
+      "id": "check:diagram-build:linux:de2-115-synthesis",
       "area": "linux",
-      "purpose": "Elaborate and render the nand2linux/de10-lite-synthesis profile into fresh disposable output; not publication or functional simulation.",
+      "purpose": "Elaborate and render the nand2linux/de2-115-synthesis profile into fresh disposable output; not publication or functional simulation.",
       "argv": [
         "python3",
         "-B",
@@ -782,7 +782,7 @@
         "build",
         "nand2linux",
         "--profile",
-        "de10-lite-synthesis",
+        "de2-115-synthesis",
         "--workdir",
         "{output}"
       ],

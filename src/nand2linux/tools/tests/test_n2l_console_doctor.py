@@ -45,8 +45,8 @@ class BundleTests(unittest.TestCase):
         self.owners = self.root / 'owners'
         self.owners.mkdir()
         self.history = pipeline.History(self.root / 'pipeline.json')
-        self.history.record('fpga', 0.4, True, 'USB-Blaster: 10M50DA (0x031050DD)', cable='USB-Blaster')
-        self.history.record('programmed', 38.0, True, 'n2l_de10_lite.sof programmed')
+        self.history.record('fpga', 0.4, True, 'USB-Blaster: EP4CE115 (0x020F70DD)', cable='USB-Blaster')
+        self.history.record('programmed', 38.0, True, 'n2l_de2_115.sof programmed')
 
     def records(self, port='COM7'):
         from src.nand2linux.tools.n2l_guest_guard import GuestQuarantine
@@ -61,7 +61,7 @@ class BundleTests(unittest.TestCase):
         settings = settings or {'port': 'COM7', 'sdk_manifest': '', 'boot_dir': '', 'console_input': 'persistent-v1',
                                 'doctor_harness': 'codex', 'api_token': 'nope'}
         return doctor.bundle(controller, SimpleNamespace(manifest=None, remote=None, message='m'), settings, self.root,
-                             history=self.history, sof={'path': '/w/n2l_de10_lite.sof', 'name': 'n2l_de10_lite.sof', 'mtime': 1_799_999_000,
+                             history=self.history, sof={'path': '/w/n2l_de2_115.sof', 'name': 'n2l_de2_115.sof', 'mtime': 1_799_999_000,
                                   'stale': True, 'detail': 'STALE: 1 of 3'},
                              owners_dir=self.owners, run=fake_git, now=1_800_000_000)
 
@@ -86,7 +86,7 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(data['settings']['doctor_harness'], 'codex')
         self.assertEqual(data['repo']['branch'], 'console-doctor')
         self.assertEqual(data['quartus']['sof']['detail'], 'STALE: 1 of 3')
-        self.assertEqual(data['quartus']['last']['programmed']['detail'], 'n2l_de10_lite.sof programmed')
+        self.assertEqual(data['quartus']['last']['programmed']['detail'], 'n2l_de2_115.sof programmed')
         self.assertEqual({e['step'] for e in data['history']}, {'fpga', 'programmed'})
         self.assertEqual(len(data['transcript']), doctor.TRANSCRIPT_LINES)
         self.assertEqual(data['transcript'][-1], 'line 79')
@@ -366,9 +366,9 @@ def healthy():
     status = {'connection': 'connected', 'mode': 'bridge', 'health': 'ok', 'fault': None, 'port': 'COM7', 'baud': 2000000}
     return {'status': status, 'busy': False, 'live_blocked': False, 'passive_only': False, 'prompt_noise': False,
             'bridge_present': True, 'bridge_info': {'version': 1}, 'screen_live': True,
-            'fpga': {'ok': True, 'detail': 'USB-Blaster [1-1]: 10M50DA', 'when': 50},
-            'programmed': {'ok': True, 'detail': 'n2l_de10_lite.sof programmed', 'when': 200},
-            'sof': {'path': '/w/n2l_de10_lite.sof', 'name': 'n2l_de10_lite.sof', 'mtime': 100, 'stale': False, 'detail': 'fresh'},
+            'fpga': {'ok': True, 'detail': 'USB-Blaster [1-1]: EP4CE115', 'when': 50},
+            'programmed': {'ok': True, 'detail': 'n2l_de2_115.sof programmed', 'when': 200},
+            'sof': {'path': '/w/n2l_de2_115.sof', 'name': 'n2l_de2_115.sof', 'mtime': 100, 'stale': False, 'detail': 'fresh'},
             'boot_stale': False, 'monitor_ready': False, 'ownership': None, 'payload': None}
 
 

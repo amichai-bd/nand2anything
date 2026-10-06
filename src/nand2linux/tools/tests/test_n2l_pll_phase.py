@@ -1,8 +1,8 @@
-"""The board PLL sources keep the SDRAM device clock 180 degrees behind the SoC clock.
+"""The board PLL source keeps the SDRAM device clock 180 degrees behind the SoC clock.
 
-An altpll phase shift is picoseconds. The DE10-Lite's 40000 ps is half of
-its 80 ns c1 period; at the DE2-115's 25 MHz the same number is a whole
-period (an in-phase device clock), which is the defect this test rejects.
+An altpll phase shift is picoseconds. 40000 ps is half of an 80 ns (12.5 MHz)
+period; at the DE2-115's 25 MHz the same number is a whole period (an
+in-phase device clock), which is the defect this test rejects.
 """
 import unittest
 
@@ -10,7 +10,6 @@ from src.nand2linux.tools import n2l_pll_facts as facts
 
 ROOT = facts.ROOT
 DE2_115 = (ROOT / facts.PLL_SOURCES['de2_115']).read_text()
-DE10_LITE = (ROOT / facts.PLL_SOURCES['de10_lite']).read_text()
 
 
 class PllPhaseTests(unittest.TestCase):
@@ -21,14 +20,8 @@ class PllPhaseTests(unittest.TestCase):
                           2: (25_000_000, 0), 3: (25_000_000, 180)})
         self.assertEqual(facts.half_period_outputs(outputs), [1, 3])
 
-    def test_de10_lite_outputs(self):
-        outputs = facts.pll_outputs(DE10_LITE)
-        self.assertEqual({index: (o['hz'], o['phase_deg']) for index, o in outputs.items()},
-                         {0: (12_500_000, 0), 1: (12_500_000, 180), 2: (25_000_000, 0)})
-        self.assertEqual(facts.half_period_outputs(outputs), [1])
-
     def test_sdram_device_clock_is_half_a_period_behind_the_soc_clock(self):
-        for board, shift in (('de10_lite', 40_000), ('de2_115', 20_000)):
+        for board, shift in (('de2_115', 20_000),):
             with self.subTest(board=board):
                 outputs = facts.board_pll_outputs(board)
                 soc, sdram = outputs[0], outputs[facts.SDRAM_OUTPUT]
