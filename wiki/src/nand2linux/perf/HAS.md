@@ -146,14 +146,15 @@ and truncating at an arbitrary boot point is not representative. They restore
 | Tier | Work | Contract on the reference host |
 | --- | --- | --- |
 | Long (calibration) | Reset boot, all phases, seven commands, oracle; captures periodic (every 3 M cycles from phase 1), phase-entry and after-prompt (0..5) snapshots | Rare calibration, about 30-60 minutes; host wall time recorded |
-| Standard | 18 windows split over phases 1..7 by Long instruction share (`windows_total` 16, at least one per phase), each 0.4 M warmup + 1.6 M measured retired instructions | At most 10 minutes at 4 jobs |
-| Fast | 11 windows (one each in linux_early, mm_init, kernel_setup; two each in kernel_init, initramfs, user_init, shell), each 0.25 M warmup + 0.5 M measured retired instructions | About 2 minutes at 4 jobs |
+| Standard | 18 windows split over phases 1..7 by Long instruction share (`windows_total` 16, at least one per phase), each 0.4 M warmup + 1.6 M measured retired instructions | At most 10 minutes at 4 jobs (about 20 at the 2-job host budget) |
+| Fast | 11 windows (one each in linux_early, mm_init, kernel_setup; two each in kernel_init, initramfs, user_init, shell), each 0.25 M warmup + 0.5 M measured retired instructions | About 2 minutes at 4 jobs (about 4-5 at the 2-job host budget) |
 
 The reference host is the project's 16-CPU, 7.6 GiB WSL2 build host. A window
 tier compiles its target once through the builder, then runs every window on
 that one compiled simulator (`n2l_perf_job.py`): no window compiles, so window
 batches never overlap a compile. Parallelism defaults to, and never exceeds,
-four simulators, and is further limited to what `MemAvailable` holds at a
+the host simulator budget (`HOST_SIM_LIMIT`, two on the shared WSL host; `--jobs`
+lowers it), and is further limited to what `MemAvailable` holds at a
 256 MiB per-window allowance above a 1.5 GiB reserve; the tool refuses to
 start below one window. A window's simulator peaks near 112 MiB resident.
 `run.json` records each job's peak resident memory (whole process tree,

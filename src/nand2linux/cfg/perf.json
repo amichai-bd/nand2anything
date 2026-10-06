@@ -77,7 +77,7 @@
   "tiers": {
     "long": {
       "kind": "boot",
-      "max_cycles": 320000000,
+      "max_cycles": 480000000,
       "phase_captures": {
         "phase": 1,
         "every_cycles": 3000000,

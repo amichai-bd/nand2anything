@@ -153,7 +153,7 @@ def memory_bounded_jobs(requested, windows, per_job_mib):
     return min(jobs, fit), available
 
 
-HOST_SIM_LIMIT = 4          # host-wide simulator budget on the 7.6 GiB WSL host
+HOST_SIM_LIMIT = 2          # host-wide simulator budget on the shared WSL host (owner limit)
 MEMORY_RESERVE_MIB = 1536   # left for agents, editors and the builder
 WINDOW_RSS_MIB = 256        # measured simulator peak ~115 MiB per window, with headroom
 
@@ -622,8 +622,10 @@ def cmd_summarize(args):
     config = load_config()
     out = Path(args.run)
     run = json.loads((out / 'run.json').read_text())
+    # Every job that dumped telemetry (a Long stopped by its cycle bound still has
+    # complete counters for the phases it reached).
     raws = [report.parse_counters((Path(j['test_dir']) / 'perf_counters.txt').read_text())
-            for j in run['jobs'] if j['returncode'] == 0]
+            for j in run['jobs'] if (Path(j['test_dir']) / 'perf_counters.txt').exists()]
     old = json.loads((out / 'summary.json').read_text()) if (out / 'summary.json').exists() else {}
     weights = old.get('phase_weights')
     summary = report.summarize(report.merge_raw(raws), phase_names(config), identity=run['identity'],
