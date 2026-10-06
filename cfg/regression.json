@@ -4218,7 +4218,18 @@
       "artifacts": [
         "software/program.gb",
         "software/symbols.json"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system:test",
+        "run_id": "d262e510f270436ca4a0dbc41f1775c1",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 25.459355124970898,
+        "result": "PASS",
+        "recipe_sha256": "22018ee4edd866ab1b40b76180f10e3df054b9c5738df85ff37c3c9b8bca6def",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4343,7 +4354,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_background:test",
+        "run_id": "34863665c93445588bab437783b6cb57",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 52.031549835111946,
+        "result": "PASS",
+        "recipe_sha256": "21f520c26d6a486541da3a4565bfa0dfb6a9e02847812b6a090f27cbc9e6b3b3",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
     },
     "registry:n2m_ppu:test": {
       "level": "level1",
@@ -4579,7 +4601,18 @@
       "artifacts": [
         "software/program.gb",
         "software/cartridge.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_mbc1:test",
+        "run_id": "aaec1e4574774cd3903274f32115d3cb",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 46.94577150000259,
+        "result": "PASS",
+        "recipe_sha256": "54e1f53aaeec2765f94f539f40a82bd8bc256b59d339ee0cff976cf2ce34a470",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
     },
     "registry:n2m_cartridge:test": {
       "level": "level0",
@@ -4665,7 +4698,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_objects:test",
+        "run_id": "26a523776c0340ccab09a1f6a4ec93f9",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 62.16797065292485,
+        "result": "PASS",
+        "recipe_sha256": "949c37a7e20ae44ae9b7d484b1d37d69ff0d98f12b753d54f55edf847293f9a7",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
     },
     "registry:n2m_ppu_objects:test": {
       "level": "level1",
@@ -4738,19 +4782,30 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_vga:test",
+        "run_id": "ba3f59cd05a74645b0bd3a844bf41798",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 51.56816562288441,
+        "result": "PASS",
+        "recipe_sha256": "5da653098a9ab76cbad96d0756ac9f96f6169ba5f9e8d6c4ef115a46f3807b38",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
     },
     "registry:n2m_display:test": {
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_display:test",
-        "run_id": "d6426ea22df543a7b3c1ad72898c5469",
+        "run_id": "177ba3559aa24b4cbb41e79bb15e5536",
         "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 142.68084288807586,
+        "elapsed": 92.7283008529339,
         "result": "PASS",
         "recipe_sha256": "080f2b4b2f6757eff4e6be7806a4646dc7017b699445cf0a67ddcfadf6f1d043",
-        "revision": "6d90491a004db4307b961c6688ba63952df21a48"
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
       }
     },
     "check:diagram-build:mario:display": {
