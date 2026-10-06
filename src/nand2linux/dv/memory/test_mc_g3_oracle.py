@@ -48,7 +48,7 @@ class ContractTests(unittest.TestCase):
         names += [c+s for c in CHANNELS for s in ('_req', '_resp', '_late', '_line')]
         dut = SimpleNamespace(**{n: Signal(n) for n in names})
         d = driver.Driver(dut)
-        d.contract = SimpleNamespace(choice=lambda: ('data', 16), busy=('data', 16), buffer=[], edge=lambda cycle, **kw: observations.append((elapsed, cycle, kw)))
+        d.contract = SimpleNamespace(choice=lambda: ('data', 16), choice_at=lambda *a: ('data', 16), busy=('data', 16), buffer=[], edge=lambda cycle, **kw: observations.append((elapsed, cycle, kw)))
         d.pins = SimpleNamespace(response=lambda raw: responses.append((elapsed, raw)),
                                  accept=lambda op: accepted.append((elapsed, op)),
                                  pins=lambda *args: None, mode_cycle=None, last_refresh=None)
