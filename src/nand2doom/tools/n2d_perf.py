@@ -89,7 +89,8 @@ PMON_EVENTS = {
     64: "DCACHE_WRITE_ACCESS", 65: "UNCACHED_FB_STORE", 66: "UNCACHED_MMIO_ACCESS",
     67: "UNCACHED_WAIT", 68: "SYSTEM_SERIALIZE_HOLD", 69: "MUL_USE_HOLD",
     76: "DEBUG_HALTED", 77: "MEM_MASTER_WAIT", 78: "BRANCH_PREDICT_TAKEN",
-    79: "BRANCH_MISPREDICT",
+    79: "BRANCH_MISPREDICT", 80: "DCACHE_PREFETCH_ISSUE", 81: "DCACHE_PREFETCH_USEFUL",
+    82: "DCACHE_PREFETCH_DROP",
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
 # the unattributed remainder.
@@ -237,6 +238,9 @@ def cycle_breakdown(events: dict[str, int], classes: dict[str, int]) -> dict:
     stack["uncached_wait_per_access"] = ratio(
         events.get("UNCACHED_WAIT", 0),
         events.get("UNCACHED_FB_STORE", 0) + events.get("UNCACHED_MMIO_ACCESS", 0), 2)
+    # Next-line D-prefetch (memory/MAS.md): share of issued lines a miss used.
+    stack["dcache_prefetch_accuracy"] = ratio(events.get("DCACHE_PREFETCH_USEFUL", 0),
+                                              events.get("DCACHE_PREFETCH_ISSUE", 0), 4)
     return stack
 
 

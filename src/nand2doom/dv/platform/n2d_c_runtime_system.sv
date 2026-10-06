@@ -32,6 +32,7 @@ module n2d_c_runtime_system (
     output logic vga_hsync_o, vga_vsync_o, frame_start_o, frame_end_o,
     output logic [31:0] frame_sequence_o
 );
+    logic [2:0] memory_request_prefetch;
     logic [2:0] memory_request_valid, memory_request_ready;
     logic [2:0] memory_request_write;
     logic [77:0] memory_request_address;
@@ -41,6 +42,7 @@ module n2d_c_runtime_system (
 
     n2d_system u_system (.*,
         .memory_request_valid_o(memory_request_valid),
+        .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),
         .memory_request_write_o(memory_request_write),
         .memory_request_address_o(memory_request_address),
@@ -53,6 +55,7 @@ module n2d_c_runtime_system (
     n2d_memory_fast_subsystem u_memory (
         .clk_i, .reset_i,
         .master_request_valid_i(memory_request_valid),
+        .master_request_prefetch_i(memory_request_prefetch),
         .master_request_ready_o(memory_request_ready),
         .master_request_write_i(memory_request_write),
         .master_request_address_i(memory_request_address),
