@@ -218,7 +218,8 @@ async def cached_rv32im_memory_traffic(dut):
 
     await FallingEdge(dut.clk_i)
     dut.enable_i.value = 0
-    await _start_maintenance(dut, "data", 1400)
+    # A four-way walk visits 2,048 entries, plus one dirty-line writeback.
+    await _start_maintenance(dut, "data", 2400)
     assert not int(dut.data_maintenance_error_o.value)
     assert read_word(memory, 0x80) == 127, "D-cache maintenance did not write back signature"
     await _start_maintenance(dut, "instruction", 700)

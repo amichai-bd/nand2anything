@@ -44,14 +44,58 @@ def _check_transactions(responder: LineResponder, oracle: CacheModel, label: str
     )
 
 
+def _plru_line(tag: int) -> int:
+    # Every tag of the replacement-order checks maps to set 0x50.
+    return (tag << 13) | 0x500
+
+
+# Hand-derived replacement traces for set 0x50, independent of the oracle:
+# (operation, expected new (write, address) line transactions). In the
+# four-way trace, the miss after "hit 0" evicts tag 2 where true LRU would
+# evict tag 1, and dirty victims leave in tree-PLRU order.
+_PLRU_TRACES = {
+    2: [
+        (Op(_plru_line(0)), [(False, 0)]),
+        (Op(_plru_line(1)), [(False, 1)]),
+        (Op(_plru_line(0)), []),
+        (Op(_plru_line(1), True, 0x1111_0001, 0b1111), []),
+        (Op(_plru_line(2)), [(False, 2)]),           # victim tag 0 (way 0)
+        (Op(_plru_line(3)), [(True, 1), (False, 3)]),  # dirty tag 1 (way 1)
+        (Op(_plru_line(2)), []),
+        (Op(_plru_line(3)), []),
+    ],
+    4: [
+        (Op(_plru_line(0)), [(False, 0)]),
+        (Op(_plru_line(1)), [(False, 1)]),
+        (Op(_plru_line(2)), [(False, 2)]),
+        (Op(_plru_line(3)), [(False, 3)]),             # all four ways full
+        (Op(_plru_line(0)), []),
+        (Op(_plru_line(4)), [(False, 4)]),             # victim tag 2 (way 2)
+        (Op(_plru_line(1), True, 0x1111_0001, 0b1111), []),
+        (Op(_plru_line(3), True, 0x3333_0003, 0b1111), []),
+        (Op(_plru_line(5)), [(False, 5)]),             # victim tag 0 (way 0)
+        (Op(_plru_line(6)), [(False, 6)]),             # victim tag 4 (way 2)
+        (Op(_plru_line(7)), [(True, 1), (False, 7)]),  # dirty tag 1 (way 1)
+        (Op(_plru_line(4)), [(True, 3), (False, 4)]),  # dirty tag 3 (way 3)
+        (Op(_plru_line(5)), []),
+        (Op(_plru_line(6)), []),
+        (Op(_plru_line(7)), []),
+        (Op(_plru_line(4)), []),
+    ],
+}
+
+
 @cocotb.test(timeout_time=3000, timeout_unit="us")
 async def dcache_contract(dut):
     seed = int(os.environ.get("DV_SEED", "30"))
     rng = random.Random(seed)
+    ways = int(dut.WAYS.value)
+    assert ways in _PLRU_TRACES, f"unsupported D-cache WAYS={ways}"
+    cocotb.log.info("D-cache geometry: %d ways, %d KiB", ways, ways * 8)
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
-    initial = bytearray((index * 19 + 3) & 0xFF for index in range(0x8000))
+    initial = bytearray((index * 19 + 3) & 0xFF for index in range(0x10000))
     memory = bytearray(initial)
-    oracle = CacheModel(bytearray(initial), writable=True)
+    oracle = CacheModel(bytearray(initial), writable=True, ways=ways)
     responder = LineResponder(dut, memory, latency=3)
     service = cocotb.start_soon(responder.run())
     await reset_cache(dut)
@@ -116,11 +160,48 @@ async def dcache_contract(dut):
     _check_stream(oracle, await run_stream(dut, stream), "hit under refill")
     _check_transactions(responder, oracle, "hit under refill")
 
+    # Replacement order, dirty-victim writeback and an all-ways-full set,
+    # against the hand-derived trace as well as the oracle.
+    for op, wanted in _PLRU_TRACES[ways]:
+        before = len(responder.transactions)
+        hits_before = oracle.hits
+        expected = oracle.access(op.address, write=op.write, write_data=op.write_data,
+                                 byte_enable=op.byte_enable)
+        observed, error = await cpu_access(
+            dut, op.address, write=op.write, write_data=op.write_data,
+            byte_enable=op.byte_enable,
+            expected_cycles=1 if oracle.hits > hits_before else None)
+        assert not error and observed == expected, f"PLRU trace at {op.address:#x}"
+        seen = [(wr, addr) for wr, addr, _ in _transactions(responder)[before:]]
+        assert seen == [(wr, _plru_line(tag)) for wr, tag in wanted], (
+            f"PLRU trace at {op.address:#x}: line transactions {seen}")
+    _check_transactions(responder, oracle, "replacement order")
+
+    # Every way of set 0x50 dirty: the maintenance walk below must write all
+    # of them back, in way order, and invalidate the set.
+    resident = [_plru_line(tag) for tag in ((2, 3) if ways == 2 else (5, 7, 6, 4))]
+    for way, address in enumerate(resident):
+        expected = oracle.access(address + 4, write=True, write_data=0x5A00_0000 | way,
+                                 byte_enable=0b1111)
+        observed, error = await cpu_access(dut, address + 4, write=True,
+                                           write_data=0x5A00_0000 | way,
+                                           byte_enable=0b1111, expected_cycles=1)
+        assert not error and observed == expected
+    walk_start = len(responder.transactions)
+
     oracle.maintain()
     assert not await maintain(dut)
     actual = [(wr, addr, payload) for wr, addr, payload, _ in responder.transactions]
     assert actual == oracle.line_transactions
     assert memory == oracle.memory, "flush did not make dirty bytes visible in line memory"
+    set_50 = [addr for wr, addr, _ in actual[walk_start:] if wr and (addr >> 4) & 0x1FF == 0x50]
+    assert set_50 == resident, f"dirty set 0x50 walk order {[hex(a) for a in set_50]}"
+    for way, address in enumerate(resident):
+        assert read_word(memory, address + 4) == 0x5A00_0000 | way
+    before = len(responder.transactions)
+    for address in resident:
+        assert (await cpu_access(dut, address))[0] == oracle.access(address)
+    assert len(responder.transactions) == before + len(resident), "set 0x50 was not invalidated"
     assert read_word(memory, 0x2010) == 0x5566_7788
     assert read_word(memory, 0x4010) == 0xDEAD_BEEF
 
@@ -161,7 +242,8 @@ async def dcache_contract(dut):
     oracle.line_transactions.clear()
     stream = []
     for _ in range(500):
-        address = (rng.randrange(4) << 13) | (rng.randrange(4) << 4) | (rng.randrange(4) << 2)
+        # Six tags over four sets overflow four ways as well as two.
+        address = (rng.randrange(6) << 13) | (rng.randrange(4) << 4) | (rng.randrange(4) << 2)
         if rng.random() < 0.4:
             byte_enable = rng.choice((0b0001, 0b0010, 0b0100, 0b1000, 0b0011, 0b1100, 0b1111))
             stream.append(Op(address, True, rng.getrandbits(32), byte_enable))

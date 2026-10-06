@@ -233,7 +233,8 @@ async def run_stream(
     return completions
 
 
-async def maintain(dut, *, limit: int = 1400) -> bool:
+async def maintain(dut, *, limit: int = 4096) -> bool:
+    # The bound covers a clean four-way walk (2,048 entries) with margin.
     await FallingEdge(dut.clk_i)
     dut.maintenance_valid_i.value = 1
     while True:

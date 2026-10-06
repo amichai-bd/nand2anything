@@ -143,19 +143,22 @@ session.
 
 ## Embedded-memory budget
 
-Both boards hold the same cache, staging and loader arrays. The M9K block is
-identical on MAX 10 and Cyclone IV E. The framebuffer differs by geometry:
+Both boards hold the same I-cache, staging and loader arrays. The M9K block
+is identical on MAX 10 and Cyclone IV E. The framebuffer differs by geometry:
 the DE10-Lite's two half-width banks are four CPU and four scan lane copies
 (128 M9Ks), the DE2-115's two full-width banks eight of each (256 M9Ks)
-([packing](MAS.md#memory-implementation)):
+([packing](MAS.md#memory-implementation)). The
+[D-cache geometry](../memory/HAS.md#cache-and-line-contracts) differs too:
+two ways (18 M9Ks) on the DE10-Lite, four ways (36 M9Ks) on the DE2-115:
 
 | Board | Device | M9K blocks | Embedded bits | Required | Used | Remaining |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 168 | 92.3% | 14 |
-| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 296 | 68.5% | 136 |
+| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 314 | 72.7% | 118 |
 
 The fitted RAM requirements are written once for the DE10-Lite; the DE2-115
-board entry overrides them with its eight-plus-eight framebuffer arrays.
+board entry overrides them with its eight-plus-eight framebuffer arrays and
+four D-cache data and tag arrays.
 
 ## Acceptance
 

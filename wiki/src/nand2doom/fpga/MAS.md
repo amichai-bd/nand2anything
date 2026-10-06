@@ -99,8 +99,9 @@ synchronous single-port staging array (four M9Ks) and the stream loader's
 168/182 M9Ks, leaving 14; actual new-image fit must establish these counts.
 The DE2-115 uses the full-width framebuffer geometry: two banks of four lanes
 are `g_framebuffer[0..7]` (bank 0 lanes 0 to 3, then bank 1), sixteen
-16,384x8 CPU/scan lane copies of 16 M9Ks each. Its 24 arrays need 296 of its
-432 M9Ks, leaving 136; its board entry in `n2d_quartus.json` overrides the RAM
+16,384x8 CPU/scan lane copies of 16 M9Ks each, and its four-way D-cache has
+four data and four tag arrays (36 M9Ks). Its 28 arrays need 314 of its
+432 M9Ks, leaving 118; its board entry in `n2d_quartus.json` overrides the RAM
 requirements with these counts.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
@@ -182,7 +183,7 @@ full hardware gate: every check is non-negative at all three corners. That
 image does not include the stream loader's 512x32 payload array, the
 3 Mbaud load UART or the full-width double-buffered framebuffer, so it is not
 the current design; the next fit must re-establish these tables and the
-296-block M9K allocation. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
+314-block M9K allocation. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
 workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
 
 | Resource (EP4CE115F29C7) | Used | Available | Use |
@@ -197,7 +198,7 @@ workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
 | Pins | 159 | 529 | 30% |
 
 The fitted M9K count of 166 is the single-framebuffer allocation without the
-two-block stream payload array; the current design requires 296. The
+two-block stream payload array; the current design requires 314. The
 24 multiplier elements are the three multipliers Quartus infers in the core's
 RV32M product logic, eight elements each.
 
@@ -336,7 +337,7 @@ unused dynamic-phase constraints are fixed, not classified as safe warnings.
 The DE10-Lite fitted RAM table must account for all 168 M9Ks: I-cache 16,
 D-cache 18, framebuffer CPU/scan lane copies 64 each, bulk staging four and
 stream payload two, leaving 14 of 182 blocks; on the DE2-115 the framebuffer
-copies are 128 each, 296 of 432 blocks. Validate
+copies are 128 each and the four-way D-cache 36, 314 of 432 blocks. Validate
 each array's count, both used port geometries, mode and Single Clock setting.
 I-cache, framebuffer CPU, and bulk staging arrays require Single Port with Port A RDW
 `Old data`; D-cache, framebuffer scan and stream payload arrays require Simple Dual Port with

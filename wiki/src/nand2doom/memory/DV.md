@@ -7,13 +7,15 @@ the existing maintenance bound remain checked. The [board DV](../fpga/DV.md)
 also checks SDRAM capture with the inverted external clock and real UART
 requests, including a newly presented request while refresh backpressures it.
 The [full-cache Halt tests](../io/DV.md#full-cache-maintained-halt) additionally
-compose the real controller with all 1,024 dirty lines and public serial Halt,
+compose the real controller with every line of the product four-way D-cache
+(2,048) dirty and public serial Halt,
 including clean/partial walks, outstanding CPU work, and retained failures.
 
 ## Independent oracle
 
-`cache_model.py` models two ways as ordinary Python entries over an independent
-byte array. It derives set, tag, word selection, invalid-first replacement,
+`cache_model.py` models two or four ways as ordinary Python entries over an
+independent byte array. It derives set, tag, word selection, invalid-first then
+tree pseudo-LRU replacement,
 dirty writeback, refill, byte merging, and maintenance from the architecture
 contract. It does not inspect RTL arrays or generated Verilator state. The
 line responders add deterministic request backpressure and delayed responses,
@@ -45,9 +47,11 @@ target uses seed 30.
 
 ## Focused data-cache target
 
-`n2d_dcache` covers cold loads, same-line hits, partial-byte store merging,
-write allocation, two-way conflicts, dirty eviction, clean refill, and a
-complete flush/invalidate walk. Its line transaction sequence and final byte
+`n2d_dcache` (`WAYS` 4, the DE2-115 geometry) and `n2d_dcache_2way`
+(`WAYS` 2, the DE10-Lite geometry) run the same test, which reads the
+geometry from the top-level parameter. It covers cold loads, same-line hits,
+partial-byte store merging, write allocation, conflicts beyond the way count,
+dirty eviction, clean refill, and a complete flush/invalidate walk. Its line transaction sequence and final byte
 array are compared against the independent model. Directed checks also cover
 backpressure, delayed response, refill errors, byte-addressed lane selection,
 physical range errors, and a failed maintenance writeback followed by a
@@ -59,7 +63,18 @@ hits accepted on the response edge of a clean refill and of a dirty
 writeback plus refill. A final 500-access stream with 40 percent random
 partial and full stores runs under seeded random gaps and line
 readiness/latency, then maintenance after that traffic must leave the
-external byte array identical to the oracle's. The target uses seed 30.
+external byte array identical to the oracle's. Its six tags over four sets
+overflow either way count. Both targets use seed 30.
+
+A replacement-order trace on one set is checked against hand-derived line
+transactions as well as the oracle, so a shared oracle/RTL error cannot pass.
+In the four-way trace every way is filled, a hit on way zero then makes the
+next miss evict way two (true LRU would evict way one), stores dirty two ways,
+and later misses write those dirty victims back in tree order before their
+refills; the final four lines then all hit in one edge. The two-way trace
+proves the single victim bit the same way. Every way of that set is then made
+dirty: the following maintenance walk must write them back in ascending way
+order and invalidate the set, so each line refills again.
 
 ## Composed memory-traffic smoke
 
