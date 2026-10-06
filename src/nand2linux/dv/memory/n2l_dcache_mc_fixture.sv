@@ -1,27 +1,29 @@
 `include "src/common/rtl/macros.vh"
 // Simulation memory always returns on the late-response interface.
 module n2l_dcache_mc_fixture #(
-    // I-/D-cache geometry under test (n2l_cache_pkg "Geometry"): 8 = 256
-    // sets (16 KiB, the product default), 6 = 64 sets (4 KiB, smallest)
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
-    // One tag-array entry: four {tag, valid, modified, mru} ways
-    parameter int TAG_ENTRY_WIDTH = 4 * (28 - CACHE_SET_ADRS_WIDTH + 3)
+    // D-cache geometry under test (n2l_cache_pkg "Geometry"): log2 sets
+    // (8 = 256 sets, the product default; 6 = 64 sets, the small
+    // eviction-pressure profile) and log2 ways (2 = four ways)
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
+    // One tag-array entry: {tag, valid, modified, mru} of every way
+    parameter int TAG_ENTRY_WIDTH = (2 ** DCACHE_WAY_WIDTH) * (28 - DCACHE_SET_ADRS_WIDTH + 3)
 ) (
     // Read-only pipeline-monitor observations at cache/RAM boundaries.
     output logic obs_data_write_en,
-    output logic [CACHE_SET_ADRS_WIDTH+1:0] obs_data_write_address,
+    output logic [DCACHE_SET_ADRS_WIDTH+DCACHE_WAY_WIDTH-1:0] obs_data_write_address,
     output logic [127:0] obs_result_line, obs_data_write_line,
     output logic obs_tag_read_en,
-    output logic [CACHE_SET_ADRS_WIDTH-1:0] obs_tag_address,
+    output logic [DCACHE_SET_ADRS_WIDTH-1:0] obs_tag_address,
     output logic obs_data_read_en,
-    output logic [CACHE_SET_ADRS_WIDTH+1:0] obs_data_address,
+    output logic [DCACHE_SET_ADRS_WIDTH+DCACHE_WAY_WIDTH-1:0] obs_data_address,
     output logic [127:0] obs_data_line,
     output logic [TAG_ENTRY_WIDTH-1:0] obs_tag_data,
     output logic obs_tag_write_en,
-    output logic [CACHE_SET_ADRS_WIDTH-1:0] obs_tag_write_address,
+    output logic [DCACHE_SET_ADRS_WIDTH-1:0] obs_tag_write_address,
     output logic [TAG_ENTRY_WIDTH-1:0] obs_tag_write_data,
     // The configured set-index width, for the address/tag-entry oracle
-    output logic [7:0] obs_set_bits,
+    output logic [7:0] obs_set_bits, obs_way_bits,
     output logic obs_lookup_valid, obs_lookup_probe,
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
@@ -113,7 +115,7 @@ module n2l_dcache_mc_fixture #(
     input logic sdram_req_ready, sdram_resp_valid, sdram_idle,
     input logic [127:0] sdram_resp_data
 );
-    n2l_pmon_dcache_fixture #(.CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) cache (.*);
+    n2l_pmon_dcache_fixture #(.DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH)) cache (.*);
     n2l_pkg::t_pmon_events unused_mc_events;
     n2l_pkg::t_mem_line_resp unused_fetch_resp;
     logic unused_fetch_ready, unused_data_ready, unused_fetch_late, unused_same_cycle;

@@ -531,7 +531,10 @@ class ComposedSemanticsTests(unittest.TestCase):
         self.assertEqual(derive_bounds(BOARD_PROFILE)["t_drain"], 1034)
         # Release readiness covers one tag sweep of the configured set count
         self.assertEqual(derive_bounds(SIM_PROFILE)["ready_bound"], 2 * (256 + 8))
-        self.assertEqual(derive_bounds(SIM_PROFILE, cache_num_set=64)["ready_bound"], 2 * (64 + 8))
+        self.assertEqual(derive_bounds(SIM_PROFILE, icache_num_set=64, dcache_num_set=64)["ready_bound"], 2 * (64 + 8))
+        # Per side: the two sweeps run in parallel, so the larger set count binds
+        self.assertEqual(derive_bounds(SIM_PROFILE, icache_num_set=1024)["ready_bound"], 2 * (1024 + 8))
+        self.assertEqual(derive_bounds(SIM_PROFILE, icache_num_set=64)["ready_bound"], 2 * (256 + 8))
 
 
 if __name__ == "__main__":

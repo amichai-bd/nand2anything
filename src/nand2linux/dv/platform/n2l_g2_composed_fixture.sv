@@ -1,8 +1,11 @@
 // G2 passive observation adapter: unchanged canonical halt/SDRAM composition.
 // Hierarchy names are source-checked. No forces, state injection or product hooks.
 module n2l_g2_composed_fixture #(
-    // Cache geometry under test, forwarded to the halt fixture's SoC
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // Per-side cache geometry under test, forwarded to the halt fixture's SoC
+    parameter int ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH
 ) (
     output logic clk,
     input logic rst, halt, rx_valid,
@@ -45,12 +48,13 @@ module n2l_g2_composed_fixture #(
     output logic ic_invalidating, ic_clear_tags,
     output logic [27:0] ic_accept_line, ic_terminal_line, ic_hit_line, ic_far_line, dc_writeback_line,
     output logic [2:0] ic_accept_tag,
-    output logic [CACHE_SET_ADRS_WIDTH+1:0] ic_array_address,
+    output logic [ICACHE_SET_ADRS_WIDTH+ICACHE_WAY_WIDTH-1:0] ic_array_address,
     output logic [127:0] ic_array_data,
     output logic dc_fill_accept, dc_fill_return, dc_drained, mc_drained,
     output logic [2:0] dc_fill_id, dc_return_id,
     output logic [27:0] dc_fill_line,
-    output logic [7:0] cache_set_bits
+    // The I-cache geometry, for the array-address oracle
+    output logic [7:0] ic_set_bits, ic_way_bits
 );
     timeunit 1ns;
     timeprecision 1ps;
@@ -118,9 +122,11 @@ module n2l_g2_composed_fixture #(
     assign dc_fill_line = u_platform.u_n2l_soc.fill_line_req.line_addr;
     assign dc_drained = u_platform.u_n2l_soc.dcache_drained;
     assign mc_drained = u_platform.u_n2l_soc.mc_drained;
-    assign cache_set_bits = 8'(CACHE_SET_ADRS_WIDTH);
+    assign ic_set_bits = 8'(ICACHE_SET_ADRS_WIDTH);
+    assign ic_way_bits = 8'(ICACHE_WAY_WIDTH);
     logic [11:0] unused_perf_events;
-    n2l_halt_fixture #(.CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) u_platform (
+    n2l_halt_fixture #(.ICACHE_SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .ICACHE_WAY_WIDTH(ICACHE_WAY_WIDTH),
+                       .DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH)) u_platform (
         .perf_events(unused_perf_events),
         .dv_ps2_clk (1'b1), .dv_ps2_data (1'b1),
         .clk(clk),

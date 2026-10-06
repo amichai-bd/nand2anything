@@ -21,19 +21,23 @@ package n2l_cache_pkg;
     parameter int CACHE_CL_WIDTH        = CACHE_WORD_WIDTH * CACHE_NUM_WORDS_IN_CL;   // 128
     parameter int CACHE_ADDRESS_WIDTH   = 32;                                        // the physical address width
     parameter int CACHE_OFFSET_WIDTH    = 4;                                         // log2(16 bytes)
-    parameter int CACHE_WAY_WIDTH       = 2;
-    parameter int CACHE_NUM_WAYS        = 2 ** CACHE_WAY_WIDTH;                       // 4, MRU replacement
     parameter int CACHE_CL_ADRS_WIDTH   = CACHE_ADDRESS_WIDTH - CACHE_OFFSET_WIDTH;  // the line address, address[31:4]
-    // Set count per side: a lookup-pipe parameter (n2l_cache_pipe_wrap), so
-    // the board top selects it. The product default is 256 sets x 4 ways x
-    // 16 B = 16 KiB with tag = address[31:12], the Sv32 physical page number
-    // (VIPT-ready: one way spans exactly one 4 KiB page); the smallest
-    // geometry is 64 sets (4 KiB, tag address[31:10]). The tag width, set-entry
-    // width and {set, way} data address derive from it inside the pipe.
-    parameter int CACHE_SET_ADRS_WIDTH  = 8;
-    // A way never spans more than one Sv32 page, so the set index stays within
-    // the page offset and a later virtually-indexed lookup needs no aliasing
-    // control; growth beyond 16 KiB adds ways, never set-index bits
+    // Each side has its own set count and way count: lookup-pipe parameters
+    // (n2l_cache_pipe_wrap) that the board top selects per side through
+    // n2l_soc. The defaults are the product geometry, 256 sets x 4 ways x
+    // 16 B = 16 KiB per side. The tag width, set-entry width and {set, way}
+    // data address derive from them inside the pipe. Replacement is the MRU
+    // bit flip on both sides.
+    //  - D side: virtually indexable, so one way never spans more than one
+    //    Sv32 page (sets x 16 B <= CACHE_WAY_BYTES_MAX, tag = address[31:12]
+    //    at 256 sets); growth adds ways, never set-index bits.
+    //  - I side: physically indexed and tagged (the fetch address is
+    //    translated before the lookup), so it has no page rule.
+    parameter int DCACHE_SET_ADRS_WIDTH = 8;
+    parameter int DCACHE_WAY_WIDTH      = 2;
+    parameter int ICACHE_SET_ADRS_WIDTH = 8;
+    parameter int ICACHE_WAY_WIDTH      = 2;
+    // The D-side page rule
     parameter int CACHE_WAY_BYTES_MAX   = 4096;
 
     // Address bit positions that do not depend on the set count
@@ -71,8 +75,6 @@ package n2l_cache_pkg;
     typedef logic [CACHE_MSB_OFFSET:0]                        t_cache_offset;
     typedef logic [CACHE_MSB_WORD_OFFSET:CACHE_LSB_WORD_OFFSET] t_cache_word_offset;
     typedef logic [CACHE_MSB_BYTE_OFFSET:CACHE_LSB_BYTE_OFFSET] t_cache_byte_offset;
-    typedef logic [CACHE_NUM_WAYS-1:0]                        t_cache_ways;
-    typedef logic [CACHE_NUM_WAYS-1:0][CACHE_CL_WIDTH-1:0]    t_cache_way_lines;
 
     //----------------------------------------------------------
     // Enumerations (one shared copy)

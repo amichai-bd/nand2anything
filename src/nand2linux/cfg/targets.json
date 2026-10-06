@@ -4118,6 +4118,114 @@
       "max_cycles": 10000,
       "public_depth": 1
     },
+    "n2l_pipeline_icache_set_pressure": {
+      "kind": "cocotb",
+      "description": "I-cache eviction pressure: ways+1 congruent lines in one set at the product I geometry, per-edge addressed-data oracle",
+      "top": "n2l_pmon_icache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_icache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_icache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 90,
+      "test_module": "src.nand2linux.dv.performance.test_pipeline_cache",
+      "testcase": "pipeline_icache_set_pressure",
+      "default_seed": 101,
+      "max_cycles": 10000,
+      "public_depth": 1
+    },
+    "n2l_pipeline_icache_small": {
+      "kind": "cocotb",
+      "description": "I-cache eviction pressure at the small I profile (64 sets x 4 ways, 4 KiB)",
+      "top": "n2l_pmon_icache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_icache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_icache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 90,
+      "test_module": "src.nand2linux.dv.performance.test_pipeline_cache",
+      "testcase": "pipeline_icache_set_pressure",
+      "default_seed": 101,
+      "max_cycles": 10000,
+      "public_depth": 1,
+      "parameters": {
+        "ICACHE_SET_ADRS_WIDTH": 6
+      }
+    },
+    "n2l_pipeline_icache_large": {
+      "kind": "cocotb",
+      "description": "A large physically indexed I geometry is accepted: 1024 sets x 4 ways (64 KiB, 16 KiB per way) under the same eviction-pressure oracle",
+      "top": "n2l_pmon_icache_fixture",
+      "sources": [
+        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/common/rtl/n2a_rom_portable.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
+        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
+        "src/nand2linux/rtl/ls/n2l_icache.sv",
+        "src/nand2linux/dv/pmon/n2l_pmon_icache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 90,
+      "test_module": "src.nand2linux.dv.performance.test_pipeline_cache",
+      "testcase": "pipeline_icache_set_pressure",
+      "default_seed": 101,
+      "max_cycles": 10000,
+      "public_depth": 1,
+      "parameters": {
+        "ICACHE_SET_ADRS_WIDTH": 10
+      }
+    },
     "n2l_pipeline_fetch_policy": {
       "kind": "cocotb",
       "description": "Four-line fetch reuse, LRU, demand priority and controlled admitted-prefetch latency",
@@ -4239,6 +4347,29 @@
       "testcase": "selected_cache_contract",
       "default_seed": 21,
       "max_cycles": 600
+    },
+    "n2l_selected_cache_dcache_page_negative": {
+      "kind": "cocotb",
+      "description": "Negative elaboration: a D-cache way larger than the 4 KiB page (512 sets) must be rejected by the D-side page rule",
+      "top": "n2l_selected_cache_fixture",
+      "sources": [
+        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
+        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
+        "src/nand2linux/dv/cache/n2l_selected_cache_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.cache.test_selected_cache",
+      "testcase": "selected_cache_contract",
+      "default_seed": 21,
+      "max_cycles": 600,
+      "parameters": {
+        "DCACHE_SET_ADRS_WIDTH": 9
+      }
     },
     "n2l_pipeline_tq": {
       "kind": "cocotb",
@@ -5729,7 +5860,7 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_tq_forward_byte": {
@@ -5758,7 +5889,7 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_tq_forward_halfword": {
@@ -5787,7 +5918,7 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_tq_forward_word": {
@@ -5816,7 +5947,7 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_mc_full_writeback_forward": {
@@ -5864,7 +5995,7 @@
       "max_cycles": 12000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_load_byte_mask": {
@@ -5929,7 +6060,7 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_dirty_store_pressure": {
@@ -5966,7 +6097,7 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_mc_read_queue_5": {
@@ -6115,7 +6246,7 @@
       "max_cycles": 2000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       }
     },
     "n2l_dcache_mc_composed": {
@@ -6157,7 +6288,7 @@
       "max_cycles": 6000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       },
       "timescale": "1ns/1ps"
     },
@@ -6200,7 +6331,7 @@
       "max_cycles": 6000,
       "public_depth": 1,
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6
       },
       "timescale": "1ns/1ps"
     },
@@ -6337,7 +6468,8 @@
       "public_depth": 1,
       "timescale": "1ns/1ps",
       "parameters": {
-        "CACHE_SET_ADRS_WIDTH": 8
+        "ICACHE_SET_ADRS_WIDTH": 8,
+        "DCACHE_SET_ADRS_WIDTH": 8
       }
     },
     "n2l_pending_stores_fault": {

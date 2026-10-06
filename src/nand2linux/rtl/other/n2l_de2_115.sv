@@ -31,9 +31,12 @@ module n2l_de2_115 #(
     // Quartus staging step overrides it with the staged vendor image name.
     parameter BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
     parameter bit BOOT_DMA_ENABLE = 1'b0,
-    // I-/D-cache set-index width: 256 sets x 4 ways x 16 B = 16 KiB per cache, tag =
-    // the Sv32 PPN (n2l_cache_pkg "Geometry")
-    parameter int CACHE_SET_ADRS_WIDTH = 8
+    // Per-side cache geometry (log2 sets, log2 ways; n2l_cache_pkg
+    // "Geometry"): 256 sets x 4 ways x 16 B = 16 KiB per cache
+    parameter int ICACHE_SET_ADRS_WIDTH = 8,
+    parameter int ICACHE_WAY_WIDTH      = 2,
+    parameter int DCACHE_SET_ADRS_WIDTH = 8,
+    parameter int DCACHE_WAY_WIDTH      = 2
 )(
     input  logic        CLOCK_50,
     input  logic [1:0]  KEY,
@@ -216,7 +219,10 @@ module n2l_de2_115 #(
         .UART_EXACT_2M_QUARTERS     (UART_EXACT_2M_QUARTERS),
         .CLINT_MTIME_DIVIDE         (CLK_SCALE),
         .BOOT_DMA_ENABLE            (BOOT_DMA_ENABLE),
-        .CACHE_SET_ADRS_WIDTH       (CACHE_SET_ADRS_WIDTH),
+        .ICACHE_SET_ADRS_WIDTH      (ICACHE_SET_ADRS_WIDTH),
+        .ICACHE_WAY_WIDTH           (ICACHE_WAY_WIDTH),
+        .DCACHE_SET_ADRS_WIDTH      (DCACHE_SET_ADRS_WIDTH),
+        .DCACHE_WAY_WIDTH           (DCACHE_WAY_WIDTH),
         .BOOT_ROM_ENABLE            (1'b1),
         .BOOT_ROM_HEX_NAME          (BOOT_ROM_HEX_NAME),
         .SDRAM_REFRESH_INTERVAL_CYCLES (REFRESH_INTERVAL_CYCLES),

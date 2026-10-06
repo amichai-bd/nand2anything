@@ -47,9 +47,13 @@ module n2l_halt_fixture #(
     // Only the separate ROM-shell composition overrides this default.
     parameter bit BOOT_ROM_ENABLE = 1'b0,
     parameter bit DV_PS2_INPUTS = 1'b0,
-    // I-/D-cache set count (n2l_soc CACHE_SET_ADRS_WIDTH): the product
-    // default 16 KiB; 6 selects the smallest (4 KiB) geometry
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // Per-side cache geometry (n2l_soc): the product default is 16 KiB per
+    // side; a set width of 6 selects the small (4 KiB) eviction-pressure
+    // profile of that side
+    parameter int ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH
 ) (
     output bit          clk,
     input  logic        rst,
@@ -250,7 +254,10 @@ module n2l_halt_fixture #(
     n2l_soc #(
         .BOOT_ROM_ENABLE   (BOOT_ROM_ENABLE),
         .CACHES_ENABLE     (1'b1),
-        .CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH),
+        .ICACHE_SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH),
+        .ICACHE_WAY_WIDTH      (ICACHE_WAY_WIDTH),
+        .DCACHE_SET_ADRS_WIDTH (DCACHE_SET_ADRS_WIDTH),
+        .DCACHE_WAY_WIDTH      (DCACHE_WAY_WIDTH),
         .VGA_ENABLE        (1'b0)
     ) u_n2l_soc (
         .clk                (clk),

@@ -2,11 +2,12 @@
 //----------------------------------------------------------
 // 1. The tag array (one set per entry: {tags, valid, modified, mru} of
 //    every way), cleared by a sweep after reset and on `clear`.
-// 2. One (sets x 4)x128 data array addressed by {set,selected_way}; tag
+// 2. One (sets x ways)x128 data array addressed by {set,selected_way}; tag
 //    compare in Q2 enables its only read port, yielding one full line in Q3.
-//    SET_ADRS_WIDTH selects the set count (n2l_cache_pkg "Geometry"):
-//    256 sets (16 KiB, 1024x128 data, 256x92 tags) by default, 64 sets
-//    (4 KiB, 256x128 data, 64x100 tags) at the smallest geometry.
+//    SET_ADRS_WIDTH and WAY_WIDTH select the side's geometry (n2l_cache_pkg
+//    "Geometry"): 256 sets x 4 ways (16 KiB, 1024x128 data, 256x92 tags) by
+//    default; 64 sets (4 KiB, 256x128 data, 64x100 tags) is the small
+//    eviction-pressure profile.
 // 3. The rv_cache_pipe between them.
 //----------------------------------------------------------
 
@@ -14,7 +15,10 @@
 
 module n2l_cache_pipe_wrap #(
     parameter bit DATA_SIDE      = 1'b1,
-    parameter int SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    parameter int SET_ADRS_WIDTH = DATA_SIDE ? n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH
+                                             : n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int WAY_WIDTH      = DATA_SIDE ? n2l_cache_pkg::DCACHE_WAY_WIDTH
+                                             : n2l_cache_pkg::ICACHE_WAY_WIDTH
 ) (
     input  logic                              clk,
     input  logic                              rst,
@@ -41,8 +45,8 @@ module n2l_cache_pipe_wrap #(
 );
 
     localparam int TAG_WIDTH       = n2l_cache_pkg::CACHE_CL_ADRS_WIDTH - SET_ADRS_WIDTH;
-    localparam int SET_WIDTH       = n2l_cache_pkg::CACHE_NUM_WAYS * (TAG_WIDTH + 3);   // {tags, valid, modified, mru}
-    localparam int DATA_ADRS_WIDTH = SET_ADRS_WIDTH + n2l_cache_pkg::CACHE_WAY_WIDTH;   // {set, way}
+    localparam int SET_WIDTH       = (2 ** WAY_WIDTH) * (TAG_WIDTH + 3);   // {tags, valid, modified, mru}
+    localparam int DATA_ADRS_WIDTH = SET_ADRS_WIDTH + WAY_WIDTH;           // {set, way}
 
     logic [SET_ADRS_WIDTH-1:0]  rd_set_Q1H;
     logic [SET_WIDTH-1:0]       rd_data_set_rsp_Q2H;
@@ -57,7 +61,7 @@ module n2l_cache_pipe_wrap #(
     n2l_cache_pkg::t_cache_cl   wr_line_data_Q3H;
     logic data_init_done_unused;
 
-    n2l_cache_pipe #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH)) u_rv_cache_pipe (
+    n2l_cache_pipe #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH), .WAY_WIDTH (WAY_WIDTH)) u_rv_cache_pipe (
         .clk                     (clk),
         .rst                     (rst),
         .pipe_lu_req_Q1H         (pipe_lu_req_Q1H),
@@ -105,7 +109,7 @@ module n2l_cache_pipe_wrap #(
         .init_done  (init_done)
     );
 
-    // One line-wide array, sets x 4 rows addressed by {set, selected_way}.
+    // One line-wide array, sets x ways rows addressed by {set, selected_way}.
     // The selected tag determines the sole read address and actual RAM rden.
     n2l_cache_array #(
         .WORD_WIDTH(n2l_cache_pkg::CACHE_CL_WIDTH),

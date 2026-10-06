@@ -14,8 +14,12 @@
 
 module n2l_cache_top #(
     parameter bit DATA_SIDE      = 1'b1,
-    // Set count (n2l_cache_pkg "Geometry"); the TQs are independent of it
-    parameter int SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // The side's set and way counts (n2l_cache_pkg "Geometry"); the TQs
+    // are independent of them
+    parameter int SET_ADRS_WIDTH = DATA_SIDE ? n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH
+                                             : n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int WAY_WIDTH      = DATA_SIDE ? n2l_cache_pkg::DCACHE_WAY_WIDTH
+                                             : n2l_cache_pkg::ICACHE_WAY_WIDTH
 ) (
     input  logic                              clk,
     input  logic                              rst,
@@ -109,7 +113,7 @@ module n2l_cache_top #(
         end
     endgenerate
 
-    n2l_cache_pipe_wrap #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH)) u_rv_cache_pipe_wrap (
+    n2l_cache_pipe_wrap #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH), .WAY_WIDTH (WAY_WIDTH)) u_rv_cache_pipe_wrap (
         .clk                   (clk),
         .rst                   (rst),
         .clear                 (clear),

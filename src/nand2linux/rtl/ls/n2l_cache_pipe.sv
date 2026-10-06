@@ -11,12 +11,17 @@
 module n2l_cache_pipe #(
     parameter bit DATA_SIDE = 1'b1,
     // Set index address[LSB_SET +: SET_ADRS_WIDTH]; the tag is every address
-    // bit above it (n2l_cache_pkg "Geometry")
-    parameter int SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
-    // Derived from SET_ADRS_WIDTH for the array port widths; never overridden
+    // bit above it. Each side has its own geometry (n2l_cache_pkg "Geometry")
+    parameter int SET_ADRS_WIDTH = DATA_SIDE ? n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH
+                                             : n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    // log2 of the way count
+    parameter int WAY_WIDTH      = DATA_SIDE ? n2l_cache_pkg::DCACHE_WAY_WIDTH
+                                             : n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    // Derived from SET_ADRS_WIDTH and WAY_WIDTH for the array port widths;
+    // never overridden
     parameter int TAG_WIDTH       = n2l_cache_pkg::CACHE_CL_ADRS_WIDTH - SET_ADRS_WIDTH,
-    parameter int SET_WIDTH       = n2l_cache_pkg::CACHE_NUM_WAYS * (TAG_WIDTH + 3),
-    parameter int DATA_ADRS_WIDTH = SET_ADRS_WIDTH + n2l_cache_pkg::CACHE_WAY_WIDTH
+    parameter int SET_WIDTH       = (2 ** WAY_WIDTH) * (TAG_WIDTH + 3),
+    parameter int DATA_ADRS_WIDTH = SET_ADRS_WIDTH + WAY_WIDTH
 ) (
     input  logic                                 clk,
     input  logic                                 rst,
@@ -59,24 +64,27 @@ module n2l_cache_pipe #(
     // Set-count dependent records
     //----------------------------------------------------------
 
-    typedef logic [TAG_WIDTH-1:0]                                   t_tag;
-    typedef logic [SET_ADRS_WIDTH-1:0]                              t_set_address;
-    typedef logic [n2l_cache_pkg::CACHE_NUM_WAYS-1:0][TAG_WIDTH-1:0] t_way_tags;
+    localparam int NUM_WAYS = 2 ** WAY_WIDTH;
+
+    typedef logic [TAG_WIDTH-1:0]                t_tag;
+    typedef logic [SET_ADRS_WIDTH-1:0]           t_set_address;
+    typedef logic [NUM_WAYS-1:0]                 t_ways;
+    typedef logic [NUM_WAYS-1:0][TAG_WIDTH-1:0]  t_way_tags;
 
     typedef struct packed {
         t_way_tags                  tags;
-        n2l_cache_pkg::t_cache_ways valid;
-        n2l_cache_pkg::t_cache_ways modified;
-        n2l_cache_pkg::t_cache_ways mru;
+        t_ways valid;
+        t_ways modified;
+        t_ways mru;
     } t_set_rd_rsp;
 
     typedef struct packed {
         logic                       en;
         t_set_address               set;
         t_way_tags                  tags;
-        n2l_cache_pkg::t_cache_ways valid;
-        n2l_cache_pkg::t_cache_ways modified;
-        n2l_cache_pkg::t_cache_ways mru;
+        t_ways valid;
+        t_ways modified;
+        t_ways mru;
     } t_set_wr_req;
 
     typedef struct packed {
@@ -96,13 +104,13 @@ module n2l_cache_pipe #(
         logic                                        hit;
         logic                                        miss;
         logic                                        mb_hit_cancel;
-        n2l_cache_pkg::t_cache_ways                  set_ways_valid;
-        n2l_cache_pkg::t_cache_ways                  set_ways_modified;
-        n2l_cache_pkg::t_cache_ways                  set_ways_mru;
+        t_ways                  set_ways_valid;
+        t_ways                  set_ways_modified;
+        t_ways                  set_ways_mru;
         t_way_tags                                   set_ways_tags;
-        n2l_cache_pkg::t_cache_ways                  set_ways_victim;
-        n2l_cache_pkg::t_cache_ways                  set_ways_hit;
-        logic [n2l_cache_pkg::CACHE_WAY_WIDTH-1:0]   set_ways_enc_hit;
+        t_ways                  set_ways_victim;
+        t_ways                  set_ways_hit;
+        logic [WAY_WIDTH-1:0]   set_ways_enc_hit;
         n2l_cache_pkg::t_cache_cl                    cl_data;
         n2l_cache_pkg::t_cache_word                  data;
         logic                                        fill_modified;
@@ -137,22 +145,22 @@ module n2l_cache_pipe #(
     t_cl_wr_req                                    wr_data_cl_Q3H;
     t_cl_wr_req                                    wr_data_cl_Q4H;
 
-    n2l_cache_pkg::t_cache_ways                    way_tag_match_Q2H;
-    logic [n2l_cache_pkg::CACHE_WAY_WIDTH-1:0]     way_tag_enc_match_Q2H;
-    n2l_cache_pkg::t_cache_ways                    set_ways_mru_Q2H;
-    n2l_cache_pkg::t_cache_ways                    set_ways_victim_Q2H;
-    n2l_cache_pkg::t_cache_ways                    set_ways_modified_Q2H;
-    n2l_cache_pkg::t_cache_ways                    set_ways_valid_Q2H;
+    t_ways                    way_tag_match_Q2H;
+    logic [WAY_WIDTH-1:0]     way_tag_enc_match_Q2H;
+    t_ways                    set_ways_mru_Q2H;
+    t_ways                    set_ways_victim_Q2H;
+    t_ways                    set_ways_modified_Q2H;
+    t_ways                    set_ways_valid_Q2H;
     t_way_tags                                     set_ways_tags_Q2H;
     t_way_tags                                     og_set_ways_tags_Q2H;
     t_way_tags                                     og_set_ways_tags_Q3H;
-    logic [n2l_cache_pkg::CACHE_WAY_WIDTH-1:0]     set_ways_enc_victim_Q2H;
-    logic [n2l_cache_pkg::CACHE_WAY_WIDTH-1:0]     set_ways_enc_victim_Q3H;
-    n2l_cache_pkg::t_cache_ways                    set_ways_lru_Q2H;
-    n2l_cache_pkg::t_cache_ways                    set_ways_free_Q2H;
-    n2l_cache_pkg::t_cache_ways                    first_free_way_Q2H;
-    n2l_cache_pkg::t_cache_ways                    first_lru_way_Q2H;
-    n2l_cache_pkg::t_cache_ways                    victim_and_modified_Q2H;
+    logic [WAY_WIDTH-1:0]     set_ways_enc_victim_Q2H;
+    logic [WAY_WIDTH-1:0]     set_ways_enc_victim_Q3H;
+    t_ways                    set_ways_lru_Q2H;
+    t_ways                    set_ways_free_Q2H;
+    t_ways                    first_free_way_Q2H;
+    t_ways                    first_lru_way_Q2H;
+    t_ways                    victim_and_modified_Q2H;
     logic                           dirty_evict_Q2H;
     logic                           any_free_way_Q2H;
     logic                           any_lru_way_Q2H;
@@ -219,7 +227,7 @@ module n2l_cache_pipe #(
 
     // Tag compare per way
     always_comb begin
-        for (int way = 0; way < n2l_cache_pkg::CACHE_NUM_WAYS; way++) begin
+        for (int way = 0; way < NUM_WAYS; way++) begin
             way_tag_match_Q2H[way] = (rd_data_set_rsp_Q2H.tags[way] == pre_cache_pipe_lu_Q2H.lu_tag) &&
                                      rd_data_set_rsp_Q2H.valid[way] && pre_cache_pipe_lu_Q2H.lu_valid;
         end
@@ -236,12 +244,12 @@ module n2l_cache_pipe #(
     assign set_ways_free_Q2H = ~rd_data_set_rsp_Q2H.valid;
     always_comb begin
         first_free_way_Q2H = '0;
-        for (int bit_index = 0; bit_index < n2l_cache_pkg::CACHE_NUM_WAYS; bit_index++)
+        for (int bit_index = 0; bit_index < NUM_WAYS; bit_index++)
             first_free_way_Q2H[bit_index] = set_ways_free_Q2H[bit_index] & (!(|first_free_way_Q2H));
     end
     always_comb begin
         first_lru_way_Q2H = '0;
-        for (int bit_index = 0; bit_index < n2l_cache_pkg::CACHE_NUM_WAYS; bit_index++)
+        for (int bit_index = 0; bit_index < NUM_WAYS; bit_index++)
             first_lru_way_Q2H[bit_index] = set_ways_lru_Q2H[bit_index] & (!(|first_lru_way_Q2H));
     end
 
@@ -304,13 +312,13 @@ module n2l_cache_pipe #(
     // Way encodings
     always_comb begin
         way_tag_enc_match_Q2H = '0;
-        for (int way = 0; way < n2l_cache_pkg::CACHE_NUM_WAYS; way++)
-            if (way_tag_match_Q2H[way]) way_tag_enc_match_Q2H = way[n2l_cache_pkg::CACHE_WAY_WIDTH-1:0];
+        for (int way = 0; way < NUM_WAYS; way++)
+            if (way_tag_match_Q2H[way]) way_tag_enc_match_Q2H = way[WAY_WIDTH-1:0];
     end
     always_comb begin
         set_ways_enc_victim_Q2H = '0;
-        for (int way = 0; way < n2l_cache_pkg::CACHE_NUM_WAYS; way++)
-            if (set_ways_victim_Q2H[way]) set_ways_enc_victim_Q2H = way[n2l_cache_pkg::CACHE_WAY_WIDTH-1:0];
+        for (int way = 0; way < NUM_WAYS; way++)
+            if (set_ways_victim_Q2H[way]) set_ways_enc_victim_Q2H = way[WAY_WIDTH-1:0];
     end
 
     // The registered lookup, as the TQ admits it (its flops only)
@@ -484,18 +492,24 @@ module n2l_cache_pipe #(
     // Assertions
     //----------------------------------------------------------
 
-    // Static geometry: one way (sets x line bytes) spans at most one 4 KiB
-    // Sv32 page, so the set index lies inside the page offset (VIPT-ready);
-    // the derived widths are never overridden
-    `N2A_ASSERT_PARAM(g_cache_way_fits_page,
-        (SET_ADRS_WIDTH >= 1) &&
+    // Static geometry, per side. Both sides need at least two sets and two
+    // ways (the MRU bit flip). The data side stays virtually indexable: one
+    // way (sets x line bytes) spans at most one 4 KiB Sv32 page, so its set
+    // index lies inside the page offset. The instruction side is physically
+    // indexed (the fetch address is translated before the lookup) and has no
+    // page rule. The derived widths are never overridden.
+    `N2A_ASSERT_PARAM(g_cache_geometry,
+        (SET_ADRS_WIDTH >= 1) && (WAY_WIDTH >= 1),
+        "n2l_cache_pipe: a cache needs at least two sets and two ways")
+    `N2A_ASSERT_PARAM(g_dcache_way_fits_page,
+        !DATA_SIDE ||
         ((2 ** SET_ADRS_WIDTH) * n2l_cache_pkg::CACHE_NUM_BYTES_IN_CL <= n2l_cache_pkg::CACHE_WAY_BYTES_MAX),
-        "n2l_cache_pipe: sets x line bytes must not exceed the 4 KiB page (CACHE_WAY_BYTES_MAX)")
+        "n2l_cache_pipe: a D-cache way (sets x line bytes) must not exceed the 4 KiB page (CACHE_WAY_BYTES_MAX)")
     `N2A_ASSERT_PARAM(g_cache_derived_widths,
         (TAG_WIDTH == n2l_cache_pkg::CACHE_CL_ADRS_WIDTH - SET_ADRS_WIDTH) &&
-        (SET_WIDTH == n2l_cache_pkg::CACHE_NUM_WAYS * (TAG_WIDTH + 3)) &&
-        (DATA_ADRS_WIDTH == SET_ADRS_WIDTH + n2l_cache_pkg::CACHE_WAY_WIDTH),
-        "n2l_cache_pipe: TAG_WIDTH, SET_WIDTH and DATA_ADRS_WIDTH derive from SET_ADRS_WIDTH")
+        (SET_WIDTH == NUM_WAYS * (TAG_WIDTH + 3)) &&
+        (DATA_ADRS_WIDTH == SET_ADRS_WIDTH + WAY_WIDTH),
+        "n2l_cache_pipe: TAG_WIDTH, SET_WIDTH and DATA_ADRS_WIDTH derive from SET_ADRS_WIDTH and WAY_WIDTH")
 
     `N2A_ASSERT_ERROR_KNOWN(cache_pipe_lu_valid_known, clk, rst, pipe_lu_req_Q1H.valid)
     // The admission answers exactly the Q2H core lookup (data side) and is
