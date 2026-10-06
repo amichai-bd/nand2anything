@@ -30,6 +30,7 @@ class ObservedCache(Cache):
         if int(self.d.rst.value):
             if self.fetch_metrics:
                 self.fetch_metrics.reset_epoch()
+            self.plru.clear()
             return
         names = ('tag_read_en', 'tag_address', 'data_read_en', 'data_address',
                  'lookup_valid', 'lookup_address', 'lookup_op', 'lookup_tag',
@@ -43,7 +44,8 @@ class ObservedCache(Cache):
             row.update({name: int(getattr(self.d, 'obs_'+name).value) for name in
                         ('buffer_write','buffer_prefetched','buffer_slot','buffer_line',
                          'prefetch_hit_done','prefetch_hit_line','prefetch_fill_done','prefetch_fill_line')})
-            row.update(invalidate=int(self.d.invalidate.value), fetch_address=int(self.d.fetch_word_addr_Q100H.value) << 2,
+            row.update(invalidate=int(self.d.invalidate.value), clear_tags=int(self.d.obs_clear_tags.value),
+                       fetch_address=int(self.d.fetch_word_addr_Q100H.value) << 2,
                        fetch_enable=int(self.d.fetch_rd_en_Q100H.value),
                        fetch_ready=int(self.d.ready_Q101H.value),
                        iprobe_request=int(self.d.iprobe_req.value),
@@ -97,7 +99,9 @@ class ObservedCache(Cache):
         choice; a hit reads it in Q2. So this edge's write was chosen before
         this edge's read touched its set."""
         geometry = CacheGeometry.from_port(self.d.obs_set_bits, self.d.obs_way_bits, data_side=False)
-        if row['invalidate']:
+        # fence.i clears the valid flops only after its drain (owed fills
+        # still install first), on the edge clear_tags is high
+        if row['clear_tags']:
             for model in self.plru.values():
                 model.invalidate()
         mask = geometry.ways - 1

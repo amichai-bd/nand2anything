@@ -30,6 +30,8 @@ module n2l_pmon_icache_fixture #(
     output logic [TAG_ENTRY_WIDTH-1:0] obs_tag_write_data,
     // The configured set-index width, for the address/tag-entry oracle
     output logic [7:0] obs_set_bits, obs_way_bits,
+    // The edge the I-cache valid flops clear (fence.i after its drain)
+    output logic obs_clear_tags,
     output logic obs_lookup_valid, obs_lookup_probe,
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
@@ -81,6 +83,7 @@ module n2l_pmon_icache_fixture #(
     n2l_icache #(.SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH(ICACHE_WAY_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
     assign obs_set_bits = 8'(ICACHE_SET_ADRS_WIDTH);
     assign obs_way_bits = 8'(ICACHE_WAY_WIDTH);
+    assign obs_clear_tags = dut.clear_tags;
     // Public cache-composition port: witness of legal queue occupancy.
     assign obs_lookup_response_valid = dut.iss_valid_Q3H && (dut.pipe_hit_Q3H || dut.pipe_miss_Q3H);
     assign obs_lookup_response_line = dut.iss_line_Q3H;

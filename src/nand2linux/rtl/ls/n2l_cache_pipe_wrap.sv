@@ -129,6 +129,10 @@ module n2l_cache_pipe_wrap #(
             `N2A_DFF_EN(rd_set_Q2H, rd_set_Q1H, clk, pipe_lu_req_Q1H.valid)
             assign valid_Q2H           = valid_rows[rd_set_Q2H];
             assign tag_ram_wr_data     = {wr_set_data_Q2H[SET_WIDTH-1 -: TAGS_WIDTH], wr_set_data_Q2H[NUM_WAYS-2:0]};
+            // The split store drops the I side's modified bits and the unused
+            // top bit of its tree-PLRU field: both are always zero
+            `N2A_ASSERT_ERROR_NEVER(i_set_store_drops_only_zero_bits, clk, rst,
+                wr_set_en_Q2H && (|wr_set_data_Q2H[2*NUM_WAYS-1:NUM_WAYS-1]))
             assign rd_data_set_rsp_Q2H = {tag_ram_q[TAG_RAM_WIDTH-1 -: TAGS_WIDTH], valid_Q2H,
                                           {NUM_WAYS{1'b0}}, 1'b0, tag_ram_q[NUM_WAYS-2:0]};
         end
