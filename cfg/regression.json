@@ -3888,39 +3888,39 @@
       "level": "level0",
       "measurement": {
         "entry": "registry:hack_program_smoke:test",
-        "run_id": "4ff80ea409dc41aeb2e85c545172369d",
+        "run_id": "4708b8b98a074841bc328bd22a0ff6dd",
         "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 8.989622992987279,
+        "elapsed": 18.73632015200019,
         "result": "PASS",
-        "recipe_sha256": "406cfc338f5e420744a445120ec5efd48359e6214804c83137ec9e1a9c7c0edd",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+        "recipe_sha256": "5e0ce6e472f35ae5a92bc01bdf6755450ee90e6140b519720ff2c985be4e37f2",
+        "revision": "45d57794db28d8a8d3e63ec677f09a5e42a5e642"
       }
     },
     "registry:hack_alu:test": {
       "level": "level1",
       "measurement": {
         "entry": "registry:hack_alu:test",
-        "run_id": "14873b8394e14b54b69fca4836b68b29",
+        "run_id": "d7428c7d99d04de3b03bdc88695ee718",
         "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 9.185182975023054,
+        "elapsed": 13.665637001000505,
         "result": "PASS",
-        "recipe_sha256": "edc2072d5df4cfa276c2691588d13a2556df833542d0cd72d326f671f41bceaf",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+        "recipe_sha256": "4be833d8742f8680a164aa3be56dc8354b680796219dd233fe0f63ff7151712d",
+        "revision": "45d57794db28d8a8d3e63ec677f09a5e42a5e642"
       }
     },
     "registry:hack_cpu_step:test": {
       "level": "level1",
       "measurement": {
         "entry": "registry:hack_cpu_step:test",
-        "run_id": "a86f98e1748c409ea36740a699cd5080",
+        "run_id": "ba92c59bbb5642c7a98e726cf8a845a4",
         "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 9.20977232902078,
+        "elapsed": 8.308770392999577,
         "result": "PASS",
-        "recipe_sha256": "92e1ebc512aa260c7b9b8e5ac91c9ebf6bd958dff3e59b8700c58958b32258d2",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+        "recipe_sha256": "484bd3a315e723bf443db1a22b651fdd9f856008db7ebe4a3eb989b41a52651d",
+        "revision": "45d57794db28d8a8d3e63ec677f09a5e42a5e642"
       }
     },
     "python:src/nand2linux/tools/tests/test_jtag_fit_accept.py": {

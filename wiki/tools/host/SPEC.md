@@ -62,6 +62,11 @@ Fix commands follow the distribution: `ID`/`ID_LIKE` in `/etc/os-release`
 containing `arch` selects `sudo pacman -S --needed <pkg>`, and any other
 distribution gets `sudo apt install <pkg>`. The check never runs them.
 
+The `host` resolution is also the importable `is_wsl(Host())`.
+[`n2t_quartus.py`](../../../src/nand2tetris/tools/n2t_quartus.py) uses it to
+take no heavy lock on the WSL build host
+([DE2-115 build flow](../../src/nand2tetris/fpga/DE2-115.md#build-flow)).
+
 ## WSL2 Windows Quartus
 
 The canonical Quartus on WSL2 is the native Linux install (host setup BKM). It

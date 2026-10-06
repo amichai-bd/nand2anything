@@ -73,6 +73,7 @@ from the ports, so the identical testcase runs on the geometry fixtures.
 | `common_sdp_ram_512x141` | portable, nand2doom packed I-cache way geometry |
 | `common_sdp_ram_intel_stub` | `n2a_sdp_ram_intel.sv` driven through the DV `altsyncram` port stub, default geometry |
 | `common_sync_ram_intel_stub` | `n2a_sync_ram_intel.sv` through the same stub, using `sync_ram_contract` |
+| `common_sync_ram_asic` | `n2a_sync_ram_asic.sv`, behavioral soft memory, default geometry, `sync_ram_contract` |
 | `common_sync_ram_512x141` | portable `n2a_sync_ram`, nand2doom packed I-cache way geometry, `sync_ram_contract` |
 | `common_sync_ram_16384x8` | portable `n2a_sync_ram`, nand2doom framebuffer CPU bank geometry, `sync_ram_contract` |
 
@@ -282,13 +283,16 @@ not a pass.
 
 `python3 -m unittest src/common/dv/memory/test_memory_backends.py` needs no
 simulator. It requires each pair of backend files to define one module name
-with identical public ports and contract parameters, pins the exact
+with identical public ports and contract parameters, requires
+`n2a_sync_ram_asic.sv` to match the portable port list, contract parameters,
+and read-first macros without an `` `ifdef ``, pins the exact
 `altsyncram` parameter table and the exact pin connections and tie levels per
 Intel file (and checks that wrong-clock, wrong-tie and mixed-RDW mutations are
 detected; for the true-dual-port backend also the two same-port modes and the
 functional `wren_b`/`data_b` pins), keeps per-contract forbidden literals, forbids `ifdef` in backend
-files, checks the held composition is backend-neutral and the ROM backends
-share their image selectors, forbids both backends of a pair or the DV stub in
+files including the ASIC file, checks the held composition is backend-neutral and the ROM backends
+share their image selectors, forbids both backends of a pair, more than one
+`n2a_sync_ram` backend, the ASIC file in a Quartus list, or the DV stub in
 any Verilator target or Quartus source list (the Linux checked-in QSF and the
 Doom configuration), requires the stub only in `*_intel_stub` and
 `common_altsyncram_stub_reject_*` targets, requires a `.mif` staging entry for

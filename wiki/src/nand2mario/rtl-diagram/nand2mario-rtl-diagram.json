@@ -9019,7 +9019,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "754f27e58e1ed3ff9c13e29e685f1a6e734f1845",
+ "repository_head": "fccf78bd836aba7aba02642a1b696c102fa30b95",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -9048,7 +9048,7 @@
    "lines": 15,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "ca8ea19acf215003925b41a664ab200aa5e21609b8316b576702f1d371a6eeee"
+   "sha256": "ebbd0b488625ce49237a902e55ff9243e07703696a9c9e870ed0702aff236893"
   },
   {
    "lines": 26,

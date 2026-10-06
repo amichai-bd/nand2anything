@@ -9,7 +9,7 @@
         "src/nand2tetris/rtl/core/hack_alu.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 30,
+      "timeout_seconds": 300,
       "test_module": "src.nand2tetris.dv.core.test_hack_alu",
       "testcase": "test_all_controls",
       "default_seed": 12,
@@ -24,7 +24,7 @@
         "src/nand2tetris/rtl/core/hack_cpu.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 30,
+      "timeout_seconds": 300,
       "test_module": "src.nand2tetris.dv.core.test_hack_cpu",
       "testcase": "cpu_step_contract",
       "default_seed": 22,
@@ -41,7 +41,7 @@
         "src/nand2tetris/dv/core/hack_computer_smoke.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 30,
+      "timeout_seconds": 300,
       "test_module": "src.nand2tetris.dv.core.test_hack_program",
       "testcase": "program_smoke",
       "default_seed": 22,

@@ -64,6 +64,7 @@ writes before checking reads.
 | --- | --- |
 | Portable RTL | `src/common/rtl/n2a_sync_ram.sv` |
 | Intel backend RTL (Quartus source lists only) | `src/common/rtl/n2a_sync_ram_intel.sv`; parameters owned by [SHARED_CONTRACTS](SHARED_CONTRACTS.md#intel-altsyncram-parameters) |
+| ASIC backend RTL (ASIC source lists only) | `src/common/rtl/n2a_sync_ram_asic.sv`; same ports, contract parameters, and read-first macros as the portable file. Probed by `common_sync_ram_asic`. |
 | Intel wiring probe | `cfg/targets.json` target `common_sync_ram_intel_stub` through `src/common/dv/memory/n2a_altsyncram_port_stub.sv` |
 | Behavioral test and Python model | `src/common/dv/memory/test_sync_ram.py` |
 | Invalid-parameter fixtures | Four `src/common/dv/memory/n2a_sync_ram_invalid_*_fixture.sv` probes cover zero data width, too-small and non-power-of-two depths, and address-width mismatch; each has a matching target. |

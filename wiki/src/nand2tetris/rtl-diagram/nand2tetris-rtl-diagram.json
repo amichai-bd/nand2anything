@@ -381,7 +381,7 @@
      "orig_name": "n2a_sync_ram",
      "source": "src/common/rtl/n2a_sync_ram.sv",
      "specialization": "D10_A8",
-     "tldr": "Common one-clock single-port RAM contract: one-edge registered read on every edge, optional full-word write, old word on a same-address collision, no reset or initialization; sized by DATA_WIDTH and DEPTH with illegal sizes rejected at elaboration. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in SINGLE_PORT mode for Quartus.",
+     "tldr": "Common one-clock single-port RAM contract: one-edge registered read on every edge, optional full-word write, old word on a same-address collision, no reset or initialization; sized by DATA_WIDTH and DEPTH with illegal sizes rejected at elaboration. The source list selects the backend: the portable inferred array for Verilator targets, the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in SINGLE_PORT mode for Quartus, or the behavioral ASIC file for an ASIC source list.",
      "tldr_source": "curated"
     }
    },
@@ -1245,7 +1245,7 @@
      "orig_name": "n2a_sync_ram",
      "source": "src/common/rtl/n2a_sync_ram.sv",
      "specialization": "D10_DB4000_Ae",
-     "tldr": "Common one-clock single-port RAM contract: one-edge registered read on every edge, optional full-word write, old word on a same-address collision, no reset or initialization; sized by DATA_WIDTH and DEPTH with illegal sizes rejected at elaboration. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in SINGLE_PORT mode for Quartus.",
+     "tldr": "Common one-clock single-port RAM contract: one-edge registered read on every edge, optional full-word write, old word on a same-address collision, no reset or initialization; sized by DATA_WIDTH and DEPTH with illegal sizes rejected at elaboration. The source list selects the backend: the portable inferred array for Verilator targets, the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in SINGLE_PORT mode for Quartus, or the behavioral ASIC file for an ASIC source list.",
      "tldr_source": "curated"
     },
     "n2a_tdp_ram__D10_DB2000_Ad": {
@@ -1484,7 +1484,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "107b79d229d197df57af992fb2c39b8de10fc900",
+ "repository_head": "fccf78bd836aba7aba02642a1b696c102fa30b95",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
@@ -1513,7 +1513,7 @@
    "lines": 15,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "ca8ea19acf215003925b41a664ab200aa5e21609b8316b576702f1d371a6eeee"
+   "sha256": "ebbd0b488625ce49237a902e55ff9243e07703696a9c9e870ed0702aff236893"
   },
   {
    "lines": 12,
