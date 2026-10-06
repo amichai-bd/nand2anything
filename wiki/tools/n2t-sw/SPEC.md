@@ -324,10 +324,8 @@ against Python decimal strings. Screens are written to
 entry of the `tetris` area.
 
 `registry:hack_tetris:test` declares both `Output.jack` and `Font.vm` as
-ROM build inputs. Adding them changes its execution recipe, so its historical
-measurement is retained and its classification is pending (`level: null`)
-until a new clean measurement is reviewed under the
-[build SPEC](../build/SPEC.md#execution-and-bounded-calibration).
-While pending, level1 selects the other classified entries; explicitly run
-`python3 tools/build/regress.py calibrate --entry registry:hack_tetris:test`
-to exercise the affected RTL consumer without claiming runtime qualification.
+ROM build inputs. That changed its execution recipe, so it was re-measured
+with a clean `python3 tools/build/regress.py calibrate --entry
+registry:hack_tetris:test` run under the
+[build SPEC](../build/SPEC.md#execution-and-bounded-calibration) and remains a
+`level1` entry of the `tetris` area.

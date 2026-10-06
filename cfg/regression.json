@@ -4112,16 +4112,16 @@
         "registry.json"
       ],
       "tools": {},
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_tetris:test",
-        "run_id": "ec4186f2d6db4baa8c05ee6dfb6c4acf",
-        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
+        "run_id": "2706e3fe909e46e188df29bfc7f51f2b",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 375.766,
+        "elapsed": 32.76955517500028,
         "result": "PASS",
-        "recipe_sha256": "448a347a823b4649acec21d9796a1eca52b7e771f86cead9c739281f961a1e25",
-        "revision": "9d1a300eb40e160b57c0017ca042d9408255ba00"
+        "recipe_sha256": "d232be83d3b27c7de5991aa1c7ba227952ee9fea3eb6c80b8d813a8850c33de9",
+        "revision": "2c6cade98bf53ce24c8bd0b544ac7b6ac9213bbf"
       }
     },
     "python:src/nand2tetris/tools/tests/test_tetris_sim.py": {
