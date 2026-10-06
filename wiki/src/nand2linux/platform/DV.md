@@ -1366,6 +1366,13 @@ negative file/message/category mutations. Strict rc1 stays inventory evidence,
 never behavior PASS. A separate zero-diagnostic, assertion-enabled finite run
 is required; full G3 remains PENDING.
 
+
+The [command sequencer](MAS.md#sdram-command-sequencer) change re-pins the
+SDRAM package, controller, memory controller, device model and boot-owner mux
+in the direct-G3, composed-MC-G3, board and loader guards. A fresh
+uncontrolled strict frontend of every composition naming each control
+(`--lint-only --Wall --timing --assert`) gives the same uncovered-diagnostic
+and unused-rule sets as the base commit, so no rule changes.
 ## Memory-controller write-buffer witness
 
 The native target allows 180 seconds per build/run command for compilation
