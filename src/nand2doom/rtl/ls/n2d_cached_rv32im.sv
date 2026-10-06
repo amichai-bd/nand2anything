@@ -161,6 +161,8 @@ module n2d_cached_rv32im #(
         .line_request_address_o(data_line_request_address_o),
         .line_request_write_data_o(data_line_request_write_data_o),
         .line_request_byte_enable_o(data_line_request_byte_enable_o),
+        // This composition keeps the plain D-cache (PREFETCH_LINES 0).
+        .line_request_prefetch_o(),
         .line_response_valid_i(data_line_response_valid_i),
         .line_response_data_i(data_line_response_data_i),
         .line_response_error_i(data_line_response_error_i),
@@ -169,6 +171,9 @@ module n2d_cached_rv32im #(
         .maintenance_done_o(data_maintenance_done_o),
         .maintenance_error_o(data_maintenance_error_o),
         .hit_event_o(data_hit_event_o),
-        .miss_event_o(data_miss_event_o)
+        .miss_event_o(data_miss_event_o),
+        .prefetch_issue_event_o(),
+        .prefetch_useful_event_o(),
+        .prefetch_drop_event_o()
     );
 endmodule

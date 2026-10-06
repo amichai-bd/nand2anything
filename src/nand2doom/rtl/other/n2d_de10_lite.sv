@@ -16,6 +16,7 @@ module n2d_de10_lite (
     logic init_done, halt_ack;
     // Instruction line traffic is read-only; its write payload is unused.
     /* verilator lint_off UNUSEDSIGNAL */
+    logic [2:0] memory_request_prefetch;
     logic [2:0] memory_request_valid, memory_request_ready, memory_request_write;
     logic [77:0] memory_request_address;
     logic [383:0] memory_request_write_data, memory_response_data;
@@ -40,7 +41,8 @@ module n2d_de10_lite (
     // Half-width framebuffer banks keep both banks within the MAX 10 M9K
     // budget of one full-width bank (video/HAS.md); the D-cache stays at
     // 16 KiB two-way (memory/HAS.md).
-    n2d_system #(.FRAMEBUFFER_FULL_WIDTH(1'b0), .DCACHE_WAYS(2)) u_system (
+    n2d_system #(.FRAMEBUFFER_FULL_WIDTH(1'b0), .DCACHE_WAYS(2),
+                 .DCACHE_PREFETCH_LINES(2)) u_system (
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RXD),
@@ -92,6 +94,7 @@ module n2d_de10_lite (
         .frame_end_o(),
         .frame_sequence_o(),
         .memory_request_valid_o(memory_request_valid),
+        .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),
         .memory_request_write_o(memory_request_write),
         .memory_request_address_o(memory_request_address),
@@ -105,6 +108,7 @@ module n2d_de10_lite (
     n2d_memory_controller u_memory (
         .clk_i(clk_25), .reset_i(reset),
         .instruction_request_valid_i(memory_request_valid[0]),
+        .data_request_prefetch_i(memory_request_prefetch[1]),
         .instruction_request_ready_o(memory_request_ready[0]),
         .instruction_request_address_i(memory_request_address[0 +: 26]),
         .instruction_response_valid_o(memory_response_valid[0]),

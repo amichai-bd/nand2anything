@@ -68,6 +68,7 @@ module n2d_halt_sdram #(
     output logic [31:0] frame_sequence_o,
 
     output logic [2:0]   memory_request_valid_o,
+    output logic [2:0]   memory_request_prefetch_o,
     output logic [2:0]   memory_request_ready_i,
     output logic [2:0]   memory_request_write_o,
     output logic [77:0]  memory_request_address_o,
@@ -88,6 +89,7 @@ module n2d_halt_sdram #(
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,
         .master_request_valid_i(memory_request_valid_o),
+        .master_request_prefetch_i(memory_request_prefetch_o),
         .master_request_ready_o(memory_request_ready_i),
         .master_request_write_i(memory_request_write_o),
         .master_request_address_i(memory_request_address_o),

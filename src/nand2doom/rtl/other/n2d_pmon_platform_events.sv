@@ -20,6 +20,10 @@ module n2d_pmon_platform_events (
     input  logic         instruction_miss_event_i,
     input  logic         data_hit_event_i,
     input  logic         data_miss_event_i,
+    // Registered D-cache prefetch pulses (memory/MAS.md).
+    input  logic         data_prefetch_issue_event_i,
+    input  logic         data_prefetch_useful_event_i,
+    input  logic         data_prefetch_drop_event_i,
     input  logic [2:0]   line_request_valid_i,
     input  logic [2:0]   line_request_ready_i,
     // The I-cache never writes and debug response errors are no event; the
@@ -94,6 +98,9 @@ module n2d_pmon_platform_events (
         events_o[66] = uncached_accept && !(data_framebuffer_i && data_write_i);
         events_o[67] = uncached_wait_i;
         events_o[77] = |(line_request_valid_i & ~line_request_ready_i);
+        events_o[80] = data_prefetch_issue_event_i;
+        events_o[81] = data_prefetch_useful_event_i;
+        events_o[82] = data_prefetch_drop_event_i;
     end
 
     `N2A_ASSERT_CLOCKED(clk_i, rst_i, $onehot0(line_accept))

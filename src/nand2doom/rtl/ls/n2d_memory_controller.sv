@@ -8,6 +8,8 @@ module n2d_memory_controller (
     output logic [127:0] instruction_response_data_o,
     output logic         instruction_response_error_o,
     input  logic         data_request_valid_i,
+    // The data request is a next-line prefetch (lowest arbitration priority).
+    input  logic         data_request_prefetch_i,
     output logic         data_request_ready_o,
     input  logic         data_request_write_i,
     input  logic [25:0]  data_request_address_i,
@@ -76,6 +78,7 @@ module n2d_memory_controller (
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,
         .master_request_valid_i(master_request_valid),
+        .master_request_prefetch_i({1'b0, data_request_prefetch_i, 1'b0}),
         .master_request_ready_o(master_request_ready),
         .master_request_write_i(master_request_write),
         .master_request_address_i(master_request_address),

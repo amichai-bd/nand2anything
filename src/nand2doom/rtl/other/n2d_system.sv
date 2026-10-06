@@ -15,7 +15,10 @@ module n2d_system
     parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1,
     // D-cache ways over 512 sets of 16-byte lines: 4 (32 KiB) on the DE2-115,
     // 2 (16 KiB) on the DE10-Lite (memory/HAS.md). Board tops select it.
-    parameter int unsigned DCACHE_WAYS = 4
+    parameter int unsigned DCACHE_WAYS = 4,
+    // D-cache next-line prefetch buffer lines (memory/MAS.md); 0 disables
+    // the prefetch. Board tops select it.
+    parameter int unsigned DCACHE_PREFETCH_LINES = 2
 ) (
     input  logic        clk_i,
     input  logic        reset_i,
@@ -71,6 +74,8 @@ module n2d_system
     output logic [31:0] frame_sequence_o,
 
     output logic [2:0]   memory_request_valid_o,
+    // Per-master low-priority prefetch marker (only the D-cache sets it).
+    output logic [2:0]   memory_request_prefetch_o,
     input  logic [2:0]   memory_request_ready_i,
     output logic [2:0]   memory_request_write_o,
     output logic [77:0]  memory_request_address_o,
@@ -169,6 +174,9 @@ module n2d_system
     logic [127:0] dcache_line_write_data, dcache_line_response_data;
     logic [15:0] dcache_line_byte_enable;
     logic dcache_line_response_valid, dcache_line_response_error;
+    logic dcache_line_prefetch;
+    logic dcache_prefetch_issue_event, dcache_prefetch_useful_event;
+    logic dcache_prefetch_drop_event;
     /* verilator lint_off UNUSEDSIGNAL */
     logic dcache_maintenance_ready;
     /* verilator lint_on UNUSEDSIGNAL */
@@ -384,6 +392,9 @@ module n2d_system
         .instruction_hit_event_i(instruction_hit_event_o),
         .instruction_miss_event_i(instruction_miss_event_o),
         .data_hit_event_i(data_hit_event_o),
+        .data_prefetch_issue_event_i(dcache_prefetch_issue_event),
+        .data_prefetch_useful_event_i(dcache_prefetch_useful_event),
+        .data_prefetch_drop_event_i(dcache_prefetch_drop_event),
         .data_miss_event_i(data_miss_event_o),
         .line_request_valid_i(memory_request_valid_o),
         .line_request_ready_i(memory_request_ready_i),
@@ -455,7 +466,7 @@ module n2d_system
         .miss_event_o(instruction_miss_event_o)
     );
 
-    n2d_dcache #(.WAYS(DCACHE_WAYS)) u_dcache (
+    n2d_dcache #(.WAYS(DCACHE_WAYS), .PREFETCH_LINES(DCACHE_PREFETCH_LINES)) u_dcache (
         .clk_i, .rst_i(reset_i),
         .cpu_request_valid_i(dcache_cpu_valid),
         .cpu_request_ready_o(dcache_cpu_ready),
@@ -472,6 +483,7 @@ module n2d_system
         .line_request_address_o(dcache_line_address),
         .line_request_write_data_o(dcache_line_write_data),
         .line_request_byte_enable_o(dcache_line_byte_enable),
+        .line_request_prefetch_o(dcache_line_prefetch),
         .line_response_valid_i(dcache_line_response_valid),
         .line_response_data_i(dcache_line_response_data),
         .line_response_error_i(dcache_line_response_error),
@@ -479,7 +491,10 @@ module n2d_system
         .maintenance_ready_o(dcache_maintenance_ready),
         .maintenance_done_o(dcache_maintenance_done),
         .maintenance_error_o(dcache_maintenance_error),
-        .hit_event_o(data_hit_event_o), .miss_event_o(data_miss_event_o)
+        .hit_event_o(data_hit_event_o), .miss_event_o(data_miss_event_o),
+        .prefetch_issue_event_o(dcache_prefetch_issue_event),
+        .prefetch_useful_event_o(dcache_prefetch_useful_event),
+        .prefetch_drop_event_o(dcache_prefetch_drop_event)
     );
 
     assign framebuffer_write_valid_o = framebuffer_request_valid &&
@@ -838,6 +853,7 @@ module n2d_system
 
     assign memory_request_valid_o = {debug_line_valid, dcache_line_valid,
                                    icache_line_valid};
+    assign memory_request_prefetch_o = {1'b0, dcache_line_prefetch, 1'b0};
     assign memory_request_write_o = {debug_line_write, dcache_line_write,
                                    icache_line_write};
     assign memory_request_address_o = {debug_line_address, dcache_line_address,
