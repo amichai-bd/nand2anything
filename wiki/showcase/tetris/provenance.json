@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "label": "Hack emulator simulation; not a physical board capture or webcam photograph",
+  "acquisition": "software Hack emulator screen-memory PNG (1 bpp, 512x256)",
+  "source_commit": "986fc6e08d6a572fbd6ddcca0934e84974ab9ae1",
+  "seed": 15,
+  "piece": "I",
+  "gravity_parked": 100,
+  "width": 512,
+  "height": 256,
+  "playback": "3 samples, 1000ms each, loop=0; sampled animation, not measured FPS or physical VGA sync",
+  "command": "python3 -B src/nand2tetris/tools/tetris_showcase_capture.py --output workdir/n2t/tetris-showcase/capture --seed 15",
+  "rom_words": 14196,
+  "rom_sha256": "d8a1479e3b60d180dd2b174c3aaf2b799379a9991a1cb170cb4d4abed38486d1",
+  "tool": "src/nand2tetris/tools/tetris_showcase_capture.py",
+  "tool_sha256": "e6fb5b33263c17d88d269fb3fd8e3981af8a1fa697a32d4333aafb77ae214b58",
+  "emulator": "src/nand2tetris/tools/hack_emu.py",
+  "pillow_version": "10.2.0",
+  "pillow_note": "GIF pixels verified against source PNGs; encoded bytes depend on Pillow",
+  "frames": [
+    {
+      "png": "frame-001.png",
+      "label": "initialized spawn: I piece at row 0, columns 3..6 (simulation)",
+      "piece": "I",
+      "occupied_cells": [
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "emulator_frame": 5,
+      "instructions": 1129280,
+      "png_sha256": "a0ed48398d08f8ca795ed5b11634fcd06f02ff9847d3bcca023a2121b6d5b00e",
+      "duration_ms": 1000
+    },
+    {
+      "png": "frame-002.png",
+      "label": "after three gravity drops: I piece at row 3, columns 3..6 (simulation)",
+      "piece": "I",
+      "occupied_cells": [
+        [
+          3,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          6
+        ]
+      ],
+      "emulator_frame": 9,
+      "instructions": 1909136,
+      "png_sha256": "01e669103493dd5f215f553ce202e662960b5b64a70b13f44e599c999d71749d",
+      "duration_ms": 1000
+    },
+    {
+      "png": "frame-003.png",
+      "label": "one left move and the next gravity drop: I piece at row 4, columns 2..5 (simulation)",
+      "piece": "I",
+      "occupied_cells": [
+        [
+          4,
+          2
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "emulator_frame": 10,
+      "instructions": 2137312,
+      "png_sha256": "4a550a10ca02c5516cc1810bf8ebb5ca36455168791ebd50f9d62d258e8b1a1c",
+      "duration_ms": 1000
+    }
+  ],
+  "gif": "sampled.gif",
+  "gif_sha256": "4498612a028fd97c2b078393a8de57ee90f8a97286ff8a36e53c5dec913ee0ed",
+  "total_media_bytes": 2315
+}

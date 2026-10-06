@@ -145,6 +145,20 @@ memory-derived digital reconstructions, not photographs or atomic raster
 captures. Raw captures and build/run logs remain ignored. The webcam and
 UART-replay records retain their original evidence attribution.
 
+The Tetris showcase permits exactly `wiki/showcase/tetris/frame-{001,002,003}.png`
+and `wiki/showcase/tetris/sampled.gif`: three lossless Hack-emulator screen stills
+(512x256, 1 bpp) and their sampled animation, accompanied by sanitized
+`provenance.json`. The [Tetris capture entry](../showcase/tetris/README.md)
+owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
+These images are **simulation** media from the software emulator screen memory,
+not physical VGA readback or a webcam photograph. Raw emulator build trees,
+ROMs, logs and other captures remain ignored. It separately permits exactly
+`wiki/showcase/tetris/webcam-vga.jpg`, an unmodified 1280x720 DV20 USB still
+retained from the first DE2-115 Tetris board run (63694 bytes), with sanitized
+`webcam-provenance.json`. The [physical entry](../showcase/tetris/README.md#historical-webcam-photograph)
+distinguishes that historical photograph from simulation and current software.
+No other raw captures or vendor output are allowed.
+
 Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not
 commit logs or build databases.

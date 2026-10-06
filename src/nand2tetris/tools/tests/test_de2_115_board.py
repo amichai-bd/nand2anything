@@ -31,6 +31,7 @@ SOURCE = re.compile(r"^set_global_assignment -name SYSTEMVERILOG_FILE (\S+)$")
 FAMILY = re.compile(
     r'^set_parameter -name INTEL_DEVICE_FAMILY "Cyclone IV E" -to "hack_computer:u_hack_computer\|(\w+):(\w+)"$')
 INSTANCE = re.compile(r"^    (n2a_\w+) #\(.*?^    \) (u_\w+) \(", re.S | re.M)
+DISPLAY_PIN = re.compile(r"^set_\w+_assignment .* -to (LEDR|LEDG|HEX[0-7])\[[0-9*]+\]$")
 
 
 def qsf_lines(path):
@@ -53,8 +54,22 @@ class De2115Board(unittest.TestCase):
         reviewed = set(qsf_lines(N2L_QSF))
         pin_lines = [line for line in qsf_lines(QSF)
                      if line.startswith(("set_location_assignment", "set_instance_assignment"))]
-        self.assertEqual(35, sum(line.startswith("set_location_assignment") for line in pin_lines))
+        self.assertEqual(118, sum(line.startswith("set_location_assignment") for line in pin_lines))
         self.assertEqual([], [line for line in pin_lines if line not in reviewed])
+
+    def test_unused_displays_are_pinned_and_driven_off(self):
+        # Every LED and 7-segment pin and I/O-standard line of the reviewed
+        # project, and only those; the top drives LEDs low and segments high.
+        def display_lines(path):
+            return [line for line in qsf_lines(path) if DISPLAY_PIN.match(line)]
+        self.assertEqual(display_lines(N2L_QSF), display_lines(QSF))
+        # 83 locations, LEDR[*] and LEDG[*] standards, one standard per segment
+        self.assertEqual(83 + 2 + 8 * 7, len(display_lines(QSF)))
+        top = (FPGA / "hack_de2_115.sv").read_text()
+        for port in ("LEDR", "LEDG"):
+            self.assertIn(f"    assign {port} = '0;\n", top)
+        for digit in range(8):
+            self.assertIn(f"    assign HEX{digit} = '1;\n", top)
 
     def test_project_identity_matches_board(self):
         lines = qsf_lines(QSF)
