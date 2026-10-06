@@ -4222,13 +4222,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system:test",
-        "run_id": "53e7bd5da7c648439940f77452b261f5",
+        "run_id": "d262e510f270436ca4a0dbc41f1775c1",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 24.19365127501078,
+        "elapsed": 25.459355124970898,
         "result": "PASS",
-        "recipe_sha256": "6c648353c704862d8642d2bf7fa4e43e4d9f5d992e6dc21045f86144db84fbb6",
-        "revision": "e8357e01af81222d5e9da8f8184797a0d70e3089"
+        "recipe_sha256": "22018ee4edd866ab1b40b76180f10e3df054b9c5738df85ff37c3c9b8bca6def",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
       }
     },
     "registry:n2m_memory:test": {
@@ -4358,13 +4358,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_background:test",
-        "run_id": "1f9d190bd10d4e25af9cd19f97381244",
+        "run_id": "34863665c93445588bab437783b6cb57",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 45.23046344099566,
+        "elapsed": 52.031549835111946,
         "result": "PASS",
-        "recipe_sha256": "f188611ca48bcd10a1a0a8d1595354977a76235a8938430ea76086f42a327236",
-        "revision": "e8357e01af81222d5e9da8f8184797a0d70e3089"
+        "recipe_sha256": "21f520c26d6a486541da3a4565bfa0dfb6a9e02847812b6a090f27cbc9e6b3b3",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
       }
     },
     "registry:n2m_ppu:test": {
@@ -4605,13 +4605,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_mbc1:test",
-        "run_id": "15ec7144bb10409887b47ea26c893573",
+        "run_id": "aaec1e4574774cd3903274f32115d3cb",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 41.97346924012527,
+        "elapsed": 46.94577150000259,
         "result": "PASS",
-        "recipe_sha256": "45c83a2093c5a4523ce8ceb1e8ea090ced479a25eae8e251d8a4c0ad6c3da444",
-        "revision": "e8357e01af81222d5e9da8f8184797a0d70e3089"
+        "recipe_sha256": "54e1f53aaeec2765f94f539f40a82bd8bc256b59d339ee0cff976cf2ce34a470",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
       }
     },
     "registry:n2m_cartridge:test": {
@@ -4702,13 +4702,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_objects:test",
-        "run_id": "6b518333329649e6a4a2b2ae84c846bf",
+        "run_id": "26a523776c0340ccab09a1f6a4ec93f9",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 52.490939295850694,
+        "elapsed": 62.16797065292485,
         "result": "PASS",
-        "recipe_sha256": "e873fa14063b3a2388154a86a93058a1b99c2b14484c48607b7d4d5bda1dbbdf",
-        "revision": "e8357e01af81222d5e9da8f8184797a0d70e3089"
+        "recipe_sha256": "949c37a7e20ae44ae9b7d484b1d37d69ff0d98f12b753d54f55edf847293f9a7",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
       }
     },
     "registry:n2m_ppu_objects:test": {
@@ -4761,6 +4761,64 @@
         "result": "PASS",
         "recipe_sha256": "c92eed2b634eba4d9c14bbad8e64a0113b13f388a495fa480818ef363b3a5056",
         "revision": "a5eac77ec7c3220be3dfa7693ca88445d821d223"
+      }
+    },
+    "registry:n2m_system_vga:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "system_vga",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 400,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/background.asm",
+        "src/nand2mario/sw/system/background_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_vga:test",
+        "run_id": "ba3f59cd05a74645b0bd3a844bf41798",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 51.56816562288441,
+        "result": "PASS",
+        "recipe_sha256": "5da653098a9ab76cbad96d0756ac9f96f6169ba5f9e8d6c4ef115a46f3807b38",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
+    },
+    "registry:n2m_display:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_display:test",
+        "run_id": "177ba3559aa24b4cbb41e79bb15e5536",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 92.7283008529339,
+        "result": "PASS",
+        "recipe_sha256": "080f2b4b2f6757eff4e6be7806a4646dc7017b699445cf0a67ddcfadf6f1d043",
+        "revision": "a4a5cce6914ddf63f68dc43436c7c525dffd4beb"
+      }
+    },
+    "check:diagram-build:mario:display": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:display",
+        "run_id": "942b9179f8b843729ea6d74b76ba5a4d",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.45873564993962646,
+        "result": "PASS",
+        "recipe_sha256": "672972b425eab7b945d72d387d2230596852da913ab194a9d7dfe79519c3d3d9",
+        "revision": "519cca42da7aeeaa3fd0ce216b6f329f42803c67"
       }
     }
   }

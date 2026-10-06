@@ -9,10 +9,13 @@ are explicit address-map endpoints. The UART host protocol sits above the
 common byte PHY and cannot silently bypass documented permissions or
 arbitration.
 
-The PPU produces Game Boy pixel/frame events. A project-owned frame bridge and
-RAM transfer complete frames to the display side; common VGA timing owns only raster
-counters and sync events. Frame ownership and any multi-bit clock crossing use
-an explicit handshake or memory contract, never a scalar synchronizer.
+The PPU produces Game Boy pixel/frame events. The project-owned
+[display tier](../display/MAS.md) (frame bridge, three-bank frame store,
+scanout) transfers complete frames to the VGA output; common VGA timing owns
+only raster counters and sync events. The PPU and the raster share the
+25 MHz clock, so frame ownership is a same-domain bank rotation and no
+clock crossing exists; a future pixel clock would need an explicit
+handshake or memory contract, never a scalar synchronizer.
 
 The SDRAM controller, flash abstraction, and boot copier remain project-owned.
 Vendor flash/PLL/memory IP is isolated in the synthesis wrapper and has an
@@ -71,17 +74,22 @@ owned Verilator model where simulation needs the behavior.
   `u_ppu.oam_read_o`/`oam_address_o` → `u_memory.ppu_oam_*`, whose data and
   valid return to the PPU; `u_ppu.vram_blocked_o`/`oam_blocked_o` →
   `u_memory.vram_blocked_i`/`oam_blocked_i`.
-- `u_ppu` pixel stream and markers → outputs; `dot_o`, `ly_o` and `mode_o`
-  are left unconnected (observed through the focused video target).
+- `u_ppu` pixel stream and markers → outputs and `u_display`
+  (`pixel_valid_i`, `pixel_shade_i`, `pixel_x_i`, `pixel_y_i`);
+  `u_ppu.lcd_enable_o` → `u_display.lcd_enable_i`; `dot_o`, `ly_o` and
+  `mode_o` are left unconnected (observed through the focused video target).
+- `u_display` VGA pins, `pixel_start_o`, the swap/drop/repeat pulses and
+  `display_valid_o` → outputs; `frame_complete_o` is left unconnected
+  (observed through the focused display target).
 - `buttons_i` → `u_joypad.buttons_i`; `u_joypad.selected_active_o` →
   `u_cpu.joyp_selected_active_i`; `u_joypad.wake_o` → `u_cpu.wake_i`.
 - `u_serial.tx_valid_o`/`tx_data_o` → `serial_tx_valid_o`/`serial_tx_data_o`.
 - The CPU observation/status ports pass straight through.
 
 The composition owns no registers of its own; its two parameters size the
-backing stores. Every block consumes the same
-`clk_i` and `reset_i`; there is no second clock domain, generated clock or
-clock gate. Verilator elaborates the composition with no combinational loop
+backing stores. Every block consumes the same `clk_i` and `reset_i`,
+including the VGA raster; there is no second clock domain, generated clock
+or clock gate. Verilator elaborates the composition with no combinational loop
 (the memory's held-request design guarantees this; see the
 [memory MAS](../memory/MAS.md#request-pipeline)); the fan-out depends only
 on the held request and block registers, and the cartridge path from the
@@ -114,4 +122,6 @@ fact.
 - [MBC1 test](../../../../src/nand2mario/dv/system/test_system_mbc1.py),
   [its program](../../../../src/nand2mario/sw/system/mbc1.asm) and the
   [image expander](../../../../src/nand2mario/tools/mbc1_image.py)
+- [VGA frame test](../../../../src/nand2mario/dv/system/test_system_vga.py)
+  (the same program)
 - [Regression preparation](../../../../src/nand2mario/tools/system_regression.py)

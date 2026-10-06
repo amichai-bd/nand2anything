@@ -5,7 +5,8 @@
 The `n2m_system` cocotb target runs the composed top (timebase, CPU, DMA,
 memory map, cartridge mapper with a 32 KiB / 8 KiB on-chip backing set by the
 target's parameters, timer, interrupt flags, background PPU, joypad, serial
-port and the I/O fan-out) with Verilator 5.052 at the 25 MHz clock contract. It is directed;
+port, the display tier and the I/O fan-out) with Verilator 5.052 at the
+25 MHz clock contract. It is directed;
 the registry seed 42 is recorded for reproducible builder evidence.
 
 Inputs: `N2M_SYSTEM_IMAGE` names the 32 KiB direct-entry image built from
@@ -367,17 +368,65 @@ The regression entry `registry:n2m_system_mbc1:test` performs all three
 steps through `src/nand2mario/tools/system_regression.py --program
 system_mbc1` in fresh output directories.
 
+## `n2m_system` VGA frame
+
+The `n2m_system_vga` cocotb target runs the same top with the same
+background image (`N2M_SYSTEM_IMAGE`, below `workdir/`) and the same
+retirement-by-retirement oracle as the background frame test (power-up
+garbage in every store including the three frame-store banks, ROM load
+during reset, the VBlank interrupt entry rule, the halt with the LCD on).
+It then:
+
+1. Captures one PPU frame from the next public `frame_start_o` in pixel
+   order and compares it with `render_background` over the oracle's VRAM
+   and registers (`frame.png`).
+2. Waits for the first `pixel_start_o` that follows the completion by more
+   than the display's output latency (the origin at or after the
+   completion swaps that frame in; a later identical frame may replace it
+   first, which the static content makes indistinguishable), requires
+   `display_valid_o` high, and captures all 420,000 output clocks of that
+   frame on the system's VGA pins, sampled on falling edges.
+3. Requires every clock to equal the [display model's](../display/DV.md#oracle)
+   `expected_frame` of the captured PPU frame: syncs at the common contract
+   positions, black blanking and border, the 3x scaled centered image in
+   the grey palette (`vga.png`); the next `pixel_start_o` follows after
+   exactly 420,000 clocks.
+4. Negative control: the VGA comparison is re-run with one source pixel
+   changed and must raise; the frame uses all four shades.
+
+Bounds: 2,600,000 system edges, 30,000 retirements, the builder's
+300-second wall timeout and a 120 ms simulated-time guard. The expected
+run is about 2.1 million edges.
+
+Run:
+
+```sh
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/background.asm \
+  --layout src/nand2mario/sw/system/background_layout.json --entry background::start \
+  --output workdir/nand2mario/system_vga/software
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system_vga/software/program.gb \
+  python3 tools/build/build.py test n2m_system_vga
+```
+
+The regression entry `registry:n2m_system_vga:test` performs both steps
+through `src/nand2mario/tools/system_regression.py --program system_vga` in
+fresh output directories.
+
 ## Limits
 
 These tiers prove CPU execution out of RTL memory with the real timebase, the
 timer, joypad and serial paths through the interrupt-flag register, the
-bench-driven button input and the serial observation port, and the
-background layer of one static frame through CPU-written VRAM with one VBlank
-interrupt, the complete picture (window, objects, OAM DMA from the VBlank
-handler) of a second static frame, and MBC1 ROM/RAM banking through the
-mapper and the on-chip backing with code executing from switched banks. They
-do not exercise STAT interrupts end to end (covered by the
-[video DV plan](../video/DV.md)), mid-frame register changes, UART forwarding,
-audio, STOP entry and wake in the composition (the core test owns
-the STOP policy and wake contract), Quartus synthesis or the board; those are
-later tiers of the [system HAS](HAS.md#acceptance-tiers).
+bench-driven button input and the serial observation port, the
+background layer of one static frame through CPU-written VRAM with one
+VBlank interrupt, the complete picture (window, objects, OAM DMA from the
+VBlank handler) of a second static frame, MBC1 ROM/RAM banking through the
+mapper and the on-chip backing with code executing from switched banks, and
+the background frame on the VGA pins through the display tier. They do not
+exercise STAT interrupts end to end (covered by the
+[video DV plan](../video/DV.md)), the bank policy under frame drops,
+repeats and LCD off (covered by the [display DV plan](../display/DV.md)),
+mid-frame register changes, UART forwarding, audio, STOP entry and wake in
+the composition (the core test owns the STOP policy and wake contract),
+Quartus synthesis or the board; those are later tiers of the
+[system HAS](HAS.md#acceptance-tiers).

@@ -97,7 +97,7 @@
         },
         "system": {
           "kind": "simulation",
-          "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out.",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store and VGA scanout on the common raster timing and RAM).",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_system"
@@ -148,6 +148,15 @@
             "target": "n2m_cartridge"
           },
           "top": "n2m_cartridge"
+        },
+        "display": {
+          "kind": "simulation",
+          "summary": "Display tier elaborated alone from the n2m_display target: the frame bridge, the three-bank frame store on the common simple-dual-port RAM and the VGA scanout on the common raster timing.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_display"
+          },
+          "top": "n2m_display"
         }
       }
     },

@@ -98,6 +98,7 @@ exercised.
 | `vblank_irq_o`, `stat_irq_o` | output | One-cycle interrupt-source pulses. |
 | `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]` | output | One-cycle pulse per pixel with its shade (0 lightest, 3 darkest) and coordinates. |
 | `line_start_o`, `frame_start_o` | output | `pixel_valid_o && pixel_x_o == 0`, and that with `pixel_y_o == 0`. |
+| `lcd_enable_o` | output | The stored LCDC.7 level, for the [display tier's](../display/HAS.md#required-behavior) blank policy. |
 | `dot_o[8:0]`, `ly_o[7:0]`, `mode_o[1:0]` | output | Raster observation: current dot, line and STAT mode. |
 
 ## Registers
@@ -167,7 +168,8 @@ The DMG dot-level behaviors this page models or deliberately excludes:
 [`n2m_system`](../system/HAS.md#composition-n2m_system) consumes the
 dot enable, attaches the registers through its [I/O fan-out](../system/HAS.md#io-fan-out),
 connects the VRAM and OAM ports and blocking levels to the memory map, feeds the
-VBlank and STAT pulses to the interrupt-flag register and exports the pixel
-stream. The independent Python
+VBlank and STAT pulses to the interrupt-flag register, exports the pixel
+stream and feeds it with `lcd_enable_o` to the
+[display tier](../display/HAS.md). The independent Python
 [model](../../../../src/nand2mario/dv/video/ppu_model.py) is the verification
 oracle described in [DV.md](DV.md); the decomposition is in [MAS.md](MAS.md).

@@ -14,9 +14,10 @@
 // the CPU's requests in front of the memory map and copies OAM through the
 // memory's DMA write port; the PPU reads VRAM and OAM through the memory
 // map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves on the
-// outputs. The cartridge backing is sized by parameter for simulation. This
-// is the single growing full-system simulation top; later subsystems attach
-// here.
+// outputs and feeds the display tier, whose frame bridge stores complete
+// frames and whose scanout drives the 3x scaled 640x480 VGA output. The
+// cartridge backing is sized by parameter for simulation. This is the
+// single growing full-system simulation top; later subsystems attach here.
 module n2m_system #(
   parameter int unsigned CART_ROM_BYTES = 2097152,
   parameter int unsigned CART_RAM_BYTES = 32768
@@ -45,7 +46,19 @@ module n2m_system #(
   output logic [7:0]                         pixel_x_o,
   output logic [7:0]                         pixel_y_o,
   output logic                               line_start_o,
-  output logic                               frame_start_o
+  output logic                               frame_start_o,
+  // VGA output of the display tier: 4:4:4 RGB, active-low syncs, the pulse
+  // on the first clock of each output frame and the bank-policy observation.
+  output logic [3:0]                         vga_red_o,
+  output logic [3:0]                         vga_green_o,
+  output logic [3:0]                         vga_blue_o,
+  output logic                               vga_hsync_o,
+  output logic                               vga_vsync_o,
+  output logic                               pixel_start_o,
+  output logic                               frame_swapped_o,
+  output logic                               frame_dropped_o,
+  output logic                               frame_repeated_o,
+  output logic                               display_valid_o
 );
   logic                                dot_enable, machine_cycle_enable;
   logic [4:0]                          interrupt_enable;
@@ -77,6 +90,7 @@ module n2m_system #(
   logic                                cart_ready, backing_ready;
   n2m_cartridge_pkg::backing_request_t  backing_request;
   n2m_cartridge_pkg::backing_response_t backing_response;
+  logic                                lcd_enable;
 
   n2m_timebase u_timebase (
     .clk_i                  (clk_i),
@@ -260,9 +274,34 @@ module n2m_system #(
     .pixel_y_o      (pixel_y_o),
     .line_start_o   (line_start_o),
     .frame_start_o  (frame_start_o),
+    .lcd_enable_o   (lcd_enable),
     .dot_o          (),
     .ly_o           (),
     .mode_o         ()
+  );
+  /* verilator lint_on PINCONNECTEMPTY */
+
+  // The frame-completion pulse is consumed by the focused display target.
+  /* verilator lint_off PINCONNECTEMPTY */
+  n2m_display u_display (
+    .clk_i            (clk_i),
+    .reset_i          (reset_i),
+    .lcd_enable_i     (lcd_enable),
+    .pixel_valid_i    (pixel_valid_o),
+    .pixel_shade_i    (pixel_shade_o),
+    .pixel_x_i        (pixel_x_o),
+    .pixel_y_i        (pixel_y_o),
+    .vga_red_o        (vga_red_o),
+    .vga_green_o      (vga_green_o),
+    .vga_blue_o       (vga_blue_o),
+    .vga_hsync_o      (vga_hsync_o),
+    .vga_vsync_o      (vga_vsync_o),
+    .pixel_start_o    (pixel_start_o),
+    .frame_complete_o (),
+    .frame_swapped_o  (frame_swapped_o),
+    .frame_dropped_o  (frame_dropped_o),
+    .frame_repeated_o (frame_repeated_o),
+    .display_valid_o  (display_valid_o)
   );
   /* verilator lint_on PINCONNECTEMPTY */
 

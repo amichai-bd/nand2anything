@@ -38,6 +38,10 @@ PROGRAMS = {
                         target='n2m_system_mbc1', variable='N2M_SYSTEM_IMAGE',
                         action='mario-system-mbc1-preparation',
                         expand=dict(banks=64, bytes=1048576, name='cartridge.gb')),
+    'system_vga': dict(source='src/nand2mario/sw/system/background.asm',
+                       layout='src/nand2mario/sw/system/background_layout.json',
+                       entry='background::start', target='n2m_system_vga',
+                       variable='N2M_SYSTEM_IMAGE', action='mario-system-vga-preparation'),
 }
 
 

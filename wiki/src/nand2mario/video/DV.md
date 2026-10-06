@@ -174,6 +174,9 @@ CPU bus and compares one complete captured frame with `render_background`;
 background, window and sprites whose OAM arrives by DMA and compares the
 frame with `render_frame`. They are the integration consumers of this
 block, with the memory map's [blocking checks](../memory/DV.md#memory-map-target).
+The [`n2m_system_vga`](../system/DV.md#n2m_system-vga-frame) target carries
+the background frame through the [display tier](../display/DV.md) to the
+VGA pins.
 
 ## Limits
 
@@ -181,5 +184,5 @@ The DMG STAT-write glitch, LY 153 early wrap, the first-frame LCD-on
 quirks, mid-line register changes beyond the HAS sampling rules, the mode 3
 stretch by window and objects, the DMG WX 0 and WX 166 hardware glitches
 (the clipped and single-pixel windows are the contract) and OAM DMA
-overlapping the scan are not covered; the VGA bridge and board are later
-tiers.
+overlapping the scan are not covered; the [display tier](../display/DV.md)
+owns the VGA bridge checks and the board is a later tier.
