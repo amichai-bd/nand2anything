@@ -611,6 +611,45 @@ async def _check_pmon_prediction_events(dut) -> None:
             assert reads[14] == correct + 2 * mispredicted, reads
 
 
+async def _check_pmon_return_events(dut) -> None:
+    """A loop calling a leaf that only returns: every call (JAL) and, from
+    the return-address stack, every return is predicted, so the loop exit
+    is the only mispredict. Exact BRANCH_PREDICT_TAKEN (78),
+    BRANCH_MISPREDICT (79) and BRANCH_REDIRECT (9) counts, and under
+    one-cycle responses exactly one refill clock per correct prediction
+    and two per mispredict (IFETCH_WAIT, 3)."""
+    csrrw, csrrs = 1, 2
+
+    def write(csr: int, value: int) -> list[int]:
+        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
+
+    body = [
+        encode_i(4, 0, 0, 2),                 # x2 = 4
+        encode_j(16, 1),                      # loop: jal ra, leaf (predicted)
+        encode_i(-1, 2, 0, 2),                # x2 -= 1
+        encode_b(-8, 0, 2, 1),                # bne x2, x0, loop: exits by mispredict
+        encode_j(8, 0),                       # jal x0, +8 (predicted)
+        pipeline_cases.RET,                   # leaf: ret (predicted from the stack)
+        encode_csr(0xB03, 0, csrrs, 11),
+        encode_csr(0xB04, 0, csrrs, 12),
+        encode_csr(0xB05, 0, csrrs, 13),
+        encode_csr(0xB06, 0, csrrs, 14),
+        0x0010_0073,
+    ]
+    # 4 calls + 4 returns + 4 loop branches + 1 jump predicted; the last loop
+    # branch falls through; every transfer but that one is taken.
+    predicted, mispredicted, taken = 13, 1, 12
+    correct = predicted - mispredicted
+    for latency in (1, 3):
+        words = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3) + body
+        result = await _run(dut, words, stop_trap=True, max_cycles=400,
+                            instruction_latency=latency)
+        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+        assert reads[11] == predicted and reads[12] == mispredicted and reads[13] == taken, reads
+        if latency == 1:
+            assert reads[14] == correct + 2 * mispredicted, reads
+
+
 def _configure_window(elf_path: Path) -> tuple[int, int]:
     """Fetch range of pmon_configure_under_test before its inhibit restore."""
     objdump = shutil.which(os.environ.get("N2D_RISCV_OBJDUMP", "riscv64-unknown-elf-objdump"))
@@ -694,6 +733,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_pmon_accessor(dut)
     await _check_pmon_pipeline_events(dut)
     await _check_pmon_prediction_events(dut)
+    await _check_pmon_return_events(dut)
     await _check_generated_signature(dut)
     await _check_compiled_c_signature(dut)
     await _check_variable_latency_halt_drain(dut)
@@ -709,6 +749,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_system_serialization(dut, rng)
     await pipeline_cases.check_data_error_precedes_younger_work(dut, rng)
     await pipeline_cases.check_static_prediction(dut, rng)
+    await pipeline_cases.check_return_prediction(dut, rng)
     await pipeline_cases.check_halt_sweep(dut, rng, stride=1)
     await pipeline_cases.check_reset_pc(dut, rng)
     await pipeline_cases.check_random_streams(dut, seed, 12)

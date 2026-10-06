@@ -18,6 +18,16 @@
 //    predicted transfer costs one refill clock instead of two. A fetch
 //    error or a misaligned target is never predicted: fetch stays on the
 //    sequential path and Q102H traps or redirects as usual.
+// 6. Predict returns with a return-address stack. Taking a JAL or JALR
+//    with rd = ra into Q102H pushes pc + 4; taking a return (exactly
+//    JALR x0, 0(ra)) pops, and while the stack is not empty the return is
+//    marked predicted_taken with the popped entry as its target. The stack
+//    is a hint: Q102H checks every predicted return target, so stale or
+//    overwritten entries cost a mispredict, never correctness. The stack
+//    wraps on overflow (the oldest entry is overwritten) and an empty stack
+//    predicts nothing. A trap clears it (ras_clear_i), because the only
+//    instruction that can update it and then not retire is the one a trap
+//    discards or the trapping one itself.
 //----------------------------------------------------------
 // The request may be withdrawn or its address changed only while it has not
 // been accepted and only because of a flush (redirect, trap, halt or
@@ -40,6 +50,8 @@ module n2d_if (
     input  logic [31:0]               redirect_pc_i,
     // Q102H takes the Q101H slot on this edge
     input  logic                      take_i,
+    // Empty the return-address stack (a trap discarded or is the Q102H slot)
+    input  logic                      ras_clear_i,
 
     output logic                      instruction_request_valid_o,
     input  logic                      instruction_request_ready_i,
@@ -49,14 +61,18 @@ module n2d_if (
     input  logic                      instruction_response_error_i,
 
     output n2d_core_pkg::t_fetch_slot slot_Q101H_o,
-    // Static prediction target of the Q101H slot (valid with predicted_taken)
+    // Prediction target of the Q101H slot (valid with predicted_taken)
     output logic [31:0]               predict_target_Q101H_o,
     // An accepted fetch whose response has not arrived (halt must wait)
     output logic                      fetch_owed_o
 );
     import n2d_core_pkg::*;
 
+    localparam int RAS_INDEX_BITS = $clog2(RAS_DEPTH);
+
     typedef struct packed {
+        logic [RAS_INDEX_BITS-1:0] ras_top;    // entry the next pop returns
+        logic [RAS_INDEX_BITS:0]   ras_count;  // valid entries, 0..RAS_DEPTH
         logic [31:0]               pc;
         logic                      outstanding;
         logic                      outstanding_stale;
@@ -66,6 +82,8 @@ module n2d_if (
     } t_if_regs;
 
     localparam t_if_regs IF_RESET = '{
+        ras_top: '0,
+        ras_count: '0,
         pc: 32'h0000_0000,
         outstanding: 1'b0,
         outstanding_stale: 1'b0,
@@ -74,6 +92,9 @@ module n2d_if (
         entry1: '0};
 
     t_if_regs if_q, if_d;
+    // Return-address stack storage; ras_count says which entries are live.
+    logic [31:0] ras_q [RAS_DEPTH];
+    logic [31:0] ras_d [RAS_DEPTH];
 
     logic                      response_now;
     logic                      response_current;
@@ -91,6 +112,11 @@ module n2d_if (
     logic                      predict_jal;
     logic                      predict_branch;
     logic                      predict_target_aligned;
+    logic                      head_call;
+    logic                      head_return;
+    logic                      ras_push;
+    logic                      ras_pop;
+    logic [RAS_INDEX_BITS-1:0] ras_push_index;
 
     always_comb begin
         response_now = instruction_response_valid_i && if_q.outstanding;
@@ -101,6 +127,7 @@ module n2d_if (
         response_slot.instruction = instruction_response_data_i;
         response_slot.fetch_error = instruction_response_error_i;
         response_slot.predicted_taken = 1'b0;
+        response_slot.predicted_target = 32'b0;
 
         head_slot = if_q.entry0.valid ? if_q.entry0 : response_slot;
 
@@ -112,12 +139,26 @@ module n2d_if (
             head_slot.instruction[31];
         predict_target_aligned = predict_jal ? !head_slot.instruction[21]
                                              : !head_slot.instruction[8];
-        predict_target_Q101H_o = head_slot.pc +
+        // Calls link through ra; only the canonical return pops. A return
+        // with an empty stack is fetched sequentially (not predicted).
+        head_call = head_slot.valid && !head_slot.fetch_error &&
+            ((head_slot.instruction[6:0] == OPCODE_JAL) ||
+             (head_slot.instruction[6:0] == OPCODE_JALR)) &&
+            (head_slot.instruction[11:7] == REG_RA);
+        head_return = head_slot.valid && !head_slot.fetch_error &&
+            (head_slot.instruction == INSN_RET) && (if_q.ras_count != '0);
+
+        // Stack entries are pushed from word-aligned PCs, so a predicted
+        // return target is word aligned too.
+        if (head_return) predict_target_Q101H_o = ras_q[if_q.ras_top];
+        else predict_target_Q101H_o = head_slot.pc +
             (predict_jal ? imm_j(head_slot.instruction) : imm_b(head_slot.instruction));
 
         slot_Q101H_o = head_slot;
-        slot_Q101H_o.predicted_taken = head_slot.valid && !head_slot.fetch_error &&
-            (predict_jal || predict_branch) && predict_target_aligned;
+        slot_Q101H_o.predicted_taken = head_return || (head_slot.valid &&
+            !head_slot.fetch_error && (predict_jal || predict_branch) && predict_target_aligned);
+        slot_Q101H_o.predicted_target = slot_Q101H_o.predicted_taken ? predict_target_Q101H_o
+                                                                      : 32'b0;
     end
 
     // Queue movement and issue depend on take_i, which n2d_ctrl derives
@@ -173,9 +214,27 @@ module n2d_if (
 
         if (redirect_valid_i) if_d.pc = redirect_pc_i;
         else if (request_accept) if_d.pc = if_q.pc + 32'd4;
+
+        // Return-address stack: updated as the slot enters Q102H.
+        ras_push = take_i && head_call;
+        ras_pop = take_i && head_return;
+        ras_push_index = if_q.ras_top + RAS_INDEX_BITS'(1);
+        ras_d = ras_q;
+        if (ras_clear_i) begin
+            if_d.ras_count = '0;
+        end else if (ras_push) begin
+            ras_d[ras_push_index] = head_slot.pc + 32'd4;
+            if_d.ras_top = ras_push_index;
+            if (if_q.ras_count != (RAS_INDEX_BITS+1)'(RAS_DEPTH))
+                if_d.ras_count = if_q.ras_count + (RAS_INDEX_BITS+1)'(1);
+        end else if (ras_pop) begin
+            if_d.ras_top = if_q.ras_top - RAS_INDEX_BITS'(1);
+            if_d.ras_count = if_q.ras_count - (RAS_INDEX_BITS+1)'(1);
+        end
     end
 
     `N2A_DFF_RST_VAL(if_q, if_d, clk_i, rst_i, IF_RESET)
+    `N2A_DFF_ARRAY_EN(ras_q, ras_d, clk_i, ras_push)
 
     `N2A_ASSERT(if_queue_no_overflow, clk_i, rst_i,
         !(push && entry0_after_pop.valid && entry1_after_pop.valid && !flush_i))
@@ -184,4 +243,8 @@ module n2d_if (
     `N2A_ASSERT(if_fetch_pc_aligned, clk_i, rst_i, if_q.pc[1:0] == 2'b00)
     `N2A_ASSERT(if_predicted_target_aligned, clk_i, rst_i,
         !slot_Q101H_o.predicted_taken || (predict_target_Q101H_o[1:0] == 2'b00))
+    `N2A_ASSERT(if_ras_count_bounded, clk_i, rst_i,
+        if_q.ras_count <= (RAS_INDEX_BITS+1)'(RAS_DEPTH))
+    `N2A_ASSERT_PARAM(g_invalid_ras_depth, (RAS_DEPTH >= 2) &&
+        ((RAS_DEPTH & (RAS_DEPTH - 1)) == 0), "RAS_DEPTH must be a power of two")
 endmodule

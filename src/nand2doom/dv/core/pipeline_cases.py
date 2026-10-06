@@ -748,6 +748,163 @@ async def check_static_prediction(dut, rng: random.Random) -> None:
     cocotb.log.info("predicted loop: %d iterations in %d clocks", iterations, span)
 
 
+RA, SP = 1, 2
+RET = encode_i(0, RA, 0, 0, 0x67)  # jalr x0, 0(ra)
+assert RET == 0x0000_8067
+
+
+def assemble(lines: list, base: int = 0) -> list[int]:
+    """Two-pass label assembler: a str ending in ':' defines a label; a
+    callable(pc, labels) returns one instruction word; an int is a word."""
+    labels: dict[str, int] = {}
+    pc = base
+    for item in lines:
+        if isinstance(item, str):
+            labels[item[:-1]] = pc
+        else:
+            pc += 4
+    words = []
+    pc = base
+    for item in lines:
+        if isinstance(item, str):
+            continue
+        words.append(item(pc, labels) if callable(item) else item)
+        pc += 4
+    return words
+
+
+def call(label: str, rd: int = RA):
+    return lambda pc, labels: encode_j(labels[label] - pc, rd)
+
+
+def jump(label: str):
+    return call(label, 0)
+
+
+def bne(rs1: int, rs2: int, label: str):
+    return lambda pc, labels: encode_b(labels[label] - pc, rs2, rs1, 1)
+
+
+def beq(rs1: int, rs2: int, label: str):
+    return lambda pc, labels: encode_b(labels[label] - pc, rs2, rs1, 0)
+
+
+def link_to(rd: int, label: str) -> list:
+    """rd = address of label (AUIPC + ADDI, both relative to the AUIPC)."""
+    return [lambda pc, labels: encode_u(0, rd, 0x17),
+            lambda pc, labels: encode_i(labels[label] - (pc - 4), rd, 0, rd)]
+
+
+def push_ra() -> list[int]:
+    return [encode_i(-4, SP, 0, SP), encode_s(0, RA, SP, 2)]
+
+
+def pop_ra() -> list[int]:
+    return [encode_i(0, SP, 2, RA, 0x03), encode_i(4, SP, 0, SP)]
+
+
+def return_program() -> list[int]:
+    """Calls and returns exercising every return-address-stack path; the
+    final EBREAK stops it. Each step stores a marker so a skipped or doubled
+    return shows in memory as well as in the model-checked stream.
+
+    0x600.. markers, 0x680 recursion result, stack below 0x800."""
+    poison = [encode_s(0x5FC, RA, 0, 2)] * 3  # sw ra, 0x5fc(x0): must never retire
+    lines = [
+        jump("main"), *HANDLER,
+        "main:",
+        encode_i(4, 0, 0, 9), encode_csr(0x305, 9, 1, 0),   # mtvec = 4
+        encode_i(0x7FC, 0, 0, SP), encode_i(4, SP, 0, SP),  # sp = 0x800
+        encode_i(0x600, 0, 0, 3),
+        # Underflow: a return with an empty stack is fetched sequentially.
+        *link_to(RA, "after_empty"), RET, *poison,
+        "after_empty:",
+        encode_s(0, RA, 3, 2),                               # 0x600 = after_empty
+        # Nesting: main -> outer -> middle -> leaf, each returning in order.
+        call("outer"),
+        encode_i(1, 0, 0, 5), encode_s(4, 5, 3, 2),          # 0x604 = 1
+        # Overflow: recursion twelve deep, deeper than the stack.
+        encode_i(12, 0, 0, 10), encode_i(0, 0, 0, 11),
+        call("recurse"),
+        encode_s(0x80, 11, 3, 2),                            # 0x680 = 12 + 11 + .. + 1
+        # Wrong entry: the callee replaces its return address, so the
+        # predicted target (call + 4) is wrong and the poison is speculative.
+        call("redirect_callee"), *poison,
+        "redirected:",
+        encode_i(2, 0, 0, 5), encode_s(8, 5, 3, 2),          # 0x608 = 2
+        # A Q103H data trap discards a predicted return behind its load;
+        # the handler resumes at the return, now with a cleared stack.
+        call("trap_callee"),
+        encode_i(3, 0, 0, 5), encode_s(12, 5, 3, 2),         # 0x60c = 3
+        # A predicted return to a misaligned address traps (cause 0) in
+        # Q102H; the handler resumes after it and the callee returns again.
+        call("misaligned_callee"),
+        encode_i(4, 0, 0, 5), encode_s(16, 5, 3, 2),         # 0x610 = 4
+        # Back-to-back: a call whose callee is a bare return, in a loop.
+        encode_i(6, 0, 0, 10),
+        "spin:",
+        call("leaf"),
+        encode_i(-1, 10, 0, 10),
+        bne(10, 0, "spin"),
+        encode_s(20, 6, 3, 2),                               # 0x614 = leaf count
+        EBREAK,
+        "outer:", *push_ra(), call("middle"), *pop_ra(), RET, *poison,
+        "middle:", *push_ra(), call("leaf"), *pop_ra(), RET, *poison,
+        "leaf:", encode_i(1, 6, 0, 6), RET, *poison,
+        "recurse:",
+        encode_r(0, 10, 11, 0, 11),                          # x11 += x10
+        encode_i(-1, 10, 0, 10),
+        beq(10, 0, "recurse_done"),
+        *push_ra(), call("recurse"), *pop_ra(),
+        "recurse_done:", RET, *poison,
+        "redirect_callee:", *link_to(RA, "redirected"), RET, *poison,
+        "trap_callee:",
+        encode_i(0, 0, 2, 7, 0x03),                          # lw x7, 0(x0): data error
+        RET, *poison,
+        "misaligned_callee:",
+        encode_i(2, RA, 0, RA), RET,                         # target ra + 2: cause 0
+        encode_i(-2, RA, 0, RA), RET, *poison,
+    ]
+    return assemble(lines)
+
+
+def _check_return_memory(result: RunResult, leaf_calls: int = 7) -> None:
+    assert word(result.memory, 0x5FC) == 0, "speculative poison store retired"
+    assert word(result.memory, 0x600) != 0
+    assert [word(result.memory, 0x604 + 4 * index) for index in range(4)] == [1, 2, 3, 4]
+    assert word(result.memory, 0x614) == leaf_calls
+    assert word(result.memory, 0x680) == sum(range(1, 13))
+
+
+async def check_return_prediction(dut, rng: random.Random) -> None:
+    """Return-address-stack prediction: nesting, overflow, underflow, a
+    wrong stacked address, a data trap discarding a predicted return, a
+    predicted return trapping on a misaligned target, back-to-back call and
+    return, under random port timing and across a halt at every offset.
+    Every retirement is checked against the ISA model."""
+    program = return_program()
+    errors = (0,)
+    reference = await run_program(dut, program, stop_cause=3, max_cycles=2000,
+                                  data_error_addresses=errors)
+    _check_return_memory(reference)
+    causes = [item.cause for item in reference.observations if item.trap]
+    assert causes == [5, 0, 3], causes
+    for seed in range(16):
+        instruction, data = _random_timing(random.Random(rng.getrandbits(32) ^ seed))
+        result = await run_program(dut, program, stop_cause=3, max_cycles=8000,
+                                   data_error_addresses=errors,
+                                   instruction=instruction, data=data, seed=seed)
+        _check_return_memory(result)
+    # Halt and resume at every offset: the drain finishes Q102H and the owed
+    # fetch while the stack keeps its entries.
+    for offset in range(0, reference.cycles, 2):
+        result = await run_program(dut, program, stop_cause=3, max_cycles=4000,
+                                   data_error_addresses=errors, halts=(HaltPlan(offset),))
+        _check_return_memory(result)
+    cocotb.log.info("return prediction: reference %d clocks, %d halt offsets",
+                    reference.cycles, (reference.cycles + 1) // 2)
+
+
 # ---------------------------------------------------------------------------
 # Seeded random instruction streams
 # ---------------------------------------------------------------------------

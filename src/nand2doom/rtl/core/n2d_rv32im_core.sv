@@ -97,6 +97,7 @@ module n2d_rv32im_core (
     logic        if_redirect_valid;
     logic [31:0] if_redirect_pc;
     logic        take_Q101H;
+    logic        ras_clear;
     logic [31:0] predict_target_Q101H;
 
     t_dec        dec_Q102H;
@@ -169,6 +170,7 @@ module n2d_rv32im_core (
         .redirect_valid_i(if_redirect_valid),
         .redirect_pc_i(if_redirect_pc),
         .take_i(take_Q101H),
+        .ras_clear_i(ras_clear),
         .instruction_request_valid_o(instruction_request_valid_o),
         .instruction_request_ready_i(instruction_request_ready_i),
         .instruction_request_address_o(instruction_request_address_o),
@@ -337,6 +339,7 @@ module n2d_rv32im_core (
         .if_redirect_valid_o(if_redirect_valid),
         .if_redirect_pc_o(if_redirect_pc),
         .take_Q101H_o(take_Q101H),
+        .ras_clear_o(ras_clear),
         .advance_Q102H_o(advance_Q102H),
         .data_request_valid_o(data_request_valid_o),
         .trap_commit_Q102H_o(trap_commit_Q102H),
@@ -449,8 +452,10 @@ module n2d_rv32im_core (
         hold_Q103H && !(pipe_q.q103.is_load || pipe_q.q103.is_store))
     `N2A_ASSERT_NEVER(pipe_q102_advance_under_q103_trap, clk_i, rst_i,
         advance_Q102H && trap_Q103H)
-    // Only a fetched JAL or conditional branch is ever predicted taken.
-    `N2A_ASSERT(pipe_prediction_is_jal_or_branch, clk_i, rst_i,
+    // Only a fetched JAL, conditional branch or JALR x0, 0(ra) is ever
+    // predicted taken.
+    `N2A_ASSERT(pipe_prediction_is_jal_branch_or_return, clk_i, rst_i,
         !(pipe_q.slot_Q102H.valid && pipe_q.slot_Q102H.predicted_taken) ||
-        ((dec_Q102H.is_jal || dec_Q102H.is_branch) && !pipe_q.slot_Q102H.fetch_error))
+        ((dec_Q102H.is_jal || dec_Q102H.is_branch ||
+          (pipe_q.slot_Q102H.instruction == INSN_RET)) && !pipe_q.slot_Q102H.fetch_error))
 endmodule

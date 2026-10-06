@@ -23,6 +23,12 @@ package n2d_core_pkg;
     localparam logic [31:0] INSN_ECALL  = 32'h0000_0073;
     localparam logic [31:0] INSN_EBREAK = 32'h0010_0073;
     localparam logic [31:0] INSN_MRET   = 32'h3020_0073;
+    // JALR x0, 0(x1): the function return the return-address stack predicts
+    localparam logic [31:0] INSN_RET    = 32'h0000_8067;
+    localparam logic [4:0]  REG_RA      = 5'd1;
+
+    // Return-address stack entries (core/MAS.md "Return-address stack")
+    localparam int RAS_DEPTH = 8;
 
     localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;
 
@@ -47,15 +53,19 @@ package n2d_core_pkg;
 
     // Q101H instruction slot (the instruction-queue head or the bypassed
     // fetch response) and the Q102H instruction register. predicted_taken
-    // records that fetch was redirected to this JAL's or backward branch's
-    // target when the slot entered Q102H (static backward-taken prediction);
-    // Q102H then redirects only when the resolved direction differs.
+    // records that fetch was redirected to predicted_target when the slot
+    // entered Q102H: a JAL's or backward branch's target (static prediction)
+    // or a return's return-address-stack entry. Q102H redirects when the
+    // resolved direction differs, or when a predicted return resolves to a
+    // different target. Queue entries hold predicted_target at zero; it is
+    // formed only for the Q101H slot.
     typedef struct packed {
         logic        valid;
         logic [31:0] pc;
         logic [31:0] instruction;
         logic        fetch_error;
         logic        predicted_taken;
+        logic [31:0] predicted_target;
     } t_fetch_slot;
 
     // Sign-extended B- and J-format immediates, shared by the Q102H decode

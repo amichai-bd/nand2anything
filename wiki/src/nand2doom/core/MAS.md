@@ -130,7 +130,7 @@ decomposition and timing.
 | Stage | Module | Responsibility |
 | --- | --- | --- |
 | Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
-| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static prediction of the slot entering Q102H. |
+| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static and return-address-stack prediction of the slot entering Q102H. |
 | Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM work. |
 | Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select and extension, data-access trap; registered multiply operands feed the multiplier. |
 | Q104H | `n2d_muldiv` | Registered result; registered multiply product and its word select. |
@@ -174,8 +174,37 @@ instruction leaves it: one refill clock instead of two. The take itself
 depends only on the late flush sources (resume, Q103H trap, Q102H redirect,
 halt entry), never on the prediction, so the prediction adds no loop and is
 exclusive with them. Nothing is predicted while fetch is stopped (halt
-request or drain), and a prediction never adds state: the slot bit is the
+request or drain). The static prediction adds no state: the slot bit is its
 only record.
+
+### Return-address stack
+
+`n2d_if` also predicts function returns from an eight-entry
+(`RAS_DEPTH` in `n2d_core_pkg`) circular return-address stack: a 32-bit
+entry array, a top index and an occupancy count (0..8). It is updated on
+the edge a Q101H slot is taken into Q102H, from the same decode as the
+static prediction:
+
+- a JAL or JALR (opcode only) with `rd` = `ra` and no fetch error pushes
+  `pc + 4`; when full, the push overwrites the oldest entry and the count
+  stays 8;
+- a return, exactly `JALR x0, 0(ra)` (`0x00008067`), with no fetch error and
+  a nonzero count pops: the slot is marked `predicted_taken`, its
+  `predicted_target` is the top entry, and `n2d_ctrl` redirects fetch there
+  exactly as for a static prediction. A return with an empty stack is not
+  predicted and changes nothing.
+
+Only `ra` links: the toolchain uses no alternate link register, so `x5`
+calls and returns are fetched without stack prediction. The stack is updated
+speculatively, but only for the instruction entering Q102H, and every
+younger instruction is discarded before it can be taken (a Q102H redirect or
+trap blocks the take on its edge). The only taken instruction that can fail
+to retire is the Q102H slot itself, discarded by a Q103H data trap or trapping
+in Q102H, so `n2d_ctrl` clears the count on either trap (`ras_clear`). A
+debug halt drains Q102H and keeps the stack. Correctness never depends on the
+entries: Q102H checks every predicted return (see
+[control transfer](#control-transfer)), so an overwritten, stale or cleared
+entry costs one mispredict and nothing else.
 
 ### Forwarding and hazards
 
@@ -217,10 +246,15 @@ and registers the result into Q104H.
 
 Branches, JAL, JALR, and MRET resolve in Q102H. The resolved direction is
 compared with the slot's `predicted_taken` bit: fetch is redirected only when
-they differ. A JAL or backward branch predicted taken and taken continues
-without a flush. A forward taken branch, JALR, or MRET (never predicted)
-flushes the queue and loads the fetch PC with the target on its commit edge,
-and a predicted-taken branch that falls through flushes and loads `pc + 4`;
+they differ, or when a predicted return resolves to a target other than its
+`predicted_target`. Because a predicted return is always `JALR x0, 0(ra)`,
+its target is `ra` with bit 0 cleared, so the check compares the forwarded
+`rs1[31:1]` with the stacked address beside the target adder. A JAL,
+backward branch or return predicted taken and taken to the predicted target
+continues without a flush. A forward taken branch, an unpredicted JALR, or
+MRET flushes the queue and loads the fetch PC with the target on its commit
+edge; so does a predicted return with a wrong stacked address, and a
+predicted-taken branch that falls through flushes and loads `pc + 4`;
 with one-edge hits the corrected path reaches Q102H two cycles later (two
 bubbles). The architectural `next_pc`, the misaligned-target check, and the
 trap behavior use the resolved direction only. Younger instructions, whether
@@ -386,7 +420,25 @@ a few LUT levels, which the timing report must show with slack at 40 ns; if
 it does not, registering the prediction one stage later (decoding only the
 queue head, not the bypass) removes it at the cost of the bypassed case. The
 target adder ends at the fetch-PC register and does not reach the request
-address. The stale mark is one flop and replaces the epoch flop. The
+address.
+
+The return-address stack (issue #259) widens that same path and adds two
+short ones. The return match is a 32-bit equality of the bypassed response
+with `0x00008067` plus the registered count-nonzero bit, about one LUT level
+more than the 7-bit opcode compare it joins in front of the flush. The
+predicted target is an 8:1 multiplexer of registered entries by a registered
+index, then a 2:1 multiplexer with the static target adder, ending at the
+fetch-PC register; neither touches the request valid. In Q102H the return
+check compares the forwarded `rs1[31:1]` with the 31-bit stacked target in
+parallel with the JALR target adder and ORs into `redirect`, adding one
+compare-tree level beside the existing direction compare on the Q102H
+operand path. The storage is 256 entry flops plus a 3-bit index and a 4-bit
+count; the Q102H slot gains the 32-bit `predicted_target` (queue entries hold
+it at constant zero and synthesis removes it there). Expected impact: no
+change in the critical-path class; each compare path gains about one LUT
+level (on the order of 1 ns of the 40 ns period). If either path lacks slack, the return
+match can decode only the queue head (as above) and the Q102H check can
+compare registered copies. The stale mark is one flop and replaces the epoch flop. The
 divider's setup cycle (negate, leading-one encode, shift) starts from
 registered operands and its iteration is one 33-bit subtract; neither touches
 the pipeline control paths, and the multiplier is bounded by its operand and
@@ -408,9 +460,9 @@ instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
 Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
 a hold, divider busy clocks, data admission, a committed taken branch or jump,
 a committed or Q103H trap, a serialization wait outside a hold, the halted
-state, the Q101H predicted redirect (BRANCH_PREDICT_TAKEN) and a committed
-branch or jump whose direction differed from the fetched path
-(BRANCH_MISPREDICT). The top level forms INSTRET from the same term that advances
+state, the Q101H predicted redirect, static or return (BRANCH_PREDICT_TAKEN), and a
+committed branch or jump that left the fetched path, by direction or by a
+wrong stacked return address (BRANCH_MISPREDICT). The top level forms INSTRET from the same term that advances
 `minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the
 selected and non-inhibited event of the current clock, and adds it on the next
 edge. The flop between the event sources and the 64-bit adders keeps the

@@ -124,16 +124,22 @@ and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
 cancels either transaction epoch.
 
 Instruction requests are speculative along the predicted path and may be
-discarded. The prediction is static: fetch follows a JAL and a conditional
-branch with a negative offset (backward) to its target, and every other
-instruction sequentially. A predicted target is always four-byte aligned; a
-JAL or branch whose target is misaligned is fetched sequentially and traps
-as specified below. Data requests are never speculative: a data request,
+discarded. Fetch follows a JAL and a conditional branch with a negative
+offset (backward) to its target, a function return (`JALR x0, 0(ra)`) to the
+address its matching call (`JAL` or `JALR` with `rd` = `ra`) linked, from an
+eight-entry return-address stack, and every other instruction sequentially.
+A predicted target is always four-byte aligned; a JAL or branch whose target
+is misaligned is fetched sequentially and traps as specified below. The
+return-address stack is a hint: a return whose stacked address differs from
+`ra`, or that finds the stack empty (deeper than eight calls, after a trap,
+or with no call), is resolved and redirected like any other mispredict. Data requests are never speculative: a data request,
 including any uncached device access, is presented only when no older
 instruction can still trap, and a younger instruction behind a taken branch,
 jump, or trap never produces one, whether or not it was fetched. A correctly
-predicted JAL or backward branch costs one clock; a mispredicted transfer
-(forward taken branch, backward branch not taken, JALR, MRET) costs two;
+predicted JAL, backward branch or return costs one clock; a mispredicted
+transfer (forward taken branch, backward branch not taken, a JALR other than
+a predicted return, a return to an address other than the stacked one, MRET)
+costs two;
 load-use and multiply-use cost one; a divide holds execute for two to 35
 clocks depending on its operands ([core MAS](MAS.md#multiply-and-divide)).
 A multiply is pipelined and issues every clock.
@@ -258,8 +264,8 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
-| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A fetched JAL or backward branch redirects fetch to its predicted target as it enters execute |
-| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR whose direction differs from the fetched path: an unpredicted taken transfer or a predicted-taken branch that falls through; each costs two refill clocks |
+| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A fetched JAL, backward branch or return (from the return-address stack) redirects fetch to its predicted target as it enters execute |
+| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR that leaves the fetched path: an unpredicted taken transfer, a predicted-taken branch that falls through, or a predicted return whose stacked address was wrong; each costs two refill clocks |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
 refresh) are reserved for their owning blocks and are unsupported until those

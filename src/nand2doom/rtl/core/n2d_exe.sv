@@ -10,9 +10,10 @@
 // 2. Form the Q102H result: base OP/OP-IMM through n2d_rv32i_decode_alu,
 //    upper immediates, link value, CSR read value or divide result.
 // 3. Resolve branches, JAL, JALR and MRET and report the architectural
-//    next PC. Fetch followed the slot's static prediction (predicted_taken:
-//    JAL and backward branches taken, everything else sequential), so a
-//    redirect is reported only when the resolved direction differs.
+//    next PC. Fetch followed the slot's prediction (predicted_taken: JAL,
+//    backward branches and returns with a stacked address taken, everything
+//    else sequential), so a redirect is reported only when the resolved
+//    direction differs or a predicted return resolves to another target.
 // 4. Form the effective address, byte lanes and aligned store word.
 // 5. Report the precise synchronous exception of the Q102H slot, if any.
 //----------------------------------------------------------
@@ -147,9 +148,14 @@ module n2d_exe (
             (dec_Q102H_i.is_branch && taken);
         next_pc_o = taken_o ? control_target : pc_plus4;
         target_misaligned = taken_o && (control_target[1:0] != 2'b00);
-        // Fetch is on the wrong path: an unpredicted transfer, or a
-        // predicted-taken branch that falls through (next_pc_o = pc + 4).
-        redirect_o = taken_o != slot_Q102H_i.predicted_taken;
+        // Fetch is on the wrong path: an unpredicted transfer, a
+        // predicted-taken branch that falls through (next_pc_o = pc + 4), or
+        // a predicted return whose stacked address is wrong. A predicted
+        // JALR is always JALR x0, 0(ra), so its target is rs1 with bit 0
+        // cleared and the check compares rs1 beside the target adder.
+        redirect_o = (taken_o != slot_Q102H_i.predicted_taken) ||
+            (slot_Q102H_i.predicted_taken && dec_Q102H_i.is_jalr &&
+             (rs1_value_o[31:1] != slot_Q102H_i.predicted_target[31:1]));
 
         mem_address_o = rs1_value_o + (dec_Q102H_i.is_store ? dec_Q102H_i.imm_s : dec_Q102H_i.imm_i);
         mem_write_data_o = rs2_value_o << {mem_address_o[1:0], 3'b000};
