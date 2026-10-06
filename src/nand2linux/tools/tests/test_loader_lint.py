@@ -12,7 +12,7 @@ CONTROL = 'src/nand2linux/dv/fpga/n2l_loader_lint.v'
 # The control carries TIMESCALEMOD waivers for the UART host bridge sources (n2l_hostbridge_pkg,
 # n2l_uart_mux, n2l_hostbridge), the shared host window (n2l_hostwin, right after n2l_hostbridge.sv)
 # and its n2a_tdp_ram byte planes (after n2a_sdp_ram_portable.sv); the companion has no such waivers.
-CONTROL_SHA = '3a4db1d6f5e167806e249fc8885ab727d089c2aaf8ec41a7832ff80f808fc56c'
+CONTROL_SHA = 'a207523ba373d4595e2fe423402c3ee9c82aaed9501e42212d0017ea7add1c17'
 # The strict inventory has 219 raw subjects (192 unique) with the default-disabled consumer ports.
 # CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
 # sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
@@ -53,7 +53,7 @@ ROM_UART_PINS = {
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv':
         '83363305db15e8b636e6e91e4226b405f48237156540d9253baf0edb0bddafcb',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_lint.v':
-        'e7f74b4151a405dba9d265aa87ffcb4e3c0e9994cbb12e93d7a2f97eff5e3a63',
+        'd0e24e4d218cc2d85f9db0ccafc609befb41481bb0902990e52d7faab4673245',
     'src/nand2linux/dv/other/rom_images/n2l_boot_dma_rom_uart.hex':
         'c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c',
 }
