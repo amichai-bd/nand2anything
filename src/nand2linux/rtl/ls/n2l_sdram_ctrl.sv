@@ -408,6 +408,14 @@ module n2l_sdram_ctrl #(
     `N2A_ASSERT_ERROR_NEVER(sdram_response_row_open, clk, rst, response_valid && row_open_Q1H)
     `N2A_ASSERT_ERROR_NEVER(sdram_parked_row_open, clk, rst,
                        (state_Q1H.phase == n2l_sdram_pkg::SDRAM_SAFE_HOLD) && row_open_Q1H)
+    // Ready only once the previous operation is complete (the memory
+    // controller completes a write on ready): every read beat captured, the
+    // last write beat tWR old, and the row closed or closing this cycle
+    `N2A_ASSERT_ERROR(sdram_ready_after_completion, clk, rst,
+                 request_ready |->
+                 ((since_read_Q1H >= 4'(READ_CAPTURE + n2l_sdram_pkg::SDRAM_BURST_BEATS)) &&
+                  (since_write_Q1H >= 4'(n2l_sdram_pkg::SDRAM_BURST_BEATS - 1 + n2l_sdram_pkg::SDRAM_TWR)) &&
+                  (!row_open_Q1H || (command == n2l_sdram_pkg::SDRAM_PRECHARGE_CMD))))
     // No operation is captured outside IDLE while the engine is quiescing:
     // the memory controller has drained before mem_quiesce rises
     `N2A_ASSERT_ERROR_NEVER(sdram_capture_while_quiesced, clk, rst,

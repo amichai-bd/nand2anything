@@ -210,6 +210,17 @@ async def canonical_mc_composed(dut):
         await d.drain()
         assert d.contract.responses[-1][3:] == (pattern(41), pattern(41))
     assert len(concurrent) == 2 and concurrent[0][1] == concurrent[0][2]
+    # A read of the line a write is still bursting is granted on the exact
+    # edge that write completes (the controller's PRECHARGE capture point,
+    # tWR after the last beat) and returns the written bytes from the device
+    await d.step(post=Operation(176, True, pattern(60)))
+    await d.until(lambda: d.contract.busy == ('write', 176))
+    await d.step({'data': 176})
+    await d.drain()
+    write_cycle = next(c for c, owner, address in reversed(d.contract.accepts) if owner == 'write' and address == 176)
+    read_cycle = next(c for c, owner, address in reversed(d.contract.accepts) if owner == 'data' and address == 176)
+    assert read_cycle - write_cycle == 12, ('read not granted on the write completion edge', write_cycle, read_cycle)
+    assert d.contract.responses[-1][1:] == ('data', 176, pattern(60), pattern(60))
     # Reset only MC ownership while the real SDRAM refresh withholds acceptance.
     # Controller/device keep running; no model restart or RAM retention claim.
     await d.until(lambda: d.value('initialized') and d.value('idle') and not d.value('request_ready'))
