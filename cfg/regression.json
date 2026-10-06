@@ -3884,45 +3884,6 @@
         "revision": "29250b15e82d041594a54a380c299abd85f62ec7"
       }
     },
-    "registry:hack_program_smoke:test": {
-      "level": "level0",
-      "measurement": {
-        "entry": "registry:hack_program_smoke:test",
-        "run_id": "4ff80ea409dc41aeb2e85c545172369d",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 8.989622992987279,
-        "result": "PASS",
-        "recipe_sha256": "406cfc338f5e420744a445120ec5efd48359e6214804c83137ec9e1a9c7c0edd",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
-    "registry:hack_alu:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:hack_alu:test",
-        "run_id": "14873b8394e14b54b69fca4836b68b29",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 9.185182975023054,
-        "result": "PASS",
-        "recipe_sha256": "edc2072d5df4cfa276c2691588d13a2556df833542d0cd72d326f671f41bceaf",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
-    "registry:hack_cpu_step:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:hack_cpu_step:test",
-        "run_id": "a86f98e1748c409ea36740a699cd5080",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 9.20977232902078,
-        "result": "PASS",
-        "recipe_sha256": "92e1ebc512aa260c7b9b8e5ac91c9ebf6bd958dff3e59b8700c58958b32258d2",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
     "python:src/nand2linux/tools/tests/test_jtag_fit_accept.py": {
       "level": "level1",
       "measurement": {
