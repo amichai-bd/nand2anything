@@ -4,8 +4,11 @@ enum {
     FRAMEBUFFER_ADDRESS = 0x10000000u,
     FRAMEBUFFER_WIDTH = 320,
     FRAMEBUFFER_HEIGHT = 200,
+    FRAMEBUFFER_WORDS = (320 * 200) / 4,
+    FRONT_FRAMEBUFFER_ADDRESS = 0x10020000u,
     PALETTE_ADDRESS = 0x10010000u,
     VIDEO_COMMIT_ADDRESS = 0x20001000u,
+    VIDEO_SWAP_ADDRESS = 0x20001008u,
     PS2_DATA_ADDRESS = 0x20002000u,
     PS2_STATUS_ADDRESS = 0x20002004u,
     SYSTEM_COMPLETION_ADDRESS = 0x20000004u,
@@ -64,6 +67,9 @@ __attribute__((noreturn)) int main(void) {
     volatile uint32_t *palette = (volatile uint32_t *)PALETTE_ADDRESS;
     volatile uint32_t *video_commit =
         (volatile uint32_t *)VIDEO_COMMIT_ADDRESS;
+    volatile uint32_t *video_swap = (volatile uint32_t *)VIDEO_SWAP_ADDRESS;
+    const volatile uint32_t *front_framebuffer =
+        (const volatile uint32_t *)FRONT_FRAMEBUFFER_ADDRESS;
     volatile uint32_t *ps2_data = (volatile uint32_t *)PS2_DATA_ADDRESS;
     volatile uint32_t *ps2_status = (volatile uint32_t *)PS2_STATUS_ADDRESS;
     volatile uint32_t *system_completion =
@@ -111,6 +117,14 @@ __attribute__((noreturn)) int main(void) {
     }
     framebuffer[0] = (framebuffer[0] & 0xffffff00u) |
                      (first_input_event & 0xffu);
+    // Show the drawn back bank, then copy the displayed bank through the
+    // read-only front view so the back bank again equals the display.
+    *video_swap = 1u;
+    while ((*video_swap & 2u) != 0u) {
+    }
+    for (uint32_t word = 0; word < FRAMEBUFFER_WORDS; ++word) {
+        framebuffer[word] = front_framebuffer[word];
+    }
     uint32_t tick_before = *system_tick;
     uint32_t tick_after = *system_tick;
     uint32_t platform_registers =

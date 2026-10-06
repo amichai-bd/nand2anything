@@ -1,6 +1,11 @@
 // Pin-level boot UART and backing-SDRAM composition without the board PLL.
-// This copies the product top's reset and owner wiring at a driven 12.5 MHz.
-module n2l_boot_dma_pin_fixture (
+// This copies the product top's reset and owner wiring at a driven 12.5 MHz
+// (the DE10-Lite), or at 25 MHz (the DE2-115: EXACT_2M_QUARTERS = 50,
+// CLK_SCALE = 2, SDRAM refresh 160/195).
+module n2l_boot_dma_pin_fixture #(
+    parameter int EXACT_2M_QUARTERS = 25,
+    parameter int CLK_SCALE = 1
+) (
     input  logic         clk,
     input  logic         rst,
     // Test-only assertion at the supervisor's safe functional-reset boundary.
@@ -61,7 +66,7 @@ module n2l_boot_dma_pin_fixture (
     logic unused_cpu_req_ready, unused_cpu_resp_valid;
     logic [127:0] unused_cpu_resp_data;
 
-    n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1)) u_phy (
+    n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1), .EXACT_2M_QUARTERS(EXACT_2M_QUARTERS)) u_phy (
         .clk(clk), .rst(rst || cpu_run), .bit_clks(phy_bit_clks),
         .tx_valid(phy_tx_valid), .tx_byte(phy_tx_byte),
         .tx_ready(phy_tx_ready), .tx_drained(phy_tx_drained),
@@ -70,7 +75,7 @@ module n2l_boot_dma_pin_fixture (
         .tx_busy(unused_phy_tx_busy), .rx_busy(phy_rx_busy),
         .rx_frame_errors(phy_rx_errors)
     );
-    n2l_boot_uart_handoff u_handoff (
+    n2l_boot_uart_handoff #(.EXACT_2M_QUARTERS(EXACT_2M_QUARTERS)) u_handoff (
         .clk(clk), .rst(rst || cpu_run),
         .rx_valid(phy_rx_valid), .rx_byte(phy_rx_byte),
         .rx_errors(phy_rx_errors), .rx_idle(!phy_rx_busy),
@@ -98,7 +103,7 @@ module n2l_boot_dma_pin_fixture (
         end
     end
 
-    n2l_boot_dma_board u_dma (
+    n2l_boot_dma_board #(.CLK_SCALE(CLK_SCALE)) u_dma (
         .clk(clk), .rst(rst || (!high_rate && !cpu_run)),
         .rx_valid(engine_rx_valid), .rx_byte(engine_rx_byte),
         .rx_errors(phy_rx_errors), .rx_idle(!phy_rx_busy),
@@ -135,7 +140,10 @@ module n2l_boot_dma_pin_fixture (
         .ctrl_resp_valid(ctrl_resp_valid), .ctrl_resp_data(ctrl_resp_data),
         .ctrl_idle(sdram_idle), .ctrl_initialized(initialized)
     );
-    n2l_sdram_board_fixture u_board (
+    n2l_sdram_board_fixture #(
+        .REFRESH_INTERVAL(12_500_000 * CLK_SCALE / 128000 - 35),
+        .REFRESH_DEADLINE(12_500_000 * CLK_SCALE / 128000)
+    ) u_board (
         .clk(clk), .rst(rst), .request_valid(ctrl_req_valid),
         .request_write(ctrl_req_write), .request_address(ctrl_req_address),
         .request_data(ctrl_req_data), .request_mask(ctrl_req_mask),

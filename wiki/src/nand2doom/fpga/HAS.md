@@ -26,7 +26,10 @@ completes. UART loading starts with the CPU halted at PC zero.
 LEDR bits are: 0 PLL locked, 1 SDRAM initialized, 2 CPU halted, 3 platform
 reset. VGA retains RGB444 and the existing 800x525 raster. Cache geometry,
 address map, palette semantics, serial protocol, and unified Set-2 FIFO retain
-their subsystem contracts. There is one framebuffer.
+their subsystem contracts. The framebuffer is double-buffered: at half
+horizontal resolution on the DE10-Lite (`FRAMEBUFFER_FULL_WIDTH=0`), within
+the embedded memory of one full-width image, and at full width on the
+DE2-115 (`FRAMEBUFFER_FULL_WIDTH=1`).
 
 ## DE10-Lite electrical interfaces
 
@@ -140,17 +143,19 @@ session.
 
 ## Embedded-memory budget
 
-Both boards hold the same arrays. The M9K block is identical on MAX 10 and
-Cyclone IV E, so the required allocation is the same 168 blocks
+Both boards hold the same cache, staging and loader arrays. The M9K block is
+identical on MAX 10 and Cyclone IV E. The framebuffer differs by geometry:
+the DE10-Lite's two half-width banks are four CPU and four scan lane copies
+(128 M9Ks), the DE2-115's two full-width banks eight of each (256 M9Ks)
 ([packing](MAS.md#memory-implementation)):
 
 | Board | Device | M9K blocks | Embedded bits | Required | Used | Remaining |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 168 | 92.3% | 14 |
-| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 168 | 38.9% | 264 |
+| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 296 | 68.5% | 136 |
 
-The DE2-115 removes the DE10-Lite memory-block pressure. Any capacity change
-updates both boards' fitted RAM requirements, which are written once.
+The fitted RAM requirements are written once for the DE10-Lite; the DE2-115
+board entry overrides them with its eight-plus-eight framebuffer arrays.
 
 ## Acceptance
 

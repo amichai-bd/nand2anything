@@ -1,4 +1,4 @@
-"""512-cycle public-port cancellation/reissue matrix; no obsolete wait port."""
+"""640-cycle public-port cancellation/reissue matrix; no obsolete wait port."""
 import os
 from src.nand2linux.dv.memory.mmu_epoch_oracle import (
     CASES, FIELDS, POINTER, FRESH_LEAF, ROOT_ADDRESS, LEAF_ADDRESS,
@@ -15,7 +15,7 @@ if cocotb is not None:
         from cocotb.triggers import Timer
         assert int(os.environ['DV_CLOCK_HZ']) == 25000000
         limit = int(os.environ['DV_MAX_CYCLES'])
-        assert limit == 512 and int(os.environ['DV_SEED']) == 102
+        assert limit == 640 and int(os.environ['DV_SEED']) == 102
         cycles = 0
         for name in ('clk', 'rst', 'data_slot', 'start_data', 'start_fetch',
                      'flush', 'redirect', 'advance', 'retry', 'pte_data'):
@@ -50,7 +50,9 @@ if cocotb is not None:
             pre, _ = await step()  # E+1 response alignment, no second PTE offer
             no_epoch_result(pre); assert not pre['request_valid'], pre
             if level == 0:
-                pre, _ = await step(pte_data=POINTER)
+                pre, _ = await step(pte_data=POINTER)  # registered, not yet decoded
+                no_epoch_result(pre); assert not pre['request_valid'], pre
+                pre, _ = await step(pte_data=0)  # decoded from the register
                 request(pre, LEAF_ADDRESS)
                 pre, _ = await step()  # align the level-zero response too
                 no_epoch_result(pre); assert not pre['request_valid'], pre
@@ -78,10 +80,14 @@ if cocotb is not None:
             pre, _ = await step()
             no_epoch_result(pre); assert not pre['request_valid'], pre
             pre, _ = await step(pte_data=POINTER)
+            no_epoch_result(pre); assert not pre['request_valid'], pre
+            pre, _ = await step(pte_data=0)
             request(pre, LEAF_ADDRESS)
             pre, _ = await step()
             no_epoch_result(pre); assert not pre['request_valid'], pre
             _, post = await step(pte_data=FRESH_LEAF)
+            no_epoch_result(post)
+            _, post = await step(pte_data=0)  # the registered leaf answers
             fresh_result(post, fetch)
             for _ in range(2):
                 _, post = await step(pte_data=0)
@@ -89,6 +95,8 @@ if cocotb is not None:
             await step(advance=1)
             dut._log.info('MMU epoch case fetch=%d level=%d cancel=%s stale=%08x fresh=80009000',
                           fetch, level, cancel, stale)
-        assert harmless_reads == 1  # root-response redirect with pointer PTE
+        # A response cycle only registers the PTE: no level-0 read is offered
+        # there, so a redirect at a response boundary admits none
+        assert harmless_reads == 0
         dut._log.info('MMU_EPOCH_PASS seed=102 cases=%d harmless_reads=%d cycles=%d limit=%d',
                       len(CASES), harmless_reads, cycles, limit)

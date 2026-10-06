@@ -120,10 +120,13 @@ one speculative transaction. A cache hit has
 priority over retained fill delivery to the single buffer insertion port; the
 fill response remains owned until it can be delivered once.
 
-`line_req.valid` is the existing unconditional RAM-channel capture pulse, not a
-ready/valid request. Once captured, the line is irrevocable until its response.
-The controller retains urgent-write and D-fill/D-read priority and its stable
-held SDRAM transaction. A demand arriving after speculative RAM capture may wait
+`line_req.valid` offers a RAM-channel request; acceptance requires
+`line_req_ready`. A presented request retains its address and owner ID while
+stalled. Both lifetime owners may wait in MC independently, and the returned
+ID selects the corresponding owner record. Once accepted, the line remains
+irrevocable until its response.
+The controller retains a stable held SDRAM transaction; class service follows
+the rotating policy in the pending-store concurrency contract below. A demand arriving after speculative RAM capture may wait
 for that transaction; this committed delay is distinct from new admission
 priority. No controller timing, cache capacity or clock changes follow from the
 fetch-buffer policy.
@@ -297,15 +300,20 @@ access that is not issued in Q103 (MMIO, or replayed) releases its promise
 and only an issued access becomes the Q104 owner. A Q104 tag result returns early credit only when valid, unmerged, a nonprobe
 CORE read/write, a hit, and associated with that ordinary Q104 owner. A Q103
 owner always blocks another admission. A Q104 miss blocks admission before it
-moves to Q105; the Q105 miss then holds the pipeline. This permits independent
+moves to Q105. At Q105, an unresolved load holds the pipeline, whereas an
+ordinary store miss retires if its pending-line quota allows it; a fully covered
+merge-buffer load can also complete there. This permits independent
 ready hit promises every two cycles: A selected-data read/B promise, then A
 retirement/B tag read, then B selected-data read/next promise. The earlier
 response is consumed before the next data read can replace the sole output.
-No response queue is assumed. Admission/refill waits and this scheduling interval
-are separate from the two-edge array latency.
+Ordinary array hits use that consumption schedule. An early merge-buffer load
+has a separate retained word when its CPU owner cannot advance, as specified
+below. Admission/refill waits and this scheduling interval are separate from
+the two-edge array latency.
 
-All existing queue-space/refill/hold constraints still apply at admission.
-PTE/atomic lookup and bypass paths use full ordinary-owner occupancy; early
+Queue-space and held-owner constraints apply to ordinary admission without a
+global pending-fill barrier. PTE/atomic lookup and bypass paths use full
+ordinary-owner occupancy; early
 credit never admits those special owners. Busy, halt/reset drain and probe/host/
 warm-up exclusion include all Q103/Q104/Q105 owners, even a hit whose admission
 credit was returned. A request promised in Q102 still issues from advancing
@@ -315,25 +323,34 @@ full-line read-modify-write remain independent of this CPU admission policy.
 MMIO still accepts its one-shot Q103 access. The bus captures its one-edge
 Q104 response and shaping context into Q105; cache RAM data enters Q105
 directly. Both response-context stages hold with the pipeline. Atomics and
-each MMU PTE read insert an explicit response WAIT before consuming data.
+each MMU PTE read insert an explicit response WAIT before consuming data;
+the walker also registers each returned PTE before decoding it.
 An interrupted/dropped walk ignores its obsolete response. Halt/reset drain
 includes both memory stages, WB105 and all cache/TQ/posted-write owners.
 
 Preserve the memory controller's independent captured line channels, posted
 write buffer, forwarding/ordering and SDRAM initialization arbitration. The
-controller registers each forwarded 16-byte read line and its owner when SDRAM
-responds, then presents the cache's `late` response on the following cycle.
+controller registers each 16-byte read line and its owner when SDRAM responds
+or when a matching complete queued write-buffer line is selected. It presents
+the cache's `late` response on the following cycle. Complete-buffer forwarding
+retains the pending write and emits no physical read. The snapshot uses the
+registered bytes before its capture edge; a posted update accepted on that
+same edge remains in the write buffer for subsequent reads/writes and cannot
+change the already selected response. A previously presented SDRAM read stays
+owned until physical completion. Forwarding waits behind any in-flight device
+operation, but can proceed alongside a held, unaccepted write.
 Its drain indication stays low until that registered response is delivered.
 This bounds the combinational path from SDRAM and write-buffer forwarding into
-the CPU/cache response path; it adds one read-response cycle. The board sets
-refresh interval 62, deadline 97, and read capture CL-1. Other
-reference minimum cycle counts remain unchanged, including power-up 5000
-cycles (400 us at 12.5 MHz); the package's 25 MHz defaults are not the board
-refresh configuration. No clock-pressure or cache optimization is included.
+the CPU/cache response path; it adds one read-response cycle. Each board
+derives its refresh from `SOC_CLK_HZ` (deadline `SOC_CLK_HZ / 128000`,
+interval 35 cycles earlier): 62/97 on the 12.5 MHz DE10-Lite, the package's
+160/195 on the 25 MHz DE2-115, both with read capture CL-1. Other reference
+minimum cycle counts remain unchanged, including power-up 5000 cycles
+(400 us at 12.5 MHz, 200 us at 25 MHz).
 
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
-[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the board)
-is the receiver's timeout domain and is the only new SoC parameter.
+[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (12 500 000 on the
+DE10-Lite, 25 000 000 on the DE2-115) is the receiver's timeout domain.
 
 RAM spans `0x80000000..0x83ffffff`; the boot ROM overlays the first 4 KiB for
 reads. `n2l_boot_rom` composes the common `n2a_rom` contract
@@ -352,22 +369,48 @@ and DTB at `0x83ff0000`; their 2 MiB, 32 MiB and 64 KiB windows are the
 [memory-map](../../../../src/nand2linux/cfg/memory_map.yaml) `firmware`,
 `kernel` and `dtb` regions, mirrored in `n2l_pkg`. The old destination local ROM/workspace addresses do
 not apply. CLINT, PLIC and UART retain the reference address map. DTS timebase
-is 12,500,000; ns16550 clock-frequency is 200,000,000 with prescale 1.
+is 12,500,000; ns16550 clock-frequency is 200,000,000. Both are board-neutral:
+the SoC clock over 12.5 MHz (`CLK_SCALE`: 1 on the DE10-Lite, 2 on the
+DE2-115) is the 16550 prescale (`UART16550_DIVISOR_PRESCALE`) and the CLINT's
+`mtime` divide (`CLINT_MTIME_DIVIDE`), so every divisor and the timebase keep
+their rates on both boards ([DE2-115 board port](../fpga/DE2-115.md)).
 
 ### Data-cache transaction queue
 
-The data-side transaction queue (`n2l_dcache_tq`, four `n2l_dcache_tq_entry`
+The data-side transaction queue (`n2l_dcache_tq`, eight `n2l_dcache_tq_entry`
 entries) admits each core lookup in the cache pipe's Q2, from the pipe's
 registered lookup, never from the live Q1 request. In that cycle the lookup
 either joins the entry that already serves its line (a read or write merge:
 one outstanding fill per line, write bytes into the entry's merge buffer, a
 read's context replaces the entry's) or allocates the first free entry. The
 chosen entry and the merge flag return to the pipe's Q2 and travel to the Q3
-response and far-memory request; a merged lookup's own response is ignored
-and requests no fill. Every term of the merge and allocation cone starts at a
+response and far-memory request; a merged lookup requests no additional fill.
+Its array response does not release the entry. Every term of the merge and allocation cone starts at a
 flop, so the request's Q1 address/data path (TLB, PMA, bus decode) ends at the
 pipe's Q2 registers and the tag-RAM address. The I-side queue admits in Q1
 and leaves the Q2 admission port tied off.
+
+For an ordinary core load joining an entry, Q2 compares the nonempty requested
+byte mask with the entry's modified-byte mask. If all requested bytes are
+present, it snapshots the older buffered data and request identity into Q3,
+using that lookup's response slot. The entry retains its pending fill and
+store bytes, but clears the read indication so installation cannot respond a
+second time. A younger store cannot change the registered response snapshot.
+Only the requested word bytes are valid in this early response; its line field
+is a buffer snapshot, not a complete cache line. A load missing any requested
+byte retains its read context until the fill. Probes and other requester tags
+do not use this ordinary-load forwarding path.
+
+The bus supplies `ram_read_byte_en_Q103H`, a four-bit mask positioned within the
+32-bit word, to the D-cache's `read_byte_en_Q103H` input. It is qualified by the
+validated load request; PTE accesses retain full-word coverage. The bus owns
+byte selection and sign extension at Q105. The D-cache recognizes a matching
+merged Q3 response as load completion even when the array lookup misses, and
+does not create a fill wait for that completed load. If Q105 cannot advance,
+the adapter retains the forwarded word until `ready_Q103H` consumes that owner;
+subsequent buffer changes and fill installation cannot replace it. Reset clears
+both early-response and retained-response valid bits along with transaction
+state.
 
 Admission in Q2 keeps one request per cycle against registered entry state
 that already includes the previous request, so back-to-back requests to one
@@ -383,6 +426,24 @@ warm-up, I-cache and host probes) keep their meaning. `req_merged` is a Q2
 signal. Assertions check that a Q2 lookup always finds an entry, that a fill
 never issues past a merge into its own entry, and that the early Q2 answer
 names the entry the lookup joined or allocates.
+
+A selected D fill enters an installation state and keeps its entry through the
+Q3 array write and dirty-victim handoff. Only that matching fill completion
+releases the entry. I-cache storage remains four entries; shared lookup IDs
+are three bits so they can name all eight D-side entries. I-side array indices
+remain two bits; assertions require returned I-side IDs to be less than four.
+
+The D adapter queues up to five physical line addresses behind its active
+memory-channel owner. It can pass a request straight through an empty queue,
+including zero-latency memory service. Simultaneous dequeue/enqueue preserves
+FIFO order, and the active line address stays captured until the response.
+The TQ stores returned data. Ordinary CPU accesses can proceed while these
+fills are pending, subject to pipeline credits and the four-store retirement
+quota. PTE, atomic and coherent-probe service retain their drain requirements.
+A fill is selected only with downstream writeback credit and no earlier fill
+installation in flight. After three competing core lookups while a fill is
+eligible, the TQ withdraws ready to provide an installation slot. A same-entry
+Q2 merge can delay that selection by one more cycle without losing its bytes.
 
 ### Data-side VIPT and late faults
 
@@ -407,7 +468,9 @@ Data-dependent exceptions never trap in Q102: a misaligned load/store
 address (4/6) and a misaligned taken jump/branch target (0) are carried to
 Q103 in `exc_Q103H` with their value. The platform check of a Q103 access
 uses the bus's check port, which is muxed to `dmem_paddr_Q103H` while a
-load/store is in Q103 (the held-slot and walker check addresses otherwise).
+load/store is in Q103 (the held-slot check address otherwise). The walker
+checks its PTE addresses on a port of its own
+([page-table walker](#page-table-walker)).
 
 **Replay.** A replayed slot issues nothing: no cache or bus request, no
 MMIO side effect, no reservation change (`ma_replay_issues_nothing`), and it
@@ -465,10 +528,35 @@ cycle in which their line rose (see below); both are legal.
 Measured costs (`n2l_vipt_ipc`, cycles per section against the base
 revision): cache-hit loads/stores, multiply behind a load, MMIO stores and
 translated D-TLB hits are unchanged; a CSR read directly behind a load or
-store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +2; each misaligned (or
+store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +4 (+2 of it from the registered PTE decode, one per PTE read); each misaligned (or
 page/access-faulting) load +5. An MMIO access is admitted like a RAM access,
 so directly behind a RAM access it waits for admission as a RAM access would,
 and behind a RAM miss it issues after the refill instead of overlapping it.
+
+### Page-table walker
+
+`n2l_mmu` walks Sv32 for the fetch, a held lr/sc/AMO or a replayed load/store
+miss, one walk at a time, with its PTE loads on the Q103 request slot:
+
+| State | Cycle | Action |
+| --- | --- | --- |
+| `PTE1_READ` | Q102 | check the root PTE address, issue its load (or end: access fault) |
+| `PTE1_WAIT` | Q104 of the load | response alignment |
+| `PTE1_CHECK` | Q105 of the load | register the returned word (a PTE the data cache missed drops the walk) |
+| `PTE1_EVAL` | | decode the register: a leaf or a fault ends the walk; a pointer checks the level-0 PTE address and issues its load |
+| `PTE0_WAIT`, `PTE0_CHECK`, `PTE0_EVAL` | | the same for level 0; `PTE0_EVAL` always ends the walk |
+
+No returned PTE word reaches the next PTE request, the TLB fill or the walk
+outcome combinationally: the next level's address, its data-cache lookup
+and its Q103 request come from the PTE register. The walker checks each PTE
+address on its own platform port (`n2l_bus` `pte_addr_Q102H` /
+`pte_access_fault_Q102H`, the load/store check of a word read with the PTE
+shape: outside the mapped windows, or in the PS/2 window, is an access
+fault), from registered state only, so its request never depends on the
+load/store check port and its address mux (the Q103 translation, the held
+lr/sc/AMO). A data cache that cannot admit the PTE lookup (`dmem_ready`)
+or a flush drops the walk as before. Each PTE load costs one cycle more
+than a combinational decode: two per 4 KiB walk, one per megapage.
 
 ### Interrupt acceptance
 
@@ -565,15 +653,21 @@ The board consumer is the paced `n2l_uart_mux`, which merges console and
 hostbridge bytes; its contract is in [hostbridge HAS](../hostbridge/HAS.md).
 
 The board's explicit `EXACT_2M_DIVISOR6` policy maps a programmed divisor
-of 6 to **6.25 SoC clocks per bit**, with a repeating 6, 6, 6, 7 clock
-sequence. The 12.5 MHz SoC clock therefore gives exact-average 2 Mbaud;
-divisor 25 remains 500 kbaud with integer 25-clock bits. A divider change
-must wait until TX and RX frames and the byte queues drain. The PHY keeps
-fractional phase across contiguous frames, giving alternating 62 and 63
-clock 8N1 frames. The 16550 byte scheduler and host mux use the same
-alternating character periods when the divisor is 6 and the 16550 is in
-8N1 mode. The RX sampler uses a three-clock start half-bit and a bounded
-6/7-clock interval sequence; it restarts its phase at each detected start.
+of 6 (bit_clks = divisor x prescale = `EXACT_2M_QUARTERS` / 4) to
+`EXACT_2M_QUARTERS` quarter-clocks per bit. On the 12.5 MHz DE10-Lite
+(25 quarters) that is **6.25 SoC clocks per bit**, a repeating 6, 6, 6, 7
+sequence; on the 25 MHz DE2-115 (50 quarters, prescale 2) it is **12.5
+clocks**, 12, 13, 12, 13. Both give exact-average 2 Mbaud; divisor 25
+remains 500 kbaud with integer 25 (50) clock bits. Transmit bit k ends at
+floor((k + 1) Q / 4) clocks and receive sample k sits at floor((2k + 1) Q / 8),
+the middle of bit k. A divider change must wait until TX and RX frames and
+the byte queues drain. The PHY keeps fractional phase across contiguous
+frames, giving 8N1 frames of alternating floor/ceil 2.5 Q clocks (62/63 at
+12.5 MHz, 125 at 25 MHz). The 16550 byte scheduler and host mux use the
+same character periods (a 4-character, 10 Q-clock RX timeout) when the
+divisor is 6 and the 16550 is in 8N1 mode. The RX sampler uses a Q / 8 clock
+start half-bit (3 or 6) and the bounded bit sequence; it restarts its phase
+at each detected start.
 The 16550 external interrupt line is registered from the accepted next
 state. After each clock edge it matches the committed IIR/receive-FIFO state;
 an incoming byte or register access cannot change the PLIC input before its
@@ -781,7 +875,8 @@ stream to the boot UART PHY.
 `n2l_boot_dma_release` accepts the CRC32-protected `G` request only for the
 unchanged verified generation. It sends one `g` reply through ready/valid TX,
 waits for its drain indication, then accepts one CRC32-protected `C` token.
-The gate counts at least 80 quiet 12.5 MHz cycles after `C` and checks the
+The gate counts at least 80 quiet cycles at 12.5 MHz (160 at 25 MHz, the
+engine's `CLK_SCALE`) after `C` and checks the
 receive shifter, TX drain, writer/reply queues and SDRAM owner drain before
 pulsing `verified_release`. A normal SDRAM refresh may make the controller
 temporarily non-idle during the exchange; that delays handoff instead of
@@ -796,13 +891,15 @@ ROM record. The RTL parameter default is UART-loader mode (`0`); the production
 board QSF sets `BOOT_DMA_ENABLE 1`.
 
 DMA mode has a separate boot UART PHY (`EXACT_2M_DIVISOR6`).
-`n2l_boot_uart_handoff` drives it at exact-average 2000000 baud (bit_clks 6)
-in every state, from reset: `I`/`B` identification and acknowledgment and
-all image frames share that one rate. After `b` drains and 250 quiet clocks
+`n2l_boot_uart_handoff` drives it at exact-average 2000000 baud (bit_clks 6
+at 12.5 MHz, 12 at 25 MHz) in every state, from reset: `I`/`B` identification and acknowledgment and
+all image frames share that one rate. After `b` drains and four characters
+of quiet (10 x `EXACT_2M_QUARTERS` clocks: 250 at 12.5 MHz, 500 at 25 MHz)
 it grants the link to the DMA engine (`high_rate`, the `FAST` state); it holds
 the engine in reset until then. A byte at any other rate arrives as a wrong
 byte or framing error and leaves the handoff in sticky `FAILED` until cold
-reset. The `BOOT_DMA_ENABLE=0` tie-off keeps divisor 25. After CPU
+reset. The `BOOT_DMA_ENABLE=0` tie-off keeps 500 kbaud (25 x `CLK_SCALE`
+clocks per bit). After CPU
 release it resets the boot PHY and keeps the
 engine's boot record alive for the running CPU epoch; the SoC's runtime PHY is
 held reset before that release. The board UART output selects exactly one PHY
@@ -966,3 +1063,189 @@ reset epoch; UART hostbridge has no keyboard ports. Board binding is the
 manual instance0 `n2a_jtag_virtual` (common); unrelated simulation fixtures tie scan
 inputs idle and leave TDO open. [Input MAS](../input/MAS.md#jtag-endpoint)
 owns handshake, pipeline and reset behavior.
+
+## Pending-store concurrency contract (issue 175)
+
+This section specifies the target of [issue 175](https://github.com/amichai-bd/nand2anything/issues/175).
+It is not a claim that all five milestones are implemented. The
+[transaction-queue description](#data-cache-transaction-queue) describes the
+current RTL; the capacity and controller changes below remain targets until
+their corresponding implementation milestones land. Validation status and
+exact tested commits belong to the issue execution ledger.
+
+### Capacity and ownership
+
+The D side uses eight transaction entries without changing the I side's four.
+Four distinct ordinary store-miss lines may be pending simultaneously. A fifth
+line may belong to the single unresolved CPU load. One entry is reserved for
+serialized maintenance/probe service and two credits cover admitted lookup
+pipeline stages. The admission counter includes requests not yet allocated in
+Q2; a hit or same-line merge returns its speculative allocation credit. A new
+store cannot consume the demand or maintenance reservation. Queue occupancy
+alone is not sufficient to admit an access. Same-line stores may merge while
+the four store-line quota is occupied, provided a lookup credit exists.
+
+The quota limits retired pending store lines. Q102 admission precedes the
+translated address and hit/merge verdict, so a lookup at quota may consume a
+pipeline reservation. If it is a fifth distinct store miss, Q105 holds that
+store and prevents younger admission until an older line completes installation.
+The transient fifth owner is unretired; hits and same-line stores instead
+complete normally. Thus a full quota does not force every store to drain before
+its address can be classified. A demand load uses its separate reserved owner
+when the four older store lines remain pending.
+
+The CPU interface still permits only one unresolved ordinary load. A pending
+store does not globally block loads: resident hits and completely covered
+merge-buffer reads complete normally. A partially covered merge-buffer read
+waits for that line's unique fill; an unrelated load miss reserves its own
+entry. Admission remains based on registered ownership, not a combinational
+ready/valid loop through live Q102 translation or request qualifiers.
+
+Each pending line retains its entry until fill installation has consumed all
+associated data and a dirty victim has been safely accepted downstream. The
+load-response obligation is separate: an early load response clears only that
+obligation. Its data is captured before younger stores can modify the same
+entry. An entry is not reusable merely because its fill entered the lookup
+pipeline. A late response cannot address a reused owner.
+
+### Requested bytes and early response
+
+The validated Q103 RAM request carries a positioned four-bit read-byte mask
+on a D-cache-specific sideband. Peripheral `t_mem_word_req` consumers keep
+their existing contract. The bus owns address alignment and signed/unsigned
+load extraction; the cache returns positioned word bytes. PTE and atomic
+reads request a complete word; line probes require a complete coherent line.
+Faulting or replayed requests have no allocation, forwarding or memory effect.
+
+For a nonempty legal load mask, early forwarding is allowed exactly when
+`(modified_bytes & required_bytes) == required_bytes`, with both masks aligned
+within the 16-byte line. All required data comes from older accepted stores.
+Unrequested bytes have no load-result meaning. Partial coverage never produces
+an architectural response; it joins the outstanding line's fill.
+
+The early result uses the ordinary response pipeline, not a new asynchronous
+CPU data path. Captured response identity/data survives CPU holds and is
+consumed once. Fill installation must not answer that load again. Successive
+loads to the same pending line each own a distinct response even though they
+share the line. Signed extension is tested at the bus/CPU boundary as well as
+byte coverage at the TQ boundary.
+
+At an entry update edge, returned memory bytes populate only previously
+unmodified bytes; an accepted older store merge then overwrites its selected
+bytes. A load snapshots the bytes appropriate to its program order, and
+subsequent stores cannot change that snapshot. A Q2 merge into an entry being
+selected for installation delays installation or uses an explicitly verified
+forwarding path; it must not install the pre-merge snapshot. Returned fills
+receive a reserved issue opportunity after at most three competing core
+lookups. Ready entries are selected in round-robin order, advancing the cursor
+only when a fill actually issues. An eligible entry waits at most seven other
+fill selections, so reuse of lower-numbered entries cannot starve it. With
+continuous writeback credit, the eight-entry scan and three-cycle installation
+reservation bound each ready entry's installation within 64 cycles, including
+a possible same-entry merge delay.
+
+### Memory queues and line completion
+
+A D-fill owner carries physical line address, stable transaction identity and
+whether a CPU load is waiting. The MC D-fill queue has five pending slots,
+enough for four store lines plus one demand line; the active SDRAM operation
+has its own owner record. Producers use explicit acceptance/backpressure and
+retain requests until accepted. The pending-read queue stores line address,
+producer owner ID and demand status. A line-matching promotion updates demand
+status without allocating another read or replacing its ID. Requests retain
+FIFO order within each priority group; selection prefers demand until two
+consecutive demand grants, then selects the oldest waiting store. The MC must
+snapshot its selected ID/address before presenting a stalled device request;
+removal names that retained ID even if a newer promotion changes the current
+candidate. Simultaneous removal and insertion can accept into a full queue.
+The small queue compacts remaining records on removal rather than moving or
+renaming any producer owner. A matching demand joins/promotes the existing
+owner rather than creating a second line read. Priority selection may choose
+an older waiting demand ahead of unrelated store fills; same-line operations
+retain their required order. Queued entries are small records, not five copies
+of line data. The TQ owns returned-line storage.
+
+The D adapter holds up to five unaccepted offers, including their TQ IDs and
+promotion state. Accepted offers move independently to the MC: an eight-bit
+owner map and per-owner line address identify late responses without serializing
+new offers behind an active read. A returned ID selects its saved address;
+assertions compare the returned address and reject unowned responses or ID
+reuse. The TQ still retains that entry through installation. An ordinary load
+promotes its matching queued line, including before MC acceptance. With a
+same-cycle backend, acceptance delivers directly without creating a late owner.
+
+The SoC admits a D-fill request targeting the boot ROM only when all earlier
+SDRAM fills have returned. While that ROM fill is pending, it holds subsequent
+D fills. The ROM response retains its accepted ID/address. This admission rule
+prevents simultaneous ROM and MC returns to the single D response port while
+allowing several SDRAM fills to remain outstanding together. The I-fetch overlay applies the same between-groups rule to its two owners;
+I and D have separate pending counts and response ports. Auxiliary reads retain
+their existing single-owner response lifetime.
+
+The I-fetch queue has two request slots with independent response ownership;
+both retained I-side demand/prefetch owners can be accepted independently.
+Returned IDs select their original owner records; an unaccepted offer remains
+stable across redirects or demand promotion. Bypass likewise retains its old
+fetch address across a stalled offer and does not serve a redirected PC with
+that old response. Existing lifetime and speculative-credit limits remain
+authoritative. The
+auxiliary host/bypass channel retains one slot. The writeback buffer retains
+four byte-masked line entries. A dirty replacement must reserve a downstream
+write slot before discarding its victim; a posted pulse without capacity is
+forbidden. Do not allow all read-response/install storage to wait on a writer
+that itself needs a free read entry.
+
+All read returns carry stable owner identity. A return is held until accepted,
+or a credit proves the destination can always capture it. The adapter must
+not use the baseline single `fill_line` register to identify several requests.
+The SDRAM engine continues executing one transaction at a time with unchanged
+profiles. Logical queues do not imply physical bank concurrency.
+
+### Writeback forwarding and bounded arbitration
+
+A full matching queued writeback may answer a line read without a device READ.
+Capture that line and the read owner atomically. Keep the write entry pending;
+forwarding is not write completion. For partial buffered coverage, read SDRAM
+and overlay the buffered bytes in defined same-line order. A write accepted
+by the SDRAM engine is no longer searchable in the queued buffer: a matching
+read waits for its completion in this implementation. This avoids an extra
+in-flight forwarding data record.
+
+A simultaneous write-buffer merge and read snapshot must follow their accepted
+ordering. A pop cannot erase the only copy before either forwarding captures
+it or the read is ordered after physical completion. New writes to the same
+line cannot make an older returned read mutate. Only one complete response is
+selected into the response register per cycle; an SDRAM completion has a
+reserved capture opportunity when it coincides with a forwarding candidate.
+
+Use rotating service across D reads, I reads, auxiliary reads and writes.
+The cursor advances only when a physical operation is accepted or a buffered
+read snapshot is captured. Write-buffer urgency permits a selected write to
+retain the cursor for one additional consecutive write, then an eligible
+read gets a turn. Urgency does not restart rotation ahead of waiting reads. Within D reads, waiting demand may bypass unrelated queued
+stores, but after two demand grants an eligible older store fill receives a
+grant. A previously presented request is immutable until accepted; arbitration
+never replaces it while SDRAM is not ready. An eligible class is serviced
+within eight completed arbitration opportunities (excluding an operation
+already in flight). The oldest eligible D store receives service within three D grants. With
+`k` older queued stores, a store is selected within `3*(k+1)` D grants; the
+five-slot queue therefore bounds any continuously eligible store to 15 D
+grants, assuming the MC follows the queue's selected candidates. A controller
+choice already held before eligibility can precede that count. The three-grant
+bound is per oldest store, not a claim that all five entries can complete in
+three grants. Tests express bounds in completed opportunities; cycle deadlines also include
+bounded backend stalls, refresh, and the current operation's worst-case cost.
+
+### Maintenance and verification boundary
+
+Atomic warm-up, architectural fences, translation changes, coherent I/host
+probes, halt and warm reset include all admitted, queued, active, returned and
+installing owners. A load hold cannot stop older fills/writebacks progressing.
+A younger precise fault does not discard an older accepted store. No pending
+queue or captured early response may be omitted from drain completion.
+
+Acceptance is simulation-only: cache/TQ units, controlled MC backend,
+SDRAM-pin-model composition, then CPU and bounded Linux simulation. No
+synthesis, FPGA fit, board timing or physical-performance evidence is implied.
+The [DV plan](DV.md#pending-store-concurrency-verification-issue-175) owns the
+requirement-to-test mapping and failure bounds; the issue owns execution history.

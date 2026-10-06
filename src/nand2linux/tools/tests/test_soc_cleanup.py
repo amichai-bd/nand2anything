@@ -30,7 +30,9 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_vipt_ipc',  # data-side cycle measurement over the halt closure
              'n2l_loader_w_observed_oe', 'n2l_loader_late_r_observed_oe',
              # composed warm-reset targets share the halt closure
-             'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls'}
+             'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls',
+             # issue-175 pending-store witnesses over the halt/G2 closures
+             'n2l_store_miss_soc', 'n2l_pending_stores_fault', 'n2l_pending_stores_maint'}
 
 
 def tokens(source):

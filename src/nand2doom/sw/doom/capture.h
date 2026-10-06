@@ -24,6 +24,8 @@ void N2D_CaptureFrame(void);
 void N2D_CaptureScene(int gameplay);
 
 /* These tiny IO functions are replaced only in compiled verification probes. */
+/* Make the back window equal the completed display before READY. */
+void N2D_CaptureAcquire(void);
 uint32_t N2D_CaptureVideo(void);
 void N2D_CaptureColor(uint32_t index, uint32_t value);
 void N2D_CaptureCommit(void);

@@ -3,22 +3,22 @@
 // 1. Present the n2l_ram port contract of MAS_cache.md to the caches (three
 //    line-read channels answered on late/late_line, the posted word-write
 //    and line-write channels) and drive one n2l_sdram_ctrl behind it.
-// 2. Capture each channel's one-cycle request pulse into that channel's
-//    slot (one read pending per channel) and route the response to its
-//    owner; a request captured before the SDRAM is initialised waits.
+// 2. Accept reads into D5/I2 pending queues and one auxiliary slot. Retain
+//    producer IDs and addresses through physical service and late response;
+//    requests accepted before the SDRAM is initialised wait.
 // 3. Accept every posted write in its cycle into a byte-masked write buffer
 //    that merges writes to one line; export wr_ready for the bypass store.
-// 4. Arbitrate one SDRAM operation at a time: a write when the buffer is
-//    urgent, else the D-cache fill, the D-cache data read, the I-cache
-//    fetch, else a write; reads never wait for older writes because a
-//    response carries every buffered byte of its line (ordering by
-//    forwarding) and a popped write is in the device before a later read.
+// 4. Rotate one SDRAM operation at a time across writes, D fills, auxiliary
+//    reads and I fetches. An urgent write may retain its turn once. A read
+//    response carries queued buffered bytes of its line. A complete queued line
+//    can answer without a device read; a popped write completes before any
+//    subsequent read/forward. Pending physical requests retain their owner.
 // 5. Translate the RAM window to the 26-bit SDRAM byte address and count
 //    reads per channel, writes, merges, refreshes, stall cycles.
 //----------------------------------------------------------
 // Capture-and-hold memory controller (owner routing, waiting_response) on
-// the n2l_ram contract, with the write buffer and the fixed D-before-I
-// priority (MAS_memory_controller.md). Loop rule of MAS_cache.md: late_line
+// the n2l_ram data records, with queued acceptance/owner sidebands and
+// rotating service (platform/MAS.md). Loop rule of MAS_cache.md: late_line
 // has no path from any request; the buffer merge reads flops only.
 //----------------------------------------------------------
 
@@ -42,6 +42,14 @@ module n2l_mem_ctrl (
     output n2l_pkg::t_mem_line_resp          fill_line_resp,
     output logic                            fill_late,
     output logic [n2l_pkg::CACHE_LINE_W-1:0] fill_late_line,
+    // Queued reads retain producer IDs through the registered response.
+    output logic fetch_req_ready, data_req_ready, fill_req_ready,
+    input logic [2:0] fetch_req_id, fill_req_id,
+    input logic fill_req_demand,
+    input logic fill_promote_valid,
+    input logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_promote_line,
+    output logic [2:0] fetch_late_id, fill_late_id,
+    output logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_late_addr,
     // Posted word write (bypass stores) and posted line write (dirty evictions)
     input  n2l_pkg::t_mem_word_req           wr_req_Q103H,
     input  n2l_pkg::t_mem_line_wr            wr_line_req,
@@ -92,6 +100,12 @@ module n2l_mem_ctrl (
     n2l_sdram_pkg::t_mc_owner              owner_Q1H;
     logic                   accept;
     logic                   read_done;
+    logic forward_candidate, forward_valid, read_complete;
+    logic forward_full;
+    logic [LINE_ADDR_W-1:0] forward_addr;
+    logic [LINE_W-1:0] forward_line;
+    n2l_sdram_pkg::t_mc_owner forward_owner, complete_owner;
+    logic [LINE_W-1:0] complete_line;
     logic                   write_done;
     logic                   fetch_cand;
     logic                   data_cand;
@@ -120,41 +134,47 @@ module n2l_mem_ctrl (
     // Capture: set by the pulse, cleared when this slot's read returns
     assign read_done  = inflight_Q1H && !inflight_write_Q1H && sdram_resp_valid;
     assign write_done = inflight_Q1H && inflight_write_Q1H && sdram_idle;
-    logic next_fetch_slot_valid_Q1H;
-    assign next_fetch_slot_valid_Q1H = fetch_line_req.valid ? 1'b1 : ((read_done && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FETCH)) ? 1'b0 : fetch_slot_valid_Q1H);
-    `N2A_DFF_RST(fetch_slot_valid_Q1H,
-             next_fetch_slot_valid_Q1H,
-             clk, rst)
-    logic [LINE_ADDR_W-1:0] next_fetch_slot_addr_Q1H;
-    assign next_fetch_slot_addr_Q1H = fetch_line_req.line_addr;
-    logic fetch_slot_capture;
-    assign fetch_slot_capture = fetch_line_req.valid;
-    `N2A_DFF_RST_EN(fetch_slot_addr_Q1H, next_fetch_slot_addr_Q1H, clk, fetch_slot_capture, rst, '0)
+    logic [2:0] fetch_candidate_id, fill_candidate_id;
+    logic [2:0] pick_id, held_id_Q1H, active_id_Q1H, late_id_Q1H;
+    logic [2:0] forward_id, complete_id;
+    logic [LINE_ADDR_W-1:0] held_addr_Q1H, active_addr_Q1H, late_addr_Q1H, complete_addr;
+    logic take_fetch, take_fill;
+    logic unused_fetch_demand, unused_fill_demand;
+    logic [1:0] unused_fetch_count;
+    logic [2:0] unused_fill_count;
+    assign take_fetch = (accept && pick_fetch) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH));
+    assign take_fill = (accept && pick_fill) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FILL));
+    n2l_mc_read_queue #(.DEPTH(2)) u_fetch_queue (
+        .clk(clk), .rst(rst), .enqueue_valid(fetch_line_req.valid), .enqueue_ready(fetch_req_ready),
+        .enqueue_line(fetch_line_req.line_addr), .enqueue_owner(fetch_req_id), .enqueue_demand(1'b0),
+        .promote_valid(1'b0), .promote_line('0),
+        .candidate_valid(fetch_slot_valid_Q1H), .candidate_line(fetch_slot_addr_Q1H),
+        .candidate_owner(fetch_candidate_id), .candidate_demand(unused_fetch_demand),
+        .take_valid(take_fetch), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fetch_count)
+    );
+    n2l_mc_read_queue #(.DEPTH(5)) u_fill_queue (
+        .clk(clk), .rst(rst), .enqueue_valid(fill_line_req.valid), .enqueue_ready(fill_req_ready),
+        .enqueue_line(fill_line_req.line_addr), .enqueue_owner(fill_req_id), .enqueue_demand(fill_req_demand),
+        .promote_valid(fill_promote_valid), .promote_line(fill_promote_line),
+        .candidate_valid(fill_slot_valid_Q1H), .candidate_line(fill_slot_addr_Q1H),
+        .candidate_owner(fill_candidate_id), .candidate_demand(unused_fill_demand),
+        .take_valid(take_fill), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fill_count)
+    );
+    assign data_req_ready = !data_slot_valid_Q1H;
     logic next_data_slot_valid_Q1H;
-    assign next_data_slot_valid_Q1H = data_line_req.valid ? 1'b1 : ((read_done && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_DATA)) ? 1'b0 : data_slot_valid_Q1H);
+    assign next_data_slot_valid_Q1H = (data_line_req.valid && data_req_ready) ? 1'b1 : ((read_complete && (complete_owner == n2l_sdram_pkg::MC_OWNER_DATA)) ? 1'b0 : data_slot_valid_Q1H);
     `N2A_DFF_RST(data_slot_valid_Q1H,
              next_data_slot_valid_Q1H,
              clk, rst)
     logic [LINE_ADDR_W-1:0] next_data_slot_addr_Q1H;
     assign next_data_slot_addr_Q1H = data_line_req.line_addr;
     logic data_slot_capture;
-    assign data_slot_capture = data_line_req.valid;
+    assign data_slot_capture = data_line_req.valid && data_req_ready;
     `N2A_DFF_RST_EN(data_slot_addr_Q1H, next_data_slot_addr_Q1H, clk, data_slot_capture, rst, '0)
-    logic next_fill_slot_valid_Q1H;
-    assign next_fill_slot_valid_Q1H = fill_line_req.valid ? 1'b1 : ((read_done && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FILL)) ? 1'b0 : fill_slot_valid_Q1H);
-    `N2A_DFF_RST(fill_slot_valid_Q1H,
-             next_fill_slot_valid_Q1H,
-             clk, rst)
-    logic [LINE_ADDR_W-1:0] next_fill_slot_addr_Q1H;
-    assign next_fill_slot_addr_Q1H = fill_line_req.line_addr;
-    logic fill_slot_capture;
-    assign fill_slot_capture = fill_line_req.valid;
-    `N2A_DFF_RST_EN(fill_slot_addr_Q1H, next_fill_slot_addr_Q1H, clk, fill_slot_capture, rst, '0)
-
     // A slot is a candidate while it waits and is not the read in flight
-    assign fetch_cand    = fetch_slot_valid_Q1H && !(inflight_Q1H && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FETCH));
+    assign fetch_cand    = fetch_slot_valid_Q1H;
     assign data_cand     = data_slot_valid_Q1H  && !(inflight_Q1H && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_DATA));
-    assign fill_cand     = fill_slot_valid_Q1H  && !(inflight_Q1H && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FILL));
+    assign fill_cand     = fill_slot_valid_Q1H;
     assign any_read_cand = fetch_cand || data_cand || fill_cand;
 
     //----------------------------------------------------------
@@ -239,17 +259,80 @@ module n2l_mem_ctrl (
     assign next_wb_count_Q1H = wb_count_Q1H + n2l_sdram_pkg::MC_WB_CNT_W'(wb_alloc) - n2l_sdram_pkg::MC_WB_CNT_W'(wb_pop);
     `N2A_DFF_RST(wb_count_Q1H, next_wb_count_Q1H, clk, rst)
 
+    // Complete queued lines can answer without a device read. Keep the WB
+    // entry live. A previously presented physical read cannot be cancelled;
+    // a held write may coexist with forwarding while its handshake stalls.
+    assign forward_owner = (read_kind == 2'd1) ? n2l_sdram_pkg::MC_OWNER_FILL :
+        ((read_kind == 2'd2) ? n2l_sdram_pkg::MC_OWNER_DATA : n2l_sdram_pkg::MC_OWNER_FETCH);
+    assign forward_addr = (read_kind == 2'd1) ? fill_slot_addr_Q1H :
+        ((read_kind == 2'd2) ? data_slot_addr_Q1H : fetch_slot_addr_Q1H);
+    always_comb begin
+        forward_full = 1'b0;
+        forward_line = '0;
+        for (int i = 0; i < n2l_sdram_pkg::MC_WB_DEPTH; i++) begin
+            if (wb_Q1H[i].valid && (wb_Q1H[i].line_addr == forward_addr) && (&wb_Q1H[i].mask)) begin
+                forward_full = 1'b1;
+                forward_line = wb_Q1H[i].line;
+            end
+        end
+    end
+    assign forward_id = (read_kind == 2'd1) ? fill_candidate_id : ((read_kind == 2'd2) ? 3'd0 : fetch_candidate_id);
+    assign forward_candidate = !inflight_Q1H && !quiesce && any_read_cand && forward_full &&
+        (!held_Q1H || (held_kind_Q1H == 2'd0));
+    // A write accepted this cycle leaves the searchable buffer and completes
+    // physically first. Otherwise snapshot only registered older WB bytes.
+    assign forward_valid = forward_candidate && !(pick_write && sdram_req_ready);
+    assign read_complete = read_done || forward_valid;
+    assign complete_owner = forward_valid ? forward_owner : owner_Q1H;
+    assign complete_line = forward_valid ? forward_line : resp_line;
+    assign complete_id = forward_valid ? forward_id : active_id_Q1H;
+    assign complete_addr = forward_valid ? forward_addr : active_addr_Q1H;
+
     //----------------------------------------------------------
     // Arbitration and the SDRAM request
     //----------------------------------------------------------
 
-    // Nothing in flight: an urgent write, else the D side then the I side,
-    // else a write in the gap
-    assign arb_write = !inflight_Q1H && !quiesce && wb_nonempty && (wb_urgent || !any_read_cand);
-    assign arb_fill  = !inflight_Q1H && !quiesce && !arb_write && fill_cand;
-    assign arb_data  = !inflight_Q1H && !quiesce && !arb_write && !fill_cand && data_cand;
-    assign arb_fetch = !inflight_Q1H && !quiesce && !arb_write && !fill_cand && !data_cand && fetch_cand;
-    assign arb_kind  = arb_write ? 2'd0 : (arb_fill ? 2'd1 : (arb_data ? 2'd2 : 2'd3));
+    // Rotate across writes, D fills, auxiliary reads and I fetches. An
+    // urgent write may keep its turn once, so every rotation has at most
+    // two write grants. Updating only on service preserves stalled choices.
+    logic [1:0] service_cursor_Q1H, next_service_cursor;
+    logic last_service_write_Q1H;
+    logic service_valid;
+    logic [1:0] service_kind, read_kind, scan_kind;
+    logic arb_found, read_found;
+    logic [3:0] class_pending;
+    assign class_pending = {fetch_cand, data_cand, fill_cand, wb_nonempty};
+    always_comb begin
+        arb_kind = '0;
+        read_kind = '0;
+        arb_found = 1'b0;
+        read_found = 1'b0;
+        scan_kind = '0;
+        for (int offset = 0; offset < 4; offset++) begin
+            scan_kind = service_cursor_Q1H + 2'(offset);
+            if (class_pending[scan_kind]) begin
+                if (!arb_found) begin
+                    arb_found = 1'b1;
+                    arb_kind = scan_kind;
+                end
+                if ((scan_kind != 2'd0) && !read_found) begin
+                    read_found = 1'b1;
+                    read_kind = scan_kind;
+                end
+            end
+        end
+    end
+    assign arb_write = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd0);
+    assign arb_fill  = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd1);
+    assign arb_data  = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd2);
+    assign arb_fetch = !inflight_Q1H && !quiesce && arb_found && (arb_kind == 2'd3);
+    assign service_valid = accept || forward_valid;
+    assign service_kind = forward_valid ? read_kind :
+        (held_Q1H ? held_kind_Q1H : arb_kind);
+    assign next_service_cursor = ((service_kind == 2'd0) && wb_urgent &&
+        !last_service_write_Q1H) ? 2'd0 : service_kind + 2'd1;
+    `N2A_DFF_RST_EN(service_cursor_Q1H, next_service_cursor, clk, service_valid, rst, '0)
+    `N2A_DFF_RST_EN(last_service_write_Q1H, (service_kind == 2'd0), clk, service_valid, rst, 1'b0)
     // A decision presented while the controller is not ready (a refresh) is
     // held until accepted (captured-request rule); a younger
     // higher-priority request waits one operation
@@ -264,10 +347,17 @@ module n2l_mem_ctrl (
     assign pick_data  = held_Q1H ? (held_kind_Q1H == 2'd2) : arb_data;
     assign pick_fetch = held_Q1H ? (held_kind_Q1H == 2'd3) : arb_fetch;
     assign pick_owner = pick_fill ? n2l_sdram_pkg::MC_OWNER_FILL : (pick_data ? n2l_sdram_pkg::MC_OWNER_DATA : (pick_fetch ? n2l_sdram_pkg::MC_OWNER_FETCH : n2l_sdram_pkg::MC_OWNER_NONE));
-    assign pick_addr  = pick_write ? wb_Q1H[wb_head_Q1H].line_addr :
+    assign pick_addr  = held_Q1H ? held_addr_Q1H : pick_write ? wb_Q1H[wb_head_Q1H].line_addr :
                         (pick_fill ? fill_slot_addr_Q1H : (pick_data ? data_slot_addr_Q1H : fetch_slot_addr_Q1H));
 
-    assign sdram_req_valid   = pick_write || pick_fill || pick_data || pick_fetch;
+    assign pick_id = held_Q1H ? held_id_Q1H :
+        (pick_fill ? fill_candidate_id : (pick_fetch ? fetch_candidate_id : 3'd0));
+    `N2A_DFF_RST_EN(held_addr_Q1H, pick_addr, clk, arb_capture, rst, '0)
+    `N2A_DFF_RST_EN(held_id_Q1H, pick_id, clk, arb_capture, rst, '0)
+    `N2A_DFF_RST_EN(active_addr_Q1H, pick_addr, clk, accept, rst, '0)
+    `N2A_DFF_RST_EN(active_id_Q1H, pick_id, clk, accept, rst, '0)
+
+    assign sdram_req_valid   = pick_write || ((pick_fill || pick_data || pick_fetch) && !forward_candidate);
     assign sdram_req_write   = pick_write;
     // The RAM window offset is the SDRAM byte address (the base is aligned)
     assign sdram_req_address = n2l_sdram_pkg::SDRAM_ADDR_W'({pick_addr, {n2l_pkg::CACHE_LINE_OFFSET_W{1'b0}}} - n2l_pkg::N2L_RAM_BASE_ADDR);
@@ -288,8 +378,7 @@ module n2l_mem_ctrl (
     // Responses (routed by owner, merged with the buffer)
     //----------------------------------------------------------
 
-    assign owner_addr = (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FILL) ? fill_slot_addr_Q1H :
-                        ((owner_Q1H == n2l_sdram_pkg::MC_OWNER_DATA) ? data_slot_addr_Q1H : fetch_slot_addr_Q1H);
+    assign owner_addr = active_addr_Q1H;
 
     // Every byte the buffer holds for the responding line wins over the device
     always_comb begin
@@ -302,12 +391,17 @@ module n2l_mem_ctrl (
         end
     end
 
-    // The SDRAM response and posted-write forwarding stop at this register.
-    // A cache sees its late response one cycle after the device response;
+    // The SDRAM response or complete queued-WB snapshot stops at this register.
+    // A cache sees its late response one cycle after capture;
     // the owner slot is already clear, but drained stays low until delivery.
-    `N2A_DFF_RST(late_valid_Q1H, read_done, clk, rst)
-    `N2A_DFF_RST_EN(late_owner_Q1H, owner_Q1H, clk, read_done, rst, n2l_sdram_pkg::MC_OWNER_NONE)
-    `N2A_DFF_RST_EN(late_line_Q1H, resp_line, clk, read_done, rst, '0)
+    `N2A_DFF_RST(late_valid_Q1H, read_complete, clk, rst)
+    `N2A_DFF_RST_EN(late_owner_Q1H, complete_owner, clk, read_complete, rst, n2l_sdram_pkg::MC_OWNER_NONE)
+    `N2A_DFF_RST_EN(late_line_Q1H, complete_line, clk, read_complete, rst, '0)
+    `N2A_DFF_RST_EN(late_id_Q1H, complete_id, clk, read_complete, rst, '0)
+    `N2A_DFF_RST_EN(late_addr_Q1H, complete_addr, clk, read_complete, rst, '0)
+    assign fetch_late_id = late_id_Q1H;
+    assign fill_late_id = late_id_Q1H;
+    assign fill_late_addr = late_addr_Q1H;
     assign fetch_late = late_valid_Q1H && (late_owner_Q1H == n2l_sdram_pkg::MC_OWNER_FETCH);
     assign data_late  = late_valid_Q1H && (late_owner_Q1H == n2l_sdram_pkg::MC_OWNER_DATA);
     assign fill_late  = late_valid_Q1H && (late_owner_Q1H == n2l_sdram_pkg::MC_OWNER_FILL);
@@ -341,7 +435,7 @@ module n2l_mem_ctrl (
     logic [31:0] init_cycle_count;
     logic        stall_now;
 
-    assign stall_now = (fetch_slot_valid_Q1H || data_slot_valid_Q1H || fill_slot_valid_Q1H) && !read_done;
+    assign stall_now = (fetch_slot_valid_Q1H || data_slot_valid_Q1H || fill_slot_valid_Q1H || (inflight_Q1H && !inflight_write_Q1H)) && !read_complete;
     logic [31:0] next_fetch_read_count;
     assign next_fetch_read_count = fetch_read_count  + 32'(accept && pick_fetch);
     `N2A_DFF_RST(fetch_read_count,  next_fetch_read_count, clk, rst)
@@ -386,10 +480,17 @@ module n2l_mem_ctrl (
 
     `N2A_ASSERT_ERROR_KNOWN(mem_ctrl_req_known, clk, rst,
                        {fetch_line_req.valid, data_line_req.valid, fill_line_req.valid, wr_req_Q103H.wr_en, wr_line_req.valid})
-    // One outstanding read per channel: the caches are blocking
-    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_fetch_req_while_pending, clk, rst, fetch_line_req.valid && fetch_slot_valid_Q1H)
-    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_data_req_while_pending,  clk, rst, data_line_req.valid  && data_slot_valid_Q1H)
-    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_fill_req_while_pending,  clk, rst, fill_line_req.valid  && fill_slot_valid_Q1H)
+    // The auxiliary channel keeps one slot; its serial producers (host read,
+    // bypass) never offer while it is owed, so a refused offer would be lost.
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_data_req_while_pending, clk, rst,
+        data_line_req.valid && !data_req_ready)
+    // A producer retains IDs until its response, including active service.
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_fetch_active_id_reuse, clk, rst,
+        fetch_line_req.valid && fetch_req_ready && inflight_Q1H &&
+        (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FETCH) && (fetch_req_id == active_id_Q1H))
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_fill_active_id_reuse, clk, rst,
+        fill_line_req.valid && fill_req_ready && inflight_Q1H &&
+        (owner_Q1H == n2l_sdram_pkg::MC_OWNER_FILL) && (fill_req_id == active_id_Q1H))
     // The word write exists only in bypass mode, the eviction only with caches
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_two_writes, clk, rst, wr_req_Q103H.wr_en && wr_line_req.valid)
     // The buffer never overflows: cached mode by construction, bypass by wr_ready
@@ -438,6 +539,8 @@ module n2l_mem_ctrl (
     `N2A_ASSERT_ERROR_STABLE_WHEN(mem_ctrl_request_stable, clk, rst,
                              sdram_req_valid && !sdram_req_ready,
                              {sdram_req_valid, sdram_req_write, sdram_req_address})
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_forward_response_collision, clk, rst, forward_valid && read_done)
+    `N2A_ASSERT_ERROR_NEVER(mem_ctrl_forward_popped_write, clk, rst, forward_valid && wb_pop)
     `N2A_ASSERT_ERROR(mem_ctrl_one_owner, clk, rst, $onehot0({fetch_late, data_late, fill_late}))
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_unsolicited_response, clk, rst,
                        sdram_resp_valid && !(inflight_Q1H && !inflight_write_Q1H))

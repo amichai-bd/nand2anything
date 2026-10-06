@@ -24,9 +24,9 @@ async def board_serial_sdram_contract(dut):
     model, initial = SdramPinModel(), []
 
     async def read_return(beats):
-        # CL2 from the external rising edge, then the datasheet's max tAC;
+        # CL2 data is valid by device n+2, launched after n+1+tAC;
         # each later beat follows one device clock after the previous one.
-        await Timer(86, unit="ns")
+        await Timer(46, unit="ns")
         for index, value in enumerate(beats):
             dut.dram_data_i.value = value
             dut.dram_drive_i.value = 1

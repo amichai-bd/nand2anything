@@ -58,7 +58,12 @@ early miss, requested, outstanding and buffered phases. It exercises qualified
 PTE and atomic-warm lookups during that backlog and checks idle, non-RAM, bypass,
 initialization and pure warm-match-only refusal as negatives. Overlapping fill
 causes count once per sampled edge. The test checks cached store data separately
-from the event count.
+from the event count. With concurrent stores, an ordinary lookup after the
+miss-response edge is an explicit ready-high/event-zero case despite the
+outstanding fill. PTE/atomic lookups supply the positive sustained refusal
+cases. Each 12-cycle fill episode has ten counted edges; two episodes total
+20. These expected counts come from scheduled request classes and public
+fill timing, not from reading ready-low or the event itself.
 
 The cache driver compares IFETCH_WAIT and DATA_HOLD on every active edge with
 public fetch request/ready and data-hold outputs, respectively. Cold requests
@@ -66,9 +71,10 @@ must exercise positive duration; warm and idle traffic check the zero cases.
 
 WALK_ACTIVE must include each PTE response-alignment wait edge. The retry
 sequence checks a root retry, leaf retry and successful two-level walk as
-separate attempts, including both wait states where visited. Count active
-cycles independently from PTE retry occurrences and logical TLB misses; held
-DONE and IDLE are negative cases.
+separate attempts, including both wait states and the decode cycle after
+each registered PTE where visited (3 + 6 + 7 = 16 active cycles). Count
+active cycles independently from PTE retry occurrences and logical TLB
+misses; IDLE is the negative case.
 
 
 The `n2l_pmon_icache_queue` campaign retains its 3000 seeded redirected demands,

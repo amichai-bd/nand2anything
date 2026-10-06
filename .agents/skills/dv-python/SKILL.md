@@ -21,6 +21,10 @@ in each materially different consumer.
 
 Tests are deterministic by default, print and accept seeds when randomized,
 have bounded timeouts, fail with useful context, and return nonzero on failure.
+Wall-clock timeouts are recommendations, not acceptance limits: if one expires
+while the run is still progressing, rerun with `--timeout-seconds N` (or a
+larger outer bound) and record the measured duration instead of stopping.
+Simulated-cycle budgets are functional bounds; diagnose before raising them.
 Keep generated binaries, traces, waves, and logs in `workdir/`.
 
 Run against Verilator only. Record exact commands and results, and update

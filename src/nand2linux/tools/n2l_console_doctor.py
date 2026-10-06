@@ -25,7 +25,7 @@ SKILL_PATH = '.agents/skills/console-doctor/SKILL.md'
 WORKSPACE_LABEL = 'nand2anything'
 HARNESSES = ('codex', 'claude')
 # The verified autonomous launch arguments of .agents/skills/herdr-orchestration/SKILL.md (after `--`).
-HARNESS_ARGS = {'codex': ['--yolo'], 'claude': ['--model', 'claude-fable-5-1', '--permission-mode', 'auto']}
+HARNESS_ARGS = {'codex': ['--yolo'], 'claude': ['--model', 'claude-opus-5-5', '--permission-mode', 'auto']}
 AGENT_TIMEOUT_MS = '30000'
 # A new tab's pane runs its login shell's startup files before herdr calls it "an available shell"; `agent start`
 # into it earlier answers `agent_pane_busy`. The launch waits (bounded) for a shell-only foreground, then retries.

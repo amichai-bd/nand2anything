@@ -21,6 +21,8 @@ module n2d_c_runtime_system (
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0] framebuffer_write_strobe_o,
+    output logic framebuffer_front_bank_o,
+    output logic framebuffer_swap_pending_o,
     output logic instruction_hit_event_o, instruction_miss_event_o,
     output logic data_hit_event_o, data_miss_event_o,
     output logic debug_memory_request_valid_o, ps2_event_consumed_o,

@@ -316,7 +316,10 @@ def main(argv=None, *, opener=uart.open_serial):
             operation=Capture(uart.Client(transport,args.timeout),layout)
             report=operation.run(continuity_attested=args.clock_history_attested)
         indices,palette=bytes(operation.partial_indices),bytes(operation.partial_palette)
+        # The framebuffer window always reads a 320x200 image: half-width
+        # (DE10-Lite) hardware returns each stored even-x pixel for both columns.
         report.update(schema_version=1,status='success',width=320,height=200,
+            horizontal_pairs_equal=all(indices[i]==indices[i+1] for i in range(0,len(indices),2)),
             indices_sha256=digest(indices),palette_sha256=digest(palette),
             layout=layout,hardware_sha256=hardware_hash,events=operation.events,
             timestamp_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()))

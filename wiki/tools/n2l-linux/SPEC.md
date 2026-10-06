@@ -164,7 +164,21 @@ selected output. Build failures propagate; no shell simulation starts on failure
 Flat image assembly (reset stub, combined `memory.hex`) is not an action of the
 canonical tool; the canonical SoC boots through the N2L1 ROM/DT preparation owned
 by [`n2l_boot.py`](../n2l-boot/SPEC.md). The `n2l_linux_shell` target consumes
-its image set through `N2L_SHELL_IMAGES`.
+its image set through `N2L_SHELL_IMAGES`. That DV-only set is assembled from
+this tool's checked `buildroot` and `opensbi` outputs by
+[`shell_assemble.py`](../../../src/nand2linux/dv/platform/shell_assemble.py):
+
+```sh
+python3 -m src.nand2linux.dv.platform.shell_assemble \
+  --buildroot <output>/buildroot --opensbi <output>/opensbi --output workdir/<run>/shell-images
+```
+
+It verifies both build records, derives the 25 MHz simulation DTB from the
+platform DTS with five exact, asserted substitutions (timebase and UART
+reference 25 MHz, 115200 baud, `console=ttyS0,115200 earlycon=sbi`), checks
+the result against the [shell contract](../../../src/nand2linux/cfg/shell_image.json)
+and writes `memory.hex`, `nand2linux.dtb` and a component manifest. Changing
+the contract's pins is a separate, reviewed qualification step.
 
 A repository-owned userspace binary (for example `n2l-hostd`) may be refreshed in
 a qualified payload by a kernel-only rebuild instead of a cold Buildroot build.

@@ -67,10 +67,10 @@ module n2l_boot_dma_readback #(
     logic request_valid;
 
     `N2A_ASSERT_PARAM(g_read_rx_gap, RX_GAP_CYCLES >= 64 &&
-                      RX_GAP_CYCLES <= 16_777_215,
+                      RX_GAP_CYCLES <= 33_554_431,
                       "readback RX gap must exceed one 2 Mbaud byte")
     `N2A_ASSERT_PARAM(g_read_wait, WAIT_CYCLES >= 2 &&
-                      WAIT_CYCLES <= 16_777_215,
+                      WAIT_CYCLES <= 33_554_431,
                       "readback wait must fit bounded counter")
 
     always_comb begin

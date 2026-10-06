@@ -27,6 +27,22 @@ CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle 
 """.replace("SYSTEM", SYSTEM_CLOCK)
 
 
+# Sanitized observed Quartus connectivity schema and complete unused-port set.
+JTAG_HIERARCHY = "n2d_system:u_system|n2d_jtag_tap:u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag"
+UNUSED_JTAG_PORTS = """virtual_state_e1dr virtual_state_pdr virtual_state_e2dr virtual_state_cir tms
+jtag_state_tlr jtag_state_rti jtag_state_sdrs jtag_state_cdr jtag_state_sdr
+jtag_state_e1dr jtag_state_pdr jtag_state_e2dr jtag_state_udr jtag_state_sirs
+jtag_state_cir jtag_state_sir jtag_state_e1ir jtag_state_pir jtag_state_e2ir jtag_state_uir""".split()
+CONNECTIVITY_DETAIL = "Declared by entity but not connected by instance. Logic that only feeds a dangling port will be removed."
+CONNECTIVITY_BORDER = "+-----+------+----------+--------+\n"
+CONNECTIVITY = (f'; Port Connectivity Checks: "{JTAG_HIERARCHY}" ;\n' + CONNECTIVITY_BORDER +
+                '; Port ; Type ; Severity ; Details ;\n' + CONNECTIVITY_BORDER +
+                '; ir_out ; Input ; Info ; Stuck at GND ;\n' +
+                "".join(f'; {port} ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n'
+                        for port in UNUSED_JTAG_PORTS) + CONNECTIVITY_BORDER)
+AGGREGATE = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
+
+
 def clocks_table(config):
     """The sanitized Clocks table for a board: one inverted row per forwarded pin."""
     if config["board"] == "de10_lite":
@@ -60,6 +76,117 @@ class QuartusTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.output = self.root / "workdir" / "quartus" / "test"
         self.config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json")
+
+    def test_board_timeout_reaches_compile_and_audit(self):
+        for board, seconds in (("de10_lite", 1800), ("de2_115", 5400)):
+            with self.subTest(board=board):
+                config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+                self.assertEqual(config["timeout_seconds"], seconds)
+                with patch.object(quartus, "ROOT", self.root), \
+                        patch.object(quartus, "load_config", return_value=config), \
+                        patch.object(quartus, "stage"), patch.object(quartus, "run") as run, \
+                        patch.object(quartus, "verify_reports", return_value={"minimum_slack_ns": 1}), \
+                        patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(quartus.main(["--board", board]), 0)
+                self.assertEqual([call.args[2:] for call in run.call_args_list],
+                                 [("compile.log", seconds), ("audit.log", seconds)])
+
+    def test_timeout_requires_positive_integer_on_each_board(self):
+        raw = json.loads((ROOT / "src/nand2doom/cfg/n2d_quartus.json").read_text())
+        for board in quartus.BOARDS:
+            for invalid in (0, -1, True, False, None, "5400", 1.5):
+                with self.subTest(board=board, invalid=invalid):
+                    config = json.loads(json.dumps(raw))
+                    selected = config if board == "de10_lite" else config["boards"][board]
+                    selected["timeout_seconds"] = invalid
+                    path = self.root / "timeout.json"
+                    path.write_text(json.dumps(config))
+                    with self.assertRaisesRegex(ValueError, "timeout_seconds"):
+                        quartus.load_config(ROOT, str(path), board)
+        # Removing the override intentionally inherits the base bound.
+        raw["boards"]["de2_115"].pop("timeout_seconds")
+        path.write_text(json.dumps(raw))
+        self.assertEqual(quartus.load_config(ROOT, str(path), "de2_115")["timeout_seconds"], 1800)
+
+    def test_connectivity_accepts_exact_observed_port_contract_on_both_boards(self):
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            rows = quartus.connectivity_warnings(
+                '115. Port Connectivity Checks: "TOC prose"\n' + CONNECTIVITY, config)
+            self.assertEqual(len(rows), 21)
+            self.assertEqual({row["port"] for row in rows}, set(UNUSED_JTAG_PORTS))
+            self.assertEqual({row["hierarchy"] for row in rows}, {JTAG_HIERARCHY})
+
+    def test_connectivity_rejects_same_count_changed_contract_and_extra_rows(self):
+        changes = [CONNECTIVITY.replace(JTAG_HIERARCHY, JTAG_HIERARCHY + "_other"),
+                   CONNECTIVITY + '; Port Connectivity Checks: unquoted_other ;\n'
+                   '; Port ; Type ; Severity ; Details ;\n'
+                   f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n',
+                   CONNECTIVITY.replace("; tms ;", "; tdo ;"),
+                   CONNECTIVITY.replace("; tms ; Output", "; tms ; Input"),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Critical Warning"),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Info"),
+                   CONNECTIVITY.replace(CONNECTIVITY_DETAIL, "Connected to dangling logic.", 1),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning", "; tms ; Output ; Warning ; extra"),
+                   CONNECTIVITY.replace("; tms ; Output ; Warning ; " + CONNECTIVITY_DETAIL + " ;\n", ""),
+                   CONNECTIVITY[:-len(CONNECTIVITY_BORDER)] + f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n' + CONNECTIVITY_BORDER,
+                   CONNECTIVITY[:-len(CONNECTIVITY_BORDER)] + f'; unknown ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n' + CONNECTIVITY_BORDER,
+                   CONNECTIVITY + '; Port Connectivity Checks: "other:instance" ;\n'
+                   '; Port ; Type ; Severity ; Details ;\n'
+                   f'; tms ; Output ; Warning ; {CONNECTIVITY_DETAIL} ;\n']
+        for report in changes:
+            with self.subTest(report=report), self.assertRaisesRegex(RuntimeError, "connectivity"):
+                quartus.connectivity_warnings(report, self.config)
+
+    def test_aggregate_requires_complete_matching_report_and_exact_diagnostic(self):
+        reports = self.reports()
+        path = reports / f'{self.config["project"]}.map.rpt'
+        path.write_text(CONNECTIVITY)
+        log = self.output / "compile.log"
+        log.write_text(AGGREGATE + "\n")
+        self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
+        for report, diagnostic in (("", AGGREGATE), (CONNECTIVITY, ""),
+                                   (CONNECTIVITY, AGGREGATE + "\n" + AGGREGATE),
+                                   (CONNECTIVITY, AGGREGATE.replace("1 hierarchies", "2 hierarchies")),
+                                   (CONNECTIVITY, AGGREGATE.replace("Warning", "Critical Warning", 1))):
+            path.write_text(report)
+            log.write_text(diagnostic)
+            with self.subTest(report=report, diagnostic=diagnostic), self.assertRaises(RuntimeError):
+                quartus.verify_reports(self.output, self.config)
+
+    def test_full_gate_rejects_malformed_rows_without_losing_table_ownership(self):
+        reports = self.reports()
+        path = reports / f'{self.config["project"]}.map.rpt'
+        (self.output / "compile.log").write_text(AGGREGATE + "\n")
+        path.write_text(CONNECTIVITY)
+        self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
+        needle = next(line for line in CONNECTIVITY.splitlines() if line.startswith("; jtag_state_uir "))
+        malformed = [needle + "\n; unexpected ;",
+                     needle + "\n; unexpected ;\n; unknown ; Output ; Warning ; new unowned diagnostic ;",
+                     needle + "\n unknown ; Output ; Warning ; new unowned diagnostic ;",
+                     needle + " unparsed trailing diagnostic"]
+        for row in malformed:
+            path.write_text(CONNECTIVITY.replace(needle, row))
+            with self.subTest(row=row), self.assertRaisesRegex(RuntimeError, "connectivity"):
+                quartus.verify_reports(self.output, self.config)
+        path.write_text(CONNECTIVITY)
+        self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
+
+    def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb")):
+                warning = (f'Warning (10036): Verilog HDL or VHDL warning at n2d_{module}.sv(65): '
+                           f'object "{obj}" assigned a value but never read File: '
+                           f'/staged/src/nand2doom/rtl/core/n2d_{module}.sv Line: 65')
+                matches = lambda line: any(re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])
+                self.assertTrue(matches(warning))
+                for changed in (warning.replace(obj, obj + "_other"),
+                                warning.replace("/core/", "/other/"),
+                                warning.replace("Warning", "Critical Warning", 1),
+                                warning.replace("never read", "read by multiple drivers")):
+                    self.assertFalse(matches(changed), changed)
 
     def test_board_pins_cover_every_bit_once(self):
         expected = top_ports(ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv")
@@ -131,7 +258,11 @@ class QuartusTests(unittest.TestCase):
         swapped = {f"{other}/n2d_de10_lite_clock_intel.sv": f"{other}/n2d_de2_115_clock_intel.sv",
                    f"{other}/n2d_de10_lite.sv": f"{other}/n2d_de2_115.sv"}
         self.assertEqual(config["sources"], [swapped.get(name, name) for name in self.config["sources"]])
-        self.assertEqual(config["ram_requirements"], self.config["ram_requirements"])
+        # Two full-width framebuffer banks: eight CPU and eight scan lane copies.
+        framebuffer = [dict(r, count=8) if "g_framebuffer" in r.get("prefix", "") else r
+                       for r in self.config["ram_requirements"]]
+        self.assertEqual(config["ram_requirements"], framebuffer)
+        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in framebuffer), 296)
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
@@ -150,6 +281,7 @@ class QuartusTests(unittest.TestCase):
             which.assert_not_called()
         self.assertIn("de2_115 n2d_de2_115: EP4CE115F29C7, 25000000 Hz", stdout.getvalue())
         self.assertIn("workdir/quartus/n2d_de2_115", stdout.getvalue())
+        self.assertIn("timeout 5400 s per invocation", stdout.getvalue())
         config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
         output = self.root / "workdir" / "de2_115"
         quartus.stage(ROOT, output, config)
@@ -357,7 +489,9 @@ class QuartusTests(unittest.TestCase):
                         f"; From Node ; {source} ;\n; To Node ; {target} ;\n"
                         f"; Launch Clock ; {launch} ;\n; Latch Clock ; {latch} ;\n"
                         "; Slack ; 3.870 ;\n")
-        fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 168 / 182 ;",
+        m9ks = sum(r["count"] * r["m9ks_each"] for r in config["ram_requirements"])
+        blocks = 432 if config["board"] == "de2_115" else 182
+        fit = ["; Total logic elements ; 12345 / 49,760 ;", f"; M9Ks ; {m9ks} / {blocks} ;",
                "; Total PLLs ; 1 / 4 ;",
                "; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; M9Ks ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ;"]
         for requirement in config["ram_requirements"]:

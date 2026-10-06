@@ -130,11 +130,21 @@ The single-thread runtime points `tp` at its explicit ELF TLS block, zeros
 A pre-engine self-check makes a failing host call and proves `errno` and heap
 sentinels remain independent before Doom starts.
 
-The engine uses `CMAP256` at 320x200. A completed engine frame copies 64,000
-indices into the hardware framebuffer, converts the pending Doom palette to
-RGB444, and requests a palette-bank commit. A narrow `D_Display` observation
-hook marks scene readiness only after the final normal update or completed
-melt-wipe update; it does not alter rendering or wipe behavior.
+The engine uses `CMAP256` at 320x200 and draws directly into the back
+[framebuffer bank](../video/HAS.md#framebuffer-and-palette): `DG_ScreenBuffer`,
+and through it the engine's `I_VideoBuffer` (`screens[0]`), is the uncached
+back-bank window `0x1000_0000`. The same image runs on both boards; the
+half-width DE10-Lite banks simply keep even-x pixels. A completed engine frame
+converts the pending Doom palette to RGB444, uploads it, and requests the
+framebuffer swap and the palette commit in one write without waiting, so both
+flip at the same vertical blank while game logic runs. Before the next frame's first screen access the
+platform waits for the swap and copies the displayed bank into the back bank
+through the read-only front view. The back bank therefore always starts as
+the displayed image, which Doom relies on: the status bar, view border and
+melt-wipe columns are redrawn only where they change, the wipe reads the
+current screen as its start image, and the fuzz effect reads back the pixels
+it is drawing over. A narrow `D_Display` observation hook marks scene
+readiness only after the final normal update or completed melt-wipe update.
 
 ## Verification milestones
 
