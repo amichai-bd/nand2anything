@@ -408,8 +408,16 @@ def cmd_run(args):
                 'commands': len(COMMANDS), 'triggers': triggers(config), 'marker_phases': config['markers'],
                 'snapshot': meta['index'], 'phase_name': meta['phase_name'], **trace}
         jobs = []
-        ident['precompile_seconds'] = precompile(profile['target'], out)
-        build_dir = out / 'build' / 'cocotb' / profile['target'] / 'build'
+        if args.build_dir:
+            # Reuse an already compiled simulator of this profile's target.
+            build_dir = Path(args.build_dir).resolve()
+            if not (build_dir / 'n2l_perf_fixture').is_file():
+                raise SystemExit(f'no compiled n2l_perf_fixture in {build_dir}')
+            ident['precompile_seconds'] = 0
+            ident['reused_build_dir'] = str(build_dir)
+        else:
+            ident['precompile_seconds'] = precompile(profile['target'], out)
+            build_dir = out / 'build' / 'cocotb' / profile['target'] / 'build'
         # Longest windows first (instructions x the Long phase CPI) so the
         # bounded worker pool finishes together.
         cpi = index.get('phase_cpi', {})
@@ -674,6 +682,8 @@ def create_parser():
     run.add_argument('--snapshots', help='snapshot directory of a Long run (window tiers)')
     run.add_argument('--profile', default='16k', choices=('16k', '4k', 'off'))
     run.add_argument('--jobs', type=int, help='parallel window simulators (default and ceiling: 4, then bounded by MemAvailable)')
+    run.add_argument('--build-dir', help='window tiers: reuse this compiled simulator of the profile target '
+                     '(no compile; e.g. the Long run of the same source)')
     run.add_argument('--phase', action='append', help='only windows of this phase (repeatable; diagnosis)')
     run.add_argument('--seed', type=int, default=221)
     run.add_argument('--timeout', type=int, help='per-job wall-clock bound (a recommendation)')
