@@ -71,7 +71,13 @@ time. The test uses seed82, 500,000 cycles/20 ms and180s wall cap.
 dirty caches, an outstanding CPU data request held across Halt, and stalled or
 repeatedly failing maintenance. The fetch-stall case blocks the controller
 port on the first line response after the program marker, so the blocked
-request is the loop's instruction refill regardless of SDRAM latency. Its
+request is the loop's instruction refill regardless of SDRAM latency. The
+loop's second instruction line is reached by a jump to a non-sequential line
+(`0x80`): the I-cache's [next-line prefetch](../memory/MAS.md#next-line-prefetch)
+has already fetched the sequential line, so only a jump target keeps that
+blocked request an instruction refill, and the exact one-master check stays.
+The clean, partial and outstanding-data cases and the full-dirty Halt run
+sequential code with prefetch enabled through the same Halt flow. Its
 DV-only fault boundary rejects a write
 before controller acceptance, with no write side effect; it never forces
 cache state or supplies a fake successful maintenance response. Failures must

@@ -61,7 +61,11 @@ issued/useful/dropped counts:
   access to it is an ordinary demand miss;
 - invalidate during prefetch: maintenance is ready with a 30-clock prefetch
   outstanding, the buffered line and the late response are both dropped, and
-  both lines are fetched again afterwards.
+  both lines are fetched again afterwards;
+- Halt maintenance against a held prefetch: with the line memory refusing
+  only prefetch requests, maintenance is ready at once and its walk completes
+  within 514 clocks while the prefetch stays presented and unchanged; once
+  accepted, its response is dropped and the line is fetched on demand.
 
 A final stream of short sequential runs over eight tags and four sets, with
 seeded random gaps and random line readiness/latency, must return memory's

@@ -22,6 +22,18 @@ def cycle():
     return int(get_sim_time(unit="ns")) // 40
 
 
+NOP = 0x00000013
+# Far enough beyond the loop head that sequential fetch never reaches it.
+OUTSTANDING_TAIL = 0x80
+
+
+def encode_j(offset):
+    """JAL x0, offset."""
+    value = offset & 0x1FFFFF
+    return (((value >> 20) & 1) << 31 | ((value >> 1) & 0x3FF) << 21
+            | ((value >> 11) & 1) << 20 | ((value >> 12) & 0xFF) << 12 | 0x6F)
+
+
 def fill_program(lines, outstanding=False):
     # Contiguous sixteen-byte lines use both ways of every set without eviction.
     prefix = (0x000100b7, encode_i(lines, 0, 0, 2),
@@ -32,8 +44,15 @@ def fill_program(lines, outstanding=False):
         prefix = prefix[6:]
     if outstanding:
         # Repeated cold reads in a distinct tag, after the dirty stores finish.
-        return prefix + (0x00040337, encode_i(0, 6, 2, 7, 0x03),
-                         encode_i(16, 6, 0, 6), encode_b(-8, 0, 0, 0))
+        # The loop continues at OUTSTANDING_TAIL through a jump, so its second
+        # instruction line is never the next sequential line, which the
+        # I-cache prefetches; the first tail fetch is a real refill.
+        load = 4 * (len(prefix) + 1)
+        head = prefix + (0x00040337, encode_i(0, 6, 2, 7, 0x03),
+                         encode_j(OUTSTANDING_TAIL - (load + 4)))
+        padding = (OUTSTANDING_TAIL - 4 * len(head)) // 4
+        return head + (NOP,) * padding + (encode_i(16, 6, 0, 6),
+                                          encode_j(load - (OUTSTANDING_TAIL + 4)))
     return prefix + (encode_i(1, 5, 0, 5), 0xffdff06f)
 
 
@@ -233,6 +252,10 @@ async def halt_boundaries_contract(dut):
         ("clean", 0, False, None),
         ("partial", 17, False, None),
         ("outstanding_data", 64, True, None),
+        # The port stalls after the loop's first data refill, so the core
+        # blocks on the refill of the loop's jump-target line (fill_program):
+        # a sequential next line would already be in the I-cache prefetch
+        # buffer and the core would block on a data miss instead.
         ("core_no_progress_fetch", 64, True, "stall"),
         ("no_progress", 8, False, "stall"),
         ("write_errors", 8, False, "error"),

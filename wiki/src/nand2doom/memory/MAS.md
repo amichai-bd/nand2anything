@@ -105,6 +105,10 @@ dropped whenever it arrives (debug writes follow the walk, so its data could
 be stale). Debug-halt maintenance is never delayed by the I-cache. A demand
 miss to a discarded line waits for that transaction and fetches again.
 
+Code that should block on an instruction refill (the
+[Halt fetch-stall test](../io/DV.md#full-cache-maintained-halt)) must reach
+that line by a jump, since the sequential next line is already prefetched.
+
 ## Data-cache controller
 
 The D-cache hit path returns one word, or merges enabled bytes into the line

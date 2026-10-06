@@ -241,6 +241,45 @@ async def icache_prefetch_contract(dut):
     assert monitor.since(start) == [(0x3000, False), (0x3010, True), (0x3010, False),
                                     (0x3020, True), (0x3000, False), (0x3010, True)]
 
+    # Halt-style maintenance against a prefetch the memory never accepts:
+    # maintenance is ready at once and completes in the bounded walk while
+    # the prefetch stays presented and unchanged; the late response is
+    # dropped and the line is fetched again afterwards.
+    fixed_ready = responder._ready
+    responder._ready = lambda: not int(dut.line_request_prefetch_o.value) and fixed_ready()
+    start = len(monitor.requests)
+    before = (monitor.issued, monitor.useful, monitor.dropped)
+    await _read(dut, memory, 0x7000)
+    await _idle(dut, 8)
+    await FallingEdge(dut.clk_i)
+    held = (int(dut.line_request_valid_o.value), int(dut.line_request_prefetch_o.value),
+            int(dut.line_request_address_o.value))
+    assert held == (1, 1, 0x7010), held
+    dut.maintenance_valid_i.value = 1
+    await ReadOnly()
+    assert int(dut.maintenance_ready_o.value), "maintenance must not wait for a held prefetch"
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.maintenance_valid_i.value = 0
+    for walk in range(600):
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        assert (int(dut.line_request_valid_o.value), int(dut.line_request_prefetch_o.value),
+                int(dut.line_request_address_o.value)) == held, "held prefetch changed"
+        if int(dut.maintenance_done_o.value):
+            break
+    else:
+        raise AssertionError("maintenance did not complete within bound")
+    assert walk <= 514, walk
+    responder._ready = fixed_ready
+    await _idle(dut, 12)
+    await _read(dut, memory, 0x7010)
+    await _idle(dut, 12)
+    assert monitor.since(start) == [(0x7000, False), (0x7010, True), (0x7010, False), (0x7020, True)]
+    # 0x3010 was the buffered line: one drop at the walk, one for 0x7010.
+    assert (monitor.issued - before[0], monitor.useful - before[1],
+            monitor.dropped - before[2]) == (2, 0, 2)
+
     # Random traffic over a few sequential lines per set group, with random
     # line latency/backpressure and request gaps: data matches memory and
     # every issued prefetch is eventually useful or dropped.
