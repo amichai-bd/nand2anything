@@ -476,90 +476,130 @@ class PeepholeTests(unittest.TestCase):
                 self.assertTrue(emulator.halted)
                 self.assertEqual([expected], stack(emulator))
 
-    def test_straight_line_programs_match_a_direct_interpreter(self):
+    def test_random_programs_match_a_direct_vm_interpreter(self):
+        """Seeded random programs with branches, pointer writes and LCL/ARG/
+        THIS/THAT aimed at SP, the stack and the heap: optimized translation on
+        both emulator paths against `interpret`. Programs that read an
+        unallocated word (at or above SP) or R13-R15 have no defined result
+        and are skipped; about a sixth remain (138 of 800 for each seed)."""
         import random
-        segments = ["local", "argument", "this", "that", "temp"]
+        checked = 0
+        for seed in (93, 102):
+            rng = random.Random(seed)
+            for _ in range(800):
+                lines, setup = random_program(rng)
+                expected = interpret(lines, setup)
+                if expected is None:
+                    continue
+                checked += 1
+                text = "\n".join(lines) + "\n"
+                for jit in (False, True):
+                    emulator = run(text, setup=setup, jit=jit)
+                    actual = (emulator.ram[0], emulator.ram[1:13], stack(emulator),
+                              emulator.ram[3000:3004])
+                    self.assertEqual(expected, actual, f"seed {seed} jit {jit}\n{text}")
+        self.assertEqual(276, checked)
 
-        class Ref:
-            def __init__(self):
-                self.ram = [0] * 700
-                self.sp = STACK
-                self.ram[1], self.ram[2], self.ram[3], self.ram[4] = 300, 400, 500, 600
 
-            def push(self, value):
-                self.ram[self.sp] = value & 0xFFFF
-                self.sp += 1
+SEGMENT_POINTER = {"local": 1, "argument": 2, "this": 3, "that": 4}
 
-            def pop(self):
-                self.sp -= 1
-                return self.ram[self.sp]
 
-            def address(self, segment, index):
-                if segment == "temp":
-                    return 5 + index
-                return self.ram[{"local": 1, "argument": 2, "this": 3, "that": 4}[segment]] + index
-
-            def step(self, words):
-                op = words[0]
-                if op == "push" and words[1] == "constant":
-                    self.push(int(words[2]))
-                elif op == "push":
-                    self.push(self.ram[self.address(words[1], int(words[2]))])
-                elif op == "pop":
-                    self.ram[self.address(words[1], int(words[2]))] = self.pop()
-                elif op in ("neg", "not"):
-                    value = self.pop()
-                    self.push(~value if op == "not" else -value)
-                else:
-                    right, left = self.pop(), self.pop()
-                    signed_left = signed(left)
-                    signed_right = signed(right)
-                    result = {
-                        "add": left + right, "sub": left - right, "and": left & right, "or": left | right,
-                        "eq": -(signed_left == signed_right), "gt": -(signed_left > signed_right),
-                        "lt": -(signed_left < signed_right),
-                    }[op]
-                    self.push(result)
-
-        rng = random.Random(93)
-        for _ in range(40):
-            lines = []
-            depth = 0
-            for _step in range(40):
-                kind = rng.choice(["const", "push", "op", "pop"] if depth else ["const", "push"])
-                if kind == "const":
-                    lines.append(f"push constant {rng.choice([0, 1, 2, 32767, rng.randrange(30)])}")
+def random_program(rng):
+    """Random top-level VM text plus initial LCL/ARG/THIS/THAT."""
+    lines, depth = [], 0
+    for _ in range(rng.randrange(5, 30)):
+        kind = rng.choice(["const", "push", "push", "op", "pop", "label", "branch"] if depth
+                          else ["const", "push", "label"])
+        if kind == "label":
+            lines.append(f"label B{len(lines)}")
+        elif kind == "branch":
+            n = len(lines)
+            lines.append(rng.choice(["push constant 3", "push constant 256", "push this 0",
+                                     "push that 1", "push local 0", "push temp 0"]))
+            lines += [rng.choice(["eq", "lt", "gt"])] + ["not"] * rng.randrange(3)
+            lines += [f"if-goto T{n}", "push constant 100", f"goto J{n}",
+                      f"label T{n}", "push constant 200", f"label J{n}"]
+        elif kind == "const":
+            lines.append(f"push constant {rng.choice([0, 1, 2, 255, 256, 257, 258, 3000, 32767, rng.randrange(20)])}")
+            depth += 1
+        elif kind == "push":
+            segment = rng.choice(["local", "argument", "this", "that", "temp", "pointer"])
+            lines.append(f"push {segment} {rng.randrange(2 if segment == 'pointer' else 4)}")
+            depth += 1
+        elif kind == "pop":
+            segment = rng.choice(["local", "argument", "this", "that", "temp", "pointer"])
+            lines.append(f"pop {segment} {rng.randrange(2 if segment == 'pointer' else 4)}")
+            depth -= 1
+        else:
+            op = rng.choice(["neg", "not", "add", "sub", "and", "or", "eq", "gt", "lt"])
+            if op not in ("neg", "not"):
+                if depth < 2:
+                    lines.append("push constant 3")
                     depth += 1
-                elif kind == "push":
-                    segment = rng.choice(segments)
-                    index = rng.randrange(8 if segment == "temp" else 4)
-                    lines.append(f"push {segment} {index}")
-                    depth += 1
-                elif kind == "pop" and depth:
-                    segment = rng.choice(segments)
-                    index = rng.randrange(8 if segment == "temp" else 4)
-                    lines.append(f"pop {segment} {index}")
-                    depth -= 1
-                else:
-                    op = rng.choice(["neg", "not", "add", "sub", "and", "or", "eq", "gt", "lt"])
-                    if op in ("neg", "not"):
-                        if depth < 1:
-                            lines.append("push constant 0")
-                            depth += 1
-                        lines.append(op)
-                    else:
-                        while depth < 2:
-                            lines.append(f"push constant {rng.randrange(6)}")
-                            depth += 1
-                        lines.append(op)
-                        depth -= 1
-            text = "\n".join(lines) + "\n"
-            fresh = Ref()
-            for line in lines:
-                fresh.step(line.split())
-            emulator = run(text, setup={1: 300, 2: 400, 3: 500, 4: 600})
-            self.assertTrue(emulator.halted)
-            self.assertEqual(list(fresh.ram[STACK:fresh.sp]), stack(emulator))
-            self.assertEqual(fresh.ram[5:13], emulator.ram[5:13])
-            for base in (300, 400, 500, 600):
-                self.assertEqual(fresh.ram[base:base + 4], emulator.ram[base:base + 4], text)
+                depth -= 1
+            lines.append(op)
+    setup = {r: rng.choice([0, 250, 255, 256, 257, 258, 3000]) for r in SEGMENT_POINTER.values()}
+    setup.update({address: address for address in range(3000, 3004)})
+    return lines, setup
+
+
+def interpret(lines, setup):
+    """Direct VM semantics. Returns (SP, RAM[1:13], stack, RAM[3000:3004]),
+    or None when the program reads an unallocated word or R13-R15, or writes
+    SP or a word at or above SP."""
+    ram = [0] * 32768
+    ram[0] = STACK
+    for address, value in setup.items():
+        ram[address] = value
+
+    def address(segment, index):
+        if segment == "temp":
+            return 5 + index
+        if segment == "pointer":
+            return 3 + index
+        return (ram[SEGMENT_POINTER[segment]] + index) & 0x7FFF
+
+    labels = {line.split()[1]: n for n, line in enumerate(lines) if line.startswith("label ")}
+    pc = 0
+    while pc < len(lines):
+        words = lines[pc].split()
+        pc += 1
+        if words[0] == "label":
+            continue
+        if words[0] == "goto":
+            pc = labels[words[1]]
+            continue
+        if words[0] == "if-goto":
+            ram[0] -= 1
+            if ram[ram[0]]:
+                pc = labels[words[1]]
+            continue
+        if words[0] == "push":
+            if words[1] == "constant":
+                value = int(words[2])
+            else:
+                where = address(words[1], int(words[2]))
+                if where >= ram[0] or 13 <= where <= 15:
+                    return None
+                value = ram[where]
+            ram[ram[0]] = value & 0xFFFF
+            ram[0] += 1
+            continue
+        if words[0] == "pop":
+            ram[0] -= 1
+            where = address(words[1], int(words[2]))
+            if where == 0 or where >= ram[0]:
+                return None
+            ram[where] = ram[ram[0]]
+            continue
+        if words[0] in ("neg", "not"):
+            value = ram[ram[0] - 1]
+            ram[ram[0] - 1] = (~value if words[0] == "not" else -value) & 0xFFFF
+            continue
+        ram[0] -= 1
+        right, left = ram[ram[0]], ram[ram[0] - 1]
+        result = {"add": left + right, "sub": left - right, "and": left & right, "or": left | right,
+                  "eq": -(left == right), "gt": -(signed(left) > signed(right)),
+                  "lt": -(signed(left) < signed(right))}[words[0]]
+        ram[ram[0] - 1] = result & 0xFFFF
+    return ram[0], ram[1:13], ram[STACK:ram[0]], ram[3000:3004]

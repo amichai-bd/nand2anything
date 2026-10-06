@@ -251,8 +251,11 @@ segments, branching, recursion, frame restoration and bootstrap executed on
 the emulator, plus the optimizer's snapshot and aliasing cases (pushes held
 across direct and indirect stores, `this`/`that` and out-of-frame
 `local`/`argument` reads of SP and of operand-stack words under delayed pushes
-on both emulator paths, long expressions) and 40 random straight-line programs
-against a direct interpreter; Jack exact code generation, error diagnostics and semantics
+on both emulator paths, long expressions) and seeded random programs (seeds
+93 and 102, 800 each) with branches, pointer writes and LCL/ARG/THIS/THAT
+aimed at SP, the stack and the heap, run on both emulator paths against a
+direct VM interpreter in the test (programs that read unallocated or scratch
+words are skipped; 276 are checked); Jack exact code generation, error diagnostics and semantics
 (operators, control flow, objects, arrays, strings, recursion) executed with
 the stub OS; emulator ALU and random-program equivalence with the DV step
 model on both execution paths, I/O words, FRAME timing, PNG structure, halt
