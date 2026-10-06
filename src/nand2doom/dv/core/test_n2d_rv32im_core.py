@@ -421,7 +421,7 @@ async def _check_pmon(dut) -> None:
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
                          (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
-                         (80, 0), (130, 0), (0x8000_0002, 0)):
+                         (80, 80), (82, 82), (83, 0), (130, 0), (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
         steps += [(write(0x323 + index, 64 + index), None), (read(0x323 + index), 64 + index)]
