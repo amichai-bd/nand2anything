@@ -15,8 +15,12 @@ async def mixed_classes(d):
     sent = dict.fromkeys((*owners, 'write'), 0)
     returned = dict.fromkeys(owners, 0)
     expected, pending, posted = {}, {}, {}
-    waits = dict.fromkeys((*owners, 'write'), 0)
-    maxima = waits.copy()
+    # Demand-first contract: store fills and I prefetches (demand 0) are
+    # background, auxiliary reads are demand; writes drain from two buffered
+    # entries until empty; no class waits past the starvation guard
+    # (MC_AGE_LIMIT 64) plus a few operations and a backend pause
+    since = dict.fromkeys((*owners, 'write'), None)
+    maxima = dict.fromkeys((*owners, 'write'), 0)
     active = None
     write_run = 0
     max_write_run = 0
@@ -24,6 +28,7 @@ async def mixed_classes(d):
     trace = []
     for name in ('clk', 'fetch_line_req', 'data_line_req', 'fill_line_req',
                  'fetch_req_id', 'fill_req_id', 'fill_req_demand', 'fill_promote_valid',
+                 'fetch_req_demand', 'fetch_promote_valid', 'fetch_promote_line',
                  'fill_promote_line', 'wr_req_Q103H', 'wr_line_req', 'quiesce',
                  'sdram_req_ready', 'sdram_resp_valid', 'sdram_resp_data', 'sdram_refresh_count'):
         getattr(d, name).value = 0
@@ -104,13 +109,17 @@ async def mixed_classes(d):
                     write_run = write_run+1 if write else 0
                     if any(eligible[o] for o in owners):
                         max_write_run = max(max_write_run, write_run)
-                        assert write_run <= 2, ('urgent writes starved reads', operations[-12:])
-                    for owner in waits:
-                        waits[owner] = waits[owner]+1 if eligible[owner] and owner != served else 0
-                        maxima[owner] = max(maxima[owner], waits[owner])
-                        assert waits[owner] < 8, ('class service bound', owner, waits, operations[-12:])
+                    since[served] = None
                     operations.append((cycle, served, line))
                     active = dict(due=cycle+(5 if write else 3), line=line, write=write)
+                for owner in since:
+                    if not eligible[owner]:
+                        since[owner] = None
+                    elif since[owner] is None:
+                        since[owner] = cycle
+                    else:
+                        maxima[owner] = max(maxima[owner], cycle - since[owner])
+                        assert cycle - since[owner] < 64 + 48, ('class starved', owner, since, operations[-12:])
                 previous_wr_ready = bool(int(d.wr_ready.value))
             d.clk.value = 1
             await Timer(20, unit='ns')
@@ -120,7 +129,7 @@ async def mixed_classes(d):
             raise AssertionError(('mixed traffic timeout', sent, returned, pending, posted, trace[-12:]))
         assert returned == dict(fill=20, data=20, fetch=20)
         assert len(operations) == 84
-        assert max_write_run == 2, 'did not cover consecutive urgent writes'
+        assert max_write_run >= 2, 'did not cover a write drain'
         d._log.info('MC_MIXED_CLASSES PASS cycles=%d grants=%d max_wait=%s', len(trace), len(operations), maxima)
     finally:
         (Path(os.environ['COCOTB_RESULTS_RELATIVE_TO'])/'mc-mixed.json').write_text(

@@ -16,7 +16,8 @@ async def full_writeback_forward(d):
     for name in ("clk", "fetch_line_req", "data_line_req", "fill_line_req",
                  "wr_req_Q103H", "wr_line_req", "quiesce", "sdram_req_ready",
                  "sdram_resp_valid", "sdram_resp_data", "sdram_refresh_count",
-                 "fetch_req_id", "fill_req_id", "fill_req_demand", "fill_promote_valid", "fill_promote_line"):
+                 "fetch_req_id", "fill_req_id", "fill_req_demand", "fill_promote_valid", "fill_promote_line",
+                 "fetch_req_demand", "fetch_promote_valid", "fetch_promote_line"):
         getattr(d, name).value = 0
     d.rst.value = 1
     d.sdram_idle.value = 1
