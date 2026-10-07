@@ -219,6 +219,10 @@ always a register (the queue head or the owed request's PC), and a hit on a
 slot whose opcode is a forward branch or such a JALR, with no fetch error,
 marks it `predicted_taken` with the stored target. The return-address stack
 has priority over the buffer, and the buffer over the static target adder.
+The entries are registers. On the FPGA, Quartus additionally copies the tag
+array into one M9K for the update-side tag read, and the lookup still reads
+the registers (see the
+[FPGA memory implementation](../fpga/MAS.md#btb-tag-storage)).
 
 `n2d_ctrl` trains the buffer only from a forward branch or non-return JALR
 that commits in Q102H without an exception (`btb_update`): taken writes the

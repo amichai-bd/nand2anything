@@ -318,12 +318,16 @@ module n2d_if #(
         localparam int TAG_LOW = INDEX_BITS + 2;
 
         // Separate tag and target[31:2] arrays, no typedef in generate scope
-        // (see g_ras). The 16 entries are kept in registers: a RAM would add
-        // read-during-write pass-through logic for a few hundred bits.
+        // (see g_ras). Both are register arrays. Quartus Std 25.1 also copies
+        // tag_q into one 16x14 M9K for the update-side read, whose address
+        // (the Q102H PC) is a register, and adds read-during-write
+        // pass-through logic (reviewed warning 276020); the lookup reads the
+        // registers. This is kept on purpose: on the LAB-bound DE10-Lite,
+        // forcing logic frees that M9K for 18 more LABs (fpga MAS).
         logic [BTB_ENTRIES-1:0] valid_q, valid_d;
-        (* ramstyle = "logic" *) logic [BTB_TAG_BITS-1:0] tag_q [BTB_ENTRIES];
+        logic [BTB_TAG_BITS-1:0] tag_q [BTB_ENTRIES];
         logic [BTB_TAG_BITS-1:0] tag_d [BTB_ENTRIES];
-        (* ramstyle = "logic" *) logic [29:0] target_q [BTB_ENTRIES];
+        logic [29:0] target_q [BTB_ENTRIES];
         logic [29:0] target_d [BTB_ENTRIES];
         logic [INDEX_BITS-1:0] lookup_index;
         logic [INDEX_BITS-1:0] update_index;
