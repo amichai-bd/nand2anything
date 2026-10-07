@@ -63,6 +63,80 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     'src/nand2doom/dv/fpga/n2d_sdram_board_timing.sv': ('dq',),
 }
 
+# Every typedef in product RTL belongs in a package (RTL BKM "Types and shared
+# constants live in packages"). These module-local typedefs predate the rule;
+# the migration issues (#273 nand2linux, #274 the other projects) move them into the project or subsystem
+# package and removes the entry. The inventory only shrinks: a typedef that is
+# not listed here by file and name fails, and its total is pinned by a test.
+TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
+    # common
+    'src/common/rtl/n2a_jtag_keyboard.sv': ('scan_t', 'phase_t', 'system_t'),
+    'src/common/rtl/n2a_ps2_rx.sv': ('state_t',),
+    'src/common/rtl/n2a_rv32_regfile.sv': ('register_word_t',),
+    'src/common/rtl/n2a_uart_rx.sv': ('state_t', 'protocol_t'),
+    'src/common/rtl/n2a_uart_tx.sv': ('state_t', 'protocol_t'),
+    # nand2doom
+    'src/nand2doom/rtl/core/n2d_csr.sv': ('t_csr_regs',),
+    'src/nand2doom/rtl/core/n2d_ctrl.sv': ('t_ctrl_regs',),
+    'src/nand2doom/rtl/core/n2d_if.sv': ('t_if_regs', 't_ras_regs', 't_btb_entry'),
+    'src/nand2doom/rtl/core/n2d_muldiv.sv': ('t_mul_issue', 't_mul_product', 't_div_state', 't_div_regs'),
+    'src/nand2doom/rtl/core/n2d_pmon.sv': ('pmon_regs_t',),
+    'src/nand2doom/rtl/core/n2d_rv32i_core_step.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/core/n2d_rv32im_core.sv': ('t_pipe_regs',),
+    'src/nand2doom/rtl/ls/n2d_dcache.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/ls/n2d_icache.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/ls/n2d_sdram_controller.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/other/n2d_framebuffer_vga.sv': ('cpu_t', 'pipe_t', 'pal_t'),
+    'src/nand2doom/rtl/other/n2d_pmon_platform_events.sv': ('track_t',),
+    'src/nand2doom/rtl/other/n2d_ps2_keyboard.sv': ('rx_t', 'fifo_t', 'scan_inject_t'),
+    'src/nand2doom/rtl/other/n2d_system.sv': ('data_owner_t', 'maint_t', 'debug_owner_t', 'sys_t'),
+    'src/nand2doom/rtl/other/n2d_uart_bulk.sv': ('state_t', 'regs_t'),
+    'src/nand2doom/rtl/other/n2d_uart_debug_engine.sv': (
+        'rx_state_t', 'exec_state_t', 'rx_t', 'busy_t', 'exec_t',
+    ),
+    'src/nand2doom/rtl/other/n2d_uart_stream.sv': ('rx_state_t', 'x_state_t', 'entry_t', 'regs_t'),
+    # nand2linux
+    'src/nand2linux/rtl/ls/n2l_boot_dma_dispatch.sv': ('t_route',),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_epoch.sv': ('t_state',),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_rx.sv': ('t_state',),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_readback.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_release.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_replies.sv': ('t_tx_phase', 't_entry', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_rx.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_scan.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_status.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_verify.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_dma_writer.sv': ('t_phase', 't_state'),
+    'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': ('t_boot_owner',),
+    'src/nand2linux/rtl/ls/n2l_cache_pipe.sv': (
+        't_tag', 't_set_address', 't_ways', 't_way_tags', 't_set_rd_rsp', 't_set_wr_req', 't_cl_wr_req',
+        't_pipe_bus',
+    ),
+    'src/nand2linux/rtl/ls/n2l_icache.sv': ('t_fetch_owner_state', 't_fetch_owner', 't_inv_state'),
+    'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': ('t_entry',),
+    'src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv': ('t_state',),
+    'src/nand2linux/rtl/other/n2l_hostbridge.sv': ('t_ex_state',),
+    'src/nand2linux/rtl/other/n2l_ps2.sv': ('state_t',),
+    'src/nand2linux/rtl/other/n2l_uart_mux.sv': ('t_rx_state',),
+    'src/nand2linux/rtl/other/n2l_warm_reset.sv': ('t_phase',),
+    # nand2mario
+    'src/nand2mario/rtl/timer/n2m_timer.sv': ('reload_t',),
+    'src/nand2mario/rtl/video/n2m_frame_bridge.sv': ('state_t',),
+    'src/nand2mario/rtl/video/n2m_ppu_background.sv': ('fetch_state_t',),
+    'src/nand2mario/rtl/video/n2m_ppu_objects.sv': ('scan_state_t',),
+    'src/nand2mario/rtl/video/n2m_vga_scanout.sv': ('address_t', 'pipe_t'),
+    # nand2playground
+    'src/nand2playground/rtl/c2c/n2p_c2c_link.sv': ('tx_state_t',),
+    'src/nand2playground/rtl/c2c/n2p_c2c_node.sv': ('state_t',),
+    'src/nand2playground/rtl/dma/n2p_dma.sv': ('t_rx_phase', 't_eng_phase', 't_tx_phase', 't_state'),
+    # nand2tetris
+    'src/nand2tetris/rtl/system/hack_computer.sv': ('read_source_t',),
+    'src/nand2tetris/rtl/system/hack_ps2_keys.sv': ('decoder_t',),
+    'src/nand2tetris/rtl/system/hack_uart_bridge.sv': ('state_t', 'bridge_t'),
+}
+
 # Rules, in report order. Each maps to one owner-visible sentence.
 RULES = {
     'legacy-name': 'legacy FROG_ identifier',
@@ -71,6 +145,7 @@ RULES = {
     'net-declaration': 'wire/reg/tri/inout declaration instead of logic or an inventoried resolved bus',
     'synthesis-guard': '`ifdef/`ifndef SYNTHESIS outside a canonical macro or DV file',
     'module-function': 'module-local function or task definition (belongs in a package)',
+    'module-typedef': 'typedef outside a package and not in the typedef inventory (belongs in a package)',
     'raw-initial': 'raw initial block (use N2A_ASSERT_PARAM or N2A_ASSERT_INITIAL)',
     'raw-assert': 'raw assert outside a canonical macro (use an N2A_ASSERT form)',
     'transition-macro': 'transition-only macro call site (N2A_NBA or N2A_COMPAT_*)',
@@ -98,7 +173,7 @@ PRAGMA_DIRECTIVES = frozenset({
 _COMMENT_RE = re.compile(r'//(?P<line>[^\n]*)|/\*(?P<block>.*?)\*/', re.DOTALL)
 PRODUCT_ONLY_RULES = frozenset({
     'clocked-process', 'nonblocking-assignment', 'synthesis-guard',
-    'module-function', 'raw-initial', 'raw-assert', 'transition-macro',
+    'module-function', 'module-typedef', 'raw-initial', 'raw-assert', 'transition-macro',
 })
 
 _STATEMENT_BOUNDARY = re.compile(r'(?:;|\bbegin\b|\bend\b|\belse\b|\)|\{|\}|,|:)')
@@ -193,6 +268,38 @@ def _package_spans(text: str) -> list[tuple[int, int]]:
         end = text.find('endpackage', match.end())
         spans.append((match.start(), len(text) if end < 0 else end))
     return spans
+
+
+def typedef_names(text: str) -> list[tuple[int, str]]:
+    """(index, declared name) of every typedef in comment/string-stripped text.
+
+    The declarator is the text up to the typedef's `;` at bracket depth zero.
+    Its name is the last identifier at depth zero across `[]`, `()` and `{}`:
+    struct/enum bodies, packed and unpacked dimensions, and anything nested in
+    them (`$bits(...)`, `LUT[...]`, `$clog2(...)`) are skipped whole.
+    """
+    found = []
+    for match in re.finditer(r'\btypedef\b', text):
+        depth, i, name = 0, match.end(), ''
+        while i < len(text):
+            c = text[i]
+            if c in '[({':
+                depth += 1
+            elif c in '])}':
+                depth = max(depth - 1, 0)
+            elif c == ';' and depth == 0:
+                break
+            elif c.isalpha() or c == '_':
+                j = i
+                while j < len(text) and (text[j].isalnum() or text[j] in '_$'):
+                    j += 1
+                if depth == 0 and text[i - 1] != '$':
+                    name = text[i:j]
+                i = j
+                continue
+            i += 1
+        found.append((match.start(), name))
+    return found
 
 
 def find_nonblocking(text: str) -> list[int]:
@@ -303,6 +410,10 @@ def check_text(relative: str, raw: str, file_class: str) -> list[Finding]:
         for match in re.finditer(r'\b(?:function|task)\b(?!\s*automatic\s*$)', text):
             if not _in_spans(match.start(), package_spans):
                 add('module-function', match.start(), line_text(match.start()))
+        allowed = TYPEDEF_INVENTORY.get(relative, ())
+        for index, name in typedef_names(text):
+            if not _in_spans(index, package_spans) and name not in allowed:
+                add('module-typedef', index, line_text(index))
         for match in re.finditer(r'\binitial\b', text):
             add('raw-initial', match.start(), line_text(match.start()))
         for match in re.finditer(r'\bassert\b', text):
@@ -338,6 +449,16 @@ def run(root: Path, projects: list[str] | None, paths: list[str] | None = None,
     return report
 
 
+def typedef_inventory_counts() -> dict[str, dict[str, int]]:
+    """Per-project count of inventoried module-local typedefs and their files."""
+    counts: dict[str, dict[str, int]] = {}
+    for relative, names in TYPEDEF_INVENTORY.items():
+        bucket = counts.setdefault(project_of(relative), {'files': 0, 'typedefs': 0})
+        bucket['files'] += 1
+        bucket['typedefs'] += len(names)
+    return counts
+
+
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -360,6 +481,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
                 rules = ', '.join(f'{rule}={count}' for rule, count in sorted(report.counts[scope].items()))
                 print(f'{scope}: {rules}')
             print(f'files={report.files} findings={len(report.findings)}')
+            for project, bucket in sorted(typedef_inventory_counts().items()):
+                print(f'typedef inventory {project}: typedefs={bucket["typedefs"]} files={bucket["files"]}')
         return 0
 
     report = run(root, args.project, args.path, args.force_class)
@@ -367,6 +490,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         print(finding.render())
     print(f'rtl_style: files={report.files} violations={len(report.findings)}')
     print('resolved-net inventory: ' + json.dumps(RESOLVED_NET_INVENTORY, sort_keys=True))
+    print('typedef inventory (migrate into packages): ' + json.dumps(typedef_inventory_counts(), sort_keys=True))
     return 1 if report.findings else 0
 
 

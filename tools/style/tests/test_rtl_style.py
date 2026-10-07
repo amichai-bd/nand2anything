@@ -87,6 +87,9 @@ class ProductRuleTests(unittest.TestCase):
             'synthesis-guard ': '`ifdef SYNTHESIS\n`endif',
             'module-function': 'function automatic logic f(input logic a); return a; endfunction',
             'module-function ': 'task t(); endtask',
+            'module-typedef': 'typedef logic [3:0] nibble_t;',
+            'module-typedef ': 'typedef struct packed { logic a; logic [2:0] b; } pair_t;',
+            'module-typedef  ': 'typedef enum logic [1:0] {IDLE, BUSY} state_t;',
             'raw-initial': 'initial $fatal(1, "x");',
             'raw-assert': 'assert property (@(posedge clk) a);',
             'transition-macro': '`N2A_NBA(q, d);',
@@ -119,6 +122,63 @@ class ProductRuleTests(unittest.TestCase):
     def test_package_functions_are_allowed(self):
         text = 'package p; function automatic logic f(input logic a); return a; endfunction endpackage'
         self.assertEqual([], rules(text, 'src/nand2mario/rtl/core/p_pkg.sv'))
+
+    def test_package_typedefs_are_allowed(self):
+        text = ('package p_pkg; typedef struct packed { logic a; } s_t; typedef enum logic {A, B} e_t;\n'
+                'endpackage')
+        self.assertEqual([], rules(text, 'src/nand2mario/rtl/core/p_pkg.sv'))
+
+    def test_inventoried_typedef_passes_by_file_and_name(self):
+        path, names = next(iter(sorted(rtl_style.TYPEDEF_INVENTORY.items())))
+        listed = f'module m; typedef logic [3:0] {names[0]}; endmodule'
+        self.assertEqual([], rules(listed, path))
+        unlisted = 'module m; typedef logic [3:0] brand_new_t; endmodule'
+        self.assertEqual(['module-typedef'], rules(unlisted, path))           # same file, new name
+        self.assertEqual(['module-typedef'], rules(listed, PRODUCT))         # same name, other file
+        self.assertEqual([], rules(unlisted, DV, 'dv'))                      # DV fixtures are not product RTL
+
+    def test_typedef_name_ignores_nested_dimensions(self):
+        cases = {
+            'typedef logic brand_new_t [LUT[$bits(state_t)]];': 'brand_new_t',
+            'typedef logic state_t [LUT[0]];': 'state_t',
+            'typedef logic [W-1:0] word_t [$clog2(DEPTH)][2];': 'word_t',
+            'typedef logic [$bits(other_t)-1:0] packed_t;': 'packed_t',
+            'typedef struct packed { logic [A[1]:0] f; inner_t g; } outer_t;': 'outer_t',
+            'typedef enum logic [$clog2(N)-1:0] {S0 = (1), S1} fsm_t;': 'fsm_t',
+            "typedef n2l_pkg::t_word scoped_t [{W, 2'b0}];": 'scoped_t',
+        }
+        for text, name in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual([name], [n for _, n in rtl_style.typedef_names(text)])
+        # The review repros against an inventoried name in a real listed file.
+        path = 'src/common/rtl/n2a_ps2_rx.sv'
+        self.assertIn('state_t', rtl_style.TYPEDEF_INVENTORY[path])
+        self.assertEqual(['module-typedef'],
+                         rules('module m; typedef logic brand_new_t [LUT[$bits(state_t)]]; endmodule', path))
+        self.assertEqual([], rules('module m; typedef logic state_t [LUT[0]]; endmodule', path))
+
+    def test_typedef_inventory_only_shrinks(self):
+        # Pinned on main at the rule's introduction (#272). Migration PRs lower
+        # these numbers; any increase is a new module-local typedef.
+        self.assertEqual(rtl_style.typedef_inventory_counts(), {
+            'common': {'files': 5, 'typedefs': 9},
+            'nand2doom': {'files': 19, 'typedefs': 45},
+            'nand2linux': {'files': 20, 'typedefs': 38},
+            'nand2mario': {'files': 5, 'typedefs': 6},
+            'nand2playground': {'files': 3, 'typedefs': 6},
+            'nand2tetris': {'files': 3, 'typedefs': 4},
+        })
+
+    def test_typedef_inventory_entries_are_live(self):
+        # A migrated typedef must leave the inventory: every entry still names
+        # a typedef declared outside a package in that product file.
+        for path, names in rtl_style.TYPEDEF_INVENTORY.items():
+            with self.subTest(path=path):
+                self.assertEqual('product', rtl_style.classify(path))
+                text = rtl_style.strip_comments_and_strings((ROOT / path).read_text())
+                spans = rtl_style._package_spans(text)
+                live = [n for i, n in rtl_style.typedef_names(text) if not rtl_style._in_spans(i, spans)]
+                self.assertEqual(sorted(live), sorted(names))
 
     def test_resolved_bus_needs_inventory(self):
         text = 'module m (inout tri [15:0] dq); endmodule'
@@ -213,6 +273,7 @@ class RepositoryGateTests(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(f': {rule}: ', result.stdout)
         self.assertIn('resolved-net inventory', result.stdout)
+        self.assertIn('typedef inventory (migrate into packages)', result.stdout)
 
     def test_resolved_net_inventory_is_explicit(self):
         for path, nets in rtl_style.RESOLVED_NET_INVENTORY.items():

@@ -4,6 +4,7 @@
 // Every rule below must be reported when this file is checked as product.
 `include "src/common/rtl/macros.vh"
 module adverse_product (input wire clk, input logic rst, output reg [7:0] q);
+  typedef logic [7:0] byte_t;  // module-local type: belongs in a package
   logic [7:0] d;
   function automatic logic [7:0] bump(input logic [7:0] x); return x + 1; endfunction
   assign d = bump(q);

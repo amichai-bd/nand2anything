@@ -37,7 +37,9 @@ existing sequential code, reproduce reset priority, enable, pulse, and
 old-value semantics exactly and prove it with the block's focused test, not by
 token comparison. Memory arrays keep one `N2A_MEM_*` port process per port;
 never copy a whole memory as a next-state array. Move reusable pure helpers
-into the project package with explicit parameters.
+into the project package with explicit parameters. Declare every new
+`typedef` and every constant shared by more than one module in the project or
+subsystem package, never in a module ([RTL BKM](../../../wiki/bkm/bkm_rtl.md#types-and-shared-constants-live-in-packages)).
 
 Run the fast style gate on every touched project before compiling:
 
