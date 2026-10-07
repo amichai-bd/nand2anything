@@ -85,10 +85,13 @@ async def dirty_probe_fence(dut):
         assert len(dirty)==1 and dirty[0]['hit'] and dirty[0]['data']==expected_line, dirty
         target_retire = next(c for c,r in records if r['pc'] == names['target'])
         assert accepted[0]['cycle'] < dirty[0]['accepted'] < dirty[0]['response'] < target_retire, (accepted,dirty,records)
-        # The modified word differs from the loaded far-memory image and no
-        # dirty eviction changes that image before the accepted probe.
+        # The modified word differs from the loaded far-memory image. fence.i
+        # cleans the D-cache (#241): the dirty line is written back exactly
+        # once, before the post-fence probe, and stays valid, so the probe
+        # still hits it.
         assert words[(names['target']-BASE)//4] != replacement
-        assert not any(r['dc_writeback'] and r['dc_writeback_line']==target for r in rows)
+        cleaned = [r['cycle'] for r in rows if r['dc_writeback'] and r['dc_writeback_line']==target]
+        assert len(cleaned) == 1 and cleaned[0] < dirty[0]['accepted'], (cleaned, dirty)
         assert not any(r['ic_far_request'] and r['ic_far_line']==target for r in rows)
         writes = [r for r in rows if r['ic_array_write'] and r['ic_array_data']==expected_line]
         assert writes and min(r['cycle'] for r in writes) > dirty[0]['response'], writes

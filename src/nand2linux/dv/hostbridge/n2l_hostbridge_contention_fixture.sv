@@ -75,6 +75,8 @@ module n2l_hostbridge_contention_fixture #(
     logic [7:0] host_status;
     logic unused_outputs;
     logic [132:0] bus_observation;
+    // The shared fixture's read byte-enable output is not observed here
+    logic [3:0] unused_read_byte_en;
     assign host_resp = '{status: host_status, rd_data: host_read_data};
     assign host_status_o = host_status;
     assign host_valid_o = host_req.cmd != MEM_CMD_NONE;
@@ -96,6 +98,7 @@ module n2l_hostbridge_contention_fixture #(
         .vga_lanes(bus_observation[106:103]), .other_core_select(bus_observation[112:107]),
         .other_host_select(bus_observation[118:113]), .hsync(bus_observation[119]),
         .vsync(bus_observation[120]), .red(bus_observation[124:121]),
-        .green(bus_observation[128:125]), .blue(bus_observation[132:129])
+        .green(bus_observation[128:125]), .blue(bus_observation[132:129]),
+        .ram_read_byte_en_Q103H(unused_read_byte_en)
     );
 endmodule

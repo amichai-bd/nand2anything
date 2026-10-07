@@ -55,7 +55,7 @@ module n2l_pipeline_tq_fixture #(
         .pipe_hit_Q3H(hit), .pipe_miss_Q3H(miss), .pipe_rd_word_Q3H(word_data),
         .pipe_rd_line_Q3H(line_data), .pipe_tag_Q3H(response_tag),
         .pipe_lu_op_Q3H(response_op), .pipe_probe_Q3H(probe),
-        .cache2fm_req_Q3H(memory_request), .fm2cache_rd_rsp(fill)
+        .cache2fm_req_Q3H(memory_request), .fm2cache_rd_rsp(fill), .clean_lu_req('0)
     );
     assign data_read = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_enable_i;
     assign data_read_address = dut.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_address_i;

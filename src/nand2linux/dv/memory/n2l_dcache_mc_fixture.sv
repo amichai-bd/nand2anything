@@ -75,6 +75,7 @@ module n2l_dcache_mc_fixture #(
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     output  logic                             ram_wr_ready,
+    output  n2l_cache_pkg::t_cache_wr_free     ram_wr_free,
     output n2l_pkg::t_mem_line_req            line_req,
     output  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)
@@ -103,6 +104,10 @@ module n2l_dcache_mc_fixture #(
     // serving a host read remains (a producers_stopped term)
     output logic                             init_done,
     output logic                             drained,
+    // fence.i clean (n2l_soc): the fence pulse, the I-cache's quiet, busy
+    input  logic                             clean_start,
+    input  logic                             clean_fetch_quiet,
+    output logic                             clean_busy,
     // DV-only traffic source establishes a legal full-WB starting state.
     // Never overlaps a cache eviction; all later service uses the real MC.
     input n2l_pkg::t_mem_line_wr pressure_write,
@@ -136,7 +141,7 @@ module n2l_dcache_mc_fixture #(
         .fill_req_ready(fill_req_ready), .fill_req_id(fill_req_id), .fill_req_demand(fill_req_demand),
         .fill_promote_valid(fill_promote_valid), .fill_promote_line(fill_promote_line),
         .fill_late_id(fill_late_id), .fill_late_addr(fill_late_addr),
-        .wr_req_Q103H(wr_req_Q103H), .wr_line_req(mc_write), .wr_ready(ram_wr_ready),
+        .wr_req_Q103H(wr_req_Q103H), .wr_line_req(mc_write), .wr_ready(ram_wr_ready), .wr_free(ram_wr_free),
         .resp_same_cycle(unused_same_cycle), .writes_pending(writes_pending),
         .quiesce(1'b0), .drained(mc_drained),
         .sdram_req_valid(sdram_req_valid), .sdram_req_write(sdram_req_write),

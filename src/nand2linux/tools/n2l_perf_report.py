@@ -226,6 +226,8 @@ def phase_metrics(raw, phases):
         'write_miss_rate': _ratio(c('dc.write_miss'), c('dc.write_lookup')),
         'refills': c('dc.refill'), 'writebacks': c('dc.writeback'), 'merges': c('dc.same_line_merge'),
         'store_load_forwards': c('dc.store_load_forward'),
+        'fence_cleans': c('dc.clean'), 'fence_clean_cycles': c('dc.clean_busy'),
+        'fence_clean_writebacks': c('dc.clean_writeback'),
         'pte_reads': c('dc.pte_read'), 'pte_read_miss_rate': _ratio(c('dc.pte_read_miss'), c('dc.pte_read')),
         'admit_blocked_cycles': c('dc.admit_blocked'),
         'fill_sequential': _ratio(c('dc.fill_accept_seq'), c('dc.fill_accept')),

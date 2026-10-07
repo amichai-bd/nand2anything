@@ -104,6 +104,13 @@ module n2l_warm_reset #(
     output logic                         warm_failed,
     output logic                         warm_busy
 );
+    import n2l_pkg::t_warm_reset_phase;
+    import n2l_pkg::PHASE_READY;
+    import n2l_pkg::PHASE_QUIESCE;
+    import n2l_pkg::PHASE_SAFE_WAIT;
+    import n2l_pkg::PHASE_RESET_HOLD;
+    import n2l_pkg::PHASE_RELEASE_WAIT;
+    import n2l_pkg::PHASE_FAULT;
 
     //----------------------------------------------------------
     // Register block layout (window-local word indexes)
@@ -124,15 +131,7 @@ module n2l_warm_reset #(
     //----------------------------------------------------------
     // Phases
     //----------------------------------------------------------
-
-    typedef enum logic [3:0] {
-        PHASE_READY        = 4'd0,
-        PHASE_QUIESCE      = 4'd1,
-        PHASE_SAFE_WAIT    = 4'd2,
-        PHASE_RESET_HOLD   = 4'd3,
-        PHASE_RELEASE_WAIT = 4'd4,
-        PHASE_FAULT        = 4'd15
-    } t_phase;
+    // n2l_pkg::t_warm_reset_phase (imported above)
 
     `N2A_ASSERT_PARAM(g_quiesce_bound, QUIESCE_BOUND_CYCLES >= 1,
         "n2l_warm_reset QUIESCE_BOUND_CYCLES must be positive")
@@ -152,8 +151,8 @@ module n2l_warm_reset #(
     // State
     //----------------------------------------------------------
 
-    t_phase       phase_q;
-    t_phase       phase_d;
+    t_warm_reset_phase phase_q;
+    t_warm_reset_phase phase_d;
     // Cycles spent in the current phase (saturating, wide enough for any bound)
     logic [31:0]  elapsed_q;
     logic [31:0]  elapsed_d;

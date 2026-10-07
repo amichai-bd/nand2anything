@@ -46,7 +46,9 @@ module n2l_cache_top #(
     output logic                              pipe_probe_Q3H,
     // Far memory
     output n2l_cache_pkg::t_cache_fm_req       cache2fm_req_Q3H,
-    input  n2l_cache_pkg::t_cache_fm_rd_rsp    fm2cache_rd_rsp
+    input  n2l_cache_pkg::t_cache_fm_rd_rsp    fm2cache_rd_rsp,
+    // D side: the fence.i sweep's clean lookup (tie '0 on the I side)
+    input  n2l_cache_pkg::t_cache_lu_req       clean_lu_req
 );
 
     n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q1H;
@@ -87,7 +89,8 @@ module n2l_cache_top #(
                 .pipe_lu_req_Q2H       (pipe_lu_req_Q2H),
                 .pipe_lu_admit_Q2H     (pipe_lu_admit_Q2H),
                 .pipe_early_lu_rsp_Q2H (pipe_early_lu_rsp_Q2H),
-                .pipe_lu_rsp_Q3H       (pipe_lu_rsp_Q3H)
+                .pipe_lu_rsp_Q3H       (pipe_lu_rsp_Q3H),
+                .clean_lu_req          (clean_lu_req)
             );
         end else begin : gen_fetch_tq
             // The I-side TQ admits in Q1H: no Q2H admission, and the
@@ -95,7 +98,7 @@ module n2l_cache_top #(
             logic pipe_lu_req_Q2H_unused;
             assign pipe_lu_admit_Q2H = '0;
             assign pending_store_lines = '0;
-            assign pipe_lu_req_Q2H_unused = ^{pipe_lu_req_Q2H, install_ready};
+            assign pipe_lu_req_Q2H_unused = ^{pipe_lu_req_Q2H, install_ready, clean_lu_req};
             n2l_icache_tq u_rv_icache_tq (
                 .clk                   (clk),
                 .rst                   (rst),
@@ -140,5 +143,6 @@ module n2l_cache_top #(
     `N2A_ASSERT_ERROR_KNOWN(cache_top_ready_known, clk, rst, ready)
     // A request is only accepted while ready; a clear only while nothing is in flight
     `N2A_ASSERT_ERROR(cache_top_clear_when_idle, clk, rst, clear |-> tq_idle)
+    `N2A_ASSERT_ERROR_NEVER(cache_top_i_side_clean, clk, rst, !DATA_SIDE && clean_lu_req.valid)
 
 endmodule

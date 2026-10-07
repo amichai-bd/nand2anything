@@ -115,8 +115,10 @@ class TreePlru:
 # Back-compatible names for the default four-way product layout
 WAYS = 4
 WAY_BITS = 2
-# The product geometry of either side (DE2-115): 256 sets x 4 ways, 16 KiB,
-# tag = Sv32 PPN address[31:12]
+# The product D geometry (DE2-115): 256 sets x 4 ways, 16 KiB, tag = Sv32 PPN
+# address[31:12]
 PRODUCT = CacheGeometry(8)
+# The product I geometry (D2): 512 sets x 8 ways, 64 KiB, physically indexed
+I_PRODUCT = CacheGeometry(9, way_bits=3, data_side=False)
 # The small eviction-pressure profile: 64 sets, 4 KiB, tag address[31:10]
 SMALLEST = CacheGeometry(6)

@@ -84,12 +84,7 @@ module n2l_hostbridge #(
     assign req_byte_en = req_Q1H[8*HB_B_BYTE_EN +: 8];
     assign req_burst   = req_Q1H[8*HB_B_BURST +: 8];
 
-    //------------------------------------------------------------------
-    // State
-    //------------------------------------------------------------------
-    typedef enum logic [3:0] {EX_IDLE, EX_DECODE, EX_MEM_ISSUE, EX_MEM_WAIT, EX_PREP,
-                              EX_SEND_HDR, EX_SEND_PAYLOAD, EX_SEND_CRC, EX_RECV, EX_STREAM_NEXT, EX_STREAM_RESUME} t_ex_state;
-    t_ex_state   ex_Q1H, ex_next;
+    t_hb_ex_state ex_Q1H, ex_next;
     logic [31:0] token_Q1H, token_next;
     logic [31:0] lease_Q1H, lease_next;
     logic [111:0] resp_Q1H, resp_next;                 // header bytes 0..13 at [8*i +: 8]

@@ -159,12 +159,14 @@ class ProductRuleTests(unittest.TestCase):
 
     def test_typedef_inventory_only_shrinks(self):
         # Pinned at the rule's introduction (#272) and lowered by migrations
-        # (#288: n2d_if t_btb_entry/t_ras_regs moved by #278). Migration PRs
+        # (#288: n2d_if t_btb_entry/t_ras_regs moved by #278; #273 part 1: the
+        # n2l boot DMA, boot UART handoff, host bridge, UART mux, PS/2 and warm
+        # reset typedefs moved into their packages). Migration PRs
         # lower these numbers; any increase is a new module-local typedef.
         self.assertEqual(rtl_style.typedef_inventory_counts(), {
             'common': {'files': 5, 'typedefs': 9},
             'nand2doom': {'files': 19, 'typedefs': 43},
-            'nand2linux': {'files': 20, 'typedefs': 38},
+            'nand2linux': {'files': 3, 'typedefs': 12},
             'nand2mario': {'files': 5, 'typedefs': 6},
             'nand2playground': {'files': 3, 'typedefs': 6},
             'nand2tetris': {'files': 3, 'typedefs': 4},

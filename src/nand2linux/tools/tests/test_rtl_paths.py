@@ -412,6 +412,7 @@ CACHED_QSF_ONLY = (
     'src/nand2linux/rtl/other/n2l_de2_115_pll.sv',
     'src/nand2linux/rtl/other/n2l_de2_115.sv',
     'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
+    'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
     *('src/nand2linux/rtl/ls/' + name + '.sv' for name in (
         'n2l_boot_dma_manifest_check', 'n2l_boot_dma_epoch',
         'n2l_boot_dma_manifest_rx', 'n2l_boot_dma_dispatch',

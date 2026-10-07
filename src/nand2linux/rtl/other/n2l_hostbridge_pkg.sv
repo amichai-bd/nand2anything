@@ -140,4 +140,17 @@ package n2l_hostbridge_pkg;
     endfunction
 
 
+
+    // Sequencer states of the host bridge and UART mux (types live in packages,
+    // RTL BKM)
+
+    // n2l_hostbridge
+    //------------------------------------------------------------------
+    // State
+    //------------------------------------------------------------------
+    typedef enum logic [3:0] {EX_IDLE, EX_DECODE, EX_MEM_ISSUE, EX_MEM_WAIT, EX_PREP,
+                              EX_SEND_HDR, EX_SEND_PAYLOAD, EX_SEND_CRC, EX_RECV, EX_STREAM_NEXT, EX_STREAM_RESUME} t_hb_ex_state;
+
+    // n2l_uart_mux
+    typedef enum logic [2:0] {RX_IDLE, RX_HOLD, RX_ADMIT, RX_BULK, RX_QUARANTINE} t_hb_mux_rx_state;
 endpackage

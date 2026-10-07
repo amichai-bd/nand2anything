@@ -113,8 +113,7 @@ module n2l_uart_mux #(
     //------------------------------------------------------------------
     localparam int RX_PTR_W = $clog2(RX_QUEUE_DEPTH);
     localparam int RX_CNT_W = RX_PTR_W + 1;
-    typedef enum logic [2:0] {RX_IDLE, RX_HOLD, RX_ADMIT, RX_BULK, RX_QUARANTINE} t_rx_state;
-    t_rx_state           rx_state_Q1H, rx_state_next;
+    t_hb_mux_rx_state    rx_state_Q1H, rx_state_next;
     logic [7:0]          rx_queue_Q1H [0:RX_QUEUE_DEPTH-1];
     logic [RX_PTR_W-1:0] rx_wr_Q1H, rx_wr_next, rx_rd_Q1H, rx_rd_next;
     logic [RX_PTR_W-1:0] cand_start_Q1H, cand_start_next;

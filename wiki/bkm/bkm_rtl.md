@@ -79,6 +79,11 @@ project timing policy, and board policy remain in thin project wrappers.
   - `src/common/rtl/*_pkg.sv` only for a genuinely shared, project-neutral
     contract with a real consumer, under the [reuse rules](#source-and-specification-shape)
     and `AGENTS.md`.
+- A subsystem may add a small type-only package (types, no constants or
+  functions) for blocks compiled in closures that do not otherwise list its
+  main package. Pulling the main package in would add unused-parameter lint
+  there; a type-only package never does. Examples: `n2l_boot_types_pkg`
+  beside `n2l_boot_dma_pkg`, and `n2l_ps2_pkg`.
 
 The style checker's `module-typedef` rule rejects a typedef outside a package.
 Typedefs that predate the rule are listed by file and name in its typedef

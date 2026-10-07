@@ -34,23 +34,9 @@ module n2l_boot_dma_status #(
     output logic        busy,
     output logic        fault
 );
-    typedef enum logic [2:0] {ST_IDLE, ST_RECEIVE, ST_DRAIN, ST_SEND, ST_FAULT} t_phase;
-    typedef struct packed {
-        t_phase phase;
-        logic [3:0] rx_index;
-        logic [4:0] tx_index;
-        logic [24:0] age;
-        logic [31:0] rx_crc;
-        logic [31:0] received_crc;
-        logic [31:0] query_generation;
-        logic [31:0] reply_generation;
-        logic [31:0] reply_sequence;
-        logic [1:0]  reply_role;
-        logic [31:0] reply_offset;
-        logic [31:0] tx_crc;
-    } t_state;
+    import n2l_boot_dma_pkg::*;
 
-    t_state state_q, state_d;
+    t_boot_dma_status_state state_q, state_d;
     logic [31:0] complete_crc, final_tx_crc;
 
     `N2A_ASSERT_PARAM(g_status_gap,

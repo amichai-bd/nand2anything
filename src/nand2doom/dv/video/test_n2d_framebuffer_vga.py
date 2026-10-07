@@ -21,6 +21,7 @@ V_VISIBLE = 480
 V_TOTAL = 525
 FRAME_CYCLES = H_TOTAL * V_TOTAL
 ACTIVE_PIXEL_COUNT = 320 * 200
+TOP_BORDER_LINES = 40
 # Raster CRC of the known pattern: RGB444 as two big-endian bytes per clock.
 KNOWN_FRAME_CRC32 = {True: 0xC3AEAAEF, False: 0x39E9750F}
 
@@ -327,6 +328,29 @@ async def _check_frame(dut, image: bytearray, expected_crc: int) -> None:
     await FallingEdge(dut.clk_i)
 
 
+async def _check_reset_black(dut) -> None:
+    """After a warm reset, image rows stay black until a palette commit."""
+    await FallingEdge(dut.clk_i)
+    dut.reset_i.value = 1
+    await FallingEdge(dut.clk_i)
+    dut.reset_i.value = 0
+    assert int(dut.active_palette_bank_o.value) == 0
+    assert int(dut.front_bank_o.value) == 0
+    # Through the first two image lines (one source row), visible included.
+    image_pixels = 0
+    for _ in range((TOP_BORDER_LINES + 2) * H_TOTAL + 4):
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        y = int(dut.pixel_y_o.value)
+        if y == TOP_BORDER_LINES + 2:
+            break
+        image_pixels += int(y >= TOP_BORDER_LINES and int(dut.visible_o.value))
+        assert (int(dut.vga_red_o.value), int(dut.vga_green_o.value),
+                int(dut.vga_blue_o.value)) == (0, 0, 0), (int(dut.pixel_x_o.value), y)
+    assert image_pixels == 2 * H_VISIBLE
+    await FallingEdge(dut.clk_i)
+
+
 async def _actual_frame_contract(dut, full: bool) -> None:
     seed = int(os.environ["DV_SEED"])
     maximum = int(os.environ["DV_MAX_CYCLES"])
@@ -365,8 +389,8 @@ async def _actual_frame_contract(dut, full: bool) -> None:
     await _check(dut, model, 63_996, front=True)
     await _check(dut, model, 0, front=True)
 
-    # The palette bank that became inactive is independently black.
-    assert await _palette_request(dut, index=17) == 0
+    # The palette bank that became inactive is independently writable. Its
+    # never-written entries are undefined after reset (video/MAS.md).
     await _palette_request(dut, index=17, write_data=0x123, write_strobe=0x3)
     assert await _palette_request(dut, index=17) == 0x123
 
@@ -390,6 +414,13 @@ async def _actual_frame_contract(dut, full: bool) -> None:
     for address in (0, 316, 32764):
         await _check(dut, model, address, front=True)
     assert model.banks[model.front] != image
+
+    # Palette storage has no reset. Fill palette bank 0 (inactive) with
+    # white, then warm-reset: bank 0 becomes active again over the retained
+    # front image, yet no commit has taken effect, so the image stays black.
+    for index in range(256):
+        await _palette_request(dut, index=index, write_data=0xFFF, write_strobe=0x3)
+    await _check_reset_black(dut)
 
 
 @cocotb.test(timeout_time=100, timeout_unit="ms")
