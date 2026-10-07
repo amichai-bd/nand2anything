@@ -103,10 +103,12 @@ static void video_mark(void) {
 #endif
 
 /* Called before the next frame's first screen access. Waits for the
-   requested swap, then copies the newly displayed bank into the back bank so
-   the back bank always starts as the displayed image: Doom redraws only what
-   changed (status bar, borders, wipe columns) and reads the screen back. */
-void N2D_FramebufferAcquire(void) {
+   requested swap, then copies rows [first_row, 200) of the newly displayed
+   bank into the back bank, so those rows start as the displayed image: Doom
+   redraws only what changed (status bar, borders, wipe columns) and reads the
+   screen back. D_Display passes viewheight when a full-width level view will
+   redraw every row above it, else 0. */
+void N2D_FramebufferAcquireFrom(int first_row) {
     if (!swap_outstanding) return;
 #ifdef N2D_DETERMINISTIC_TIME
     /* A hardware wait: game time does not advance while polling. */
@@ -115,7 +117,10 @@ void N2D_FramebufferAcquire(void) {
     while ((*video_swap & VIDEO_SWAP_PENDING) != 0u) {
     }
 #endif
-    for (size_t word = 0; word < FRAMEBUFFER_WORDS; word += 4u) {
+    if (first_row < 0 || first_row > 200) first_row = 0;
+    /* A row is 80 words, so every start stays a four-word group. */
+    for (size_t word = (size_t)first_row * 80u; word < FRAMEBUFFER_WORDS;
+         word += 4u) {
         uint32_t a = front_framebuffer[word];
         uint32_t b = front_framebuffer[word + 1u];
         uint32_t c = front_framebuffer[word + 2u];
@@ -128,9 +133,11 @@ void N2D_FramebufferAcquire(void) {
     swap_outstanding = 0;
 }
 
+void N2D_FramebufferAcquire(void) { N2D_FramebufferAcquireFrom(0); }
+
 /* The frame is complete in the back bank: commit its palette and request the
    swap; both take effect at the same vertical blank. Rendering continues with
-   game logic and waits only in N2D_FramebufferAcquire. */
+   game logic and waits only in N2D_FramebufferAcquireFrom. */
 void DG_DrawFrame(void) {
 #ifdef N2D_DETERMINISTIC_TIME
     /* Two frame starts after the last marker: one whole raster showed the

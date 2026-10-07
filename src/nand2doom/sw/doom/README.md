@@ -22,7 +22,9 @@ digest. The generated patch also makes Doom draw directly into the back
 framebuffer bank: `DG_ScreenBuffer` and `I_VideoBuffer` point at the
 framebuffer, `I_FinishUpdate` only requests the bank swap through
 `DG_DrawFrame`, and `D_Display` and the melt-wipe loop call
-`N2D_FramebufferAcquire` before drawing. The linker also owns explicit, asserted libc heap, static TLS,
+`N2D_FramebufferAcquireFrom`/`N2D_FramebufferAcquire` before drawing (a
+full-width level view keeps only the status-bar rows). `r_plane.c` fills
+visplane columns lazily. The linker also owns explicit, asserted libc heap, static TLS,
 16 MiB Doom zone, stack, and fixed-memory WAD regions.
 
 The explicit no-input rendering correctness workload is built with

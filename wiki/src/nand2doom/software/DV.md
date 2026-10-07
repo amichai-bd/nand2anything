@@ -378,6 +378,35 @@ derives from retired instructions, so this comparison holds game time fixed
 per frame; the native harness then confirms the scene oracles on the patched
 production image.
 
+## Persistence and visplane equivalence
+
+[Status-bar-only persistence](MAS.md#status-bar-only-persistence) and the
+[lazy visplane fill](MAS.md#lazy-visplane-fill) must not change a pixel.
+`test_n2d_doom.py` covers the seams from the pinned engine archive (skipped
+only when the LFS object is absent):
+
+- the `D_Display` hook keeps the full copy unless every
+  status-bar-only condition holds, the wipe step always copies everything, and
+  a tree prepared with the earlier full-copy hook is upgraded to the same text;
+- the visplane seam replaces exactly the two active `r_plane.c` bodies, is
+  idempotent, and rejects a changed upstream body or a partial rewrite;
+- a host C harness runs one seeded workload (400 frames of random
+  `R_FindPlane`, `R_CheckPlane` and seg-loop `top[]` writes over stale,
+  differing visplane memory) through the upstream and lazy bodies, and
+  requires the same returned planes, plane fields and `top[minx..maxx]` after
+  every call. The workload must exceed 1,000 creations, grows and splits.
+  Dropping either gained-side fill or shortening one fill by a byte fails it.
+
+Whole-frame equivalence compares the unpatched and patched production and
+render-verification images under the same scripted input and a fixed time
+base, as for the drawers below: the melt wipe, the first scene, then at least
+20 status-bar gameplay frames with walking, turning and firing, plus the
+automap, the menu, two smaller view sizes and the full-screen view. Every
+framebuffer CRC must match, and the acquire arguments must show each path:
+`viewheight` in plain gameplay, 0 for wipe, automap, menu, resize and smaller
+views, and 200 in the full-screen view. The native harness then checks the
+render-verification oracle on the patched image.
+
 ## Engine compiler experiment acceptance
 
 [#75](https://github.com/amichai-bd/nand2anything/issues/75) owns selection of

@@ -233,27 +233,44 @@ def _adapt_scene(text: str) -> str:
 # platform requests a bank swap at frame end and, before the next frame's first
 # screen access, waits for it and copies the displayed bank into the back bank.
 BACK_FRAMEBUFFER = "(pixel_t *)0x10000000u"
-ACQUIRE_DECLARATION = "extern void N2D_FramebufferAcquire(void);\n"
+ACQUIRE_DECLARATION = ("extern void N2D_FramebufferAcquire(void);\n"
+                       "extern void N2D_FramebufferAcquireFrom(int first_row);\n")
 DISPLAY_SEAM = ("    if (nodrawers)\n"
                 "    \treturn;                    // for comparative timing / profiling\n")
 WIPE_SEAM = "\twipestart = nowtime;\n"
+# Status-bar-only persistence (software/MAS.md): a full-width level view with
+# no wipe, resize, menu or automap redraws every row above viewheight, so only
+# the rows below it need the displayed image. Everything else copies it all.
+DISPLAY_ACQUIRE = (
+    "    // n2d: a full-width level view redraws rows [0, viewheight).\n"
+    "    N2D_FramebufferAcquireFrom(gamestate == GS_LEVEL && gamestate == wipegamestate\n"
+    "                               && gametic && !setsizeneeded && !automapactive\n"
+    "                               && !menuactive && scaledviewwidth == SCREENWIDTH\n"
+    "                               ? viewheight : 0);\n")
+WIPE_ACQUIRE = "\tN2D_FramebufferAcquire();\n"
 
 
 def _adapt_framebuffer_acquire(text: str) -> str:
     """Acquire the back bank before D_Display and before each wipe step draws."""
+    # Upgrade a tree prepared before status-bar-only persistence.
+    if ACQUIRE_DECLARATION not in text:
+        text = text.replace("extern void N2D_FramebufferAcquire(void);\n",
+                            ACQUIRE_DECLARATION, 1)
+    text = text.replace(DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n",
+                        DISPLAY_SEAM + DISPLAY_ACQUIRE)
     if ACQUIRE_DECLARATION not in text:
         seam = '#include "doomstat.h"\n'
         if text.count(seam) != 1:
             raise RuntimeError("pinned d_main.c declaration seam changed")
         text = text.replace(seam, seam + ACQUIRE_DECLARATION, 1)
-    for seam, hook in ((DISPLAY_SEAM, "    N2D_FramebufferAcquire();\n"),
-                       (WIPE_SEAM, "\tN2D_FramebufferAcquire();\n")):
+    for seam, hook in ((DISPLAY_SEAM, DISPLAY_ACQUIRE), (WIPE_SEAM, WIPE_ACQUIRE)):
         if seam + hook not in text:
             if text.count(seam) != 1:
                 raise RuntimeError("pinned d_main.c framebuffer-acquire seam changed")
             text = text.replace(seam, seam + hook, 1)
-    if (text.count(ACQUIRE_DECLARATION) != 1
-            or text.count("N2D_FramebufferAcquire();") != 2):
+    if (text.count(ACQUIRE_DECLARATION) != 1 or text.count(DISPLAY_ACQUIRE) != 1
+            or text.count("N2D_FramebufferAcquire();") != 1
+            or text.count("N2D_FramebufferAcquireFrom(") != 2):
         raise RuntimeError("ambiguous framebuffer-acquire hooks")
     return text
 
@@ -384,6 +401,143 @@ def _adapt_draw_loops(text: str) -> str:
         if match is None or hashlib.sha256(match.group().encode()).hexdigest() != digest:
             raise RuntimeError(f"pinned r_draw.c {name} seam changed")
         text = text[:match.start()] + body + text[match.end():]
+    return text
+
+
+# Lazy visplane fill (software/MAS.md). Upstream sets all 320 top[] bytes of
+# every new visplane to 0xff (unused). Only top[minx..maxx] is ever read, so
+# these bodies mark just the columns a plane gains when it is created or grows;
+# plane selection, ranges and every value read are unchanged.
+VISPLANES_MARKER = "/* n2d: lazy visplane fill */"
+FIND_PLANE = VISPLANES_MARKER + """
+visplane_t*
+R_FindPlane
+( fixed_t\theight,
+  int\t\tpicnum,
+  int\t\tlightlevel )
+{
+    visplane_t*\tcheck;
+
+    if (picnum == skyflatnum)
+    {
+\theight = 0;\t\t\t// all skys map together
+\tlightlevel = 0;
+    }
+
+    for (check=visplanes; check<lastvisplane; check++)
+    {
+\tif (height == check->height
+\t    && picnum == check->picnum
+\t    && lightlevel == check->lightlevel)
+\t    return check;
+    }
+
+    if (lastvisplane - visplanes == MAXVISPLANES)
+\tI_Error ("R_FindPlane: no more visplanes");
+
+    lastvisplane++;
+
+    check->height = height;
+    check->picnum = picnum;
+    check->lightlevel = lightlevel;
+    check->minx = SCREENWIDTH;
+    check->maxx = -1;
+    // No columns yet: R_CheckPlane marks them as the plane gains them.
+    return check;
+}
+"""
+CHECK_PLANE = VISPLANES_MARKER + """
+visplane_t*
+R_CheckPlane
+( visplane_t*\tpl,
+  int\t\tstart,
+  int\t\tstop )
+{
+    int\t\tintrl;
+    int\t\tintrh;
+    int\t\tunionl;
+    int\t\tunionh;
+    int\t\tx;
+
+    if (start < pl->minx)
+    {
+\tintrl = pl->minx;
+\tunionl = start;
+    }
+    else
+    {
+\tunionl = pl->minx;
+\tintrl = start;
+    }
+
+    if (stop > pl->maxx)
+    {
+\tintrh = pl->maxx;
+\tunionh = stop;
+    }
+    else
+    {
+\tunionh = pl->maxx;
+\tintrh = stop;
+    }
+
+    for (x=intrl ; x<= intrh ; x++)
+\tif (pl->top[x] != 0xff)
+\t    break;
+
+    if (x > intrh)
+    {
+\t// use the same one, marking only the columns it gains
+\tif (pl->minx > pl->maxx)
+\t    memset (pl->top+unionl, 0xff, unionh-unionl+1);
+\telse
+\t{
+\t    if (unionl < pl->minx)
+\t\tmemset (pl->top+unionl, 0xff, pl->minx-unionl);
+\t    if (unionh > pl->maxx)
+\t\tmemset (pl->top+pl->maxx+1, 0xff, unionh-pl->maxx);
+\t}
+\tpl->minx = unionl;
+\tpl->maxx = unionh;
+\treturn pl;
+    }
+
+    // make a new visplane
+    lastvisplane->height = pl->height;
+    lastvisplane->picnum = pl->picnum;
+    lastvisplane->lightlevel = pl->lightlevel;
+
+    pl = lastvisplane++;
+    pl->minx = start;
+    pl->maxx = stop;
+
+    memset (pl->top+start, 0xff, stop-start+1);
+
+    return pl;
+}
+"""
+# SHA-256 of each replaced upstream r_plane.c body.
+VISPLANES_UPSTREAM = {
+    "R_FindPlane": ("8aac6498a7a53a8d2bb50a9653ca66464472a8121c4543b7fffd517e26654dfe",
+                    FIND_PLANE),
+    "R_CheckPlane": ("993359464a8a32370b76ecfa239693b30d7c6fbb6d19071a725d4b92a1562303",
+                     CHECK_PLANE),
+}
+
+
+def _adapt_visplanes(text: str) -> str:
+    """Replace R_FindPlane and R_CheckPlane with lazily filling bodies."""
+    if text.count(VISPLANES_MARKER) == 2 and FIND_PLANE in text and CHECK_PLANE in text:
+        return text
+    if VISPLANES_MARKER in text:
+        raise RuntimeError("partial or modified r_plane.c visplane rewrite")
+    for name, (digest, body) in VISPLANES_UPSTREAM.items():
+        matches = list(re.finditer(rf"^visplane_t\*\n{name}\n\(.*?\n\}}\n",
+                                   text, flags=re.MULTILINE | re.DOTALL))
+        if (len(matches) != 1
+                or hashlib.sha256(matches[0].group().encode()).hexdigest() != digest):
+            raise RuntimeError(f"pinned r_plane.c {name} seam changed")
+        text = text[:matches[0].start()] + body + text[matches[0].end():]
     return text
 
 
@@ -563,6 +717,8 @@ void I_PrintBanner"""
 
     draw = engine_dir / "r_draw.c"
     draw.write_text(_adapt_draw_loops(draw.read_text(encoding="utf-8")), encoding="utf-8")
+    plane = engine_dir / "r_plane.c"
+    plane.write_text(_adapt_visplanes(plane.read_text(encoding="utf-8")), encoding="utf-8")
 
     manifest = {
         "engine": {

@@ -139,8 +139,11 @@ converts the pending Doom palette to RGB444, uploads it, and requests the
 framebuffer swap and the palette commit in one write without waiting, so both
 flip at the same vertical blank while game logic runs. Before the next frame's first screen access the
 platform waits for the swap and copies the displayed bank into the back bank
-through the read-only front view. The back bank therefore always starts as
-the displayed image, which Doom relies on: the status bar, view border and
+through the read-only front view; when a full-width level view will redraw
+every row above the status bar, only the rows below it are copied
+([status-bar-only persistence](MAS.md#status-bar-only-persistence)). The back
+bank therefore always starts as the displayed image wherever the frame does
+not redraw every pixel, which Doom relies on: the status bar, view border and
 melt-wipe columns are redrawn only where they change, the wipe reads the
 current screen as its start image, and the fuzz effect reads back the pixels
 it is drawing over. A narrow `D_Display` observation hook marks scene
