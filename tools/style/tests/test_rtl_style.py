@@ -158,11 +158,12 @@ class ProductRuleTests(unittest.TestCase):
         self.assertEqual([], rules('module m; typedef logic state_t [LUT[0]]; endmodule', path))
 
     def test_typedef_inventory_only_shrinks(self):
-        # Pinned on main at the rule's introduction (#272). Migration PRs lower
-        # these numbers; any increase is a new module-local typedef.
+        # Pinned at the rule's introduction (#272) and lowered by migrations
+        # (#288: n2d_if t_btb_entry/t_ras_regs moved by #278). Migration PRs
+        # lower these numbers; any increase is a new module-local typedef.
         self.assertEqual(rtl_style.typedef_inventory_counts(), {
             'common': {'files': 5, 'typedefs': 9},
-            'nand2doom': {'files': 19, 'typedefs': 45},
+            'nand2doom': {'files': 19, 'typedefs': 43},
             'nand2linux': {'files': 20, 'typedefs': 38},
             'nand2mario': {'files': 5, 'typedefs': 6},
             'nand2playground': {'files': 3, 'typedefs': 6},
