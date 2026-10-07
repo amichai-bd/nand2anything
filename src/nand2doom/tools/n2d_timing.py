@@ -109,8 +109,11 @@ def what_if_sdc(sdc: str, mhz: int) -> str:
 set what_if_clock [get_clocks {{*u_pll*|clk[0]}}]
 if {{[get_collection_size $what_if_clock] != 1}} {{error "expected one PLL system clock"}}
 set what_if_name [get_clock_info -name $what_if_clock]
-set what_if_source [string map {{\\[ \\\\[ \\] \\\\]}} [regsub {{clk\\[0\\]$}} $what_if_name {{inclk[0]}}]]
-create_generated_clock -name $what_if_name -source [get_pins $what_if_source] \\
+# The PLL input pin by its reported name: get_pins matches the literal
+# brackets, while an escaped pattern matches nothing and Quartus then ignores
+# the override (check_clock rejects such an unchanged period).
+create_generated_clock -name $what_if_name \\
+    -source [get_pins [get_clock_info -master_clock_pin $what_if_clock]] \\
     -multiply_by {mhz} -divide_by {REFERENCE_MHZ} [get_clock_info -targets $what_if_clock]
 """
     return sdc.replace(anchor, anchor + override)
