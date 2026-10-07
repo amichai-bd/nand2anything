@@ -35,14 +35,18 @@ def _tarball(entries: dict[str, bytes]) -> bytes:
     return stream.getvalue()
 
 
-def _upstream_r_draw(test: unittest.TestCase) -> str:
-    """The pinned upstream r_draw.c, read from the vendored engine archive."""
+def _upstream_source(test: unittest.TestCase, name: str) -> str:
+    """A pinned upstream engine file, read from the vendored engine archive."""
     archive = n2d_doom.VENDORED_DOWNLOADS / f"doomgeneric-{n2d_doom.ENGINE_REVISION}.tar.gz"
     if not archive.is_file() or n2d_doom._sha256(archive) != n2d_doom.ENGINE_SHA256:
         test.skipTest("vendored engine archive absent (git lfs pull)")
     with tarfile.open(archive, "r:gz") as engine:
-        member = f"doomgeneric-{n2d_doom.ENGINE_REVISION}/doomgeneric/r_draw.c"
+        member = f"doomgeneric-{n2d_doom.ENGINE_REVISION}/doomgeneric/{name}"
         return engine.extractfile(member).read().decode("utf-8")
+
+
+def _upstream_r_draw(test: unittest.TestCase) -> str:
+    return _upstream_source(test, "r_draw.c")
 
 
 # Host harness: random columns and spans through the upstream and rewritten
@@ -113,6 +117,86 @@ int main(void) {
         spans++;
     }
     printf("columns=%d spans=%d identical\\n", columns, spans);
+    return 0;
+}
+"""
+
+# Host harness: one random visplane workload (frames of R_FindPlane,
+# R_CheckPlane and seg-loop top[] writes) through the upstream and the lazily
+# filling bodies. Plane selection, ranges and every top[] byte a reader can see
+# (top[minx..maxx]) must match; stale bytes outside the range are left behind
+# from earlier frames on purpose.
+VISPLANE_HARNESS_PRELUDE = """#include <stdio.h>
+#include <string.h>
+typedef unsigned char byte;
+typedef int fixed_t;
+#define SCREENWIDTH 320
+#define MAXVISPLANES 128
+typedef struct {
+    fixed_t height; int picnum; int lightlevel; int minx; int maxx;
+    byte pad1; byte top[SCREENWIDTH]; byte pad2; byte pad3;
+    byte bottom[SCREENWIDTH]; byte pad4;
+} visplane_t;
+static int skyflatnum = 7;
+static int errors;
+static void I_Error(const char *format, ...) { (void)format; errors++; }
+static visplane_t visplanes[MAXVISPLANES], *lastvisplane;
+static visplane_t visplanes_lazy[MAXVISPLANES], *lastvisplane_lazy;
+"""
+VISPLANE_HARNESS_MAIN = """
+static unsigned int state = 164u;
+static unsigned int next(void) {
+    state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state;
+}
+static int same(void) {
+    if (lastvisplane - visplanes != lastvisplane_lazy - visplanes_lazy) return 0;
+    for (visplane_t *a = visplanes, *b = visplanes_lazy; a < lastvisplane; a++, b++) {
+        if (a->height != b->height || a->picnum != b->picnum
+            || a->lightlevel != b->lightlevel || a->minx != b->minx || a->maxx != b->maxx)
+            return 0;
+        if (a->minx <= a->maxx
+            && memcmp(a->top + a->minx, b->top + b->minx, a->maxx - a->minx + 1) != 0)
+            return 0;
+    }
+    return 1;
+}
+int main(void) {
+    int checks = 0, grows = 0, splits = 0;
+    /* Stale, different garbage in each copy before the first frame. */
+    for (size_t i = 0; i < sizeof visplanes; i++) {
+        ((byte *)visplanes)[i] = (byte)next();
+        ((byte *)visplanes_lazy)[i] = (byte)next();
+    }
+    for (int frame = 0; frame < 400; frame++) {
+        lastvisplane = visplanes;
+        lastvisplane_lazy = visplanes_lazy;
+        for (int seg = 0; seg < 60 && lastvisplane - visplanes < MAXVISPLANES - 2; seg++) {
+            int height = (int)(next() % 4) * 8, pic = (int)(next() % 9), light = (int)(next() % 3);
+            visplane_t *a = upstream_R_FindPlane(height, pic, light);
+            visplane_t *b = R_FindPlane(height, pic, light);
+            if (a - visplanes != b - visplanes_lazy || !same()) {
+                printf("find %d/%d differs\\n", frame, seg); return 1;
+            }
+            int start = (int)(next() % SCREENWIDTH);
+            int stop = start + (int)(next() % (next() % 4 ? 24u : SCREENWIDTH - start));
+            if (stop >= SCREENWIDTH) stop = SCREENWIDTH - 1;
+            int old_minx = a->minx, old_maxx = a->maxx;
+            visplane_t *c = upstream_R_CheckPlane(a, start, stop);
+            visplane_t *d = R_CheckPlane(b, start, stop);
+            if (c - visplanes != d - visplanes_lazy || !same()) {
+                printf("check %d/%d differs\\n", frame, seg); return 1;
+            }
+            checks++;
+            if (c != a) splits++;
+            else if (old_minx <= old_maxx && (c->minx < old_minx || c->maxx > old_maxx)) grows++;
+            /* The seg loop marks some columns of [start, stop]. */
+            for (int x = start; x <= stop; x++)
+                if (next() % 3) c->top[x] = d->top[x] = (byte)(next() % 200);
+            if (!same()) { printf("mark %d/%d differs\\n", frame, seg); return 1; }
+        }
+    }
+    if (errors) { printf("I_Error called\\n"); return 1; }
+    printf("checks=%d grows=%d splits=%d identical\\n", checks, grows, splits);
     return 0;
 }
 """
@@ -386,9 +470,17 @@ class N2dDoomToolTests(unittest.TestCase):
                    + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM)
         adapted = n2d_doom._adapt_framebuffer_acquire(display)
         self.assertEqual(adapted, n2d_doom._adapt_framebuffer_acquire(adapted))
-        self.assertIn(n2d_doom.DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n", adapted)
+        self.assertIn(n2d_doom.DISPLAY_SEAM + n2d_doom.DISPLAY_ACQUIRE, adapted)
         self.assertIn(n2d_doom.WIPE_SEAM + "\tN2D_FramebufferAcquire();\n", adapted)
-        for invalid in (display.replace("nodrawers", "other"), display + display):
+        # A tree prepared before status-bar-only persistence is upgraded.
+        prior = ('#include "doomstat.h"\nextern void N2D_FramebufferAcquire(void);\n'
+                 + n2d_doom.DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n"
+                 + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM
+                 + "\tN2D_FramebufferAcquire();\n")
+        self.assertEqual(n2d_doom._adapt_framebuffer_acquire(prior), adapted)
+        for invalid in (display.replace("nodrawers", "other"), display + display,
+                        adapted.replace(n2d_doom.WIPE_ACQUIRE, "")
+                        .replace(n2d_doom.WIPE_SEAM, "")):
             with self.assertRaises(RuntimeError):
                 n2d_doom._adapt_framebuffer_acquire(invalid)
         video = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, PU_STATIC, "
@@ -440,6 +532,64 @@ class N2dDoomToolTests(unittest.TestCase):
                                     timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("columns=20000 spans=20000 identical", result.stdout)
+
+    def test_status_bar_persistence_keeps_full_copy_cases(self) -> None:
+        hook = n2d_doom.DISPLAY_ACQUIRE
+        # Only a full-width level view, with no wipe, resize, menu or automap,
+        # skips the rows it redraws; the wipe step always copies everything.
+        for condition in ("gamestate == GS_LEVEL", "gamestate == wipegamestate",
+                          "gametic", "!setsizeneeded", "!automapactive", "!menuactive",
+                          "scaledviewwidth == SCREENWIDTH", "? viewheight : 0"):
+            self.assertIn(condition, hook)
+        self.assertEqual(n2d_doom.WIPE_ACQUIRE, "\tN2D_FramebufferAcquire();\n")
+        platform = (REPO_ROOT / "src/nand2doom/sw/doom/platform.c").read_text()
+        self.assertIn("void N2D_FramebufferAcquire(void) { N2D_FramebufferAcquireFrom(0); }",
+                      platform)
+        self.assertIn("word = (size_t)first_row * 80u", platform)
+        self.assertIn("if (first_row < 0 || first_row > 200) first_row = 0;", platform)
+
+    def test_visplane_seam_is_pinned_and_idempotent(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn('plane = engine_dir / "r_plane.c"', source)
+        upstream = _upstream_source(self, "r_plane.c")
+        adapted = n2d_doom._adapt_visplanes(upstream)
+        self.assertEqual(adapted, n2d_doom._adapt_visplanes(adapted))
+        self.assertEqual(adapted.count(n2d_doom.VISPLANES_MARKER), 2)
+        self.assertEqual(adapted.count("memset (pl->top"), 4)
+        self.assertNotIn("memset (check->top", adapted)
+        for invalid in (upstream.replace("check->maxx = -1;", "check->maxx = 0;", 1),
+                        upstream.replace("if (pl->top[x] != 0xff)", "if (pl->top[x])", 1),
+                        adapted.replace(n2d_doom.CHECK_PLANE, "")):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_visplanes(invalid)
+
+    def test_lazy_visplane_fill_is_equivalent(self) -> None:
+        compiler = shutil.which("cc") or shutil.which("gcc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
+        upstream = _upstream_source(self, "r_plane.c")
+        bodies = []
+        for name in ("R_FindPlane", "R_CheckPlane"):
+            match = re.search(rf"^visplane_t\*\n{name}\n\(.*?\n\}}\n",
+                              upstream, flags=re.MULTILINE | re.DOTALL)
+            bodies.append(f"#define {name} upstream_{name}\n{match.group()}#undef {name}\n")
+        lazy = ("#define visplanes visplanes_lazy\n#define lastvisplane lastvisplane_lazy\n"
+                + n2d_doom.FIND_PLANE + n2d_doom.CHECK_PLANE
+                + "#undef visplanes\n#undef lastvisplane\n")
+        program = VISPLANE_HARNESS_PRELUDE + "".join(bodies) + lazy + VISPLANE_HARNESS_MAIN
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "planes.c"
+            binary = Path(directory) / "planes"
+            source.write_text(program)
+            subprocess.run([compiler, "-O2", "-Wall", "-Werror", "-o",
+                            str(binary), str(source)], check=True, timeout=60)
+            result = subprocess.run([str(binary)], capture_output=True, text=True,
+                                    timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        match = re.search(r"checks=(\d+) grows=(\d+) splits=(\d+) identical", result.stdout)
+        self.assertIsNotNone(match, result.stdout)
+        # The workload must exercise creation, growth on both kinds and splits.
+        self.assertTrue(all(int(value) > 1000 for value in match.groups()), result.stdout)
 
     def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
         source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()

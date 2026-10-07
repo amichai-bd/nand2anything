@@ -56,8 +56,10 @@ reproducible from the pinned archive:
 - `i_video.c` points `I_VideoBuffer` at `DG_ScreenBuffer`, drops its zone
   allocation and release, and reduces `I_FinishUpdate` to `DG_DrawFrame`; the
   engine-to-`DG_ScreenBuffer` copy is gone.
-- `d_main.c` calls `N2D_FramebufferAcquire` right after the `nodrawers`
-  return at the start of `D_Display`, and before each melt-wipe step draws.
+- `d_main.c` calls `N2D_FramebufferAcquireFrom` right after the `nodrawers`
+  return at the start of `D_Display` (see
+  [status-bar-only persistence](#status-bar-only-persistence)), and
+  `N2D_FramebufferAcquire` before each melt-wipe step draws.
 
 Each patch checks its exact pinned seam and unique count, is idempotent, and
 fails the build on an ambiguous seam.
@@ -68,10 +70,12 @@ control `0x2000_1008` with bit 1 set when a palette was uploaded, records an
 outstanding swap and returns. The capture upload's commit hook
 `N2D_CaptureCommit` only marks the commit for that write, so a frame and its
 palette always flip at the same vertical blank.
-`N2D_FramebufferAcquire` does nothing without an outstanding swap; otherwise
-it polls the swap-pending bit, copies the 16,000 words of the front view
-`0x1002_0000` into the back window in four-word groups, and clears the
-outstanding flag. Game ticks between the request and the acquire never draw,
+`N2D_FramebufferAcquireFrom(first_row)` does nothing without an outstanding
+swap; otherwise it polls the swap-pending bit, copies rows `first_row` to 199
+of the front view `0x1002_0000` into the back window in four-word groups (80
+words per row; an argument outside 0..200 copies all 16,000 words), and clears
+the outstanding flag. `N2D_FramebufferAcquire` is the full copy, row 0.
+Game ticks between the request and the acquire never draw,
 so nothing writes the back bank while the swap is pending; the native harness
 fails a run that does. An eligible host capture request calls `N2D_CaptureAcquire` from
 the capture helper after accepting its sequence at the gameplay seam, before
@@ -79,6 +83,44 @@ READY, so the host reads the displayed frame from the back window. Eligibility
 and acquisition do not depend on two separate request snapshots.
 The screenshot path reads the back bank too, but writes only to files, which
 this platform does not have.
+
+## Status-bar-only persistence
+
+The back bank must start as the displayed image only where the next frame
+does not redraw every pixel. A full-width level view redraws rows
+`[0, viewheight)` completely: walls, flats and sky cover the window, the HUD
+message is drawn over it, the fuzz effect reads back only rows of the view it
+has already drawn, and at full width nothing erases into it. The `D_Display`
+hook therefore passes `viewheight` (168 with the status bar, 200 in the
+full-screen view, which then copies nothing) when all of these hold at the
+start of the frame, and 0 (the full 64,000-byte copy) otherwise:
+
+- `gamestate == GS_LEVEL` and `gametic` is nonzero, so the view is drawn;
+- `gamestate == wipegamestate`, so no wipe reads the screen as its start image;
+- no pending view resize (`setsizeneeded`);
+- neither the automap nor a menu (including help and message prompts) is up;
+- `scaledviewwidth == SCREENWIDTH`, so there is no view border to persist.
+
+Each melt-wipe step and the capture acquire still copy the full frame. Rows
+below the view (the status bar) are copied from the displayed image exactly
+as before, so every displayed pixel is unchanged. The copy falls from 16,000
+to 2,560 words in a status-bar frame. The one assumption is a map without
+missing-texture holes: a hole would show the frame from two swaps earlier
+instead of the previous one, both stale.
+
+## Lazy visplane fill
+
+Upstream `R_FindPlane` and `R_CheckPlane` set all 320 `top[]` bytes of each
+new visplane to `0xff` (column unused). Only `top[minx..maxx]` is ever read:
+`R_CheckPlane` scans the intersection of the old and new ranges, the seg loop
+writes inside the range it just checked, and `R_DrawPlanes` reads
+`[minx-1, maxx+1]` after setting both edge bytes itself. `n2d_doom.py`
+replaces both active `r_plane.c` bodies (pinned SHA-256, idempotent, a partial
+rewrite fails the build) so that a new plane starts with no columns and
+`R_CheckPlane` marks only the columns a plane gains: the whole range of a new
+or empty plane, and the extension on either side when a plane grows. Plane
+selection, ranges and every value read are unchanged; bytes outside the range
+keep stale values that nothing reads.
 
 ## Register-resident drawers
 
@@ -227,7 +269,7 @@ status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
   that record, so at least one complete raster shows the finished frame before
   it is replaced. When rendering takes longer than two rasters, as it does
   on current designs, this wait ends immediately.
-- `N2D_FramebufferAcquire` polls the swap status as a paused video wait. In
+- `N2D_FramebufferAcquireFrom` polls the swap status as a paused video wait. In
   this variant the swap has already completed in `DG_DrawFrame`, so the poll
   ends at once; the front-to-back copy that follows is ordinary instruction
   work and is the same on every design.
