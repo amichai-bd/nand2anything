@@ -139,7 +139,7 @@
     "4k": {
       "target": "n2l_perf_linux_4k",
       "cache_set_adrs_width": 6,
-      "description": "4 KiB I/D cache geometry (ICACHE_SET_ADRS_WIDTH = DCACHE_SET_ADRS_WIDTH = 6)"
+      "description": "4 KiB I/D cache geometry (64 sets x 4 ways per side: ICACHE_/DCACHE_SET_ADRS_WIDTH = 6, ICACHE_/DCACHE_WAY_WIDTH = 2)"
     },
     "off": {
       "target": "n2l_perf_linux_off",
