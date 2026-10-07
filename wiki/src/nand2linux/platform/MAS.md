@@ -345,7 +345,7 @@ Q102 admission wait. Signals in a row are the values after the indicated edge.
 | E-1 | Request enters Q103 | Execute result/control enters MA1 |
 | E | Tag RAM reads accepted set; Q2 compares tags and selects line | Control/payload enters Q104 MA2; load cannot forward |
 | E+1 | Selected data RAM reads once; Q3 response is immediately available | Control/payload enters Q105; load result forwards without another output register |
-| E+2 | Cache may process the next owner | Q105 RF write/retire/instret sampled once if not held |
+| E+2 | A back-to-back next owner reads selected data (its tag read was E+1) | Q105 RF write/retire/instret sampled once if not held |
 
 Thus a ready hit uses exactly two read edges E/E+1. Admission wait and miss
 service are separate. A valid buffer hit at Q100 is captured with virtual PC,
@@ -365,34 +365,69 @@ resolution kills younger instructions before any memory request is admitted;
 a load/store fault is decided in Q103 and kills them by a replay
 ([data-side VIPT](#data-side-vipt-and-late-faults)).
 
+#### Back-to-back admission
+
 Ordinary RAM admission reserves the promised Q103 owner and its Q104/Q105
 payload. An ordinary load/store has no physical address at admission, so
 its admission assumes RAM and is identical for every address; an admitted
 access that is not issued in Q103 (MMIO, or replayed) releases its promise
-and only an issued access becomes the Q104 owner. A Q104 tag result returns early credit only when valid, unmerged, a nonprobe
-CORE read/write, a hit, and associated with that ordinary Q104 owner. A Q103
-owner always blocks another admission. A Q104 miss blocks admission before it
-moves to Q105. At Q105, an unresolved load holds the pipeline, whereas an
-ordinary store miss retires if its pending-line quota allows it; a fully covered
-merge-buffer load can also complete there. This permits independent
-ready hit promises every two cycles: A selected-data read/B promise, then A
-retirement/B tag read, then B selected-data read/next promise. The earlier
-response is consumed before the next data read can replace the sole output.
-Ordinary array hits use that consumption schedule. An early merge-buffer load
-has a separate retained word when its CPU owner cannot advance, as specified
-below. Admission/refill waits and this scheduling interval are separate from
-the two-edge array latency.
+and only an issued access becomes the Q104 owner. Ordinary accesses are
+admitted back to back (one per cycle, II1), loads and stores alike, while the
+previous one is still in Q103 with its hit or miss unknown. At most one
+unresolved access is ever older than the admitted one. A Q104 owner blocks
+admission unless its tag result is a valid, unmerged, nonprobe CORE hit of
+that owner, or it is an unmerged store miss that cannot trip the store quota
+(at most two pending store lines and no fill waiting for its lookup slot). A
+Q103 owner blocks only while a ready TQ fill waits for its lookup slot:
+back-to-back core lookups would otherwise starve the fill into its forced
+slot and refuse an admitted access. Nothing is admitted while a replay is
+pending. All terms are registered.
+
+A core hold starts in Q3 (a load miss, or a store that trips the quota). By
+the rule above the only younger ordinary lookup then in flight is in the
+cache's Q2. Every core lookup in Q2 whose owner does not advance on that edge
+is cancelled at its sinks: no tag-array write, no TQ admission or merge, no
+selected-data read, and an invalid Q3. Its request, kept in a one-entry replay
+slot from its issue, is re-issued with first priority once it reaches Q105.
+Q105 holds until the re-issued lookup answers in Q3 like any core access.
+A core lookup is issued only on an advancing edge, so every core answer meets
+its own Q105.
+
+The sole selected-data output is replaced by the next lookup's read one edge
+after a hit answers. When Q105 advances on the answer edge, the owner consumes
+its word first. When Q105 is held on that edge, the answered word, whether a
+hit or a merge-buffer load, is captured in a retained-word register that Q105
+reads until it advances. No later data read, fill or merge can change it.
+Q103 to Q105 freeze only on this cache's hold or an acknowledged debug halt.
+Multiply/divide, frontend, replay and serialization stalls act at Q102.
+The CPU acknowledges a debug halt only with no memory instruction in Q102 to
+Q105, so a halt never meets a core lookup in flight. Assertions in
+`n2l_dcache` check the issue and answer alignment, the capture, the cancel
+target and the halt case.
+
+At Q105, an unresolved load holds the pipeline, whereas an ordinary store miss
+retires if its pending-line quota allows it; a fully covered merge-buffer load
+can also complete there. Ready hits issue every cycle: A's selected-data read
+is B's tag read and C's admission. A younger lookup to a line with a fill in
+flight merges into that fill's entry and requests no new fill. Admission and
+refill waits and this scheduling interval are separate from the two-edge array
+latency.
 
 Queue-space and held-owner constraints apply to ordinary admission without a
 global pending-fill barrier. PTE/atomic lookup and bypass paths use full
-ordinary-owner occupancy; early
-credit never admits those special owners. Busy, halt/reset drain and probe/host/
-warm-up exclusion include all Q103/Q104/Q105 owners, even a hit whose admission
-credit was returned. A request promised in Q102 still issues from advancing
+ordinary-owner occupancy; back-to-back admission never admits those special
+owners. Busy, halt/reset drain and probe/host/warm-up exclusion include all
+Q103/Q104/Q105 owners and a pending replay. A request promised in Q102 still issues from advancing
 Q103 without rechecking Q102 ready. TQ byte masks, pending write merges and
 full-line read-modify-write remain independent of this CPU admission policy.
 
-MMIO still accepts its one-shot Q103 access. The bus captures its one-edge
+MMIO still accepts its one-shot Q103 access. Behind an unresolved older RAM
+access (the D-cache's `older_unresolved_Q104H`: a Q104 RAM owner that is
+neither a proved hit nor a quota-safe store), a device access cannot be
+cancelled like a lookup if the older access then holds. So `n2l_bus` raises no
+device request or response for it (`device_wait_Q103H` gates only the device
+decodes, never RAM), and the CPU replays it with a no-fault retry hint. It
+issues once, after the older access resolves. The bus captures its one-edge
 Q104 response and shaping context into Q105; cache RAM data enters Q105
 directly. Both response-context stages hold with the pipeline. Atomics and
 each MMU PTE read insert an explicit response WAIT before consuming data;
@@ -606,8 +641,8 @@ memory-channel owner. It can pass a request straight through an empty queue,
 including zero-latency memory service. Simultaneous dequeue/enqueue preserves
 FIFO order, and the active line address stays captured until the response.
 The TQ stores returned data. Ordinary CPU accesses can proceed while these
-fills are pending, subject to pipeline credits and the four-store retirement
-quota. PTE, atomic and coherent-probe service retain their drain requirements.
+fills are pending, subject to [back-to-back admission](#back-to-back-admission)
+and the four-store retirement quota. PTE, atomic and coherent-probe service retain their drain requirements.
 A fill is selected only with downstream writeback credit and no earlier fill
 installation in flight. After three competing core lookups while a fill is
 eligible, the TQ withdraws ready to provide an installation slot. A same-entry
@@ -697,9 +732,9 @@ Measured costs (`n2l_vipt_ipc`, cycles per section against the base
 revision): cache-hit loads/stores, multiply behind a load, MMIO stores and
 translated D-TLB hits are unchanged; a CSR read directly behind a load or
 store +1; each atomic +2 under Bare/M (+1 under Sv32); each D-TLB miss about +4 (+2 of it from the registered PTE decode, one per PTE read); each misaligned (or
-page/access-faulting) load +5. An MMIO access is admitted like a RAM access,
-so directly behind a RAM access it waits for admission as a RAM access would,
-and behind a RAM miss it issues after the refill instead of overlapping it.
+page/access-faulting) load +5. An MMIO access is admitted like a RAM access.
+Behind an unresolved RAM access it retries, and behind a RAM miss it issues
+after the refill instead of overlapping it.
 
 ### Page-table walker
 
