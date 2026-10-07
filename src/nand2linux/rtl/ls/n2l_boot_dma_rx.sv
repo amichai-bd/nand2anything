@@ -44,44 +44,12 @@ module n2l_boot_dma_rx #(
     output logic [15:0] reject_seq_num,
     output logic        fault
 );
-    typedef enum logic [2:0] {
-        RX_IDLE, RX_HEADER, RX_CHECK_HEADER, RX_PAYLOAD, RX_CRC
-    } t_phase;
+    import n2l_boot_dma_pkg::*;
 
-    typedef struct packed {
-        t_phase phase;
-        logic [1:0] free_slot;
-        logic [1:0] pending;
-        logic rx_slot;
-        logic [3:0] header_index;
-        logic [12:0] payload_count;
-        logic [1:0] crc_index;
-        logic [31:0] crc_state;
-        logic [31:0] received_crc;
-        logic [1:0] role;
-        logic [5:0] role_high;
-        logic [15:0] seq_num;
-        logic [31:0] generation;
-        logic [31:0] offset;
-        logic [15:0] length;
-        logic [15:0] reserved;
-        logic header_good;
-        logic [31:0] checked_address;
-        logic [1:0][1:0] slot_role;
-        logic [1:0][15:0] slot_seq_num;
-        logic [1:0][31:0] slot_generation;
-        logic [1:0][31:0] slot_address;
-        logic [1:0][15:0] slot_length;
-        logic reject_valid;
-        logic [15:0] reject_seq_num;
-        logic [24:0] gap_cycles;
-        logic fault;
-    } t_state;
-
-    localparam t_state RESET_STATE = '{phase:RX_IDLE, free_slot:2'b11,
-                                       default:'0};
-    t_state state_q;
-    t_state state_d;
+    localparam t_boot_dma_rx_state RESET_STATE = '{phase:RX_IDLE, free_slot:2'b11,
+                                                   default:'0};
+    t_boot_dma_rx_state state_q;
+    t_boot_dma_rx_state state_d;
     logic header_valid;
     logic [31:0] header_address;
     logic [31:0] complete_crc;

@@ -38,26 +38,8 @@ module n2l_boot_dma_readback #(
     output logic         busy,
     output logic         fault
 );
-    typedef enum logic [2:0] {
-        RD_IDLE, RD_RECEIVE, RD_DRAIN, RD_READ_REQ, RD_READ_WAIT,
-        RD_SEND, RD_TX_DRAIN, RD_FAULT
-    } t_phase;
-    typedef struct packed {
-        t_phase phase;
-        logic [4:0] rx_index;
-        logic [12:0] tx_index;
-        logic [31:0] age;
-        logic [31:0] rx_crc;
-        logic [31:0] received_crc;
-        logic [31:0] tx_crc;
-        logic [31:0] request_generation;
-        logic [1:0] role;
-        logic role_reserved;
-        logic [31:0] offset;
-        logic [15:0] length;
-        logic [127:0] line;
-    } t_state;
-    t_state state_q, state_d;
+    import n2l_boot_dma_pkg::*;
+    t_boot_dma_readback_state state_q, state_d;
     logic [31:0] role_length;
     logic [31:0] role_base;
     logic [31:0] read_offset;

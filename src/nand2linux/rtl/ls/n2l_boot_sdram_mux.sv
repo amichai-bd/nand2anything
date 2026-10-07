@@ -43,14 +43,9 @@ module n2l_boot_sdram_mux (
     input  logic                                      ctrl_idle,
     input  logic                                      ctrl_initialized
 );
-    typedef enum logic [1:0] {
-        BOOT_DMA,
-        BOOT_DRAIN,
-        BOOT_CPU,
-        BOOT_FAULT
-    } t_boot_owner;
+    import n2l_boot_dma_pkg::*;
 
-    t_boot_owner owner_Q1H, next_owner;
+    t_boot_sdram_owner owner_Q1H, next_owner;
     logic pending_Q1H, next_pending;
     logic pending_read_Q1H, next_pending_read;
     logic post_release_fault_Q1H, next_post_release_fault;

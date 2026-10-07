@@ -42,34 +42,11 @@ module n2l_boot_dma_writer #(
     output logic [31:0] line_writes,
     output logic [31:0] wait_cycles
 );
-    typedef enum logic [2:0] {
-        WR_IDLE, WR_RAM, WR_CAPTURE, WR_REQ, WR_WAIT, WR_COMMIT
-    } t_phase;
+    import n2l_boot_dma_pkg::*;
 
-    typedef struct packed {
-        t_phase phase;
-        logic slot;
-        logic [1:0] role;
-        logic [15:0] seq_num;
-        logic [31:0] generation;
-        logic [31:0] address;
-        logic [15:0] length;
-        logic [12:0] byte_index;
-        logic [12:0] line_start;
-        logic [3:0] lane;
-        logic [127:0] line_data;
-        logic [15:0] line_mask;
-        logic saw_busy;
-        logic current_write_admitted;
-        logic [17:0] wait_age;
-        logic [31:0] line_writes;
-        logic [31:0] wait_cycles;
-        logic fault;
-    } t_state;
-
-    localparam t_state RESET_STATE = '{phase:WR_IDLE, default:'0};
-    t_state state_q;
-    t_state state_d;
+    localparam t_boot_dma_writer_state RESET_STATE = '{phase:WR_IDLE, default:'0};
+    t_boot_dma_writer_state state_q;
+    t_boot_dma_writer_state state_d;
 
     `N2A_ASSERT_PARAM(g_line_timeout,
         LINE_TIMEOUT_CYCLES >= 2 && LINE_TIMEOUT_CYCLES <= 262_143,

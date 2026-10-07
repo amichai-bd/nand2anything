@@ -35,37 +35,9 @@ module n2l_boot_dma_replies #(
     input  logic        tx_drained,
     output logic        fault
 );
-    typedef enum logic [2:0] {
-        TX_IDLE, TX_MANIFEST, TX_WRITE, TX_DRAIN_MANIFEST,
-        TX_DRAIN_WRITE
-    } t_tx_phase;
-    typedef struct packed {
-        logic        complete;
-        logic        accepted;
-        logic        ready;
-        logic        reject_cleared;
-        logic [15:0] seq_num;
-        logic [31:0] generation;
-    } t_entry;
-    typedef struct packed {
-        t_entry [1:0] entry;
-        logic        head;
-        logic        tail;
-        logic        rx_slot;
-        logic        rx_busy;
-        logic [1:0]  count;
-        logic [1:0]  credits;
-        logic        manifest_pending;
-        logic        manifest_accepted;
-        logic [31:0] manifest_generation;
-        t_tx_phase   tx_phase;
-        logic [3:0]  tx_index;
-        logic [31:0] tx_crc;
-        logic [24:0] tx_age;
-        logic        fault;
-    } t_state;
+    import n2l_boot_dma_pkg::*;
 
-    t_state state_q, state_d;
+    t_boot_dma_replies_state state_q, state_d;
     logic [31:0] final_crc;
 
     `N2A_ASSERT_PARAM(g_reply_timeout,

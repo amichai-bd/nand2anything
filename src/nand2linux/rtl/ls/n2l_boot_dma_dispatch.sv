@@ -42,11 +42,8 @@ module n2l_boot_dma_dispatch (
     output logic        release_rx_valid,
     output logic        fault
 );
-    typedef enum logic [2:0] {
-        ROUTE_IDLE, ROUTE_MANIFEST, ROUTE_WRITE, ROUTE_STATUS,
-        ROUTE_VERIFY, ROUTE_READ, ROUTE_RELEASE, ROUTE_COMMIT
-    } t_route;
-    t_route route_q, route_d;
+    import n2l_boot_dma_pkg::*;
+    t_boot_dma_route route_q, route_d;
     logic fault_q, fault_d;
 
     assign manifest_attempt = !rst && !fault_q && route_q == ROUTE_IDLE &&

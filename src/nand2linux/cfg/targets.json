@@ -1254,6 +1254,7 @@
         "src/nand2linux/dv/other/n2l_unit_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv"
       ],
       "clock_hz": 12500000,
@@ -1272,6 +1273,7 @@
         "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv",
@@ -1293,6 +1295,7 @@
         "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv",
@@ -1314,6 +1317,7 @@
         "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv",
@@ -1813,6 +1817,7 @@
         "src/nand2linux/dv/other/n2l_unit_lint.v",
         "src/nand2linux/rtl/core/n2l_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_dma_manifest_check.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_dma_epoch.sv"
       ],
       "clock_hz": 12500000,
@@ -2007,6 +2012,7 @@
       "description": "Exact-2-Mbaud identification and drained engine handoff fail closed",
       "top": "n2l_boot_uart_handoff",
       "sources": [
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv"
       ],
       "clock_hz": 12500000,
@@ -2080,6 +2086,7 @@
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2159,6 +2166,7 @@
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -2239,6 +2247,7 @@
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -5638,6 +5647,7 @@
         "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
         "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
         "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv",
         "src/nand2linux/rtl/other/n2l_boot_rom.sv",
         "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -6852,6 +6862,7 @@
       "description": "25 MHz (DE2-115) cold-boot handoff: bit_clks 12 and a 500-clock (four-character) quiet guard",
       "top": "n2l_boot_uart_handoff",
       "sources": [
+        "src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv",
         "src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv"
       ],
       "clock_hz": 25000000,

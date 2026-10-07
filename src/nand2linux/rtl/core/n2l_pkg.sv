@@ -2192,4 +2192,27 @@ package n2l_pkg;
         return (line_addr >= base_line) && (line_addr < base_line + depth_lines);
     endfunction
 
+
+    // Module-private records of n2l_ps2 and n2l_warm_reset (types live in
+    // packages, RTL BKM)
+
+    // n2l_ps2
+  typedef struct packed {
+    logic enable;
+    logic [2:0] rd, wr;
+    logic [3:0] count;
+    logic overflow, parity, frame, error_seen, activity;
+    logic response_valid, response_error;
+    logic [31:0] response_data;
+  } t_ps2_state;
+
+    // n2l_warm_reset
+    typedef enum logic [3:0] {
+        PHASE_READY        = 4'd0,
+        PHASE_QUIESCE      = 4'd1,
+        PHASE_SAFE_WAIT    = 4'd2,
+        PHASE_RESET_HOLD   = 4'd3,
+        PHASE_RELEASE_WAIT = 4'd4,
+        PHASE_FAULT        = 4'd15
+    } t_warm_reset_phase;
 endpackage
