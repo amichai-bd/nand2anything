@@ -263,7 +263,33 @@ class N2dDoomToolTests(unittest.TestCase):
                                            "--engine-lto"]), 0)
             self.assertEqual(build.call_args.kwargs, {"engine_opt": "O2", "engine_lto": True})
             self.assertEqual(n2d_doom.main(["build", "--variant", "production"]), 0)
+            self.assertEqual(build.call_args.kwargs, {"engine_opt": None, "engine_lto": None})
+            self.assertEqual(n2d_doom.main(["build", "--variant", "production", "--engine-opt",
+                                           "Os", "--no-engine-lto"]), 0)
             self.assertEqual(build.call_args.kwargs, {"engine_opt": "Os", "engine_lto": False})
+
+    def test_variant_default_compiler_profiles(self) -> None:
+        # #75: the measured O2 + engine-LTO profile for production/deterministic;
+        # render verification keeps -Os so its call witnesses survive.
+        for variant, flags in (("production", ["-O2", "-flto=1"]),
+                               ("deterministic", ["-O2", "-flto=1"]),
+                               ("render-verification", ["-Os"])):
+            options = n2d_doom.variant_compiler_options(variant)
+            self.assertEqual(options["engine_flags"], flags)
+            self.assertEqual(options["platform_flags"][0], "-Os")
+        self.assertEqual(n2d_doom.variant_compiler_options("production", "Os", False),
+                         n2d_doom.compiler_options("Os", False))
+        self.assertEqual(n2d_doom.variant_compiler_options("render-verification", engine_lto=True)
+                         ["engine_flags"], ["-Os", "-flto=1"])
+        with self.assertRaises(ValueError):
+            n2d_doom.variant_compiler_options("unknown")
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.assertEqual(n2d_doom.main(["build", "--plan", "--variant", "all"]), 0)
+        plans = json.loads(stdout.getvalue())
+        self.assertEqual(plans["production"]["compiler_options"]["link_flags"],
+                         ["-O2", "-flto=1", "-flto-partition=one"])
+        self.assertEqual(plans["render-verification"]["compiler_options"]["engine_flags"], ["-Os"])
 
     def test_local_archive_preferred_and_corruption_never_fetches(self) -> None:
         import hashlib

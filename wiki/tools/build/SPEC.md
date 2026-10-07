@@ -159,23 +159,24 @@ variant's behavior is owned by the
 the performance harness uses it for its CRC oracle. The cocotb Doom gate and
 board loading use the production image.
 
-Engine compiler experiments are explicit: `build --engine-opt Os|O2|O3`
-selects the upstream engine's optimization level (default `Os`), and
-`--engine-lto` enables serial `-flto=1` compilation/linking with one LTO
-partition. Platform, startup, memory, clock, capture and generated capture
-identity objects retain `-Os` and explicitly disable LTO for an LTO experiment.
+Each variant has a default engine compiler profile: production and
+deterministic build the upstream engine `-O2` with engine-only LTO;
+render-verification builds it `-Os` without LTO
+([software MAS](../../src/nand2doom/software/MAS.md#engine-compiler-experiments)).
+`build --engine-opt Os|O2|O3` and `--engine-lto`/`--no-engine-lto` override
+the variant's profile for an experiment; LTO is serial `-flto=1`
+compilation/linking with one LTO partition. Platform, startup, memory, clock,
+capture and generated capture identity objects retain `-Os` and explicitly
+disable LTO whenever the engine uses it.
 The selected `compiler_options` are recorded both in the image manifest and
 its pre-link capture identity inputs, alongside pinned dependency digests and
 actual compiler identities. Prefix maps, warnings and capture symbol/layout
 checks remain required. This option changes no engine algorithms.
 
-`build --plan [--variant ...] [--engine-opt ...] [--engine-lto]` validates
-output confinement and prints the selected recipe without downloads, compiler
-discovery or writes. Compiler experiments use distinct explicit `--output`
-directories during measurement. Options do not apply to `prepare`.
-The default remains size optimization until [#75](https://github.com/amichai-bd/nand2anything/issues/75)
-records matched timing-faithful cycles/IPC/I-cache misses/image-size evidence,
-semantic frame comparisons and the `n2d_doom_system` gate on the final platform.
+`build --plan [--variant ...] [--engine-opt ...] [--[no-]engine-lto]` validates
+output confinement and prints each variant's resolved recipe without downloads,
+compiler discovery or writes. Compiler experiments use distinct explicit
+`--output` directories during measurement. Options do not apply to `prepare`.
 
 Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
 
