@@ -132,6 +132,7 @@ async def fetch_depth(h):
         depth += 1
     await h.settle()
     assert depth in (2, 4), ('unexpected fetch depth', depth)
+    h.d._log.info('MC_DEMAND fetch queue depth %d', depth)
     return depth
 
 
@@ -151,10 +152,12 @@ async def demand_never_waits_behind_prefetch(d):
     D demand. Depth-4 builds add more queued prefetches."""
     h = Harness(d)
     await h.reset()
+    depth = await fetch_depth(h)
+    # Two consecutive I demand grants arm the shared queue's quota; serving
+    # anything from the fetch queue in between would reset it
     for i in range(2):
         await h.offer(('fetch', i, BASE + i, True))
     await h.settle()
-    depth = await fetch_depth(h)
     await busy_with(h, BASE + 0x80, 40)
     prefetches = [BASE + 0x10 + i for i in range(depth - 1)]
     for i, line in enumerate(prefetches):
