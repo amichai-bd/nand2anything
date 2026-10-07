@@ -4287,7 +4287,18 @@
       "artifacts": [
         "software/program.gb",
         "software/symbols.json"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system:test",
+        "run_id": "720e41e4231f4f4f898632acf016ab7f",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 23.523759624000377,
+        "result": "PASS",
+        "recipe_sha256": "07c9d0dea1a8b67f7b0ffaf44a8d113342ad3ddd835c52c4c17dce8b0690bd81",
+        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+      }
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4380,6 +4391,19 @@
         "revision": "8ade384b3ae881d48efbd9c3b1ffa17ec74fb6f1"
       }
     },
+    "registry:n2m_timer:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_timer:test",
+        "run_id": "1ec3f5fb9bc74cdb91ddf032779dd79d",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 11.477300684000511,
+        "result": "PASS",
+        "recipe_sha256": "df17a1c6af7085c98b8fd6e6c686b266f9de2bca83f157ca2a22d734d17e952a",
+        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+      }
+    },
     "registry:n2m_system_background:test": {
       "argv": [
         "python3",
@@ -4399,7 +4423,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_background:test",
+        "run_id": "a10457b46299446bb8343076a5a37c2e",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 80.4861744230002,
+        "result": "PASS",
+        "recipe_sha256": "5c6718124c3af7919bcfc39c5da06f779a44916aea266ee53e672065d88b704b",
+        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+      }
     },
     "registry:n2m_ppu:test": {
       "level": "level1",
@@ -4596,7 +4631,18 @@
       "artifacts": [
         "software/program.gb",
         "software/cartridge.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_mbc1:test",
+        "run_id": "0f43b2818aef48f48cd108b253e3de1d",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 69.3553930980006,
+        "result": "PASS",
+        "recipe_sha256": "22c4026aac375c936b163d7b195e0f17c05b1939ff1d7fbb28c206738078ce15",
+        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+      }
     },
     "registry:n2m_cartridge:test": {
       "level": "level0",
@@ -4682,7 +4728,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_objects:test",
+        "run_id": "6a88585d7c664b328d280305afbfafc9",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 93.67839820599966,
+        "result": "PASS",
+        "recipe_sha256": "3d4d3ca89d43b6de6103b47ff12bf69f0f0f3d1320e06f5074113bee708101be",
+        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+      }
     },
     "registry:n2m_ppu_objects:test": {
       "level": "level1",
@@ -4755,7 +4812,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_vga:test",
+        "run_id": "fb062dc0a4d84dfca055938c6042a687",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 75.43114754999988,
+        "result": "PASS",
+        "recipe_sha256": "df8b81c86cf7e62ba2582c208e938a80a687399e83a2b5a4a354dcaa0375565c",
+        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+      }
     },
     "registry:n2m_display:test": {
       "level": "level1",
