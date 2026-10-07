@@ -29,16 +29,25 @@ distinct failure marker rather than silently corrupting address zero.
 
 ## Engine compiler experiments
 
-The [build specification](../../../tools/build/SPEC.md) owns the explicit
-`--engine-opt`/`--engine-lto` recipes. The default engine and local adapters
-remain `-Os`; engine-only LTO experiments leave platform, capture, startup,
-clock, memory and capture identity objects outside LTO. In particular, the
+The [build specification](../../../tools/build/SPEC.md) owns the
+`--engine-opt`/`--engine-lto` recipes. Each firmware variant has a default
+engine profile:
+
+| Variant | Engine profile | Why |
+| --- | --- | --- |
+| production, deterministic | `-O2` with engine-only LTO | Measured speed winner ([#75](https://github.com/amichai-bd/nand2anything/issues/75)): LTO inlines across engine files (`FixedMul`/`FixedDiv`, the plane chain, the seg loop) and lowers both the instruction count and I-cache misses |
+| render-verification | `-Os`, no LTO | A correctness workload, not a speed one: LTO inlines away the `G_Ticker`/`D_Display` call witnesses it resolves from the ELF |
+
+The local adapters (platform, capture, startup, clock, memory and capture
+identity objects) always stay `-Os` and outside LTO. In particular, the
 mailbox remains a real 1120-byte aligned BSS symbol and its identity remains a
 32-byte read-only symbol; existing post-link checks reject changed layouts.
 Compiler options contribute to pre-link identity and are exposed in the final
-manifest. They do not alter engine algorithms, timing variants or CRC oracles.
-[#75](https://github.com/amichai-bd/nand2anything/issues/75) must establish
-matched final-platform measurements before choosing different default flags.
+manifest. They do not alter engine algorithms, timing variants or CRC oracles:
+with game time held fixed, the `-O2`+LTO and `-Os` images draw identical
+frames ([DV](DV.md#engine-compiler-profile-acceptance)). Production game time
+follows the cycle clock, so a faster image legitimately reaches different tics
+and different gameplay frames in real time.
 
 Networking is out of scope. The platform adaptation therefore returns the
 deterministic zero WAD-directory checksum instead of performing network peer

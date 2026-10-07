@@ -59,21 +59,28 @@ PICOLIBC_INCLUDE_TREE_SHA256 = (
 # instructions (minstret) and pauses it across video waits. This defines a
 # reproducible time policy, not a cross-architecture frame/state guarantee.
 # Render verification fixes one game tic per display and requires state witnesses.
+# Each variant has a default engine compiler profile (software/MAS.md, #75):
+# production and deterministic build the engine -O2 with engine-only LTO, the
+# measured speed winner; render verification stays -Os because LTO inlines
+# away the G_Ticker/D_Display call witnesses it needs.
 VARIANTS = {
     "production": {
         "defines": [],
         "time_source": "mmio_cycle_counter_0x20000008",
         "output": "workdir/software/n2d_doom",
+        "engine_opt": "O2", "engine_lto": True,
     },
     "deterministic": {
         "defines": ["-DN2D_DETERMINISTIC_TIME=1"],
         "time_source": "minstret_25000_per_ms_video_waits_paused",
         "output": "workdir/software/n2d_doom_deterministic",
+        "engine_opt": "O2", "engine_lto": True,
     },
     "render-verification": {
         "defines": ["-DN2D_DETERMINISTIC_TIME=1", "-DN2D_VERIFY_SINGLETICS=1"],
         "time_source": "minstret_25000_per_ms_video_waits_paused",
         "output": "workdir/software/n2d_doom_render_verification",
+        "engine_opt": "Os", "engine_lto": False,
     },
 }
 UPSTREAM_WARNING_EXCEPTIONS = (
@@ -857,8 +864,18 @@ PLATFORM_SOURCES = ("w_file_stdc.c", "crt0.S", "fast_memory.c", "platform.c",
                     "syscalls.c", "clock.c", "capture.c")
 
 
+def variant_compiler_options(variant: str, engine_opt: str | None = None,
+                             engine_lto: bool | None = None) -> dict:
+    """The variant's default engine profile, with explicit overrides applied."""
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown Doom firmware variant: {variant}")
+    return compiler_options(
+        VARIANTS[variant]["engine_opt"] if engine_opt is None else engine_opt,
+        VARIANTS[variant]["engine_lto"] if engine_lto is None else engine_lto)
+
+
 def compiler_options(engine_opt: str = "Os", engine_lto: bool = False) -> dict:
-    """An explicit engine-only experiment; local ABI objects retain -Os."""
+    """An engine-only profile; local ABI objects retain -Os and stay outside LTO."""
     if engine_opt not in ENGINE_OPT_LEVELS or type(engine_lto) is not bool:
         raise ValueError("invalid engine compiler options")
     engine = [f"-{engine_opt}"]
@@ -900,11 +917,10 @@ def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
 
 def build(output: Path, repository: Path,
           picolibc_override: Path | None,
-          variant: str = "production", *, engine_opt: str = "Os",
-          engine_lto: bool = False) -> dict[str, object]:
-    if variant not in VARIANTS:
-        raise ValueError(f"unknown Doom firmware variant: {variant}")
-    options = compiler_options(engine_opt, engine_lto)
+          variant: str = "production", *, engine_opt: str | None = None,
+          engine_lto: bool | None = None) -> dict[str, object]:
+    options = variant_compiler_options(variant, engine_opt, engine_lto)
+    engine_opt, engine_lto = options["engine_opt"], options["engine_lto"]
     defines = list(VARIANTS[variant]["defines"])
     output = _confined_output(repository, output)
     _validate_output_tree(output)
@@ -1094,17 +1110,19 @@ def main(argv: list[str] | None = None) -> int:
                         help="output directory for one variant (default: "
                              "workdir/software/n2d_doom or n2d_doom_deterministic)")
     parser.add_argument("--picolibc-prefix")
-    parser.add_argument("--engine-opt", choices=ENGINE_OPT_LEVELS, default="Os",
-                        help="engine-only optimization experiment (default Os)")
-    parser.add_argument("--engine-lto", action="store_true",
-                        help="LTO only upstream engine objects; platform/capture remain native")
+    parser.add_argument("--engine-opt", choices=ENGINE_OPT_LEVELS, default=None,
+                        help="engine-only optimization level (default: the variant's, "
+                             "O2 for production/deterministic, Os for render-verification)")
+    parser.add_argument("--engine-lto", action=argparse.BooleanOptionalAction, default=None,
+                        help="LTO only upstream engine objects; platform/capture remain "
+                             "native (default: the variant's, on except render-verification)")
     parser.add_argument("--plan", action="store_true",
                         help="show selected recipe without downloads, compiler discovery or writes")
     args = parser.parse_args(argv)
     repository = Path(__file__).resolve().parents[3]
-    if args.command == "prepare" and (args.engine_opt != "Os" or args.engine_lto):
+    if args.command == "prepare" and (args.engine_opt is not None
+                                      or args.engine_lto is not None):
         parser.error("compiler options apply only to build")
-    options = compiler_options(args.engine_opt, args.engine_lto)
     try:
         variants = selected_variants(args.command, args.variant, args.output)
     except ValueError as error:
@@ -1120,7 +1138,8 @@ def main(argv: list[str] | None = None) -> int:
             manifests[variant] = {"command": args.command, "variant": variant,
                                   "output": str(output.relative_to(repository)),
                                   "defines": list(VARIANTS[variant]["defines"]),
-                                  "compiler_options": options,
+                                  "compiler_options": variant_compiler_options(
+                                      variant, args.engine_opt, args.engine_lto),
                                   "engine_objects": list(ENGINE_OBJECTS),
                                   "platform_sources": list(PLATFORM_SOURCES),
                                   "identity_object": "capture_identity.o"}

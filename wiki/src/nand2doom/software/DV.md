@@ -407,23 +407,35 @@ framebuffer CRC must match, and the acquire arguments must show each path:
 views, and 200 in the full-screen view. The native harness then checks the
 render-verification oracle on the patched image.
 
-## Engine compiler experiment acceptance
+## Engine compiler profile acceptance
 
-[#75](https://github.com/amichai-bd/nand2anything/issues/75) owns selection of
-engine compiler flags. Cheap planner/unit checks cover all `Os`/`O2`/`O3`
-profiles with and without LTO, local objects remaining `-Os` outside LTO,
-serial LTO link options, strict local diagnostics, explicit CLI selection,
-output confinement and plans with no compiler/download/write side effects.
+[#75](https://github.com/amichai-bd/nand2anything/issues/75) selects the
+engine compiler profiles. Cheap planner/unit checks cover all `Os`/`O2`/`O3`
+profiles with and without LTO, each variant's default profile, explicit
+overrides including `--no-engine-lto`, local objects remaining `-Os` outside
+LTO, serial LTO link options, strict local diagnostics, output confinement and
+plans with no compiler/download/write side effects.
 
-Final acceptance requires actual builds with the pinned dependency digests and
-recorded compiler versions, successful capture BSS/read-only-symbol checks,
-and timing-faithful measurements on the same final integrated platform.
-Record cycles per frame, IPC, I-cache misses and image size for the compared
-profiles. Compare rendering at matching game state and tics; fewer instructions
-or a different elapsed-time schedule alone does not justify CRC changes.
-The chosen profile must pass `n2d_doom_system`; retained older-platform or
-instruction-set-model results do not satisfy final timing or physical evidence.
-The default stays `Os` until this evidence justifies another selection.
+A profile change requires actual warning-free builds of every variant with the
+pinned dependency digests and recorded compiler versions, successful capture
+BSS/read-only-symbol checks, and:
+
+- rendering at matching game state: the fixed-time-base ISS comparison
+  ([drawer equivalence](#register-resident-drawer-equivalence)) of each
+  changed variant against its previous profile must keep every framebuffer
+  CRC over the melt wipe, the scene and at least 20 gameplay frames with the
+  scripted walk, turn, fire, automap, menu and view-size inputs;
+- the render-verification oracle on the render-verification image;
+- a timing-faithful production measurement on the sdram backend recording
+  cycles per frame, IPC, I-cache misses and image size against the previous
+  profile. Fewer instructions or a different elapsed-time schedule alone does
+  not justify CRC changes; the production gameplay frames move with real time
+  and are not pinned.
+
+Under the owner's acceptance rule for these simulation PRs (clean simulation,
+no long Doom demonstrations), the profile selection does not run the
+`n2d_doom_system` gate; it and physical validation stay with the board
+milestone ([#126](https://github.com/amichai-bd/nand2anything/issues/126)).
 
 Render verification resolves its call witnesses from each actual ELF before
 native compilation or simulation. Optimized/LTO images that remove `G_Ticker`
