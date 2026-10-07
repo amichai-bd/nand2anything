@@ -214,7 +214,8 @@ writes), retirements plus trap records equal the retirement count, and MC grants
 SDRAM ACTIVATEs and column commands agree except for the one operation the
 controller serves at a time, which a dump cutoff may catch granted but not yet
 activated or activated but not yet column-commanded (reported as
-`in_flight_at_dump`). `summarize` recomputes every check and the run's pass from
+`in_flight_at_dump`). SDRAM data beats must equal eight per column command, up
+to the operations at the counting edges. `summarize` recomputes every check and the run's pass from
 the raw counters. A failed check fails the run.
 
 ## Optional streams
@@ -287,8 +288,7 @@ Trace volume is bounded by `--trace-limit` records per stream (dropped records
 are counted; a capped stream covers only the start of the window, and the
 reader reports it as truncated instead of comparing it). A Linux user_init
 window produces about 2.9 million records (46 MB) per million instructions.
-Each run checks that the data beats equal eight per column command, up to the
-operations at the counting edges. `--trace-limit` must allow that volume for the window, e.g. 4 000 000 for a
+`--trace-limit` must allow that volume for the window, e.g. 4 000 000 for a
 750 000-instruction Fast window; the default of 1 000 000 covers about a third
 of a million instructions. The traced and untraced wall times and peak
 simulator memory are equal within host noise (DV plan
