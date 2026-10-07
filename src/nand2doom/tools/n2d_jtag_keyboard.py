@@ -4,13 +4,15 @@
     python3 src/nand2doom/tools/n2d_jtag_keyboard.py key "Turn left" --hold 0.5
     python3 src/nand2doom/tools/n2d_jtag_keyboard.py send 0x275 0x375
     python3 src/nand2doom/tools/n2d_jtag_keyboard.py type idkfa
-    ... --cable 'USB-Blaster [1-1]' --device '@1: EP4CE115 (0x020F70DD)' --yes
+    ... --cable 'USB-Blaster [1-1]' --yes     # device resolved by IDCODE 0x020F70DD
 
 Every request is translated to Set-2 make/break bytes and delivered through the
 common host transport and session (tools/jtag/n2a_jtag_keyboard.py); the n2d
 endpoint folds them into the same input FIFO as physical PS/2 and UART input.
-Without --yes only the translation and batches are printed and nothing is
-opened. Contract: wiki/tools/n2d-jtag-keyboard/SPEC.md.
+Without --device the quartus_stp device name is resolved from the cable's
+device listing by the DE2-115 IDCODE (n2d_jtag_device.py). Without --yes only
+the translation, batches and that resolved name are printed; the read-only
+listing is the only cable access. Contract: wiki/tools/n2d-jtag-keyboard/SPEC.md.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 if str(ROOT) not in sys.path:
     sys.path.insert(1, str(ROOT))
 from n2d_control import ACTIONS  # noqa: E402  (Doom action -> 10-bit Set-2 event)
+import n2d_jtag_device  # noqa: E402
 
 EXTENDED, RELEASE = 0xE0, 0xF0
 BATCH = 4
@@ -75,26 +78,37 @@ def requested_steps(args, jtag) -> list[bytes]:
     return [part for make, brk in jtag.key_strokes(args.text.encode()) for part in (make, brk)]
 
 
-def jtag_settings(args, jtag) -> dict:
-    data = {"jtag_cable": args.cable or "", "jtag_device": args.device or "",
+def device_name(args, resolve) -> tuple[str, str]:
+    """(device, source): the explicit --device, else the cable's one IDCODE match."""
+    if args.device:
+        return args.device, "--device"
+    if args.cable:
+        return resolve(args.cable, args.quartus_bin), f"IDCODE 0x{n2d_jtag_device.DE2_115_IDCODE:08X}"
+    return "", "unresolved: give --cable"
+
+
+def jtag_settings(args, jtag, device) -> dict:
+    data = {"jtag_cable": args.cable or "", "jtag_device": device,
             "jtag_tck_hz": str(args.tck_hz), "jtag_instance": "0",
             "jtag_clock_mode": args.clock_mode, "jtag_cable_index": args.cable_index or "",
             "quartus_bin": args.quartus_bin or ""}
     return jtag.settings(data)
 
 
-def run(args, *, jtag=None, clock=time.monotonic, sleep=time.sleep):
-    """Return (exit status, JSON-able result). Without --yes nothing is opened."""
+def run(args, *, jtag=None, resolve=n2d_jtag_device.resolve, clock=time.monotonic, sleep=time.sleep):
+    """Return (exit status, JSON-able result). Without --yes no transport is opened."""
     if jtag is None:
         from tools.jtag import n2a_jtag_keyboard as jtag
     steps = requested_steps(args, jtag)
-    data = jtag_settings(args, jtag)
-    result = dict(plan(steps), jtag_cable=data["jtag_cable"], jtag_device=data["jtag_device"])
+    device, source = device_name(args, resolve)
+    data = jtag_settings(args, jtag, device)
+    result = dict(plan(steps), jtag_cable=data["jtag_cable"], jtag_device=data["jtag_device"],
+                  jtag_device_source=source)
     if not args.yes:
-        result["dry_run"] = "nothing opened; add --yes with --cable and --device to send"
+        result["dry_run"] = "no transport opened; add --yes with --cable to send"
         return 0, result
     if not data["jtag_cable"]:
-        raise ValueError("JTAG input unavailable: give exact --cable and --device names; nothing sent")
+        raise ValueError("JTAG input unavailable: give the exact --cable name; nothing sent")
     transport = jtag.open_transport(data)
     result.update(sent=0, status="error")
     try:
@@ -121,7 +135,8 @@ def number(text: str) -> int:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="n2d_jtag_keyboard.py", description=__doc__.split("\n\n", 1)[0])
     p.add_argument("--cable", help="exact JTAG cable name, e.g. 'USB-Blaster [1-1]'")
-    p.add_argument("--device", help="exact JTAG device name as quartus_stp lists it")
+    p.add_argument("--device", help="exact JTAG device name as quartus_stp lists it "
+                   "(default: the cable's one device with IDCODE 0x020F70DD)")
     p.add_argument("--quartus-bin", help="directory holding quartus_stp (default: PATH)")
     p.add_argument("--tck-hz", type=int, default=6000000, help="TCK frequency (default 6000000)")
     p.add_argument("--clock-mode", default="fixed-original-6mhz",
@@ -146,10 +161,10 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv=None, *, jtag=None) -> int:
+def main(argv=None, *, jtag=None, resolve=n2d_jtag_device.resolve) -> int:
     args = parser().parse_args(argv)
     try:
-        code, result = run(args, jtag=jtag)
+        code, result = run(args, jtag=jtag, resolve=resolve)
     except (ValueError, OSError, RuntimeError) as exc:  # refused before any device effect
         print(f"n2d_jtag_keyboard: {exc}", file=sys.stderr)
         return 2

@@ -22,6 +22,8 @@ import n2d_uart_debug_host as wire  # noqa: E402
 from test_n2d_uart_stream import StreamDevice, make_client  # noqa: E402
 
 JTAGCONFIG = "1) USB-Blaster [1-1]\n  020F70DD   10CL120(Y|Z)/EP3C120/EP4CE115\n"
+DEVICE = "@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)"   # the board host's quartus_stp name
+STP_LISTING = "Info: Running Quartus Prime Signal Tap\nN2D_DEVICE " + DEVICE + "\n"
 PROGRAMMED = "Info: Quartus Prime Programmer was successful. 0 errors, 0 warnings\n"
 MANIFEST = host.Manifest(0x100, (
     host.Segment(0x0100, bytes((i * 7) & 0xFF for i in range(2500)), "program.bin"),
@@ -214,7 +216,11 @@ class FlowTests(unittest.TestCase):
 
     def runner(self, argv, timeout):
         self.calls.append(argv)
+        if argv[0].endswith("quartus_stp"):
+            return 0, self.listing
         return (0, JTAGCONFIG) if argv[0].endswith("jtagconfig") else (0, PROGRAMMED)
+
+    listing = STP_LISTING
 
     def args(self, *extra):
         args = play.parser().parse_args(["--port", "/dev/fake", "--sof", str(self.sof), *extra])
@@ -234,16 +240,33 @@ class FlowTests(unittest.TestCase):
         store(device, MANIFEST.segments[1])
         self.assertEqual(self.flow(self.args("--transport", "jtag"), device), 0)
         self.assertEqual(self.calls[0], ["jtagconfig"])
-        self.assertEqual(self.calls[1], ["quartus_pgm", "-c", "USB-Blaster [1-1]", "-m", "jtag",
+        self.assertEqual(self.calls[1][0::3], ["quartus_stp", "USB-Blaster [1-1]"])
+        self.assertEqual(self.calls[2], ["quartus_pgm", "-c", "USB-Blaster [1-1]", "-m", "jtag",
                                          "-o", f"p;{self.sof}@1"])
         self.assertEqual(device.legacy, [wire.CMD_PING, wire.CMD_HALT, wire.CMD_RESET_PC, wire.CMD_RESUME])
         self.assertTrue(device.closed)
         self.assertEqual(self.controls, [["--transport", "jtag", "--baud", "3000000", "--connect",
                                           "--timeout", "1.0", "--cable", "USB-Blaster [1-1]",
-                                          "--device", "@1: EP4CE115 (0x020F70DD)"]])
+                                          "--device", DEVICE]])
         text = "\n".join(self.lines)
+        self.assertIn(f"JTAG device {DEVICE!r}", text)
         self.assertIn("data.wad: skipped", text)
         self.assertIn("[7/7] controls over JTAG", text)
+
+    def test_jtag_device_override_skips_the_listing(self):
+        self.assertEqual(self.flow(self.args("--skip-load", "--transport", "jtag", "--jtag-device", "@1: X"),
+                                   StreamDevice()), 0)
+        self.assertEqual(self.calls, [["jtagconfig"]])
+        self.assertEqual(self.controls[0][-2:], ["--device", "@1: X"])
+
+    def test_unresolved_jtag_device_stops_before_programming(self):
+        for listing in ("Info: banner\n", STP_LISTING + "N2D_DEVICE @2: EP4CE115 (0x020F70DD)\n"):
+            with self.subTest(listing=listing):
+                self.calls, self.listing = [], listing
+                with self.assertRaisesRegex(play.PlayError, "exactly one JTAG device with IDCODE 0x020F70DD"):
+                    self.flow(self.args("--transport", "jtag"), StreamDevice())
+                self.assertEqual([c[0] for c in self.calls], ["jtagconfig", "quartus_stp"])
+                self.assertEqual(self.controls, [])
 
     def test_refuses_when_held_and_never_runs_tools(self):
         busy = lambda port, jtag: [(4242, "n2l_console", "UART /dev/ttyUSB0")]  # noqa: E731
@@ -314,6 +337,11 @@ class PlanTests(unittest.TestCase):
             text = stream.getvalue()
             self.assertIn("always loaded (program)", text)
             self.assertIn("quartus_pgm -c", text)
+            with redirect_stdout(io.StringIO()) as stream:
+                play.main(["--port", "/dev/fake", "--sof", str(sof), "--manifest", str(manifest), "--plan",
+                           "--transport", "jtag"], opener=opener, runner=runner)
+            runner.assert_not_called()
+            self.assertIn("--device <resolved by IDCODE 0x020F70DD at the board check>", stream.getvalue())
 
     def test_missing_inputs_are_argument_errors(self):
         for argv in (["--sof", "/nonexistent.sof", "--port", "/dev/fake"],
