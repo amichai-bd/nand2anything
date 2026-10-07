@@ -101,6 +101,16 @@ are side-effect free. Both reads and writes complete one existing atomic
 transaction per eight-word chunk; counting read commits does not permit extra
 publication.
 
+The test moves about 16.5 KB through the pins at 1 Mbaud: 4,404,492 cycles
+of its 5,000,000-cycle budget. A cocotb memory model samples every clock, so
+the test is bound by Python, not by Verilator. On the WSL lab host it ran in
+140 s wall time (8 s compile, 131 s simulation, about 34,000 cycles/s) on an
+idle host. Under concurrent load it exceeded the previous 180 s bound.
+`timeout_seconds` is therefore 600: about four times the idle measurement,
+as a safety envelope rather than an acceptance limit. Shortening the test
+would drop the two 4096-byte blocks it is required to cover.
+`n2d_uart_bulk_negative` ran in 76 s and keeps its 180 s bound.
+
 The byte-layer `n2d_uart_bulk_router` additionally sends all 65535 bytes of
 the maximum declared oversized body, tests response-byte stability under
 stalls and checks no legacy dispatch. This inexpensive bound check supplements
