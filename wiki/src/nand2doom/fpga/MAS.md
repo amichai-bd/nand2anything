@@ -105,10 +105,12 @@ are `g_framebuffer[0..7]` (bank 0 lanes 0 to 3, then bank 1), sixteen
 16,384x8 CPU/scan lane copies of 16 M9Ks each, and its four-way D-cache has
 four data and four tag arrays (36 M9Ks). Its 30 arrays need 316 of its
 432 M9Ks, leaving 116; its board entry in `n2d_quartus.json` overrides the RAM
-requirements with these counts. On both boards Quartus also infers one M9K for
-the core's 16x14 BTB tag array ([BTB tag storage](#btb-tag-storage)), so the
-[fitted images](#fitted-results) used 169 and 315 blocks before the palette
-moved to the two palette arrays, which add two blocks on each board.
+requirements with these counts. On both boards the core's 256x36 fetch BTB
+table is one more simple-dual-port M9K, a named requirement
+([BTB storage](#btb-storage)). The [fitted images](#fitted-results) predate
+it: they used 169 and 315 blocks, one of them a Quartus copy of the former
+16x14 BTB tag array, before the palette moved to the two palette arrays,
+which add two blocks on each board.
 `ram_requirements` gates the single-port and simple-dual-port arrays by name,
 mode and geometry; the palette arrays are covered by the whole-table M9K
 accounting, not by a named requirement.
@@ -121,37 +123,34 @@ for the simple-dual-port backend's selection level) and each requirement states 
 explicitly. Logical
 capacity and byte-write/read-first semantics remain unchanged.
 
-### BTB tag storage
+### BTB storage
 
-`n2d_if` holds the BTB tags and targets in register arrays. The update-side
-tag read (`update_tag_match`) is addressed by `btb_update_pc_i`, the
-registered Q102H PC, so Quartus Auto RAM Replacement copies `g_btb.tag_q`
-into a 16x14 simple-dual-port M9K for that read. It adds pass-through logic
-for read-during-write (reviewed warning 276020). The lookup address selects
-between two registers, so that read stays on the flops. Quartus Std 25.1
-ignores a `ramstyle "logic"` attribute here, silently. That held for the
-`(* *)` and `/* synthesis */` forms and with the array at module scope. The
-276020 RAM comes from replacing register logic ("from synchronous design
-logic"), not from HDL memory inference. `AUTO_RAM_RECOGNITION OFF` on
-`n2d_if` (an `altera_attribute`) does remove it.
+The [fetch BTB](../core/MAS.md#fetch-branch-target-buffer) is one
+`n2a_sdp_ram` of 256 36-bit entries (`u_if|n2a_sdp_ram:g_btb.u_table`),
+fitted as one simple-dual-port M9K with old-data read-during-write. Its
+registered read address is the next fetch PC. Valid bits live in the RAM and
+a reset sweep clears them, so no per-entry flops remain. It replaced a
+16-entry register BTB whose tag array Quartus Auto RAM Replacement also
+copied into an M9K (warning 276020, no longer reviewed). Quartus Std 25.1
+silently ignores `ramstyle "logic"` for such a copy; `AUTO_RAM_RECOGNITION
+OFF` on the module removes it.
 
-The M9K is kept on purpose, because the DE10-Lite is LAB-bound. The same
-DE10-Lite netlist, fitted both ways at 25 MHz at the
-[fitted-results](#fitted-results) sources (before the palette moved to block
-RAM):
+Fitted at 25 MHz on base `ff6a5f2` and on the fetch-BTB source (Quartus Prime
+25.1std.0, fitter seed 1, full hardware gate passed on both):
 
-| DE10-Lite | M9K copy (kept) | Logic only |
-| --- | ---: | ---: |
-| LABs | 2,979 / 3,110 (131 free) | 2,997 (113 free) |
-| Logic elements | 42,879 | 42,881 |
-| Registers | 20,351 | 20,328 |
-| M9Ks | 169 / 182 (13 free) | 168 (14 free) |
-| Worst setup slack | 2.329 ns | 3.543 ns |
+| Fit | DE10-Lite base | DE10-Lite fetch BTB | DE2-115 base | DE2-115 fetch BTB |
+| --- | ---: | ---: | ---: | ---: |
+| Logic elements | 25,796 | 25,354 | 27,958 | 27,496 |
+| Registers | 11,712 | 11,089 | 12,379 | 11,756 |
+| LABs | 1,979 / 3,110 | 1,894 / 3,110 | 2,114 / 7,155 | 2,013 / 7,155 |
+| M9Ks | 171 / 182 | 171 / 182 | 317 / 432 | 317 / 432 |
+| Worst system-clock setup slack | 4.728 ns | 4.432 ns | 6.341 ns | 6.759 ns |
+| Worst system-clock hold slack | 0.150 ns | 0.044 ns | 0.125 ns | 0.130 ns |
 
-Forcing logic gives up 18 of the 131 free LABs to free one M9K. Both worst
-setup paths are SDRAM `DRAM_DQ` input paths whose slack moves with placement.
-They are not BTB paths. The DE2-115 has headroom in both resources and uses
-the same RTL.
+The worst setup paths are the SDRAM `DRAM_DQ` read captures on both boards,
+not BTB paths. Hold slack is the fitter-closed minimum (Fast 0 C corner).
+The table moves the buffer from about 600 registers into the block that the
+tag copy used, so the DE10-Lite keeps its M9K count and frees 85 LABs.
 
 ## Timing assumptions
 
@@ -243,7 +242,8 @@ database.
 Each M9K count is the required allocation of the
 [memory implementation](#memory-implementation) at those sources (314 and 168;
 316 and 170 with the palette arrays) plus one block
-Quartus infers for the 16x14 BTB tag array (reviewed warning 276020 below).
+Quartus inferred for the 16x14 BTB tag array of that source (reviewed warning
+276020 then; the [fetch BTB](#btb-storage) replaced it).
 The eight multiplier elements are the core's registered 33x33 RV32M product
 in four 18x18 embedded multipliers, with its operand registers packed into
 them. The full SOF digests are
@@ -417,9 +417,8 @@ The following additional diagnostics have narrow ownership:
 | 10036, `data_request_held_held_prev` in `n2d_dcache.sv` | The flop that `N2A_ASSERT_ERROR_STABLE_WHEN` declares for the D-cache stable-request assertion. Quartus ignores the concurrent assertion, so the flop is unread and removed; it is assertion state, not design state. Other unread objects fail. |
 | 10036, `unused_base` in `n2d_exe.sv` | Reduction of the base decoder's operand indices/use flags, destination intent and immediate. The pipeline owns those fields in `n2d_dec`; EXE consumes the base ALU result instead. This reduction has no functional consumer and synthesis removes it. Only the exact object and core source file match. |
 | 10036, `unused_wb` in `n2d_wb.sv` | Local observation alias of the writeback record's `counted_at_commit` field. The core consumes the original field to prevent double counting CSR/MRET retirement; only this WB alias has no consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_update_bits` in `n2d_if.sv` | Reduction of the BTB update PC bits above the partial tag and the PC/target byte offsets, which the buffer does not store. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
+| 10036, `unused_update_bits` in `n2d_if.sv` | Reduction of the fetch-BTB training-slot and PC bits the 36-bit entry does not store (PC above the tag, byte offsets, target above bit 25) and slot fields training does not read. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
 | 10036, `unused_mul_full` in `n2d_muldiv.sv` | Reduction of the 33x33 signed product's two extension bits, which never reach a result word. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
-| 276020, `g_btb.tag_q_rtl_0` in `n2d_if` | Quartus Auto RAM Replacement copies the 16-entry BTB tag array into one M9K for the update-side tag read. It adds pass-through logic that keeps the RTL's read-during-write result. The copy is kept because it saves 18 DE10-Lite LABs ([BTB tag storage](#btb-tag-storage)). The block is the one M9K above the arrays listed in [memory implementation](#memory-implementation). Only this exact node matches; any other inferred RAM fails. |
 | 12241 | Allowed only after validating every actual map-report connectivity warning against the exact Virtual JTAG output contract below. Aggregate text/count alone never establishes safety. |
 | 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
 | 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
