@@ -881,8 +881,8 @@ validation. Empty selections do not claim passing product coverage.
 An all-five-level selection refuses unresolved unclassified entries in its areas
 rather than quietly excluding them and claiming complete coverage.
 
-The scheduler grants at most four concurrent adapters, eight declared CPU
-workers and one heavy synthesis slot. An execution adapter must enforce the
+The scheduler grants at most four concurrent adapters (fewer when the caller
+lowers the bound), eight declared CPU workers and one heavy synthesis slot. An execution adapter must enforce the
 entry's finite deadline, verify prerequisites/oracles, record history and finish
 owned-process cleanup before returning; the scheduler never imposes a thread
 timeout that could abandon a running subprocess. Independent jobs continue after
@@ -931,6 +931,15 @@ area, level and exact-entry filters are intersections and execute no tests.
 Without a level filter, pending/unclassified candidates remain visible. `plan`
 and `run` take explicit `--area` and `--level` selections; `all-tests` selects
 all five exclusive levels. No command defaults to an expensive campaign.
+`plan`/`run --entry ID` (repeatable) select exactly the named non-physical
+entries. With `--level` or `--area`, every named entry must lie in that
+selection; an unknown, physical or outside entry is a usage error (exit 2),
+never a fallback to the whole campaign. `--jobs N` (or the `N2A_REGRESS_JOBS`
+default) lowers the concurrent-adapter bound to N in 1..4 for `plan`, `run`
+and `calibrate`. The plan prints it, and the campaign summary and
+`regression-campaign` record carry it as `adapters`/`jobs`. Group membership
+digests bind the bound, so a lowered bound never matches four-adapter timing
+evidence.
 `calibrate --entry ID` (repeatable) runs explicitly selected pending candidates
 without publishing a level or claiming comparable clean-profile qualification.
 The selection and cost estimate are printed before execution. Configuration

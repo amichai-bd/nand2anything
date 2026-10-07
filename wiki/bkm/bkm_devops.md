@@ -70,7 +70,12 @@ reports no checks.
 The shared entry point is `python3 tools/build/regress.py`, whose exclusive
 levels are owned by the [build SPEC](../tools/build/SPEC.md#execution-and-bounded-calibration)
 and `cfg/regression.json`. Preview with `plan`, then run, for example
-`python3 tools/build/regress.py run --level level0 [--area <area>]`. The agent
+`python3 tools/build/regress.py run --level level0 [--area <area>]`. A run admits
+up to four entries at once; `--jobs N` (1..4), or the host-wide default
+`N2A_REGRESS_JOBS`, lowers that bound on a shared host. `--entry ID`
+(repeatable) runs exactly the named entries; given with `--level`/`--area`,
+each named entry must lie in that selection or the command exits with a usage
+error instead of running the whole campaign. The agent
 chooses levels proportionate to the change and its affected consumers: `level0`
 for documentation, configuration and tool-only changes; `level0` plus `level1`
 for the affected areas when RTL, DV or integration behavior changes; and

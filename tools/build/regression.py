@@ -18,6 +18,9 @@ except ImportError:
 
 LEVELS = ("level0", "level1", "level2", "levellong", "levelfail")
 BUDGETS = {"level0": 30, "level1": 600, "level2": 1800}
+# Concurrent adapter ceiling; a caller may lower it (regress.py --jobs) to fit
+# a shared host, never raise it.
+MAX_ADAPTERS = 4
 RESULTS = {"PASS", "FAIL", "SKIPPED", "TIMEOUT", "CANCELLED", "INTERRUPTED", "INCOMPLETE", "RECORDING_ERROR"}
 
 
@@ -70,11 +73,11 @@ def finite(value):
         return False
 
 
-def membership_digest(entries):
+def membership_digest(entries, adapters=MAX_ADAPTERS):
     """Bind group timing to exact recipes and classification, not debt prose."""
     members = sorted((e.id, e.area, e.level, recipe_digest(e)) for e in entries)
     payload = dict(schema_version=1, members=members,
-                   resources=dict(adapters=4, cpu_workers=8, heavy_jobs=1))
+                   resources=dict(adapters=adapters, cpu_workers=8, heavy_jobs=1))
     return hashlib.sha256(json.dumps(payload, sort_keys=True,
                                     separators=(',', ':')).encode()).hexdigest()
 
@@ -186,7 +189,7 @@ def cost(entries: list[Entry]) -> dict:
 
 
 def run(entries: list[Entry], execute, *, cancelled=lambda: False,
-        clock=time.monotonic, stop_after=lambda: False) -> dict:
+        clock=time.monotonic, stop_after=lambda: False, adapters=MAX_ADAPTERS) -> dict:
     """Schedule a bounded execution adapter, not arbitrary unbounded callbacks.
 
     execute(entry, cancelled) owns its finite timeout, prerequisites, mandatory
@@ -194,6 +197,8 @@ def run(entries: list[Entry], execute, *, cancelled=lambda: False,
     it returns terminal evidence. No executor future timeout strands children.
     """
     validate(entries, allow_missing_dependencies=True)
+    if type(adapters) is not int or not 1 <= adapters <= MAX_ADAPTERS:
+        raise ValueError(f"adapters must be an integer in 1..{MAX_ADAPTERS}")
     if any(e.physical for e in entries):
         raise ValueError("physical operations require a separate authorized runner")
     start = clock()
@@ -205,7 +210,7 @@ def run(entries: list[Entry], execute, *, cancelled=lambda: False,
     cleanup_failed = False
     def stop_requested():
         return cancelled() or cleanup_failed
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=adapters) as pool:
         while pending or active:
             for entry in list(pending):
                 if stop_requested() or recording_failed or stop_after():
@@ -222,7 +227,7 @@ def run(entries: list[Entry], execute, *, cancelled=lambda: False,
                     continue
                 if any(key not in outcomes for key in entry.dependencies):
                     continue
-                if len(active) >= 4 or used_workers + entry.workers > 8 or (entry.heavy and heavy_jobs):
+                if len(active) >= adapters or used_workers + entry.workers > 8 or (entry.heavy and heavy_jobs):
                     continue
                 used_workers += entry.workers
                 heavy_jobs += int(entry.heavy)
@@ -258,9 +263,9 @@ def run(entries: list[Entry], execute, *, cancelled=lambda: False,
         budget = BUDGETS.get(level)
         groups.append(dict(area=area, level=level, elapsed=elapsed,
                            members=sorted(e.id for e in selected),
-                           membership_sha256=membership_digest(selected),
+                           membership_sha256=membership_digest(selected, adapters),
                            budget_seconds=budget, over_budget=budget is not None and elapsed > budget,
                            result="PASS" if all(outcomes[e.id].result == "PASS" for e in selected) else "INCOMPLETE_OR_FAILED"))
-    return dict(outcomes=outcomes, groups=groups, elapsed=clock()-start,
+    return dict(outcomes=outcomes, groups=groups, elapsed=clock()-start, adapters=adapters,
                 returncode=0 if entries and all(o.result == "PASS" for o in outcomes.values()) else 1,
                 empty=not entries)
