@@ -55,7 +55,8 @@ static PLI_INT32 snapshot(p_cb_data) {
  (ic("invalidate")<<4)|(fe("fetch_redirect_Q100H")<<5)|(fe("btb_taken_Q100H")<<6)|
  (cp("fetch_xlate_ready_Q100H")<<7)|(ic("buf_hit_any")<<8)|(ic("cache_ready")<<9)|
  (ic("ready_Q101H")<<10)|(uint32_t(birth!=0)<<11)|(uint32_t(pc!=oldpc)<<12)|
- (ic("last_consumed_Q1H")<<13)|(ic("last_lookup_Q1H")<<14)|(ic("fill_lands")<<16);
+ (ic("last_consumed_Q1H")<<13)|(ic("last_lookup_Q1H")<<14)|(ic("fill_lands")<<16)|
+ (uint32_t(fe("fetch_fault_Q100H") || !fe("valid_Q100H"))<<18);
  if(birth||charged||(flags&(63|(1<<13)))||pc!=oldpc){
   uint32_t row[12]={cyc,phase,flags,line,ic("fetch_word"),pc,fe("btb_target_Q100H"),ic("buf_write_line"),birth,charged,(cls<<8)|sub,ic("last_fetch_line_Q1H")};
   if(fwrite(row,sizeof(row),1,out)!=1)abort();

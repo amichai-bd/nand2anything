@@ -20,6 +20,7 @@ CONSUME, DEMAND, PREFETCH, INSERT, INVALIDATE, REDIRECT = (1 << i for i in range
 TAKEN, XLATE, BUFFER_HIT, CACHE_READY, WORD_READY, BIRTH, PC_CHANGE = (
     1 << i for i in range(6, 13))
 LAST_CONSUMED, LAST_LOOKUP, FILL = 1 << 13, 1 << 14, 1 << 16
+FETCH_INVALID = 1 << 18
 
 
 class Buffer:
@@ -56,27 +57,35 @@ def read_records(path):
     return list(RECORD.iter_unpack(data))
 
 
-def evaluate(rows, depth=4, ahead=False, target=False, target_register=1):
+def evaluate(rows, depth=4, ahead=False, target=False, target_register=1, wide=False, prefetch_lines=None, pair_prefetch=False, target_preview=False, opcodes=None):
     """Return disjoint covered charged cycles, with optimistic hit-only ahead.
 
-    a and d have no independent mechanism: admission is already II1 and a
-    cache lookup already delivers all four words of its 128-bit line. b is
-    configurable retained capacity and two-line sequential lookahead; c is same-page
-    BTB-target lookahead, registered by default. Latency remains two cycles.
+    Admission is already II1; scalar delivery already uses the full 128-bit
+    line. b adds retained capacity and two-line sequential lookahead; c is
+    registered same-page BTB-target lookahead. Optional d pairs two independent
+    16-byte lookups in parallel, keeping two-cycle latency and line geometry.
+    It needs a second lookup/read resource; this model assumes it is available.
     """
+    prefetch_lines = prefetch_lines or {}
     if target_register not in (0,1):raise ValueError('target register must be 0 or 1')
+    preview = preview_targets(rows, opcodes or {}, target_register) if target_preview else {}
     hits=defaultdict(list)
     for cycle,phase,flags,line,word,pc,btb,insert,birth,charge,tag,last in rows:
         if flags&INSERT and not flags&FILL:hits[insert].append(cycle)
     base=Buffer(4);buf=Buffer(depth)
     births={}
-    offers={} # line -> earliest retained (ready cycle, mechanism)
+    offers = {name: {} for name in ('sequential_ahead', 'target_ahead', 'wide_delivery', 'preview_target')}
     counts=Counter();saved=Counter();causes=Counter()
     last_pc=None;last_issue=None
     for cycle,phase,flags,line,word,pc,btb,insert,birth,charge,tag,last in rows:
         scored=phase not in (0,15)
         if flags&INVALIDATE:
-            base.clear();buf.clear();offers.clear()
+            base.clear();buf.clear()
+            for pending in offers.values():pending.clear()
+        for candidate, ready in preview.get(cycle, []):
+            offers['preview_target'] = {k:v for k,v in offers['preview_target'].items() if k == candidate}
+            old = offers['preview_target'].get(candidate)
+            offers['preview_target'][candidate] = min(old, ready) if old is not None else ready
         if scored and flags&(BIRTH|CONSUME):
             counts['buffer_comparisons']+=1
             if (line in base.order)!=bool(flags&BUFFER_HIT):counts['buffer_mismatches']+=1
@@ -91,8 +100,9 @@ def evaluate(rows, depth=4, ahead=False, target=False, target_register=1):
             # A baseline miss is never optimistically turned into a cache hit.
             h=hits.get(line,[]);k=bisect_left(h,cycle)
             hit=k<len(h) and h[k]<=cycle+3
-            offer=offers.get(line)
-            if hit and offer and offer[0]<=cycle:mechanisms.add(offer[1])
+            if hit:
+                for name, pending in offers.items():
+                    if line in pending and pending[line] <= cycle:mechanisms.add(name)
             births[birth]=(mechanisms,context,word)
         if charge and scored:
             if charge not in births:raise ValueError('charged bubble has no recorded origin')
@@ -105,25 +115,40 @@ def evaluate(rows, depth=4, ahead=False, target=False, target_register=1):
         # Requests are offered after scoring this cycle, so even combinational
         # target lookahead cannot manufacture same-cycle source availability.
         if flags&CONSUME:
-            offers={k:v for k,v in offers.items() if not (k==line and v[1]=='target_ahead')}
-        if ahead and flags&(DEMAND|CONSUME) and flags&XLATE:
-            offers={k:v for k,v in offers.items() if v[1]!='sequential_ahead' or k in (line+1,line+2)}
+            offers['target_ahead'].pop(line, None)
+            offers['preview_target'].pop(line, None)
+            offers['wide_delivery'].pop(line, None)
+        if ahead and flags&(DEMAND|CONSUME) and flags&XLATE and not flags&FETCH_INVALID:
+            offers['sequential_ahead'] = {k:v for k,v in offers['sequential_ahead'].items() if k in (line+1,line+2)}
             for j in (1,2):
                 candidate=line+j
                 if candidate>>8 != line>>8:break
                 # A registered request, two-cycle lookup; second speculative
                 # request waits for the one speculative owner's hit release.
                 ready=cycle+3+2*(j-1)
-                old=offers.get(candidate)
-                if old is None or ready<old[0]:offers[candidate]=(ready,'sequential_ahead')
-        if target and flags&(PC_CHANGE|DEMAND|CONSUME) and flags&TAKEN and flags&XLATE:
+                old=offers['sequential_ahead'].get(candidate)
+                if old is None or ready<old:offers['sequential_ahead'][candidate]=ready
+        if (target and flags&(PC_CHANGE|DEMAND|CONSUME) and flags&TAKEN
+                and flags&XLATE and not flags&FETCH_INVALID):
             target_pc=btb<<2
             if target_pc>>12==pc>>12:
                 candidate=(line&~255)|((target_pc>>4)&255)
-                offers={k:v for k,v in offers.items() if v[1]!='target_ahead' or k==candidate}
+                offers['target_ahead'] = {k:v for k,v in offers['target_ahead'].items() if k==candidate}
                 ready=cycle+target_register+2
-                old=offers.get(candidate)
-                if old is None or ready<old[0]:offers[candidate]=(ready,'target_ahead')
+                old=offers['target_ahead'].get(candidate)
+                if old is None or ready<old:offers['target_ahead'][candidate]=ready
+        pair_line = None
+        if wide and flags&DEMAND and flags&XLATE and not flags&FETCH_INVALID:
+            pair_line = line
+        elif wide and pair_prefetch and flags&PREFETCH:
+            pair_line = prefetch_lines.get(cycle)
+        if pair_line is not None:
+            candidate = pair_line + 1
+            if candidate >> 8 == pair_line >> 8:
+                # Parallel paired lookup, not a shortened first-line lookup.
+                ready = cycle + 2
+                old = offers['wide_delivery'].get(candidate)
+                offers['wide_delivery'] = {candidate: min(old, ready) if old is not None else ready}
         if flags&DEMAND or flags&PREFETCH:
             if scored:
                 counts['issues']+=1
@@ -142,16 +167,78 @@ def evaluate(rows, depth=4, ahead=False, target=False, target_register=1):
                 causes={str(k):v for k,v in causes.items()})
 
 
+def preview_targets(rows, opcodes, register):
+    """Oracle timing bound for four BTB word-bank reads at line entry.
+
+    Uses the first *later observed* taken prediction in a line visit as if
+    its BTB state were present at entry. Direct branches/JAL only: no future
+    RAS or indirect-target state is assumed. This is intentionally not an
+    early-prediction-state calibration and must not be called a net forecast.
+    """
+    events = defaultdict(list)
+    entry = None
+    last_pc = last_line = None
+    selected = False
+    for cycle, phase, flags, line, word, pc, btb, insert, birth, charge, tag, last in rows:
+        if flags & (REDIRECT | INVALIDATE):
+            entry = None
+            last_pc = last_line = None
+            continue
+        if not (flags & XLATE) or flags & FETCH_INVALID:
+            continue
+        if not flags & (PC_CHANGE | DEMAND | CONSUME):
+            continue
+        if entry is None or line != last_line or (pc != last_pc and pc != last_pc + 4):
+            entry = cycle
+            selected = False
+        last_pc, last_line = pc, line
+        if flags & TAKEN and not selected:
+            selected = True
+            if opcodes.get(pc, 0) & 0x7f not in (0x63, 0x6f):
+                continue
+            target_pc = btb << 2
+            if target_pc >> 12 == pc >> 12:
+                events[entry].append(((line & ~255) | ((target_pc >> 4) & 255), entry + register + 2))
+    return events
+
+
+def retired_opcodes(path):
+    data = Path(path).read_bytes()
+    if len(data) % 20:
+        raise ValueError('truncated native retire record')
+    return {pc: instruction for cycle, pc, instruction, flags, address
+            in struct.iter_unpack('<5I', data)}
+
+
+def prefetch_lookup_lines(path):
+    data = Path(path).read_bytes()
+    if len(data) % 16:
+        raise ValueError('truncated native event record')
+    return {cycle: address >> 4
+            for cycle, header, address, aux in struct.iter_unpack('<4I', data)
+            if header >> 24 == 5}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('trace')
     parser.add_argument('--depth', type=int, default=4)
     parser.add_argument('--ahead', action='store_true')
     parser.add_argument('--target', action='store_true')
+    parser.add_argument('--wide', action='store_true', help='paired 32-byte delivery from two parallel 16-byte lookups')
+    parser.add_argument('--events', help='native baseline events.bin, needed for the optional prefetch-pair sensitivity')
+    parser.add_argument('--target-preview', action='store_true', help='oracle four-word BTB timing bound, requiring --retire; not an early-state or net forecast')
+    parser.add_argument('--retire', help='native baseline retire.bin for direct-branch preview classification')
+    parser.add_argument('--pair-prefetch', action='store_true', help='also pair original speculative prefetch lookups; reserves the one partner slot at issue')
     parser.add_argument('--target-register', type=int, choices=(0, 1), default=1)
     args = parser.parse_args()
+    if args.target_preview and not args.retire:
+        parser.error('--target-preview requires --retire')
     result = evaluate(read_records(args.trace), args.depth, args.ahead,
-                      args.target, args.target_register)
+                      args.target, args.target_register, args.wide,
+                      prefetch_lookup_lines(args.events) if args.events else None,
+                      args.pair_prefetch, args.target_preview,
+                      retired_opcodes(args.retire) if args.retire else None)
     print(json.dumps(result, indent=2))
 
 

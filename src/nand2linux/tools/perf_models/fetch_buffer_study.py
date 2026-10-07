@@ -13,7 +13,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from src.nand2linux.tools.perf_models.fetch_buffer import evaluate, read_records
+from src.nand2linux.tools.perf_models.fetch_buffer import evaluate, read_records, prefetch_lookup_lines, retired_opcodes
 
 CONFIGS = {
     'base': {}, 'depth8': {'depth': 8}, 'depth16': {'depth': 16},
@@ -22,6 +22,13 @@ CONFIGS = {
     'bc': {'depth': 8, 'ahead': True, 'target': True},
     'b16': {'depth': 16, 'ahead': True},
     'b16c': {'depth': 16, 'ahead': True, 'target': True},
+    'd': {'wide': True},
+    'd_all': {'wide': True, 'pair_prefetch': True},
+    'b16d': {'depth': 16, 'ahead': True, 'wide': True},
+    'cd': {'target': True, 'wide': True},
+    'b16cd': {'depth': 16, 'ahead': True, 'target': True, 'wide': True},
+    'c_quad_oracle': {'target': True, 'target_preview': True},
+    'b16_quad_oracle': {'depth': 16, 'ahead': True, 'target': True, 'target_preview': True},
 }
 PHASE_NAMES = {1: 'linux_early', 2: 'mm_init', 3: 'kernel_setup',
                4: 'kernel_init', 5: 'initramfs', 6: 'user_init', 7: 'shell'}
@@ -80,7 +87,13 @@ def aggregate(baseline_root, probe_root):
         if native_facts(baseline) != native_facts(path / 'perf_counters.txt'):
             raise ValueError(f'counter/signature perturbation: {path.parent.name}')
         rows = read_records(path / 'fetch354.bin')
-        results = {name: evaluate(rows, **cfg) for name, cfg in CONFIGS.items()}
+        pf_lines = prefetch_lookup_lines(baseline.parent / 'events.bin')
+        opcodes = retired_opcodes(baseline.parent / 'retire.bin')
+        for line in baseline.read_text().splitlines():
+            if line.startswith('T events ') and int(line.split()[3]):
+                raise ValueError(f'truncated native event stream: {path.parent.name}')
+        results = {name: evaluate(rows, prefetch_lines=pf_lines, opcodes=opcodes, **cfg)
+                   for name, cfg in CONFIGS.items()}
         base = results['base']
         if base['saved'] or base['charged'].get('buffer_mismatches', 0):
             raise ValueError(f'baseline buffer replay mismatch: {path.parent.name}')

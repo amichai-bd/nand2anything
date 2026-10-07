@@ -225,13 +225,15 @@ comments and PRs. Keep it short; the study page holds the tables.
   lookup, cache geometry and 25 MHz clock; study instruction fetch buffering
   before any RTL. No candidate implementation has been approved.
 - **Expected (study bounds).** I-side admission is already II1 and each lookup
-  already delivers the whole 128-bit line. Sixteen retained lines plus two
-  registered sequential lookahead slots cover 0.05045 CPI / +2.36% IPC;
-  adding a registered same-page BTB target slot reaches +2.48%. Eight retained
-  plus two ahead reach +1.86%; target alone +0.23%. Recommendation: b16 first,
+  already delivers the whole 128-bit line. Paired demand delivery from two
+  parallel 16-byte lookups is a separate resource upgrade (+0.99% bound),
+  with negligible gain on top of b16; defer it. Sixteen retained lines plus two
+  registered sequential lookahead slots cover 0.05057 CPI / +2.50% IPC;
+  adding a registered same-page BTB target slot reaches +2.63%. Eight retained
+  plus two ahead reach +1.99%; target alone +0.23%. Recommendation: b16 first,
   conditional on owner approval, direct measurement and joint buffer/BTB fit;
   defer the small target increment. These are optimistic frozen-timing bounds.
-- **Measured.** Clean main `70249e6` Fast/16k: IPC 0.4562, FE_ADMIT 0.07448 CPI,
-  FE_L1 0.09584 CPI. No candidate RTL, synthesis or physical result exists.
+- **Measured.** Clean main `7b636f1` (16-entry TLBs) Fast/16k: IPC 0.4819,
+  FE_ADMIT 0.07533 CPI, FE_L1 0.09655 CPI. No candidate RTL, synthesis or physical result exists.
 - **Links.** [#354](https://github.com/amichai-bd/nand2anything/issues/354),
   study [#354](studies/354.md), superseded option [#306](studies/306.md).

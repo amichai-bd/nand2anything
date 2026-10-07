@@ -163,6 +163,11 @@ class FetchBufferModel(unittest.TestCase):
               fetch_row(17,charge=1),fetch_row(18,charge=2)]
         self.assertEqual(fetch_savings(rows,ahead=True),1)
 
+    def test_invalid_or_faulted_source_does_not_offer_target(self):
+        rows=[fetch_row(10,m.PC_CHANGE|m.TAKEN|m.XLATE|m.FETCH_INVALID,target=11),
+              fetch_row(13,m.BIRTH,line=11,birth=1),fetch_row(14,m.INSERT,insert=11),fetch_row(18,charge=1)]
+        self.assertEqual(fetch_savings(rows,target=True),0)
+
     def test_refill_is_not_assumed_to_hit_early(self):
         rows=[fetch_row(10,m.DEMAND|m.XLATE),fetch_row(13,m.BIRTH,line=11,birth=1),
               fetch_row(14,m.INSERT|m.FILL,insert=11),fetch_row(18,charge=1)]
@@ -189,6 +194,38 @@ class FetchBufferModel(unittest.TestCase):
               fetch_row(12,m.PC_CHANGE|m.TAKEN|m.XLATE,line=20,target=21),
               fetch_row(20,m.BIRTH,line=11,birth=1),fetch_row(21,m.INSERT,insert=11),fetch_row(25,charge=1)]
         self.assertEqual(fetch_savings(rows,target=True),0)
+
+    def test_parallel_pair_requires_second_lookup_but_keeps_two_cycle_latency(self):
+        rows=[fetch_row(10,m.DEMAND|m.XLATE),fetch_row(12,m.BIRTH,line=11,birth=1),
+              fetch_row(13,m.INSERT,insert=11),fetch_row(17,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True),0)
+        self.assertEqual(fetch_savings(rows,wide=True),1)
+
+    def test_paired_prefetch_uses_native_request_line(self):
+        rows=[fetch_row(10,m.PREFETCH,line=100),fetch_row(12,m.BIRTH,line=12,birth=1),
+              fetch_row(13,m.INSERT,insert=12),fetch_row(17,charge=1)]
+        self.assertEqual(fetch_savings(rows,wide=True),0)
+        self.assertEqual(fetch_savings(rows,wide=True,prefetch_lines={10:11},pair_prefetch=True),1)
+
+    def test_sequential_rotation_preserves_independent_target_offer(self):
+        rows=[fetch_row(10,m.DEMAND|m.PC_CHANGE|m.TAKEN|m.XLATE,target=11),
+              fetch_row(14,m.CONSUME|m.XLATE,line=20),
+              fetch_row(20,m.BIRTH,line=11,birth=1),fetch_row(21,m.INSERT,insert=11),
+              fetch_row(25,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True),0)
+        self.assertEqual(fetch_savings(rows,ahead=True,target=True),1)
+
+    def test_quad_oracle_has_earlier_address_but_requires_direct_opcode(self):
+        branch=list(fetch_row(3,m.PC_CHANGE|m.TAKEN|m.XLATE,target=12))
+        branch[4]=3; branch[5]+=12
+        word1=list(fetch_row(1,m.PC_CHANGE|m.XLATE));word1[4]=1;word1[5]+=4
+        word2=list(fetch_row(2,m.PC_CHANGE|m.XLATE));word2[4]=2;word2[5]+=8
+        rows=[fetch_row(0,m.PC_CHANGE|m.XLATE),tuple(word1),tuple(word2),tuple(branch),
+              fetch_row(4,m.BIRTH,line=12,birth=1),fetch_row(6,m.INSERT,insert=12),
+              fetch_row(9,charge=1)]
+        self.assertEqual(fetch_savings(rows,target=True),0)
+        self.assertEqual(fetch_savings(rows,target=True,target_preview=True,opcodes={172:0x63}),1)
+        self.assertEqual(fetch_savings(rows,target=True,target_preview=True,opcodes={172:RET}),0)
 
     def test_phase_weighting_uses_only_covered_phases(self):
         summary = {'weighted_total': {'phases': ['linux_early', 'mm_init']},
