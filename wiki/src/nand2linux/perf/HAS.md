@@ -59,7 +59,7 @@ counter. Groups and their key observations:
 | Admission | D-cache Q102 refusal cycles split by the first refusing term (pipeline credit, TQ not ready, TQ free, miss hold, store hold, fill drain, atomic warm) |
 | Backpressure boundaries | Per boundary: valid, accepted, idle-ready, blocked cycles and blocked-run histogram for CPU fetch→I-cache, CPU→D-cache, I-cache probe→D-cache, I-cache→MC fetch, D-cache→MC fill, aux data→MC, MC→SDRAM |
 | Memory controller | Enqueue per class, grants per class (urgent writes separately), full-line write-buffer forwards, posted line/word writes, merges, per-class waiting cycles, in-flight read/write, idle-with-work, refresh vs busy SDRAM refusal, queue occupancies (fetch 2, fill 5, data 1, write buffer 4, outstanding reads), per-class queue wait and end-to-end latency, read and write service |
-| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), read/write turnarounds, sequencer idle/timing/data/refresh cycles, request-to-first-data latency |
+| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), same row with no REFRESH since the bank's previous activate, read/write turnarounds, sequencer idle/timing/data/refresh cycles, DQ data beats (a WRITE's eight from its command, a READ's eight from READ + read capture) and the cycles without a beat while the memory controller holds legal work, request-to-first-data latency |
 | TLB/MMU | PMON TLB/walk events, fetch vs data walks, PTE1/PTE0/evaluation cycles, megapage vs 4 KiB leaves, faults, dropped walks, walk latency by side, PTE read misses, translation CPI share |
 | Stall causality | Chain stage of every CPU-visible memory stall cycle (below) and blocking overlap |
 | Locality | Sequential and recently re-requested line shares (32-line history), per-set miss histograms, words used per fetched line |
@@ -214,7 +214,8 @@ writes), retirements plus trap records equal the retirement count, and MC grants
 SDRAM ACTIVATEs and column commands agree except for the one operation the
 controller serves at a time, which a dump cutoff may catch granted but not yet
 activated or activated but not yet column-commanded (reported as
-`in_flight_at_dump`). `summarize` recomputes every check and the run's pass from
+`in_flight_at_dump`). SDRAM data beats must equal eight per column command, up
+to the operations at the counting edges. `summarize` recomputes every check and the run's pass from
 the raw counters. A failed check fails the run.
 
 ## Optional streams
@@ -224,15 +225,75 @@ records per stream (dropped records are counted):
 
 - `events.bin`: 16-byte records (cycle, type/phase/id, address, aux) for
   retained-buffer misses, I-cache hit/miss/refill, prefetch issue/use/unused
-  eviction, TLB misses, walk start/end, D-cache misses, TQ allocate/free, MC
-  enqueue/grant/response, SDRAM commands, CPU resume after a blocking miss and
-  phase changes. `n2l_perf_report.miss_lifetimes` reconstructs D-miss lifetimes
-  (miss, MC enqueue, grant, response, CPU resume).
+  eviction and prefetch-to-demand promotion, fetch redirects, TLB misses, walk
+  start/end, D-cache misses, TQ allocate/free, MC enqueue/grant/response, SDRAM
+  commands, CPU resume after a blocking miss, fence.i spans and phase changes
+  (schema below). The per-request trace reader
+  [`n2l_perf_trace.py`](../../../../src/nand2linux/tools/n2l_perf_trace.py)
+  rebuilds request lifetimes, row reuse, fence and redirect summaries and
+  replays a window's I-cache hit rate and MC fetch latency histogram against
+  the same job's counters; `n2l_perf_report.miss_lifetimes` reconstructs D-miss
+  lifetimes (miss, MC enqueue, grant, response, CPU resume).
 - `retire.bin`: 20-byte records (cycle, PC, instruction, privilege/trap/memory
   flags/phase, memory address), symbolized offline with `decode_retire`.
 
 Enabling either stream changes no counter, histogram or signature (checked by
 `n2l_perf.py equivalence`).
+
+### Trace record schema
+
+Each `events.bin` record is four little-endian 32-bit words: the low 32 bits of
+the cycle counter, `{type[31:24], phase[23:20], 4'b0, id[15:0]}`, address and
+aux. Type codes follow `n2l_perf_pkg::t_event` and are append-only; the reader
+owns the name table.
+
+| Type | id | address | aux |
+| --- | --- | --- | --- |
+| `ibuf_miss` (1) | I-cache owner | fetch line | 0 |
+| `ic_hit`, `ic_miss` (2, 3) | 0 | line | 0 |
+| `ic_refill` (4) | 1 if the fill was a prefetch | line | 0 |
+| `pf_issue`, `pf_use` (5, 6) | 0 | line | 0 |
+| `pf_evict_unused` (7) | retained slot | line | 0 |
+| `tlb_miss` (8) | 0 fetch, 1 data | fetch virtual address or 0 | 0 |
+| `walk_start` (9) / `walk_end` (10) | 1 fetch walk / 0 | 0 | 0 / last walker state |
+| `dc_miss` (11) | requester tag | line | 1 for a store |
+| `tq_alloc` (12) / `tq_free` (13) | TQ entry | line / 0 | read/write indications / 0 |
+| `mc_enq` (14) | `{owner[15:8]` (1 fetch, 2 data, 3 fill)`, 5'b0, request id[2:0]}` | line | fetch: `[31]` demand, `[30]` speculative origin, `[1:0]` queue count; fill: queue count |
+| `mc_grant` (15) | `{6'b0, write, fill, data, fetch, 3'b0, request id}` | line | write-buffer count |
+| `mc_done` (16) | `{6'b0, owner[9:8], 5'b0, request id}` | line | 0 |
+| `sdram_cmd` (17) | `{5'b0, {RAS_N, CAS_N, WE_N}[10:8], 6'b0, bank[1:0]}` | pin address (row for ACT) | 0 |
+| `cpu_resume` (18) | 0 | held line | blocked cycles |
+| `phase` (19) | new phase | 0 | previous phase |
+| `fetch_redirect` (20) | `{12'b0, refetch, trap, branch target, debug reset}` | target PC | 0 |
+| `ic_promote` (21) | I-cache owner | line | 0 |
+| `fence_i` (22) | 0 at the fence's refetch redirect, 1 when the refetched instruction retires | D-cache eviction count | I-cache invalidation count |
+
+The fetch demand/prefetch bits are derived passively from the I-cache owner
+that issued the request. The bit's field stays when the memory controller's
+fetch queue carries its own demand tag (#268). Request lifetimes follow from
+the one-operation-at-a-time controller. The SDRAM commands between a grant and
+the next grant belong to it. The monitor writes a grant before a pin command of
+the same cycle, so a command in the grant's own cycle belongs to the operation
+being closed, never to the new one: a write's PRECHARGE when the next operation
+is captured in that PRECHARGE cycle. When the closed operation predates the
+stream, the command is listed as an unattributed edge command. A read's first data is its column command plus the read
+capture (`SDRAM_READ_CAPTURE`) and its last data seven cycles later. A request
+granted or answered without a traced enqueue is marked `pre_window` with an
+unknown enqueue. A response whose enqueue was traced but which had no grant is a
+write-buffer forward. A window replay reproduces
+the I-cache demand hit and miss counts exactly. It reproduces the fetch latency
+histogram except for requests that cross the window edges, which the reader
+reports.
+
+Trace volume is bounded by `--trace-limit` records per stream (dropped records
+are counted; a capped stream covers only the start of the window, and the
+reader reports it as truncated instead of comparing it). A Linux user_init
+window produces about 2.9 million records (46 MB) per million instructions.
+`--trace-limit` must allow that volume for the window, e.g. 4 000 000 for a
+750 000-instruction Fast window; the default of 1 000 000 covers about a third
+of a million instructions. The traced and untraced wall times and peak
+simulator memory are equal within host noise (DV plan
+[per-request trace](DV.md#per-request-trace)).
 
 ## Comparison and convergence
 

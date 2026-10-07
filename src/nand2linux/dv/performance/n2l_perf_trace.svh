@@ -13,6 +13,7 @@
 // Streams (TELEMETRY = 1, off by default): little-endian u32 records, written
 // only while counting and capped at trace_limit records per stream.
 //   events.bin  4 words: cycle, {type, phase, 4'b0, id[15:0]}, address, aux
+//               (record fields per type: perf/HAS.md "Trace record schema")
 //   retire.bin  5 words: cycle, pc, instruction,
 //               {priv, trap, mem_valid, mem_write, phase, 21'b0}, mem address
 
@@ -84,8 +85,13 @@ if (TELEMETRY) begin : g_trace
     logic [3:0] prev_phase;
     logic [2:0] prev_mmu_state;
     logic [7:0] tq_busy_q;
+    logic [1:0] ic_used_q, ic_demand_q;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ic_line_q [2];
+    logic fence_open;
+    logic [31:0] fence_target;
     initial begin
         efd = 0; rfd = 0; events_written = 0; events_dropped = 0; retires_written = 0; retires_dropped = 0;
+        fence_open = 1'b0;
     end
     function automatic void event_record(input logic [7:0] kind, input logic [15:0] id,
                                          input logic [31:0] address, input logic [31:0] aux);
@@ -159,9 +165,15 @@ if (TELEMETRY) begin : g_trace
                 if (!tq_busy[i] && tq_busy_q[i])
                     event_record(n2l_perf_pkg::EV_TQ_FREE, 16'(i), 0, 0);
             end
+            // Fetch enqueue aux: [31] demand, [30] speculative origin (prefetch),
+            // derived passively from the I-cache owner (id[0]); [1:0] queue count.
+            // The demand bit moves to the MC fetch-queue tag once #268 adds it.
             if (`N2L_PERF_MC.fetch_line_req.valid && `N2L_PERF_MC.fetch_req_ready)
                 event_record(n2l_perf_pkg::EV_MC_ENQ, {8'd1, 5'd0, `N2L_PERF_MC.fetch_req_id},
-                             {`N2L_PERF_MC.fetch_line_req.line_addr, 4'd0}, 32'(`N2L_PERF_MC.unused_fetch_count));
+                             {`N2L_PERF_MC.fetch_line_req.line_addr, 4'd0},
+                             {`N2L_PERF_IC.owner_Q1H[`N2L_PERF_MC.fetch_req_id[0]].demand,
+                              `N2L_PERF_IC.owner_Q1H[`N2L_PERF_MC.fetch_req_id[0]].speculative,
+                              28'd0, `N2L_PERF_MC.unused_fetch_count});
             if (`N2L_PERF_MC.fill_line_req.valid && `N2L_PERF_MC.fill_req_ready)
                 event_record(n2l_perf_pkg::EV_MC_ENQ, {8'd3, 5'd0, `N2L_PERF_MC.fill_req_id},
                              {`N2L_PERF_MC.fill_line_req.line_addr, 4'd0}, 32'(`N2L_PERF_MC.unused_fill_count));
@@ -179,6 +191,32 @@ if (TELEMETRY) begin : g_trace
                              32'(sdram_pin_address), 0);
             if (prev_hold && !`N2L_PERF_CTRL.pipe_hold)
                 event_record(n2l_perf_pkg::EV_CPU_RESUME, 0, {`N2L_PERF_DC.hold_line_Q1H, 4'd0}, hold_len);
+            // Fetch redirect: id = {refetch, trap, branch target, debug reset},
+            // address = the redirect target PC
+            if (`N2L_PERF_IF.fetch_redirect_Q100H)
+                event_record(n2l_perf_pkg::EV_FETCH_REDIRECT,
+                             {12'd0, `N2L_PERF_CTRL.refetch_redirect_Q102H, `N2L_PERF_IF.ctrl.trap_redirect_Q102H,
+                              `N2L_PERF_IF.ctrl.sel_next_pc_branch_target_Q102H, `N2L_PERF_IF.debug_pc_rst},
+                             `N2L_PERF_IF.next_pc_Q100H, 0);
+            // A speculative (prefetch) I-cache owner promoted to demand: the same
+            // owner and line stay allocated while its demand bit rises (a freed
+            // owner reallocated to a new demand line is not a promotion)
+            for (int i = 0; i < 2; i++)
+                if (`N2L_PERF_IC.owner_used[i] && `N2L_PERF_IC.owner_Q1H[i].demand && ic_used_q[i] && !ic_demand_q[i] &&
+                    `N2L_PERF_IC.owner_Q1H[i].speculative && `N2L_PERF_IC.owner_Q1H[i].line == ic_line_q[i])
+                    event_record(n2l_perf_pkg::EV_IC_PROMOTE, 16'(i), {`N2L_PERF_IC.owner_Q1H[i].line, 4'd0}, 0);
+            // fence.i: id 0 at the fence (its refetch redirect), id 1 when the
+            // refetched instruction (the redirect target) retires; address and aux
+            // carry the D-cache eviction and I-cache invalidation counts, so the
+            // reader reports the span, lines cleaned and invalidations per fence
+            if (`N2L_PERF_CTRL.fence_i_Q102H) begin
+                event_record(n2l_perf_pkg::EV_FENCE_I, 0, `N2L_PERF_DC.evict_count, `N2L_PERF_IC.invalidate_count);
+                fence_open <= 1'b1;
+                fence_target <= `N2L_PERF_IF.next_pc_Q100H;
+            end else if (fence_open && retire_valid && retire.pc == fence_target) begin
+                event_record(n2l_perf_pkg::EV_FENCE_I, 1, `N2L_PERF_DC.evict_count, `N2L_PERF_IC.invalidate_count);
+                fence_open <= 1'b0;
+            end
             if (perf_phase != prev_phase)
                 event_record(n2l_perf_pkg::EV_PHASE, 16'(perf_phase), 0, 32'(prev_phase));
         end
@@ -188,6 +226,11 @@ if (TELEMETRY) begin : g_trace
         prev_phase <= perf_phase;
         prev_mmu_state <= `N2L_PERF_MMU.mmu_state_Q102H;
         tq_busy_q <= tq_busy;
+        ic_used_q <= `N2L_PERF_IC.owner_used;
+        for (int i = 0; i < 2; i++) begin
+            ic_demand_q[i] <= `N2L_PERF_IC.owner_Q1H[i].demand;
+            ic_line_q[i] <= `N2L_PERF_IC.owner_Q1H[i].line;
+        end
         if (dump_write)
             $fwrite(fd, "T events %0d %0d\nT retire %0d %0d\n", events_written, events_dropped,
                     retires_written, retires_dropped);
