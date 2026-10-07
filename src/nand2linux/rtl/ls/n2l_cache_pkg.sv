@@ -103,8 +103,8 @@ package n2l_cache_pkg;
     } t_cache_lu_result;
 
     typedef enum logic [1:0] {
-        // D side only: write back one (set, way) if modified and keep it
-        // valid (fence.i); the way is lu_offset[WAY_WIDTH-1:0]
+        // D side only (fence.i): write back the first dirty way of the set
+        // and keep it valid
         CACHE_CLEAN_LU = 2'b00,
         CACHE_RD_LU    = 2'b01,
         CACHE_WR_LU    = 2'b10,
@@ -112,13 +112,12 @@ package n2l_cache_pkg;
     } t_cache_lu_opcode;
 
     // n2l_dcache's fence.i clean sequencer (wiki/src/nand2linux/platform/MAS.md
-    // "D-cache clean"): drain older work, sweep every (set, way), let the last
-    // clean leave Q3H
+    // "D-cache clean"): drain older work, then sweep the sets until the last
+    // clean has left Q3H
     typedef enum logic [1:0] {
         CACHE_CLEAN_IDLE   = 2'd0,
         CACHE_CLEAN_DRAIN  = 2'd1,
-        CACHE_CLEAN_SWEEP  = 2'd2,
-        CACHE_CLEAN_FINISH = 2'd3
+        CACHE_CLEAN_SWEEP  = 2'd2
     } t_cache_clean_state;
 
     typedef enum logic [1:0] {
@@ -204,6 +203,7 @@ package n2l_cache_pkg;
         t_cache_lu_opcode lu_op;
         logic probe;
         logic dirty_evict; // a fill's or clean's modified victim is written back in Q3H
+        logic clean_more;  // a clean leaves another dirty way in its set
     } t_cache_tag_rsp;
 
 

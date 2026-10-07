@@ -119,7 +119,7 @@ class Composed(unittest.TestCase):
             'src/nand2linux/dv/platform/n2l_halt_fixture.sv':'a155ee3fa5ee79d7248fc368bf335b7478572ef8101f2e7d244a84866c1e3902',
             'src/nand2linux/rtl/ls/n2l_ma.sv':'a688b40706e084350ce2a9515a892592aa983d02460cbaebe5440f487f15ff90',
             'src/nand2linux/rtl/core/n2l_ctrl.sv':'a8cd7911d4514bc00391e5f6f7451dfa52f23d166b081f5b58f7a2165b905185',
-            'src/nand2linux/rtl/ls/n2l_dcache.sv':'96b9a7034f0d9dde32701b66365cd57c69ee2cbc66958220b7c422e8c317cf6d',
+            'src/nand2linux/rtl/ls/n2l_dcache.sv':'0892cef85f94907bef90943605295c9eec7476e5f10ef594e0fb3351aa0081f1',
         }
         for path,digest in pins.items():
             self.assertEqual(hashlib.sha256((root/path).read_bytes()).hexdigest(),digest,path)

@@ -171,6 +171,8 @@ module n2l_cache_pipe #(
     logic                           is_fill_Q2H;
     logic                           is_clean_Q2H;
     t_ways                          clean_way_Q2H;
+    t_ways                          set_ways_dirty_Q2H;
+    logic                           clean_more_Q2H;
     logic                           is_rd_Q2H;
     logic                           is_wr_Q2H;
 
@@ -189,7 +191,7 @@ module n2l_cache_pipe #(
     assign rd_set_Q1H = pipe_lu_req_Q1H.address[MSB_SET:n2l_cache_pkg::CACHE_LSB_SET];
     assign rd_line_address_Q2H = cache_pipe_lu_Q2H.data_array_address;
     // One physical logical read port: selected hit or dirty victim only
-    // (a fill's victim, or the named way of a clean).
+    // (a fill's victim, or the first dirty way of a clean).
     assign rd_line_en_Q2H = !rst && pre_cache_pipe_lu_Q2H.lu_valid &&
                             ((is_fill_Q2H || is_clean_Q2H) ? dirty_evict_Q2H : hit_Q2H);
 
@@ -243,13 +245,14 @@ module n2l_cache_pipe #(
     assign is_fill_Q2H = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_FILL_LU;
     assign is_rd_Q2H   = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU;
     assign is_wr_Q2H   = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU;
-    // A clean (D side, fence.i) names its way in the offset bits and never hits
+    // A clean (D side, fence.i) names a set, never hits, and writes back its
+    // first dirty way (none: nothing); clean_more tells the D sequencer that
+    // another dirty way remains, so it looks the same set up again
     assign is_clean_Q2H = DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid &&
                           (pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU);
-    always_comb begin
-        clean_way_Q2H = '0;
-        clean_way_Q2H[pre_cache_pipe_lu_Q2H.lu_offset[WAY_WIDTH-1:0]] = 1'b1;
-    end
+    assign set_ways_dirty_Q2H = rd_data_set_rsp_Q2H.valid & rd_data_set_rsp_Q2H.modified;
+    assign clean_way_Q2H      = set_ways_dirty_Q2H & (~set_ways_dirty_Q2H + 1'b1);
+    assign clean_more_Q2H     = is_clean_Q2H && (|(set_ways_dirty_Q2H & ~clean_way_Q2H));
 
     // Victim for a fill: the first invalid way, else the replacement choice.
     // D side: the first way whose MRU bit is clear (the MRU bit flip). I side:
@@ -443,6 +446,7 @@ module n2l_cache_pipe #(
         pipe_tag_rsp_Q2H.lu_op = cache_pipe_lu_Q2H.lu_op;
         pipe_tag_rsp_Q2H.probe = cache_pipe_lu_Q2H.probe;
         pipe_tag_rsp_Q2H.dirty_evict = cache_pipe_lu_Q2H.lu_valid && cache_pipe_lu_Q2H.dirty_evict;
+        pipe_tag_rsp_Q2H.clean_more  = clean_more_Q2H;
     end
 
     // Early answer for the TQ's cancel/reissue path (a probe never fills)

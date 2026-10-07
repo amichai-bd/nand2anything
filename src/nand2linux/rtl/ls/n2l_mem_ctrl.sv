@@ -56,6 +56,9 @@ module n2l_mem_ctrl (
     input  n2l_pkg::t_mem_line_wr            wr_line_req,
     // The buffer takes a write next cycle and the one after
     output logic                            wr_ready,
+    // Free write-buffer entries (registered): the D-cache's fence.i clean
+    // reserves one per clean in flight (wiki platform/MAS.md "D-cache clean")
+    output logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] wr_free,
     // Never: every response is a late one
     output logic                            resp_same_cycle,
     // A posted write is not yet in the device (buffered or bursting): the
@@ -236,6 +239,7 @@ module n2l_mem_ctrl (
     assign wb_nonempty = wb_count_Q1H != '0;
     assign wb_urgent   = wb_count_Q1H >= n2l_sdram_pkg::MC_WB_CNT_W'(n2l_sdram_pkg::MC_WB_URGENT);
     assign wr_ready    = wb_count_Q1H <= n2l_sdram_pkg::MC_WB_CNT_W'(n2l_sdram_pkg::MC_WB_DEPTH - 2);
+    assign wr_free     = n2l_sdram_pkg::MC_WB_CNT_W'(n2l_sdram_pkg::MC_WB_DEPTH) - wb_count_Q1H;
     assign wb_change   = wb_alloc || wb_merge || wb_pop;
 
     always_comb begin

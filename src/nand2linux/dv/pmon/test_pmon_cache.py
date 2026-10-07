@@ -143,7 +143,7 @@ class Cache:
             common.update(lookup_addr_Q102H=BASE,lookup_valid_Q102H=0,
                 lookup_write_Q102H=0,lookup_pte_Q102H=0,lookup_atomic_Q102H=0,
                 ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,iprobe_req=0,host_rd_req=0,
-                ram_wr_ready=1,fill_resp=0,fill_late=0,fill_late_line=0,
+                ram_wr_ready=1,ram_wr_free=4,fill_resp=0,fill_late=0,fill_late_line=0,
                 fill_req_ready=1,fill_late_id=0,fill_late_addr=0,
                 clean_start=0,clean_fetch_quiet=1)
         if self.i and hasattr(d, 'iprobe_accepted'):

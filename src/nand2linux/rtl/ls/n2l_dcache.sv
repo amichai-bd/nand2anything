@@ -19,9 +19,10 @@
 // 7. The I-cache refill and host reads look through the D-cache with a
 //    non-allocating probe (write-back coherence for code and for DV).
 // 8. fence.i cleans the cache (clean_start): once nothing older is in
-//    flight it sweeps every (set, way) with a CACHE_CLEAN_LU lookup, back to
-//    back, writing each modified line back and keeping it valid; the core,
-//    host reads and the I-cache's fence sweep wait for clean_busy to drop.
+//    flight it sweeps the sets with CACHE_CLEAN_LU lookups, back to back
+//    while write-buffer credit remains, writing each modified line back and
+//    keeping it valid; the core, host reads and the I-cache's fence sweep
+//    wait for clean_busy to drop.
 // 9. +rv_cache_pkg::CACHE_DISABLE (enable = 0): a bypass around the idle cache (a load or
 //    PTE read is one RAM line read, a store one posted word write; a one-line
 //    latch serves the walker's same-cycle retry and the atomic warm-up).
@@ -88,6 +89,9 @@ module n2l_dcache #(
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     input  logic                             ram_wr_ready,
+    // Free write-buffer entries (n2l_mem_ctrl wr_free): the fence.i clean's
+    // reservation per clean in flight
+    input  logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] ram_wr_free,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)
@@ -160,10 +164,11 @@ module n2l_dcache #(
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] host_line;
 
     // fence.i clean sequencer
-    localparam int CLEAN_IDX_W = SET_ADRS_WIDTH + WAY_WIDTH;
     n2l_cache_pkg::t_cache_clean_state clean_state_Q1H, next_clean_state_Q1H;
-    logic [CLEAN_IDX_W-1:0] clean_idx_Q1H;
-    logic clean_issue, clean_last, clean_Q2H, clean_Q3H, clean_dirty_Q2H, clean_dirty_Q3H;
+    logic [SET_ADRS_WIDTH:0]   clean_ptr_Q1H, next_clean_ptr_Q1H;   // MSB: every set issued
+    logic [SET_ADRS_WIDTH-1:0] clean_set_Q2H, clean_issue_set;
+    logic [1:0] clean_owed;
+    logic clean_issue, clean_repeat, clean_sets_done, clean_Q2H, clean_Q3H, clean_dirty_Q2H, clean_dirty_Q3H;
     logic clean_sweeping, pipe_drained, busy_access;
     n2l_cache_pkg::t_cache_lu_req clean_lu_req;
     logic [n2l_pkg::RV_XLEN-1:0] clean_count, clean_cycle_count, clean_line_count;
@@ -428,50 +433,67 @@ module n2l_dcache #(
     //----------------------------------------------------------
 
     // DRAIN: everything older than the fence finishes first (stores waiting
-    // in a merge buffer install their fill, a probe or host read answers)
-    // and the I-cache has no fetch in flight. SWEEP: one CACHE_CLEAN_LU per
-    // (set, way) and cycle, the way in the low offset bits; same-set cleans
-    // see the previous modified clear through the pipe's set forwarding.
-    // Credit: a clean issues only with the write buffer's two-slot credit
-    // (ram_wr_ready) and no dirty clean in Q2H or Q3H, so at most one
-    // write-back is ever owed and it finds its slot (as a fill's victim).
-    // FINISH: the last clean leaves Q3H (its write-back posted). Caches
-    // off: there is nothing to clean. The I-cache's sweep, and so every
-    // post-fence fetch, waits for clean_busy to drop.
-    assign clean_busy     = clean_state_Q1H != n2l_cache_pkg::CACHE_CLEAN_IDLE;
-    assign clean_sweeping = (clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_SWEEP) || (clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_FINISH);
+    // in a merge buffer install their fill, an older probe answers), the
+    // I-cache has no fetch in flight, and nothing is issuing this cycle (a
+    // new host read waits for the whole clean). SWEEP: one CACHE_CLEAN_LU per
+    // set and cycle; a clean writes back its set's first dirty way and, when
+    // another dirty way remains (clean_more in Q2H), the same set is looked
+    // up again in the next issue slot (the pipe's Q3-to-Q2 set forwarding
+    // shows it the cleared bit), so a fence costs one lookup per set plus one
+    // per further dirty way of a set. Credit: each clean in flight reserves
+    // one write-buffer entry until its write-back is counted by the MC: a
+    // clean issues when the dirty cleans in Q2H/Q3H plus itself fit the free
+    // entries (ram_wr_free); a full buffer stalls the sweep, which resumes
+    // and rewinds to a set whose repeat it missed. The sweep ends when every
+    // set has been issued and no clean is in Q2H or Q3H (the last write-back
+    // posted). Caches off: there is nothing to clean. The I-cache's sweep,
+    // and so every post-fence fetch, waits for clean_busy to drop.
+    assign clean_busy      = clean_state_Q1H != n2l_cache_pkg::CACHE_CLEAN_IDLE;
+    assign clean_sweeping  = clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_SWEEP;
     assign clean_dirty_Q2H = clean_Q2H && pipe_tag_rsp_Q2H.dirty_evict;
-    assign clean_issue = (clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_SWEEP) && ram_wr_ready && !clean_dirty_Q2H && !clean_dirty_Q3H;
-    assign clean_last  = clean_issue && (&clean_idx_Q1H);
+    assign clean_repeat    = clean_Q2H && pipe_tag_rsp_Q2H.clean_more;
+    assign clean_owed      = 2'(clean_dirty_Q2H) + 2'(clean_dirty_Q3H);
+    assign clean_sets_done = clean_ptr_Q1H[SET_ADRS_WIDTH];
+    assign clean_issue_set = clean_repeat ? clean_set_Q2H : clean_ptr_Q1H[SET_ADRS_WIDTH-1:0];
+    assign clean_issue     = clean_sweeping && (clean_repeat || !clean_sets_done) &&
+                             ($bits(ram_wr_free)'(clean_owed) < ram_wr_free);
     always_comb begin
         next_clean_state_Q1H = clean_state_Q1H;
         unique case (clean_state_Q1H)
             n2l_cache_pkg::CACHE_CLEAN_IDLE:
                 if (clean_start) next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_DRAIN;
             n2l_cache_pkg::CACHE_CLEAN_DRAIN:
-                if (pipe_drained && (bypass || clean_fetch_quiet))
+                if (pipe_drained && (bypass || clean_fetch_quiet) && !core2cache_req.valid)
                     next_clean_state_Q1H = bypass ? n2l_cache_pkg::CACHE_CLEAN_IDLE : n2l_cache_pkg::CACHE_CLEAN_SWEEP;
             n2l_cache_pkg::CACHE_CLEAN_SWEEP:
-                if (clean_last) next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_FINISH;
-            n2l_cache_pkg::CACHE_CLEAN_FINISH:
-                if (!clean_Q2H && !clean_Q3H) next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_IDLE;
+                if (clean_sets_done && !clean_issue && !clean_Q2H && !clean_Q3H)
+                    next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_IDLE;
             default:
                 next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_IDLE;
         endcase
     end
     `N2A_DFF_RST_VAL(clean_state_Q1H, next_clean_state_Q1H, clk, rst, n2l_cache_pkg::CACHE_CLEAN_IDLE)
-    logic [CLEAN_IDX_W-1:0] next_clean_idx_Q1H;
-    assign next_clean_idx_Q1H = clean_idx_Q1H + 1'b1;
-    `N2A_DFF_RST_EN(clean_idx_Q1H, next_clean_idx_Q1H, clk, clean_issue, rst, '0)
+    // The next new set: advanced by each new issue, rewound to the Q2H set
+    // when its repeat could not issue, cleared when a clean starts
+    always_comb begin
+        next_clean_ptr_Q1H = clean_ptr_Q1H;
+        if (clean_start)
+            next_clean_ptr_Q1H = '0;
+        else if (clean_issue && !clean_repeat)
+            next_clean_ptr_Q1H = clean_ptr_Q1H + 1'b1;
+        else if (clean_repeat && !clean_issue)
+            next_clean_ptr_Q1H = {1'b0, clean_set_Q2H};
+    end
+    `N2A_DFF_RST(clean_ptr_Q1H, next_clean_ptr_Q1H, clk, rst)
     `N2A_DFF_RST(clean_Q2H, clean_issue, clk, rst)
     `N2A_DFF_RST(clean_Q3H, clean_Q2H, clk, rst)
     `N2A_DFF_RST(clean_dirty_Q3H, clean_dirty_Q2H, clk, rst)
+    `N2A_DFF_RST_EN(clean_set_Q2H, clean_issue_set, clk, clean_issue, rst, '0)
     always_comb begin
         clean_lu_req       = '0;
         clean_lu_req.valid = clean_issue;
         clean_lu_req.lu_op = n2l_cache_pkg::CACHE_CLEAN_LU;
-        clean_lu_req.address[n2l_cache_pkg::CACHE_LSB_SET +: SET_ADRS_WIDTH] = clean_idx_Q1H[CLEAN_IDX_W-1:WAY_WIDTH];
-        clean_lu_req.address[WAY_WIDTH-1:0] = clean_idx_Q1H[WAY_WIDTH-1:0];
+        clean_lu_req.address[n2l_cache_pkg::CACHE_LSB_SET +: SET_ADRS_WIDTH] = clean_issue_set;
     end
 
     //----------------------------------------------------------
@@ -504,7 +526,7 @@ module n2l_dcache #(
     // after a retired store observes it at any latency; found by the
     // riscv-tests signature read-back on the SDRAM backend; only flops
     // and pipe state in the term, like iprobe_issue)
-    assign host_issue   = !ordinary_ram_pending && !bypass && !clean_sweeping && host_rd_req.rd_en && !host_pending_Q1H && !core_issue && !warm_issue &&
+    assign host_issue   = !ordinary_ram_pending && !bypass && !clean_busy && host_rd_req.rd_en && !host_pending_Q1H && !core_issue && !warm_issue &&
                           !iprobe_issue && cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
                           !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == '0) &&
                           !fill_request && !miss_now_Q3H;
@@ -1080,12 +1102,14 @@ module n2l_dcache #(
     // fence.i clean: one fence at a time; nothing but cleans enters the
     // cache during the sweep; a clean's write-back is the only one owed
     // (credit reserved at issue) and always finds its slot
-    `N2A_ASSERT_PARAM(g_dcache_clean_way_in_offset, WAY_WIDTH <= n2l_cache_pkg::CACHE_OFFSET_WIDTH,
-        "n2l_dcache: a clean names its way in the line offset bits")
     `N2A_ASSERT_ERROR_NEVER(dcache_clean_start_while_busy, clk, rst, clean_start && clean_busy)
     `N2A_ASSERT_ERROR_NEVER(dcache_clean_sweep_alone, clk, rst, clean_sweeping && core2cache_req.valid)
-    `N2A_ASSERT_ERROR(dcache_clean_one_writeback_owed, clk, rst,
-                 (32'(clean_dirty_Q2H) + 32'(clean_dirty_Q3H)) <= 32'd1)
+    // Cleans in flight never exceed the reserved credit: every write-back
+    // still owed (a dirty clean in Q2H or Q3H) has a free buffer entry
+    `N2A_ASSERT_ERROR(dcache_clean_owed_within_credit, clk, rst,
+                 $bits(ram_wr_free)'(clean_owed) <= ram_wr_free)
+    // A new host read never enters while a clean runs
+    `N2A_ASSERT_ERROR_NEVER(dcache_clean_no_host_issue, clk, rst, clean_busy && host_issue)
     `N2A_ASSERT_ERROR(dcache_clean_evict_is_dirty_clean, clk, rst,
                  (clean_Q3H && evict_request) == clean_dirty_Q3H)
     `N2A_ASSERT_ERROR(dcache_clean_no_fill, clk, rst, clean_sweeping |-> !fill_request && !fill_req.valid)
@@ -1105,7 +1129,10 @@ module n2l_dcache #(
         (pending_store_lines > ($bits(pending_store_lines))'(4)) |-> store_hold)
     `N2A_ASSERT_ERROR(dcache_store_pending_bound, clk, rst,
         pending_store_lines <= ($bits(pending_store_lines))'(5))
-    `N2A_ASSERT_ERROR(dcache_dirty_victim_has_credit, clk, rst, evict_request |-> ram_wr_ready)
+    // A fill's dirty victim has the two-entry credit; a clean's write-back
+    // its reserved entry
+    `N2A_ASSERT_ERROR(dcache_dirty_victim_has_credit, clk, rst,
+                 evict_request |-> (clean_Q3H ? (ram_wr_free != '0) : ram_wr_ready))
     // Bounded unaccepted requests and uniquely retained accepted owners.
     `N2A_ASSERT_ERROR_NEVER(dcache_fill_overflow, clk, rst, fill_q_push && !fill_q_pop && (fill_q_count == ($bits(fill_q_count))'(FILL_QUEUE_DEPTH)))
     `N2A_ASSERT_ERROR_NEVER(dcache_fill_owner_reused, clk, rst, fill_start && fill_owned[fill_req_id])

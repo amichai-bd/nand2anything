@@ -205,6 +205,7 @@ module n2l_soc #(
     logic                         caches_enable;
     logic                         ram_resp_same_cycle;
     logic                         ram_wr_ready;
+    logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] ram_wr_free;
     // The SDRAM stack's side of the channels
     logic                         sdram_rst;
     n2l_pkg::t_mem_line_req        sdram_fetch_line_req;
@@ -704,6 +705,7 @@ module n2l_soc #(
         .host_rd_done          (host_ram_rd_done),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
         .ram_wr_ready          (ram_wr_ready),
+        .ram_wr_free           (ram_wr_free),
         .line_req              (data_line_req),
         .line_resp             (data_line_resp),
         .line_late             (data_late),
@@ -846,6 +848,7 @@ module n2l_soc #(
         .wr_req_Q103H          (sdram_wr_req_Q103H),
         .wr_line_req           (sdram_wr_line_req),
         .wr_ready              (sdram_wr_ready),
+        .wr_free               (ram_wr_free),
         .resp_same_cycle       (sdram_resp_same_cycle),
         .writes_pending        (sdram_writes_pending),
         .quiesce               (warm_mem_quiesce),
