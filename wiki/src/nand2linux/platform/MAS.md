@@ -226,8 +226,10 @@ Each cache has one tag RAM with one row per set, and **one (sets x ways)x128
 data RAM**. The D-cache row holds one tag/valid/modified/MRU record per way. The
 I-cache row holds the tags and the set's tree-PLRU bits; its valid bits are one
 flop per way and set, and it has no modified state. The data RAM is
-addressed by `{set, way}` (1024x128 and `{set[7:0], way[1:0]}` in the 16 KiB
-four-way geometry, 256x128 and `{set[5:0], way[1:0]}` in the 4 KiB one).
+addressed by `{set, way}`. In the product I geometry (64 KiB, 8 ways) it is
+4096x128 with `{set[8:0], way[2:0]}`; in the 16 KiB four-way D geometry it is
+1024x128 with `{set[7:0], way[1:0]}`; in the 4 KiB profile it is 256x128 with
+`{set[5:0], way[1:0]}`.
 Each is an `n2l_cache_array` backed by the common
 [`n2a_sdp_ram_enabled`](../../common/memory/SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram).
 An ordinary lookup first enables the tag read; comparison then selects the
@@ -250,7 +252,8 @@ and `WAY_WIDTH`. The defaults live in the
 
 | Geometry | Sets x ways | Size | Split: tag / set / offset | Tag RAM | Data RAM |
 | --- | --- | --- | --- | --- | --- |
-| DE2-115 product default, both sides | 256 x 4 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
+| DE2-115 product I-cache (D2) | 512 x 8 | 64 KiB | `[31:13]` / `[12:4]` / `[3:0]` | 512x159 (tags + 7 PLRU bits; valid bits in 4096 flops) | 4096x128 |
+| DE2-115 product D-cache | 256 x 4 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
 | Small eviction-pressure profile of either side (DV only, no product consumer) | 64 x 4 | 4 KiB | `[31:10]` / `[9:4]` / `[3:0]` | 64x100 | 256x128 |
 
 The way is chosen by tag match or replacement, never by an address bit. Each

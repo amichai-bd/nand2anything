@@ -12,7 +12,7 @@ NAMES = (NAME, 'n2l_warm_consumers_refresh')
 CONTROL = 'src/nand2linux/dv/reset/n2l_warm_consumers_lint.v'
 # The control carries TIMESCALEMOD waivers for n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge
 # and n2l_hostwin (the shared host window, right after n2l_hostbridge.sv in the closure).
-CONTROL_SHA = '3b103453ba8c76392cd0b5a545db114f9a1b01116848d0fcacd7b4ed12d5a921'
+CONTROL_SHA = '8817588a1d32e995a866976d9d4a890452a8096e0a57d4c54ddfb3ccf0cafba3'
 # The JTAG keyboard sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv, n2l_jtag_soc_lint.v) follow
 # n2l_soc.sv in the closure.
 CLOSURE_SHA = '0f4d2a28c5fcf9e1125a52a4c348f60ee4ee03c2aba3e82c5678e9a717f8962e'

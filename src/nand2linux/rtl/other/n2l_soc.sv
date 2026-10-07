@@ -30,10 +30,11 @@ module n2l_soc #(
     // runtime plusarg or alternate memory backend is selected by this control.
     parameter bit  CACHES_ENABLE = 1'b1,
     // Per-side cache geometry (n2l_cache_pkg "Geometry"): log2 sets and log2
-    // ways of each cache. The defaults are 256 sets x 4 ways x 16 B = 16 KiB
-    // per cache. The D-cache keeps one way within the 4 KiB page (its set
-    // count is at most 256); the physically indexed I-cache has no page rule.
-    // 6 (64 sets, 4 KiB) is the small eviction-pressure profile of either side
+    // ways of each cache. The defaults are the product geometry: I 512 sets x
+    // 8 ways x 16 B = 64 KiB (physically indexed, no page rule), D 256 sets x
+    // 4 ways x 16 B = 16 KiB (one way within the 4 KiB page, so its set count
+    // is at most 256). A set width of 6 (64 sets) is the small
+    // eviction-pressure profile of either side
     parameter int  ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
     parameter int  ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
     parameter int  DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,

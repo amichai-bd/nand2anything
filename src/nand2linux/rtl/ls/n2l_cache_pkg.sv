@@ -24,10 +24,11 @@ package n2l_cache_pkg;
     parameter int CACHE_CL_ADRS_WIDTH   = CACHE_ADDRESS_WIDTH - CACHE_OFFSET_WIDTH;  // the line address, address[31:4]
     // Each side has its own set count and way count: lookup-pipe parameters
     // (n2l_cache_pipe_wrap) that the board top selects per side through
-    // n2l_soc. The defaults are the product geometry, 256 sets x 4 ways x
-    // 16 B = 16 KiB per side. The tag width, set-entry width and {set, way}
-    // data address derive from them inside the pipe. Replacement is the MRU
-    // bit flip on both sides.
+    // n2l_soc. The defaults are the product geometry: D 256 sets x 4 ways x
+    // 16 B = 16 KiB, I 512 sets x 8 ways x 16 B = 64 KiB. The tag width,
+    // set-entry width and {set, way} data address derive from them inside
+    // the pipe. Replacement: the MRU bit flip on the D side, tree-PLRU on
+    // the I side.
     //  - D side: virtually indexable, so one way never spans more than one
     //    Sv32 page (sets x 16 B <= CACHE_WAY_BYTES_MAX, tag = address[31:12]
     //    at 256 sets); growth adds ways, never set-index bits.
@@ -35,8 +36,8 @@ package n2l_cache_pkg;
     //    translated before the lookup), so it has no page rule.
     parameter int DCACHE_SET_ADRS_WIDTH = 8;
     parameter int DCACHE_WAY_WIDTH      = 2;
-    parameter int ICACHE_SET_ADRS_WIDTH = 8;
-    parameter int ICACHE_WAY_WIDTH      = 2;
+    parameter int ICACHE_SET_ADRS_WIDTH = 9;
+    parameter int ICACHE_WAY_WIDTH      = 3;
     // The D-side page rule
     parameter int CACHE_WAY_BYTES_MAX   = 4096;
 

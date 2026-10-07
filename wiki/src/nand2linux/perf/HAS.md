@@ -23,8 +23,11 @@ pin-level SDRAM model at 25 MHz, boot ROM overlay disabled, image preloaded.
 It adds passive monitors, a phase register, signatures, the snapshot capture
 and restore loader, and the optional streams. `TELEMETRY = 0` builds the same
 closure without any monitor (registry target `n2l_perf_linux_off`); the
-smallest (4 KiB) cache geometry is the existing `CACHE_SET_ADRS_WIDTH = 6`
-override (`n2l_perf_linux_4k`), used as a configuration A/B.
+smallest (4 KiB) cache geometry is the explicit 64-set 4-way override of both
+sides (`ICACHE_/DCACHE_SET_ADRS_WIDTH = 6`, `ICACHE_/DCACHE_WAY_WIDTH = 2`,
+target `n2l_perf_linux_4k`), used as a configuration A/B. Every geometry
+override states both the set and the way width, so a package default change
+never silently alters a profile.
 
 Monitors accumulate exact 64-bit counters and histogram bins per phase bank in
 memory and write `perf_counters.txt` once, on a dump request: no per-cycle text

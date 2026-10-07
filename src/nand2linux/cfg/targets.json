@@ -4186,7 +4186,8 @@
       "max_cycles": 10000,
       "public_depth": 1,
       "parameters": {
-        "ICACHE_SET_ADRS_WIDTH": 6
+        "ICACHE_SET_ADRS_WIDTH": 6,
+        "ICACHE_WAY_WIDTH": 2
       }
     },
     "n2l_pipeline_icache_large": {
@@ -4223,7 +4224,8 @@
       "max_cycles": 10000,
       "public_depth": 1,
       "parameters": {
-        "ICACHE_SET_ADRS_WIDTH": 10
+        "ICACHE_SET_ADRS_WIDTH": 10,
+        "ICACHE_WAY_WIDTH": 2
       }
     },
     "n2l_pipeline_icache_8way": {
@@ -4444,6 +4446,7 @@
       "default_seed": 21,
       "max_cycles": 600,
       "parameters": {
+        "DCACHE_SET_ADRS_WIDTH": 8,
         "DCACHE_WAY_WIDTH": 3
       }
     },
@@ -4467,7 +4470,8 @@
       "default_seed": 21,
       "max_cycles": 600,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 9
+        "DCACHE_SET_ADRS_WIDTH": 9,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_pipeline_tq": {
@@ -4522,6 +4526,7 @@
       "max_cycles": 10000,
       "public_depth": 1,
       "parameters": {
+        "DCACHE_SET_ADRS_WIDTH": 8,
         "DCACHE_WAY_WIDTH": 3
       }
     },
@@ -5988,7 +5993,8 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_tq_forward_byte": {
@@ -6017,7 +6023,8 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_tq_forward_halfword": {
@@ -6046,7 +6053,8 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_tq_forward_word": {
@@ -6075,7 +6083,8 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_mc_full_writeback_forward": {
@@ -6123,7 +6132,8 @@
       "max_cycles": 12000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_tq_forwarding_contract_8way": {
@@ -6218,7 +6228,8 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_dirty_store_pressure": {
@@ -6255,7 +6266,8 @@
       "max_cycles": 4000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_mc_read_queue_5": {
@@ -6404,7 +6416,8 @@
       "max_cycles": 2000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_dcache_mc_composed": {
@@ -6446,7 +6459,8 @@
       "max_cycles": 6000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       },
       "timescale": "1ns/1ps"
     },
@@ -6489,7 +6503,8 @@
       "max_cycles": 6000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       },
       "timescale": "1ns/1ps"
     },
@@ -6627,7 +6642,9 @@
       "timescale": "1ns/1ps",
       "parameters": {
         "ICACHE_SET_ADRS_WIDTH": 8,
-        "DCACHE_SET_ADRS_WIDTH": 8
+        "ICACHE_WAY_WIDTH": 2,
+        "DCACHE_SET_ADRS_WIDTH": 8,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_pending_stores_fault": {
@@ -7225,7 +7242,9 @@
       "timescale": "1ns/1ps",
       "parameters": {
         "ICACHE_SET_ADRS_WIDTH": 6,
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "ICACHE_WAY_WIDTH": 2,
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       }
     },
     "n2l_perf_linux_off": {

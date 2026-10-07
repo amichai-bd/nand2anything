@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.nand2linux.dv.cache.cache_geometry import SMALLEST, PRODUCT, CacheGeometry
+from src.nand2linux.dv.cache.cache_geometry import SMALLEST, PRODUCT, I_PRODUCT, CacheGeometry
 from .pipeline_cache_oracle import ByteMemory, selected_data_address
 
 
@@ -62,6 +62,12 @@ class CacheOracle(unittest.TestCase):
                          (1024, 4, 16384, 65536, 18))
         with self.assertRaises(ValueError):
             CacheGeometry(6, way_bits=0)
+
+    def test_product_i_geometry(self):
+        # D2: 64 KiB, 8 ways, 512 sets, 8 KiB per way; the set index uses the
+        # translated address bit 12 (physically indexed)
+        self.assertEqual((I_PRODUCT.sets, I_PRODUCT.ways, I_PRODUCT.way_bytes, I_PRODUCT.size_bytes,
+                          I_PRODUCT.tag_bits, I_PRODUCT.tag_lsb), (512, 8, 8192, 65536, 19, 13))
 
     def test_eight_way_layout_round_trips(self):
         geometry = CacheGeometry(9, way_bits=3, data_side=False)  # 64 KiB, 8 ways
