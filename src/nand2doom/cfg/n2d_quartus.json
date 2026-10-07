@@ -9,7 +9,7 @@
   "ram_requirements": [
     {"prefix": "u_icache|n2a_sync_ram:g_way", "array": "u_way_ram|altsyncram:u_ram", "single_port": true, "count": 2, "depth": 512, "width": 141, "m9ks_each": 8},
     {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_data_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 2, "depth": 512, "width": 128, "m9ks_each": 8},
-    {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_tag_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 2, "depth": 512, "width": 13, "m9ks_each": 1},
+    {"name": "u_dcache|n2a_sdp_ram:u_set_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 1, "depth": 512, "width": 31, "m9ks_each": 2},
     {"prefix": "u_framebuffer|n2a_sync_ram:g_framebuffer", "array": "u_cpu_ram|altsyncram:u_ram", "single_port": true, "count": 4, "depth": 16384, "width": 8, "m9ks_each": 16},
     {"prefix": "u_framebuffer|n2a_sdp_ram:g_framebuffer", "array": "u_scan_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 4, "depth": 16384, "width": 8, "m9ks_each": 16},
     {"name": "n2a_sync_ram:u_staging|altsyncram:u_ram", "single_port": true, "count": 1, "depth": 4096, "width": 8, "m9ks_each": 4},
@@ -187,7 +187,7 @@
       "ram_requirements": [
         {"prefix": "u_icache|n2a_sync_ram:g_way", "array": "u_way_ram|altsyncram:u_ram", "single_port": true, "count": 2, "depth": 512, "width": 141, "m9ks_each": 8},
         {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_data_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 4, "depth": 512, "width": 128, "m9ks_each": 8},
-        {"prefix": "u_dcache|n2a_sdp_ram:g_way", "array": "u_tag_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 4, "depth": 512, "width": 13, "m9ks_each": 1},
+        {"name": "u_dcache|n2a_sdp_ram:u_set_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 1, "depth": 512, "width": 63, "m9ks_each": 4},
         {"prefix": "u_framebuffer|n2a_sync_ram:g_framebuffer", "array": "u_cpu_ram|altsyncram:u_ram", "single_port": true, "count": 8, "depth": 16384, "width": 8, "m9ks_each": 16},
         {"prefix": "u_framebuffer|n2a_sdp_ram:g_framebuffer", "array": "u_scan_ram|n2a_sdp_ram_enabled:u_enabled|altsyncram:u_ram", "single_port": false, "count": 8, "depth": 16384, "width": 8, "m9ks_each": 16},
         {"name": "n2a_sync_ram:u_staging|altsyncram:u_ram", "single_port": true, "count": 1, "depth": 4096, "width": 8, "m9ks_each": 4},
