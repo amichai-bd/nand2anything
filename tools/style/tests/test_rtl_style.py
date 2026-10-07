@@ -133,7 +133,8 @@ class ProductRuleTests(unittest.TestCase):
         for fixture in ('g3', 'board'):
             path = f'src/nand2linux/dv/memory/n2l_sdram_{fixture}_fixture.sv'
             text = 'module m; tri [15:0] dram_dq; endmodule'
-            self.assertEqual(rtl_style.RESOLVED_NET_INVENTORY[path], ('dram_dq',))
+            nets = ('dram_dq', 'probe_unused_dq') if fixture == 'g3' else ('dram_dq',)
+            self.assertEqual(rtl_style.RESOLVED_NET_INVENTORY[path], nets)
             self.assertEqual([], rules(text, path, 'dv'))
             self.assertIn('net-declaration', rules(text.replace('dram_dq', 'other'), path, 'dv'))
             self.assertIn('net-declaration', rules(text, path.replace(f'_{fixture}_', '_other_'), 'dv'))
