@@ -200,6 +200,11 @@
       "target": "n2l_perf_linux_study_c_io",
       "cache_set_adrs_width": 8,
       "description": "#312 SDRAM clock-domain study configuration C_io over the canonical caches: {\"SDRAM_RATIO\": 2, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4, \"SDRAM_READ_EXTRA\": 1}"
+    },
+    "study-D100_io": {
+      "target": "n2l_perf_linux_study_d100_io",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration D100_io over the canonical caches: {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}"
     }
   },
   "equivalence": {
