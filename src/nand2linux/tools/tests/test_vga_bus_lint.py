@@ -15,7 +15,7 @@ CONTROL_SHA = '978fef4205afc6db373248ddb664920a3ed29aa95a5191316d18716457e88d03'
 # PINS bind the bus admission arbitration, the VGA sources and the memory primitives.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    "src/nand2linux/rtl/core/n2l_pkg.sv": "087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486",
+    "src/nand2linux/rtl/core/n2l_pkg.sv": "cdbdc7caef00db256cb91a194edf10f44343355b322889db1c1e30cada65e8a2",
     "src/common/rtl/n2a_sync_ram.sv": "0691c3987a461375028ed3b4286c5929b6042dfa92567a1d85d2eb8535a0628c",
     "src/common/rtl/n2a_sync_ram_held.sv": "8ba716b909452fbd65307471dd1e6593080d47ef5ce3e9a357ceb68215c4142b",
     "src/common/rtl/n2a_sdp_ram_dc_portable.sv": "3708c9a17f0f9766b1ce7ed8ffaa943d1e76a10ffde0c5e63f61572258043dca",
@@ -23,8 +23,8 @@ PINS = {
     "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv": "557eacf250f7b3ada4441c5292d8d347adbb602dc881377cf54effe2b589bfbd",
     "src/nand2linux/rtl/other/n2l_vga_engine.sv": "257f14d025e456fb3b3d5fe150f6c65ff9694bf99666fba1f226b8da549c70eb",
     "src/nand2linux/rtl/other/n2l_vga.sv": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d",
-    "src/nand2linux/rtl/other/n2l_bus.sv": "5def294a39b517b1f854a05cc14e59d79e25b43fa77c919170efdd2116ba1926",
-    "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "ee19a654bad61e858b42a5bc384fa3b25c6fee41380f49fb840ba9cfedf50005",
+    "src/nand2linux/rtl/other/n2l_bus.sv": "38323287568ff0aac350ee241ed76b982b7753617f5b42b5111bef9aa1c90ade",
+    "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "af0e947f2c6bcd0030c0125fc1e1c6e6f6b7616362dc2bc070a48e9872cd702a",
     "src/common/rtl/macros.vh": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105",
     "src/common/rtl/assertion_macros.vh": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
 }
@@ -64,7 +64,8 @@ def check_control(text):
 def check(targets,reader):
     check_control(reader(CONTROL).decode())
     assert {n for n,t in targets.items() if CONTROL in t['sources']} == {
-        'n2l_vga_bus_contract', 'n2l_vga_host_arbitration', 'n2l_hostbridge_contention'}
+        'n2l_vga_bus_contract', 'n2l_vga_host_arbitration', 'n2l_hostbridge_contention',
+        'n2l_load_byte_mask'}
     t=targets['n2l_vga_bus_contract']
     assert t['sources']==[CONTROL]+list(PINS)[:10]
     assert (t['kind'],t['top'],t['test_module'],t['testcase'],t['clock_hz'],
@@ -73,6 +74,10 @@ def check(targets,reader):
         'canonical_vga_bus',25000000,2000,60,85,1)
     assert set(t)=={'kind','description','top','sources','test_module','testcase',
                    'clock_hz','max_cycles','timeout_seconds','default_seed','public_depth'}
+    # The load byte-mask check (#176) drives the same fixture and closure
+    mask = targets['n2l_load_byte_mask']
+    assert (mask['sources'], mask['top'], mask['test_module'], mask['testcase']) == (
+        t['sources'], t['top'], 'src.nand2linux.dv.cache.test_load_byte_mask', 'load_byte_mask')
     arbitration = targets['n2l_vga_host_arbitration']
     assert arbitration['sources'] == t['sources']
     assert (arbitration['top'], arbitration['max_cycles'], arbitration['clock_hz']) == (t['top'], 2000, 25000000)
