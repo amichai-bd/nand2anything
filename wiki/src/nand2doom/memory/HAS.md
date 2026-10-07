@@ -38,7 +38,7 @@ D-cache needs 16 more M9Ks than its 12 remaining
 - The I-cache is read-only, blocking, and physically addressed. A miss obtains
   one complete 128-bit line. Host image writes invalidate it before resume.
 - The D-cache is blocking, write-back, and write-allocate. It merges byte and
-  halfword stores using byte enables, writes back a dirty victim before fill,
+  halfword stores using byte enables, refills before writing back a dirty victim from a one-line buffer,
   and returns one completion for every accepted load or store. On both boards
   it prefetches the next sequential line after each install into a two-line
   buffer, at the lowest memory arbitration priority
@@ -77,7 +77,7 @@ matching requester obligations.
 - A hit responds exactly one edge after acceptance: its response pulse is
   valid in the cycle following the accept edge and is sampled by the next
   edge. A request completed locally with error also responds one edge after
-  acceptance. A miss responds later, after its writeback and refill.
+  acceptance. A miss responds later, after its refill and any required buffer-space/hazard drain.
 - Request ready is a function of cache state only, never of request valid. It
   is high when the cache is idle and during a hit's response cycle, and low
   while a miss is serviced and while maintenance is requested or active.
@@ -95,14 +95,18 @@ matching requester obligations.
 The cache holds every line request payload while line-valid is high and
 line-ready is low. A line response is accepted only after the matching
 request handshake; each cache has exactly one outstanding line transaction.
-Response errors complete the captured CPU request with error and do not
-install a refill. Physical addresses outside the 26-bit SDRAM space complete
+Demand refill errors complete the captured CPU request with error and do not
+install a refill or displace its dirty victim. A background writeback failure
+retains its dirty buffer entry; a demand requiring that entry to drain receives
+an error if its retry fails. Maintenance reports a failed buffer drain and
+retains the line for retry, rather than acknowledging a precise halt. Physical addresses outside the 26-bit SDRAM space complete
 locally with error. Instruction requests must be word-aligned. Data requests
 retain their byte address low bits so legal byte and halfword accesses select
 the proper lanes of the returned aligned word.
 
 Each cache exposes a maintenance valid/ready handshake and a completion pulse.
-I-cache maintenance invalidates all sets. D-cache maintenance scans set zero
+I-cache maintenance invalidates all sets. D-cache maintenance first drains the
+victim buffer, then scans set zero
 through 511 and, within each set, the ways in ascending order, writes back every valid dirty line,
 then invalidates it. A writeback failure ends maintenance with an error and
 leaves that dirty entry valid, so software may retry rather than silently lose
@@ -119,6 +123,33 @@ later, but no unsolicited success response or automatic Resume follows.
 Hit and miss event pulses are observability signals for performance counters
 and verification. They do not affect replacement or completion semantics.
 One event is emitted per valid lookup: a hit on either way, otherwise a miss.
+
+### Dirty-victim buffer ordering
+
+One full 16-byte victim slot decouples a dirty eviction's writeback from its
+refill. Ownership transfers from the array to that slot only on a successful
+refill; errors leave the old array line intact. A second dirty eviction waits
+for free space. A demand read of the buffered line waits until its writeback
+completes before reading memory; a stale prefetch copy cannot satisfy it.
+Clean misses to other lines have priority over an unpresented drain.
+`line_request_background_o` identifies the victim drain; the system combines
+it with the prefetch hint for lowest priority at the shared arbiter, below
+instruction and debug demand. Once a
+drain is presented, its payload holds until accepted and its response completes
+before another D-cache line request, so the external one-transaction contract
+is unchanged. The drain runs while cache hits proceed; maintenance drains it
+before invalidating any array entry. It uses flops, not an additional M9K.
+
+All CPU SDRAM data accesses use the D-cache. Uncached framebuffer/MMIO windows
+cannot alias a buffered SDRAM line. Debug/loader SDRAM reads and writes remain
+closed until maintained halt drains both buffered and resident dirty data.
+Live instruction/data coherence remains unchanged: software must maintain
+caches before publishing modified executable bytes to instruction fetch.
+
+PMON 94 counts occupied-slot clocks and 95 counts miss clocks waiting for a
+full slot or same-line drain. They overlap other events and are not added to
+the exclusive cycle stack. Existing writeback traffic and `dmiss_writeback`
+retain their definitions.
 
 ## Memory controller and SDRAM
 

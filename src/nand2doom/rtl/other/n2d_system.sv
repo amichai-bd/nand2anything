@@ -174,9 +174,10 @@ module n2d_system
     logic [127:0] dcache_line_write_data, dcache_line_response_data;
     logic [15:0] dcache_line_byte_enable;
     logic dcache_line_response_valid, dcache_line_response_error;
-    logic dcache_line_prefetch;
+    logic dcache_line_prefetch, dcache_line_background;
     logic dcache_prefetch_issue_event, dcache_prefetch_useful_event;
     logic dcache_prefetch_drop_event;
+    logic dcache_write_buffer_pending, dcache_write_buffer_wait;
     /* verilator lint_off UNUSEDSIGNAL */
     logic dcache_maintenance_ready;
     /* verilator lint_on UNUSEDSIGNAL */
@@ -395,6 +396,8 @@ module n2d_system
         .data_prefetch_issue_event_i(dcache_prefetch_issue_event),
         .data_prefetch_useful_event_i(dcache_prefetch_useful_event),
         .data_prefetch_drop_event_i(dcache_prefetch_drop_event),
+        .data_write_buffer_pending_i(dcache_write_buffer_pending),
+        .data_write_buffer_wait_i(dcache_write_buffer_wait),
         .data_miss_event_i(data_miss_event_o),
         .line_request_valid_i(memory_request_valid_o),
         .line_request_ready_i(memory_request_ready_i),
@@ -485,6 +488,7 @@ module n2d_system
         .line_request_write_data_o(dcache_line_write_data),
         .line_request_byte_enable_o(dcache_line_byte_enable),
         .line_request_prefetch_o(dcache_line_prefetch),
+        .line_request_background_o(dcache_line_background),
         .line_response_valid_i(dcache_line_response_valid),
         .line_response_data_i(dcache_line_response_data),
         .line_response_error_i(dcache_line_response_error),
@@ -495,7 +499,9 @@ module n2d_system
         .hit_event_o(data_hit_event_o), .miss_event_o(data_miss_event_o),
         .prefetch_issue_event_o(dcache_prefetch_issue_event),
         .prefetch_useful_event_o(dcache_prefetch_useful_event),
-        .prefetch_drop_event_o(dcache_prefetch_drop_event)
+        .prefetch_drop_event_o(dcache_prefetch_drop_event),
+        .write_buffer_pending_o(dcache_write_buffer_pending),
+        .write_buffer_wait_o(dcache_write_buffer_wait)
     );
 
     assign framebuffer_write_valid_o = framebuffer_request_valid &&
@@ -854,7 +860,7 @@ module n2d_system
 
     assign memory_request_valid_o = {debug_line_valid, dcache_line_valid,
                                    icache_line_valid};
-    assign memory_request_prefetch_o = {1'b0, dcache_line_prefetch, 1'b0};
+    assign memory_request_prefetch_o = {1'b0, dcache_line_prefetch || dcache_line_background, 1'b0};
     assign memory_request_write_o = {debug_line_write, dcache_line_write,
                                    icache_line_write};
     assign memory_request_address_o = {debug_line_address, dcache_line_address,

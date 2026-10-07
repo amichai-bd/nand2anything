@@ -79,8 +79,9 @@ module n2d_cached_rv32im #(
     logic [127:0] pmon_events;
     // This composition keeps the plain D-cache (PREFETCH_LINES 0): its
     // prefetch marker and events stay low and are not exposed.
-    logic data_line_request_prefetch;
+    logic data_line_request_prefetch, data_line_request_background;
     logic [2:0] data_prefetch_events;
+    logic [1:0] data_write_buffer_events;
     /* verilator lint_on UNUSEDSIGNAL */
 
     n2d_rv32im_core u_core (
@@ -166,6 +167,7 @@ module n2d_cached_rv32im #(
         .line_request_write_data_o(data_line_request_write_data_o),
         .line_request_byte_enable_o(data_line_request_byte_enable_o),
         .line_request_prefetch_o(data_line_request_prefetch),
+        .line_request_background_o(data_line_request_background),
         .line_response_valid_i(data_line_response_valid_i),
         .line_response_data_i(data_line_response_data_i),
         .line_response_error_i(data_line_response_error_i),
@@ -177,6 +179,8 @@ module n2d_cached_rv32im #(
         .miss_event_o(data_miss_event_o),
         .prefetch_issue_event_o(data_prefetch_events[0]),
         .prefetch_useful_event_o(data_prefetch_events[1]),
-        .prefetch_drop_event_o(data_prefetch_events[2])
+        .prefetch_drop_event_o(data_prefetch_events[2]),
+        .write_buffer_pending_o(data_write_buffer_events[0]),
+        .write_buffer_wait_o(data_write_buffer_events[1])
     );
 endmodule

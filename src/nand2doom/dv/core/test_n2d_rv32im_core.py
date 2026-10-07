@@ -421,7 +421,7 @@ async def _check_pmon(dut) -> None:
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
                          (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
-                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 92), (93, 93), (94, 0), (130, 0),
+                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 92), (93, 93), (94, 94), (95, 95), (96, 0), (130, 0),
                          (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
@@ -525,17 +525,18 @@ async def _check_pmon(dut) -> None:
 
     # Platform events are counted from the input vector; unsupported IDs are
     # neither selectable nor visible on the registered pmon_events_o vector.
-    words, _ = _pmon_program([(write(0x325, 12), None), (write(0x326, 70), None),
-                              ([nop] * 80, None), (read(0xB05, 3), None),
-                              (read(0x326, 4), None), (read(0xB06, 5), None)])
-    pulses = {cycle: (1 << 12) | (1 << 70) for cycle in range(40, 50)}
-    pulses.update({cycle: 1 << 70 for cycle in range(50, 54)})
-    result = await _run(dut, words, stop_trap=True, max_cycles=256,
-                        platform_events=pulses,
-                        platform_observe_mask=(1 << 12) | (1 << 70),
-                        platform_observe_legal=1 << 12)
-    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-    assert reads == {1: 70, 3: 10, 4: 0, 5: 0}, reads
+    for event in (12, 94, 95):
+        words, _ = _pmon_program([(write(0x325, event), None), (write(0x326, 70), None),
+                                  ([nop] * 80, None), (read(0xB05, 3), None),
+                                  (read(0x326, 4), None), (read(0xB06, 5), None)])
+        pulses = {cycle: (1 << event) | (1 << 70) for cycle in range(40, 50)}
+        pulses.update({cycle: 1 << 70 for cycle in range(50, 54)})
+        result = await _run(dut, words, stop_trap=True, max_cycles=256,
+                            platform_events=pulses,
+                            platform_observe_mask=(1 << event) | (1 << 70),
+                            platform_observe_legal=1 << event)
+        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+        assert reads == {1: 70, 3: 10, 4: 0, 5: 0}, reads
 
 
 async def _check_pmon_pipeline_events(dut) -> None:

@@ -52,7 +52,7 @@ target uses seed 30.
 geometry from the top-level parameter. Both keep the module default
 `PREFETCH_LINES` 0, so their line traffic is the plain cache's. It covers cold loads, same-line hits,
 partial-byte store merging, write allocation, conflicts beyond the way count,
-dirty eviction, clean refill, and a complete flush/invalidate walk. Its line transaction sequence and final byte
+dirty eviction, clean refill, and a complete flush/invalidate walk. Its per-line transaction order and payloads, complete traffic inventory and final byte
 array are compared against the independent model. Directed checks also cover
 backpressure, delayed response, refill errors, byte-addressed lane selection,
 physical range errors, and a failed maintenance writeback followed by a
@@ -67,12 +67,21 @@ readiness/latency, then maintenance after that traffic must leave the
 external byte array identical to the oracle's. Its six tags over four sets
 overflow either way count. Both targets use seed 30.
 
+`n2d_dcache_write_buffer` and `n2d_dcache_write_buffer_2way` add directed
+read-first eviction under blocked write acceptance, full-slot backpressure,
+victim reread, refill error retaining the old dirty array entry, background
+drain failure, same-line retry failure, maintenance error/retry and maintenance
+while a write is presented but stalled. Checks use CPU responses, line traffic,
+architectural memory and the public pending/wait observation ports. The
+existing byte-array oracle remains synchronous: traffic comparison allows
+cross-line reorder but preserves each line's complete operation/payload order;
+cache data, hit latency, replacement and final memory remain independent.
+
 A replacement-order trace on one set is checked against hand-derived line
 transactions as well as the oracle, so a shared oracle/RTL error cannot pass.
 In the four-way trace every way is filled, a hit on way zero then makes the
 next miss evict way two (true LRU would evict way one), stores dirty two ways,
-and later misses write those dirty victims back in tree order before their
-refills; the final four lines then all hit in one edge. The two-way trace
+and later misses refill first then drain those dirty victims in tree order; the final four lines then all hit in one edge. The two-way trace
 proves the single victim bit the same way. Every way of that set is then made
 dirty: the following maintenance walk must write them back in ascending way
 order and invalidate the set, so each line refills again.
@@ -85,7 +94,7 @@ request after the first is accepted on the edge that writes the previous
 word, so a lost metadata forward appears as a wrong victim, a missing or
 extra writeback, or wrong data against the oracle (disabling the forward
 fails the target). A clean maintenance walk must take exactly
-`WAYS x 512 + 2` clocks from acceptance to done, and a walk with every line
+`WAYS x 512 + 3` clocks from acceptance to done, and a walk with every line
 dirty must stay within 24 clocks per entry, the [Halt bound](MAS.md#maintained-halt-bound)
 slot, and publish every byte. Finally a dirty line is left resident and the
 cache reset: maintenance requested from the reset edge is accepted only after
