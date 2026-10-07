@@ -230,6 +230,11 @@
       "target": "n2l_perf_linux_study_d100_io_p2",
       "cache_set_adrs_width": 8,
       "description": "#312 study D100_io_p2: target plus 2 clk_mem cycle(s) of MC request-path pipelining: {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1, \"SDRAM_MC_PIPE\": 2}"
+    },
+    "study-D100_io_real": {
+      "target": "n2l_perf_linux_study_d100_io_real",
+      "cache_set_adrs_width": 8,
+      "description": "#312 study D100_io_real: the implementable target (aligned-edge response holds, +4 clk_mem cycles; one MC pipeline stage): {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1, \"SDRAM_XLAT\": 4, \"SDRAM_MC_PIPE\": 1}"
     }
   },
   "equivalence": {
