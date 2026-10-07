@@ -191,7 +191,11 @@ WAD, and manifests stay below each variant's output directory. `build` obtains t
 pinned Picolibc package there and unpacks its data tarball with the Python
 standard library (ar container, zstd via Python 3.14 `compression.zstd`,
 `data` extraction filter), so no host packaging tool such as `dpkg-deb` is
-required; `--picolibc-prefix` is an explicit development
+required. On an older Python a zstd data member fails with an error naming
+Python 3.14 and `--picolibc-prefix`; `test_n2d_doom.py` checks that error and
+the ar/tar/filter handling on every Python, and skips only its zstd-decode
+case, with that reason, when `compression.zstd` is absent.
+`--picolibc-prefix` is an explicit development
 override, never an implicit `/usr` fallback. Two sparse manifest segments keep
 firmware at zero and map the 28.8 MiB WAD at `0x0200_0000` without a zero-filled
 gap. Compiler file and macro prefix maps replace both the disposable output

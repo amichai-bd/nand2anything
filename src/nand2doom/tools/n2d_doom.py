@@ -640,7 +640,13 @@ def _extract_deb_data(package: Path, root: Path) -> None:
         if name.startswith("data.tar"):
             payload = archive[start:start + size]
             if name.endswith(".zst"):
-                from compression import zstd  # Python 3.14 standard library
+                try:
+                    from compression import zstd  # Python 3.14 standard library
+                except ModuleNotFoundError as error:
+                    raise RuntimeError(
+                        f"{name} needs Python 3.14 compression.zstd; run with "
+                        "Python 3.14 or pass --picolibc-prefix: "
+                        f"{package}") from error
                 payload = zstd.decompress(payload)
             elif name not in ("data.tar", "data.tar.gz", "data.tar.xz"):
                 raise RuntimeError(f"unsupported package data member {name}")

@@ -2,6 +2,7 @@ from pathlib import Path
 import contextlib
 import io
 import json
+import lzma
 import os
 import re
 import shutil
@@ -16,6 +17,22 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT))
 from src.nand2doom.tools import n2d_doom  # noqa: E402
+
+
+def _ar_member(name: str, payload: bytes) -> bytes:
+    header = (f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}"
+              f"{len(payload):<10}").encode("ascii") + b"`\n"
+    return header + payload + (b"\n" if len(payload) & 1 else b"")
+
+
+def _tarball(entries: dict[str, bytes]) -> bytes:
+    stream = io.BytesIO()
+    with tarfile.open(fileobj=stream, mode="w") as archive:
+        for name, data in entries.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+    return stream.getvalue()
 
 
 def _upstream_r_draw(test: unittest.TestCase) -> str:
@@ -276,51 +293,66 @@ class N2dDoomToolTests(unittest.TestCase):
                     n2d_doom._verify_picolibc(prefix)
 
     def test_deb_extraction_needs_no_host_package_tools(self) -> None:
-        import io
-        import tarfile
-        from compression import zstd
+        # xz exercises the ar walk, member selection and extraction filter on
+        # every supported Python; zstd decoding has its own test below.
+        package_root = self.enterContext(tempfile.TemporaryDirectory())
+        root = Path(package_root)
+        package = root / "fixture.deb"
+        package.write_bytes(
+            b"!<arch>\n" + _ar_member("debian-binary", b"2.0\n")
+            + _ar_member("control.tar.xz",
+                         lzma.compress(_tarball({"control": b"x"})))
+            + _ar_member("data.tar.xz", lzma.compress(
+                _tarball({"./usr/lib/odd.a": b"odd", "./usr/share/c": b"c"})))
+        )
+        with mock.patch.object(n2d_doom.subprocess, "run") as run:
+            n2d_doom._extract_deb_data(package, root / "out")
+            run.assert_not_called()
+        self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
+        self.assertEqual((root / "out/usr/share/c").read_bytes(), b"c")
+        self.assertFalse((root / "out/control").exists())
 
-        def member(name: str, payload: bytes) -> bytes:
-            header = (f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}"
-                      f"{len(payload):<10}").encode("ascii") + b"`\n"
-            return header + payload + (b"\n" if len(payload) & 1 else b"")
+        package.write_bytes(b"!<arch>\n" + _ar_member(
+            "data.tar.xz", lzma.compress(_tarball({"../outside": b"x"}))))
+        with self.assertRaises(tarfile.FilterError):
+            n2d_doom._extract_deb_data(package, root / "escape")
+        self.assertFalse((root / "outside").exists())
+        package.write_bytes(b"!<arch>\n" + _ar_member("data.tar.bz2", b"x"))
+        with self.assertRaisesRegex(RuntimeError, "unsupported package data"):
+            n2d_doom._extract_deb_data(package, root / "none")
+        package.write_bytes(b"!<arch>\n" + _ar_member("control.tar.zst", b"x"))
+        with self.assertRaisesRegex(RuntimeError, "no data member"):
+            n2d_doom._extract_deb_data(package, root / "none")
+        package.write_bytes(b"not an archive")
+        with self.assertRaisesRegex(RuntimeError, "not an ar archive"):
+            n2d_doom._extract_deb_data(package, root / "none")
 
-        def tarball(entries: dict[str, bytes]) -> bytes:
-            stream = io.BytesIO()
-            with tarfile.open(fileobj=stream, mode="w") as archive:
-                for name, data in entries.items():
-                    info = tarfile.TarInfo(name)
-                    info.size = len(data)
-                    archive.addfile(info, io.BytesIO(data))
-            return stream.getvalue()
+    def test_deb_zstd_data_member_extracts(self) -> None:
+        try:
+            from compression import zstd
+        except ModuleNotFoundError:
+            self.skipTest("Python 3.14 compression.zstd absent; "
+                          "the zstd data member path needs it")
+        package_root = self.enterContext(tempfile.TemporaryDirectory())
+        root = Path(package_root)
+        package = root / "fixture.deb"
+        package.write_bytes(b"!<arch>\n" + _ar_member(
+            "data.tar.zst", zstd.compress(_tarball({"./usr/lib/odd.a": b"odd"}))))
+        with mock.patch.object(n2d_doom.subprocess, "run") as run:
+            n2d_doom._extract_deb_data(package, root / "out")
+            run.assert_not_called()
+        self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
 
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            package = root / "fixture.deb"
-            package.write_bytes(
-                b"!<arch>\n" + member("debian-binary", b"2.0\n")
-                + member("control.tar.zst", zstd.compress(tarball({"control": b"x"})))
-                + member("data.tar.zst", zstd.compress(
-                    tarball({"./usr/lib/odd.a": b"odd", "./usr/share/c": b"c"})))
-            )
-            with mock.patch.object(n2d_doom.subprocess, "run") as run:
-                n2d_doom._extract_deb_data(package, root / "out")
-                run.assert_not_called()
-            self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
-            self.assertEqual((root / "out/usr/share/c").read_bytes(), b"c")
-            self.assertFalse((root / "out/control").exists())
-
-            package.write_bytes(b"!<arch>\n" + member(
-                "data.tar.zst", zstd.compress(tarball({"../outside": b"x"}))))
-            with self.assertRaises(tarfile.FilterError):
-                n2d_doom._extract_deb_data(package, root / "escape")
-            self.assertFalse((root / "outside").exists())
-            package.write_bytes(b"!<arch>\n" + member("control.tar.zst", b"x"))
-            with self.assertRaisesRegex(RuntimeError, "no data member"):
-                n2d_doom._extract_deb_data(package, root / "none")
-            package.write_bytes(b"not an archive")
-            with self.assertRaisesRegex(RuntimeError, "not an ar archive"):
-                n2d_doom._extract_deb_data(package, root / "none")
+    def test_deb_zstd_without_compression_module_names_python_314(self) -> None:
+        package_root = self.enterContext(tempfile.TemporaryDirectory())
+        package = Path(package_root) / "fixture.deb"
+        package.write_bytes(b"!<arch>\n" + _ar_member("data.tar.zst", b"x"))
+        # A None entry makes the import raise ModuleNotFoundError on any Python.
+        with mock.patch.dict(sys.modules,
+                             {"compression": None, "compression.zstd": None}):
+            with self.assertRaisesRegex(
+                    RuntimeError, "needs Python 3.14 compression.zstd"):
+                n2d_doom._extract_deb_data(package, Path(package_root) / "out")
 
     def test_warning_exceptions_apply_only_to_upstream_sources(self) -> None:
         arguments = ("gcc", Path("engine"), Path("include"), Path("output"),
