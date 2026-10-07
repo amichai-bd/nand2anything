@@ -118,8 +118,8 @@ async def dirty_probe_fence(dut):
                 offset = ((line<<4)-BASE)//4
                 expected = sum(words[offset+i] << (32*i) for i in range(4))
                 if line == target:expected = expected_line
-                geometry = CacheGeometry.from_port(dut.cache_set_bits)
-                assert r['ic_array_write'] and r['ic_array_address'] >> 2 == geometry.set_of(line << 4), (line,r)
+                geometry = CacheGeometry.from_port(dut.ic_set_bits, dut.ic_way_bits, data_side=False)
+                assert r['ic_array_write'] and r['ic_array_address'] >> geometry.way_bits == geometry.set_of(line << 4), (line,r)
                 assert r['ic_array_data'] == expected, (line,r,expected)
                 assert not r['ic_owners_drained'] and not r['ic_drained'], r
                 effects.append(r)

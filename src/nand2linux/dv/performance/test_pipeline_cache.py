@@ -57,7 +57,8 @@ class ObservedCache(Cache):
                 assert row['data_address'] == expected['address'], (row, expected)
         if phase == 'after':
             if self.geometry is None:
-                self.geometry = CacheGeometry.from_port(self.d.obs_set_bits)
+                self.geometry = CacheGeometry.from_port(self.d.obs_set_bits, self.d.obs_way_bits,
+                                                        data_side=not self.i)
             before = self.edges[-2]
             previous = self.pending_array
             if previous and previous['op'] == 1 and previous['address'] is not None:
@@ -219,3 +220,48 @@ async def pipeline_icache(dut):
         await b.drain()
     finally:
         b.save('pipeline-icache')
+
+
+@cocotb.test()
+async def pipeline_icache_set_pressure(dut):
+    """I-side eviction pressure: ways + 1 congruent lines in one set.
+
+    The fixture's I geometry (set and way counts, physically indexed, no page
+    rule) comes from its constant ports. Fetching ways + 1 lines that share a
+    set, three rounds, must evict: every line is refilled at least once and
+    some line more than once. The per-edge oracle checks every tag read,
+    selected data address and returned line against the addressed memory.
+    """
+    b = ObservedCache(dut, True)
+    geometry = CacheGeometry.from_port(dut.obs_set_bits, dut.obs_way_bits, data_side=False)
+
+    async def fetch(address):
+        for _ in range(256):
+            response = await b.tick(fetch_word_addr_Q100H=address >> 2,
+                                   fetch_lookup_Q100H=1, fetch_rd_en_Q100H=1)
+            if response['ready_Q101H']:
+                assert response['instruction_Q101H'] == (address ^ 0x13579bdf), (address, response)
+                return
+        raise AssertionError(f'fetch timeout at {address:08x}')
+
+    try:
+        await b.init()
+        # Congruent lines: one way's span apart. Each is followed by an idle
+        # edge so the retained buffer's next-line prefetch targets the next
+        # set, never this one.
+        lines = [BASE + k * geometry.way_bytes for k in range(geometry.ways + 1)]
+        assert len({geometry.set_of(a) for a in lines}) == 1, (geometry, lines)
+        before = len(b.reads)
+        for _ in range(3):
+            for address in lines:
+                await fetch(address)
+                await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
+                await b.drain()
+        target = {a >> 4 for a in lines}
+        refills = Counter(line for _, line in b.reads[before:] if line in target)
+        assert set(refills) == target, (geometry, refills)
+        assert sum(refills.values()) > len(lines), ('no eviction under set pressure', geometry, refills)
+        b.cases.append(dict(name='set_pressure', geometry=repr(geometry),
+                            lines=[hex(a) for a in lines], refills={hex(k << 4): v for k, v in refills.items()}))
+    finally:
+        b.save('pipeline-icache-set-pressure')

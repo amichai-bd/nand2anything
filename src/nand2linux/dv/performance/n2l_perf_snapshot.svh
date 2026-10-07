@@ -23,8 +23,12 @@
 `define N2L_SNAP_MODEL u_fixture.u_n2l_sdram_model
 `define N2L_SNAP_CSR u_fixture.u_n2l_soc.u_rv_cpu.u_rv_csr
 `define N2L_SNAP_DWRAP u_fixture.u_n2l_soc.u_rv_dcache.u_rv_cache_top.u_rv_cache_pipe_wrap
-localparam int SNAP_TAG_W = n2l_cache_pkg::CACHE_CL_ADRS_WIDTH - CACHE_SET_ADRS_WIDTH;
-localparam int SNAP_SETS = 1 << CACHE_SET_ADRS_WIDTH;
+// The snapshot walks the D-cache tag array (four ways, the record layout of
+// the D-side pipe)
+localparam int SNAP_TAG_W = n2l_cache_pkg::CACHE_CL_ADRS_WIDTH - DCACHE_SET_ADRS_WIDTH;
+localparam int SNAP_SETS = 1 << DCACHE_SET_ADRS_WIDTH;
+`N2A_ASSERT_PARAM(g_snapshot_dcache_four_ways, DCACHE_WAY_WIDTH == 2,
+    "n2l_perf_snapshot: the D-cache snapshot record supports four ways only")
 localparam logic [31:0] SNAP_RUN = 32'h5255_4e00;
 localparam logic [31:0] SNAP_MASKED = 32'h4d53_4b00;
 
@@ -178,7 +182,7 @@ function automatic void snap_memory(input string path);
         set_word = `N2L_SNAP_DWRAP.u_rv_cache_array_tag.u_ram.memory[s];
         for (int w = 0; w < 4; w++)
             if (set_word[8 + w] && set_word[4 + w])
-                snap_line(sfd, {set_word[12 + w*SNAP_TAG_W +: SNAP_TAG_W], CACHE_SET_ADRS_WIDTH'(s)},
+                snap_line(sfd, {set_word[12 + w*SNAP_TAG_W +: SNAP_TAG_W], DCACHE_SET_ADRS_WIDTH'(s)},
                           `N2L_SNAP_DWRAP.u_rv_cache_array_data.u_ram.memory[s*4 + w], 16'hffff);
     end
     $fclose(sfd);

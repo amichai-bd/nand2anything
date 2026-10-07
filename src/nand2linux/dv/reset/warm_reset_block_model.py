@@ -283,9 +283,11 @@ SIM_PROFILE = SdramProfile(refresh_interval=160, refresh_deadline=195, read_capt
 BOARD_PROFILE = SdramProfile(refresh_interval=62, refresh_deadline=97, read_capture=1)
 CACHE_NUM_TQ_ENTRY = 4
 DCACHE_NUM_TQ_ENTRY = 8
-# Product cache set count (n2l_soc CACHE_SET_ADRS_WIDTH default 8: 256 sets,
-# 16 KiB); the release-readiness bound covers one tag sweep (one set per cycle)
-CACHE_NUM_SET = 256
+# Product per-side set counts (n2l_soc ICACHE_SET_ADRS_WIDTH and
+# DCACHE_SET_ADRS_WIDTH, default 8: 256 sets each); the release-readiness
+# bound covers both tag sweeps, which run in parallel at one set per cycle
+ICACHE_NUM_SET = 256
+DCACHE_NUM_SET = 256
 MC_WB_DEPTH = 4
 RESET_PULSE = 16
 BOUND_K = 2
@@ -304,7 +306,7 @@ def drain_fixed_point(t_ops, t_refresh, interval, deadline, limit=64):
     raise ArithmeticError("drain fixed point did not settle")
 
 
-def derive_bounds(profile, cache_num_set=CACHE_NUM_SET):
+def derive_bounds(profile, icache_num_set=ICACHE_NUM_SET, dcache_num_set=DCACHE_NUM_SET):
     """The n2l_soc localparams: a post-fixed-point drain bound and the
     per-phase bounds; estimates to validate, not proven limits."""
     t_read = 1 + profile.trcd + (profile.read_capture + profile.burst_beats) + 1 + profile.trp + 1
@@ -325,6 +327,6 @@ def derive_bounds(profile, cache_num_set=CACHE_NUM_SET):
         safe_bound=BOUND_K * (t_op + 2 * t_refresh + 4),
         reset_pulse=RESET_PULSE,
         reinit_bound=BOUND_K * (t_reinit + RESET_PULSE),
-        ready_bound=BOUND_K * (cache_num_set + 8),
+        ready_bound=BOUND_K * (max(icache_num_set, dcache_num_set) + 8),
     )
     return bounds

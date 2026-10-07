@@ -17,7 +17,12 @@
 // one edge later and the file closes the edge after; perf_dumped pulses then.
 
 module n2l_perf_fixture #(
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
+    // Per-side cache geometry (n2l_soc); the 4 KiB profile sets both set
+    // widths to 6
+    parameter int ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
     // 0 builds the identical closure without any telemetry monitor
     parameter bit TELEMETRY = 1'b1
 ) (
@@ -117,7 +122,9 @@ module n2l_perf_fixture #(
     logic unused_sdram_pin_clock, unused_sdram_pin_cke, sdram_pin_cs_n;
 
     assign sdram_pins = {sdram_pin_cs_n, sdram_pin_command, sdram_pin_bank, sdram_pin_address};
-    n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b0), .CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) u_fixture (
+    n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b0),
+        .ICACHE_SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .ICACHE_WAY_WIDTH(ICACHE_WAY_WIDTH),
+        .DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH)) u_fixture (
         .clk, .rst, .dv_ps2_clk(1'b1), .dv_ps2_data(1'b1), .halt, .halted,
         .rx_valid, .rx_byte, .tx_valid, .tx_byte,
         .host_cmd, .host_address, .host_data, .host_mask, .host_status, .host_read_data,
@@ -314,7 +321,7 @@ module n2l_perf_fixture #(
 
         logic [3:0] ic_last_hit;
         always_comb for (int i = 0; i < 4; i++) ic_last_hit[i] = `N2L_PERF_IC.last_hit[i];
-        n2l_perf_ifetch #(.SET_W(CACHE_SET_ADRS_WIDTH)) u_ifetch (
+        n2l_perf_ifetch #(.SET_W(ICACHE_SET_ADRS_WIDTH)) u_ifetch (
             .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .fetch_rd_en(`N2L_PERF_IC.fetch_rd_en_Q100H),
             .ready(`N2L_PERF_IC.ready_Q101H),
@@ -366,7 +373,7 @@ module n2l_perf_fixture #(
             dtq_rd[i] = `N2L_PERF_DTQ.tq_entry[i].rd_indication;
             dtq_wr[i] = `N2L_PERF_DTQ.tq_entry[i].wr_indication;
         end
-        n2l_perf_dside #(.SET_W(CACHE_SET_ADRS_WIDTH), .TQ(8)) u_dside (
+        n2l_perf_dside #(.SET_W(DCACHE_SET_ADRS_WIDTH), .TQ(8)) u_dside (
             .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .bypass(`N2L_PERF_DC.bypass),
             .read_access(`N2L_PERF_DC.pmon_events.dcache_read_access),

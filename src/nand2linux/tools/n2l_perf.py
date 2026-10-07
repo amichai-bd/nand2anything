@@ -93,7 +93,7 @@ def identity(config, images, manifest, vmlinux, profile, seed):
     components = {c['file']: c for c in manifest['components']}
     status = _command(['git', 'status', '--porcelain'])
     cache = package_constants('src/nand2linux/rtl/ls/n2l_cache_pkg.sv',
-                              ('CACHE_WAY_WIDTH', 'CACHE_NUM_BYTES_IN_CL', 'CACHE_NUM_TQ_ENTRY',
+                              ('ICACHE_WAY_WIDTH', 'DCACHE_WAY_WIDTH', 'CACHE_NUM_BYTES_IN_CL', 'CACHE_NUM_TQ_ENTRY',
                                'DCACHE_NUM_TQ_ENTRY'))
     sdram = package_constants('src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
                               ('SDRAM_CLOCK_HZ', 'SDRAM_REFRESH_INTERVAL', 'SDRAM_REFRESH_DEADLINE',
@@ -101,7 +101,11 @@ def identity(config, images, manifest, vmlinux, profile, seed):
                                'SDRAM_TWR', 'MC_WB_DEPTH', 'MC_WB_URGENT'))
     prof = config['profiles'][profile]
     sets = 1 << prof['cache_set_adrs_width']
-    cache['CACHE_NUM_WAYS'] = 1 << cache['CACHE_WAY_WIDTH']
+    # Product defaults: both sides have the same way count (n2l_cache_pkg);
+    # a profile with different sides must record them separately
+    if cache['ICACHE_WAY_WIDTH'] != cache['DCACHE_WAY_WIDTH']:
+        raise SystemExit('per-side way counts differ; the run identity records one way count')
+    cache['CACHE_NUM_WAYS'] = 1 << cache['DCACHE_WAY_WIDTH']
     return {
         'git_sha': _command(['git', 'rev-parse', 'HEAD']),
         'source_dirty': bool(status),

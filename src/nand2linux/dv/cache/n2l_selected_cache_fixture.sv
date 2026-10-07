@@ -1,6 +1,8 @@
 module n2l_selected_cache_fixture #(
-    // Cache geometry under test (n2l_cache_pkg "Geometry")
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // D-cache geometry under test (n2l_cache_pkg "Geometry"); a set count
+    // whose way exceeds the 4 KiB page must fail elaboration
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH
 ) (
     input logic clk, rst,
     input logic valid,
@@ -12,8 +14,8 @@ module n2l_selected_cache_fixture #(
     output logic ready, hit, miss,
     output logic [127:0] read_line,
     output logic tag_read, data_read,
-    output logic [CACHE_SET_ADRS_WIDTH+1:0] data_address,
-    output logic [7:0] set_bits,
+    output logic [DCACHE_SET_ADRS_WIDTH+DCACHE_WAY_WIDTH-1:0] data_address,
+    output logic [7:0] set_bits, way_bits,
     output logic response_valid,
     output logic evict_valid,
     output logic [127:0] evict_line
@@ -38,7 +40,7 @@ module n2l_selected_cache_fixture #(
         request.byte_en = byte_en;
         request.rd_indication = op == 2'b01;
     end
-    n2l_cache_pipe_wrap #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) dut (
+    n2l_cache_pipe_wrap #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH(DCACHE_WAY_WIDTH)) dut (
         .clk(clk), .rst(rst), .clear(1'b0), .init_done(ready),
         .pipe_lu_req_Q1H(request), .pipe_early_lu_rsp_Q2H(early_response),
         .pipe_lu_req_Q2H(registered_request), .pipe_lu_admit_Q2H('0),
@@ -51,7 +53,8 @@ module n2l_selected_cache_fixture #(
     assign data_read = dut.u_rv_cache_array_data.u_ram.read_enable_i;
     assign data_address = dut.u_rv_cache_array_data.u_ram.read_address_i;
     assign response_valid = response.valid;
-    assign set_bits = 8'(CACHE_SET_ADRS_WIDTH);
+    assign set_bits = 8'(DCACHE_SET_ADRS_WIDTH);
+    assign way_bits = 8'(DCACHE_WAY_WIDTH);
     assign evict_valid = far_request.valid && far_request.opcode == n2l_cache_pkg::CACHE_DIRTY_EVICT_OP;
     assign evict_line = far_request.data;
     logic unused;

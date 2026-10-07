@@ -82,8 +82,9 @@ Both modules reside in each existing SDP backend source file. The old module
 is an always-enabled compatibility wrapper, so Doom framebuffer/cache and common
 geometry consumers keep their port list and every-edge read behavior. Linux
 I/D caches consume the enabled module: one tag RAM and one line-wide data RAM
-per cache (1024x128 in the 16 KiB DE2-115 geometry, 256x128 in the 4 KiB
-DE10-Lite one). The cache owns selected-way addressing, writes and reset sweeps.
+per cache (1024x128 in the 16 KiB four-way DE2-115 geometry, 256x128 in the
+4 KiB DV eviction-pressure profile; each side's geometry is a separate
+parameter, see the [Linux cache geometry](../../nand2linux/platform/MAS.md#cache-geometry)). The cache owns selected-way addressing, writes and reset sweeps.
 
 The portable backend uses `N2A_MEM_READ_EN`. Intel uses one explicit `DUAL_PORT`
 `altsyncram`, with `read_enable_i` connected to `rden_b`, port-B address/read

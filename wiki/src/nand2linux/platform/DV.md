@@ -3128,23 +3128,46 @@ hold, independent write enable and OLD_DATA on a same-address collision.
 
 ### Cache geometry coverage
 
-The [cache geometry](MAS.md#cache-geometry) is a parameter. The cache targets
-build the product 16 KiB geometry (256 sets, tag = Sv32 physical page number);
-the issue-175 store-miss, forwarding and D-cache/MC targets (for example
-`n2l_four_store_misses`, `n2l_tq_forwarding_contract`, `n2l_dcache_mc_composed`)
-override the fixture's `CACHE_SET_ADRS_WIDTH` to 6 through the builder's
-`parameters` field, so the 4 KiB (64-set) geometry reaches eviction pressure
-quickly with the same oracle. No product configuration uses that geometry.
-Fixtures export the
-configured set width on a constant port; the
+The [cache geometry](MAS.md#cache-geometry) is a parameter of each side. The
+cache targets build the product 16 KiB geometry (256 sets x 4 ways, tag = Sv32
+physical page number).
+
+Small eviction-pressure profiles override one side's set width to 6 (64 sets,
+4 KiB) through the builder's `parameters` field, so that side reaches eviction
+pressure quickly with the same oracle. No product configuration uses them.
+
+- **D side.** The issue-175 store-miss, forwarding and D-cache/MC targets (for
+  example `n2l_four_store_misses`, `n2l_tq_forwarding_contract`,
+  `n2l_dcache_mc_composed`) set the fixture's `DCACHE_SET_ADRS_WIDTH`.
+- **I side.** `n2l_pipeline_icache_set_pressure` fetches ways + 1 lines that
+  share one set, three rounds, at the product geometry. It requires every line
+  to refill and at least one refill beyond the first round.
+  `n2l_pipeline_icache_small` runs the same case with `ICACHE_SET_ADRS_WIDTH`
+  6. `n2l_pipeline_icache_large` runs it with 10 (1024 sets x 4 ways, 64 KiB,
+  16 KiB per way), which shows that a large physically indexed I geometry is
+  accepted.
+- **Non-default D way count.** `n2l_selected_cache_8way` and
+  `n2l_pipeline_tq_8way` (256 sets x 8 ways) and
+  `n2l_tq_forwarding_contract_8way` (64 sets x 8 ways) set
+  `DCACHE_WAY_WIDTH` 3. The selected-cache, pipeline-TQ and TQ-forwarding
+  oracles take the way count from the fixture: way-derived stimulus (one line
+  per way, ways + 1 conflict lines) and `{set, way}` data addresses. The
+  selected-cache test also uses an independent MRU bit-flip model of the set,
+  which must name the dirty line as the fill victim.
+
+Fixtures export the configured set and way widths on constant ports. The
 [geometry oracle](../../../../src/nand2linux/dv/cache/cache_geometry.py)
-derives set index, tag, tag-entry layout and `{set, way}` data address from it
-and the specification, never from RTL slices. `test_selected_cache.py` also
+derives set index, tag, tag-entry layout and `{set, way}` data address from
+them and the specification, per side (the page rule only for the D side),
+never from RTL slices. `test_selected_cache.py` also
 checks that the tag sweep finishes exactly after one cycle per set, that ways
 one way-size apart share a set, and, at the highest set, that flipping the
 lowest tag bit or the highest set bit misses without a data read while each
 line installs at its geometry-derived data address. The cache pipe rejects a
-set count whose way exceeds one 4 KiB page at elaboration. Both geometries'
+D set count whose way exceeds one 4 KiB page at elaboration:
+`n2l_selected_cache_dcache_page_negative` builds the D-side wrap with
+`DCACHE_SET_ADRS_WIDTH` 9. Its exact fatal witness is
+`g_dcache_way_fits_page` (registered in `cfg/regression.json`). Both geometries'
 unused pipe-field widths are listed in the pmon cache and G2 lint controls.
 
 The cache pipe test does not prove TQ admission/merge, CPU holds or physical

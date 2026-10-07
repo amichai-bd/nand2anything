@@ -65,7 +65,7 @@ class Oracle(unittest.TestCase):
         root=Path(__file__).resolve().parents[4]
         for p,digest in {
             'src/nand2linux/dv/platform/linux_driver.py':'3852771a0cc635aa3e16860b5a1f0f7f998076cc2b85130ea80a9c21ac42af0b',
-            'src/nand2linux/dv/platform/n2l_halt_fixture.sv':'14f612c9ed65e56125afec12120238fd7281c3d9584a9b02219bbcc3043a9123',
+            'src/nand2linux/dv/platform/n2l_halt_fixture.sv':'a155ee3fa5ee79d7248fc368bf335b7478572ef8101f2e7d244a84866c1e3902',
             'src/nand2linux/rtl/ls/n2l_atomic.sv':'5796a30eafd8760861b4ea5fd0e974b5e42cdcaab959af92a00756b511564c5e',
         }.items():self.assertEqual(hashlib.sha256((root/p).read_bytes()).hexdigest(),digest)
         targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']

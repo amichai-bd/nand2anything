@@ -4941,6 +4941,13 @@
         "recipe_sha256": "6e6c697f550d11b733415c3d04aae1f4998fe42784411e7e57392a564a49dd0a",
         "revision": "7e084c55cf87bd16c74a82df9ba55224b83b2661"
       }
+    },
+    "registry:n2l_selected_cache_dcache_page_negative:test": {
+      "expected_fatal": {
+        "file": "n2l_cache_pipe.sv",
+        "hierarchy": "n2l_selected_cache_fixture.dut.u_rv_cache_pipe.g_dcache_way_fits_page",
+        "message": "n2l_cache_pipe: a D-cache way (sets x line bytes) must not exceed the 4 KiB page (CACHE_WAY_BYTES_MAX)"
+      }
     }
   }
 }

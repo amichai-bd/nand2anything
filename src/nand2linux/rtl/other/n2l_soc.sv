@@ -29,10 +29,15 @@ module n2l_soc #(
     // Static cache-retention control for the existing bypass contract; no
     // runtime plusarg or alternate memory backend is selected by this control.
     parameter bit  CACHES_ENABLE = 1'b1,
-    // I- and D-cache set count (n2l_cache_pkg "Geometry"): the default 8 is
-    // 256 sets x 4 ways x 16 B = 16 KiB per cache, tag = the Sv32 PPN
-    // (DE2-115); 6 (64 sets, 4 KiB) is the smallest legal geometry
-    parameter int  CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
+    // Per-side cache geometry (n2l_cache_pkg "Geometry"): log2 sets and log2
+    // ways of each cache. The defaults are 256 sets x 4 ways x 16 B = 16 KiB
+    // per cache. The D-cache keeps one way within the 4 KiB page (its set
+    // count is at most 256); the physically indexed I-cache has no page rule.
+    // 6 (64 sets, 4 KiB) is the small eviction-pressure profile of either side
+    parameter int  ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int  ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int  DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int  DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
     // 16550 clocks per bit per divisor unit (MAS_uart16550.md): 16 in
     // simulation; on the board the SoC clock over the 12.5 MHz timebase
     // unit (2 on the 25 MHz DE2-115), so every divisor keeps its baud
@@ -410,8 +415,12 @@ module n2l_soc #(
     // Park after the operation in flight, at most two refreshes, offer, commit
     localparam int WARM_SAFE_BOUND    = WARM_BOUND_K * (WARM_T_OP + 2 * WARM_T_REFRESH + 4);
     localparam int WARM_REINIT_BOUND  = WARM_BOUND_K * (WARM_T_REINIT + WARM_RESET_PULSE);
-    // Release readiness: both tag sweeps (one set per cycle) and the engine's IDLE
-    localparam int WARM_READY_BOUND   = WARM_BOUND_K * ((2 ** CACHE_SET_ADRS_WIDTH) + 8);
+    // Release readiness: each side's tag sweep (one set per cycle, both sides
+    // in parallel, so the larger set count) and the engine's IDLE
+    localparam int WARM_READY_I_SETS  = 2 ** ICACHE_SET_ADRS_WIDTH;
+    localparam int WARM_READY_D_SETS  = 2 ** DCACHE_SET_ADRS_WIDTH;
+    localparam int WARM_READY_BOUND   = WARM_BOUND_K *
+        (((WARM_READY_I_SETS > WARM_READY_D_SETS) ? WARM_READY_I_SETS : WARM_READY_D_SETS) + 8);
 
     //----------------------------------------------------------
     // Core
@@ -597,7 +606,7 @@ module n2l_soc #(
     assign i_fetch_return_id = rom_fetch_late ? rom_fetch_id : mc_fetch_return_id;
     `N2A_ASSERT_ERROR_NEVER(soc_fetch_response_collision, clk, rst_func_i, rom_fetch_late && sdram_fetch_late)
     `N2A_ASSERT_ERROR(soc_fetch_pending_bound, clk, rst_func_i, mc_fetch_pending <= 2'd2)
-    n2l_icache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_icache (
+    n2l_icache #(.SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH (ICACHE_WAY_WIDTH)) u_rv_icache (
         .pmon_events (icache_pmon_events),
         .clk                   (clk),
         .rst                   (rst_func_i),
@@ -656,7 +665,7 @@ module n2l_soc #(
     assign d_fill_return_addr = rom_fill_late ? rom_fill_addr : mc_fill_return_addr;
     `N2A_ASSERT_ERROR_NEVER(soc_fill_response_collision, clk, rst_func_i, rom_fill_late && sdram_fill_late)
     `N2A_ASSERT_ERROR(soc_fill_pending_bound, clk, rst_func_i, mc_fill_pending <= 4'd8)
-    n2l_dcache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_dcache (
+    n2l_dcache #(.SET_ADRS_WIDTH (DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH (DCACHE_WAY_WIDTH)) u_rv_dcache (
         .pmon_events (dcache_pmon_events),
         .clk                   (clk),
         .rst                   (rst_func_i),

@@ -49,9 +49,11 @@ release module's continuous epoch-stability condition.
 The RV32IMA/Sv32 CPU has six stages: Q100 Fetch, Q101 Decode, Q102 Execute,
 Q103 MA1/tag, Q104 MA2/data and Q105 Writeback/retirement. MMU/TLB,
 reservations, exceptions and fences retain their architectural contracts.
-Each cache is four-way with 16-byte lines and MRU replacement; the board top
-selects the set count through `n2l_soc` parameter `CACHE_SET_ADRS_WIDTH`
-(see [cache geometry](#cache-geometry)). Preserve miss queues,
+Each cache has 16-byte lines and MRU replacement; the board top selects each
+side's set and way counts through the `n2l_soc` parameters
+`ICACHE_SET_ADRS_WIDTH`/`ICACHE_WAY_WIDTH` and
+`DCACHE_SET_ADRS_WIDTH`/`DCACHE_WAY_WIDTH` (both four-way in the product; see
+[cache geometry](#cache-geometry)). Preserve miss queues,
 byte-mask merging, dirty writeback, instruction refill probing of data-cache
 lines, fetch buffering and fence.i invalidation/drain. The data-cache miss hold
 and page-table retry interfaces belong to this pipeline; the older destination
@@ -218,10 +220,10 @@ advancing slot. The control and fetch stages implement this contract; a
 taken branch consumed during the
 drain without its redirect would retire and lose its target across the halt.
 
-Each cache has one tag RAM with one row per set, containing four
-tags/valid/modified/MRU records, and **one (sets x 4)x128 data RAM**,
-addressed by `{set, way[1:0]}` (1024x128 and `{set[7:0], way}` in the 16 KiB
-geometry, 256x128 and `{set[5:0], way}` in the 4 KiB one).
+Each cache has one tag RAM with one row per set, containing one
+tag/valid/modified/MRU record per way, and **one (sets x ways)x128 data RAM**,
+addressed by `{set, way}` (1024x128 and `{set[7:0], way[1:0]}` in the 16 KiB
+four-way geometry, 256x128 and `{set[5:0], way[1:0]}` in the 4 KiB one).
 Each is an `n2l_cache_array` backed by the common
 [`n2a_sdp_ram_enabled`](../../common/memory/SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram).
 An ordinary lookup first enables the tag read; comparison then selects the
@@ -234,28 +236,41 @@ store byte merges and load/probe visibility.
 
 ### Cache geometry
 
-Both caches share one geometry, selected by `CACHE_SET_ADRS_WIDTH`
-(the `n2l_soc`, `n2l_icache`/`n2l_dcache` and `n2l_cache_pipe_wrap` set-index
-width; [package](../../../../src/nand2linux/rtl/ls/n2l_cache_pkg.sv)):
+The I-cache and the D-cache each have their own geometry: a set-index width
+and a way-index width (log2 sets, log2 ways). `n2l_soc` takes
+`ICACHE_SET_ADRS_WIDTH`, `ICACHE_WAY_WIDTH`, `DCACHE_SET_ADRS_WIDTH` and
+`DCACHE_WAY_WIDTH`. It passes them to `n2l_icache`/`n2l_dcache` and down to
+`n2l_cache_top`, `n2l_cache_pipe_wrap` and `n2l_cache_pipe` as `SET_ADRS_WIDTH`
+and `WAY_WIDTH`. The defaults live in the
+[package](../../../../src/nand2linux/rtl/ls/n2l_cache_pkg.sv):
 
-| Board | Width | Sets | Size per cache | Split: tag / set / offset | Tag RAM | Data RAM |
-| --- | --- | --- | --- | --- | --- | --- |
-| DE2-115 (product default) | 8 | 256 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
-| Smallest legal (DV eviction-pressure targets only, no product consumer) | 6 | 64 | 4 KiB | `[31:10]` / `[9:4]` / `[3:0]` | 64x100 | 256x128 |
+| Geometry | Sets x ways | Size | Split: tag / set / offset | Tag RAM | Data RAM |
+| --- | --- | --- | --- | --- | --- |
+| DE2-115 product default, both sides | 256 x 4 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
+| Small eviction-pressure profile of either side (DV only, no product consumer) | 64 x 4 | 4 KiB | `[31:10]` / `[9:4]` / `[3:0]` | 64x100 | 256x128 |
 
-The way is chosen by tag match or replacement, never by an address bit. One
-way (sets x 16 bytes) must not exceed one 4 KiB Sv32 page; the cache pipe
-rejects a larger set count at elaboration. In the 16 KiB geometry a way is
-exactly one page, so the tag is the physical page number and the set index
-lies inside the page offset: a virtual and its physical address select the
-same set, so a virtually-indexed, physically-tagged lookup needs no alias
-handling. The data side uses this ([data-side VIPT](#data-side-vipt-and-late-faults)).
-Growth beyond 16 KiB adds ways; the address split does not change. Line size,
-associativity, replacement, write-back/write-allocate, the I-cache probe of the
+The way is chosen by tag match or replacement, never by an address bit. Each
+side has an elaboration rule in the cache pipe:
+
+- **D-cache, virtually indexable.** One way (sets x 16 bytes) must not exceed one
+  4 KiB Sv32 page; the pipe rejects a larger D set count at elaboration. In the
+  16 KiB geometry a way is exactly one page, so the tag is the physical page
+  number and the set index lies inside the page offset. A virtual and its
+  physical address therefore select the same set, and a virtually-indexed,
+  physically-tagged lookup needs no alias handling
+  ([data-side VIPT](#data-side-vipt-and-late-faults)). D growth beyond 16 KiB
+  adds ways; the address split does not change.
+- **I-cache, physically indexed and tagged.** Fetch looks up the translated
+  physical address (the retained fetch buffer holds physical lines too), so an
+  I way may span more than one page. A larger I set count is accepted, and
+  its set index may use translated address bits.
+- **Both sides** need at least two sets and two ways.
+
+Line size, replacement, write-back/write-allocate, the I-cache probe of the
 D-cache and every hit/miss/fill/evict edge are identical in every geometry.
 The reset and `fence.i` tag sweeps clear one set per cycle, so they last 256
-cycles in the product geometry; the warm-reset release bound scales with the
-set count.
+cycles in the product geometry. The warm-reset release bound covers the larger
+of the two sides' set counts, because both sweeps run in parallel.
 
 The tag reset/clear sweep has write-port priority and suppresses admission
 until complete. Data storage is not reset. Backend selection remains in the

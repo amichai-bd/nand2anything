@@ -3,8 +3,10 @@
 // Demand classification may change until admission; accepted probe/RAM identities
 // remain stable. Fence suppresses delivery while all owed work still drains.
 module n2l_icache #(
-    // Set count (n2l_cache_pkg "Geometry"): 256 sets = 16 KiB, 64 = 4 KiB
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // I-side geometry (n2l_cache_pkg "Geometry"): physically indexed, no
+    // page rule. 256 sets x 4 ways = 16 KiB by default, 64 sets = 4 KiB
+    parameter int SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH
 ) (
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                             clk,
@@ -502,7 +504,7 @@ module n2l_icache #(
     `N2A_DFF_RST_EN(byp_latch_data_Q1H, next_byp_latch_data_Q1H, clk,
                 byp_latch_capture, rst, '0)
 
-    n2l_cache_top #(.DATA_SIDE (1'b0), .SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_cache_top (
+    n2l_cache_top #(.DATA_SIDE (1'b0), .SET_ADRS_WIDTH (SET_ADRS_WIDTH), .WAY_WIDTH (WAY_WIDTH)) u_rv_cache_top (
         .clk              (clk),
         .rst              (rst),
         .clear            (clear_tags),
