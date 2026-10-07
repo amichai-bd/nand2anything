@@ -247,25 +247,30 @@ module n2l_cache_pipe #(
     // order: node n has children 2n+1 and 2n+2, the leaves after the last
     // node are the ways, a clear bit sends the victim search to the left
     // subtree and a set bit to the right. The field's top bit is unused (0).
+    // The walk keeps the way prefix chosen so far: at depth `level` the node
+    // is 2^level - 1 + prefix (at most NUM_WAYS - 2), so a WAY_WIDTH-bit index
+    // addresses exactly the NUM_WAYS-bit field, and the leaf is the prefix.
     always_comb begin : plru_victim
-        int node;
-        node = 0;
-        for (int level = 0; level < WAY_WIDTH; level++)
-            node = 2 * node + 1 + int'(rd_data_set_rsp_Q2H.mru[node]);
+        logic [WAY_WIDTH-1:0] prefix, node;
+        prefix = '0;
+        for (int level = 0; level < WAY_WIDTH; level++) begin
+            node   = WAY_WIDTH'((1 << level) - 1) + prefix;
+            prefix = (prefix << 1) | WAY_WIDTH'(rd_data_set_rsp_Q2H.mru[node]);
+        end
         plru_victim_Q2H = '0;
-        plru_victim_Q2H[node - (NUM_WAYS - 1)] = 1'b1;
+        plru_victim_Q2H[prefix] = 1'b1;
     end
     // An access (the hit way, else the fill victim) points every node on its
     // path away from itself
     always_comb begin : plru_touch
-        int node;
-        logic [WAY_WIDTH-1:0] way;
+        logic [WAY_WIDTH-1:0] way, prefix, node;
         way = hit_Q2H ? way_tag_enc_match_Q2H : set_ways_enc_victim_Q2H;
         plru_touched_Q2H = rd_data_set_rsp_Q2H.mru;
-        node = 0;
+        prefix = '0;
         for (int level = 0; level < WAY_WIDTH; level++) begin
+            node   = WAY_WIDTH'((1 << level) - 1) + prefix;
             plru_touched_Q2H[node] = !way[WAY_WIDTH-1-level];
-            node = 2 * node + 1 + int'(way[WAY_WIDTH-1-level]);
+            prefix = (prefix << 1) | WAY_WIDTH'(way[WAY_WIDTH-1-level]);
         end
     end
     assign set_ways_lru_Q2H  = DATA_SIDE ? ~rd_data_set_rsp_Q2H.mru : plru_victim_Q2H;
