@@ -73,16 +73,16 @@ Ports and tie-offs:
 | --- | --- |
 | `clk_i`, `reset_i` | 25 MHz system clock and active-high synchronous system reset: the loader and the backing reset with it, the console core with the derived core reset ([below](#reset-domains)). |
 | `rom_load_write_i`, `rom_load_address_i[20:0]`, `rom_load_data_i[7:0]`, `rom_load_ready_o` | The direct preload port (simulation): a ROM write into the backing's [load port](../cartridge/HAS.md#load-port), held until an edge samples `rom_load_ready_o` high, with the header bytes captured by the mapper as they pass. Ready requires the backing ready and no earlier load outstanding: during system reset (responses are dropped) the on-chip backing takes one write per edge; after reset it takes one every second edge, and the SDRAM backing is not ready during reset or its power-up and then one write per access. Never used while the loader has a request in progress (an assertion checks it). |
-| `uart_rx_i`, `uart_tx_o` | The loader's 8-N-1 line ([uart HAS](../uart/HAS.md#link)); the later board top maps them to pins. |
+| `uart_rx_i`, `uart_tx_o` | The loader's 8-N-1 line ([uart HAS](../uart/HAS.md#link)); the [board top](../fpga/HAS.md#pins-and-electrical-interfaces) maps them to Arduino D0/D1. |
 | `core_reset_o` | The console core's reset level, for observation. |
-| `buttons_i[7:0]` | Active-high buttons in the [joypad order](../joypad/HAS.md#button-input) (Right, Left, Up, Down, A, B, Select, Start); debounced by the later board wrapper. |
+| `buttons_i[7:0]` | Active-high buttons in the [joypad order](../joypad/HAS.md#button-input) (Right, Left, Up, Down, A, B, Select, Start); supplied by the [board top](../fpga/HAS.md#joypad-input) from the JTAG keyboard and debounced board controls. |
 | `serial_tx_valid_o`, `serial_tx_data_o[7:0]` | The serial port's [transmit observation](../serial/HAS.md#interfaces): one cycle per completed byte; the later host UART forwards it. |
 | `retirement_o` | The CPU's 143-bit architectural observation record; observation only. |
 | `halted_o`, `stopped_o`, `locked_o`, `fault_o` | CPU execution status. |
 | `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]`, `line_start_o`, `frame_start_o` | The PPU [pixel stream and markers](../video/HAS.md#interface), one pulse per pixel; the display tier consumes the same stream inside. |
 | `vga_red_o[3:0]`, `vga_green_o[3:0]`, `vga_blue_o[3:0]`, `vga_hsync_o`, `vga_vsync_o`, `pixel_start_o` | The display tier's [VGA output](../display/HAS.md#interface): 4:4:4 RGB, active-low syncs and the output-frame start pulse; the later board top maps them to pins. |
 | `frame_swapped_o`, `frame_dropped_o`, `frame_repeated_o`, `display_valid_o` | The display tier's [bank-policy observation](../display/HAS.md#interface). |
-| `dram_addr_o[12:0]`, `dram_ba_o[1:0]`, `dram_cas_n_o`, `dram_cke_o`, `dram_clk_o`, `dram_cs_n_o`, `dram_dqml_o`, `dram_dqmh_o`, `dram_ras_n_o`, `dram_we_n_o`, `dram_dq_o[15:0]`, `dram_dq_oe_o`, `dram_dq_i[15:0]` | The DE10-Lite SDRAM pins of the [SDRAM backing](../storage/HAS.md#controller-interface) with the data bus split; idle (device deselected, clock low, bus released) when the on-chip backing is selected. The board top resolves the data bus onto `DRAM_DQ`. |
+| `dram_addr_o[12:0]`, `dram_ba_o[1:0]`, `dram_cas_n_o`, `dram_cke_o`, `dram_clk_o`, `dram_cs_n_o`, `dram_dqml_o`, `dram_dqmh_o`, `dram_ras_n_o`, `dram_we_n_o`, `dram_dq_o[15:0]`, `dram_dq_oe_o`, `dram_dq_i[15:0]` | The DE10-Lite SDRAM pins of the [SDRAM backing](../storage/HAS.md#controller-interface) with the data bus split; idle (device deselected, clock low, bus released) when the on-chip backing is selected. The [board top](../fpga/MAS.md#composition) resolves the data bus onto `DRAM_DQ`. |
 
 Inside: the joypad's selected-active level and wake pulse drive the CPU's
 STOP policy and release, so a selected button press ends STOP. No boot ROM
@@ -195,10 +195,14 @@ the storage and game-loading tier: the host loads an owned 8-bank MBC1 image
 over the UART into the SDRAM backing while the core is held, reads it back,
 releases the core, the program runs from SDRAM through the mapper at the
 unstretched cadence to an exact signature, and the cartridge RAM is read
-back over the UART. The composed system smoke with audio observables, and
-the board work, are later tiers. The
+back over the UART. The
 [direct preload test](DV.md#n2m_system-direct-preload) shares one load port
-between the direct preload path and the loader.
+between the direct preload path and the loader. The board tier is the
+[DE10-Lite board top](../fpga/HAS.md): `n2m_de10_lite` wraps this system
+with the SDRAM backing and loader on the board pins, the PLL, reset, host
+JTAG joypad, board controls, VGA pins and status display, verified by its
+[board smoke](../fpga/DV.md) and its Quartus fit/timing gate. The composed
+system smoke with audio observables is a later tier.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 

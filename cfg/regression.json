@@ -5205,6 +5205,28 @@
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
       },
       "level": "level1"
+    },
+    "registry:n2m_de10_lite:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "de10_lite",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 900,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/background.asm",
+        "src/nand2mario/sw/system/background_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ],
+      "level": null
     }
   }
 }

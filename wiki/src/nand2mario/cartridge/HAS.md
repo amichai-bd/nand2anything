@@ -161,8 +161,8 @@ RAM except on an edge where the mapper accesses the RAM store (the load
 request is then accepted on the next edge). Store contents have no reset or
 power-up value. `n2m_system` sizes both by parameter for simulation (default
 the full MBC1 reach; the registry's system targets choose smaller backings
-where the image allows); the FPGA composition sets its own sizes in its
-wrapper. The [SDRAM backing](../storage/HAS.md#sdram-cartridge-backing)
+where the image allows). The [board top](../fpga/HAS.md#configuration)
+uses the SDRAM backing only; the on-chip backing is a simulation option. The [SDRAM backing](../storage/HAS.md#sdram-cartridge-backing)
 implements the same two ports with the SDRAM latencies.
 
 ## Consumers and verification
