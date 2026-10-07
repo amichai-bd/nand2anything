@@ -133,7 +133,10 @@ stalled. Both lifetime owners may wait in MC independently, and the returned
 ID selects the corresponding owner record. Once accepted, the line remains
 irrevocable until its response.
 The controller retains a stable held SDRAM transaction; class service follows
-the rotating policy in the pending-store concurrency contract below. A demand arriving after speculative RAM capture may wait
+the demand-first policy in the pending-store concurrency contract below. Each
+RAM offer carries its owner's registered demand class (`fetch_req_demand`), and
+promoting a queued prefetch owner to demand promotes its MC queue entry by
+line (`fetch_promote_valid`/`fetch_promote_line`). A demand arriving after speculative RAM capture may wait
 for that transaction; this committed delay is distinct from new admission
 priority. No controller timing, cache capacity or clock changes follow from the
 fetch-buffer policy.
@@ -1315,7 +1318,8 @@ allowing several SDRAM fills to remain outstanding together. The I-fetch overlay
 I and D have separate pending counts and response ports. Auxiliary reads retain
 their existing single-owner response lifetime.
 
-The I-fetch queue has two request slots with independent response ownership;
+The I-fetch queue (`FETCH_QUEUE_DEPTH`, up to four with three-bit IDs; two
+instantiated) has independent response ownership and a demand bit per entry;
 both retained I-side demand/prefetch owners can be accepted independently.
 Returned IDs select their original owner records; an unaccepted offer remains
 stable across redirects or demand promotion. Bypass likewise retains its old
@@ -1352,27 +1356,39 @@ line cannot make an older returned read mutate. Only one complete response is
 selected into the response register per cycle; an SDRAM completion has a
 reserved capture opportunity when it coincides with a forwarding candidate.
 
-Use rotating service across D reads, I reads, auxiliary reads and writes.
-The cursor advances only when a physical operation is accepted or a buffered
-read snapshot is captured. Write-buffer urgency permits a selected write to
-retain the cursor for one additional consecutive write, then an eligible
-read gets a turn. Urgency does not restart rotation ahead of waiting reads. Within D reads, waiting demand may bypass unrelated queued
-stores, but after two demand grants an eligible older store fill receives a
-grant. A previously presented request is immutable until accepted; arbitration
-never replaces it while SDRAM is not ready. A grant may coincide with the
-completion of the operation in flight (a read's response cycle or a write's
-precharge cycle, the controller's capture points); a buffered-line forward
-still requires no operation in flight, so at most one completion enters the
-response register per cycle. An eligible class is serviced
-within eight completed arbitration opportunities (excluding an operation
-already in flight). The oldest eligible D store receives service within three D grants. With
-`k` older queued stores, a store is selected within `3*(k+1)` D grants; the
-five-slot queue therefore bounds any continuously eligible store to 15 D
-grants, assuming the MC follows the queue's selected candidates. A controller
-choice already held before eligibility can precede that count. The three-grant
-bound is per oldest store, not a claim that all five entries can complete in
-three grants. Tests express bounds in completed opportunities; cycle deadlines also include
-bounded backend stalls, refresh, and the current operation's worst-case cost.
+Selection is demand first, from registered state only. Each grant takes the
+first of:
+
+1. a class whose head has waited `MC_AGE_LIMIT` (64) cycles without service
+   (the starvation guard); among several, the fixed order is write, D fill,
+   auxiliary, I fetch;
+2. a write while the buffer drains: draining starts when the buffer holds
+   `MC_WB_URGENT` (2) entries and continues until it is empty;
+3. a demand read: the D-fill candidate with demand set, the auxiliary slot
+   (a serial host or bypass read) or the I-fetch candidate with demand set,
+   rotating with equal priority;
+4. a background read: a store fill or an I prefetch, rotating;
+5. a write.
+
+Each rotation cursor advances only when a read of its group is accepted or
+forwarded. Within D reads, waiting demand may bypass unrelated queued stores,
+but after two demand grants an eligible older store fill becomes the queue's
+candidate. A previously presented request is immutable until accepted;
+arbitration never replaces it while SDRAM is not ready. A grant may coincide
+with the completion of the operation in flight (a read's response cycle or a
+write's precharge cycle, the controller's capture points). A buffered-line
+forward answers the read the selection would choose, and still requires no
+operation in flight, so at most one completion enters the response register
+per cycle.
+
+A class's head age resets whenever the class is served or empty. An aged class
+is therefore served within the other aged classes, the operation in flight
+and a refresh. The controller asserts a per-class bound of `MC_AGE_LIMIT`
+plus four 19-cycle operations plus 8 cycles. Writes cannot starve: the drain
+and the guard both force them, and `wr_ready` (two free entries) keeps posted
+writes from overflowing the buffer. Background reads wait behind demand reads
+at most until the guard fires. Tests express bounds in cycles, including
+bounded backend stalls, refresh and the current operation's worst-case cost.
 
 ### Maintenance and verification boundary
 

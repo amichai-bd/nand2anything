@@ -961,11 +961,15 @@ The directed discriminators are:
   Three younger channel requests complete once in fill/data/fetch order from
   the registered full writeback line before initialization, without physical
   reads. The held write still drains to the device after initialization.
-- After a completed write, rotation serves simultaneous fill/data/fetch demand
-  before the next write. Two queued entries reach the urgent threshold while
-  an older fetch is in flight; at the next write turn both may drain before
-  the waiting reads, bounded to two consecutive write grants. Actual public acceptances determine
-  whether an operation was consumed, not merely presented or later observed.
+- After a completed write, demand rotation serves simultaneous fill/data/fetch
+  demand before the next write. Two queued entries reach the drain threshold
+  (`MC_WB_URGENT`) while an older fetch is in flight, so both drain before the
+  waiting reads. A demand auxiliary read goes before a queued store fill and
+  an I prefetch, which rotate before one buffered write. The scoreboard models
+  the demand-first selection exactly, including head ages, the drain flag and
+  both rotation cursors, so every presented request is checked against it.
+  Actual public acceptances determine whether an operation was consumed, not
+  merely presented or later observed.
 - Two younger overlapping masked word posts during an accepted read must
   forward newest bytes into its older raw device result. Untouched bytes remain
   intact; a subsequent read after real drain independently verifies persistence.
@@ -3264,7 +3268,7 @@ substitutes for that evidence.
 | MC queued ownership | `n2l_mc_queued_owners`, MC public ports | Fill D5/I2/aux1 with the backend stalled, refuse an extra D request, promote a queued demand without replacing the held device request, accept another D owner while the first is active, and check nine exact owner/ID/data responses and physical addresses. Assert quiesce with a held request: that request must complete, the other eight owners must remain queued without new device selection, and releasing quiesce must resume service. Check that `drained` stays low through the final registered reply. |
 | MC read-class service | `n2l_mc_bounded_read_classes`, MC public ports | Replenish D requests while I and auxiliary requests wait. Each waiting class must receive service within eight opportunities after the previously held operation. Check all 29 accepted reads against independently generated line data, exact IDs and exactly-once responses. This read-only witness does not establish write-urgency or refresh bounds. |
 | Partial WB ordering | `n2l_mc_partial_write_order`, MC public ports | Hold a read before a partial post, overlay only registered bytes at response capture, merge a younger byte on that edge, then pop the write while allocating a younger same-line byte. A subsequent read must wait for the in-flight write and combine physically committed bytes with the retained newer byte. Check exact masks/data for two READs, two WRITEs and exactly two correctly identified responses. |
-| Mixed MC class service | `n2l_mc_mixed_classes`, MC public ports | Sustain 20 D, 20 I and 20 auxiliary reads plus 24 full-line writes. Independently track accepted owners, queued classes and posted data; check all 84 physical operations and 60 responses, eight-opportunity class bounds, and at most two consecutive writes while reads wait. Require coverage of two consecutive urgent writes. Initial and recurring backend pauses test handshake stability; actual SDRAM refresh remains a separate composed-model gate. |
+| Mixed MC class service | `n2l_mc_mixed_classes`, MC public ports | Sustain 20 D, 20 I and 20 auxiliary reads plus 24 full-line writes. Independently track accepted owners, queued classes and posted data; check all 84 physical operations and 60 responses, and that no eligible class waits past the starvation guard (`MC_AGE_LIMIT` 64 plus 48 cycles). Store fills and I prefetches are background and auxiliary reads are demand. Require coverage of a write drain (two or more consecutive writes while reads wait). Initial and recurring backend pauses test handshake stability; actual SDRAM refresh remains a separate composed-model gate. |
 | Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | For each fill/data/fetch channel, post a full line with backend acceptance held low; the matching read returns within 12 clocks to exactly its owner. Two cases post a younger line update on the response capture edge: require the old immutable response and updated eventual write. Release backend and require exactly one physical operation, the retained write with exact address/data. |
 | Existing admission and merging | `n2l_dcache_tq_admission` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
 

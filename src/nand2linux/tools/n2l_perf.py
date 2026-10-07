@@ -135,7 +135,7 @@ def identity(config, images, manifest, vmlinux, profile, seed):
                   'retained_fetch_lines': 4, 'icache_owners': 2},
         'memory_controller': {'fetch_queue': 2, 'fill_queue': 5, 'data_slot': 1,
                               'write_buffer': sdram['MC_WB_DEPTH'], 'write_urgent': sdram['MC_WB_URGENT'],
-                              'policy': 'closed-row, one operation in flight, rotating write/fill/data/fetch'},
+                              'policy': 'closed-row, one operation in flight, demand-first (age guard 64, write drain from MC_WB_URGENT to empty)'},
         'sdram_timing': {k: v for k, v in sdram.items() if k.startswith('SDRAM_')},
         'image': {
             'memory_sha256': manifest['memory_sha256'],
