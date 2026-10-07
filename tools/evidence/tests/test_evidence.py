@@ -74,6 +74,8 @@ class SchemaTests(unittest.TestCase):
             (lambda d: d["metrics"]["board"].update(fps=1), "$.metrics.board.fps"),
             (lambda d: d["links"].update(perf_history="workdir/x.json"), "perf_history"),
             (lambda d: d["links"].update(related=["304"]), "$.links.related"),
+            (lambda d: d["links"].update(perf_history="wiki/perf-history/n2l/records/r.json"),
+             "$.metrics.perf: must be omitted"),
         ]
         for mutate, fragment in cases:
             with self.subTest(fragment=fragment):
@@ -110,6 +112,21 @@ class BudgetTests(unittest.TestCase):
         _lines, failures = evidence.check([a, b])
         self.assertEqual(len(failures), 1)
         self.assertIn("330-a, 330-b", failures[0])
+
+    def test_naming_one_directory_checks_its_whole_group(self):
+        issue = copy.deepcopy(VALID)
+        write(self.root / "issue316", issue, {"a.json": 160 * 1024})
+        named = write(self.root / "pr-330", VALID, {"b.json": 160 * 1024})
+        other = copy.deepcopy(VALID)
+        other.update(pr=331)
+        write(self.root / "pr-331", other, {"c.json": 250 * 1024})
+        argv = ["check", str(named)]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(evidence.main(argv), 1)
+        self.assertIn("FAIL issue316", out.getvalue())
+        self.assertNotIn("pr-331", out.getvalue())
+        self.assertEqual([p.name for p in evidence.with_groups([named])], ["pr-330", "issue316"])
 
     def test_missing_and_invalid_evidence_fail(self):
         bare = self.root / "bare"

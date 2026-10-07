@@ -125,6 +125,10 @@ def validate(doc) -> list[str]:
                 _int(v) and v > 0 for v in links.get("related", [])):
             errors.append("$.links.related: must be a list of issue or PR numbers")
 
+    if isinstance(doc.get("metrics"), dict) and doc["metrics"].get("perf") is not None \
+            and isinstance(links, dict) and links.get("perf_history") is not None:
+        errors.append("$.metrics.perf: must be omitted when links.perf_history names the record")
+
     limitations = doc.get("limitations")
     if not (isinstance(limitations, list) and all(_str(v) for v in limitations)):
         errors.append("$.limitations: must be a list of strings")
@@ -179,6 +183,25 @@ def evidence_dirs(dirs: list[Path], root: Path | None) -> list[Path]:
     if dirs:
         return list(dirs)
     return sorted(p for p in root.iterdir() if p.is_dir()) if root else []
+
+
+def with_groups(dirs: list[Path]) -> list[Path]:
+    """Add every sibling directory that shares a named directory's budget group.
+
+    Evidence directories live side by side in one store, so a group split over
+    several directories (an issue directory and its PR directory) is checked
+    whole even when only one of them is named.
+    """
+    wanted = {}
+    for path in dirs:
+        wanted.setdefault(path.resolve().parent, set()).add(group_key(path, load(path)[0]))
+    found = list(dirs)
+    seen = {path.resolve() for path in dirs}
+    for store, keys in wanted.items():
+        for sibling in sorted(p for p in store.iterdir() if p.is_dir() and p.resolve() not in seen):
+            if group_key(sibling, load(sibling)[0]) in keys:
+                found.append(sibling)
+    return found
 
 
 def group_key(path: Path, doc) -> str:
@@ -317,6 +340,8 @@ def main(argv=None) -> int:
             parser.error(f"not a directory: {path}")
     paths = evidence_dirs(args.dirs, root)
     if args.command == "check":
+        if args.dirs:
+            paths = with_groups(paths)
         lines, failures = check(paths, args.budget_kib * 1024)
         print("\n".join(lines))
         for failure in failures:

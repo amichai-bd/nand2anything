@@ -179,8 +179,8 @@ Proof belongs in the PR or issue text. Local copies under the main checkout's
 issue** in total (300 KiB of file content, summed over every directory naming
 that PR or issue). Each directory holds one `evidence.json` in the
 [`n2a-evidence/1` schema](evidence-schema.md). Before removing worktrees, run
-`python3 tools/evidence/evidence.py check <dir>`; it checks the budget and the
-schema ([evidence tool](../tools/evidence/SPEC.md)).
+`python3 tools/evidence/evidence.py check <dir>`; it checks the schema and
+the budget of every directory naming the same PR or issue ([evidence tool](../tools/evidence/SPEC.md)).
 
 - Keep: `evidence.json`, summary JSON, comparison and verdict tables, short
   notes, exact commands, seeds and hashes, and a few-line excerpt of a

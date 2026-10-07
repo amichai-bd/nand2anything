@@ -38,7 +38,7 @@ not known is `null`, an empty list or an empty object, never a guess.
 
 A PR that commits a performance-history record sets `links.perf_history`
 and omits `metrics.perf`: the record is the committed source, and the tool
-reads IPC from it. `metrics.perf` holds IPC only when no record exists, for
+reads IPC from it; a document with both is rejected. `metrics.perf` holds IPC only when no record exists, for
 example a study measured before records began or another project's run.
 
 ## Example

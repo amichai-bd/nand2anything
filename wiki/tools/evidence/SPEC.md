@@ -5,7 +5,7 @@
 | Path | Role |
 | --- | --- |
 | [`tools/evidence/evidence.py`](../../../tools/evidence/evidence.py) | Standard-library entry point: `check` and `history`. |
-| [`tools/evidence/tests/test_evidence.py`](../../../tools/evidence/tests/test_evidence.py) | Unit tests on temporary directories: schema rejections, budget grouping, history ordering and record lookup. |
+| [`tools/evidence/tests/test_evidence.py`](../../../tools/evidence/tests/test_evidence.py) | Unit tests on temporary directories: schema rejections (including `metrics.perf` beside `links.perf_history`), budget grouping and group widening of named directories, history ordering and record lookup. |
 | [Evidence schema](../../bkm/evidence-schema.md) | The `n2a-evidence/1` fields. |
 | [Retained evidence budget](../../bkm/bkm_devops.md#retained-evidence-budget) | The 300 KB rule and the keep/do-not-keep lists. |
 
@@ -26,7 +26,10 @@ is a usage error (exit 2).
 schema and measures the directory as the sum of regular-file sizes (apparent
 bytes, symlinks not followed; `du -s --apparent-size`). The budget applies to
 a group: all directories naming the same PR, else the same issue, else the
-directory alone. The default budget is 300 KiB (307 200 bytes). It prints
+directory alone. Explicit `DIR` arguments are widened to their whole groups:
+every sibling directory in the same store that names the same PR or issue is
+checked and reported too, so naming one directory of a split group (for
+example `issue316` beside `pr-330`) never passes an over-budget group. The default budget is 300 KiB (307 200 bytes). It prints
 `PASS|FAIL <dir>: <size> KiB` per directory, `ERROR <message>` on stderr per
 violation, and a final `PASS|FAIL` summary; it exits 1 on any violation and 0
 otherwise. A missing or unparsable `evidence.json` is a violation.
