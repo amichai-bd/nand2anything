@@ -79,7 +79,7 @@ module n2l_perf_dside #(
     assign fill_accept = fill_offer && fill_ready;
     assign blocked = !bypass && lookup_valid && lookup_is_ram && !ready_q102;
 
-    localparam int NB = 34;
+    localparam int NB = 35;
     localparam string NAMES [NB] = '{
         "dc.read_access", "dc.read_miss", "dc.pte_read", "dc.pte_read_miss",
         "dc.core_read_lookup", "dc.core_read_hit", "dc.core_read_miss",
@@ -90,7 +90,8 @@ module n2l_perf_dside #(
         "dc.admit_blocked", "dc.admit_blocked.pipeline_credit", "dc.admit_blocked.tq_not_ready",
         "dc.admit_blocked.tq_free", "dc.admit_blocked.miss_hold", "dc.admit_blocked.store_hold",
         "dc.admit_blocked.fill_drain", "dc.admit_blocked.atomic_warm", "dc.admit_blocked.other",
-        "dc.warm_miss", "dc.clean", "dc.clean_busy", "dc.clean_writeback"
+        "dc.warm_miss", "dc.clean", "dc.clean_busy", "dc.clean_writeback",
+        "dc.read_miss_merged"
     };
     logic [NB-1:0] inc;
     always_comb begin
@@ -135,6 +136,8 @@ module n2l_perf_dside #(
         inc[31] = clean_start;
         inc[32] = clean_busy;
         inc[33] = clean_writeback;
+        // A read miss that joins a fill already in flight requests no new fill
+        inc[34] = read_miss && iss_merged;
     end
     n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
 

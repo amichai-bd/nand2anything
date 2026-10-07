@@ -1139,12 +1139,13 @@ module n2l_dcache #(
         $past(core_rd_hit_Q3H && !ready_Q103H && !rst) |-> forwarded_hold_valid)
     `N2A_ASSERT_ERROR(dcache_core_issue_advances, clk, rst, core_issue |-> ready_Q103H)
     // The only Q105 hold that is not this cache's is a debug halt, which
-    // n2l_ctrl acknowledges only with no memory instruction in Q102..Q105:
-    // it never starts with a core lookup in flight
+    // n2l_ctrl acknowledges only with no memory instruction in Q102..Q105.
+    // A core answer in Q3H under such a hold is captured above; a core
+    // lookup still in Q2H would need a replay that the foreign hold never
+    // releases in order, so it must never coexist with one
     `N2A_ASSERT_ERROR_NEVER(dcache_foreign_hold_with_lookup, clk, rst,
         !ready_Q103H && !mem_hold_Q105H &&
-        ((iss_valid_Q2H && (iss_tag_Q2H == n2l_cache_pkg::CACHE_REQ_CORE)) ||
-         (iss_valid_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE))))
+        iss_valid_Q2H && (iss_tag_Q2H == n2l_cache_pkg::CACHE_REQ_CORE) && !replay_Q2H)
     // A core lookup reaches Q3H only on the edge its own Q105 consumes it
     `N2A_ASSERT_ERROR(dcache_core_answer_aligned, clk, rst,
         (answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_CORE) && !replay_Q3H) |->

@@ -15,12 +15,12 @@ PS2 = 'src/nand2linux/rtl/other/n2l_ps2.sv'
 # n2l_ps2 gates acceptance during reset and takes keyboard injection from JTAG.
 # The inner DUT ties injection idle.
 PINS = {FIXTURE: '0f641311900f72b5b2cba6aaa83a57ab6e75d4004db0a7598fca9ea97de78b63',
-        INNER: 'f5538badf0bb3dde33b3fa031726875bcedcd77c81bb1612fc26b3ae8e14f6db',  # ties off the eight hostwin/mailbox bus arms
+        INNER: 'b9d1200451a6c626713377f0a2a0cb6fdc85fb0308739029d388892e2f255cf6',  # ties off the eight hostwin/mailbox bus arms
         PS2: '662b683d3c97dde8f6e4e2810525e290880e24b00a2f32f44cc673d668e6bcdf',
         'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
         'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
         CONTROL: 'c07a730813716926df1cc83c223f07369a1e3821419821399fc9ac31453b0bc0',
-        BUS: '38323287568ff0aac350ee241ed76b982b7753617f5b42b5111bef9aa1c90ade'}
+        BUS: '0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150'}
 NETS = ('clint_req_o', 'vga_req_o', 'host_ram_req_o', 'host_clint_req_o',
         'host_vga_req_o', 'warm_reset_req_o', 'host_warm_reset_req_o')
 # The uncontrolled Verilator inventory of this closure has 314 exact subjects; the control
