@@ -66,6 +66,9 @@ module n2l_icache #(
     typedef struct packed {
         t_fetch_owner_state state;
         logic speculative; // Original identity; promotion does not return this credit.
+        // Lookahead prefetch (the line after next): warms the cache only and
+        // is not inserted into the retained buffer unless promoted to demand
+        logic deep;
         logic demand;
         logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line;
         n2l_cache_pkg::t_cache_cl data;
@@ -238,7 +241,11 @@ module n2l_icache #(
     assign demand_need = fetch_lookup_Q100H && !buf_hit_any && !(|owner_match);
     assign demand_issue = !bypass && !invalidate && inv_state_Q1H == INV_IDLE && demand_need &&
                           free_owner_valid && cache_ready && (tq_free_count >= 2);
-    assign prefetch_candidate = fetch_line + n2l_pkg::CACHE_LINE_ADDR_W'((PREFETCH_DISTANCE >= 2 && next_line_covered) ? 2 : 1);
+    logic prefetch_lookahead, prefetch_req_deep_Q1H, prefetch_deep_sel;
+    assign prefetch_lookahead = (PREFETCH_DISTANCE >= 2) && next_line_covered;
+    assign prefetch_candidate = fetch_line + n2l_pkg::CACHE_LINE_ADDR_W'(prefetch_lookahead ? 2 : 1);
+    assign prefetch_deep_sel = prefetch_wanted ? prefetch_lookahead : prefetch_req_deep_Q1H;
+    `N2A_DFF_RST_EN(prefetch_req_deep_Q1H, prefetch_lookahead, clk, prefetch_wanted, rst, 1'b0)
     assign prefetch_wanted = fetch_consumed;
     assign prefetch_sel_valid = prefetch_wanted || prefetch_req_valid_Q1H;
     assign prefetch_line_sel = prefetch_wanted ? prefetch_candidate : prefetch_req_line_Q1H;
@@ -397,6 +404,7 @@ module n2l_icache #(
             next_owner[free_owner] = '0;
             next_owner[free_owner].state = OWN_LOOKUP;
             next_owner[free_owner].speculative = prefetch_issue;
+            next_owner[free_owner].deep = prefetch_issue && prefetch_deep_sel;
             next_owner[free_owner].demand = demand_issue;
             next_owner[free_owner].line = core2cache_req.address[31:4];
         end
@@ -414,8 +422,12 @@ module n2l_icache #(
         end
     end
     always_comb begin
+        // A deep (lookahead) prefetch that is still speculative warms the
+        // cache only: no retained-buffer insertion on its hit or its fill
         buf_write = !bypass && inv_state_Q1H == INV_IDLE &&
-                    ((answered_Q3H && pipe_hit_Q3H) || fill_lands);
+                    ((answered_Q3H && pipe_hit_Q3H &&
+                      !(owner_Q1H[iss_owner_Q3H].deep && !owner_Q1H[iss_owner_Q3H].demand)) ||
+                     (fill_lands && !(owner_Q1H[response_pick].deep && !owner_Q1H[response_pick].demand)));
         buf_write_line = fill_lands ? fill_line : iss_line_Q3H;
         buf_write_data = fill_lands ? fill_lands_data : pipe_rd_line_Q3H;
         buf_write_prefetched = fill_lands ? fill_is_prefetch : prefetch_hit_now;
