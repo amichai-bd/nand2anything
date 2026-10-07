@@ -48,7 +48,21 @@ module n2l_sdram_ctrl #(
     // returns the first beat one device cycle earlier (JEDEC: data is valid
     // *by* edge n + CL, driven after edge n + CL - 1), so the board passes
     // CL - 1 (bench finding, fpga/DE2-115.md "SDRAM").
-    parameter int READ_CAPTURE     = n2l_sdram_pkg::SDRAM_READ_CAPTURE
+    parameter int READ_CAPTURE     = n2l_sdram_pkg::SDRAM_READ_CAPTURE,
+    // #312 study: the data-bus width (16: BL8 per line, 32: BL4 per line)
+    // and the device timing profile in cycles of this controller's clock
+    parameter int DQ_W             = n2l_sdram_pkg::SDRAM_DATA_W,
+    parameter int TRCD             = n2l_sdram_pkg::SDRAM_TRCD,
+    parameter int TRP              = n2l_sdram_pkg::SDRAM_TRP,
+    parameter int TRC              = n2l_sdram_pkg::SDRAM_TRC,
+    parameter int TWR              = n2l_sdram_pkg::SDRAM_TWR,
+    parameter int TMRD             = n2l_sdram_pkg::SDRAM_TMRD,
+    parameter int POWERUP_CYCLES   = n2l_sdram_pkg::SDRAM_POWERUP_CYCLES,
+    parameter int EARLY_MARGIN     = n2l_sdram_pkg::SDRAM_REFRESH_EARLY_MARGIN,
+    // #312 study: cycles between the last captured beat and the response
+    // (an I/O capture register re-timed into this domain: the 50 MHz board
+    // capture cannot use the half-cycle scheme, n2d fpga/MAS.md)
+    parameter int READ_EXTRA       = 0
 )
 (
     input  logic                                      clk,
@@ -86,7 +100,9 @@ module n2l_sdram_ctrl #(
     output logic                                      DRAM_CKE,
     output logic                                      DRAM_CLK,
     output logic                                      DRAM_CS_N,
-    inout  tri   [n2l_sdram_pkg::SDRAM_DATA_W-1:0]    DRAM_DQ,
+    inout  tri   [DQ_W-1:0]                           DRAM_DQ,
+    // #312 study: DQM of the upper x16 chip (held high on a 16-bit bus)
+    output logic [1:0]                                DRAM_DQM_HI,
     output logic                                      DRAM_DQML,
     output logic                                      DRAM_RAS_N,
     output logic                                      DRAM_DQMH,
@@ -97,9 +113,14 @@ module n2l_sdram_ctrl #(
     n2l_sdram_pkg::t_sdram_state   next_state;
     n2l_sdram_pkg::t_sdram_command command;
     logic           drive_data;
-    logic [n2l_sdram_pkg::SDRAM_DATA_W-1:0] write_beat;
+    localparam int BEATS = n2l_sdram_pkg::SDRAM_LINE_W / DQ_W;
+    localparam int BEAT_BYTES = DQ_W / 8;
+    // Mode register: CL2, sequential, burst length 8 (BL8) or 4 (BL4)
+    localparam logic [12:0] MODE_VALUE = (BEATS == 8) ? n2l_sdram_pkg::SDRAM_MODE_VALUE : 13'h022;
+    logic [DQ_W-1:0] write_beat;
     logic           mask_low;
     logic           mask_high;
+    logic [1:0]     mask_hi;
     logic [2:0]     beat_index;
     logic           refresh_issued;
     logic           memory_safe_d;
@@ -109,22 +130,22 @@ module n2l_sdram_ctrl #(
 
     // Last age at which a refresh can still start and finish inside the
     // deadline; the offer needs two more cycles of margin (offer, commit)
-    localparam int SAFE_HOLD_R = REFRESH_DEADLINE - (n2l_sdram_pkg::SDRAM_TRC + 2);
+    localparam int SAFE_HOLD_R = REFRESH_DEADLINE - (TRC + 2);
 
     `N2A_ASSERT_PARAM(g_safe_hold_margin, REFRESH_INTERVAL < SAFE_HOLD_R - 2,
         "n2l_sdram_ctrl REFRESH_INTERVAL must leave the SAFE_HOLD offer margin")
 
     // An idle engine refreshes early from this age (opportunistic refresh)
-    localparam int REFRESH_EARLY = REFRESH_INTERVAL - n2l_sdram_pkg::SDRAM_REFRESH_EARLY_MARGIN;
+    localparam int REFRESH_EARLY = REFRESH_INTERVAL - EARLY_MARGIN;
 
     // The sequencer's exact spacings need these lower bounds: one WAIT cycle
     // after ACTIVATE, RECOVERY and a write's PRECHARGE; the read PRECHARGE
     // (at READ + BL) inside the capture window; tRP met by a capture in the
     // response cycle (READ + READ_CAPTURE + BL + 1 >= READ + BL + tRP)
     `N2A_ASSERT_PARAM(g_sequencer_spacing,
-        (n2l_sdram_pkg::SDRAM_TRCD >= 2) && (n2l_sdram_pkg::SDRAM_TRP >= 2) &&
-        (n2l_sdram_pkg::SDRAM_TWR >= 2) && (READ_CAPTURE >= 1) &&
-        (READ_CAPTURE + 1 >= n2l_sdram_pkg::SDRAM_TRP) &&
+        (TRCD >= 1) && (TRP >= 1) &&
+        (TWR >= 2) && ((BEATS == 8) || (BEATS == 4)) && (READ_CAPTURE >= 1) &&
+        (READ_CAPTURE + 1 >= TRP) &&
         (REFRESH_EARLY > 0) && (REFRESH_EARLY < REFRESH_INTERVAL),
         "n2l_sdram_ctrl timing profile violates the sequencer spacing bounds")
 
@@ -140,7 +161,7 @@ module n2l_sdram_ctrl #(
                            ((state_Q1H.phase == n2l_sdram_pkg::SDRAM_COMPLETE) && !state_Q1H.write) ||
                            ((state_Q1H.phase == n2l_sdram_pkg::SDRAM_PRECHARGE) && state_Q1H.write &&
                             state_Q1H.initialized);
-    assign request_ready = !rst && capture_point && (state_Q1H.refresh_age < 8'(REFRESH_INTERVAL));
+    assign request_ready = !rst && capture_point && (state_Q1H.refresh_age < 11'(REFRESH_INTERVAL));
     assign take          = request_valid && request_ready && !mem_quiesce;
     assign response_valid = !rst && (state_Q1H.phase == n2l_sdram_pkg::SDRAM_COMPLETE) && !state_Q1H.write;
     assign response_data  = state_Q1H.read_data;
@@ -163,11 +184,15 @@ module n2l_sdram_ctrl #(
     // Byte masks: everything masked before initialisation; during a write
     // beat the operation's mask for that beat; unmasked otherwise (reads)
     assign beat_index = state_Q1H.count[2:0];
-    assign mask_low   = drive_data ? !state_Q1H.mask[{beat_index, 1'b0}] : 1'b0;
-    assign mask_high  = drive_data ? !state_Q1H.mask[{beat_index, 1'b1}] : 1'b0;
+    assign mask_low   = drive_data ? !state_Q1H.mask[int'(beat_index) * BEAT_BYTES]     : 1'b0;
+    assign mask_high  = drive_data ? !state_Q1H.mask[int'(beat_index) * BEAT_BYTES + 1] : 1'b0;
+    assign mask_hi    = (BEAT_BYTES < 4) ? 2'b11 :
+                        drive_data ? {!state_Q1H.mask[(int'(beat_index) * BEAT_BYTES + 3) % n2l_sdram_pkg::SDRAM_MASK_W],
+                                      !state_Q1H.mask[(int'(beat_index) * BEAT_BYTES + 2) % n2l_sdram_pkg::SDRAM_MASK_W]} : 2'b00;
+    assign DRAM_DQM_HI = (!state_Q1H.initialized || (BEAT_BYTES < 4)) ? 2'b11 : mask_hi;
     assign DRAM_DQML  = !state_Q1H.initialized || mask_low;
     assign DRAM_DQMH  = !state_Q1H.initialized || mask_high;
-    assign DRAM_DQ    = (drive_data && !rst) ? write_beat : {n2l_sdram_pkg::SDRAM_DATA_W{1'bz}};
+    assign DRAM_DQ    = (drive_data && !rst) ? write_beat : {DQ_W{1'bz}};
 
     // Refreshes after initialisation (the eight of the power-up excluded)
     assign refresh_issued = (state_Q1H.phase == n2l_sdram_pkg::SDRAM_REFRESH) ||
@@ -185,13 +210,13 @@ module n2l_sdram_ctrl #(
         drive_data = 1'b0;
         write_beat = '0;
         // Age since the last refresh, saturating
-        if (state_Q1H.initialized && (state_Q1H.refresh_age != 8'hff))
+        if (state_Q1H.initialized && (state_Q1H.refresh_age != 11'h7ff))
             next_state.refresh_age = state_Q1H.refresh_age + 1'b1;
 
         case (state_Q1H.phase)
             // Power-up wait before the first command
             n2l_sdram_pkg::SDRAM_POWERUP: begin
-                if (state_Q1H.count == 13'(n2l_sdram_pkg::SDRAM_POWERUP_CYCLES - 1)) begin
+                if (state_Q1H.count == 16'(POWERUP_CYCLES - 1)) begin
                     next_state.count = '0;
                     next_state.phase = n2l_sdram_pkg::SDRAM_INIT_PRECHARGE;
                 end else begin
@@ -203,15 +228,16 @@ module n2l_sdram_ctrl #(
             n2l_sdram_pkg::SDRAM_PRECHARGE: begin
                 command       = n2l_sdram_pkg::SDRAM_PRECHARGE_CMD;
                 DRAM_ADDR[10] = 1'b1;
-                next_state.count      = 13'(n2l_sdram_pkg::SDRAM_TRP - 1);
+                next_state.count      = 16'(TRP - 1);
                 next_state.phase      = n2l_sdram_pkg::SDRAM_WAIT;
                 next_state.after_wait = n2l_sdram_pkg::SDRAM_INIT_REFRESH;
                 if (state_Q1H.initialized) begin
                     // A write's tail (the only operation PRECHARGE phase):
                     // the burst is in the device, so this is a capture point;
                     // the next ACTIVATE follows exactly tRP later
-                    next_state.count      = 13'(n2l_sdram_pkg::SDRAM_TRP - 2);
+                    next_state.count      = 16'((TRP > 1) ? TRP - 2 : 0);
                     next_state.after_wait = take ? n2l_sdram_pkg::SDRAM_ACTIVATE : n2l_sdram_pkg::SDRAM_IDLE;
+                    if (TRP == 1) next_state.phase = next_state.after_wait;
                 end
             end
             // REFRESH, then tRC; eight of them during initialisation
@@ -219,7 +245,7 @@ module n2l_sdram_ctrl #(
             n2l_sdram_pkg::SDRAM_REFRESH: begin
                 command = n2l_sdram_pkg::SDRAM_REFRESH_CMD;
                 next_state.refresh_age = '0;
-                next_state.count       = 13'(n2l_sdram_pkg::SDRAM_TRC - 1);
+                next_state.count       = 16'(TRC - 1);
                 next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;
                 // A refresh taken while parked returns to SAFE_HOLD
                 next_state.after_wait  = state_Q1H.parked ? n2l_sdram_pkg::SDRAM_SAFE_HOLD : n2l_sdram_pkg::SDRAM_IDLE;
@@ -231,9 +257,9 @@ module n2l_sdram_ctrl #(
             // Mode register, then tMRD
             n2l_sdram_pkg::SDRAM_MODE: begin
                 command   = n2l_sdram_pkg::SDRAM_MODE_CMD;
-                DRAM_ADDR = n2l_sdram_pkg::SDRAM_MODE_VALUE;
+                DRAM_ADDR = MODE_VALUE;
                 DRAM_BA   = '0;
-                next_state.count       = 13'(n2l_sdram_pkg::SDRAM_TMRD - 1);
+                next_state.count       = 16'(TMRD - 1);
                 next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;
                 next_state.after_wait  = n2l_sdram_pkg::SDRAM_IDLE;
                 next_state.initialized = 1'b1;
@@ -263,7 +289,7 @@ module n2l_sdram_ctrl #(
                     next_state.parked = 1'b1;
                 end else if (take) begin
                     next_state.phase = n2l_sdram_pkg::SDRAM_ACTIVATE;
-                end else if (state_Q1H.refresh_age >= 8'(REFRESH_EARLY)) begin
+                end else if (state_Q1H.refresh_age >= 11'(REFRESH_EARLY)) begin
                     // Opportunistic: nothing to do, so refresh before the
                     // interval forces a refresh in front of a request
                     next_state.phase = n2l_sdram_pkg::SDRAM_REFRESH;
@@ -275,7 +301,11 @@ module n2l_sdram_ctrl #(
                 DRAM_ADDR = state_Q1H.address[n2l_sdram_pkg::SDRAM_ADDR_W-n2l_sdram_pkg::SDRAM_BANK_W-1 -: n2l_sdram_pkg::SDRAM_ROW_W];
                 next_state.phase      = n2l_sdram_pkg::SDRAM_WAIT;
                 next_state.after_wait = state_Q1H.write ? n2l_sdram_pkg::SDRAM_WRITE : n2l_sdram_pkg::SDRAM_READ;
-                next_state.count      = 13'(n2l_sdram_pkg::SDRAM_TRCD - 2);
+                next_state.count      = 16'((TRCD > 1) ? TRCD - 2 : 0);
+                if (TRCD == 1) begin
+                    next_state.phase = next_state.after_wait;
+                    next_state.count = '0;
+                end
             end
             // READ at count 0; PRECHARGE ALL at count BL (the earliest
             // precharge that does not truncate the CL2 burst, so it overlaps
@@ -284,13 +314,13 @@ module n2l_sdram_ctrl #(
             n2l_sdram_pkg::SDRAM_READ: begin
                 DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[n2l_sdram_pkg::SDRAM_COL_W:1];
                 if (state_Q1H.count == '0) command = n2l_sdram_pkg::SDRAM_READ_CMD;
-                if (state_Q1H.count == 13'(n2l_sdram_pkg::SDRAM_BURST_BEATS)) begin
+                if (state_Q1H.count == 16'(BEATS)) begin
                     command       = n2l_sdram_pkg::SDRAM_PRECHARGE_CMD;
                     DRAM_ADDR[10] = 1'b1;
                 end
-                if (state_Q1H.count >= 13'(READ_CAPTURE))
-                    next_state.read_data[(int'(state_Q1H.count) - READ_CAPTURE) * n2l_sdram_pkg::SDRAM_DATA_W +: n2l_sdram_pkg::SDRAM_DATA_W] = DRAM_DQ;
-                if (state_Q1H.count == 13'(READ_CAPTURE + n2l_sdram_pkg::SDRAM_BURST_BEATS - 1)) begin
+                if ((state_Q1H.count >= 16'(READ_CAPTURE)) && (state_Q1H.count < 16'(READ_CAPTURE + BEATS)))
+                    next_state.read_data[(int'(state_Q1H.count) - READ_CAPTURE) * DQ_W +: DQ_W] = DRAM_DQ;
+                if (state_Q1H.count == 16'(READ_CAPTURE + BEATS - 1 + READ_EXTRA)) begin
                     next_state.phase = n2l_sdram_pkg::SDRAM_COMPLETE;
                     next_state.count = '0;
                 end else begin
@@ -302,10 +332,10 @@ module n2l_sdram_ctrl #(
                 DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[n2l_sdram_pkg::SDRAM_COL_W:1];
                 if (state_Q1H.count == '0) command = n2l_sdram_pkg::SDRAM_WRITE_CMD;
                 drive_data = 1'b1;
-                write_beat = state_Q1H.write_data[state_Q1H.count * n2l_sdram_pkg::SDRAM_DATA_W +: n2l_sdram_pkg::SDRAM_DATA_W];
-                if (state_Q1H.count == 13'(n2l_sdram_pkg::SDRAM_BURST_BEATS - 1)) begin
+                write_beat = state_Q1H.write_data[state_Q1H.count * DQ_W +: DQ_W];
+                if (state_Q1H.count == 16'(BEATS - 1)) begin
                     next_state.phase = n2l_sdram_pkg::SDRAM_RECOVERY;
-                    next_state.count = 13'(n2l_sdram_pkg::SDRAM_TWR - 2);
+                    next_state.count = 16'(TWR - 2);
                 end else begin
                     next_state.count = state_Q1H.count + 1'b1;
                 end
@@ -332,12 +362,12 @@ module n2l_sdram_ctrl #(
                     next_state.ready          = 1'b0;
                     next_state.reinit         = 1'b1;
                 end else if ((32'(state_Q1H.refresh_age) >= 32'(SAFE_HOLD_R)) ||
-                             ((state_Q1H.refresh_age >= 8'(REFRESH_INTERVAL)) && !commit_pending)) begin
+                             ((state_Q1H.refresh_age >= 11'(REFRESH_INTERVAL)) && !commit_pending)) begin
                     // The parked contract emits the command at this age,
                     // not one cycle later through the ordinary dispatch phase.
                     command                = n2l_sdram_pkg::SDRAM_REFRESH_CMD;
                     next_state.refresh_age = '0;
-                    next_state.count       = 13'(n2l_sdram_pkg::SDRAM_TRC - 1);
+                    next_state.count       = 16'(TRC - 1);
                     next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;
                     next_state.after_wait  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;
                 end else if (!mem_quiesce) begin
@@ -387,23 +417,23 @@ module n2l_sdram_ctrl #(
     // ACTIVATE: the row closed, tRP after PRECHARGE, tRC after REFRESH
     `N2A_ASSERT_ERROR(sdram_activate_spacing, clk, rst,
                  (command == n2l_sdram_pkg::SDRAM_ACTIVATE_CMD) |->
-                 (!row_open_Q1H && (since_pre_Q1H >= 4'(n2l_sdram_pkg::SDRAM_TRP)) &&
-                  (since_ref_Q1H >= 4'(n2l_sdram_pkg::SDRAM_TRC))))
+                 (!row_open_Q1H && (since_pre_Q1H >= 4'(TRP)) &&
+                  (since_ref_Q1H >= 4'(TRC))))
     // READ/WRITE: exactly tRCD after the ACTIVATE of the open row
     `N2A_ASSERT_ERROR(sdram_column_trcd, clk, rst,
                  ((command == n2l_sdram_pkg::SDRAM_READ_CMD) || (command == n2l_sdram_pkg::SDRAM_WRITE_CMD)) |->
-                 (row_open_Q1H && (since_act_Q1H == 4'(n2l_sdram_pkg::SDRAM_TRCD))))
+                 (row_open_Q1H && (since_act_Q1H == 4'(TRCD))))
     // PRECHARGE of an operation: tRAS after ACTIVATE, no truncation of a
     // read burst (>= READ + BL), tWR after the last write beat
     `N2A_ASSERT_ERROR(sdram_precharge_spacing, clk, rst,
                  ((command == n2l_sdram_pkg::SDRAM_PRECHARGE_CMD) && state_Q1H.initialized) |->
                  ((since_act_Q1H >= 4'd2) &&
-                  (since_read_Q1H >= 4'(n2l_sdram_pkg::SDRAM_BURST_BEATS)) &&
-                  (since_write_Q1H >= 4'(n2l_sdram_pkg::SDRAM_BURST_BEATS - 1 + n2l_sdram_pkg::SDRAM_TWR))))
+                  (since_read_Q1H >= 4'(BEATS)) &&
+                  (since_write_Q1H >= 4'(BEATS - 1 + TWR))))
     // REFRESH with the row closed and tRP after the precharge
     `N2A_ASSERT_ERROR(sdram_refresh_closed, clk, rst,
                  (command == n2l_sdram_pkg::SDRAM_REFRESH_CMD) |->
-                 (!row_open_Q1H && (since_pre_Q1H >= 4'(n2l_sdram_pkg::SDRAM_TRP))))
+                 (!row_open_Q1H && (since_pre_Q1H >= 4'(TRP))))
     // The response follows the precharge; park and REINIT find the row closed
     `N2A_ASSERT_ERROR_NEVER(sdram_response_row_open, clk, rst, response_valid && row_open_Q1H)
     `N2A_ASSERT_ERROR_NEVER(sdram_parked_row_open, clk, rst,
@@ -413,8 +443,8 @@ module n2l_sdram_ctrl #(
     // last write beat tWR old, and the row closed or closing this cycle
     `N2A_ASSERT_ERROR(sdram_ready_after_completion, clk, rst,
                  request_ready |->
-                 ((since_read_Q1H >= 4'(READ_CAPTURE + n2l_sdram_pkg::SDRAM_BURST_BEATS)) &&
-                  (since_write_Q1H >= 4'(n2l_sdram_pkg::SDRAM_BURST_BEATS - 1 + n2l_sdram_pkg::SDRAM_TWR)) &&
+                 ((since_read_Q1H >= 4'(READ_CAPTURE + BEATS)) &&
+                  (since_write_Q1H >= 4'(BEATS - 1 + TWR)) &&
                   (!row_open_Q1H || (command == n2l_sdram_pkg::SDRAM_PRECHARGE_CMD))))
     // No operation is captured outside IDLE while the engine is quiescing:
     // the memory controller has drained before mem_quiesce rises
@@ -425,7 +455,7 @@ module n2l_sdram_ctrl #(
     `N2A_ASSERT_ERROR(sdram_line_aligned, clk, rst,
                  (request_valid && request_ready) |-> (request_address[3:0] == 4'b0))
     `N2A_ASSERT_ERROR(sdram_refresh_deadline, clk, rst,
-                 !state_Q1H.initialized || (state_Q1H.refresh_age <= 8'(REFRESH_DEADLINE)))
+                 !state_Q1H.initialized || (state_Q1H.refresh_age <= 11'(REFRESH_DEADLINE)))
     `N2A_ASSERT_ERROR_KNOWN(sdram_accepted_payload_known, clk, rst,
                        (request_valid && request_ready) ? {request_write, request_address, request_mask} : '0)
     `N2A_ASSERT_ERROR_KNOWN(sdram_phase_known, clk, rst, state_Q1H.phase)

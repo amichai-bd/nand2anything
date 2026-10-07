@@ -74,8 +74,8 @@ package n2l_sdram_pkg;
     typedef struct packed {
         t_sdram_phase             phase;
         t_sdram_phase             after_wait;
-        logic [12:0]              count;
-        logic [7:0]               refresh_age;
+        logic [15:0]              count;
+        logic [10:0]              refresh_age;
         logic [3:0]               init_refreshes;
         logic                     initialized;
         // Warm reset: parked in SAFE_HOLD (a refresh returns there), the

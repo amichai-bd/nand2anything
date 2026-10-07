@@ -137,6 +137,8 @@ def identity(config, images, manifest, vmlinux, profile, seed):
                               'write_buffer': sdram['MC_WB_DEPTH'], 'write_urgent': sdram['MC_WB_URGENT'],
                               'policy': 'closed-row, one operation in flight, rotating write/fill/data/fetch'},
         'sdram_timing': {k: v for k, v in sdram.items() if k.startswith('SDRAM_')},
+        # #312 study: SDRAM/MC clock-domain prototype parameters of the target
+        'study_parameters': {k: v for k, v in overrides.items() if k.startswith(('SDRAM_', 'MC_'))},
         'image': {
             'memory_sha256': manifest['memory_sha256'],
             'firmware_sha256': components['fw_jump.bin']['sha256'],
@@ -442,6 +444,7 @@ def cmd_run(args):
     profile = config['profiles'][args.profile]
     images, manifest, vmlinux = resolve_inputs(args, config)
     ident = identity(config, images, manifest, vmlinux, args.profile, args.seed)
+    report.BEATS_PER_COLUMN = 128 // ident['study_parameters'].get('SDRAM_DQ_W', 16)
     ident['tier'] = tier_name
     out = output_dir(args.out)
     started = time.monotonic()
@@ -849,7 +852,7 @@ def create_parser():
     run.add_argument('--tier', choices=('long', 'standard', 'fast'), required=True)
     run.add_argument('--out', required=True, help='run directory below workdir/')
     run.add_argument('--snapshots', help='snapshot directory of a Long run (window tiers)')
-    run.add_argument('--profile', default='16k', choices=('16k', '4k', 'off'))
+    run.add_argument('--profile', default='16k', choices=tuple(load_config()['profiles']))
     run.add_argument('--jobs', type=int, help='parallel window simulators (default and ceiling: 4, then bounded by MemAvailable)')
     run.add_argument('--build-dir', help='window tiers: reuse this compiled simulator of the profile target '
                      '(no compile; e.g. the Long run of the same source)')

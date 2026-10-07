@@ -53,7 +53,20 @@ module n2l_halt_fixture #(
     parameter int ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
     parameter int ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
     parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
-    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
+    // #312 study prototype (n2l_soc): SDRAM-domain clock ratio, MC in the
+    // fast domain, data-bus width, timings in SDRAM-domain cycles, the
+    // crossing-latency sensitivity and the model's tRC bound
+    parameter int SDRAM_RATIO  = 1,
+    parameter bit MC_FAST      = 1'b0,
+    parameter int SDRAM_DQ_W   = 16,
+    parameter int SDRAM_TRCD   = n2l_sdram_pkg::SDRAM_TRCD,
+    parameter int SDRAM_TRP    = n2l_sdram_pkg::SDRAM_TRP,
+    parameter int SDRAM_TRC    = n2l_sdram_pkg::SDRAM_TRC,
+    parameter int SDRAM_TWR    = n2l_sdram_pkg::SDRAM_TWR,
+    parameter int SDRAM_TMRD   = n2l_sdram_pkg::SDRAM_TMRD,
+    parameter int SDRAM_XLAT   = 0,
+    parameter int SDRAM_READ_EXTRA = 0
 ) (
     output bit          clk,
     input  logic        rst,
@@ -178,17 +191,26 @@ module n2l_halt_fixture #(
     // The default system clock: 25 MHz (40 ns)
     initial clk = 0;
     always #20ns clk = ~clk;
+    // #312 study: the SDRAM-domain clock, rising edges aligned with clk
+    bit sdram_clk;
+    if (SDRAM_RATIO == 1) begin : g_sdram_clk_same
+        assign sdram_clk = clk;
+    end else begin : g_sdram_clk_fast
+        initial sdram_clk = 1;
+        always #(20ns / SDRAM_RATIO) sdram_clk = ~sdram_clk;
+    end
 
     // SDRAM pins between the SoC and the model
     logic [12:0] dram_addr;
     logic [1:0]  dram_ba;
     logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_dqml, dram_ras_n, dram_dqmh, dram_we_n;
-    tri   [15:0] dram_dq;
+    tri   [SDRAM_DQ_W-1:0] dram_dq;
+    logic [1:0]  dram_dqm_hi;
 
     assign sdram_pin_address = dram_addr;
     assign sdram_pin_bank = dram_ba;
     assign sdram_pin_mask = {dram_dqmh, dram_dqml};
-    assign sdram_pin_data = dram_dq;
+    assign sdram_pin_data = dram_dq[15:0];
     assign sdram_pin_command = {dram_ras_n, dram_cas_n, dram_we_n};
     assign sdram_pin_clock = dram_clk;
     assign sdram_pin_cke = dram_cke;
@@ -258,9 +280,13 @@ module n2l_halt_fixture #(
         .ICACHE_WAY_WIDTH      (ICACHE_WAY_WIDTH),
         .DCACHE_SET_ADRS_WIDTH (DCACHE_SET_ADRS_WIDTH),
         .DCACHE_WAY_WIDTH      (DCACHE_WAY_WIDTH),
-        .VGA_ENABLE        (1'b0)
+        .VGA_ENABLE        (1'b0),
+        .SDRAM_RATIO (SDRAM_RATIO), .MC_FAST (MC_FAST), .SDRAM_DQ_W (SDRAM_DQ_W),
+        .SDRAM_TRCD (SDRAM_TRCD), .SDRAM_TRP (SDRAM_TRP), .SDRAM_TRC (SDRAM_TRC),
+        .SDRAM_TWR (SDRAM_TWR), .SDRAM_TMRD (SDRAM_TMRD), .SDRAM_XLAT (SDRAM_XLAT), .SDRAM_READ_EXTRA (SDRAM_READ_EXTRA)
     ) u_n2l_soc (
         .clk                (clk),
+        .sdram_clk          (sdram_clk),
         .rst                (rst),
         .debug_halt_req     (halt),
         .debug_pc_rst       (1'b0),
@@ -316,6 +342,7 @@ module n2l_halt_fixture #(
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
         .DRAM_DQ            (dram_dq),
+        .DRAM_DQM_HI        (dram_dqm_hi),
         .DRAM_DQML          (dram_dqml),
         .DRAM_RAS_N         (dram_ras_n),
         .DRAM_DQMH          (dram_dqmh),
@@ -330,10 +357,14 @@ module n2l_halt_fixture #(
 
     // Never-written halfwords read the poison and are counted, not fatal: the
     // instruction fetch buffer may read the line after a short program's end
-    n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1)) u_n2l_sdram_model (
+    n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1), .DQ_W (SDRAM_DQ_W),
+        .POWERUP_CYCLES (n2l_sdram_pkg::SDRAM_POWERUP_CYCLES * SDRAM_RATIO),
+        .REFRESH_CYCLES (n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE * SDRAM_RATIO),
+        // tRC 70 ns (IS42S16320D -7, conservative) in device clocks
+        .TRC_MIN ((70 * SDRAM_RATIO + 39) / 40)) u_n2l_sdram_model (
         .rst (rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
         .ras_n (dram_ras_n), .cas_n (dram_cas_n), .we_n (dram_we_n), .cke (dram_cke), .cs_n (dram_cs_n),
-        .dqml (dram_dqml), .dqmh (dram_dqmh), .dq (dram_dq),
+        .dqml (dram_dqml), .dqmh (dram_dqmh), .dqm_hi (dram_dqm_hi), .dq (dram_dq),
         .refreshes (model_refreshes), .reads (model_reads), .writes (model_writes),
         .unwritten_reads (model_unwritten),
         .event_count (sdram_event_count), .event_write (sdram_event_write), .event_offset (sdram_event_offset)

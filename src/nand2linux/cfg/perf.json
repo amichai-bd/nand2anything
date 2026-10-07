@@ -145,6 +145,61 @@
       "target": "n2l_perf_linux_off",
       "cache_set_adrs_width": 8,
       "description": "canonical product caches, telemetry monitors not built (equivalence/overhead reference)"
+    },
+    "study-proto": {
+      "target": "n2l_perf_linux_study_proto",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration proto over the canonical caches: {}"
+    },
+    "study-A": {
+      "target": "n2l_perf_linux_study_a",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration A over the canonical caches: {\"SDRAM_DQ_W\": 32}"
+    },
+    "study-B": {
+      "target": "n2l_perf_linux_study_b",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration B over the canonical caches: {\"SDRAM_RATIO\": 2, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4}"
+    },
+    "study-B_x1": {
+      "target": "n2l_perf_linux_study_b_x1",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration B_x1 over the canonical caches: {\"SDRAM_RATIO\": 2, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4, \"SDRAM_XLAT\": 1}"
+    },
+    "study-B_x4": {
+      "target": "n2l_perf_linux_study_b_x4",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration B_x4 over the canonical caches: {\"SDRAM_RATIO\": 2, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4, \"SDRAM_XLAT\": 4}"
+    },
+    "study-C": {
+      "target": "n2l_perf_linux_study_c",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration C over the canonical caches: {\"SDRAM_RATIO\": 2, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4}"
+    },
+    "study-C_x4": {
+      "target": "n2l_perf_linux_study_c_x4",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration C_x4 over the canonical caches: {\"SDRAM_RATIO\": 2, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4, \"SDRAM_XLAT\": 4}"
+    },
+    "study-D16": {
+      "target": "n2l_perf_linux_study_d16",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration D16 over the canonical caches: {\"SDRAM_RATIO\": 2, \"SDRAM_DQ_W\": 16, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4}"
+    },
+    "study-D100": {
+      "target": "n2l_perf_linux_study_d100",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration D100 over the canonical caches: {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7}"
+    },
+    "study-B_io": {
+      "target": "n2l_perf_linux_study_b_io",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration B_io over the canonical caches: {\"SDRAM_RATIO\": 2, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4, \"SDRAM_READ_EXTRA\": 1}"
+    },
+    "study-C_io": {
+      "target": "n2l_perf_linux_study_c_io",
+      "cache_set_adrs_width": 8,
+      "description": "#312 SDRAM clock-domain study configuration C_io over the canonical caches: {\"SDRAM_RATIO\": 2, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 1, \"SDRAM_TRP\": 1, \"SDRAM_TRC\": 4, \"SDRAM_READ_EXTRA\": 1}"
     }
   },
   "equivalence": {

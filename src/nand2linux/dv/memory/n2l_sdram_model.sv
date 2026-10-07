@@ -29,7 +29,16 @@ module n2l_sdram_model #(
     // 1: a PRECHARGE that truncates a read burst is fatal; 0: it is only
     // counted in `truncating_precharges` (the G3 fixture's probe instance,
     // which proves the rule at the pins without ending the simulation)
-    parameter bit          FATAL_TRUNCATE  = 1'b1
+    parameter bit          FATAL_TRUNCATE  = 1'b1,
+    // #312 study: data-bus width (32 = two x16 parts side by side, BL4 per
+    // 16-byte line; storage stays halfword-indexed so the backdoor is
+    // unchanged and beat b carries halfwords base + 2b and base + 2b + 1),
+    // the power-up and refresh bounds and the minimum ACT-to-ACT/REFRESH
+    // spacing (tRC) in device clocks
+    parameter int          DQ_W            = 16,
+    parameter int          POWERUP_CYCLES  = n2l_sdram_pkg::SDRAM_POWERUP_CYCLES,
+    parameter int          REFRESH_CYCLES  = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
+    parameter int          TRC_MIN         = 2
 )
 (
     input  logic        rst,
@@ -43,7 +52,8 @@ module n2l_sdram_model #(
     input  logic        cs_n,
     input  logic        dqml,
     input  logic        dqmh,
-    inout  tri   [15:0] dq,
+    input  logic [1:0]  dqm_hi,
+    inout  tri   [DQ_W-1:0] dq,
     output int          refreshes,
     output int          reads,
     output int          writes,
@@ -57,8 +67,11 @@ module n2l_sdram_model #(
     output int          event_offset
 );
 
-    localparam int POWERUP_MIN     = n2l_sdram_pkg::SDRAM_POWERUP_CYCLES;
-    localparam int REFRESH_MAX     = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE;
+    localparam int POWERUP_MIN     = POWERUP_CYCLES;
+    localparam int REFRESH_MAX     = REFRESH_CYCLES;
+    localparam int HALVES_PER_BEAT = DQ_W / 16;
+    localparam int BEATS           = n2l_sdram_pkg::SDRAM_LINE_W / DQ_W;
+    localparam logic [12:0] MODE_VALUE = (BEATS == 8) ? 13'h023 : 13'h022;
     localparam int MODE_REFRESHES  = 8;
     // Device edges from the READ edge to the edge beat 0 leaves at. The
     // IS42S16320D at CL2 launches beat 0 after edge n + CL - 1 (plus tAC) and
@@ -88,7 +101,7 @@ module n2l_sdram_model #(
         written[key[n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:5]][key[4:0]] = 1'b1;
     endfunction
 
-    logic [15:0] device_data;
+    logic [DQ_W-1:0] device_data;
     logic        device_drive;
     logic [12:0] open_row      [0:3];
     bit          bank_open     [0:3];
@@ -106,7 +119,7 @@ module n2l_sdram_model #(
     bit          initialized;
     int          truncating_precharges;
 
-    assign dq = device_drive ? device_data : 16'hzzzz;
+    assign dq = device_drive ? device_data : {DQ_W{1'bz}};
 
     // N2L_RTL_EXCEPTION: ram - simulation-only device model state (no reset
     // pin on the part; the counters start at time 0).
@@ -228,7 +241,9 @@ module n2l_sdram_model #(
                 $fatal(1, "n2l_sdram_model: refresh interval exceeded");
             // A write burst in progress takes this edge's beat (masked bytes kept)
             if (write_remaining != 0) begin
-                write_half(burst_base + write_index, dq, dqml, dqmh, "write beat");
+                write_half(burst_base + HALVES_PER_BEAT * write_index, dq[15:0], dqml, dqmh, "write beat");
+                if (DQ_W == 32)
+                    write_half(burst_base + HALVES_PER_BEAT * write_index + 1, dq[DQ_W-1 -: 16], dqm_hi[0], dqm_hi[1], "write beat (high)");
                 write_index++;
                 write_remaining--;
                 last_write = cycle;
@@ -243,7 +258,7 @@ module n2l_sdram_model #(
                     // (one at READ + BL lets the remaining beats finish)
                     // (read_due - READ_LAUNCH is the READ edge)
                     if (read_remaining != 0 &&
-                        cycle - (read_due - READ_LAUNCH) < n2l_sdram_pkg::SDRAM_BURST_BEATS) begin
+                        cycle - (read_due - READ_LAUNCH) < BEATS) begin
                         truncating_precharges++;
                         if (FATAL_TRUNCATE) $fatal(1, "n2l_sdram_model: precharge truncates a read burst");
                     end
@@ -262,20 +277,20 @@ module n2l_sdram_model #(
                         if (bank_open[b] || (cycle - last_precharge[b] < 1))
                             $fatal(1, "n2l_sdram_model: refresh with open bank/tRP");
                     end
-                    if (cycle - last_refresh < 2) $fatal(1, "n2l_sdram_model: tRC");
+                    if (cycle - last_refresh < TRC_MIN) $fatal(1, "n2l_sdram_model: tRC");
                     last_refresh = cycle;
                     refreshes++;
                 end
                 // MODE REGISTER SET
                 3'b000: begin
-                    if ((refreshes < MODE_REFRESHES) || (addr != n2l_sdram_pkg::SDRAM_MODE_VALUE) || (bank != '0))
+                    if ((refreshes < MODE_REFRESHES) || (addr != MODE_VALUE) || (bank != '0))
                         $fatal(1, "n2l_sdram_model: initialization/mode mismatch");
                     initialized = 1'b1;
                 end
                 // ACTIVATE
                 3'b011: begin
                     if (!initialized || bank_open[bank] ||
-                        (cycle - last_precharge[bank] < 1) || (cycle - last_refresh < 2))
+                        (cycle - last_precharge[bank] < 1) || (cycle - last_refresh < TRC_MIN))
                         $fatal(1, "n2l_sdram_model: invalid ACT timing/state");
                     bank_open[bank]     = 1'b1;
                     open_row[bank]      = addr;
@@ -294,14 +309,16 @@ module n2l_sdram_model #(
                     event_offset = burst_base * 2;
                     if (command == 3'b100) begin
                         // Beat 0 of the write is on the pins with the command
-                        write_half(burst_base, dq, dqml, dqmh, "first write");
+                        write_half(burst_base, dq[15:0], dqml, dqmh, "first write");
+                        if (DQ_W == 32)
+                            write_half(burst_base + 1, dq[DQ_W-1 -: 16], dqm_hi[0], dqm_hi[1], "first write (high)");
                         write_index     = 1;
-                        write_remaining = n2l_sdram_pkg::SDRAM_BURST_BEATS - 1;
+                        write_remaining = BEATS - 1;
                         last_write      = cycle;
                         writes++;
                     end else begin
                         read_due       = cycle + READ_LAUNCH;
-                        read_remaining = n2l_sdram_pkg::SDRAM_BURST_BEATS;
+                        read_remaining = BEATS;
                         read_index     = 0;
                         reads++;
                     end
@@ -313,11 +330,17 @@ module n2l_sdram_model #(
             // Read beats leave at this edge (beat 0 at READ + READ_LAUNCH); the
             // controller samples them half a cycle later on its own rising edge
             if ((read_remaining != 0) && (cycle >= read_due)) begin
-                if (!is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index))) begin
-                    if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");
-                    unwritten_reads++;
+                for (int h = 0; h < HALVES_PER_BEAT; h++) begin
+                    if (!is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + HALVES_PER_BEAT * read_index + h))) begin
+                        if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");
+                        unwritten_reads++;
+                    end
                 end
-                device_data  <= read_half(burst_base + read_index);
+                if (DQ_W == 32)
+                    device_data <= DQ_W'({read_half(burst_base + HALVES_PER_BEAT * read_index + 1),
+                                          read_half(burst_base + HALVES_PER_BEAT * read_index)});
+                else
+                    device_data <= DQ_W'(read_half(burst_base + read_index));
                 device_drive <= 1'b1;
                 read_index++;
                 read_remaining--;

@@ -2,7 +2,16 @@
 // (wiki/src/nand2linux/perf/HAS.md groups 7-8). Read-only observation of
 // n2l_mem_ctrl, the n2l_sdram_ctrl sequencer phase and the public SDRAM pins.
 
-module n2l_perf_mem (
+module n2l_perf_mem #(
+    // #312 study: SDRAM-domain clock ratio, MC in that domain, data beats
+    // per line. SDRAM pin observations count every fclk cycle; MC
+    // observations once per MC cycle; every latency stays in clk cycles.
+    parameter int RATIO   = 1,
+    parameter bit MC_FAST = 1'b0,
+    parameter int BEATS   = 8
+) (
+    input  logic fclk,
+    input  logic last,
     input  logic clk,
     input  logic rst,
     input  logic en,
@@ -82,9 +91,14 @@ module n2l_perf_mem (
     // Data-bus beats from the pin commands: a WRITE carries its eight beats
     // from the command cycle, a READ's eight beats are captured from
     // READ + SDRAM_READ_CAPTURE (bus_q holds the scheduled future beats)
-    localparam logic [15:0] READ_BEATS = 16'h00FF << n2l_sdram_pkg::SDRAM_READ_CAPTURE;
+    localparam logic [15:0] BEAT_MASK  = (BEATS == 8) ? 16'h00FF : 16'h000F;
+    localparam logic [15:0] READ_BEATS = BEAT_MASK << n2l_sdram_pkg::SDRAM_READ_CAPTURE;
+    // MC observations act once per MC cycle; the dump writes once
+    logic mc_en, dump_f;
+    assign mc_en  = MC_FAST || last;
+    assign dump_f = dump && last;
     logic [15:0] bus_q, bus_now;
-    assign bus_now = bus_q | (wr_cmd ? 16'h00FF : 16'h0000) | (rd_cmd ? READ_BEATS : 16'h0000);
+    assign bus_now = bus_q | (wr_cmd ? BEAT_MASK : 16'h0000) | (rd_cmd ? READ_BEATS : 16'h0000);
     localparam string NAMES [NB] = '{
         "mc.enqueue.fetch", "mc.enqueue.data", "mc.enqueue.fill",
         "mc.grant.write", "mc.grant.fill", "mc.grant.data", "mc.grant.fetch", "mc.grant.write_urgent",
@@ -100,7 +114,8 @@ module n2l_perf_mem (
         "sdram.phase.idle", "sdram.phase.timing", "sdram.phase.data", "sdram.phase.refresh",
         "sdram.phase.other", "sdram.act.row_same_no_refresh", "sdram.data_idle_with_work", "sdram.data_beats"
     };
-    logic [NB-1:0] inc;
+    logic [NB-1:0] inc, inc_f;
+    assign inc_f = inc & {{(NB - 24){1'b1}}, {24{mc_en}}};
     always_comb begin
         logic any_work;
         any_work = fetch_cand || data_cand || fill_cand || (wb_count != 0);
@@ -156,9 +171,9 @@ module n2l_perf_mem (
         inc[42] = !bus_now[0] && any_work;
         inc[43] = bus_now[0];
     end
-    n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
+    n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk(fclk), .en, .phase, .inc(inc_f), .dump(dump_f), .fd);
 
-    always @(posedge clk) begin
+    always @(posedge fclk) begin
         if (rst) begin
             now <= 0;
             row_seen <= '0;
@@ -168,7 +183,7 @@ module n2l_perf_mem (
             op_seen <= 1'b0;
             last_was_write <= 1'b0;
         end else begin
-            now <= now + 1;
+            if (last) now <= now + 1;
             bus_q <= bus_now >> 1;
             if (cmd_valid && sdram_cmd == CMD_REF) refreshed_since_act <= '1;
             if (act) begin
@@ -184,10 +199,10 @@ module n2l_perf_mem (
             if (sdram_phase == PH_REFRESH) refresh_window <= 1'b1;
             else if (sdram_phase != PH_WAIT) refresh_window <= 1'b0;
         end
-        if (accept) accept_at <= now;
-        if (fetch_req_valid && fetch_req_ready) fetch_enq[fetch_req_id] <= now;
-        if (fill_req_valid && fill_req_ready) fill_enq[fill_req_id] <= now;
-        if (data_req_valid && data_req_ready) data_enq <= now;
+        if (accept && mc_en) accept_at <= now;
+        if (fetch_req_valid && fetch_req_ready && mc_en) fetch_enq[fetch_req_id] <= now;
+        if (fill_req_valid && fill_req_ready && mc_en) fill_enq[fill_req_id] <= now;
+        if (data_req_valid && data_req_ready && mc_en) data_enq <= now;
     end
 
     n2l_perf_occupancy #(.NAME("mc.fetch_q"), .CAPACITY(2)) u_fq (
@@ -212,37 +227,37 @@ module n2l_perf_mem (
     n2l_perf_burst #(.NAME("sdram.busy")) u_sbusy (
         .clk, .en, .phase, .cond(sdram_phase != PH_IDLE), .dump, .fd, .run_length(unused_run_d));
     n2l_perf_hist #(.NAME("sdram.act_bank"), .BINS(4), .LOG2(1'b0)) u_bank_hist (
-        .clk, .en, .phase, .valid(act), .value(32'(sdram_ba)), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid(act), .value(32'(sdram_ba)), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("sdram.act_row_log2"), .BINS(15), .LOG2(1'b1)) u_row_hist (
-        .clk, .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump(dump_f), .fd);
 
     // Service latencies: MC acceptance to the controller's capture of the
     // first read beat (READ command + the package read capture), to read
     // completion, and write completion.
     n2l_perf_hist #(.NAME("sdram.read_first_data"), .BINS(66), .LOG2(1'b0)) u_first (
-        .clk, .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'(n2l_sdram_pkg::SDRAM_READ_CAPTURE)), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'((RATIO == 1) ? n2l_sdram_pkg::SDRAM_READ_CAPTURE : 0)), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.read_service"), .BINS(66), .LOG2(1'b0)) u_rsvc (
-        .clk, .en, .phase, .valid(read_done), .value(now - accept_at), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid((read_done) && mc_en), .value(now - accept_at), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.write_service"), .BINS(66), .LOG2(1'b0)) u_wsvc (
-        .clk, .en, .phase, .valid(write_done), .value(now - accept_at), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid((write_done) && mc_en), .value(now - accept_at), .dump(dump_f), .fd);
     // Queue wait (enqueue to grant or forward) and end-to-end latency (enqueue
     // to the registered late response) per traffic class.
     n2l_perf_hist #(.NAME("mc.queue_wait.fetch"), .BINS(130), .LOG2(1'b0)) u_qw_f (
-        .clk, .en, .phase,
-        .valid((accept && pick_fetch) || (forward_valid && forward_owner == OWN_FETCH)),
-        .value(now - fetch_enq[forward_valid ? forward_id : pick_id]), .dump, .fd);
+        .clk(fclk), .en, .phase,
+        .valid(((accept && pick_fetch) || (forward_valid && forward_owner == OWN_FETCH)) && mc_en),
+        .value(now - fetch_enq[forward_valid ? forward_id : pick_id]), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.queue_wait.fill"), .BINS(130), .LOG2(1'b0)) u_qw_d (
-        .clk, .en, .phase,
-        .valid((accept && pick_fill) || (forward_valid && forward_owner == OWN_FILL)),
-        .value(now - fill_enq[forward_valid ? forward_id : pick_id]), .dump, .fd);
+        .clk(fclk), .en, .phase,
+        .valid(((accept && pick_fill) || (forward_valid && forward_owner == OWN_FILL)) && mc_en),
+        .value(now - fill_enq[forward_valid ? forward_id : pick_id]), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.queue_wait.data"), .BINS(130), .LOG2(1'b0)) u_qw_a (
-        .clk, .en, .phase,
-        .valid((accept && pick_data) || (forward_valid && forward_owner == OWN_DATA)),
-        .value(now - data_enq), .dump, .fd);
+        .clk(fclk), .en, .phase,
+        .valid(((accept && pick_data) || (forward_valid && forward_owner == OWN_DATA)) && mc_en),
+        .value(now - data_enq), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.latency.fetch"), .BINS(130), .LOG2(1'b0)) u_lat_f (
-        .clk, .en, .phase, .valid(fetch_late), .value(now - fetch_enq[fetch_late_id]), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid((fetch_late) && mc_en), .value(now - fetch_enq[fetch_late_id]), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.latency.fill"), .BINS(130), .LOG2(1'b0)) u_lat_d (
-        .clk, .en, .phase, .valid(fill_late), .value(now - fill_enq[fill_late_id]), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid((fill_late) && mc_en), .value(now - fill_enq[fill_late_id]), .dump(dump_f), .fd);
     n2l_perf_hist #(.NAME("mc.latency.data"), .BINS(130), .LOG2(1'b0)) u_lat_a (
-        .clk, .en, .phase, .valid(data_late), .value(now - data_enq), .dump, .fd);
+        .clk(fclk), .en, .phase, .valid((data_late) && mc_en), .value(now - data_enq), .dump(dump_f), .fd);
 endmodule
