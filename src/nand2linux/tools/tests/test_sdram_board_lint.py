@@ -142,7 +142,7 @@ class BoardLintTests(unittest.TestCase):
     def test_only_prior_package_rules_plus_exact_halfword_width(self):
         old = ROOT / 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
         self.assertEqual(hashlib.sha256(old.read_bytes()).hexdigest(),
-                         '2bcf4ec91aad79ca94c4632e0c25fb154b35aceb2d95f3ec9a9865cf42a543c8')
+                         'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064')
         retained = [line for line in old.read_text().splitlines()
                     if line.startswith('lint_off') and '/dv/memory/' not in line]
         current = [line for line in (ROOT / CONTROL).read_text().splitlines() if line.startswith('lint_off')]

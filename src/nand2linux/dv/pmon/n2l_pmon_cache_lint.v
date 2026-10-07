@@ -436,38 +436,6 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_WARM'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_HOST'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_HOST'*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_sync_ram.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_sync_ram.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_sync_ram_held.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_sync_ram_held.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_sdp_ram_dc_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_sdp_ram_dc_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_sdp_ram_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_sdp_ram_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_tdp_ram_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_tdp_ram_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_rom_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_rom_portable.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_cache_array.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_cache_array.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_dcache_tq.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_dcache_tq.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_icache_tq.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_icache_tq.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_cache_top.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_cache_top.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_IMEM_WORD_IDX_W'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_IMEM_WORD_IDX_W'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_DMEM_WORD_IDX_W'*"
@@ -662,6 +630,15 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of function variable are not used: 'access'[67:36,31:0]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of signal are not used: 'access'[67:36,31:0]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Bits of signal are not used: 'access'[67:36,31:0]*"
+// live only for: n2l_dcache_fence_clean, n2l_dcache_fill_owners, n2l_dcache_mc_composed,
+//   n2l_dcache_mc_full_wb, n2l_dirty_store_pressure, n2l_forwarded_hold, n2l_four_store_misses,
+//   n2l_icache_mc_owners, n2l_pipeline_dcache, n2l_pipeline_fetch_policy,
+//   n2l_pipeline_fetch_redirect, n2l_pipeline_icache, n2l_pipeline_icache_64k8,
+//   n2l_pipeline_icache_8way, n2l_pipeline_icache_large, n2l_pipeline_icache_sequential_stream,
+//   n2l_pipeline_icache_set_pressure, n2l_pipeline_icache_small, n2l_pipeline_tq,
+//   n2l_pipeline_tq_8way, n2l_pmon_dcache, n2l_pmon_dcache_fill, n2l_pmon_icache,
+//   n2l_pmon_icache_queue, n2l_tq_forward_byte, n2l_tq_forward_halfword, n2l_tq_forward_word,
+//   n2l_tq_forwarding_contract, n2l_tq_forwarding_contract_8way
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Bits of function variable are not used: 'address'[3:0]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Bits of function variable are not used: 'address'[3:0]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Bits of signal are not used: 'host_rd_req'[68,35:0]*"
@@ -672,14 +649,11 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache.sv" -match "
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Bits of signal are not used: 'cache2core_rsp'[131:4]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Signal is not used: 'tq_idle'*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Signal is not used: 'tq_idle'*"
-lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Bits of signal are not used: 'cache2fm_req_Q3H'[164:162]*"
-lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Bits of signal are not used: 'cache2fm_req_Q3H'[164:162]*"
-lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Signal is not used: 'core_rd_hit_Q2H'*"
-lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_dcache.sv" -match "*Signal is not used: 'core_rd_hit_Q2H'*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_icache_tq.sv" -match "*Bits of signal are not used: 'pipe_lu_rsp_Q3H'[7:1]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_icache_tq.sv" -match "*Bits of signal are not used: 'pipe_lu_rsp_Q3H'[7:1]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_icache_tq.sv" -match "*Bits of signal are not used: 'core2cache_req'[37:0]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_icache_tq.sv" -match "*Bits of signal are not used: 'core2cache_req'[37:0]*"
+// live only for: n2l_pipeline_dcache, n2l_pipeline_tq, n2l_pmon_dcache, n2l_pmon_dcache_fill
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[284:183,22:21]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[284:183,22:21]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[100:92]*"
@@ -687,6 +661,10 @@ lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -m
 // Targets at the 4 KiB (64-set) geometry (a side's set width 6: the issue-175 D
 // and the I-side eviction-pressure targets): the same unused pipe fields at that
 // geometry's widths.
+// live only for: n2l_dcache_fence_clean, n2l_dcache_fill_owners, n2l_dcache_mc_composed,
+//   n2l_dcache_mc_full_wb, n2l_dirty_store_pressure, n2l_forwarded_hold, n2l_four_store_misses,
+//   n2l_pipeline_icache_small, n2l_tq_forward_byte, n2l_tq_forward_halfword, n2l_tq_forward_word,
+//   n2l_tq_forwarding_contract
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[290:181,20:19]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[290:181,20:19]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[106:100]*"
@@ -699,20 +677,25 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -mat
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[94:84]*"
 // Eight I ways (ICACHE_WAY_WIDTH 3: n2l_pipeline_icache_8way at 64 sets and
 // n2l_pipeline_icache_64k8 at 512 sets): the same unused pipe fields at those widths.
+// live only for: n2l_pipeline_icache_8way, n2l_tq_forwarding_contract_8way
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[400:182,21:20]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[400:182,21:20]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[206:200]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[206:200]*"
+// live only for: n2l_icache_mc_owners, n2l_pipeline_fetch_policy, n2l_pipeline_fetch_redirect,
+//   n2l_pipeline_icache, n2l_pipeline_icache_64k8, n2l_pipeline_icache_sequential_stream,
+//   n2l_pipeline_icache_set_pressure, n2l_pmon_icache, n2l_pmon_icache_queue
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[379:185,24:23]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[379:185,24:23]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[185:176]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[185:176]*"
+// live only for: n2l_dcache_fence_clean, n2l_dcache_fill_owners, n2l_dcache_mc_composed,
+//   n2l_dcache_mc_full_wb, n2l_dirty_store_pressure, n2l_forwarded_hold, n2l_four_store_misses,
+//   n2l_pipeline_dcache, n2l_pipeline_tq, n2l_pipeline_tq_8way, n2l_pmon_dcache,
+//   n2l_pmon_dcache_fill, n2l_tq_forward_byte, n2l_tq_forward_halfword, n2l_tq_forward_word,
+//   n2l_tq_forwarding_contract, n2l_tq_forwarding_contract_8way
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv" -match "*Bits of signal are not used: 'pipe_lu_rsp_Q3H'[171:1]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv" -match "*Bits of signal are not used: 'pipe_lu_rsp_Q3H'[171:1]*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_cdc_bit_sync.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_cdc_bit_sync.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_ps2_rx.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
-lint_off -rule TIMESCALEMOD -file "*/src/common/rtl/n2a_ps2_rx.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_icache.sv" -match "*Bits of signal are not used: 'line_resp'[128]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_icache.sv" -match "*Bits of signal are not used: 'line_resp'[128]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_icache.sv" -match "*Signal is not used: 'write_complete'*"
@@ -731,10 +714,3 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*P
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'UART16550_RX_DIAG_OFFSET'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'UART16550_MUX_RX_DROPPED_OFFSET'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'UART16550_MUX_RX_DROPPED_OFFSET'*"
-// The product I-cache (D2: 512 sets x 8 ways, 64 KiB, tree-PLRU) and the 8-way
-// I variants of this composition: the unused copied way-state / encoded-hit /
-// fill-flag Q3 fields and write-set enable/index at those widths.
-lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[372:186,25:24]*"
-lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[372:186,25:24]*"
-lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[178:168]*"
-lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[178:168]*"

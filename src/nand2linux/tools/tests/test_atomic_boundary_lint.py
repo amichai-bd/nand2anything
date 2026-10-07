@@ -78,8 +78,9 @@ class AtomicBoundaryLint(unittest.TestCase):
         mailbox = {'N2L_MAILBOX_CAPABILITY_OFFSET', 'N2L_MAILBOX_OFFSET_OFFSET', 'N2L_MAILBOX_SHA256_OFFSET', 'N2L_MAILBOX_NAME_OFFSET', 'N2L_MAILBOX_ACK_OFFSET', 'N2L_MAILBOX_PLIC_SOURCE', 'N2L_MAILBOX_STATUS_OFFSET', 'N2L_MAILBOX_SIZE_OFFSET', 'N2L_MAILBOX_SEQ_OFFSET', 'N2L_MAILBOX_CAPABILITY_VALUE'}
         extra = {('UNUSEDPARAM',list(PINS)[0],f"*Parameter is not used: '{name}'*") for name in mailbox}
         self.assertTrue(extra <= current & old)
-        self.assertEqual(len(removed),5)
-        self.assertEqual(sum(path.endswith(('n2l_mmu.sv','n2l_tlb.sv')) for _,path,_ in removed),4)
+        # #301 pruned the dead csr_mmu_Q102H[28] pair from the MMU control (5 -> 4, 4 -> 3)
+        self.assertEqual(len(removed),4)
+        self.assertEqual(sum(path.endswith(('n2l_mmu.sv','n2l_tlb.sv')) for _,path,_ in removed),3)
 
     def test_changed_missing_duplicate_widened_wrong_path_rejected(self):
         text = self.reader(CONTROL).decode()

@@ -19,7 +19,8 @@ class WarmSocAdmissionTests(unittest.TestCase):
         self.check()
         body = self.read(paths.WARM_SOC_LINT).decode()
         lines = [line for line in body.splitlines() if line.startswith('lint_off')]
-        self.assertEqual(len(lines), 12)
+        # #301 pruned the five subjects that match nothing on either warm target (12 -> 2)
+        self.assertEqual(len(lines), 2)
         for line in lines:
             self.assertIsNotNone(paths.HALT_LINT_LINE_RE.fullmatch(line))
         self.assertEqual(sum('-rule SYNCASYNCNET ' in line for line in lines), 2)
@@ -27,7 +28,7 @@ class WarmSocAdmissionTests(unittest.TestCase):
     def test_reject_control_broadening_and_changed_subject(self):
         original = self.read(paths.WARM_SOC_LINT)
         variants = [original.replace(b'n2l_soc.sv', b'*.sv'),
-                    original.replace(b'[2:1]', b'[7:1]'),
+                    original.replace(b'rst_func_i', b'rst_func_q'),
                     original.replace(b'SYNCASYNCNET', b'UNUSEDSIGNAL'),
                     original.replace(b'n2l_halt_fixture.u_n2l_soc.rst_func_i', b'*'),
                     original + b'lint_off -rule WIDTH\n',

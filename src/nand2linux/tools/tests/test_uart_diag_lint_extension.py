@@ -9,13 +9,13 @@ PACKAGE = 'src/nand2linux/rtl/core/n2l_pkg.sv'
 UART = 'src/nand2linux/rtl/other/n2l_uart16550.sv'
 BASE_CONTROL_SHA = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': 'a7519ab8c787733b79ca144e72133049c70567b4eb725b3edf4cf585e457a03c',
  'src/nand2linux/dv/memory/n2l_atomic_boundary_lint.v': '674c733f8d1e8184ab155da3f2c0e9cf0662c7cb127bdbe430ec73163b5d7979',
- 'src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v': 'd4dc89219636a7e00ff823651396db776279cc555747d8da4325f99c87173558',
+ 'src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v': 'b93fe5d0e63419b41d57d68701adcdb34422124f02db02d30dc4d65100a9b6cf',
  'src/nand2linux/dv/memory/n2l_sdram_board_lint.v': '346ae48a20ad8cb8734373c57572c758f438819de56a7310c5be0e45c3302aa2',
- 'src/nand2linux/dv/memory/n2l_mc_g3_lint.v': '369989c3cb25242eadef4c21bc95c879d759f93569ed865608103e60010eb3d8',
- 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v': 'a20e8fe26a2980a0c3ed2202c8167c31d90b75671d8c71d91affdff91fd11b5c',
+ 'src/nand2linux/dv/memory/n2l_mc_g3_lint.v': '5aa3a298f8e8651cd0cff18ca4e4592997df0db8fdd8c60d3faf92992b0d1d72',
+ 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v': 'f7d8b5eb84cac7ab96ded7fa4231cbc68af30fffd46c53c2f0a823838f037660',
  'src/nand2linux/dv/performance/n2l_cpu_perf_lint.v': '35209fd2d420b0b0008af6ae38fc380b7d6fd9bcc9bdd40da8f06498393dd7b3',
- 'src/nand2linux/dv/pmon/n2l_pmon_core_lint.v': '5938d116f9cd82305215c6425c92e449db51737b9ec3a1a83558c10ff1a449be',
- 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v': '636bcfd18cf7f0a2bdd2cc1b1dafbc518fd580d7f9f60183583455badd64bcc6'}
+ 'src/nand2linux/dv/pmon/n2l_pmon_core_lint.v': '45d129f938bc08a14afae44471eabce7f9aaa94edf1055f75d5fe9b173cb72ef',
+ 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v': 'e82320ba8b12284a362e1408cfe3903004eaa544d03d0bff646efe13162610dc'}
 CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_host_arbitration',
                                                                     'n2l_vga_bus_contract',
                                                                     'n2l_hostbridge_contention',
@@ -89,9 +89,6 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                   'n2l_dcache_fence_clean',
                                                   'n2l_icache_mc_owners')}
 
-# #266 appended the product I-cache geometry rules after the extension in the cache control:
-# exactly that many lines may follow it there; every other control still ends with it.
-TRAILER_LINES = {'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v': 7}
 # The transaction-queue compositions close over n2l_cache_pkg only, not n2l_pkg.
 NO_PACKAGE = {'n2l_pipeline_tq', 'n2l_pipeline_tq_8way', 'n2l_dcache_tq_admission',
               'n2l_tq_forward_byte', 'n2l_tq_forward_halfword', 'n2l_tq_forward_word',
@@ -109,10 +106,8 @@ EXTENSION = ''.join(
 def check_extension(read):
     for path, old_sha in BASE_CONTROL_SHA.items():
         current = read(path)
-        head, extension, tail = current.partition(EXTENSION)
-        assert extension and EXTENSION not in tail, path
-        assert tail.count(b'\n') == TRAILER_LINES.get(path, 0) and tail.endswith(b'\n') == bool(tail), path
-        assert hashlib.sha256(head + tail).hexdigest() == old_sha, path
+        assert current.endswith(EXTENSION), path
+        assert hashlib.sha256(current[:-len(EXTENSION)]).hexdigest() == old_sha, path
 
 
 class UARTDiagnosticLintExtension(unittest.TestCase):

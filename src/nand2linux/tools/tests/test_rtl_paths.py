@@ -469,10 +469,10 @@ PERF_SOC_SOURCES = tuple('src/nand2linux/dv/performance/' + name + '.sv' for nam
 # their deterministic stimulus seed to the halt oracle's seed85.
 WARM_HALT_TARGET_NAMES = ('n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls')
 WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
-WARM_SOC_LINT_SHA256 = '46fabd7ea38174ebb898008e8e1afb5852079773e9e1ec7666041fa28ecd2870'
+WARM_SOC_LINT_SHA256 = 'f1daf5c7681ed776d6b4bfbf08e684fabbe1d8c628c9060785f491889c0e4ddd'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = '697d3a93621e661ef66e889ec069a4f0c7c9d1a86ea4d7887b8aead3d14932a5'
+WARM_SOC_CLOSURE_SHA256 = '03920f34c681448ad52d98029af563d3bdc2d2266e1d92a99d120d240005f24b'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -535,10 +535,10 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = '1baf3b7b5730aadbb1eecdb3e418e94344d606ad3219e37c11e30777e2890ba6'
-HALT_LINT_SHA256 = '4daece90b1f91e83a7a43ad03e5cfdbd455a43d91198f7790f57ee2d34815ef0'
-HALT_LINT_BODY_SHA256 = 'da550ccb4178e51227a362252343fa6a72c2f7a07551082feb44bbac3f9f9bfd'
-HALT_LINT_RULES, HALT_LINT_LINES = 212, 424
+ROM_LINT_CLOSURE_SHA256 = '1e3e9b2243a12ffc92b534145ce23a74b1fb017a06baea8c680f0a2c3077ba1a'
+HALT_LINT_SHA256 = 'd51543fc564e5816b34a80d20024444fa4308d6b12a7a98282a669672353af14'
+HALT_LINT_BODY_SHA256 = '1373e61cce9844bc595ba376754c43a430e3c104006a0bd273608608c0698993'
+HALT_LINT_RULES, HALT_LINT_LINES = 161, 322
 HALT_LINT_LINE_RE = re.compile(r'^lint_off -rule ([A-Z][A-Z0-9_]*) -file "([^"*]+|\*/[^"*]+)" -match "\*([^"*?]*)\*"$')
 
 
