@@ -157,7 +157,11 @@ presence nor an upstream result establishes current physical acceptance.
 Use a detached review worktree when execution could alter files. Rerun the
 smallest validation set that proves the claims, including important negative or
 boundary behavior. Treat unexplained warnings, missing spec updates, hidden
-compatibility breaks, and non-reproducible evidence as findings.
+compatibility breaks, and non-reproducible evidence as findings. For a
+nand2linux PR under the
+[performance-history rule](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs),
+a missing record, a failing `n2l_perf.py validate-records`, or a record whose
+`commits.head` is not the reviewed head is a finding.
 
 Do not edit, commit to, or push the implementation branch. Report findings in
 severity order with paths and concrete reasoning. Finish with exactly one

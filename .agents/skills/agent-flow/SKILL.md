@@ -76,6 +76,13 @@ change, chosen per the
 guidance; this local evidence is the merge gate, not a hosted CI check.
 Generated output stays under that worktree's `workdir/`.
 
+A nand2linux PR whose diff changes anything the simulated SoC executes also
+commits a performance-history record measured at its review head: the Fast
+tier, `n2l_perf.py record` and `n2l_perf.py validate-records`. The
+[performance history](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs)
+owns this rule and its single skip rule. A later push to the PR re-records at
+the new head.
+
 ## 4. Commit, push, and open a draft PR
 
 Review the diff and confirm only issue-owned changes are present. Commit with
