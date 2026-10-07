@@ -393,7 +393,9 @@ with exact consumption-based LRU and protection for the current qualified line.
 Prefetch is limited to one sequential line ahead of consumed instructions, within
 the same page/RAM window. Demand precedes new speculative work; accepted memory
 transactions finish without preemption. The [platform MAS](MAS.md#retained-instruction-lines-and-refill-ownership)
-owns reservation, probe acceptance, response and invalidation timing.
+owns reservation, RAM admission, response and invalidation timing. A miss
+refills from RAM without probing the D-cache; `fence.i` cleans the D-cache
+first, so self-modifying code follows the RISC-V Zifencei contract.
 
 Interrupts are accepted between instructions from registered state only: the
 CPU samples the CLINT/PLIC lines into `mip` every edge and never consults the

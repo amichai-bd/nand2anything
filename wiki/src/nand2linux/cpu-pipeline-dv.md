@@ -186,10 +186,9 @@ The deterministic seed is 101, cycle ceiling 10000 and adapter timeout 90 second
 - `held-line` holds the oldest resident line with lookup qualified and read
   enable low while an already admitted fifth line inserts. The held line must
   remain a one-cycle hit; the oldest eligible other line must be evicted.
-- `probe` withholds speculative probe acceptance, admits a distinct demand, then
-  releases the channel. The first actual accepted probe must belong to demand.
-- `ram` admits the speculative probe but delays its response while demand enters.
-  Demand must receive the first subsequent RAM grant.
+- `ram` admits the speculative line to RAM but delays its response while demand
+  enters. Demand must receive the first subsequent RAM grant. (A lookup miss
+  goes straight to RAM: there is no D-cache probe boundary.)
 - `invalidate` asserts invalidation after a real speculative RAM admission,
   waits for all owed terminal responses and drain, then requires a cold refetch.
 - `committed-17` and `committed-35` reset and perform identical demand work. Only
@@ -306,7 +305,8 @@ observed separately, with neither permitted to hide a pending final array
 write. The test continues the side-effect monitor through the terminal loop
 until cache drain, avoiding a premature program-end cutoff.
 
-This adds the outstanding-response and dirty-probe boundary to the existing
-canonical self-modifying fence programs; it does not replace their broader trap
-campaign. Full probe acceptance/response identities, array effects, accepted
-CPU stores, retirement records and original image are retained on failure.
+This adds the outstanding-response and dirty-line (fence.i clean then RAM
+refill) boundary to the existing canonical self-modifying fence programs; it
+does not replace their broader trap campaign. The clean write-back and refill
+cycles, array effects, accepted CPU stores, retirement records and original
+image are retained on failure.

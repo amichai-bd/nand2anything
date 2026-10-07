@@ -52,8 +52,6 @@ module n2l_perf_ifetch #(
     input  logic [27:0] miss_line,
     input  logic fill_lands,
     input  logic fill_is_prefetch,
-    input  logic probe_issue,
-    input  logic probe_hit,
     input  logic ram_accept,
     input  logic [27:0] ram_line
 );
@@ -114,8 +112,8 @@ module n2l_perf_ifetch #(
         inc[12] = demand_miss;
         inc[13] = fill_lands;
         inc[14] = fill_lands && fill_is_prefetch;
-        inc[15] = probe_issue;
-        inc[16] = probe_hit;
+        inc[15] = 1'b0;  // ic.probe_issue: the D-cache probe was retired by #242
+        inc[16] = 1'b0;  // ic.probe_hit: retired by #242
         inc[17] = ram_accept;
         inc[18] = ram_accept && recent_seq;
         inc[19] = ram_accept && recent_hit;

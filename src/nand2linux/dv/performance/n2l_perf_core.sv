@@ -28,8 +28,6 @@ module n2l_perf_core (
     input  logic fetch_ready,             // imem_ready_Q101H
     input  logic dmem_slot,
     input  logic dmem_ready,
-    input  logic iprobe_valid,
-    input  logic iprobe_accept,
     input  logic ic_line_valid,
     input  logic ic_line_ready,
     input  logic dc_fill_valid,
@@ -202,8 +200,10 @@ module n2l_perf_core (
         .clk, .en, .phase, .valid(fetch_valid), .ready(fetch_ready), .dump, .fd, .blocked_run(unused_r0));
     n2l_perf_handshake #(.NAME("bp.cpu_dcache")) u_hs_dmem (
         .clk, .en, .phase, .valid(dmem_slot), .ready(dmem_ready), .dump, .fd, .blocked_run(unused_r1));
+    // bp.icache_probe: the I-cache probe boundary was retired by #242; kept
+    // at 0 for comparable summaries
     n2l_perf_handshake #(.NAME("bp.icache_probe")) u_hs_probe (
-        .clk, .en, .phase, .valid(iprobe_valid), .ready(iprobe_accept), .dump, .fd, .blocked_run(unused_r2));
+        .clk, .en, .phase, .valid(1'b0), .ready(1'b0), .dump, .fd, .blocked_run(unused_r2));
     n2l_perf_handshake #(.NAME("bp.icache_mc_fetch")) u_hs_ic (
         .clk, .en, .phase, .valid(ic_line_valid), .ready(ic_line_ready), .dump, .fd, .blocked_run(unused_r3));
     n2l_perf_handshake #(.NAME("bp.dcache_mc_fill")) u_hs_fill (

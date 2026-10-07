@@ -434,8 +434,6 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_PTE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_WARM'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_WARM'*"
-lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_IPROBE'*"
-lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_IPROBE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_HOST'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_HOST'*"
 lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"

@@ -77,8 +77,9 @@ module n2l_perf_cpi #(
     output logic [2:0] cycle_sub
 );
     import n2l_perf_pkg::*;
-    // n2l_icache owner states (t_fetch_owner_state)
-    localparam logic [2:0] OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1, OWN_WAIT_PROBE = 3'd2, OWN_PROBE = 3'd3;
+    // n2l_icache owner states (t_fetch_owner_state); codes 2 and 3 (the
+    // D-cache probe states) were retired by #242
+    localparam logic [2:0] OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1;
 
     t_cpi_class t101, t102, t103, t104, t105;
     t_cpi_class n101, n102, n103, n104, n105;
@@ -126,7 +127,8 @@ module n2l_perf_cpi #(
         else if (ic_inv_busy) fetch_cause = CPI_FE_FENCE;
         else if (!matched) fetch_cause = CPI_FE_ADMIT;
         else if (state == OWN_LOOKUP) fetch_cause = CPI_FE_L1;
-        else if (state == OWN_WAIT_PROBE || state == OWN_PROBE) fetch_cause = CPI_FE_PROBE;
+        // (CPI_FE_PROBE is never assigned: the D-cache probe was retired by
+        // #242; the class stays in the schema at 0 for comparable summaries)
         else fetch_cause = CPI_FE_MEM;
         if (imem_ready_Q101H && fetch_xlate_ready_Q100H && valid_Q100H && !debug_halt_req)
             fetch_cause = CPI_OTHER;               // word ready but not advanced

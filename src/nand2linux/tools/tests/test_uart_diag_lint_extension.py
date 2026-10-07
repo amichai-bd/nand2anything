@@ -15,7 +15,7 @@ BASE_CONTROL_SHA = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': 'c336111ae7e
  'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v': '146856f8a1cf3cf9a4bca7fcf17ad7f985a76c32c2d858e67501f89c6466769d',
  'src/nand2linux/dv/performance/n2l_cpu_perf_lint.v': '35209fd2d420b0b0008af6ae38fc380b7d6fd9bcc9bdd40da8f06498393dd7b3',
  'src/nand2linux/dv/pmon/n2l_pmon_core_lint.v': 'e05db1cd40f8795b94f757be66a60c2579956295d50ec53406e59aa26cdf5e62',
- 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v': '8df155a5732ab9984174e3b0bdf4c10553f1a074484b9889dec06b2e14ab7204'}
+ 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v': 'a7af6e8fba8a187a2952498625a095d018efb1a0f7361306371c60c1354e8e20'}
 CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_host_arbitration',
                                                   'n2l_vga_bus_contract',
                                                   'n2l_hostbridge_contention'),
