@@ -205,7 +205,9 @@ module n2l_soc #(
     logic                         caches_enable;
     logic                         ram_resp_same_cycle;
     logic                         ram_wr_ready;
-    logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] ram_wr_free;
+    n2l_cache_pkg::t_cache_wr_free ram_wr_free;
+    `N2A_ASSERT_PARAM(g_soc_wr_free_width, $bits(n2l_cache_pkg::t_cache_wr_free) == n2l_sdram_pkg::MC_WB_CNT_W,
+        "n2l_soc: the D-cache's wr_free width must equal the MC write-buffer count width")
     // The SDRAM stack's side of the channels
     logic                         sdram_rst;
     n2l_pkg::t_mem_line_req        sdram_fetch_line_req;

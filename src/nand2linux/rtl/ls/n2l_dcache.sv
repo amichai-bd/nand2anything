@@ -91,7 +91,7 @@ module n2l_dcache #(
     input  logic                             ram_wr_ready,
     // Free write-buffer entries (n2l_mem_ctrl wr_free): the fence.i clean's
     // reservation per clean in flight
-    input  logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] ram_wr_free,
+    input  n2l_cache_pkg::t_cache_wr_free     ram_wr_free,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)

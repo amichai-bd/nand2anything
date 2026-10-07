@@ -120,6 +120,11 @@ package n2l_cache_pkg;
         CACHE_CLEAN_SWEEP  = 2'd2
     } t_cache_clean_state;
 
+    // The MC's free write-buffer count (n2l_mem_ctrl wr_free; its width,
+    // n2l_sdram_pkg::MC_WB_CNT_W, is checked in n2l_soc) as the D-cache's
+    // fence.i clean reads it
+    typedef logic [2:0] t_cache_wr_free;
+
     typedef enum logic [1:0] {
         CACHE_NO_FM_REQ      = 2'b00,
         CACHE_DIRTY_EVICT_OP = 2'b01,

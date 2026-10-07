@@ -74,7 +74,7 @@ module n2l_pmon_dcache_fixture #(
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     input  logic                             ram_wr_ready,
-    input  logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] ram_wr_free,
+    input  n2l_cache_pkg::t_cache_wr_free     ram_wr_free,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)

@@ -75,7 +75,7 @@ module n2l_dcache_mc_fixture #(
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     output  logic                             ram_wr_ready,
-    output  logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] ram_wr_free,
+    output  n2l_cache_pkg::t_cache_wr_free     ram_wr_free,
     output n2l_pkg::t_mem_line_req            line_req,
     output  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)
