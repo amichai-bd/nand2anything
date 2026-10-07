@@ -46,7 +46,9 @@ D-cache needs 16 more M9Ks than its 14 remaining
   `DCACHE_PREFETCH_LINES` 0 disables it.
 - SDRAM is cached and executable. Framebuffer, palette, and peripheral windows
   are uncached and bypass the D-cache.
-- Cache state resets invalid. Data RAM contents need not reset. The debug halt
+- Cache state resets invalid; the D-cache clears its metadata RAM with a
+  512-clock sweep after reset and accepts no request or maintenance until it
+  finishes. Data RAM contents need not reset. The debug halt
   sequence drains the core, writes back every dirty D-cache line, then
   invalidates both caches before returning a successful debug Halt response.
   The core's separate halt acknowledgement may assert earlier and is not a

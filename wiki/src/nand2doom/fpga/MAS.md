@@ -57,8 +57,9 @@ tool resolves this board from the shared manifest by swapping
 ## Memory implementation
 
 Each I-cache way is one synchronous-read 512x141 RAM holding the packed
-tag and line; each D-cache way has separate 512x128 data and 512x13 tag RAMs
-because its maintenance walk reads a different set than it writes. Request
+tag and line; each D-cache way has a 512x128 data RAM and the D-cache keeps
+one 512-word metadata RAM (tags, valid, dirty, PLRU; 31 bits two-way, 63 bits
+four-way) because its maintenance walk reads a different set than it writes. Request
 capture precedes a RAM-read state and lookup. Full-line store merging occurs
 outside the D-cache RAM write port. Maintenance prefetches the next set while
 retiring way one, preserving one clean entry per scan cycle.

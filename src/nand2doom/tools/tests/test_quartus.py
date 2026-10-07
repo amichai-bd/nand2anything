@@ -274,11 +274,15 @@ class QuartusTests(unittest.TestCase):
                    f"{other}/n2d_de10_lite.sv": f"{other}/n2d_de2_115.sv"}
         self.assertEqual(config["sources"], [swapped.get(name, name) for name in self.config["sources"]])
         # Two full-width framebuffer banks (eight CPU and eight scan lane
-        # copies) and a four-way D-cache (four data and four tag arrays).
-        def de2_115_count(r):
+        # copies) and a four-way D-cache (four data arrays and a 63-bit
+        # per-set metadata word in four M9Ks).
+        def de2_115_ram(r):
             prefix = r.get("prefix", "")
-            return 8 if "g_framebuffer" in prefix else 4 if "u_dcache" in prefix else r["count"]
-        expected = [dict(r, count=de2_115_count(r)) for r in self.config["ram_requirements"]]
+            if "u_set_ram" in r.get("name", ""):
+                return dict(r, width=63, m9ks_each=4)
+            return dict(r, count=8 if "g_framebuffer" in prefix else
+                        4 if "u_dcache" in prefix else r["count"])
+        expected = [de2_115_ram(r) for r in self.config["ram_requirements"]]
         self.assertEqual(config["ram_requirements"], expected)
         self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in expected), 314)
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
@@ -556,7 +560,7 @@ class QuartusTests(unittest.TestCase):
         report = (reports / f'{self.config["project"]}.fit.rpt').read_text()
         result = quartus.fitted_resources(report, self.config)
         self.assertEqual(result["M9Ks"]["remaining"], 14)
-        self.assertEqual(len(result["ram_summary"]), 16)
+        self.assertEqual(len(result["ram_summary"]), 15)
         for bad in (report.replace("g_framebuffer[3].u_scan_ram", "missing_bank"),
                     report.replace("Total PLLs ; 1 / 4", "Total PLLs ; 0 / 4"),
                     report.replace("168 / 182", "183 / 182"),

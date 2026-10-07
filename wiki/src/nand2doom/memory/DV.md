@@ -77,6 +77,22 @@ proves the single victim bit the same way. Every way of that set is then made
 dirty: the following maintenance walk must write them back in ascending way
 order and invalidate the set, so each line refills again.
 
+The metadata-word cases follow. After every reset the test counts exactly 512
+clocks with request and maintenance ready low (the sweep). A 300-access
+gap-free stream pinned to one set with `WAYS + 2` tags first fills every
+way, stores to each, hits, and misses, so the first eviction is dirty; every
+request after the first is accepted on the edge that writes the previous
+word, so a lost metadata forward appears as a wrong victim, a missing or
+extra writeback, or wrong data against the oracle (disabling the forward
+fails the target). A clean maintenance walk must take exactly
+`WAYS x 512 + 2` clocks from acceptance to done, and a walk with every line
+dirty must stay within 24 clocks per entry, the [Halt bound](MAS.md#maintained-halt-bound)
+slot, and publish every byte. Finally a dirty line is left resident and the
+cache reset: maintenance requested from the reset edge is accepted only after
+the sweep and walks a clean cache without line traffic, and a load held valid
+from the next reset is accepted only after its sweep and refills from memory,
+proving that reset forgot the dirty line.
+
 ### Data-cache prefetch target
 
 `n2d_dcache_prefetch` (`WAYS` 4, `PREFETCH_LINES` 2, seed 30) runs

@@ -5,7 +5,7 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
 from .cache_driver import LineResponder, Op, cpu_access, maintain, reset_cache, run_stream
 from .cache_model import CacheModel, read_word
@@ -43,6 +43,67 @@ def _check_transactions(responder: LineResponder, oracle: CacheModel, label: str
     assert len(actual) == len(expected), (
         f"{label}: {len(actual)} line transactions, oracle expects {len(expected)}"
     )
+
+
+SET_COUNT = 512
+# Documented healthy-path Halt walk slot per way/set entry (memory/MAS.md).
+WALK_SLOT_CLOCKS = 24
+
+
+async def _reset_and_sweep(dut, *, present: int | None = None) -> None:
+    """Reset, then prove the metadata sweep: request and maintenance ready
+    stay low for exactly one clock per set. With present set, a load of that
+    address is held valid through the sweep; it must not be accepted early
+    and completes before this returns."""
+    await reset_cache(dut)
+    if present is not None:
+        dut.cpu_request_valid_i.value = 1
+        dut.cpu_request_address_i.value = present
+        dut.cpu_request_write_i.value = 0
+    low = 0
+    while True:
+        await ReadOnly()
+        if int(dut.cpu_request_ready_o.value) or int(dut.maintenance_ready_o.value):
+            break
+        await RisingEdge(dut.clk_i)
+        low += 1
+        assert low <= SET_COUNT, "D-cache metadata sweep did not finish"
+    assert low == SET_COUNT, f"metadata sweep held ready low {low} clocks, expected {SET_COUNT}"
+    if present is not None:
+        await RisingEdge(dut.clk_i)
+        await FallingEdge(dut.clk_i)
+        dut.cpu_request_valid_i.value = 0
+        for _ in range(40):
+            await ReadOnly()
+            if int(dut.cpu_response_valid_o.value):
+                break
+            await RisingEdge(dut.clk_i)
+        else:
+            raise AssertionError("request held through the sweep got no response")
+        await FallingEdge(dut.clk_i)
+
+
+async def _maintain_cycles(dut, *, limit: int) -> tuple[bool, int]:
+    """Maintenance from acceptance to the done pulse, in rising edges."""
+    await FallingEdge(dut.clk_i)
+    dut.maintenance_valid_i.value = 1
+    while True:
+        await ReadOnly()
+        accepted = int(dut.maintenance_ready_o.value)
+        await RisingEdge(dut.clk_i)
+        if accepted:
+            break
+        await FallingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.maintenance_valid_i.value = 0
+    for cycles in range(1, limit + 1):
+        await ReadOnly()
+        if int(dut.maintenance_done_o.value):
+            error = bool(int(dut.maintenance_error_o.value))
+            await FallingEdge(dut.clk_i)
+            return error, cycles
+        await RisingEdge(dut.clk_i)
+    raise AssertionError("maintenance did not complete within bound")
 
 
 def _plru_line(tag: int) -> int:
@@ -86,7 +147,7 @@ _PLRU_TRACES = {
 }
 
 
-@cocotb.test(timeout_time=3000, timeout_unit="us")
+@cocotb.test(timeout_time=20000, timeout_unit="us")
 async def dcache_contract(dut):
     seed = int(os.environ.get("DV_SEED", "30"))
     rng = random.Random(seed)
@@ -99,7 +160,7 @@ async def dcache_contract(dut):
     oracle = CacheModel(bytearray(initial), writable=True, ways=ways)
     responder = LineResponder(dut, memory, latency=3)
     service = cocotb.start_soon(responder.run())
-    await reset_cache(dut)
+    await _reset_and_sweep(dut)
 
     operations = [
         (False, 0x0010, 0, 0),
@@ -234,6 +295,8 @@ async def dcache_contract(dut):
     observed, error = await cpu_access(dut, 0x6000)
     assert not error and observed == oracle.access(0x6000)
 
+    await _setword_cases(dut, rng, responder, oracle, memory, ways)
+
     # Random traffic under random line backpressure, latency and request
     # gaps, then maintenance after traffic must publish every dirty byte.
     # The injected failures above are logged by the responder but not by the
@@ -258,6 +321,108 @@ async def dcache_contract(dut):
     assert memory == oracle.memory, "maintenance after random traffic lost dirty bytes"
     service.cancel()
     cocotb.log.info("seed=%d hits=%d misses=%d line_transactions=%d", seed, oracle.hits, oracle.misses, len(responder.transactions))
+
+
+async def _setword_cases(dut, rng: random.Random, responder: LineResponder,
+                         oracle: CacheModel, memory: bytearray, ways: int) -> None:
+    """Per-set metadata word: same-set hazards, dirty eviction, the halt walk
+    budget and the reset sweep. The injected failures before this are not in
+    the oracle's log, so both logs restart here and again on return."""
+    responder.transactions.clear()
+    responder.prefetches.clear()
+    oracle.line_transactions.clear()
+    # Same-set back-to-back hazards. Every request after the first is
+    # accepted on the edge that writes the previous hit's word (dirty and
+    # PLRU) or follows an install, so a lost forward shows up as a wrong
+    # victim, a missing or extra writeback, or wrong data. Pinned to one
+    # set with WAYS + 2 tags, with no request gaps.
+    def same_set(tag: int, word: int = 0) -> int:
+        return (tag << 13) | 0x0A00 | (word << 2)
+
+    stream = [Op(same_set(tag)) for tag in range(ways)]            # fill every way
+    stream += [Op(same_set(tag), True, 0xD1D1_0000 | tag, 0b1111)  # store hit per way
+               for tag in range(ways)]
+    stream += [Op(same_set(1)),                                      # load hit
+               Op(same_set(ways)),                                   # miss: dirty eviction
+               Op(same_set(ways), True, 0x0000_0E0E, 0b0011),        # store hit on the install
+               Op(same_set(ways, 1))]                                # load hit, same line
+    for _ in range(300):
+        address = same_set(rng.randrange(ways + 2), rng.randrange(4))
+        if rng.random() < 0.4:
+            stream.append(Op(address, True, rng.getrandbits(32), rng.choice((0b0001, 0b1111))))
+        else:
+            stream.append(Op(address))
+    before = len(responder.transactions)
+    _check_stream(oracle, await run_stream(dut, stream), "same-set hazards")
+    _check_transactions(responder, oracle, "same-set hazards")
+    assert _transactions(responder)[before + ways][0], "the miss did not evict a dirty line"
+    evictions = sum(w for w, _, _ in _transactions(responder)[before:])
+    assert evictions > 20, f"same-set stream evicted only {evictions} dirty lines"
+    oracle.maintain()
+    assert not await maintain(dut)
+    assert memory == oracle.memory, "maintenance after same-set hazards lost dirty bytes"
+
+    # Halt dirty walk within the documented budget: a clean walk is one
+    # entry per clock plus its read cycle and the registered done pulse, and
+    # a walk with every entry dirty stays within WALK_SLOT_CLOCKS per entry.
+    entries = ways * SET_COUNT
+    error, cycles = await _maintain_cycles(dut, limit=entries + 16)
+    assert not error and cycles == entries + 2, f"clean walk took {cycles} clocks"
+    stream = [Op((tag << 13) | (index << 4), True, (tag << 16) | index, 0b1111)
+              for tag in range(ways) for index in range(SET_COUNT)]
+    _check_stream(oracle, await run_stream(dut, stream), "fill dirty")
+    before = len(responder.transactions)
+    oracle.maintain()
+    error, cycles = await _maintain_cycles(dut, limit=entries * WALK_SLOT_CLOCKS)
+    assert not error, "dirty walk reported an error"
+    assert len(responder.transactions) - before == entries, "dirty walk missed entries"
+    assert memory == oracle.memory, "dirty walk lost bytes"
+    cocotb.log.info("halt walk: %d dirty entries in %d clocks (budget %d)",
+                    entries, cycles, entries * WALK_SLOT_CLOCKS)
+    _check_transactions(responder, oracle, "dirty walk")
+
+    # Reset clears every word. A dirty resident line is forgotten (no
+    # writeback); an invalidate requested during the sweep waits for it and
+    # then walks a clean cache; a load held through the sweep refills.
+    await cpu_access(dut, 0x0A10, write=True, write_data=0x5EED_0001, byte_enable=0b1111)
+    before = len(responder.transactions)
+    await reset_cache(dut)
+    dut.maintenance_valid_i.value = 1
+    held = 0
+    while True:
+        await ReadOnly()
+        if int(dut.maintenance_ready_o.value):
+            break
+        await RisingEdge(dut.clk_i)
+        held += 1
+        assert held <= SET_COUNT, "maintenance never became ready after reset"
+    assert held == SET_COUNT, f"maintenance accepted after {held} sweep clocks"
+    await RisingEdge(dut.clk_i)
+    await FallingEdge(dut.clk_i)
+    dut.maintenance_valid_i.value = 0
+    for _ in range(entries + 16):
+        await ReadOnly()
+        if int(dut.maintenance_done_o.value):
+            assert not int(dut.maintenance_error_o.value)
+            break
+        await RisingEdge(dut.clk_i)
+    else:
+        raise AssertionError("maintenance during the sweep did not complete")
+    await FallingEdge(dut.clk_i)
+    assert len(responder.transactions) == before, "reset, sweep or clean walk issued line traffic"
+    await _reset_and_sweep(dut, present=0x0A10)
+    assert _transactions(responder)[before:] == [(False, 0x0A10 & ~0xF, 0)], (
+        "load held through the sweep did not refill exactly once")
+    observed, error = await cpu_access(dut, 0x0A10, expected_cycles=1)
+    assert not error and observed == read_word(memory, 0x0A10) != 0x5EED_0001
+    # The oracle restarts from reset too: empty sets, then that refill.
+    fresh = CacheModel(oracle.memory, writable=True, ways=ways)
+    oracle.entries, oracle.plru = fresh.entries, fresh.plru
+    oracle.access(0x0A10)
+    oracle.access(0x0A10)
+    oracle.line_transactions.clear()
+    responder.transactions.clear()
+    responder.prefetches.clear()
 
 
 async def _count_prefetch_events(dut, counts: dict[str, int]) -> None:
@@ -310,7 +475,7 @@ async def dcache_prefetch_contract(dut):
     oracle = CacheModel(bytearray(initial), writable=True, ways=ways)
     responder = LineResponder(dut, memory, latency=3)
     service = cocotb.start_soon(responder.run())
-    await reset_cache(dut)
+    await _reset_and_sweep(dut)
     counts = {"issue": 0, "useful": 0, "drop": 0}
     cocotb.start_soon(_count_prefetch_events(dut, counts))
 
