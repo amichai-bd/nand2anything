@@ -2702,19 +2702,6 @@
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
-    "python:src/nand2linux/tools/tests/test_reset_input_composition.py": {
-      "level": "level0",
-      "measurement": {
-        "entry": "python:src/nand2linux/tools/tests/test_reset_input_composition.py",
-        "run_id": "d67bc59310794869a13039955ebc5a32",
-        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.5431217259611003,
-        "result": "PASS",
-        "recipe_sha256": "a4c235c2444dd428d0b6a072cfff22bc101d56a662b1e6dae6a03551eb59b0ab",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
     "python:src/nand2linux/dv/reset/test_warm_reset.py": {
       "level": "level0",
       "measurement": {
