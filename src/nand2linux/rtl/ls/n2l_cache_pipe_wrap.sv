@@ -26,6 +26,8 @@ module n2l_cache_pipe_wrap #(
     input  logic                              rst,
     // Restart the tag sweep (the I-cache invalidation of fence.i)
     input  logic                              clear,
+    // D side: cancel the Q2H core lookup (n2l_cache_pipe lu_kill_Q2H)
+    input  logic                              lu_kill_Q2H,
     output logic                              init_done,
     // TQ interface
     input  n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q1H,
@@ -73,6 +75,7 @@ module n2l_cache_pipe_wrap #(
     n2l_cache_pipe #(.DATA_SIDE (DATA_SIDE), .SET_ADRS_WIDTH (SET_ADRS_WIDTH), .WAY_WIDTH (WAY_WIDTH)) u_rv_cache_pipe (
         .clk                     (clk),
         .rst                     (rst),
+        .lu_kill_Q2H             (lu_kill_Q2H),
         .pipe_lu_req_Q1H         (pipe_lu_req_Q1H),
         .pipe_early_lu_rsp_Q2H   (pipe_early_lu_rsp_Q2H),
         .pipe_lu_req_Q2H         (pipe_lu_req_Q2H),

@@ -57,6 +57,9 @@ module n2l_cpu #(
     input  logic                 dmem_busy_Q102H,
     input  logic                 mem_hold_Q105H,
     input  logic                 dmem_pte_retry_Q105H,
+    // Back-to-back admission (#304): the Q103H access is a device access
+    // behind an unresolved older RAM access; it is not issued and replays
+    input  logic                 dmem_retry_Q103H,
 
     output logic [n2l_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     output logic                 imem_rd_en_Q100H,
@@ -291,6 +294,7 @@ module n2l_cpu #(
         .q103_replay_miss          (replay_miss_Q103H),
         .q103_replay_cause         (replay_cause_Q103H),
         .q103_replay_value         (replay_value_Q103H),
+        .q103_retry                (dmem_retry_Q103H),
         .pc_Q102H                  (pc_Q102H),
         .pc_Q103H                  (pc_Q103H),
         .dmem_access_fault_Q102H   (dmem_access_fault_Q102H),

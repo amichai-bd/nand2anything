@@ -60,6 +60,10 @@ module n2l_bus
     input  logic                       ready_Q103H,  // response advance enable
     input  n2l_pkg::t_core2mem_req      mem_req_Q103H,
     input  logic                       mem_req_valid_Q103H,
+    // Back-to-back admission (#304): this Q103H access is a device access
+    // behind an unresolved older RAM access; it raises no device request
+    // and no response (the core replays it)
+    input  logic                       device_wait_Q103H,
     input  logic [n2l_pkg::RV_XLEN-1:0] ram_rd_word_Q105H,
     input  logic [n2l_pkg::RV_XLEN-1:0] clint_rd_word_Q104H,
     input  logic [n2l_pkg::RV_XLEN-1:0] plic_rd_word_Q104H,
@@ -185,18 +189,21 @@ module n2l_bus
     logic                 resp_valid_Q104H;
     logic                 resp_error_Q104H;
 
-    // Window select for the valid core access
+    // Window select for the valid core access (a device window only when
+    // the access is not waiting behind an unresolved older RAM access)
+    logic dev_req_valid_Q103H;
+    assign dev_req_valid_Q103H = mem_req_valid_Q103H && !device_wait_Q103H;
     assign core_ram_Q103H   = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_ram(mem_req_Q103H.address);
-    assign core_clint_Q103H = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_clint(mem_req_Q103H.address);
-    assign core_plic_Q103H  = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_plic(mem_req_Q103H.address);
-    assign core_uart_Q103H  = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_uart(mem_req_Q103H.address);
-    assign core_vga_Q103H   = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_vga(mem_req_Q103H.address);
-    assign core_ps2_Q103H   = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_ps2(mem_req_Q103H.address);
-    assign core_warm_reset_Q103H = mem_req_valid_Q103H &&
+    assign core_clint_Q103H = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_clint(mem_req_Q103H.address);
+    assign core_plic_Q103H  = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_plic(mem_req_Q103H.address);
+    assign core_uart_Q103H  = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_uart(mem_req_Q103H.address);
+    assign core_vga_Q103H   = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_vga(mem_req_Q103H.address);
+    assign core_ps2_Q103H   = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_ps2(mem_req_Q103H.address);
+    assign core_warm_reset_Q103H = dev_req_valid_Q103H &&
                                n2l_pkg::mem_addr_in_region(mem_req_Q103H.address, n2l_pkg::N2L_N2L_WARM_RESET_BASE_ADDR,
                                                            n2l_pkg::RV_ADDR_W'(n2l_pkg::N2L_N2L_WARM_RESET_SIZE_BYTES));
-    assign core_hostwin_Q103H = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_hostwin(mem_req_Q103H.address);
-    assign core_mailbox_Q103H = mem_req_valid_Q103H && n2l_pkg::bus_addr_is_mailbox(mem_req_Q103H.address);
+    assign core_hostwin_Q103H = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_hostwin(mem_req_Q103H.address);
+    assign core_mailbox_Q103H = dev_req_valid_Q103H && n2l_pkg::bus_addr_is_mailbox(mem_req_Q103H.address);
     // The shared window is a device window the core reads and writes
     // like the VGA RAM; the mailbox likewise (its block ignores all but ACK)
     assign core_mapped_Q103H = core_ram_Q103H || core_clint_Q103H || core_plic_Q103H ||
@@ -357,11 +364,11 @@ module n2l_bus
     `N2A_DFF_RST_EN(core_warm_reset_Q104H, core_warm_reset_Q103H, clk, ready_Q103H, rst, 1'b0)
     `N2A_DFF_RST_EN(core_hostwin_Q104H, core_hostwin_Q103H, clk, ready_Q103H, rst, 1'b0)
     `N2A_DFF_RST_EN(core_mailbox_Q104H, core_mailbox_Q103H, clk, ready_Q103H, rst, 1'b0)
-    `N2A_DFF_RST_EN(resp_valid_Q104H, mem_req_valid_Q103H, clk, ready_Q103H, rst, 1'b0)
+    `N2A_DFF_RST_EN(resp_valid_Q104H, dev_req_valid_Q103H, clk, ready_Q103H, rst, 1'b0)
     // An access into unmapped space, or an illegal PS/2 shape that somehow
     // reached Q103H, is reported, not applied (no local request was raised)
     logic resp_error_Q104H_next;
-    assign resp_error_Q104H_next = mem_req_valid_Q103H &&
+    assign resp_error_Q104H_next = dev_req_valid_Q103H &&
                                       (!core_mapped_Q103H || (core_ps2_Q103H && !core_ps2_legal_Q103H));
     `N2A_DFF_RST_EN(resp_error_Q104H, resp_error_Q104H_next, clk, ready_Q103H, rst, 1'b0)
 
@@ -547,6 +554,9 @@ module n2l_bus
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(n2l_bus_resp_valid_known, clk, rst, resp_valid_Q104H)
+    // A device wait names a valid non-RAM access (#304)
+    `N2A_ASSERT_ERROR(n2l_bus_device_wait_not_ram, clk, rst,
+                 device_wait_Q103H |-> (mem_req_valid_Q103H && !n2l_pkg::bus_addr_is_ram(mem_req_Q103H.address)))
 
     `N2A_ASSERT_ERROR_NEVER(n2l_bus_no_dual_core_access, clk, rst,
                        core_rd_en_Q103H && core_wr_en_Q103H)
@@ -585,6 +595,6 @@ module n2l_bus
     // The core checks every address in Q102H and traps instead of issuing, so
     // a core request into unmapped space (a bus error) must never arrive
     `N2A_ASSERT_ERROR(n2l_bus_core_request_is_mapped, clk, rst,
-                 mem_req_valid_Q103H |-> core_mapped_Q103H)
+                 dev_req_valid_Q103H |-> core_mapped_Q103H)
 
 endmodule

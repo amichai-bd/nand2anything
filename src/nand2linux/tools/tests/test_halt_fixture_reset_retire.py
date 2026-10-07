@@ -23,8 +23,8 @@ def check_commit_source(ctrl, rf):
     """Q104 data and Q105 commit both clear on reset, including under hold."""
     ctrl, rf = compact(ctrl), compact(rf)
     assert 'assignpipe_advance=!pipe_hold;' in ctrl
-    # Q104 takes the Q103 slot unless its late verdict replays it (a bubble)
-    assert 'assignnext_ctrl_valid_Q104H=ctrl_valid_Q103H&&!q103_replay;' in ctrl
+    # Q104 takes the Q103 slot unless its late verdict replays or retries it (a bubble)
+    assert 'assignnext_ctrl_valid_Q104H=ctrl_valid_Q103H&&!q103_replay&&!q103_retry;' in ctrl
     assert "`N2A_DFF_RST_EN(ctrl_valid_Q104H,next_ctrl_valid_Q104H,clk,pipe_advance,rst,1'b0)" in ctrl
     assert "`N2A_DFF_RST_EN(ctrl_valid_Q105H,ctrl_valid_Q104H,clk,pipe_advance,rst,1'b0)" in ctrl
     assert 'assignretire_valid_Q105H=ctrl_valid_Q105H&&!pipe_hold;' in ctrl
@@ -60,7 +60,8 @@ class ResetRetireTests(unittest.TestCase):
         for old, new in (
                 ('ctrl_valid_Q105H,ctrl_valid_Q104H', 'ctrl_valid_Q105H,ctrl_valid_Q103H'),
                 ('ctrl_valid_Q104H,next_ctrl_valid_Q104H', 'ctrl_valid_Q104H,ctrl_valid_Q103H'),
-                ('=ctrl_valid_Q103H&&!q103_replay;', '=ctrl_valid_Q103H;'),
+                ('=ctrl_valid_Q103H&&!q103_replay&&!q103_retry;', '=ctrl_valid_Q103H;'),
+                ('=ctrl_valid_Q103H&&!q103_replay&&!q103_retry;', '=ctrl_valid_Q103H&&!q103_replay;'),
                 ('assignretire_valid_Q105H=ctrl_valid_Q105H&&!pipe_hold;',
                  'assignretire_valid_Q105H=ctrl_valid_Q104H&&!pipe_hold;'),
                 ('assignretire_valid_Q105H=ctrl_valid_Q105H&&!pipe_hold;',

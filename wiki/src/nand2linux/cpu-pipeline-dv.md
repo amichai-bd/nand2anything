@@ -43,6 +43,44 @@ The [directed vectors](../../../src/nand2linux/dv/performance/test_pipeline_cach
 cover distinct-address cold/warm reads, five conflicting dirty lines and reloads,
 loops touching one/two/four/five nonadjacent lines, and explicit page transitions.
 The page-boundary case rejects unrequested next-page prefetch.
+[Back-to-back admission](platform/MAS.md#back-to-back-admission) is checked
+directly. Independent warm hits issue on consecutive cycles. `hit_miss_hit`
+and `miss_hit_release` each cancel and replay one younger lookup.
+`b2b_hold_mix` interleaves back-to-back hits with two load misses, so Q105
+holds repeatedly while hits continue, and it requires cancels and replays.
+Three hold contexts go through the adapter, each with its exact cancelled
+access:
+- an older load miss with a younger store to the same line;
+- an older load miss with a younger store to a different, warm line;
+- an older load miss with a younger cold load, whose re-issue misses again and
+  opens a second hold context.
+
+In each case the younger access is in Q2 when the hold starts, so it is
+cancelled whatever its line. `store_quota_fill_competition` uses slow line
+memory. Its fifth distinct cold store miss holds Q105 on the store quota and
+cancels the warm load admitted behind it. Back-to-back warm loads then compete
+with the returning fills for the lookup slot. Both the quota hold and fill-slot
+refusals must occur (fixture witnesses `obs_store_quota_hold` and
+`obs_fill_waiting`).
+
+On every cancel edge, the cancelled Q2 lookup must reach no sink: no tag-array
+write, no TQ lookup or merge, no tag response and no early read-miss answer.
+Its following Q3 edge must show no hit or miss. These sinks are driven only by
+the Q2 slot the cancelled lookup owns, so unrelated older work cannot assert
+them on that edge. Removing any single cancel gate (tag write, TQ valid or the
+Q3 clear) makes `n2l_pipeline_dcache` fail.
+
+A per-access scoreboard covers every stream:
+- each access retires exactly once, in order;
+- each cancel names an access of the stream, and the cancelled set is exact
+  where the case states it;
+- a cancelled access has exactly two core read/write lookups (one re-issue);
+  every other access has exactly one.
+
+The stored words are read back afterwards.
+Every retired word is checked against the addressed oracle. The harness drives
+`ready_Q103H` from the settled `mem_hold_Q105H` of the same cycle, as
+`n2l_ctrl` does, and samples cancels before the edge.
 Each edge records admitted request identity separately from actual array lookup
 and RAM address/enable. Queue admission wait is not array read latency.
 
@@ -63,7 +101,7 @@ No new warning disposition is introduced by the observation fixtures.
 
 The D-cache comparison driver models accepted Q102 requests through Q103, MA2
 and WB, advancing only on the public hold/release contract. Independent warm
-loads require a two-cycle initiation interval; hit/miss/hit and miss/hit runs
+loads require a one-cycle initiation interval; hit/miss/hit and miss/hit runs
 check response identities while requests remain offered under backpressure.
 This admission interval is distinct from the two physical array read edges.
 
@@ -104,11 +142,16 @@ request fails the cone check.
 
 `n2l_pipeline_composed` uses the real CPU, caches, SDRAM model and simulated
 console. It checks the full instruction order and every accepted memory request,
-warm independent load/store admission, Fetch-to-Decode edge correspondence,
-and a destructive UART read directly behind an older RAM miss. Admission of
-an ordinary access is address-independent (its physical address is known
-only in Q103), so the UART read must not issue while the miss holds the
-pipeline and issues only after it. The first UART read must return `0x5a`; a
+warm independent load/store admission at one access per cycle,
+Fetch-to-Decode edge correspondence, and a destructive UART read directly
+behind an older RAM miss. Admission of an ordinary access is
+address-independent (its physical address is known only in Q103), so the UART
+read is admitted back to back. It then waits (`device_wait`, no device request)
+and is retried by the CPU. It must not issue while the miss holds the pipeline,
+and it issues only after it. Every waited access must be a UART access that
+raises no device strobe while waiting and later executes. The first UART read
+must actually wait exactly once and then execute and pop exactly once: a
+positive retry witness, so an empty wait list fails. The first UART read must return `0x5a`; a
 second distinct byte `0xa6` must actually enter the receiver after that
 read's pop and remain resident until the second read returns it. Exactly two actual nonempty receiver pops are required. This is simulation,
 not a physical UART action. `n2l_pipeline_trap` checks a younger Execute ECALL

@@ -28,6 +28,7 @@ module n2l_g2_composed_fixture #(
     output logic redirect, data_busy, reservation_clear,
     output logic [31:0] execute_pc, slot_pc, request_address, request_data,
     output logic [3:0] request_mask,
+    output logic device_wait,  // a Q103H device access waits behind an unresolved RAM access (#304)
     output logic core_accept, core_write, uart_read, uart_pop, uart_push, uart_resident,
     output logic [7:0] uart_push_byte, uart_head_byte,
     output logic [31:0] core_address, core_data,
@@ -221,6 +222,7 @@ module n2l_g2_composed_fixture #(
                       u_platform.u_n2l_soc.u_rv_cpu.if_ctrl.trap_redirect_Q102H;
     assign reservation_clear = u_platform.u_n2l_soc.u_rv_cpu.u_rv_ma.ctrl.dmem_wr_en_Q103H ||
                                u_platform.u_n2l_soc.u_rv_cpu.ma_ctrl_Q102H.trap_redirect_Q102H;
+    assign device_wait = u_platform.u_n2l_soc.dmem_device_wait_Q103H;
     assign core_accept = u_platform.u_n2l_soc.core2dmem_req_valid_Q103H &&
                          u_platform.u_n2l_soc.core2dmem_ready_Q103H;
     assign core_write = u_platform.u_n2l_soc.core2dmem_req_Q103H.cmd == n2l_pkg::MEM_CMD_WRITE;

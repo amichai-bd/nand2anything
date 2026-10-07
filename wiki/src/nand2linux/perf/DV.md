@@ -30,7 +30,9 @@ bank, row at ACTIVATE, column at column commands) into line addresses and
 splits reads into the programs' data lines and code. With no replacement-policy
 assumption, the monitor must report: every SDRAM command count; MC grants equal
 to closed-row column commands and activates; D-cache read + write + atomic warm
-misses equal to data-line reads and to fill grants; I-cache far reads equal to
+misses, less the read and write misses merged into a fill in flight
+(`dc.read_miss_merged`, `dc.write_miss_merged`), equal to data-line reads and
+to fill grants; I-cache far reads equal to
 code reads and fetch grants; dirty writebacks equal to SDRAM writes and posted
 line writes; five write misses (four never-touched lines of one set and the
 signature line); no TLB access for bare accesses. The Sv32 program must show one

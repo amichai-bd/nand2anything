@@ -133,7 +133,8 @@ async def perf_directed(dut):
             check_pins(raw, pins, phase)
             if label == 'cache':
                 # ISA-level expectations (program A, 4-way sets).
-                misses = total(raw, 'dc.core_read_miss', phase) + total(raw, 'dc.write_miss', phase)
+                merged = total(raw, 'dc.read_miss_merged', phase) + total(raw, 'dc.write_miss_merged', phase)
+                misses = total(raw, 'dc.core_read_miss', phase) + total(raw, 'dc.write_miss', phase) - merged
                 assert total(raw, 'dc.write_miss', phase) == 5, total(raw, 'dc.write_miss', phase)
                 assert total(raw, 'dc.core_read_miss', phase) >= 2, 'cold DATA and ALLOCATE must miss'
                 assert misses == pins['read_data'] == total(raw, 'mc.grant.fill', phase), (misses, pins)
@@ -144,8 +145,10 @@ async def perf_directed(dut):
             else:
                 assert total(raw, 'pmon.DTLB_MISS', phase) == 1 and total(raw, 'pmon.DTLB_ACCESS', phase) == 2
                 pte_misses = total(raw, 'dc.pte_read_miss', phase)
-                # Atomic warm-up misses refill without a core read miss (PMON HAS).
-                assert total(raw, 'dc.read_miss', phase) + total(raw, 'dc.write_miss', phase) + \
+                # Atomic warm-up misses refill without a core read miss (PMON HAS);
+                # a read miss merged into a fill in flight requests none.
+                assert total(raw, 'dc.read_miss', phase) - total(raw, 'dc.read_miss_merged', phase) + \
+                    total(raw, 'dc.write_miss', phase) - total(raw, 'dc.write_miss_merged', phase) + \
                     total(raw, 'dc.warm_miss', phase) == pins['read_data'] == total(raw, 'mc.grant.fill', phase), pins
                 assert total(raw, 'ic.far_read', phase) == pins['read_code'] == total(raw, 'mc.grant.fetch', phase)
                 assert total(raw, 'dc.pte_read', phase) >= 2 and pte_misses <= 2

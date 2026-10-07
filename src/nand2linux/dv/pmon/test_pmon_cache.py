@@ -309,8 +309,8 @@ async def pmon_dcache_fill_blocked(dut):
 
         b.delay = 12
         begin = b.count[28]
-        # Two distinct cold stores remain checked. The first response cycle
-        # refuses admission; later ordinary traffic may proceed during fills.
+        # Two distinct cold stores remain checked. The fill request cycle
+        # refuses admission; other ordinary traffic may proceed during fills.
         # PTE/atomic lookups still wait for the complete pending fill.
         for address, value in ((a, 0x11223344), (c, 0x55667788)):
             accepted = b.n
@@ -321,12 +321,13 @@ async def pmon_dcache_fill_blocked(dut):
                            token_only=[], qualified=[], excluded=[])
             episodes.append(episode)
             # E+1 issues the admitted Q103 request; E+2 is tag classification.
-            # Both refuse a younger RAM lookup but neither has a fill yet.
+            # Back-to-back admission (#304) accepts a younger RAM lookup in
+            # both (the cold store has quota room) but neither has a fill yet.
             for request in (store(address, value), 0):
                 o = await b.tick(lookup_addr_Q102H=BASE + 0x3000,
                                  req_Q103H=request)
                 row = b.edges[-1]
-                assert not o['ready_Q102H'], row
+                assert o['ready_Q102H'], row
                 assert not row['fill_req'] >> 28 and not row['fill_late'], row
                 assert b.count[28] - begin == sum(len(e['qualified']) for e in episodes)
                 episode['token_only'].append(row['cycle'])
