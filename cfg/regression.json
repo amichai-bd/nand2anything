@@ -906,6 +906,17 @@
         "file": "n2a_sdp_ram_portable.sv",
         "hierarchy": "n2a_sdp_ram_invalid_depth_fixture.dut.u_enabled.g_invalid_depth",
         "message": "n2a_sdp_ram DEPTH must be a power of two and at least 2"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_invalid_depth:test",
+        "run_id": "ccbb922456c34c86a49f32ee2a1cb5f5",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.722170755994739,
+        "result": "PASS",
+        "recipe_sha256": "3af2abcd9ea731fb52260f1182cc99901e36473980eaef91edff9ba96d6a530a",
+        "revision": "8ba1e22bf291ee9cdcd8f3017c85f0814b4c11be"
       }
     },
     "registry:common_sdp_ram_invalid_addr_width:test": {
@@ -913,6 +924,17 @@
         "file": "n2a_sdp_ram_portable.sv",
         "hierarchy": "n2a_sdp_ram_invalid_addr_width_fixture.dut.u_enabled.g_invalid_addr_width",
         "message": "n2a_sdp_ram ADDR_WIDTH must equal $clog2(DEPTH)"
+      },
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_invalid_addr_width:test",
+        "run_id": "483f20f2a5fd40ea9f666c76f6739a36",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.187176168998121,
+        "result": "PASS",
+        "recipe_sha256": "18422ef0100df1ddde56522bb48f9f825290dc7dbc8e04016ebf93c9d0c10174",
+        "revision": "8ba1e22bf291ee9cdcd8f3017c85f0814b4c11be"
       }
     },
     "registry:common_sdp_ram_invalid_data_width:test": {
@@ -920,6 +942,17 @@
         "file": "n2a_sdp_ram_portable.sv",
         "hierarchy": "n2a_sdp_ram_invalid_data_width_fixture.dut.u_enabled.g_invalid_data_width",
         "message": "n2a_sdp_ram DATA_WIDTH must be at least 1"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:common_sdp_ram_invalid_data_width:test",
+        "run_id": "11b6ac5c99d748dbb0b4d8ee36cc60de",
+        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.458787976000167,
+        "result": "PASS",
+        "recipe_sha256": "e53b73e8f57aec11dc0d818859667684d035930703ba51e55198a5ce291dbe15",
+        "revision": "8ba1e22bf291ee9cdcd8f3017c85f0814b4c11be"
       }
     },
     "registry:common_sdp_ram_dc_invalid_depth:test": {
