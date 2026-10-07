@@ -66,7 +66,8 @@ module n2l_halt_fixture #(
     parameter int SDRAM_TWR    = n2l_sdram_pkg::SDRAM_TWR,
     parameter int SDRAM_TMRD   = n2l_sdram_pkg::SDRAM_TMRD,
     parameter int SDRAM_XLAT   = 0,
-    parameter int SDRAM_READ_EXTRA = 0
+    parameter int SDRAM_READ_EXTRA = 0,
+    parameter int SDRAM_MC_PIPE = 0
 ) (
     output bit          clk,
     input  logic        rst,
@@ -283,7 +284,7 @@ module n2l_halt_fixture #(
         .VGA_ENABLE        (1'b0),
         .SDRAM_RATIO (SDRAM_RATIO), .MC_FAST (MC_FAST), .SDRAM_DQ_W (SDRAM_DQ_W),
         .SDRAM_TRCD (SDRAM_TRCD), .SDRAM_TRP (SDRAM_TRP), .SDRAM_TRC (SDRAM_TRC),
-        .SDRAM_TWR (SDRAM_TWR), .SDRAM_TMRD (SDRAM_TMRD), .SDRAM_XLAT (SDRAM_XLAT), .SDRAM_READ_EXTRA (SDRAM_READ_EXTRA)
+        .SDRAM_TWR (SDRAM_TWR), .SDRAM_TMRD (SDRAM_TMRD), .SDRAM_XLAT (SDRAM_XLAT), .SDRAM_READ_EXTRA (SDRAM_READ_EXTRA), .SDRAM_MC_PIPE (SDRAM_MC_PIPE)
     ) u_n2l_soc (
         .clk                (clk),
         .sdram_clk          (sdram_clk),
