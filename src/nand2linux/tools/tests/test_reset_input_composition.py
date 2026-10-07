@@ -19,9 +19,13 @@ class ResetInputComposition(unittest.TestCase):
                       '($past(phase_q==PHASE_FAULT)&&$past(!rst_cold))|->', text)
 
     def test_uart_history_does_not_cross_functional_reset(self):
+        # The UART and its PLIC source reset in the functional epoch (reset MAS
+        # "rst_func"); the source-1 check is held by rst_func_i and samples no
+        # history, or only history guarded by $past(!rst_func_i)
         text = compact('src/nand2linux/rtl/other/n2l_soc.sv')
-        self.assertIn('`N2A_ASSERT_ERROR(n2l_soc_ext_source1_masked,clk,rst_func_i,'
-                      '$past(!rst_func_i)|->', text)
+        check = text.split('`N2A_ASSERT_ERROR(n2l_soc_ext_source1_masked,', 1)[1].split('`', 1)[0]
+        self.assertTrue(check.startswith('clk,rst_func_i,'), check)
+        self.assertTrue('$past' not in check or check.startswith('clk,rst_func_i,$past(!rst_func_i)|->'), check)
 
     def test_ps2_follows_functional_reset_supervisor_stays_cold(self):
         text = compact('src/nand2linux/rtl/other/n2l_soc.sv')
@@ -29,7 +33,8 @@ class ResetInputComposition(unittest.TestCase):
         supervisor = text.split('u_n2l_warm_reset(', 1)[1].split(');', 1)[0]
         self.assertIn('.reset_i(rst_func_i)', ps2)
         self.assertIn('.rst_cold(rst)', supervisor)
-        self.assertIn('assignrst_func_i=rst||warm_rst;', text)
+        # reset MAS "rst_func": cold, warm and the boot-DMA CPU hold
+        self.assertIn('assignrst_func_i=rst||warm_rst||(BOOT_DMA_ENABLE&&!boot_cpu_run);', text)
 
     def test_bus_keeps_both_windows_and_ps2_validation(self):
         text = compact('src/nand2linux/rtl/other/n2l_bus.sv')
