@@ -73,7 +73,7 @@
       "test_module": "src.nand2mario.dv.memory.test_dual_port_ram",
       "testcase": "single_clock_contract",
       "default_seed": 41,
-      "max_cycles": 20
+      "max_cycles": 32
     },
     "n2m_interfaces": {
       "kind": "native",

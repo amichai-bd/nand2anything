@@ -165,6 +165,46 @@ async def single_clock_contract(dut) -> None:
     await ReadOnly()
     cycle += 1
     assert int(dut.read_data_a_o.value) == 0x5566_7788
+
+    # Data holds whenever no read is sampled: a write-only request to the
+    # word just read and idle edges leave port A's output unchanged.
+    await FallingEdge(dut.clk_a_i)
+    _idle(dut)
+    held = await _a_edge(dut, address=3, write=True, data=0x0BAD_F00D, lanes=0xF)
+    cycle += 1
+    assert held == (0, 0x5566_7788), f"cycle={cycle} A hold over a write observed={held}"
+    held = await _a_edge(dut, address=5)
+    cycle += 1
+    assert held == (0, 0x5566_7788), f"cycle={cycle} A hold over idle observed={held}"
+
+    # Port B holds its last read through idle edges and A writes to that word.
+    valid, observed = await _b_edge(dut, address=3)
+    cycle += 1
+    assert (valid, observed) == (1, 0x0BAD_F00D), f"cycle={cycle} B read observed=0x{observed:08x}"
+    await FallingEdge(dut.clk_a_i)
+    dut.read_b_i.value = 0
+    for value in (0x600D_D00D, 0x7777_0000):
+        held = await _a_edge(dut, address=3, write=True, data=value, lanes=0xF)
+        cycle += 1
+        assert int(dut.read_valid_b_o.value) == 0
+        assert int(dut.read_data_b_o.value) == 0x0BAD_F00D, f"cycle={cycle} B hold"
+
+    # A bypassed same-port read/write holds the written word, not the
+    # array's pre-write word, after the read.
+    valid, observed = await _a_edge(dut, address=3, read=True, write=True, data=0x1357_9BDF, lanes=0xF)
+    cycle += 1
+    assert (valid, observed) == (1, 0x1357_9BDF)
+    held = await _a_edge(dut, address=3)
+    cycle += 1
+    assert held == (0, 0x1357_9BDF), f"cycle={cycle} bypass hold observed={held}"
+
+    # Back-to-back reads of different words update on every edge.
+    await _a_edge(dut, address=4, write=True, data=0x4444_4444, lanes=0xF)
+    cycle += 1
+    for address, expected in ((4, 0x4444_4444), (3, 0x1357_9BDF), (4, 0x4444_4444)):
+        valid, observed = await _a_edge(dut, address=address, read=True)
+        cycle += 1
+        assert (valid, observed) == (1, expected), f"cycle={cycle} back-to-back read {address}"
     assert cycle <= max_cycles
 
 

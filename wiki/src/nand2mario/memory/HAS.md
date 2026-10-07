@@ -200,10 +200,11 @@ output, and leaves its data output and the entire array unchanged. There is no
 power-up initialization contract. Consumers and tests establish known data
 through port A before reading it.
 
-There is no vendor primitive or simulation replacement in the functional RTL.
-Quartus-specific primitive selection, preload policy, and synthesis proof are
-later FPGA-adapter responsibilities; Verilator observes this same inferred
-array implementation.
+There is no vendor primitive or simulation replacement in the functional RTL;
+Verilator and Quartus see the same inferred array, which maps to block RAM
+([MAS](MAS.md#substrate-storage-and-ports)). The board build's
+[report gate](../fpga/MAS.md#timing-and-report-gate) accounts for every
+fitted store; preload policy belongs to the cartridge loader.
 
 ## Reuse boundary
 
