@@ -160,8 +160,9 @@ boundary behavior. Treat unexplained warnings, missing spec updates, hidden
 compatibility breaks, and non-reproducible evidence as findings. For a
 nand2linux PR under the
 [performance-history rule](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs),
-a missing record, a failing `n2l_perf.py validate-records`, or a record whose
-`commits.head` is not the reviewed head is a finding.
+a missing record or a failing `n2l_perf.py validate-records --pr <N> --head
+<reviewed head>` is a finding. That check proves the record's measured source
+is an ancestor of the head, with only `wiki/perf-history/` changes after it.
 
 Do not edit, commit to, or push the implementation branch. Report findings in
 severity order with paths and concrete reasoning. Finish with exactly one

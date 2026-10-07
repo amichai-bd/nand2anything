@@ -1,18 +1,20 @@
 """Per-PR performance history: record building and committed-history validation."""
 import copy
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from src.nand2linux.tools import n2l_perf_history as history
+from src.nand2linux.tools import n2l_perf_report as report
 
 HEAD = 'a' * 40
 BASE = 'b' * 40
 GROUPS = {'retire': 0.3, 'frontend': 0.4, 'dcache_miss': 0.1}
 
 
-def summary(sha=HEAD, ipc=0.25, tier='fast', dirty=False, passed=True):
+def summary(sha=HEAD, ipc=0.25, tier='fast', dirty=False, passed=True, image='d' * 64, profile='16k'):
     phase = lambda cycles, instret: {
         'cycles': cycles, 'instret': instret, 'ipc': instret / cycles if instret else None,
         'cpi': cycles / instret if instret else None,
@@ -20,9 +22,10 @@ def summary(sha=HEAD, ipc=0.25, tier='fast', dirty=False, passed=True):
         'mpki': {'icache_demand_miss': 50.0, 'dcache_read_miss': 12.5}, 'icache': {}}
     instret = 1_000_000
     return {
+        'schema': report.SUMMARY_SCHEMA,
         'identity': {'git_sha': sha, 'source_dirty': dirty, 'simulator': 'Verilator 5.052', 'seed': 221,
-                     'profile': '16k', 'tier': tier, 'phase_table': 'c' * 64, 'python': '3.12',
-                     'image': {'memory_sha256': 'd' * 64, 'kernel_sha256': 'e' * 64},
+                     'profile': profile, 'tier': tier, 'phase_table': 'c' * 64, 'python': '3.12',
+                     'windows': 'snapshots', 'image': {'memory_sha256': image, 'kernel_sha256': 'e' * 64},
                      'workload': {'name': 'shell', 'sha256': 'f' * 64}},
         'run': {'host_wall_seconds': 374.0, 'passed': passed, 'tier': tier},
         'phases': {'firmware': phase(1, 0),
@@ -46,7 +49,7 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(history.schema_errors(r), [])
         self.assertLess(len(history.dumps(r).encode()), history.MAX_BYTES)
         self.assertEqual(history.record_name(r), '2026-10-07-pr0240.json')
-        self.assertEqual(r['commits'], {'head': HEAD, 'base': BASE, 'merge': None})
+        self.assertEqual(r['commits'], {'measured': HEAD, 'base': BASE, 'merge': None})
         fast = r['tiers'][0]
         self.assertEqual(fast['head']['metrics']['weighted']['ipc'], 0.2649)
         self.assertAlmostEqual(fast['delta']['weighted_ipc_relative'], 0.2649 / 0.2297 - 1, places=3)
@@ -60,10 +63,18 @@ class RecordTests(unittest.TestCase):
         self.assertIsNone(r['tiers'][0]['delta'])
 
     def test_record_refuses_dirty_failed_or_disagreeing_runs(self):
-        for tiers in ([(summary(dirty=True), None)], [(summary(passed=False), None)],
-                      [(summary(), summary(BASE, tier='standard'))],
-                      [(summary(), None), (summary('c' * 40, tier='standard'), None)]):
-            with self.subTest(tiers=len(tiers)), self.assertRaises(ValueError):
+        cases = {
+            'dirty': [(summary(dirty=True), None)],
+            'failed': [(summary(passed=False), None)],
+            'base other tier': [(summary(), summary(BASE, tier='standard'))],
+            'two heads': [(summary(), None), (summary('c' * 40, tier='standard'), None)],
+            'standard only': [(summary(tier='standard'), None)],
+            'two fast': [(summary(), None), (summary(), None)],
+            'base other image': [(summary(), summary(BASE, image='9' * 64))],
+            'base other profile': [(summary(), summary(BASE, profile='4k'))],
+        }
+        for label, tiers in cases.items():
+            with self.subTest(label), self.assertRaises(ValueError):
                 record(tiers=tiers)
 
 
@@ -84,8 +95,20 @@ class ValidateTests(unittest.TestCase):
         broken = copy.deepcopy(good)
         broken['tiers'][0]['head']['identity']['source_dirty'] = True
         del broken['perf_tldr']
+        standard_only = copy.deepcopy(good)
+        standard_only['tiers'][0]['tier'] = standard_only['tiers'][0]['head']['identity']['tier'] = 'standard'
+        two_fast = copy.deepcopy(good)
+        two_fast['tiers'].append(copy.deepcopy(two_fast['tiers'][0]))
+        other_run = copy.deepcopy(good)
+        other_run['tiers'][0]['head']['identity']['git_sha'] = 'c' * 40
+        no_image = copy.deepcopy(good)
+        no_image['tiers'][0]['head']['identity']['image'] = {}
         cases = {
             'malformed': [(broken, None)],
+            'standard only': [(standard_only, None)],
+            'duplicate fast': [(two_fast, None)],
+            'run is not the measured commit': [(other_run, None)],
+            'missing image hash': [(no_image, None)],
             'not json': [('{', '2026-10-07-pr0240.json')],
             'duplicate pr': [(good, None), (record(240, '2026-10-08', head='c' * 40), None)],
             'duplicate head': [(good, None), (record(241, '2026-10-08'), None)],
@@ -110,6 +133,34 @@ class ValidateTests(unittest.TestCase):
 
     def test_committed_history_is_valid(self):
         self.assertEqual(history.validate_history(), [])
+
+
+class MeasuredSourceTests(unittest.TestCase):
+    """The record names the last commit without it; only history files follow."""
+    def git(self, repo, *args):
+        return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=repo,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_record_commit_after_measured_source(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, 'init', '-q')
+            (Path(repo) / 'rtl.sv').write_text('module a; endmodule\n')
+            self.git(repo, 'add', '-A')
+            self.git(repo, 'commit', '-qm', 'code')
+            measured = self.git(repo, 'rev-parse', 'HEAD')
+            rec = record(head=measured)
+            path = Path(repo) / 'wiki/perf-history/n2l/records' / history.record_name(rec)
+            path.parent.mkdir(parents=True)
+            path.write_text(history.dumps(rec))
+            self.git(repo, 'add', '-A')
+            self.git(repo, 'commit', '-qm', 'record')
+            self.assertEqual(history.measured_source_problems(rec, cwd=repo), [])
+            # A later code change needs a new measurement
+            (Path(repo) / 'rtl.sv').write_text('module b; endmodule\n')
+            self.git(repo, 'commit', '-qam', 'more code')
+            self.assertTrue(history.measured_source_problems(rec, cwd=repo))
+            # A commit that is not an ancestor is refused
+            self.assertTrue(history.measured_source_problems(record(head='f' * 40), cwd=repo))
 
 
 if __name__ == '__main__':

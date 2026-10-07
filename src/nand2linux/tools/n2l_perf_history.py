@@ -2,15 +2,21 @@
 
 Builds one small JSON record per pull request from #221 run summaries
 (`n2l_perf.py run` output) and validates the committed history: the JSON
-Schema, the file name, one record per PR and per head commit, and the size
-bound. Values are copied from the summaries; the only arithmetic is the
-base-to-head relative difference and rounding.
+Schema, the tier and commit identities, the file name, one record per PR and
+per measured commit, and the size bound. A record names its measured source:
+the last commit of the PR without the record; only performance-history files
+may change after it (`measured_source_problems`). Values are copied from the
+summaries; the only arithmetic is the base-to-head relative difference and
+rounding.
 """
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import jsonschema
+
+from src.nand2linux.tools import n2l_perf_report as report
 
 ROOT = Path(__file__).resolve().parents[3]
 HISTORY = ROOT / 'wiki/perf-history/n2l'
@@ -20,6 +26,7 @@ SCHEMA_VERSION = 1
 MAX_BYTES = 10_000
 NAME = re.compile(r'^(\d{4}-\d{2}-\d{2})-pr(\d{4})\.json$')
 REPO_URL = 'https://github.com/amichai-bd/nand2anything/pull/'
+HISTORY_PREFIX = 'wiki/perf-history/'
 IDENTITY_KEYS = ('git_sha', 'source_dirty', 'simulator', 'seed', 'profile', 'tier', 'phase_table')
 
 
@@ -92,8 +99,11 @@ def tier_entry(head_summary, base_summary, host):
                                     'metrics': head_metrics(head_summary)},
              'base': None, 'delta': None}
     if base_summary is not None:
-        if (base_summary['identity'].get('tier') or base_summary.get('run', {}).get('tier')) != tier:
-            raise ValueError('base and head runs are different tiers')
+        # The same-work guard of `n2l_perf.py compare` (schema, image,
+        # workload, tier, windows, phase table) plus the cache profile
+        report.check_same_work(base_summary, head_summary)
+        if base_summary['identity'].get('profile') != head_summary['identity'].get('profile'):
+            raise ValueError('refusing to compare runs of different work: profile differs')
         entry['base'] = {'identity': run_identity(base_summary, host), 'metrics': base_metrics(base_summary)}
         entry['delta'] = deltas(entry['base']['metrics'], entry['head']['metrics'])
     return entry
@@ -103,6 +113,8 @@ def build_record(*, pr, title, tldr, date, tiers, host, merge=None, provenance='
     """tiers: list of (head_summary, base_summary or None). The head runs must
     be clean and agree on one head commit; the bases on one base commit."""
     entries = [tier_entry(h, b, host) for h, b in tiers]
+    if [e['tier'] for e in entries] not in (['fast'], ['fast', 'standard']):
+        raise ValueError('a record holds one Fast run, optionally followed by one Standard run')
     heads = {e['head']['identity']['git_sha'] for e in entries}
     bases = {e['base']['identity']['git_sha'] for e in entries if e['base']}
     if len(heads) != 1 or len(bases) > 1:
@@ -115,7 +127,7 @@ def build_record(*, pr, title, tldr, date, tiers, host, merge=None, provenance='
                 raise ValueError(f'{e["tier"]} {side} run did not pass')
     record = {'schema_version': SCHEMA_VERSION, 'project': 'n2l', 'provenance': provenance,
               'pr': {'number': pr, 'title': title, 'url': f'{REPO_URL}{pr}'},
-              'commits': {'head': heads.pop(), 'base': bases.pop() if bases else None, 'merge': merge},
+              'commits': {'measured': heads.pop(), 'base': bases.pop() if bases else None, 'merge': merge},
               'date': date, 'perf_tldr': tldr, 'tiers': entries}
     return rounded(record)
 
@@ -133,6 +145,51 @@ def schema_errors(record, schema=None):
     schema = schema or json.loads(SCHEMA.read_text())
     validator = jsonschema.Draft202012Validator(schema)
     return [f'{"/".join(map(str, e.path))}: {e.message}' for e in validator.iter_errors(record)]
+
+
+def record_problems(record):
+    """Identity rules the schema cannot express."""
+    problems = []
+    tiers = [t.get('tier') for t in record.get('tiers', [])]
+    if tiers not in (['fast'], ['fast', 'standard']):
+        problems.append(f'tiers {tiers}: exactly one Fast run, optionally then one Standard run')
+    commits = record.get('commits', {})
+    for entry in record.get('tiers', []):
+        head, base = entry.get('head') or {}, entry.get('base')
+        ident = head.get('identity', {})
+        if ident.get('git_sha') != commits.get('measured'):
+            problems.append(f"{entry.get('tier')}: run commit {ident.get('git_sha')} is not the measured commit")
+        if ident.get('tier') != entry.get('tier'):
+            problems.append(f"{entry.get('tier')}: run identity tier {ident.get('tier')}")
+        if (base is None) != (entry.get('delta') is None):
+            problems.append(f"{entry.get('tier')}: a base run and its delta come together")
+        if base is not None:
+            bident = base.get('identity', {})
+            if bident.get('git_sha') != commits.get('base'):
+                problems.append(f"{entry.get('tier')}: base run commit is not commits.base")
+            for key in ('image', 'workload_sha256', 'phase_table', 'profile', 'tier'):
+                if bident.get(key) != ident.get(key):
+                    problems.append(f"{entry.get('tier')}: base and head {key} differ")
+    if all(t.get('base') is None for t in record.get('tiers', [])) and commits.get('base') is not None:
+        problems.append('commits.base without a base run')
+    return problems
+
+
+def _git(*args, cwd=ROOT):
+    return subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True)
+
+
+def measured_source_problems(record, head='HEAD', cwd=ROOT):
+    """The measured commit is an ancestor of `head` and every later change
+    is a performance-history file (the record itself)."""
+    measured = record.get('commits', {}).get('measured')
+    if _git('merge-base', '--is-ancestor', str(measured), head, cwd=cwd).returncode != 0:
+        return [f'measured commit {measured} is not an ancestor of {head}']
+    changed = _git('diff', '--name-only', str(measured), head, cwd=cwd)
+    if changed.returncode != 0:
+        return [f'cannot diff {measured}..{head}: {changed.stderr.strip()}']
+    others = [p for p in changed.stdout.split() if not p.startswith(HISTORY_PREFIX)]
+    return [f'{p} changed after the measured commit {measured[:12]}' for p in others]
 
 
 def validate_history(directory=RECORDS, schema=None):
@@ -156,13 +213,14 @@ def validate_history(directory=RECORDS, schema=None):
         problems += [f'{path.name}: {e}' for e in schema_errors(record, schema)]
         if not isinstance(record, dict) or not isinstance(record.get('pr'), dict):
             continue
+        problems += [f'{path.name}: {e}' for e in record_problems(record)]
         if record.get('date') != match.group(1) or record['pr'].get('number') != int(match.group(2)):
             problems.append(f'{path.name}: name does not match the record date/PR')
-        number, head = record['pr'].get('number'), record.get('commits', {}).get('head')
+        number, head = record['pr'].get('number'), record.get('commits', {}).get('measured')
         if number in seen_pr:
             problems.append(f'{path.name}: PR {number} already recorded in {seen_pr[number]}')
         if head in seen_head:
-            problems.append(f'{path.name}: head {head} already recorded in {seen_head[head]}')
+            problems.append(f'{path.name}: measured commit {head} already recorded in {seen_head[head]}')
         seen_pr.setdefault(number, path.name)
         seen_head.setdefault(head, path.name)
     return problems

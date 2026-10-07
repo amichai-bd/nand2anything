@@ -19,9 +19,9 @@
    }
   },
   "commits": {
-   "type": "object", "additionalProperties": false, "required": ["head", "base", "merge"],
+   "type": "object", "additionalProperties": false, "required": ["measured", "base", "merge"],
    "properties": {
-    "head": {"$ref": "#/$defs/sha"},
+    "measured": {"$ref": "#/$defs/sha"},
     "base": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]},
     "merge": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]}
    }
@@ -65,7 +65,7 @@
   "number_map": {"type": "object", "additionalProperties": {"type": ["number", "null"]}},
   "identity": {
    "type": "object", "additionalProperties": false,
-   "required": ["git_sha", "source_dirty", "simulator", "seed", "profile", "tier", "image", "workload_sha256", "host", "wall_seconds", "passed"],
+   "required": ["git_sha", "source_dirty", "simulator", "seed", "profile", "tier", "phase_table", "image", "workload_sha256", "host", "wall_seconds", "passed"],
    "properties": {
     "git_sha": {"$ref": "#/$defs/sha"},
     "source_dirty": {"const": false},
@@ -74,7 +74,8 @@
     "profile": {"type": "string"},
     "tier": {"enum": ["fast", "standard"]},
     "phase_table": {"type": "string"},
-    "image": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+    "image": {"type": "object", "additionalProperties": false, "required": ["memory_sha256"],
+     "properties": {"memory_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
     "workload_sha256": {"type": ["string", "null"]},
     "host": {"type": "string", "minLength": 1},
     "wall_seconds": {"type": ["number", "null"]},

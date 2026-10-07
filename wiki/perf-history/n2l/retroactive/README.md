@@ -4,7 +4,7 @@ Not started; no backfilled data exists yet. A later issue will backfill
 historical nand2linux PRs. It will check out each PR's merge commit and run
 the Fast tier with the same calibration snapshots and pinned images. Each
 record is written with `n2l_perf.py record` into `../records/` as for a live
-PR, but with `"provenance": "retroactive"`. `commits.head` is the merge
+PR, but with `"provenance": "retroactive"`. `commits.measured` is the merge
 commit and `date` is the original merge date, so the history stays in
 chronological name order.
 

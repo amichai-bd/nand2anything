@@ -31,11 +31,11 @@ conflict; readers list `records/`. The authoritative format is
 | --- | --- |
 | `schema_version`, `project`, `provenance` | `1`, `"n2l"`, `"pr"` (or `"retroactive"` for a backfilled PR) |
 | `pr` | number, title, URL |
-| `commits` | `head` (the measured commit), `base` (the measured base, or null), `merge` (when known, else null) |
+| `commits` | `measured` (the measured source: the last PR commit without the record), `base` (the measured base, or null), `merge` (when known, else null) |
 | `date` | UTC `YYYY-MM-DD`, the same date as the file name |
 | `perf_tldr` | 1-3 sentences on what in the PR may affect performance |
-| `tiers[]` | one entry per tier run (`fast` required, `standard` optional) |
-| `tiers[].head` | run identity (commit, clean tree, simulator, seed, cache profile, tier, phase table, memory-image hash, workload hash, host label, wall time, passed) and metrics |
+| `tiers[]` | exactly one `fast` entry, optionally followed by one `standard` entry |
+| `tiers[].head` | the run at the measured commit: identity (commit, clean tree, simulator, seed, cache profile, tier, phase table, memory-image hash, workload hash, host label, wall time, passed) and metrics |
 | `tiers[].head.metrics` | `weighted` (IPC, CPI, CPI-group shares over the phase weights), `total` (cycles, instret, IPC, CPI, exclusive CPI-stack group and class shares, misses per kilo-instruction) and `phases.<name>` (cycles, instret, IPC, CPI) |
 | `tiers[].base`, `tiers[].delta` | the base run's identity, weighted IPC and per-phase cycles/instret/IPC, and the relative base-to-head IPC and cycle differences; null without a base run |
 
@@ -49,40 +49,55 @@ record is under 10 KB and holds no logs or binaries.
 
 A nand2linux-labelled PR whose diff changes anything the simulated SoC
 executes (`src/nand2linux/rtl/`, `src/common/rtl/`, `src/nand2linux/sw/` or
-`src/nand2linux/cfg/`) commits one record measured at its review head:
+`src/nand2linux/cfg/`) commits one record. Every other nand2linux PR
+(documentation, tools, DV only) commits no record; that is the single skip
+rule.
 
-1. Run the Fast tier at the head, and at the base commit when the PR claims a
-   performance change (that gives the deltas); Standard is optional:
+A record cannot name the commit that contains it, so it names its **measured
+source**: the last commit of the PR without the record, at a clean tree. Every
+commit after the measured source may only add or change files under
+`wiki/perf-history/`.
+
+1. With the code final, run the Fast tier at the measured source, and at the
+   base commit when the PR claims a performance change (that gives the
+   deltas). Standard is optional. Fast takes about 6-7 minutes at `--jobs 1`
+   on the WSL host; `--jobs 2` is the maximum under a shared host budget:
 
    ```text
-   python3 src/nand2linux/tools/n2l_perf.py run --tier fast --profile 16k \
+   python3 src/nand2linux/tools/n2l_perf.py run --tier fast --profile 16k --jobs 1 \
      --snapshots <current calibration snapshots> --out workdir/perf/fast-head
    ```
 
-2. Write and validate the record:
+2. Write the record and commit it alone:
 
    ```text
    python3 src/nand2linux/tools/n2l_perf.py record --pr <N> --title '<title>' \
      --tldr '<what may affect performance>' --fast workdir/perf/fast-head \
-     [--fast-base <dir>] [--standard <dir> --standard-base <dir>] --head <head SHA>
-   python3 src/nand2linux/tools/n2l_perf.py validate-records
+     [--fast-base <dir>] [--standard <dir> --standard-base <dir>] --measured <measured SHA>
+   python3 src/nand2linux/tools/n2l_perf.py validate-records --pr <N>
    ```
 
-3. Commit the record in the PR. Put `perf_tldr` and the headline weighted-IPC
-   delta in the PR body.
+3. Put `perf_tldr` and the headline weighted-IPC delta in the PR body.
 
 `record` refuses a run from a dirty tree, a failed run, runs that disagree on
-the head commit, a schema violation and an oversized record. A later push to
-the PR changes the head, so the record is regenerated at the new head. Every
-other nand2linux PR (documentation, tools, DV only) commits no record; that is
-the single skip rule. The reviewer checks that the record's `commits.head` is
-the reviewed head ([agent-flow](../../.agents/skills/agent-flow/SKILL.md)).
+the measured commit, anything but one Fast run (optionally followed by one
+Standard run), a base run of different work (the `compare` same-work guard:
+schema, memory image, workload, tier, windows, phase table, plus the cache
+profile), a schema violation and an oversized record. `validate-records`
+checks every committed record; with `--pr <N>` it also checks that PR's record
+against the reviewed head (default `HEAD`). The measured source must be an
+ancestor of it, and `git diff <measured> <head>` may touch only
+`wiki/perf-history/`. The reviewer reviews and regresses the exact head as
+always ([agent-flow](../../.agents/skills/agent-flow/SKILL.md)) and runs that
+check. A later push that changes anything else moves the measured source, so
+the PR re-runs Fast and replaces its record.
 
 ## Reading the history
 
 `python3 src/nand2linux/tools/n2l_perf.py validate-records` checks every
 committed record: the schema, the file name against the record's date and PR,
-one record per PR, one record per head commit and the size bound. To plot or
+the tier and commit identities, one record per PR, one record per measured
+commit and the size bound. To plot or
 browse, read `records/*.json` in name order: `tiers[].head.metrics.weighted.ipc`
 is the headline series, and `tiers[].delta` gives each PR's own measured
 change. Records measured with different calibration snapshots or a different

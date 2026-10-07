@@ -790,8 +790,8 @@ def cmd_record(args):
     date = args.date or time.strftime('%Y-%m-%d', time.gmtime())
     record = history.build_record(pr=args.pr, title=args.title, tldr=args.tldr, date=date, tiers=tiers,
                                   host=args.host, merge=args.merge, provenance=args.provenance)
-    if args.head and record['commits']['head'] != args.head:
-        raise SystemExit(f"error: runs measured {record['commits']['head']}, not --head {args.head}")
+    if args.measured and record['commits']['measured'] != args.measured:
+        raise SystemExit(f"error: runs measured {record['commits']['measured']}, not --measured {args.measured}")
     errors = history.schema_errors(record)
     if errors:
         raise SystemExit('error: record fails the schema:\n' + '\n'.join(errors))
@@ -812,6 +812,15 @@ def cmd_record(args):
 
 def cmd_validate_records(args):
     problems = history.validate_history(args.records)
+    if args.pr is not None:
+        # This PR's record: measured at an ancestor of HEAD, and only
+        # performance-history files changed since (the record commit)
+        mine = [p for p in Path(args.records).glob(f'*-pr{args.pr:04d}.json')]
+        if len(mine) != 1:
+            problems.append(f'PR {args.pr}: expected one record, found {len(mine)}')
+        for path in mine:
+            record = json.loads(path.read_text())
+            problems += [f'{path.name}: {e}' for e in history.measured_source_problems(record, args.head)]
     for problem in problems:
         print(problem, file=sys.stderr)
     count = len([p for p in Path(args.records).glob('*') if not p.name.startswith('.')])
@@ -895,7 +904,8 @@ def create_parser():
     rec.add_argument('--fast-base', help='Fast run directory at the base commit')
     rec.add_argument('--standard', help='optional Standard run directory at the PR head')
     rec.add_argument('--standard-base')
-    rec.add_argument('--head', help='expected head SHA (checked against the runs)')
+    rec.add_argument('--measured', help='expected measured commit (the last commit without the record), '
+                     'checked against the runs')
     rec.add_argument('--merge', help='merge SHA, when known')
     rec.add_argument('--date', help='UTC date YYYY-MM-DD (default today)')
     rec.add_argument('--host', default=platform.node() or 'unknown', help='host label')
@@ -904,6 +914,8 @@ def create_parser():
     rec.set_defaults(func=cmd_record)
     val = sub.add_parser('validate-records', help='check every committed history record')
     val.add_argument('--records', default=str(history.RECORDS))
+    val.add_argument('--pr', type=int, help="also check this PR's record against the measured-source rule")
+    val.add_argument('--head', default='HEAD', help='the reviewed head for --pr (default HEAD)')
     val.set_defaults(func=cmd_validate_records)
     return parser
 
