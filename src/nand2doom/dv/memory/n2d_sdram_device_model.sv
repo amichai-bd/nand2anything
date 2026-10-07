@@ -6,9 +6,11 @@
 // returns beat k for the controller to sample on edge N+1+k; a WRITE on edge
 // N takes beat k on edge N+k with that beat's DQM byte mask. Each bank tracks
 // one open row; PRECHARGE closes one bank (A10 low) or all banks (A10 high).
-// Every command spacing (tRCD, tRP, tRC, tRAS, tWR, tRFC, tMRD) is at least
-// two clocks, no command may interrupt a burst, and the controller may drive
-// DQ only after one idle clock following the last read beat. Violations are
+// Every command spacing (tRCD, tRP, tRC, tRAS, tWR, tRFC, tMRD) meets the
+// IS42S16320D-7 datasheet minimum rounded up to whole 25 MHz clocks (tRC and
+// tRFC two, the others one), no command may interrupt a burst, and the
+// controller may drive DQ only after one idle clock following the last read
+// beat. Violations are
 // fatal. Storage is indexed by byte address [25:1]. The controller map puts
 // the row in [25:13], the x16 column in [10:1] and bank [12:11] XOR [14:13],
 // so the word index is {row, bank XOR row[1:0], column}. A preload port fills
@@ -31,7 +33,11 @@ module n2d_sdram_device_model (
 );
     localparam logic [15:0] POISON = 16'hBAD0;
     localparam logic [12:0] MODE_VALUE = 13'h023;
-    localparam longint MIN_GAP = 2;
+    // Datasheet minimums in 25 MHz clocks: tRCD/tRP 15 ns, tRAS 37 ns,
+    // tWR (tDPL)/tMRD 14 ns, tRC = tRFC 60 ns (ISSI Rev. B, AC table).
+    localparam longint T_RCD = 1, T_RP = 1, T_RAS = 1, T_WR = 1, T_MRD = 1;
+    localparam longint T_RC = 2, T_RFC = 2;
+    localparam longint TURNAROUND = 2;
     logic [15:0] memory [0:(1 << 25) - 1];
     // Two-state device state starts at zero; DQ is gated by read_out_q.
     bit [12:0] open_row_q [0:3];
@@ -96,7 +102,7 @@ module n2d_sdram_device_model (
             assert (!dq_oe_i) else $fatal(1, "SDRAM DQ driven outside a write burst");
         end
         if (dq_oe_i)
-            assert (!read_out_q && now_q - last_read_out_q >= MIN_GAP)
+            assert (!read_out_q && now_q - last_read_out_q >= TURNAROUND)
                 else $fatal(1, "SDRAM DQ bus turnaround violation");
         if (preload_valid_i) begin
             for (int lane = 0; lane < 256; lane++) begin
@@ -110,10 +116,10 @@ module n2d_sdram_device_model (
         end
         if (active) begin
             assert (!open_q[bank_i]) else $fatal(1, "SDRAM ACTIVE to an open bank");
-            assert (now_q - last_precharge_q[bank_i] >= MIN_GAP) else $fatal(1, "SDRAM tRP violation");
-            assert (now_q - last_active_q[bank_i] >= MIN_GAP) else $fatal(1, "SDRAM tRC violation");
-            assert (now_q - last_refresh_q >= MIN_GAP) else $fatal(1, "SDRAM tRFC violation");
-            assert (now_q - last_mode_q >= MIN_GAP) else $fatal(1, "SDRAM tMRD violation");
+            assert (now_q - last_precharge_q[bank_i] >= T_RP) else $fatal(1, "SDRAM tRP violation");
+            assert (now_q - last_active_q[bank_i] >= T_RC) else $fatal(1, "SDRAM tRC violation");
+            assert (now_q - last_refresh_q >= T_RFC) else $fatal(1, "SDRAM tRFC violation");
+            assert (now_q - last_mode_q >= T_MRD) else $fatal(1, "SDRAM tMRD violation");
             open_row_q[bank_i] <= address_i;
             open_q[bank_i] <= 1'b1;
             last_active_q[bank_i] <= now_q;
@@ -121,7 +127,7 @@ module n2d_sdram_device_model (
         if (read || write) begin
             assert (mode_set_q) else $fatal(1, "SDRAM column command before mode register set");
             assert (open_q[bank_i]) else $fatal(1, "SDRAM column command without an open row");
-            assert (now_q - last_active_q[bank_i] >= MIN_GAP) else $fatal(1, "SDRAM tRCD violation");
+            assert (now_q - last_active_q[bank_i] >= T_RCD) else $fatal(1, "SDRAM tRCD violation");
             assert (!address_i[10]) else $fatal(1, "SDRAM auto-precharge is not used");
             assert (address_i[2:0] == 3'b0) else $fatal(1, "SDRAM burst does not start a line");
         end
@@ -140,11 +146,11 @@ module n2d_sdram_device_model (
             write_left_q <= 3'd6;
         end
         if (precharge) begin
-            assert (now_q - last_write_beat_q >= MIN_GAP) else $fatal(1, "SDRAM tWR violation");
+            assert (now_q - last_write_beat_q >= T_WR) else $fatal(1, "SDRAM tWR violation");
             for (int b = 0; b < 4; b++) begin
                 if (address_i[10] || bank_i == 2'(b)) begin
                     if (open_q[b])
-                        assert (now_q - last_active_q[b] >= MIN_GAP) else $fatal(1, "SDRAM tRAS violation");
+                        assert (now_q - last_active_q[b] >= T_RAS) else $fatal(1, "SDRAM tRAS violation");
                     open_q[b] <= 1'b0;
                     last_precharge_q[b] <= now_q;
                 end
@@ -153,13 +159,13 @@ module n2d_sdram_device_model (
         if (refresh) begin
             assert (open_q == '0) else $fatal(1, "SDRAM REFRESH with an open row");
             for (int b = 0; b < 4; b++)
-                assert (now_q - last_precharge_q[b] >= MIN_GAP) else $fatal(1, "SDRAM refresh tRP violation");
-            assert (now_q - last_refresh_q >= MIN_GAP) else $fatal(1, "SDRAM tRFC violation");
+                assert (now_q - last_precharge_q[b] >= T_RP) else $fatal(1, "SDRAM refresh tRP violation");
+            assert (now_q - last_refresh_q >= T_RFC) else $fatal(1, "SDRAM tRFC violation");
             last_refresh_q <= now_q;
         end
         if (mode) begin
             assert (open_q == '0) else $fatal(1, "SDRAM mode register set with an open row");
-            assert (now_q - last_refresh_q >= MIN_GAP) else $fatal(1, "SDRAM MRS tRFC violation");
+            assert (now_q - last_refresh_q >= T_RFC) else $fatal(1, "SDRAM MRS tRFC violation");
             assert (address_i == MODE_VALUE && bank_i == 2'b00)
                 else $fatal(1, "SDRAM mode register is not burst-eight sequential CAS-two");
             mode_set_q <= 1'b1;
