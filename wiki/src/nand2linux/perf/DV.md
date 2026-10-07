@@ -136,3 +136,14 @@ Record exact commands, seeds, source SHA, host wall times and results.
 The `n2l_perf_linux*` registry targets need a run specification
 (`N2L_PERF_SPEC`) and the pinned images, like the shell gates; they are run
 through `n2l_perf.py`, not as standalone regression entries.
+
+
+## Fetch-buffer study validation
+
+The optional [#354 probe and model](studies/354.md#method-calibration-and-limits)
+validate exact native counter/signature equality, charged FE origin counts and
+a zero-mismatch four-line replay before scoring candidates. The deterministic
+`src/nand2linux/tools/tests/test_perf_models.py` cases cover retained capacity,
+registered lead time, miss/page/fence guards, overlapping gains, bounded target
+residency, invalid traces and phase weighting. They validate model assumptions,
+not candidate RTL or physical performance.

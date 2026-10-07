@@ -33,6 +33,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 | [#308](studies/308.md) | Branch predictor (BTB + RAS) | D3, D4 |
 | [#316](studies/316.md) | Translation (TLB reach, flushes, walker) | D5, D7 |
 | [#312](studies/312.md) | SDRAM and memory-controller clock domain | D6 |
+| [#354](studies/354.md) | Fetch-buffer capacity and registered fetch-ahead | D10 |
 
 ## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
 
@@ -94,8 +95,8 @@ comments and PRs. Keep it short; the study page holds the tables.
   backward-taken rule. The BTB is never cleared on `sfence.vma` or `satp`;
   clearing on `fence.i` is optional. Q102 always checks direction, target and
   "predicted taken but not a control transfer", so a prediction never commits
-  a wrong path. Follow-ups #306 option A and the early same-page target
-  lookup each need their own approval.
+  a wrong path. The owner later rejected #306 option A (D10). Buffer and early same-page
+  target lookup candidates need their own approval after the #354 study.
 - **Expected.** Modeled **+4.25%** after load-use exposure (BTB32 +3.73%); with
   #306 option A +6.52%, plus the early lookup +7.45%.
 - **Measured (PR #311, on top of #307, base `a0ba0fd`).**
@@ -215,3 +216,22 @@ comments and PRs. Keep it short; the study page holds the tables.
 - **Links.** [#312](https://github.com/amichai-bd/nand2anything/issues/312),
   [study](studies/312.md), [specification](../platform/memory-clock-domain.md),
   [PR #343](https://github.com/amichai-bd/nand2anything/pull/343).
+
+## D10: preserve the two-cycle I-cache lookup; study the fetch buffer (2026-10-07)
+
+- **Question.** #306 measured a +4.21% IPC attribution bound for shortening
+  I-cache lookup. Should that path change, or should buffering hide latency?
+- **Decision (owner, 2026-10-07).** Reject #306 option A. Keep the two-cycle
+  lookup, cache geometry and 25 MHz clock; study instruction fetch buffering
+  before any RTL. No candidate implementation has been approved.
+- **Expected (study bounds).** I-side admission is already II1 and each lookup
+  already delivers the whole 128-bit line. Sixteen retained lines plus two
+  registered sequential lookahead slots cover 0.05045 CPI / +2.36% IPC;
+  adding a registered same-page BTB target slot reaches +2.48%. Eight retained
+  plus two ahead reach +1.86%; target alone +0.23%. Recommendation: b16 first,
+  conditional on owner approval, direct measurement and joint buffer/BTB fit;
+  defer the small target increment. These are optimistic frozen-timing bounds.
+- **Measured.** Clean main `70249e6` Fast/16k: IPC 0.4562, FE_ADMIT 0.07448 CPI,
+  FE_L1 0.09584 CPI. No candidate RTL, synthesis or physical result exists.
+- **Links.** [#354](https://github.com/amichai-bd/nand2anything/issues/354),
+  study [#354](studies/354.md), superseded option [#306](studies/306.md).

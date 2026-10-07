@@ -312,6 +312,16 @@ records per stream (dropped records are counted):
 Enabling either stream changes no counter, histogram or signature (checked by
 `n2l_perf.py equivalence`).
 
+### Optional fetch-buffer study probe
+
+The [#354 study](studies/354.md#method-calibration-and-limits) owns an optional
+read-only VPI collector and frozen-timing opportunity model. Its separate
+visibility control file exposes only the observations it needs; the default
+performance target and stimulus remain unchanged. A probe result is accepted
+only when native counters and all signatures equal the unmodified run, charged
+FE origin counts match every permanent sub-tag, and the four-line buffer replay
+has zero mismatch. The study owns its record format and reproduction steps.
+
 ### Trace record schema
 
 Each `events.bin` record is four little-endian 32-bit words: the low 32 bits of
