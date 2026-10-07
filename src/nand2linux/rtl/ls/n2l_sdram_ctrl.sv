@@ -426,10 +426,12 @@ module n2l_sdram_ctrl #(
                        (request_valid && request_ready) ? {request_write, request_address, request_mask} : '0)
     `N2A_ASSERT_ERROR_KNOWN(sdram_phase_known, clk, rst, state_Q1H.phase)
     // A write beat drives known data on every unmasked byte
+`ifndef N2A_DISABLE_ASSERTIONS
     for (genvar lane = 0; lane < 4; lane++) begin : g_write_lane
         `N2A_ASSERT_ERROR(sdram_write_beat_known, clk, rst,
             drive_data |-> (!$isunknown(write_beat[lane*8 +: 8]) || beat_mask[lane]))
     end
+`endif
     // Warm reset: the commit is consumed only while parked, after a
     // sampled pending-qualified offer, never on a refresh edge or at an age
     // where a mandatory refresh is due; the offer describes the previous

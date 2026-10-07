@@ -14,7 +14,7 @@ CONTROL_SHA = 'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064'
 PINS = {
     'src/nand2linux/rtl/core/n2l_pkg.sv': 'c9ff509da065ffc8c37ce08b438c364e3a3d00b9b975dde773140a3eee3755fd',
     'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd483aa61eccf9a229a8f1f6097b7848d3daeb488139db1fb136276ef7231cc2a',
-    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '53fe0545b8f47b81d122285fffad33c2eb01d35acde5ddf0c3858dee402527e8',
+    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'bf46de36f51894c27c9651185db8de5c040a3349bf1631d76f714f341689f2e5',
     'src/nand2linux/dv/memory/n2l_sdram_model.sv': '6da9dbfc674bab810b53b2721b0d94055c373a20fe0aa0c09ae7e0ecb98456fd',
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
