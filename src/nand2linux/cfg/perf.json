@@ -204,7 +204,22 @@
     "study-D100_io": {
       "target": "n2l_perf_linux_study_d100_io",
       "cache_set_adrs_width": 8,
-      "description": "#312 SDRAM clock-domain study configuration D100_io (MC at 25 MHz, 4:1 crossing) over the canonical caches: {\"SDRAM_RATIO\": 4, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}"
+      "description": "#312 study D100_io: TARGET: SDRAM controller + MC at 100 MHz, x32, IOE capture, 4:1 crossing at the cache side of the MC: {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}"
+    },
+    "study-S100_io": {
+      "target": "n2l_perf_linux_study_s100_io",
+      "cache_set_adrs_width": 8,
+      "description": "#312 study S100_io: SDRAM controller only at 100 MHz (MC at 25 MHz, 4:1 crossing at the controller): {\"SDRAM_RATIO\": 4, \"MC_FAST\": 0, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}"
+    },
+    "study-D16_100_io": {
+      "target": "n2l_perf_linux_study_d16_100_io",
+      "cache_set_adrs_width": 8,
+      "description": "#312 study D16_100_io: 16-bit bus, SDRAM controller + MC at 100 MHz: {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 16, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}"
+    },
+    "study-D100_io_x4": {
+      "target": "n2l_perf_linux_study_d100_io_x4",
+      "cache_set_adrs_width": 8,
+      "description": "#312 study D100_io_x4: target plus 4 fast cycles (one 25 MHz cycle) of crossing latency per response: {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1, \"SDRAM_XLAT\": 4}"
     }
   },
   "equivalence": {
