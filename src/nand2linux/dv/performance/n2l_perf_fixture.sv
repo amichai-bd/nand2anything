@@ -258,7 +258,8 @@ module n2l_perf_fixture #(
     // on/off equivalence check); the signatures and phase logic remain.
     if (TELEMETRY) begin : g_telemetry
         n2l_perf_pkg::t_cpi_class cycle_class;
-        logic [2:0] cycle_sub, d_stage, f_stage;
+        logic [3:0] cycle_sub;
+        logic [2:0] d_stage, f_stage;
         logic [3:0] d_admit_reason;
         logic [2:0] ic_owner_state [2];
         logic [27:0] ic_owner_line [2];
@@ -271,6 +272,107 @@ module n2l_perf_fixture #(
         end
         logic ic_inv_busy;
         assign ic_inv_busy = `N2L_PERF_IC.inv_state_Q1H != 2'd0 || `N2L_PERF_IC.invalidate;
+
+        // Front-end sub-tags (#306), captured with an FE_ADMIT or FE_L1
+        // bubble: the I-side admission condition of the demand lookup, and
+        // the cache-pipe stage of the owner the fetch line is waiting on
+        // (Q2 tag compare or Q3 miss detection, demand or prefetch owner)
+        logic [3:0] fe_admit_sub, fe_l1_sub;
+        logic ic_spec_owner, ic_match_spec, ic_in_q2, ic_in_q3;
+        always_comb begin
+            ic_spec_owner = (ic_owner_state[0] != 3'd0 && !ic_owner_demand[0]) ||
+                            (ic_owner_state[1] != 3'd0 && !ic_owner_demand[1]);
+            if (`N2L_PERF_IC.demand_issue) fe_admit_sub = 4'd0;
+            else if (!`N2L_PERF_IC.demand_need) fe_admit_sub = 4'd5;
+            else if (!`N2L_PERF_IC.free_owner_valid) fe_admit_sub = ic_spec_owner ? 4'd1 : 4'd2;
+            else if (!`N2L_PERF_IC.cache_ready) fe_admit_sub = 4'd3;
+            else if (`N2L_PERF_IC.tq_free_count < 2) fe_admit_sub = 4'd4;
+            else if (ic_inv_busy) fe_admit_sub = 4'd6;
+            else fe_admit_sub = 4'd7;
+            ic_match_spec = ic_owner_speculative[`N2L_PERF_IC.owner_match[1]];
+            ic_in_q2 = `N2L_PERF_IC.iss_valid_Q2H && `N2L_PERF_IC.iss_line_Q2H == `N2L_PERF_IC.fetch_line;
+            ic_in_q3 = `N2L_PERF_IC.iss_valid_Q3H && `N2L_PERF_IC.iss_line_Q3H == `N2L_PERF_IC.fetch_line;
+            if (ic_in_q2) fe_l1_sub = ic_match_spec ? 4'd1 : 4'd0;
+            else if (ic_in_q3 && `N2L_PERF_IC.answered_Q3H && `N2L_PERF_IC.pipe_miss_Q3H)
+                fe_l1_sub = ic_match_spec ? 4'd3 : 4'd2;
+            else if (ic_in_q3) fe_l1_sub = 4'd4;
+            else fe_l1_sub = 4'd5;
+        end
+        localparam string FE_NAMES [32] = '{
+            "fe.admit.issue", "fe.admit.full_spec", "fe.admit.full_demand", "fe.admit.cache_not_ready",
+            "fe.admit.tq", "fe.admit.no_need", "fe.admit.invalidate", "fe.admit.other",
+            "fe.admit.s8", "fe.admit.s9", "fe.admit.s10", "fe.admit.s11",
+            "fe.admit.s12", "fe.admit.s13", "fe.admit.s14", "fe.admit.s15",
+            "fe.l1.q2_demand", "fe.l1.q2_prefetch", "fe.l1.q3_miss_demand", "fe.l1.q3_miss_prefetch",
+            "fe.l1.q3_other", "fe.l1.lookup_other", "fe.l1.s6", "fe.l1.s7",
+            "fe.l1.s8", "fe.l1.s9", "fe.l1.s10", "fe.l1.s11",
+            "fe.l1.s12", "fe.l1.s13", "fe.l1.s14", "fe.l1.s15"};
+        logic [31:0] fe_inc;
+        always_comb begin
+            fe_inc = '0;
+            if (cycle_class == n2l_perf_pkg::CPI_FE_ADMIT) fe_inc[{1'b0, cycle_sub}] = 1'b1;
+            if (cycle_class == n2l_perf_pkg::CPI_FE_L1) fe_inc[16 + int'(cycle_sub)] = 1'b1;
+        end
+        n2l_perf_bank #(.N(32), .NAMES(FE_NAMES)) u_fe_split (
+            .clk, .en, .phase(perf_phase), .inc(fe_inc), .dump(dump_write), .fd);
+
+        // Translation telemetry: walker sub-tags, miss causes, flushes
+        localparam int TLB_E = n2l_pkg::TLB_ENTRIES;
+        logic [3:0] itlb_sub, dwalk_sub, held_sub;
+        logic xlate_flush_event;
+        logic [2:0] xlate_flush_form;
+        logic [TLB_E-1:0] tlb_valid [2], tlb_overlap [2];
+        logic [n2l_pkg::SV32_VPN_W-1:0] tlb_vpn [2][TLB_E];
+        logic tlb_mega [2][TLB_E];
+        logic [$clog2(TLB_E)-1:0] tlb_victim [2];
+        logic tlb_fill [2];
+        always_comb begin
+            tlb_valid[0] = `N2L_PERF_MMU.u_rv_tlb_fetch.valid_Q1H;
+            tlb_valid[1] = `N2L_PERF_MMU.u_rv_tlb_data.valid_Q1H;
+            tlb_overlap[0] = `N2L_PERF_MMU.u_rv_tlb_fetch.overlap_vec;
+            tlb_overlap[1] = `N2L_PERF_MMU.u_rv_tlb_data.overlap_vec;
+            tlb_victim[0] = `N2L_PERF_MMU.u_rv_tlb_fetch.victim;
+            tlb_victim[1] = `N2L_PERF_MMU.u_rv_tlb_data.victim;
+            tlb_fill[0] = `N2L_PERF_MMU.itlb_fill_Q100H;
+            tlb_fill[1] = `N2L_PERF_MMU.dtlb_fill_Q102H;
+            for (int e = 0; e < TLB_E; e++) begin
+                tlb_vpn[0][e] = `N2L_PERF_MMU.u_rv_tlb_fetch.entries_Q1H[e].vpn;
+                tlb_vpn[1][e] = `N2L_PERF_MMU.u_rv_tlb_data.entries_Q1H[e].vpn;
+                tlb_mega[0][e] = `N2L_PERF_MMU.u_rv_tlb_fetch.entries_Q1H[e].megapage;
+                tlb_mega[1][e] = `N2L_PERF_MMU.u_rv_tlb_data.entries_Q1H[e].megapage;
+            end
+        end
+        n2l_perf_xlate #(.ENTRIES(TLB_E)) u_xlate (
+            .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
+            .cycle_class, .cycle_sub,
+            .priv(`N2L_PERF_CPU.u_rv_csr.csr_state.priv),
+            .data_eff_priv(`N2L_PERF_CPU.u_rv_csr.mmu_eff_priv_Q102H),
+            .mmu_state(`N2L_PERF_MMU.mmu_state_Q102H),
+            .mmu_start(`N2L_PERF_MMU.mmu_start_Q102H),
+            .data_walk_start(`N2L_PERF_MMU.data_walk_start_Q102H),
+            .captured_fetch(`N2L_PERF_MMU.captured_fetch_Q102H),
+            .xs_state(`N2L_PERF_MMU.xs_state_Q102H),
+            .walk_drop(`N2L_PERF_MMU.walk_drop_Q102H),
+            .fetch_kill(`N2L_PERF_MMU.fetch_kill_Q102H),
+            .walk_ends(`N2L_PERF_MMU.walk_ends_Q102H),
+            .walk_fault(`N2L_PERF_MMU.next_fault_Q102H),
+            .older_in_flight(`N2L_PERF_CTRL.ctrl_valid_Q101H || `N2L_PERF_CTRL.pipe_data_access_Q102H ||
+                             `N2L_PERF_CTRL.pipe_data_access_Q103H || `N2L_PERF_CTRL.ctrl_valid_Q104H ||
+                             `N2L_PERF_CTRL.ctrl_valid_Q105H),
+            .dmem_busy(`N2L_PERF_CTRL.dmem_busy_Q102H),
+            .flush(`N2L_PERF_CTRL.mmu_ctrl.flush_Q102H),
+            .is_sfence(`N2L_PERF_CTRL.dec_ctrl_Q102H.is_sfence_vma),
+            .rs1(`N2L_PERF_CTRL.dec_ctrl_Q102H.rs1),
+            .rs2(`N2L_PERF_CTRL.dec_ctrl_Q102H.rs2),
+            .csr_op(`N2L_PERF_CTRL.dec_ctrl_Q102H.csr_op),
+            .csr_imm_en(`N2L_PERF_CTRL.dec_ctrl_Q102H.csr_imm_en),
+            .csr_imm(`N2L_PERF_CTRL.dec_ctrl_Q102H.csr_imm),
+            .tlb_valid, .tlb_overlap, .tlb_vpn, .tlb_mega, .tlb_victim, .tlb_fill,
+            .fill_vpn(`N2L_PERF_MMU.fill_entry_Q102H.vpn),
+            .fill_mega(`N2L_PERF_MMU.fill_entry_Q102H.megapage),
+            .itlb_sub, .dwalk_sub, .held_sub,
+            .flush_event(xlate_flush_event), .flush_form(xlate_flush_form)
+        );
 
         n2l_perf_cpi u_cpi (
             .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
@@ -315,7 +417,8 @@ module n2l_perf_fixture #(
             .dmem_stall_Q102H(`N2L_PERF_CTRL.dmem_stall_Q102H),
             .wfi_stall_Q102H(`N2L_PERF_CTRL.wfi_stall_Q102H),
             .retire_trap_Q105H(`N2L_PERF_CTRL.trap_Q105H),
-            .fe_sub(f_stage), .admit_sub(d_admit_reason[2:0]), .dmiss_sub(d_stage),
+            .fe_sub(f_stage), .fe_admit_sub, .fe_l1_sub, .itlb_sub, .dwalk_sub, .held_sub,
+            .admit_sub(d_admit_reason[2:0]), .dmiss_sub(d_stage),
             .cycle_class, .cycle_sub
         );
 

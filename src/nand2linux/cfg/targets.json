@@ -7269,6 +7269,7 @@
         "src/nand2linux/dv/performance/n2l_perf_dside.sv",
         "src/nand2linux/dv/performance/n2l_perf_mem.sv",
         "src/nand2linux/dv/performance/n2l_perf_core.sv",
+        "src/nand2linux/dv/performance/n2l_perf_xlate.sv",
         "src/nand2linux/dv/performance/n2l_perf_fixture.sv"
       ],
       "clock_hz": 25000000,
@@ -7386,6 +7387,7 @@
         "src/nand2linux/dv/performance/n2l_perf_dside.sv",
         "src/nand2linux/dv/performance/n2l_perf_mem.sv",
         "src/nand2linux/dv/performance/n2l_perf_core.sv",
+        "src/nand2linux/dv/performance/n2l_perf_xlate.sv",
         "src/nand2linux/dv/performance/n2l_perf_fixture.sv"
       ],
       "clock_hz": 25000000,
@@ -7483,6 +7485,7 @@
         "src/nand2linux/dv/performance/n2l_perf_dside.sv",
         "src/nand2linux/dv/performance/n2l_perf_mem.sv",
         "src/nand2linux/dv/performance/n2l_perf_core.sv",
+        "src/nand2linux/dv/performance/n2l_perf_xlate.sv",
         "src/nand2linux/dv/performance/n2l_perf_fixture.sv"
       ],
       "clock_hz": 25000000,
@@ -7577,6 +7580,7 @@
         "src/nand2linux/dv/performance/n2l_perf_dside.sv",
         "src/nand2linux/dv/performance/n2l_perf_mem.sv",
         "src/nand2linux/dv/performance/n2l_perf_core.sv",
+        "src/nand2linux/dv/performance/n2l_perf_xlate.sv",
         "src/nand2linux/dv/performance/n2l_perf_fixture.sv"
       ],
       "clock_hz": 25000000,

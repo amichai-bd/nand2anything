@@ -464,7 +464,7 @@ PERF_SOC_TARGET_NAMES = ('n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_
 PERF_SOC_SOURCES = tuple('src/nand2linux/dv/performance/' + name + '.sv' for name in (
     'n2l_perf_pkg', 'n2l_perf_count', 'n2l_perf_hist', 'n2l_perf_burst', 'n2l_perf_handshake',
     'n2l_perf_occupancy', 'n2l_perf_bank', 'n2l_perf_recent', 'n2l_perf_cpi', 'n2l_perf_ifetch',
-    'n2l_perf_dside', 'n2l_perf_mem', 'n2l_perf_core', 'n2l_perf_fixture'))
+    'n2l_perf_dside', 'n2l_perf_mem', 'n2l_perf_core', 'n2l_perf_xlate', 'n2l_perf_fixture'))
 # The two declared warm-reset oracles use seed88; sharing HDL does not change
 # their deterministic stimulus seed to the halt oracle's seed85.
 WARM_HALT_TARGET_NAMES = ('n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls')

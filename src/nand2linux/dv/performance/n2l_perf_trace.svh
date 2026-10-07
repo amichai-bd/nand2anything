@@ -89,6 +89,24 @@ if (TELEMETRY) begin : g_trace
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ic_line_q [2];
     logic fence_open;
     logic [31:0] fence_target;
+    // Page-reference stream of each TLB (0: I, 1: D): a lookup is recorded
+    // only when its page differs from that side's last recorded one (or the
+    // first after a flush), which loses nothing for an LRU or round-robin
+    // replay of the reference stream (n2l_perf_trace.py / n2l_tlb_sweep.py)
+    logic [n2l_pkg::SV32_VPN_W-1:0] tlb_last_vpn [2];
+    logic tlb_last_valid [2];
+    // A data walk's lookup is its own captured address (the D-TLB lookup
+    // port shows the Q103 slot then)
+    logic tlb_ref [2];
+    logic [n2l_pkg::SV32_VPN_W-1:0] tlb_ref_vpn [2];
+    logic data_walk_accept;
+    logic [n2l_pkg::SV32_VPN_W-1:0] data_walk_vpn;
+    assign data_walk_accept = `N2L_PERF_MMU.mmu_start_Q102H && `N2L_PERF_MMU.data_walk_start_Q102H;
+    assign data_walk_vpn = `N2L_PERF_MMU.next_captured_vaddr_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
+    assign tlb_ref[0] = `N2L_PERF_MMU.itlb_lookup_event_Q100H;
+    assign tlb_ref_vpn[0] = `N2L_PERF_MMU.itlb_lookup_vpn_Q100H;
+    assign tlb_ref[1] = `N2L_PERF_MMU.dtlb_lookup_event_Q102H;
+    assign tlb_ref_vpn[1] = data_walk_accept ? data_walk_vpn : `N2L_PERF_MMU.dtlb_lookup_vpn_Q102H;
     initial begin
         efd = 0; rfd = 0; events_written = 0; events_dropped = 0; retires_written = 0; retires_dropped = 0;
         fence_open = 1'b0;
@@ -219,12 +237,38 @@ if (TELEMETRY) begin : g_trace
             end
             if (perf_phase != prev_phase)
                 event_record(n2l_perf_pkg::EV_PHASE, 16'(perf_phase), 0, 32'(prev_phase));
+            for (int s = 0; s < 2; s++) begin
+                logic hit, mega;
+                // A walk acceptance is that side's miss; any other counted lookup hit
+                hit = (s == 0) ? !`N2L_PERF_MMU.mmu_start_Q102H || `N2L_PERF_MMU.data_walk_start_Q102H
+                               : !data_walk_accept;
+                mega = (s == 0) ? `N2L_PERF_MMU.itlb_Q100H.megapage : `N2L_PERF_MMU.dtlb_Q102H.megapage;
+                if (tlb_ref[s] && !(tlb_last_valid[s] && tlb_last_vpn[s] == tlb_ref_vpn[s]))
+                    event_record(n2l_perf_pkg::EV_TLB_REF,
+                                 {10'd0, `N2L_PERF_CPU.u_rv_csr.csr_state.priv, 1'b0, mega && hit, hit, 1'(s)},
+                                 {tlb_ref_vpn[s], 12'd0}, 0);
+            end
+            if (`N2L_PERF_MMU.itlb_fill_Q100H || `N2L_PERF_MMU.dtlb_fill_Q102H)
+                event_record(n2l_perf_pkg::EV_TLB_FILL,
+                             {13'd0, `N2L_PERF_MMU.fill_entry_Q102H.pte_flags[5], `N2L_PERF_MMU.fill_entry_Q102H.megapage,
+                              `N2L_PERF_MMU.dtlb_fill_Q102H},
+                             {`N2L_PERF_MMU.fill_entry_Q102H.vpn, 12'd0}, 32'(`N2L_PERF_MMU.fill_entry_Q102H.ppn));
+            if (g_telemetry.xlate_flush_event)
+                event_record(n2l_perf_pkg::EV_TLB_FLUSH, 16'(g_telemetry.xlate_flush_form),
+                             `N2L_PERF_CPU.u_rv_exe.fwd_rs1_data_Q102H, `N2L_PERF_CPU.u_rv_exe.fwd_rs2_data_Q102H);
         end
         if (rfd != 0 && en && retire_valid) retire_record();
         hold_len <= `N2L_PERF_CTRL.pipe_hold ? hold_len + 1 : 0;
         prev_hold <= `N2L_PERF_CTRL.pipe_hold;
         prev_phase <= perf_phase;
         prev_mmu_state <= `N2L_PERF_MMU.mmu_state_Q102H;
+        for (int s = 0; s < 2; s++) begin
+            if (rst || `N2L_PERF_CTRL.mmu_ctrl.flush_Q102H) tlb_last_valid[s] <= 1'b0;
+            else if (tlb_ref[s]) begin
+                tlb_last_valid[s] <= 1'b1;
+                tlb_last_vpn[s] <= tlb_ref_vpn[s];
+            end
+        end
         tq_busy_q <= tq_busy;
         ic_used_q <= `N2L_PERF_IC.owner_used;
         for (int i = 0; i < 2; i++) begin
