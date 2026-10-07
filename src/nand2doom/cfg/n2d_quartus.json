@@ -18,6 +18,9 @@
   "reviewed_warnings": [
     "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_wb\\.sv\\([0-9]+\\): object \"unused_wb\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_wb\\.sv Line: [0-9]+",
     "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_exe\\.sv\\([0-9]+\\): object \"unused_base\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_exe\\.sv Line: [0-9]+",
+    "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_if\\.sv\\([0-9]+\\): object \"unused_update_bits\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_if\\.sv Line: [0-9]+",
+    "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_muldiv\\.sv\\([0-9]+\\): object \"unused_mul_full\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_muldiv\\.sv Line: [0-9]+",
+    "Warning \\(276020\\): Inferred RAM node \"n2d_system:u_system\\|n2d_rv32im_core:u_core\\|n2d_if:u_if\\|g_btb\\.tag_q_rtl_0\" from synchronous design logic\\.  Pass-through logic has been added to match the read-during-write behavior of the original design\\.",
     "Warning \\(12125\\): Using design file db/(?:altpll|altsyncram|decode|mux)_[A-Za-z0-9]+\\.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
     "Warning \\(13024\\): Output pins are stuck at VCC or GND",
     "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_dcache\\.sv\\([0-9]+\\): object \"data_request_held_held_prev\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/ls/n2d_dcache\\.sv Line: [0-9]+",
@@ -193,6 +196,9 @@
       "reviewed_warnings": [
         "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_wb\\.sv\\([0-9]+\\): object \"unused_wb\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_wb\\.sv Line: [0-9]+",
         "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_exe\\.sv\\([0-9]+\\): object \"unused_base\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_exe\\.sv Line: [0-9]+",
+        "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_if\\.sv\\([0-9]+\\): object \"unused_update_bits\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_if\\.sv Line: [0-9]+",
+        "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_muldiv\\.sv\\([0-9]+\\): object \"unused_mul_full\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/core/n2d_muldiv\\.sv Line: [0-9]+",
+        "Warning \\(276020\\): Inferred RAM node \"n2d_system:u_system\\|n2d_rv32im_core:u_core\\|n2d_if:u_if\\|g_btb\\.tag_q_rtl_0\" from synchronous design logic\\.  Pass-through logic has been added to match the read-during-write behavior of the original design\\.",
         "Warning \\(12125\\): Using design file db/(?:altpll|altsyncram|decode|mux)_[A-Za-z0-9]+\\.tdf, which is not specified as a design file for the current project, but contains definitions for 1 design units and 1 entities in project",
         "Warning \\(13024\\): Output pins are stuck at VCC or GND",
         "Warning \\(10036\\): Verilog HDL or VHDL warning at n2d_dcache\\.sv\\([0-9]+\\): object \"data_request_held_held_prev\" assigned a value but never read File: [^\\r\\n]+/src/nand2doom/rtl/ls/n2d_dcache\\.sv Line: [0-9]+",

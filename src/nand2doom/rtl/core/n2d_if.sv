@@ -257,15 +257,14 @@ module n2d_if #(
     // Return-address stack: circular, so a push when full overwrites the
     // oldest entry; count says how many entries are live.
     //----------------------------------------------------------
+    generate
     if (RAS_DEPTH > 0) begin : g_ras
         localparam int INDEX_BITS = $clog2(RAS_DEPTH);
 
-        typedef struct packed {
-            logic [INDEX_BITS-1:0] top;    // entry the next pop returns
-            logic [INDEX_BITS:0]   count;  // live entries, 0..RAS_DEPTH
-        } t_ras_regs;
-
-        t_ras_regs ras_q, ras_d;
+        // Plain sized signals, no typedef: Quartus Standard sizes a packed
+        // struct declared in a generate scope without the local INDEX_BITS.
+        logic [INDEX_BITS-1:0] ras_top_q, ras_top_d;      // entry the next pop returns
+        logic [INDEX_BITS:0]   ras_count_q, ras_count_d;  // live entries, 0..RAS_DEPTH
         logic [31:0] entry_q [RAS_DEPTH];
         logic [31:0] entry_d [RAS_DEPTH];
         logic [INDEX_BITS-1:0] push_index;
@@ -273,55 +272,59 @@ module n2d_if #(
         // Lookup and update are separate processes: the update depends on the
         // take, which depends on the lookup through the prediction.
         always_comb begin
-            ras_valid = ras_q.count != '0;
-            ras_top_target = entry_q[ras_q.top];
+            ras_valid = ras_count_q != '0;
+            ras_top_target = entry_q[ras_top_q];
         end
 
         always_comb begin
-            push_index = ras_q.top + INDEX_BITS'(1);
-            ras_d = ras_q;
+            push_index = ras_top_q + INDEX_BITS'(1);
+            ras_top_d = ras_top_q;
+            ras_count_d = ras_count_q;
             entry_d = entry_q;
             if (ras_clear_i) begin
-                ras_d.count = '0;
+                ras_count_d = '0;
             end else if (ras_push) begin
                 entry_d[push_index] = head_slot.pc + 32'd4;
-                ras_d.top = push_index;
-                if (ras_q.count != (INDEX_BITS+1)'(RAS_DEPTH))
-                    ras_d.count = ras_q.count + (INDEX_BITS+1)'(1);
+                ras_top_d = push_index;
+                if (ras_count_q != (INDEX_BITS+1)'(RAS_DEPTH))
+                    ras_count_d = ras_count_q + (INDEX_BITS+1)'(1);
             end else if (ras_pop) begin
-                ras_d.top = ras_q.top - INDEX_BITS'(1);
-                ras_d.count = ras_q.count - (INDEX_BITS+1)'(1);
+                ras_top_d = ras_top_q - INDEX_BITS'(1);
+                ras_count_d = ras_count_q - (INDEX_BITS+1)'(1);
             end
         end
 
-        `N2A_DFF_RST(ras_q, ras_d, clk_i, rst_i)
+        `N2A_DFF_RST(ras_top_q, ras_top_d, clk_i, rst_i)
+        `N2A_DFF_RST(ras_count_q, ras_count_d, clk_i, rst_i)
         `N2A_DFF_ARRAY_EN(entry_q, entry_d, clk_i, ras_push)
 
         `N2A_ASSERT(if_ras_count_bounded, clk_i, rst_i,
-            ras_q.count <= (INDEX_BITS+1)'(RAS_DEPTH))
+            ras_count_q <= (INDEX_BITS+1)'(RAS_DEPTH))
     end else begin : g_no_ras
         assign ras_valid = 1'b0;
         assign ras_top_target = 32'b0;
         logic unused_ras;
         assign unused_ras = ^{ras_clear_i, ras_push, ras_pop};
     end
+    endgenerate
 
     //----------------------------------------------------------
     // Branch target buffer: direct mapped by PC[INDEX+1:2], tagged by the
     // next BTB_TAG_BITS PC bits; an entry holds a word-aligned target.
     //----------------------------------------------------------
+    generate
     if (BTB_ENTRIES > 0) begin : g_btb
         localparam int INDEX_BITS = $clog2(BTB_ENTRIES);
         localparam int TAG_LOW = INDEX_BITS + 2;
 
-        typedef struct packed {
-            logic [BTB_TAG_BITS-1:0] tag;
-            logic [29:0]             target;   // target[31:2]
-        } t_btb_entry;
-
+        // Separate tag and target[31:2] arrays, no typedef in generate scope
+        // (see g_ras). The 16 entries are kept in registers: a RAM would add
+        // read-during-write pass-through logic for a few hundred bits.
         logic [BTB_ENTRIES-1:0] valid_q, valid_d;
-        t_btb_entry entry_q [BTB_ENTRIES];
-        t_btb_entry entry_d [BTB_ENTRIES];
+        (* ramstyle = "logic" *) logic [BTB_TAG_BITS-1:0] tag_q [BTB_ENTRIES];
+        logic [BTB_TAG_BITS-1:0] tag_d [BTB_ENTRIES];
+        (* ramstyle = "logic" *) logic [29:0] target_q [BTB_ENTRIES];
+        logic [29:0] target_d [BTB_ENTRIES];
         logic [INDEX_BITS-1:0] lookup_index;
         logic [INDEX_BITS-1:0] update_index;
         logic                  update_tag_match;
@@ -330,8 +333,8 @@ module n2d_if #(
         always_comb begin
             lookup_index = head_slot.pc[TAG_LOW-1:2];
             btb_hit = valid_q[lookup_index] &&
-                (entry_q[lookup_index].tag == head_slot.pc[TAG_LOW +: BTB_TAG_BITS]);
-            btb_target = {entry_q[lookup_index].target, 2'b00};
+                (tag_q[lookup_index] == head_slot.pc[TAG_LOW +: BTB_TAG_BITS]);
+            btb_target = {target_q[lookup_index], 2'b00};
         end
 
         // Separate from the lookup: the update follows the Q102H advance,
@@ -340,22 +343,24 @@ module n2d_if #(
             // Taken: (re)write the entry. Not taken: drop the entry only if
             // it is this instruction's, so an alias is not evicted.
             update_index = btb_update_pc_i[TAG_LOW-1:2];
-            update_tag_match = entry_q[update_index].tag ==
+            update_tag_match = tag_q[update_index] ==
                 btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
             write = btb_update_i && btb_update_taken_i;
             valid_d = valid_q;
-            entry_d = entry_q;
+            tag_d = tag_q;
+            target_d = target_q;
             if (write) begin
                 valid_d[update_index] = 1'b1;
-                entry_d[update_index].tag = btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
-                entry_d[update_index].target = btb_update_target_i[31:2];
+                tag_d[update_index] = btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
+                target_d[update_index] = btb_update_target_i[31:2];
             end else if (btb_update_i && update_tag_match) begin
                 valid_d[update_index] = 1'b0;
             end
         end
 
         `N2A_DFF_RST(valid_q, valid_d, clk_i, rst_i)
-        `N2A_DFF_ARRAY_EN(entry_q, entry_d, clk_i, write)
+        `N2A_DFF_ARRAY_EN(tag_q, tag_d, clk_i, write)
+        `N2A_DFF_ARRAY_EN(target_q, target_d, clk_i, write)
 
         // PC bits above the partial tag and the byte offsets are not stored
         // (the target offset is checked only by the assertion below).
@@ -373,6 +378,7 @@ module n2d_if #(
         assign unused_btb = ^{btb_update_i, btb_update_pc_i, btb_update_taken_i,
                               btb_update_target_i};
     end
+    endgenerate
 
     `N2A_ASSERT(if_queue_no_overflow, clk_i, rst_i,
         !(push && entry0_after_pop.valid && entry1_after_pop.valid && !flush_i))
