@@ -80,6 +80,25 @@ package n2m_ppu_pkg;
     logic [7:0] high;
   } object_t;
 
+  // Background/window tile fetch sequence of n2m_ppu_background.
+  typedef enum logic [2:0] {
+    FETCH_IDLE = 3'd0,
+    FETCH_MAP  = 3'd1,  // map read presented
+    FETCH_LOW  = 3'd2,  // map byte valid, low-plane read presented
+    FETCH_HIGH = 3'd3,  // low byte valid, high-plane read presented
+    FETCH_LAST = 3'd4   // high byte valid
+  } background_fetch_state_t;
+
+  // OAM scan sequence of n2m_ppu_objects.
+  typedef enum logic [2:0] {
+    SCAN_IDLE   = 3'd0,
+    SCAN_Y      = 3'd1,  // Y read presented
+    SCAN_X      = 3'd2,  // Y valid, X read presented
+    SCAN_TILE   = 3'd3,  // X valid, tile read presented
+    SCAN_ATTR   = 3'd4,  // tile valid, attributes read presented
+    SCAN_DECIDE = 3'd5   // attributes valid: keep or drop the entry
+  } object_scan_state_t;
+
   // STAT interrupt enables as stored (STAT[6:3]) and indexed in the enables
   // vector: bit 3 LYC, bit 2 mode 2, bit 1 mode 1, bit 0 mode 0.
   localparam int unsigned STAT_LYC_ENABLE   = 3;

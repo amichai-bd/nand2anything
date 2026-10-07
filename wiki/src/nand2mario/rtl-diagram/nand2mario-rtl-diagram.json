@@ -256,7 +256,11 @@
    },
    {
     "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
-    "sha256": "e19f3c47c9fb1c046be6e7c3471f32e31d9b9215870f2486f65ac25a717694c3"
+    "sha256": "d479453339e1ae4cdbcf01de3702a3417dfdbb68e411966763f5c6bf3ef7fd68"
+   },
+   {
+    "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+    "sha256": "974e77ffb803e949cc06a29f93228506b844caeb26bcda5f7a25a3b765d93963"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_display.sv",
@@ -264,11 +268,11 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
-    "sha256": "6c116225d93cbeb6f7de9ad62ade51a46adc36be5c8a678817d17a0e7c61e8ea"
+    "sha256": "4b493816e245c46e789d9039037f85a36dd95d84de4c638cfa79fd798203ca0a"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
-    "sha256": "789722de649ecddff0baaf114305f1857fb3db25138a9a13089bc5e0d7a66c3a"
+    "sha256": "fecd5243852d17fcaac9ec35d110ed982fe2be8f288aba08770779ee976c3d8b"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_frame_ram.sv",
@@ -280,7 +284,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
-    "sha256": "0d9b9fb6fcfbe181d8b83ef612b1b5f86b0ff4717491bc707b2a843763355671"
+    "sha256": "21c5b617f35917b9a94f1760c70828de76045df284bdac134735d0988742e7c1"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_mix.sv",
@@ -288,11 +292,11 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
-    "sha256": "cdd860958ac0c8a12a9984edc7a024c1c05f0401eb8175ce2b388009dd946a1a"
+    "sha256": "68085b1214b95257fac16a397ab3dc3fc9c03d1266ee4aa9530a617e5fbb7c0f"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
-    "sha256": "8b417253c3a2ce16ec5daed2ceb7c8bed738902ef5abf24601aab8f71a6961fb"
+    "sha256": "81080a19f674363099660719775bd9fac09d2e8d25f5973b5ef9fa0c10c085ef"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
@@ -308,7 +312,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
-    "sha256": "16d2a12d03e7be9ae931eb402da032bc925b3f814d64ddb6cf9971b11864f1a2"
+    "sha256": "8324e7d2713212862c73ac4ac991f7361dd740d06d3869244a207eb4d61184ed"
    }
   ],
   "modules": [
@@ -421,7 +425,7 @@
     "source": "src/nand2mario/rtl/system/n2m_system.sv"
    },
    {
-    "end_line": 177,
+    "end_line": 170,
     "line": 14,
     "name": "n2m_timer",
     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
@@ -433,7 +437,7 @@
     "source": "src/nand2mario/rtl/video/n2m_display.sv"
    },
    {
-    "end_line": 116,
+    "end_line": 109,
     "line": 16,
     "name": "n2m_frame_bridge",
     "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
@@ -451,7 +455,7 @@
     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
    },
    {
-    "end_line": 213,
+    "end_line": 205,
     "line": 20,
     "name": "n2m_ppu_background",
     "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
@@ -463,7 +467,7 @@
     "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
    },
    {
-    "end_line": 245,
+    "end_line": 236,
     "line": 16,
     "name": "n2m_ppu_objects",
     "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
@@ -487,14 +491,14 @@
     "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
    },
    {
-    "end_line": 164,
+    "end_line": 153,
     "line": 15,
     "name": "n2m_vga_scanout",
     "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
    }
   ]
  },
- "inventory_sha256": "d5bd770f39c9db3d00ccc17489cea523adb3b54a15f34063ed138ce6c6c76135",
+ "inventory_sha256": "2f4a56dca7b8f096f768a658f05d6dd1a4b005089df015561b59c4fdc37c4f37",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1066,9 +1070,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -1080,9 +1084,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -1101,9 +1105,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -1115,9 +1119,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -1143,9 +1147,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -1417,9 +1421,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -1431,9 +1435,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -1452,9 +1456,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -1466,9 +1470,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -1494,9 +1498,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -1754,9 +1758,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -1768,9 +1772,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -1789,9 +1793,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -1803,9 +1807,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -1831,9 +1835,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -2109,12 +2113,12 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 306.49,
+    "height": 305.46,
     "nodes": {
      "0": {
       "h": 75.96,
       "w": 151.92,
-      "x": 414.97,
+      "x": 412.91,
       "y": 40.0
      },
      "1": {
@@ -2132,25 +2136,25 @@
      "3": {
       "h": 55.9,
       "w": 111.79,
-      "x": 521.53,
+      "x": 519.47,
       "y": 187.96
      },
      "4": {
-      "h": 78.53,
-      "w": 157.06,
-      "x": 661.32,
+      "h": 77.5,
+      "w": 155.0,
+      "x": 659.26,
       "y": 187.96
      },
      "5": {
-      "h": 74.23,
-      "w": 148.46,
+      "h": 73.2,
+      "w": 146.4,
       "x": 345.07,
       "y": 187.96
      },
      "6": {
       "h": 47.74,
       "w": 95.48,
-      "x": 846.38,
+      "x": 842.26,
       "y": 187.96
      }
     },
@@ -2170,7 +2174,7 @@
       "top": 40.0
      },
      "1": {
-      "height": 78.53,
+      "height": 77.5,
       "top": 187.96
      }
     },
@@ -2236,7 +2240,7 @@
       3
      ]
     ],
-    "width": 981.86
+    "width": 977.74
    },
    "modules": {
     "n2m_ppu": {
@@ -2254,10 +2258,10 @@
     },
     "n2m_ppu_background": {
      "category": "product",
-     "end_line": 213,
+     "end_line": 205,
      "instance_count": 1,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "opaque": false,
      "orig_name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
@@ -2280,10 +2284,10 @@
     },
     "n2m_ppu_objects": {
      "category": "product",
-     "end_line": 245,
+     "end_line": 236,
      "instance_count": 1,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "opaque": false,
      "orig_name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
@@ -2346,9 +2350,9 @@
     },
     {
      "category": "product",
-     "end_line": 156,
+     "end_line": 175,
      "line": 8,
-     "loc": 149,
+     "loc": 168,
      "name": "n2m_ppu_pkg",
      "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
@@ -2375,10 +2379,10 @@
      "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
     },
     {
-     "lines": 156,
+     "lines": 175,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "8b417253c3a2ce16ec5daed2ceb7c8bed738902ef5abf24601aab8f71a6961fb"
+     "sha256": "81080a19f674363099660719775bd9fac09d2e8d25f5973b5ef9fa0c10c085ef"
     },
     {
      "lines": 119,
@@ -2399,16 +2403,16 @@
      "sha256": "ee0991cc7ad37ce885fd784777ff64c68cc347c3e95f9885da1387844c5fce0e"
     },
     {
-     "lines": 245,
+     "lines": 236,
      "path": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
      "role": "design",
-     "sha256": "cdd860958ac0c8a12a9984edc7a024c1c05f0401eb8175ce2b388009dd946a1a"
+     "sha256": "68085b1214b95257fac16a397ab3dc3fc9c03d1266ee4aa9530a617e5fbb7c0f"
     },
     {
-     "lines": 213,
+     "lines": 205,
      "path": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
      "role": "design",
-     "sha256": "0d9b9fb6fcfbe181d8b83ef612b1b5f86b0ff4717491bc707b2a843763355671"
+     "sha256": "21c5b617f35917b9a94f1760c70828de76045df284bdac134735d0988742e7c1"
     },
     {
      "lines": 54,
@@ -2583,9 +2587,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -2597,9 +2601,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -2611,9 +2615,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_ram.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -3183,9 +3187,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -3197,9 +3201,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -3218,9 +3222,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -3232,9 +3236,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -3260,9 +3264,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -3639,9 +3643,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -3653,9 +3657,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -3674,9 +3678,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -3688,9 +3692,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -3716,9 +3720,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -3790,6 +3794,7 @@
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer.sv",
      "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
      "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
@@ -3816,7 +3821,7 @@
     "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store and VGA scanout on the common raster timing and RAM).",
     "top": "n2m_system"
    },
-   "identity_sha256": "ee4fd2f53490dafe76a6b7b1b13a99fdf9924c4a17b9003d723409e98c6dc2ad",
+   "identity_sha256": "151d301b4421a023b69e93cbd296fdd447450cf8c1ebc3dbfc443038317a80e4",
    "instances": [
     {
      "children": [
@@ -4917,7 +4922,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 42,
-     "line": 74,
+     "line": 63,
      "module": "n2a_vga_timing",
      "name": "u_timing",
      "nets": [
@@ -4945,7 +4950,7 @@
      "0": {
       "h": 86.57,
       "w": 173.14,
-      "x": 2214.5,
+      "x": 2208.47,
       "y": 40.0
      },
      "1": {
@@ -4957,103 +4962,103 @@
      "10": {
       "h": 84.35,
       "w": 168.7,
-      "x": 1421.74,
+      "x": 1417.62,
       "y": 198.57
      },
      "11": {
       "h": 51.81,
       "w": 103.63,
-      "x": 1094.84,
+      "x": 1090.72,
       "y": 354.92
      },
      "12": {
       "h": 51.81,
       "w": 103.63,
-      "x": 1226.47,
+      "x": 1222.35,
       "y": 354.92
      },
      "13": {
       "h": 59.4,
       "w": 118.81,
-      "x": 1358.1,
+      "x": 1353.98,
       "y": 354.92
      },
      "14": {
       "h": 59.4,
       "w": 118.81,
-      "x": 1504.91,
+      "x": 1500.79,
       "y": 354.92
      },
      "15": {
       "h": 59.4,
       "w": 118.81,
-      "x": 1798.53,
+      "x": 1794.41,
       "y": 354.92
      },
      "16": {
       "h": 59.4,
       "w": 118.81,
-      "x": 1651.72,
+      "x": 1647.6,
       "y": 354.92
      },
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 3003.62,
+      "x": 2999.5,
       "y": 198.57
      },
      "18": {
       "h": 63.63,
       "w": 127.26,
-      "x": 3234.47,
+      "x": 3230.35,
       "y": 198.57
      },
      "19": {
       "h": 59.4,
       "w": 118.81,
-      "x": 3165.29,
+      "x": 3161.17,
       "y": 354.92
      },
      "2": {
       "h": 47.48,
       "w": 94.97,
-      "x": 2426.36,
+      "x": 2422.24,
       "y": 198.57
      },
      "20": {
       "h": 59.4,
       "w": 118.81,
-      "x": 3312.1,
+      "x": 3307.98,
       "y": 354.92
      },
      "21": {
-      "h": 70.22,
-      "w": 140.44,
-      "x": 3458.91,
+      "h": 69.22,
+      "w": 138.44,
+      "x": 3454.79,
       "y": 198.57
      },
      "22": {
       "h": 54.23,
       "w": 108.46,
-      "x": 2867.16,
+      "x": 2863.04,
       "y": 198.57
      },
      "23": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3627.35,
+      "x": 3621.23,
       "y": 198.57
      },
      "24": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3779.55,
+      "x": 3773.43,
       "y": 198.57
      },
      "25": {
       "h": 75.96,
       "w": 151.92,
-      "x": 539.95,
+      "x": 537.89,
       "y": 198.57
      },
      "26": {
@@ -5071,133 +5076,133 @@
      "28": {
       "h": 55.9,
       "w": 111.79,
-      "x": 646.51,
+      "x": 644.45,
       "y": 354.92
      },
      "29": {
-      "h": 78.53,
-      "w": 157.06,
-      "x": 786.3,
+      "h": 77.5,
+      "w": 155.0,
+      "x": 784.24,
       "y": 354.92
      },
      "3": {
       "h": 78.87,
       "w": 157.74,
-      "x": 2216.8,
+      "x": 2212.68,
       "y": 354.92
      },
      "30": {
-      "h": 74.23,
-      "w": 148.46,
+      "h": 73.2,
+      "w": 146.4,
       "x": 470.05,
       "y": 354.92
      },
      "31": {
       "h": 47.74,
       "w": 95.48,
-      "x": 971.36,
+      "x": 967.24,
       "y": 354.92
      },
      "32": {
       "h": 56.9,
       "w": 113.81,
-      "x": 4176.18,
+      "x": 4167.1,
       "y": 198.57
      },
      "33": {
-      "h": 60.14,
-      "w": 120.28,
-      "x": 3904.03,
+      "h": 58.84,
+      "w": 117.68,
+      "x": 3897.91,
       "y": 354.92
      },
      "34": {
       "h": 49.23,
       "w": 98.46,
-      "x": 4175.8,
+      "x": 4167.08,
       "y": 354.92
      },
      "35": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4058.88,
+      "x": 4050.16,
       "y": 522.2
      },
      "36": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4052.31,
+      "x": 4043.59,
       "y": 656.47
      },
      "37": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4183.36,
+      "x": 4174.64,
       "y": 522.2
      },
      "38": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4176.79,
+      "x": 4168.07,
       "y": 656.47
      },
      "39": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4307.84,
+      "x": 4299.12,
       "y": 522.2
      },
      "4": {
       "h": 95.28,
       "w": 190.57,
-      "x": 2648.59,
+      "x": 2644.47,
       "y": 354.92
      },
      "40": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4301.27,
+      "x": 4292.55,
       "y": 656.47
      },
      "41": {
-      "h": 68.2,
-      "w": 136.39,
-      "x": 4425.75,
+      "h": 66.53,
+      "w": 133.06,
+      "x": 4417.03,
       "y": 354.92
      },
      "42": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4431.85,
+      "x": 4421.46,
       "y": 522.2
      },
      "5": {
       "h": 62.27,
       "w": 124.55,
-      "x": 2681.6,
+      "x": 2677.48,
       "y": 522.2
      },
      "6": {
       "h": 50.19,
       "w": 100.38,
-      "x": 2402.54,
+      "x": 2398.42,
       "y": 354.92
      },
      "7": {
       "h": 44.84,
       "w": 89.67,
-      "x": 2530.92,
+      "x": 2526.8,
       "y": 354.92
      },
      "8": {
       "h": 40.13,
       "w": 80.26,
-      "x": 2108.54,
+      "x": 2104.42,
       "y": 354.92
      },
      "9": {
       "h": 67.6,
       "w": 135.2,
-      "x": 1945.34,
+      "x": 1941.22,
       "y": 198.57
      }
     },
@@ -5498,7 +5503,7 @@
       6
      ]
     ],
-    "width": 4602.14
+    "width": 4590.09
    },
    "modules": {
     "n2a_sdp_ram__D2_DB8000": {
@@ -5750,10 +5755,10 @@
     },
     "n2m_frame_bridge": {
      "category": "product",
-     "end_line": 116,
+     "end_line": 109,
      "instance_count": 1,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "opaque": false,
      "orig_name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
@@ -5841,10 +5846,10 @@
     },
     "n2m_ppu_background": {
      "category": "product",
-     "end_line": 213,
+     "end_line": 205,
      "instance_count": 1,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "opaque": false,
      "orig_name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
@@ -5867,10 +5872,10 @@
     },
     "n2m_ppu_objects": {
      "category": "product",
-     "end_line": 245,
+     "end_line": 236,
      "instance_count": 1,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "opaque": false,
      "orig_name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
@@ -5958,10 +5963,10 @@
     },
     "n2m_timer": {
      "category": "product",
-     "end_line": 177,
+     "end_line": 170,
      "instance_count": 1,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "opaque": false,
      "orig_name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
@@ -5971,10 +5976,10 @@
     },
     "n2m_vga_scanout": {
      "category": "product",
-     "end_line": 164,
+     "end_line": 153,
      "instance_count": 1,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "opaque": false,
      "orig_name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
@@ -6007,9 +6012,9 @@
     },
     {
      "category": "product",
-     "end_line": 64,
+     "end_line": 89,
      "line": 8,
-     "loc": 57,
+     "loc": 82,
      "name": "n2m_display_pkg",
      "source": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
      "tldr": "nand2mario display facts owned by the display tier: the DMG frame geometry the frame store holds, the three-bank frame store size, the 3x scaled and centered image window inside the 640x480 VGA raster, the DMG shade palette on 4:4:4 RGB, the border and blanking colours and the p…"
@@ -6043,12 +6048,21 @@
     },
     {
      "category": "product",
-     "end_line": 156,
+     "end_line": 175,
      "line": 8,
-     "loc": 149,
+     "loc": 168,
      "name": "n2m_ppu_pkg",
      "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
+    },
+    {
+     "category": "product",
+     "end_line": 14,
+     "line": 5,
+     "loc": 10,
+     "name": "n2m_timer_pkg",
+     "source": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer."
     }
    ],
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_system",
@@ -6156,10 +6170,16 @@
      "sha256": "6e56b342247cfaef4b752209df7125d2fbfdeab6a9d86de58795d7b9b8cfb698"
     },
     {
-     "lines": 177,
+     "lines": 14,
+     "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "role": "design",
+     "sha256": "974e77ffb803e949cc06a29f93228506b844caeb26bcda5f7a25a3b765d93963"
+    },
+    {
+     "lines": 170,
      "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
      "role": "design",
-     "sha256": "e19f3c47c9fb1c046be6e7c3471f32e31d9b9215870f2486f65ac25a717694c3"
+     "sha256": "d479453339e1ae4cdbcf01de3702a3417dfdbb68e411966763f5c6bf3ef7fd68"
     },
     {
      "lines": 55,
@@ -6180,10 +6200,10 @@
      "sha256": "8b829e1ffb580774e112cd843cb4429e31d895d6056563f74918318e709badf6"
     },
     {
-     "lines": 156,
+     "lines": 175,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "8b417253c3a2ce16ec5daed2ceb7c8bed738902ef5abf24601aab8f71a6961fb"
+     "sha256": "81080a19f674363099660719775bd9fac09d2e8d25f5973b5ef9fa0c10c085ef"
     },
     {
      "lines": 119,
@@ -6204,16 +6224,16 @@
      "sha256": "ee0991cc7ad37ce885fd784777ff64c68cc347c3e95f9885da1387844c5fce0e"
     },
     {
-     "lines": 245,
+     "lines": 236,
      "path": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
      "role": "design",
-     "sha256": "cdd860958ac0c8a12a9984edc7a024c1c05f0401eb8175ce2b388009dd946a1a"
+     "sha256": "68085b1214b95257fac16a397ab3dc3fc9c03d1266ee4aa9530a617e5fbb7c0f"
     },
     {
-     "lines": 213,
+     "lines": 205,
      "path": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
      "role": "design",
-     "sha256": "0d9b9fb6fcfbe181d8b83ef612b1b5f86b0ff4717491bc707b2a843763355671"
+     "sha256": "21c5b617f35917b9a94f1760c70828de76045df284bdac134735d0988742e7c1"
     },
     {
      "lines": 54,
@@ -6240,10 +6260,10 @@
      "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
     },
     {
-     "lines": 64,
+     "lines": 89,
      "path": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
      "role": "design",
-     "sha256": "6c116225d93cbeb6f7de9ad62ade51a46adc36be5c8a678817d17a0e7c61e8ea"
+     "sha256": "4b493816e245c46e789d9039037f85a36dd95d84de4c638cfa79fd798203ca0a"
     },
     {
      "lines": 60,
@@ -6252,16 +6272,16 @@
      "sha256": "e25ae515bd7e2f96786ec3a6007bc6c1f64db0dfe1157286bb3e5f2d42309bec"
     },
     {
-     "lines": 116,
+     "lines": 109,
      "path": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
      "role": "design",
-     "sha256": "789722de649ecddff0baaf114305f1857fb3db25138a9a13089bc5e0d7a66c3a"
+     "sha256": "fecd5243852d17fcaac9ec35d110ed982fe2be8f288aba08770779ee976c3d8b"
     },
     {
-     "lines": 164,
+     "lines": 153,
      "path": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
      "role": "design",
-     "sha256": "16d2a12d03e7be9ae931eb402da032bc925b3f814d64ddb6cf9971b11864f1a2"
+     "sha256": "8324e7d2713212862c73ac4ac991f7361dd740d06d3869244a207eb4d61184ed"
     },
     {
      "lines": 93,
@@ -6317,7 +6337,7 @@
      "n2m_ppu_window",
      "n2m_vga_scanout"
     ],
-    "packages": 7,
+    "packages": 8,
     "unreached_modules": 0
    },
    "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store and VGA scanout on the common raster timing and RAM).",
@@ -6355,6 +6375,7 @@
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer.sv",
      "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
      "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
@@ -6401,12 +6422,13 @@
     "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_timer",
     "sources": [
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer.sv"
     ],
     "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
     "top": "n2m_timer"
    },
-   "identity_sha256": "7e486f42813a29d9e91ed3d3ecd3be0eb927439cae914f762cf8599d546f052f",
+   "identity_sha256": "6a8d068af11db2d14260d376e50f8013e8ecd0d821e1af3901571f44d3c7472e",
    "instances": [
     {
      "children": [],
@@ -6424,11 +6446,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 150.22,
+    "height": 149.22,
     "nodes": {
      "0": {
-      "h": 70.22,
-      "w": 140.44,
+      "h": 69.22,
+      "w": 138.44,
       "x": 40.0,
       "y": 40.0
      }
@@ -6436,20 +6458,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 70.22,
+      "height": 69.22,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 220.44
+    "width": 218.44
    },
    "modules": {
     "n2m_timer": {
      "category": "product",
-     "end_line": 177,
+     "end_line": 170,
      "instance_count": 1,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "opaque": false,
      "orig_name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
@@ -6470,6 +6492,15 @@
      "name": "n2m_interfaces_pkg",
      "source": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "tldr": "System-facing interface package: bus request/response and retirement record types and their encodings."
+    },
+    {
+     "category": "product",
+     "end_line": 14,
+     "line": 5,
+     "loc": 10,
+     "name": "n2m_timer_pkg",
+     "source": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer."
     }
    ],
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_timer",
@@ -6481,10 +6512,16 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 177,
+     "lines": 14,
+     "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "role": "design",
+     "sha256": "974e77ffb803e949cc06a29f93228506b844caeb26bcda5f7a25a3b765d93963"
+    },
+    {
+     "lines": 170,
      "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
      "role": "design",
-     "sha256": "e19f3c47c9fb1c046be6e7c3471f32e31d9b9215870f2486f65ac25a717694c3"
+     "sha256": "d479453339e1ae4cdbcf01de3702a3417dfdbb68e411966763f5c6bf3ef7fd68"
     },
     {
      "lines": 276,
@@ -6504,7 +6541,7 @@
     "max_depth": 0,
     "modules": 1,
     "modules_without_curated_summary": [],
-    "packages": 1,
+    "packages": 2,
     "unreached_modules": 29
    },
    "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
@@ -6644,9 +6681,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -6665,9 +6702,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -6679,9 +6716,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -6707,9 +6744,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -6730,6 +6767,7 @@
      "--json-only-meta-output",
      "workdir/rtl_diagram/nand2mario/verilator/timer/n2m_timer.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer.sv"
     ],
     "diagnostics": [],
@@ -6984,9 +7022,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -6998,9 +7036,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -7019,9 +7057,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -7033,9 +7071,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -7061,9 +7099,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -7338,9 +7376,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -7352,9 +7390,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -7373,9 +7411,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -7387,9 +7425,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -7415,9 +7453,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -7692,9 +7730,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -7706,9 +7744,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -7727,9 +7765,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -7741,9 +7779,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -7769,9 +7807,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -8064,9 +8102,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -8078,9 +8116,9 @@
      "source": "src/nand2mario/rtl/video/n2m_display.sv"
     },
     {
-     "end_line": 116,
+     "end_line": 109,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv"
     },
@@ -8099,9 +8137,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -8113,9 +8151,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -8141,9 +8179,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv"
     },
     {
-     "end_line": 164,
+     "end_line": 153,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
     }
@@ -8439,7 +8477,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 10,
-     "line": 74,
+     "line": 63,
      "module": "n2a_vga_timing",
      "name": "u_timing",
      "nets": [
@@ -8462,72 +8500,72 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 531.44,
+    "height": 529.77,
     "nodes": {
      "0": {
       "h": 56.9,
       "w": 113.81,
-      "x": 312.15,
+      "x": 309.19,
       "y": 40.0
      },
      "1": {
-      "h": 60.14,
-      "w": 120.28,
+      "h": 58.84,
+      "w": 117.68,
       "x": 40.0,
       "y": 168.9
      },
      "10": {
       "h": 62.1,
       "w": 124.2,
-      "x": 567.82,
-      "y": 309.1
+      "x": 563.55,
+      "y": 307.43
      },
      "2": {
       "h": 49.23,
       "w": 98.46,
-      "x": 311.77,
+      "x": 309.17,
       "y": 168.9
      },
      "3": {
       "h": 41.67,
       "w": 83.34,
-      "x": 194.85,
-      "y": 309.1
+      "x": 192.25,
+      "y": 307.43
      },
      "4": {
       "h": 48.24,
       "w": 96.48,
-      "x": 188.28,
-      "y": 443.2
+      "x": 185.68,
+      "y": 441.53
      },
      "5": {
       "h": 41.67,
       "w": 83.34,
-      "x": 319.33,
-      "y": 309.1
+      "x": 316.73,
+      "y": 307.43
      },
      "6": {
       "h": 48.24,
       "w": 96.48,
-      "x": 312.76,
-      "y": 443.2
+      "x": 310.16,
+      "y": 441.53
      },
      "7": {
       "h": 41.67,
       "w": 83.34,
-      "x": 443.81,
-      "y": 309.1
+      "x": 441.21,
+      "y": 307.43
      },
      "8": {
       "h": 48.24,
       "w": 96.48,
-      "x": 437.24,
-      "y": 443.2
+      "x": 434.64,
+      "y": 441.53
      },
      "9": {
-      "h": 68.2,
-      "w": 136.39,
-      "x": 561.72,
+      "h": 66.53,
+      "w": 133.06,
+      "x": 559.12,
       "y": 168.9
      }
     },
@@ -8561,16 +8599,16 @@
       "top": 40.0
      },
      "1": {
-      "height": 68.2,
+      "height": 66.53,
       "top": 168.9
      },
      "2": {
       "height": 62.1,
-      "top": 309.1
+      "top": 307.43
      },
      "3": {
       "height": 48.24,
-      "top": 443.2
+      "top": 441.53
      }
     },
     "sibling_links": [
@@ -8605,7 +8643,7 @@
       6
      ]
     ],
-    "width": 738.11
+    "width": 732.18
    },
    "modules": {
     "n2a_sdp_ram__D2_DB8000": {
@@ -8662,10 +8700,10 @@
     },
     "n2m_frame_bridge": {
      "category": "product",
-     "end_line": 116,
+     "end_line": 109,
      "instance_count": 1,
      "line": 16,
-     "loc": 101,
+     "loc": 94,
      "opaque": false,
      "orig_name": "n2m_frame_bridge",
      "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
@@ -8688,10 +8726,10 @@
     },
     "n2m_vga_scanout": {
      "category": "product",
-     "end_line": 164,
+     "end_line": 153,
      "instance_count": 1,
      "line": 15,
-     "loc": 150,
+     "loc": 139,
      "opaque": false,
      "orig_name": "n2m_vga_scanout",
      "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
@@ -8706,9 +8744,9 @@
    "packages": [
     {
      "category": "product",
-     "end_line": 64,
+     "end_line": 89,
      "line": 8,
-     "loc": 57,
+     "loc": 82,
      "name": "n2m_display_pkg",
      "source": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
      "tldr": "nand2mario display facts owned by the display tier: the DMG frame geometry the frame store holds, the three-bank frame store size, the 3x scaled and centered image window inside the 640x480 VGA raster, the DMG shade palette on 4:4:4 RGB, the border and blanking colours and the p…"
@@ -8729,10 +8767,10 @@
      "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
     },
     {
-     "lines": 64,
+     "lines": 89,
      "path": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
      "role": "design",
-     "sha256": "6c116225d93cbeb6f7de9ad62ade51a46adc36be5c8a678817d17a0e7c61e8ea"
+     "sha256": "4b493816e245c46e789d9039037f85a36dd95d84de4c638cfa79fd798203ca0a"
     },
     {
      "lines": 60,
@@ -8741,16 +8779,16 @@
      "sha256": "e25ae515bd7e2f96786ec3a6007bc6c1f64db0dfe1157286bb3e5f2d42309bec"
     },
     {
-     "lines": 116,
+     "lines": 109,
      "path": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
      "role": "design",
-     "sha256": "789722de649ecddff0baaf114305f1857fb3db25138a9a13089bc5e0d7a66c3a"
+     "sha256": "fecd5243852d17fcaac9ec35d110ed982fe2be8f288aba08770779ee976c3d8b"
     },
     {
-     "lines": 164,
+     "lines": 153,
      "path": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
      "role": "design",
-     "sha256": "16d2a12d03e7be9ae931eb402da032bc925b3f814d64ddb6cf9971b11864f1a2"
+     "sha256": "8324e7d2713212862c73ac4ac991f7361dd740d06d3869244a207eb4d61184ed"
     },
     {
      "lines": 93,
@@ -8915,9 +8953,9 @@
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 177,
+     "end_line": 170,
      "line": 14,
-     "loc": 164,
+     "loc": 157,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -8929,9 +8967,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
     {
-     "end_line": 213,
+     "end_line": 205,
      "line": 20,
-     "loc": 194,
+     "loc": 186,
      "name": "n2m_ppu_background",
      "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv"
     },
@@ -8943,9 +8981,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv"
     },
     {
-     "end_line": 245,
+     "end_line": 236,
      "line": 16,
-     "loc": 230,
+     "loc": 221,
      "name": "n2m_ppu_objects",
      "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv"
     },
@@ -9019,7 +9057,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "fccf78bd836aba7aba02642a1b696c102fa30b95",
+ "repository_head": "a0ba0fdf1273c4e8e777719465855e11c1702972",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],

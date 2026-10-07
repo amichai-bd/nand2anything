@@ -105,12 +105,6 @@ TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
     ),
     'src/nand2linux/rtl/ls/n2l_icache.sv': ('t_fetch_owner_state', 't_fetch_owner', 't_inv_state'),
     'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': ('t_entry',),
-    # nand2mario
-    'src/nand2mario/rtl/timer/n2m_timer.sv': ('reload_t',),
-    'src/nand2mario/rtl/video/n2m_frame_bridge.sv': ('state_t',),
-    'src/nand2mario/rtl/video/n2m_ppu_background.sv': ('fetch_state_t',),
-    'src/nand2mario/rtl/video/n2m_ppu_objects.sv': ('scan_state_t',),
-    'src/nand2mario/rtl/video/n2m_vga_scanout.sv': ('address_t', 'pipe_t'),
     # nand2playground
     'src/nand2playground/rtl/c2c/n2p_c2c_link.sv': ('tx_state_t',),
     'src/nand2playground/rtl/c2c/n2p_c2c_node.sv': ('state_t',),

@@ -27,26 +27,19 @@ module n2m_timer (
   // One-cycle pulse after the edge that reloaded TIMA from TMA.
   output logic                               interrupt_o
 );
+  import n2m_timer_pkg::*;
+
   localparam logic [15:0] DIV_ADDRESS  = 16'hFF04;
   localparam logic [15:0] TIMA_ADDRESS = 16'hFF05;
   localparam logic [15:0] TMA_ADDRESS  = 16'hFF06;
   localparam logic [15:0] TAC_ADDRESS  = 16'hFF07;
-
-  // Reload sequence after TIMA passes $FF: PENDING is the machine cycle in
-  // which TIMA reads $00, HOLD the machine cycle in which TIMA has just been
-  // reloaded (a TIMA write is ignored, a TMA write also lands in TIMA).
-  typedef enum logic [1:0] {
-    RELOAD_IDLE    = 2'd0,
-    RELOAD_PENDING = 2'd1,
-    RELOAD_HOLD    = 2'd2
-  } reload_t;
 
   logic [13:0] divider_q, divider_d, divider_advanced;
   logic [13:0] select_mask_q, select_mask_d;
   logic [7:0]  tima_q, tima_d, tima_base;
   logic [7:0]  tma_q, tma_d;
   logic [2:0]  tac_q, tac_d;
-  reload_t     reload_q, reload_d;
+  timer_reload_t reload_q, reload_d;
   logic        interrupt_q, interrupt_d;
   logic        tick, access, write_div, write_tima, write_tma, write_tac;
   logic        signal_old, signal_advanced, signal_new, falling;

@@ -38,6 +38,31 @@ package n2m_display_pkg;
     logic [3:0] blue;
   } rgb_t;
 
+  // Frame bridge bank ownership: the banks being written, holding the newest
+  // complete frame and being displayed, and the ready/display validity.
+  typedef struct packed {
+    bank_t write_bank;
+    bank_t ready_bank;
+    bank_t display_bank;
+    logic  ready_fresh;     // the ready bank holds a complete frame not yet displayed
+    logic  display_valid;   // the displayed bank holds a complete frame
+  } frame_bridge_state_t;
+
+  // Scanout source address generation.
+  typedef struct packed {
+    logic [7:0]   column;     // source x of the current image clock
+    logic [1:0]   repeat_x;   // image clocks already spent on this column
+    frame_index_t line_base;  // index of source pixel (0, source y)
+    logic [1:0]   repeat_y;   // image lines already spent on this source row
+  } scanout_address_t;
+
+  // Scanout two-stage output pipeline: the frame-store read, then the palette.
+  typedef struct packed {
+    logic in_image_q, visible_q, hsync_q, vsync_q, frame_start_q;
+    rgb_t rgb_qq;
+    logic hsync_qq, vsync_qq, frame_start_qq;
+  } scanout_pipe_t;
+
   // Outside the image window and during blanking the output is black.
   localparam rgb_t BORDER_RGB = '{red: 4'h0, green: 4'h0, blue: 4'h0};
   localparam rgb_t BLANK_RGB  = '{red: 4'h0, green: 4'h0, blue: 4'h0};

@@ -161,13 +161,13 @@ class ProductRuleTests(unittest.TestCase):
         # Pinned at the rule's introduction (#272) and lowered by migrations
         # (#288: n2d_if t_btb_entry/t_ras_regs moved by #278; #273 part 1: the
         # n2l boot DMA, boot UART handoff, host bridge, UART mux, PS/2 and warm
-        # reset typedefs moved into their packages). Migration PRs
+        # reset typedefs moved into their packages; #274 nand2mario: every n2m
+        # typedef moved into n2m_timer_pkg, n2m_ppu_pkg or n2m_display_pkg). Migration PRs
         # lower these numbers; any increase is a new module-local typedef.
         self.assertEqual(rtl_style.typedef_inventory_counts(), {
             'common': {'files': 5, 'typedefs': 9},
             'nand2doom': {'files': 19, 'typedefs': 43},
             'nand2linux': {'files': 3, 'typedefs': 12},
-            'nand2mario': {'files': 5, 'typedefs': 6},
             'nand2playground': {'files': 3, 'typedefs': 6},
             'nand2tetris': {'files': 3, 'typedefs': 4},
         })

@@ -7,7 +7,8 @@ The PPU is seven small modules plus one package under
 
 - [`n2m_ppu_pkg`](../../../../src/nand2mario/rtl/video/n2m_ppu_pkg.sv):
   register addresses, raster and object constants, the `mode_t` encoding,
-  LCDC/STAT/attribute bit positions, the `object_t` line-buffer entry and
+  LCDC/STAT/attribute bit positions, the `object_t` line-buffer entry, the
+  `background_fetch_state_t` and `object_scan_state_t` sequence encodings and
   the pure helpers `palette_shade`, `map_offset`, `tile_offset`,
   `object_offset`, `object_row` and `row_color`.
 - [`n2m_ppu_registers`](../../../../src/nand2mario/rtl/video/n2m_ppu_registers.sv):

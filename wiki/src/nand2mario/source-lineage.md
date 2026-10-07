@@ -88,7 +88,7 @@ Implemented today are the CPU (`rtl/core/n2m_cpu*.sv`), timebase, interface
 package, dual-port RAM, the Game Boy memory map (`rtl/memory/n2m_memory_pkg.sv`,
 `n2m_memory_decode.sv`, `n2m_memory.sv`), the cartridge mapper and on-chip
 backing (`rtl/cartridge/n2m_cartridge_pkg.sv`, `n2m_cartridge.sv`,
-`n2m_cartridge_backing.sv`), the timer (`rtl/timer/n2m_timer.sv`),
+`n2m_cartridge_backing.sv`), the timer (`rtl/timer/n2m_timer_pkg.sv`, `n2m_timer.sv`),
 the interrupt-flag register (`rtl/interrupts/n2m_interrupts.sv`), the
 PPU (`rtl/video/n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`,
 `n2m_ppu_timing.sv`, `n2m_ppu_window.sv`, `n2m_ppu_objects.sv`,
@@ -188,7 +188,7 @@ only and no code was copied from them.
 | `storage` | `src/rtl/storage/n2m_sim_sdram.sv` | `87c6e8681cf0f674aea2dfa7c17df45f27b6cc5fffa5d02ce96365baa1d6d4c6` | `N` | `none` | `src/nand2mario/dv/models/n2m_sim_sdram.sv` | **rewrite** |
 | `system` | `src/rtl/system/n2m_v05_system.sv` | `d6bbb2019d3ee92068c8953b5292e1fd1f8359103bd37061da25aa811bb8df27` | `N` | `M, n2m_apu, n2m_boot_copier, n2m_cpu, n2m_cpu_pkg, n2m_dma, n2m_frame_bridge, n2m_frame_snapshot, n2m_input_pkg, n2m_interfaces_pkg, n2m_interrupts, n2m_joypad, n2m_loader, n2m_mbc1, n2m_memory_pkg, n2m_memory_stores, n2m_ppu, n2m_serial, n2m_timebase, n2m_timer, n2m_timer_pkg, n2m_uart` | `src/nand2mario/rtl/system/n2m_system.sv` | **rewrite**; the single growing composition, currently timebase + CPU + memory + cartridge mapper and on-chip backing + timer + interrupt flags + background PPU + display tier + joypad + serial behind an I/O fan-out |
 | `timer` | `src/rtl/timer/n2m_timer.sv` | `22c6d3e2e071f3555a0bd8e348fff599409b953d237d8a32a751537c02203f7b` | `N` | `M, n2m_interfaces_pkg, n2m_timer_pkg` | `src/nand2mario/rtl/timer/n2m_timer.sv` | **rewrite**; 14-bit machine-cycle divider, two-state reload sequence, one-cycle peripheral port, no T-cycle delay counters, no host observation ports |
-| `timer` | `src/rtl/timer/n2m_timer_pkg.sv` | `8c8b851222c895f51da03d145cc941d3eef98e212fcd9939df53826c75e702df` | `N` | `none` | `src/nand2mario/rtl/timer/n2m_timer.sv` | **rewrite**; register addresses and the reload state live in the timer module, no package |
+| `timer` | `src/rtl/timer/n2m_timer_pkg.sv` | `8c8b851222c895f51da03d145cc941d3eef98e212fcd9939df53826c75e702df` | `N` | `none` | `src/nand2mario/rtl/timer/n2m_timer_pkg.sv` | **rewrite**; the package holds only the reload state type, register addresses live in the timer module |
 | `uart` | `src/rtl/uart/n2m_uart.sv` | `0eb76d14e274816428b51ee3d719eed242ecd791469c625df00a47ba8c645b4d` | `N` | `n2m_input, n2m_input_pkg, n2m_interfaces_pkg, n2m_uart_commands, n2m_uart_exchange, n2m_uart_packet_rx, n2m_uart_packet_tx, n2m_uart_pkg, n2m_uart_rx, n2m_uart_tx` | `src/nand2mario/rtl/uart/n2m_uart.sv` | **rewrite** |
 | `uart` | `src/rtl/uart/n2m_uart_commands.sv` | `5653aae3453b1777cc7f681f8d1d89be214729f397fa29de7ae71f5d8fc117a3` | `N` | `M, n2m_input_pkg, n2m_interfaces_pkg, n2m_uart_core_control, n2m_uart_host_registers, n2m_uart_load, n2m_uart_pkg, n2m_uart_response, n2m_uart_sdram, n2m_uart_validate` | `src/nand2mario/rtl/uart/n2m_uart_commands.sv` | **rewrite** |
 | `uart` | `src/rtl/uart/n2m_uart_core_control.sv` | `d8f28ab3ecd82f4d5da912dce54f5e28a53e9147291df66ea7c0e03e33a015fc` | `N` | `M, n2m_input_pkg, n2m_interfaces_pkg` | `src/nand2mario/rtl/uart/n2m_uart_core_control.sv` | **rewrite** |
