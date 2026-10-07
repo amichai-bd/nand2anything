@@ -2,14 +2,18 @@
 `include "src/common/rtl/macros.vh"
 
 // On-chip cartridge backing store behind the cartridge backing port: one
-// inferred ROM store written by the load port and read by the mapper, and
-// one inferred cartridge RAM store read and written by the mapper. Both are
-// sized by parameter; address bits above a store's size are ignored. The
-// port is always ready and answers every accepted request on the next edge
-// (read data from the store's registered output), which is the fixed
-// one-edge latency the simulation and the first FPGA composition use. A
-// later SDRAM-backed implementation replaces this module behind the same
-// port and may stall. Store contents have no reset or power-up value.
+// inferred ROM store written and read back through the load port and read by
+// the mapper, and one inferred cartridge RAM store read and written by the
+// mapper (and by the load port). Both are sized by parameter; address bits
+// above a store's size are ignored. The backing port is always ready and
+// answers every accepted request on the next edge (read data from the
+// store's registered output), which is the fixed one-edge latency the
+// simulation uses. The load port has the same records and latency; it is
+// ready except on an edge where it targets the RAM store while the mapper
+// accesses it, and it accepts a write on every edge. The SDRAM backing
+// (n2m_sdram_backing) implements the same two ports and may stall. Store
+// contents have no reset or power-up value; this backing is initialized from
+// the first edge.
 module n2m_cartridge_backing #(
   parameter int unsigned ROM_BYTES = 32768,
   parameter int unsigned RAM_BYTES = 8192
@@ -20,10 +24,13 @@ module n2m_cartridge_backing #(
   input  n2m_cartridge_pkg::backing_request_t    request_i,
   output logic                                   ready_o,
   output n2m_cartridge_pkg::backing_response_t   response_o,
-  // ROM load port: one byte per edge, accepted regardless of reset.
-  input  logic                                   load_write_i,
-  input  n2m_cartridge_pkg::rom_address_t        load_address_i,
-  input  logic [7:0]                             load_data_i
+  // Load port: ROM/RAM reads and writes with the backing records, accepted
+  // regardless of reset (reset only drops the response).
+  input  n2m_cartridge_pkg::backing_request_t    load_request_i,
+  output logic                                   load_ready_o,
+  output n2m_cartridge_pkg::backing_response_t   load_response_o,
+  // Constant: an on-chip store needs no initialization.
+  output logic                                   initialized_o
 );
   import n2m_cartridge_pkg::*;
 
@@ -39,29 +46,46 @@ module n2m_cartridge_backing #(
       ((RAM_BYTES & (RAM_BYTES - 1)) == 0),
       "n2m_cartridge_backing RAM_BYTES must be a power of two between 8 KiB and 32 KiB")
 
-  logic                        accept, rom_read, ram_read, ram_write;
+  logic                        accept, rom_read, ram_access, ram_read, ram_write;
+  logic                        load_accept, load_rom, load_rom_read, load_rom_write;
+  logic                        load_ram, load_ram_read, load_ram_write;
   logic [ROM_ADDRESS_BITS-1:0] rom_offset, load_offset;
-  logic [RAM_ADDRESS_BITS-1:0] ram_offset;
-  logic [7:0]                  rom_data, ram_data;
-  logic                        rom_valid, ram_valid;
+  logic [RAM_ADDRESS_BITS-1:0] ram_offset, mapper_ram_offset, load_ram_offset;
+  logic [7:0]                  ram_write_data;
+  logic [7:0]                  rom_data, ram_data, load_rom_data;
+  logic                        rom_valid, ram_valid, load_rom_valid;
   logic                        valid_q, ram_q, read_d, read_q;
-  logic                        load_reset, load_read;
+  logic                        load_valid_q, load_ram_q, load_read_d, load_read_q;
+  logic                        load_reset;
 
-  // Always ready: the requester presents at most one request at a time and
-  // every store answers on the next edge.
+  // Always ready on the backing port: the mapper presents at most one
+  // request at a time and every store answers on the next edge. The load
+  // port yields the RAM store to the mapper on a shared edge.
   assign ready_o = 1'b1;
+  assign initialized_o = 1'b1;
   assign accept = request_i.valid;
+  assign ram_access = accept && request_i.ram;
   assign rom_read = accept && !request_i.ram && !request_i.write;
-  assign ram_read = accept && request_i.ram && !request_i.write;
-  assign ram_write = accept && request_i.ram && request_i.write;
+  assign load_ready_o = !(load_request_i.ram && ram_access);
+  assign load_accept = load_request_i.valid && load_ready_o;
+  assign load_rom = load_accept && !load_request_i.ram;
+  assign load_ram = load_accept && load_request_i.ram;
+  assign load_rom_read = load_rom && !load_request_i.write;
+  assign load_rom_write = load_rom && load_request_i.write;
+  assign load_ram_read = load_ram && !load_request_i.write;
+  assign load_ram_write = load_ram && load_request_i.write;
+  assign ram_read = (ram_access && !request_i.write) || load_ram_read;
+  assign ram_write = (ram_access && request_i.write) || load_ram_write;
   assign rom_offset = request_i.address[ROM_ADDRESS_BITS-1:0];
-  assign ram_offset = request_i.address[RAM_ADDRESS_BITS-1:0];
-  assign load_offset = load_address_i[ROM_ADDRESS_BITS-1:0];
+  assign mapper_ram_offset = request_i.address[RAM_ADDRESS_BITS-1:0];
+  assign load_ram_offset = load_request_i.address[RAM_ADDRESS_BITS-1:0];
+  assign ram_offset = ram_access ? mapper_ram_offset : load_ram_offset;
+  assign ram_write_data = ram_access ? request_i.write_data : load_request_i.write_data;
+  assign load_offset = load_request_i.address[ROM_ADDRESS_BITS-1:0];
 
-  // ROM: port A is the load port (never reset, never read), port B the
-  // mapper's read port.
+  // ROM: port A is the load port (never reset), port B the mapper's read
+  // port; a same-edge load write and mapper read of one byte read first.
   assign load_reset = 1'b0;
-  assign load_read = 1'b0;
   /* verilator lint_off PINCONNECTEMPTY */
   n2m_dual_port_ram #(
     .DATA_WIDTH (8),
@@ -70,13 +94,13 @@ module n2m_cartridge_backing #(
   ) u_rom (
     .clk_a_i         (clk_i),
     .reset_a_i       (load_reset),
-    .read_a_i        (load_read),
-    .write_a_i       (load_write_i),
+    .read_a_i        (load_rom_read),
+    .write_a_i       (load_rom_write),
     .address_a_i     (load_offset),
-    .write_data_a_i  (load_data_i),
+    .write_data_a_i  (load_request_i.write_data),
     .byte_enable_a_i (1'b1),
-    .read_data_a_o   (),
-    .read_valid_a_o  (),
+    .read_data_a_o   (load_rom_data),
+    .read_valid_a_o  (load_rom_valid),
     .clk_b_i         (clk_i),
     .reset_b_i       (reset_i),
     .read_b_i        (rom_read),
@@ -85,19 +109,19 @@ module n2m_cartridge_backing #(
     .read_valid_b_o  (rom_valid)
   );
 
-  // Cartridge RAM: the mapper reads and writes through port A; port B is
-  // reserved.
+  // Cartridge RAM: the mapper, or the load port when the mapper is not
+  // accessing RAM, reads and writes through port A; port B is reserved.
   n2m_dual_port_ram #(
     .DATA_WIDTH (8),
     .DEPTH      (RAM_BYTES),
     .DUAL_CLOCK (1'b0)
   ) u_ram (
     .clk_a_i         (clk_i),
-    .reset_a_i       (reset_i),
+    .reset_a_i       (load_reset),
     .read_a_i        (ram_read),
     .write_a_i       (ram_write),
     .address_a_i     (ram_offset),
-    .write_data_a_i  (request_i.write_data),
+    .write_data_a_i  (ram_write_data),
     .byte_enable_a_i (1'b1),
     .read_data_a_o   (ram_data),
     .read_valid_a_o  (ram_valid),
@@ -110,8 +134,8 @@ module n2m_cartridge_backing #(
   );
   /* verilator lint_on PINCONNECTEMPTY */
 
-  // Response one edge after acceptance; the registered store selection picks
-  // the data. Write responses carry no meaningful data.
+  // Responses one edge after acceptance; the registered store selection
+  // picks the data. Write responses carry no meaningful data.
   assign read_d = !request_i.write;
   `N2A_DFF_RST(valid_q, accept, clk_i, reset_i)
   `N2A_DFF_RST_EN(ram_q, request_i.ram, clk_i, accept, reset_i, 1'b0)
@@ -121,13 +145,27 @@ module n2m_cartridge_backing #(
     response_o.read_data = ram_q ? ram_data : rom_data;
   end
 
+  assign load_read_d = !load_request_i.write;
+  `N2A_DFF_RST(load_valid_q, load_accept, clk_i, reset_i)
+  `N2A_DFF_RST_EN(load_ram_q, load_request_i.ram, clk_i, load_accept, reset_i, 1'b0)
+  `N2A_DFF_RST_EN(load_read_q, load_read_d, clk_i, load_accept, reset_i, 1'b0)
+  always_comb begin
+    load_response_o.valid = load_valid_q;
+    load_response_o.read_data = load_ram_q ? ram_data : load_rom_data;
+  end
+
   `N2A_ASSERT(request_known, clk_i, reset_i,
       !request_i.valid || !$isunknown(request_i))
+  `N2A_ASSERT(load_request_known, clk_i, reset_i,
+      !load_request_i.valid || !$isunknown(load_request_i))
   `N2A_ASSERT_NEVER(rom_write_rejected, clk_i, reset_i,
       request_i.valid && !request_i.ram && request_i.write)
   `N2A_ASSERT(request_one_outstanding, clk_i, reset_i,
       !valid_q || !request_i.valid)
+  `N2A_ASSERT(load_read_one_outstanding, clk_i, reset_i,
+      !(load_valid_q && load_read_q) || !load_request_i.valid)
   `N2A_ASSERT(read_served, clk_i, reset_i,
       !(valid_q && read_q) || (ram_q ? ram_valid : rom_valid))
-  `N2A_ASSERT_KNOWN(load_port_known, clk_i, reset_i, load_write_i)
+  `N2A_ASSERT(load_read_served, clk_i, reset_i,
+      !(load_valid_q && load_read_q) || (load_ram_q ? ram_valid : load_rom_valid))
 endmodule

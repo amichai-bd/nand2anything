@@ -91,13 +91,19 @@ python3 tools/build/build.py test n2m_cartridge --seed <n>
 A directed cocotb test (seed 67 recorded) on a 64 KiB / 16 KiB instance set
 through the registry's `parameters`. Both stores are filled with seeded
 garbage before the first edge. Checks: a sparse seeded set of ROM bytes
-including both ends loaded through the load port (the first during reset)
-reads back with the response one edge after acceptance and `ready_o`
-constantly high; address bits above each store size are ignored; a load
-write and a read of the same byte on one edge return the old byte; RAM
-writes are answered one edge later and read back at both ends and random
-offsets, leaving the ROM untouched; back-to-back writes of one byte; reset
-drops a pending response, keeps both stores and accepts a load.
+including both ends written through the load port (the first during reset,
+where only the completion pulse is suppressed) reads back with the response
+one edge after acceptance and `ready_o` constantly high; address bits above
+each store size are ignored; a load write and a read of the same byte on one
+edge return the old byte; RAM writes are answered one edge later and read
+back at both ends and random offsets, leaving the ROM untouched;
+back-to-back writes of one byte; reset drops a pending response, keeps both
+stores and accepts a load. Load port: `initialized_o` is one; ROM and RAM
+bytes read back through the load port one edge after acceptance; a RAM
+write and a ROM write through the load port are visible to the mapper; a
+load RAM request on an edge with a mapper RAM access is not ready and is
+accepted on the next edge while a load ROM request on such an edge is
+accepted at once; reset drops a pending load response.
 
 `n2m_cartridge_backing_rom_write_fail` presents a ROM write through the port
 and must fail with the named `rom_write_rejected` fatal; a Python-only
@@ -121,7 +127,6 @@ background tests run their ROM-only images through the same path.
 
 ## Limits
 
-These tests do not exercise an SDRAM backing, a stalling backing inside the
-composed system (the on-chip backing never stalls; the memory and mapper
-tests own the stall contract), OAM DMA through the cartridge port, MBC1M
-wiring or other mappers.
+These tests do not exercise the SDRAM backing (the [storage DV plan](../storage/DV.md)
+owns it and the [system SDRAM boot test](../system/DV.md#n2m_system-sdram-boot)
+runs the composed console from it), MBC1M wiring or other mappers.

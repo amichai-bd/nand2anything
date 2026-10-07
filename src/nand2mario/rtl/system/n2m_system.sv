@@ -3,10 +3,10 @@
 
 // nand2mario system composition in the 25 MHz domain: the Game Boy rate
 // timebase, the LR35902 CPU, the OAM DMA block on the CPU bus, the Game Boy
-// memory map, the cartridge mapper with its on-chip backing store on the
-// memory's cartridge port and, on the memory's peripheral port, the timer,
-// the interrupt-flag register, the PPU's LCD registers, the DMA register,
-// the joypad and the serial port. A small I/O fan-out answers each forwarded
+// memory map, the cartridge mapper with its backing store on the memory's
+// cartridge port and, on the memory's peripheral port, the timer, the
+// interrupt-flag register, the PPU's LCD registers, the DMA register, the
+// joypad and the serial port. A small I/O fan-out answers each forwarded
 // $FF00-$FF7F request from the block that claims its address and returns
 // open-bus $FF for unclaimed addresses. The PPU (VBlank, STAT), timer,
 // serial and joypad blocks request their interrupt flags; the joypad also
@@ -15,20 +15,45 @@
 // memory's DMA write port; the PPU reads VRAM and OAM through the memory
 // map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves on the
 // outputs and feeds the display tier, whose frame bridge stores complete
-// frames and whose scanout drives the 3x scaled 640x480 VGA output. The
-// cartridge backing is sized by parameter for simulation. This is the
-// single growing full-system simulation top; later subsystems attach here.
+// frames and whose scanout drives the 3x scaled 640x480 VGA output.
+//
+// The cartridge backing is the on-chip store sized by parameter or, with
+// CART_SDRAM set, the DE10-Lite SDRAM behind the adapted controller. The
+// UART cartridge loader and the backing live in the system reset domain; the
+// console core (everything else) is held in reset while the loader holds it
+// and until the backing is initialized. The direct load port remains the
+// simulation preload path and shares the backing's load port with the
+// loader. This is the single growing full-system simulation top; later
+// subsystems attach here.
+//
+// reset_i is the synchronous system reset; the common UART PHYs inside the
+// loader assert it asynchronously by their own contract, and the mixed use
+// is intended (the loader documents the waiver).
+/* verilator lint_off SYNCASYNCNET */
 module n2m_system #(
   parameter int unsigned CART_ROM_BYTES = 2097152,
-  parameter int unsigned CART_RAM_BYTES = 32768
+  parameter int unsigned CART_RAM_BYTES = 32768,
+  // 0: on-chip backing sized above; 1: SDRAM backing on the dram_* pins.
+  parameter int unsigned CART_SDRAM = 0,
+  // Loader UART bit period in clocks (217 is 115200 baud at 25 MHz);
+  // simulation targets shorten it.
+  parameter int unsigned UART_CLKS_PER_BIT = 217
 ) (
   input  logic                               clk_i,
   input  logic                               reset_i,
-  // Cartridge image load port into the ROM backing; the mapper reads the
-  // header bytes as they pass.
+  // Direct cartridge preload port (simulation): one ROM write per accepted
+  // edge into the backing; the mapper reads the header bytes as they pass.
+  // Not used together with the loader.
   input  logic                               rom_load_write_i,
   input  n2m_cartridge_pkg::rom_address_t    rom_load_address_i,
   input  logic [7:0]                         rom_load_data_i,
+  output logic                               rom_load_ready_o,
+  // Cartridge loader serial link (8-N-1).
+  input  logic                               uart_rx_i,
+  output logic                               uart_tx_o,
+  // Console core reset level: reset_i, the loader's hold or an
+  // uninitialized backing.
+  output logic                               core_reset_o,
   // Active-high buttons: Right, Left, Up, Down, A, B, Select, Start.
   input  logic [7:0]                         buttons_i,
   // Each byte the serial port transmitted, for one cycle per completion.
@@ -58,8 +83,24 @@ module n2m_system #(
   output logic                               frame_swapped_o,
   output logic                               frame_dropped_o,
   output logic                               frame_repeated_o,
-  output logic                               display_valid_o
+  output logic                               display_valid_o,
+  // DE10-Lite SDRAM pins (idle when CART_SDRAM is 0); the board top
+  // resolves the split data bus onto DRAM_DQ.
+  output logic [12:0]                        dram_addr_o,
+  output logic [1:0]                         dram_ba_o,
+  output logic                               dram_cas_n_o,
+  output logic                               dram_cke_o,
+  output logic                               dram_clk_o,
+  output logic                               dram_cs_n_o,
+  output logic                               dram_dqml_o,
+  output logic                               dram_dqmh_o,
+  output logic                               dram_ras_n_o,
+  output logic                               dram_we_n_o,
+  output logic [15:0]                        dram_dq_o,
+  output logic                               dram_dq_oe_o,
+  input  logic [15:0]                        dram_dq_i
 );
+  logic                                core_reset;
   logic                                dot_enable, machine_cycle_enable;
   logic [4:0]                          interrupt_enable;
   logic [4:0]                          interrupt_flags;
@@ -87,21 +128,31 @@ module n2m_system #(
   logic                                vram_blocked, oam_blocked;
   n2m_interfaces_pkg::bus_request_t    cart_request;
   n2m_interfaces_pkg::bus_response_t   cart_response;
-  logic                                cart_ready, backing_ready;
+  logic                                cart_ready, backing_ready, backing_initialized;
   n2m_cartridge_pkg::backing_request_t  backing_request;
   n2m_cartridge_pkg::backing_response_t backing_response;
+  // Load port shared by the loader and the direct preload port.
+  n2m_cartridge_pkg::backing_request_t  loader_request, direct_request, load_request;
+  n2m_cartridge_pkg::backing_response_t load_response;
+  logic                                load_ready, loader_ready, loader_hold, loader_busy;
+  logic                                load_accept, header_write;
   logic                                lcd_enable;
+
+  // Core reset: the console runs only when the system reset is released, the
+  // loader is not holding it and the backing is initialized.
+  assign core_reset = reset_i || loader_hold || !backing_initialized;
+  assign core_reset_o = core_reset;
 
   n2m_timebase u_timebase (
     .clk_i                  (clk_i),
-    .reset_i                (reset_i),
+    .reset_i                (core_reset),
     .dot_enable_o           (dot_enable),
     .machine_cycle_enable_o (machine_cycle_enable)
   );
 
   n2m_cpu u_cpu (
     .clk_i                  (clk_i),
-    .reset_i                (reset_i),
+    .reset_i                (core_reset),
     .machine_cycle_enable_i (machine_cycle_enable),
     .interrupt_enable_i     (interrupt_enable),
     .interrupt_flags_i      (interrupt_flags),
@@ -124,7 +175,7 @@ module n2m_system #(
   // CPU read, one outstanding at a time).
   n2m_dma u_dma (
     .clk_i                  (clk_i),
-    .reset_i                (reset_i),
+    .reset_i                (core_reset),
     .machine_cycle_enable_i (machine_cycle_enable),
     .io_request_i           (io_request),
     .io_response_o          (dma_response),
@@ -141,7 +192,7 @@ module n2m_system #(
 
   n2m_memory u_memory (
     .clk_i              (clk_i),
-    .reset_i            (reset_i),
+    .reset_i            (core_reset),
     .request_i          (request),
     .response_o         (response),
     .io_request_o       (io_request),
@@ -165,40 +216,121 @@ module n2m_system #(
     .cart_response_i    (cart_response)
   );
 
-  // Cartridge: the mapper on the memory's cartridge port and the on-chip
-  // backing behind it; the load port writes the backing and the mapper
-  // observes the header bytes as they pass.
+  // Cartridge mapper on the memory's cartridge port; it observes the header
+  // bytes as accepted ROM load writes pass into the backing.
+  assign load_accept = load_request.valid && load_ready;
+  assign header_write = load_accept && load_request.write && !load_request.ram;
   n2m_cartridge u_cartridge (
     .clk_i              (clk_i),
-    .reset_i            (reset_i),
+    .reset_i            (core_reset),
     .request_i          (cart_request),
     .ready_o            (cart_ready),
     .response_o         (cart_response),
     .backing_request_o  (backing_request),
     .backing_ready_i    (backing_ready),
     .backing_response_i (backing_response),
-    .load_write_i       (rom_load_write_i),
-    .load_address_i     (rom_load_address_i),
-    .load_data_i        (rom_load_data_i)
+    .load_write_i       (header_write),
+    .load_address_i     (load_request.address),
+    .load_data_i        (load_request.write_data)
   );
 
-  n2m_cartridge_backing #(
-    .ROM_BYTES (CART_ROM_BYTES),
-    .RAM_BYTES (CART_RAM_BYTES)
-  ) u_backing (
-    .clk_i          (clk_i),
-    .reset_i        (reset_i),
-    .request_i      (backing_request),
-    .ready_o        (backing_ready),
-    .response_o     (backing_response),
-    .load_write_i   (rom_load_write_i),
-    .load_address_i (rom_load_address_i),
-    .load_data_i    (rom_load_data_i)
+  // Load port arbitration: a direct preload write takes the port on its
+  // edge; otherwise the loader's request is presented. The two are never
+  // used together (assertion below), so every load response belongs to the
+  // loader.
+  always_comb begin
+    direct_request.valid = rom_load_write_i;
+    direct_request.write = 1'b1;
+    direct_request.ram = 1'b0;
+    direct_request.address = rom_load_address_i;
+    direct_request.write_data = rom_load_data_i;
+    load_request = rom_load_write_i ? direct_request : loader_request;
+  end
+  assign rom_load_ready_o = load_ready;
+  assign loader_ready = load_ready && !rom_load_write_i;
+
+  // Cartridge backing behind the mapper: on-chip or SDRAM. Both live in the
+  // system reset domain so the loader can fill them while the core is held.
+  generate
+    if (CART_SDRAM != 0) begin : g_sdram
+      n2m_sdram_backing u_backing (
+        .clk_i           (clk_i),
+        .reset_i         (reset_i),
+        .request_i       (backing_request),
+        .ready_o         (backing_ready),
+        .response_o      (backing_response),
+        .load_request_i  (load_request),
+        .load_ready_o    (load_ready),
+        .load_response_o (load_response),
+        .initialized_o   (backing_initialized),
+        .dram_addr_o     (dram_addr_o),
+        .dram_ba_o       (dram_ba_o),
+        .dram_cas_n_o    (dram_cas_n_o),
+        .dram_cke_o      (dram_cke_o),
+        .dram_clk_o      (dram_clk_o),
+        .dram_cs_n_o     (dram_cs_n_o),
+        .dram_dqml_o     (dram_dqml_o),
+        .dram_dqmh_o     (dram_dqmh_o),
+        .dram_ras_n_o    (dram_ras_n_o),
+        .dram_we_n_o     (dram_we_n_o),
+        .dram_dq_o       (dram_dq_o),
+        .dram_dq_oe_o    (dram_dq_oe_o),
+        .dram_dq_i       (dram_dq_i)
+      );
+    end else begin : g_onchip
+      n2m_cartridge_backing #(
+        .ROM_BYTES (CART_ROM_BYTES),
+        .RAM_BYTES (CART_RAM_BYTES)
+      ) u_backing (
+        .clk_i           (clk_i),
+        .reset_i         (reset_i),
+        .request_i       (backing_request),
+        .ready_o         (backing_ready),
+        .response_o      (backing_response),
+        .load_request_i  (load_request),
+        .load_ready_o    (load_ready),
+        .load_response_o (load_response),
+        .initialized_o   (backing_initialized)
+      );
+      // The SDRAM pins idle: device deselected, clock and data bus parked.
+      assign dram_addr_o = '0;
+      assign dram_ba_o = '0;
+      assign dram_cas_n_o = 1'b1;
+      assign dram_cke_o = 1'b0;
+      assign dram_clk_o = 1'b0;
+      assign dram_cs_n_o = 1'b1;
+      assign dram_dqml_o = 1'b1;
+      assign dram_dqmh_o = 1'b1;
+      assign dram_ras_n_o = 1'b1;
+      assign dram_we_n_o = 1'b1;
+      assign dram_dq_o = '0;
+      assign dram_dq_oe_o = 1'b0;
+      /* verilator lint_off UNUSEDSIGNAL */
+      logic [15:0] unused_dram_dq;
+      assign unused_dram_dq = dram_dq_i;
+      /* verilator lint_on UNUSEDSIGNAL */
+    end
+  endgenerate
+
+  // UART cartridge loader in the system reset domain.
+  n2m_uart_loader #(
+    .CLKS_PER_BIT (UART_CLKS_PER_BIT)
+  ) u_loader (
+    .clk_i                 (clk_i),
+    .reset_i               (reset_i),
+    .uart_rx_i             (uart_rx_i),
+    .uart_tx_o             (uart_tx_o),
+    .hold_o                (loader_hold),
+    .backing_initialized_i (backing_initialized),
+    .load_request_o        (loader_request),
+    .load_ready_i          (loader_ready),
+    .load_response_i       (load_response),
+    .load_busy_o           (loader_busy)
   );
 
   n2m_timer u_timer (
     .clk_i                  (clk_i),
-    .reset_i                (reset_i),
+    .reset_i                (core_reset),
     .machine_cycle_enable_i (machine_cycle_enable),
     .divider_reset_i        (divider_reset),
     .io_request_i           (io_request),
@@ -209,7 +341,7 @@ module n2m_system #(
 
   n2m_joypad u_joypad (
     .clk_i             (clk_i),
-    .reset_i           (reset_i),
+    .reset_i           (core_reset),
     .buttons_i         (buttons_i),
     .io_request_i      (io_request),
     .io_response_o     (joypad_response),
@@ -221,7 +353,7 @@ module n2m_system #(
 
   n2m_serial u_serial (
     .clk_i                  (clk_i),
-    .reset_i                (reset_i),
+    .reset_i                (core_reset),
     .machine_cycle_enable_i (machine_cycle_enable),
     .io_request_i           (io_request),
     .io_response_o          (serial_response),
@@ -238,7 +370,7 @@ module n2m_system #(
 
   n2m_interrupts u_interrupts (
     .clk_i             (clk_i),
-    .reset_i           (reset_i),
+    .reset_i           (core_reset),
     .io_request_i      (io_request),
     .io_response_o     (interrupts_response),
     .io_selected_o     (interrupts_selected),
@@ -251,7 +383,7 @@ module n2m_system #(
   /* verilator lint_off PINCONNECTEMPTY */
   n2m_ppu u_ppu (
     .clk_i          (clk_i),
-    .reset_i        (reset_i),
+    .reset_i        (core_reset),
     .dot_enable_i   (dot_enable),
     .io_request_i   (io_request),
     .io_response_o  (ppu_response),
@@ -285,7 +417,7 @@ module n2m_system #(
   /* verilator lint_off PINCONNECTEMPTY */
   n2m_display u_display (
     .clk_i            (clk_i),
-    .reset_i          (reset_i),
+    .reset_i          (core_reset),
     .lcd_enable_i     (lcd_enable),
     .pixel_valid_i    (pixel_valid_o),
     .pixel_shade_i    (pixel_shade_o),
@@ -324,7 +456,11 @@ module n2m_system #(
   logic unused_dma_active;
   assign unused_dma_active = dma_active;
 
-  `N2A_ASSERT(system_io_claim_exclusive, clk_i, reset_i,
+  `N2A_ASSERT(system_io_claim_exclusive, clk_i, core_reset,
       $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected,
                 serial_selected, dma_selected}))
+  // The direct preload port and the loader never use the load port together.
+  `N2A_ASSERT_NEVER(system_load_ports_exclusive, clk_i, reset_i,
+      rom_load_write_i && (loader_request.valid || loader_busy))
 endmodule
+/* verilator lint_on SYNCASYNCNET */

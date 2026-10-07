@@ -45,13 +45,28 @@ owned Verilator model where simulation needs the behavior.
   `u_cartridge.ready_o`/`response_o` → `u_memory.cart_ready_i`/
   `cart_response_i`; `u_cartridge.backing_request_o` →
   `u_backing.request_i`; `u_backing.ready_o`/`response_o` →
-  `u_cartridge.backing_ready_i`/`backing_response_i`. The on-chip backing is
-  always ready and answers one edge after acceptance, so cartridge accesses
-  keep the one-edge latency; a stalling backing would lengthen only its own
-  request through the same handshake.
-- `rom_load_write_i`/`rom_load_address_i`/`rom_load_data_i` →
-  `u_backing.load_*` (the ROM store) and `u_cartridge.load_*` (header
-  capture) in parallel.
+  `u_cartridge.backing_ready_i`/`backing_response_i`. `u_backing` is the
+  on-chip `n2m_cartridge_backing` in generate block `g_onchip` or the
+  `n2m_sdram_backing` in `g_sdram`, selected by `CART_SDRAM`. The on-chip
+  backing is always ready and answers one edge after acceptance, so
+  cartridge accesses keep the one-edge latency; the SDRAM backing stalls
+  only its own request through the same handshake (nine or ten clocks plus a
+  possible refresh), still inside the machine cycle.
+- Load port: `direct_request` is built from `rom_load_write_i`/
+  `rom_load_address_i`/`rom_load_data_i` (a ROM write); `load_request =
+  rom_load_write_i ? direct_request : loader_request` →
+  `u_backing.load_request_i`; `u_backing.load_ready_o` → `rom_load_ready_o`
+  and, gated by `!rom_load_write_i`, `u_loader.load_ready_i`;
+  `u_backing.load_response_o` → `u_loader.load_response_i`. The accepted
+  ROM write (`load_accept && write && !ram`) with the request's address and
+  data → `u_cartridge.load_*` (header capture).
+- `u_loader` (`n2m_uart_loader`, `UART_CLKS_PER_BIT`): `uart_rx_i`/
+  `uart_tx_o` pass through; `u_loader.hold_o` and `u_backing.initialized_o`
+  form `core_reset = reset_i || hold || !initialized`, which drives every
+  block's `reset_i` except the loader's and the backing's, and
+  `core_reset_o`.
+- With the on-chip backing the `dram_*` outputs are constants (device
+  deselected, clock low, data bus released) and `dram_dq_i` is unused.
 - `u_memory.interrupt_enable_o` → `u_cpu.interrupt_enable_i`;
   `u_interrupts.interrupt_flags_o` → `u_cpu.interrupt_flags_i`;
   `u_cpu.interrupt_ack_o` → `u_interrupts.interrupt_ack_i`;
@@ -86,16 +101,21 @@ owned Verilator model where simulation needs the behavior.
 - `u_serial.tx_valid_o`/`tx_data_o` → `serial_tx_valid_o`/`serial_tx_data_o`.
 - The CPU observation/status ports pass straight through.
 
-The composition owns no registers of its own; its two parameters size the
-backing stores. Every block consumes the same `clk_i` and `reset_i`,
-including the VGA raster; there is no second clock domain, generated clock
-or clock gate. Verilator elaborates the composition with no combinational loop
+The composition owns no registers of its own; `CART_ROM_BYTES` and
+`CART_RAM_BYTES` size the on-chip backing, `CART_SDRAM` selects the SDRAM
+backing and `UART_CLKS_PER_BIT` the loader's bit period. Every block
+consumes the same `clk_i`, including the VGA raster; the loader and the
+backing take `reset_i`, every other block the derived `core_reset`, a
+combinational OR of three levels. There is no second clock domain or clock
+gate; `dram_clk_o` is the inverted system clock to the SDRAM pin, and is
+constant with the on-chip backing. Verilator elaborates the composition with no combinational loop
 (the memory's held-request design guarantees this; see the
 [memory MAS](../memory/MAS.md#request-pipeline)); the fan-out depends only
 on the held request and block registers, and the cartridge path from the
 live request to the backing's store address is purely feed-forward with a
 registered response. One assertion requires the five
-block claims to be one-hot or zero.
+block claims to be one-hot or zero, and one that the direct preload port
+is never written while the loader presents or awaits a load request.
 
 ## Integration rules
 
@@ -124,4 +144,8 @@ fact.
   [image expander](../../../../src/nand2mario/tools/mbc1_image.py)
 - [VGA frame test](../../../../src/nand2mario/dv/system/test_system_vga.py)
   (the same program)
+- [SDRAM boot test](../../../../src/nand2mario/dv/system/test_system_sdram.py),
+  [its fixture](../../../../src/nand2mario/dv/system/n2m_system_sdram_fixture.sv)
+  and [its program](../../../../src/nand2mario/sw/system/sdram_boot.asm)
+  (expanded by the image expander)
 - [Regression preparation](../../../../src/nand2mario/tools/system_regression.py)

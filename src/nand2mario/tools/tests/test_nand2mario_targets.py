@@ -170,3 +170,43 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertIn("src/nand2mario/rtl/joypad/n2m_joypad.sv", system)
         self.assertIn("src/nand2mario/rtl/serial/n2m_serial.sv", system)
         self.assertEqual("src/nand2mario/rtl/system/n2m_system.sv", system[-1])
+
+    def test_storage_and_loader_targets(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        ctrl, refresh = targets["n2m_sdram_ctrl"], targets["n2m_sdram_refresh_fail"]
+        self.assertEqual(("cocotb", "n2m_sdram_ctrl_fixture", "sdram_ctrl_contract", 73),
+                         (ctrl.kind, ctrl.top, ctrl.testcase, ctrl.default_seed))
+        self.assertEqual("src.nand2mario.dv.storage.test_sdram_ctrl", ctrl.test_module)
+        self.assertEqual(("src/nand2mario/rtl/storage/n2m_sdram_pkg.sv", "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"),
+                         ctrl.sources[:2])
+        self.assertEqual("src/nand2mario/dv/storage/n2m_sdram_ctrl_fixture.sv", ctrl.sources[-1])
+        self.assertEqual(ctrl.sources, refresh.sources)
+        self.assertEqual((("REFRESH_DEADLINE_CLOCKS", 250), ("REFRESH_INTERVAL", 220)), refresh.parameters)
+        self.assertEqual("refresh_deadline_is_enforced", refresh.testcase)
+        backing, negative = targets["n2m_sdram_backing"], targets["n2m_sdram_backing_rom_write_fail"]
+        for target in (backing, negative):
+            self.assertEqual(("n2m_sdram_backing_fixture", "src.nand2mario.dv.storage.test_sdram_backing"),
+                             (target.top, target.test_module))
+            self.assertIn("src/nand2mario/rtl/storage/n2m_sdram_backing.sv", target.sources)
+            self.assertIn("src/nand2mario/dv/storage/n2m_sdram_model.sv", target.sources)
+        self.assertEqual(("backing_contract", "rom_write_is_rejected", 79), (backing.testcase, negative.testcase, backing.default_seed))
+        loader = targets["n2m_uart_loader"]
+        self.assertEqual(("n2m_uart_loader_fixture", "src.nand2mario.dv.uart.test_uart_loader", "loader_contract", 83),
+                         (loader.top, loader.test_module, loader.testcase, loader.default_seed))
+        self.assertEqual((("CLKS_PER_BIT", 8), ("RX_TIMEOUT_CLOCKS", 4000)), loader.parameters)
+        for source in ("src/common/rtl/n2a_uart_rx.sv", "src/common/rtl/n2a_uart_tx.sv",
+                       "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv", "src/nand2mario/rtl/uart/n2m_loader_pkg.sv"):
+            self.assertIn(source, loader.sources)
+        self.assertEqual("src/nand2mario/dv/uart/n2m_uart_loader_fixture.sv", loader.sources[-1])
+        sdram = targets["n2m_system_sdram"]
+        self.assertEqual(("n2m_system_sdram_fixture", "src.nand2mario.dv.system.test_system_sdram", "system_sdram_boot", 42),
+                         (sdram.top, sdram.test_module, sdram.testcase, sdram.default_seed))
+        self.assertEqual((("FILL_SEED", 305419896), ("UART_CLKS_PER_BIT", 8)), sdram.parameters)
+        self.assertEqual(targets["n2m_system"].sources, sdram.sources[:len(targets["n2m_system"].sources)])
+        self.assertEqual("src/nand2mario/dv/system/n2m_system_sdram_fixture.sv", sdram.sources[-1])
+        # Every n2m_system composition carries the loader, the PHYs and both backings.
+        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects", "n2m_system_mbc1", "n2m_system_vga"):
+            with self.subTest(target=name):
+                for source in ("src/nand2mario/rtl/uart/n2m_uart_loader.sv", "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
+                               "src/common/rtl/n2a_cdc_bit_sync.sv"):
+                    self.assertIn(source, targets[name].sources)

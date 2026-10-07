@@ -12,7 +12,8 @@
   translation and the two-sided handshake.
 - [`n2m_cartridge_backing`](../../../../src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv)
   is the on-chip backing: a ROM and a RAM `n2m_dual_port_ram` behind the
-  backing port.
+  backing port and the load port. The [SDRAM backing](../storage/MAS.md#backing-adapter)
+  implements the same two ports.
 
 ## Mapper
 
@@ -60,17 +61,24 @@ load strobe.
 
 ## On-chip backing
 
-`ready_o` is constant one. On the acceptance edge the ROM store samples a
-port-B read (`!ram && !write`) and the RAM store a port-A read or write
-(`ram`). `valid_q` registers the acceptance, `ram_q` and `read_q` the
-request's store and direction; `response_o.valid = valid_q` and
-`read_data` selects the RAM or ROM store output. The ROM store's port A is
-the load port (reset tied low, never read). Address bits above `$clog2`
-of each store size are dropped before the store. Two `N2A_ASSERT_PARAM`
-checks reject sizes outside the documented ranges or not a power of two.
-Assertions reject a ROM write through the port (`rom_write_rejected`,
-proven by the expected-fatal target), a request while a response is
-outstanding, and a read response without its store's `read_valid`.
+`ready_o` and `initialized_o` are constant one; `load_ready_o =
+!(load_request_i.ram && mapper RAM access)`. On the acceptance edge the ROM
+store samples a port-B read (`!ram && !write`) from the mapper and a port-A
+read or write from the load port; the RAM store's port A is shared, driven
+by the mapper's RAM access when present and by the load port's RAM access
+otherwise. `valid_q` registers the mapper's acceptance, `ram_q` and
+`read_q` the request's store and direction; `response_o.valid = valid_q`
+and `read_data` selects the RAM or ROM store output. `load_valid_q`,
+`load_ram_q` and `load_read_q` do the same for the load port, whose read
+data comes from the ROM store's port A or the shared RAM port. Neither store
+port is reset (the load port keeps working through any reset; only the
+response registers reset). Address bits above `$clog2` of each store size
+are dropped before the store. Two `N2A_ASSERT_PARAM` checks reject sizes
+outside the documented ranges or not a power of two. Assertions reject a
+ROM write through the backing port (`rom_write_rejected`, proven by the
+expected-fatal target), a mapper request while its response is
+outstanding, a load request while a load read response is outstanding, and
+a read response without its store's `read_valid`.
 
 ## Provenance boundary
 

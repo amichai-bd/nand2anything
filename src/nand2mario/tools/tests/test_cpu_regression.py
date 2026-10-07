@@ -156,5 +156,14 @@ class PreparationTests(unittest.TestCase):
                 adapter.fresh_path(base/'a')
 
 
+    def test_builder_bound_follows_the_registry_timeout(self):
+        import json
+        registry = json.loads(adapter.REGISTRY.read_text())['targets']
+        for program, recipe in adapter.PROGRAMS.items():
+            with self.subTest(program=program):
+                self.assertEqual(adapter.builder_timeout(recipe['target']),
+                                 registry[recipe['target']]['timeout_seconds'] + 30)
+        self.assertEqual(adapter.builder_timeout('n2m_system_sdram'), 930)
+
 if __name__ == '__main__':
     unittest.main()

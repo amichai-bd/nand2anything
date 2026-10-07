@@ -89,21 +89,31 @@ def fill_garbage(array, rng, count=None):
         array[index].value = rng.randrange(1, 256)
 
 
-def power_up(dut, rng, rom_bytes=32768):
+def power_up(dut, rng, rom_bytes=32768, onchip=True):
     """Stores have no power-up value: fill them with seeded nonzero garbage
     through the simulator before the first edge, so only bytes the program
-    defines can match the oracle. The cartridge backing ROM is filled over
-    `rom_bytes` (the load must overwrite every garbage byte the program can
-    reach; a byte beyond the image is undefined to the strict oracle anyway;
-    0 skips the ROM store, whose simulator handle is costly for large
-    backings) and the cartridge RAM store entirely."""
+    defines can match the oracle. With the on-chip backing (`onchip`) its
+    ROM store is filled over `rom_bytes` (the load must overwrite every
+    garbage byte the program can reach; a byte beyond the image is undefined
+    to the strict oracle anyway; 0 skips the ROM store, whose simulator
+    handle is costly for large backings) and its cartridge RAM store
+    entirely; the SDRAM backing's device model fills itself."""
     started = time.monotonic()
-    if rom_bytes:
-        fill_garbage(dut.u_backing.u_rom.memory, rng, rom_bytes)
-    for store in (dut.u_backing.u_ram, dut.u_memory.u_vram, dut.u_memory.u_wram,
-                  dut.u_memory.u_oam, dut.u_memory.u_hram):
+    if onchip:
+        backing = dut.g_onchip.u_backing
+        if rom_bytes:
+            fill_garbage(backing.u_rom.memory, rng, rom_bytes)
+        fill_garbage(backing.u_ram.memory, rng)
+    for store in (dut.u_memory.u_vram, dut.u_memory.u_wram, dut.u_memory.u_oam, dut.u_memory.u_hram):
         fill_garbage(store.memory, rng)
     cocotb.log.info('power-up garbage fill took %.2f s', time.monotonic() - started)
+
+
+def idle_host(dut):
+    """The loader's serial line idles high and the SDRAM data input is parked;
+    the bench of an on-chip system never uses either."""
+    dut.uart_rx_i.value = 1
+    dut.dram_dq_i.value = 0
 
 
 def interrupt_entry(model, memory, peripherals):
@@ -138,6 +148,7 @@ async def system_smoke(dut):
     dut.rom_load_write_i.value = 0
     dut.rom_load_address_i.value = 0
     dut.rom_load_data_i.value = 0
+    idle_host(dut)
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await RisingEdge(dut.clk_i)
 

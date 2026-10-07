@@ -4291,13 +4291,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system:test",
-        "run_id": "720e41e4231f4f4f898632acf016ab7f",
+        "run_id": "d1c56ecf26884f9eb65475d6b3d1645c",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 23.523759624000377,
+        "elapsed": 40.878069446000154,
         "result": "PASS",
-        "recipe_sha256": "07c9d0dea1a8b67f7b0ffaf44a8d113342ad3ddd835c52c4c17dce8b0690bd81",
-        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+        "recipe_sha256": "1c052c282482d3f15c87468ada9b74dbae3ccc86d42189f887b2ebe198c59580",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
       }
     },
     "registry:n2m_memory:test": {
@@ -4427,13 +4427,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_background:test",
-        "run_id": "a10457b46299446bb8343076a5a37c2e",
+        "run_id": "3f7b02ae7e164e98a40343d6d007808f",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 80.4861744230002,
+        "elapsed": 89.20182661799936,
         "result": "PASS",
-        "recipe_sha256": "5c6718124c3af7919bcfc39c5da06f779a44916aea266ee53e672065d88b704b",
-        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+        "recipe_sha256": "89d96e7e3a5f5a132dc774c60da93494b278fc39741033555c96899910308793",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
       }
     },
     "registry:n2m_ppu:test": {
@@ -4635,13 +4635,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_mbc1:test",
-        "run_id": "0f43b2818aef48f48cd108b253e3de1d",
+        "run_id": "1f911611e71f416cb04bedeb4c4c7305",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 69.3553930980006,
+        "elapsed": 78.77491667100003,
         "result": "PASS",
-        "recipe_sha256": "22c4026aac375c936b163d7b195e0f17c05b1939ff1d7fbb28c206738078ce15",
-        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+        "recipe_sha256": "3a58b564a8d52122d45ae6647cbba4b8120a2ffe39d5788d010f2f4b0d1aca88",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
       }
     },
     "registry:n2m_cartridge:test": {
@@ -4732,13 +4732,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_objects:test",
-        "run_id": "6a88585d7c664b328d280305afbfafc9",
+        "run_id": "03258a4ea9114bae8eacdcbf5bc4a05f",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 93.67839820599966,
+        "elapsed": 148.8557664990003,
         "result": "PASS",
-        "recipe_sha256": "3d4d3ca89d43b6de6103b47ff12bf69f0f0f3d1320e06f5074113bee708101be",
-        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+        "recipe_sha256": "dc30add5d75bc3890bcc27d13f1a4a2756ed38a45d1702c91ab8453513988b25",
+        "revision": "f4400c3896e6b38f386837028665833d2e8fcdd6"
       }
     },
     "registry:n2m_ppu_objects:test": {
@@ -4816,13 +4816,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_system_vga:test",
-        "run_id": "fb062dc0a4d84dfca055938c6042a687",
+        "run_id": "0cf4a80f161c4633969e1322001d3ea2",
         "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean",
-        "elapsed": 75.43114754999988,
+        "elapsed": 136.63066933700065,
         "result": "PASS",
-        "recipe_sha256": "df8b81c86cf7e62ba2582c208e938a80a687399e83a2b5a4a354dcaa0375565c",
-        "revision": "37dd08a8ba8f432d74097a9bbb08c94604c7d9c4"
+        "recipe_sha256": "ef951ec575f78d0c35511fbed5313f874e0a5830af0e7d4fc97a8a979880af20",
+        "revision": "f4400c3896e6b38f386837028665833d2e8fcdd6"
       }
     },
     "registry:n2m_display:test": {
@@ -4988,6 +4988,154 @@
         "result": "PASS",
         "recipe_sha256": "d49c7cb16fadb985de8abf8508f1b92d7d3adc5ebd45078fc3e6c18f8c819f0b",
         "revision": "b678d4a5cef3be367e72bb4111fb84bbbd034190"
+      }
+    },
+    "registry:n2m_sdram_refresh_fail:test": {
+      "expected_fatal": {
+        "file": "n2m_sdram_model.sv",
+        "hierarchy": "n2m_sdram_ctrl_fixture.u_sdram",
+        "message": "n2m_sdram_model: refresh interval exceeded"
+      },
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_sdram_refresh_fail:test",
+        "run_id": "6c95d1498025408193709d869ab042e1",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 17.376028010000482,
+        "result": "PASS",
+        "recipe_sha256": "734cff4985c74d8a51bf56415a2c511f1ba40b29d41e16bab852bfc947c070f4",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "registry:n2m_sdram_backing_rom_write_fail:test": {
+      "expected_fatal": {
+        "file": "n2m_sdram_backing.sv",
+        "hierarchy": "n2m_sdram_backing_fixture.u_backing.rom_write_rejected",
+        "message": "N2A assertion failed"
+      },
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_sdram_backing_rom_write_fail:test",
+        "run_id": "75e11786c86d42de9b46ee7f9d39e473",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 21.138683203000255,
+        "result": "PASS",
+        "recipe_sha256": "081188d8fc13a5bde46e5c506caac0032e35493d6f3e1492bb1307fb82e9b4a5",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "registry:n2m_system_sdram:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "system_sdram",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 1500,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/sdram_boot.asm",
+        "src/nand2mario/sw/system/sdram_boot_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc",
+        "src/nand2mario/tools/mbc1_image.py"
+      ],
+      "artifacts": [
+        "software/program.gb",
+        "software/cartridge.gb"
+      ],
+      "level": "level2",
+      "measurement": {
+        "entry": "registry:n2m_system_sdram:test",
+        "run_id": "d8a389f570c64c72bf75ac3595b6039b",
+        "profile": "prepared-cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 573.5564201179996,
+        "result": "PASS",
+        "recipe_sha256": "dd5191a7f607267cc8ffbf39fb8f42f07a833accdc57ae9bb60f17b3552aef00",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "check:diagram-build:mario:storage": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:storage",
+        "run_id": "fe8f8f354ac040199bc3e1bc09eeb8be",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.683272790999581,
+        "result": "PASS",
+        "recipe_sha256": "0bdddf41c0346abfe57555c2026ca23e9be32d88d55e0c4aecd9cb56d6c5dfe2",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "check:diagram-build:mario:uart": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:uart",
+        "run_id": "313f41a554634a008196fdac66476f3b",
+        "profile": "diagram-verilator5052-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 2.462820044000182,
+        "result": "PASS",
+        "recipe_sha256": "3abd88bc8e034580aff41f214d232d15ba1f0f2bd97b29d12a34befa0bd91170",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cart_loader.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_cart_loader.py",
+        "run_id": "29270a4e5d914b0292d3b983f1334793",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 1.278018756000165,
+        "result": "PASS",
+        "recipe_sha256": "c4bd5fc85edea04736cee7f45c0028d9ad85f5d0e1cf274a3fd482f6d76897cb",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "registry:n2m_sdram_backing:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_sdram_backing:test",
+        "run_id": "eab272530a004634bc5d4589bac2e955",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 22.211535439999352,
+        "result": "PASS",
+        "recipe_sha256": "35485b1a7d9063840ec2da827609a1bdc547545fbfeb900c5c880a274b32eaab",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "registry:n2m_sdram_ctrl:test": {
+      "level": "level0",
+      "measurement": {
+        "entry": "registry:n2m_sdram_ctrl:test",
+        "run_id": "b5e43e2d7cd84ca5b12843cc7b091f72",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 21.762966501999472,
+        "result": "PASS",
+        "recipe_sha256": "493b39dd0d2342c0d723209b2ebddd6f02ed53d0447bb0533639b0ec5c2a5bef",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
+      }
+    },
+    "registry:n2m_uart_loader:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_uart_loader:test",
+        "run_id": "41ab58f9c30545458878baaa46ecbe87",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 140.2322602969998,
+        "result": "PASS",
+        "recipe_sha256": "2356681217ba8689c72505d850e233885a202224cafea9fd39887ab4e5118c9a",
+        "revision": "b32dc46471c3f8076fc065271bbe271b2b81951b"
       }
     }
   }
