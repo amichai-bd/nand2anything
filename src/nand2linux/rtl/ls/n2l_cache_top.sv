@@ -30,6 +30,7 @@ module n2l_cache_top #(
     output logic                              write_complete,
     output n2l_cache_pkg::t_cache_rd_rsp       cache2core_rsp, // Q3H: fills, probe results, hits
     output logic                              tq_idle,        // no transaction in flight
+    output logic                              fill_waiting,   // D side: a ready fill waits for a lookup slot
     output logic                              tags_ready,     // the reset/clear tag sweep is complete (warm-reset readiness)
     output logic [$clog2((DATA_SIDE ? n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY : n2l_cache_pkg::CACHE_NUM_TQ_ENTRY)+1)-1:0] tq_free_count,
     input logic install_ready,
@@ -79,6 +80,7 @@ module n2l_cache_top #(
                 .pre_core2cache_req    (accepted_request),
                 .ready                 (tq_ready),
                 .tq_idle               (tq_idle),
+                .fill_waiting          (fill_waiting),
                 .tq_free_count         (tq_free_count),
                 .req_merged            (req_merged),
                 .pending_store_lines   (pending_store_lines),
@@ -98,6 +100,7 @@ module n2l_cache_top #(
             logic pipe_lu_req_Q2H_unused;
             assign pipe_lu_admit_Q2H = '0;
             assign pending_store_lines = '0;
+            assign fill_waiting = 1'b0;
             assign pipe_lu_req_Q2H_unused = ^{pipe_lu_req_Q2H, install_ready, clean_lu_req};
             n2l_icache_tq u_rv_icache_tq (
                 .clk                   (clk),

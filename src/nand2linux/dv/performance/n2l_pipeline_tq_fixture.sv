@@ -45,10 +45,11 @@ module n2l_pipeline_tq_fixture #(
         fill.address = fill_address;
         fill.data = fill_data;
     end
+    logic unused_fill_waiting;
     n2l_cache_top #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH(DCACHE_WAY_WIDTH)) dut (
         .clk(clk), .rst(rst), .clear(1'b0),
         .core2cache_req(request), .ready(ready), .write_complete(write_complete),
-        .cache2core_rsp(response), .tq_idle(idle), .tags_ready(tags_ready),
+        .cache2core_rsp(response), .tq_idle(idle), .fill_waiting(unused_fill_waiting), .tags_ready(tags_ready),
         .tq_free_count(queue_free), .req_merged(merged),
         .install_ready(install_ready), .pending_store_lines(pending_store_lines),
         .pipe_tag_rsp_Q2H(tag_response),

@@ -32,6 +32,9 @@ module n2l_dcache_tq (
     input  n2l_cache_pkg::t_cache_req         pre_core2cache_req,
     output logic                             ready,
     output logic                             tq_idle,
+    // A ready fill waits for a lookup slot (n2l_dcache leaves the slot free:
+    // back-to-back core admission is suspended while it waits)
+    output logic                             fill_waiting,
     // Free entries less the Q2H core lookup (counted as allocating)
     output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] tq_free_count,
     output logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] pending_store_lines,
@@ -214,6 +217,7 @@ module n2l_dcache_tq (
     // One installation reserves one downstream write slot through Q3.
     assign fill_can_issue = install_ready && !install_inflight;
     assign fill_force = fill_exists && fill_can_issue && (fill_competitors == 2'd3);
+    assign fill_waiting = fill_exists;
     assign fill_issue = pipe_lu_req_Q1H.valid && (pipe_lu_req_Q1H.lu_op == n2l_cache_pkg::CACHE_FILL_LU);
     assign next_fill_competitors = (!fill_exists || !fill_can_issue || fill_issue) ? 2'd0 :
         ((core2cache_req.valid && (fill_competitors != 2'd3)) ? fill_competitors + 1'b1 : fill_competitors);

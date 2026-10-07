@@ -76,6 +76,7 @@ module n2l_icache #(
 
     n2l_cache_pkg::t_cache_req core2cache_req;
     logic cache_ready, write_complete, tq_idle, req_merged, clear_tags;
+    logic unused_fill_waiting;  // (the I side has no back-to-back core admission)
     n2l_cache_pkg::t_cache_rd_rsp cache2core_rsp;
     n2l_cache_pkg::t_cache_tag_rsp unused_tag_rsp_Q2H;
     logic [$clog2(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY+1)-1:0] unused_pending_store_lines;
@@ -500,6 +501,7 @@ module n2l_icache #(
         .write_complete   (write_complete),
         .cache2core_rsp   (cache2core_rsp),
         .tq_idle          (tq_idle),
+        .fill_waiting     (unused_fill_waiting),
         .tq_free_count    (tq_free_count),
         .pending_store_lines (unused_pending_store_lines),
         .install_ready (1'b1),

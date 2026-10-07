@@ -211,6 +211,8 @@ module n2l_dcache #(
     logic ordinary_ram_pending;
     logic ordinary_tag_hit_Q104H;
     logic ordinary_ram_admission_blocked;
+    logic fill_waiting;
+    logic ordinary_write_Q103H, b2b_store_room, b2b_behind_store_Q103H, b2b_behind_store_Q104H;
     n2l_cache_pkg::t_cache_tag_rsp pipe_tag_rsp_Q2H;
     logic next_ordinary_ram_Q103H;
     assign next_ordinary_ram_Q103H = lookup_valid_Q102H && ready_Q102H && !lookup_pte_Q102H && !lookup_atomic_Q102H;
@@ -231,8 +233,19 @@ module n2l_dcache #(
         (pipe_tag_rsp_Q2H.tag == n2l_cache_pkg::CACHE_REQ_CORE) &&
         ((pipe_tag_rsp_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU) ||
          (pipe_tag_rsp_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU));
-    assign ordinary_ram_admission_blocked = ordinary_ram_Q103H ||
-        (ordinary_ram_Q104H && !ordinary_tag_hit_Q104H);
+    // Back-to-back (II1) admission behind an older STORE (#304): a store is
+    // posted and holds the core only at the four-line store quota, so a
+    // younger access may enter while it is in Q103 (or misses in Q104) when
+    // the quota cannot trip (at most two pending store lines) and no ready
+    // TQ fill waits for a lookup slot (back-to-back core lookups would
+    // starve it into fill_force and refuse an admitted access). Terms are
+    // flops only (the loop rule above).
+    `N2A_DFF_RST_EN(ordinary_write_Q103H, lookup_write_Q102H, clk, ready_Q103H, rst, 1'b0)
+    assign b2b_store_room = (pending_store_lines <= ($bits(pending_store_lines))'(2)) && !fill_waiting;
+    assign b2b_behind_store_Q103H = ordinary_ram_Q103H && ordinary_write_Q103H && b2b_store_room;
+    assign b2b_behind_store_Q104H = ordinary_ram_Q104H && iss_write_Q2H && !iss_merged_Q2H && b2b_store_room;
+    assign ordinary_ram_admission_blocked = (ordinary_ram_Q103H && !b2b_behind_store_Q103H) ||
+        (ordinary_ram_Q104H && !ordinary_tag_hit_Q104H && !b2b_behind_store_Q104H);
 
 
     // Atomic warm-up
@@ -973,6 +986,7 @@ module n2l_dcache #(
         .write_complete   (write_complete),
         .cache2core_rsp   (cache2core_rsp),
         .tq_idle          (tq_idle),
+        .fill_waiting     (fill_waiting),
         .tq_free_count    (tq_free_count),
         .pending_store_lines (pending_store_lines),
         .install_ready (ram_wr_ready),
