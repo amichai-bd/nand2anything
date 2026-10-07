@@ -699,6 +699,16 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -mat
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[278:185,24:23]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[94:84]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[94:84]*"
+// Eight I ways (ICACHE_WAY_WIDTH 3: n2l_pipeline_icache_8way at 64 sets and
+// n2l_pipeline_icache_64k8 at 512 sets): the same unused pipe fields at those widths.
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[400:182,21:20]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[400:182,21:20]*"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[206:200]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[206:200]*"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[379:185,24:23]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[379:185,24:23]*"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[185:176]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[185:176]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv" -match "*Bits of signal are not used: 'pipe_lu_rsp_Q3H'[171:1]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv" -match "*Bits of signal are not used: 'pipe_lu_rsp_Q3H'[171:1]*"
 lint_off -rule TIMESCALEMOD -file "src/common/rtl/n2a_cdc_bit_sync.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"

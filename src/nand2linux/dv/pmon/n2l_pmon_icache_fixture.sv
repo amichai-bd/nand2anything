@@ -30,6 +30,8 @@ module n2l_pmon_icache_fixture #(
     output logic [TAG_ENTRY_WIDTH-1:0] obs_tag_write_data,
     // The configured set-index width, for the address/tag-entry oracle
     output logic [7:0] obs_set_bits, obs_way_bits,
+    // The edge the I-cache valid flops clear (fence.i after its drain)
+    output logic obs_clear_tags,
     output logic obs_lookup_valid, obs_lookup_probe,
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
@@ -81,6 +83,7 @@ module n2l_pmon_icache_fixture #(
     n2l_icache #(.SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH(ICACHE_WAY_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
     assign obs_set_bits = 8'(ICACHE_SET_ADRS_WIDTH);
     assign obs_way_bits = 8'(ICACHE_WAY_WIDTH);
+    assign obs_clear_tags = dut.clear_tags;
     // Public cache-composition port: witness of legal queue occupancy.
     assign obs_lookup_response_valid = dut.iss_valid_Q3H && (dut.pipe_hit_Q3H || dut.pipe_miss_Q3H);
     assign obs_lookup_response_line = dut.iss_line_Q3H;
@@ -108,10 +111,12 @@ module n2l_pmon_icache_fixture #(
     // Observe the actual enabled RAM ports, not a downstream mux/hold.
     assign obs_tag_read_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_enable_i;
     assign obs_tag_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_address_i;
-    assign obs_tag_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_data_o;
+    // The I-side set record {tags, valid, modified, tree-PLRU}: the array holds
+    // tags and tree-PLRU bits, the valid bits are flops (n2l_cache_pipe_wrap)
+    assign obs_tag_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.rd_data_set_rsp_Q2H;
     assign obs_tag_write_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_enable_i;
     assign obs_tag_write_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_address_i;
-    assign obs_tag_write_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.write_data_i;
+    assign obs_tag_write_data = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.wr_set_data_Q2H;
     assign obs_data_write_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_enable_i;
     assign obs_data_write_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_address_i;
     assign obs_data_write_line = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.write_data_i;

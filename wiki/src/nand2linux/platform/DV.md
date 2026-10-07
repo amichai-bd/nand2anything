@@ -3159,12 +3159,24 @@ pressure quickly with the same oracle. No product configuration uses them.
   example `n2l_four_store_misses`, `n2l_tq_forwarding_contract`,
   `n2l_dcache_mc_composed`) set the fixture's `DCACHE_SET_ADRS_WIDTH`.
 - **I side.** `n2l_pipeline_icache_set_pressure` fetches ways + 1 lines that
-  share one set, three rounds, at the product geometry. It requires every line
-  to refill and at least one refill beyond the first round.
-  `n2l_pipeline_icache_small` runs the same case with `ICACHE_SET_ADRS_WIDTH`
-  6. `n2l_pipeline_icache_large` runs it with 10 (1024 sets x 4 ways, 64 KiB,
-  16 KiB per way), which shows that a large physically indexed I geometry is
-  accepted.
+  share one set, in forward, reverse and interleaved rounds, at the product
+  geometry. It checks four things:
+  - every line refills, and at least one refill repeats;
+  - every fill's victim way matches an independent tree-PLRU model of the set
+    (`TreePlru` in the geometry oracle), driven by the observed data-array
+    hits and fills;
+  - after a fence.i `invalidate` every line refills again;
+  - the first refetch costs no more than the cold miss plus four cycles (a
+    tag sweep would add one cycle per set).
+
+  The same case runs at other I geometries:
+
+  | Target | I sets x ways | Size |
+  | --- | --- | --- |
+  | `n2l_pipeline_icache_small` | 64 x 4 | 4 KiB |
+  | `n2l_pipeline_icache_large` | 1024 x 4 | 64 KiB, 16 KiB per way: a large physically indexed geometry is accepted |
+  | `n2l_pipeline_icache_8way` | 64 x 8 | 8 KiB |
+  | `n2l_pipeline_icache_64k8` | 512 x 8 | 64 KiB, the D2 product candidate |
 - **Non-default D way count.** `n2l_selected_cache_8way` and
   `n2l_pipeline_tq_8way` (256 sets x 8 ways) and
   `n2l_tq_forwarding_contract_8way` (64 sets x 8 ways) set

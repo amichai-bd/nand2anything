@@ -38,9 +38,10 @@ module n2l_icache #(
     output logic [n2l_pkg::RV_INSN_W-1:0]     instruction_Q101H,
     output logic                             ready_Q101H,
     output logic                             any_valid,
-    // Warm reset (wiki/src/nand2linux/reset/MAS.md): the tag sweep is
-    // complete; no lookup issuing or pending, no fill outstanding/buffered,
-    // no fence.i sweep running (a producers_stopped term)
+    // Warm reset (wiki/src/nand2linux/reset/MAS.md): out of reset (the I
+    // side has no tag sweep: its valid flops clear in one cycle); no lookup
+    // issuing or pending, no fill outstanding/buffered, no fence.i
+    // invalidation running (a producers_stopped term)
     output logic                             init_done,
     output logic                             drained
 );
@@ -121,7 +122,7 @@ module n2l_icache #(
     logic prefetch_wanted, prefetch_req_valid_Q1H, next_prefetch_req_valid_Q1H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] prefetch_candidate, prefetch_req_line_Q1H, prefetch_line_sel;
     logic prefetch_in_ram, prefetch_same_page, prefetch_in_buffer, prefetch_sel_valid;
-    typedef enum logic [1:0] {INV_IDLE, INV_DRAIN, INV_CLEAR, INV_SWEEP} t_inv_state;
+    typedef enum logic [1:0] {INV_IDLE, INV_DRAIN, INV_CLEAR} t_inv_state;
     t_inv_state inv_state_Q1H, next_inv_state_Q1H;
     logic owners_drained;
 
@@ -465,8 +466,8 @@ module n2l_icache #(
         unique case (inv_state_Q1H)
             INV_IDLE: if (invalidate) next_inv_state_Q1H = INV_DRAIN;
             INV_DRAIN: if (owners_drained) next_inv_state_Q1H = INV_CLEAR;
-            INV_CLEAR: next_inv_state_Q1H = INV_SWEEP;
-            INV_SWEEP: if (cache_ready) next_inv_state_Q1H = INV_IDLE;
+            // The valid flops clear in this one cycle; there is no tag sweep
+            INV_CLEAR: next_inv_state_Q1H = INV_IDLE;
             default: next_inv_state_Q1H = INV_IDLE;
         endcase
     end

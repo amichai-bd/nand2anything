@@ -62,11 +62,54 @@ class CacheGeometry:
             word |= tag << (3*w + self.tag_bits*way)
         return word
 
+    def tree_plru(self):
+        return TreePlru(self.way_bits)
+
     @classmethod
     def from_port(cls, handle, way_handle=None, data_side=True):
         """The fixture's constant set-bits (and way-bits) ports name the configuration under test."""
         way_bits = 2 if way_handle is None else int(way_handle.value)
         return cls(int(handle.value), way_bits, data_side)
+
+
+class TreePlru:
+    """The I-cache replacement of one set (platform MAS "Caches"): tree-PLRU.
+
+    ways - 1 bits in heap order; node n has children 2n+1 and 2n+2 and the
+    leaves after the last node are the ways. A clear bit sends the victim
+    search left, a set bit right; an access points every node on its path
+    away from itself. A fill takes the first invalid way, else the tree
+    victim. Unwritten bits are unknown (the array is not cleared)."""
+
+    def __init__(self, way_bits):
+        self.way_bits = way_bits
+        self.ways = 1 << way_bits
+        self.bits = [None] * (self.ways - 1)
+        self.valid = 0
+
+    def victim(self):
+        for way in range(self.ways):
+            if not self.valid >> way & 1:
+                return way
+        node = 0
+        for _ in range(self.way_bits):
+            assert self.bits[node] is not None, ('victim from an unwritten tree bit', self.bits)
+            node = 2 * node + 1 + self.bits[node]
+        return node - (self.ways - 1)
+
+    def touch(self, way):
+        node = 0
+        for level in range(self.way_bits):
+            bit = way >> (self.way_bits - 1 - level) & 1
+            self.bits[node] = 1 - bit
+            node = 2 * node + 1 + bit
+
+    def fill(self, way):
+        self.valid |= 1 << way
+        self.touch(way)
+
+    def invalidate(self):
+        self.valid = 0
 
 
 # Back-compatible names for the default four-way product layout
