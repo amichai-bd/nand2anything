@@ -70,6 +70,12 @@ tails, read/write/forward lifetimes with capture-derived first and last data,
 row reuse distance with and without an intervening refresh, fence.i and
 redirect summaries, and the replay against counters (exact I-cache counts, the
 latency histogram within the window-edge allowance, and a mismatch rejected).
+[test_perf_models.py](../../../../src/nand2linux/tools/tests/test_perf_models.py)
+keeps the committed study models of the [decision log](decisions.md) runnable:
+trace decoding, transfer classification, today's 2-bubble cost, scheme
+ranking, BTB clear policy and determinism of the branch model on synthetic
+loops, and a baseline plus candidate replay of the I-fetch model (skipped
+when numpy is absent).
 
 ## Per-request trace
 

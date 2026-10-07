@@ -1,0 +1,117 @@
+# nand2linux performance decisions
+
+This page is the decision log for nand2linux performance and architecture
+choices: what the owner decided, why, what it was expected to gain, and what
+was measured once it was delivered. Each study that informed a decision has a
+page under [studies/](studies/). The [performance roadmap](../performance-roadmap.md)
+owns which directions are pursued; the [platform HAS](../platform/HAS.md),
+[MAS](../platform/MAS.md) and [DV plan](../platform/DV.md) own the
+implemented contracts. An entry records rationale and history; it never
+overrides those contracts.
+
+Gains are weighted Linux-boot IPC from the
+[performance-analysis regression](HAS.md) unless stated otherwise. "Modeled"
+numbers are upper bounds from an offline model; "measured" numbers come from a
+committed [performance-history record](../../../perf-history/README.md) or the
+cited run. Simulation is never a board result.
+
+## Adding an entry
+
+Add a decision here, with its study page, before the PR that implements or
+closes it merges (the rule is in [agent-flow](../../../../.agents/skills/agent-flow/SKILL.md)).
+Each entry gives: the question, the decision and its date, who decided, the
+expected effect, the measured outcome once known, and links to the issues,
+comments and PRs. Keep it short; the study page holds the tables.
+
+## Studies
+
+| Study | Topic | Decisions |
+| --- | --- | --- |
+| [#235](studies/235.md) | Instruction fetch, prefetch and I-cache capacity | D1, D2 |
+| [#304](studies/304.md) | Back-to-back D-cache admission | owner direction on #304 |
+| [#306](studies/306.md) | FE_ADMIT, FE_L1 and XLATE_REPLAY split | D4 follow-ups |
+| [#308](studies/308.md) | Branch predictor (BTB + RAS) | D3, D4 |
+
+## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
+
+- **Question.** Every I-cache miss probed the D-cache for a dirty copy of the
+  line before reading SDRAM. The probe cost 6.6% of Long boot cycles
+  (`CPI_FE_PROBE`) and hit once in 4.89 M probes.
+- **Decision (owner).** Use the RISC-V contract: instruction fetch observes
+  earlier stores only after `FENCE.I`. `fence.i` drains pending store fills,
+  cleans every dirty D-cache line back to back under write-back credit (write
+  back, keep valid), then invalidates the I-cache; an I-cache miss reads SDRAM
+  directly. The owner rejected a one-line-at-a-time clean in favor of a
+  back-to-back clean that may be back-pressured by the memory controller.
+- **Expected.** About +5-6% net of the per-fence cost.
+- **Measured.** Part 1 (clean, probe kept) [PR #280](https://github.com/amichai-bd/nand2anything/pull/280):
+  -0.22% Fast, the fence cost alone. Part 2 (probe removed)
+  [PR #297](https://github.com/amichai-bd/nand2anything/pull/297): **+5.51%** Fast.
+- **Links.** [#241](https://github.com/amichai-bd/nand2anything/issues/241),
+  [#242](https://github.com/amichai-bd/nand2anything/issues/242); study
+  [#235](studies/235.md) (option C4).
+
+## D2: 64 KiB 8-way physically indexed I-cache, tree-PLRU, flop valid bits, LH1 (2026-10-06)
+
+- **Question.** After the probe, the front end was 44% of boot cycles, mostly
+  `CPI_FE_MEM`: the kernel and user code footprint far exceeded the 16 KiB
+  I-cache. Which front-end change pays most?
+- **Decision (owner).** I-cache 64 KiB, 8-way, 16-byte lines, physically
+  indexed and tagged, with tree-PLRU replacement and valid bits in flops (a
+  one-cycle `fence.i`/reset invalidate). The I and D geometries are decoupled
+  in RTL and DV; the D-cache keeps 16 KiB 4-way VIPT. LH1 returns the
+  speculative owner credit at line delivery. Delivered as several PRs by one
+  crewmate, small verification first. The I-side VIPT goal of #39 is retired
+  (advisor call, delegated by the owner): n2l meets 25 MHz and a
+  pre-translation lookup gains nothing at a fixed clock. Stream and sectored
+  fetch buffers were dropped.
+- **Expected.** Modeled +20.4% (64 KiB) plus about +2% (LH1).
+- **Measured.** [PR #266](https://github.com/amichai-bd/nand2anything/pull/266)
+  **+42.1%** Fast (initramfs +77%). LH1 [PR #267](https://github.com/amichai-bd/nand2anything/pull/267):
+  +0.01%, far below its model, because the larger cache left little next-line
+  traffic to unblock. Geometry split [PR #255](https://github.com/amichai-bd/nand2anything/pull/255)
+  and PLRU/valid bits [PR #262](https://github.com/amichai-bd/nand2anything/pull/262)
+  have no behavior change at the old default.
+- **Links.** [#235](https://github.com/amichai-bd/nand2anything/issues/235); study [#235](studies/235.md).
+
+## D3: implement a simple branch predictor (2026-10-07)
+
+- **Question.** Every taken branch, jump or return costs exactly 2 redirect
+  bubbles (`CPI_REDIRECT_BRANCH` 0.174, the largest core hazard after D1/D2).
+- **Decision (owner).** Implement a BTB plus RAS in n2l, gated by an offline
+  model before RTL; reuse the nand2doom #264 design where it fits.
+- **Links.** [#308](https://github.com/amichai-bd/nand2anything/issues/308); study [#308](studies/308.md).
+
+## D4: branch predictor v1 is the F+D hybrid with a 64-entry BTB (2026-10-07)
+
+- **Question.** Which predictor shape and size (#308 gate 1)?
+- **Decision (owner).** A fetch-stage BTB of 64 entries (a parameter; 32 only
+  if 25 MHz cannot be met, and only after the owner is told), direct mapped,
+  14-bit partial tag, 1- or 2-bit counters, trained at Q104; a decode-stage
+  fallback (RAS for returns, `pc + imm` for direct calls and jumps); no static
+  backward-taken rule. The BTB is never cleared on `sfence.vma` or `satp`;
+  clearing on `fence.i` is optional. Q102 always checks direction, target and
+  "predicted taken but not a control transfer", so a prediction never commits
+  a wrong path. Follow-ups #306 option A and the early same-page target
+  lookup each need their own approval.
+- **Expected.** Modeled **+4.25%** after load-use exposure (BTB32 +3.73%); with
+  #306 option A +6.52%, plus the early lookup +7.45%.
+- **Links.** [#308 gate 1](https://github.com/amichai-bd/nand2anything/issues/308#issuecomment-6036348251),
+  implementation [PR #311](https://github.com/amichai-bd/nand2anything/pull/311);
+  studies [#308](studies/308.md), [#306](studies/306.md).
+
+## D5: permanent study probes, the TLB/page-walk study, and this decision log (2026-10-07)
+
+- **Question.** Studies used scratch counter patches and disposable `workdir/`
+  notes, so their breakdowns and decisions were lost after cleanup.
+- **Decision (owner).** Proven root-cause breakdowns become permanent,
+  simulation-only counters of the performance regression (non-perturbing,
+  summing to the measured class). The translation study (TLB misses by cause
+  and privilege, `sfence.vma` forms, walk-state time, an offline TLB sweep and
+  a kernel `CONFIG_STRICT_KERNEL_RWX=n` A/B) is done that way, with no product
+  RTL before an owner-approved fix. This log and the study pages are the
+  durable record, the small models are committed under
+  [`perf_models/`](../../../../src/nand2linux/tools/perf_models/), and agents
+  record decisions and studies before the delivering PR merges.
+- **Links.** [#315](https://github.com/amichai-bd/nand2anything/issues/315),
+  [#316](https://github.com/amichai-bd/nand2anything/issues/316).
