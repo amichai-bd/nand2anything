@@ -237,7 +237,7 @@ platform supplies its event sources through `pmon_platform_events_i`, indexed
 the same way; IDs owned by the core are generated inside it.
 
 Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
-Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 79)
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 91)
 read back as 0 when written. Events overlap: wait events are not an exclusive
 cycle partition, and a CPI stack is derived by a priority classifier over
 `pmon_events_o`, not by summing counters.
@@ -279,10 +279,28 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 80 | DCACHE_PREFETCH_ISSUE | occurrences | platform | D-cache next-line prefetch started ([memory MAS](../memory/MAS.md#next-line-prefetch)) |
 | 81 | DCACHE_PREFETCH_USEFUL | occurrences | platform | D-cache miss refilled from the prefetch buffer |
 | 82 | DCACHE_PREFETCH_DROP | lines | platform | Prefetched line dropped unused: discarded or failed response, replaced, dropped by a writeback of its line, or cleared by maintenance |
+| 83 | IFETCH_PREDICT_BUBBLE | clocks | core | IFETCH_WAIT in the clock after a correct predicted redirect (one per correct prediction) |
+| 84 | IFETCH_MISPREDICT_REFILL | clocks | core | IFETCH_WAIT in the clock a mispredict (79) redirects fetch and the clock after (two per mispredict; a wrong prediction's bubble is its first) |
+| 85 | IFETCH_REDIRECT_REFILL | clocks | core | IFETCH_WAIT in the clock of any other late redirect (trap, MRET, resume) and the clock after |
+| 86 | IFETCH_SUPPLY_WAIT | clocks | core | Any other IFETCH_WAIT while a fetch response is owed or a fetch request is not accepted: an I-cache miss or fill, including a stale wrong-path response |
+| 87 | MEM_OWNER_FETCH | clocks | platform | The line transaction is an I-cache read, from its acceptance clock through its response clock |
+| 88 | MEM_OWNER_DATA_READ | clocks | platform | Same span, a D-cache demand line read |
+| 89 | MEM_OWNER_DATA_PREFETCH | clocks | platform | Same span, a D-cache next-line prefetch read |
+| 90 | MEM_OWNER_DATA_WRITE | clocks | platform | Same span, a D-cache line write (writeback or maintenance) |
+| 91 | MEM_OWNER_DEBUG | clocks | platform | Same span, a debug-master read or write |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
 refresh) are reserved for their owning blocks and are unsupported until those
-blocks supply a source. Platform events are derived by
+blocks supply a source.
+
+IDs 83..86 attribute IFETCH_WAIT to one cause per clock: they are mutually
+exclusive, each implies IFETCH_WAIT, and an IFETCH_WAIT clock with none of
+them is the unattributed remainder (no fetch owed or presented). A flush
+records its cause for one clock, so the refill clocks follow the flush, not
+the instruction latency. IDs 87..91 are exclusive: exactly one is set from a
+line transaction's acceptance clock through its response clock, and none
+coincides with MEM_BACKPRESSURE. Both groups only observe; an assertion
+checks each group's exclusivity. Platform events are derived by
 [`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
 inside `n2d_system` from the existing cache, line-memory and uncached
 handshakes; compositions without the platform supply none. The downstream

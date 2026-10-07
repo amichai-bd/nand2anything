@@ -504,7 +504,11 @@ a committed or Q103H trap, a serialization wait outside a hold, the halted
 state, the Q101H predicted redirect, static, return-address stack or branch
 target buffer (BRANCH_PREDICT_TAKEN), and a committed branch or jump that
 left the fetched path, by direction or by a wrong stacked or buffered
-target (BRANCH_MISPREDICT). The top level forms INSTRET from the same term that advances
+target (BRANCH_MISPREDICT). A two-bit `refill_q` register (`t_fetch_refill`)
+records the flush cause of each edge, a mispredict over another late redirect
+over a predicted redirect, so the IFETCH_WAIT cause events 83..86 name the
+refill clock that follows; the remaining IFETCH_WAIT clocks are supply waits
+when `n2d_if` owes a response or its request is not accepted. The top level forms INSTRET from the same term that advances
 `minstret` and ORs in `pmon_platform_events_i`. Each counter registers one pending bit, the
 selected and non-inhibited event of the current clock, and adds it on the next
 edge. The flop between the event sources and the 64-bit adders keeps the
@@ -517,9 +521,12 @@ events for `pmon_events_o`; synthesis removes it when nothing observes it.
 `n2d_pmon_platform_events`, instantiated in `n2d_system`, derives the platform
 IDs combinationally from the I-cache and D-cache hit/miss pulses, the
 line-request and line-response handshakes, the uncached address decode, and
-the uncached owner register. Four flops track what those pulses lack: whether
+the uncached owner register. Flops track what those pulses lack: whether
 the D-cache request in flight is a store, whether an I or D line read is
-outstanding, and whether any line transaction is outstanding. The last one
+outstanding, whether any line transaction is outstanding, and its one-hot
+owner (fetch, demand read, prefetch read, data write, debug) for MEM_OWNER_*
+(87..91), which is the accepting master's owner in the acceptance clock and
+the registered owner until the response clock. The last one
 mirrors the arbiter's busy state from its public accept and response edges,
 which turns master-side signals into the downstream valid-and-not-ready
 condition of MEM_BACKPRESSURE. MEM_MASTER_WAIT keeps the master-side wait.

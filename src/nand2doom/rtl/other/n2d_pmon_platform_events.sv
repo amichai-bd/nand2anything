@@ -13,6 +13,11 @@
 // exactly when it is idle and some master is valid, and grants `ready` to
 // one master exactly when that downstream request is accepted. Contention
 // between masters is MEM_MASTER_WAIT (77), not backpressure.
+//
+// MEM_OWNER_* (87..91) name the owner of the one line transaction from its
+// acceptance clock through its response clock: exactly one while memory is
+// occupied, none otherwise, and never together with MEM_BACKPRESSURE. The
+// perf harness splits D-miss waits by them (platform/DV.md).
 module n2d_pmon_platform_events (
     input  logic         clk_i,
     input  logic         rst_i,
@@ -26,6 +31,8 @@ module n2d_pmon_platform_events (
     input  logic         data_prefetch_drop_event_i,
     input  logic [2:0]   line_request_valid_i,
     input  logic [2:0]   line_request_ready_i,
+    // The D-cache line request is a next-line prefetch.
+    input  logic         line_request_prefetch_i,
     // The I-cache never writes and debug response errors are no event; the
     // full boundary vectors are kept for a direct connection.
     /* verilator lint_off UNUSEDSIGNAL */
@@ -47,13 +54,22 @@ module n2d_pmon_platform_events (
         logic icache_line_read_pending;
         logic dcache_line_read_pending;
         logic memory_busy;
+        logic [4:0] owner;    // MEM_OWNER_* of the transaction, by event order
     } track_t;
     track_t track_q, track_d;
     logic [2:0] line_accept;
     logic       uncached_accept;
+    logic [4:0] accept_owner;
 
     assign line_accept = line_request_valid_i & line_request_ready_i;
     assign uncached_accept = data_accept_i && !data_sdram_i;
+    // Owner of a transaction accepted this clock: fetch, data demand read,
+    // data prefetch, data write (writeback or maintenance), debug.
+    assign accept_owner = {line_accept[2],
+        line_accept[1] && line_request_write_i[1],
+        line_accept[1] && !line_request_write_i[1] && line_request_prefetch_i,
+        line_accept[1] && !line_request_write_i[1] && !line_request_prefetch_i,
+        line_accept[0]};
 
     always_comb begin
         track_d = track_q;
@@ -69,10 +85,14 @@ module n2d_pmon_platform_events (
             track_d.dcache_line_read_pending = 1'b1;
         // One outstanding line transaction: busy from acceptance through its
         // single response pulse.
-        if (|line_response_valid_i)
+        if (|line_response_valid_i) begin
             track_d.memory_busy = 1'b0;
-        if (|line_accept)
+            track_d.owner = 5'b0;
+        end
+        if (|line_accept) begin
             track_d.memory_busy = 1'b1;
+            track_d.owner = accept_owner;
+        end
     end
 
     `N2A_DFF_RST(track_q, track_d, clk_i, rst_i)
@@ -101,8 +121,11 @@ module n2d_pmon_platform_events (
         events_o[80] = data_prefetch_issue_event_i;
         events_o[81] = data_prefetch_useful_event_i;
         events_o[82] = data_prefetch_drop_event_i;
+        events_o[91:87] = accept_owner | track_q.owner;
     end
 
     `N2A_ASSERT_CLOCKED(clk_i, rst_i, $onehot0(line_accept))
     `N2A_ASSERT_CLOCKED_WHEN(clk_i, rst_i, track_q.memory_busy, line_accept == 3'b000)
+    `N2A_ASSERT_CLOCKED(clk_i, rst_i, $onehot0(events_o[91:87]))
+    `N2A_ASSERT_CLOCKED(clk_i, rst_i, track_q.memory_busy == (track_q.owner != 5'b0))
 endmodule

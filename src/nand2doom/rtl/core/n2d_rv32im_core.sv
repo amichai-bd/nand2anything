@@ -330,6 +330,7 @@ module n2d_rv32im_core #(
         .resume_i(resume_i),
         .slot_Q101H_i(slot_Q101H),
         .fetch_owed_i(fetch_owed),
+        .fetch_request_stalled_i(instruction_request_valid_o && !instruction_request_ready_i),
         .slot_Q102H_i(pipe_q.slot_Q102H),
         .dec_Q102H_i(dec_Q102H),
         .exception_Q102H_i(exception_Q102H),

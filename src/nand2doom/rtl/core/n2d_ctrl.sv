@@ -39,6 +39,8 @@ module n2d_ctrl (
     /* verilator lint_off UNUSEDSIGNAL */
     input  n2d_core_pkg::t_fetch_slot slot_Q101H_i,
     input  logic                      fetch_owed_i,
+    // A fetch request is presented and not accepted (PMON attribution only)
+    input  logic                      fetch_request_stalled_i,
     input  n2d_core_pkg::t_fetch_slot slot_Q102H_i,
     input  n2d_core_pkg::t_dec        dec_Q102H_i,
     input  logic                      exception_Q102H_i,
@@ -110,6 +112,10 @@ module n2d_ctrl (
     logic resume_reset_pc;
     logic drain_abandon;
     logic drained;
+    // PMON-only fetch-refill attribution (no functional consumer)
+    logic ifetch_wait;
+    logic mispredict_commit_Q102H;
+    t_fetch_refill refill_q, refill_d;
 
     // Hazards and the data request never depend on data ready, so they live
     // in their own process: a device whose ready depends on valid forms no
@@ -217,15 +223,30 @@ module n2d_ctrl (
 
     `N2A_DFF_RST_VAL(ctrl_q, ctrl_d, clk_i, rst_i, CTRL_RESET)
 
+    // Fetch-refill attribution: the flush cause of this edge, so the next
+    // clock's IFETCH_WAIT can name it. A Q102H mispredict outranks the
+    // predicted redirect of the same slot one clock earlier, which is how a
+    // wrong prediction's bubble becomes the first of its two refill clocks.
+    always_comb begin
+        // Execute will be empty next clock for lack of a fetched instruction:
+        // nothing arrived, or a flush discarded what had (redirect refill).
+        ifetch_wait = fetch_allow_o && (!slot_valid || advance_Q102H_o) && !take_Q101H_o;
+        mispredict_commit_Q102H = advance_Q102H_o && !exception_Q102H_i && redirect_Q102H_i &&
+            !dec_Q102H_i.is_mret;
+        if (mispredict_commit_Q102H) refill_d = FETCH_REFILL_MISPREDICT;
+        else if (late_redirect) refill_d = FETCH_REFILL_REDIRECT;
+        else if (predict_redirect_Q101H) refill_d = FETCH_REFILL_PREDICT;
+        else refill_d = FETCH_REFILL_NONE;
+    end
+
+    `N2A_DFF_RST_VAL(refill_q, refill_d, clk_i, rst_i, FETCH_REFILL_NONE)
+
     // Passive PMON observations; no event feeds functional control. Hold
     // events exclude clocks already explained by a Q103H memory hold.
     always_comb begin
         pmon_events_o = 128'b0;
         pmon_events_o[1] = 1'b1;
-        // Execute will be empty next clock for lack of a fetched instruction:
-        // nothing arrived, or a flush discarded what had (redirect refill).
-        pmon_events_o[3] = fetch_allow_o && (!slot_valid || advance_Q102H_o) &&
-            !take_Q101H_o;
+        pmon_events_o[3] = ifetch_wait;
         pmon_events_o[4] = hold_Q103H_i;
         pmon_events_o[5] = source_hazard_Q102H && q103_i.is_load && !hold_Q103H_i;
         pmon_events_o[6] = div_busy_i;
@@ -241,8 +262,21 @@ module n2d_ctrl (
         // target, and a resolved branch, JAL or JALR whose direction differed
         // from the fetched path (two refill clocks instead of one or none).
         pmon_events_o[78] = predict_redirect_Q101H;
-        pmon_events_o[79] = advance_Q102H_o && !exception_Q102H_i && redirect_Q102H_i &&
-            !dec_Q102H_i.is_mret;
+        pmon_events_o[79] = mispredict_commit_Q102H;
+        // IFETCH_WAIT by cause, exactly one per IFETCH_WAIT clock except the
+        // unattributed remainder (nothing owed or presented). A flush on
+        // this edge or the previous one names its refill clocks: a
+        // mispredict (two clocks), any other late redirect (trap, MRET,
+        // resume) and a correct prediction (one clock). Any other clock
+        // waits on fetch supply: an owed response (I-cache miss or fill,
+        // including a stale wrong-path one) or an unaccepted request.
+        pmon_events_o[84] = ifetch_wait && (mispredict_commit_Q102H ||
+            (!late_redirect && refill_q == FETCH_REFILL_MISPREDICT));
+        pmon_events_o[85] = ifetch_wait && !mispredict_commit_Q102H && (late_redirect ||
+            refill_q == FETCH_REFILL_REDIRECT);
+        pmon_events_o[83] = ifetch_wait && !late_redirect && refill_q == FETCH_REFILL_PREDICT;
+        pmon_events_o[86] = ifetch_wait && !late_redirect && refill_q == FETCH_REFILL_NONE &&
+            (fetch_owed_i || fetch_request_stalled_i);
     end
 
     // Halted means drained: nothing in flight and no observation owed.
@@ -252,4 +286,7 @@ module n2d_ctrl (
         trap_commit_Q102H_o && trap_Q103H_i)
     `N2A_ASSERT_NEVER(ctrl_predict_redirect_with_late_flush, clk_i, rst_i,
         predict_redirect_Q101H && late_flush)
+    // The IFETCH_WAIT causes are exclusive and each lies inside IFETCH_WAIT.
+    `N2A_ASSERT(ctrl_ifetch_causes_exclusive, clk_i, rst_i,
+        $onehot0(pmon_events_o[86:83]) && (ifetch_wait || pmon_events_o[86:83] == 4'b0))
 endmodule

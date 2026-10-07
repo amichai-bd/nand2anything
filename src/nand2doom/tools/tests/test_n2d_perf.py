@@ -152,6 +152,36 @@ class N2dPerfTests(unittest.TestCase):
         self.assertEqual(gameplay["cycles"], 350)
         self.assertEqual(summary["gameplay_frame_ipc"], [round(100 / 350, 4)])
 
+    def test_stall_split_lines_and_self_check(self) -> None:
+        classes = ("retire=100 divide=0 uncached_wait=0 dmiss_wait=40 load_use=0 "
+                   "mul_use=0 data_admission=0 serialize=0 ifetch_wait=60 halted=0 other=0")
+        split = ("ifetch_predict=10 ifetch_mispredict=20 ifetch_redirect=2 ifetch_miss=27 "
+                 "ifetch_other=1 dmiss_service=20 dmiss_fetch=4 dmiss_prefetch=3 "
+                 "dmiss_writeback=2 dmiss_debug=0 dmiss_refresh=1 dmiss_cache=10")
+        events = "e2=100 e83=10 e84=20 e85=2 e86=27 e87=9 e88=30 e89=8 e90=3 e91=0"
+        report = (REPORT
+                  + f"pmon scope=gameplay index=1 {events}\ncycles scope=gameplay index=1 {classes}\n"
+                  + f"split scope=gameplay index=1 {split}\n"
+                  + f"pmon scope=total index=0 {events}\ncycles scope=total index=0 {classes}\n"
+                  + f"split scope=total index=0 {split}\n")
+        result = n2d_perf.parse_report(report)
+        self.assertEqual(result["pmon"]["total"]["events"]["IFETCH_SUPPLY_WAIT"], 27)
+        self.assertEqual(result["pmon"]["total"]["events"]["MEM_OWNER_DATA_READ"], 30)
+        self.assertEqual(n2d_perf.check(result, None, None), [])
+        split_report = n2d_perf.summarize(result)["pmon_gameplay"]["stall_split"]
+        ifetch = split_report["ifetch_wait"]
+        self.assertEqual(ifetch["cycles"], 60)
+        self.assertEqual(ifetch["classes"]["ifetch_miss"],
+                         {"cycles": 27, "cycle_percent": 13.5, "parent_percent": 45.0})
+        dmiss = split_report["dmiss_wait"]["classes"]
+        self.assertEqual(sum(c["cycles"] for c in dmiss.values()), 40)
+        self.assertEqual(dmiss["dmiss_service"]["parent_percent"], 50.0)
+        # A split that does not sum to its parent class is a check failure.
+        broken = n2d_perf.parse_report(report.replace("dmiss_cache=10", "dmiss_cache=9"))
+        errors = n2d_perf.check(broken, None, None)
+        self.assertEqual(len(errors), 2)  # the gameplay interval and the total
+        self.assertTrue(all("dmiss_wait split sums to 39, class is 40" in e for e in errors))
+
     def test_report_without_pmon_lines_has_no_stack(self) -> None:
         summary = n2d_perf.summarize(n2d_perf.parse_report(REPORT))
         self.assertNotIn("pmon_total", summary)

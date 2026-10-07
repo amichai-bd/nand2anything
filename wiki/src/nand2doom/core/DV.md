@@ -220,6 +220,17 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   leaf with the default 16-entry BTB: the first iteration trains the buffer,
   so exactly 15 predicted, 3 mispredicts and 16 taken, and IFETCH_WAIT of
   exactly 20 under one-cycle responses.
+- the IFETCH_WAIT causes 83..86, rerunning the prediction program with the
+  same timing and the four selectors swapped: exactly 3 predict bubbles
+  (83), 6 mispredict refill clocks (84) and no redirect refill (85) under
+  one- and three-cycle fetch latency, no supply wait (86) under one-cycle
+  responses and some under three-cycle ones, and the four summing exactly
+  to that run's IFETCH_WAIT (9 and 33);
+- the same split over an ECALL whose handler returns with MRET to a JAL:
+  exactly 1 predict bubble and 4 redirect refill clocks (two per late
+  redirect), summing to IFETCH_WAIT (5 and 24). An assertion in `n2d_ctrl`
+  checks every clock that the causes are exclusive and lie inside
+  IFETCH_WAIT.
 
 - the `n2d_pmon.h` configure sequence, compiled from
   `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
@@ -235,7 +246,11 @@ Directed phases contrast two-master contention with a ready backend and a
 master waiting behind an outstanding transaction (77 only) with real
 downstream refusal (33). Then 3,000 randomized cycles of three-master traffic,
 random readiness, latency and response errors check events 14, 18, 19, 29,
-30, 32 and 34 against an independent transaction model. The seed defaults to
+30, 32 and 34 against an independent transaction model, and also MEM_OWNER_*
+(87..91): exactly the owner of the accepted or outstanding transaction
+(fetch, demand read, prefetch read with the prefetch marker driven on
+randomized D reads, data write, debug) from acceptance through response,
+never with MEM_BACKPRESSURE, each over 50 clocks. The seed defaults to
 71. The cache hit/miss and uncached events are not yet covered by a focused
 test; the performance baseline cross-checks them against the platform's cache
 outputs and traffic.

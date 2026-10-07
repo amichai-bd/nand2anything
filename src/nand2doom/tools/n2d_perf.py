@@ -90,13 +90,25 @@ PMON_EVENTS = {
     67: "UNCACHED_WAIT", 68: "SYSTEM_SERIALIZE_HOLD", 69: "MUL_USE_HOLD",
     76: "DEBUG_HALTED", 77: "MEM_MASTER_WAIT", 78: "BRANCH_PREDICT_TAKEN",
     79: "BRANCH_MISPREDICT", 80: "DCACHE_PREFETCH_ISSUE", 81: "DCACHE_PREFETCH_USEFUL",
-    82: "DCACHE_PREFETCH_DROP",
+    82: "DCACHE_PREFETCH_DROP", 83: "IFETCH_PREDICT_BUBBLE", 84: "IFETCH_MISPREDICT_REFILL",
+    85: "IFETCH_REDIRECT_REFILL", 86: "IFETCH_SUPPLY_WAIT", 87: "MEM_OWNER_FETCH",
+    88: "MEM_OWNER_DATA_READ", 89: "MEM_OWNER_DATA_PREFETCH", 90: "MEM_OWNER_DATA_WRITE",
+    91: "MEM_OWNER_DEBUG",
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
 # the unattributed remainder.
 CYCLE_CLASSES = ("retire", "divide", "uncached_wait", "dmiss_wait", "load_use",
                "mul_use", "data_admission", "serialize", "ifetch_wait", "halted",
                "other")
+# Root-cause split of two stall classes (platform/DV.md "Stall split"): each
+# clock of the parent class is in exactly one of its split classes.
+STALL_SPLIT = {
+    "ifetch_wait": ("ifetch_predict", "ifetch_mispredict", "ifetch_redirect", "ifetch_miss",
+                    "ifetch_other"),
+    "dmiss_wait": ("dmiss_service", "dmiss_fetch", "dmiss_prefetch", "dmiss_writeback",
+                   "dmiss_debug", "dmiss_refresh", "dmiss_cache"),
+}
+SPLIT_CLASSES = tuple(name for names in STALL_SPLIT.values() for name in names)
 
 
 def uart_tokens(inputs: tuple[int, ...] = ()) -> list[int]:
@@ -151,20 +163,22 @@ def parse_report(text: str) -> dict:
                     "pmon": {"total": None, "intervals": []}}
     for line in text.splitlines():
         kind, values = _fields(line.strip())
-        if kind in ("pmon", "cycles"):
+        if kind in ("pmon", "cycles", "split"):
             scope, index = values["scope"], int(values["index"])
+            key = {"pmon": "events", "cycles": "cycles", "split": "split"}[kind]
             if kind == "pmon":
                 data = _pmon_events(values)
             else:
-                data = {name: int(values[name]) for name in CYCLE_CLASSES if name in values}
+                names = CYCLE_CLASSES if kind == "cycles" else SPLIT_CLASSES
+                data = {name: int(values[name]) for name in names if name in values}
             if scope == "total":
                 result["pmon"]["total"] = result["pmon"]["total"] or {}
-                result["pmon"]["total"]["events" if kind == "pmon" else "cycles"] = data
+                result["pmon"]["total"][key] = data
             else:
                 intervals = result["pmon"]["intervals"]
                 if not intervals or intervals[-1]["index"] != index:
                     intervals.append({"index": index, "gameplay": scope == "gameplay"})
-                intervals[-1]["events" if kind == "pmon" else "cycles"] = data
+                intervals[-1][key] = data
         elif kind == "marker":
             result["markers"].append({k: values[k] for k in ("cycle", "value", "retired")})
         elif kind == "frame":
@@ -204,9 +218,39 @@ def parse_report(text: str) -> dict:
     return result
 
 
-def cycle_breakdown(events: dict[str, int], classes: dict[str, int]) -> dict:
+def split_errors(classes: dict[str, int], split: dict[str, int] | None) -> list[str]:
+    """Self-check: each split must sum exactly to its parent class."""
+    if split is None:
+        return []
+    errors = []
+    for parent, names in STALL_SPLIT.items():
+        total = sum(split.get(name, 0) for name in names)
+        if total != classes.get(parent, 0):
+            errors.append(f"{parent} split sums to {total}, class is {classes.get(parent, 0)}")
+    return errors
+
+
+def stall_split(classes: dict[str, int], split: dict[str, int]) -> dict:
+    """Each split class as cycles, percent of all cycles and percent of its
+    parent class."""
+    cycles = sum(classes.values())
+    report: dict = {}
+    for parent, names in STALL_SPLIT.items():
+        parent_cycles = classes.get(parent, 0)
+        report[parent] = {"cycles": parent_cycles, "classes": {
+            name: {"cycles": split.get(name, 0),
+                   "cycle_percent": round(100 * split.get(name, 0) / cycles, 3) if cycles else None,
+                   "parent_percent": (round(100 * split.get(name, 0) / parent_cycles, 2)
+                                      if parent_cycles else None)}
+            for name in names}}
+    return report
+
+
+def cycle_breakdown(events: dict[str, int], classes: dict[str, int],
+                    split: dict[str, int] | None = None) -> dict:
     """IPC first, then the exclusive cycle classes as percentages of all
-    cycles, their coverage, and derived hit ratios and miss latencies."""
+    cycles, their coverage, the stall split, and derived hit ratios and miss
+    latencies."""
     cycles = sum(classes.values())
     retired = events.get("INSTRET", 0)
     stack: dict = {"ipc": round(retired / cycles, 4) if cycles else None,
@@ -215,6 +259,8 @@ def cycle_breakdown(events: dict[str, int], classes: dict[str, int]) -> dict:
         stack["coverage_percent"] = round(100 * (1 - classes.get("other", 0) / cycles), 3)
         stack["cycle_percent"] = {name: round(100 * classes.get(name, 0) / cycles, 3)
                                   for name in CYCLE_CLASSES}
+    if split is not None:
+        stack["stall_split"] = stall_split(classes, split)
 
     def ratio(numerator: int, denominator: int, digits: int = 5):
         return round(numerator / denominator, digits) if denominator else None
@@ -283,18 +329,23 @@ def summarize(result: dict) -> dict:
     pmon = result.get("pmon") or {}
     total = pmon.get("total")
     if total and "events" in total and "cycles" in total:
-        summary["pmon_total"] = cycle_breakdown(total["events"], total["cycles"])
+        summary["pmon_total"] = cycle_breakdown(total["events"], total["cycles"],
+                                                total.get("split"))
     gameplay = [i for i in pmon.get("intervals", []) if i.get("gameplay")
                 and "events" in i and "cycles" in i]
     if gameplay:
         events: dict[str, int] = {}
         classes: dict[str, int] = {}
+        split: dict[str, int] | None = {} if all("split" in i for i in gameplay) else None
         for interval in gameplay:
             for name, value in interval["events"].items():
                 events[name] = events.get(name, 0) + value
             for name, value in interval["cycles"].items():
                 classes[name] = classes.get(name, 0) + value
-        summary["pmon_gameplay"] = cycle_breakdown(events, classes)
+            for name, value in interval.get("split", {}).items():
+                if split is not None:
+                    split[name] = split.get(name, 0) + value
+        summary["pmon_gameplay"] = cycle_breakdown(events, classes, split)
         summary["pmon_gameplay"]["frames"] = len(gameplay)
         summary["gameplay_frame_ipc"] = [
             round(i["events"].get("INSTRET", 0) / sum(i["cycles"].values()), 4)
@@ -430,6 +481,10 @@ def check(result: dict, expect_scene: str | None, expect_scene_vga: str | None) 
         errors.append(f"scene CRC {result['scene'] and result['scene']['crc']} != {expect_scene}")
     if expect_scene_vga and int(result["vga"].get("scene", "0x0"), 16) != int(expect_scene_vga, 16):
         errors.append(f"scene VGA CRC {result['vga'].get('scene')} != {expect_scene_vga}")
+    pmon = result.get("pmon") or {}
+    for scope in [pmon.get("total") or {}] + pmon.get("intervals", []):
+        if "cycles" in scope:
+            errors += split_errors(scope["cycles"], scope.get("split"))
     return errors
 
 

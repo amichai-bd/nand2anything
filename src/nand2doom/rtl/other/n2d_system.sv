@@ -398,6 +398,7 @@ module n2d_system
         .data_miss_event_i(data_miss_event_o),
         .line_request_valid_i(memory_request_valid_o),
         .line_request_ready_i(memory_request_ready_i),
+        .line_request_prefetch_i(dcache_line_prefetch),
         .line_request_write_i(memory_request_write_o),
         .line_response_valid_i(memory_response_valid_i),
         .line_response_error_i(memory_response_error_i),

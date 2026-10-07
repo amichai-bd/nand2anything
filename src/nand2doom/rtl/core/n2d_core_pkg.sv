@@ -56,6 +56,16 @@ package n2d_core_pkg;
         RUN_STATE_HALTED = 2'd2
     } t_run_state;
 
+    // PMON-only record of why fetch was flushed on the previous edge, so the
+    // refill clocks that follow are attributed to it (core/HAS.md
+    // "Performance monitor", IDs 83..86). It never feeds control.
+    typedef enum logic [1:0] {
+        FETCH_REFILL_NONE       = 2'd0,
+        FETCH_REFILL_PREDICT    = 2'd1,
+        FETCH_REFILL_MISPREDICT = 2'd2,
+        FETCH_REFILL_REDIRECT   = 2'd3
+    } t_fetch_refill;
+
     // Q101H instruction slot (the instruction-queue head or the bypassed
     // fetch response) and the Q102H instruction register. predicted_taken
     // records that fetch was redirected to predicted_target when the slot
