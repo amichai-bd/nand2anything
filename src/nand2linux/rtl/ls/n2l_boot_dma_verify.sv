@@ -43,21 +43,8 @@ module n2l_boot_dma_verify #(
     output logic         busy,
     output logic         fault
 );
-    typedef enum logic [2:0] {
-        VF_IDLE, VF_RECEIVE, VF_DRAIN, VF_SCAN, VF_SEND, VF_TX_DRAIN, VF_FAULT
-    } t_phase;
-    typedef struct packed {
-        t_phase phase;
-        logic [3:0] rx_index;
-        logic [6:0] tx_index;
-        logic [31:0] age;
-        logic [31:0] rx_crc;
-        logic [31:0] received_crc;
-        logic [31:0] query_generation;
-        logic [527:0] reply_payload;
-        logic [31:0] tx_crc;
-    } t_state;
-    t_state state_q, state_d;
+    import n2l_boot_dma_pkg::*;
+    t_boot_dma_verify_state state_q, state_d;
     logic [31:0] complete_crc, final_tx_crc;
 
     `N2A_ASSERT_PARAM(g_verify_rx_gap,

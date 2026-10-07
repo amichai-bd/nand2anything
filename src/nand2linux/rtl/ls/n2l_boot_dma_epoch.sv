@@ -57,25 +57,9 @@ module n2l_boot_dma_epoch (
     output logic         all_committed,
     output logic         fault
 );
-    typedef struct packed {
-        logic         active;
-        logic         fault;
-        logic [31:0]  generation;
-        logic [31:0]  firmware_len;
-        logic [31:0]  kernel_len;
-        logic [31:0]  dtb_len;
-        logic [127:0] firmware_crc;
-        logic [127:0] kernel_crc;
-        logic [127:0] dtb_crc;
-        logic [1:0]   admit_role;
-        logic [31:0]  admit_offset;
-        logic [16:0]  admit_seq;
-        logic [1:0]   store_role;
-        logic [31:0]  store_offset;
-        logic [16:0]  store_seq;
-    } t_state;
+    import n2l_boot_types_pkg::*;
 
-    t_state state_q, state_d;
+    t_boot_dma_epoch_state state_q, state_d;
     logic layout_valid;
     logic [31:0] admit_base, store_base;
     logic [31:0] admit_len, store_len;
