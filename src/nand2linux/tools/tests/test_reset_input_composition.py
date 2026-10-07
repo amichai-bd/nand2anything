@@ -58,10 +58,8 @@ class ResetInputComposition(unittest.TestCase):
             # their HDL ordering is identical, not arbitrary *.v stripping.
             companion = ['src/nand2linux/dv/reset/n2l_warm_soc_lint.v'] if name.startswith('n2l_warm_reset_soc') else []
             self.assertEqual(targets[name]['sources'], halt[:1]+companion+halt[1:], name)
-        from . import test_rtl_paths as paths
-        paths.check_warm_soc_admission(
-            paths.build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT),
-            lambda name: (ROOT/name).read_bytes())
+        # Lint-control and closure admission pins of these targets belong to
+        # their owner test, test_warm_soc_admission (pin re-qualification: #203)
         for path in ('src/common/rtl/n2a_cdc_bit_sync.sv',
                      'src/common/rtl/n2a_ps2_rx.sv',
                      'src/nand2linux/rtl/other/n2l_ps2.sv',
