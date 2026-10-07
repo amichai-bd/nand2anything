@@ -8,7 +8,7 @@
 "url":"https://github.com/amichai-bd/nand2anything/pull/330"
 },
 "commits":{
-"measured":"d05b75593b3fc3179ea0551dadaf8a7b4a0bd91d",
+"measured":"4792a987b089e67b7c8fdd9c04bdabec3c92ca37",
 "base":"3817727de1b1a632c55a9fdde2b8ceff36516e68",
 "merge":null
 },
@@ -19,7 +19,7 @@
 "tier":"fast",
 "head":{
 "identity":{
-"git_sha":"d05b75593b3fc3179ea0551dadaf8a7b4a0bd91d",
+"git_sha":"4792a987b089e67b7c8fdd9c04bdabec3c92ca37",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -31,7 +31,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"bendavidhome",
-"wall_seconds":383.3,
+"wall_seconds":532.5,
 "passed":true
 },
 "metrics":{
