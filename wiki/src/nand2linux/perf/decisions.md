@@ -32,6 +32,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 | [#306](studies/306.md) | FE_ADMIT, FE_L1 and XLATE_REPLAY split | D4 follow-ups |
 | [#308](studies/308.md) | Branch predictor (BTB + RAS) | D3, D4 |
 | [#316](studies/316.md) | Translation (TLB reach, flushes, walker) | D5, D7 |
+| [#312](studies/312.md) | SDRAM and memory-controller clock domain | D6 |
 
 ## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
 
@@ -191,3 +192,25 @@ comments and PRs. Keep it short; the study page holds the tables.
 - **Links.** [#329](https://github.com/amichai-bd/nand2anything/issues/329),
   [PR #340](https://github.com/amichai-bd/nand2anything/pull/340); study
   [#316](studies/316.md).
+## D6: a 100 MHz SDRAM and memory-controller domain with a 32-bit bus (2026-10-07)
+
+- **Question.** Memory-bound CPI is 22% of Fast cycles. The SDRAM device and
+  the memory controller run at the 25 MHz core clock with half of the bus.
+- **Decision (owner).** Move `n2l_mem_ctrl`, `n2l_sdram_ctrl` and the SDRAM
+  I/O to a 100 MHz domain (`clk_mem`, 4x the core clock, same PLL), with the
+  32-bit bus, a -3 ns device clock and I/O-element capture. The core, caches,
+  TLBs and MMU stay at 25 MHz. The 50 MHz options remain comparison points;
+  the MC at 50 MHz is the fallback.
+- **Expected.** Simulation, measured in the #312 prototype:
+  - +22.0% Fast weighted IPC on main + #307 (0.4312 to 0.5260) for the
+    implementable design;
+  - +23.1% with an ideal crossing;
+  - +22.4% Standard (ideal crossing) on `4bb8734`.
+
+  A standalone Quartus compile closes the 100 MHz MC/controller domain, the
+  SDRAM I/O at the board pins and both crossings at all corners (Slow 85 C
+  +0.405 ns).
+- **Measured.** To be added by the implementation PRs.
+- **Links.** [#312](https://github.com/amichai-bd/nand2anything/issues/312),
+  [study](studies/312.md), [specification](../platform/memory-clock-domain.md),
+  PR_LINK.

@@ -22,7 +22,9 @@ its capacity and utilization are already exhausted, and the planned
 nand2linux logic will not fit it
 ([project architecture](../../../project/architecture.md#nand2linux-board)).
 
-The DE2-115 runs the repository's 25 MHz for the CPU/CLINT/controller clock,
+The DE2-115 runs the repository's 25 MHz for the CPU/CLINT/controller clock
+(the [memory clock domain](memory-clock-domain.md) specifies the approved
+100 MHz SDRAM and memory-controller target, not yet implemented),
 the SDRAM clock (shifted 180 degrees, 20 ns) and the pixel clock. The
 software-visible timebase stays in 12.5 MHz units: the board top's
 `CLK_SCALE` (2) keeps the 16550 baud, the 12.5 MHz CLINT timebase and the
