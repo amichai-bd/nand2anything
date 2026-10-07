@@ -257,6 +257,7 @@ module n2d_if #(
     // Return-address stack: circular, so a push when full overwrites the
     // oldest entry; count says how many entries are live.
     //----------------------------------------------------------
+    generate
     if (RAS_DEPTH > 0) begin : g_ras
         localparam int INDEX_BITS = $clog2(RAS_DEPTH);
 
@@ -305,11 +306,13 @@ module n2d_if #(
         logic unused_ras;
         assign unused_ras = ^{ras_clear_i, ras_push, ras_pop};
     end
+    endgenerate
 
     //----------------------------------------------------------
     // Branch target buffer: direct mapped by PC[INDEX+1:2], tagged by the
     // next BTB_TAG_BITS PC bits; an entry holds a word-aligned target.
     //----------------------------------------------------------
+    generate
     if (BTB_ENTRIES > 0) begin : g_btb
         localparam int INDEX_BITS = $clog2(BTB_ENTRIES);
         localparam int TAG_LOW = INDEX_BITS + 2;
@@ -373,6 +376,7 @@ module n2d_if #(
         assign unused_btb = ^{btb_update_i, btb_update_pc_i, btb_update_taken_i,
                               btb_update_target_i};
     end
+    endgenerate
 
     `N2A_ASSERT(if_queue_no_overflow, clk_i, rst_i,
         !(push && entry0_after_pop.valid && entry1_after_pop.valid && !flush_i))

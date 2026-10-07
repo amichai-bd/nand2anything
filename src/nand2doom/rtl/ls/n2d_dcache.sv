@@ -79,14 +79,8 @@ module n2d_dcache #(
     localparam int unsigned BUFFER_SLOTS = PREFETCH ? PREFETCH_LINES : 1;
     localparam int unsigned SLOT_WIDTH = BUFFER_SLOTS > 1 ? $clog2(BUFFER_SLOTS) : 1;
 
-    generate
-    if (WAYS != 2 && WAYS != 4) begin : g_unsupported_ways
-        $error("n2d_dcache supports WAYS of 2 or 4");
-    end
-    if (PREFETCH_LINES > 2) begin : g_unsupported_prefetch
-        $error("n2d_dcache supports PREFETCH_LINES of 0, 1 or 2");
-    end
-    endgenerate
+    `N2A_ASSERT_INITIAL(WAYS == 2 || WAYS == 4)
+    `N2A_ASSERT_INITIAL(PREFETCH_LINES <= 2)
 
     // The maintenance states stay last: the RAM read address selects the
     // walk set for every state at or after STATE_MAINTENANCE_READ.
