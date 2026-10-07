@@ -859,6 +859,10 @@ Linux runs without its ASID allocator. On every context switch it writes
 `satp` and then executes `sfence.vma x0, rs2` with `rs2` holding 0, which
 keeps global kernel entries.
 
+**Capacity.** Each TLB holds 16 entries (`n2l_pkg::TLB_ENTRIES`), fully
+associative. A fill replaces an overlapping entry in place, else the
+lowest invalid entry, else the round-robin victim.
+
 **Entry tag.** Each entry holds its virtual page number, a megapage bit and
 the leaf PTE bits, including G. No ASID is stored. The entry's G is the
 leaf's G. A global pointer above a non-global leaf leaves the entry
