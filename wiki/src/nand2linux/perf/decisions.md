@@ -209,7 +209,8 @@ comments and PRs. Keep it short; the study page holds the tables.
 
   A standalone Quartus compile closes the 100 MHz MC/controller domain, the
   SDRAM I/O at the board pins and both crossings at all corners (Slow 85 C
-  +0.405 ns).
+  +0.097 ns after correcting DQ hold and scoping request multicycles).
+  This is a thin standalone margin; C_io remains the 50 MHz fallback.
 - **Measured.** To be added by the implementation PRs.
 - **Links.** [#312](https://github.com/amichai-bd/nand2anything/issues/312),
   [study](studies/312.md), [specification](../platform/memory-clock-domain.md),

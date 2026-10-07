@@ -61,7 +61,8 @@ clock pressure on the core as an optimization) is kept.
   - the status levels `writes_pending` and `drained`.
 - The boot-DMA owner joins the MC in `clk_mem` at the same kind of boundary:
   its request record and response.
-- No other signal crosses.
+- The phase indicator, reset release and warm-reset control levels also cross,
+  with the single-cycle timing specified below. No other signal crosses.
 
 ## Clocks and PLL
 
@@ -92,7 +93,7 @@ rules:
 
 1. **Phase indicator.** One `clk_mem` signal, `mem_last`, is high in the
    fourth (last) `clk_mem` cycle of each `clk_cpu` period. It is derived from:
-   - a `clk_cpu` toggle register;
+   - a `clk_cpu` toggle register, sampled at the next `clk_mem` edge (10 ns);
    - its `clk_mem` copy (the two differ only in the first fast cycle after a
      slow edge);
    - a 2-bit `clk_mem` counter restarted there.
@@ -137,27 +138,36 @@ rules:
 6. **Forbidden:**
    - a combinational path from a `clk_mem` register into `clk_cpu` logic, or
      from `clk_cpu` logic into a `clk_mem` register that is not qualified by
-     `mem_last`;
+     `mem_last`, except the separately timed next-edge controls below;
    - a `clk_cpu` signal used in `clk_mem` without a registered source;
    - clock gating or fabric-derived clocks;
    - a two-flop synchronizer or async FIFO across this boundary. They are not
      needed, and they would add 2-3 fast cycles each way; the `x4`
      sensitivity in the evidence bounds that cost.
 
+The phase toggle and counter, reset release, and the registered warm-reset
+levels `quiesce` and `commit_pending` are next-edge controls. They are not
+`mem_last`-qualified: their slow-to-fast paths retain the 10 ns check, with
+no multicycle exception. These controls are the explicit exceptions to
+rule 6; request and payload registers still obey rule 2.
+
 ## Reset sequencing
 
-- `rst` is the PLL-locked button reset, synchronized to `clk_cpu`
-  (`n2l_reset_sync`, as today).
-- `clk_mem` uses the same synchronizer output. It is a `clk_cpu` register, so
-  it changes only at aligned edges and is synchronous to both domains. No
-  second synchronizer is needed, and TimeQuest times it as an ordinary path
-  with the slow-to-fast multicycle below.
+- `rst` is the PLL-locked button reset from `n2l_reset_sync`, as today.
+  It asserts asynchronously and releases synchronously at a `clk_cpu` edge.
+  Both domains see assertion immediately; it does not change only at aligned
+  edges during assertion.
+- `clk_mem` uses the same synchronizer output. Release is timed as a
+  next-edge recovery path at 10 ns, without a slow-to-fast multicycle.
+  No second synchronizer is needed between the PLL-related clocks.
 - The phase-indicator toggle and counter reset with it. `mem_last` is valid
   from the first slow edge after release.
 - SDRAM power-up, the initialization chain, refresh and warm REINIT run
   entirely in `clk_mem`.
 - The [warm-reset](../reset/MAS.md) supervisor stays in `clk_cpu`:
   - `reset_commit` is slow-to-fast qualified;
+  - `quiesce` and `commit_pending` are registered next-edge levels, timed
+    at 10 ns without `mem_last` qualification;
   - `memory_safe` and `engine_ready` are registered levels;
   - `reinit_done` is a held pulse.
 - The registered recurrences hold in `clk_mem` cycles for the engine. The
@@ -254,10 +264,11 @@ rules:
 
 | Path class | Budget | Requirement |
 | --- | --- | --- |
-| `clk_mem` register to register | 10 ns | Every MC and SDRAM-controller path, with the four MC changes below |
+| `clk_mem` register to register | 10 ns | Every MC and SDRAM-controller path, with the five MC changes below |
 | SDRAM sequencer next-state and command decode into I/O output registers | 10 ns | Commands decoded from next state; the 128-to-32-bit write-beat mux selected by a registered beat index |
 | I/O input register to line register | 10 ns | Beat placement by a registered beat index (a 4-way demultiplexer) |
 | `clk_cpu` to `clk_mem` (TQ request registers into the MC's queue inputs) | 40 ns (multicycle) | Valid only through `mem_last` qualification; payload registered in `clk_cpu` |
+| Phase toggle/counter, reset release, `quiesce` and `commit_pending` | 10 ns (single-cycle; recovery for reset release) | Registered next-edge controls, excluded from request multicycles |
 | `clk_mem` hold and credit registers to `clk_cpu` | 40 ns (multicycle) | Registers that load only in the `mem_last` cycle; the TQ-side logic may use them directly |
 | `DRAM_*` outputs to the device | Device edge 7 ns after launch | I/O output registers; SDC output budget (-max 2.5 / -min -1.8 ns) |
 | `DRAM_DQ` to the I/O input register | 13 ns (launch at -3 ns, latch one cycle after the next edge) | SDC input budget (-max 7.0 / -min 1.7 ns) |
@@ -317,23 +328,28 @@ Worst setup slack (ns) at Slow 1200 mV 85 C, per fix step:
 | v4: + change 2 | -0.696 (93.5 MHz) | see note | +37.3 | 5,485 |
 | v5: + change 4 | -0.033 (99.7 MHz) | see note | +38.0 | 5,589 |
 | v6: + change 5 | +0.319 (103.3 MHz) | see note | +37.7 | 5,594 |
-| **final, all DE2-115 pins placed** | **+0.405 (104.2 MHz)** | **+1.562** | **+37.8** | **5,595** |
+| v8: all DE2-115 pins placed, before SDC corrections | +0.405 (104.2 MHz) | +1.562 | +37.8 | 5,595 |
+| **v9: corrected DQ hold and scoped request multicycles** | **+0.097 (100.98 MHz)** | **+1.575** | **+36.963** | **5,686** |
 
 Note: until the final step, `DRAM_DQ[31:16]` had no location in the study
 project. One fitter-placed upper-DQ pin per fit missed by about 0.33 ns; every
 board-assigned pin passed at +1.56 ns or better.
 
-Final result, worst slack (ns) per path class and corner:
+The v8 constraints incorrectly relaxed DQ hold and all slow-to-fast controls.
+Only v9 is the final feasibility result: it removes the DQ hold multicycle
+and scopes request multicycles to the qualified source registers.
+
+Final result (v9), worst slack (ns) per path class and corner:
 
 | Path class | Slow 85 C setup / hold | Slow 0 C setup / hold | Fast 0 C setup / hold |
 | --- | --- | --- | --- |
-| `clk_mem` register to register | +0.405 / +0.383 | +1.119 / +0.336 | +4.377 / +0.172 |
-| SDRAM outputs (to `sdram_clk`) | +1.562 / +3.076 | +1.930 / +2.807 | +2.846 / +2.165 |
-| DQ read capture (from `sdram_clk`, -3000 ps) | +3.931 / +9.745 | +4.017 / +9.700 | +4.377 / +9.185 |
-| `clk_cpu` to `clk_mem` (40 ns multicycle) | +26.748 / +0.516 | +27.672 / +0.475 | +33.275 / +0.214 |
-| `clk_mem` views to `clk_cpu` (40 ns multicycle) | +38.091 / +0.438 | +38.292 / +0.405 | +39.015 / +0.160 |
+| `clk_mem` clock setup / register hold (setup includes DQ input) | +0.097 / +0.383 | +0.866 / +0.336 | +2.894 / +0.173 |
+| SDRAM outputs (to `sdram_clk`) | +1.575 / +3.065 | +1.941 / +2.796 | +2.853 / +2.159 |
+| DQ read capture (from `sdram_clk`, -3000 ps) | +1.202 / +2.052 | +1.719 / +1.633 | +2.894 / +0.445 |
+| `clk_cpu` to `clk_mem` (qualified requests at 40 ns; next-edge controls at 10 ns) | +1.240 / +0.613 | +1.971 / +0.579 | +5.490 / +0.242 |
+| `clk_mem` views to `clk_cpu` (40 ns multicycle) | +36.963 / +0.446 | +37.187 / +0.411 | +38.334 / +0.165 |
 
-- Resources: 5,595 LEs and 3,292 registers (5% of the EP4CE115), 0 M9K.
+- Resources (v9): 5,686 LEs and 3,426 registers (5% of the EP4CE115), 0 M9K.
   The compile takes about 2 minutes.
 - **Optimization options.** The result is identical with and without
   explicit physical-synthesis assignments (Quartus `PHYSICAL_SYNTHESIS_*`). The
@@ -343,9 +359,12 @@ Final result, worst slack (ns) per path class and corner:
 
 ### Remaining risk and fallback
 
-- **Margin.** The +0.405 ns Slow 85 C margin (4%) was reached in a standalone
+- **Feasibility.** 100 MHz remains feasible in this standalone study: every
+  corrected setup and hold check is positive. This is not full-design or
+  physical acceptance.
+- **Margin.** The +0.097 ns Slow 85 C margin (under 1%) was reached in a standalone
   project. In the full design, placement contention with the core, caches and
-  VGA may cost margin. The MC implementation issue closes it in the full
+  VGA may consume this thin margin. The 50 MHz C_io fallback stays available. The MC implementation issue closes it in the full
   compile; additional local pipelining is limited by the one-cycle budget
   above.
 - **Fallback.** Configuration C_io is the MC and controller at 50 MHz with
@@ -371,10 +390,13 @@ set_input_delay  -clock sdram_clk -max 7.0  [get_ports {DRAM_DQ[*]}]
 set_input_delay  -clock sdram_clk -min 1.7  [get_ports {DRAM_DQ[*]}]
 # Read capture one full cycle after the next clk_mem edge
 set_multicycle_path -setup -end 2 -from [get_clocks sdram_clk] -to [get_clocks clk_mem]
-set_multicycle_path -hold  -end 1 -from [get_clocks sdram_clk] -to [get_clocks clk_mem]
-# Slow to fast: consumed only in the mem_last cycle
-set_multicycle_path -setup -end 4 -from [get_clocks clk_cpu] -to [get_clocks clk_mem]
-set_multicycle_path -hold  -end 3 -from [get_clocks clk_cpu] -to [get_clocks clk_mem]
+# No DQ hold multicycle: DQ changes every 10 ns. Check against the next
+# beat (+7 ns launch, +10 ns capture): the true +3 ns hold relationship.
+# Slow to fast: only mem_last-qualified TQ request/payload source registers
+set qualified [get_registers {fetch_q* data_q* fill_q* fetch_id_q* fill_id_q* fill_demand_q promote_q promote_line_q* wr_q* wr_line_q*}]
+set_multicycle_path -setup -end 4 -from $qualified -to [get_clocks clk_mem]
+set_multicycle_path -hold  -end 3 -from $qualified -to [get_clocks clk_mem]
+# Phase toggle/counter, reset release, quiesce and commit_pending stay at 10 ns.
 # Fast to slow: only from the aligned-edge hold and credit registers
 set_multicycle_path -setup -start 4 -from [get_registers {*xdom_hold_view*}] -to [get_clocks clk_cpu]
 set_multicycle_path -hold  -start 3 -from [get_registers {*xdom_hold_view*}] -to [get_clocks clk_cpu]
@@ -382,9 +404,11 @@ set_multicycle_path -hold  -start 3 -from [get_registers {*xdom_hold_view*}] -to
 
 - `clk_cpu`, `clk_mem` and `sdram_clk` form one synchronous group. The pixel
   and DAC clocks stay asynchronous to it.
-- The slow-to-fast multicycle is clock-wide, as in the study compile. It is
-  correct only because rule 2 qualifies every `clk_cpu`-to-`clk_mem` path
-  with `mem_last`. The structural CDC check of the DV plan enforces that.
+- The slow-to-fast multicycle names only the `mem_last`-qualified TQ
+  request/payload source registers used by the study. The implementation
+  maps this collection to its actual TQ registers and checks membership;
+  phase toggle/counter, reset release, `quiesce` and `commit_pending` are
+  excluded and keep their single-cycle checks.
 - The fast-to-slow multicycle is restricted by name to the hold and credit
   registers. Any other `clk_mem`-to-`clk_cpu` path is still timed at 10 ns,
   so a rule-6 violation fails timing instead of hiding.
@@ -401,7 +425,7 @@ set_multicycle_path -hold  -start 3 -from [get_registers {*xdom_hold_view*}] -to
 | Integer-ratio clocking under Verilator | The fixture generates `clk_cpu` and an edge-aligned `clk_mem` (half period 5 ns, initial phase chosen so rising edges coincide). All registers use non-blocking semantics, so coincident edges sample pre-edge values as in hardware. |
 | Neutral harness | At ratio 1 with today's profile, the composition is bit-identical to the single-clock SoC on the Fast tier: every phase's cycles and every histogram. |
 | Crossing protocol assertions | One `mem_last`-qualified acceptance per slow cycle per channel; no hold overrun; hold payload stable while pending; credit views never grant a slot the fast side cannot take; no response without an accepted request |
-| Structural CDC rules | Not provable by Verilator: Verilator shows behavior at an ideal edge relationship only. Covered by a lint/netlist script that lists every `clk_mem`/`clk_cpu` register pair and fails on a crossing whose source is not a hold/credit register or whose destination is not `mem_last`-qualified. Also covered by the TimeQuest clock-transfer and unconstrained-path reports, and by Quartus reporting no asynchronous transfer between the two clocks. |
+| Structural CDC rules | Not provable by Verilator: Verilator shows behavior at an ideal edge relationship only. Covered by a lint/netlist script that lists every `clk_mem`/`clk_cpu` register pair and fails on a crossing whose source is not a hold/credit register or whose destination is not `mem_last`-qualified, except an explicitly listed next-edge control (phase toggle/counter, reset release, `quiesce`, `commit_pending`). The script verifies those controls have registered sources and no multicycle exception; reset release keeps its recovery check. It checks the SDC request-source collection against the qualified paths. Also covered by the TimeQuest clock-transfer and unconstrained-path reports, and by Quartus reporting no asynchronous transfer between the two clocks. |
 | Controller | The `n2l_sdram_ctrl` spacing assertions at the 10 ns profile; the pin model's protocol checks with clock-scaled power-up and refresh and an independent ns-derived tRC bound; G3 directed tests at BL4 with all four byte lanes; the read capture at CL + 1 with the device edge 3 ns ahead |
 | Refresh | Deadline assertion at 781 `clk_mem` cycles; refresh never starved by back-to-back operations |
 | Warm reset | The reset DV plan's REINIT, safe-offer and injected-stall tests with the 4:1 crossing |
