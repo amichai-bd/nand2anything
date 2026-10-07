@@ -309,6 +309,12 @@ Checks, in order, all against the prediction carried with the slot:
    a `fence.i`) refetches its successor (`pc + 4`) as it enters Q102H, the
    same way as a decode prediction, and carries no prediction into Q102H. An
    assertion requires every predicted-taken Q102H slot to be a branch or jump.
+   The check runs in decode, not Q102H, because a non-transfer in Q102H can be
+   any instruction: a load or store waiting for D-cache admission, a
+   multiply/divide or a held atomic. A Q102H redirect for it would have to
+   wait for those stalls, putting `dmem_stall_Q102H` (the D-cache admission
+   path) on the `next_pc` select. A branch or jump never waits for them, so
+   the Q102H checks keep today's branch-redirect gating.
 2. **Direction (Q102H).** A branch predicted taken that resolves not taken
    redirects to its successor (`n2l_exe` steers `pc + 4` onto the branch
    target).
