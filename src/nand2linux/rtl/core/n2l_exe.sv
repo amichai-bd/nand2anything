@@ -62,6 +62,9 @@ module n2l_exe
     output n2l_pkg::t_csr_req            csr_req_Q102H,
     output n2l_pkg::t_csr_trap_req       csr_trap_req_Q102H,
     output logic [n2l_pkg::RV_XLEN-1:0]   csr_wr_data_Q102H,
+    // Page number of the Q102H slot's forwarded rs1 (the CSR write data: an
+    // sfence.vma has no immediate), the address of a TLB invalidation
+    output logic [n2l_pkg::SV32_VPN_W-1:0] inval_vpn_Q102H,
     output n2l_pkg::t_csr_trace          csr_trace_Q103H,
     output logic [n2l_pkg::RV_XLEN-1:0]   csr_rd_data_Q103H,
     // Forwarded rs2 of the Q102H slot: the rv_atomic sequencer captures it
@@ -306,6 +309,8 @@ module n2l_exe
     // immediate. SET/CLEAR with a zero source is a read with no write effect.
     assign csr_imm_data_Q102H = {{(n2l_pkg::RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
     assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : fwd_rs1_data_Q102H;
+    // rv_mmu registers it at the fence's edge: only flops load this net
+    assign inval_vpn_Q102H    = csr_wr_data_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
     assign csr_req_Q102H.op = ctrl.csr_op_Q102H;
     assign csr_req_Q102H.addr = ctrl.csr_addr_Q102H;
     assign csr_req_Q102H.wr_data = csr_wr_data_Q102H;

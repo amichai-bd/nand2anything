@@ -758,8 +758,86 @@ shape: outside the mapped windows, or in the PS/2 window, is an access
 fault), from registered state only, so its request never depends on the
 load/store check port and its address mux (the Q103 translation, the held
 lr/sc/AMO). A data cache that cannot admit the PTE lookup (`dmem_ready`)
-or a flush drops the walk as before. Each PTE load costs one cycle more
+or a TLB invalidation ([below](#tlb-invalidation)) drops the walk as before. Each PTE load costs one cycle more
 than a combinational decode: two per 4 KiB walk, one per megapage.
+
+### TLB invalidation
+
+The I-TLB and D-TLB (`n2l_tlb`) invalidate selectively, following
+Volume II "Supervisor Memory-Management Fence Instruction" for Sv32 with
+**ASIDLEN = 0**: `satp.ASID` is read-only zero, as on the pinned Spike, so
+Linux runs without its ASID allocator. On every context switch it writes
+`satp` and then executes `sfence.vma x0, rs2` with `rs2` holding 0, which
+keeps global kernel entries.
+
+**Entry tag.** Each entry holds its virtual page number, a megapage bit and
+the leaf PTE bits, including G. No ASID is stored. The entry's G is the
+leaf's G. A global pointer above a non-global leaf leaves the entry
+non-global, which can only drop more entries than required.
+
+**Request.** `n2l_ctrl` raises the request (`t_mmu_ctrl.inval_Q102H`) with
+its form when the `sfence.vma` or `satp` write is in Q102 with final
+operands. The form comes from the register indices, never the values:
+`inval_by_addr_Q102H` is set for `rs1` ≠ `x0`, and `inval_nonglobal_Q102H`
+for `rs2` ≠ `x0` or a `satp` write. Because ASIDLEN is 0, the hart ignores
+every bit of the `rs2` value, so an ASID always matches and a non-`x0`
+`rs2` only restricts the drop to non-global entries. `sfence.vma` reads
+`rs1` like any other consumer: the load-use replay covers its address
+operand.
+
+| Operation | Entries dropped |
+| --- | --- |
+| reset | all |
+| `sfence.vma x0, x0` | all, global included |
+| `sfence.vma rs1, x0` | those whose mapping covers `rs1`, global included |
+| `sfence.vma x0, rs2` | all with G = 0 |
+| `sfence.vma rs1, rs2` | those with G = 0 whose mapping covers `rs1` |
+| `satp` write | all with G = 0 (as `sfence.vma x0, rs2`) |
+| `satp` read | none |
+
+An entry's mapping covers an address under the lookup predicate:
+`VPN[1]` equal, and `VPN[0]` equal unless the entry is a megapage. So a
+megapage containing `rs1` is dropped, and a 4 KiB entry is dropped only
+for its own page. The `satp` write rule is stricter than the
+architecture, which lets stale translations persist until the next fence.
+It costs nothing, because Linux fences right after the write. It also
+matches Spike, which drops its translations on a `satp` write, so the
+lockstep tracker never sees a translation that is stale on n2l only. A
+fence that traps (TVM, U-mode) still invalidates, which software cannot
+observe.
+
+**Timing.** The forwarded `rs1` is already on the critical Q102 path, so
+it feeds only flops. `n2l_mmu` registers the request at the Q102 edge T
+of the fence (`tlb_inval_Q103H`, an `n2l_pkg::t_tlb_inval`). Only its
+valid bit resets; the form and the page number of `rs1` are plain flops,
+the page number taken from `n2l_exe`'s CSR write data, which is the
+forwarded `rs1` for `sfence.vma`. Both TLBs apply the request at edge
+T+1. Their kill vector compares registered values with the entries.
+
+**Ordering.** In cycle T+1 the fence or `satp` write is in Q103, Q102
+holds the bubble its refetch left, and the refetched successor is in Q100,
+looking up the I-TLB against arrays the request has not changed yet. So
+the cycle the request is applied is masked:
+
+- **Lookups.** In cycle T+1 both TLBs answer a miss. The successor holds
+  its PC for one cycle and hits the post-request array at T+2. No D-TLB
+  lookup happens in T+1: there is no held-slot lookup and no Q103 access
+  issue. The cost is one fetch bubble per fence or `satp` write.
+- **Walks.** The request (every form, and a `satp` write) drops the walk
+  in flight at edge T, decided from decode bits only. No walk starts in
+  cycle T or T+1, and no fill lands in either cycle
+  (`mmu_fill_in_inval_cycle`). A walk that read a PTE before the fence
+  therefore never installs it, and the held request walks again against
+  the new tables. A fill offered in a request's cycle loses to it.
+- **Fetch.** The fetch side's recorded fault is cleared at edge T.
+- **Pipeline.** Both instructions refetch their successor, so no younger
+  word translated before the request survives. No second request can
+  follow in T+1 (`mmu_inval_back_to_back`), and no older load or store is
+  unverified in Q103 at edge T (the guard of
+  [data-side VIPT](#data-side-vipt-and-late-faults)).
+
+The request adds no pipeline stage. Its compares run from flops to the
+entries' valid flops.
 
 ### Interrupt acceptance
 

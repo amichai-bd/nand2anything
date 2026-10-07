@@ -8,13 +8,17 @@
 //     cpi.CPI_XLATE_<class> per phase (every 4-bit code is named).
 //  2. Miss causes: a shadow history per TLB side records how each
 //     translation last left the TLB (evicted by a round-robin fill, dropped
-//     by a megapage fill that overlaps it, or flushed by sfence.vma, a satp
-//     write or a satp read). Each walk that fills is classified by the history
+//     by a megapage fill that overlaps it, or invalidated by sfence.vma or a
+//     satp write; a satp read invalidates nothing since #323, so its cause
+//     stays zero). Each walk that fills is classified by the history
 //     of the page (megapage: its 4 MiB region) it fills: never present (cold)
 //     or the way it left. Split by the privilege the walk was accepted in.
 //  3. Walk outcomes per side: fills (above), faults and drops by reason.
-//  4. Flushes by form (sfence.vma x0/x0, addr, asid, addr+asid; satp write;
-//     satp read) and the valid I/D entries each one drops.
+//  4. Invalidations by form (sfence.vma x0/x0, addr, asid, addr+asid; satp
+//     write) and the I/D entries each one drops. The request is counted in
+//     its Q102 cycle; the RTL applies it one edge later (MAS.md "TLB
+//     invalidation"), so the entries it drops are each TLB's kill vector in
+//     that cycle (inval_apply), and only they enter the shadow history.
 // Counter lines follow n2l_perf_count.sv.
 
 module n2l_perf_xlate #(
@@ -45,8 +49,11 @@ module n2l_perf_xlate #(
     // why a fetch walk has not been granted (n2l_ctrl mmu_fetch_req_valid_Q100H terms)
     input  logic older_in_flight,         // an older slot or data access is still in the pipe
     input  logic dmem_busy,
-    // TLB flush (mmu_ctrl.flush_Q102H) and the Q102 instruction that caused it
+    // TLB invalidation request (mmu_ctrl.inval_Q102H) and the Q102
+    // instruction that caused it; the cycle it is applied (tlb_inval_Q103H)
+    // and the entries each TLB drops then (n2l_tlb kill_vec)
     input  logic flush,
+    input  logic inval_apply,
     input  logic is_sfence,
     input  logic [4:0] rs1,
     input  logic [4:0] rs2,
@@ -55,6 +62,7 @@ module n2l_perf_xlate #(
     input  logic [4:0] csr_imm,
     // the two TLBs (index 0: I-TLB, 1: D-TLB) and the walker's fill entry
     input  logic [ENTRIES-1:0] tlb_valid [2],
+    input  logic [ENTRIES-1:0] tlb_kill [2],
     input  logic [ENTRIES-1:0] tlb_overlap [2],
     input  logic [n2l_pkg::SV32_VPN_W-1:0] tlb_vpn [2][ENTRIES],
     input  logic tlb_mega [2][ENTRIES],
@@ -184,8 +192,17 @@ module n2l_perf_xlate #(
     assign flush_form = is_sfence ? {1'b0, rs2 != 5'd0, rs1 != 5'd0} : (satp_writes ? F_SATP_WRITE : F_SATP_READ);
     assign flush_event = flush && !flush_q;
     always @(posedge clk) flush_q <= !rst && flush;
+    byte unsigned flush_code;
+    assign flush_code = is_sfence ? H_SFENCE : (satp_writes ? H_SATP_WRITE : H_SATP_READ);
+    // The request's form and history code, held for the cycle it is applied
+    logic [2:0] apply_form;
+    byte unsigned apply_code;
+    always @(posedge clk) if (flush) begin
+        apply_form <= flush_form;
+        apply_code <= flush_code;
+    end
     logic [$clog2(ENTRIES + 1)-1:0] lost [2];
-    always_comb for (int s = 0; s < 2; s++) lost[s] = $countones(tlb_valid[s]);
+    always_comb for (int s = 0; s < 2; s++) lost[s] = $countones(tlb_kill[s]);
     localparam string FORM_NAMES [FORMS] = '{"sfence_all", "sfence_addr", "sfence_asid", "sfence_addr_asid",
                                              "satp_write", "satp_read"};
     longint unsigned flushes [PHASES][FORMS];
@@ -197,8 +214,10 @@ module n2l_perf_xlate #(
     // Private accumulators are updated in place (n2l_perf_count.sv)
     function automatic void count_flush();
         if (flush_event) flushes[phase][flush_form]++;
-        flush_lost[phase][flush_form][0] += longint'(lost[0]);
-        flush_lost[phase][flush_form][1] += longint'(lost[1]);
+    endfunction
+    function automatic void count_lost();
+        flush_lost[phase][apply_form][0] += longint'(lost[0]);
+        flush_lost[phase][apply_form][1] += longint'(lost[1]);
     endfunction
     always @(posedge clk) begin
         if (dump) for (int p = 0; p < PHASES; p++) for (int f = 0; f < FORMS; f++) begin
@@ -209,9 +228,10 @@ module n2l_perf_xlate #(
                 $fwrite(fd, "C xlate.flush.%s.lost_d %0d %0d\n", FORM_NAMES[f], p, flush_lost[p][f][1]);
         end
         if (en && flush) count_flush();
+        if (en && inval_apply) count_lost();
     end
     n2l_perf_hist #(.NAME("xlate.flush.lost"), .BINS(2 * ENTRIES + 1), .LOG2(1'b0)) u_lost (
-        .clk, .en, .phase, .valid(flush_event), .value(32'(lost[0]) + 32'(lost[1])), .dump, .fd);
+        .clk, .en, .phase, .valid(inval_apply), .value(32'(lost[0]) + 32'(lost[1])), .dump, .fd);
 
     //----------------------------------------------------------
     // 2. Miss causes from a shadow history per side
@@ -223,17 +243,16 @@ module n2l_perf_xlate #(
     localparam string SIDE_NAMES [2] = '{"i", "d"};
     localparam string CAUSE_NAMES [CAUSES] = '{"cold", "capacity", "overlap", "sfence", "satp_write", "satp_read"};
     localparam string PRIV_NAMES [3] = '{"u", "s", "m"};
-    byte unsigned flush_code;
-    assign flush_code = is_sfence ? H_SFENCE : (satp_writes ? H_SATP_WRITE : H_SATP_READ);
     for (genvar s = 0; s < 2; s++) begin : g_side
         byte unsigned history [int unsigned];
         longint unsigned misses [PHASES][CAUSES][3];
         initial foreach (misses[p, c, v]) misses[p][c][v] = 0;
         // The history and the accumulators are private and updated in place
         function automatic void record_flush();
-            // A flush wins over a fill in the same cycle (n2l_tlb)
+            // Only the entries the request drops; an invalidation wins over a
+            // fill in the same cycle (n2l_tlb, and rv_mmu never fills then)
             for (int e = 0; e < ENTRIES; e++)
-                if (tlb_valid[s][e]) history[page_key(tlb_vpn[s][e], tlb_mega[s][e])] = flush_code;
+                if (tlb_kill[s][e]) history[page_key(tlb_vpn[s][e], tlb_mega[s][e])] = apply_code;
         endfunction
         function automatic void record_fill();
             int unsigned key;
@@ -258,7 +277,7 @@ module n2l_perf_xlate #(
                     $fwrite(fd, "C xlate.miss.%s.%s.%s %0d %0d\n", SIDE_NAMES[s], CAUSE_NAMES[c], PRIV_NAMES[v], p,
                             misses[p][c][v]);
             if (rst) history.delete();
-            else if (flush) record_flush();
+            else if (inval_apply) record_flush();
             else if (tlb_fill[s]) record_fill();
         end
     end

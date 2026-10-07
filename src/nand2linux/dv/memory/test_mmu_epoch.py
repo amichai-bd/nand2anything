@@ -1,4 +1,4 @@
-"""640-cycle public-port cancellation/reissue matrix; no obsolete wait port."""
+"""800-cycle public-port cancellation/reissue matrix; no obsolete wait port."""
 import os
 from src.nand2linux.dv.memory.mmu_epoch_oracle import (
     CASES, FIELDS, POINTER, FRESH_LEAF, ROOT_ADDRESS, LEAF_ADDRESS,
@@ -15,7 +15,7 @@ if cocotb is not None:
         from cocotb.triggers import Timer
         assert int(os.environ['DV_CLOCK_HZ']) == 25000000
         limit = int(os.environ['DV_MAX_CYCLES'])
-        assert limit == 640 and int(os.environ['DV_SEED']) == 102
+        assert limit == 800 and int(os.environ['DV_SEED']) == 102
         cycles = 0
         for name in ('clk', 'rst', 'data_slot', 'start_data', 'start_fetch',
                      'flush', 'redirect', 'advance', 'retry', 'pte_data'):
@@ -56,10 +56,18 @@ if cocotb is not None:
                 request(pre, LEAF_ADDRESS)
                 pre, _ = await step()  # align the level-zero response too
                 no_epoch_result(pre); assert not pre['request_valid'], pre
-            pre, post = await step(pte_data=stale, **{cancel: 1})
+            signal = 'flush' if cancel == 'flush_fill' else cancel
+            if cancel == 'flush_fill':
+                # The stale PTE is registered; its decode cycle would fill
+                pre, _ = await step(pte_data=stale)
+                no_epoch_result(pre); assert not pre['request_valid'], pre
+                stale_in = 0
+            else:
+                stale_in = stale
+            pre, post = await step(pte_data=stale_in, **{signal: 1})
             # Redirect may leave a harmless same-cycle PTE read admitted.
             # Flush/retry withdraw it; cold reset has synchronous priority.
-            if cancel in ('flush', 'retry'):
+            if cancel in ('flush', 'flush_fill', 'retry'):
                 assert not pre['request_valid'], pre
             if cancel == 'redirect' and pre['request_valid']:
                 request(pre, LEAF_ADDRESS)
@@ -68,7 +76,7 @@ if cocotb is not None:
             # No request grant, but data_slot remains asserted to expose an
             # incorrectly filled D-TLB. Fetch.ready exposes an I-TLB/fault leak.
             for poison in (stale, 0):
-                _, post = await step(pte_data=poison, **{cancel: 0})
+                _, post = await step(pte_data=poison, **{signal: 0})
                 cancelled(post)
 
             # Identical VA and root, now a distinct valid physical leaf. A

@@ -164,6 +164,11 @@ async def perf_directed(dut):
                 walks = raw.hist_stats['mmu.walk_latency.data'][phase][0]
                 assert walks == 1 + retries, walks
                 assert total(raw, 'core.refetch', phase) == 2, total(raw, 'core.refetch', phase)
+                # The satp write and the sfence.vma are each one invalidation
+                # request (#323), counted by form; no satp read occurs
+                assert total(raw, 'xlate.flush.satp_write', phase) == 1
+                assert total(raw, 'xlate.flush.sfence_all', phase) == 1
+                assert total(raw, 'xlate.flush.satp_read', phase) == 0
                 assert total(raw, 'cpi.CPI_ATOMIC', phase) > 0 and total(raw, 'pmon.ATOMIC_HOLD', phase) > 0
             cocotb.log.info('%s: counters exact; SDRAM pins %s', label, dict(pins))
     finally:

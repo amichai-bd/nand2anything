@@ -13,10 +13,13 @@ LEAF_ADDRESS = LEAF_TABLE + ((VA >> 12) & 1023) * 4
 FIELDS = ('request_valid', 'request_address', 'busy', 'result_valid',
           'page_fault', 'access_fault', 'fetch_ready', 'fetch_page_fault',
           'fetch_access_fault', 'data_address', 'fetch_address')
+# `flush_fill` invalidates in the decode cycle of the stale PTE, the cycle
+# its fill (or fault record) would land (MAS.md "TLB invalidation")
 CASES = tuple((fetch, level, cancel, stale)
               for fetch in (False, True)
               for level in (1, 0)
-              for cancel in (('retry', 'flush', 'rst', 'redirect') if fetch else ('retry', 'flush', 'rst'))
+              for cancel in (('retry', 'flush', 'flush_fill', 'rst', 'redirect') if fetch
+                             else ('retry', 'flush', 'flush_fill', 'rst'))
               for stale in ((POINTER, OLD_SUPERPAGE) if level else (OLD_LEAF, 0)))
 
 

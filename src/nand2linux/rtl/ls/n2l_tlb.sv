@@ -12,9 +12,16 @@
 //    in place and every other overlapping entry is dropped (so one virtual
 //    page never has two valid entries, even when a megapage replaces 4 KiB
 //    pages), else the first invalid entry, else the round-robin victim; the
-//    pointer advances only on a round-robin fill. A flush in the fill cycle
-//    wins.
-// 4. Flush drops every entry (reset, sfence.vma, satp access: rv_mmu).
+//    pointer advances only on a round-robin fill. An invalidation in the
+//    fill cycle wins (rv_mmu never fills then).
+// 4. Invalidation (MAS.md "TLB invalidation"): reset drops every entry; a
+//    request on `inval` (rv_mmu, registered one edge after the sfence.vma
+//    or satp write) drops the entries its form selects at this edge: all,
+//    those covering `inval.vpn` (the lookup predicate, so a megapage
+//    containing the address goes too), and with `nonglobal_only` only those
+//    whose G is clear. ASIDLEN = 0: no ASID is stored or compared. The
+//    lookup in a request cycle answers a miss, so no entry the request drops
+//    is hit after the fence.
 // 5. DV-visible counters: hits and misses (one per lookup event the owner
 //    names), fills, and evictions (a fill over a valid entry). Nothing in
 //    the core reads them.
@@ -33,8 +40,8 @@ module n2l_tlb
 (
     input  logic                             clk,
     input  logic                             rst,
-    // Drop every entry this cycle (beats a fill)
-    input  logic                             flush,
+    // Selective invalidation this cycle (beats a fill, masks the lookup)
+    input  n2l_pkg::t_tlb_inval               inval,
 
     // Lookup: virtual page number of this side's access
     input  logic [n2l_pkg::SV32_VPN_W-1:0]    lookup_vpn,
@@ -62,6 +69,7 @@ module n2l_tlb
     logic [INDEX_W-1:0]                      next_rr_ptr_Q1H;
 
     logic [ENTRIES-1:0]                      match_vec;
+    logic [ENTRIES-1:0]                      kill_vec;
     logic [ENTRIES-1:0]                      overlap_vec;
     logic                                    any_invalid;
     logic [INDEX_W-1:0]                      victim;
@@ -101,7 +109,10 @@ module n2l_tlb
         end
     end
 
-    assign result.match     = |match_vec;
+    // An invalidation cycle answers a miss: the entries it drops must not
+    // translate the refetched successor of the fence (MAS.md "TLB
+    // invalidation", ordering)
+    assign result.match     = |match_vec && !inval.valid;
     // Step 10 of the walk for the cached leaf: a megapage takes VPN[0] from
     // the virtual address
     assign result.ppn       = {selected.ppn[n2l_pkg::SV32_VPN_W-1:n2l_pkg::SV32_VPN0_W],
@@ -109,6 +120,27 @@ module n2l_tlb
                                                  : selected.ppn[n2l_pkg::SV32_VPN0_W-1:0]};
     assign result.megapage  = selected.megapage;
     assign result.pte_flags = selected.pte_flags;
+
+    //----------------------------------------------------------
+    // Invalidation
+    //----------------------------------------------------------
+
+    // Per-entry drop: the request's form selects the entry when it covers
+    // the address (by_addr; same predicate as the lookup) and is not global
+    // (nonglobal_only); every rs2 ASID matches (ASIDLEN = 0)
+    always_comb begin
+        for (int i = 0; i < ENTRIES; i++) begin
+            kill_vec[i] =
+                inval.valid && valid_Q1H[i] &&
+                (!inval.by_addr ||
+                 ((entries_Q1H[i].vpn[n2l_pkg::SV32_VPN_W-1:n2l_pkg::SV32_VPN0_W] ==
+                   inval.vpn[n2l_pkg::SV32_VPN_W-1:n2l_pkg::SV32_VPN0_W]) &&
+                  (entries_Q1H[i].megapage ||
+                   (entries_Q1H[i].vpn[n2l_pkg::SV32_VPN0_W-1:0] ==
+                    inval.vpn[n2l_pkg::SV32_VPN0_W-1:0])))) &&
+                !(inval.nonglobal_only && entries_Q1H[i].pte_flags[n2l_pkg::SV32_PTE_G_BIT]);
+        end
+    end
 
     //----------------------------------------------------------
     // Fill
@@ -148,17 +180,17 @@ module n2l_tlb
         end
     end
 
-    assign fill_lands = fill_valid && !flush;
+    assign fill_lands = fill_valid && !inval.valid;
     // One eviction per fill over a valid entry (an overlap fill replaces
     // the lowest overlapping entry in place); the other overlapping entries
     // a megapage fill drops are not counted
     assign evict      = fill_lands && valid_Q1H[victim];
 
-    // Next state: a flush empties the array; a fill lands in the victim and
-    // drops every other entry it overlaps
+    // Next state: an invalidation drops the entries it selects; a fill lands
+    // in the victim and drops every other entry it overlaps
     always_comb begin
         for (int i = 0; i < ENTRIES; i++) begin
-            next_valid_Q1H[i]   = flush                                     ? 1'b0 :
+            next_valid_Q1H[i]   = kill_vec[i]                               ? 1'b0 :
                                   (fill_lands && (victim == INDEX_W'(i)))   ? 1'b1 :
                                   (fill_lands && overlap_vec[i])            ? 1'b0 :
                                                                               valid_Q1H[i];
@@ -204,7 +236,9 @@ module n2l_tlb
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(tlb_valid_known, clk, rst, valid_Q1H)
-    `N2A_ASSERT_ERROR_KNOWN(tlb_control_known, clk, rst, {flush, fill_valid, lookup_event})
+    `N2A_ASSERT_ERROR_KNOWN(tlb_control_known, clk, rst, {inval.valid, fill_valid, lookup_event})
+    `N2A_ASSERT_ERROR(tlb_inval_known, clk, rst,
+                 inval.valid |-> !$isunknown({inval.by_addr, inval.nonglobal_only, inval.vpn}))
     `N2A_ASSERT_ERROR(tlb_result_known_when_match, clk, rst,
                  result.match |-> !$isunknown({result.ppn, result.megapage, result.pte_flags}))
     // One virtual page has at most one valid entry (the overlap rule of the
@@ -215,8 +249,15 @@ module n2l_tlb
                  result.match |->
                      (result.pte_flags[n2l_pkg::SV32_PTE_V_BIT] &&
                       (result.pte_flags[n2l_pkg::SV32_PTE_R_BIT] || result.pte_flags[n2l_pkg::SV32_PTE_X_BIT])))
-    // A flush leaves no valid entry, even against a fill in the same cycle
-    `N2A_ASSERT_ERROR(tlb_flush_empties, clk, rst, $past(flush) |-> (valid_Q1H == '0))
+    // An invalidation drops exactly the entries its form selects and keeps
+    // every other one, even against a fill in the same cycle; the whole form
+    // empties the array; its cycle answers no lookup
+    `N2A_ASSERT_ERROR(tlb_inval_drops_selected, clk, rst,
+                 $past(!rst && inval.valid) |-> (valid_Q1H == $past(valid_Q1H & ~kill_vec)))
+    `N2A_ASSERT_ERROR(tlb_inval_all_empties, clk, rst,
+                 $past(!rst && inval.valid && !inval.by_addr && !inval.nonglobal_only) |->
+                     (valid_Q1H == '0))
+    `N2A_ASSERT_ERROR_NEVER(tlb_inval_masks_lookup, clk, rst, inval.valid && result.match)
     // Replacement: an invalid entry is used before any eviction, the
     // round-robin victim is used only when every entry is valid, and the
     // filled entry answers its own page in the next cycle
@@ -225,7 +266,7 @@ module n2l_tlb
     `N2A_ASSERT_ERROR(tlb_round_robin_only_when_full, clk, rst,
                  (fill_valid && victim_is_rr) |-> (&valid_Q1H))
     `N2A_ASSERT_ERROR(tlb_fill_hits_next, clk, rst,
-                 ($past(!rst && fill_lands) && (lookup_vpn == $past(fill_entry.vpn))) |->
+                 ($past(!rst && fill_lands) && !inval.valid && (lookup_vpn == $past(fill_entry.vpn))) |->
                      (result.match && (result.megapage == $past(fill_entry.megapage))))
     `N2A_ASSERT_ERROR(tlb_fill_lands_in_victim, clk, rst,
                  $past(!rst && fill_lands) |-> (valid_Q1H[$past(victim)] &&

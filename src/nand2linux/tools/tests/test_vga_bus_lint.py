@@ -15,7 +15,7 @@ CONTROL_SHA = '978fef4205afc6db373248ddb664920a3ed29aa95a5191316d18716457e88d03'
 # PINS bind the bus admission arbitration, the VGA sources and the memory primitives.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    "src/nand2linux/rtl/core/n2l_pkg.sv": "cdbdc7caef00db256cb91a194edf10f44343355b322889db1c1e30cada65e8a2",
+    "src/nand2linux/rtl/core/n2l_pkg.sv": "5eeb7333797f496808528e0208a42671eed7e724a26550043cfe22ead29bac90",
     "src/common/rtl/n2a_sync_ram.sv": "0691c3987a461375028ed3b4286c5929b6042dfa92567a1d85d2eb8535a0628c",
     "src/common/rtl/n2a_sync_ram_held.sv": "8ba716b909452fbd65307471dd1e6593080d47ef5ce3e9a357ceb68215c4142b",
     "src/common/rtl/n2a_sdp_ram_dc_portable.sv": "3708c9a17f0f9766b1ce7ed8ffaa943d1e76a10ffde0c5e63f61572258043dca",

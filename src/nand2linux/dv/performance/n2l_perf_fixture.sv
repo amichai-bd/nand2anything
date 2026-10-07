@@ -317,14 +317,15 @@ module n2l_perf_fixture #(
             .clk, .en, .phase(perf_phase), .inc(fe_inc), .dump(dump_write), .fd);
 
         // Translation telemetry: walker sub-tags, miss causes, flushes.
-        // The one hookup of the TLB flush and TLB state: the trace reads the
-        // flush through u_xlate.flush, so a change of the RTL invalidation
-        // (e.g. selective invalidation) adapts only these port connections.
+        // The one hookup of the TLB invalidation and TLB state: the trace
+        // reads the request through u_xlate.flush. The request is counted in
+        // its Q102 cycle and applied one edge later, when each TLB's kill
+        // vector names the entries it drops (selective invalidation, #323).
         localparam int TLB_E = n2l_pkg::TLB_ENTRIES;
         logic [3:0] itlb_sub, dwalk_sub, held_sub;
         logic xlate_flush_event;
         logic [2:0] xlate_flush_form;
-        logic [TLB_E-1:0] tlb_valid [2], tlb_overlap [2];
+        logic [TLB_E-1:0] tlb_valid [2], tlb_overlap [2], tlb_kill [2];
         logic [n2l_pkg::SV32_VPN_W-1:0] tlb_vpn [2][TLB_E];
         logic tlb_mega [2][TLB_E];
         logic [$clog2(TLB_E)-1:0] tlb_victim [2];
@@ -334,6 +335,8 @@ module n2l_perf_fixture #(
             tlb_valid[1] = `N2L_PERF_MMU.u_rv_tlb_data.valid_Q1H;
             tlb_overlap[0] = `N2L_PERF_MMU.u_rv_tlb_fetch.overlap_vec;
             tlb_overlap[1] = `N2L_PERF_MMU.u_rv_tlb_data.overlap_vec;
+            tlb_kill[0] = `N2L_PERF_MMU.u_rv_tlb_fetch.kill_vec;
+            tlb_kill[1] = `N2L_PERF_MMU.u_rv_tlb_data.kill_vec;
             tlb_victim[0] = `N2L_PERF_MMU.u_rv_tlb_fetch.victim;
             tlb_victim[1] = `N2L_PERF_MMU.u_rv_tlb_data.victim;
             tlb_fill[0] = `N2L_PERF_MMU.itlb_fill_Q100H;
@@ -363,14 +366,15 @@ module n2l_perf_fixture #(
                              `N2L_PERF_CTRL.pipe_data_access_Q103H || `N2L_PERF_CTRL.ctrl_valid_Q104H ||
                              `N2L_PERF_CTRL.ctrl_valid_Q105H),
             .dmem_busy(`N2L_PERF_CTRL.dmem_busy_Q102H),
-            .flush(`N2L_PERF_CTRL.mmu_ctrl.flush_Q102H),
+            .flush(`N2L_PERF_CTRL.mmu_ctrl.inval_Q102H),
+            .inval_apply(`N2L_PERF_MMU.tlb_inval_Q103H.valid),
             .is_sfence(`N2L_PERF_CTRL.dec_ctrl_Q102H.is_sfence_vma),
             .rs1(`N2L_PERF_CTRL.dec_ctrl_Q102H.rs1),
             .rs2(`N2L_PERF_CTRL.dec_ctrl_Q102H.rs2),
             .csr_op(`N2L_PERF_CTRL.dec_ctrl_Q102H.csr_op),
             .csr_imm_en(`N2L_PERF_CTRL.dec_ctrl_Q102H.csr_imm_en),
             .csr_imm(`N2L_PERF_CTRL.dec_ctrl_Q102H.csr_imm),
-            .tlb_valid, .tlb_overlap, .tlb_vpn, .tlb_mega, .tlb_victim, .tlb_fill,
+            .tlb_valid, .tlb_kill, .tlb_overlap, .tlb_vpn, .tlb_mega, .tlb_victim, .tlb_fill,
             .fill_vpn(`N2L_PERF_MMU.fill_entry_Q102H.vpn),
             .fill_mega(`N2L_PERF_MMU.fill_entry_Q102H.megapage),
             .itlb_sub, .dwalk_sub, .held_sub,

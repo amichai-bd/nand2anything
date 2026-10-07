@@ -26,12 +26,13 @@ module n2l_mmu_epoch_fixture (
     logic unused_xs_answer;
     logic [31:0] unused_xs_check_addr;
     assign ctrl = '{data_slot_Q102H:1'b0, data_write_Q102H:1'b0, hold_Q102H:1'b0,
-                    advance_Q102H:advance, flush_Q102H:flush};
+                    advance_Q102H:advance, inval_Q102H:flush,
+                    inval_by_addr_Q102H:1'b0, inval_nonglobal_Q102H:1'b0};
     assign csr = '{enable:1'b1, fetch_enable:1'b1, fetch_user:1'b0,
                    ppn:22'h80004, sum:1'b0, mxr:1'b0, eff_priv:n2l_pkg::PRIV_SUPERVISOR};
     n2l_mmu u_mmu (
         .pmon_events (pmon_events),
-        .clk(clk), .rst(rst), .mmu_ctrl(ctrl),
+        .clk(clk), .rst(rst), .mmu_ctrl(ctrl), .inval_vpn_Q102H(20'h0),
         .mmu_data_req_valid_Q102H(1'b0), .mmu_fetch_req_valid_Q100H(start_fetch),
         .mmu_pte_retry_Q102H(retry), .vaddr_Q102H(32'hc0005000),
         .vaddr_Q103H(32'hc0005000), .write_Q103H(1'b0), .lookup_event_Q103H(advance && data_slot),

@@ -138,3 +138,31 @@ comments and PRs. Keep it short; the study page holds the tables.
   timing) are ranked in the study.
 - **Links.** [#316](https://github.com/amichai-bd/nand2anything/issues/316);
   study [#316](studies/316.md).
+
+## D8: selective TLB invalidation design, ASIDLEN = 0 (2026-10-07)
+
+- **Question.** How to implement the selective flush that D7 approved.
+  Today every `sfence.vma` and every `satp` access flushes both TLBs, so
+  each Linux context switch and page flush also drops the global kernel
+  entries.
+- **Decision (owner and firstmate, 2026-10-07).** Implement the privileged
+  spec's selective forms. **ASIDLEN stays 0**, matching the pinned Spike, so
+  the lockstep tracker is unaffected; an ASID allocator would be a separate
+  decision. The rules:
+  - a `satp` write drops only non-global entries;
+  - a `satp` read drops nothing;
+  - the request is registered one edge after the fence, with both TLBs
+    masked in that cycle (the forwarded `rs1` feeds flops only).
+
+  Contract: [MAS "TLB invalidation"](../platform/MAS.md#tlb-invalidation).
+- **Expected.** Modeled +1.3% (#316 offline sweep, 8-entry round-robin
+  TLB).
+- **Measured.** Fast weighted IPC +0.60% vs `a0ba0fd` (0.4312 → 0.4338):
+  - walks -11%;
+  - translation CPI 0.263 → 0.242;
+  - megapage walks 8025 → 155.
+
+  Record [2026-10-07-pr0328](../../../perf-history/n2l/records/2026-10-07-pr0328.json).
+- **Links.** D7; [#323](https://github.com/amichai-bd/nand2anything/issues/323),
+  [PR #328](https://github.com/amichai-bd/nand2anything/pull/328); study
+  [#316](studies/316.md).

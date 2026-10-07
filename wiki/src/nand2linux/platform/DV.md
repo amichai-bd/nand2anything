@@ -2001,7 +2001,7 @@ the CL2/capture CL-1/160/195 profile, not the board's62/97 refresh.
 ### Canonical MMU cancellation epoch subgate
 
 `n2l_mmu_epoch` composes only the unchanged canonical package, MMU and its
-two TLBs behind a public-port fixture:25MHz,seed102,640cycles,60s. No removed
+two TLBs behind a public-port fixture:25MHz,seed102,800cycles,60s. No removed
 `backend_wait` interface is reinstated. Retry cancels a walk; it does not
 delay an accepted backend transaction. The caller withholds fresh walk grants
 until it is ready to retry. A data walk is started the way a replayed
@@ -2009,7 +2009,10 @@ load/store miss starts it (`replay_walk_req` with its virtual address), and
 the answer is read from the Q103 D-TLB port the re-execution uses.
 
 At each of the root-response and leaf-response boundaries, data walks test
-retry/flush/cold reset; fetch walks also test redirect. Pointer/old-valid
+retry/flush/cold reset; fetch walks also test redirect. `flush_fill` also
+invalidates one cycle later, in the stale PTE's decode cycle. That is the
+cycle its fill, its level-0 read or its recorded fault would land
+([TLB invalidation](MAS.md#tlb-invalidation)), so none of them may appear. Pointer/old-valid
 root responses and old-valid/invalid leaf responses are driven on the cancel
 edge and again afterward. A returned PTE is registered in its response
 cycle and decoded in the next one, so the level-0 read is offered, and a
@@ -2018,8 +2021,8 @@ fault or TLB-ready indication, then reissues the same VA and root with a
 different leaf PA. Both fresh PTE addresses must be observed, and only the
 fresh translation may answer. Held successful answers survive two cycles
 of changing response data without a new PTE request. Each scenario starts
-from a fresh reset; the 28 cases take 574 cycles (504 before the PTE was
-registered), leaving 66 cycles of guard margin.
+from a fresh reset; the 36 cases take 746 cycles, leaving 54 cycles of
+guard margin.
 
 Inputs settle while clock low; request offers are sampled before the rising
 acceptance edge and outputs after its NBA updates. Flush/retry withdraw the
@@ -2038,7 +2041,7 @@ erase `$past` sampled during reset. Therefore subsequent-fill obligations use
 `$past(!rst && fill_lands)` and the parent's corresponding
 `dtlb_fill_Q102H`/`itlb_fill_Q100H` predicates; ordinary non-reset fill
 consequents are unchanged.
-The reset-cancellation stimulus and all28 expected epoch outcomes stay intact.
+The reset-cancellation stimulus and all 36 expected epoch outcomes stay intact.
 
 The target alone admits `dv/memory/n2l_mmu_epoch_lint.v`:592 exact directives,
 relative and slash-bounded absolute path forms for296 independently reviewed
@@ -2060,6 +2063,55 @@ still requires independent runner review and a launch grant.
 It is not a cache/CPU
 stale-instruction or duplicate-store proof, arbitrary backend-latency claim,
 maintenance reservation contract, or complete G2.
+
+### Selective TLB invalidation
+
+`n2l_tlb_inval` (25 MHz, seed 323, 3200 cycles, 60 s) drives one `n2l_tlb`
+through `dv/ls/n2l_tlb_inval_fixture.sv`. The fixture flattens the
+request, fill and lookup records to scalar ports and reads no internal
+state. It lists its own control `dv/ls/n2l_tlb_inval_lint.v` first: the
+package's unused constants, its `access` helper fields, and the TLB's
+`selected[48:29]` VPN, the same three subjects the unit and epoch controls
+exempt. No other diagnostic is exempt. It checks the
+[TLB invalidation](MAS.md#tlb-invalidation) contract:
+
+- **Directed.** Each case states its expected hits explicitly:
+  - `sfence.vma x0, x0` drops global entries too;
+  - `sfence.vma rs1, x0` drops the 4 KiB page or the covering megapage,
+    G or not, keeps the neighbours, and drops nothing for an unmapped
+    page;
+  - `sfence.vma x0, rs2` and the `satp` write keep exactly the G entries,
+    including a global megapage;
+  - `sfence.vma rs1, rs2` keeps a covering G entry and drops a covering
+    non-G one;
+  - the request cycle answers a miss even for an entry it keeps (the T+1
+    cycle of the registered request), and the next cycle hits again;
+  - a request in a fill's cycle wins, so the fill is lost.
+- **Scoreboard.** A seeded random stream over a small page space mixes
+  overlapping fills, megapages, G entries, every request form and
+  same-cycle request/fill pairs. It is checked every cycle against
+  `dv/ls/tlb_model.py` (hit, PPN, megapage, flags). Replacement is
+  modeled exactly, so an over-invalidation is a scoreboard miss, not only
+  a performance loss.
+- **Mutations.** The test proves the stream separates the model from its
+  two rejected variants (no address match, no G filter).
+  `python3 -m src.nand2linux.dv.ls.tlb_mutants` rebuilds the target
+  against one-site mutants of `n2l_tlb.sv`, each of which must fail:
+  - the address match removed;
+  - the address match never true;
+  - the G filter removed;
+  - the request-cycle lookup mask removed.
+
+  The unmutated source must pass. Run each build behind the host budget
+  gate.
+
+The walk race is covered by `n2l_mmu_epoch`'s `flush`/`flush_fill` cases.
+The core-level invariants are `n2l_mmu` assertions: no walk start and no
+fill while a request is pending, no D-TLB lookup then, no back-to-back
+requests, and both TLBs masked. `n2l_ctrl_sfence_refetches` checks that a
+fence or a `satp` write raises the request and a `satp` read does not.
+Linux level0/level1 and `n2l_linux_shell` carry the architectural check
+against Spike.
 
 ### Canonical VGA bus boundary
 
