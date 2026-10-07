@@ -32,7 +32,7 @@ surface:
 
 The four-way 32 KiB D-cache is the measured winner of the issue #74 trace
 study (PR #142). The DE10-Lite keeps 16 KiB two-way: a 32 KiB two-way
-D-cache needs 16 more M9Ks than its 14 remaining
+D-cache needs 16 more M9Ks than its 12 remaining
 ([embedded-memory budget](../fpga/HAS.md#embedded-memory-budget)).
 
 - The I-cache is read-only, blocking, and physically addressed. A miss obtains
@@ -207,13 +207,13 @@ This adds 524,288 bits without creating another software-visible bank.
 The configured framebuffer/cache subtotal is 128 framebuffer M9Ks, 16
 I-cache M9Ks with tags packed alongside data, and 18 D-cache M9Ks (16 data
 plus two tags): 162 of 182 blocks. The configured UART staging RAM adds four
-M9Ks and stream payload RAM adds two, making 168 configured blocks and 14
-nominal blocks remaining. These are configuration expectations, not an actual
+M9Ks, stream payload RAM adds two and the two palette RAMs (512x8 and
+512x4) add two, making 170 configured blocks and 12 nominal blocks remaining. These are configuration expectations, not an actual
 fitter utilization claim; inferred memories and packing must be checked in the
 canonical DE10-Lite report. Replication uses
 1,048,576 physical framebuffer bits for two logical 160x200x8 banks plus
-their reserved tails. Resettable palette/control state remains
-registers. The [FPGA specification](../fpga/MAS.md) owns the implementation
+their reserved tails. Palette control state remains registers; the
+palette entries are the two palette RAMs ([video MAS](../video/MAS.md)). The [FPGA specification](../fpga/MAS.md) owns the implementation
 and actual fitter evidence; the logical budget above is not a packing claim.
 
 This calculation selects an on-chip framebuffer instead of an SDRAM scanout

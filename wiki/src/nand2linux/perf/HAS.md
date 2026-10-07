@@ -23,8 +23,11 @@ pin-level SDRAM model at 25 MHz, boot ROM overlay disabled, image preloaded.
 It adds passive monitors, a phase register, signatures, the snapshot capture
 and restore loader, and the optional streams. `TELEMETRY = 0` builds the same
 closure without any monitor (registry target `n2l_perf_linux_off`); the
-smallest (4 KiB) cache geometry is the existing `CACHE_SET_ADRS_WIDTH = 6`
-override (`n2l_perf_linux_4k`), used as a configuration A/B.
+smallest (4 KiB) cache geometry is the explicit 64-set 4-way override of both
+sides (`ICACHE_/DCACHE_SET_ADRS_WIDTH = 6`, `ICACHE_/DCACHE_WAY_WIDTH = 2`,
+target `n2l_perf_linux_4k`), used as a configuration A/B. Every geometry
+override states both the set and the way width, so a package default change
+never silently alters a profile.
 
 Monitors accumulate exact 64-bit counters and histogram bins per phase bank in
 memory and write `perf_counters.txt` once, on a dump request: no per-cycle text
@@ -54,7 +57,7 @@ counter. Groups and their key observations:
 | Retained fetch buffer | Qualified fetches, buffer hits/misses, hit-slot histogram, valid-line occupancy, insertions, evictions, evicted-before-use, words used per evicted line, redirect-target hit/miss, fetch-wait runs |
 | I-cache | Demand lookups/hits/misses, refills, D-cache probe issue/hit, far reads (sequential and recently re-requested shares), fence.i, demand blocked by owner credits or cache/TQ admission, per-set miss histogram, demand and prefetch owner lifetimes, owner and I-TQ occupancy |
 | Instruction prefetch | Issued, cache hit, refill required, completed, inserted, consumed, promoted to demand while outstanding, evicted or invalidated unused, unused at cutoff, demand cycles behind committed speculation |
-| D-cache | Read/write lookups, hits and misses (core and PTE), refills, dirty writebacks, same-line merges, store-to-load forwards, warm and probe lookups, per-set misses, fill sequential/re-request shares, blocking read-hold and store-quota run lengths |
+| D-cache | Read/write lookups, hits and misses (core and PTE), refills, dirty writebacks, same-line merges, store-to-load forwards, warm and probe lookups, per-set misses, fill sequential/re-request shares, blocking read-hold and store-quota run lengths, fence.i cleans with their busy cycles and write-backs |
 | D-TQ / fill machinery | Entry occupancy 0..8, free-after-lookup, pending store lines, entries waiting for fill, fill owners, fill offer queue, entry and store-miss lifetimes, fill latency (MC acceptance to response) |
 | Admission | D-cache Q102 refusal cycles split by the first refusing term (pipeline credit, TQ not ready, TQ free, miss hold, store hold, fill drain, atomic warm) |
 | Backpressure boundaries | Per boundary: valid, accepted, idle-ready, blocked cycles and blocked-run histogram for CPU fetch→I-cache, CPU→D-cache, I-cache probe→D-cache, I-cache→MC fetch, D-cache→MC fill, aux data→MC, MC→SDRAM |

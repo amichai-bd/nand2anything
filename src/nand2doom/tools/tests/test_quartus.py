@@ -216,6 +216,7 @@ class QuartusTests(unittest.TestCase):
         # additionally needs the common sld_virtual_jtag board wrapper.
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
+                     "src/common/rtl/n2a_tdp_ram_portable.sv": "src/common/rtl/n2a_tdp_ram_intel.sv",
                      "src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv":
                          "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv",
                      "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv":
@@ -284,6 +285,7 @@ class QuartusTests(unittest.TestCase):
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
+                     "src/common/rtl/n2a_tdp_ram_portable.sv": "src/common/rtl/n2a_tdp_ram_intel.sv",
                      f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv",
                      f"{other}/n2d_jtag_tap_portable.sv": f"{other}/n2d_jtag_tap_intel.sv"}
         hardware_only = {"src/common/rtl/n2a_jtag_virtual.sv"}
@@ -741,7 +743,8 @@ class QuartusTests(unittest.TestCase):
                  ("src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv",
                   "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"),
                  ("src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
-                  "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"))
+                  "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"),
+                 ("src/common/rtl/n2a_tdp_ram_portable.sv", "src/common/rtl/n2a_tdp_ram_intel.sv"))
         sources = self.config["sources"]
         for portable, intel in pairs:
             with self.subTest(pair=intel):

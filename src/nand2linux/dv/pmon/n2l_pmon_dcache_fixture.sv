@@ -74,6 +74,7 @@ module n2l_pmon_dcache_fixture #(
     // backend's write buffer; constant 1 on the flat RAM); the bypass
     // store's admission honours it
     input  logic                             ram_wr_ready,
+    input  n2l_cache_pkg::t_cache_wr_free     ram_wr_free,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
     // The registered response of a latency > 0 read (no request path)
@@ -101,7 +102,11 @@ module n2l_pmon_dcache_fixture #(
     // complete; nothing admitted, issuing, filling, buffered, probing or
     // serving a host read remains (a producers_stopped term)
     output logic                             init_done,
-    output logic                             drained
+    output logic                             drained,
+    // fence.i clean (n2l_soc): the fence pulse, the I-cache's quiet, busy
+    input  logic                             clean_start,
+    input  logic                             clean_fetch_quiet,
+    output logic                             clean_busy
 );
     n2l_dcache #(.SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH(DCACHE_WAY_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
     assign obs_set_bits = 8'(DCACHE_SET_ADRS_WIDTH);

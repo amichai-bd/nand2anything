@@ -30,6 +30,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostbridge_pkg.s
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_cache_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_types_pkg.sv
 
 # Common memory backends: the Intel files replace the portable files the
 # simulation registry lists (one file per contract, never both); the held-read
@@ -105,6 +106,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga_ram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga_sync_gen.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga_engine.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_vga.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_ps2_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_ps2.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_warm_reset.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mux.sv

@@ -153,14 +153,16 @@ two ways (18 M9Ks) on the DE10-Lite, four ways (36 M9Ks) on the DE2-115:
 
 | Board | Device | M9K blocks | Embedded bits | Required | Fitted | Fitted use | Remaining |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 168 | 169 | 92.9% | 13 |
-| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 314 | 315 | 72.9% | 117 |
+| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 170 | 169 | 92.9% | 13 |
+| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 316 | 315 | 72.9% | 117 |
 
 The fitted RAM requirements are written once for the DE10-Lite; the DE2-115
 board entry overrides them with its eight-plus-eight framebuffer arrays and
 four D-cache data and tag arrays. The fitted count adds the one block Quartus
 infers for the core's branch-target-buffer tags
-([fitted results](MAS.md#fitted-results)).
+([fitted results](MAS.md#fitted-results)). The fitted columns predate the
+two palette M9Ks included in the required counts, so a refit is expected to
+use 171 and 317 blocks.
 
 ## Acceptance
 

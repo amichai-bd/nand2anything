@@ -13,7 +13,7 @@ CONTROL_SHA = 'bfaaea5e4d240c40ae377d0e774473e6ad93a64ead91c3089e5800599dbf2a26'
 # These pins bind the lint input, not a behavioral PASS.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': 'b38350f01c024000ed3ecb058d7532d01c86767fa5e1073e236159e722c6555e',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': 'cdbdc7caef00db256cb91a194edf10f44343355b322889db1c1e30cada65e8a2',
     'src/nand2linux/rtl/ls/n2l_atomic.sv': 'f8c94213d5765596a822474254419965bdd3cd98b1dda3a3722c3396e19041b4',
     'src/nand2linux/dv/memory/n2l_atomic_boundary_fixture.sv': '9793a5afe479c84b62927b21c7de629fc454d5c93b5fa4e69bc4ba31ba8566de',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',

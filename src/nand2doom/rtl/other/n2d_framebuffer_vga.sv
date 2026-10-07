@@ -34,12 +34,12 @@ module n2d_framebuffer_vga #(
   output logic        palette_request_ready_o,
   input  logic        palette_request_write_i,
   input  logic [7:0]  palette_request_index_i,
-  // Upper write-data bits are architecturally ignored because palette entries
-  // expose a 32-bit aperture but store RGB444 in bits 11:0.
+  // Upper write-data bits and strobes 3:2 are architecturally ignored because
+  // palette entries expose a 32-bit aperture but store RGB444 in bits 11:0.
   /* verilator lint_off UNUSEDSIGNAL */
   input  logic [31:0] palette_request_write_data_i,
-  /* verilator lint_on UNUSEDSIGNAL */
   input  logic [3:0]  palette_request_write_strobe_i,
+  /* verilator lint_on UNUSEDSIGNAL */
   output logic        palette_response_valid_o,
   output logic [31:0] palette_response_read_data_o,
   input  logic        palette_commit_i,
@@ -78,7 +78,10 @@ module n2d_framebuffer_vga #(
   localparam cpu_t CPU_RESET = '{response_valid: 1'b0, in_range: 1'b0, bank: 1'b0,
                                  scan_lane: '0, front_bank: 1'b0, swap_pending: 1'b0};
   cpu_t cpu_q, cpu_d;
-  logic [11:0] palette [0:1][0:255];
+  // Palette RAM outputs: port A is the software view, port B the scan view.
+  logic [7:0] palette_cpu_low, palette_scan_low;
+  logic [3:0] palette_cpu_high, palette_scan_high;
+  logic       palette_low_write, palette_high_write;
 
   logic [9:0] timing_x;
   logic [9:0] timing_y;
@@ -99,7 +102,8 @@ module n2d_framebuffer_vga #(
   logic        cpu_bank;
   logic        vertical_blank_start;
 
-  // Two-stage pixel pipeline: timing/event delays plus the palette lookup.
+  // Two-stage pixel pipeline: timing/event delays plus the palette lookup,
+  // whose RGB is the palette RAM's scan port output.
   typedef struct packed {
     logic [9:0]  x_q, x_qq;
     logic [9:0]  y_q, y_qq;
@@ -108,23 +112,24 @@ module n2d_framebuffer_vga #(
     logic        vsync_q, vsync_qq;
     logic        frame_start_q, frame_start_qq;
     logic        frame_end_q, frame_end_qq;
-    logic [11:0] scan_rgb;
+    logic        palette_committed;
   } pipe_t;
   localparam pipe_t PIPE_RESET = '{
     x_q: '0, x_qq: '0, y_q: '0, y_qq: '0, visible_q: 1'b0, visible_qq: 1'b0,
     hsync_q: 1'b1, hsync_qq: 1'b1, vsync_q: 1'b1, vsync_qq: 1'b1,
     frame_start_q: 1'b0, frame_start_qq: 1'b0, frame_end_q: 1'b0,
-    frame_end_qq: 1'b0, scan_rgb: '0};
+    frame_end_qq: 1'b0, palette_committed: 1'b0};
   pipe_t pipe_q, pipe_d;
-  // Palette aperture response, active bank and deferred commit flag.
+  // Palette aperture response, active bank, deferred commit flag, and whether
+  // any commit has taken effect since reset.
   typedef struct packed {
     logic        response_valid;
-    logic [31:0] response_read_data;
     logic        active_bank;
     logic        commit_pending;
+    logic        committed;
   } pal_t;
-  localparam pal_t PAL_RESET = '{response_valid: 1'b0, response_read_data: '0,
-                                 active_bank: 1'b0, commit_pending: 1'b0};
+  localparam pal_t PAL_RESET = '{response_valid: 1'b0, active_bank: 1'b0,
+                                 commit_pending: 1'b0, committed: 1'b0};
   pal_t pal_q, pal_d;
   logic [31:0] frame_sequence_q;
 
@@ -230,61 +235,65 @@ module n2d_framebuffer_vga #(
     scan_index = scan_lane_q[cpu_q.front_bank][cpu_q.scan_lane];
   end
 
-  // The inactive palette is software-visible. Both banks reset black; the
-  // framebuffer intentionally has no reset so it remains inferable as RAM.
-  // The palette is a flop array: the next image is the current one with at
-  // most one entry's byte lanes replaced, and reset clears both banks.
+  // The inactive palette is software-visible; the active one is scanned.
+  // Neither bank is reset (video/MAS.md): until the first commit takes
+  // effect the active bank is bank 0, which software cannot have written, so
+  // scanout is forced black instead, exactly the image of a black-reset bank.
   always_comb begin
     pal_d = pal_q;
     pal_d.response_valid = palette_request_valid_i;
-    if (palette_request_valid_i) begin
-      pal_d.response_read_data = {
-        20'b0, palette[~pal_q.active_bank][palette_request_index_i]
-      };
-    end
-
     if (vertical_blank_start && (pal_q.commit_pending || palette_commit_i)) begin
       pal_d.active_bank = ~pal_q.active_bank;
       pal_d.commit_pending = 1'b0;
+      pal_d.committed = 1'b1;
     end else if (palette_commit_i) begin
       pal_d.commit_pending = 1'b1;
     end
+    palette_low_write = !reset_i && palette_request_valid_i &&
+        palette_request_write_i && palette_request_write_strobe_i[0];
+    palette_high_write = !reset_i && palette_request_valid_i &&
+        palette_request_write_i && palette_request_write_strobe_i[1];
   end
 
   `N2A_DFF_RST_VAL(pal_q, pal_d, clk_i, reset_i, PAL_RESET)
-  // Actual resettable palette storage belongs to each bank. The outer
-  // palette array is a read-only view for variable-bank CPU and pixel reads.
-  genvar palette_bank, entry;
-  generate
-  for (palette_bank = 0; palette_bank < 2; palette_bank = palette_bank + 1) begin : g_palette
-    logic [11:0] entries_q [0:255];
-    logic [11:0] entries_d [0:255];
-    for (entry = 0; entry < 256; entry = entry + 1) begin : g_read_view
-      assign palette[palette_bank][entry] = entries_q[entry];
-    end
-    always_comb begin
-      entries_d = entries_q;
-      if (palette_request_valid_i && palette_request_write_i &&
-          (|palette_request_write_strobe_i) &&
-          (~pal_q.active_bank == 1'(palette_bank))) begin
-        if (palette_request_write_strobe_i[0]) begin
-          entries_d[palette_request_index_i][7:0] = palette_request_write_data_i[7:0];
-        end
-        if (palette_request_write_strobe_i[1]) begin
-          entries_d[palette_request_index_i][11:8] = palette_request_write_data_i[11:8];
-        end
-      end
-    end
-    `N2A_DFF_ARRAY_RST_RANGE(entries_q, entries_d, clk_i, reset_i, 0, 255)
-  end
-  endgenerate
+
+  // Both banks share one block RAM per strobe lane, addressed by
+  // {bank, index}: bits 7:0 under strobe 0 and bits 11:8 under strobe 1.
+  // Port A reads and writes the inactive bank at the request index; port B
+  // only reads the active bank at the scanned index, so the ports never meet
+  // on one address. Reads are unconditional and read-first, like the
+  // registered lookups they replace.
+  n2a_tdp_ram #(.DATA_WIDTH(8), .DEPTH(512)) u_palette_low (
+    .clk_i(clk_i),
+    .a_write_enable_i(palette_low_write),
+    .a_address_i({~pal_q.active_bank, palette_request_index_i}),
+    .a_write_data_i(palette_request_write_data_i[7:0]),
+    .a_read_data_o(palette_cpu_low),
+    .b_write_enable_i(1'b0),
+    .b_address_i({pal_q.active_bank, scan_index}),
+    .b_write_data_i(8'b0),
+    .b_read_data_o(palette_scan_low)
+  );
+  n2a_tdp_ram #(.DATA_WIDTH(4), .DEPTH(512)) u_palette_high (
+    .clk_i(clk_i),
+    .a_write_enable_i(palette_high_write),
+    .a_address_i({~pal_q.active_bank, palette_request_index_i}),
+    .a_write_data_i(palette_request_write_data_i[11:8]),
+    .a_read_data_o(palette_cpu_high),
+    .b_write_enable_i(1'b0),
+    .b_address_i({pal_q.active_bank, scan_index}),
+    .b_write_data_i(4'b0),
+    .b_read_data_o(palette_scan_high)
+  );
+  // Data is defined only with response_valid, as for the framebuffer port.
+  assign palette_response_read_data_o = {20'b0, palette_cpu_high, palette_cpu_low};
   assign palette_response_valid_o = pal_q.response_valid;
-  assign palette_response_read_data_o = pal_q.response_read_data;
   assign palette_commit_pending_o = pal_q.commit_pending;
   assign active_palette_bank_o = pal_q.active_bank;
 
-  // Synchronous framebuffer read plus synchronous palette lookup form a fixed
-  // two-clock pixel pipeline. Timing and event signals take the same delay.
+  // Synchronous framebuffer read plus synchronous palette RAM read form a
+  // fixed two-clock pixel pipeline. Timing and event signals take the same
+  // delay; the commit flag is sampled with the bank that addresses the read.
   always_comb begin
     pipe_d.x_q = timing_x;
     pipe_d.x_qq = pipe_q.x_q;
@@ -300,7 +309,7 @@ module n2d_framebuffer_vga #(
     pipe_d.frame_start_qq = pipe_q.frame_start_q;
     pipe_d.frame_end_q = timing_frame_end;
     pipe_d.frame_end_qq = pipe_q.frame_end_q;
-    pipe_d.scan_rgb = palette[pal_q.active_bank][scan_index];
+    pipe_d.palette_committed = pal_q.committed;
   end
 
   `N2A_DFF_RST_VAL(pipe_q, pipe_d, clk_i, reset_i, PIPE_RESET)
@@ -329,12 +338,12 @@ module n2d_framebuffer_vga #(
     vga_red_o = '0;
     vga_green_o = '0;
     vga_blue_o = '0;
-    if (pipe_q.visible_qq &&
+    if (pipe_q.visible_qq && pipe_q.palette_committed &&
         (pipe_q.y_qq >= 10'(TOP_BORDER_LINES)) &&
         (pipe_q.y_qq < 10'(BOTTOM_IMAGE_LINE))) begin
-      vga_red_o = pipe_q.scan_rgb[11:8];
-      vga_green_o = pipe_q.scan_rgb[7:4];
-      vga_blue_o = pipe_q.scan_rgb[3:0];
+      vga_red_o = palette_scan_high;
+      vga_green_o = palette_scan_low[7:4];
+      vga_blue_o = palette_scan_low[3:0];
     end
   end
 endmodule

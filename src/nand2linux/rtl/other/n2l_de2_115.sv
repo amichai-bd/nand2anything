@@ -32,9 +32,10 @@ module n2l_de2_115 #(
     parameter BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
     parameter bit BOOT_DMA_ENABLE = 1'b0,
     // Per-side cache geometry (log2 sets, log2 ways; n2l_cache_pkg
-    // "Geometry"): 256 sets x 4 ways x 16 B = 16 KiB per cache
-    parameter int ICACHE_SET_ADRS_WIDTH = 8,
-    parameter int ICACHE_WAY_WIDTH      = 2,
+    // "Geometry"): I 512 sets x 8 ways x 16 B = 64 KiB, physically indexed;
+    // D 256 sets x 4 ways x 16 B = 16 KiB
+    parameter int ICACHE_SET_ADRS_WIDTH = 9,
+    parameter int ICACHE_WAY_WIDTH      = 3,
     parameter int DCACHE_SET_ADRS_WIDTH = 8,
     parameter int DCACHE_WAY_WIDTH      = 2
 )(

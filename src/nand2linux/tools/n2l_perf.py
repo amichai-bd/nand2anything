@@ -103,19 +103,23 @@ def identity(config, images, manifest, vmlinux, profile, seed):
     components = {c['file']: c for c in manifest['components']}
     status = _command(['git', 'status', '--porcelain'])
     cache = package_constants('src/nand2linux/rtl/ls/n2l_cache_pkg.sv',
-                              ('ICACHE_WAY_WIDTH', 'DCACHE_WAY_WIDTH', 'CACHE_NUM_BYTES_IN_CL', 'CACHE_NUM_TQ_ENTRY',
+                              ('ICACHE_SET_ADRS_WIDTH', 'ICACHE_WAY_WIDTH', 'DCACHE_SET_ADRS_WIDTH',
+                               'DCACHE_WAY_WIDTH', 'CACHE_NUM_BYTES_IN_CL', 'CACHE_NUM_TQ_ENTRY',
                                'DCACHE_NUM_TQ_ENTRY'))
     sdram = package_constants('src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
                               ('SDRAM_CLOCK_HZ', 'SDRAM_REFRESH_INTERVAL', 'SDRAM_REFRESH_DEADLINE',
                                'SDRAM_CAS_LATENCY', 'SDRAM_READ_CAPTURE', 'SDRAM_BURST_BEATS', 'SDRAM_TRP', 'SDRAM_TRCD', 'SDRAM_TRC',
                                'SDRAM_TWR', 'MC_WB_DEPTH', 'MC_WB_URGENT'))
     prof = config['profiles'][profile]
-    sets = 1 << prof['cache_set_adrs_width']
-    # Product defaults: both sides have the same way count (n2l_cache_pkg);
-    # a profile with different sides must record them separately
-    if cache['ICACHE_WAY_WIDTH'] != cache['DCACHE_WAY_WIDTH']:
-        raise SystemExit('per-side way counts differ; the run identity records one way count')
-    cache['CACHE_NUM_WAYS'] = 1 << cache['DCACHE_WAY_WIDTH']
+    # Each side's geometry: the profile target's parameter overrides, else the
+    # package defaults (n2l_cache_pkg "Geometry")
+    overrides = json.loads((ROOT / REGISTRY).read_text())['targets'][prof['target']].get('parameters', {})
+    line = cache['CACHE_NUM_BYTES_IN_CL']
+
+    def side(name):
+        sets = 1 << overrides.get(f'{name}_SET_ADRS_WIDTH', cache[f'{name}_SET_ADRS_WIDTH'])
+        ways = 1 << overrides.get(f'{name}_WAY_WIDTH', cache[f'{name}_WAY_WIDTH'])
+        return {'sets': sets, 'ways': ways, 'bytes': sets * ways * line}
     return {
         'git_sha': _command(['git', 'rev-parse', 'HEAD']),
         'source_dirty': bool(status),
@@ -125,8 +129,7 @@ def identity(config, images, manifest, vmlinux, profile, seed):
         'profile': profile,
         'board': 'canonical n2l_soc DV composition (n2l_perf_fixture over n2l_halt_fixture, pin-level SDRAM model)',
         'clock_hz': 25_000_000,
-        'cache': {'sets': sets, 'ways': cache['CACHE_NUM_WAYS'], 'line_bytes': cache['CACHE_NUM_BYTES_IN_CL'],
-                  'bytes_per_side': sets * cache['CACHE_NUM_WAYS'] * cache['CACHE_NUM_BYTES_IN_CL'],
+        'cache': {'icache': side('ICACHE'), 'dcache': side('DCACHE'), 'line_bytes': line,
                   'icache_tq_entries': cache['CACHE_NUM_TQ_ENTRY'],
                   'dcache_tq_entries': cache['DCACHE_NUM_TQ_ENTRY'],
                   'retained_fetch_lines': 4, 'icache_owners': 2},

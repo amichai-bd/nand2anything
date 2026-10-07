@@ -2192,4 +2192,14 @@ package n2l_pkg;
         return (line_addr >= base_line) && (line_addr < base_line + depth_lines);
     endfunction
 
+
+    // n2l_warm_reset phase (module-private; types live in packages, RTL BKM)
+    typedef enum logic [3:0] {
+        PHASE_READY        = 4'd0,
+        PHASE_QUIESCE      = 4'd1,
+        PHASE_SAFE_WAIT    = 4'd2,
+        PHASE_RESET_HOLD   = 4'd3,
+        PHASE_RELEASE_WAIT = 4'd4,
+        PHASE_FAULT        = 4'd15
+    } t_warm_reset_phase;
 endpackage

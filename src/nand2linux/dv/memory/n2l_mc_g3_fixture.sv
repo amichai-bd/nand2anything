@@ -33,6 +33,7 @@ module n2l_mc_g3_fixture (
     // The child's probe model instance stays in reset (G3 directed test only)
     logic unused_probe_drive;
     int unused_probe_reads, unused_probe_truncations;
+    logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] unused_wr_free;
     n2l_mem_ctrl u_memory (
         .fetch_req_ready(fetch_req_ready), .data_req_ready(data_req_ready), .fill_req_ready(fill_req_ready),
         .fetch_req_id(fetch_req_id), .fill_req_id(fill_req_id), .fill_req_demand(fill_req_demand),
@@ -48,7 +49,7 @@ module n2l_mc_g3_fixture (
         .fill_line_req(fill_req), .fill_line_resp(fill_resp),
         .fill_late(fill_late), .fill_late_line(fill_line),
         .wr_req_Q103H(word_req), .wr_line_req(line_req),
-        .wr_ready(wr_ready), .resp_same_cycle(resp_same_cycle), .writes_pending(writes_pending),
+        .wr_ready(wr_ready), .wr_free(unused_wr_free), .resp_same_cycle(resp_same_cycle), .writes_pending(writes_pending),
         .sdram_req_valid(request_valid), .sdram_req_write(request_write),
         .sdram_req_address(request_address), .sdram_req_data(request_data),
         .sdram_req_mask(request_mask), .sdram_req_ready(request_ready),

@@ -30,10 +30,11 @@ module n2l_soc #(
     // runtime plusarg or alternate memory backend is selected by this control.
     parameter bit  CACHES_ENABLE = 1'b1,
     // Per-side cache geometry (n2l_cache_pkg "Geometry"): log2 sets and log2
-    // ways of each cache. The defaults are 256 sets x 4 ways x 16 B = 16 KiB
-    // per cache. The D-cache keeps one way within the 4 KiB page (its set
-    // count is at most 256); the physically indexed I-cache has no page rule.
-    // 6 (64 sets, 4 KiB) is the small eviction-pressure profile of either side
+    // ways of each cache. The defaults are the product geometry: I 512 sets x
+    // 8 ways x 16 B = 64 KiB (physically indexed, no page rule), D 256 sets x
+    // 4 ways x 16 B = 16 KiB (one way within the 4 KiB page, so its set count
+    // is at most 256). A set width of 6 (64 sets) is the small
+    // eviction-pressure profile of either side
     parameter int  ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
     parameter int  ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
     parameter int  DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
@@ -198,9 +199,15 @@ module n2l_soc #(
     logic [n2l_pkg::CACHE_LINE_W-1:0] iprobe_rsp_line;
     logic                         host_ram_rd_done;
     logic                         fence_i_Q102H;
+    // fence.i cleans the D-cache before the I-cache sweep (platform/MAS.md)
+    logic                         dclean_busy;
+    logic                         icache_fetch_quiet;
     logic                         caches_enable;
     logic                         ram_resp_same_cycle;
     logic                         ram_wr_ready;
+    n2l_cache_pkg::t_cache_wr_free ram_wr_free;
+    `N2A_ASSERT_PARAM(g_soc_wr_free_width, $bits(n2l_cache_pkg::t_cache_wr_free) == n2l_sdram_pkg::MC_WB_CNT_W,
+        "n2l_soc: the D-cache's wr_free width must equal the MC write-buffer count width")
     // The SDRAM stack's side of the channels
     logic                         sdram_rst;
     n2l_pkg::t_mem_line_req        sdram_fetch_line_req;
@@ -607,6 +614,10 @@ module n2l_soc #(
     assign i_fetch_return_id = rom_fetch_late ? rom_fetch_id : mc_fetch_return_id;
     `N2A_ASSERT_ERROR_NEVER(soc_fetch_response_collision, clk, rst_func_i, rom_fetch_late && sdram_fetch_late)
     `N2A_ASSERT_ERROR(soc_fetch_pending_bound, clk, rst_func_i, mc_fetch_pending <= 2'd2)
+    // fence.i: once the I-cache is quiet, no fetch reaches memory until the
+    // D-cache clean has posted its last write-back
+    `N2A_ASSERT_ERROR(soc_no_fetch_during_dclean, clk, rst_func_i,
+                 (caches_enable && dclean_busy && icache_fetch_quiet) |-> !fetch_line_req.valid)
     n2l_icache #(.SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH (ICACHE_WAY_WIDTH)) u_rv_icache (
         .pmon_events (icache_pmon_events),
         .clk                   (clk),
@@ -616,6 +627,8 @@ module n2l_soc #(
         .fetch_lookup_Q100H    (imem_lookup_Q100H),
         .fetch_rd_en_Q100H     (imem_rd_en_Q100H),
         .invalidate            (fence_i_Q102H),
+        .dclean_busy           (dclean_busy),
+        .fetch_quiet           (icache_fetch_quiet),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
         .line_req_ready(i_fetch_ready), .line_req_id(i_fetch_id), .line_late_id(i_fetch_return_id),
         .line_req              (fetch_line_req),
@@ -694,6 +707,7 @@ module n2l_soc #(
         .host_rd_done          (host_ram_rd_done),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
         .ram_wr_ready          (ram_wr_ready),
+        .ram_wr_free           (ram_wr_free),
         .line_req              (data_line_req),
         .line_resp             (data_line_resp),
         .line_late             (data_late),
@@ -709,7 +723,10 @@ module n2l_soc #(
         .wr_line_req           (ram_wr_line_req),
         .any_valid             (dcache_any_valid),
         .init_done             (dcache_init_done),
-        .drained               (dcache_drained)
+        .drained               (dcache_drained),
+        .clean_start           (fence_i_Q102H),
+        .clean_fetch_quiet     (icache_fetch_quiet),
+        .clean_busy            (dclean_busy)
     );
 
     //----------------------------------------------------------
@@ -833,6 +850,7 @@ module n2l_soc #(
         .wr_req_Q103H          (sdram_wr_req_Q103H),
         .wr_line_req           (sdram_wr_line_req),
         .wr_ready              (sdram_wr_ready),
+        .wr_free               (ram_wr_free),
         .resp_same_cycle       (sdram_resp_same_cycle),
         .writes_pending        (sdram_writes_pending),
         .quiesce               (warm_mem_quiesce),

@@ -45,22 +45,8 @@ module n2l_boot_dma_release #(
     output logic [31:0] record_entry,
     output logic [31:0] record_dtb
 );
-    typedef enum logic [3:0] {
-        RL_IDLE, RL_G_RX, RL_G_DRAIN, RL_G_TX, RL_G_TX_DRAIN,
-        RL_WAIT_C, RL_C_RX, RL_QUIET, RL_RELEASED, RL_FAULT
-    } t_phase;
-    typedef struct packed {
-        t_phase phase;
-        logic [3:0] rx_index;
-        logic [3:0] tx_index;
-        logic [31:0] age;
-        logic [31:0] rx_crc;
-        logic [31:0] received_crc;
-        logic [31:0] command_generation;
-        logic [31:0] entry;
-        logic [31:0] dtb;
-    } t_state;
-    t_state state_q, state_d;
+    import n2l_boot_dma_pkg::*;
+    t_boot_dma_release_state state_q, state_d;
     logic [47:0] reply_payload;
     logic [31:0] reply_crc;
     logic [31:0] complete_crc;

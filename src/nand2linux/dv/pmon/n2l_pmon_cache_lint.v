@@ -733,3 +733,10 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*P
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'UART16550_RX_DIAG_OFFSET'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'UART16550_MUX_RX_DROPPED_OFFSET'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'UART16550_MUX_RX_DROPPED_OFFSET'*"
+// The product I-cache (D2: 512 sets x 8 ways, 64 KiB, tree-PLRU) and the 8-way
+// I variants of this composition: the unused copied way-state / encoded-hit /
+// fill-flag Q3 fields and write-set enable/index at those widths.
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[372:186,25:24]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[372:186,25:24]*"
+lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[178:168]*"
+lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'wr_data_set_Q3H'[178:168]*"

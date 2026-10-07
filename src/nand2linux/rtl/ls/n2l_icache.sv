@@ -18,6 +18,11 @@ module n2l_icache #(
     input  logic                             fetch_lookup_Q100H,
     input  logic                             fetch_rd_en_Q100H,
     input  logic                             invalidate,
+    // fence.i: the D-cache clean (n2l_dcache) runs; the sweep, and so every
+    // post-fence fetch, waits for it. fetch_quiet: no fetch owner or RAM
+    // offer is in flight (the clean starts writing back only then)
+    input  logic                             dclean_busy,
+    output logic                             fetch_quiet,
 
     // Memory side (n2l_ram fetch line channel) and the D-cache probe
     input  logic                             ram_resp_same_cycle,
@@ -206,7 +211,11 @@ module n2l_icache #(
                 free_owner_valid = 1'b1;
                 free_owner = 1'(i);
             end
-            speculative_pending |= owner_used[i] && owner_Q1H[i].speculative;
+            // LH1: the speculative credit returns when the line is delivered
+            // (fill_lands moves the owner to INSTALL); the INSTALL owner keeps
+            // its owner record and TQ entry until its fill is written
+            speculative_pending |= owner_used[i] && owner_Q1H[i].speculative &&
+                                   owner_Q1H[i].state != OWN_INSTALL;
             probe_busy |= owner_Q1H[i].state == OWN_PROBE;
         end
     end
@@ -465,7 +474,9 @@ module n2l_icache #(
         next_inv_state_Q1H = inv_state_Q1H;
         unique case (inv_state_Q1H)
             INV_IDLE: if (invalidate) next_inv_state_Q1H = INV_DRAIN;
-            INV_DRAIN: if (owners_drained) next_inv_state_Q1H = INV_CLEAR;
+            // (and the D-cache clean has posted its last write-back: no
+            // post-fence fetch reaches RAM before it)
+            INV_DRAIN: if (owners_drained && !dclean_busy) next_inv_state_Q1H = INV_CLEAR;
             // The valid flops clear in this one cycle; there is no tag sweep
             INV_CLEAR: next_inv_state_Q1H = INV_IDLE;
             default: next_inv_state_Q1H = INV_IDLE;
@@ -473,6 +484,7 @@ module n2l_icache #(
     end
     `N2A_DFF_RST_VAL(inv_state_Q1H, next_inv_state_Q1H, clk, rst, INV_IDLE)
     assign clear_tags = inv_state_Q1H == INV_CLEAR;
+    assign fetch_quiet = owners_drained && !ram_offer_held;
     assign drained = owners_drained && !ram_offer_held && !byp_pending_Q1H && !demand_issue && !prefetch_issue && inv_state_Q1H == INV_IDLE;
     logic next_has_lines_Q1H;
     assign next_has_lines_Q1H = clear_tags ? 1'b0 : (has_lines_Q1H || fill_lands);
@@ -528,7 +540,8 @@ module n2l_icache #(
         .pipe_lu_op_Q3H   (pipe_lu_op_Q3H),
         .pipe_probe_Q3H   (pipe_probe_Q3H),
         .cache2fm_req_Q3H (cache2fm_req_Q3H),
-        .fm2cache_rd_rsp  (fm2cache_rd_rsp)
+        .fm2cache_rd_rsp  (fm2cache_rd_rsp),
+        .clean_lu_req     ('0)
     );
 
 
@@ -602,8 +615,11 @@ module n2l_icache #(
     `N2A_ASSERT_ERROR(icache_reserved_tq_bound, clk, rst, tq_free_count >= 2)
     `N2A_ASSERT_ERROR_NEVER(icache_duplicate_owner, clk, rst,
         (&owner_used) && (owner_Q1H[0].line == owner_Q1H[1].line))
+    // At most one speculative owner holds the speculative credit: a second
+    // may exist only while the first is installing its delivered line
     `N2A_ASSERT_ERROR_NEVER(icache_two_speculative_owners, clk, rst,
-        (&owner_used) && owner_Q1H[0].speculative && owner_Q1H[1].speculative)
+        (&owner_used) && owner_Q1H[0].speculative && owner_Q1H[1].speculative &&
+        (owner_Q1H[0].state != OWN_INSTALL) && (owner_Q1H[1].state != OWN_INSTALL))
     `N2A_ASSERT_ERROR_NEVER(icache_merge_without_credit, clk, rst, core2cache_req.valid && req_merged)
     `N2A_ASSERT_ERROR(icache_hit_has_owner, clk, rst,
         (answered_Q3H && pipe_hit_Q3H) |-> (owner_Q1H[iss_owner_Q3H].state == OWN_LOOKUP &&
@@ -626,6 +642,10 @@ module n2l_icache #(
                            !(fetch_lookup_Q100H && !ready_Q101H)))
     `N2A_ASSERT_ERROR(icache_invalidate_empties_buffer, clk, rst, $past(invalidate) |-> buf_valid_Q1H == '0)
     `N2A_ASSERT_ERROR(icache_clear_when_drained, clk, rst, clear_tags |-> owners_drained)
+    // Once quiet during a fence, nothing fetches until the sweep ends
+    `N2A_ASSERT_ERROR(icache_fence_stays_quiet, clk, rst,
+        (!bypass && (inv_state_Q1H == INV_DRAIN) && $past(inv_state_Q1H == INV_DRAIN) && $past(fetch_quiet)) |->
+            (fetch_quiet && !line_req.valid && !iprobe_req.valid))
     `N2A_ASSERT_ERROR(icache_buffer_hit_onehot, clk, rst, $onehot0(buf_hit))
     `N2A_ASSERT_ERROR(icache_line_req_in_ram, clk, rst,
         line_req.valid |-> n2l_pkg::mem_addr_in_region({line_req.line_addr, 4'b0000},

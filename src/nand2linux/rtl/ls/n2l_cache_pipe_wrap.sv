@@ -116,12 +116,15 @@ module n2l_cache_pipe_wrap #(
             // Reset and fence.i invalidate every line in one cycle; the
             // invalidation is issued only while no lookup is in flight
             assign valid_reset = rst || clear;
-            for (genvar set = 0; set < NUM_SETS; set++) begin : g_valid
+            // (a separately declared genvar, as everywhere else in the
+            // product RTL: the Quartus flow builds this source unmodified)
+            genvar valid_set;
+            for (valid_set = 0; valid_set < NUM_SETS; valid_set++) begin : g_valid
                 logic [NUM_WAYS-1:0] valid_Q1H;
                 logic                write_set;
-                assign write_set = wr_set_en_Q2H && (wr_set_Q2H == SET_ADRS_WIDTH'(set));
+                assign write_set = wr_set_en_Q2H && (wr_set_Q2H == SET_ADRS_WIDTH'(valid_set));
                 `N2A_DFF_RST_EN(valid_Q1H, wr_set_data_Q2H[3*NUM_WAYS-1:2*NUM_WAYS], clk, write_set, valid_reset, '0)
-                assign valid_rows[set] = valid_Q1H;
+                assign valid_rows[valid_set] = valid_Q1H;
             end
             // The array answers the Q1 read in Q2; the flops answer the same
             // set in Q2 (a write that lands at that edge is already visible,

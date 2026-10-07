@@ -97,8 +97,12 @@ miss to WAIT_PROBE; it never allocates another credit. A hit returns credit only
 on consumption of its selected response. A miss advances through PROBE,
 WAIT_RAM, RAM, RESPONSE and INSTALL; INSTALL holds credit until the final TQ
 fill response and corresponding array-write edge are consumed. TQ entry release
-alone does not release ownership. At most one originally speculative owner
-exists over that entire lifetime, even after it is promoted to demand.
+alone does not release ownership. The speculative credit is separate: at most
+one originally speculative owner holds it, even after promotion to demand, and
+it returns when that owner's line is delivered (entry to INSTALL), not at the
+end of INSTALL. A second speculative owner may therefore exist only while the
+first installs, so a sequential miss stream's next-line prefetch is not starved
+by the previous line's installation.
 
 A qualified current fetch matching either record promotes its effective demand
 class at that edge; probe, RAM and response arbitration read only the
@@ -136,8 +140,43 @@ fetch-buffer policy.
 
 Fence.i immediately suppresses delivery/insertion and stops new lookups/wanted
 prefetches. All owed probes, RAM reads, retained returns and TQ installations
-continue during drain. Only after both owners and all cache response effects
-have completed are the I-cache valid flops cleared, in one cycle (no tag sweep).
+continue during drain. The same pulse starts the D-cache clean (below). Only
+after both owners and all cache response effects have completed, and the
+D-cache clean has posted its last write-back (`dclean_busy` low), are the
+I-cache valid flops cleared, in one cycle (no tag sweep). No post-fence fetch
+can therefore reach memory before the clean's write-backs are in the MC write
+buffer, whose read merging serves every read channel, fetch included.
+
+**D-cache clean (`fence.i`).** The clean makes every earlier store visible to
+instruction fetch the ISA-standard way; the I-miss D-cache probe is kept.
+
+1. DRAIN: the core is held (`ready_Q102H` low, `busy_Q102H` high), and a new
+   host read waits for the whole clean. Everything older finishes: admitted
+   accesses, store misses waiting in a merge buffer (their fills install),
+   probes and host reads already issued. Older fetch-owner probes may still
+   issue so the I-cache can drain. DRAIN also waits for the I-cache to have no
+   fetch owner or RAM offer in flight (`fetch_quiet`), and it ends only in a
+   cycle in which nothing issues into the cache.
+2. SWEEP: one `CACHE_CLEAN_LU` lookup per cycle per set, 256 in the product
+   geometry. A clean never hits or misses. It writes back its set's first
+   dirty (valid and modified) way through the fill-victim `DIRTY_EVICT` path,
+   and only that way's modified bit clears; valid, tag and replacement state
+   are kept. When another dirty way remains (`clean_more` in Q2), the same set
+   is looked up again in the next issue slot, and the pipe's Q3-to-Q2 set
+   forwarding shows it the cleared bit. Dirty ways of one set therefore clean
+   back to back, and a fence costs one lookup per set plus one per further
+   dirty way of a set.
+3. Credit: each clean in flight reserves one write-buffer entry until the MC
+   counts its write-back. A clean issues when the dirty cleans in Q2 and Q3,
+   plus itself, fit the free entries (`wr_free`, exported by `n2l_mem_ctrl`).
+   No other cache writer is active during the sweep, so every owed write-back
+   finds its entry. A full write buffer stalls the sweep, which never drops or
+   overflows. A set whose repeat could not issue is revisited first.
+4. The sweep ends when every set has been issued and no clean is in Q2 or Q3,
+   so the last write-back has been posted. With caches disabled there is
+   nothing to clean, and DRAIN returns to idle.
+
+The D-cache counts fences, busy cycles and lines written back by the clean.
 Old responses cannot repopulate
 the buffer. Warm-reset drained likewise includes final installation and pending
 bypass service. CPU/SoC, the D-cache probe port and passive cache fixtures are
@@ -226,8 +265,10 @@ Each cache has one tag RAM with one row per set, and **one (sets x ways)x128
 data RAM**. The D-cache row holds one tag/valid/modified/MRU record per way. The
 I-cache row holds the tags and the set's tree-PLRU bits; its valid bits are one
 flop per way and set, and it has no modified state. The data RAM is
-addressed by `{set, way}` (1024x128 and `{set[7:0], way[1:0]}` in the 16 KiB
-four-way geometry, 256x128 and `{set[5:0], way[1:0]}` in the 4 KiB one).
+addressed by `{set, way}`. In the product I geometry (64 KiB, 8 ways) it is
+4096x128 with `{set[8:0], way[2:0]}`; in the 16 KiB four-way D geometry it is
+1024x128 with `{set[7:0], way[1:0]}`; in the 4 KiB profile it is 256x128 with
+`{set[5:0], way[1:0]}`.
 Each is an `n2l_cache_array` backed by the common
 [`n2a_sdp_ram_enabled`](../../common/memory/SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram).
 An ordinary lookup first enables the tag read; comparison then selects the
@@ -250,7 +291,8 @@ and `WAY_WIDTH`. The defaults live in the
 
 | Geometry | Sets x ways | Size | Split: tag / set / offset | Tag RAM | Data RAM |
 | --- | --- | --- | --- | --- | --- |
-| DE2-115 product default, both sides | 256 x 4 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
+| DE2-115 product I-cache (D2) | 512 x 8 | 64 KiB | `[31:13]` / `[12:4]` / `[3:0]` | 512x159 (tags + 7 PLRU bits; valid bits in 4096 flops) | 4096x128 |
+| DE2-115 product D-cache | 256 x 4 | 16 KiB | `[31:12]` / `[11:4]` / `[3:0]` | 256x92 | 1024x128 |
 | Small eviction-pressure profile of either side (DV only, no product consumer) | 64 x 4 | 4 KiB | `[31:10]` / `[9:4]` / `[3:0]` | 64x100 | 256x128 |
 
 The way is chosen by tag match or replacement, never by an address bit. Each
@@ -289,6 +331,8 @@ Invalidation differs per side:
 - **D-cache.** The reset tag sweep clears one set per cycle (256 cycles in the
   product geometry). It has write-port priority and suppresses admission until
   complete. The warm-reset release bound covers this sweep.
+- **D-cache on `fence.i`.** Nothing is invalidated. The clean (above) writes
+  back modified lines and keeps them valid.
 - **I-cache.** Reset and `fence.i` clear the valid flops in one cycle; its tag
   RAM is never swept. The stale tags and PLRU bits are harmless, because a way
   is valid only after a fill writes its tag. Data storage is not reset. Backend selection remains in the

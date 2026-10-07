@@ -11,7 +11,7 @@ NAME = 'n2l_warm_rom_handshake'
 CONTROL = 'src/nand2linux/dv/reset/n2l_warm_rom_lint.v'
 # The control carries TIMESCALEMOD waivers for n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge
 # and n2l_hostwin (the shared host window, right after n2l_hostbridge.sv in the closure).
-CONTROL_SHA = 'cd7338931ca1a7a46afe1b846cd9a4e68fbfb130af22b851b3ef5b33dcdc0813'
+CONTROL_SHA = 'a94cb315eee6661c030d10582c5b5323ebcd19c7ec5bb3f7013773427bcda68c'
 # Inert consumer-port bindings preserve all 220 raw subjects (193 unique).
 # Only the loader fixture's unused retirement projection moves three lines.
 # The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard

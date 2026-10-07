@@ -30,10 +30,8 @@ module n2l_boot_uart_handoff #(
     output logic        high_rate,
     output logic        fault
 );
-    typedef enum logic [2:0] {
-        WAIT_I, SEND_ID, WAIT_B, SEND_ACK, WAIT_DRAIN, FAST, FAILED
-    } t_state;
-    t_state state_Q1H, state_next;
+    import n2l_boot_types_pkg::*;
+    t_boot_uart_handoff_state state_Q1H, state_next;
     logic [2:0] id_index_Q1H, id_index_next;
     localparam int QUIET_2M = 10 * EXACT_2M_QUARTERS;
     logic [11:0] quiet_Q1H, quiet_next;
