@@ -93,9 +93,10 @@ No new speculation is admitted while the current qualified demand waits.
 Two fixed owner records reserve capacity at lookup admission, before hit/miss
 classification. Each retains line, original speculative identity, effective
 demand class and returned full-line data. LOOKUP transfers the same credit on
-miss to WAIT_PROBE; it never allocates another credit. A hit returns credit only
-on consumption of its selected response. A miss advances through PROBE,
-WAIT_RAM, RAM, RESPONSE and INSTALL; INSTALL holds credit until the final TQ
+miss to WAIT_RAM; it never allocates another credit. A hit returns credit only
+on consumption of its selected response. A miss advances through WAIT_RAM, RAM,
+RESPONSE and INSTALL; it goes straight to RAM, with no D-cache probe (I/D
+coherence is the `fence.i` D-cache clean below); INSTALL holds credit until the final TQ
 fill response and corresponding array-write edge are consumed. TQ entry release
 alone does not release ownership. The speculative credit is separate: at most
 one originally speculative owner holds it, even after promotion to demand, and
@@ -105,25 +106,18 @@ first installs, so a sequential miss stream's next-line prefetch is not starved
 by the previous line's installation.
 
 A qualified current fetch matching either record promotes its effective demand
-class at that edge; probe, RAM and response arbitration read only the
+class at that edge; RAM and response arbitration read only the
 registered class, so the promotion takes part from the next edge. Deduplication
 still includes the initial tag/data lookup interval, before any miss has become
 a far-fill request.
-Original cache response identity never changes. Separate probe and RAM owner
-indices retain accepted identities; physical record reordering is unnecessary.
+Original cache response identity never changes. The RAM owner index retains
+accepted identities; physical record reordering is unnecessary.
 An unreserved third demand cannot prevent older owed owners from progressing.
 
-The D-cache exports `iprobe_accepted`, exactly its actual probe issue (or the
-immediate bypass response). Before that edge the I-cache may select a different
-pending owner; after it the accepted line remains associated with that probe
-through `iprobe_rsp_valid`. At most one probe is outstanding. Probe hit captures
-a full line; probe miss waits independently for RAM admission so a demand can
-use the probe while older speculation waits. New speculative probe/RAM work is
-deferred while any registered demand remains unresolved. In particular a RAM-ready
-prefetch waits for a demand whose probe result is not known yet. On the single
-edge that admits a new demand lookup, an already waiting speculative owner may
-still take a free probe or RAM channel; the demand then waits for at most that
-one speculative transaction. A cache hit has
+New speculative RAM work is deferred while any registered demand remains
+unresolved. On the single edge that admits a new demand lookup, an already
+waiting speculative owner may still take a free RAM channel; the demand then
+waits for at most that one speculative transaction. A cache hit has
 priority over retained fill delivery to the single buffer insertion port; the
 fill response remains owned until it can be delivered once.
 
@@ -148,13 +142,14 @@ can therefore reach memory before the clean's write-backs are in the MC write
 buffer, whose read merging serves every read channel, fetch included.
 
 **D-cache clean (`fence.i`).** The clean makes every earlier store visible to
-instruction fetch the ISA-standard way; the I-miss D-cache probe is kept.
+instruction fetch the ISA-standard way. It is the only I/D coherence mechanism:
+the I-cache refills from RAM without probing the D-cache, so software that
+writes code must execute `fence.i` before running it (RISC-V Zifencei).
 
 1. DRAIN: the core is held (`ready_Q102H` low, `busy_Q102H` high), and a new
    host read waits for the whole clean. Everything older finishes: admitted
    accesses, store misses waiting in a merge buffer (their fills install),
-   probes and host reads already issued. Older fetch-owner probes may still
-   issue so the I-cache can drain. DRAIN also waits for the I-cache to have no
+   and host reads already issued. DRAIN also waits for the I-cache to have no
    fetch owner or RAM offer in flight (`fetch_quiet`), and it ends only in a
    cycle in which nothing issues into the cache.
 2. SWEEP: one `CACHE_CLEAN_LU` lookup per cycle per set, 256 in the product
@@ -179,8 +174,8 @@ instruction fetch the ISA-standard way; the I-miss D-cache probe is kept.
 The D-cache counts fences, busy cycles and lines written back by the clean.
 Old responses cannot repopulate
 the buffer. Warm-reset drained likewise includes final installation and pending
-bypass service. CPU/SoC, the D-cache probe port and passive cache fixtures are
-consumers of this ownership contract.
+bypass service. CPU/SoC and passive cache fixtures are consumers of this
+ownership contract.
 
 ### Integer multiply and divide
 
@@ -312,8 +307,8 @@ side has an elaboration rule in the cache pipe:
   its set index may use translated address bits.
 - **Both sides** need at least two sets and two ways.
 
-Line size, write-back/write-allocate, the I-cache probe of the D-cache and
-every hit/miss/fill/evict edge are identical in every geometry.
+Line size, write-back/write-allocate and every hit/miss/fill/evict edge are
+identical in every geometry.
 
 Replacement differs per side. A fill takes the first invalid way, else:
 
@@ -595,7 +590,7 @@ fill landing in the merge cycle fills only the unmodified bytes. The
 queue's ready, free count (`tq_free_count`) and idle count the Q2 lookup as
 allocating, so a request accepted in Q1 always finds an entry in its Q2; the
 D-cache's admission thresholds (two free entries for the core, three for
-warm-up, I-cache and host probes) keep their meaning. `req_merged` is a Q2
+warm-up and host probes) keep their meaning. `req_merged` is a Q2
 signal. Assertions check that a Q2 lookup always finds an entry, that a fill
 never issues past a merge into its own entry, and that the early Q2 answer
 names the entry the lookup joined or allocates.
