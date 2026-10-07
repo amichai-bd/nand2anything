@@ -28,8 +28,11 @@ class LineResponder:
     rng: random.Random | None = None
     max_latency: int = 6
     block_writes: bool = False
+    block_prefetches: bool = False
 
     def _ready(self) -> bool:
+        if self.block_prefetches and int(self.dut.line_request_valid_o.value) and int(self.dut.line_request_prefetch_o.value):
+            return False
         if self.block_writes and int(self.dut.line_request_valid_o.value) and int(self.dut.line_request_write_o.value):
             return False
         if self.pending is not None:

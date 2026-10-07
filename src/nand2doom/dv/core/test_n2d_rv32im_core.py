@@ -421,7 +421,7 @@ async def _check_pmon(dut) -> None:
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
                          (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
-                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 92), (93, 93), (94, 94), (95, 95), (96, 0), (130, 0),
+                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 92), (93, 93), (94, 94), (95, 95), (96, 96), (97, 97), (98, 0), (130, 0),
                          (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
@@ -525,7 +525,7 @@ async def _check_pmon(dut) -> None:
 
     # Platform events are counted from the input vector; unsupported IDs are
     # neither selectable nor visible on the registered pmon_events_o vector.
-    for event in (12, 94, 95):
+    for event in (12, 94, 95, 96, 97):
         words, _ = _pmon_program([(write(0x325, event), None), (write(0x326, 70), None),
                                   ([nop] * 80, None), (read(0xB05, 3), None),
                                   (read(0x326, 4), None), (read(0xB06, 5), None)])

@@ -167,6 +167,15 @@ arrays and uses no M9K.
   plus one) unless maintenance is requested, a prefetch is already owed, or
   that line is already buffered or being prefetched. The prefetch does not
   check the arrays, so it may read a line the cache holds.
+- **Queued intent and demand priority.** Installation queues a next-line
+  candidate internally. It is selected for the line port only after demand
+  completes, on an idle or completing-hit edge without a new CPU request,
+  maintenance request or buffered dirty victim. A registered CPU response
+  may finish on the selection edge. A queued candidate does not
+  block demand or victim drain; a same-line demand cancels it, and a newer
+  install may replace it. Maintenance cancels an unoffered candidate. Once
+  presented or accepted, its payload stays held and service completes;
+  an already started prefetch may still delay a later demand miss.
 - **One line transaction.** The cache still owns one line transaction. A
   prefetch is presented with `line_request_prefetch_o` high and holds its
   payload until accepted, like every line request. While a prefetch is
@@ -197,13 +206,16 @@ arrays and uses no M9K.
   starts while maintenance is requested. A presented prefetch is still held
   until accepted, so the first maintenance writeback may wait one line
   service ([Halt bound](#maintained-halt-bound)).
-- **Events.** `prefetch_issue_event_o` pulses for each prefetch started,
+- **Events.** `prefetch_issue_event_o` pulses when a queued candidate is selected and
+  offered as a held line request, never merely when intent is queued,
   `prefetch_useful_event_o` for each refill served from the buffer and
   `prefetch_drop_event_o` once per line dropped unused (a discarded or
   failed response, a replaced slot, a writeback match or a maintenance
   clear). Several lines dropped in one clock are reported on consecutive
   clocks from a small backlog counter. They feed PMON events 80..82
-  ([core HAS](../core/HAS.md#performance-monitor)).
+  ([core HAS](../core/HAS.md#performance-monitor)). Queued cancellations
+  have their own event 97 and never inflate issue/drop/accuracy counts;
+  event 96 counts clocks a queued candidate is deferred before its offer.
 
 ## Maintained Halt bound
 

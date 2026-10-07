@@ -55,6 +55,8 @@ module n2d_pmon_events_fixture (
         .data_prefetch_issue_event_i(1'b0),
         .data_prefetch_useful_event_i(1'b0),
         .data_prefetch_drop_event_i(1'b0),
+        .data_prefetch_deferred_event_i(1'b0),
+        .data_prefetch_cancel_event_i(1'b0),
         .data_write_buffer_pending_i(1'b0),
         .data_write_buffer_wait_i(1'b0),
         .data_miss_event_i(1'b0),

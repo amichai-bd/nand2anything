@@ -80,7 +80,7 @@ module n2d_cached_rv32im #(
     // This composition keeps the plain D-cache (PREFETCH_LINES 0): its
     // prefetch marker and events stay low and are not exposed.
     logic data_line_request_prefetch, data_line_request_background;
-    logic [2:0] data_prefetch_events;
+    logic [4:0] data_prefetch_events;
     logic [1:0] data_write_buffer_events;
     /* verilator lint_on UNUSEDSIGNAL */
 
@@ -180,6 +180,8 @@ module n2d_cached_rv32im #(
         .prefetch_issue_event_o(data_prefetch_events[0]),
         .prefetch_useful_event_o(data_prefetch_events[1]),
         .prefetch_drop_event_o(data_prefetch_events[2]),
+        .prefetch_deferred_event_o(data_prefetch_events[3]),
+        .prefetch_cancel_event_o(data_prefetch_events[4]),
         .write_buffer_pending_o(data_write_buffer_events[0]),
         .write_buffer_wait_o(data_write_buffer_events[1])
     );

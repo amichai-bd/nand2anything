@@ -488,7 +488,7 @@ async def dcache_prefetch_contract(dut):
     responder = LineResponder(dut, memory, latency=3)
     service = cocotb.start_soon(responder.run())
     await _reset_and_sweep(dut)
-    counts = {"issue": 0, "useful": 0, "drop": 0}
+    counts = {"issue": 0, "useful": 0, "drop": 0, "cancel": 0, "deferred": 0}
     cocotb.start_soon(_count_prefetch_events(dut, counts))
 
     def prefetch_addresses() -> list[int]:
@@ -514,15 +514,16 @@ async def dcache_prefetch_contract(dut):
     # Prefetch hit: the buffered line installs without a line request and
     # responds three edges after acceptance, then prefetches the next line.
     before = len(responder.transactions)
-    await access(0x1014, latency=3)
-    # Back-to-back: the next line's prefetch is still in flight; the miss
-    # waits for it and is served from the buffer, not by a second read.
-    await access(0x1020)
-    await access(0x1024, latency=1)
+    # Present the next demand on the response edge, without the idle gap
+    # inserted by separate cpu_access calls. It must win over selection.
+    ops = [Op(0x1014), Op(0x1020), Op(0x1024)]
+    completions = await run_stream(dut, ops)
+    _check_stream(oracle, completions, "response-edge demand priority")
+    assert completions[0].latency == 3 and completions[2].latency == 1
     await _settle(dut)
     assert _transactions(responder)[before:] == [(False, 0x1020, 0), (False, 0x1030, 0)]
-    assert responder.prefetches[before:] == [True, True]
-    assert counts["useful"] == 2 and counts["issue"] == 3, counts
+    assert responder.prefetches[before:] == [False, True]
+    assert counts["useful"] == 1 and counts["issue"] == 2 and counts["cancel"] == 1, counts
 
     # Prefetch then store: a store to a buffered line installs it with the
     # store merged; the line is dirty and a later load and flush see it.
@@ -561,26 +562,95 @@ async def dcache_prefetch_contract(dut):
         "line C was served from a stale prefetch buffer")
     _check_demand_traffic(responder, oracle, "stale copy")
 
-    # Maintenance while a prefetch is in flight discards its response, and
-    # maintenance after a prefetch completed clears the buffer.
+    # Maintenance presented on the refill-response edge suppresses the
+    # queued intent. After an idle opportunity it instead discards an
+    # actually issued line; cancellation and drop must remain distinct.
+    async def maintenance_on_response():
+        for _ in range(80):
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+            if int(dut.cpu_response_valid_o.value):
+                oracle.maintain()
+                return await maintain(dut)
+        raise AssertionError("no response for maintenance priority")
+
     for address, settle in ((0x3000, 0), (0x5000, 12)):
         oracle.maintain()
         assert not await maintain(dut)
         await _settle(dut)
-        await access(address)
-        await _settle(dut, settle)
         drops = counts["drop"]
-        oracle.maintain()
-        assert not await maintain(dut)
+        cancels = counts["cancel"]
+        if not settle:
+            priority_maintenance = cocotb.start_soon(maintenance_on_response())
+        await access(address)
+        if settle:
+            await _settle(dut, settle)
+            oracle.maintain()
+            assert not await maintain(dut)
+        else:
+            assert not await priority_maintenance
         await _settle(dut)
-        assert prefetch_addresses()[-1] == address + 0x10
-        assert counts["drop"] == drops + 1, f"maintenance after {address:#x} dropped no line"
+        if settle:
+            assert prefetch_addresses()[-1] == address + 0x10
+            assert counts["drop"] == drops + 1, f"maintenance after {address:#x} dropped no line"
+        else:
+            assert address + 0x10 not in prefetch_addresses()[-1:], "maintenance offered a queued candidate"
+            assert counts["cancel"] == cancels + 1, "maintenance did not cancel queued intent"
         before = len(responder.transactions)
         await access(address + 0x10)
         assert _transactions(responder)[before] == (False, address + 0x10, 0), (
             f"line {address + 0x10:#x} was served from the buffer after maintenance")
         assert not responder.prefetches[before]
     _check_demand_traffic(responder, oracle, "maintenance")
+
+    # Unrelated queued intent yields to demand, and no prefetch launches
+    # during the delayed demand response. The newer install supersedes it.
+    oracle.maintain()
+    assert not await maintain(dut)
+    before = len(responder.transactions)
+    cancels = counts["cancel"]
+    responder.latency = 12
+    pending = cocotb.start_soon(run_stream(dut, [Op(0x8000), Op(0xC000)]))
+    for _ in range(80):
+        await FallingEdge(dut.clk_i)
+        await ReadOnly()
+        if pending.done():
+            break
+        if int(dut.line_request_valid_o.value):
+            assert not int(dut.line_request_prefetch_o.value), "prefetch launched while demand outstanding"
+    else:
+        raise AssertionError("priority demand did not complete")
+    _check_stream(oracle, await pending, "unrelated demand priority")
+    responder.latency = 3
+    await _settle(dut, 18)
+    assert _transactions(responder)[before:] == [(False, 0x8000, 0), (False, 0xC000, 0), (False, 0xC010, 0)]
+    assert responder.prefetches[before:] == [False, False, True]
+    assert counts["cancel"] == cancels + 1 and counts["deferred"] > 0
+
+    # A presented prefetch is held even when another demand arrives; it
+    # cannot be retracted to manufacture priority after its external offer.
+    oracle.maintain()
+    assert not await maintain(dut)
+    responder.block_prefetches = True
+    await access(0x9000)
+    await _settle(dut, 5)
+    await ReadOnly()
+    assert int(dut.line_request_valid_o.value) and int(dut.line_request_prefetch_o.value)
+    assert int(dut.line_request_address_o.value) == 0x9010
+    cancels = counts["cancel"]
+    pending = cocotb.start_soon(access(0xD000))
+    for _ in range(12):
+        await FallingEdge(dut.clk_i)
+        await ReadOnly()
+        assert int(dut.line_request_valid_o.value) and int(dut.line_request_prefetch_o.value), "presented prefetch withdrawn under demand"
+        assert int(dut.line_request_address_o.value) == 0x9010, "held prefetch payload changed"
+        assert not pending.done(), "demand bypassed an unaccepted held prefetch"
+    assert counts["cancel"] == cancels
+    await FallingEdge(dut.clk_i)
+    responder.block_prefetches = False
+    await pending
+    await _settle(dut, 12)
+    _check_demand_traffic(responder, oracle, "priority and held contract")
 
     # Random mostly-sequential traffic over a few streams, with stores,
     # random line backpressure and latency, and maintenance in between.
@@ -610,6 +680,15 @@ async def dcache_prefetch_contract(dut):
         oracle.maintain()
         assert not await maintain(dut)
         assert memory == oracle.memory, f"random {phase}: maintenance lost dirty bytes"
+    # Give prefetch explicit idle opportunities as well as the dense
+    # randomized demand stream. This preserves substantial useful-line
+    # coverage without requiring speculative issue during pending demand.
+    for address in range(0x18000, 0x18800, 0x10):
+        await access(address)
+        await _settle(dut, 12)
+    oracle.maintain()
+    assert not await maintain(dut)
+    assert memory == oracle.memory, "idle-opportunity flush lost bytes"
     await _settle(dut)
     served = _check_demand_traffic(responder, oracle, "random")
     issued = responder.prefetches.count(True)
