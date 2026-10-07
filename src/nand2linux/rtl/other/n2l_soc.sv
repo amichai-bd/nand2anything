@@ -87,7 +87,10 @@ module n2l_soc #(
     parameter int  SDRAM_TWR    = n2l_sdram_pkg::SDRAM_TWR,
     parameter int  SDRAM_TMRD   = n2l_sdram_pkg::SDRAM_TMRD,
     parameter int  SDRAM_XLAT   = 0,
-    parameter int SDRAM_READ_EXTRA = 0
+    parameter int SDRAM_READ_EXTRA = 0,
+    // #312 study: MC request-path pipeline sensitivity (grant to take, in
+    // MC clock cycles)
+    parameter int SDRAM_MC_PIPE = 0
 )
 (
     input  logic                     clk,
@@ -1037,7 +1040,16 @@ module n2l_soc #(
     localparam bit CTRL_CROSS = (SDRAM_RATIO > 1) && !MC_FAST;
     logic ctrl_req_valid, ctrl_resp_valid, ctrl_reinit_done, ctrl_reset_commit;
     logic [n2l_sdram_pkg::SDRAM_LINE_W-1:0] ctrl_resp_data;
-    assign ctrl_req_valid    = engine_req_valid && (CTRL_CROSS ? xdom_last : 1'b1);
+    // MC request-path pipeline sensitivity: the controller sees a presented
+    // request (and the MC sees ready) only after SDRAM_MC_PIPE MC cycles
+    logic ctrl_req_ready, mc_pipe_ok;
+    logic [2:0] mc_pipe_age, next_mc_pipe_age;
+    assign mc_pipe_ok = (mc_pipe_age >= 3'(SDRAM_MC_PIPE));
+    assign next_mc_pipe_age = (engine_req_valid && !(ctrl_req_valid && ctrl_req_ready)) ?
+        ((mc_pipe_age == 3'h7) ? mc_pipe_age : mc_pipe_age + 3'd1) : 3'd0;
+    `N2A_DFF_RST(mc_pipe_age, next_mc_pipe_age, mc_clk, sdram_rst_func)
+    assign engine_req_ready  = ctrl_req_ready && mc_pipe_ok;
+    assign ctrl_req_valid    = engine_req_valid && mc_pipe_ok && (CTRL_CROSS ? xdom_last : 1'b1);
     assign ctrl_reset_commit = warm_reset_commit && xdom_last;
     if (CTRL_CROSS) begin : g_ctrl_cross
         n2l_study_xdom_pulse #(.W(n2l_sdram_pkg::SDRAM_LINE_W), .XLAT(SDRAM_XLAT)) u_resp (
@@ -1076,7 +1088,7 @@ module n2l_soc #(
         .request_address       (engine_req_address),
         .request_data          (engine_req_data),
         .request_mask          (engine_req_mask),
-        .request_ready         (engine_req_ready),
+        .request_ready         (ctrl_req_ready),
         .response_valid        (ctrl_resp_valid),
         .response_data         (ctrl_resp_data),
         .idle                  (sdram_idle),
