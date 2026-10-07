@@ -670,37 +670,76 @@ async def _check_pmon_fetch_btb_events(dut) -> None:
     })
 
 
-async def _check_pmon_stale_btb_events(dut) -> None:
-    """A trained forward branch and a non-transfer word 256 KiB later share
-    the fetch BTB index and partial tag: the alias is predicted at fetch,
-    rejected in Q101H (FETCH_PREDICT_STALE) and refetched sequentially, at
-    one refill clock, retiring only the architectural path."""
+async def _check_pmon_counter_btb_events(dut) -> None:
+    """Two-bit counter hysteresis: a forward branch taken on the first two
+    of five loop iterations and not taken on the last three is unpredicted
+    (trained) on the first, predicted taken at fetch on the next three, so
+    the third and fourth mispredict while each decrements the counter, and
+    not predicted on the fifth, which is correct."""
     nop = encode_i(0, 0, 0, 0)
-    alias = 0x40000
-    main = [
-        encode_i(2, 0, 0, 2),                 # 0: x2 = 2 (after the selectors)
-        encode_b(8, 0, 0, 0),                 # 1: loop: beq x0, x0, +8 (trained)
-        nop,                                  # 2: skipped
-        encode_i(-1, 2, 0, 2),                # 3: x2 -= 1
-        nop,                                  # 4
-        nop,                                  # 5
-        encode_b(-20, 0, 2, 1),               # 6: bne x2, x0, loop
-    ]
+    body = [
+        encode_i(5, 0, 0, 2),                 # x2 = 5
+        encode_i(4, 0, 0, 3),                 # x3 = 4
+        encode_b(8, 3, 2, 5),                 # loop: bge x2, x3, +8 (taken while x2 >= 4)
+        nop,                                  # skipped when taken
+        encode_i(-1, 2, 0, 2),                # x2 -= 1
+        nop,
+        nop,
+        encode_b(-20, 0, 2, 1),               # bne x2, x0, loop
+    ] + _read_counters()
+    # Predicted: the forward branch on iterations 2..4 (fetch) and the loop
+    # branch on all five (static once, then fetch); wrong: the forward
+    # branch's first iteration and its two predicted not-taken ones, and
+    # the loop exit.
+    await _check_prediction_counts(dut, "counter_btb", body, (8, 4, 6), {
+        1: (1, 8, 0, 7, 0),
+        3: (1, 8, 0, 7, 0),
+    })
+
+
+async def _check_pmon_stale_btb_events(dut) -> None:
+    """Fetch-BTB entries that do not match their word. A branch at B is
+    trained by three calls (JAL x9, so the stack is untouched; its return
+    JALR changes target every call and mispredicts). Words 256, 512 and
+    768 KiB above B share its index and partial tag: a non-transfer, a
+    never-taken branch with another target and a JAL with another target.
+    Each is predicted at fetch and rejected in Q101H (FETCH_PREDICT_STALE,
+    one refill clock), retiring only the architectural path; a rejected
+    entry trains as a miss, so the never-taken alias leaves B's entry
+    intact and a fourth call to B is still predicted at fetch."""
+    nop = encode_i(0, 0, 0, 0)
     selectors = 4 * 2  # four load_immediate + csrrw pairs precede the body
-    branch_word = selectors + 1
-    jump_word = selectors + len(main)
-    body = main + [encode_j(alias - 4 * jump_word + 4 * branch_word, 0)]
-    alias_word = branch_word + alias // 4
-    back_word = selectors + len(body)
-    body += _read_counters()
-    words_needed = alias_word + 2 - selectors
-    body += [nop] * (words_needed - len(body))
-    body[alias_word - selectors] = encode_i(5, 3, 0, 3)          # alias: x3 += 5
-    body[alias_word - selectors + 1] = encode_j(4 * back_word - 4 * (alias_word + 1), 0)
-    # Predicted: the beq (fetch, second pass), the bne (static, then fetch,
-    # falling through) and the two JALs; wrong: the first beq and the exit.
-    await _check_prediction_counts(dut, "stale_btb", body, (5, 2, 5), {
-        1: (4, 4, 0, 2, 1),
+    main, second, b_word, report = selectors, 0x30, 0x40, 0x50
+    aliases = [b_word + k * 0x10000 for k in (1, 2, 3)]
+    layout: dict[int, list[int]] = {
+        main: [encode_j(4 * (b_word - main), 9),            # three calls to B
+               encode_j(4 * (b_word - main - 1), 9),
+               encode_j(4 * (b_word - main - 2), 9),
+               encode_j(4 * (aliases[0] - main - 3), 0)],
+        second: [encode_j(4 * (b_word - second), 9),        # a fourth call to B
+                 encode_j(4 * (aliases[2] - second - 1), 0)],
+        b_word: [encode_b(8, 0, 0, 0),                      # B: beq x0, x0, +8
+                 nop,
+                 encode_i(0, 9, 0, 0, 0x67)],               # jalr x0, 0(x9)
+        report: _read_counters(),
+        aliases[0]: [encode_i(5, 3, 0, 3),                  # non-transfer alias
+                     encode_j(4 * (aliases[1] - aliases[0] - 1), 0)],
+        aliases[1]: [encode_b(8, 0, 0, 1),                  # bne x0, x0, +8: never taken
+                     encode_j(4 * (second - aliases[1] - 1), 0)],
+        aliases[2]: [encode_j(4 * (report - aliases[2]), 0)],  # JAL alias
+    }
+    body = [nop] * (aliases[2] + 1 - selectors)
+    for word_index, words in layout.items():
+        body[word_index - selectors: word_index - selectors + len(words)] = words
+    # Predicted taken: 9 JALs (static, the JAL alias after its rejection),
+    # the last 3 B branches and the last 3 return JALRs (fetch). Wrong: B's
+    # first (unpredicted) and all 4 return JALRs (unpredicted, then a stale
+    # target each call). Refill clocks: the 9 static JALs and the two
+    # rejected fetch redirects to pc + 4. Four rejections: the three aliases
+    # of B, and the hop JAL after the never-taken alias, which aliases the
+    # hop after the non-transfer (trained, another target).
+    await _check_prediction_counts(dut, "stale_btb", body, (15, 5, 17), {
+        1: (11, 10, 0, 6, 4),
     })
 
 
@@ -864,6 +903,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_pmon_pipeline_events(dut)
     await _check_pmon_prediction_events(dut)
     await _check_pmon_fetch_btb_events(dut)
+    await _check_pmon_counter_btb_events(dut)
     await _check_pmon_stale_btb_events(dut)
     await _check_pmon_trap_refill_events(dut)
     await _check_pmon_return_events(dut)
