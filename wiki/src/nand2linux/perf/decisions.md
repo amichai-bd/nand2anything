@@ -222,7 +222,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 - **Question.** #306 measured a +4.21% IPC attribution bound for shortening
   I-cache lookup. Should that path change, or should buffering hide latency?
 - **Decision (owner, 2026-10-07).** Reject #306 option A. Keep the two-cycle
-  lookup, cache geometry and 25 MHz clock; study instruction fetch buffering
+  lookup, cache geometry and 25 MHz core clock; study instruction fetch buffering
   before any RTL. No candidate implementation has been approved.
 - **Expected (study bounds).** I-side admission is already II1 and each lookup
   already delivers the whole 128-bit line. Paired demand delivery from two
