@@ -302,7 +302,7 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 93 | FETCH_PREDICT_STALE | occurrences | core | A slot predicted taken at fetch enters execute with that prediction rejected (not a transfer, or a target Q101H can check that differs), so fetch is redirected (one refill clock) |
 | 94 | DCACHE_WRITE_BUFFER_PENDING | clocks | platform | Displaced dirty line occupies the one-line buffer |
 | 95 | DCACHE_WRITE_BUFFER_WAIT | clocks | platform | D-miss waits for buffer space or same-line drain |
-| 96 | DCACHE_PREFETCH_DEFERRED | clocks | platform | Queued unoffered candidate waits for demand, response, maintenance or victim drain |
+| 96 | DCACHE_PREFETCH_DEFERRED | clocks | platform | Queued unoffered candidate exists but is not selected this clock (demand, maintenance or victim drain takes priority) |
 | 97 | DCACHE_PREFETCH_CANCEL | candidates | platform | Queued unoffered intent canceled by same-line demand, replacement or maintenance |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
