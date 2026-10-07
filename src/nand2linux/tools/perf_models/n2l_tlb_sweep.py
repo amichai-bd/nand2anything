@@ -21,10 +21,12 @@ Model (one per side, I and D):
   do not flush; sfence.vma with rs1 != x0 drops only that page's entries;
   with rs2 != x0 only non-global entries (G from the fill records).
 - `as_run` keeps the run's own leaf sizes. `kernel_mega` models a kernel
-  built with CONFIG_STRICT_KERNEL_RWX=n: every page of the kernel linear map
-  (PAGE_OFFSET 0xC0000000 over the 64 MiB of RAM, which holds the kernel
-  image) is a 4 MiB megapage leaf, as the RWX=y kernel maps it only until
-  mark_rodata splits it.
+  whose linear map (PAGE_OFFSET 0xC0000000 over the 64 MiB of RAM, which
+  holds the kernel image) uses 4 MiB megapage leaves. Linux 6.12 maps it with
+  4 KiB pages on rv32 whatever CONFIG_STRICT_KERNEL_RWX says (riscv
+  best_map_size() returns PMD_SIZE only for 64-bit), so it would need a
+  kernel patch, which the owner rejected (#316, stock Linux only); the rows
+  remain as the bound of what kernel megapages would give.
 The estimate is delta-misses x the measured charged XLATE cycles per fill of
 the same run (I: XLATE_ITLB; D: DWALK + REPLAY + HELD). It is first order: it
 assumes every avoided walk saves the average walk's charged cycles and that

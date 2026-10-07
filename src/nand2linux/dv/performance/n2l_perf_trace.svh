@@ -263,7 +263,7 @@ if (TELEMETRY) begin : g_trace
         prev_phase <= perf_phase;
         prev_mmu_state <= `N2L_PERF_MMU.mmu_state_Q102H;
         for (int s = 0; s < 2; s++) begin
-            if (rst || `N2L_PERF_CTRL.mmu_ctrl.flush_Q102H) tlb_last_valid[s] <= 1'b0;
+            if (rst || g_telemetry.u_xlate.flush) tlb_last_valid[s] <= 1'b0;
             else if (tlb_ref[s]) begin
                 tlb_last_valid[s] <= 1'b1;
                 tlb_last_vpn[s] <= tlb_ref_vpn[s];

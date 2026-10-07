@@ -316,7 +316,10 @@ module n2l_perf_fixture #(
         n2l_perf_bank #(.N(32), .NAMES(FE_NAMES)) u_fe_split (
             .clk, .en, .phase(perf_phase), .inc(fe_inc), .dump(dump_write), .fd);
 
-        // Translation telemetry: walker sub-tags, miss causes, flushes
+        // Translation telemetry: walker sub-tags, miss causes, flushes.
+        // The one hookup of the TLB flush and TLB state: the trace reads the
+        // flush through u_xlate.flush, so a change of the RTL invalidation
+        // (e.g. selective invalidation) adapts only these port connections.
         localparam int TLB_E = n2l_pkg::TLB_ENTRIES;
         logic [3:0] itlb_sub, dwalk_sub, held_sub;
         logic xlate_flush_event;

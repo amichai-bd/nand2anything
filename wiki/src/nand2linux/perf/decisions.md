@@ -31,6 +31,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 | [#304](studies/304.md) | Back-to-back D-cache admission | owner direction on #304 |
 | [#306](studies/306.md) | FE_ADMIT, FE_L1 and XLATE_REPLAY split | D4 follow-ups |
 | [#308](studies/308.md) | Branch predictor (BTB + RAS) | D3, D4 |
+| [#316](studies/316.md) | Translation (TLB reach, flushes, walker) | D5, D7 |
 
 ## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
 
@@ -115,3 +116,25 @@ comments and PRs. Keep it short; the study page holds the tables.
   record decisions and studies before the delivering PR merges.
 - **Links.** [#315](https://github.com/amichai-bd/nand2anything/issues/315),
   [#316](https://github.com/amichai-bd/nand2anything/issues/316).
+
+## D7: megapage kernel and selective TLB invalidation (2026-10-07)
+
+- **Question.** Translation is 11% of Fast cycles. #316 found 95% of it in
+  supervisor mode and 84% capacity misses of a kernel on 4 KiB leaves, plus
+  13-15% lost to whole-TLB flushes by `sfence.vma` with an address.
+- **Decision (owner, 2026-10-07).** Approved, both contingent on the #316
+  measured A/B: build the pinned kernel with `CONFIG_STRICT_KERNEL_RWX=n` for
+  4 MiB megapages ([#322](https://github.com/amichai-bd/nand2anything/issues/322),
+  modeled +10.6%), and implement spec-selective TLB invalidation in RTL
+  ([#323](https://github.com/amichai-bd/nand2anything/issues/323), modeled
+  +1.4%, more with a larger TLB).
+- **Measured.** `CONFIG_STRICT_KERNEL_RWX=n` gives no megapages on rv32 Linux
+  6.12: `best_map_size()` maps the 32-bit linear map with 4 KiB pages. It is
+  not a win (translation CPI -10% from a smaller kernel, no IPC gain claimed)
+  and only shrinks the `Image` from 21.5 MB to 5.67 MB. Megapages would need a
+  kernel patch; **the owner rejected that path** the same day: n2l runs stock
+  Linux and does not patch it to fit the hardware. #322 is on hold. #323
+  stands. The stock-software options (TLB size, LRU, walker timing) are ranked
+  in the study.
+- **Links.** [#316](https://github.com/amichai-bd/nand2anything/issues/316);
+  study [#316](studies/316.md).
