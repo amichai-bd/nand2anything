@@ -286,8 +286,10 @@ even on failure. It establishes simulation behavior, not physical MMU timing.
 60000-cycle/120-second bounds. Its public CPU store replaces one instruction
 in a dirty D-cache line; the independent byte image defines the entire expected
 128-bit line, including untouched instruction words. A real accepted I-to-D
-probe must return that line before its replacement instruction executes. No
-D eviction or I-cache far-memory read may supply the newer target contents.
+probe must return that line before its replacement instruction executes. The
+fence.i D-cache clean writes the dirty target line back exactly once, before
+that probe; the line stays valid, so the probe still hits it. No I-cache
+far-memory read may supply the newer target contents.
 Retirement and accepted memory effects each require exactly the program's two
 stores with their expected addresses, masks and data.
 
