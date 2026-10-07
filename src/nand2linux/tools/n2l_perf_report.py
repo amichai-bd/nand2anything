@@ -216,7 +216,7 @@ HANDSHAKES = ('bp.cpu_fetch', 'bp.cpu_dcache', 'bp.icache_probe', 'bp.icache_mc_
               'bp.dcache_mc_data', 'mc.sdram_req')
 
 
-def phase_metrics(raw, phases):
+def phase_metrics(raw, phases, burst_beats=8):
     """Scalar metrics of a set of phase banks (one phase, or a whole run)."""
     c = lambda name: _sum(raw, name, phases)  # noqa: E731
     cycles = c('pmon.CYCLES')
@@ -307,7 +307,7 @@ def phase_metrics(raw, phases):
         'mc_idle_with_work': _ratio(c('mc.idle_with_work'), cycles),
         'sdram_commands': {k: c(f'sdram.cmd.{k}') for k in ('read', 'write', 'activate', 'precharge', 'refresh')},
         'sdram_row_relation': {k: c(f'sdram.act.{k}') for k in ('row_same', 'row_conflict', 'row_first')},
-        'sdram_data_bus_utilization': _ratio(8 * (reads + writes), cycles),
+        'sdram_data_bus_utilization': _ratio(burst_beats * (reads + writes), cycles),
         'sdram_busy': _ratio(c('sdram.busy.cycles'), cycles),
         'sdram_refresh_share': _ratio(c('sdram.phase.refresh'), cycles),
         'sdram_blocked_refresh_cycles': c('mc.sdram_blocked.refresh'),
@@ -364,11 +364,12 @@ def summarize(raw, phase_names, run_facts=None, identity=None, weights=None):
     weights (phase name -> instruction share) turns the window phases into a
     weighted whole-run estimate (CPI is the instruction-weighted mean)."""
     measured = [p for p in raw.phases() if p != WARMUP_PHASE]
+    burst_beats = (identity or {}).get('sdram_timing', {}).get('SDRAM_BURST_BEATS', 8)
     summary = {'schema': SUMMARY_SCHEMA, 'identity': identity or {}, 'run': run_facts or {},
                'phases': {}, 'phase_entry': {}, 'histograms': {}}
     for phase in raw.phases():
         name = phase_names.get(phase, f'phase{phase}')
-        summary['phases'][name] = phase_metrics(raw, [phase])
+        summary['phases'][name] = phase_metrics(raw, [phase], burst_beats)
         if phase in raw.phase_entry:
             summary['phase_entry'][name] = {'cycle': raw.phase_entry[phase][0],
                                             'instret': raw.phase_entry[phase][1]}
@@ -378,7 +379,7 @@ def summarize(raw, phase_names, run_facts=None, identity=None, weights=None):
     for k, (cycle, phase) in enumerate(entries):
         end = entries[k + 1][0] if k + 1 < len(entries) else raw.rtl.get('cycles')
         summary['phase_entry'][phase_names.get(phase, f'phase{phase}')]['end_cycle'] = end
-    summary['total'] = phase_metrics(raw, measured)
+    summary['total'] = phase_metrics(raw, measured, burst_beats)
     for hist in sorted(set(HISTOGRAMS) | set(raw.hist_kind)):
         if hist.endswith('.occ') or hist.endswith('.len') and hist not in HISTOGRAMS:
             continue
@@ -448,8 +449,10 @@ RTL_EQUALITIES = (
 )
 
 
-def consistency(raw, from_reset):
+def consistency(raw, from_reset, burst_beats=8):
     """Conservation checks of one raw run; RTL equalities only from reset."""
+    if burst_beats not in (4, 8):
+        raise ValueError("SDRAM burst must be BL4 or BL8")
     checks = []
 
     def add(name, got, expected):
@@ -488,13 +491,13 @@ def consistency(raw, from_reset):
                            'pass': low <= started - outcomes <= slack})
     reads, writes = total('sdram.cmd.read'), total('sdram.cmd.write')
     if 'sdram.data_beats' in raw.counters:
-        # Eight DQ beats per column command; an operation can straddle each
+        # The recorded SDRAM profile fixes the beats per column command; an operation can straddle each
         # counting edge (one at a dump cutoff from reset, one per window edge)
-        slack = 8 if from_reset else 16
+        slack = burst_beats * (1 if from_reset else 2)
         beats = total('sdram.data_beats')
-        checks.append({'check': 'SDRAM data beats == 8 x column commands up to the operations at the '
-                                'counting edges', 'got': beats, 'expected': 8 * (reads + writes),
-                       'slack': slack, 'pass': abs(beats - 8 * (reads + writes)) <= slack})
+        checks.append({'check': f'SDRAM data beats == {burst_beats} x column commands up to the operations at the '
+                                'counting edges', 'got': beats, 'expected': burst_beats * (reads + writes),
+                       'slack': slack, 'pass': abs(beats - burst_beats * (reads + writes)) <= slack})
     if from_reset and raw.rtl:
         for monitor, rtl in RTL_EQUALITIES:
             if rtl in raw.rtl:

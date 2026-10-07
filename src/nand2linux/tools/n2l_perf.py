@@ -461,7 +461,7 @@ def cmd_run(args):
             return 1
         raw = report.parse_counters((Path(facts['test_dir']) / 'perf_counters.txt').read_text())
         summary = report.summarize(raw, names, identity=ident)
-        summary['consistency'] = report.consistency(raw, from_reset=True)
+        summary['consistency'] = report.consistency(raw, from_reset=True, burst_beats=ident['sdram_timing']['SDRAM_BURST_BEATS'])
         summary['signatures'] = raw.signatures
         weights = phase_weights(summary)
         summary['weighted_total'] = report.weighted_total(summary, weights)
@@ -539,7 +539,7 @@ def cmd_run(args):
         weights = index.get('phase_weights', {})
         summary = report.summarize(raw, names, identity=ident, weights=weights)
         summary['phase_weights'] = weights
-        per_job = [report.consistency(r, from_reset=False) for r in raws]
+        per_job = [report.consistency(r, from_reset=False, burst_beats=ident['sdram_timing']['SDRAM_BURST_BEATS']) for r in raws]
         summary['consistency'] = {'checks': [c for job in per_job for c in job['checks'] if not c['pass']],
                                   'pass': all(job['pass'] for job in per_job), 'jobs': len(per_job)}
         for job in jobs:
@@ -668,7 +668,8 @@ def cmd_equivalence(args):
                                  'streams': written})
         result['wall_seconds'] = {n: jobs[n]['run']['sim_wall_seconds'] for n in jobs}
         result['telemetry_overhead'] = jobs['on']['run']['sim_wall_seconds'] / jobs['off']['run']['sim_wall_seconds'] - 1
-        consistency = report.consistency(raws['on'], from_reset=True)
+        consistency = report.consistency(raws['on'], from_reset=True, burst_beats=package_constants(
+            'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv', ('SDRAM_BURST_BEATS',))['SDRAM_BURST_BEATS'])
         result['checks'].append({'check': 'telemetry consistency (RTL/model equalities)',
                                  'pass': consistency['pass'],
                                  'failures': [c for c in consistency['checks'] if not c['pass']]})
@@ -732,12 +733,14 @@ def cmd_summarize(args):
                                weights=weights)
     summary['phase_weights'] = weights
     if run.get('tier') == 'long' or run['identity'].get('tier') == 'long':
-        summary['consistency'] = report.consistency(report.merge_raw(raws), from_reset=True)
+        summary['consistency'] = report.consistency(report.merge_raw(raws), from_reset=True,
+                                                    burst_beats=run['identity']['sdram_timing']['SDRAM_BURST_BEATS'])
         summary['signatures'] = raws[0].signatures if raws else {}
         if weights:
             summary['weighted_total'] = report.weighted_total(summary, weights)
     else:
-        per_job = [report.consistency(r, from_reset=False) for r in raws]
+        per_job = [report.consistency(r, from_reset=False,
+                                      burst_beats=run['identity']['sdram_timing']['SDRAM_BURST_BEATS']) for r in raws]
         summary['consistency'] = {'checks': [c for job in per_job for c in job['checks'] if not c['pass']],
                                   'pass': all(job['pass'] for job in per_job), 'jobs': len(per_job)}
     run['passed'] = all(j['returncode'] == 0 for j in run['jobs']) and summary['consistency']['pass']

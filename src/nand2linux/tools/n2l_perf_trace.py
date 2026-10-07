@@ -13,6 +13,7 @@ run's counters.
 Usage: n2l_perf_trace.py <job directory with events.bin and perf_counters.txt>
 """
 import argparse
+import json
 from collections import Counter, defaultdict
 from pathlib import Path
 import struct
@@ -27,7 +28,6 @@ RECORD_BYTES = 16
 OWNERS = {1: 'fetch', 2: 'data', 3: 'fill'}
 SDRAM_COMMANDS = {0: 'mrs', 1: 'ref', 2: 'pre', 3: 'act', 4: 'write', 5: 'read', 6: 'bst', 7: 'nop'}
 REDIRECT_CAUSES = ('debug', 'branch', 'trap', 'refetch', 'predict')
-BURST_BEATS = 8
 
 
 def decode(data):
@@ -68,7 +68,7 @@ def read(path):
     return decode(Path(path).read_bytes())
 
 
-def lifetimes(records, read_capture=1):
+def lifetimes(records, read_capture=1, burst_beats=8):
     """Memory-controller request lifetimes in arrival order.
 
     The controller serves one operation at a time, so the SDRAM commands between
@@ -78,7 +78,7 @@ def lifetimes(records, read_capture=1):
     PRECHARGE cycle) belongs to the operation being closed, never to the new
     one; when the closed operation predates the stream, it is listed as an
     `unattributed` edge command. Reads: first data =
-    column + read_capture, last data = first + 7; writes carry their data from
+    column + read_capture, last data = first + burst_beats - 1; writes carry their data from
     the column command on. A request enqueued before the stream opened has
     `pre_window` set and no enqueue; a response with an in-window enqueue and no
     grant is a write-buffer forward.
@@ -126,7 +126,7 @@ def lifetimes(records, read_capture=1):
                 target.setdefault('column', record['cycle'])
                 first = record['cycle'] + (read_capture if command == 'read' else 0)
                 target.setdefault('first_data', first)
-                target.setdefault('last_data', first + BURST_BEATS - 1)
+                target.setdefault('last_data', first + burst_beats - 1)
             elif command == 'pre':
                 target.setdefault('precharge', record['cycle'])
         elif kind == 'mc_done' and record['owner']:
@@ -275,11 +275,24 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('job', help='job directory holding events.bin (and perf_counters.txt)')
     parser.add_argument('--read-capture', type=int, default=1)
+    parser.add_argument('--burst-beats', type=int, choices=(4, 8),
+                        help='override recorded SDRAM_BURST_BEATS when no run identity is available')
     args = parser.parse_args(argv)
     events, counters = find_job_files(Path(args.job))
     records = read(events)
     result = replay(records)
-    spans = lifetimes(records, args.read_capture)
+    burst_beats = args.burst_beats
+    if burst_beats is None:
+        job = Path(args.job).resolve()
+        for parent in (job, *list(job.parents)[:3]):
+            run_path = parent / 'run.json'
+            if run_path.is_file():
+                burst_beats = json.loads(run_path.read_text()).get('identity', {}).get(
+                    'sdram_timing', {}).get('SDRAM_BURST_BEATS')
+                break
+    if burst_beats not in (4, 8):
+        parser.error('a recorded BL4/BL8 identity or --burst-beats is required')
+    spans = lifetimes(records, args.read_capture, burst_beats)
     owners = Counter(s['owner'] for s in spans)
     print(f"records {len(records)}  requests {dict(owners)}  forwarded {sum('forwarded' in s for s in spans)}")
     print(f"ic hit rate {result['ic_hit_rate']}  fetch enqueues {result['fetch_enqueue']}")
