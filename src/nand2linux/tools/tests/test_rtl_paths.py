@@ -164,7 +164,7 @@ class LinuxPathsTests(unittest.TestCase):
                              ('default_seed', 88), ('public_depth', 2),
                              ('timeout_seconds', 2101), ('max_cycles', 300000001),
                              ('test_module', 'other'), ('testcase', 'other'),
-                             ('defines', ('OTHER',)), ('timescale', '1ns/1ps')]:
+                             ('defines', ('OTHER',)), ('timescale', None)]:
             bad = dict(targets)
             bad['n2l_linux_rom_shell'] = replace(bad['n2l_linux_rom_shell'], **{field:value})
             with self.subTest(field=field), self.assertRaises(AssertionError): check_rom_admission(bad, read)
