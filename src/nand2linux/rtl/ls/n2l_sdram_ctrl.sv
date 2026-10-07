@@ -293,7 +293,7 @@ module n2l_sdram_ctrl #(
                     next_state.count = state_Q1H.count + 1'b1;
                 end
             end
-            // WRITE at count 0 with beat 0; beats 1..7 follow, masks per beat
+            // WRITE at count 0 with beat 0; beats 1..3 follow, masks per beat
             n2l_sdram_pkg::SDRAM_WRITE: begin
                 DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[11:2];
                 if (state_Q1H.count == '0) command = n2l_sdram_pkg::SDRAM_WRITE_CMD;
