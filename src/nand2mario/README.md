@@ -35,19 +35,27 @@ Game Boy documentation; `rtl/video/` also holds the display tier
 (`n2m_display_pkg.sv`, `n2m_frame_bridge.sv`, `n2m_frame_ram.sv`,
 `n2m_vga_scanout.sv`, `n2m_display.sv`) that stores complete frames and
 scans them out 3x scaled on 640x480 VGA through the common raster timing
-and RAM. `rtl/system/n2m_system.sv` is
+and RAM. `rtl/storage/` holds the SDRAM controller and package adapted under
+their MIT notice (`n2m_sdram_pkg.sv`, `n2m_sdram_ctrl.sv`,
+`LICENSE-sdram-controller.txt`) and the SDRAM cartridge backing
+(`n2m_sdram_backing.sv`); `rtl/uart/` the UART cartridge loader
+(`n2m_loader_pkg.sv`, `n2m_uart_loader.sv`) over the common byte PHY, with
+its host tool `tools/cart_loader.py`. `rtl/system/n2m_system.sv` is
 the single growing full-system simulation top (timebase, CPU, memory,
-DMA, cartridge, timer, interrupt flags, PPU, display, joypad and serial
-behind an I/O fan-out today). The
+DMA, cartridge with the on-chip or SDRAM backing, the UART loader, timer,
+interrupt flags, PPU, display, joypad and serial behind an I/O fan-out
+today). The
 [memory](../../wiki/src/nand2mario/memory/HAS.md),
 [cartridge](../../wiki/src/nand2mario/cartridge/HAS.md),
 [timer](../../wiki/src/nand2mario/timer/HAS.md),
 [interrupts](../../wiki/src/nand2mario/interrupts/HAS.md),
 [video](../../wiki/src/nand2mario/video/HAS.md),
 [DMA](../../wiki/src/nand2mario/dma/HAS.md),
+[storage](../../wiki/src/nand2mario/storage/HAS.md),
+[UART loader](../../wiki/src/nand2mario/uart/HAS.md),
 [display](../../wiki/src/nand2mario/display/HAS.md),
 [joypad](../../wiki/src/nand2mario/joypad/HAS.md),
 [serial](../../wiki/src/nand2mario/serial/HAS.md) and
 [system](../../wiki/src/nand2mario/system/HAS.md) specifications own their
 behavior; `dv/memory/`, `dv/cartridge/`, `dv/timer/`, `dv/interrupts/`, `dv/video/`, `dv/dma/`,
-`dv/joypad/`, `dv/serial/` and `dv/system/` hold the Python models and tests.
+`dv/joypad/`, `dv/serial/`, `dv/storage/`, `dv/uart/` and `dv/system/` hold the Python models and tests.

@@ -16,7 +16,7 @@ from ..core.cpu_model import CPU
 from ..core.test_cpu import unpack
 from ..memory.memory_model import GameBoyMemory
 from .peripheral_model import Peripherals
-from .test_system import (CLOCK_PERIOD_NS, MACHINE_CYCLE_EDGES, compare_signature, defined_signature,
+from .test_system import (idle_host, CLOCK_PERIOD_NS, MACHINE_CYCLE_EDGES, compare_signature, defined_signature,
                           power_up, store_bytes)
 
 IMAGE_BYTES = 1 << 20
@@ -62,6 +62,7 @@ async def system_mbc1(dut):
     dut.rom_load_write_i.value = 0
     dut.rom_load_address_i.value = 0
     dut.rom_load_data_i.value = 0
+    idle_host(dut)
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await RisingEdge(dut.clk_i)
 
@@ -129,7 +130,7 @@ async def system_mbc1(dut):
     # cartridge RAM byte it wrote, read back from the RTL stores.
     wram_observed, wram_expected = defined_signature(store_bytes(dut.u_memory.u_wram.memory), memory, 'wram')
     compare_signature(wram_observed, wram_expected, 'WRAM')
-    ram_store = store_bytes(dut.u_backing.u_ram.memory)
+    ram_store = store_bytes(dut.g_onchip.u_backing.u_ram.memory)
     ram_pairs = cartridge.defined_ram_bytes()
     compare_signature(bytes(ram_store[offset] for offset, _ in ram_pairs), bytes(value for _, value in ram_pairs), 'CART-RAM')
     assert len(ram_pairs) == 8 and [offset for offset, _ in ram_pairs] == [0x0000, 0x1FFF, 0x2000, 0x3FFF, 0x4000, 0x5FFF, 0x6000, 0x7FFF], (

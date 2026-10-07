@@ -19,7 +19,7 @@ from ..interrupts.interrupts_model import VBLANK
 from ..memory.memory_model import GameBoyMemory
 from ..video import ppu_model as m
 from .peripheral_model import Peripherals
-from .test_system import (HALT_OPCODE, compare_signature, defined_signature, interrupt_entry,
+from .test_system import (idle_host, HALT_OPCODE, compare_signature, defined_signature, interrupt_entry,
                           load_image, power_up, store_bytes, ticks_at)
 
 CLOCK_PERIOD_NS = 40
@@ -106,6 +106,7 @@ async def system_background_frame(dut):
     dut.rom_load_write_i.value = 0
     dut.rom_load_address_i.value = 0
     dut.rom_load_data_i.value = 0
+    idle_host(dut)
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await RisingEdge(dut.clk_i)
     for address, byte in enumerate(image):

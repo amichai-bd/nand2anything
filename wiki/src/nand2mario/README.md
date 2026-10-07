@@ -46,6 +46,13 @@ Current architecture indexes:
 - [Serial HAS](serial/HAS.md), [Serial MAS](serial/MAS.md) and
   [Serial DV](serial/DV.md) define SB/SC, the internal-clock transfer, its
   interrupt and the transmit observation port.
+- [Storage HAS](storage/HAS.md), [Storage MAS](storage/MAS.md) and
+  [Storage DV](storage/DV.md) define the DE10-Lite SDRAM assumptions, the
+  adapted MIT controller's contract and the SDRAM cartridge backing behind
+  the cartridge backing and load ports.
+- [UART HAS](uart/HAS.md), [UART MAS](uart/MAS.md) and [UART DV](uart/DV.md)
+  define the cartridge loader protocol over the common byte PHY, the core
+  hold/release and the host tool.
 - [System HAS](system/HAS.md), [System MAS](system/MAS.md) and
   [System DV](system/DV.md) define the target composed behavior, integration
   boundaries, verification tiers, the `n2m_system` composition and its I/O
@@ -55,8 +62,10 @@ Implemented RTL is the core (`rtl/core/`), the memory map and dual-port RAM
 (`rtl/memory/`), the cartridge mapper and on-chip backing (`rtl/cartridge/`),
 the timer (`rtl/timer/`), the interrupt flags (`rtl/interrupts/`), the
 PPU and the display tier (`rtl/video/`), the OAM DMA (`rtl/dma/`), the
-joypad (`rtl/joypad/`), the serial port (`rtl/serial/`) and the system top
-(`rtl/system/`: timebase, CPU, memory, DMA, cartridge, timer, interrupt
+joypad (`rtl/joypad/`), the serial port (`rtl/serial/`), the SDRAM
+controller and cartridge backing (`rtl/storage/`), the UART cartridge loader
+(`rtl/uart/`) and the system top (`rtl/system/`: timebase, CPU, memory, DMA,
+cartridge with the on-chip or SDRAM backing, loader, timer, interrupt
 flags, PPU, display, joypad and serial). Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

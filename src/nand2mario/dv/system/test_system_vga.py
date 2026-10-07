@@ -19,7 +19,7 @@ from ..core.test_cpu import unpack
 from ..memory.memory_model import GameBoyMemory
 from ..video import display_model as dm
 from ..video import ppu_model as m
-from .test_system import HALT_OPCODE, interrupt_entry, load_image, power_up, ticks_at
+from .test_system import HALT_OPCODE, idle_host, interrupt_entry, load_image, power_up, ticks_at
 from .test_system_background import VideoPeripherals, compare_frame, dot_edge, dots_at
 
 CLOCK_PERIOD_NS = 40
@@ -52,6 +52,7 @@ async def system_vga_frame(dut):
     dut.rom_load_write_i.value = 0
     dut.rom_load_address_i.value = 0
     dut.rom_load_data_i.value = 0
+    idle_host(dut)
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     await RisingEdge(dut.clk_i)
     for address, byte in enumerate(image):

@@ -36,11 +36,13 @@ wrappers; later subsystems attach inside this module. Today it composes:
 - `n2m_cpu`, the complete LR35902 core ([core HAS](../core/HAS.md#complete-cpu-interface));
 - `n2m_memory`, the Game Boy memory map ([memory HAS](../memory/HAS.md#system-memory-map)),
   whose IE register drives the CPU's `interrupt_enable_i`;
-- `n2m_cartridge` and `n2m_cartridge_backing`, the header-selected
-  ROM-only/MBC1 mapper and its on-chip backing store
-  ([cartridge HAS](../cartridge/HAS.md)) on the memory's cartridge port,
-  serving the ROM and cartridge RAM windows with banked images of up to
-  2 MiB and 32 KiB;
+- `n2m_cartridge` and its backing store, the header-selected ROM-only/MBC1
+  mapper ([cartridge HAS](../cartridge/HAS.md)) on the memory's cartridge
+  port, serving the ROM and cartridge RAM windows with banked images of up
+  to 2 MiB and 32 KiB from the on-chip `n2m_cartridge_backing` or the
+  SDRAM `n2m_sdram_backing` ([below](#cartridge-backing));
+- `n2m_uart_loader`, the UART cartridge loader ([uart HAS](../uart/HAS.md)),
+  on the backing's load port and the core reset ([below](#reset-domains));
 - `n2m_timer`, the DIV/TIMA/TMA/TAC registers ([timer HAS](../timer/HAS.md)),
   counting the same machine-cycle enable and reset by the CPU's
   `divider_reset_o` on STOP entry;
@@ -69,8 +71,10 @@ Ports and tie-offs:
 
 | Port | Contract |
 | --- | --- |
-| `clk_i`, `reset_i` | 25 MHz system clock and active-high synchronous reset applied to every block. |
-| `rom_load_write_i`, `rom_load_address_i[20:0]`, `rom_load_data_i[7:0]` | The cartridge [load port](../cartridge/HAS.md#interfaces), accepted during reset: one image byte per edge into the ROM backing, with the header bytes captured by the mapper as they pass. |
+| `clk_i`, `reset_i` | 25 MHz system clock and active-high synchronous system reset: the loader and the backing reset with it, the console core with the derived core reset ([below](#reset-domains)). |
+| `rom_load_write_i`, `rom_load_address_i[20:0]`, `rom_load_data_i[7:0]`, `rom_load_ready_o` | The direct preload port (simulation): a ROM write into the backing's [load port](../cartridge/HAS.md#load-port), held until an edge samples `rom_load_ready_o` high, with the header bytes captured by the mapper as they pass. Ready requires the backing ready and no earlier load outstanding: during system reset (responses are dropped) the on-chip backing takes one write per edge; after reset it takes one every second edge, and the SDRAM backing is not ready during reset or its power-up and then one write per access. Never used while the loader has a request in progress (an assertion checks it). |
+| `uart_rx_i`, `uart_tx_o` | The loader's 8-N-1 line ([uart HAS](../uart/HAS.md#link)); the later board top maps them to pins. |
+| `core_reset_o` | The console core's reset level, for observation. |
 | `buttons_i[7:0]` | Active-high buttons in the [joypad order](../joypad/HAS.md#button-input) (Right, Left, Up, Down, A, B, Select, Start); debounced by the later board wrapper. |
 | `serial_tx_valid_o`, `serial_tx_data_o[7:0]` | The serial port's [transmit observation](../serial/HAS.md#interfaces): one cycle per completed byte; the later host UART forwards it. |
 | `retirement_o` | The CPU's 143-bit architectural observation record; observation only. |
@@ -78,6 +82,7 @@ Ports and tie-offs:
 | `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]`, `line_start_o`, `frame_start_o` | The PPU [pixel stream and markers](../video/HAS.md#interface), one pulse per pixel; the display tier consumes the same stream inside. |
 | `vga_red_o[3:0]`, `vga_green_o[3:0]`, `vga_blue_o[3:0]`, `vga_hsync_o`, `vga_vsync_o`, `pixel_start_o` | The display tier's [VGA output](../display/HAS.md#interface): 4:4:4 RGB, active-low syncs and the output-frame start pulse; the later board top maps them to pins. |
 | `frame_swapped_o`, `frame_dropped_o`, `frame_repeated_o`, `display_valid_o` | The display tier's [bank-policy observation](../display/HAS.md#interface). |
+| `dram_addr_o[12:0]`, `dram_ba_o[1:0]`, `dram_cas_n_o`, `dram_cke_o`, `dram_clk_o`, `dram_cs_n_o`, `dram_dqml_o`, `dram_dqmh_o`, `dram_ras_n_o`, `dram_we_n_o`, `dram_dq_o[15:0]`, `dram_dq_oe_o`, `dram_dq_i[15:0]` | The DE10-Lite SDRAM pins of the [SDRAM backing](../storage/HAS.md#controller-interface) with the data bus split; idle (device deselected, clock low, bus released) when the on-chip backing is selected. The board top resolves the data bus onto `DRAM_DQ`. |
 
 Inside: the joypad's selected-active level and wake pulse drive the CPU's
 STOP policy and release, so a selected button press ends STOP. No boot ROM
@@ -91,10 +96,49 @@ the ROM holds whatever the load port wrote. Without a loaded image the CPU
 executes undefined store contents and the mapper has no header, so the
 system is defined only after a load that includes the header.
 
-Parameters `CART_ROM_BYTES` (default 2 MiB) and `CART_RAM_BYTES` (default
-32 KiB) size the simulation backing; a target may choose smaller stores
-when its image allows. The FPGA composition sets its own backing in its
-wrapper.
+## Reset domains
+
+Two synchronous active-high resets exist:
+
+- the **system reset** `reset_i`, which resets the UART loader and the
+  cartridge backing (controller and SDRAM contents are untouched by anything
+  else);
+- the **core reset** `core_reset = reset_i || loader hold || !backing
+  initialized`, applied to every other block (timebase, CPU, DMA, memory
+  map, mapper, timer, interrupts, PPU, display, joypad, serial) and exposed
+  as `core_reset_o`.
+
+So the console stays in reset until the backing finished its power-up
+initialization (about 200 us for SDRAM, immediately for the on-chip store),
+and a HOLD from the host puts it back into reset while the loader fills the
+backing; RELEASE lets it boot the loaded image from `$0100`. The loader is
+never reset by the hold it requests. After `reset_i` the loader does not
+hold, so without a host the console runs whatever the backing holds, as
+before.
+
+## Cartridge backing
+
+Parameter `CART_SDRAM` selects the backing behind the mapper: 0 (default)
+the on-chip `n2m_cartridge_backing` sized by `CART_ROM_BYTES` (default
+2 MiB) and `CART_RAM_BYTES` (default 32 KiB), a target choosing smaller
+stores when its image allows; 1 the SDRAM `n2m_sdram_backing` on the
+`dram_*` pins ([storage HAS](../storage/HAS.md)). Both implement the
+cartridge [backing port](../cartridge/HAS.md#backing-port) and
+[load port](../cartridge/HAS.md#load-port); the SDRAM backing answers a
+mapper read nine clocks after acceptance (plus up to five for a refresh),
+inside the machine cycle, so the console runs unstretched from either.
+
+The backing's load port is shared by the direct preload port and the
+loader: a direct write takes the port on its edge and the loader's request
+is presented otherwise; they are never used together within one loader
+frame, but may alternate freely between frames, before or after a load, with
+the core running or held. Each response returns to the requester that owns
+it: the loader only ever receives responses to its own requests, and direct
+writes take no response. Each accepted ROM write is fed to the mapper's
+header capture on that edge. The FPGA
+composition selects the SDRAM backing and sets its own loader rate
+(`UART_CLKS_PER_BIT`, default 217 for 115200 baud at 25 MHz; the simulation
+targets use 8).
 
 ## I/O fan-out
 
@@ -146,8 +190,15 @@ MBC1 image: code executes from switched banks, both banking modes and the
 RAM enable are exercised, and WRAM and the cartridge RAM end in an exact
 signature. The [VGA frame test](DV.md#n2m_system-vga-frame) is the
 frame-bridge/VGA tier: the background program's frame reaches the VGA pins
-scaled and centered. The composed system smoke with UART and audio
-observables, and the board work, are later tiers.
+scaled and centered. The [SDRAM boot test](DV.md#n2m_system-sdram-boot) is
+the storage and game-loading tier: the host loads an owned 8-bank MBC1 image
+over the UART into the SDRAM backing while the core is held, reads it back,
+releases the core, the program runs from SDRAM through the mapper at the
+unstretched cadence to an exact signature, and the cartridge RAM is read
+back over the UART. The composed system smoke with audio observables, and
+the board work, are later tiers. The
+[direct preload test](DV.md#n2m_system-direct-preload) shares one load port
+between the direct preload path and the loader.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 

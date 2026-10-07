@@ -1,7 +1,8 @@
 """Directed checks of the on-chip cartridge backing on its public ports: the
-load port, ROM reads, cartridge RAM writes and reads, address truncation to
-the parameterized sizes, the one-edge response, reset behavior, and the
-rejection of a ROM write through the port (expected-fatal testcase)."""
+load port (ROM writes every edge, ROM and RAM readback, the RAM-store sharing
+rule), ROM reads, cartridge RAM writes and reads, address truncation to the
+parameterized sizes, the one-edge responses, reset behavior, and the
+rejection of a ROM write through the backing port (expected-fatal testcase)."""
 import os
 import random
 
@@ -33,9 +34,7 @@ class Bench:
     def idle(self):
         d = self.dut
         d.request_i.value = 0
-        d.load_write_i.value = 0
-        d.load_address_i.value = 0
-        d.load_data_i.value = 0
+        d.load_request_i.value = 0
 
     def power_up(self):
         """Stores have no power-up value: seeded nonzero garbage everywhere."""
@@ -59,15 +58,52 @@ class Bench:
         d.reset_i.value = 0
 
     async def load(self, address, byte):
+        """One ROM write through the load port: accepted on its edge (the
+        port is ready for ROM every edge) and completed one edge later."""
         d = self.dut
         await FallingEdge(d.clk_i)
-        d.load_write_i.value = 1
-        d.load_address_i.value = address
-        d.load_data_i.value = byte
+        d.load_request_i.value = request_word(1, 1, 0, address, byte)
+        await ReadOnly()
+        assert int(d.load_ready_o.value) == 1, 'the load port accepts a ROM write every edge'
         await self.edge()
         await FallingEdge(d.clk_i)
-        d.load_write_i.value = 0
+        d.load_request_i.value = 0
+        await ReadOnly()
+        assert int(d.reset_i.value) or response_fields(int(d.load_response_o.value))[0], (
+            'write completion one edge after acceptance (reset only drops the response)')
         self.rom[address % ROM_BYTES] = byte
+
+    async def load_transact(self, address, ram=False, write=False, data=0):
+        """One load-port request held until accepted; returns (read_data,
+        edges from presentation to acceptance) after exactly one response."""
+        d = self.dut
+        await FallingEdge(d.clk_i)
+        d.load_request_i.value = request_word(1, int(write), int(ram), address, data)
+        waited = 0
+        while True:
+            await ReadOnly()
+            if int(d.load_ready_o.value):
+                break
+            waited += 1
+            assert waited < 4, 'the on-chip load port stalls at most one edge'
+            await self.edge()
+            await FallingEdge(d.clk_i)
+        await self.edge()
+        await FallingEdge(d.clk_i)
+        d.load_request_i.value = 0
+        await ReadOnly()
+        valid, read_data = response_fields(int(d.load_response_o.value))
+        assert valid, f'load response must follow one edge after acceptance ({address:06x})'
+        await self.edge()
+        await FallingEdge(d.clk_i)
+        await ReadOnly()
+        assert not response_fields(int(d.load_response_o.value))[0], 'exactly one load response per request'
+        await self.edge()
+        if write and ram:
+            self.ram[address % RAM_BYTES] = data
+        elif write:
+            self.rom[address % ROM_BYTES] = data
+        return read_data, waited
 
     async def transact(self, address, ram=False, write=False, data=0):
         """One backing request; returns (read_data, latency) and checks that
@@ -146,13 +182,11 @@ async def backing_contract(dut):
     # the old byte (store port B is read-first against port A).
     target, old, new = addresses[5], b.rom[addresses[5]], b.rom[addresses[5]] ^ 0x5A
     await FallingEdge(dut.clk_i)
-    dut.load_write_i.value = 1
-    dut.load_address_i.value = target
-    dut.load_data_i.value = new
+    dut.load_request_i.value = request_word(1, 1, 0, target, new)
     dut.request_i.value = request_word(1, 0, 0, target, 0)
     await b.edge()
     await FallingEdge(dut.clk_i)
-    dut.load_write_i.value = 0
+    dut.load_request_i.value = 0
     dut.request_i.value = 0
     await ReadOnly()
     valid, data = response_fields(int(dut.response_o.value))
@@ -199,6 +233,74 @@ async def backing_contract(dut):
         await b.read_rom(address)
     for address in ram_addresses[:8]:
         await b.read_ram(address)
+
+    # Load port readback and RAM access: ROM and RAM bytes read back through
+    # the load port with the one-edge response, a RAM write through the load
+    # port is visible to the mapper, and the port is initialized from the
+    # first edge.
+    assert int(dut.initialized_o.value) == 1, 'the on-chip backing needs no initialization'
+    for address in addresses[:12] + [ROM_BYTES - 1]:
+        data, waited = await b.load_transact(address)
+        assert (data, waited) == (b.rom[address % ROM_BYTES], 0), ('load-port ROM readback', address, data)
+    for address in ram_addresses[:6]:
+        data, waited = await b.load_transact(address, ram=True)
+        assert (data, waited) == (b.ram[address % RAM_BYTES], 0), ('load-port RAM readback', address, data)
+    await b.load_transact(0x1234, ram=True, write=True, data=0x77)
+    assert await b.read_ram(0x1234) == 0x77
+    await b.load_transact(ROM_BYTES - 2, write=True, data=0x66)
+    assert await b.read_rom(ROM_BYTES - 2) == 0x66
+    # Sharing rule: a load RAM request on an edge where the mapper accesses
+    # RAM is not ready and is accepted on the next edge; a load ROM request
+    # on such an edge is accepted at once.
+    await b.write_ram(0x0200, 0x9C)
+    await FallingEdge(dut.clk_i)
+    dut.request_i.value = request_word(1, 1, 1, 0x0100, 0x12)
+    dut.load_request_i.value = request_word(1, 0, 1, 0x0200, 0)
+    await ReadOnly()
+    assert int(dut.load_ready_o.value) == 0, 'load RAM access yields to the mapper RAM access'
+    await b.edge()
+    await FallingEdge(dut.clk_i)
+    dut.request_i.value = 0
+    await ReadOnly()
+    assert int(dut.load_ready_o.value) == 1
+    valid, _ = response_fields(int(dut.response_o.value))
+    assert valid, 'the mapper write completed'
+    assert not response_fields(int(dut.load_response_o.value))[0], 'the load request was not accepted yet'
+    await b.edge()
+    await FallingEdge(dut.clk_i)
+    dut.load_request_i.value = 0
+    await ReadOnly()
+    valid, data = response_fields(int(dut.load_response_o.value))
+    assert (valid, data) == (1, b.ram[0x0200]), ('deferred load RAM read', valid, data)
+    await b.edge()
+    b.ram[0x0100] = 0x12
+    assert await b.read_ram(0x0100) == 0x12
+    await FallingEdge(dut.clk_i)
+    dut.request_i.value = request_word(1, 1, 1, 0x0101, 0x34)
+    dut.load_request_i.value = request_word(1, 0, 0, addresses[2], 0)
+    await ReadOnly()
+    assert int(dut.load_ready_o.value) == 1, 'a load ROM access is independent of the RAM store'
+    await b.edge()
+    await FallingEdge(dut.clk_i)
+    dut.request_i.value = 0
+    dut.load_request_i.value = 0
+    await ReadOnly()
+    assert response_fields(int(dut.load_response_o.value)) == (1, b.rom[addresses[2]])
+    await b.edge()
+    b.ram[0x0101] = 0x34
+    # Reset drops a pending load response as well.
+    await FallingEdge(dut.clk_i)
+    dut.load_request_i.value = request_word(1, 0, 0, addresses[3], 0)
+    await b.edge()
+    await FallingEdge(dut.clk_i)
+    dut.load_request_i.value = 0
+    dut.reset_i.value = 1
+    await b.edge()
+    await ReadOnly()
+    assert not response_fields(int(dut.load_response_o.value))[0], 'reset drops the load response'
+    await FallingEdge(dut.clk_i)
+    dut.reset_i.value = 0
+    assert await b.read_rom(addresses[3]) == b.rom[addresses[3]]
     cocotb.log.info('cartridge backing checks passed seed=%d cycles=%d', seed, b.cycles)
 
 

@@ -23,13 +23,12 @@ The block has three contracts in the 25 MHz system domain:
    exactly one `bus_response_t` with `fault` always low.
 2. The **backing port** (`n2m_cartridge_pkg::backing_request_t`, `ready`,
    `backing_response_t`), [below](#backing-port).
-3. The **load port** (`load_write_i`, `load_address_i[20:0]`,
-   `load_data_i[7:0]`): one ROM byte per system edge into the backing,
-   accepted regardless of `reset_i`. The system fans the same signals to
-   the backing (which stores the byte) and to the mapper (which captures the
-   header bytes as they pass). It is the simulation preload path and the
-   attachment point of the later cartridge loader. A load write and a read
-   of the same byte on one edge return the old byte.
+3. The **load port** of the backing ([below](#load-port)): ROM and RAM
+   reads and writes by the [UART loader](../uart/HAS.md) and by the
+   simulation preload path. The system feeds every accepted ROM write to
+   the mapper's header capture (`load_write_i`, `load_address_i[20:0]`,
+   `load_data_i[7:0]`, the accepted write's fields for that one edge),
+   regardless of `reset_i`.
 
 ### Mapper selection from the header
 
@@ -111,9 +110,13 @@ The port is one request/response channel with a ready handshake:
 
 At most one request is outstanding: the mapper presents the next request
 only after the response was sampled. Address bits above a backing's store
-size are ignored (the store wraps). `reset_i` resets both sides together; a
-backing never responds after reset for a request accepted before it, and
-never responds without an accepted request.
+size are ignored (the store wraps). A backing never responds without an
+accepted request. The mapper and the backing may sit in different reset
+domains ([system HAS](../system/HAS.md#reset-domains)): the backing keeps
+serving its load port while the core is held in reset, and a response to a
+request accepted just before the core reset may arrive during that reset,
+where the reset mapper ignores it; the core reset lasts longer than any
+backing latency, so no response crosses its release.
 
 **Sharing:** the memory map is the port's only requester. The second
 memory-map requester, OAM DMA, reads through the memory map and is
@@ -121,32 +124,62 @@ arbitrated in front of `n2m_memory` by the
 [DMA block](../dma/HAS.md#bus-ownership), so the cartridge port still sees
 one in-order request at a time; the one-outstanding rule and the latency
 above then apply to the DMA byte as well, which leaves it well inside its
-machine cycle with the on-chip backing. A later SDRAM backing must keep the load
-port and the request port ordered (the loader runs while the CPU is in reset,
-or the backing arbitrates them).
+machine cycle with the on-chip backing. The backing arbitrates the load port
+against this port ([below](#load-port)); the loader runs while the core is
+held in reset, so in practice the two never contend.
+
+## Load port
+
+Every backing implements a second channel with the same records
+(`load_request_i`, `load_ready_o`, `load_response_o`) and an `initialized_o`
+level:
+
+| Signal | Contract |
+| --- | --- |
+| `load_request_i.valid`, `write`, `ram`, `address[20:0]`, `write_data[7:0]` | Held until the edge that samples `load_ready_o` high. ROM and RAM reads and writes are all allowed (this is how an image gets in and is read back). |
+| `load_ready_o` | May depend on the backing's state and on the mapper's live request (the mapper wins a shared edge), never on the load request itself except as documented for the on-chip RAM store. |
+| `load_response_o` | Exactly one response per accepted request, on an edge at least one after acceptance, with the read byte for reads. |
+| `initialized_o` | High once the backing can serve requests; both ports stall until then. Constant one for the on-chip backing. |
+
+At most one load request is outstanding: the requester presents the next
+only after the response was sampled. The load port is accepted regardless of
+any core reset; only the system `reset_i` resets a backing, and reset drops
+a pending response without touching the stores. The composition feeds each
+accepted ROM write (`valid && write && !ram && ready`) to the mapper's
+header capture on that edge, and routes each response to the requester
+that owns the accepted request ([system HAS](../system/HAS.md#cartridge-backing)).
 
 ## On-chip backing
 
-`n2m_cartridge_backing` implements the port with two inferred stores sized by
-`ROM_BYTES` (power of two, 32 KiB to 2 MiB) and `RAM_BYTES` (power of two,
-8 KiB to 32 KiB): always ready, one response one edge after acceptance. The
-load port writes the ROM store on port A while the mapper reads it on port B
-(read-first on the same byte). Store contents have no reset or power-up
-value. `n2m_system` sizes both by parameter for simulation (default the full
-MBC1 reach; the registry's system targets choose smaller backings where the
-image allows); the FPGA composition sets its own sizes in its wrapper.
+`n2m_cartridge_backing` implements both ports with two inferred stores sized
+by `ROM_BYTES` (power of two, 32 KiB to 2 MiB) and `RAM_BYTES` (power of
+two, 8 KiB to 32 KiB): the backing port is always ready and every accepted
+request on either port is answered one edge later. The load port writes and
+reads the ROM store on port A while the mapper reads it on port B
+(read-first on the same byte); it is ready for ROM on every edge, and for
+RAM except on an edge where the mapper accesses the RAM store (the load
+request is then accepted on the next edge). Store contents have no reset or
+power-up value. `n2m_system` sizes both by parameter for simulation (default
+the full MBC1 reach; the registry's system targets choose smaller backings
+where the image allows); the FPGA composition sets its own sizes in its
+wrapper. The [SDRAM backing](../storage/HAS.md#sdram-cartridge-backing)
+implements the same two ports with the SDRAM latencies.
 
 ## Consumers and verification
 
 The memory map ([memory HAS](../memory/HAS.md#cartridge-port)) is the
 requester; [`n2m_system`](../system/HAS.md#composition-n2m_system) composes
-mapper and backing and fans the load port to both. The microarchitecture is
-in [MAS.md](MAS.md) and the verification obligations in [DV.md](DV.md).
+the mapper with the on-chip or the [SDRAM backing](../storage/HAS.md),
+arbitrates the [UART loader](../uart/HAS.md) and the direct preload path in
+front of the load port and feeds accepted ROM writes to the header capture.
+The microarchitecture is in [MAS.md](MAS.md) and the verification
+obligations in [DV.md](DV.md).
 Source lineage and the independent-rewrite requirement are recorded in the
 [source lineage](../source-lineage.md).
 
 ## Out of scope here
 
-SDRAM backing and controller, the UART cartridge loader, MBC2/3/5, RTC,
-battery save persistence and MBC1M multicarts. Each attaches through
-the ports above without changing the mapper's CPU-side contract.
+The SDRAM backing and controller ([storage](../storage/HAS.md)) and the
+UART cartridge loader ([uart](../uart/HAS.md)) attach through the ports
+above without changing the mapper's CPU-side contract. MBC2/3/5, RTC,
+battery save persistence and MBC1M multicarts are not implemented.

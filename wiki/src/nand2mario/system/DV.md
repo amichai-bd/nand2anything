@@ -413,6 +413,139 @@ The regression entry `registry:n2m_system_vga:test` performs both steps
 through `src/nand2mario/tools/system_regression.py --program system_vga` in
 fresh output directories.
 
+## `n2m_system` SDRAM boot
+
+The `n2m_system_sdram` cocotb target runs the fixture
+[`n2m_system_sdram_fixture`](../../../../src/nand2mario/dv/system/n2m_system_sdram_fixture.sv):
+`n2m_system` with `CART_SDRAM` set and the loader at 8 clocks per bit, the
+owned [SDRAM device model](../storage/DV.md#oracles) on the `dram_*` pins
+(garbage-filled from `FILL_SEED`) and a host-side pair of common UART PHYs
+so the bench exchanges loader frames byte by byte using the host tool's
+encoder. The image is [`sdram_boot.asm`](../../../../src/nand2mario/sw/system/sdram_boot.asm)
+expanded by [`mbc1_image.py`](../../../../src/nand2mario/tools/mbc1_image.py)
+into 8 banks (128 KiB, header type `$03`, ROM size `$02`, RAM size `$03`).
+
+Sequence and checks:
+
+0. Power-up garbage in the map stores (the SDRAM fills itself); `reset_i`
+   released; `core_reset_o` stays high while the SDRAM initializes: a PING
+   sent at once answers with `initialized` clear and `held` clear, from
+   clock 5038 `core_reset_o` is low and a PING answers `initialized`.
+1. HOLD (response `held`, `core_reset_o` high), then 512 WRITE frames of
+   256 bytes, each answered OK with its offset and length echoed; the load
+   takes about 12.9 million clocks.
+2. Negative control: a WRITE of the first chunk with inverted data and a
+   corrupted CRC answers BAD_CRC; every 16th chunk and the last are READ
+   back and equal the image, and the device model holds the header byte.
+3. RELEASE (`core_reset_o` low). Retirements are recorded from before the
+   RELEASE frame, because the core leaves reset when the loader executes the
+   command, before the response is on the wire. Every retirement matches
+   the smoke's CPU oracle over the memory map whose cartridge is the MBC1
+   model (strict), no interrupt occurs, the fetch bank of each retirement is
+   recorded (code executes from bank 0 and from every switched bank 1-7),
+   and the 23/24-edge cadence check proves the SDRAM backing stretches no
+   instruction. The program copies a mode-1 routine to WRAM, writes two
+   bytes into each of the four RAM banks, reads RAM bank 3 and two bytes
+   through the mode-1 low window with BANK2 = 1 (32 masks to bank 0 on an
+   8-bank image: both read bank 0's unused `$FF`), returns to mode 0,
+   reads RAM bank 0 and disabled RAM, visits banks 1-7 through the high
+   window (number and pattern byte each), checks BANK1 = 9 masks to bank 1
+   on an 8-bank image, stores the count and HALTs.
+4. After the HALT: every program-defined WRAM byte matches the oracle and
+   `$C000-$C014` is pinned independently (`$53`, `$FF`, `$FF`, `$60`,
+   `$FF`, the seven number/pattern pairs, `$01`, `$07`).
+5. HOLD again, then the oracle's eight defined cartridge RAM bytes
+   (`$50-$53` at bank offsets 0 and `$60-$63` at `$1FFF`) are READ back
+   over the UART one by one and compared, two 256-byte RAM READs cover a
+   bank start and the RAM end, and no line event flag was raised during the
+   run.
+6. Negative control: the WRAM comparison must reject one flipped byte.
+
+Bounds: 30,000,000 system edges, 1,500 retirements, the builder's
+900-second wall timeout (a recommendation) and a 1.5 s simulated-time
+guard; the expected run is about 13.8 million edges, 586 retirements and
+2.5 to 6 minutes of wall time depending on host load, almost all of it the
+UART load at 8 clocks per bit.
+
+Run:
+
+```sh
+python3 src/nand2mario/tools/cpu_sw.py \
+  --source src/nand2mario/sw/system/sdram_boot.asm \
+  --layout src/nand2mario/sw/system/sdram_boot_layout.json --entry sdram_boot::start \
+  --output workdir/nand2mario/system_sdram/software
+python3 src/nand2mario/tools/mbc1_image.py \
+  --input workdir/nand2mario/system_sdram/software/program.gb \
+  --output workdir/nand2mario/system_sdram/software/cartridge.gb --banks 8
+N2M_SYSTEM_IMAGE=workdir/nand2mario/system_sdram/software/cartridge.gb \
+  python3 tools/build/build.py test n2m_system_sdram
+```
+
+The regression entry `registry:n2m_system_sdram:test` performs all three
+steps through `src/nand2mario/tools/system_regression.py --program
+system_sdram` in fresh output directories.
+It sits in mario `level2`: its calibration measured
+574 s and a review rerun 382 s, which on top of the rest of mario `level1`
+(another 500 to 600 s of a whole-group run at two or three jobs) would put
+that group well past its soft 600-second budget. It remains required
+acceptance for the SDRAM backing and is run explicitly
+(`regress.py run --area mario --level level2`).
+
+## `n2m_system` direct preload
+
+The `n2m_system_preload` cocotb target runs `n2m_system` itself (on-chip
+backing, 128 KiB / 32 KiB set by the target's parameters, loader at 8 clocks
+per bit) with the [SDRAM boot image](#n2m_system-sdram-boot). The bench plays
+the host on `uart_rx_i`/`uart_tx_o` at the bit level and drives the direct
+preload port. It guards the routing of the shared load port: before the fix,
+the first direct write after reset delivered its response to the idle loader
+and tripped `u_loader.load_response_requested`.
+
+Sequence and checks:
+
+0. Power-up garbage in every store and in the mapper's header registers;
+   reset released; `core_reset_o` low at once (the on-chip backing needs no
+   initialization).
+1. The whole image is written through the direct preload port, starting
+   right after reset with the console core running whatever the backing
+   holds; each write is held until `rom_load_ready_o` accepts it, which the
+   on-chip backing does on every second edge (one write outstanding). Every load response
+   belongs to the direct port; the loader's assertion and the system's
+   `system_load_response_requested` are live throughout.
+2. PING (initialized, not held, no flags) and HOLD over the UART; 256-byte
+   READs at six offsets (start, header page, bank 1, bank 1 end, bank 4
+   pattern area, image end) equal the image, proving the direct writes landed
+   and the loader receives exactly its own responses.
+3. With the core held: a 16-byte direct patch in bank 4's unused pattern
+   bytes, READ back over the UART; a UART WRITE restoring the original
+   bytes; a direct rewrite of the same bytes right after that frame; a
+   final READ shows the original. The mapper's header registers hold the
+   image's header captured from the direct preload.
+4. RELEASE and the SDRAM boot test's verification: every retirement matches
+   the oracle at the unstretched cadence, code executes from banks 0-7, the
+   exact and pinned WRAM signature, and after a second HOLD the cartridge RAM
+   read back over the UART, with the WRAM negative control.
+
+Bounds: 3,000,000 system edges and the builder's 300-second wall timeout.
+
+`n2m_system_sdram_preload` runs the same scenario on the
+[SDRAM boot fixture](#n2m_system-sdram-boot) (SDRAM backing, host PHYs, the
+fixture now passes the direct preload port through). Before step 1 a direct
+write of byte 0 is presented while system reset is still high: `rom_load_ready_o`
+stays low through reset and the SDRAM power-up (the core stays in reset
+too), rises only once the SDRAM initialized (within a few clocks, between
+the now-running core's fetches, which win a shared edge), the held write is
+accepted on that edge and lands in the device model. The preload then
+runs through the controller at its own pace (each write held until ready),
+and after the verification the device model holds the header word and the
+last word of bank 7. Bounds: 4,000,000 system edges and the builder's
+900-second wall timeout.
+
+The regression entries `registry:n2m_system_preload:test` and
+`registry:n2m_system_sdram_preload:test` build and expand the image through
+`src/nand2mario/tools/system_regression.py --program system_preload` and
+`--program system_sdram_preload` in fresh output directories.
+
 ## Limits
 
 These tiers prove CPU execution out of RTL memory with the real timebase, the
@@ -421,12 +554,14 @@ bench-driven button input and the serial observation port, the
 background layer of one static frame through CPU-written VRAM with one
 VBlank interrupt, the complete picture (window, objects, OAM DMA from the
 VBlank handler) of a second static frame, MBC1 ROM/RAM banking through the
-mapper and the on-chip backing with code executing from switched banks, and
-the background frame on the VGA pins through the display tier. They do not
-exercise STAT interrupts end to end (covered by the
+mapper and the on-chip backing with code executing from switched banks,
+the background frame on the VGA pins through the display tier, and the UART
+load of a multi-bank image into the SDRAM backing with the console booting
+from it at full speed. They do not exercise STAT interrupts end to end (covered by the
 [video DV plan](../video/DV.md)), the bank policy under frame drops,
 repeats and LCD off (covered by the [display DV plan](../display/DV.md)),
-mid-frame register changes, UART forwarding, audio, STOP entry and wake in
-the composition (the core test owns the STOP policy and wake contract),
-Quartus synthesis or the board; those are later tiers of the
+mid-frame register changes, UART forwarding of the serial port, audio, STOP
+entry and wake in the composition (the core test owns the STOP policy and
+wake contract), the loader at 115200 baud, Quartus synthesis or the board;
+those are later tiers of the
 [system HAS](HAS.md#acceptance-tiers).

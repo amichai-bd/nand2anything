@@ -114,19 +114,33 @@ module n2m_dma_fixture (
     .load_data_i        (rom_load_data_i)
   );
 
+  // The bench's one-byte-per-edge preload becomes ROM writes on the backing's
+  // load port (always ready on the on-chip backing); its responses and the
+  // constant initialization status are not observed here.
+  n2m_cartridge_pkg::backing_request_t rom_load_request;
+  always_comb begin
+    rom_load_request.valid = rom_load_write_i;
+    rom_load_request.write = 1'b1;
+    rom_load_request.ram = 1'b0;
+    rom_load_request.address = rom_load_address_i;
+    rom_load_request.write_data = rom_load_data_i;
+  end
+  /* verilator lint_off PINCONNECTEMPTY */
   n2m_cartridge_backing #(
     .ROM_BYTES (32768),
     .RAM_BYTES (8192)
   ) u_backing (
-    .clk_i          (clk_i),
-    .reset_i        (reset_i),
-    .request_i      (backing_request),
-    .ready_o        (backing_ready),
-    .response_o     (backing_response),
-    .load_write_i   (rom_load_write_i),
-    .load_address_i (rom_load_address_i),
-    .load_data_i    (rom_load_data_i)
+    .clk_i           (clk_i),
+    .reset_i         (reset_i),
+    .request_i       (backing_request),
+    .ready_o         (backing_ready),
+    .response_o      (backing_response),
+    .load_request_i  (rom_load_request),
+    .load_ready_o    (),
+    .load_response_o (),
+    .initialized_o   ()
   );
+  /* verilator lint_on PINCONNECTEMPTY */
 
   // Peripheral fan-out of this composition: the DMA register, else open bus.
   always_comb begin

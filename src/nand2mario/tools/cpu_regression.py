@@ -4,6 +4,7 @@ The default program is the CPU smoke feeding the ``n2m_cpu`` target; the
 system program feeds ``n2m_system`` through ``system_regression``.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -12,6 +13,8 @@ import sys
 from tools.build import run_history
 
 ROOT = Path(__file__).resolve().parents[3]
+# The project registry beside this tool (independent of the output root).
+REGISTRY = Path(__file__).resolve().parents[1] / 'cfg/targets.json'
 
 # Program recipe: assembler inputs, the registry target that consumes the
 # image and the environment variable that names it.
@@ -42,7 +45,34 @@ PROGRAMS = {
                        layout='src/nand2mario/sw/system/background_layout.json',
                        entry='background::start', target='n2m_system_vga',
                        variable='N2M_SYSTEM_IMAGE', action='mario-system-vga-preparation'),
+    # The SDRAM boot program is expanded into an 8-bank image that the bench
+    # loads over the UART into the SDRAM backing; its simulation is long.
+    'system_sdram': dict(source='src/nand2mario/sw/system/sdram_boot.asm',
+                         layout='src/nand2mario/sw/system/sdram_boot_layout.json', entry='sdram_boot::start',
+                         target='n2m_system_sdram', variable='N2M_SYSTEM_IMAGE',
+                         action='mario-system-sdram-preparation',
+                         expand=dict(banks=8, bytes=131072, name='cartridge.gb')),
+    # The same image written through the direct preload port, interleaved
+    # with the UART loader on the shared load port.
+    'system_preload': dict(source='src/nand2mario/sw/system/sdram_boot.asm',
+                           layout='src/nand2mario/sw/system/sdram_boot_layout.json', entry='sdram_boot::start',
+                           target='n2m_system_preload', variable='N2M_SYSTEM_IMAGE',
+                           action='mario-system-preload-preparation',
+                           expand=dict(banks=8, bytes=131072, name='cartridge.gb')),
+    'system_sdram_preload': dict(source='src/nand2mario/sw/system/sdram_boot.asm',
+                                 layout='src/nand2mario/sw/system/sdram_boot_layout.json',
+                                 entry='sdram_boot::start', target='n2m_system_sdram_preload',
+                                 variable='N2M_SYSTEM_IMAGE', action='mario-system-sdram-preload-preparation',
+                                 expand=dict(banks=8, bytes=131072, name='cartridge.gb')),
 }
+
+
+def builder_timeout(target, headroom=30):
+    """Outer wall bound for the inner builder: the registry target's
+    timeout_seconds plus a small headroom that keeps it below the regression
+    entry's own outer timeout (a recommendation, not acceptance)."""
+    registry = json.loads(REGISTRY.read_text())
+    return int(registry['targets'][target]['timeout_seconds']) + headroom
 
 
 def fresh_path(value):
@@ -84,9 +114,12 @@ def execute(output, workdir, program='cpu'):
         image = expanded
     # The existing builder records its compile/test steps and preserves the
     # registry oracle, seed, cycle bound and timeout without substitution.
+    # Its outer bound follows the target's own registry timeout, so a
+    # prepared run gets the same envelope as a direct one.
     return subprocess.run([sys.executable, '-B', 'tools/build/build.py',
         '--workdir', str(workdir), 'test', recipe['target']], cwd=ROOT,
-        env=dict(os.environ, **{recipe['variable']: str(image)}), timeout=120).returncode
+        env=dict(os.environ, **{recipe['variable']: str(image)}),
+        timeout=builder_timeout(recipe['target'])).returncode
 
 
 def main(argv=None, program='cpu'):
