@@ -318,8 +318,11 @@ module n2d_if #(
         localparam int TAG_LOW = INDEX_BITS + 2;
 
         // Separate tag and target[31:2] arrays, no typedef in generate scope
-        // (see g_ras). The 16 entries are kept in registers: a RAM would add
-        // read-during-write pass-through logic for a few hundred bits.
+        // (see g_ras). ramstyle "logic" asks for registers, since a RAM adds
+        // read-during-write pass-through logic for a few hundred bits, but
+        // Quartus Std 25.1 ignores it for tag_q and infers one 16x14 M9K
+        // with that pass-through logic (fpga MAS, reviewed warning 276020).
+        // target_q stays in registers.
         logic [BTB_ENTRIES-1:0] valid_q, valid_d;
         (* ramstyle = "logic" *) logic [BTB_TAG_BITS-1:0] tag_q [BTB_ENTRIES];
         logic [BTB_TAG_BITS-1:0] tag_d [BTB_ENTRIES];
