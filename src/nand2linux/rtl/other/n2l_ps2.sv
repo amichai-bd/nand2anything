@@ -21,7 +21,7 @@ module n2l_ps2 #(
   input logic [7:0] inject_byte_i,
   output logic inject_ready_o
 );
-  import n2l_pkg::t_ps2_state;
+  import n2l_ps2_pkg::t_ps2_state;
   t_ps2_state q, d;
   localparam t_ps2_state RESET = '0;
   logic [9:0] entries [0:7];

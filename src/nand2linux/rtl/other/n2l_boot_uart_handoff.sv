@@ -30,7 +30,7 @@ module n2l_boot_uart_handoff #(
     output logic        high_rate,
     output logic        fault
 );
-    import n2l_boot_dma_pkg::*;
+    import n2l_boot_types_pkg::*;
     t_boot_uart_handoff_state state_Q1H, state_next;
     logic [2:0] id_index_Q1H, id_index_next;
     localparam int QUIET_2M = 10 * EXACT_2M_QUARTERS;

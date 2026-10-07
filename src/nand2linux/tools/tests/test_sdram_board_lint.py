@@ -11,10 +11,10 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'ad9d7f8437d09bc80e2b8f4c49bf8ecf330712eb0b08465dc1b7ec5f510c2571', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '3ea9402dd59274f96034c691e487d29a2f0cfcf709580c186c2e47ec33a995c8', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e9c364352cabc2ab27cf9c6484c8e827e781568a30bbe0168fa8fc02400f1429', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '351c562d95e04d51031622270f829d34345cdc146a346f00c1710f79be526a3d', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'cdbdc7caef00db256cb91a194edf10f44343355b322889db1c1e30cada65e8a2', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '3ea9402dd59274f96034c691e487d29a2f0cfcf709580c186c2e47ec33a995c8', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e9c364352cabc2ab27cf9c6484c8e827e781568a30bbe0168fa8fc02400f1429', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '351c562d95e04d51031622270f829d34345cdc146a346f00c1710f79be526a3d', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
-    'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': '282cd4011ae37c5ae5f606ea79f192126abe641d13f95d1f45bbf142c458890e',
+    'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
     'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv': '8ab80a31ea895fd2321892e90d28f332ecf98d2b1de91fb4630a5b7c87f800f1',
 }
 
@@ -74,7 +74,7 @@ class BoardLintTests(unittest.TestCase):
         for name, count in zip(names[3:], (4, 5)):
             self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:count])
         self.assertEqual(targets[names[0]]['sources'], [CONTROL, *list(PINS)[:2],
-            'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
             'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv', *list(PINS)[2:4],
             'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv'])
         abort = dict(targets[names[0]],
@@ -89,6 +89,7 @@ class BoardLintTests(unittest.TestCase):
             'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
             'src/common/rtl/n2a_sdp_ram_portable.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_check.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_epoch.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_rx.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_dispatch.sv',

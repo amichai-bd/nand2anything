@@ -2193,20 +2193,7 @@ package n2l_pkg;
     endfunction
 
 
-    // Module-private records of n2l_ps2 and n2l_warm_reset (types live in
-    // packages, RTL BKM)
-
-    // n2l_ps2
-  typedef struct packed {
-    logic enable;
-    logic [2:0] rd, wr;
-    logic [3:0] count;
-    logic overflow, parity, frame, error_seen, activity;
-    logic response_valid, response_error;
-    logic [31:0] response_data;
-  } t_ps2_state;
-
-    // n2l_warm_reset
+    // n2l_warm_reset phase (module-private; types live in packages, RTL BKM)
     typedef enum logic [3:0] {
         PHASE_READY        = 4'd0,
         PHASE_QUIESCE      = 4'd1,

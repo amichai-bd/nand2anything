@@ -57,7 +57,7 @@ module n2l_boot_dma_epoch (
     output logic         all_committed,
     output logic         fault
 );
-    import n2l_boot_dma_pkg::*;
+    import n2l_boot_types_pkg::*;
 
     t_boot_dma_epoch_state state_q, state_d;
     logic layout_valid;

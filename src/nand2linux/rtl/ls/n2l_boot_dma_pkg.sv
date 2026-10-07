@@ -36,25 +36,6 @@ package n2l_boot_dma_pkg;
         ROUTE_VERIFY, ROUTE_READ, ROUTE_RELEASE, ROUTE_COMMIT
     } t_boot_dma_route;
 
-    // n2l_boot_dma_epoch
-    typedef struct packed {
-        logic         active;
-        logic         fault;
-        logic [31:0]  generation;
-        logic [31:0]  firmware_len;
-        logic [31:0]  kernel_len;
-        logic [31:0]  dtb_len;
-        logic [127:0] firmware_crc;
-        logic [127:0] kernel_crc;
-        logic [127:0] dtb_crc;
-        logic [1:0]   admit_role;
-        logic [31:0]  admit_offset;
-        logic [16:0]  admit_seq;
-        logic [1:0]   store_role;
-        logic [31:0]  store_offset;
-        logic [16:0]  store_seq;
-    } t_boot_dma_epoch_state;
-
     // n2l_boot_dma_manifest_rx
     typedef struct packed {
         logic         receiving;
@@ -261,17 +242,4 @@ package n2l_boot_dma_pkg;
         logic [31:0] wait_cycles;
         logic fault;
     } t_boot_dma_writer_state;
-
-    // n2l_boot_sdram_mux
-    typedef enum logic [1:0] {
-        BOOT_DMA,
-        BOOT_DRAIN,
-        BOOT_CPU,
-        BOOT_FAULT
-    } t_boot_sdram_owner;
-
-    // n2l_boot_uart_handoff
-    typedef enum logic [2:0] {
-        WAIT_I, SEND_ID, WAIT_B, SEND_ACK, WAIT_DRAIN, FAST, FAILED
-    } t_boot_uart_handoff_state;
 endpackage

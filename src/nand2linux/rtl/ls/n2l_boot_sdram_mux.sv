@@ -43,7 +43,7 @@ module n2l_boot_sdram_mux (
     input  logic                                      ctrl_idle,
     input  logic                                      ctrl_initialized
 );
-    import n2l_boot_dma_pkg::*;
+    import n2l_boot_types_pkg::*;
 
     t_boot_sdram_owner owner_Q1H, next_owner;
     logic pending_Q1H, next_pending;
