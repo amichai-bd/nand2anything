@@ -169,8 +169,9 @@ arrays and uses no M9K.
   check the arrays, so it may read a line the cache holds.
 - **Queued intent and demand priority.** Installation queues a next-line
   candidate internally. It is selected for the line port only after demand
-  drains, on an idle edge without a CPU request, fresh CPU response,
-  maintenance request or buffered dirty victim. A queued candidate does not
+  completes, on an idle or completing-hit edge without a new CPU request,
+  maintenance request or buffered dirty victim. A registered CPU response
+  may finish on the selection edge. A queued candidate does not
   block demand or victim drain; a same-line demand cancels it, and a newer
   install may replace it. Maintenance cancels an unoffered candidate. Once
   presented or accepted, its payload stays held and service completes;

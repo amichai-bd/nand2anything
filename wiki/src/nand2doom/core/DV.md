@@ -545,7 +545,8 @@ python3 tools/build/build.py plan n2d_muldiv --action test
 python3 tools/build/build.py test n2d_muldiv
 ```
 
-The PMON selector and platform-input checks include legal IDs 94 and 95 for the
-D-cache write-buffer occupancy and blocked-miss clocks, with ten known input
-pulses each and unsupported ID 96 rejected. Cache-level behavior owns the
+The PMON selector and platform-input checks include legal IDs 94..97 for
+write-buffer occupancy/blocked-miss clocks and prefetch deferred clocks/canceled
+intent, with ten known input pulses each
+and unsupported ID 98 rejected. Cache-level behavior owns the
 origins of these events ([memory DV](../memory/DV.md)).

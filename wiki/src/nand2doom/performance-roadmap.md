@@ -32,12 +32,22 @@ measurement assumptions. Those final results remain pending; the historical
 baseline and trace projections below do not satisfy that acceptance.
 
 [Synthesis/fit and physical qualification #126](https://github.com/amichai-bd/nand2anything/issues/126)
-run later on a different machine. Do not run Quartus synthesis/fit, FPGA
-programming/loading, board transports or physical tests in this phase. Actual
+remain separate from simulation delivery. The later
+[#349](https://github.com/amichai-bd/nand2anything/issues/349) queue explicitly
+requires both-board fits at 25 MHz for its RTL changes; those fits qualify
+timing and resources, without physical qualification. FPGA programming,
+loading, board transports and physical tests remain outside this phase. Actual
 DSP mapping, resource use, timing closure and physical FPS remain separate
 acceptance there. Retain prior hardware evidence with its original source/image
 identity. [50 MHz work #77](https://github.com/amichai-bd/nand2anything/issues/77)
 is deferred and is not a dependency of this 25 MHz simulation milestone or #126.
+
+## Demand-priority measurement
+
+The [#348 comparison](performance-demand-prefetch-348.md) retains both
+scheduling screens, matched deterministic gain, production state qualification
+and the unmet four-raster goal tracked by
+[#349](https://github.com/amichai-bd/nand2anything/issues/349).
 
 ## Historical measured baseline
 

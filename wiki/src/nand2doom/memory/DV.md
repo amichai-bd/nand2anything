@@ -234,7 +234,12 @@ UART/streaming integration checks with the same physical launch window.
 ## Demand before queued prefetch
 
 A same-line demand presented before a candidate is offered cancels that intent
-and issues the single line read as demand. No physical prefetch launches while
+and issues the single line read as demand. Streaming stimulus presents new
+demand on the preceding response edge; separate single accesses include an
+idle gap that legitimately permits selection. Directed unrelated demand
+checks exact demand-then-prefetch traffic during a delayed refill; a blocked
+prefetch request retains valid and address when later demand arrives.
+No physical prefetch launches while
 demand is outstanding; unoffered maintenance cancels intent, while a presented
 request retains its payload until accepted and its response is discarded when
 maintenance requires it. Coherence, byte-array data, per-line traffic and
@@ -242,3 +247,8 @@ lossless halt/drain checks remain in the prefetch/cache tests. Dense random
 traffic is followed by an explicit idle-opportunity sequential phase to retain
 over 100 useful prefetched-line checks. Issue/useful/drop counters reconcile
 with physical line traffic; canceled intent and deferred clocks are separate.
+
+Mutations that ignore new demand at selection, select during an outstanding
+refill, and withdraw a held prefetch fail the exact traffic-priority check,
+the delayed-demand suppression check, and the held-request assertion,
+respectively. Both supported cache geometries run the directed contract.
