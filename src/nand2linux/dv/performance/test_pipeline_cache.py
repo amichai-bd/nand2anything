@@ -318,3 +318,48 @@ async def pipeline_icache_set_pressure(dut):
                             lines=[hex(a) for a in lines], refills={hex(k << 4): v for k, v in refills.items()}))
     finally:
         b.save('pipeline-icache-set-pressure')
+
+
+@cocotb.test()
+async def pipeline_icache_sequential_stream(dut):
+    """LH1: a cold sequential stream is fed by next-line prefetch.
+
+    Every word of a run of consecutive lines is fetched in order with all
+    lines cold, so every line comes from far memory. Once the stream starts,
+    the next-line prefetch must reach far memory for each following line
+    rather than leaving every other line to a demand miss: the speculative
+    credit returns when a line is delivered, not after its installation.
+    """
+    b = ObservedCache(dut, True)
+    lines = 16
+
+    async def fetch(address):
+        for _ in range(256):
+            response = await b.tick(fetch_word_addr_Q100H=address >> 2,
+                                   fetch_lookup_Q100H=1, fetch_rd_en_Q100H=1)
+            if response['ready_Q101H']:
+                assert response['instruction_Q101H'] == (address ^ 0x13579bdf), (address, response)
+                return
+        raise AssertionError(f'fetch timeout at {address:08x}')
+
+    try:
+        await b.init()
+        start = BASE + 0x4000
+        before = len(b.reads)
+        for word in range(lines * 4):
+            await fetch(start + 4 * word)
+        await b.tick(fetch_rd_en_Q100H=0, fetch_lookup_Q100H=0)
+        await b.drain()
+        stream = {(start >> 4) + k for k in range(lines)}
+        refilled = [line for _, line in b.reads[before:] if line in stream]
+        assert set(refilled) == stream, ('every stream line comes from far memory', refilled)
+        demand_misses = sum(1 for r in b.edges if r['phase'] == 'before' and r['lookup_valid']
+                            and r['lookup_tag'] == 5 and (r['lookup_address'] >> 4) in stream)
+        b.cases.append(dict(name='sequential_stream', lines=lines, demand_lookups=demand_misses,
+                            refills=len(refilled)))
+        # With the credit returned at delivery, only the stream head (and at
+        # most one line where the prefetch lost a race) is demand-looked-up
+        assert demand_misses <= 2, ('next-line prefetch starved in a sequential stream',
+                                    demand_misses, lines)
+    finally:
+        b.save('pipeline-icache-sequential-stream')

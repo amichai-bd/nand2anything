@@ -36,7 +36,9 @@ class PolicyCache(ObservedCache):
         r['fetch_lookup'] = int(self.d.fetch_lookup_Q100H.value)
         fetch_line = r['fetch_address'] >> 4
         assert len(self.owners) <= 2, (r,self.owners)
-        assert sum(o['tag'] == 6 for o in self.owners.values()) <= 1, (r,self.owners)
+        # At most one speculative owner holds the credit (LH1: an installing,
+        # returned owner has given it back)
+        assert sum(o['tag'] == 6 and o['stage'] != 'returned' for o in self.owners.values()) <= 1, (r,self.owners)
         previous_stage = {line:owner['stage'] for line,owner in self.owners.items()}
         # Arbitration reads only the registered (pre-edge) demand class. A
         # current-fetch promotion and a demand admitted at this edge are
@@ -58,7 +60,11 @@ class PolicyCache(ObservedCache):
             if r['accept_tag'] == 6:
                 assert not (r['fetch_lookup'] and not r['fetch_ready'] and fetch_line != line), r
             if r['accept_tag'] == 6:
-                assert not any(o['tag'] == 6 for o in self.owners.values()), (r,self.owners)
+                # One speculative credit (platform MAS, LH1): it returns when
+                # the line is delivered, so only an installing (returned)
+                # speculative owner may coexist with a new speculative admission
+                assert not any(o['tag'] == 6 and o['stage'] != 'returned'
+                               for o in self.owners.values()), (r,self.owners)
             self.owners[line] = dict(tag=r['accept_tag'], demand=r['accept_tag'] == 5 or
                                     (r['fetch_lookup'] and fetch_line == line), stage='lookup')
             self.admissions.append((self.n,'lookup',line,r['accept_tag']))

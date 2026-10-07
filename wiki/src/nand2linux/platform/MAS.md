@@ -97,8 +97,12 @@ miss to WAIT_PROBE; it never allocates another credit. A hit returns credit only
 on consumption of its selected response. A miss advances through PROBE,
 WAIT_RAM, RAM, RESPONSE and INSTALL; INSTALL holds credit until the final TQ
 fill response and corresponding array-write edge are consumed. TQ entry release
-alone does not release ownership. At most one originally speculative owner
-exists over that entire lifetime, even after it is promoted to demand.
+alone does not release ownership. The speculative credit is separate: at most
+one originally speculative owner holds it, even after promotion to demand, and
+it returns when that owner's line is delivered (entry to INSTALL), not at the
+end of INSTALL. A second speculative owner may therefore exist only while the
+first installs, so a sequential miss stream's next-line prefetch is not starved
+by the previous line's installation.
 
 A qualified current fetch matching either record promotes its effective demand
 class at that edge; probe, RAM and response arbitration read only the
