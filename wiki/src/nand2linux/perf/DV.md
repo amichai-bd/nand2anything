@@ -64,6 +64,21 @@ rejection, convergence pass/fail, event and retire decoding with miss-lifetime
 reconstruction, the restore stub layout and minstret offset, record format,
 restored-state comparison classes, snapshot identity rejection, window
 selection, Long capture specification, output-path restriction and CLI help.
+[test_n2l_perf_trace.py](../../../../src/nand2linux/tools/tests/test_n2l_perf_trace.py)
+covers the trace reader on synthetic records: per-type field decoding and torn
+tails, read/write/forward lifetimes with capture-derived first and last data,
+row reuse distance with and without an intervening refresh, fence.i and
+redirect summaries, and the replay against counters (exact I-cache counts, the
+latency histogram within the window-edge allowance, and a mismatch rejected).
+
+## Per-request trace
+
+One single-phase Fast window is run twice from the same snapshot, with
+`--trace-events` and without. Retirement and SDRAM signatures, cycles and every
+counter must be identical. `n2l_perf_trace.py <job>` on the traced job must
+reproduce `ic.demand_hit`/`ic.demand_miss` exactly and `mc.latency.fetch`
+within the reported edge requests. The run records the trace size per million
+instructions and the traced/untraced wall ratio.
 
 ## Reproduction
 

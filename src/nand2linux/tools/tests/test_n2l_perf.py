@@ -204,7 +204,8 @@ class EventsTest(unittest.TestCase):
             return struct.pack('<IIII', cycle, (report.EVENT_TYPES.index(kind) << 24) | (3 << 20) | ident,
                                address, aux)
         data = b''.join([record(10, 'dc_miss', 0, 0x80001230), record(12, 'mc_enq', (3 << 8) | 1, 0x80001230),
-                         record(15, 'mc_grant', (0x4 << 8) | 1, 0x80001230), record(30, 'mc_done', (3 << 8) | 1,
+                         # grant id {6'd0, write, fill, data, fetch, 3'd0, id}: fill is id[8]
+                         record(15, 'mc_grant', (1 << 8) | 1, 0x80001230), record(30, 'mc_done', (3 << 8) | 1,
                                                                                  0x80001230),
                          record(33, 'cpu_resume', 0, 0x80001230, 22)])
         events = report.decode_events(data)

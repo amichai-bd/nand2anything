@@ -67,7 +67,7 @@ module n2l_perf_mem (
 
     logic [31:0] now, accept_at, fetch_enq [8], fill_enq [8], data_enq;
     logic [12:0] open_row [4];
-    logic [3:0] row_seen;
+    logic [3:0] row_seen, refreshed_since_act;
     logic refresh_window, last_was_write, op_seen;
     logic [31:0] unused_run_a, unused_run_b, unused_run_c, unused_run_d;
     logic cmd_valid, act, rd_cmd, wr_cmd, blocked;
@@ -78,7 +78,7 @@ module n2l_perf_mem (
     assign wr_cmd = cmd_valid && sdram_cmd == CMD_WRITE;
     assign blocked = sdram_req_valid && !sdram_req_ready;
 
-    localparam int NB = 41;
+    localparam int NB = 43;
     localparam string NAMES [NB] = '{
         "mc.enqueue.fetch", "mc.enqueue.data", "mc.enqueue.fill",
         "mc.grant.write", "mc.grant.fill", "mc.grant.data", "mc.grant.fetch", "mc.grant.write_urgent",
@@ -92,7 +92,7 @@ module n2l_perf_mem (
         "sdram.act.row_same", "sdram.act.row_conflict", "sdram.act.row_first",
         "sdram.turnaround.wr_to_rd", "sdram.turnaround.rd_to_wr",
         "sdram.phase.idle", "sdram.phase.timing", "sdram.phase.data", "sdram.phase.refresh",
-        "sdram.phase.other"
+        "sdram.phase.other", "sdram.act.row_same_no_refresh", "sdram.data_idle_with_work"
     };
     logic [NB-1:0] inc;
     always_comb begin
@@ -143,6 +143,11 @@ module n2l_perf_mem (
         inc[39] = sdram_phase == PH_REFRESH || (sdram_phase == PH_WAIT && refresh_window);
         inc[40] = !(sdram_phase inside {PH_WAIT, PH_IDLE, PH_ACT, PH_READ, PH_WRITE, PH_RECOVERY,
                                         PH_PRE, PH_REFRESH, PH_COMPLETE});
+        // An ACT reopening the bank's last row with no REFRESH in between (the
+        // row an open-row policy could have kept), and data-bus idle cycles
+        // while the memory controller holds legal work
+        inc[41] = inc[31] && !refreshed_since_act[sdram_ba];
+        inc[42] = sdram_phase != PH_READ && sdram_phase != PH_WRITE && any_work;
     end
     n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
 
@@ -150,14 +155,17 @@ module n2l_perf_mem (
         if (rst) begin
             now <= 0;
             row_seen <= '0;
+            refreshed_since_act <= '0;
             refresh_window <= 1'b0;
             op_seen <= 1'b0;
             last_was_write <= 1'b0;
         end else begin
             now <= now + 1;
+            if (cmd_valid && sdram_cmd == CMD_REF) refreshed_since_act <= '1;
             if (act) begin
                 row_seen[sdram_ba] <= 1'b1;
                 open_row[sdram_ba] <= sdram_addr;
+                refreshed_since_act[sdram_ba] <= 1'b0;
             end
             if (rd_cmd || wr_cmd) begin
                 op_seen <= 1'b1;
