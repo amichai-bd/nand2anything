@@ -437,8 +437,9 @@ package n2l_pkg;
     // geometry of an rv_tlb entry
     parameter int SV32_VPN_W = RV_ADDR_W - SV32_PAGE_SHIFT;
     parameter int SV32_VPN0_W = SV32_VPN0_MSB - SV32_VPN0_LSB + 1;
-    // Entries of each translation cache (I-TLB and D-TLB)
-    parameter int TLB_ENTRIES = 8;
+    // Entries of each translation cache (I-TLB and D-TLB): fully
+    // associative, round-robin replacement (MAS.md "TLB invalidation")
+    parameter int TLB_ENTRIES = 16;
 
     // Geometry of the physically tagged instruction and data caches
     // (MAS_cache.md): 16-byte lines, 4-way, 4 KiB each by default; the

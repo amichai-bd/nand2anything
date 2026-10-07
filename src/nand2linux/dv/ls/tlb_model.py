@@ -7,9 +7,14 @@ the lowest invalid entry, else the round-robin victim (the pointer advances
 only then); a request in the fill cycle wins and the fill is lost. ASIDLEN =
 0: a request selects entries by address (the lookup predicate) and by G only.
 """
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 VPN0_BITS = 10
+# The RTL's entry count, read from its single owner
+ENTRIES = int(re.search(r'parameter int TLB_ENTRIES = (\d+);',
+                        (Path(__file__).resolve().parents[2] / 'rtl/core/n2l_pkg.sv').read_text()).group(1))
 G_BIT = 5
 
 
@@ -56,7 +61,7 @@ def selects(inval, entry, address_match=True, global_filter=True):
 
 
 class TlbModel:
-    def __init__(self, entries=8, **mutation):
+    def __init__(self, entries=ENTRIES, **mutation):
         self.n = entries
         self.mutation = mutation
         self.reset()

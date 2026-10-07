@@ -2086,11 +2086,15 @@ exempt. No other diagnostic is exempt. It checks the
     non-G one;
   - the request cycle answers a miss even for an entry it keeps (the T+1
     cycle of the registered request), and the next cycle hits again;
-  - a request in a fill's cycle wins, so the fill is lost.
+  - a request in a fill's cycle wins, so the fill is lost;
+  - capacity: `TLB_ENTRIES` (16) distinct pages all hit, each further fill
+    evicts the round-robin victim in entry order, and an invalidated slot is
+    refilled before the round-robin victim.
 - **Scoreboard.** A seeded random stream over a small page space mixes
   overlapping fills, megapages, G entries, every request form and
   same-cycle request/fill pairs. It is checked every cycle against
-  `dv/ls/tlb_model.py` (hit, PPN, megapage, flags). Replacement is
+  `dv/ls/tlb_model.py` (hit, PPN, megapage, flags), sized from
+`n2l_pkg::TLB_ENTRIES`. Replacement is
   modeled exactly, so an over-invalidation is a scoreboard miss, not only
   a performance loss.
 - **Mutations.** The test proves the stream separates the model from its

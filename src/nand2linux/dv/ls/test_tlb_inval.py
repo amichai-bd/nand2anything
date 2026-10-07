@@ -9,7 +9,7 @@ the model (no address match, no G filter), so the stimulus can see them.
 import os
 import random
 
-from src.nand2linux.dv.ls.tlb_model import Entry, Inval, TlbModel
+from src.nand2linux.dv.ls.tlb_model import ENTRIES, Entry, Inval, TlbModel
 
 try:
     import cocotb
@@ -46,14 +46,14 @@ def random_stream(rng, cycles):
     overlap, megapages cover pages, and requests hit live entries."""
     ops = []
     for _ in range(cycles):
-        vpn = rng.randrange(4) << 10 | rng.randrange(6)
+        vpn = rng.randrange(4) << 10 | rng.randrange(32)
         inval = fill = None
-        if rng.random() < 0.10:
+        if rng.random() < 0.04:
             inval = Inval(rng.random() < 0.6, rng.random() < 0.5,
-                          rng.randrange(4) << 10 | rng.randrange(6))
+                          rng.randrange(4) << 10 | rng.randrange(32))
         if rng.random() < 0.40:
             m = rng.random() < 0.2
-            fvpn = rng.randrange(4) << 10 | (0 if m else rng.randrange(6))
+            fvpn = rng.randrange(4) << 10 | (0 if m else rng.randrange(32))
             fill = Entry(fvpn, rng.getrandbits(20) & ~(0x3ff if m else 0), m,
                          LEAF | (G if rng.random() < 0.4 else 0))
         ops.append((inval, fill, vpn))
@@ -192,6 +192,21 @@ if cocotb is not None:
         await fresh()
         await cycle(inval=addr(P), fill=page(0x00006, 0x55555))
         assert await hits(0x00006, P, Q) == (False, False, True)
+        # Capacity: ENTRIES distinct pages all hit; each further fill evicts
+        # the round-robin victim in entry order (0, 1, ...), never a page
+        # filled later
+        await reset()
+        pages = [0x00100 + i for i in range(ENTRIES + 2)]
+        await load(*[page(v, 0x10000 + v) for v in pages[:ENTRIES]])
+        assert await hits(*pages[:ENTRIES]) == (True,) * ENTRIES
+        await load(page(pages[ENTRIES], 0x20000))
+        assert await hits(pages[0], *pages[1:ENTRIES + 1]) == (False,) + (True,) * ENTRIES
+        await load(page(pages[ENTRIES + 1], 0x20001))
+        assert await hits(pages[1], *pages[2:ENTRIES + 2]) == (False,) + (True,) * ENTRIES
+        # An invalidated slot is refilled before the round-robin victim
+        await cycle(inval=addr(pages[5]))
+        await load(page(pages[0], 0x20002))
+        assert await hits(pages[0], pages[2], pages[ENTRIES + 1]) == (True, True, True)
         directed = cycles
 
         # Seeded random stream, scoreboarded every cycle
@@ -204,7 +219,7 @@ if cocotb is not None:
         good = replay(TlbModel(), ops)
         for mutation in ({'address_match': False}, {'global_filter': False}):
             assert replay(TlbModel(**mutation), ops) != good, mutation
-        dut._log.info('TLB_INVAL_PASS seed=%d directed_cycles=%d random_cycles=%d '
-                      'requests=%d fills=%d limit=%d', seed, directed, len(ops),
+        dut._log.info('TLB_INVAL_PASS entries=%d seed=%d directed_cycles=%d random_cycles=%d '
+                      'requests=%d fills=%d limit=%d', ENTRIES, seed, directed, len(ops),
                       sum(i is not None for i, _, _ in ops),
                       sum(f is not None for _, f, _ in ops), limit)
