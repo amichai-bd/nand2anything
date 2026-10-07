@@ -483,14 +483,14 @@ must be zero. Unconstrained-path setup/hold counts
 must all be zero. Unsupported attributes, incomplete pin assignments and
 unused dynamic-phase constraints are fixed, not classified as safe warnings.
 
-The DE10-Lite fitted RAM table must account for all 170 M9Ks: I-cache 16,
+The DE10-Lite fitted RAM table must account for all 171 M9Ks: I-cache 16,
 D-cache 18, framebuffer CPU/scan lane copies 64 each, bulk staging four,
-stream payload two and palette two, leaving 12 of 182 blocks; on the DE2-115
-the framebuffer copies are 128 each and the four-way D-cache 36, 316 of 432
-blocks. Validate
+stream payload two, palette two and the fetch BTB table one, leaving 11 of
+182 blocks; on the DE2-115 the framebuffer copies are 128 each and the
+four-way D-cache 36, 317 of 432 blocks. Validate
 each array's count, both used port geometries, mode and Single Clock setting.
 I-cache, framebuffer CPU, and bulk staging arrays require Single Port with Port A RDW
-`Old data`; D-cache, framebuffer scan and stream payload arrays require Simple Dual Port with
+`Old data`; D-cache, framebuffer scan, stream payload and fetch BTB arrays require Simple Dual Port with
 Mixed Width RDW `Old data`. Unused RDW fields may report `Don't care` or
 `New data with NBE Read`; they do not describe the used read/write relationship.
 

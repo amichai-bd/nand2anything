@@ -36,9 +36,11 @@ stack.
 
 The nand2doom composition explicitly excludes supervisor and user privilege,
 virtual memory, an MMU, TLBs, page tables, address translation, atomics,
-floating point, compressed instructions, multiple harts, dynamic branch
-prediction state, and speculative architectural side effects. Instruction
-fetch may follow a static prediction; it never changes architectural state.
+floating point, compressed instructions, multiple harts, and speculative
+architectural side effects. Instruction fetch may follow a prediction from
+the fetch branch target buffer (two-bit direction counters, trained only by
+committed transfers), the return-address stack or static rules; prediction
+state is a hint and never changes architectural state.
 Those exclusions cannot be relaxed by a nand2linux consumer.
 
 ## External interfaces

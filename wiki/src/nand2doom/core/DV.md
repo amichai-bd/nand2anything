@@ -210,7 +210,8 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   BRANCH_MISPREDICT (79), BRANCH_REDIRECT (9) and IFETCH_WAIT (3); the
   IFETCH_WAIT causes 83..86; and FETCH_PREDICT_TAKEN (92) and
   FETCH_PREDICT_STALE (93). The checks:
-  - 78, 79 and 9 match at one- and three-cycle fetch latency.
+  - Each program states the latencies it runs (one-cycle, and three-cycle
+    unless noted); 78, 79 and 9 match at each.
   - 83, 84, 85, 92 and 93 are exact per latency.
   - The causes sum to IFETCH_WAIT.
   - Supply waits (86) are zero under one-cycle responses and nonzero under
@@ -225,9 +226,18 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
   - **Fetch BTB:** back-to-back JALs and a loop branch over three iterations,
     trained on the first and predicted at fetch with no refill clock on the
     others: (9, 1, 8) and (3, 2, 0, 6, 0).
-  - **Stale BTB:** a trained forward branch and a non-transfer word 256 KiB
-    later that aliases it, predicted at fetch, rejected in Q101H and
-    refetched sequentially: (5, 2, 5) and (4, 4, 0, 2, 1).
+  - **Counter BTB:** a forward branch taken on the first two of five loop
+    iterations: unpredicted on the first, predicted taken at fetch on the
+    next three (the third and fourth mispredict, each decrementing the
+    counter), not predicted on the fifth: (8, 4, 6) and (1, 8, 0, 7, 0).
+  - **Stale BTB** (one-cycle only): a branch B trained by three `JAL x9`
+    calls (its return `JALR` changes target every call and mispredicts),
+    then words 256, 512 and 768 KiB above B that alias it: a non-transfer, a
+    never-taken branch with another target and a JAL with another target,
+    each predicted at fetch and rejected in Q101H; a hop JAL also aliases an
+    earlier trained hop with another target. A fourth call to B is still
+    predicted at fetch, because a rejected entry trains as a miss:
+    (15, 5, 17) and (11, 10, 0, 6, 4).
   - **Trap refill:** an ECALL whose handler returns with MRET to a JAL:
     (1, 0, 1) and (1, 0, 4, 0, 0), two redirect refill clocks per late
     redirect.
@@ -238,6 +248,12 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
     an indirect call to a returning leaf, unpredicted (mispredicts) on the
     first iteration and predicted at fetch afterwards: (15, 3, 16) and
     (6, 6, 0, 9, 0).
+
+  Six mutants of `n2d_if` were each killed by these checks: never accepting
+  a fetch prediction, accepting a non-transfer (killed by the
+  `pipe_prediction_is_control_transfer` assertion), skipping the
+  direct-target check, looking up the current instead of the next PC, no
+  not-taken counter decrement, and a rejected entry keeping its hit.
 
   Assertions in `n2d_ctrl` check every clock that the IFETCH_WAIT causes are
   exclusive and lie inside IFETCH_WAIT. Every core DV run holds `enable_i`

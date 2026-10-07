@@ -483,32 +483,35 @@ queue head, not the bypass) removes it at the cost of the bypassed case. The
 target adder ends at the fetch-PC register and does not reach the request
 address.
 
-The return-address stack and branch target buffer (issue #259) widen that
-path and add three others. The return match is a 32-bit equality of the
-bypassed response with `0x00008067` plus the registered count-nonzero bit,
-about one LUT level more than the 7-bit opcode compare it joins in front of
-the flush. The BTB lookup starts from registers only (the slot PC is the
-queue head's or the owed request's PC): a 16:1 multiplexer of valid bit and
-14-bit tag, a tag compare, then an AND with the opcode class of the
-bypassed response, so the response-to-flush path gains about one AND level
-beside the existing opcode compare. The predicted target is a multiplexer of
-registered stack and buffer entries ahead of a 3:1 choice with the static
-adder, ending at the fetch-PC register; it does not reach the request valid.
-In Q102H the target check compares the resolved target with the 31-bit
-predicted target and ORs into `redirect`. For a JALR that puts the
-forwarded `rs1` plus immediate adder in front of a 31-bit compare and the
-redirect, flush and instruction request valid: the longest new path, about
-a 32-bit carry chain plus two compare levels longer than the previous JALR
-redirect (which did not depend on the adder). Buffer training ends at
-registers (the resolved next PC and the Q102H advance into the entry and
-valid flops). Storage: 256 stack entry flops plus 7 control bits, and 16 x
-(1 + 14 + 30) = 720 buffer flops; the Q102H slot gains the 32-bit
-`predicted_target` (queue entries hold it at constant zero). Expected
-impact: still well inside 40 ns at 25 MHz, with the Q102H JALR
-forward-add-compare-redirect path the one to inspect in the timing report.
-If it lacks slack, `BTB_ENTRIES = 0` and `RAS_DEPTH = 0` remove the
-lookups without an RTL change, and the check can compare registered
-`rs1`-relative targets. The stale mark is one flop and replaces the epoch flop. The
+The return-address stack (issue #259) and the fetch BTB (#334) widen that
+path. The return match is a 32-bit equality of the bypassed response with
+`0x00008067` plus the registered count-nonzero bit, about one LUT level more
+than the 7-bit opcode compare it joins in front of the flush. The Q101H
+check of a fetch prediction adds a 32-bit compare of the slot's carried
+target with the direct-target adder (JAL or branch) or with the stack top
+(return), ANDed with the opcode class, in front of the flush and the
+redirect request; that is about a carry chain plus two compare levels beside
+the existing static path. The fetch lookup starts at the BTB RAM output
+(registered) and `if_q.pc`: an 8-bit tag compare and the counter or
+return-flag select choose between the stored target, the stack top and
+`pc + 4` for the next fetch PC. That next PC (`if_d.pc`), which also depends
+on the late flush and redirect terms and on `request_accept`, is the RAM's
+registered read address, so the fetch-request cone (loop B in the
+[FPGA timing baseline](../fpga/MAS.md#timing-baseline-and-50-mhz-analysis))
+now also ends at the M9K address register. In Q102H the target check
+compares the resolved target with the 31-bit predicted target and ORs into
+`redirect`; for a JALR that puts the forwarded `rs1` plus immediate adder in
+front of a 31-bit compare and the redirect, flush and instruction request
+valid. Training ends at the RAM write port (a 36-bit entry built from the
+Q102H slot, the resolution and the fetch-time counter). Storage: 256 stack
+entry flops plus 7 control bits; one 256x36 RAM and a 9-bit sweep counter
+for the BTB; the outstanding record holds the fetch prediction (target,
+hit, counter, taken) and the queue entries and Q102H slot carry it. The
+25 MHz fits close with 4.4 ns (DE10-Lite) and 6.8 ns (DE2-115) of
+system-clock setup slack, the worst paths being SDRAM `DRAM_DQ` captures
+([BTB storage](../fpga/MAS.md#btb-storage)). If a path lacks slack,
+`BTB_ENTRIES = 0` and `RAS_DEPTH = 0` remove the lookups without an RTL
+change. The stale mark is one flop and replaces the epoch flop. The
 divider's setup cycle (negate, leading-one encode, shift) starts from
 registered operands and its iteration is one 33-bit subtract; neither touches
 the pipeline control paths, and the multiplier is bounded by its operand and
