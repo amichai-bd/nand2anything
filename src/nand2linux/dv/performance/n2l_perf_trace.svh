@@ -86,6 +86,7 @@ if (TELEMETRY) begin : g_trace
     logic [2:0] prev_mmu_state;
     logic [7:0] tq_busy_q;
     logic [1:0] ic_used_q, ic_demand_q;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ic_line_q [2];
     logic fence_open;
     initial begin
         efd = 0; rfd = 0; events_written = 0; events_dropped = 0; retires_written = 0; retires_dropped = 0;
@@ -196,9 +197,12 @@ if (TELEMETRY) begin : g_trace
                              {12'd0, `N2L_PERF_CTRL.refetch_redirect_Q102H, `N2L_PERF_IF.ctrl.trap_redirect_Q102H,
                               `N2L_PERF_IF.ctrl.sel_next_pc_branch_target_Q102H, `N2L_PERF_IF.debug_pc_rst},
                              `N2L_PERF_IF.next_pc_Q100H, 0);
-            // A speculative (prefetch) I-cache owner promoted to demand
+            // A speculative (prefetch) I-cache owner promoted to demand: the same
+            // owner and line stay allocated while its demand bit rises (a freed
+            // owner reallocated to a new demand line is not a promotion)
             for (int i = 0; i < 2; i++)
-                if (`N2L_PERF_IC.owner_used[i] && `N2L_PERF_IC.owner_Q1H[i].demand && ic_used_q[i] && !ic_demand_q[i])
+                if (`N2L_PERF_IC.owner_used[i] && `N2L_PERF_IC.owner_Q1H[i].demand && ic_used_q[i] && !ic_demand_q[i] &&
+                    `N2L_PERF_IC.owner_Q1H[i].speculative && `N2L_PERF_IC.owner_Q1H[i].line == ic_line_q[i])
                     event_record(n2l_perf_pkg::EV_IC_PROMOTE, 16'(i), {`N2L_PERF_IC.owner_Q1H[i].line, 4'd0}, 0);
             // fence.i: id 0 at the fence, id 1 at the next retirement; address and
             // aux carry the D-cache eviction and I-cache invalidation counts, so
@@ -220,7 +224,10 @@ if (TELEMETRY) begin : g_trace
         prev_mmu_state <= `N2L_PERF_MMU.mmu_state_Q102H;
         tq_busy_q <= tq_busy;
         ic_used_q <= `N2L_PERF_IC.owner_used;
-        for (int i = 0; i < 2; i++) ic_demand_q[i] <= `N2L_PERF_IC.owner_Q1H[i].demand;
+        for (int i = 0; i < 2; i++) begin
+            ic_demand_q[i] <= `N2L_PERF_IC.owner_Q1H[i].demand;
+            ic_line_q[i] <= `N2L_PERF_IC.owner_Q1H[i].line;
+        end
         if (dump_write)
             $fwrite(fd, "T events %0d %0d\nT retire %0d %0d\n", events_written, events_dropped,
                     retires_written, retires_dropped);
