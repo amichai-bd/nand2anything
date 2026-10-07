@@ -468,7 +468,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = '46fabd7ea38174ebb898008e8e1afb5852079773e9e1ec7666041fa28ecd2870'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = '39e117dd4074642901b04ce535a9462081880026db19b7dfa81b19d48d8e5cff'
+WARM_SOC_CLOSURE_SHA256 = '24a68af32ee91f03e14be278329224be7c5ccc98e9d38abef7ba42341d5c37b1'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
