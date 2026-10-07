@@ -285,9 +285,12 @@ against a 20 ns system clock. That is analysis only; the shipped constraints
 stay at 25 MHz. Rerunning either step is one command per board
 ([build specification](../../../tools/build/SPEC.md#timing-analysis)).
 
-Quartus Fmax counts register-to-register paths only; it is the same
-restricted and unrestricted on every row. Setup slack is the worst per clock,
-I/O included:
+Quartus Fmax covers only paths whose source and destination (registers or
+ports) are clocked by the same clock. It excludes transfers between different
+clocks, including generated clocks, so the SDRAM paths between the system
+clock and `sdram_clock` are not in it. Fmax is the same restricted and
+unrestricted on every row. Setup slack is the worst per latch clock, I/O
+and cross-clock transfers included:
 
 | Board, fit | Corner | System Fmax | System setup | `sdram_clock` setup | `vga_dac_clock` setup | `jtag_tck` setup |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -305,7 +308,7 @@ I/O included:
 | DE2-115, 50 MHz what-if | Fast 0 C | 69.21 MHz | -0.381 ns | 2.737 ns | 5.740 ns | 32.944 ns |
 
 `jtag_tck` is a 100 ns clock (Fmax 21 to 32 MHz). The 25 MHz builds had no
-timing pressure, so their 35 MHz register Fmax understates the logic: at 50
+timing pressure, so their 35 MHz same-clock Fmax understates the logic: at 50
 MHz the fitter reaches 47 to 48 MHz on the same RTL.
 
 At Slow 85 C every worst system-clock path is one of two long combinational
@@ -332,11 +335,11 @@ RV32M product register to the cause-A cone had 0.059 / 0.042 ns. The
 multiplier itself (operand to product, 3 levels, 9.2 to 9.4 ns) has 28 ns
 of slack at 25 MHz.
 
-The cause-C and cause-D paths do not scale with the register Fmax. Their
+The cause-C and cause-D paths do not scale with the same-clock Fmax. Their
 arrival is fixed after the inverted launch edge at mid-cycle. Requiring
 slack of at least zero gives a period limit of `2 x (half-period - slack)`:
 
-| Board | Register Fmax (25 MHz fit / 50 MHz fit) | DQ capture limit (25 / 50) | SDRAM output limit (25 / 50) | Implied maximum system clock |
+| Board | Same-clock Fmax (25 MHz fit / 50 MHz fit) | DQ capture limit (25 / 50) | SDRAM output limit (25 / 50) | Implied maximum system clock |
 | --- | ---: | ---: | ---: | ---: |
 | DE10-Lite | 34.9 / 47.8 MHz | 32.9 / 34.8 MHz | 49.2 / 59.0 MHz | 32.9 MHz as built; about 35 MHz with refitting; DQ capture limits it |
 | DE2-115 | 34.8 / 47.1 MHz | 34.7 / 40.6 MHz | 35.5 / 45.4 MHz | 34.7 MHz as built; about 40 MHz with refitting; DQ capture limits it, then the core and SDRAM outputs |
