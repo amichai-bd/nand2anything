@@ -111,6 +111,16 @@ package n2l_cache_pkg;
         CACHE_FILL_LU  = 2'b11
     } t_cache_lu_opcode;
 
+    // n2l_dcache's fence.i clean sequencer (wiki/src/nand2linux/platform/MAS.md
+    // "D-cache clean"): drain older work, sweep every (set, way), let the last
+    // clean leave Q3H
+    typedef enum logic [1:0] {
+        CACHE_CLEAN_IDLE   = 2'd0,
+        CACHE_CLEAN_DRAIN  = 2'd1,
+        CACHE_CLEAN_SWEEP  = 2'd2,
+        CACHE_CLEAN_FINISH = 2'd3
+    } t_cache_clean_state;
+
     typedef enum logic [1:0] {
         CACHE_NO_FM_REQ      = 2'b00,
         CACHE_DIRTY_EVICT_OP = 2'b01,

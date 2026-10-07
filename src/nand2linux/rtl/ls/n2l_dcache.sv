@@ -160,9 +160,8 @@ module n2l_dcache #(
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] host_line;
 
     // fence.i clean sequencer
-    typedef enum logic [1:0] {CLEAN_IDLE, CLEAN_DRAIN, CLEAN_SWEEP, CLEAN_FINISH} t_clean_state;
     localparam int CLEAN_IDX_W = SET_ADRS_WIDTH + WAY_WIDTH;
-    t_clean_state clean_state_Q1H, next_clean_state_Q1H;
+    n2l_cache_pkg::t_cache_clean_state clean_state_Q1H, next_clean_state_Q1H;
     logic [CLEAN_IDX_W-1:0] clean_idx_Q1H;
     logic clean_issue, clean_last, clean_Q2H, clean_Q3H, clean_dirty_Q2H, clean_dirty_Q3H;
     logic clean_sweeping, pipe_drained, busy_access;
@@ -439,23 +438,28 @@ module n2l_dcache #(
     // FINISH: the last clean leaves Q3H (its write-back posted). Caches
     // off: there is nothing to clean. The I-cache's sweep, and so every
     // post-fence fetch, waits for clean_busy to drop.
-    assign clean_busy     = clean_state_Q1H != CLEAN_IDLE;
-    assign clean_sweeping = (clean_state_Q1H == CLEAN_SWEEP) || (clean_state_Q1H == CLEAN_FINISH);
+    assign clean_busy     = clean_state_Q1H != n2l_cache_pkg::CACHE_CLEAN_IDLE;
+    assign clean_sweeping = (clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_SWEEP) || (clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_FINISH);
     assign clean_dirty_Q2H = clean_Q2H && pipe_tag_rsp_Q2H.dirty_evict;
-    assign clean_issue = (clean_state_Q1H == CLEAN_SWEEP) && ram_wr_ready && !clean_dirty_Q2H && !clean_dirty_Q3H;
+    assign clean_issue = (clean_state_Q1H == n2l_cache_pkg::CACHE_CLEAN_SWEEP) && ram_wr_ready && !clean_dirty_Q2H && !clean_dirty_Q3H;
     assign clean_last  = clean_issue && (&clean_idx_Q1H);
     always_comb begin
         next_clean_state_Q1H = clean_state_Q1H;
         unique case (clean_state_Q1H)
-            CLEAN_IDLE:   if (clean_start) next_clean_state_Q1H = CLEAN_DRAIN;
-            CLEAN_DRAIN:  if (pipe_drained && (bypass || clean_fetch_quiet))
-                              next_clean_state_Q1H = bypass ? CLEAN_IDLE : CLEAN_SWEEP;
-            CLEAN_SWEEP:  if (clean_last) next_clean_state_Q1H = CLEAN_FINISH;
-            CLEAN_FINISH: if (!clean_Q2H && !clean_Q3H) next_clean_state_Q1H = CLEAN_IDLE;
-            default:      next_clean_state_Q1H = CLEAN_IDLE;
+            n2l_cache_pkg::CACHE_CLEAN_IDLE:
+                if (clean_start) next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_DRAIN;
+            n2l_cache_pkg::CACHE_CLEAN_DRAIN:
+                if (pipe_drained && (bypass || clean_fetch_quiet))
+                    next_clean_state_Q1H = bypass ? n2l_cache_pkg::CACHE_CLEAN_IDLE : n2l_cache_pkg::CACHE_CLEAN_SWEEP;
+            n2l_cache_pkg::CACHE_CLEAN_SWEEP:
+                if (clean_last) next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_FINISH;
+            n2l_cache_pkg::CACHE_CLEAN_FINISH:
+                if (!clean_Q2H && !clean_Q3H) next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_IDLE;
+            default:
+                next_clean_state_Q1H = n2l_cache_pkg::CACHE_CLEAN_IDLE;
         endcase
     end
-    `N2A_DFF_RST_VAL(clean_state_Q1H, next_clean_state_Q1H, clk, rst, CLEAN_IDLE)
+    `N2A_DFF_RST_VAL(clean_state_Q1H, next_clean_state_Q1H, clk, rst, n2l_cache_pkg::CACHE_CLEAN_IDLE)
     logic [CLEAN_IDX_W-1:0] next_clean_idx_Q1H;
     assign next_clean_idx_Q1H = clean_idx_Q1H + 1'b1;
     `N2A_DFF_RST_EN(clean_idx_Q1H, next_clean_idx_Q1H, clk, clean_issue, rst, '0)
