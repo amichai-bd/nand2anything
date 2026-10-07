@@ -62,8 +62,11 @@ Palette indices select twelve-bit RGB444 values. Software writes the inactive
 256-entry palette bank through 32-bit entries whose low twelve bits are
 `{red[3:0], green[3:0], blue[3:0]}` and whose upper bits read zero. A commit
 request swaps active and inactive banks only at the next vertical-blank
-boundary, making a palette update atomic to complete displayed frames. Both
-banks reset to black.
+boundary, making a palette update atomic to complete displayed frames. The
+displayed image is black from reset until the first commit takes effect.
+Palette storage is not cleared by reset: an entry not written since reset
+reads an undefined value, so software writes every entry of a bank before
+committing it, as the Doom platform does (all 256 entries per upload).
 
 The palette request addresses one entry by its eight-bit index, is always
 ready, and returns one response on the following clock. Byte strobes zero and
@@ -97,7 +100,7 @@ so duplicated pixels need no hold register. Repeated horizontal and vertical
 reads stay in embedded RAM and consume no SDRAM bandwidth. An implementation pipeline delays RGB, active indication,
 and sync together so the externally observed coordinates remain aligned.
 The implemented pipeline is exactly two 25 MHz clocks: one synchronous
-front-bank read followed by one synchronous palette lookup. Coordinates,
+front-bank read followed by one synchronous palette block-RAM read. Coordinates,
 visibility, syncs, and frame events carry that same delay. There is no derived
 pixel clock or pixel enable; each 25 MHz rising edge advances one VGA raster
 position.
@@ -123,7 +126,8 @@ boundaries, every byte lane, half-width odd-byte dropping and read doubling,
 reserved-tail zero/ignore behavior, the read-only front view, palette bank
 isolation and frame-boundary commit, representative palette values, 2x
 horizontal/vertical mapping, black borders, sync edges, pipeline alignment,
-frame sequencing, and reset-black output. Actual-geometry frame tests prove a
+frame sequencing, and black output from reset until the first palette commit,
+including after a warm reset over a written palette. Actual-geometry frame tests prove a
 swap only at vertical blank, posted-write ordering against the swap request,
 back-bank invisibility until the swap, and a deterministic RGB frame hash for
 each geometry. Smaller parameterized timings may accelerate development but

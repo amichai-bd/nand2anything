@@ -86,6 +86,7 @@
     "src/nand2doom/rtl/other/n2d_uart_stream.sv",
     "src/nand2doom/rtl/other/n2d_uart_debug.sv",
     "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+    "src/common/rtl/n2a_tdp_ram_intel.sv",
     "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
     "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
     "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
