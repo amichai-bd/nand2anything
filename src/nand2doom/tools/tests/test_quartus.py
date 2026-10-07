@@ -173,6 +173,20 @@ class QuartusTests(unittest.TestCase):
         path.write_text(CONNECTIVITY)
         self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
 
+    def test_btb_tag_ram_inference_matches_only_the_exact_node(self):
+        warning = ('Warning (276020): Inferred RAM node "n2d_system:u_system|n2d_rv32im_core:u_core|'
+                   'n2d_if:u_if|g_btb.tag_q_rtl_0" from synchronous design logic.  Pass-through '
+                   'logic has been added to match the read-during-write behavior of the original design.')
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            matches = lambda line: any(re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])
+            self.assertTrue(matches(warning))
+            for changed in (warning.replace("tag_q_rtl_0", "target_q_rtl_0"),
+                            warning.replace("tag_q_rtl_0", "tag_q_rtl_1"),
+                            warning.replace("u_if|g_btb", "u_if|g_ras"),
+                            warning.replace("Warning", "Critical Warning", 1)):
+                self.assertFalse(matches(changed), changed)
+
     def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
