@@ -341,7 +341,10 @@ the fitted multiplier to use embedded multipliers and its path to be absent
 from the top critical paths at the 40 ns period (25 MHz), on both MAX 10 and
 Cyclone IV E. These synthesis and timing measurements are not a merge gate
 for issue #70's simulation delivery. Simulation does not establish DSP
-mapping, fit resources, timing closure or physical frame rate.
+mapping, fit resources, timing closure or physical frame rate. The
+[fitted images](../fpga/MAS.md#fitted-results) map the product to four 18x18
+embedded multipliers on both boards, with its operand-to-product path well
+outside the 400 worst system-clock paths.
 
 **Divider.** The divide issue edge registers the raw operands and
 signedness; a setup cycle forms the magnitudes and leading-one indices. When

@@ -96,13 +96,15 @@ banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
 16,384x8 framebuffer CPU/scan lane copies (16 each), the bulk UART's 4096x8
 synchronous single-port staging array (four M9Ks) and the stream loader's
 512x32 simple-dual-port payload array (two M9Ks). Required allocation is
-168/182 M9Ks, leaving 14; actual new-image fit must establish these counts.
+168/182 M9Ks, leaving 14.
 The DE2-115 uses the full-width framebuffer geometry: two banks of four lanes
 are `g_framebuffer[0..7]` (bank 0 lanes 0 to 3, then bank 1), sixteen
 16,384x8 CPU/scan lane copies of 16 M9Ks each, and its four-way D-cache has
 four data and four tag arrays (36 M9Ks). Its 28 arrays need 314 of its
 432 M9Ks, leaving 118; its board entry in `n2d_quartus.json` overrides the RAM
-requirements with these counts.
+requirements with these counts. On both boards Quartus also infers one M9K for
+the core's 16x14 BTB tag array, so the [fitted images](#fitted-results) use
+169 and 315 blocks.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
 the implementation. Rows are matched by the explicit instance paths named in
@@ -174,66 +176,74 @@ accommodates synthesis and fitting under shared-host load; it does not alter
 the 25 MHz clock or any fitted-resource, warning, or timing acceptance gate.
 The plan exposes the deadline before a costly invocation.
 
-### DE2-115 fitted results
+### Fitted results
 
-The DE2-115 image is built by `quartus.py --board de2_115` with Quartus Prime
-25.1std.0 Build 1129 Lite Edition, fitter seed 1, at the 25 MHz system clock.
-The results below are from the most recent fitted image, which passes the
-full hardware gate: every check is non-negative at all three corners. That
-image does not include the stream loader's 512x32 payload array, the
-3 Mbaud load UART or the full-width double-buffered framebuffer, so it is not
-the current design; the next fit must re-establish these tables and the
-314-block M9K allocation. `n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir
-workdir/quartus/n2d_de2_115` regenerates the tables from the fitted database.
+Both images are built by `quartus.py --board de2_115|de10_lite` with Quartus
+Prime 25.1std.0 Build 1129 Lite Edition (native Linux), fitter seed 1, at the
+25 MHz system clock. Each passes the full hardware gate: every check is
+non-negative at all three corners and every warning is reviewed. The DE2-115
+source is `c506a56` and the DE10-Lite source `939c653`; the two have
+byte-identical RTL, constraints and settings (only the reviewed-warning list
+differs). `n2d_timing.py --board BOARD --mhz 25 --sta-only --build-dir
+workdir/quartus/n2d_BOARD` regenerates the timing tables from a fitted
+database.
 
-| Resource (EP4CE115F29C7) | Used | Available | Use |
+| Resource | DE2-115 (EP4CE115F29C7) | DE10-Lite (10M50DAF484C7G) |
+| --- | ---: | ---: |
+| Logic elements | 51,349 / 114,480 (45%) | 42,879 / 49,760 (86%) |
+| Combinational functions | 47,594 (42%) | 39,568 (80%) |
+| Dedicated logic registers | 24,026 (21%) | 20,351 (41%) |
+| LABs | 4,022 / 7,155 (56%) | 2,979 / 3,110 (96%) |
+| M9K blocks | 315 / 432 (73%) | 169 / 182 (93%) |
+| Memory bits | 2,579,680 / 3,981,312 (65%) | 1,386,720 / 1,677,312 (83%) |
+| Embedded 9-bit multipliers | 8 / 532 | 8 / 288 |
+| PLLs | 1 / 4 | 1 / 4 |
+| Pins | 159 / 529 | 63 / 360 |
+| SOF sha256 | `a0e92a83...4995` | `ee22eb02...4e09` |
+
+Each M9K count is the required allocation of the
+[memory implementation](#memory-implementation) (314 and 168) plus one block
+Quartus infers for the 16x14 BTB tag array (reviewed warning 276020 below).
+The eight multiplier elements are the core's registered 33x33 RV32M product
+in four 18x18 embedded multipliers, with its operand registers packed into
+them. The full SOF digests are
+`a0e92a8365a192a5d119fcd24708bfcdc36c96092b58ae18bfe634e5fa424995` (DE2-115)
+and `ee22eb02a4d95a682567e944cf218af66281408b9ac31bd4a808f4b8888c4e09`
+(DE10-Lite).
+
+| Board | Corner | System clock Fmax | Setup | Hold | Recovery | Removal |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| DE2-115 | Slow 1200 mV 85 C | 32.10 MHz | 6.265 ns | 0.359 ns | 15.293 ns | 1.187 ns |
+| DE2-115 | Slow 1200 mV 0 C | 35.08 MHz | 7.179 ns | 0.336 ns | 15.623 ns | 1.090 ns |
+| DE2-115 | Fast 1200 mV 0 C | 62.20 MHz | 9.305 ns | 0.152 ns | 17.553 ns | 0.563 ns |
+| DE10-Lite | Slow 1200 mV 85 C | 31.89 MHz | 2.329 ns | 0.264 ns | 12.530 ns | 1.070 ns |
+| DE10-Lite | Slow 1200 mV 0 C | 34.08 MHz | 3.250 ns | 0.227 ns | 12.961 ns | 0.992 ns |
+| DE10-Lite | Fast 1200 mV 0 C | 64.72 MHz | 7.480 ns | 0.121 ns | 16.292 ns | 0.465 ns |
+
+Setup, hold, recovery and removal are the worst over every clock, including
+`jtag_tck`. The worst SDRAM margins over all corners are, on the DE2-115,
+read setup 7.065 ns, read hold 22.700 ns, write setup 6.265 ns and write hold
+20.564 ns, with VGA DAC setup at least 11.846 ns; on the DE10-Lite, read
+setup 2.329 ns, read hold 23.873 ns, write setup 7.862 ns and write hold
+19.003 ns. The DE10-Lite read setup is its overall worst path: `DRAM_CLK`
+leaves through the L14 fabric route described above.
+
+The overall worst setup paths are SDRAM pin paths with a half-cycle
+relationship to the inverted forwarded clock. The full-cycle system-clock
+paths at the slow 85 C corner, by owning feature:
+
+| Path class | DE2-115 | DE2-115 levels | DE10-Lite |
 | --- | ---: | ---: | ---: |
-| Logic elements | 38,302 | 114,480 | 33% |
-| Combinational functions | 35,557 | 114,480 | 31% |
-| Dedicated logic registers | 17,818 | 114,480 | 16% |
-| M9K blocks | 166 | 432 | 38% |
-| Memory bits | 1,370,112 | 3,981,312 | 34% |
-| Embedded 9-bit multipliers | 24 | 532 | 5% |
-| PLLs | 1 | 4 | 25% |
-| Pins | 159 | 529 | 30% |
+| D-cache lookup: per-set valid/dirty/PLRU metadata, hit and victim select to `regs_q.state` | 8.848 ns | 31 | 15.880 ns |
+| Q102H rs1 forwarding, effective address, MMIO ready, Q102H advance, fetch accept to I-cache request capture | 11.677 ns | 24 | 9.903 ns |
+| Q102H store data into the framebuffer palette response | | | 8.642 ns |
+| Q102H resolution to the RAS top/count and entries | 12.763 ns | | 10.111 ns |
+| Q102H resolution to the BTB update | 13.303 ns | | 10.872 ns |
+| D-cache next-line prefetch install | 23.331 ns | | 25.550 ns |
+| RV32M multiply, operand register to product register | 28.606 ns | | 28.439 ns |
 
-The fitted M9K count of 166 is the single-framebuffer allocation without the
-two-block stream payload array; the current design requires 314. The
-24 multiplier elements are the three multipliers Quartus infers in the core's
-RV32M product logic, eight elements each.
-
-| Corner | System clock Fmax | Setup | Hold | Recovery | Removal |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Slow 1200 mV 85 C | 32.37 MHz | 5.883 ns | 0.354 ns | 31.614 ns | 5.997 ns |
-| Slow 1200 mV 0 C | 34.83 MHz | 6.515 ns | 0.352 ns | 32.428 ns | 5.393 ns |
-| Fast 1200 mV 0 C | 59.74 MHz | 8.536 ns | 0.140 ns | 35.528 ns | 3.086 ns |
-
-Setup and hold are the worst over the system clock, `sdram_clock` and
-`vga_dac_clock`; recovery and removal exist only on the system clock. Fmax
-is reported for the system clock alone, the only clock with same-clock
-register paths. Minimum pulse width slack is at least 9.4 ns for the
-reference and 19.7 ns for the system clock. The worst SDRAM margins over all
-corners are read setup 5.883 ns, read hold 22.839 ns, write setup 6.539 ns
-and write hold 20.568 ns; the worst VGA DAC setup is 9.859 ns.
-
-The overall worst setup paths are the SDRAM pin paths, which have a half-cycle
-(20 ns) relationship to the inverted forwarded clock: `DRAM_DQ` into
-`u_sdram|regs_q.read_data` (5.883 ns), and `u_sdram|regs_q.beat` or
-`regs_q.state` out to `DRAM_DQ`/`DRAM_DQM` (6.539 ns and up). All top 20
-overall paths at the slow 85 C corner are this class.
-
-The full-cycle system-clock paths, which set Fmax, start at the core's
-`regs_q.instruction` register. At the slow 85 C corner they are:
-
-| Slack | Levels | Path | Class |
-| ---: | ---: | --- | --- |
-| 9.105 ns | 13 | `u_core\|regs_q.instruction[16]` to `u_framebuffer\|g_palette[1].entries_q` | Core register read and store data into the palette write |
-| 9.299 ns | 17 | `u_core\|regs_q.instruction[23]` through `Mult2` to `u_register_file\|registers_q` | RV32M multiply result to register write |
-| 9.406 ns | 17 | `u_core\|regs_q.instruction[16]` to `u_framebuffer\|pal_q.response_read_data` | Core register read into the palette response |
-
-Of the top 20 system-clock paths, 17 are the multiply-to-register-file class
-and 3 end in the framebuffer palette. At the slow 0 C and fast corners the
-palette-store class leads, with 11.288 ns and 23.261 ns of slack.
+No path through the multiplier is among the 400 worst system-clock paths on
+either board.
 
 ### Asynchronous inputs and slow outputs
 
