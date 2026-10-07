@@ -79,7 +79,7 @@ TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
     # nand2doom
     'src/nand2doom/rtl/core/n2d_csr.sv': ('t_csr_regs',),
     'src/nand2doom/rtl/core/n2d_ctrl.sv': ('t_ctrl_regs',),
-    'src/nand2doom/rtl/core/n2d_if.sv': ('t_if_regs', 't_ras_regs', 't_btb_entry'),
+    'src/nand2doom/rtl/core/n2d_if.sv': ('t_if_regs',),
     'src/nand2doom/rtl/core/n2d_muldiv.sv': ('t_mul_issue', 't_mul_product', 't_div_state', 't_div_regs'),
     'src/nand2doom/rtl/core/n2d_pmon.sv': ('pmon_regs_t',),
     'src/nand2doom/rtl/core/n2d_rv32i_core_step.sv': ('state_t', 'regs_t'),
