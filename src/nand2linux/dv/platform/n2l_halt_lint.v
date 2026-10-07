@@ -19,6 +19,9 @@
 // It does not prove any unused output or disabled VGA path behaves correctly.
 // Changed covered source requires fresh strict inventory and independent review.
 // No whole-file/category waiver, -Wno-fatal, new target or product suppression.
+// The product I-cache (D2: 512 sets x 8 ways, 64 KiB, tree-PLRU) and the 8-way
+// I variants of this composition: the unused copied way-state / encoded-hit /
+// fill-flag Q3 fields and write-set enable/index at those widths.
 `verilator_config
 lint_off -rule TIMESCALEMOD -file "src/nand2linux/rtl/other/n2l_reset_sync.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
 lint_off -rule TIMESCALEMOD -file "*/src/nand2linux/rtl/other/n2l_reset_sync.sv" -match "*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*"
@@ -432,9 +435,6 @@ lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/other/n2l_soc.sv" -match "
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/other/n2l_soc.sv" -match "*Signal is not used: 'dcache_any_valid'*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/other/n2l_soc.sv" -match "*Signal is not used: 'icache_any_valid'*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/other/n2l_soc.sv" -match "*Signal is not used: 'icache_any_valid'*"
-// The product I-cache (D2: 512 sets x 8 ways, 64 KiB, tree-PLRU) and the 8-way
-// I variants of this composition: the unused copied way-state / encoded-hit /
-// fill-flag Q3 fields and write-set enable/index at those widths.
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[379:185,24:23]*"
 lint_off -rule UNUSEDSIGNAL -file "*/src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[379:185,24:23]*"
 lint_off -rule UNUSEDSIGNAL -file "src/nand2linux/rtl/ls/n2l_cache_pipe.sv" -match "*Bits of signal are not used: 'cache_pipe_lu_Q3H'[386:184,23:22]*"

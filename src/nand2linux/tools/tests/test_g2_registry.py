@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[4]
 # Same ordered halt closure inventoried at console strict01 (4c84de42),
 # admitted at1095fa0; shared per-file pins keep later drift fail-closed.
 from .test_reset_reservation_lint import PINS as HALT_PINS
+from .test_jtag_soc_lint import CONTROL as JTAG_SOC_LINT, ENDPOINT as JTAG_ENDPOINT
 
 
 def validate(target, baseline, reader):
@@ -17,9 +18,13 @@ def validate(target, baseline, reader):
         'n2l_halt_fixture', 'src.nand2linux.dv.platform.test_g2_cache_events', 'canonical_cache_events')
     assert (target['clock_hz'], target['default_seed'], target['max_cycles'],
             target['timeout_seconds'], target['public_depth']) == (25000000, 85, 50000, 120, 1)
-    assert not target.get('runtime_inputs') and not target.get('timescale')
+    # The halt closure's composed targets compile at 1ns/1ps (no TIMESCALEMOD mix)
+    assert not target.get('runtime_inputs') and target.get('timescale') == '1ns/1ps'
     paths = target['sources'][1:] + ['src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh']
-    assert paths == list(HALT_PINS)
+    # The idle-JTAG SoC lint companion (owned and pinned by test_jtag_soc_lint) follows the endpoint.
+    expected = list(HALT_PINS)
+    expected.insert(expected.index(JTAG_ENDPOINT) + 1, JTAG_SOC_LINT)
+    assert paths == expected
     for path, digest in HALT_PINS.items():
         assert hashlib.sha256(reader(path)).hexdigest() == digest, path
 

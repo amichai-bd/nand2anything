@@ -104,7 +104,11 @@ class LinuxPathsTests(unittest.TestCase):
                 with self.subTest(registry=registry, target=name):
                     if (registry, name) in CACHED_UNIT_LINT_TARGETS:
                         self.assertEqual(target.sources[0], CACHED_UNIT_LINT)
-                        self.assertEqual(target.sources[1], 'src/nand2linux/rtl/core/n2l_pkg.sv')
+                        first = 1
+                        if name in PMON_CACHED_UNIT_TARGETS:
+                            self.assertEqual(target.sources[1], PMON_CACHE_LINT)
+                            first = 2
+                        self.assertEqual(target.sources[first], 'src/nand2linux/rtl/core/n2l_pkg.sv')
                         self.assertEqual(target.sources.count(CACHED_UNIT_LINT), 1)
                     else:
                         self.assertNotIn(CACHED_UNIT_LINT, target.sources)
@@ -130,6 +134,8 @@ class LinuxPathsTests(unittest.TestCase):
                     elif name in PERF_TARGET_NAMES:
                         from src.nand2linux.tools.tests.test_perf_lint import check_performance
                         check_performance(targets, lambda p: (ROOT/p).read_bytes())
+                    elif name in PERF_SOC_TARGET_NAMES:
+                        check_perf_soc_admission(name, target, targets['n2l_halt_regression'])
                     else:
                         self.assertNotIn(HALT_LINT, target.sources)
         self.assertTrue(set(HALT_LINT_TARGET_NAMES) <= set(cached))
@@ -162,7 +168,7 @@ class LinuxPathsTests(unittest.TestCase):
                              ('default_seed', 88), ('public_depth', 2),
                              ('timeout_seconds', 2101), ('max_cycles', 300000001),
                              ('test_module', 'other'), ('testcase', 'other'),
-                             ('defines', ('OTHER',)), ('timescale', '1ns/1ps')]:
+                             ('defines', ('OTHER',)), ('timescale', None)]:
             bad = dict(targets)
             bad['n2l_linux_rom_shell'] = replace(bad['n2l_linux_rom_shell'], **{field:value})
             with self.subTest(field=field), self.assertRaises(AssertionError): check_rom_admission(bad, read)
@@ -444,7 +450,21 @@ HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_atomic_encoding_vectors'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_software_console'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_interrupt_take'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_vipt_ipc'),)
+# The store-miss SoC oracle (#176): the identical halt closure and top under its own seed and
+# explicit 16 KiB cache geometry parameters
+HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_store_miss_soc'),)
+STORE_MISS_PARAMETERS = {'ICACHE_SET_ADRS_WIDTH': 8, 'ICACHE_WAY_WIDTH': 2,
+                         'DCACHE_SET_ADRS_WIDTH': 8, 'DCACHE_WAY_WIDTH': 2}
 HALT_LINT_TARGET_NAMES = tuple(t for _, t in HALT_LINT_TARGETS)
+# The performance-analysis SoC targets (#221) list the halt control first, then the perf
+# control (and the 4 KiB profile's control), then the halt closure and the perf monitors
+PERF_SOC_LINT = 'src/nand2linux/dv/performance/n2l_perf_lint.v'
+PERF_SOC_4K_LINT = 'src/nand2linux/dv/performance/n2l_perf_4k_lint.v'
+PERF_SOC_TARGET_NAMES = ('n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed')
+PERF_SOC_SOURCES = tuple('src/nand2linux/dv/performance/' + name + '.sv' for name in (
+    'n2l_perf_pkg', 'n2l_perf_count', 'n2l_perf_hist', 'n2l_perf_burst', 'n2l_perf_handshake',
+    'n2l_perf_occupancy', 'n2l_perf_bank', 'n2l_perf_recent', 'n2l_perf_cpi', 'n2l_perf_ifetch',
+    'n2l_perf_dside', 'n2l_perf_mem', 'n2l_perf_core', 'n2l_perf_fixture'))
 # The two declared warm-reset oracles use seed88; sharing HDL does not change
 # their deterministic stimulus seed to the halt oracle's seed85.
 WARM_HALT_TARGET_NAMES = ('n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls')
@@ -452,7 +472,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = '46fabd7ea38174ebb898008e8e1afb5852079773e9e1ec7666041fa28ecd2870'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = '39e117dd4074642901b04ce535a9462081880026db19b7dfa81b19d48d8e5cff'
+WARM_SOC_CLOSURE_SHA256 = '697d3a93621e661ef66e889ec069a4f0c7c9d1a86ea4d7887b8aead3d14932a5'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -469,12 +489,25 @@ def check_halt_peer_contract(name, target, halt):
         assert (target.top,target.clock_hz,target.default_seed,target.public_depth) == (
             'n2l_software_console_fixture',25000000,74,1)
         return
+    if name == 'n2l_store_miss_soc':
+        assert list(target.sources) == expected, name
+        assert (target.top, target.clock_hz, target.default_seed, target.public_depth, dict(target.parameters)) == (
+            halt.top, halt.clock_hz, 175, halt.public_depth, STORE_MISS_PARAMETERS), name
+        return
     if name in WARM_HALT_TARGET_NAMES:
         expected.insert(1, WARM_SOC_LINT)
     assert list(target.sources) == expected, name
     seed = 88 if name in WARM_HALT_TARGET_NAMES else 85
     assert (target.top, target.clock_hz, target.default_seed, target.public_depth) == (
         halt.top, halt.clock_hz, seed, halt.public_depth), name
+
+
+def check_perf_soc_admission(name, target, halt):
+    """Exact control order and closure of a performance-analysis SoC target."""
+    assert name in PERF_SOC_TARGET_NAMES, name
+    controls = [HALT_LINT, PERF_SOC_LINT] + ([PERF_SOC_4K_LINT] if name == 'n2l_perf_linux_4k' else [])
+    assert list(target.sources) == controls + list(halt.sources[1:]) + list(PERF_SOC_SOURCES), name
+    assert (target.top, target.clock_hz, target.public_depth) == ('n2l_perf_fixture', 25000000, 1), name
 
 
 def check_warm_soc_admission(targets, read_bytes):
@@ -502,10 +535,10 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = '4e0e85c21564a1143a4b5a617e693104cd4004adae5902eb884bc9322c0d03b4'
-HALT_LINT_SHA256 = '7a835459a6adaeb0d8ad4ae2469f7f7be60c8e115bc4afac0c6d2d1d503fcd25'
-HALT_LINT_BODY_SHA256 = 'bd2dbcc15c4b009d7e9af564bbea899290bd9b7f6c95f3a8ef2762180162f20b'
-HALT_LINT_RULES, HALT_LINT_LINES = 205, 410
+ROM_LINT_CLOSURE_SHA256 = '1baf3b7b5730aadbb1eecdb3e418e94344d606ad3219e37c11e30777e2890ba6'
+HALT_LINT_SHA256 = '4daece90b1f91e83a7a43ad03e5cfdbd455a43d91198f7790f57ee2d34815ef0'
+HALT_LINT_BODY_SHA256 = 'da550ccb4178e51227a362252343fa6a72c2f7a07551082feb44bbac3f9f9bfd'
+HALT_LINT_RULES, HALT_LINT_LINES = 212, 424
 HALT_LINT_LINE_RE = re.compile(r'^lint_off -rule ([A-Z][A-Z0-9_]*) -file "([^"*]+|\*/[^"*]+)" -match "\*([^"*?]*)\*"$')
 
 
@@ -518,7 +551,7 @@ def check_rom_admission(targets, read):
             target.timeout_seconds, target.max_cycles, target.test_module, target.testcase,
             target.defines, target.runtime_inputs, target.timescale) == (
         'n2l_rom_shell_fixture', 25000000, 85, 1, 2100, 300000000,
-        'src.nand2linux.dv.platform.test_linux_rom_shell', 'canonical_rom_filesystem_shell', (), (), None)
+        'src.nand2linux.dv.platform.test_linux_rom_shell', 'canonical_rom_filesystem_shell', (), (), '1ns/1ps')
     assert hashlib.sha256(read(HALT_LINT)).hexdigest() == HALT_LINT_SHA256
     assert hashlib.sha256(read(ROM_LINT)).hexdigest() == ROM_LINT_SHA256
     paths = list(target.sources[2:]) + ['src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh']
@@ -567,6 +600,19 @@ G5_TARGET_NAMES = (
     'n2l_vga_enable_after7',
     'n2l_vga_reset_reacquire',
 )
+# Cached unit targets that list the cache-monitor control second, between the unit control and
+# n2l_pkg (exactly these; any other cached unit target keeps n2l_pkg second). Each needs both
+# controls: the unit control alone covers its 16 n2l_sdram_pkg UNUSEDPARAM diagnostics, the
+# cache-monitor control alone covers 10 D-cache composition diagnostics, 310 are covered by both
+# (strict inventory at 1ce8014, 0 uncovered).
+PMON_CACHE_LINT = 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v'
+PMON_CACHED_UNIT_TARGETS = {
+    # all three compose n2l_dcache_mc_fixture: the D-cache (cache-monitor waivers) over the
+    # queued MC and its n2l_sdram_pkg (unit-control waivers)
+    'n2l_dcache_mc_composed': 'issue 175 D-cache and MC ownership and byte scoreboard (#176)',
+    'n2l_dcache_mc_full_wb': 'issue 175 full MC write buffer and dirty replacement (#176)',
+    'n2l_dcache_fence_clean': 'issue 241 fence.i D-cache clean through the MC (#280)',
+}
 CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                  ('n2l_vga_ram_contract', 'n2l_boot_rom_contract', 'n2l_boot_rom_record',
                                   'n2l_boot_rom_plusarg',
@@ -582,7 +628,14 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   # DE2-115 25 MHz twins and clock-derived checks
                                   'n2l_uart_exact_2m_16550_25mhz',
                                   'n2l_uart_16550_500k_25mhz', 'n2l_boot_dma_rx_gap_25m',
-                                  'n2l_clint_divide') + G5_TARGET_NAMES)
+                                  'n2l_clint_divide',
+                                  # Memory-controller unit compositions (#176): the same
+                                  # n2l_pkg/n2l_sdram_pkg constant exemptions, re-qualified by
+                                  # strict inventory (#203)
+                                  'n2l_mc_bounded_read_classes', 'n2l_mc_full_writeback_forward',
+                                  'n2l_mc_mixed_classes', 'n2l_mc_partial_write_order',
+                                  'n2l_mc_queued_owners') + G5_TARGET_NAMES
+                                  + tuple(PMON_CACHED_UNIT_TARGETS))
 CACHED_UNIT_LINT_TARGET_NAMES = tuple(t for _, t in CACHED_UNIT_LINT_TARGETS)
 # Two exact -file patterns per exemption: the repository-relative path the native
 # compile passes, and the slash-bound absolute suffix the cocotb driver passes.

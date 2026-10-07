@@ -8,7 +8,7 @@ from .test_jtag_soc_lint import CONTROL as JTAG_SOC_LINT, ENDPOINT as JTAG_ENDPO
 from .test_reset_reservation_lint import PINS
 from .test_perf_lint import NAMES as PERF_TARGET_NAMES, SOURCES as PERF_SOURCES
 from .test_rtl_paths import (HALT_LINT, HALT_LINT_SHA256, HALT_LINT_TARGET_NAMES,
-                             check_halt_lint_control)
+                             PERF_SOC_TARGET_NAMES, check_halt_lint_control)
 
 ROOT = Path(__file__).resolve().parents[4]
 NAME = 'n2l_canonical_baremetal'
@@ -16,7 +16,8 @@ META = dict(kind='cocotb',
     description='Canonical relocated12-word RV32I exact architectural tuple and coherent signature',
     top='n2l_halt_fixture', clock_hz=25000000, timeout_seconds=120,
     test_module='src.nand2linux.dv.platform.test_canonical_baremetal',
-    testcase='canonical_baremetal_soc', default_seed=85, max_cycles=7864, public_depth=1)
+    testcase='canonical_baremetal_soc', default_seed=85, max_cycles=7864, public_depth=1,
+    timescale='1ns/1ps')
 TRAP_NAME = 'n2l_canonical_trap_vectors'
 TRAP_META = dict(META,
     description='Canonical precise traps, MRET alignment and both self-modifying FENCE.I forms',
@@ -45,7 +46,8 @@ CSR_META = dict(META, description='Canonical CSR forms, counter epochs and imple
 
 
 def check(targets, read):
-    assert {n for n,t in targets.items() if HALT_LINT in t['sources']} == set(HALT_LINT_TARGET_NAMES) | PERF_TARGET_NAMES
+    assert {n for n,t in targets.items() if HALT_LINT in t['sources']} == (
+        set(HALT_LINT_TARGET_NAMES) | PERF_TARGET_NAMES | set(PERF_SOC_TARGET_NAMES))
     # CPU-only consumers retain their separate exact performance closure.
     for name in PERF_TARGET_NAMES:
         assert targets[name]['sources'] == PERF_SOURCES
@@ -74,14 +76,17 @@ def check(targets, read):
     expected = [HALT_LINT] + hdl
     # The idle-JTAG SoC lint companion (owned and pinned by test_jtag_soc_lint) follows the endpoint.
     expected.insert(expected.index(JTAG_ENDPOINT) + 1, JTAG_SOC_LINT)
-    assert len(hdl) == 57 and sources == expected  # 50 plus the three UART host bridge sources, n2l_hostwin and n2a_tdp_ram_portable
+    # 50 plus the three UART host bridge sources, n2l_hostwin, n2a_tdp_ram_portable,
+    # n2l_mc_read_queue (#176) and n2l_ps2_pkg (#273)
+    assert len(hdl) == 59 and sources == expected
     assert targets['n2l_halt_regression']['sources'] == sources
     assert [s for s in targets['n2l_reset_reservation']['sources'] if s.endswith('.sv')] == hdl
     for path, digest in PINS.items():
         assert hashlib.sha256(read(path)).hexdigest() == digest, path
     control = read(HALT_LINT)
     assert hashlib.sha256(control).hexdigest() == HALT_LINT_SHA256
-    assert len(check_halt_lint_control(control.decode())) == 205  # 200 plus three host bridge and two host window waivers
+    # 200 plus three host bridge, two host window and seven cache-geometry waivers (#176, #266)
+    assert len(check_halt_lint_control(control.decode())) == 212
 
 
 class BaremetalAdmission(unittest.TestCase):
