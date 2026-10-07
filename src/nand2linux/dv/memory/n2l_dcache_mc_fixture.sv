@@ -134,6 +134,7 @@ module n2l_dcache_mc_fixture #(
         .fill_line_req(fill_req), .fill_line_resp(fill_resp),
         .fill_late(fill_late), .fill_late_line(fill_late_line),
         .fill_req_ready(fill_req_ready), .fill_req_id(fill_req_id), .fill_req_demand(fill_req_demand),
+        .fetch_req_demand(1'b1), .fetch_promote_valid(1'b0), .fetch_promote_line('0),
         .fill_promote_valid(fill_promote_valid), .fill_promote_line(fill_promote_line),
         .fill_late_id(fill_late_id), .fill_late_addr(fill_late_addr),
         .wr_req_Q103H(wr_req_Q103H), .wr_line_req(mc_write), .wr_ready(ram_wr_ready),

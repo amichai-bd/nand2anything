@@ -8,6 +8,9 @@ from collections import Counter
 from .sdram_g3_oracle import Operation
 
 CHANNELS = ('fill', 'data', 'fetch')
+KINDS = ('write', 'fill', 'data', 'fetch')
+READS = ('fill', 'data', 'fetch')
+AGE_LIMIT, URGENT = 64, 2  # MC_AGE_LIMIT, MC_WB_URGENT
 BASE = 0x80000000
 MAX_WAIT = 6000  # includes one5000-cycle initialization; finite legal traffic only
 
@@ -38,13 +41,51 @@ class Contract:
         self.overlaps = 0
         self.concurrent = 0
         self.concurrent_events = []
-        self.cursor = 0
-        self.last_write = False
         self.full_forwards = 0
+        # Demand-first selection (platform MAS "Writeback forwarding and
+        # bounded arbitration"): per-class head ages, the write drain flag,
+        # demand and background rotation cursors over the read kinds
+        self.demand = {}
+        self.age = dict.fromkeys(KINDS, 0)
+        self.drain = False
+        self.demand_cursor = self.background_cursor = 'fill'
 
-    def rotation(self):
-        classes = ('write', 'fill', 'data', 'fetch')
-        return classes[self.cursor:] + classes[:self.cursor]
+    def candidate(self, kind):
+        if kind == 'write':
+            return bool(self.buffer)
+        return kind in self.pending and not (self.busy is not None and self.busy[0] == kind)
+
+    def is_demand(self, kind):
+        return kind == 'data' or self.demand.get(kind, True)
+
+    @staticmethod
+    def rotated(cursor):
+        i = READS.index(cursor)
+        return READS[i:] + READS[:i]
+
+    def read_choice(self):
+        # Aged reads (fixed order), demand reads, then background reads
+        for kind in READS:
+            if self.candidate(kind) and self.age[kind] >= AGE_LIMIT:
+                return kind
+        for kind in self.rotated(self.demand_cursor):
+            if self.candidate(kind) and self.is_demand(kind):
+                return kind
+        for kind in self.rotated(self.background_cursor):
+            if self.candidate(kind) and not self.is_demand(kind):
+                return kind
+        return None
+
+    def grant_kind(self):
+        aged = any(self.candidate(k) and self.age[k] >= AGE_LIMIT for k in KINDS)
+        if aged:
+            return 'write' if self.candidate('write') and self.age['write'] >= AGE_LIMIT else self.read_choice()
+        if self.drain and self.buffer:
+            return 'write'
+        read = self.read_choice()
+        if read is not None:
+            return read
+        return 'write' if self.buffer else None
 
     def choice_at(self, raw=None, idle=False, ready=False):
         # The choice of an edge that may complete the operation in flight:
@@ -62,37 +103,52 @@ class Contract:
             return None
         if self.held is not None:
             return self.held
-        for channel in self.rotation():
-            if channel == 'write':
-                if self.buffer:
-                    return channel, self.buffer[0].address
-            elif channel in self.pending:
-                return channel, self.pending[channel][0]
-        return None
+        kind = self.grant_kind()
+        if kind is None:
+            return None
+        return (kind, self.buffer[0].address) if kind == 'write' else (kind, self.pending[kind][0])
 
     def full_forward(self, was_busy):
         # A forward needs no operation in flight at the start of the cycle,
         # even one completing in it (one completion per cycle)
         if was_busy or self.busy is not None or (self.held and self.held[0] != 'write'):
             return None
-        # Only the next eligible read class may bypass the device.
-        for channel in self.rotation():
-            if channel in self.pending:
-                address = self.pending[channel][0]
-                for entry in self.buffer:
-                    if entry.address == address and entry.mask == 0xffff:
-                        return channel, address, entry.data
-                return None
+        # Only the selected read class may bypass the device.
+        channel = self.read_choice()
+        if channel is None:
+            return None
+        address = self.pending[channel][0]
+        for entry in self.buffer:
+            if entry.address == address and entry.mask == 0xffff:
+                return channel, address, entry.data
         return None
 
     def service(self, owner):
-        kind = ('write', 'fill', 'data', 'fetch').index(owner)
-        self.cursor = 0 if kind == 0 and len(self.buffer) >= 2 and not self.last_write else (kind + 1) % 4
-        self.last_write = owner == 'write'
+        self.served = owner
+        if owner != 'write':
+            following = READS[(READS.index(owner) + 1) % len(READS)]
+            if self.is_demand(owner):
+                self.demand_cursor = following
+            else:
+                self.background_cursor = following
+
+    def tick(self, candidates, count):
+        # Registered at the edge from pre-edge state: drain hysteresis from
+        # MC_WB_URGENT down to empty, and head ages reset on service
+        self.drain = True if count >= URGENT else (self.drain if count else False)
+        for kind in KINDS:
+            if not candidates[kind] or self.served == kind:
+                self.age[kind] = 0
+            else:
+                self.age[kind] = min(self.age[kind] + 1, 255)
 
     def edge(self, cycle, *, reads=None, post=None, op=None, ready=False,
-             raw=None, replies=None, idle=False, wr_ready=True):
+             raw=None, replies=None, idle=False, wr_ready=True, demand=None):
+        # demand: per admitted read channel, its demand class (default demand)
         reads, replies = reads or {}, replies or {}
+        candidates = {kind: self.candidate(kind) for kind in KINDS}
+        count = len(self.buffer)
+        self.served = None
         assert set(reads) <= set(CHANNELS) and set(replies) <= set(CHANNELS)
         assert not (set(reads) & set(self.pending)), ('channel still occupied at admission edge', cycle)
         assert bool(wr_ready) == (len(self.buffer) <= 2), ('ready headroom', cycle)
@@ -148,10 +204,12 @@ class Contract:
             self.reply_due = (owner, address, None, data)
             del self.pending[owner]
             self.full_forwards += 1
+        self.tick(candidates, count)
         for owner, address in reads.items():
             assert owner not in self.pending, ('duplicate admitted channel', cycle, owner)
             Operation(address)
             self.pending[owner] = address, cycle
+            self.demand[owner] = True if demand is None else demand.get(owner, True)
             self.admitted[owner] += 1
         if post is not None:
             assert post.write and wr_ready, ('illegal posted admission', cycle)
@@ -182,8 +240,9 @@ class Contract:
                        buffered=[(p.address, p.data, p.mask) for p in self.buffer])
         self.cancelled.update(self.pending.keys())
         self.pending.clear(); self.buffer.clear(); self.held = None
-        self.cursor = 0
-        self.last_write = False
+        self.age = dict.fromkeys(KINDS, 0)
+        self.drain = False
+        self.demand_cursor = self.background_cursor = 'fill'
         self.memory.clear()  # No post-reset memory preservation assumption.
         return witness
 

@@ -21,10 +21,14 @@ class Driver:
     def value(self, name):
         return int(getattr(self.d, name).value)
 
-    async def step(self, reads=None, post=None, *, word=False, reset=False, mc_reset=False):
+    async def step(self, reads=None, post=None, *, word=False, reset=False, mc_reset=False, demand=None):
+        # demand: per offered read channel, its class (fill/fetch; default demand)
         d = self.d
         d.mc_reset.value = int(mc_reset)
         reads = reads or {}
+        demand = demand or {}
+        d.fill_req_demand.value = int(demand.get('fill', True))
+        d.fetch_req_demand.value = int(demand.get('fetch', True))
         for channel in CHANNELS:
             address = reads.get(channel)
             getattr(d, channel + '_req').value = 0 if address is None else (1 << 28) | ((BASE + address) >> 4)
@@ -83,7 +87,7 @@ class Driver:
                 assert not reads and post is None and not ready and raw is None and not replies
                 assert not self.pins.pin_queue and self.pins.active is None
             else:
-                self.contract.edge(self.cycle, reads=reads, post=post, op=op,
+                self.contract.edge(self.cycle, reads=reads, post=post, op=op, demand=demand,
                                    ready=ready, raw=raw, replies=replies, idle=idle,
                                    wr_ready=self.value('wr_ready'))
             if valid and ready:
@@ -154,7 +158,8 @@ async def canonical_mc_composed(dut):
             int(os.environ['DV_MAX_CYCLES'])) == (102, 25_000_000, MAX_CYCLES)
     dut.clk.value = 0
     dut.rst.value = 1
-    for name in ('fetch_req_id','fill_req_id','fill_req_demand','fill_promote_valid','fill_promote_line'):
+    for name in ('fetch_req_id','fill_req_id','fill_req_demand','fill_promote_valid','fill_promote_line',
+                 'fetch_req_demand','fetch_promote_valid','fetch_promote_line'):
         getattr(dut,name).value = 0
     d = Driver(dut)
     for _ in range(4):
@@ -194,6 +199,18 @@ async def canonical_mc_composed(dut):
     start = len(d.contract.accepts)
     await d.drain()
     assert [x[1] for x in d.contract.accepts[start:]] == ['write', 'write', 'fill', 'data']
+
+    # Demand first: while a demand read owns the device, a store fill and an
+    # I prefetch queue up with a demand auxiliary read and one buffered
+    # write; the demand read goes first, then the two background reads
+    # (rotating), then the write
+    await d.step({'fetch': 0})
+    await d.until(lambda: d.contract.busy == ('fetch', 0))
+    start = len(d.contract.accepts)
+    await d.step({'fill': 16, 'fetch': 48}, demand={'fill': False, 'fetch': False})
+    await d.step({'data': 32}, Operation(144, True, pattern(23)))
+    await d.drain()
+    assert [x[1] for x in d.contract.accepts[start:]] == ['data', 'fill', 'fetch', 'write'], d.contract.accepts[start:]
 
     # Buffered updates are younger than the accepted raw read but older than
     # its response. Overlapping byte1 must use the most recent value; bytes

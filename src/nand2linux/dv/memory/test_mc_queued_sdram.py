@@ -23,7 +23,8 @@ async def queued_sdram(d):
     d.rst.value = 1
     d.mc_reset.value = 0
     for name in ('fetch_req','data_req','fill_req','word_req','line_req',
-                 'fetch_req_id','fill_req_id','fill_req_demand','fill_promote_valid','fill_promote_line'):
+                 'fetch_req_id','fill_req_id','fill_req_demand','fill_promote_valid','fill_promote_line',
+                 'fetch_req_demand','fetch_promote_valid','fetch_promote_line'):
         getattr(d,name).value = 0
 
     def value(name):

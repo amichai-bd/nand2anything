@@ -44,7 +44,7 @@ class ContractTests(unittest.TestCase):
         names = ('clk mc_reset line_req word_req request_valid request_ready request_write request_address '
                  'request_data request_mask response_valid response_data idle initialized wr_ready '
                  'pmon_events resp_same_cycle dram_ras_n dram_cas_n dram_we_n dram_cke dram_cs_n dram_addr '
-                 'dram_bank dram_data dram_dqml dram_dqmh').split()
+                 'dram_bank dram_data dram_dqml dram_dqmh fill_req_demand fetch_req_demand').split()
         names += [c+s for c in CHANNELS for s in ('_req', '_resp', '_late', '_line')]
         dut = SimpleNamespace(**{n: Signal(n) for n in names})
         d = driver.Driver(dut)
@@ -131,20 +131,42 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(c.memory[0], 0xee)
         self.assertEqual(c.responses[-1][4], want)
 
-    def test_urgent_threshold_and_ready_headroom(self):
+    def test_demand_first_write_drain_and_ready_headroom(self):
         c = self.primed()
+        line = int.from_bytes(bytes(c.memory[32+i] for i in range(16)), 'little')
         c.edge(1, post=Operation(0, True, pattern(1)), reads={'fetch': 32})
-        self.assertEqual(c.choice(), ('write', 0))
-        c.edge(2, op=c.buffer[0], post=Operation(16, True, pattern(2)))
-        c.edge(3, op=c.buffer[0], post=Operation(64, True, pattern(3)))
-        with self.assertRaises(AssertionError):
-            c.edge(4, op=c.buffer[0], wr_ready=True)
-        c.edge(4, op=c.buffer[0], ready=True, wr_ready=False)
-        c.edge(5, idle=True, op=c.buffer[0])
-        self.assertEqual(c.choice(), ('write', 16))
-        c.edge(6, op=c.buffer[0], ready=True)
-        c.edge(7, idle=True, op=Operation(32))
+        # One buffered write waits behind a demand read
         self.assertEqual(c.choice(), ('fetch', 32))
+        with self.assertRaises(AssertionError):
+            c.edge(2, op=c.buffer[0], post=Operation(16, True, pattern(2)))
+        c.edge(2, op=Operation(32), post=Operation(16, True, pattern(2)))
+        # Two buffered writes start the drain; a held read is never replaced
+        self.assertEqual(c.held, ('fetch', 32))
+        c.edge(3, op=Operation(32), ready=True, post=Operation(64, True, pattern(3)))
+        self.assertTrue(c.drain)
+        with self.assertRaises(AssertionError):
+            c.edge(4, raw=line, op=c.buffer[0], ready=True, wr_ready=True)
+        c.edge(4, raw=line, op=c.buffer[0], ready=True, wr_ready=False)
+        c.edge(5, replies={'fetch': line}, reads={'fill': 48}, idle=True, op=c.buffer[0], ready=True)
+        # The drain empties the buffer before the waiting read is served
+        self.assertEqual(c.choice_at(idle=True), ('write', 64))
+        c.edge(6, idle=True, op=c.buffer[0], ready=True)
+        self.assertFalse(c.buffer)
+        c.edge(7, idle=True, op=Operation(48), ready=True)
+        self.assertFalse(c.drain)
+        self.assertEqual([a[1] for a in c.accepts], ['fetch', 'write', 'write', 'write', 'fill'])
+
+    def test_background_after_demand_and_starvation_guard(self):
+        c = self.primed()
+        c.edge(1, reads={'fill': 16, 'fetch': 32}, demand={'fill': False})
+        self.assertEqual(c.choice(), ('fetch', 32))  # demand fetch before a store fill
+        c.age['fill'] = 64
+        self.assertEqual(c.choice(), ('fill', 16))  # an aged class goes first
+        c.age['fill'] = 0
+        c.buffer.append(Operation(0, True, pattern(5)))
+        self.assertEqual(c.choice(), ('fetch', 32))  # one write waits behind reads
+        c.age['write'] = 64
+        self.assertEqual(c.choice(), ('write', 0))
 
     def test_no_same_cycle_admission_or_duplicate_channel(self):
         c = self.primed()
@@ -229,8 +251,10 @@ class ContractTests(unittest.TestCase):
     def test_accepted_write_blocks_full_forward_until_completion(self):
         c = self.primed()
         old = Operation(0, True, pattern(62))
-        c.edge(1, post=old, reads={'data': 0})
-        c.edge(2, op=old, ready=True)
+        # The read arrives as the write is accepted (a waiting demand read
+        # would otherwise be served first, from the full buffered line)
+        c.edge(1, post=old)
+        c.edge(2, op=old, ready=True, reads={'data': 0})
         self.assertEqual(c.full_forwards, 0)
         with self.assertRaises(AssertionError):
             c.edge(3, replies={'data': old.data})

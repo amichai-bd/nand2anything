@@ -814,6 +814,7 @@ module n2l_soc #(
     n2l_mem_ctrl u_n2l_mem_ctrl (
         .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
         .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
+        .fetch_req_demand(1'b1), .fetch_promote_valid(1'b0), .fetch_promote_line('0),
         .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
         .fetch_late_id(mc_fetch_return_id), .fill_late_id(mc_fill_return_id), .fill_late_addr(mc_fill_return_addr),
         .pmon_events (memory_pmon_events),

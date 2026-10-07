@@ -8,9 +8,11 @@
 //    requests accepted before the SDRAM is initialised wait.
 // 3. Accept every posted write in its cycle into a byte-masked write buffer
 //    that merges writes to one line; export wr_ready for the bypass store.
-// 4. Rotate one SDRAM operation at a time across writes, D fills, auxiliary
-//    reads and I fetches; the next grant may coincide with the completion
-//    of the operation in flight. An urgent write may retain its turn once. A read
+// 4. Grant one SDRAM operation at a time, demand first: a starved class,
+//    then a write drain, then demand reads (D fill, auxiliary, I fetch,
+//    rotating), then background reads (store fills, I prefetches), then
+//    writes; the next grant may coincide with the completion of the
+//    operation in flight. An urgent write may retain its turn once. A read
 //    response carries queued buffered bytes of its line. A complete queued line
 //    can answer without a device read; a popped write completes before any
 //    subsequent read/forward. Pending physical requests retain their owner.
@@ -25,7 +27,11 @@
 
 `include "src/common/rtl/macros.vh"
 
-module n2l_mem_ctrl (
+module n2l_mem_ctrl #(
+    // Pending I-fetch reads: up to 4 (3-bit producer IDs); the I-cache's
+    // owners bound what is actually offered
+    parameter int FETCH_QUEUE_DEPTH = 2
+) (
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                            clk,
     input  logic                            rst,
@@ -47,6 +53,10 @@ module n2l_mem_ctrl (
     output logic fetch_req_ready, data_req_ready, fill_req_ready,
     input logic [2:0] fetch_req_id, fill_req_id,
     input logic fill_req_demand,
+    // I-fetch demand/prefetch class and promotion of a queued prefetch line
+    input logic fetch_req_demand,
+    input logic fetch_promote_valid,
+    input logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fetch_promote_line,
     input logic fill_promote_valid,
     input logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_promote_line,
     output logic [2:0] fetch_late_id, fill_late_id,
@@ -147,17 +157,17 @@ module n2l_mem_ctrl (
     logic [2:0] forward_id, complete_id;
     logic [LINE_ADDR_W-1:0] held_addr_Q1H, active_addr_Q1H, late_addr_Q1H, complete_addr;
     logic take_fetch, take_fill;
-    logic unused_fetch_demand, unused_fill_demand;
-    logic [1:0] unused_fetch_count;
+    logic fetch_cand_demand, fill_cand_demand;
+    logic [$clog2(FETCH_QUEUE_DEPTH+1)-1:0] unused_fetch_count;
     logic [2:0] unused_fill_count;
     assign take_fetch = (accept && pick_fetch) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH));
     assign take_fill = (accept && pick_fill) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FILL));
-    n2l_mc_read_queue #(.DEPTH(2)) u_fetch_queue (
+    n2l_mc_read_queue #(.DEPTH(FETCH_QUEUE_DEPTH)) u_fetch_queue (
         .clk(clk), .rst(rst), .enqueue_valid(fetch_line_req.valid), .enqueue_ready(fetch_req_ready),
-        .enqueue_line(fetch_line_req.line_addr), .enqueue_owner(fetch_req_id), .enqueue_demand(1'b0),
-        .promote_valid(1'b0), .promote_line('0),
+        .enqueue_line(fetch_line_req.line_addr), .enqueue_owner(fetch_req_id), .enqueue_demand(fetch_req_demand),
+        .promote_valid(fetch_promote_valid), .promote_line(fetch_promote_line),
         .candidate_valid(fetch_slot_valid_Q1H), .candidate_line(fetch_slot_addr_Q1H),
-        .candidate_owner(fetch_candidate_id), .candidate_demand(unused_fetch_demand),
+        .candidate_owner(fetch_candidate_id), .candidate_demand(fetch_cand_demand),
         .take_valid(take_fetch), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fetch_count)
     );
     n2l_mc_read_queue #(.DEPTH(5)) u_fill_queue (
@@ -165,7 +175,7 @@ module n2l_mem_ctrl (
         .enqueue_line(fill_line_req.line_addr), .enqueue_owner(fill_req_id), .enqueue_demand(fill_req_demand),
         .promote_valid(fill_promote_valid), .promote_line(fill_promote_line),
         .candidate_valid(fill_slot_valid_Q1H), .candidate_line(fill_slot_addr_Q1H),
-        .candidate_owner(fill_candidate_id), .candidate_demand(unused_fill_demand),
+        .candidate_owner(fill_candidate_id), .candidate_demand(fill_cand_demand),
         .take_valid(take_fill), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fill_count)
     );
     assign data_req_ready = !data_slot_valid_Q1H;
@@ -300,34 +310,67 @@ module n2l_mem_ctrl (
     // Arbitration and the SDRAM request
     //----------------------------------------------------------
 
-    // Rotate across writes, D fills, auxiliary reads and I fetches. An
-    // urgent write may keep its turn once, so every rotation has at most
-    // two write grants. Updating only on service preserves stalled choices.
-    logic [1:0] service_cursor_Q1H, next_service_cursor;
-    logic last_service_write_Q1H;
+    // Demand-first selection (platform/MAS.md "Writeback forwarding and
+    // bounded arbitration"), from registered state only:
+    //   1. a class whose head has waited MC_AGE_LIMIT cycles (starvation
+    //      guard; fixed write/fill/data/fetch order among aged classes);
+    //   2. writes while draining (from MC_WB_URGENT entries down to empty);
+    //   3. demand reads: D-fill demand, the auxiliary slot and I-fetch
+    //      demand, rotating with equal priority;
+    //   4. background reads: store fills and I prefetches, rotating;
+    //   5. writes.
+    // Class kinds: 0 write, 1 fill, 2 data (auxiliary), 3 fetch.
+    localparam int MC_AGE_LIMIT = 64;
+    localparam int MC_AGE_W     = 8;
+    logic [1:0] demand_cursor_Q1H, background_cursor_Q1H;
+    logic [1:0] next_demand_cursor, next_background_cursor;
+    logic drain_Q1H, next_drain;
     logic service_valid;
-    logic [1:0] service_kind, read_kind, scan_kind;
+    logic [1:0] service_kind, read_kind;
     logic arb_found, read_found;
-    logic [3:0] class_pending;
-    assign class_pending = {fetch_cand, data_cand, fill_cand, wb_nonempty};
+    logic [3:0] class_pending, class_demand, class_background, class_aged;
+    logic [MC_AGE_W-1:0] class_age_Q1H [0:3];
+    logic [MC_AGE_W-1:0] class_age_next [0:3];
+    logic service_demand;
+    assign class_pending    = {fetch_cand, data_cand, fill_cand, wb_nonempty};
+    assign class_demand     = {fetch_cand && fetch_cand_demand, data_cand, fill_cand && fill_cand_demand, 1'b0};
+    assign class_background = {fetch_cand && !fetch_cand_demand, 1'b0, fill_cand && !fill_cand_demand, 1'b0};
     always_comb begin
-        arb_kind = '0;
-        read_kind = '0;
+        for (int k = 0; k < 4; k++)
+            class_aged[k] = class_pending[k] && (class_age_Q1H[k] >= MC_AGE_W'(MC_AGE_LIMIT));
+    end
+    // Rotation from a cursor among read kinds 1..3
+    logic [1:0] k;
+    always_comb begin
+        k = '0;
         arb_found = 1'b0;
+        arb_kind  = '0;
         read_found = 1'b0;
-        scan_kind = '0;
-        for (int offset = 0; offset < 4; offset++) begin
-            scan_kind = service_cursor_Q1H + 2'(offset);
-            if (class_pending[scan_kind]) begin
-                if (!arb_found) begin
-                    arb_found = 1'b1;
-                    arb_kind = scan_kind;
-                end
-                if ((scan_kind != 2'd0) && !read_found) begin
-                    read_found = 1'b1;
-                    read_kind = scan_kind;
-                end
-            end
+        read_kind  = '0;
+        // Reads, in priority order (the forwarding candidate is this read)
+        for (int i = 1; i < 4; i++)
+            if (!read_found && class_aged[i]) begin read_found = 1'b1; read_kind = 2'(i); end
+        for (int i = 0; i < 3; i++) begin
+            k = 2'(1 + ((32'(demand_cursor_Q1H) - 1 + i) % 3));
+            if (!read_found && class_demand[k]) begin read_found = 1'b1; read_kind = k; end
+        end
+        for (int i = 0; i < 3; i++) begin
+            k = 2'(1 + ((32'(background_cursor_Q1H) - 1 + i) % 3));
+            if (!read_found && class_background[k]) begin read_found = 1'b1; read_kind = k; end
+        end
+        // Grant: aged classes, drain, then reads, then writes
+        if (|class_aged) begin
+            arb_found = 1'b1;
+            arb_kind  = class_aged[0] ? 2'd0 : read_kind;
+        end else if (drain_Q1H && wb_nonempty) begin
+            arb_found = 1'b1;
+            arb_kind  = 2'd0;
+        end else if (read_found) begin
+            arb_found = 1'b1;
+            arb_kind  = read_kind;
+        end else if (wb_nonempty) begin
+            arb_found = 1'b1;
+            arb_kind  = 2'd0;
         end
     end
     assign arb_write = op_free && !quiesce && arb_found && (arb_kind == 2'd0);
@@ -337,10 +380,29 @@ module n2l_mem_ctrl (
     assign service_valid = accept || forward_valid;
     assign service_kind = forward_valid ? read_kind :
         (held_Q1H ? held_kind_Q1H : arb_kind);
-    assign next_service_cursor = ((service_kind == 2'd0) && wb_urgent &&
-        !last_service_write_Q1H) ? 2'd0 : service_kind + 2'd1;
-    `N2A_DFF_RST_EN(service_cursor_Q1H, next_service_cursor, clk, service_valid, rst, '0)
-    `N2A_DFF_RST_EN(last_service_write_Q1H, (service_kind == 2'd0), clk, service_valid, rst, 1'b0)
+    // The served read's class decides which cursor moves past it
+    assign service_demand = class_demand[service_kind];
+    assign next_demand_cursor     = (service_kind == 2'd3) ? 2'd1 : service_kind + 2'd1;
+    assign next_background_cursor = next_demand_cursor;
+    `N2A_DFF_RST_EN(demand_cursor_Q1H, next_demand_cursor, clk,
+                    service_valid && (service_kind != 2'd0) && service_demand, rst, 2'd1)
+    `N2A_DFF_RST_EN(background_cursor_Q1H, next_background_cursor, clk,
+                    service_valid && (service_kind != 2'd0) && !service_demand, rst, 2'd1)
+    // Write drain hysteresis: from MC_WB_URGENT entries until empty
+    assign next_drain = wb_urgent ? 1'b1 : (wb_nonempty ? drain_Q1H : 1'b0);
+    `N2A_DFF_RST(drain_Q1H, next_drain, clk, rst)
+    // Head age per class: cycles waiting since the class was last served
+    always_comb begin
+        for (int k = 0; k < 4; k++) begin
+            if (!class_pending[k] || (service_valid && (service_kind == 2'(k))))
+                class_age_next[k] = '0;
+            else if (class_age_Q1H[k] != '1)
+                class_age_next[k] = class_age_Q1H[k] + 1'b1;
+            else
+                class_age_next[k] = class_age_Q1H[k];
+        end
+    end
+    `N2A_DFF_ARRAY_RST_EN(class_age_Q1H, class_age_next, clk, 1'b1, rst)
     // A decision presented while the controller is not ready (a refresh) is
     // held until accepted (captured-request rule); a younger
     // higher-priority request waits one operation
@@ -553,6 +615,17 @@ module n2l_mem_ctrl (
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_unsolicited_response, clk, rst,
                        sdram_resp_valid && !(inflight_Q1H && !inflight_write_Q1H))
     `N2A_ASSERT_ERROR(mem_ctrl_request_dropped, clk, rst, slot_age_Q1H < 32'(n2l_sdram_pkg::MC_SLOT_TIMEOUT))
+    // Starvation bound: an aged class is served within the other aged
+    // classes, the operation in flight and a refresh (4 x 19 + 8 cycles)
+    genvar class_idx;
+    generate
+        for (class_idx = 0; class_idx < 4; class_idx++) begin : g_class_starvation
+            `N2A_ASSERT_ERROR(mem_ctrl_class_starved, clk, rst,
+                         32'(class_age_Q1H[class_idx]) <= 32'(MC_AGE_LIMIT + 4 * 19 + 8))
+        end
+    endgenerate
+    `N2A_ASSERT_ERROR_KNOWN(mem_ctrl_fetch_class_known, clk, rst,
+                       fetch_line_req.valid ? fetch_req_demand : 1'b0)
     // A popped write is in the device before any later read is issued
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_read_after_popped_write, clk, rst,
                        accept && !pick_write && inflight_Q1H && !(read_done || write_done))

@@ -74,6 +74,7 @@ module n2l_mem_ctrl_witness_fixture;
     n2l_mem_ctrl dut (
         .fetch_req_ready(unused_mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(unused_mc_fill_ready),
         .fetch_req_id(3'd0), .fill_req_id(3'd0), .fill_req_demand(1'b0),
+        .fetch_req_demand(1'b1), .fetch_promote_valid(1'b0), .fetch_promote_line('0),
         .fill_promote_valid(1'b0), .fill_promote_line(28'd0),
         .fetch_late_id(unused_mc_fetch_id), .fill_late_id(unused_mc_fill_id), .fill_late_addr(unused_mc_fill_addr),
         .pmon_events (unused_pmon_events),
