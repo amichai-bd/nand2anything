@@ -14,7 +14,6 @@ class PolicyCache(ObservedCache):
         self.label = label
         self.speculative_delay = speculative_delay
         self.owners = {}
-        self.probe_owner = None
         self.ram_owners = {}
         self.admissions = []
         self.returns = []
@@ -32,7 +31,6 @@ class PolicyCache(ObservedCache):
         r.update({name: int(getattr(self.d, 'obs_'+name).value) for name in
                   ('lookup_response_valid','lookup_response_line','fill_response_valid',
                    'fill_response_line','far_request','far_line')})
-        r['probe_accepted'] = int(self.d.iprobe_accepted.value)
         r['fetch_lookup'] = int(self.d.fetch_lookup_Q100H.value)
         fetch_line = r['fetch_address'] >> 4
         assert len(self.owners) <= 2, (r,self.owners)
@@ -70,12 +68,9 @@ class PolicyCache(ObservedCache):
             self.admissions.append((self.n,'lookup',line,r['accept_tag']))
         if r['far_request']:
             assert previous_stage.get(r['far_line']) == 'lookup', (r,self.owners)
-            self.owners[r['far_line']]['stage'] = 'probe_ready'
-        if r['iprobe_response']:
-            assert self.probe_owner is not None and previous_stage[self.probe_owner] == 'probe', (r,self.owners)
-            self.returns.append((self.n,'probe',self.probe_owner))
-            self.owners[self.probe_owner]['stage'] = 'ram_ready'
-            self.probe_owner = None
+            # A lookup miss goes straight to RAM (no D-cache probe, #242)
+            self.owners[r['far_line']]['stage'] = 'ram_ready'
+            self.returns.append((self.n,'miss',r['far_line']))
         if r['line_response']:
             ident = int(self.d.line_late_id.value)
             assert ident in self.ram_owners, (r,self.ram_owners)
@@ -83,16 +78,6 @@ class PolicyCache(ObservedCache):
             assert previous_stage[line] == 'ram', (r,self.owners)
             self.returns.append((self.n,'ram',line))
             self.owners[line]['stage'] = 'returned'
-        if r['probe_accepted']:
-            assert r['iprobe_request'] >> 28 and self.probe_owner is None, r
-            line = r['iprobe_request'] & ((1 << 28)-1)
-            owner = self.owners[line]
-            assert previous_stage.get(line) == 'probe_ready', (r,self.owners)
-            if not owner['demand']:
-                assert not registered_demand, (r,self.owners)
-            owner['stage'] = 'probe'
-            self.probe_owner = line
-            self.admissions.append((self.n,'probe',line,int(owner['demand'])))
         if r['line_request'] >> 28 and int(self.d.line_req_ready.value):
             line = r['line_request'] & ((1 << 28)-1)
             ident = int(self.d.line_req_id.value)
@@ -167,7 +152,7 @@ async def causal_run(dut, delay):
         assert presented == committed+1  # identical relative demand presentation
         latency = await b.fetch(BASE+64)
         demand_grant = next(c for c,k,l,_ in b.admissions if k == 'ram' and l == (BASE+64) >> 4)
-        demand_ready = next(c for c,k,l in b.returns if k == 'probe' and l == (BASE+64) >> 4)
+        demand_ready = next(c for c,k,l in b.returns if k == 'miss' and l == (BASE+64) >> 4)
         # The owed speculative return still completes, after the demand here
         await b.quiet()
         older_return = next(c for c,k,l in b.returns if k == 'ram' and l == (BASE+16) >> 4)
@@ -182,19 +167,12 @@ async def causal_run(dut, delay):
 
 async def boundary_run(dut, boundary):
     b = PolicyCache(dut,boundary,23)
-    b.probe_delay = 5
     speculative, demand = (BASE+16) >> 4, (BASE+64) >> 4
     try:
         await b.init()
         await b.fetch(BASE)
-        b.probe_accept = boundary != 'probe'
         for _ in range(128):
-            if boundary == 'probe':
-                offered = int(dut.iprobe_req.value)
-                found = offered >> 28 and (offered & ((1 << 28)-1)) == speculative
-            else:
-                kind = 'ram' if boundary == 'invalidate' else 'probe'
-                found = any(k == kind and line == speculative for _,k,line,_ in b.admissions)
+            found = any(k == 'ram' and line == speculative for _,k,line,_ in b.admissions)
             if found:
                 break
             await b.tick(fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
@@ -212,13 +190,6 @@ async def boundary_run(dut, boundary):
             assert len(b.reads) > old
         else:
             b.fetch_metrics.begin(start,BASE+64)
-            if boundary == 'probe':
-                for _ in range(8):
-                    out = await b.tick(fetch_word_addr_Q100H=(BASE+64) >> 2,
-                                       fetch_lookup_Q100H=1,fetch_rd_en_Q100H=1)
-                    assert not out['ready_Q101H']
-                assert any(k == 'lookup' and line == demand for _,k,line,_ in b.admissions)
-                b.probe_accept = True
             await b.fetch(BASE+64,start=start)
             grants = [line for cycle,kind,line,_ in b.admissions
                       if cycle >= start and kind == boundary]
@@ -278,7 +249,7 @@ async def held_line_run(dut):
 
 @cocotb.test(timeout_time=400000, timeout_unit="ns")
 async def fetch_policy(dut):
-    assert hasattr(dut,'iprobe_accepted'), 'requires the explicit Phase B probe acceptance contract'
+    assert not hasattr(dut,'iprobe_req'), 'the I-cache has no D-cache probe port (#242)'
     b = PolicyCache(dut,'sequential')
     try:
         await b.init()
@@ -317,7 +288,7 @@ async def fetch_policy(dut):
     finally:
         b.save_policy()
     await held_line_run(dut)
-    for boundary in ('probe','ram','invalidate'):
+    for boundary in ('ram','invalidate'):
         await boundary_run(dut,boundary)
     fast,slow = [await causal_run(dut,delay) for delay in (17,35)]
     assert fast['committed'] == slow['committed'] and fast['presented'] == slow['presented'], (fast,slow)

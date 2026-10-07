@@ -15,8 +15,8 @@ CONE_FIELDS = (('next_buf_rank', 8), ('next_buf_valid', 4), ('next_buf_prefetche
                ('buf_write', 1), ('buf_write_slot', 2), ('buf_write_line', 28),
                ('buf_touch_valid', 1), ('buf_touch_slot', 2),
                ('response_pick_valid', 1), ('response_pick', 1), ('fill_line', 28),
-               ('probe_pick_valid', 1), ('probe_pick', 1), ('ram_pick_valid', 1), ('ram_pick', 1),
-               ('reserved_demand', 1), ('iprobe_req', 29), ('line_req', 29))
+               ('ram_pick_valid', 1), ('ram_pick', 1),
+               ('reserved_demand', 1), ('line_req', 29))
 TRAP_VECTOR = BASE+0x800
 STORM_CYCLES = 4000
 
@@ -215,7 +215,6 @@ async def priority_run(dut, gap):
     """A demand admitted at a speculative owner's channel edge waits for at
     most that one committed speculative transaction."""
     b = RedirectCache(dut, 'priority-'+str(gap), speculative_delay=23)
-    b.probe_delay = 5
     spec, demand = (BASE+16) >> 4, (BASE+64) >> 4
     try:
         await b.init()

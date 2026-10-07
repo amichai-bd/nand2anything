@@ -52,12 +52,10 @@ module n2l_perf_ifetch #(
     input  logic [27:0] miss_line,
     input  logic fill_lands,
     input  logic fill_is_prefetch,
-    input  logic probe_issue,
-    input  logic probe_hit,
     input  logic ram_accept,
     input  logic [27:0] ram_line
 );
-    localparam logic [2:0] OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1, OWN_WAIT_PROBE = 3'd2;
+    localparam logic [2:0] OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1, OWN_WAIT_RAM = 3'd4;
     logic consumed, insert, evict, prefetch_consumed, redirect_pending, redirect_first;
     logic [3:0] used, words [4];
     logic [3:0] alloc_spec;   // monitor copy: owner allocated as a prefetch
@@ -93,7 +91,7 @@ module n2l_perf_ifetch #(
         logic refill_spec, complete_spec, promoted;
         refill_spec = 1'b0; complete_spec = 1'b0; promoted = 1'b0;
         for (int i = 0; i < 2; i++) begin
-            if (prev_state[i] == OWN_LOOKUP && owner_state[i] == OWN_WAIT_PROBE && alloc_spec[i]) refill_spec = 1'b1;
+            if (prev_state[i] == OWN_LOOKUP && owner_state[i] == OWN_WAIT_RAM && alloc_spec[i]) refill_spec = 1'b1;
             if (prev_state[i] != OWN_FREE && owner_state[i] == OWN_FREE && alloc_spec[i]) complete_spec = 1'b1;
             if (owner_state[i] != OWN_FREE && prev_state[i] != OWN_FREE && alloc_spec[i] &&
                 owner_demand[i] && !prev_demand[i]) promoted = 1'b1;
@@ -114,8 +112,8 @@ module n2l_perf_ifetch #(
         inc[12] = demand_miss;
         inc[13] = fill_lands;
         inc[14] = fill_lands && fill_is_prefetch;
-        inc[15] = probe_issue;
-        inc[16] = probe_hit;
+        inc[15] = 1'b0;  // ic.probe_issue: the D-cache probe was retired by #242
+        inc[16] = 1'b0;  // ic.probe_hit: retired by #242
         inc[17] = ram_accept;
         inc[18] = ram_accept && recent_seq;
         inc[19] = ram_accept && recent_hit;

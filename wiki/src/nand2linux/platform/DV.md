@@ -3220,9 +3220,9 @@ Decode flush/fault/translation timing; and halt/reset without duplicate retire.
 ### Four-line fetch-buffer and admission verification
 
 Use public accepted cache requests and qualified fetch addresses to track owner
-identities independently. Observe the actual D-cache `iprobe_accepted` event and
-RAM `line_req.valid` capture, then associate each response with its retained
-owner. Cover four retained loop lines, a fifth-line LRU victim, current-line
+identities independently. Observe the RAM `line_req.valid` capture (a lookup
+miss goes straight to RAM; there is no D-cache probe), then associate each
+response with its retained owner. Cover four retained loop lines, a fifth-line LRU victim, current-line
 protection under hold, simultaneous fill/use, consumption-only one-ahead progress,
 page/RAM limits, demand promotion before and on admission, and fence during every
 owed state. Compare matched workloads that differ only in response delay of an

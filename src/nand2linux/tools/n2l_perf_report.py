@@ -381,7 +381,7 @@ def merge_raw(raws):
 RTL_EQUALITIES = (
     ('ifetch.qualified', 'icache.hit_count'), ('ic.demand_lookup', 'icache.miss_count'),
     ('ic.refill', 'icache.fill_count'), ('ic.refill_prefetch', 'icache.prefetch_fill_count'),
-    ('pf.consumed', 'icache.prefetch_hit_count'), ('ic.probe_hit', 'icache.probe_hit_count'),
+    ('pf.consumed', 'icache.prefetch_hit_count'),
     ('ifetch.wait', 'icache.demand_wait_count'), ('ic.invalidate', 'icache.invalidate_count'),
     ('dc.writeback', 'dcache.evict_count'), ('dc.refill', 'dcache.fill_count'),
     ('mc.grant.fetch', 'mc.fetch_read_count'), ('mc.grant.data', 'mc.data_read_count'),

@@ -40,9 +40,6 @@ module n2l_g2_composed_fixture #(
     output logic [111:0] ibuffer_lines,
     output logic fetch_translation_ready, fetch_translation_page_fault,
     output logic instruction_lookup, instruction_read, instruction_invalidate,
-    output logic probe_valid, probe_accepted, probe_response, probe_hit,
-    output logic [27:0] probe_line,
-    output logic [127:0] probe_data,
     output logic ic_accept, ic_terminal, ic_hit_terminal, ic_drained, ic_owners_drained,
     output logic ic_buffer_write, ic_array_write, ic_far_request, dc_writeback,
     output logic ic_invalidating, ic_clear_tags,
@@ -259,12 +256,6 @@ module n2l_g2_composed_fixture #(
     assign instruction_lookup = u_platform.u_n2l_soc.imem_lookup_Q100H;
     assign instruction_read = u_platform.u_n2l_soc.imem_rd_en_Q100H;
     assign instruction_invalidate = u_platform.u_n2l_soc.fence_i_Q102H;
-    assign probe_valid = u_platform.u_n2l_soc.iprobe_req.valid;
-    assign probe_accepted = u_platform.u_n2l_soc.iprobe_accepted;
-    assign probe_line = u_platform.u_n2l_soc.iprobe_req.line_addr;
-    assign probe_response = u_platform.u_n2l_soc.iprobe_rsp_valid;
-    assign probe_hit = u_platform.u_n2l_soc.iprobe_rsp_hit;
-    assign probe_data = u_platform.u_n2l_soc.iprobe_rsp_line;
     assign ic_accept = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.valid;
     assign ic_accept_line = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.address[31:4];
     assign ic_accept_tag = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.tag;

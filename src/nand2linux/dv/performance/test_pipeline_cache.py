@@ -48,8 +48,6 @@ class ObservedCache(Cache):
                        fetch_address=int(self.d.fetch_word_addr_Q100H.value) << 2,
                        fetch_enable=int(self.d.fetch_rd_en_Q100H.value),
                        fetch_ready=int(self.d.ready_Q101H.value),
-                       iprobe_request=int(self.d.iprobe_req.value),
-                       iprobe_response=int(self.d.iprobe_rsp_valid.value),
                        line_request=int(self.d.line_req.value),
                        line_response=int(self.d.line_late.value))
             if phase == 'before':

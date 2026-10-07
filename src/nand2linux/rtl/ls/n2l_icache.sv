@@ -1,7 +1,9 @@
 `include "src/common/rtl/macros.vh"
 // Four retained fetch lines; tag-first cache service and two lifetime owners.
-// Demand classification may change until admission; accepted probe/RAM identities
-// remain stable. Fence suppresses delivery while all owed work still drains.
+// Demand classification may change until admission; accepted RAM identities
+// remain stable. A lookup miss goes straight to RAM: I/D coherence is fence.i's
+// D-cache clean (no D-cache probe). Fence suppresses delivery while all owed
+// work still drains.
 module n2l_icache #(
     // I-side geometry (n2l_cache_pkg "Geometry"): physically indexed, no
     // page rule. 256 sets x 4 ways = 16 KiB by default, 64 sets = 4 KiB
@@ -24,7 +26,7 @@ module n2l_icache #(
     input  logic                             dclean_busy,
     output logic                             fetch_quiet,
 
-    // Memory side (n2l_ram fetch line channel) and the D-cache probe
+    // Memory side (n2l_ram fetch line channel)
     input  logic                             ram_resp_same_cycle,
     input logic line_req_ready,
     output logic [2:0] line_req_id,
@@ -34,11 +36,6 @@ module n2l_icache #(
     // The registered response of a latency > 0 read (no request path)
     input  logic                             line_late,
     input  logic [n2l_pkg::CACHE_LINE_W-1:0]  line_late_line,
-    output n2l_pkg::t_mem_line_req            iprobe_req,
-    input  logic                             iprobe_accepted,
-    input  logic                             iprobe_rsp_valid,
-    input  logic                             iprobe_rsp_hit,
-    input  logic [n2l_pkg::CACHE_LINE_W-1:0]  iprobe_rsp_line,
 
     output logic [n2l_pkg::RV_INSN_W-1:0]     instruction_Q101H,
     output logic                             ready_Q101H,
@@ -54,9 +51,11 @@ module n2l_icache #(
 
     localparam int PAGE_LINE_LSB = n2l_pkg::SV32_PAGE_SHIFT - n2l_pkg::CACHE_LINE_OFFSET_W;
     localparam int FETCH_LINES = 4;
+    // (codes 2 and 3 were the removed D-cache probe states; the remaining
+    // codes are unchanged for the sim-only monitors that decode them)
     typedef enum logic [2:0] {
-        OWN_FREE, OWN_LOOKUP, OWN_WAIT_PROBE, OWN_PROBE,
-        OWN_WAIT_RAM, OWN_RAM, OWN_RESPONSE, OWN_INSTALL
+        OWN_FREE     = 3'd0, OWN_LOOKUP = 3'd1,
+        OWN_WAIT_RAM = 3'd4, OWN_RAM    = 3'd5, OWN_RESPONSE = 3'd6, OWN_INSTALL = 3'd7
     } t_fetch_owner_state;
     typedef struct packed {
         t_fetch_owner_state state;
@@ -69,11 +68,8 @@ module n2l_icache #(
     t_fetch_owner next_owner [0:1];
     logic [1:0] owner_used, owner_demand, owner_promote, owner_match, owner_prefetch_match;
     logic free_owner_valid, free_owner, speculative_pending, reserved_demand;
-    logic probe_busy;
-    logic probe_owner_Q1H;
-    logic probe_pick_valid, probe_pick, ram_pick_valid, ram_pick;
+    logic ram_pick_valid, ram_pick;
     logic response_pick_valid, response_pick;
-    logic probe_return, probe_return_owner;
     logic demand_need, demand_issue, prefetch_issue, demand_pending_Q1H;
     logic prefetch_pending_Q1H;
     logic iss_owner_Q2H, iss_owner_Q3H;
@@ -95,7 +91,7 @@ module n2l_icache #(
     n2l_cache_pkg::t_cache_req_tag iss_tag_Q2H, iss_tag_Q3H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] iss_line_Q2H, iss_line_Q3H;
     logic demand_hit_now, prefetch_hit_now, fill_request;
-    logic fill_lands, fill_is_prefetch, probe_answers_hit;
+    logic fill_lands, fill_is_prefetch;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_line;
     n2l_cache_pkg::t_cache_cl fill_lands_data;
 
@@ -139,7 +135,7 @@ module n2l_icache #(
     n2l_cache_pkg::t_cache_cl byp_latch_data_Q1H;
     logic has_lines_Q1H;
     logic [31:0] hit_count, miss_count, fill_count, invalidate_count;
-    logic [31:0] prefetch_fill_count, prefetch_hit_count, probe_hit_count, demand_wait_count, merge_count;
+    logic [31:0] prefetch_fill_count, prefetch_hit_count, demand_wait_count, merge_count;
 
     assign bypass = !enable;
     assign fetch_addr = {fetch_word_addr_Q100H[n2l_pkg::RV_ADDR_W-3:0], 2'b00};
@@ -200,7 +196,6 @@ module n2l_icache #(
         free_owner_valid = 1'b0;
         free_owner = 1'b0;
         speculative_pending = 1'b0;
-        probe_busy = 1'b0;
         for (int i = 0; i < 2; i++) begin
             owner_used[i] = owner_Q1H[i].state != OWN_FREE;
             owner_match[i] = owner_used[i] && (owner_Q1H[i].line == fetch_line);
@@ -216,7 +211,6 @@ module n2l_icache #(
             // its owner record and TQ entry until its fill is written
             speculative_pending |= owner_used[i] && owner_Q1H[i].speculative &&
                                    owner_Q1H[i].state != OWN_INSTALL;
-            probe_busy |= owner_Q1H[i].state == OWN_PROBE;
         end
     end
     assign demand_pending_Q1H = |owner_promote;
@@ -265,23 +259,15 @@ module n2l_icache #(
     `N2A_DFF_RST(iss_line_Q2H, next_iss_line_Q2H, clk, rst)
     `N2A_DFF_RST(iss_line_Q3H, iss_line_Q2H, clk, rst)
 
-    // Fixed records, separate indices: a completed speculative probe need not
-    // monopolize the probe path while it waits behind a demand for RAM. A
-    // demand admitted at this edge reserves priority from the next edge.
+    // Fixed records, separate indices: a demand admitted at this edge reserves
+    // RAM priority from the next edge.
     assign reserved_demand = |owner_demand;
     always_comb begin
-        probe_pick_valid = 1'b0;
-        probe_pick = 1'b0;
         ram_pick_valid = 1'b0;
         ram_pick = 1'b0;
         response_pick_valid = 1'b0;
         response_pick = 1'b0;
         for (int i = 0; i < 2; i++) begin
-            if (owner_Q1H[i].state == OWN_WAIT_PROBE && (owner_demand[i] || !reserved_demand) &&
-                (!probe_pick_valid || owner_demand[i])) begin
-                probe_pick_valid = 1'b1;
-                probe_pick = 1'(i);
-            end
             if (owner_Q1H[i].state == OWN_WAIT_RAM && (owner_demand[i] || !reserved_demand) &&
                 (!ram_pick_valid || owner_demand[i])) begin
                 ram_pick_valid = 1'b1;
@@ -294,14 +280,6 @@ module n2l_icache #(
             end
         end
     end
-    assign iprobe_req.valid = !bypass && !probe_busy && probe_pick_valid;
-    assign iprobe_req.line_addr = probe_busy ? owner_Q1H[probe_owner_Q1H].line : owner_Q1H[probe_pick].line;
-    assign probe_return = iprobe_rsp_valid && (probe_busy || (iprobe_req.valid && iprobe_accepted));
-    assign probe_return_owner = probe_busy ? probe_owner_Q1H : probe_pick;
-    assign probe_answers_hit = !bypass && probe_return && iprobe_rsp_hit;
-    logic probe_owner_capture;
-    assign probe_owner_capture = iprobe_req.valid && iprobe_accepted;
-    `N2A_DFF_RST_EN(probe_owner_Q1H, probe_pick, clk, probe_owner_capture, rst, '0)
     logic ram_offer_held, next_ram_offer_held, ram_offer_capture;
     logic [2:0] held_ram_id;
     logic [27:0] held_ram_line;
@@ -336,16 +314,11 @@ module n2l_icache #(
             next_owner[i] = owner_Q1H[i];
             next_owner[i].demand = owner_promote[i];
             if (owner_Q1H[i].state == OWN_LOOKUP && fill_request &&
-                owner_Q1H[i].line == cache2fm_req_Q3H.address[31:4]) next_owner[i].state = OWN_WAIT_PROBE;
+                owner_Q1H[i].line == cache2fm_req_Q3H.address[31:4]) next_owner[i].state = OWN_WAIT_RAM;
             if (owner_Q1H[i].state == OWN_INSTALL && cache2core_rsp.valid &&
                 owner_Q1H[i].line == cache2core_rsp.address[31:4]) next_owner[i].state = OWN_FREE;
         end
         if (answered_Q3H && pipe_hit_Q3H) next_owner[iss_owner_Q3H].state = OWN_FREE;
-        if (iprobe_req.valid && iprobe_accepted) next_owner[probe_pick].state = OWN_PROBE;
-        if (probe_return) begin
-            next_owner[probe_return_owner].state = iprobe_rsp_hit ? OWN_RESPONSE : OWN_WAIT_RAM;
-            next_owner[probe_return_owner].data = iprobe_rsp_line;
-        end
         if (ram_accept && !bypass) begin
             next_owner[line_req_id[0]].state = ram_resp_same_cycle ? OWN_RESPONSE : OWN_RAM;
             if (ram_resp_same_cycle) next_owner[line_req_id[0]].data = line_resp.line;
@@ -572,9 +545,6 @@ module n2l_icache #(
                                 !(last_consumed_Q1H && last_hit[buf_hit_slot]);
     `N2A_DFF_RST_EN(prefetch_hit_count, next_prefetch_hit_count, clk,
         count_prefetch_hit, rst, '0)
-    logic [31:0] next_probe_hit_count;
-    assign next_probe_hit_count = probe_hit_count + 1'b1;
-    `N2A_DFF_RST_EN(probe_hit_count, next_probe_hit_count, clk, probe_answers_hit, rst, '0)
     logic [31:0] next_demand_wait_count;
     assign next_demand_wait_count = demand_wait_count + 1'b1;
     logic count_demand_wait;
@@ -627,8 +597,6 @@ module n2l_icache #(
     `N2A_ASSERT_ERROR(icache_fill_has_owner, clk, rst, fill_request |->
         ((owner_Q1H[0].state == OWN_LOOKUP && owner_Q1H[0].line == cache2fm_req_Q3H.address[31:4]) ||
          (owner_Q1H[1].state == OWN_LOOKUP && owner_Q1H[1].line == cache2fm_req_Q3H.address[31:4])))
-    `N2A_ASSERT_ERROR(icache_probe_response_owned, clk, rst, iprobe_rsp_valid |-> probe_return)
-    `N2A_ASSERT_ERROR(icache_probe_accept_owned, clk, rst, iprobe_accepted |-> iprobe_req.valid)
     `N2A_ASSERT_ERROR(icache_ram_demand_priority, clk, rst,
         (line_req.valid && !ram_offer_held && !bypass && reserved_demand) |-> owner_demand[ram_pick])
     `N2A_ASSERT_ERROR(icache_ram_accept_owned, clk, rst,
@@ -645,7 +613,7 @@ module n2l_icache #(
     // Once quiet during a fence, nothing fetches until the sweep ends
     `N2A_ASSERT_ERROR(icache_fence_stays_quiet, clk, rst,
         (!bypass && (inv_state_Q1H == INV_DRAIN) && $past(inv_state_Q1H == INV_DRAIN) && $past(fetch_quiet)) |->
-            (fetch_quiet && !line_req.valid && !iprobe_req.valid))
+            (fetch_quiet && !line_req.valid))
     `N2A_ASSERT_ERROR(icache_buffer_hit_onehot, clk, rst, $onehot0(buf_hit))
     `N2A_ASSERT_ERROR(icache_line_req_in_ram, clk, rst,
         line_req.valid |-> n2l_pkg::mem_addr_in_region({line_req.line_addr, 4'b0000},

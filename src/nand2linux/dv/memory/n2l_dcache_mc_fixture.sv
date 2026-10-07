@@ -56,13 +56,6 @@ module n2l_dcache_mc_fixture #(
     output logic                             mem_hold_Q105H,
     output logic                             pte_retry_Q105H,
 
-    // I-cache refill probe (rv_icache): a line looked up without allocation
-    input  n2l_pkg::t_mem_line_req            iprobe_req,
-    output logic                             iprobe_accepted,
-    output logic                             iprobe_rsp_valid,
-    output logic                             iprobe_rsp_hit,
-    output logic [n2l_pkg::CACHE_LINE_W-1:0]  iprobe_rsp_line,
-
     // Host-port RAM reads (n2l_bus): coherent through the cache
     input  n2l_pkg::t_mem_word_req            host_rd_req,
     output logic [n2l_pkg::RV_XLEN-1:0]       host_rd_word,

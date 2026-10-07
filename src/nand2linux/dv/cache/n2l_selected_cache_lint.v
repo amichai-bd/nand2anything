@@ -9,8 +9,6 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_PTE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_WARM'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_WARM'*"
-lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_IPROBE'*"
-lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_IPROBE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_HOST'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_HOST'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_cache_pkg.sv" -match "*Parameter is not used: 'CACHE_REQ_DEMAND'*"

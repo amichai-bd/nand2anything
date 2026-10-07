@@ -18,7 +18,7 @@ def check_source(text):
     # without the fence.i clean); drained also waits for the clean (#241)
     old = '''assign pipe_drained = !busy_access &&
         (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY)) &&
-        !iprobe_pending_Q1H && !host_pending_Q1H && !fill_outstanding_Q1H'''
+        !host_pending_Q1H && !fill_outstanding_Q1H'''
     assert compact(old) + ''.join('&&!'+term for term in RESIDUE) + ';' in text
     assert 'assigndrained=pipe_drained&&!clean_busy;' in text
     assert 'assignbusy_Q102H=busy_access||clean_busy;' in text

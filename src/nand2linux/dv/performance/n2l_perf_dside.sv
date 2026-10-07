@@ -66,7 +66,7 @@ module n2l_perf_dside #(
     output logic [3:0] admit_reason
 );
     localparam logic [2:0] S_IDLE = 3'd0, S_WAIT_FILL = 3'd2;
-    localparam logic [2:0] TAG_CORE = 3'd0, TAG_PTE = 3'd1, TAG_WARM = 3'd2, TAG_IPROBE = 3'd3;
+    localparam logic [2:0] TAG_CORE = 3'd0, TAG_PTE = 3'd1, TAG_WARM = 3'd2;  // (3: the I-cache probe, retired by #242)
     logic fill_accept, recent_hit, recent_seq, blocked;
     logic unused_iss_line_tag;
     assign unused_iss_line_tag = ^iss_line[27:SET_W];
@@ -124,8 +124,8 @@ module n2l_perf_dside #(
         inc[13] = req_merged;
         inc[14] = |rd_forward;
         inc[15] = answered && iss_tag == TAG_WARM;
-        inc[16] = answered && iss_tag == TAG_IPROBE;
-        inc[17] = answered && iss_tag == TAG_IPROBE && pipe_hit;
+        inc[16] = 1'b0;  // dc.iprobe_lookup: retired by #242, kept at 0 for comparable summaries
+        inc[17] = 1'b0;  // dc.iprobe_hit: retired by #242
         inc[18] = fill_accept;
         inc[19] = fill_accept && recent_seq;
         inc[20] = fill_accept && recent_hit;

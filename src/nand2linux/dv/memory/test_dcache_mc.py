@@ -116,7 +116,7 @@ class MemorySystem:
     async def init(self):
         for name,value in dict(clk=0,rst=1,enable=1,lookup_addr_Q102H=BASE,
             lookup_valid_Q102H=0,lookup_write_Q102H=0,lookup_pte_Q102H=0,lookup_atomic_Q102H=0,
-            ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,iprobe_req=0,host_rd_req=0,
+            ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,host_rd_req=0,
             sdram_req_ready=0,sdram_resp_valid=0,sdram_resp_data=0,sdram_idle=1,pressure_write=0,
             clean_start=0,clean_fetch_quiet=1).items():
             getattr(self.d,name).value=value

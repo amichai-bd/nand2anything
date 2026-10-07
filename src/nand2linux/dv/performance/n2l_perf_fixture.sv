@@ -360,8 +360,6 @@ module n2l_perf_fixture #(
             .miss_line(`N2L_PERF_IC.iss_line_Q3H),
             .fill_lands(`N2L_PERF_IC.fill_lands),
             .fill_is_prefetch(`N2L_PERF_IC.fill_is_prefetch),
-            .probe_issue(`N2L_PERF_IC.iprobe_req.valid && `N2L_PERF_IC.iprobe_accepted),
-            .probe_hit(`N2L_PERF_IC.probe_answers_hit),
             .ram_accept(`N2L_PERF_IC.ram_accept && !`N2L_PERF_IC.bypass),
             .ram_line(`N2L_PERF_IC.line_req.line_addr)
         );
@@ -497,8 +495,6 @@ module n2l_perf_fixture #(
             .fetch_ready(`N2L_PERF_IF.imem_ready_Q101H),
             .dmem_slot(`N2L_PERF_CTRL.dmem_slot_Q102H),
             .dmem_ready(`N2L_PERF_CTRL.dmem_ready_Q102H),
-            .iprobe_valid(`N2L_PERF_IC.iprobe_req.valid),
-            .iprobe_accept(`N2L_PERF_IC.iprobe_accepted),
             .ic_line_valid(`N2L_PERF_IC.line_req.valid),
             .ic_line_ready(`N2L_PERF_IC.line_req_ready),
             .dc_fill_valid(`N2L_PERF_DC.fill_req.valid),

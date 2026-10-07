@@ -192,11 +192,6 @@ module n2l_soc #(
     logic                         mem_hold_Q105H;
     logic                         dmem_pte_retry_Q105H;
     n2l_pkg::t_mem_line_wr         ram_wr_line_req;
-    n2l_pkg::t_mem_line_req        iprobe_req;
-    logic                         iprobe_accepted;
-    logic                         iprobe_rsp_valid;
-    logic                         iprobe_rsp_hit;
-    logic [n2l_pkg::CACHE_LINE_W-1:0] iprobe_rsp_line;
     logic                         host_ram_rd_done;
     logic                         fence_i_Q102H;
     // fence.i cleans the D-cache before the I-cache sweep (platform/MAS.md)
@@ -591,7 +586,7 @@ module n2l_soc #(
 
     // Instruction cache (MAS_cache.md): the fetch word of the
     // translated PC through a four-line fetch buffer, refilled through the
-    // D-cache probe and the RAM's fetch line channel, swept by fence.i
+    // RAM's fetch line channel, swept by fence.i after the D-cache clean
     logic i_fetch_ready, mc_fetch_ready, fetch_select_rom;
     logic rom_fetch_pending, next_rom_fetch_pending;
     logic [1:0] mc_fetch_pending, next_mc_fetch_pending;
@@ -635,11 +630,6 @@ module n2l_soc #(
         .line_resp             (fetch_line_resp),
         .line_late             (fetch_late),
         .line_late_line        (fetch_late_line),
-        .iprobe_req            (iprobe_req),
-        .iprobe_accepted       (iprobe_accepted),
-        .iprobe_rsp_valid      (iprobe_rsp_valid),
-        .iprobe_rsp_hit        (iprobe_rsp_hit),
-        .iprobe_rsp_line       (iprobe_rsp_line),
         .instruction_Q101H     (imem_instruction_Q101H),
         .ready_Q101H           (imem_ready_Q101H),
         .any_valid             (icache_any_valid),
@@ -697,11 +687,6 @@ module n2l_soc #(
         .rd_word_Q105H         (ram_rd_word_Q105H),
         .mem_hold_Q105H        (mem_hold_Q105H),
         .pte_retry_Q105H       (dmem_pte_retry_Q105H),
-        .iprobe_req            (iprobe_req),
-        .iprobe_accepted       (iprobe_accepted),
-        .iprobe_rsp_valid      (iprobe_rsp_valid),
-        .iprobe_rsp_hit        (iprobe_rsp_hit),
-        .iprobe_rsp_line       (iprobe_rsp_line),
         .host_rd_req           (host_ram_req),
         .host_rd_word          (host_ram_rd_word),
         .host_rd_done          (host_ram_rd_done),
