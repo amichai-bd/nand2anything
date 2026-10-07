@@ -54,6 +54,13 @@ back bank are then rewritten; back reads return the new values, front-view
 reads return the old ones, and a second complete frame must reproduce the
 same CRC. A final swap exposes the rewritten bank through the front view.
 
+Warm-reset black: all 256 entries of inactive palette bank 0 are then written
+white and reset is pulsed for one clock. Reset makes bank 0 active again over
+the retained front image, yet no commit has taken effect, so every output
+pixel must be black through the first two image lines (1,280 visible image
+pixels). Palette entries never written since reset are undefined and no test
+reads them.
+
 ## Swap and palette vertical-blank contract
 
 `n2d_framebuffer_vga_vblank` and `n2d_framebuffer_vga_half_vblank` (seed `32`,

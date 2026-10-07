@@ -95,16 +95,21 @@ Fitter RAM accounting must include all 16 physical arrays: two combined
 banks (eight each), two 512x13 D-cache tag banks (one each), and all eight
 16,384x8 framebuffer CPU/scan lane copies (16 each), the bulk UART's 4096x8
 synchronous single-port staging array (four M9Ks) and the stream loader's
-512x32 simple-dual-port payload array (two M9Ks). Required allocation is
-168/182 M9Ks, leaving 14.
+512x32 simple-dual-port payload array (two M9Ks). The two palette arrays,
+512x8 `u_palette_low` and 512x4 `u_palette_high` true-dual-port
+`n2a_tdp_ram` instances ([video MAS](../video/MAS.md)), take one M9K each.
+Required allocation is 170/182 M9Ks, leaving 12.
 The DE2-115 uses the full-width framebuffer geometry: two banks of four lanes
 are `g_framebuffer[0..7]` (bank 0 lanes 0 to 3, then bank 1), sixteen
 16,384x8 CPU/scan lane copies of 16 M9Ks each, and its four-way D-cache has
-four data and four tag arrays (36 M9Ks). Its 28 arrays need 314 of its
-432 M9Ks, leaving 118; its board entry in `n2d_quartus.json` overrides the RAM
+four data and four tag arrays (36 M9Ks). Its 30 arrays need 316 of its
+432 M9Ks, leaving 116; its board entry in `n2d_quartus.json` overrides the RAM
 requirements with these counts. On both boards Quartus also infers one M9K for
-the core's 16x14 BTB tag array, so the [fitted images](#fitted-results) use
-169 and 315 blocks.
+the core's 16x14 BTB tag array, so the [fitted images](#fitted-results) used
+169 and 315 blocks before the palette moved to the two palette arrays, which
+add two blocks on each board. `ram_requirements` gates the single-port and
+simple-dual-port arrays by name, mode and geometry; the palette arrays are
+covered by the whole-table M9K accounting, not by a named requirement.
 The RAM report `Type` column is not gated (`AUTO` for inferred arrays, `M9K`
 for the explicit backends); the positive fitted M9K allocation establishes
 the implementation. Rows are matched by the explicit instance paths named in
@@ -202,7 +207,8 @@ database.
 | SOF sha256 | `a0e92a83...4995` | `ee22eb02...4e09` |
 
 Each M9K count is the required allocation of the
-[memory implementation](#memory-implementation) (314 and 168) plus one block
+[memory implementation](#memory-implementation) at those sources (314 and 168;
+316 and 170 with the palette arrays) plus one block
 Quartus infers for the 16x14 BTB tag array (reviewed warning 276020 below).
 The eight multiplier elements are the core's registered 33x33 RV32M product
 in four 18x18 embedded multipliers, with its operand registers packed into
@@ -269,7 +275,8 @@ The generated QSF explicitly defines `SYNTHESIS=1` so the common assertion
 headers select their synthesis configuration; the build structure test checks
 that definition and excludes simulation models. No Doom product file carries
 a synthesis conditional. The Quartus source list selects the Intel backends
-(`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2d_de10_lite_clock_intel.sv`,
+(`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2a_tdp_ram_intel.sv`,
+`n2d_de10_lite_clock_intel.sv`,
 `n2d_jtag_tap_intel.sv` with the common `n2a_jtag_virtual.sv` it wraps)
 in place of the portable files; never both of a pair.
 The build retains all diagnostics. Generated `db/altsyncram_*.tdf` discovery
@@ -351,10 +358,11 @@ must be zero. Unconstrained-path setup/hold counts
 must all be zero. Unsupported attributes, incomplete pin assignments and
 unused dynamic-phase constraints are fixed, not classified as safe warnings.
 
-The DE10-Lite fitted RAM table must account for all 168 M9Ks: I-cache 16,
-D-cache 18, framebuffer CPU/scan lane copies 64 each, bulk staging four and
-stream payload two, leaving 14 of 182 blocks; on the DE2-115 the framebuffer
-copies are 128 each and the four-way D-cache 36, 314 of 432 blocks. Validate
+The DE10-Lite fitted RAM table must account for all 170 M9Ks: I-cache 16,
+D-cache 18, framebuffer CPU/scan lane copies 64 each, bulk staging four,
+stream payload two and palette two, leaving 12 of 182 blocks; on the DE2-115
+the framebuffer copies are 128 each and the four-way D-cache 36, 316 of 432
+blocks. Validate
 each array's count, both used port geometries, mode and Single Clock setting.
 I-cache, framebuffer CPU, and bulk staging arrays require Single Port with Port A RDW
 `Old data`; D-cache, framebuffer scan and stream payload arrays require Simple Dual Port with
