@@ -392,6 +392,10 @@ RTL_EQUALITIES = (
 )
 
 
+# #312 study: DQ beats per column command (8 on the 16-bit bus, 4 on 32-bit)
+BEATS_PER_COLUMN = 8
+
+
 def consistency(raw, from_reset):
     """Conservation checks of one raw run; RTL equalities only from reset."""
     checks = []
@@ -413,11 +417,12 @@ def consistency(raw, from_reset):
     if 'sdram.data_beats' in raw.counters:
         # Eight DQ beats per column command; an operation can straddle each
         # counting edge (one at a dump cutoff from reset, one per window edge)
-        slack = 8 if from_reset else 16
+        bpc = BEATS_PER_COLUMN
+        slack = bpc if from_reset else 2 * bpc
         beats = total('sdram.data_beats')
-        checks.append({'check': 'SDRAM data beats == 8 x column commands up to the operations at the '
-                                'counting edges', 'got': beats, 'expected': 8 * (reads + writes),
-                       'slack': slack, 'pass': abs(beats - 8 * (reads + writes)) <= slack})
+        checks.append({'check': f'SDRAM data beats == {bpc} x column commands up to the operations at the '
+                                'counting edges', 'got': beats, 'expected': bpc * (reads + writes),
+                       'slack': slack, 'pass': abs(beats - bpc * (reads + writes)) <= slack})
     if from_reset and raw.rtl:
         for monitor, rtl in RTL_EQUALITIES:
             if rtl in raw.rtl:

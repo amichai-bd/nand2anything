@@ -71,11 +71,29 @@ module n2l_soc #(
     // default in simulation (5000 clocks); each board passes its own clock
     // (DE2-115 25 MHz, 5000 clocks). Never the pixel or
     // SDRAM clock.
-    parameter int  SOC_CLK_HZ = 25_000_000
+    parameter int  SOC_CLK_HZ = 25_000_000,
+    // #312 study prototype (simulation only, not a product contract):
+    // SDRAM_RATIO is the sdram_clk/clk frequency ratio (1, 2 or 4) with
+    // rising edges aligned; MC_FAST moves n2l_mem_ctrl into the sdram_clk
+    // domain as well; SDRAM_DQ_W is 16 (BL8) or 32 (BL4); the SDRAM_T*
+    // timings are in sdram_clk cycles; SDRAM_XLAT adds that many sdram_clk
+    // cycles to every fast-to-slow response (crossing-cost sensitivity)
+    parameter int  SDRAM_RATIO  = 1,
+    parameter bit  MC_FAST      = 1'b0,
+    parameter int  SDRAM_DQ_W   = 16,
+    parameter int  SDRAM_TRCD   = n2l_sdram_pkg::SDRAM_TRCD,
+    parameter int  SDRAM_TRP    = n2l_sdram_pkg::SDRAM_TRP,
+    parameter int  SDRAM_TRC    = n2l_sdram_pkg::SDRAM_TRC,
+    parameter int  SDRAM_TWR    = n2l_sdram_pkg::SDRAM_TWR,
+    parameter int  SDRAM_TMRD   = n2l_sdram_pkg::SDRAM_TMRD,
+    parameter int  SDRAM_XLAT   = 0,
+    parameter int SDRAM_READ_EXTRA = 0
 )
 (
     input  logic                     clk,
     input  logic                     rst,
+    // #312 study: the SDRAM-domain clock (unused when SDRAM_RATIO is 1)
+    input  logic                     sdram_clk,
 
     input  logic                     debug_halt_req,
     input  logic                     debug_pc_rst,
@@ -156,7 +174,8 @@ module n2l_soc #(
     output logic                     DRAM_CKE,
     output logic                     DRAM_CLK,
     output logic                     DRAM_CS_N,
-    inout  tri   [15:0]              DRAM_DQ,
+    inout  tri   [SDRAM_DQ_W-1:0]    DRAM_DQ,
+    output logic [1:0]               DRAM_DQM_HI,
     output logic                     DRAM_DQML,
     output logic                     DRAM_RAS_N,
     output logic                     DRAM_DQMH,
@@ -810,30 +829,76 @@ module n2l_soc #(
     assign ram_resp_same_cycle = sdram_resp_same_cycle;
     assign ram_wr_ready        = sdram_wr_ready;
 
+    //----------------------------------------------------------
+    // #312 study clocking: the SDRAM-domain clock, the MC's clock and the
+    // fast-domain enable of the last fast cycle before each slow edge
+    //----------------------------------------------------------
+    logic sdram_fclk, mc_clk, xdom_last;
+    if (SDRAM_RATIO == 1) begin : g_one_clock
+        assign sdram_fclk = clk;
+        logic unused_sdram_clk;
+        assign unused_sdram_clk = sdram_clk;
+    end else begin : g_two_clocks
+        assign sdram_fclk = sdram_clk;
+    end
+    assign mc_clk = MC_FAST ? sdram_fclk : clk;
+    n2l_study_xdom_enable #(.RATIO(SDRAM_RATIO)) u_xdom_enable (
+        .clk(clk), .fclk(sdram_fclk), .rst(sdram_rst), .last(xdom_last));
+    `N2A_ASSERT_PARAM(g_study_clocking,
+        ((SDRAM_RATIO == 1) || (SDRAM_RATIO == 2) || (SDRAM_RATIO == 4)) &&
+        ((SDRAM_RATIO > 1) || !MC_FAST) && ((SDRAM_RATIO == 1) || !BOOT_DMA_ENABLE),
+        "n2l_soc study clocking: ratio 1, 2 or 4; MC_FAST needs a fast domain; no boot DMA")
+    // The cache-side crossing (MC_FAST): slow-to-fast valids act once per
+    // slow cycle; fast late responses are held to the slow edge
+    logic mc_in_en;
+    assign mc_in_en = MC_FAST ? xdom_last : 1'b1;
+    n2l_pkg::t_mem_line_req mc_fetch_line_req, mc_data_line_req, mc_fill_line_req;
+    n2l_pkg::t_mem_word_req mc_wr_req_Q103H;
+    n2l_pkg::t_mem_line_wr  mc_wr_line_req;
+    always_comb begin
+        mc_fetch_line_req       = sdram_fetch_line_req;
+        mc_fetch_line_req.valid = sdram_fetch_line_req.valid && mc_in_en;
+        mc_data_line_req        = sdram_data_line_req;
+        mc_data_line_req.valid  = sdram_data_line_req.valid && mc_in_en;
+        mc_fill_line_req        = sdram_fill_line_req;
+        mc_fill_line_req.valid  = sdram_fill_line_req.valid && mc_in_en;
+        mc_wr_req_Q103H         = sdram_wr_req_Q103H;
+        mc_wr_req_Q103H.wr_en   = sdram_wr_req_Q103H.wr_en && mc_in_en;
+        mc_wr_req_Q103H.rd_en   = sdram_wr_req_Q103H.rd_en && mc_in_en;
+        mc_wr_line_req          = sdram_wr_line_req;
+        mc_wr_line_req.valid    = sdram_wr_line_req.valid && mc_in_en;
+    end
+    logic mc_fetch_late, mc_data_late, mc_fill_late;
+    logic [n2l_pkg::CACHE_LINE_W-1:0] mc_fetch_late_line, mc_data_late_line, mc_fill_late_line;
+    logic [2:0] mc_fetch_late_id, mc_fill_late_id;
+    logic [27:0] mc_fill_late_addr;
+    n2l_pkg::t_mem_line_resp unused_mc_fetch_resp, unused_mc_data_resp, unused_mc_fill_resp;
+    n2l_pkg::t_pmon_events mc_pmon_events, mc_pmon_acc, next_mc_pmon_acc;
+
     // Memory controller: the same channels onto one SDRAM operation at a time
     logic unused_mc_data_ready;
     n2l_mem_ctrl u_n2l_mem_ctrl (
         .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
         .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
-        .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
-        .fetch_late_id(mc_fetch_return_id), .fill_late_id(mc_fill_return_id), .fill_late_addr(mc_fill_return_addr),
-        .pmon_events (memory_pmon_events),
-        .clk                   (clk),
+        .fill_promote_valid(d_fill_promote && mc_in_en), .fill_promote_line(d_fill_promote_line),
+        .fetch_late_id(mc_fetch_late_id), .fill_late_id(mc_fill_late_id), .fill_late_addr(mc_fill_late_addr),
+        .pmon_events (mc_pmon_events),
+        .clk                   (mc_clk),
         .rst                   (sdram_rst_func),
-        .fetch_line_req        (sdram_fetch_line_req),
-        .fetch_line_resp       (sdram_fetch_line_resp),
-        .fetch_late            (sdram_fetch_late),
-        .fetch_late_line       (sdram_fetch_late_line),
-        .data_line_req         (sdram_data_line_req),
-        .data_line_resp        (sdram_data_line_resp),
-        .data_late             (sdram_data_late),
-        .data_late_line        (sdram_data_late_line),
-        .fill_line_req         (sdram_fill_line_req),
-        .fill_line_resp        (sdram_fill_line_resp),
-        .fill_late             (sdram_fill_late),
-        .fill_late_line        (sdram_fill_late_line),
-        .wr_req_Q103H          (sdram_wr_req_Q103H),
-        .wr_line_req           (sdram_wr_line_req),
+        .fetch_line_req        (mc_fetch_line_req),
+        .fetch_line_resp       (unused_mc_fetch_resp),
+        .fetch_late            (mc_fetch_late),
+        .fetch_late_line       (mc_fetch_late_line),
+        .data_line_req         (mc_data_line_req),
+        .data_line_resp        (unused_mc_data_resp),
+        .data_late             (mc_data_late),
+        .data_late_line        (mc_data_late_line),
+        .fill_line_req         (mc_fill_line_req),
+        .fill_line_resp        (unused_mc_fill_resp),
+        .fill_late             (mc_fill_late),
+        .fill_late_line        (mc_fill_late_line),
+        .wr_req_Q103H          (mc_wr_req_Q103H),
+        .wr_line_req           (mc_wr_line_req),
         .wr_ready              (sdram_wr_ready),
         .wr_free               (ram_wr_free),
         .resp_same_cycle       (sdram_resp_same_cycle),
@@ -852,6 +917,47 @@ module n2l_soc #(
         .sdram_initialized     (sdram_initialized),
         .sdram_refresh_count   (sdram_refresh_count)
     );
+    if (MC_FAST) begin : g_mc_cross
+        localparam int LW = n2l_pkg::CACHE_LINE_W;
+        logic [LW+2:0]  fetch_out;
+        logic [LW+30:0] fill_out;
+        n2l_study_xdom_pulse #(.W(LW + 3), .XLAT(SDRAM_XLAT)) u_fetch (
+            .fclk(sdram_fclk), .rst(sdram_rst_func), .last(xdom_last),
+            .in_valid(mc_fetch_late), .in_data({mc_fetch_late_id, mc_fetch_late_line}),
+            .out_valid(sdram_fetch_late), .out_data(fetch_out));
+        assign {mc_fetch_return_id, sdram_fetch_late_line} = fetch_out;
+        n2l_study_xdom_pulse #(.W(LW), .XLAT(SDRAM_XLAT)) u_data (
+            .fclk(sdram_fclk), .rst(sdram_rst_func), .last(xdom_last),
+            .in_valid(mc_data_late), .in_data(mc_data_late_line),
+            .out_valid(sdram_data_late), .out_data(sdram_data_late_line));
+        n2l_study_xdom_pulse #(.W(LW + 31), .XLAT(SDRAM_XLAT)) u_fill (
+            .fclk(sdram_fclk), .rst(sdram_rst_func), .last(xdom_last),
+            .in_valid(mc_fill_late), .in_data({mc_fill_late_id, mc_fill_late_addr, mc_fill_late_line}),
+            .out_valid(sdram_fill_late), .out_data(fill_out));
+        assign {mc_fill_return_id, mc_fill_return_addr, sdram_fill_late_line} = fill_out;
+        // PMON events: OR of the fast cycles of one slow cycle
+        assign next_mc_pmon_acc = xdom_last ? '0 : (mc_pmon_acc | mc_pmon_events);
+        `N2A_DFF_RST(mc_pmon_acc, next_mc_pmon_acc, sdram_fclk, sdram_rst_func)
+        assign memory_pmon_events = mc_pmon_acc | mc_pmon_events;
+    end else begin : g_mc_slow
+        assign sdram_fetch_late      = mc_fetch_late;
+        assign sdram_fetch_late_line = mc_fetch_late_line;
+        assign mc_fetch_return_id    = mc_fetch_late_id;
+        assign sdram_data_late       = mc_data_late;
+        assign sdram_data_late_line  = mc_data_late_line;
+        assign sdram_fill_late       = mc_fill_late;
+        assign sdram_fill_late_line  = mc_fill_late_line;
+        assign mc_fill_return_id     = mc_fill_late_id;
+        assign mc_fill_return_addr   = mc_fill_late_addr;
+        assign memory_pmon_events    = mc_pmon_events;
+        assign next_mc_pmon_acc      = '0;
+        assign mc_pmon_acc           = '0;
+        logic unused_mc_pmon_acc;
+        assign unused_mc_pmon_acc    = ^{mc_pmon_acc, next_mc_pmon_acc};
+    end
+    assign sdram_fetch_line_resp = '{valid: sdram_fetch_late, line: sdram_fetch_late_line};
+    assign sdram_data_line_resp  = '{valid: sdram_data_late,  line: sdram_data_late_line};
+    assign sdram_fill_line_resp  = '{valid: sdram_fill_late,  line: sdram_fill_late_line};
 
     // Epoch quarantine still gates the CPU memory-controller leg.
     assign sdram_req_valid_gated  = sdram_req_valid && !warm_epoch_blocked;
@@ -925,29 +1031,62 @@ module n2l_soc #(
     // pins is the harness's n2l_sdram_model or the board's IS42S16320D. On
     // the board the top drives DRAM_CLK from the PLL's phase-shifted output
     // and leaves this DRAM_CLK (= ~clk) unconnected (fpga/DE2-115.md).
+    // #312 study: the MC-to-controller crossing when only the controller is
+    // fast (slow-to-fast take once per slow cycle, response held to the slow
+    // edge); a direct connection when both share a clock
+    localparam bit CTRL_CROSS = (SDRAM_RATIO > 1) && !MC_FAST;
+    logic ctrl_req_valid, ctrl_resp_valid, ctrl_reinit_done, ctrl_reset_commit;
+    logic [n2l_sdram_pkg::SDRAM_LINE_W-1:0] ctrl_resp_data;
+    assign ctrl_req_valid    = engine_req_valid && (CTRL_CROSS ? xdom_last : 1'b1);
+    assign ctrl_reset_commit = warm_reset_commit && xdom_last;
+    if (CTRL_CROSS) begin : g_ctrl_cross
+        n2l_study_xdom_pulse #(.W(n2l_sdram_pkg::SDRAM_LINE_W), .XLAT(SDRAM_XLAT)) u_resp (
+            .fclk(sdram_fclk), .rst(sdram_rst), .last(xdom_last),
+            .in_valid(ctrl_resp_valid), .in_data(ctrl_resp_data),
+            .out_valid(sdram_resp_valid), .out_data(sdram_resp_data));
+        logic unused_reinit_data;
+        n2l_study_xdom_pulse #(.W(1), .XLAT(0)) u_reinit (
+            .fclk(sdram_fclk), .rst(sdram_rst), .last(xdom_last),
+            .in_valid(ctrl_reinit_done), .in_data(1'b0),
+            .out_valid(warm_reinit_done), .out_data(unused_reinit_data));
+    end else begin : g_ctrl_direct
+        assign sdram_resp_valid = ctrl_resp_valid;
+        assign sdram_resp_data  = ctrl_resp_data;
+        assign warm_reinit_done = ctrl_reinit_done;
+    end
+
     n2l_sdram_ctrl #(
-        .REFRESH_INTERVAL      (SDRAM_REFRESH_INTERVAL_CYCLES),
-        .REFRESH_DEADLINE      (SDRAM_REFRESH_DEADLINE_CYCLES),
-        .READ_CAPTURE          (SDRAM_READ_CAPTURE_CYCLES)
+        .REFRESH_INTERVAL      (SDRAM_REFRESH_INTERVAL_CYCLES * SDRAM_RATIO),
+        .REFRESH_DEADLINE      (SDRAM_REFRESH_DEADLINE_CYCLES * SDRAM_RATIO),
+        .READ_CAPTURE          (SDRAM_READ_CAPTURE_CYCLES),
+        .DQ_W                  (SDRAM_DQ_W),
+        .TRCD                  (SDRAM_TRCD),
+        .TRP                   (SDRAM_TRP),
+        .TRC                   (SDRAM_TRC),
+        .TWR                   (SDRAM_TWR),
+        .TMRD                  (SDRAM_TMRD),
+        .POWERUP_CYCLES        (n2l_sdram_pkg::SDRAM_POWERUP_CYCLES * SDRAM_RATIO),
+        .EARLY_MARGIN          (n2l_sdram_pkg::SDRAM_REFRESH_EARLY_MARGIN * SDRAM_RATIO),
+        .READ_EXTRA            (SDRAM_READ_EXTRA)
     ) u_n2l_sdram_ctrl (
-        .clk                   (clk),
+        .clk                   (sdram_fclk),
         .rst                   (sdram_rst),
-        .request_valid         (engine_req_valid),
+        .request_valid         (ctrl_req_valid),
         .request_write         (engine_req_write),
         .request_address       (engine_req_address),
         .request_data          (engine_req_data),
         .request_mask          (engine_req_mask),
         .request_ready         (engine_req_ready),
-        .response_valid        (sdram_resp_valid),
-        .response_data         (sdram_resp_data),
+        .response_valid        (ctrl_resp_valid),
+        .response_data         (ctrl_resp_data),
         .idle                  (sdram_idle),
         .initialized           (sdram_initialized),
         .refresh_count         (sdram_refresh_count),
         .mem_quiesce           (warm_mem_quiesce),
         .commit_pending        (warm_commit_pending),
-        .reset_commit          (warm_reset_commit),
+        .reset_commit          (ctrl_reset_commit),
         .memory_safe           (warm_memory_safe),
-        .reinit_done           (warm_reinit_done),
+        .reinit_done           (ctrl_reinit_done),
         .engine_ready          (sdram_engine_ready),
         .DRAM_ADDR             (DRAM_ADDR),
         .DRAM_BA               (DRAM_BA),
@@ -956,6 +1095,7 @@ module n2l_soc #(
         .DRAM_CLK              (DRAM_CLK),
         .DRAM_CS_N             (DRAM_CS_N),
         .DRAM_DQ               (DRAM_DQ),
+        .DRAM_DQM_HI           (DRAM_DQM_HI),
         .DRAM_DQML             (DRAM_DQML),
         .DRAM_RAS_N            (DRAM_RAS_N),
         .DRAM_DQMH             (DRAM_DQMH),

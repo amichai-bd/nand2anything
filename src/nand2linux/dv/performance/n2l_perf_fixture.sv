@@ -24,7 +24,18 @@ module n2l_perf_fixture #(
     parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
     parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
     // 0 builds the identical closure without any telemetry monitor
-    parameter bit TELEMETRY = 1'b1
+    parameter bit TELEMETRY = 1'b1,
+    // #312 study prototype (n2l_halt_fixture / n2l_soc)
+    parameter int SDRAM_RATIO  = 1,
+    parameter bit MC_FAST      = 1'b0,
+    parameter int SDRAM_DQ_W   = 16,
+    parameter int SDRAM_TRCD   = n2l_sdram_pkg::SDRAM_TRCD,
+    parameter int SDRAM_TRP    = n2l_sdram_pkg::SDRAM_TRP,
+    parameter int SDRAM_TRC    = n2l_sdram_pkg::SDRAM_TRC,
+    parameter int SDRAM_TWR    = n2l_sdram_pkg::SDRAM_TWR,
+    parameter int SDRAM_TMRD   = n2l_sdram_pkg::SDRAM_TMRD,
+    parameter int SDRAM_XLAT   = 0,
+    parameter int SDRAM_READ_EXTRA = 0
 ) (
     output bit          clk,
     input  logic        rst,
@@ -124,7 +135,10 @@ module n2l_perf_fixture #(
     assign sdram_pins = {sdram_pin_cs_n, sdram_pin_command, sdram_pin_bank, sdram_pin_address};
     n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b0),
         .ICACHE_SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .ICACHE_WAY_WIDTH(ICACHE_WAY_WIDTH),
-        .DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH)) u_fixture (
+        .DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH),
+        .SDRAM_RATIO(SDRAM_RATIO), .MC_FAST(MC_FAST), .SDRAM_DQ_W(SDRAM_DQ_W),
+        .SDRAM_TRCD(SDRAM_TRCD), .SDRAM_TRP(SDRAM_TRP), .SDRAM_TRC(SDRAM_TRC),
+        .SDRAM_TWR(SDRAM_TWR), .SDRAM_TMRD(SDRAM_TMRD), .SDRAM_XLAT(SDRAM_XLAT), .SDRAM_READ_EXTRA(SDRAM_READ_EXTRA)) u_fixture (
         .clk, .rst, .dv_ps2_clk(1'b1), .dv_ps2_data(1'b1), .halt, .halted,
         .rx_valid, .rx_byte, .tx_valid, .tx_byte,
         .host_cmd, .host_address, .host_data, .host_mask, .host_status, .host_read_data,
@@ -422,7 +436,16 @@ module n2l_perf_fixture #(
             .admit_reason(d_admit_reason)
         );
 
-        n2l_perf_mem u_mem (
+        // #312 study: end-to-end latency at the cache side of the crossing
+        logic study_fetch_late, study_fill_late;
+        logic [2:0] study_fetch_late_id, study_fill_late_id;
+        assign study_fetch_late    = MC_FAST ? u_fixture.u_n2l_soc.sdram_fetch_late   : `N2L_PERF_MC.fetch_late;
+        assign study_fetch_late_id = MC_FAST ? u_fixture.u_n2l_soc.mc_fetch_return_id : `N2L_PERF_MC.fetch_late_id;
+        assign study_fill_late     = MC_FAST ? u_fixture.u_n2l_soc.sdram_fill_late    : `N2L_PERF_MC.fill_late;
+        assign study_fill_late_id  = MC_FAST ? u_fixture.u_n2l_soc.mc_fill_return_id  : `N2L_PERF_MC.fill_late_id;
+        n2l_perf_mem #(.RATIO(SDRAM_RATIO), .MC_FAST(MC_FAST),
+            .BEATS(n2l_sdram_pkg::SDRAM_LINE_W / SDRAM_DQ_W)) u_mem (
+            .fclk(u_fixture.u_n2l_soc.sdram_fclk), .last(u_fixture.u_n2l_soc.xdom_last),
             .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .fetch_req_valid(`N2L_PERF_MC.fetch_line_req.valid),
             .fetch_req_ready(`N2L_PERF_MC.fetch_req_ready),
@@ -457,11 +480,11 @@ module n2l_perf_fixture #(
             .inflight_write(`N2L_PERF_MC.inflight_write_Q1H),
             .read_done(`N2L_PERF_MC.read_done),
             .write_done(`N2L_PERF_MC.write_done),
-            .fetch_late(`N2L_PERF_MC.fetch_late),
-            .fetch_late_id(`N2L_PERF_MC.fetch_late_id),
+            .fetch_late(study_fetch_late),
+            .fetch_late_id(study_fetch_late_id),
             .data_late(`N2L_PERF_MC.data_late),
-            .fill_late(`N2L_PERF_MC.fill_late),
-            .fill_late_id(`N2L_PERF_MC.fill_late_id),
+            .fill_late(study_fill_late),
+            .fill_late_id(study_fill_late_id),
             .sdram_req_valid(`N2L_PERF_MC.sdram_req_valid),
             .sdram_req_ready(`N2L_PERF_MC.sdram_req_ready),
             .sdram_phase(`N2L_PERF_SD.state_Q1H.phase),
