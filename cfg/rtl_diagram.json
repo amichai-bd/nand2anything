@@ -186,7 +186,7 @@
         },
         "de10-lite-synthesis": {
           "kind": "synthesis",
-          "summary": "DE10-Lite board top from the Quartus source list in n2d_quartus.json with the SYNTHESIS=1 macro the Quartus generator (src/nand2doom/tools/quartus.py) sets, plus any VERILOG_MACRO of the settings fragment. Intended for the integrated closure whose list selects the Intel clock and memory backends; altpll and altsyncram are declared opaque boundaries and the build fails if either is not actually instantiated.",
+          "summary": "DE10-Lite board top from the Quartus source list in n2d_quartus.json with the SYNTHESIS=1 macro the Quartus generator (src/nand2doom/tools/quartus.py) sets, plus any VERILOG_MACRO of the settings fragment. Intended for the integrated closure whose list selects the Intel clock and memory backends and the board-only Virtual JTAG endpoint; altpll, altsyncram and sld_virtual_jtag are declared opaque boundaries and the build fails if any is not actually instantiated.",
           "sources": {
             "json": "src/nand2doom/cfg/n2d_quartus.json",
             "key": "sources"
@@ -194,7 +194,8 @@
           "top": "n2d_de10_lite",
           "opaque_modules": [
             "altpll",
-            "altsyncram"
+            "altsyncram",
+            "sld_virtual_jtag"
           ],
           "defines": [
             "SYNTHESIS=1"

@@ -109,7 +109,7 @@ class ConfigTests(unittest.TestCase):
         doom = {profile.name: profile for profile in cfg.project("nand2doom").profiles}
         self.assertIn("SYNTHESIS=1", doom["de10-lite-synthesis"].defines)
         self.assertEqual(doom["de10-lite-synthesis"].source_origin, "src/nand2doom/cfg/n2d_quartus.json#sources")
-        self.assertEqual(set(doom["de10-lite-synthesis"].opaque_modules), {"altpll", "altsyncram"})
+        self.assertEqual(set(doom["de10-lite-synthesis"].opaque_modules), {"altpll", "altsyncram", "sld_virtual_jtag"})
         self.assertEqual(doom["system-synthesis-guards"].kind, "simulation")
 
 
@@ -137,6 +137,19 @@ class OpaqueStubBindingTests(unittest.TestCase):
         self.assertIn("init_file_layout", declared_params)
         self.assertFalse(re.search(r"\b(always|initial|assign|\$readmemh)\b", body), "opaque stub must not model behavior")
         self.assertFalse(re.search(r"\blogic\s*\[[^\]]*\]\s*\w+\s*\[[^\]]*\]\s*;", body), "opaque stub must not declare storage")
+
+    def test_virtual_jtag_stub_declares_exactly_the_wrapper_bindings(self) -> None:
+        import re
+        stub = re.sub(r"//[^\n]*", "", (REPO_ROOT / diagram_config.STUB_FILES["sld_virtual_jtag"]).read_text())
+        declared_params = set(re.findall(r"parameter\s+\w+\s+(\w+)\s*=", stub))
+        declared_ports = set(re.findall(r"^\s*(?:input|output)\s+logic\s*(?:\[[^\]]*\])?\s*(\w+)", stub, re.M))
+        wrapper = re.sub(r"//[^\n]*", "", (REPO_ROOT / "src/common/rtl/n2a_jtag_virtual.sv").read_text())
+        block = wrapper[wrapper.index("sld_virtual_jtag #("):]
+        params_text, ports_text = block.split(") u_vjtag (", 1)
+        self.assertEqual(set(re.findall(r"\.(\w+)\s*\(", params_text)), declared_params)
+        self.assertEqual(set(re.findall(r"\.(\w+)\s*\(", ports_text.split(");", 1)[0])), declared_ports)
+        module_body = stub[stub.index("module sld_virtual_jtag"):stub.index("endmodule")]
+        self.assertFalse(re.search(r"\b(always\w*|initial|assign)\b", module_body), "opaque stub must not model behavior")
 
 
 class CuratedSummaryTests(unittest.TestCase):
@@ -218,6 +231,21 @@ class CuratedSummaryTests(unittest.TestCase):
             loader = next(p for p in cfg.project("nand2linux").profiles if p.name == 'loader-simulation')
             declared = {d.name for f in loader.sources for d in sources.scan_definitions(REPO_ROOT/f, f)}
             self.assertEqual(declared - bad.keys(), {name})
+
+    def test_doom_selected_design_definitions_are_curated(self) -> None:
+        import json
+        import diagram_sources as sources
+
+        cfg = diagram_config.load_config(REPO_ROOT / "cfg/rtl_diagram.json", REPO_ROOT)
+        common = json.loads((REPO_ROOT / "wiki/src/common/rtl-diagram/summaries.json").read_text())
+        local = json.loads((REPO_ROOT / "wiki/src/nand2doom/rtl-diagram/summaries.json").read_text())
+        curated = common | local
+        for profile in cfg.project("nand2doom").profiles:
+            names = {definition.name for source in profile.sources
+                     for definition in sources.scan_definitions(REPO_ROOT / source, source)}
+            self.assertFalse(names - curated.keys(), profile.name)
+            for name in names:
+                self.assertTrue(curated[name].strip(), name)
 
     def test_linux_current_profile_contract_and_adversaries(self) -> None:
         import copy

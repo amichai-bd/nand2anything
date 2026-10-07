@@ -23,5 +23,19 @@
   "n2d_integrated_system": "Simulation-only integration top: n2d_system plus the fast preload SDRAM subsystem and observation/preload ports for the cocotb tests.",
   "n2d_memory_fast_preload_subsystem": "Simulation-only arbiter plus fast SDRAM model with manifest preload and forced-error injection.",
   "n2d_sdram_fast_model": "Simulation-only fixed-latency SDRAM line model with preload port; not a pin-level SDRAM.",
-  "n2d_pkg": "nand2doom project package: debug-interface port-group structs, host debug protocol constants and pure combinational helpers shared by the UART debug engine, bulk framing and the platform; no state, no timing."
+  "n2d_pkg": "nand2doom project package: debug-interface port-group structs, host debug protocol constants and pure combinational helpers shared by the UART debug engine, bulk framing and the platform; no state, no timing.",
+  "n2d_if": "Q100H fetch stage and Q101H two-entry instruction queue: owns the fetch PC, drops stale responses after a flush, and statically predicts JAL, backward branches and stacked returns.",
+  "n2d_dec": "Combinational Q102H decode: register, function and immediate fields, RV32IM class, operand use, destination-write intent and legality of every class except base OP/OP-IMM.",
+  "n2d_exe": "Q102H execute: forwards the newest Q103H..Q105H result, forms the ALU/link/CSR/divide result, resolves branches, jumps and MRET against the fetch prediction, and computes access addresses and traps.",
+  "n2d_ma": "Q103H memory-access completion: holds the pipeline while a load/store response is owed, extends load data, turns an error response into a precise access trap and builds the Q104H record.",
+  "n2d_wb": "Q105H writeback: writes the committed destination register and publishes the registered in-order retirement/trap observation port.",
+  "n2d_ctrl": "Pipeline control: Q102H hazard bubbles, serialization of CSR/SYSTEM work and exceptions for precise traps, non-speculative data-request issue, flush/redirect priority and halt drain.",
+  "n2d_csr": "Machine-mode CSR file and trap state: CSR read/modify/write, trap entry and MRET on the commit edge, mcycle/minstret with mcountinhibit, and the owner of the n2d_pmon counters.",
+  "n2d_muldiv": "RV32M unit: two-edge pipelined multiply in the embedded multipliers and an iterative radix-2 restoring divider with early out.",
+  "n2d_jtag_tap": "Virtual JTAG scan source for the keyboard endpoint. The Intel backend wraps n2a_jtag_virtual (sld_virtual_jtag); the portable backend is an idle TAP whose strobes stay low.",
+  "n2d_uart_stream": "Streaming image-load session router on the shared debug UART: CRC-checked, absolute-address, idempotent frames committed through atomic debug transactions while the next frame arrives.",
+  "n2a_jtag_keyboard": "Common Virtual JTAG keyboard endpoint: one held command/response mailbox that offers host bytes to the consumer's PS/2 byte stream, with no byte FIFO.",
+  "n2a_jtag_virtual": "Common board-only Intel Virtual JTAG wrapper (sld_virtual_jtag, manual instance 0, two-bit IR) exposing neutral scan ports.",
+  "n2a_sdp_ram_enabled": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
+  "n2d_core_pkg": "Pipelined RV32IM core package: opcode and instruction constants, the Q102H decode record and the Q100H..Q105H stage payload records of n2d_rv32im_core."
 }
