@@ -17,7 +17,8 @@ def validate(target, baseline, reader):
         'n2l_halt_fixture', 'src.nand2linux.dv.platform.test_g2_cache_events', 'canonical_cache_events')
     assert (target['clock_hz'], target['default_seed'], target['max_cycles'],
             target['timeout_seconds'], target['public_depth']) == (25000000, 85, 50000, 120, 1)
-    assert not target.get('runtime_inputs') and not target.get('timescale')
+    # The halt closure's composed targets compile at 1ns/1ps (no TIMESCALEMOD mix)
+    assert not target.get('runtime_inputs') and target.get('timescale') == '1ns/1ps'
     paths = target['sources'][1:] + ['src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh']
     assert paths == list(HALT_PINS)
     for path, digest in HALT_PINS.items():
