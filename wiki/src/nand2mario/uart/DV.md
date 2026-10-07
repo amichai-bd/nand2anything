@@ -12,8 +12,15 @@
   test, so the model and the RTL cannot share a CRC mistake.
 - The host tool's [unit test](../../../../src/nand2mario/tools/tests/test_cart_loader.py)
   covers the CRC check value, frame encoding and decoding, chunking, the
-  session's retries and final errors against a fake device, and the dump
-  transport and command line.
+  session's retries and final errors against a fake byte-queue device: a
+  truncated CRC tail alone and followed by the next frame, a corrupted SYNC,
+  line noise before a frame and noise with no SYNC, mismatched command,
+  address, RAM-bit and length echoes, a delayed WRITE ACK whose duplicate
+  must not complete a later WRITE, a stale ACK with the real reply lost, a
+  queued PING reply that HOLD must not accept, and the stale-frame bound;
+  each recovers or fails with a loader error, never a false success. Each of
+  these tests fails on the session before this recovery existed. The dump
+  transport and command line are covered too.
 
 ## `n2m_uart_loader`
 

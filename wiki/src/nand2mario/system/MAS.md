@@ -53,11 +53,22 @@ owned Verilator model where simulation needs the behavior.
   only its own request through the same handshake (nine or ten clocks plus a
   possible refresh), still inside the machine cycle.
 - Load port: `direct_request` is built from `rom_load_write_i`/
-  `rom_load_address_i`/`rom_load_data_i` (a ROM write); `load_request =
-  rom_load_write_i ? direct_request : loader_request` →
-  `u_backing.load_request_i`; `u_backing.load_ready_o` → `rom_load_ready_o`
-  and, gated by `!rom_load_write_i`, `u_loader.load_ready_i`;
-  `u_backing.load_response_o` → `u_loader.load_response_i`. The accepted
+  `rom_load_address_i`/`rom_load_data_i` (a ROM write), valid only while
+  `load_outstanding_q` (`N2A_DFF_RST`, set by an accepted load, cleared by
+  its response) is low; `load_request = rom_load_write_i ? direct_request :
+  loader_request` → `u_backing.load_request_i`; `u_backing.load_ready_o`
+  gated by `!load_outstanding_q` → `rom_load_ready_o`, and gated by
+  `!rom_load_write_i` → `u_loader.load_ready_i`;
+  `u_backing.load_response_o` → `u_loader.load_response_i` only for the
+  loader's own requests: `load_owner_direct_q` (`N2A_DFF_RST_EN`, system
+  reset) records on each acceptance edge whether the accepted request was a
+  direct preload write, and the loader's response valid is the backing's
+  masked by it; direct writes are fire-and-forget. Because every response
+  arrives on an edge after its acceptance and at most one load is
+  outstanding (the on-chip backing answers on the next edge, the SDRAM
+  backing is not ready before it answers), a request accepted on the edge of
+  the previous response changes the owner only after that response was
+  routed. The accepted
   ROM write (`load_accept && write && !ram`) with the request's address and
   data → `u_cartridge.load_*` (header capture).
 - `u_loader` (`n2m_uart_loader`, `UART_CLKS_PER_BIT`): `uart_rx_i`/
@@ -114,8 +125,10 @@ constant with the on-chip backing. Verilator elaborates the composition with no 
 on the held request and block registers, and the cartridge path from the
 live request to the backing's store address is purely feed-forward with a
 registered response. One assertion requires the five
-block claims to be one-hot or zero, and one that the direct preload port
-is never written while the loader presents or awaits a load request.
+block claims to be one-hot or zero, one that the direct preload port is
+never written while the loader presents or awaits a load request, and one
+(with an assertion-only outstanding flag) that no load response arrives
+without an accepted load request.
 
 ## Integration rules
 
@@ -144,6 +157,8 @@ fact.
   [image expander](../../../../src/nand2mario/tools/mbc1_image.py)
 - [VGA frame test](../../../../src/nand2mario/dv/system/test_system_vga.py)
   (the same program)
+- [Direct preload test](../../../../src/nand2mario/dv/system/test_system_preload.py)
+  (the SDRAM boot program on the on-chip backing)
 - [SDRAM boot test](../../../../src/nand2mario/dv/system/test_system_sdram.py),
   [its fixture](../../../../src/nand2mario/dv/system/n2m_system_sdram_fixture.sv)
   and [its program](../../../../src/nand2mario/sw/system/sdram_boot.asm)

@@ -146,7 +146,8 @@ only after the response was sampled. The load port is accepted regardless of
 any core reset; only the system `reset_i` resets a backing, and reset drops
 a pending response without touching the stores. The composition feeds each
 accepted ROM write (`valid && write && !ram && ready`) to the mapper's
-header capture on that edge.
+header capture on that edge, and routes each response to the requester
+that owns the accepted request ([system HAS](../system/HAS.md#cartridge-backing)).
 
 ## On-chip backing
 

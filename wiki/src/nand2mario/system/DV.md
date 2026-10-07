@@ -481,10 +481,70 @@ N2M_SYSTEM_IMAGE=workdir/nand2mario/system_sdram/software/cartridge.gb \
   python3 tools/build/build.py test n2m_system_sdram
 ```
 
-The regression entry `registry:n2m_system_sdram:test` (mario `level2`: alone
-it exceeds the soft 600-second `level1` group budget) performs all three
+The regression entry `registry:n2m_system_sdram:test` performs all three
 steps through `src/nand2mario/tools/system_regression.py --program
 system_sdram` in fresh output directories.
+It sits in mario `level2`: its calibration measured
+574 s and a review rerun 382 s, which on top of the rest of mario `level1`
+(another 500 to 600 s of a whole-group run at two or three jobs) would put
+that group well past its soft 600-second budget. It remains required
+acceptance for the SDRAM backing and is run explicitly
+(`regress.py run --area mario --level level2`).
+
+## `n2m_system` direct preload
+
+The `n2m_system_preload` cocotb target runs `n2m_system` itself (on-chip
+backing, 128 KiB / 32 KiB set by the target's parameters, loader at 8 clocks
+per bit) with the [SDRAM boot image](#n2m_system-sdram-boot). The bench plays
+the host on `uart_rx_i`/`uart_tx_o` at the bit level and drives the direct
+preload port. It guards the routing of the shared load port: before the fix,
+the first direct write after reset delivered its response to the idle loader
+and tripped `u_loader.load_response_requested`.
+
+Sequence and checks:
+
+0. Power-up garbage in every store and in the mapper's header registers;
+   reset released; `core_reset_o` low at once (the on-chip backing needs no
+   initialization).
+1. The whole image is written through the direct preload port, starting
+   right after reset with the console core running whatever the backing
+   holds; each write is held until `rom_load_ready_o` accepts it, which the
+   on-chip backing does on every second edge (one write outstanding). Every load response
+   belongs to the direct port; the loader's assertion and the system's
+   `system_load_response_requested` are live throughout.
+2. PING (initialized, not held, no flags) and HOLD over the UART; 256-byte
+   READs at six offsets (start, header page, bank 1, bank 1 end, bank 4
+   pattern area, image end) equal the image, proving the direct writes landed
+   and the loader receives exactly its own responses.
+3. With the core held: a 16-byte direct patch in bank 4's unused pattern
+   bytes, READ back over the UART; a UART WRITE restoring the original
+   bytes; a direct rewrite of the same bytes right after that frame; a
+   final READ shows the original. The mapper's header registers hold the
+   image's header captured from the direct preload.
+4. RELEASE and the SDRAM boot test's verification: every retirement matches
+   the oracle at the unstretched cadence, code executes from banks 0-7, the
+   exact and pinned WRAM signature, and after a second HOLD the cartridge RAM
+   read back over the UART, with the WRAM negative control.
+
+Bounds: 3,000,000 system edges and the builder's 300-second wall timeout.
+
+`n2m_system_sdram_preload` runs the same scenario on the
+[SDRAM boot fixture](#n2m_system-sdram-boot) (SDRAM backing, host PHYs, the
+fixture now passes the direct preload port through). Before step 1 a direct
+write of byte 0 is presented while system reset is still high: `rom_load_ready_o`
+stays low through reset and the SDRAM power-up (the core stays in reset
+too), rises only once the SDRAM initialized (within a few clocks, between
+the now-running core's fetches, which win a shared edge), the held write is
+accepted on that edge and lands in the device model. The preload then
+runs through the controller at its own pace (each write held until ready),
+and after the verification the device model holds the header word and the
+last word of bank 7. Bounds: 4,000,000 system edges and the builder's
+900-second wall timeout.
+
+The regression entries `registry:n2m_system_preload:test` and
+`registry:n2m_system_sdram_preload:test` build and expand the image through
+`src/nand2mario/tools/system_regression.py --program system_preload` and
+`--program system_sdram_preload` in fresh output directories.
 
 ## Limits
 

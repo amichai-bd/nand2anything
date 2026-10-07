@@ -29,6 +29,11 @@ MAX_PAYLOAD = 256
 HEADER_BYTES = 7                 # SYNC status command address(3) length-1
 CRC_BYTES = 2
 DEFAULT_BAUD = 115200
+# Recovery bounds: bytes skipped while looking for a SYNC, stale frames
+# discarded per exchange, and bytes drained before a retry.
+RESYNC_LIMIT = 2 * (HEADER_BYTES + MAX_PAYLOAD + CRC_BYTES)
+STALE_FRAME_LIMIT = 4
+DRAIN_LIMIT = 64 * 1024
 
 
 def crc16(data, crc=CRC_INIT):
@@ -149,23 +154,68 @@ class Session:
     """Stop-and-wait exchanges over a byte transport with `write(bytes)` and
     `read(count) -> bytes` (returning fewer bytes on timeout)."""
 
-    def __init__(self, transport, retries=3, log=None):
+    def __init__(self, transport, retries=3, log=None, retry_pause=0.05):
         self.transport = transport
         self.retries = retries
+        self.retry_pause = retry_pause
         self.log = log or (lambda message: None)
 
-    def exchange(self, frame):
-        self.transport.write(frame)
-        header = self.transport.read(HEADER_BYTES)
+    def drain(self):
+        """Discard whatever input is queued (stale or misframed bytes) so the
+        next attempt starts at a frame boundary; bounded."""
+        for _ in range(DRAIN_LIMIT // 256):
+            if not self.transport.read(256):
+                return
+
+    def read_frame(self):
+        """One response frame: skip to the next SYNC (bounded), then the
+        header, then the length the header implies. A timeout, a missing
+        SYNC or a short tail raises LoaderError."""
+        for _ in range(RESYNC_LIMIT):
+            sync = self.transport.read(1)
+            if not sync:
+                raise LoaderError('response timeout')
+            if sync[0] == SYNC:
+                break
+        else:
+            raise LoaderError('no response frame sync')
+        header = sync + self.transport.read(HEADER_BYTES - 1)
         if len(header) < HEADER_BYTES:
-            raise LoaderError('response timeout')
-        rest = self.transport.read(response_total_length(header) - HEADER_BYTES)
-        response = decode_response(header + rest)
-        if not response.crc_ok:
-            raise LoaderError('response CRC mismatch')
-        return response
+            raise LoaderError('truncated response header')
+        try:
+            total = response_total_length(header)
+            rest = self.transport.read(total - HEADER_BYTES)
+            if len(rest) < total - HEADER_BYTES:
+                raise LoaderError('truncated response tail')
+            return decode_response(header + rest)
+        except ValueError as error:
+            raise LoaderError(f'malformed response: {error}') from error
+
+    def exchange(self, frame):
+        """Send one request frame and return its response. A CRC-valid frame
+        whose echoed command, address or length differs from the request is
+        a stale or delayed reply to an earlier request: it is discarded and
+        the next frame is read, at most STALE_FRAME_LIMIT times. A timeout, a
+        short or malformed frame or a CRC failure raises LoaderError so the
+        caller drains the input and retries. Only BAD_CRC answers are exempt
+        from the echo check (the loader echoes the fields it received, which
+        are then untrusted); the caller retries those anyway."""
+        expected = (frame[1], frame[2] | frame[3] << 8 | frame[4] << 16, frame[5] + 1)
+        self.transport.write(frame)
+        for _ in range(STALE_FRAME_LIMIT + 1):
+            response = self.read_frame()
+            if not response.crc_ok:
+                raise LoaderError('response CRC mismatch')
+            if response.code == STATUS_BAD_CRC:
+                return response
+            echoed = (response.command, response.address, response.length)
+            if echoed == expected:
+                return response
+            self.log(f'discarding a stale response {echoed}, expected {expected}')
+        raise LoaderError('no response matching the request')
 
     def command(self, command, address=0, payload=b'', length=1):
+        """One command with bounded retries; every request is idempotent."""
         frame = encode_request(command, address, payload, length)
         last = None
         for attempt in range(self.retries + 1):
@@ -174,7 +224,8 @@ class Session:
             except LoaderError as error:
                 last = str(error)
                 self.log(f'retry {attempt + 1}: {last}')
-                time.sleep(0.05)
+                time.sleep(self.retry_pause)
+                self.drain()
                 continue
             if response.ok:
                 return response
@@ -182,6 +233,7 @@ class Session:
             if response.code in (STATUS_BAD_COMMAND, STATUS_BAD_ARGUMENT, STATUS_NOT_HELD, STATUS_BAD_ADDRESS):
                 break
             self.log(f'retry {attempt + 1}: {last}')
+            self.drain()
         raise LoaderError(f'command {command:#04x} failed: {last}')
 
     def ping(self):

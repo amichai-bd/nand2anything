@@ -11,16 +11,31 @@ from src.nand2mario.tools import cart_loader as loader
 
 
 class FakeDevice:
-    """A loader-protocol device: holds state, stores bytes, and can be told
-    to corrupt or drop the next response."""
+    """A loader-protocol device over a byte queue, like a serial port: each
+    request appends its response to `pending`, and the next response can be
+    dropped, delayed until after the next request, truncated, CRC-corrupted,
+    given a corrupted SYNC, or have its echo rewritten (CRC kept valid);
+    `inject` queues arbitrary bytes (stale frames, line noise)."""
 
     def __init__(self):
         self.held = False
         self.rom = bytearray(loader.ROM_BYTES)
         self.ram = bytearray(loader.RAM_BYTES)
         self.pending = b''
-        self.drop_next = self.corrupt_next = False
+        self.drop_next = self.corrupt_next = self.truncate_next = self.bad_sync_next = False
+        self.delay_next = False
+        self.delayed = b''
+        self.echo_next = None
         self.requests = []
+
+    @staticmethod
+    def frame_for(status, command, echo, data=b''):
+        body = bytes([status, command]) + bytes(echo) + bytes(data)
+        crc = loader.crc16(body)
+        return bytes([loader.SYNC]) + body + bytes([crc & 0xFF, crc >> 8])
+
+    def inject(self, data):
+        self.pending += bytes(data)
 
     def write(self, frame):
         self.requests.append(bytes(frame))
@@ -44,16 +59,31 @@ class FakeDevice:
                 store[offset:offset + length] = body[5:]
             elif command == loader.CMD_READ:
                 data = bytes(store[offset:offset + length])
-        response = bytes([(self.held << 7) | 0x40 | code, command]) + bytes(body[1:5]) + data
-        crc = loader.crc16(response)
-        frame = bytes([loader.SYNC]) + response + bytes([crc & 0xFF, crc >> 8])
+        echo = bytes(body[1:5])
+        if self.echo_next is not None:
+            command_echo, echo = self.echo_next(command, echo)
+            self.echo_next = None
+        else:
+            command_echo = command
+        response = self.frame_for((self.held << 7) | 0x40 | code, command_echo, echo, data)
         if self.corrupt_next:
-            frame = frame[:-1] + bytes([frame[-1] ^ 1])
+            response = response[:-1] + bytes([response[-1] ^ 1])
             self.corrupt_next = False
+        if self.truncate_next:
+            response = response[:-1]
+            self.truncate_next = False
+        if self.bad_sync_next:
+            response = bytes([0x5A]) + response[1:]
+            self.bad_sync_next = False
         if self.drop_next:
-            frame = b''
+            response = b''
             self.drop_next = False
-        self.pending = frame
+        self.pending += self.delayed
+        self.delayed = b''
+        if self.delay_next:
+            self.delayed, response = response, b''
+            self.delay_next = False
+        self.pending += response
 
     def read(self, count):
         data, self.pending = self.pending[:count], self.pending[count:]
@@ -119,6 +149,123 @@ class CartLoaderTests(unittest.TestCase):
         session.write(5, b'\x11\x22', ram=True)
         self.assertEqual(session.read(5, 2, ram=True), b'\x11\x22')
         self.assertEqual(bytes(device.rom[5:7]), image[5:7])
+
+    def session(self, device, retries=2):
+        return loader.Session(device, retries=retries, retry_pause=0)
+
+    def test_truncated_tail_is_retried_with_framing_restored(self):
+        device = FakeDevice()
+        session = self.session(device)
+        device.truncate_next = True
+        self.assertTrue(session.ping().ok)
+        self.assertEqual(len(device.requests), 2, 'the truncated CRC tail was retried')
+        self.assertEqual(device.pending, b'', 'nothing left misframed in the queue')
+        # A truncated tail followed at once by the next frame misframes the
+        # read; the CRC rejects it, the drain restores framing, the retry
+        # succeeds and the following command is not confused.
+        device.held = True
+        device.truncate_next = True
+        session.write(0x10, b'\x11\x22')
+        self.assertEqual(bytes(device.rom[0x10:0x12]), b'\x11\x22')
+        self.assertEqual(session.read(0x10, 2), b'\x11\x22')
+        self.assertEqual(device.pending, b'')
+
+    def test_corrupted_header_is_retried(self):
+        device = FakeDevice()
+        session = self.session(device)
+        device.bad_sync_next = True
+        self.assertTrue(session.ping().ok)
+        self.assertEqual(len(device.requests), 2)
+        # Line noise before a good frame is skipped by the SYNC search.
+        device.inject(b'\x00\x5a\xff')
+        self.assertTrue(session.hold().ok)
+        self.assertEqual(len(device.requests), 3, 'noise before the frame needs no retry')
+        # Noise without any SYNC within the bound is a transport error, not a crash.
+        noise = type('Noise', (), {'write': lambda self, f: None, 'read': lambda self, n: b'\x5a' * n})()
+        with self.assertRaises(loader.LoaderError):
+            loader.Session(noise, retries=1, retry_pause=0).ping()
+
+    def test_mismatched_echo_is_never_accepted(self):
+        device = FakeDevice()
+        device.held = True
+        session = self.session(device, retries=1)
+        rewrites = (lambda c, e: (loader.CMD_READ, e),                       # command
+                    lambda c, e: (c, bytes([e[0] ^ 1]) + e[1:]),             # address low byte
+                    lambda c, e: (c, e[:2] + bytes([e[2] ^ 0x20]) + e[3:]),  # RAM bit
+                    lambda c, e: (c, e[:3] + bytes([e[3] ^ 1])))             # length
+        for rewrite in rewrites:
+            with self.subTest(rewrite=rewrite):
+                device.requests.clear()
+                device.echo_next = rewrite
+                session.write(0x40, b'\x99\x98')
+                self.assertEqual(len(device.requests), 2, 'the mismatched echo was discarded and the write retried')
+        # Every reply mismatching exhausts the bounded retries.
+        always = FakeDevice()
+        always.held = True
+        original = always.write
+
+        def write(frame):
+            always.echo_next = rewrites[1]
+            original(frame)
+        always.write = write
+        with self.assertRaises(loader.LoaderError):
+            self.session(always).write(0x40, b'\x01')
+        self.assertEqual(len(always.requests), 3)
+        # A BAD_CRC answer's echo is exempt: it is reported, then retried.
+        bad = loader.encode_request(loader.CMD_PING)
+        self.assertEqual(self.session(FakeDevice()).exchange(bad[:-1] + bytes([bad[-1] ^ 1])).code,
+                         loader.STATUS_BAD_CRC)
+
+    def test_stale_write_ack_does_not_complete_a_later_write(self):
+        device = FakeDevice()
+        device.held = True
+        session = self.session(device)
+        # The first WRITE's reply is delayed past its timeout: the retry
+        # resends it and both replies arrive; the duplicate stays queued.
+        device.delay_next = True
+        session.write(0, b'A')
+        self.assertEqual(len(device.requests), 2)
+        self.assertTrue(device.pending, 'a duplicate ACK for offset 0 is still queued')
+        # The next WRITE reads that stale ACK first; it must be discarded and
+        # the real reply for offset 256 awaited.
+        session.write(256, b'B')
+        self.assertEqual((device.rom[0], device.rom[256]), (ord('A'), ord('B')))
+        self.assertEqual(device.pending, b'')
+        # A stale ACK with the real reply lost: never reported as success
+        # without a retry that actually reaches the device.
+        device.inject(device.frame_for(0xC0, loader.CMD_WRITE, loader.address_field(0).to_bytes(3, 'little') + b'\x00'))
+        device.drop_next = True
+        before = len(device.requests)
+        session.write(512, b'C')
+        self.assertEqual(device.rom[512], ord('C'))
+        self.assertEqual(len(device.requests), before + 2)
+        device.inject(device.frame_for(0xC0, loader.CMD_WRITE, loader.address_field(0).to_bytes(3, 'little') + b'\x00'))
+        device.drop_next = True
+        with self.assertRaises(loader.LoaderError):
+            self.session(device, retries=0).write(768, b'D')
+
+    def test_hold_does_not_accept_a_ping_reply(self):
+        device = FakeDevice()
+        session = self.session(device)
+        device.inject(device.frame_for(0x40, loader.CMD_PING, b'\x00\x00\x00\x00'))
+        response = session.hold()
+        self.assertEqual(response.command, loader.CMD_HOLD)
+        self.assertTrue(response.held and device.held)
+        device.held = False
+        device.inject(device.frame_for(0x40, loader.CMD_PING, b'\x00\x00\x00\x00'))
+        device.drop_next = True
+        with self.assertRaises(loader.LoaderError):
+            self.session(device, retries=0).hold()
+
+    def test_stale_frames_are_bounded(self):
+        device = FakeDevice()
+        stale = device.frame_for(0x40, loader.CMD_PING, b'\x00\x00\x00\x00')
+        device.inject(stale * (loader.STALE_FRAME_LIMIT + 1))
+        with self.assertRaises(loader.LoaderError):
+            self.session(device, retries=0).hold()
+        # The next attempt drains the leftovers and recovers.
+        device.inject(stale * 3)
+        self.assertTrue(self.session(device).hold().held)
 
     def test_dump_transport_and_cli(self):
         with tempfile.TemporaryDirectory() as directory:

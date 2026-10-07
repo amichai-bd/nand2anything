@@ -204,8 +204,20 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertEqual((("FILL_SEED", 305419896), ("UART_CLKS_PER_BIT", 8)), sdram.parameters)
         self.assertEqual(targets["n2m_system"].sources, sdram.sources[:len(targets["n2m_system"].sources)])
         self.assertEqual("src/nand2mario/dv/system/n2m_system_sdram_fixture.sv", sdram.sources[-1])
+        preload = targets["n2m_system_preload"]
+        self.assertEqual(("n2m_system", "src.nand2mario.dv.system.test_system_preload", "system_direct_preload"),
+                         (preload.top, preload.test_module, preload.testcase))
+        self.assertEqual((("CART_RAM_BYTES", 32768), ("CART_ROM_BYTES", 131072), ("UART_CLKS_PER_BIT", 8)),
+                         preload.parameters)
+        self.assertEqual(targets["n2m_system"].sources, preload.sources)
+        sdram_preload = targets["n2m_system_sdram_preload"]
+        self.assertEqual(("n2m_system_sdram_fixture", "src.nand2mario.dv.system.test_system_preload",
+                          "system_sdram_direct_preload"),
+                         (sdram_preload.top, sdram_preload.test_module, sdram_preload.testcase))
+        self.assertEqual((sdram.sources, sdram.parameters), (sdram_preload.sources, sdram_preload.parameters))
         # Every n2m_system composition carries the loader, the PHYs and both backings.
-        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects", "n2m_system_mbc1", "n2m_system_vga"):
+        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects", "n2m_system_mbc1", "n2m_system_vga",
+                     "n2m_system_preload"):
             with self.subTest(target=name):
                 for source in ("src/nand2mario/rtl/uart/n2m_uart_loader.sv", "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
                                "src/common/rtl/n2a_cdc_bit_sync.sv"):

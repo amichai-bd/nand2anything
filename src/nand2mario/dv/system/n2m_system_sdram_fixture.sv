@@ -2,7 +2,8 @@
 // with the SDRAM cartridge backing, the owned SDRAM device model on its pins
 // and a host-side pair of common UART PHYs so the bench exchanges loader
 // frames byte by byte. The CPU observation ports pass through; the pixel
-// stream, the VGA output and the direct preload port are not used here.
+// stream and the VGA output are not used here; the direct preload port
+// passes through for the direct-preload target.
 `default_nettype none
 
 module n2m_system_sdram_fixture #(
@@ -12,6 +13,11 @@ module n2m_system_sdram_fixture #(
   input  logic                               clk_i,
   input  logic                               reset_i,
   input  logic [7:0]                         buttons_i,
+  // Direct preload port of n2m_system, passed through.
+  input  logic                               rom_load_write_i,
+  input  n2m_cartridge_pkg::rom_address_t    rom_load_address_i,
+  input  logic [7:0]                         rom_load_data_i,
+  output logic                               rom_load_ready_o,
   input  logic                               host_tx_valid_i,
   input  logic [7:0]                         host_tx_data_i,
   output logic                               host_tx_ready_o,
@@ -60,10 +66,10 @@ module n2m_system_sdram_fixture #(
   ) u_system (
     .clk_i              (clk_i),
     .reset_i            (reset_i),
-    .rom_load_write_i   (1'b0),
-    .rom_load_address_i ('0),
-    .rom_load_data_i    ('0),
-    .rom_load_ready_o   (),
+    .rom_load_write_i   (rom_load_write_i),
+    .rom_load_address_i (rom_load_address_i),
+    .rom_load_data_i    (rom_load_data_i),
+    .rom_load_ready_o   (rom_load_ready_o),
     .uart_rx_i          (host_line),
     .uart_tx_o          (system_line),
     .core_reset_o       (core_reset_o),

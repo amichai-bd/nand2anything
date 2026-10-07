@@ -112,6 +112,9 @@ async def system_sdram_boot(dut):
     dut.buttons_i.value = 0
     dut.host_tx_valid_i.value = 0
     dut.host_tx_data_i.value = 0
+    dut.rom_load_write_i.value = 0
+    dut.rom_load_address_i.value = 0
+    dut.rom_load_data_i.value = 0
     cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit='ns').start())
     for _ in range(3):
         await RisingEdge(dut.clk_i)
@@ -165,6 +168,20 @@ async def system_sdram_boot(dut):
     header_word = int(dut.u_sdram.memory[0x147 >> 1].value)
     assert (header_word >> 8) & 0xFF == 0x03, 'cartridge type byte in the device model'
 
+    retirements, run_clocks, banks_executed, wram_bytes = await release_and_verify(dut, system, host, image)
+    cocotb.log.info('n2m_system SDRAM boot passed: retirements=%d load_clocks=%d run_clocks=%d total_clocks=%d '
+                    'verified_bytes=%d banks_executed=%s wram_bytes=%d', retirements, load_clocks, run_clocks,
+                    host.clock, verified, sorted(banks_executed), wram_bytes)
+
+
+async def release_and_verify(dut, system, host, image):
+    """RELEASE the held core, replay every retirement against the oracle at
+    the unstretched cadence until the HALT, check the exact and pinned WRAM
+    signature, then HOLD again and read the cartridge RAM back over the UART.
+    `dut` carries the CPU observation ports and `core_reset_o`, `system` the
+    n2m_system hierarchy, `host` the UART host. Shared by the SDRAM boot and
+    the direct-preload tests; returns (retirements, run clocks, banks, WRAM
+    bytes)."""
     # Release: the core leaves reset when the loader executes RELEASE, before
     # the response is on the wire, so retirements are recorded from here on
     # and replayed against the oracle. The program runs from SDRAM; every
@@ -273,6 +290,4 @@ async def system_sdram_boot(dut):
         pass
     else:
         raise AssertionError('signature comparison accepted a corrupted expectation')
-    cocotb.log.info('n2m_system SDRAM boot passed: retirements=%d load_clocks=%d run_clocks=%d total_clocks=%d '
-                    'verified_bytes=%d banks_executed=%s wram_bytes=%d', retirements, load_clocks, run_clocks,
-                    host.clock, verified, sorted(banks_executed), len(wram_observed))
+    return retirements, run_clocks, banks_executed, len(wram_observed)

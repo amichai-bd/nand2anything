@@ -72,7 +72,7 @@ Ports and tie-offs:
 | Port | Contract |
 | --- | --- |
 | `clk_i`, `reset_i` | 25 MHz system clock and active-high synchronous system reset: the loader and the backing reset with it, the console core with the derived core reset ([below](#reset-domains)). |
-| `rom_load_write_i`, `rom_load_address_i[20:0]`, `rom_load_data_i[7:0]`, `rom_load_ready_o` | The direct preload port (simulation): one ROM write into the backing's [load port](../cartridge/HAS.md#load-port) per edge on which `rom_load_ready_o` is high (always with the on-chip backing), accepted during reset, with the header bytes captured by the mapper as they pass. Never used while the loader has a request in progress (an assertion checks it). |
+| `rom_load_write_i`, `rom_load_address_i[20:0]`, `rom_load_data_i[7:0]`, `rom_load_ready_o` | The direct preload port (simulation): a ROM write into the backing's [load port](../cartridge/HAS.md#load-port), held until an edge samples `rom_load_ready_o` high, with the header bytes captured by the mapper as they pass. Ready requires the backing ready and no earlier load outstanding: during system reset (responses are dropped) the on-chip backing takes one write per edge; after reset it takes one every second edge, and the SDRAM backing is not ready during reset or its power-up and then one write per access. Never used while the loader has a request in progress (an assertion checks it). |
 | `uart_rx_i`, `uart_tx_o` | The loader's 8-N-1 line ([uart HAS](../uart/HAS.md#link)); the later board top maps them to pins. |
 | `core_reset_o` | The console core's reset level, for observation. |
 | `buttons_i[7:0]` | Active-high buttons in the [joypad order](../joypad/HAS.md#button-input) (Right, Left, Up, Down, A, B, Select, Start); debounced by the later board wrapper. |
@@ -130,8 +130,12 @@ inside the machine cycle, so the console runs unstretched from either.
 
 The backing's load port is shared by the direct preload port and the
 loader: a direct write takes the port on its edge and the loader's request
-is presented otherwise; they are never used together. Each accepted ROM
-write is fed to the mapper's header capture on that edge. The FPGA
+is presented otherwise; they are never used together within one loader
+frame, but may alternate freely between frames, before or after a load, with
+the core running or held. Each response returns to the requester that owns
+it: the loader only ever receives responses to its own requests, and direct
+writes take no response. Each accepted ROM write is fed to the mapper's
+header capture on that edge. The FPGA
 composition selects the SDRAM backing and sets its own loader rate
 (`UART_CLKS_PER_BIT`, default 217 for 115200 baud at 25 MHz; the simulation
 targets use 8).
@@ -192,7 +196,9 @@ over the UART into the SDRAM backing while the core is held, reads it back,
 releases the core, the program runs from SDRAM through the mapper at the
 unstretched cadence to an exact signature, and the cartridge RAM is read
 back over the UART. The composed system smoke with audio observables, and
-the board work, are later tiers.
+the board work, are later tiers. The
+[direct preload test](DV.md#n2m_system-direct-preload) shares one load port
+between the direct preload path and the loader.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 

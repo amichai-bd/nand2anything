@@ -52,6 +52,18 @@ PROGRAMS = {
                          target='n2m_system_sdram', variable='N2M_SYSTEM_IMAGE',
                          action='mario-system-sdram-preparation',
                          expand=dict(banks=8, bytes=131072, name='cartridge.gb')),
+    # The same image written through the direct preload port, interleaved
+    # with the UART loader on the shared load port.
+    'system_preload': dict(source='src/nand2mario/sw/system/sdram_boot.asm',
+                           layout='src/nand2mario/sw/system/sdram_boot_layout.json', entry='sdram_boot::start',
+                           target='n2m_system_preload', variable='N2M_SYSTEM_IMAGE',
+                           action='mario-system-preload-preparation',
+                           expand=dict(banks=8, bytes=131072, name='cartridge.gb')),
+    'system_sdram_preload': dict(source='src/nand2mario/sw/system/sdram_boot.asm',
+                                 layout='src/nand2mario/sw/system/sdram_boot_layout.json',
+                                 entry='sdram_boot::start', target='n2m_system_sdram_preload',
+                                 variable='N2M_SYSTEM_IMAGE', action='mario-system-sdram-preload-preparation',
+                                 expand=dict(banks=8, bytes=131072, name='cartridge.gb')),
 }
 
 

@@ -133,7 +133,9 @@ module n2m_system #(
   n2m_cartridge_pkg::backing_response_t backing_response;
   // Load port shared by the loader and the direct preload port.
   n2m_cartridge_pkg::backing_request_t  loader_request, direct_request, load_request;
-  n2m_cartridge_pkg::backing_response_t load_response;
+  n2m_cartridge_pkg::backing_response_t load_response, loader_response;
+  logic                                load_owner_direct_q;
+  logic                                load_outstanding_q, load_outstanding_d, direct_valid;
   logic                                load_ready, loader_ready, loader_hold, loader_busy;
   logic                                load_accept, header_write;
   logic                                lcd_enable;
@@ -234,20 +236,43 @@ module n2m_system #(
     .load_data_i        (load_request.write_data)
   );
 
-  // Load port arbitration: a direct preload write takes the port on its
-  // edge; otherwise the loader's request is presented. The two are never
-  // used together (assertion below), so every load response belongs to the
-  // loader.
+  // Load port arbitration: while the direct preload port presents a write it
+  // owns the port; otherwise the loader's request is presented. The two are
+  // never used within one loader frame (assertion below); each response is
+  // routed to its owner below.
   always_comb begin
-    direct_request.valid = rom_load_write_i;
+    direct_request.valid = direct_valid;
     direct_request.write = 1'b1;
     direct_request.ram = 1'b0;
     direct_request.address = rom_load_address_i;
     direct_request.write_data = rom_load_data_i;
     load_request = rom_load_write_i ? direct_request : loader_request;
   end
-  assign rom_load_ready_o = load_ready;
+  // The direct port is a ready/valid requester of the backing's load port
+  // like the loader: a direct write reaches the backing only while no load
+  // is outstanding, so it presents its next write after the previous
+  // response. load_outstanding_q resets with the system reset (the backing
+  // drops responses then), so a preload during reset proceeds one write per
+  // edge; after reset the on-chip backing takes one every second edge and
+  // the SDRAM backing one per access.
+  assign load_outstanding_d = load_accept || (load_outstanding_q && !load_response.valid);
+  `N2A_DFF_RST(load_outstanding_q, load_outstanding_d, clk_i, reset_i)
+  assign direct_valid = rom_load_write_i && !load_outstanding_q;
+  assign rom_load_ready_o = load_ready && !load_outstanding_q;
   assign loader_ready = load_ready && !rom_load_write_i;
+
+  // Load response routing: the owner of each accepted load request is
+  // recorded on its acceptance edge, and its response goes back to that
+  // owner only. The direct preload port is fire-and-forget (no response
+  // consumer); the loader sees only responses to its own requests. At most
+  // one load is outstanding and its response arrives on an edge after its
+  // acceptance, so the owner recorded at acceptance is the owner of the next
+  // response.
+  `N2A_DFF_RST_EN(load_owner_direct_q, rom_load_write_i, clk_i, load_accept, reset_i, 1'b0)
+  always_comb begin
+    loader_response = load_response;
+    loader_response.valid = load_response.valid && !load_owner_direct_q;
+  end
 
   // Cartridge backing behind the mapper: on-chip or SDRAM. Both live in the
   // system reset domain so the loader can fill them while the core is held.
@@ -324,7 +349,7 @@ module n2m_system #(
     .backing_initialized_i (backing_initialized),
     .load_request_o        (loader_request),
     .load_ready_i          (loader_ready),
-    .load_response_i       (load_response),
+    .load_response_i       (loader_response),
     .load_busy_o           (loader_busy)
   );
 
@@ -459,8 +484,14 @@ module n2m_system #(
   `N2A_ASSERT(system_io_claim_exclusive, clk_i, core_reset,
       $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected,
                 serial_selected, dma_selected}))
-  // The direct preload port and the loader never use the load port together.
+  // The direct preload port and the loader never use the load port together,
+  // no load response arrives without an accepted load request, and no load
+  // request is accepted while one is outstanding.
   `N2A_ASSERT_NEVER(system_load_ports_exclusive, clk_i, reset_i,
       rom_load_write_i && (loader_request.valid || loader_busy))
+  `N2A_ASSERT(system_load_response_requested, clk_i, reset_i,
+      !load_response.valid || load_outstanding_q)
+  `N2A_ASSERT_NEVER(system_load_one_outstanding, clk_i, reset_i,
+      load_accept && load_outstanding_q)
 endmodule
 /* verilator lint_on SYNCASYNCNET */

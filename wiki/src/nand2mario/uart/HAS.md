@@ -139,10 +139,17 @@ is never reset by the core reset it requests.
 
 [`cart_loader.py`](../../../../src/nand2mario/tools/cart_loader.py) encodes
 and decodes frames (shared by the simulation benches), runs the
-stop-and-wait session with retries on a dropped or corrupted response (a
-BAD_COMMAND, BAD_ARGUMENT, NOT_HELD or BAD_ADDRESS answer is final), and
-loads an image: HOLD, every 256-byte chunk, optionally READ every chunk back
-and compare, RELEASE. It uses pyserial for a board port (`--port`, optional
+stop-and-wait session with bounded recovery: it finds each response by its
+SYNC byte (skipping at most two frames' worth of noise), treats a timeout, a
+truncated or malformed frame or a CRC failure as a transport error that
+drains the input (restoring framing) before the request is resent, and
+discards a CRC-valid response whose echoed command, address or length
+differs from the request as a stale or delayed reply to an earlier request,
+reading on for at most four such frames. Every command is idempotent, so a
+retry after a lost reply is safe; a BAD_CRC answer's echo is untrusted and
+exempt from the check and is retried; a BAD_COMMAND, BAD_ARGUMENT, NOT_HELD
+or BAD_ADDRESS answer is final. It loads an image: HOLD, every 256-byte
+chunk, optionally READ every chunk back and compare, RELEASE. It uses pyserial for a board port (`--port`, optional
 dependency) or writes the request stream to a file (`--dump`) for
 inspection; `--ping` reports the status. Board use awaits the board-top
 issue; the tool is simulation-tested through its unit test and through the
