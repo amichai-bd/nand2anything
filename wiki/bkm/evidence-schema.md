@@ -7,8 +7,10 @@ owns what may be kept beside it. The
 [evidence tool](../tools/evidence/SPEC.md) validates this format and prints
 history tables from it.
 
-The PR or issue text stays the durable proof. `evidence.json` is a machine
-index of it plus the numbers worth comparing later. It never copies logs.
+The PR or issue text stays the durable proof, and a nand2linux PR's numbers
+live in its [performance-history record](../perf-history/README.md).
+`evidence.json` is a machine index: identity, checks and links, plus numbers
+only where no record exists. It never copies logs.
 
 ## Fields
 
@@ -36,10 +38,12 @@ not known is `null`, an empty list or an empty object, never a guess.
 | `quartus` | One object per board (`de10_lite`, `de2_115`): `slack_ns` (corner name to worst setup slack in ns), `le`, `regs`, `m9k`, `new_warnings` (non-negative integers or null) |
 | `board` | Physical results: `boot_s` (Linux boot seconds), `donut_fps`, `donut_ipc` |
 
-A PR that commits a performance-history record sets `links.perf_history`
-and omits `metrics.perf`: the record is the committed source, and the tool
-reads IPC from it; a document with both is rejected. `metrics.perf` holds IPC only when no record exists, for
-example a study measured before records began or another project's run.
+A PR with a performance-history record sets `links.perf_history` and leaves
+`metrics` empty: the record is the single source of its IPC, fit and board
+numbers, and the tool reads them from it. A document with both a link and any
+`metrics` section is rejected. `metrics` holds numbers only when no record
+exists, for example a study measured before records began or another
+project's run.
 
 ## Example
 

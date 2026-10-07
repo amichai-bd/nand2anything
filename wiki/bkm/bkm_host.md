@@ -13,7 +13,10 @@ the two supported host kinds:
 Herdr reaches both hosts (`herdr --machine <label> ...`), so route work by role:
 compute-heavy jobs to the build host, and every physical action (programming,
 UART, webcam evidence) to a session on the board host. A build host never
-claims physical evidence.
+claims physical evidence. A nand2linux board session records its numbers in
+the PR's performance-history record
+([fit and board numbers](../perf-history/README.md#fit-and-board-numbers)),
+not in board-host files.
 
 [`tools/host/host_check.py`](../../tools/host/host_check.py) verifies this
 inventory: `python3 tools/host/host_check.py check` prints `READY` when every

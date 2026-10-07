@@ -174,20 +174,24 @@ preserve unfinished work and the run-history store.
 
 ### Retained evidence budget
 
-Proof belongs in the PR or issue text. Local copies under the main checkout's
-`workdir/evidence/<dir>/` are a small supplement, capped at **300 KB per PR or
-issue** in total (300 KiB of file content, summed over every directory naming
-that PR or issue). Each directory holds one `evidence.json` in the
-[`n2a-evidence/1` schema](evidence-schema.md). Before removing worktrees, run
-`python3 tools/evidence/evidence.py check <dir>`; it checks the schema and
-the budget of every directory naming the same PR or issue ([evidence tool](../tools/evidence/SPEC.md)).
+Numbers come first. A nand2linux PR's IPC, FPGA utilization, slack and board
+results live in its committed
+[performance-history record](../perf-history/README.md#fit-and-board-numbers);
+the proof text lives in the PR or issue. Local copies under the main
+checkout's `workdir/evidence/<dir>/` are only an index, capped at **50 KB per
+PR or issue** in total (50 KiB of file content, summed over every directory
+naming that PR or issue).
 
-- Keep: `evidence.json`, summary JSON, comparison and verdict tables, short
-  notes, exact commands, seeds and hashes, and a few-line excerpt of a
-  failing log.
-- Do not keep: full simulation, Verilator or Quartus logs; traces and waves;
-  copied run, build or regression directories; snapshots; fit databases; or
-  any other generated tree.
+- Keep: one `evidence.json` in the [`n2a-evidence/1` schema](evidence-schema.md)
+  (identity, checks with exact commands, seeds and results, links), plus at
+  most one small summary file.
+- Do not keep: logs of any size; traces and waves; copied run, build or
+  regression directories; snapshots; fit reports or databases; run summaries
+  whose numbers belong in the record; or any other generated tree.
+
+Before removing worktrees, run `python3 tools/evidence/evidence.py check <dir>`;
+it checks the schema, the file count and the budget of every directory naming
+the same PR or issue ([evidence tool](../tools/evidence/SPEC.md)).
 
 An artifact that exceeds the budget and is still needed for unfinished work
 is named in the PR or issue with its owner, reason and removal condition, and

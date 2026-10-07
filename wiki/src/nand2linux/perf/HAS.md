@@ -425,7 +425,8 @@ A performance issue cites this regression as follows:
 4. Report simulation, Quartus and board evidence in separate columns.
 5. Commit the PR's Fast-tier record to the
    [performance history](../../../perf-history/README.md) (`n2l_perf.py record`,
-   then `validate-records`).
+   then `validate-records`), and its fit and board numbers with `record-hw`;
+   `n2l_perf.py history` prints the trend.
 6. Record a study's cause tables, options and the owner's decision in its
    [study page and the decision log](decisions.md), and commit its small
    model under [`perf_models/`](../../../../src/nand2linux/tools/perf_models/)

@@ -86,7 +86,7 @@ Available entry points:
   the contract. Library only; the nand2linux and nand2tetris consoles call it.
 
 - [`evidence/evidence.py`](evidence/evidence.py) checks retained evidence
-  under `workdir/evidence/` against the 300 KB budget and the
+  under `workdir/evidence/` against the 50 KB budget and the
   `n2a-evidence/1` schema, and prints cross-PR history tables (for example
   Fast IPC by PR); read-only. Its [PRD](../wiki/tools/evidence/PRD.md) and
   [SPEC](../wiki/tools/evidence/SPEC.md) own the contract.

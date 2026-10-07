@@ -84,7 +84,9 @@ The
 [performance history](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs)
 owns this rule and its single skip rule. A later push that changes anything
 else re-runs Fast and replaces the record. Review and regression still cover
-the exact PR head.
+the exact PR head. A nand2linux PR accepted with a DE2-115 fit or board run
+also records those numbers in the record with `n2l_perf.py record-hw`, per
+[fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers).
 
 A nand2linux performance study (an attribution split, an offline model or a
 design gate that ends in an owner decision) records its result in the wiki,

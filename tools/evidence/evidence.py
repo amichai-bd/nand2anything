@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check retained evidence against the 300 KB budget and the n2a-evidence/1
+"""Check retained evidence against the 50 KB budget and the n2a-evidence/1
 schema, and print a cross-PR history table from the evidence.json files.
 
 Read-only: it never deletes, moves or writes evidence.
@@ -19,7 +19,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "n2a-evidence/1"
-BUDGET_BYTES = 300 * 1024
+BUDGET_BYTES = 50 * 1024
+MAX_EXTRA_FILES = 1  # beside evidence.json: at most one small summary
 EVIDENCE_FILE = "evidence.json"
 PROJECTS = ("n2a", "n2t", "n2m", "n2d", "n2l")
 RESULTS = ("PASS", "FAIL", "SKIP", "INFO")
@@ -125,9 +126,10 @@ def validate(doc) -> list[str]:
                 _int(v) and v > 0 for v in links.get("related", [])):
             errors.append("$.links.related: must be a list of issue or PR numbers")
 
-    if isinstance(doc.get("metrics"), dict) and doc["metrics"].get("perf") is not None \
-            and isinstance(links, dict) and links.get("perf_history") is not None:
-        errors.append("$.metrics.perf: must be omitted when links.perf_history names the record")
+    if isinstance(doc.get("metrics"), dict) and isinstance(links, dict) \
+            and links.get("perf_history") is not None:
+        for key in sorted(k for k, v in doc["metrics"].items() if v is not None):
+            errors.append(f"$.metrics.{key}: must be omitted when links.perf_history names the record")
 
     limitations = doc.get("limitations")
     if not (isinstance(limitations, list) and all(_str(v) for v in limitations)):
@@ -230,6 +232,11 @@ def check(paths: list[Path], budget: int = BUDGET_BYTES) -> tuple[list[str], lis
     rows: list[tuple[Path, int, str, bool]] = []
     for path in paths:
         doc, errors = load(path)
+        extra = sorted(str(p.relative_to(path)) for p in path.rglob("*")
+                       if (p.is_file() or p.is_symlink()) and p.name != EVIDENCE_FILE)
+        if len(extra) > MAX_EXTRA_FILES:
+            errors = [*errors, f"{len(extra)} files beside {EVIDENCE_FILE} (at most {MAX_EXTRA_FILES}): "
+                      + ", ".join(extra[:5]) + (", ..." if len(extra) > 5 else "")]
         rows.append((path, tree_bytes(path), group_key(path, doc), bool(errors)))
         failures.extend(f"{path.name}: {error}" for error in errors)
     totals: dict[str, int] = {}
@@ -252,15 +259,24 @@ def _dotted(obj, path: str):
     return obj
 
 
-def perf_from_record(record) -> dict:
-    """Fast/Standard base and head weighted IPC from one wiki/perf-history record."""
-    perf = {}
+def metrics_from_record(record) -> dict:
+    """The metrics sections of one wiki/perf-history record: Fast/Standard base
+    and head weighted IPC, and the version-2 quartus and board sections."""
+    metrics: dict = {"perf": {}}
     for tier in record.get("tiers", []):
         head = _dotted(tier, "head.metrics.weighted.ipc")
         base = _dotted(tier, "base.metrics.weighted.ipc")
         if head is not None:
-            perf[tier.get("tier")] = {"base_ipc": base, "head_ipc": head}
-    return perf
+            metrics["perf"][tier.get("tier")] = {"base_ipc": base, "head_ipc": head}
+    quartus = record.get("quartus")
+    if isinstance(quartus, dict):
+        metrics["quartus"] = {quartus.get("board"): {k: quartus.get(k) for k in QUARTUS_KEYS}}
+    board = record.get("board")
+    if isinstance(board, dict):
+        milli = board.get("donut_ipc_milli")
+        metrics["board"] = {"boot_s": board.get("boot_s"), "donut_fps": board.get("donut_fps"),
+                            "donut_ipc": None if milli is None else milli / 1000}
+    return metrics
 
 
 def history_rows(paths: list[Path], columns: list[str], project: str | None = None,
@@ -274,7 +290,7 @@ def history_rows(paths: list[Path], columns: list[str], project: str | None = No
         metrics = dict(doc["metrics"])
         record = doc["links"].get("perf_history")
         if record and (root / record).is_file():
-            metrics["perf"] = perf_from_record(json.loads((root / record).read_text(encoding="utf-8")))
+            metrics.update(metrics_from_record(json.loads((root / record).read_text(encoding="utf-8"))))
         row = {"date": doc["date"], "project": doc["project"], "pr": doc["pr"],
                "issue": doc["issue"], "title": doc["title"], "dir": path.name}
         row.update({column: _dotted(metrics, column) for column in columns})
@@ -326,7 +342,7 @@ def main(argv=None) -> int:
         cmd.add_argument("--root", type=Path,
                          help="evidence root (default: the main checkout's workdir/evidence)")
     sub.choices["check"].add_argument("--budget-kib", type=int, default=BUDGET_BYTES // 1024,
-                                      help="per PR/issue budget in KiB (default 300)")
+                                      help="per PR/issue budget in KiB (default 50)")
     hist = sub.choices["history"]
     hist.add_argument("--column", action="append", dest="columns",
                       help=f"dotted metrics path, repeatable (default: {', '.join(DEFAULT_COLUMNS)})")

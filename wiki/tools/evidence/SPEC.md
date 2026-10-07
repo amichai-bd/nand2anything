@@ -5,9 +5,9 @@
 | Path | Role |
 | --- | --- |
 | [`tools/evidence/evidence.py`](../../../tools/evidence/evidence.py) | Standard-library entry point: `check` and `history`. |
-| [`tools/evidence/tests/test_evidence.py`](../../../tools/evidence/tests/test_evidence.py) | Unit tests on temporary directories: schema rejections (including `metrics.perf` beside `links.perf_history`), budget grouping and group widening of named directories, history ordering and record lookup. |
+| [`tools/evidence/tests/test_evidence.py`](../../../tools/evidence/tests/test_evidence.py) | Unit tests on temporary directories: schema rejections (including any `metrics` beside `links.perf_history`), budget grouping, the one-summary file limit, group widening of named directories, history ordering and record lookup (IPC, fit and board). |
 | [Evidence schema](../../bkm/evidence-schema.md) | The `n2a-evidence/1` fields. |
-| [Retained evidence budget](../../bkm/bkm_devops.md#retained-evidence-budget) | The 300 KB rule and the keep/do-not-keep lists. |
+| [Retained evidence budget](../../bkm/bkm_devops.md#retained-evidence-budget) | The 50 KB rule and the keep/do-not-keep lists. |
 
 ## Command-line contract
 
@@ -29,7 +29,9 @@ a group: all directories naming the same PR, else the same issue, else the
 directory alone. Explicit `DIR` arguments are widened to their whole groups:
 every sibling directory in the same store that names the same PR or issue is
 checked and reported too, so naming one directory of a split group (for
-example `issue316` beside `pr-330`) never passes an over-budget group. The default budget is 300 KiB (307 200 bytes). It prints
+example `issue316` beside `pr-330`) never passes an over-budget group. The
+default budget is 50 KiB (51 200 bytes). A directory holding more than one
+file besides `evidence.json` (the one allowed summary) is a violation. It prints
 `PASS|FAIL <dir>: <size> KiB` per directory, `ERROR <message>` on stderr per
 violation, and a final `PASS|FAIL` summary; it exits 1 on any violation and 0
 otherwise. A missing or unparsable `evidence.json` is a violation.
@@ -39,8 +41,10 @@ date, PR, issue and directory name; invalid directories are skipped (`check`
 reports them). Columns are `date, project, pr, issue, title` and one per
 `--column`, a dotted path into `metrics` (default `perf.fast.base_ipc` and
 `perf.fast.head_ipc`). When `links.perf_history` names an existing record,
-`metrics.perf` is replaced by each tier's `head`/`base` weighted IPC from that
-record. A missing value prints `-` (Markdown) or an empty cell (CSV). Markdown
+`metrics` is filled from that record: `perf` from each tier's `head`/`base`
+weighted IPC, `quartus.<board>` from its `quartus` section and `board`
+(`boot_s`, `donut_fps`, `donut_ipc` = `donut_ipc_milli` / 1000) from its
+`board` section. A missing value prints `-` (Markdown) or an empty cell (CSV). Markdown
 truncates titles to 60 characters.
 
 Neither command writes anything.

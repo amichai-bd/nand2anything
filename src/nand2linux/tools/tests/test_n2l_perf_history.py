@@ -135,6 +135,162 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(history.validate_history(), [])
 
 
+FIT_SUMMARY = """Fitter Status : Successful - Wed Oct  7 07:45:38 2026
+Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+Revision Name : n2l_de2_115
+Total logic elements : 57,293 / 114,480 ( 50 % )
+    Dedicated logic registers : 24,478 / 114,480 ( 21 % )
+Total registers : 24478
+Total memory bits : 1,526,784 / 3,981,312 ( 38 % )
+"""
+STA_SUMMARY = """------------------------------------------------------------
+Timing Analyzer Summary
+------------------------------------------------------------
+
+Type  : Slow 1200mV 85C Model Setup 'u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]'
+Slack : 4.652
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Setup 'sdram_clk'
+Slack : 6.415
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Hold 'u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]'
+Slack : 0.291
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Setup 'u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]'
+Slack : 7.255
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Setup 'u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]'
+Slack : 9.102
+TNS   : 0.000
+"""
+FIT_RPT = "; M9Ks                                        ; 312 / 432 ( 72 % )         ;\n"
+STA_RPT = """+-----------------+
+; Slow 1200mV 85C Model Fmax Summary                                     ;
++------------+-----------------+----------------------------------------------------+------+
+; Fmax       ; Restricted Fmax ; Clock Name                                         ; Note ;
++------------+-----------------+----------------------------------------------------+------+
+; 28.47 MHz  ; 28.47 MHz       ; u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0] ;      ;
+; 101.5 MHz  ; 101.5 MHz       ; u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2] ;      ;
++------------+-----------------+----------------------------------------------------+------+
+
+; Slow 1200mV 0C Model Fmax Summary ;
+; 31.00 MHz  ; 31.00 MHz       ; u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0] ;      ;
+"""
+FIT = 'f' * 40
+
+
+def quartus_dir(directory, reports=True):
+    out = Path(directory)
+    (out / 'n2l_de2_115.fit.summary').write_text(FIT_SUMMARY)
+    (out / 'n2l_de2_115.sta.summary').write_text(STA_SUMMARY)
+    if reports:
+        (out / 'n2l_de2_115.fit.rpt').write_text(FIT_RPT)
+        (out / 'n2l_de2_115.sta.rpt').write_text(STA_RPT)
+    return out
+
+
+class HardwareTests(unittest.TestCase):
+    def test_parse_quartus_reports(self):
+        with tempfile.TemporaryDirectory() as d:
+            q = history.parse_quartus(quartus_dir(d), FIT, new_warnings=0)
+        self.assertEqual((q['le'], q['regs'], q['m9k'], q['memory_bits']), (57293, 24478, 312, 1526784))
+        self.assertEqual(q['slack_ns'], {'slow_1200mv_85c': 4.652, 'slow_1200mv_0c': 7.255,
+                                         'fast_1200mv_0c': 9.102})  # setup only, minimum over clocks
+        self.assertEqual(q['fmax_mhz'], 28.47)  # system clock, Slow 85C table
+        self.assertTrue(q['version'].startswith('25.1std.0'))
+
+    def test_parse_quartus_summaries_only_and_failed_fit(self):
+        with tempfile.TemporaryDirectory() as d:
+            q = history.parse_quartus(quartus_dir(d, reports=False), FIT)
+            self.assertEqual((q['m9k'], q['fmax_mhz'], q['le']), (None, None, 57293))
+            (Path(d) / 'n2l_de2_115.fit.summary').write_text(FIT_SUMMARY.replace('Successful', 'Failed'))
+            with self.assertRaises(ValueError):
+                history.parse_quartus(d, FIT)
+
+    def test_missing_version_and_slow85_table_are_unknown(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = quartus_dir(d)
+            (out / 'n2l_de2_115.fit.summary').write_text(
+                '\n'.join(line for line in FIT_SUMMARY.splitlines() if not line.startswith('Quartus Prime Version')))
+            (out / 'n2l_de2_115.sta.rpt').write_text(STA_RPT.split('\n\n', 1)[1])
+            q = history.parse_quartus(out, FIT)
+            self.assertIsNone(q['version'])
+            self.assertIsNone(q['fmax_mhz'])
+            (out / 'n2l_de2_115.fit.summary').write_text('')
+            with self.assertRaises(ValueError):
+                history.parse_quartus(out, FIT)
+
+    def board(self):
+        return history.board_section('e' * 40, sof_sha256='1' * 64, load_s=114.3, boot_s=41.5, donut_fps=2.24,
+                                     donut_ipc_milli=466)
+
+    def test_v1_record_upgrades_with_hardware_and_stays_valid(self):
+        with tempfile.TemporaryDirectory() as d:
+            q = history.parse_quartus(quartus_dir(d), FIT)
+        v1 = dict(record(), schema_version=1)
+        self.assertEqual(history.schema_errors(v1) + history.record_problems(v1), [])
+        v2 = history.with_hardware(v1, quartus=q, board=self.board())
+        self.assertEqual(v2['schema_version'], 2)
+        self.assertEqual(history.schema_errors(v2) + history.record_problems(v2), [])
+        self.assertEqual(v2['commits']['measured'], HEAD)  # hardware has its own measured commit
+        self.assertEqual(list(v2)[-2:], ['quartus', 'board'])
+
+    def test_record_without_tiers_is_measured_at_its_hardware(self):
+        r = history.build_record(pr=224, title='n2l DE2-115', tldr='board only.', date='2026-10-06', tiers=[],
+                                 host='omarchy', board=self.board())
+        self.assertEqual(history.schema_errors(r) + history.record_problems(r), [])
+        self.assertEqual(r['commits']['measured'], 'e' * 40)
+        with self.assertRaises(ValueError):
+            history.build_record(pr=224, title='t', tldr='x.', date='2026-10-06', tiers=[], host='h')
+
+    def test_hardware_negative_cases(self):
+        good = history.with_hardware(record(), board=self.board())
+        def mutate(change):
+            rec = copy.deepcopy(good)
+            change(rec)
+            return history.schema_errors(rec) + history.record_problems(rec)
+        cases = {
+            'v1 with board': lambda r: r.update(schema_version=1),
+            'no tiers and no hardware': lambda r: (r.update(tiers=[]), r.pop('board')),
+            'no tiers, measured elsewhere': lambda r: r.update(tiers=[]),
+            'short board sha': lambda r: r['board'].update(measured='e' * 7),
+            'fractional donut ipc': lambda r: r['board'].update(donut_ipc_milli=0.466),
+            'unknown board key': lambda r: r['board'].update(donut_ipc=0.466),
+            'bad sof hash': lambda r: r['board'].update(sof_sha256='xyz'),
+            'unknown corner': lambda r: r.update(quartus=dict(
+                measured=FIT, board='de2_115', version='25.1', le=1, regs=1, m9k=None, memory_bits=None,
+                slack_ns={'slow_85c': 1.0}, fmax_mhz=None, new_warnings=None)),
+            'missing quartus field': lambda r: r.update(quartus={'measured': FIT, 'board': 'de2_115'}),
+        }
+        for label, change in cases.items():
+            with self.subTest(label):
+                self.assertNotEqual(mutate(change), [], label)
+
+    def test_history_rows_and_rendering(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as q:
+            ValidateTests.write(None, d, record(240, '2026-10-07'))
+            hw = history.with_hardware(record(241, '2026-10-08', head='c' * 40),
+                                       quartus=history.parse_quartus(quartus_dir(q), FIT), board=self.board())
+            ValidateTests.write(None, d, hw)
+            rows = history.history_rows(d)
+            self.assertEqual([r['pr'] for r in rows], [240, 241])
+            self.assertEqual((rows[1]['fast_ipc'], rows[1]['fast_base_ipc'], rows[1]['std_ipc']),
+                             (0.2649, 0.2297, None))
+            self.assertEqual((rows[1]['donut_fps'], rows[1]['donut_ipc'], rows[1]['le'],
+                              rows[1]['slack_slow85_ns'], rows[1]['fmax_mhz']), (2.24, 0.466, 57293, 4.652, 28.47))
+            self.assertIsNone(rows[0]['le'])
+            markdown = history.render_history(rows).splitlines()
+            self.assertEqual(len(markdown), 4)
+            self.assertTrue(markdown[2].startswith('| 240 | 2026-10-07 | 0.2297 | 0.2649 | - |'))
+            csv_lines = history.render_history(rows, 'csv').splitlines()
+            self.assertEqual(csv_lines[0].split(','), list(history.HISTORY_COLUMNS))
+            self.assertTrue(csv_lines[2].startswith('241,2026-10-08,0.2297,0.2649,,2.24,0.466,114.3,41.5,57293,312,4.652'))
+
+
 class MeasuredSourceTests(unittest.TestCase):
     """The record names the last commit without it; only history files follow."""
     def git(self, repo, *args):
