@@ -195,8 +195,8 @@ The conservative healthy-path calculation is:
 | **Total** | **49,938 (two-way: 25,362)** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
 
 The slot uses the slowest line service in the
-[SDRAM latency table](#sdram-controller): a row-miss read takes 13 clocks
-from acceptance to registered response and a row-miss write 12. Allow four
+[SDRAM latency table](#sdram-controller): a row-miss read takes 11 clocks
+from acceptance to registered response and a row-miss write 10. Allow four
 clocks for a refresh before acceptance and five for request/response/cache
 sequencing; 24 clocks covers either line service and the dirty-entry walk.
 Refresh runs immediately when due, rather than withholding a request until
@@ -294,9 +294,9 @@ Each bank records whether a row is open and which one. On acceptance the
 controller compares the request's bank and row with that table:
 
 - **Row hit:** the READ or WRITE command is issued on the next clock.
-- **Closed bank:** ACTIVE, one idle clock (tRCD), then the column command.
-- **Row miss:** PRECHARGE of that bank only (A10 low), one idle clock (tRP),
-  ACTIVE, one idle clock, then the column command. Other banks stay open.
+- **Closed bank:** ACTIVE, then the column command on the next clock (tRCD).
+- **Row miss:** PRECHARGE of that bank only (A10 low), ACTIVE on the next
+  clock (tRP), then the column command on the next. Other banks stay open.
 
 READ enters at controller edge C0 and is registered by the inverted device
 clock at C0+20 ns. The ISSI [IS42S16320D datasheet, page 28](https://www.alldatasheet.com/html-pdf/2160567/ISSI/IS42S16320D-7TL/3521/28/IS42S16320D-7TL.html)
@@ -317,24 +317,37 @@ Latency from line acceptance to registered response, in 25 MHz clocks:
 
 | Line | Closed bank | Row hit | Row miss |
 | --- | ---: | ---: | ---: |
-| Read | 11 | 9 | 13 |
-| Write | 10 | 8 | 12 |
+| Read | 10 | 9 | 11 |
+| Write | 9 | 8 | 10 |
 
 A refresh that is due when a request arrives adds up to four clocks before
 acceptance. Behind the arbiter each response reaches its owner one clock
 later.
 
-All command spacings (tRCD, tRP, tRC, tRAS, tWR, tRFC and tMRD) are at least
-two clocks, 80 ns, which satisfies the IS42S16320 values at 25 MHz. After a
-write burst the controller returns to IDLE, so a following precharge is at
-least two clocks after the last data beat (tWR). After a read burst, IDLE
-gives at least one idle clock before the controller drives DQ again.
+Command spacing uses the IS42S16320D datasheet minimums (ISSI Rev. B
+05/12/2015, AC electrical characteristics; the boards fit the -7 grade)
+rounded up to whole 40 ns clocks:
+
+| Parameter | -7 minimum | Clocks | Controller |
+| --- | ---: | ---: | --- |
+| tRCD (ACTIVE to READ/WRITE) | 15 ns | 1 | exactly 1 |
+| tRP (PRECHARGE to ACTIVE or REFRESH) | 15 ns | 1 | exactly 1 |
+| tRAS (ACTIVE to PRECHARGE) | 37 ns | 1 | at least 10 (a burst follows every ACTIVE) |
+| tRC (ACTIVE to ACTIVE, one bank) | 60 ns | 2 | at least 2 (tRAS + tRP) |
+| tRFC (REFRESH to ACTIVE or REFRESH) | 60 ns | 2 | at least 2 (IDLE follows REFRESH) |
+| tWR (tDPL, last write beat to PRECHARGE) | 14 ns | 1 | at least 2 (IDLE follows the burst) |
+| tMRD (mode register to command) | 14 ns | 1 | 2 (initialization) |
+
+The command pins are launched on the controller clock and sampled by the
+inverted device clock half a period later, so every spacing is a whole number
+of 40 ns periods at the device. After a read burst, IDLE gives at least one
+idle clock before the controller drives DQ again.
 
 The refresh-age counter reserves 32 clocks for the bounded in-flight line
 path. It blocks new requests and schedules refresh once age reaches 163
 clocks, precharges all banks if any row is open, waits one clock, issues
 auto-refresh and resets age. The worst path, a row-miss read accepted at age
-162, reaches the REFRESH command 17 clocks later; a parameter check requires
+162, reaches the REFRESH command 14 clocks later; a parameter check requires
 the reserve to cover it, and a simulation assertion enforces the hard
 195-clock maximum even under continuous traffic. Refresh therefore also
 bounds how long a row stays open.

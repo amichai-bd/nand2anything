@@ -172,18 +172,24 @@ no premature response, retained grant, explicit error, and recovery.
 `sdram_pin_model.py`, written from the MAS address map and command rules
 rather than the RTL. The model requires exact precharge/refresh/refresh/MRS
 initialization order and the burst-eight, sequential, CAS-two mode value. It
-cycle-checks tRCD, tRP, tRC, tRAS, tWR, tRFC and tMRD (two clocks each),
+cycle-checks tRCD, tRP, tRC, tRAS, tRRD, tWR, tRFC and tMRD against the
+IS42S16320D-7 minimums rounded up to 25 MHz clocks (`MIN_EDGES`: tRC and tRFC
+two, the others one; [memory MAS](MAS.md#sdram-controller)),
 per-bank row-open legality, single-bank versus all-bank precharge, refresh
 with every bank closed, uninterrupted eight-beat bursts, DQ drive only on
 write beats and one idle clock after read data. Read beats are returned on
 the second edge after READ and each following edge. The `n2d_halt_sdram`
 fixtures and the DE10-Lite and DE2-115 board tests reuse the same model.
 
-The test first checks directed bursts: a full write and its read-back, the
+The test first proves the model is a usable oracle: its minimum table is
+exactly the datasheet-derived one, a legal minimum-spaced sequence passes,
+and a tRP, tRCD and tRFC spacing one clock short, a command inside a read
+burst and a write without the idle turnaround clock each fail. It then checks
+directed bursts: a full write and its read-back, the
 beat order at the mapped bank/row/column, per-beat DQM for middle and edge
 beats, a same-bank row miss that leaves another bank open, and a closed-bank
 read. Each directed line must take exactly the MAS latency for its case
-(read 11/9/13 and write 10/8/12 clocks for closed bank, row hit and row miss)
+(read 10/9/11 and write 9/8/10 clocks for closed bank, row hit and row miss)
 and the matching ACTIVE/row-hit count. It rejects a misaligned request and a
 read with byte enables. It then drives 160 back-to-back random full and
 masked lines over three random 64 KiB regions against a byte-level shadow
