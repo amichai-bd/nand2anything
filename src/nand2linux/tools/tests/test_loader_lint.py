@@ -17,7 +17,7 @@ CONTROL_SHA = 'a207523ba373d4595e2fe423402c3ee9c82aaed9501e42212d0017ea7add1c17'
 # CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
 # sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
 # diagnostic controls keep their exact target membership.
-CLOSURE_SHA = 'a58a1c1c716a3e8ee55ab5c8d9ef2e647682f1cd5a0df9ead1e1e99e4ec5851e'
+CLOSURE_SHA = 'c1028678b7193004b40af2e6010a83cee7821206b68fcff3983d5b7915822c13'
 COMPANION = 'src/nand2linux/dv/fpga/n2l_loader_current_lint.v'
 COMPANION_SHA = '521a97275f155b966e712243235549faa221cb42bd220ca34fa06bef0389dfa0'
 # Kept import-free so the regression recipe stays `unittest discover`; test_jtag_soc_lint owns
@@ -40,7 +40,7 @@ BOOT_PINS = {
 }
 PIN_ROM_TARGET_SHA = '746192f4bcd8b8b6b004e2b5b900396fe2f36e4338731afc3e00f7444eb08c9d'
 # The terminal sequence guard changes the product engine/receiver/epoch closure.
-PIN_ROM_CLOSURE_SHA = '9d4ae16b509491fd83f80c9d617cb629d4e2bbe81c13ee939cd331782726fea1'
+PIN_ROM_CLOSURE_SHA = '885e7130d50522bb08352368a379fb5950cc3f046019e14b5e106bd64825bb94'
 PIN_ROM_PINS = {
     'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv':
         '50c007dcefd29e94d8af51ebfa51d89790fc12fa079a39ddb2ab5cd747250730',
@@ -48,7 +48,7 @@ PIN_ROM_PINS = {
         'a8220ea777fbc5e2ff4038ee56c16230bf2248f16595552c2db3c7c12948bb14',
 }
 ROM_UART_TARGET_SHA = '7a36dbad49a13590fc5b62f000b83965177ed6a7677b939728b7dcf52d2d09d4'
-ROM_UART_CLOSURE_SHA = '22e42983501fdd5bb5a7627c118b3d980fa84236e7a693d46d3178707c30567e'
+ROM_UART_CLOSURE_SHA = '36185e5e9c32f1b7eee90bba530400228cee970ee6f62f77762620b2f5c087d3'
 ROM_UART_PINS = {
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv':
         '8c7bfb3cc1f28b38baff480eaf74f64704d5cb2e490f467a54fc2c0805d7778e',
