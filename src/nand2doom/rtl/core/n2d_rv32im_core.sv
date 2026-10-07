@@ -103,6 +103,7 @@ module n2d_rv32im_core #(
     logic        take_Q101H;
     logic        ras_clear;
     logic        btb_update;
+    logic        predict_redirect_Q101H;
     logic [31:0] predict_target_Q101H;
 
     t_dec        dec_Q102H;
@@ -180,7 +181,7 @@ module n2d_rv32im_core #(
         .take_i(take_Q101H),
         .ras_clear_i(ras_clear),
         .btb_update_i(btb_update),
-        .btb_update_pc_i(pipe_q.slot_Q102H.pc),
+        .btb_update_slot_i(pipe_q.slot_Q102H),
         .btb_update_taken_i(taken_Q102H),
         .btb_update_target_i(next_pc_Q102H),
         .instruction_request_valid_o(instruction_request_valid_o),
@@ -190,6 +191,7 @@ module n2d_rv32im_core #(
         .instruction_response_data_i(instruction_response_data_i),
         .instruction_response_error_i(instruction_response_error_i),
         .slot_Q101H_o(slot_Q101H),
+        .predict_redirect_Q101H_o(predict_redirect_Q101H),
         .predict_target_Q101H_o(predict_target_Q101H),
         .fetch_owed_o(fetch_owed)
     );
@@ -345,6 +347,7 @@ module n2d_rv32im_core #(
         .div_busy_i(div_busy),
         .div_result_valid_i(div_result_valid),
         .mtvec_i(mtvec),
+        .predict_redirect_Q101H_i(predict_redirect_Q101H),
         .predict_target_Q101H_i(predict_target_Q101H),
         .data_request_ready_i(data_request_ready_i),
         .fetch_allow_o(fetch_allow),

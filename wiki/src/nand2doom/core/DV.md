@@ -205,32 +205,60 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
 - a platform event counted from exactly ten input pulses, an unsupported ID
   that never reaches a counter, and a per-cycle check that `pmon_events_o`
   shows the previous clock's legal events;
-- BRANCH_PREDICT_TAKEN, BRANCH_MISPREDICT and BRANCH_REDIRECT over a
-  predicted three-iteration loop, a forward taken branch, a JAL and a
-  never-taken backward branch: exactly 5, 3 and 4 under one- and three-cycle
-  fetch latency, and under one-cycle responses IFETCH_WAIT of exactly one
-  clock per correct prediction plus two per mispredict (9);
-- the same four events over a four-iteration loop calling a leaf that only
-  returns, so calls and stack-predicted returns are all predicted: exactly
-  13 predicted, 1 mispredict (the loop exit) and 12 taken under one- and
-  three-cycle fetch latency, and IFETCH_WAIT of exactly 14 under one-cycle
-  responses;
-- the same four events over a four-iteration loop around an always-taken
-  forward branch and an indirect call (`JALR ra, 4(x7)`) to a returning
-  leaf with the default 16-entry BTB: the first iteration trains the buffer,
-  so exactly 15 predicted, 3 mispredicts and 16 taken, and IFETCH_WAIT of
-  exactly 20 under one-cycle responses.
-- the IFETCH_WAIT causes 83..86, rerunning the prediction program with the
-  same timing and the four selectors swapped: exactly 3 predict bubbles
-  (83), 6 mispredict refill clocks (84) and no redirect refill (85) under
-  one- and three-cycle fetch latency, no supply wait (86) under one-cycle
-  responses and some under three-cycle ones, and the four summing exactly
-  to that run's IFETCH_WAIT (9 and 33);
-- the same split over an ECALL whose handler returns with MRET to a JAL:
-  exactly 1 predict bubble and 4 redirect refill clocks (two per late
-  redirect), summing to IFETCH_WAIT (5 and 24). An assertion in `n2d_ctrl`
-  checks every clock that the causes are exclusive and lie inside
-  IFETCH_WAIT.
+- exact prediction counts. Each program runs behind four selector writes
+  three times with identical timing, counting BRANCH_PREDICT_TAKEN (78),
+  BRANCH_MISPREDICT (79), BRANCH_REDIRECT (9) and IFETCH_WAIT (3); the
+  IFETCH_WAIT causes 83..86; and FETCH_PREDICT_TAKEN (92) and
+  FETCH_PREDICT_STALE (93). The checks:
+  - Each program states the latencies it runs (one-cycle, and three-cycle
+    unless noted); 78, 79 and 9 match at each.
+  - 83, 84, 85, 92 and 93 are exact per latency.
+  - The causes sum to IFETCH_WAIT.
+  - Supply waits (86) are zero under one-cycle responses and nonzero under
+    three-cycle ones.
+
+  The programs, with (78, 79, 9) and (83, 84, 85, 92, 93):
+  - **Prediction:** a three-iteration two-instruction loop, a forward taken
+    branch, a JAL and a never-taken backward branch: (5, 3, 4). At latency 1,
+    (3, 6, 0, 1, 0): the loop's second fetch of its branch coincides with the
+    first iteration's training edge (read-first table). At latency 3,
+    (2, 6, 0, 2, 0).
+  - **Fetch BTB:** back-to-back JALs and a loop branch over three iterations,
+    trained on the first and predicted at fetch with no refill clock on the
+    others: (9, 1, 8) and (3, 2, 0, 6, 0).
+  - **Counter BTB:** a forward branch taken on the first two of five loop
+    iterations: unpredicted on the first, predicted taken at fetch on the
+    next three (the third and fourth mispredict, each decrementing the
+    counter), not predicted on the fifth: (8, 4, 6) and (1, 8, 0, 7, 0).
+  - **Stale BTB** (one-cycle only): a branch B trained by three `JAL x9`
+    calls (its return `JALR` changes target every call and mispredicts),
+    then words 256, 512 and 768 KiB above B that alias it: a non-transfer, a
+    never-taken branch with another target and a JAL with another target,
+    each predicted at fetch and rejected in Q101H; a hop JAL also aliases an
+    earlier trained hop with another target. A fourth call to B is still
+    predicted at fetch, because a rejected entry trains as a miss:
+    (15, 5, 17) and (11, 10, 0, 6, 4).
+  - **Trap refill:** an ECALL whose handler returns with MRET to a JAL:
+    (1, 0, 1) and (1, 0, 4, 0, 0), two redirect refill clocks per late
+    redirect.
+  - **Return:** a four-iteration loop calling a leaf that only returns. Each
+    return is fetched as its call pushes the stack, so it is predicted from
+    the stack in Q101H: (13, 1, 12) and (7, 2, 0, 6, 0).
+  - **BTB:** a four-iteration loop around an always-taken forward branch and
+    an indirect call to a returning leaf, unpredicted (mispredicts) on the
+    first iteration and predicted at fetch afterwards: (15, 3, 16) and
+    (6, 6, 0, 9, 0).
+
+  Six mutants of `n2d_if` were each killed by these checks: never accepting
+  a fetch prediction, accepting a non-transfer (killed by the
+  `pipe_prediction_is_control_transfer` assertion), skipping the
+  direct-target check, looking up the current instead of the next PC, no
+  not-taken counter decrement, and a rejected entry keeping its hit.
+
+  Assertions in `n2d_ctrl` check every clock that the IFETCH_WAIT causes are
+  exclusive and lie inside IFETCH_WAIT. Every core DV run holds `enable_i`
+  low for the BTB reset sweep (256 clocks), as the product does, so all
+  architecture cases also run with the fetch BTB active.
 
 - the `n2d_pmon.h` configure sequence, compiled from
   `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
@@ -336,10 +364,11 @@ Directed cases (`dv/core/pipeline_cases.py`):
   at every second clock offset, all model-checked with exact memory markers;
 - branch-target-buffer aliasing: code 1 MiB and 2 MiB above a trained
   forward branch and a trained indirect jump shares their index and
-  partial tag, so the buffer predicts a never-taken branch taken, a taken
-  branch to another target and an indirect jump to another register target;
-  each recovers in Q102H with no poison store retired and an exact marker
-  sum, under the one-cycle responder and five random port timings. Removing
+  partial tag, so the fetch BTB predicts a never-taken branch taken, a taken
+  branch to another target, an indirect jump to another register target and
+  a non-transfer word taken; the direct aliases and the non-transfer are
+  rejected in Q101H and the indirect one recovers in Q102H, each with no
+  poison store retired and an exact marker sum, under the one-cycle responder and five random port timings. Removing
   the Q102H target check makes this case (and the return case) fail;
 - serialized CSR access behind an in-flight load, multiply and store, exact
   `minstret` reads, a `minstret` write overriding its own count, an `mcycle`

@@ -108,9 +108,9 @@ module n2d_perf_tb;
     // PMON event totals from the core's registered per-ID event vector, and
     // the exclusive per-clock cycle classification. Both read only the event
     // vector, never core state encodings.
-    localparam int PMON_IDS [43] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
+    localparam int PMON_IDS [45] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
                                      19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77, 78, 79,
-                                     80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91};
+                                     80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93};
     localparam int CYCLE_CLASSES = 11;
     localparam string CYCLE_NAMES [CYCLE_CLASSES] = '{"retire", "divide", "uncached_wait",
         "dmiss_wait", "load_use", "mul_use", "data_admission", "serialize", "ifetch_wait",

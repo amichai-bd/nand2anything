@@ -11,36 +11,41 @@
 //    the take instead.
 // 4. Issue only when every response already owed, plus the new one, has a
 //    queue entry after this edge even if Q102H takes nothing more.
-// 5. Predict the Q101H slot statically: a JAL or a backward conditional
-//    branch (negative B immediate) with a word-aligned target is marked
-//    predicted_taken and its target is published. n2d_ctrl turns that into
-//    a flush and redirect on the edge the slot enters Q102H, so a correctly
-//    predicted transfer costs one refill clock instead of two. A fetch
-//    error or a misaligned target is never predicted: fetch stays on the
-//    sequential path and Q102H traps or redirects as usual.
-// 6. Predict returns with a return-address stack. Taking a JAL or JALR
-//    with rd = ra into Q102H pushes pc + 4; taking a return (exactly
-//    JALR x0, 0(ra)) pops, and while the stack is not empty the return is
-//    marked predicted_taken with the popped entry as its target. The stack
-//    is a hint: Q102H checks every predicted return target, so stale or
-//    overwritten entries cost a mispredict, never correctness. The stack
-//    wraps on overflow (the oldest entry is overwritten) and an empty stack
-//    predicts nothing. A trap clears it (ras_clear_i), because the only
-//    instruction that can update it and then not retire is the one a trap
-//    discards or the trapping one itself. RAS_DEPTH = 0 removes it.
-// 7. Predict forward conditional branches and JALRs other than returns with
-//    a direct-mapped branch target buffer indexed and tagged by the slot PC.
-//    A hit marks the slot predicted_taken with the stored target. n2d_ctrl
-//    writes an entry when such a transfer commits taken and invalidates a
-//    matching entry when it commits not taken, so only retiring
-//    instructions train it. Q102H checks every predicted target, so a
-//    partial-tag alias or a stale target costs a mispredict, never
-//    correctness. BTB_ENTRIES = 0 removes it.
-// 8. The misaligned-target rule of item 5 is static prediction's only.
-//    Stacked and buffered targets are word aligned but may be stale, so a
-//    predicted return, forward branch or JALR whose resolved target is
-//    misaligned is fetched along the stale aligned target until it traps
-//    in Q102H; the trap has priority and the predicted path never retires.
+// 5. Predict at fetch with a direct-mapped branch target buffer in one
+//    simple-dual-port RAM, read with the next fetch PC so its entry for the
+//    current fetch PC is ready in the clock that PC is requested. An entry
+//    predicted taken (a two-bit counter at least two, or a return entry
+//    while the return-address stack holds one) makes the fetch after the
+//    transfer its target, so a correct prediction costs no refill clock.
+//    The prediction, the entry's counter and its hit travel with the
+//    fetched word through the queue. A reset sweep writes every entry
+//    invalid; no prediction is made until it completes.
+// 6. Check the Q101H slot. A fetch prediction is accepted when the word is
+//    a transfer whose target it matches: the JAL or branch target, the
+//    return-address-stack entry of a return while the stack holds one, or
+//    any target of another JALR. Otherwise (a stale or aliased entry, or no
+//    fetch prediction) the slot is predicted statically: a JAL or backward
+//    branch with a word-aligned target, or a return while the stack holds
+//    an entry. A static prediction, or a rejected fetch prediction, asks
+//    n2d_ctrl to redirect fetch on the edge the slot enters Q102H, to the
+//    static target or, for a rejected one predicted not taken, to pc + 4:
+//    one refill clock. A fetch error is never predicted and never
+//    redirected (Q102H traps).
+// 7. Keep the return-address stack. Taking a JAL or JALR with rd = ra into
+//    Q102H pushes pc + 4; taking a return (exactly JALR x0, 0(ra)) while the
+//    stack is not empty pops. The stack is a hint: Q102H checks every
+//    predicted target, so stale or overwritten entries cost a mispredict,
+//    never correctness. It wraps on overflow and a trap clears it
+//    (ras_clear_i). RAS_DEPTH = 0 removes it.
+// 8. Train the BTB from Q102H (n2d_ctrl): a committed, non-trapping branch,
+//    JAL or JALR writes its entry. Taken: the resolved target, the return
+//    flag, and the counter incremented from the one seen at fetch (two on
+//    a new entry). Not taken after a hit: the counter decremented, the
+//    target kept (a taken counter's target is the accepted fetch target the
+//    slot carries). A not-taken miss writes nothing, and a fetch prediction
+//    Q101H rejected trains as a miss, so an alias never keeps a taken
+//    counter with another site's target. BTB_ENTRIES = 0 removes
+//    the buffer and leaves static and return prediction.
 //----------------------------------------------------------
 // The request may be withdrawn or its address changed only while it has not
 // been accepted and only because of a flush (redirect, trap, halt or
@@ -53,7 +58,8 @@
 module n2d_if #(
     // Return-address stack entries: 0 (disabled) or a power of two >= 2
     parameter int RAS_DEPTH = n2d_core_pkg::RAS_DEPTH_DEFAULT,
-    // Branch target buffer entries: 0 (disabled) or a power of two >= 2
+    // Fetch branch target buffer entries: 0 (disabled) or a power of two
+    // from 2 to 256 (one M9K of 36-bit entries)
     parameter int BTB_ENTRIES = n2d_core_pkg::BTB_ENTRIES_DEFAULT
 ) (
     input  logic                      clk_i,
@@ -70,9 +76,10 @@ module n2d_if #(
     input  logic                      take_i,
     // Empty the return-address stack (a trap discarded or is the Q102H slot)
     input  logic                      ras_clear_i,
-    // A forward branch or non-return JALR commits in Q102H: train the BTB
+    // A branch, JAL or JALR commits in Q102H without a trap: train the BTB
+    // from its slot (PC, instruction, fetch-time entry) and its resolution
     input  logic                      btb_update_i,
-    input  logic [31:0]               btb_update_pc_i,
+    input  n2d_core_pkg::t_fetch_slot btb_update_slot_i,
     input  logic                      btb_update_taken_i,
     input  logic [31:0]               btb_update_target_i,
 
@@ -84,7 +91,9 @@ module n2d_if #(
     input  logic                      instruction_response_error_i,
 
     output n2d_core_pkg::t_fetch_slot slot_Q101H_o,
-    // Prediction target of the Q101H slot (valid with predicted_taken)
+    // The Q101H slot needs fetch redirected to predict_target_Q101H_o if it
+    // is taken: a static prediction or a rejected fetch prediction
+    output logic                      predict_redirect_Q101H_o,
     output logic [31:0]               predict_target_Q101H_o,
     // An accepted fetch whose response has not arrived (halt must wait)
     output logic                      fetch_owed_o
@@ -96,6 +105,11 @@ module n2d_if #(
         logic                      outstanding;
         logic                      outstanding_stale;
         logic [31:0]               outstanding_pc;
+        // The fetch BTB entry seen when the outstanding word was requested
+        logic                      outstanding_fetch_taken;
+        logic                      outstanding_btb_hit;
+        logic [1:0]                outstanding_btb_counter;
+        logic [31:0]               outstanding_target;
         n2d_core_pkg::t_fetch_slot entry0;
         n2d_core_pkg::t_fetch_slot entry1;
     } t_if_regs;
@@ -105,6 +119,10 @@ module n2d_if #(
         outstanding: 1'b0,
         outstanding_stale: 1'b0,
         outstanding_pc: 32'h0000_0000,
+        outstanding_fetch_taken: 1'b0,
+        outstanding_btb_hit: 1'b0,
+        outstanding_btb_counter: 2'b00,
+        outstanding_target: 32'h0000_0000,
         entry0: '0,
         entry1: '0};
 
@@ -123,73 +141,90 @@ module n2d_if #(
     n2d_core_pkg::t_fetch_slot entry0_after_pop;
     n2d_core_pkg::t_fetch_slot entry1_after_pop;
     n2d_core_pkg::t_fetch_slot head_slot;
-    logic                      predict_jal;
-    logic                      predict_branch;
-    logic                      predict_target_aligned;
+    logic                      head_usable;  // valid and fetched without error
+    logic                      head_jal;
+    logic                      head_branch;
+    logic                      head_jalr;
+    logic [31:0]               direct_target;
+    logic                      static_aligned;
+    logic                      static_taken;
+    logic [31:0]               static_target;
+    logic                      fetch_accept;
     logic                      head_call;
     logic                      head_return;
-    logic                      head_indirect;
-    logic                      head_btb;
     logic                      ras_push;
     logic                      ras_pop;
     logic                      ras_valid;    // the stack holds an entry
     logic [31:0]               ras_top_target;
-    logic                      btb_hit;      // the slot PC matches a valid entry
+    // Fetch BTB lookup of the current fetch PC (if_q.pc)
+    logic                      btb_hit;
+    logic                      btb_taken;
+    logic [1:0]                btb_counter;
     logic [31:0]               btb_target;
 
     always_comb begin
         response_now = instruction_response_valid_i && if_q.outstanding;
         response_current = response_now && !if_q.outstanding_stale;
 
+        response_slot = '0;
         response_slot.valid = response_current;
         response_slot.pc = if_q.outstanding_pc;
         response_slot.instruction = instruction_response_data_i;
         response_slot.fetch_error = instruction_response_error_i;
-        response_slot.predicted_taken = 1'b0;
-        response_slot.predicted_target = 32'b0;
+        response_slot.fetch_taken = if_q.outstanding_fetch_taken;
+        response_slot.btb_hit = if_q.outstanding_btb_hit;
+        response_slot.btb_counter = if_q.outstanding_btb_counter;
+        response_slot.predicted_target = if_q.outstanding_target;
 
         head_slot = if_q.entry0.valid ? if_q.entry0 : response_slot;
     end
 
-    // Prediction of the head; a separate process from the head itself
-    // because the BTB lookup reads the head PC and feeds the prediction.
+    // Check or form the prediction of the head; a separate process from the
+    // head itself because the return-address stack lookup feeds it.
     always_comb begin
-        // Static backward-taken/forward-not-taken prediction of the head.
-        // Fetch PCs are word aligned, so the target is aligned exactly when
-        // bit 1 of the immediate is zero; only such transfers are predicted.
-        predict_jal = head_slot.instruction[6:0] == OPCODE_JAL;
-        predict_branch = (head_slot.instruction[6:0] == OPCODE_BRANCH) &&
-            head_slot.instruction[31];
-        predict_target_aligned = predict_jal ? !head_slot.instruction[21]
-                                             : !head_slot.instruction[8];
+        head_usable = head_slot.valid && !head_slot.fetch_error;
+        head_jal = head_slot.instruction[6:0] == OPCODE_JAL;
+        head_branch = head_slot.instruction[6:0] == OPCODE_BRANCH;
+        head_jalr = head_slot.instruction[6:0] == OPCODE_JALR;
+        direct_target = head_slot.pc +
+            (head_jal ? imm_j(head_slot.instruction) : imm_b(head_slot.instruction));
         // Calls link through ra; only the canonical return pops. A return
-        // with an empty stack is fetched sequentially (not predicted).
-        head_call = head_slot.valid && !head_slot.fetch_error &&
-            ((head_slot.instruction[6:0] == OPCODE_JAL) ||
-             (head_slot.instruction[6:0] == OPCODE_JALR)) &&
+        // with an empty stack is not predicted statically.
+        head_call = head_usable && (head_jal || head_jalr) &&
             (head_slot.instruction[11:7] == REG_RA);
-        head_return = head_slot.valid && !head_slot.fetch_error &&
-            (head_slot.instruction == INSN_RET) && ras_valid;
-        // The BTB covers what static prediction cannot: forward branches and
-        // JALRs other than the canonical return.
-        head_indirect = (head_slot.instruction[6:0] == OPCODE_JALR) &&
-            (head_slot.instruction != INSN_RET);
-        head_btb = head_slot.valid && !head_slot.fetch_error && btb_hit &&
-            (((head_slot.instruction[6:0] == OPCODE_BRANCH) && !head_slot.instruction[31]) ||
-             head_indirect);
+        head_return = head_usable && (head_slot.instruction == INSN_RET) && ras_valid;
 
-        // Stack entries are pushed from word-aligned PCs and BTB targets are
-        // stored word aligned, so every predicted target is word aligned.
-        if (head_return) predict_target_Q101H_o = ras_top_target;
-        else if (head_btb) predict_target_Q101H_o = btb_target;
-        else predict_target_Q101H_o = head_slot.pc +
-            (predict_jal ? imm_j(head_slot.instruction) : imm_b(head_slot.instruction));
+        // Static prediction: a JAL or backward conditional branch (negative
+        // B immediate) whose target is word aligned (fetch PCs are, so bit 1
+        // of the immediate decides), or a return from the stack.
+        static_aligned = head_jal ? !head_slot.instruction[21] : !head_slot.instruction[8];
+        static_taken = head_return ||
+            (head_usable && (head_jal || (head_branch && head_slot.instruction[31])) &&
+             static_aligned);
+        static_target = head_return ? ras_top_target : direct_target;
+
+        // A fetch prediction stands when its target is the one Q101H can
+        // check: the direct target, the stacked return target, or (for any
+        // other JALR, or a return with an empty stack) the buffered one.
+        fetch_accept = head_usable && head_slot.fetch_taken && (
+            (head_jal || head_branch) ? (head_slot.predicted_target == direct_target) :
+            head_jalr ? (!head_return || (head_slot.predicted_target == ras_top_target)) :
+            1'b0);
 
         slot_Q101H_o = head_slot;
-        slot_Q101H_o.predicted_taken = head_return || head_btb || (head_slot.valid &&
-            !head_slot.fetch_error && (predict_jal || predict_branch) && predict_target_aligned);
-        slot_Q101H_o.predicted_target = slot_Q101H_o.predicted_taken ? predict_target_Q101H_o
-                                                                      : 32'b0;
+        if (fetch_accept) begin
+            slot_Q101H_o.predicted_taken = 1'b1;
+            predict_redirect_Q101H_o = 1'b0;
+            predict_target_Q101H_o = head_slot.predicted_target;
+        end else begin
+            slot_Q101H_o.predicted_taken = static_taken;
+            slot_Q101H_o.predicted_target = static_taken ? static_target : 32'b0;
+            // A rejected entry (an alias or stale target) trains as a miss.
+            if (head_slot.fetch_taken) slot_Q101H_o.btb_hit = 1'b0;
+            // Fetch went to a rejected target: return to the static choice.
+            predict_redirect_Q101H_o = static_taken || (head_usable && head_slot.fetch_taken);
+            predict_target_Q101H_o = static_taken ? static_target : head_slot.pc + 32'd4;
+        end
     end
 
     // Queue movement and issue depend on take_i, which n2d_ctrl derives
@@ -237,6 +272,10 @@ module n2d_if #(
             if_d.outstanding = 1'b1;
             if_d.outstanding_stale = 1'b0;
             if_d.outstanding_pc = if_q.pc;
+            if_d.outstanding_fetch_taken = btb_taken;
+            if_d.outstanding_btb_hit = btb_hit;
+            if_d.outstanding_btb_counter = btb_counter;
+            if_d.outstanding_target = btb_target;
         end else if (response_now) begin
             if_d.outstanding = 1'b0;
             if_d.outstanding_stale = 1'b0;
@@ -247,7 +286,7 @@ module n2d_if #(
         end
 
         if (redirect_valid_i) if_d.pc = redirect_pc_i;
-        else if (request_accept) if_d.pc = if_q.pc + 32'd4;
+        else if (request_accept) if_d.pc = btb_taken ? btb_target : if_q.pc + 32'd4;
 
     end
 
@@ -309,78 +348,107 @@ module n2d_if #(
     endgenerate
 
     //----------------------------------------------------------
-    // Branch target buffer: direct mapped by PC[INDEX+1:2], tagged by the
-    // next BTB_TAG_BITS PC bits; an entry holds a word-aligned target.
+    // Fetch branch target buffer: one t_btb_entry per index PC[INDEX+1:2],
+    // tagged by the next BTB_TAG_BITS PC bits, in a simple-dual-port RAM
+    // whose registered read address is the next fetch PC.
     //----------------------------------------------------------
     generate
     if (BTB_ENTRIES > 0) begin : g_btb
         localparam int INDEX_BITS = $clog2(BTB_ENTRIES);
         localparam int TAG_LOW = INDEX_BITS + 2;
 
-        // Separate tag and target[31:2] arrays, no typedef in generate scope
-        // (see g_ras). Both are register arrays. Quartus Std 25.1 also copies
-        // tag_q into one 16x14 M9K for the update-side read, whose address
-        // (the Q102H PC) is a register, and adds read-during-write
-        // pass-through logic (reviewed warning 276020); the lookup reads the
-        // registers. This is kept on purpose: on the LAB-bound DE10-Lite,
-        // forcing logic frees that M9K for 18 more LABs (fpga MAS).
-        logic [BTB_ENTRIES-1:0] valid_q, valid_d;
-        logic [BTB_TAG_BITS-1:0] tag_q [BTB_ENTRIES];
-        logic [BTB_TAG_BITS-1:0] tag_d [BTB_ENTRIES];
-        logic [29:0] target_q [BTB_ENTRIES];
-        logic [29:0] target_d [BTB_ENTRIES];
-        logic [INDEX_BITS-1:0] lookup_index;
-        logic [INDEX_BITS-1:0] update_index;
-        logic                  update_tag_match;
+        // Plain sized signals, no generate-scope typedef (see g_ras).
+        logic [INDEX_BITS-1:0] sweep_index_q, sweep_index_d;
+        logic                  sweep_done_q, sweep_done_d;
+        logic [INDEX_BITS-1:0] read_index;
+        logic [INDEX_BITS-1:0] write_index;
         logic                  write;
+        t_btb_entry            read_entry;
+        t_btb_entry            write_entry;
+        logic                  update_return;
 
+        // The entry read for the PC requested in this clock: the RAM was
+        // addressed with if_d.pc on the edge that loaded if_q.pc.
         always_comb begin
-            lookup_index = head_slot.pc[TAG_LOW-1:2];
-            btb_hit = valid_q[lookup_index] &&
-                (tag_q[lookup_index] == head_slot.pc[TAG_LOW +: BTB_TAG_BITS]);
-            btb_target = {target_q[lookup_index], 2'b00};
+            read_index = if_d.pc[TAG_LOW-1:2];
+            btb_hit = sweep_done_q && read_entry.valid &&
+                (read_entry.tag == if_q.pc[TAG_LOW +: BTB_TAG_BITS]);
+            btb_taken = btb_hit && (read_entry.is_return ? ras_valid : read_entry.counter[1]);
+            btb_counter = read_entry.counter;
+            btb_target = (read_entry.is_return && btb_hit) ? ras_top_target :
+                {{(30 - BTB_TARGET_BITS){1'b0}}, read_entry.target, 2'b00};
         end
 
-        // Separate from the lookup: the update follows the Q102H advance,
-        // which the lookup reaches through the prediction and the take.
+        // Training, or the reset sweep that clears every entry first.
         always_comb begin
-            // Taken: (re)write the entry. Not taken: drop the entry only if
-            // it is this instruction's, so an alias is not evicted.
-            update_index = btb_update_pc_i[TAG_LOW-1:2];
-            update_tag_match = tag_q[update_index] ==
-                btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
-            write = btb_update_i && btb_update_taken_i;
-            valid_d = valid_q;
-            tag_d = tag_q;
-            target_d = target_q;
-            if (write) begin
-                valid_d[update_index] = 1'b1;
-                tag_d[update_index] = btb_update_pc_i[TAG_LOW +: BTB_TAG_BITS];
-                target_d[update_index] = btb_update_target_i[31:2];
-            end else if (btb_update_i && update_tag_match) begin
-                valid_d[update_index] = 1'b0;
+            update_return = btb_update_slot_i.instruction == INSN_RET;
+            write_entry = '0;
+            write_entry.valid = 1'b1;
+            write_entry.tag = btb_update_slot_i.pc[TAG_LOW +: BTB_TAG_BITS];
+            if (btb_update_taken_i) begin
+                write_entry.is_return = update_return;
+                write_entry.target = btb_update_target_i[BTB_TARGET_BITS+1:2];
+                if (!btb_update_slot_i.btb_hit) write_entry.counter = 2'b10;
+                else if (btb_update_slot_i.btb_counter != 2'b11)
+                    write_entry.counter = btb_update_slot_i.btb_counter + 2'b01;
+                else write_entry.counter = 2'b11;
+            end else begin
+                // A taken counter's target is the fetch target the slot carries.
+                write_entry.target = btb_update_slot_i.predicted_target[BTB_TARGET_BITS+1:2];
+                write_entry.counter = (btb_update_slot_i.btb_counter == 2'b00) ? 2'b00 :
+                    btb_update_slot_i.btb_counter - 2'b01;
+            end
+            write = btb_update_i && (btb_update_taken_i || btb_update_slot_i.btb_hit);
+            write_index = btb_update_slot_i.pc[TAG_LOW-1:2];
+            sweep_index_d = sweep_index_q;
+            sweep_done_d = sweep_done_q;
+            if (!sweep_done_q) begin
+                write = 1'b1;
+                write_index = sweep_index_q;
+                write_entry = '0;
+                sweep_index_d = sweep_index_q + INDEX_BITS'(1);
+                sweep_done_d = sweep_index_q == INDEX_BITS'(BTB_ENTRIES - 1);
             end
         end
 
-        `N2A_DFF_RST(valid_q, valid_d, clk_i, rst_i)
-        `N2A_DFF_ARRAY_EN(tag_q, tag_d, clk_i, write)
-        `N2A_DFF_ARRAY_EN(target_q, target_d, clk_i, write)
+        `N2A_DFF_RST(sweep_index_q, sweep_index_d, clk_i, rst_i)
+        `N2A_DFF_RST(sweep_done_q, sweep_done_d, clk_i, rst_i)
 
-        // PC bits above the partial tag and the byte offsets are not stored
-        // (the target offset is checked only by the assertion below).
+        n2a_sdp_ram #(.DATA_WIDTH($bits(t_btb_entry)), .DEPTH(BTB_ENTRIES)) u_table (
+            .clk_i(clk_i),
+            .write_enable_i(write),
+            .write_address_i(write_index),
+            .write_data_i(write_entry),
+            .read_address_i(read_index),
+            .read_data_o(read_entry)
+        );
+
+        // PC bits outside the index, tag and word target are not stored; a
+        // slot that never trains does not read its other fields.
         logic unused_update_bits;
-        assign unused_update_bits = ^{btb_update_pc_i[31:TAG_LOW+BTB_TAG_BITS],
-                                      btb_update_pc_i[1:0], btb_update_target_i[1:0]};
+        assign unused_update_bits = ^{btb_update_slot_i.pc[31:TAG_LOW+BTB_TAG_BITS],
+                                      btb_update_slot_i.pc[1:0],
+                                      btb_update_target_i[31:BTB_TARGET_BITS+2],
+                                      btb_update_target_i[1:0],
+                                      btb_update_slot_i.predicted_target[31:BTB_TARGET_BITS+2],
+                                      btb_update_slot_i.predicted_target[1:0],
+                                      btb_update_slot_i.valid, btb_update_slot_i.fetch_error,
+                                      btb_update_slot_i.fetch_taken,
+                                      btb_update_slot_i.predicted_taken,
+                                      if_q.pc[31:TAG_LOW+BTB_TAG_BITS], if_d.pc[31:TAG_LOW],
+                                      if_d.pc[1:0]};
 
         // A misaligned target traps in Q102H and never trains the buffer.
         `N2A_ASSERT(if_btb_target_aligned, clk_i, rst_i,
-            !write || (btb_update_target_i[1:0] == 2'b00))
+            !(btb_update_i && btb_update_taken_i) || (btb_update_target_i[1:0] == 2'b00))
     end else begin : g_no_btb
         assign btb_hit = 1'b0;
+        assign btb_taken = 1'b0;
+        assign btb_counter = 2'b00;
         assign btb_target = 32'b0;
         logic unused_btb;
-        assign unused_btb = ^{btb_update_i, btb_update_pc_i, btb_update_taken_i,
-                              btb_update_target_i};
+        assign unused_btb = ^{btb_update_i, btb_update_slot_i, btb_update_taken_i,
+                              btb_update_target_i, if_d.pc};
     end
     endgenerate
 
@@ -390,9 +458,12 @@ module n2d_if #(
     `N2A_ASSERT(if_redirect_flushes, clk_i, rst_i, !redirect_valid_i || flush_i)
     `N2A_ASSERT(if_fetch_pc_aligned, clk_i, rst_i, if_q.pc[1:0] == 2'b00)
     `N2A_ASSERT(if_predicted_target_aligned, clk_i, rst_i,
-        !slot_Q101H_o.predicted_taken || (predict_target_Q101H_o[1:0] == 2'b00))
+        !slot_Q101H_o.predicted_taken || (slot_Q101H_o.predicted_target[1:0] == 2'b00))
+    `N2A_ASSERT(if_redirect_target_aligned, clk_i, rst_i,
+        !(slot_Q101H_o.valid && predict_redirect_Q101H_o) || (predict_target_Q101H_o[1:0] == 2'b00))
     `N2A_ASSERT_PARAM(g_invalid_ras_depth, (RAS_DEPTH == 0) || ((RAS_DEPTH >= 2) &&
         ((RAS_DEPTH & (RAS_DEPTH - 1)) == 0)), "RAS_DEPTH must be 0 or a power of two >= 2")
     `N2A_ASSERT_PARAM(g_invalid_btb_entries, (BTB_ENTRIES == 0) || ((BTB_ENTRIES >= 2) &&
-        ((BTB_ENTRIES & (BTB_ENTRIES - 1)) == 0)), "BTB_ENTRIES must be 0 or a power of two >= 2")
+        (BTB_ENTRIES <= 256) && ((BTB_ENTRIES & (BTB_ENTRIES - 1)) == 0)),
+        "BTB_ENTRIES must be 0 or a power of two from 2 to 256")
 endmodule

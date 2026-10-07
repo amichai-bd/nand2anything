@@ -12,10 +12,12 @@
 // 4. Own flushes and redirects: a Q103H data-access trap, then a Q102H
 //    redirect (a control transfer fetch did not predict, a predicted-taken
 //    branch that falls through, MRET or trap), then halt entry, and finally
-//    the early redirect of a Q101H slot predicted taken (JAL, backward
-//    branch, return or BTB hit) on the edge it enters Q102H. A trap also
-//    clears the return-address stack in n2d_if, and only a forward branch or
-//    non-return JALR that commits without a trap trains the BTB.
+//    the early redirect n2d_if asks for a Q101H slot (a static JAL,
+//    backward-branch or return prediction, or a rejected fetch-BTB
+//    prediction) on the edge it enters Q102H; a slot whose fetch-BTB
+//    prediction n2d_if accepted needs none. A trap also clears the
+//    return-address stack in n2d_if, and every branch, JAL or JALR that
+//    commits without a trap trains the fetch BTB.
 // 5. Run the debug drain: a halt request stops fetch and discards Q101H;
 //    Q102H..Q105H and any owed fetch response finish before halt_ack_o.
 //    Resume restarts fetch at the architectural next PC (or zero after a
@@ -57,6 +59,7 @@ module n2d_ctrl (
     input  logic                      div_busy_i,
     input  logic                      div_result_valid_i,
     input  logic [31:0]               mtvec_i,
+    input  logic                      predict_redirect_Q101H_i,
     input  logic [31:0]               predict_target_Q101H_i,
     input  logic                      data_request_ready_i,
 
@@ -176,8 +179,8 @@ module n2d_ctrl (
         fetch_allow_o = (ctrl_q.state == RUN_STATE_RUN) && !halt_request_i;
         take_Q101H_o = fetch_allow_o && slot_Q101H_i.valid && !late_flush &&
             (!slot_valid || advance_Q102H_o);
-        // The slot entering Q102H was predicted taken: fetch its target now.
-        predict_redirect_Q101H = take_Q101H_o && slot_Q101H_i.predicted_taken;
+        // The slot entering Q102H needs fetch moved to its Q101H target now.
+        predict_redirect_Q101H = take_Q101H_o && predict_redirect_Q101H_i;
 
         if_redirect_valid_o = 1'b1;
         if (resume_now) if_redirect_pc_o = resume_reset_pc ? 32'h0000_0000 : ctrl_q.arch_pc;
@@ -193,13 +196,12 @@ module n2d_ctrl (
         // The Q102H slot is discarded by a Q103H trap or traps itself; either
         // may have updated the return-address stack as it was taken.
         ras_clear_o = trap_Q103H_i || trap_commit_Q102H_o;
-        // A committed, non-trapping forward branch or non-return JALR trains
-        // the BTB with its resolved direction and next PC. advance_Q102H
-        // excludes a Q103H trap, and the instruction cannot be discarded
-        // after it leaves Q102H (it has no memory access to fault).
+        // A committed, non-trapping branch, JAL or JALR trains the fetch BTB
+        // with its resolved direction and next PC. advance_Q102H excludes a
+        // Q103H trap, and the instruction cannot be discarded after it
+        // leaves Q102H (it has no memory access to fault).
         btb_update_o = advance_Q102H_o && !exception_Q102H_i &&
-            ((dec_Q102H_i.is_branch && !dec_Q102H_i.imm_b[31]) ||
-             (dec_Q102H_i.is_jalr && (slot_Q102H_i.instruction != INSN_RET)));
+            (dec_Q102H_i.is_branch || dec_Q102H_i.is_jal || dec_Q102H_i.is_jalr);
     end
 
     always_comb begin
@@ -258,10 +260,16 @@ module n2d_ctrl (
             !hold_Q103H_i && !trap_Q103H_i;
         pmon_events_o[69] = source_hazard_Q102H && q103_i.is_mul && !hold_Q103H_i;
         pmon_events_o[76] = ctrl_q.state == RUN_STATE_HALTED;
-        // Static prediction: a Q101H slot redirecting fetch to its predicted
-        // target, and a resolved branch, JAL or JALR whose direction differed
-        // from the fetched path (two refill clocks instead of one or none).
-        pmon_events_o[78] = predict_redirect_Q101H;
+        // A Q101H slot entering Q102H predicted taken (from fetch, or by a
+        // Q101H redirect), and a resolved branch, JAL or JALR whose direction
+        // differed from the fetched path (two refill clocks instead of one or
+        // none). 92: a fetch-BTB prediction accepted with no refill clock;
+        // 93: a fetch-BTB prediction Q101H rejected (one refill clock).
+        pmon_events_o[78] = take_Q101H_o && slot_Q101H_i.predicted_taken;
+        pmon_events_o[92] = take_Q101H_o && slot_Q101H_i.predicted_taken &&
+            !predict_redirect_Q101H_i;
+        pmon_events_o[93] = take_Q101H_o && slot_Q101H_i.fetch_taken && !slot_Q101H_i.fetch_error &&
+            predict_redirect_Q101H_i;
         pmon_events_o[79] = mispredict_commit_Q102H;
         // IFETCH_WAIT by cause, exactly one per IFETCH_WAIT clock except the
         // unattributed remainder (nothing owed or presented). A flush on
