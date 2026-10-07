@@ -48,6 +48,7 @@ class Driver:
         await Timer(19, unit='ns')
         # Observe old public values BEFORE the accepting controller edge.
         ready, idle = self.value('request_ready'), self.value('idle')
+        initialized = self.value('initialized')
         valid = self.value('request_valid')
         op = Operation(self.value('request_address'), bool(self.value('request_write')),
                        self.value('request_data'), self.value('request_mask')) if valid else None
@@ -71,7 +72,11 @@ class Driver:
                         35: bool(self.contract.buffer) or (self.contract.busy is not None and self.contract.busy[0] == 'write')}
             observed = self.value('pmon_events')
             wanted = sum(int(v) << (35-k) for k, v in expected.items())
-            assert observed == wanted, ('PMON owner/service edges', self.cycle, observed, expected)
+            c = self.contract
+            assert observed == wanted, ('PMON owner/service edges', self.cycle, observed, expected,
+                                        dict(pending=c.pending, demand=c.demand, age=c.age, drain=c.drain,
+                                             cursors=(c.demand_cursor, c.background_cursor), busy=c.busy,
+                                             held=c.held, buffer=len(c.buffer), raw=raw, idle=idle, ready=ready))
         due_idle = (not reset and self.value('initialized') and idle and not ready)
         if not reset:
             self.cycle += 1
@@ -88,6 +93,7 @@ class Driver:
                 assert not self.pins.pin_queue and self.pins.active is None
             else:
                 self.contract.edge(self.cycle, reads=reads, post=post, op=op, demand=demand,
+                                   initialized=bool(initialized),
                                    ready=ready, raw=raw, replies=replies, idle=idle,
                                    wr_ready=self.value('wr_ready'))
             if valid and ready:
@@ -200,12 +206,12 @@ async def canonical_mc_composed(dut):
     await d.drain()
     assert [x[1] for x in d.contract.accepts[start:]] == ['write', 'write', 'fill', 'data']
 
-    # Demand first: while a demand read owns the device, a store fill and an
-    # I prefetch queue up with a demand auxiliary read and one buffered
-    # write; the demand read goes first, then the two background reads
-    # (rotating), then the write
-    await d.step({'fetch': 0})
-    await d.until(lambda: d.contract.busy == ('fetch', 0))
+    # Demand first: while a write owns the device, a store fill and an I
+    # prefetch queue up with a demand auxiliary read and one buffered write;
+    # the demand read goes first, then the two background reads (rotating),
+    # then the write
+    await d.step(post=Operation(192, True, pattern(24)))
+    await d.until(lambda: d.contract.busy == ('write', 192))
     start = len(d.contract.accepts)
     await d.step({'fill': 16, 'fetch': 48}, demand={'fill': False, 'fetch': False})
     await d.step({'data': 32}, Operation(144, True, pattern(23)))

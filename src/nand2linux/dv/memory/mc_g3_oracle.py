@@ -92,10 +92,14 @@ class Contract:
         # the controller's capture point frees it for this edge's grant
         if self.busy is not None and (raw is not None or (self.busy[0] == 'write' and (idle or ready))):
             busy, self.busy = self.busy, None
+            # A read completing on this edge is no longer a candidate
+            done = self.pending.pop(busy[0]) if raw is not None else None
             try:
                 return self.choice()
             finally:
                 self.busy = busy
+                if done is not None:
+                    self.pending[busy[0]] = done
         return self.choice()
 
     def choice(self):
@@ -132,18 +136,18 @@ class Contract:
             else:
                 self.background_cursor = following
 
-    def tick(self, candidates, count):
+    def tick(self, candidates, count, initialized=True):
         # Registered at the edge from pre-edge state: drain hysteresis from
         # MC_WB_URGENT down to empty, and head ages reset on service
         self.drain = True if count >= URGENT else (self.drain if count else False)
         for kind in KINDS:
             if not candidates[kind] or self.served == kind:
                 self.age[kind] = 0
-            else:
+            elif initialized:
                 self.age[kind] = min(self.age[kind] + 1, 255)
 
     def edge(self, cycle, *, reads=None, post=None, op=None, ready=False,
-             raw=None, replies=None, idle=False, wr_ready=True, demand=None):
+             raw=None, replies=None, idle=False, wr_ready=True, demand=None, initialized=True):
         # demand: per admitted read channel, its demand class (default demand)
         reads, replies = reads or {}, replies or {}
         candidates = {kind: self.candidate(kind) for kind in KINDS}
@@ -204,7 +208,7 @@ class Contract:
             self.reply_due = (owner, address, None, data)
             del self.pending[owner]
             self.full_forwards += 1
-        self.tick(candidates, count)
+        self.tick(candidates, count, initialized)
         for owner, address in reads.items():
             assert owner not in self.pending, ('duplicate admitted channel', cycle, owner)
             Operation(address)

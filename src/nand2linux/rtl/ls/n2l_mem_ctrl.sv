@@ -340,9 +340,9 @@ module n2l_mem_ctrl #(
             class_aged[k] = class_pending[k] && (class_age_Q1H[k] >= MC_AGE_W'(MC_AGE_LIMIT));
     end
     // Rotation from a cursor among read kinds 1..3
-    logic [1:0] k;
+    logic [1:0] scan_read_kind;
     always_comb begin
-        k = '0;
+        scan_read_kind = '0;
         arb_found = 1'b0;
         arb_kind  = '0;
         read_found = 1'b0;
@@ -351,12 +351,12 @@ module n2l_mem_ctrl #(
         for (int i = 1; i < 4; i++)
             if (!read_found && class_aged[i]) begin read_found = 1'b1; read_kind = 2'(i); end
         for (int i = 0; i < 3; i++) begin
-            k = 2'(1 + ((32'(demand_cursor_Q1H) - 1 + i) % 3));
-            if (!read_found && class_demand[k]) begin read_found = 1'b1; read_kind = k; end
+            scan_read_kind = 2'(1 + ((32'(demand_cursor_Q1H) - 1 + i) % 3));
+            if (!read_found && class_demand[scan_read_kind]) begin read_found = 1'b1; read_kind = scan_read_kind; end
         end
         for (int i = 0; i < 3; i++) begin
-            k = 2'(1 + ((32'(background_cursor_Q1H) - 1 + i) % 3));
-            if (!read_found && class_background[k]) begin read_found = 1'b1; read_kind = k; end
+            scan_read_kind = 2'(1 + ((32'(background_cursor_Q1H) - 1 + i) % 3));
+            if (!read_found && class_background[scan_read_kind]) begin read_found = 1'b1; read_kind = scan_read_kind; end
         end
         // Grant: aged classes, drain, then reads, then writes
         if (|class_aged) begin
@@ -391,12 +391,13 @@ module n2l_mem_ctrl #(
     // Write drain hysteresis: from MC_WB_URGENT entries until empty
     assign next_drain = wb_urgent ? 1'b1 : (wb_nonempty ? drain_Q1H : 1'b0);
     `N2A_DFF_RST(drain_Q1H, next_drain, clk, rst)
-    // Head age per class: cycles waiting since the class was last served
+    // Head age per class: cycles waiting since the class was last served,
+    // counted only while the device can serve (initialised, not quiescing)
     always_comb begin
         for (int k = 0; k < 4; k++) begin
             if (!class_pending[k] || (service_valid && (service_kind == 2'(k))))
                 class_age_next[k] = '0;
-            else if (class_age_Q1H[k] != '1)
+            else if (sdram_initialized && !quiesce && (class_age_Q1H[k] != '1))
                 class_age_next[k] = class_age_Q1H[k] + 1'b1;
             else
                 class_age_next[k] = class_age_Q1H[k];
