@@ -7463,6 +7463,47 @@
       "max_cycles": 100000,
       "public_depth": 1,
       "timescale": "1ns/1ps"
+    },
+    "n2l_mc_demand_first": {
+      "kind": "cocotb",
+      "description": "R3 demand-first MC selection at the public ports: demand never waits behind a queued prefetch, a held choice advances its own cursor, fetch promotion (repeat, same-edge), continuous-demand bounds for a lone write and a store fill; FETCH_QUEUE_DEPTH 2",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2linux.dv.memory.test_mc_demand",
+      "testcase": "demand_first_contract",
+      "default_seed": 268,
+      "max_cycles": 4000,
+      "timescale": "1ns/1ps"
+    },
+    "n2l_mc_demand_first_depth4": {
+      "kind": "cocotb",
+      "description": "R3 demand-first MC selection at the public ports: demand never waits behind a queued prefetch, a held choice advances its own cursor, fetch promotion (repeat, same-edge), continuous-demand bounds for a lone write and a store fill; FETCH_QUEUE_DEPTH 4 (the designed maximum)",
+      "top": "n2l_mem_ctrl",
+      "sources": [
+        "src/nand2linux/dv/other/n2l_unit_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
+        "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2linux.dv.memory.test_mc_demand",
+      "testcase": "demand_first_contract",
+      "default_seed": 268,
+      "max_cycles": 4000,
+      "timescale": "1ns/1ps",
+      "parameters": {
+        "FETCH_QUEUE_DEPTH": 4
+      }
     }
   }
 }

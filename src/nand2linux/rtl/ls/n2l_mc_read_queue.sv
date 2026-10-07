@@ -1,10 +1,15 @@
-// MC pending reads: FIFO within a class, bounded demand bypass, stable owner IDs.
+// MC pending reads: FIFO within a class, demand bypass (bounded by
+// DEMAND_RUN_LIMIT consecutive demand grants, or unbounded at 0), stable owner IDs.
 // The controller snapshots a selected request before presenting it to SDRAM
 // and later removes that exact ID; new demand promotion cannot replace it.
 `include "src/common/rtl/macros.vh"
 
 module n2l_mc_read_queue #(
     parameter int DEPTH = 5,
+    // After this many consecutive demand grants the oldest non-demand entry
+    // is the candidate (D store-fill progress); 0: demand is always first
+    // (I prefetches never hide a demand)
+    parameter int DEMAND_RUN_LIMIT = 2,
     parameter int OWNER_W = 3,
     parameter int LINE_ADDR_W = 28
 ) (
@@ -22,6 +27,9 @@ module n2l_mc_read_queue #(
     output logic candidate_demand,
     input logic take_valid,
     input logic [OWNER_W-1:0] take_owner,
+    // Demand class of the entry `take_owner` removes (its own bit, which a
+    // same-edge promotion of its line also sets)
+    output logic take_demand,
     output logic [$clog2(DEPTH+1)-1:0] count
 );
     localparam int INDEX_W = (DEPTH > 1) ? $clog2(DEPTH) : 1;
@@ -76,8 +84,11 @@ module n2l_mc_read_queue #(
         end
     end
     assign candidate_valid = count != '0;
-    assign selected_index = (demand_found && ((demand_run < 2) || !store_found)) ?
+    assign selected_index = (demand_found && ((DEMAND_RUN_LIMIT == 0) ||
+                              (32'(demand_run) < 32'(DEMAND_RUN_LIMIT)) || !store_found)) ?
         demand_index : store_index;
+    assign take_demand = entries[take_index].demand ||
+        (promote_valid && (entries[take_index].line == promote_line));
     assign candidate_line = entries[selected_index].line;
     assign candidate_owner = entries[selected_index].owner;
     assign candidate_demand = entries[selected_index].demand;

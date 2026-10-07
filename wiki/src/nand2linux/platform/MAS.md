@@ -1374,9 +1374,14 @@ first of:
 5. a write.
 
 Each rotation cursor advances only when a read of its group is accepted or
-forwarded. Within D reads, waiting demand may bypass unrelated queued stores,
-but after two demand grants an eligible older store fill becomes the queue's
-candidate. A previously presented request is immutable until accepted;
+forwarded. The group is the served request's own class: the queue reports the
+demand bit of the entry it removes by ID, so accepting a held choice never
+uses the class of a newer candidate. Within D reads, waiting demand may bypass
+unrelated queued stores, but after two demand grants an eligible older store
+fill becomes the queue's candidate (`DEMAND_RUN_LIMIT` 2, for store-fill
+progress). The I-fetch queue has no such limit: a queued demand is always its
+candidate, so an I prefetch never hides a demand. A prefetch waits only while
+demands keep arriving, and the I-cache's owner credits bound that. A previously presented request is immutable until accepted;
 arbitration never replaces it while SDRAM is not ready. A grant may coincide
 with the completion of the operation in flight (a read's response cycle or a
 write's precharge cycle, the controller's capture points). A buffered-line

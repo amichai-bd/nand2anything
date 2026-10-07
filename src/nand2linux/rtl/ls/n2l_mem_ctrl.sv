@@ -158,17 +158,20 @@ module n2l_mem_ctrl #(
     logic [LINE_ADDR_W-1:0] held_addr_Q1H, active_addr_Q1H, late_addr_Q1H, complete_addr;
     logic take_fetch, take_fill;
     logic fetch_cand_demand, fill_cand_demand;
+    logic fetch_take_demand, fill_take_demand;
     logic [$clog2(FETCH_QUEUE_DEPTH+1)-1:0] unused_fetch_count;
     logic [2:0] unused_fill_count;
     assign take_fetch = (accept && pick_fetch) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH));
     assign take_fill = (accept && pick_fill) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FILL));
-    n2l_mc_read_queue #(.DEPTH(FETCH_QUEUE_DEPTH)) u_fetch_queue (
+    // I fetches: demand strictly first (a prefetch never hides a demand)
+    n2l_mc_read_queue #(.DEPTH(FETCH_QUEUE_DEPTH), .DEMAND_RUN_LIMIT(0)) u_fetch_queue (
         .clk(clk), .rst(rst), .enqueue_valid(fetch_line_req.valid), .enqueue_ready(fetch_req_ready),
         .enqueue_line(fetch_line_req.line_addr), .enqueue_owner(fetch_req_id), .enqueue_demand(fetch_req_demand),
         .promote_valid(fetch_promote_valid), .promote_line(fetch_promote_line),
         .candidate_valid(fetch_slot_valid_Q1H), .candidate_line(fetch_slot_addr_Q1H),
         .candidate_owner(fetch_candidate_id), .candidate_demand(fetch_cand_demand),
-        .take_valid(take_fetch), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fetch_count)
+        .take_valid(take_fetch), .take_owner(forward_valid ? forward_id : pick_id), .take_demand(fetch_take_demand),
+        .count(unused_fetch_count)
     );
     n2l_mc_read_queue #(.DEPTH(5)) u_fill_queue (
         .clk(clk), .rst(rst), .enqueue_valid(fill_line_req.valid), .enqueue_ready(fill_req_ready),
@@ -176,7 +179,8 @@ module n2l_mem_ctrl #(
         .promote_valid(fill_promote_valid), .promote_line(fill_promote_line),
         .candidate_valid(fill_slot_valid_Q1H), .candidate_line(fill_slot_addr_Q1H),
         .candidate_owner(fill_candidate_id), .candidate_demand(fill_cand_demand),
-        .take_valid(take_fill), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fill_count)
+        .take_valid(take_fill), .take_owner(forward_valid ? forward_id : pick_id), .take_demand(fill_take_demand),
+        .count(unused_fill_count)
     );
     assign data_req_ready = !data_slot_valid_Q1H;
     logic next_data_slot_valid_Q1H;
@@ -380,14 +384,18 @@ module n2l_mem_ctrl #(
     assign service_valid = accept || forward_valid;
     assign service_kind = forward_valid ? read_kind :
         (held_Q1H ? held_kind_Q1H : arb_kind);
-    // The served read's class decides which cursor moves past it
-    assign service_demand = class_demand[service_kind];
+    // The served request's own class (the entry removed by ID, so a held
+    // choice is classified as itself, not as the queue's current candidate)
+    // decides which cursor moves past it; the auxiliary slot is demand
+    assign service_demand = (service_kind == 2'd1) ? fill_take_demand :
+                            ((service_kind == 2'd3) ? fetch_take_demand : 1'b1);
+    logic demand_cursor_en, background_cursor_en;
+    assign demand_cursor_en     = service_valid && (service_kind != 2'd0) && service_demand;
+    assign background_cursor_en = service_valid && (service_kind != 2'd0) && !service_demand;
     assign next_demand_cursor     = (service_kind == 2'd3) ? 2'd1 : service_kind + 2'd1;
     assign next_background_cursor = next_demand_cursor;
-    `N2A_DFF_RST_EN(demand_cursor_Q1H, next_demand_cursor, clk,
-                    service_valid && (service_kind != 2'd0) && service_demand, rst, 2'd1)
-    `N2A_DFF_RST_EN(background_cursor_Q1H, next_background_cursor, clk,
-                    service_valid && (service_kind != 2'd0) && !service_demand, rst, 2'd1)
+    `N2A_DFF_RST_EN(demand_cursor_Q1H, next_demand_cursor, clk, demand_cursor_en, rst, 2'd1)
+    `N2A_DFF_RST_EN(background_cursor_Q1H, next_background_cursor, clk, background_cursor_en, rst, 2'd1)
     // Write drain hysteresis: from MC_WB_URGENT entries until empty
     assign next_drain = wb_urgent ? 1'b1 : (wb_nonempty ? drain_Q1H : 1'b0);
     `N2A_DFF_RST(drain_Q1H, next_drain, clk, rst)
