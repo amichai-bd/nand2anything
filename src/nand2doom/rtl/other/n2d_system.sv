@@ -177,6 +177,7 @@ module n2d_system
     logic dcache_line_prefetch, dcache_line_background;
     logic dcache_prefetch_issue_event, dcache_prefetch_useful_event;
     logic dcache_prefetch_drop_event;
+    logic dcache_prefetch_deferred_event, dcache_prefetch_cancel_event;
     logic dcache_write_buffer_pending, dcache_write_buffer_wait;
     /* verilator lint_off UNUSEDSIGNAL */
     logic dcache_maintenance_ready;
@@ -396,6 +397,8 @@ module n2d_system
         .data_prefetch_issue_event_i(dcache_prefetch_issue_event),
         .data_prefetch_useful_event_i(dcache_prefetch_useful_event),
         .data_prefetch_drop_event_i(dcache_prefetch_drop_event),
+        .data_prefetch_deferred_event_i(dcache_prefetch_deferred_event),
+        .data_prefetch_cancel_event_i(dcache_prefetch_cancel_event),
         .data_write_buffer_pending_i(dcache_write_buffer_pending),
         .data_write_buffer_wait_i(dcache_write_buffer_wait),
         .data_miss_event_i(data_miss_event_o),
@@ -500,6 +503,8 @@ module n2d_system
         .prefetch_issue_event_o(dcache_prefetch_issue_event),
         .prefetch_useful_event_o(dcache_prefetch_useful_event),
         .prefetch_drop_event_o(dcache_prefetch_drop_event),
+        .prefetch_deferred_event_o(dcache_prefetch_deferred_event),
+        .prefetch_cancel_event_o(dcache_prefetch_cancel_event),
         .write_buffer_pending_o(dcache_write_buffer_pending),
         .write_buffer_wait_o(dcache_write_buffer_wait)
     );

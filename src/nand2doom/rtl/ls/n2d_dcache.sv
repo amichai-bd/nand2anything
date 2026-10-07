@@ -73,6 +73,8 @@ module n2d_dcache #(
     output logic         prefetch_issue_event_o,
     output logic         prefetch_useful_event_o,
     output logic         prefetch_drop_event_o,
+    output logic         prefetch_deferred_event_o,
+    output logic         prefetch_cancel_event_o,
     output logic         write_buffer_pending_o,
     output logic         write_buffer_wait_o
 );
@@ -162,6 +164,7 @@ module n2d_dcache #(
         // The one prefetch line transaction: presented until accepted, then
         // owed one response; discard drops that response (maintenance).
         logic                  prefetch_valid;
+        logic                  prefetch_presented;
         logic                  prefetch_accepted;
         logic                  prefetch_discard;
         logic [LINE_WIDTH-1:0] prefetch_line;
@@ -171,6 +174,7 @@ module n2d_dcache #(
         logic [SLOT_WIDTH-1:0] buffer_next;
         logic                  prefetch_issue_event;
         logic                  prefetch_useful_event;
+        logic                  prefetch_cancel_event;
         // Dropped lines not yet reported; one is reported per clock.
         logic [2:0]            prefetch_drop_backlog;
     } regs_t;
@@ -209,6 +213,7 @@ module n2d_dcache #(
         hit_event: 1'b0,
         miss_event: 1'b0,
         prefetch_valid: 1'b0,
+        prefetch_presented: 1'b0,
         prefetch_accepted: 1'b0,
         prefetch_discard: 1'b0,
         prefetch_line: '0,
@@ -218,6 +223,7 @@ module n2d_dcache #(
         buffer_next: '0,
         prefetch_issue_event: 1'b0,
         prefetch_useful_event: 1'b0,
+        prefetch_cancel_event: 1'b0,
         prefetch_drop_backlog: 3'b0};
     regs_t regs_q, regs_d;
 
@@ -443,10 +449,19 @@ module n2d_dcache #(
     // One line transaction at a time: a demand request is presented only
     // while no prefetch is presented or owed a response, and a presented
     // prefetch holds its payload until accepted.
+    logic prefetch_inflight;
+    assign prefetch_inflight = regs_q.prefetch_valid && regs_q.prefetch_presented;
     logic prefetch_present;
-    assign prefetch_present = regs_q.prefetch_valid && !regs_q.prefetch_accepted;
+    assign prefetch_present = prefetch_inflight && !regs_q.prefetch_accepted;
+    logic select_prefetch;
+    // The candidate stays internal until demand has drained and an idle
+    // edge lets the next CPU request take priority. Once offered, it holds.
+    assign select_prefetch = regs_q.prefetch_valid && !regs_q.prefetch_presented &&
+        regs_q.state == STATE_IDLE && !cpu_request_valid_i &&
+        !regs_q.cpu_response_valid && !maintenance_valid_i &&
+        !regs_q.write_buffer_valid && !regs_q.write_buffer_active;
     logic demand_request;
-    assign demand_request = !regs_q.prefetch_valid && !regs_q.write_buffer_active &&
+    assign demand_request = !prefetch_inflight && !regs_q.write_buffer_active &&
         ((regs_q.state == STATE_REFILL_REQUEST && !buffer_refill && !write_buffer_block) ||
          (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST));
     logic demand_request_ready;
@@ -457,7 +472,7 @@ module n2d_dcache #(
     // Unpresented demand refills win over a background drain. A full slot
     // or same-line read instead forces a drain; maintenance drains first.
     assign start_write_buffer = regs_q.write_buffer_valid &&
-        !regs_q.write_buffer_active && !regs_q.prefetch_valid &&
+        !regs_q.write_buffer_active && !prefetch_inflight &&
         !demand_request &&
         (regs_q.state == STATE_IDLE || regs_q.state == STATE_LOOKUP ||
          regs_q.state == STATE_REFILL_REQUEST || regs_q.state == STATE_MAINTENANCE_DRAIN) &&
@@ -549,9 +564,13 @@ module n2d_dcache #(
     logic start_prefetch;
     assign start_prefetch = PREFETCH && refill_ok && !maintenance_valid_i &&
         !regs_q.write_buffer_active && !start_write_buffer &&
-        (!regs_q.prefetch_valid || prefetch_response) && !next_line_held &&
+        (!prefetch_inflight || prefetch_response) && !next_line_held &&
         !(regs_q.write_buffer_valid && regs_q.write_buffer_line == next_line) &&
         !(write_buffer_enqueue && victim_line == next_line);
+    logic cancel_prefetch;
+    assign cancel_prefetch = regs_q.prefetch_valid && !regs_q.prefetch_presented &&
+        (maintenance_start || (lookup_miss && request_line == regs_q.prefetch_line) ||
+         (start_prefetch && next_line != regs_q.prefetch_line));
     // A completed prefetch fills the buffer unless it failed or maintenance
     // discards it. The slot is the lowest free one (including the one a
     // buffer refill frees this cycle), otherwise the round-robin slot.
@@ -603,7 +622,8 @@ module n2d_dcache #(
         regs_d.hit_event = lookup_hit;
         regs_d.miss_event = lookup_miss;
         regs_d.forward_valid = 1'b0;
-        regs_d.prefetch_issue_event = start_prefetch;
+        regs_d.prefetch_issue_event = select_prefetch;
+        regs_d.prefetch_cancel_event = cancel_prefetch;
         regs_d.prefetch_useful_event = buffer_refill;
         regs_d.prefetch_drop_backlog = regs_q.prefetch_drop_backlog -
             3'(regs_q.prefetch_drop_backlog != 3'b0) + drop_count;
@@ -634,16 +654,23 @@ module n2d_dcache #(
             regs_d.write_buffer_failed = 1'b0;
         end
 
+        // Only selection exposes the queued intent to the line contract.
+        if (select_prefetch) regs_d.prefetch_presented = 1'b1;
+        if (cancel_prefetch) begin
+            regs_d.prefetch_valid = 1'b0;
+            regs_d.prefetch_presented = 1'b0;
+        end
         // Prefetch transaction: acceptance, then exactly one response.
         if (prefetch_present && line_request_ready_i) regs_d.prefetch_accepted = 1'b1;
         if (prefetch_response) begin
             regs_d.prefetch_valid = 1'b0;
+            regs_d.prefetch_presented = 1'b0;
             regs_d.prefetch_accepted = 1'b0;
             regs_d.prefetch_discard = 1'b0;
         end
         if (maintenance_start) begin
             regs_d.buffer_valid = '0;
-            regs_d.prefetch_discard = regs_q.prefetch_valid && !prefetch_response;
+            regs_d.prefetch_discard = prefetch_inflight && !prefetch_response;
         end
         regs_d.buffer_valid &= ~writeback_match;
         if (buffer_refill) regs_d.buffer_valid &= ~buffer_match;
@@ -655,6 +682,7 @@ module n2d_dcache #(
         end
         if (start_prefetch) begin
             regs_d.prefetch_valid = 1'b1;
+            regs_d.prefetch_presented = 1'b0;
             regs_d.prefetch_accepted = 1'b0;
             regs_d.prefetch_discard = 1'b0;
             regs_d.prefetch_line = next_line;
@@ -808,6 +836,9 @@ module n2d_dcache #(
     assign prefetch_issue_event_o = regs_q.prefetch_issue_event;
     assign prefetch_useful_event_o = regs_q.prefetch_useful_event;
     assign prefetch_drop_event_o = regs_q.prefetch_drop_backlog != 3'b0;
+    assign prefetch_deferred_event_o = regs_q.prefetch_valid &&
+        !regs_q.prefetch_presented && !select_prefetch;
+    assign prefetch_cancel_event_o = regs_q.prefetch_cancel_event;
     assign write_buffer_pending_o = regs_q.write_buffer_valid;
     assign write_buffer_wait_o = regs_q.state == STATE_REFILL_REQUEST && write_buffer_block;
 
@@ -822,7 +853,7 @@ module n2d_dcache #(
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i, !lookup || $onehot0(hit_ways),
         "D-cache tag present in more than one way")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
-        !(regs_q.prefetch_valid && (regs_q.write_buffer_active ||
+        !(prefetch_inflight && (regs_q.write_buffer_active ||
           regs_q.state == STATE_REFILL_RESPONSE ||
           regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE)),
         "D-cache prefetch owed while a demand line response is owed")
