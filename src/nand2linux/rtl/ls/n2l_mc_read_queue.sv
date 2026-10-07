@@ -25,6 +25,9 @@ module n2l_mc_read_queue #(
     output logic [LINE_ADDR_W-1:0] candidate_line,
     output logic [OWNER_W-1:0] candidate_owner,
     output logic candidate_demand,
+    // Some queued entry is demand (the candidate may be a quota-selected
+    // non-demand entry ahead of it)
+    output logic demand_waiting,
     input logic take_valid,
     input logic [OWNER_W-1:0] take_owner,
     // Demand class of the entry `take_owner` removes (its own bit, which a
@@ -44,7 +47,9 @@ module n2l_mc_read_queue #(
     logic [INDEX_W-1:0] selected_index, take_index, append_index;
     logic demand_found, store_found, take_found, duplicate_owner;
     logic [INDEX_W-1:0] demand_index, store_index;
-    logic [1:0] demand_run, next_demand_run;
+    // Consecutive demand grants, saturating at DEMAND_RUN_LIMIT
+    localparam int RUN_W = (DEMAND_RUN_LIMIT > 1) ? $clog2(DEMAND_RUN_LIMIT + 1) : 1;
+    logic [RUN_W-1:0] demand_run, next_demand_run;
     logic push, change;
 
     always_comb begin
@@ -92,12 +97,14 @@ module n2l_mc_read_queue #(
     assign candidate_line = entries[selected_index].line;
     assign candidate_owner = entries[selected_index].owner;
     assign candidate_demand = entries[selected_index].demand;
+    assign demand_waiting = demand_found;
     assign enqueue_ready = (count < ($bits(count))'(DEPTH)) || take_valid;
     assign push = enqueue_valid && enqueue_ready;
     assign append_index = INDEX_W'(count - ($bits(count))'(take_valid));
     assign next_count = count + ($bits(count))'(push) - ($bits(count))'(take_valid);
     assign next_demand_run = !take_valid ? demand_run :
-        (!entries[take_index].demand ? 2'd0 : ((demand_run < 2) ? demand_run + 1'b1 : demand_run));
+        (!entries[take_index].demand ? '0 :
+         ((int'(demand_run) < DEMAND_RUN_LIMIT) ? demand_run + 1'b1 : demand_run));
     assign change = push || take_valid || promote_valid;
     always_comb begin
         for (int i = 0; i < DEPTH; i++) begin
@@ -122,6 +129,8 @@ module n2l_mc_read_queue #(
     `N2A_DFF_RST(count, next_count, clk, rst)
     `N2A_DFF_RST(demand_run, next_demand_run, clk, rst)
     `N2A_ASSERT_PARAM(mc_read_queue_depth, DEPTH >= 2, "MC read queue requires at least two slots")
+    `N2A_ASSERT_PARAM(mc_read_queue_demand_limit, DEMAND_RUN_LIMIT >= 0,
+        "MC read queue DEMAND_RUN_LIMIT is a grant count (0: no limit)")
     `N2A_ASSERT_ERROR(mc_read_queue_count, clk, rst, count <= ($bits(count))'(DEPTH))
     `N2A_ASSERT_ERROR(mc_read_queue_take_owned, clk, rst, take_valid |-> take_found)
     `N2A_ASSERT_ERROR_NEVER(mc_read_queue_duplicate_owner, clk, rst, push && duplicate_owner)

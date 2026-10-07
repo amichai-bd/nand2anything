@@ -25,6 +25,7 @@ class Harness:
         self.grants = []          # (cycle, kind, line)
         self.expected = {}        # (channel, id) -> line
         self.answered = []
+        self.accepted_at = {}     # line -> acceptance cycle
         self.active = None
         self.running = True
         self.latency = 3
@@ -73,6 +74,7 @@ class Harness:
                     key = (channel, ident)
                     assert key not in self.expected, ('owner reused while owed', key)
                     self.expected[key] = line
+                    self.accepted_at[line] = self.cycle
                     accepted.add(key)
             for channel in ('fill', 'fetch', 'data'):
                 if int(getattr(d, channel + '_late').value):
@@ -215,6 +217,33 @@ async def fetch_promotion(d):
     h.save('mc-demand-promote')
 
 
+async def promotion_on_removal_edge(d):
+    """A held I prefetch promoted on the very edge it is accepted is served
+    as demand: it moves the demand cursor (to D fills), not the background
+    one, so afterwards a D demand goes before a demand auxiliary read."""
+    h = Harness(d)
+    await h.reset()
+    # Put the demand cursor on the auxiliary slot: serve one D demand
+    await h.offer(('fill', 0, BASE + 0x70, True))
+    await h.settle()
+    h.running = False
+    await h.offer(('fetch', 0, BASE + 0x71, False))
+    for _ in range(3):
+        await h.tick()
+    assert int(d.sdram_req_valid.value), 'prefetch not presented'
+    h.running = True
+    h.latency = 20
+    await h.tick(promote=BASE + 0x71)       # acceptance and promotion together
+    assert h.grants and h.grants[-1][2] == BASE + 0x71, ('promotion edge missed the acceptance', h.grants)
+    await h.offer(('fill', 1, BASE + 0x72, True))
+    await h.offer(('data', 0, BASE + 0x73, True))
+    h.latency = 3
+    await h.settle()
+    d_demand, aux = h.order(BASE + 0x72, BASE + 0x73)
+    assert d_demand < aux, ('removal-edge promotion not classified as demand', h.grants)
+    h.save('mc-demand-removal-edge')
+
+
 async def continuous_demand_bounds(d):
     """Continuous I and D demand: a lone buffered write (below the drain
     mark) and a store fill are each served within the starvation guard plus
@@ -246,10 +275,25 @@ async def continuous_demand_bounds(d):
     bound = GUARD + 6 * (h.latency + 2) + 8
     assert served[BASE + 0x300] - posted_at <= bound, ('lone write starved', served[BASE + 0x300] - posted_at)
     assert served[BASE + 0x301] - store_at <= bound, ('store fill starved', served[BASE + 0x301] - store_at)
-    reads = [line for _, kind, line in h.grants if kind == 'read']
-    i_reads = sum(1 for line in reads if BASE + 0x200 <= line < BASE + 0x300)
-    d_reads = sum(1 for line in reads if BASE + 0x100 <= line < BASE + 0x200)
-    assert min(i_reads, d_reads) >= 0.4 * max(i_reads, d_reads), ('unequal demand service', i_reads, d_reads)
+    # Sharing while both demand classes wait: no class takes more than two
+    # consecutive grants while the other has a request accepted and unserved
+    granted = {line: cycle for cycle, _, line in h.grants}
+    klass = lambda line: 'I' if BASE + 0x200 <= line < BASE + 0x300 else ('D' if BASE + 0x100 <= line < BASE + 0x200 else None)
+    waiting = lambda k, cycle: any(klass(l) == k and h.accepted_at[l] < cycle < granted[l] for l in h.accepted_at)
+    run, last, contended = 0, None, 0
+    for cycle, kind, line in h.grants:
+        k = klass(line)
+        if k is None:
+            continue
+        other = 'D' if k == 'I' else 'I'
+        if waiting(other, cycle):
+            contended += 1
+            run = run + 1 if k == last else 1
+            assert run <= 2, ('demand class monopolized the device', k, cycle, h.grants[-6:])
+        else:
+            run = 0
+        last = k
+    assert contended >= 40, ('too little I/D contention to judge sharing', contended)
     h.save('mc-demand-bounds')
 
 
@@ -257,7 +301,7 @@ async def continuous_demand_bounds(d):
 async def demand_first_contract(d):
     # One target testcase; each scenario starts from reset
     for scenario in (demand_never_waits_behind_prefetch, held_choice_advances_its_own_cursor,
-                     fetch_promotion, continuous_demand_bounds):
+                     fetch_promotion, promotion_on_removal_edge, continuous_demand_bounds):
         d._log.info('MC_DEMAND scenario %s', scenario.__name__)
         await scenario(d)
     d._log.info('MC_DEMAND_FIRST PASS')

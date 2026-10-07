@@ -1379,7 +1379,10 @@ demand bit of the entry it removes by ID, so accepting a held choice never
 uses the class of a newer candidate. Within D reads, waiting demand may bypass
 unrelated queued stores, but after two demand grants an eligible older store
 fill becomes the queue's candidate (`DEMAND_RUN_LIMIT` 2, for store-fill
-progress). The I-fetch queue has no such limit: a queued demand is always its
+progress; the run counter saturates at the limit). The D-fill class ranks as
+demand while its queue holds any demand entry, so the quota-selected store
+fill is served at demand priority. A D demand behind it therefore never waits
+at background priority under continuous I demand. The I-fetch queue has no such limit: a queued demand is always its
 candidate, so an I prefetch never hides a demand. A prefetch waits only while
 demands keep arriving, and the I-cache's owner credits bound that. A previously presented request is immutable until accepted;
 arbitration never replaces it while SDRAM is not ready. A grant may coincide

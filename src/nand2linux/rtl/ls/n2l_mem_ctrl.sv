@@ -159,6 +159,7 @@ module n2l_mem_ctrl #(
     logic take_fetch, take_fill;
     logic fetch_cand_demand, fill_cand_demand;
     logic fetch_take_demand, fill_take_demand;
+    logic fill_demand_waiting, unused_fetch_demand_waiting;
     logic [$clog2(FETCH_QUEUE_DEPTH+1)-1:0] unused_fetch_count;
     logic [2:0] unused_fill_count;
     assign take_fetch = (accept && pick_fetch) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH));
@@ -170,6 +171,7 @@ module n2l_mem_ctrl #(
         .promote_valid(fetch_promote_valid), .promote_line(fetch_promote_line),
         .candidate_valid(fetch_slot_valid_Q1H), .candidate_line(fetch_slot_addr_Q1H),
         .candidate_owner(fetch_candidate_id), .candidate_demand(fetch_cand_demand),
+        .demand_waiting(unused_fetch_demand_waiting),
         .take_valid(take_fetch), .take_owner(forward_valid ? forward_id : pick_id), .take_demand(fetch_take_demand),
         .count(unused_fetch_count)
     );
@@ -179,6 +181,7 @@ module n2l_mem_ctrl #(
         .promote_valid(fill_promote_valid), .promote_line(fill_promote_line),
         .candidate_valid(fill_slot_valid_Q1H), .candidate_line(fill_slot_addr_Q1H),
         .candidate_owner(fill_candidate_id), .candidate_demand(fill_cand_demand),
+        .demand_waiting(fill_demand_waiting),
         .take_valid(take_fill), .take_owner(forward_valid ? forward_id : pick_id), .take_demand(fill_take_demand),
         .count(unused_fill_count)
     );
@@ -337,8 +340,13 @@ module n2l_mem_ctrl #(
     logic [MC_AGE_W-1:0] class_age_next [0:3];
     logic service_demand;
     assign class_pending    = {fetch_cand, data_cand, fill_cand, wb_nonempty};
-    assign class_demand     = {fetch_cand && fetch_cand_demand, data_cand, fill_cand && fill_cand_demand, 1'b0};
-    assign class_background = {fetch_cand && !fetch_cand_demand, 1'b0, fill_cand && !fill_cand_demand, 1'b0};
+    // The D-fill class ranks as demand while its queue holds a demand entry,
+    // even when the store-progress quota made a store fill its candidate, so
+    // a D demand never waits at background priority behind its own queue
+    logic fill_rank_demand;
+    assign fill_rank_demand = fill_cand_demand || fill_demand_waiting;
+    assign class_demand     = {fetch_cand && fetch_cand_demand, data_cand, fill_cand && fill_rank_demand, 1'b0};
+    assign class_background = {fetch_cand && !fetch_cand_demand, 1'b0, fill_cand && !fill_rank_demand, 1'b0};
     always_comb begin
         for (int k = 0; k < 4; k++)
             class_aged[k] = class_pending[k] && (class_age_Q1H[k] >= MC_AGE_W'(MC_AGE_LIMIT));
