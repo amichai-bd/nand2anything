@@ -25,12 +25,12 @@ package n2l_sdram_pkg;
     localparam int SDRAM_REFRESH_EARLY_MARGIN = 32;
     localparam int SDRAM_CAS_LATENCY      = 2;
     // Beats after the READ command at which the controller samples the first
-    // data beat. Settled by -mem_ctrl_smoke (mc-read-word-*): the device
-    // samples the command half a cycle after the controller's edge and drives
-    // beat 0 two device edges later, which is 1.5 controller cycles after the
-    // command, so the controller's edge CL cycles after the command sees it
-    // (CL + 1 captures the burst shifted by one beat).
-    localparam int SDRAM_READ_CAPTURE     = SDRAM_CAS_LATENCY;
+    // data beat, the one rule for simulation and boards (platform/MAS.md
+    // "SDRAM device clock and read capture"): the device samples the command half a cycle
+    // after the controller's edge (DRAM_CLK = ~clk) and drives beat 0 after
+    // its edge CL - 1 later, so the controller's edge CL - 1 cycles after the
+    // command samples it (CL captures the burst shifted by one beat).
+    localparam int SDRAM_READ_CAPTURE     = SDRAM_CAS_LATENCY - 1;
     localparam int SDRAM_BURST_BEATS      = 8;
     localparam int SDRAM_TRP              = 2;
     localparam int SDRAM_TRCD             = 2;

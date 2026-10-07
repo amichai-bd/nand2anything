@@ -529,6 +529,10 @@ class ComposedSemanticsTests(unittest.TestCase):
                 WarmResetBlock(**{k: b[k] for k in ("quiesce_bound", "safe_bound", "reset_pulse", "reinit_bound", "ready_bound")})
         self.assertEqual(derive_bounds(SIM_PROFILE)["t_drain"], 990)
         self.assertEqual(derive_bounds(BOARD_PROFILE)["t_drain"], 1034)
+        # One read capture (CL - 1) for simulation and boards: equal read terms
+        self.assertEqual(SIM_PROFILE.read_capture, BOARD_PROFILE.read_capture)
+        self.assertEqual(derive_bounds(SIM_PROFILE)["t_read"], 16)
+        self.assertEqual(derive_bounds(BOARD_PROFILE)["t_read"], 16)
         # Release readiness covers one tag sweep of the configured set count
         self.assertEqual(derive_bounds(SIM_PROFILE)["ready_bound"], 2 * (256 + 8))
         self.assertEqual(derive_bounds(SIM_PROFILE, icache_num_set=64, dcache_num_set=64)["ready_bound"], 2 * (64 + 8))

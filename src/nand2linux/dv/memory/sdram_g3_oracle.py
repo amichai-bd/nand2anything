@@ -11,11 +11,16 @@ POWERUP, INTERVAL, DEADLINE = 5000, 160, 195
 # Command sequencer (platform/MAS.md "SDRAM command sequencer"): column
 # exactly tRCD after ACT, read PRECHARGE at READ + BL, write PRECHARGE tWR
 # after the last beat, ACT at least tRP after PRECHARGE, response at
-# READ + READ_CAPTURE + BL (simulation profile READ_CAPTURE = CL), early
-# refresh only from INTERVAL - EARLY_MARGIN with nothing requested.
+# READ + READ_CAPTURE + BL (READ_CAPTURE = CL - 1 for simulation and boards,
+# platform/MAS.md "SDRAM device clock and read capture"), early refresh only
+# from INTERVAL - EARLY_MARGIN with nothing requested.
 TRCD, TRP, TWR, BL, CL, EARLY_MARGIN = 2, 2, 2, 8, 2, 32
-READ_TO_RESPONSE = CL + BL
-OP_PERIOD = 13
+READ_CAPTURE = CL - 1
+READ_TO_RESPONSE = READ_CAPTURE + BL
+# Chained ACT spacing: a read is captured in its response cycle, the next ACT
+# follows it; a write is captured in its PRECHARGE cycle, the next ACT tRP later
+READ_PERIOD = TRCD + READ_TO_RESPONSE + 1
+WRITE_PERIOD = TRCD + BL - 1 + TWR + TRP
 MAX_CYCLES = 20_000
 
 

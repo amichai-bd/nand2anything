@@ -106,7 +106,7 @@ module n2l_de2_115 #(
     // command (two periods after the edge). A device
     // clock in phase with this one would move the beat one period later and
     // past this capture (the #222 defect). The cycle-level simulation model
-    // is one device cycle later (IS42S16320D bench finding, #223).
+    // drives beat 0 at the same device edge, so simulation uses this capture.
     localparam int READ_CAPTURE_CYCLES = n2l_sdram_pkg::SDRAM_CAS_LATENCY - 1;
 
     logic        clk;

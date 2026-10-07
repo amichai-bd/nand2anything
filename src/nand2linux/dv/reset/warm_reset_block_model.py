@@ -279,7 +279,9 @@ class SdramProfile:
     burst_beats: int = 8
 
 
-SIM_PROFILE = SdramProfile(refresh_interval=160, refresh_deadline=195, read_capture=2)
+# The two profiles differ in refresh only: simulation and boards share the
+# package read capture CL - 1 (platform MAS "SDRAM device clock and read capture")
+SIM_PROFILE = SdramProfile(refresh_interval=160, refresh_deadline=195, read_capture=1)
 BOARD_PROFILE = SdramProfile(refresh_interval=62, refresh_deadline=97, read_capture=1)
 CACHE_NUM_TQ_ENTRY = 4
 DCACHE_NUM_TQ_ENTRY = 8

@@ -119,7 +119,7 @@ module n2l_boot_dma_soc_fixture #(
         .SOC_CLK_HZ                   (12_500_000),
         .SDRAM_REFRESH_INTERVAL_CYCLES(62),
         .SDRAM_REFRESH_DEADLINE_CYCLES(97),
-        .SDRAM_READ_CAPTURE_CYCLES    (2)
+        .SDRAM_READ_CAPTURE_CYCLES    (n2l_sdram_pkg::SDRAM_READ_CAPTURE)
     ) u_soc (
         .clk                (clk),
         .rst                (rst),

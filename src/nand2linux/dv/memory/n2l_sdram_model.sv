@@ -4,7 +4,7 @@
 //    the controller) and check the protocol: power-up length, tRP, tRCD,
 //    tRC, tWR, tRAS, the refresh interval, the mode word, closed/open banks,
 //    8-aligned columns, no overlapping bursts.
-// 2. Serve CL2 BL8 read bursts from a halfword storage (with written bits) over the whole
+// 2. Serve CL2 BL8 read bursts (beat 0 after device edge n + CL - 1) from a halfword storage (with written bits) over the whole
 //    64 MiB (index = (bank << 23) | (row << 10) | column = byte offset >> 1)
 //    and apply masked write bursts (DQML/DQMH per beat, JEDEC write mask).
 // 3. Return a poison halfword for never-written locations (the two halves
@@ -25,7 +25,11 @@ module n2l_sdram_model #(
     // 1: a never-written halfword reads UNWRITTEN_HALF and is counted;
     // 0: it is a fatal protocol error (the smoke's strict instance)
     parameter bit          ALLOW_UNWRITTEN = 1'b1,
-    parameter logic [15:0] UNWRITTEN_HALF  = 16'ha5a5
+    parameter logic [15:0] UNWRITTEN_HALF  = 16'ha5a5,
+    // 1: a PRECHARGE that truncates a read burst is fatal; 0: it is only
+    // counted in `truncating_precharges` (the G3 fixture's probe instance,
+    // which proves the rule at the pins without ending the simulation)
+    parameter bit          FATAL_TRUNCATE  = 1'b1
 )
 (
     input  logic        rst,
@@ -56,6 +60,14 @@ module n2l_sdram_model #(
     localparam int POWERUP_MIN     = n2l_sdram_pkg::SDRAM_POWERUP_CYCLES;
     localparam int REFRESH_MAX     = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE;
     localparam int MODE_REFRESHES  = 8;
+    // Device edges from the READ edge to the edge beat 0 leaves at. The
+    // IS42S16320D at CL2 launches beat 0 after edge n + CL - 1 (plus tAC) and
+    // holds it to edge n + CL (plus tOH); this zero-delay model drives it with
+    // a nonblocking assignment at edge n + CL - 1, so the controller samples
+    // it half a cycle later, CL - 1 controller cycles after the READ command,
+    // the capture the boards use (platform/MAS.md "SDRAM device clock and
+    // read capture").
+    localparam int READ_LAUNCH     = n2l_sdram_pkg::SDRAM_CAS_LATENCY - 1;
 
     // Storage indexed by the halfword index (byte offset >> 1), with one
     // written bit per halfword: never-written halfwords read the poison. A
@@ -92,6 +104,7 @@ module n2l_sdram_model #(
     int          write_index;
     int          read_index;
     bit          initialized;
+    int          truncating_precharges;
 
     assign dq = device_drive ? device_data : 16'hzzzz;
 
@@ -125,6 +138,7 @@ module n2l_sdram_model #(
         reads           = 0;
         writes          = 0;
         unwritten_reads = 0;
+        truncating_precharges = 0;
         event_count     = 0;
         event_write     = 1'b0;
         event_offset    = 0;
@@ -227,9 +241,12 @@ module n2l_sdram_model #(
                         $fatal(1, "n2l_sdram_model: early write precharge");
                     // JEDEC: a PRECHARGE before READ + BL truncates the burst
                     // (one at READ + BL lets the remaining beats finish)
+                    // (read_due - READ_LAUNCH is the READ edge)
                     if (read_remaining != 0 &&
-                        cycle - (read_due - n2l_sdram_pkg::SDRAM_CAS_LATENCY) < n2l_sdram_pkg::SDRAM_BURST_BEATS)
-                        $fatal(1, "n2l_sdram_model: precharge truncates a read burst");
+                        cycle - (read_due - READ_LAUNCH) < n2l_sdram_pkg::SDRAM_BURST_BEATS) begin
+                        truncating_precharges++;
+                        if (FATAL_TRUNCATE) $fatal(1, "n2l_sdram_model: precharge truncates a read burst");
+                    end
                     for (int b = 0; b < 4; b++) begin
                         if (addr[10] || (b == int'(bank))) begin
                             if (bank_open[b] && (cycle - last_activate[b] < 2))
@@ -283,7 +300,7 @@ module n2l_sdram_model #(
                         last_write      = cycle;
                         writes++;
                     end else begin
-                        read_due       = cycle + n2l_sdram_pkg::SDRAM_CAS_LATENCY;
+                        read_due       = cycle + READ_LAUNCH;
                         read_remaining = n2l_sdram_pkg::SDRAM_BURST_BEATS;
                         read_index     = 0;
                         reads++;
@@ -293,8 +310,8 @@ module n2l_sdram_model #(
                 3'b111: begin end
                 default: $fatal(1, "n2l_sdram_model: unexpected command %b", command);
             endcase
-            // Read beats leave at this edge; the controller samples them half
-            // a cycle later on its own rising edge
+            // Read beats leave at this edge (beat 0 at READ + READ_LAUNCH); the
+            // controller samples them half a cycle later on its own rising edge
             if ((read_remaining != 0) && (cycle >= read_due)) begin
                 if (!is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index))) begin
                     if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");

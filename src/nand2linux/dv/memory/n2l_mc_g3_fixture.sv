@@ -30,6 +30,9 @@ module n2l_mc_g3_fixture (
     output int model_refreshes, model_reads, model_writes, model_unwritten
 );
     logic unused_drained;
+    // The child's probe model instance stays in reset (G3 directed test only)
+    logic unused_probe_drive;
+    int unused_probe_reads, unused_probe_truncations;
     n2l_mem_ctrl u_memory (
         .fetch_req_ready(fetch_req_ready), .data_req_ready(data_req_ready), .fill_req_ready(fill_req_ready),
         .fetch_req_id(fetch_req_id), .fill_req_id(fill_req_id), .fill_req_demand(fill_req_demand),
@@ -61,6 +64,10 @@ module n2l_mc_g3_fixture (
         .dram_cas_n(dram_cas_n), .dram_we_n(dram_we_n), .dram_cke(dram_cke),
         .dram_cs_n(dram_cs_n), .dram_clk(dram_clk), .dram_dqml(dram_dqml),
         .dram_dqmh(dram_dqmh), .dram_data(dram_data), .model_refreshes(model_refreshes),
-        .model_reads(model_reads), .model_writes(model_writes), .model_unwritten(model_unwritten)
+        .model_reads(model_reads), .model_writes(model_writes), .model_unwritten(model_unwritten),
+        .probe_enable(1'b0), .probe_addr('0), .probe_bank('0),
+        .probe_ras_n(1'b1), .probe_cas_n(1'b1), .probe_we_n(1'b1),
+        .probe_drive(unused_probe_drive), .probe_reads(unused_probe_reads),
+        .probe_truncations(unused_probe_truncations)
     );
 endmodule
