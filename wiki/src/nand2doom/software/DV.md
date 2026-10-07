@@ -356,6 +356,28 @@ READY, including a request injected during scene service after the platform
 seam. The platform acquires through this helper hook, so a request arriving
 at the completed-scene seam cannot bypass front-to-back preparation.
 
+## Register-resident drawer equivalence
+
+The [drawer rewrite](MAS.md#register-resident-drawers) must not change a
+pixel. `test_n2d_doom.py` covers it at two levels, both from the pinned engine
+archive (skipped only when the LFS object is absent):
+
+- the seam replaces exactly the two active bodies, is idempotent, and rejects
+  a changed upstream body or a partial rewrite;
+- a host C harness compiles the upstream and rewritten drawers side by side
+  and draws 20,000 seeded random columns and 20,000 random spans (counts below
+  zero, wrapping `frac`, negative and large steps, every remainder length)
+  into two screens that must stay byte-identical. Swapping two stores or
+  narrowing one texel mask fails it.
+
+Whole-frame equivalence compares the unpatched and patched render-verification
+images over the same input script under a fixed time base: the melt wipe after
+`-warp 1 1`, the first scene, and 45 gameplay frames with walking, turning,
+the automap and the menu. Every framebuffer CRC must match. Deterministic time
+derives from retired instructions, so this comparison holds game time fixed
+per frame; the native harness then confirms the scene oracles on the patched
+production image.
+
 ## Engine compiler experiment acceptance
 
 [#75](https://github.com/amichai-bd/nand2anything/issues/75) owns selection of

@@ -80,6 +80,29 @@ and acquisition do not depend on two separate request snapshots.
 The screenshot path reads the back bank too, but writes only to files, which
 this platform does not have.
 
+## Register-resident drawers
+
+`R_DrawColumn` and `R_DrawSpan` are the two hottest engine loops (about 36% of
+gameplay cycles in the #75 profile). Upstream reads `dc_source`/`dc_colormap`
+(`ds_source`/`ds_colormap`) through globals on every pixel: a byte store may
+alias them, so the compiler reloads both pointers after each store.
+`n2d_doom.py` replaces the active definition of each function in the
+extracted `r_draw.c` (the `#if 0` unrolled upstream variants stay untouched)
+with a body that:
+
+- copies the source and colormap pointers into locals once per column or span;
+- computes four texels, then stores them, while four or more pixels remain,
+  and finishes the remainder one pixel at a time.
+
+The per-pixel arithmetic (`(frac>>FRACBITS)&127` for columns, the packed
+6.10 `position` and its `spot` for spans), the pixel order and the
+`RANGECHECK` errors are unchanged, so every pixel is bit-identical. The seam
+locates each active upstream body and requires its pinned SHA-256 before
+replacing it; it is idempotent, and a partial or modified rewrite fails the
+build. All firmware variants share the prepared source, so `r_draw.o` is the
+same object in production and the deterministic builds. The rewrite removes
+about 132,000 instructions from a gameplay frame (7%).
+
 Startup copies and clears one byte at a time, so linker symbols need not hide
 padding or impose word-sized section ends. The validation link deliberately
 ends initialized data and BSS at odd addresses. One-byte guard sections follow

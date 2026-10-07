@@ -3,8 +3,11 @@ import contextlib
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -13,6 +16,89 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT))
 from src.nand2doom.tools import n2d_doom  # noqa: E402
+
+
+def _upstream_r_draw(test: unittest.TestCase) -> str:
+    """The pinned upstream r_draw.c, read from the vendored engine archive."""
+    archive = n2d_doom.VENDORED_DOWNLOADS / f"doomgeneric-{n2d_doom.ENGINE_REVISION}.tar.gz"
+    if not archive.is_file() or n2d_doom._sha256(archive) != n2d_doom.ENGINE_SHA256:
+        test.skipTest("vendored engine archive absent (git lfs pull)")
+    with tarfile.open(archive, "r:gz") as engine:
+        member = f"doomgeneric-{n2d_doom.ENGINE_REVISION}/doomgeneric/r_draw.c"
+        return engine.extractfile(member).read().decode("utf-8")
+
+
+# Host harness: random columns and spans through the upstream and rewritten
+# drawers into two screens, which must stay byte-identical.
+DRAW_HARNESS_PRELUDE = """#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+typedef unsigned char byte;
+typedef int fixed_t;
+typedef byte lighttable_t;
+#define RANGECHECK
+#define FRACBITS 16
+#define SCREENWIDTH 320
+#define SCREENHEIGHT 200
+static void I_Error(const char *format, ...) { (void)format; }
+static byte *ylookup[SCREENHEIGHT];
+static int columnofs[SCREENWIDTH];
+static int centery;
+static lighttable_t *dc_colormap, *ds_colormap;
+static int dc_x, dc_yl, dc_yh, ds_y, ds_x1, ds_x2;
+static fixed_t dc_iscale, dc_texturemid, ds_xfrac, ds_yfrac, ds_xstep, ds_ystep;
+static byte *dc_source, *ds_source;
+"""
+DRAW_HARNESS_MAIN = """
+static uint32_t state = 163u;
+static uint32_t next(void) {
+    state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state;
+}
+static byte screens[2][SCREENWIDTH * SCREENHEIGHT];
+static void target(int which) {
+    for (int y = 0; y < SCREENHEIGHT; y++) ylookup[y] = screens[which] + y * SCREENWIDTH;
+}
+int main(void) {
+    static byte colormap[256], texture[256], flat[4096];
+    int columns = 0, spans = 0;
+    for (int x = 0; x < SCREENWIDTH; x++) columnofs[x] = x;
+    for (int i = 0; i < 256; i++) colormap[i] = (byte)next();
+    for (int i = 0; i < 256; i++) texture[i] = (byte)next();
+    for (int i = 0; i < 4096; i++) flat[i] = (byte)next();
+    for (int i = 0; i < (int)sizeof screens[0]; i++) screens[0][i] = screens[1][i] = (byte)next();
+    dc_colormap = ds_colormap = colormap;
+    for (int round = 0; round < 20000; round++) {
+        dc_x = next() % SCREENWIDTH;
+        dc_yl = next() % SCREENHEIGHT;
+        dc_yh = dc_yl - 1 + (int)(next() % (SCREENHEIGHT - dc_yl + 1));
+        dc_iscale = (fixed_t)next() >> (next() % 16);
+        dc_texturemid = (fixed_t)next();
+        centery = next() % SCREENHEIGHT;
+        dc_source = texture + next() % 128;
+        target(0); upstream_R_DrawColumn();
+        target(1); R_DrawColumn();
+        if (memcmp(screens[0], screens[1], sizeof screens[0]) != 0) {
+            printf("column %d differs\\n", round); return 1;
+        }
+        columns++;
+        ds_y = next() % SCREENHEIGHT;
+        ds_x1 = next() % SCREENWIDTH;
+        ds_x2 = ds_x1 + (int)(next() % (SCREENWIDTH - ds_x1));
+        ds_xfrac = (fixed_t)next(); ds_yfrac = (fixed_t)next();
+        ds_xstep = (fixed_t)next() >> (next() % 16);
+        ds_ystep = (fixed_t)next() >> (next() % 16);
+        ds_source = flat;
+        target(0); upstream_R_DrawSpan();
+        target(1); R_DrawSpan();
+        if (memcmp(screens[0], screens[1], sizeof screens[0]) != 0) {
+            printf("span %d differs\\n", round); return 1;
+        }
+        spans++;
+    }
+    printf("columns=%d spans=%d identical\\n", columns, spans);
+    return 0;
+}
+"""
 
 
 class N2dDoomToolTests(unittest.TestCase):
@@ -284,6 +370,44 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertNotIn("memcpy", direct)
         with self.assertRaises(RuntimeError):
             n2d_doom._adapt_direct_video(video.replace("Z_Malloc", "malloc"))
+
+    def test_draw_loop_seam_is_pinned_and_idempotent(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn('draw = engine_dir / "r_draw.c"', source)
+        upstream = _upstream_r_draw(self)
+        adapted = n2d_doom._adapt_draw_loops(upstream)
+        self.assertEqual(adapted, n2d_doom._adapt_draw_loops(adapted))
+        self.assertEqual(adapted.count(n2d_doom.DRAW_LOOPS_MARKER), 2)
+        # Only the active bodies change; the unrolled #if 0 variants remain.
+        self.assertEqual(adapted.count("void R_DrawColumn (void) \n"), 1)
+        self.assertEqual(adapted.count("void R_DrawSpan (void) \n"), 1)
+        for invalid in (upstream.replace("dc_source[(frac>>FRACBITS)&127]", "dc_source[0]", 1),
+                        adapted.replace(n2d_doom.DRAW_SPAN, "")):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_draw_loops(invalid)
+
+    def test_draw_loop_rewrite_writes_identical_pixels(self) -> None:
+        compiler = shutil.which("cc") or shutil.which("gcc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
+        upstream = _upstream_r_draw(self)
+        bodies = []
+        for name in ("R_DrawColumn", "R_DrawSpan"):
+            match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
+                              upstream, flags=re.MULTILINE | re.DOTALL)
+            bodies.append(f"#define {name} upstream_{name}\n{match.group()}#undef {name}\n")
+        program = (DRAW_HARNESS_PRELUDE + "".join(bodies) + n2d_doom.DRAW_COLUMN
+                   + n2d_doom.DRAW_SPAN + DRAW_HARNESS_MAIN)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "draw.c"
+            binary = Path(directory) / "draw"
+            source.write_text(program)
+            subprocess.run([compiler, "-O2", "-fwrapv", "-Wall", "-Werror", "-o",
+                            str(binary), str(source)], check=True, timeout=60)
+            result = subprocess.run([str(binary)], capture_output=True, text=True,
+                                    timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("columns=20000 spans=20000 identical", result.stdout)
 
     def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
         source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
