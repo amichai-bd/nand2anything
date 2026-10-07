@@ -8680,7 +8680,7 @@
     },
     "n2l_perf_linux_study_d100_io": {
       "kind": "cocotb",
-      "description": "#312 study prototype (simulation only): {\"SDRAM_RATIO\": 4, \"MC_FAST\": 1, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}",
+      "description": "#312 study prototype (simulation only): {\"SDRAM_RATIO\": 4, \"SDRAM_DQ_W\": 32, \"SDRAM_TRCD\": 2, \"SDRAM_TRP\": 2, \"SDRAM_TRC\": 7, \"SDRAM_READ_EXTRA\": 1}",
       "top": "n2l_perf_fixture",
       "sources": [
         "src/nand2linux/dv/platform/n2l_halt_lint.v",
@@ -8771,7 +8771,6 @@
       "timescale": "1ns/1ps",
       "parameters": {
         "SDRAM_RATIO": 4,
-        "MC_FAST": 1,
         "SDRAM_DQ_W": 32,
         "SDRAM_TRCD": 2,
         "SDRAM_TRP": 2,
