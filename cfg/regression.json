@@ -2702,19 +2702,6 @@
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
-    "python:src/nand2linux/tools/tests/test_reset_input_composition.py": {
-      "level": "level0",
-      "measurement": {
-        "entry": "python:src/nand2linux/tools/tests/test_reset_input_composition.py",
-        "run_id": "d67bc59310794869a13039955ebc5a32",
-        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 0.5431217259611003,
-        "result": "PASS",
-        "recipe_sha256": "a4c235c2444dd428d0b6a072cfff22bc101d56a662b1e6dae6a03551eb59b0ab",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
-    },
     "python:src/nand2linux/dv/reset/test_warm_reset.py": {
       "level": "level0",
       "measurement": {
@@ -4947,6 +4934,19 @@
         "file": "n2l_cache_pipe.sv",
         "hierarchy": "n2l_selected_cache_fixture.dut.u_rv_cache_pipe.g_dcache_way_fits_page",
         "message": "n2l_cache_pipe: a D-cache way (sets x line bytes) must not exceed the 4 KiB page (CACHE_WAY_BYTES_MAX)"
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_reset_input_composition.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_reset_input_composition.py",
+        "run_id": "963c9268ae3845baba406417a6851e91",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 0.23282929600100033,
+        "result": "PASS",
+        "recipe_sha256": "955d151b76f87ff90f250c22f04101c3c40fb9c521f82c52c18865d3b8651bc1",
+        "revision": "76eb0f9c59d9d3eaaa01b7681ba9ed8fe426d6e4"
       }
     }
   }

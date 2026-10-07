@@ -19,9 +19,13 @@ class ResetInputComposition(unittest.TestCase):
                       '($past(phase_q==PHASE_FAULT)&&$past(!rst_cold))|->', text)
 
     def test_uart_history_does_not_cross_functional_reset(self):
+        # The UART and its PLIC source reset in the functional epoch (reset MAS
+        # "rst_func"); the source-1 check is held by rst_func_i and samples no
+        # history, or only history guarded by $past(!rst_func_i)
         text = compact('src/nand2linux/rtl/other/n2l_soc.sv')
-        self.assertIn('`N2A_ASSERT_ERROR(n2l_soc_ext_source1_masked,clk,rst_func_i,'
-                      '$past(!rst_func_i)|->', text)
+        check = text.split('`N2A_ASSERT_ERROR(n2l_soc_ext_source1_masked,', 1)[1].split('`', 1)[0]
+        self.assertTrue(check.startswith('clk,rst_func_i,'), check)
+        self.assertTrue('$past' not in check or check.startswith('clk,rst_func_i,$past(!rst_func_i)|->'), check)
 
     def test_ps2_follows_functional_reset_supervisor_stays_cold(self):
         text = compact('src/nand2linux/rtl/other/n2l_soc.sv')
@@ -29,7 +33,8 @@ class ResetInputComposition(unittest.TestCase):
         supervisor = text.split('u_n2l_warm_reset(', 1)[1].split(');', 1)[0]
         self.assertIn('.reset_i(rst_func_i)', ps2)
         self.assertIn('.rst_cold(rst)', supervisor)
-        self.assertIn('assignrst_func_i=rst||warm_rst;', text)
+        # reset MAS "rst_func": cold, warm and the boot-DMA CPU hold
+        self.assertIn('assignrst_func_i=rst||warm_rst||(BOOT_DMA_ENABLE&&!boot_cpu_run);', text)
 
     def test_bus_keeps_both_windows_and_ps2_validation(self):
         text = compact('src/nand2linux/rtl/other/n2l_bus.sv')
@@ -53,10 +58,8 @@ class ResetInputComposition(unittest.TestCase):
             # their HDL ordering is identical, not arbitrary *.v stripping.
             companion = ['src/nand2linux/dv/reset/n2l_warm_soc_lint.v'] if name.startswith('n2l_warm_reset_soc') else []
             self.assertEqual(targets[name]['sources'], halt[:1]+companion+halt[1:], name)
-        from . import test_rtl_paths as paths
-        paths.check_warm_soc_admission(
-            paths.build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT),
-            lambda name: (ROOT/name).read_bytes())
+        # Lint-control and closure admission pins of these targets belong to
+        # their owner test, test_warm_soc_admission (pin re-qualification: #203)
         for path in ('src/common/rtl/n2a_cdc_bit_sync.sv',
                      'src/common/rtl/n2a_ps2_rx.sv',
                      'src/nand2linux/rtl/other/n2l_ps2.sv',
