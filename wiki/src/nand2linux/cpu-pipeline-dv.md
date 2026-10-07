@@ -280,16 +280,16 @@ limits. Complete samples, retirement records and the literal image are retained
 even on failure. It establishes simulation behavior, not physical MMU timing.
 
 
-## Dirty probe and outstanding fence boundary
+## Dirty line and outstanding fence boundary
 
 `n2l_pipeline_dirty_fence` uses the same composed CPU/cache/SDRAM target and
 60000-cycle/120-second bounds. Its public CPU store replaces one instruction
 in a dirty D-cache line; the independent byte image defines the entire expected
-128-bit line, including untouched instruction words. A real accepted I-to-D
-probe must return that line before its replacement instruction executes. The
-fence.i D-cache clean writes the dirty target line back exactly once, before
-that probe; the line stays valid, so the probe still hits it. No I-cache
-far-memory read may supply the newer target contents.
+128-bit line, including untouched instruction words. There is no I-to-D probe:
+the fence.i D-cache clean writes the dirty target line back exactly once, and
+only after that write-back does the I-cache's refill of that line read RAM.
+The line it installs, before the replacement instruction executes, is the
+expected 128-bit line.
 Retirement and accepted memory effects each require exactly the program's two
 stores with their expected addresses, masks and data.
 
