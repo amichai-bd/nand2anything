@@ -10,6 +10,8 @@
                          workload and oracle to completion
   summarize RUN          rebuild summary.json from a run directory
   compare A B            A/B report of two runs of the same work
+  record                 per-PR performance history record (wiki/perf-history)
+  validate-records       check every committed history record
   convergence --long L --standard S --fast F [--ab-long ...]
                          Fast/Standard/Long representativeness report
   equivalence            telemetry and optional streams on/off equivalence
@@ -41,6 +43,7 @@ from src.nand2linux.dv.performance import perf_snapshot  # noqa: E402
 from src.nand2linux.dv.platform.shell_image import checked_image  # noqa: E402
 from src.nand2linux.dv.platform.shell_oracle import COMMANDS  # noqa: E402
 from src.nand2linux.tools import n2l_perf_report as report  # noqa: E402
+from src.nand2linux.tools import n2l_perf_history as history  # noqa: E402
 
 CONFIG = ROOT / 'src/nand2linux/cfg/perf.json'
 REGISTRY = 'src/nand2linux/cfg/targets.json'
@@ -786,6 +789,56 @@ def cmd_convergence(args):
     return 0 if result['all_pass'] else 1
 
 
+def cmd_record(args):
+    load = lambda path: json.loads((Path(path) / 'summary.json').read_text()) if path else None
+    tiers = [(load(args.fast), load(args.fast_base))]
+    if args.standard:
+        tiers.append((load(args.standard), load(args.standard_base)))
+    date = args.date or time.strftime('%Y-%m-%d', time.gmtime())
+    record = history.build_record(pr=args.pr, title=args.title, tldr=args.tldr, date=date, tiers=tiers,
+                                  host=args.host, merge=args.merge, provenance=args.provenance)
+    if args.measured and record['commits']['measured'] != args.measured:
+        raise SystemExit(f"error: runs measured {record['commits']['measured']}, not --measured {args.measured}")
+    errors = history.schema_errors(record)
+    if errors:
+        raise SystemExit('error: record fails the schema:\n' + '\n'.join(errors))
+    out = Path(args.records) / history.record_name(record)
+    text = history.dumps(record)
+    if len(text.encode()) > history.MAX_BYTES:
+        raise SystemExit(f'error: record is {len(text.encode())} bytes (limit {history.MAX_BYTES})')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    print(f'{out} ({len(text.encode())} bytes)')
+    for entry in record['tiers']:
+        delta = entry['delta']
+        weighted = entry['head']['metrics']['weighted']['ipc']
+        print(f"{entry['tier']}: weighted IPC {weighted}"
+              + (f" ({delta['weighted_ipc_relative']:+.1%} vs base)" if delta else ''))
+    return 0
+
+
+def cmd_validate_records(args):
+    problems = history.validate_history(args.records)
+    if args.pr is not None:
+        # This PR's record: measured at an ancestor of HEAD, and only
+        # performance-history files changed since (the record commit)
+        mine = [p for p in Path(args.records).glob(f'*-pr{args.pr:04d}.json')]
+        if len(mine) != 1:
+            problems.append(f'PR {args.pr}: expected one record, found {len(mine)}')
+        for path in mine:
+            record = json.loads(path.read_text())
+            if record.get('provenance') == 'retroactive':
+                # A backfilled record checks against its own PR's merge and head
+                problems += [f'{path.name}: {e}' for e in history.retroactive_problems(record, args.main)]
+            else:
+                problems += [f'{path.name}: {e}' for e in history.measured_source_problems(record, args.head)]
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    count = len([p for p in Path(args.records).glob('*') if not p.name.startswith('.')])
+    print(f'{count} record(s), {len(problems)} problem(s)')
+    return 1 if problems else 0
+
+
 def create_parser():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -854,6 +907,28 @@ def create_parser():
     conv.add_argument('--ab-fast')
     conv.add_argument('--out', required=True)
     conv.set_defaults(func=cmd_convergence)
+    rec = sub.add_parser('record', help='write a per-PR performance history record (wiki/perf-history)')
+    rec.add_argument('--pr', type=int, required=True)
+    rec.add_argument('--title', required=True)
+    rec.add_argument('--tldr', required=True, help='1-3 sentences on what in the PR may affect performance')
+    rec.add_argument('--fast', required=True, help='Fast run directory at the PR head')
+    rec.add_argument('--fast-base', help='Fast run directory at the base commit')
+    rec.add_argument('--standard', help='optional Standard run directory at the PR head')
+    rec.add_argument('--standard-base')
+    rec.add_argument('--measured', help='expected measured commit (the last commit without the record), '
+                     'checked against the runs')
+    rec.add_argument('--merge', help='merge SHA, when known')
+    rec.add_argument('--date', help='UTC date YYYY-MM-DD (default today)')
+    rec.add_argument('--host', default=platform.node() or 'unknown', help='host label')
+    rec.add_argument('--provenance', choices=('pr', 'retroactive'), default='pr')
+    rec.add_argument('--records', default=str(history.RECORDS))
+    rec.set_defaults(func=cmd_record)
+    val = sub.add_parser('validate-records', help='check every committed history record')
+    val.add_argument('--records', default=str(history.RECORDS))
+    val.add_argument('--pr', type=int, help="also check this PR's record against the measured-source rule")
+    val.add_argument('--head', default='HEAD', help='the reviewed head for --pr (default HEAD)')
+    val.add_argument('--main', default='origin/main', help='branch a retroactive record\'s merge must be on')
+    val.set_defaults(func=cmd_validate_records)
     return parser
 
 

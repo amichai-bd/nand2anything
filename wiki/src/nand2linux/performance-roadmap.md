@@ -52,7 +52,10 @@ Standard and Long-calibration tiers over architectural snapshots, a versioned
 `summary.json`, and A/B `compare` and tier `convergence` reports. A proposal
 names its expected metric movement; its issue cites the base and candidate
 summaries of the same work and the per-phase CPI-group deltas that explain the
-result. Board PMON intervals remain the physical counterpart.
+result. Board PMON intervals remain the physical counterpart. Every
+performance-relevant PR also commits a per-PR record to the
+[performance history](../../perf-history/README.md), so the measured trajectory
+accumulates with the code.
 
 ## First measurement foundation: CSR performance monitor
 

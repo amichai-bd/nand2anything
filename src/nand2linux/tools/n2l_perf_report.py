@@ -532,8 +532,10 @@ def _get(metrics, path):
     return value
 
 
-def compare(a, b):
-    """A/B comparison of two summaries that ran the same work."""
+def check_same_work(a, b):
+    """Raise unless two summaries ran the same work (schema, image, workload,
+    tier, windows and phase table); shared by `compare` and the per-PR
+    performance-history record."""
     for side, summary in (('a', a), ('b', b)):
         if summary.get('schema') != SUMMARY_SCHEMA:
             raise ValueError(f'{side}: summary schema {summary.get("schema")!r} != {SUMMARY_SCHEMA}')
@@ -544,6 +546,12 @@ def compare(a, b):
             problems.append(f'{key} differs')
     if problems:
         raise ValueError('refusing to compare runs of different work: ' + ', '.join(problems))
+
+
+def compare(a, b):
+    """A/B comparison of two summaries that ran the same work."""
+    check_same_work(a, b)
+    ida, idb = a.get('identity', {}), b.get('identity', {})
     report = {'schema': 'n2l-perf-compare/1', 'a': ida.get('label'), 'b': idb.get('label'), 'phases': {}}
     for phase in sorted(set(a['phases']) & set(b['phases'])):
         pa, pb = a['phases'][phase], b['phases'][phase]

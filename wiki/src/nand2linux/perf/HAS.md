@@ -344,3 +344,6 @@ A performance issue cites this regression as follows:
    the `convergence` report; recalibrate when the image, workload, simulator or
    configuration changes materially.
 4. Report simulation, Quartus and board evidence in separate columns.
+5. Commit the PR's Fast-tier record to the
+   [performance history](../../../perf-history/README.md) (`n2l_perf.py record`,
+   then `validate-records`).

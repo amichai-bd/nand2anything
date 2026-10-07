@@ -52,7 +52,10 @@ the repository. Fill each section from the issue and the final validation run:
 - **Validation**: one table row per exact command run on the head SHA, with
   its result and evidence location under `workdir/`. Include randomized seeds,
   tool versions, and expected-failure checks. Do not summarize a command you
-  did not run at this head.
+  did not run at this head. A nand2linux PR under the
+  [performance-history rule](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs)
+  also states its record path, `perf_tldr` and headline weighted-IPC delta
+  here.
 - **Review**: the head SHA; `Independent reviewer: to be assigned by the
   firstmate`; `Verdict: pending`; no findings yet.
 - **Risk and follow-up**: remaining risks and limitations, each deferred item
