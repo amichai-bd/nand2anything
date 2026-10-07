@@ -905,8 +905,9 @@ async def check_return_prediction(dut, rng: random.Random) -> None:
                     reference.cycles, (reference.cycles + 1) // 2)
 
 
-# BTB alias sites: the same index and partial tag (PC bits 19..2) at 1 MiB
-# and 2 MiB strides, so the default 16-entry, 14-bit-tag buffer confuses them.
+# BTB alias sites: the same index and partial tag (PC bits 17..2) at 1 MiB
+# and 2 MiB strides, so the default 256-entry, 8-bit-tag fetch BTB confuses
+# them.
 ALIAS_BRANCH = 0x400
 ALIAS_JUMP = 0x440
 MIB = 0x10_0000
@@ -915,9 +916,10 @@ MIB = 0x10_0000
 def btb_alias_program() -> list[int]:
     """Train BTB entries, then execute different control transfers that
     alias them: a never-taken forward branch hitting a taken entry, a taken
-    branch whose target differs, and an indirect jump whose register target
-    differs. Every wrong prediction must recover without retiring the
-    predicted path. x6 accumulates one marker per executed block; 0x600
+    branch whose target differs, an indirect jump whose register target
+    differs, and a non-transfer word predicted at fetch with the jump's
+    target (rejected in Q101H). Every wrong prediction must recover without
+    retiring the predicted path. x6 accumulates one marker per executed block; 0x600
     receives it. Poison stores (0x5fc) sit on every wrong predicted path."""
     poison = encode_s(0x5FC, RA, 0, 2)
     ret = RET
@@ -937,6 +939,7 @@ def btb_alias_program() -> list[int]:
         *call_abs(ALIAS_JUMP), *call_abs(ALIAS_JUMP),            # train: jump to t1
         *link_to(8, "t2"),
         *call_abs(ALIAS_JUMP + MIB),                             # alias jump to t2
+        *call_abs(ALIAS_JUMP + 2 * MIB),                         # alias non-transfer
         encode_s(0x600, 6, 0, 2),
         EBREAK,
         "t1:", encode_i(16, 6, 0, 6), ret, poison,
@@ -949,15 +952,17 @@ def btb_alias_program() -> list[int]:
         ALIAS_BRANCH + 2 * MIB: [encode_b(8, 0, 0, 0), poison, encode_i(4, 6, 0, 6), ret],
         ALIAS_JUMP: [encode_i(0, 8, 0, 0, 0x67), poison],
         ALIAS_JUMP + MIB: [encode_i(0, 8, 0, 0, 0x67), poison],
+        ALIAS_JUMP + 2 * MIB: [encode_i(2, 6, 0, 6), ret, poison],
     }
-    words = main + [NOP] * ((ALIAS_BRANCH + 2 * MIB) // 4 + 8 - len(main))
+    words = main + [NOP] * ((ALIAS_JUMP + 2 * MIB) // 4 + 8 - len(main))
     for address, block in blocks.items():
         words[address // 4: address // 4 + len(block)] = block
     return words
 
 
-# Five ALIAS_BRANCH calls, one per alias, two jumps to t1 and one to t2.
-BTB_ALIAS_SUM = 5 * 1024 + 1 + 4 + 2 * 16 + 256
+# Five ALIAS_BRANCH calls, one per alias, two jumps to t1, one to t2 and
+# the non-transfer alias of the trained jump.
+BTB_ALIAS_SUM = 5 * 1024 + 1 + 4 + 2 * 16 + 256 + 2
 
 
 async def check_btb_aliasing(dut, rng: random.Random) -> None:

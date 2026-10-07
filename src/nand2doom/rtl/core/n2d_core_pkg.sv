@@ -28,12 +28,23 @@ package n2d_core_pkg;
     localparam logic [4:0]  REG_RA      = 5'd1;
 
     // Fetch predictor sizes (core/MAS.md "Return-address stack" and
-    // "Branch target buffer"); n2d_rv32im_core parameters default to these,
-    // and 0 removes either predictor.
+    // "Fetch branch target buffer"); n2d_rv32im_core parameters default to
+    // these, and 0 removes either predictor.
     localparam int RAS_DEPTH_DEFAULT = 8;
-    localparam int BTB_ENTRIES_DEFAULT = 16;
-    // BTB partial tag: PC bits above the index; an alias is verified in Q102H.
-    localparam int BTB_TAG_BITS = 14;
+    localparam int BTB_ENTRIES_DEFAULT = 256;
+    // Fetch BTB entry: one 36-bit word of one M9K. The partial tag is the PC
+    // bits above the index; the target is a word address in the 64 MiB
+    // SDRAM, where all code lives. Q101H and Q102H verify every prediction,
+    // so an alias or a stale entry costs a refetch, never correctness.
+    localparam int BTB_TAG_BITS = 8;
+    localparam int BTB_TARGET_BITS = 24;
+    typedef struct packed {
+        logic                       valid;
+        logic [1:0]                 counter;     // taken when counter[1]
+        logic                       is_return;   // predict from the RAS
+        logic [BTB_TAG_BITS-1:0]    tag;
+        logic [BTB_TARGET_BITS-1:0] target;      // target[25:2]
+    } t_btb_entry;
 
     localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;
 
@@ -68,17 +79,22 @@ package n2d_core_pkg;
 
     // Q101H instruction slot (the instruction-queue head or the bypassed
     // fetch response) and the Q102H instruction register. predicted_taken
-    // records that fetch was redirected to predicted_target when the slot
-    // entered Q102H: a JAL's or backward branch's target (static prediction)
-    // or a return's return-address-stack entry. Q102H redirects when the
-    // resolved direction differs, or when a predicted return resolves to a
-    // different target. Queue entries hold predicted_target at zero; it is
-    // formed only for the Q101H slot.
+    // records that fetch follows predicted_target after the slot: the fetch
+    // BTB's target accepted by Q101H (no refill clock), or a Q101H
+    // prediction that redirected fetch as the slot entered Q102H (a JAL's or
+    // backward branch's target, or a return's return-address-stack entry).
+    // Q102H redirects when the resolved direction differs or a predicted
+    // transfer resolves to a different target. In the queue, fetch_taken
+    // says fetch already continued at predicted_target; btb_hit and
+    // btb_counter are the BTB entry seen at fetch, for training in Q102H.
     typedef struct packed {
         logic        valid;
         logic [31:0] pc;
         logic [31:0] instruction;
         logic        fetch_error;
+        logic        fetch_taken;
+        logic        btb_hit;
+        logic [1:0]  btb_counter;
         logic        predicted_taken;
         logic [31:0] predicted_target;
     } t_fetch_slot;

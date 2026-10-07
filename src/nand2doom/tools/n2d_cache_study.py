@@ -32,7 +32,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools/cache_model"))
 sys.path.insert(0, str(REPO_ROOT))
 from cache_sim import CacheConfig, MemoryConfig, Region, System, cache_m9k  # noqa: E402
 from cache_trace import OP_FETCH, OP_MARKER, OP_READ, OP_WRITE, Record, read_trace, write_trace  # noqa: E402
-from src.nand2doom.tools.n2d_perf import parse_report  # noqa: E402
+from src.nand2doom.tools.n2d_perf import fetch_supply_wait, parse_report  # noqa: E402
 
 STREAM_MAGIC = b"N2DMST01"
 STREAM_RECORD = struct.Struct("<BBHIIII")
@@ -510,7 +510,7 @@ def stall_residuals(meta: dict, pmon: dict[int, dict], indices: list[int]) -> di
             continue
         d_extra += events["class:dmiss_wait"] - window["d_interval_cycles"]
         d_misses += window["d_misses"]
-        fetch_wait = max(0, events["IFETCH_WAIT"] - 2 * events["BRANCH_REDIRECT"])
+        fetch_wait = fetch_supply_wait(events)
         i_extra += fetch_wait - window["i_interval_cycles"]
         i_misses += window["i_misses"]
     return {"d": max(0.0, d_extra / d_misses) if d_misses else 0.0,

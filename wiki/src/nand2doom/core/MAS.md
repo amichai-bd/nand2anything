@@ -129,8 +129,8 @@ decomposition and timing.
 
 | Stage | Module | Responsibility |
 | --- | --- | --- |
-| Q100H | `n2d_if` | Fetch PC; one instruction request when the queue has room. |
-| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; static, return-address-stack and branch-target-buffer prediction of the slot entering Q102H. |
+| Q100H | `n2d_if` | Fetch PC and its fetch-BTB lookup; one instruction request when the queue has room; the next fetch PC is the predicted target or PC + 4. |
+| Q101H | `n2d_if` | Two-entry instruction queue and response bypass; stale-response mark; check of the fetch prediction and static and return-address-stack prediction of the slot entering Q102H. |
 | Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU through `n2d_rv32i_decode_alu`, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM work. |
 | Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select and extension, data-access trap; registered multiply operands feed the multiplier. |
 | Q104H | `n2d_muldiv` | Registered result; registered multiply product and its word select. |
@@ -145,8 +145,9 @@ instantiates the common `n2a_rv32_regfile` as `u_register_file`.
 
 ### Fetch and instruction queue
 
-`n2d_if` issues a word request from the fetch PC and advances it by four on
-acceptance. A response is the head of the Q101H slot directly when the queue
+`n2d_if` issues a word request from the fetch PC and, on acceptance,
+advances it to the [fetch BTB](#fetch-branch-target-buffer)'s predicted target
+or by four. A response is the head of the Q101H slot directly when the queue
 is empty, so a hit accepted on one edge is in Q102H on the next; otherwise it
 enters the queue. Responses have no ready, so a new request is issued only when
 no response is owed (or the owed one arrives on this edge) and at most one
@@ -162,8 +163,9 @@ so a redirect never spends the outstanding slot on the wrong path.
 
 ### Static prediction
 
-`n2d_if` decodes the Q101H slot (queue head or bypassed response) for the
-prediction: opcode `JAL`, or opcode `BRANCH` with a negative immediate
+A Q101H slot whose fetch prediction did not stand (none, or rejected; see
+[fetch BTB](#fetch-branch-target-buffer)) is predicted statically. `n2d_if`
+decodes the slot (queue head or bypassed response) for the prediction: opcode `JAL`, or opcode `BRANCH` with a negative immediate
 (bit 31 set), without a fetch error, and with bit 1 of the immediate clear so
 the target is word aligned. It marks such a slot `predicted_taken` and
 publishes the target, `pc` plus the J or B immediate, computed by the package
@@ -175,7 +177,9 @@ depends only on the late flush sources (resume, Q103H trap, Q102H redirect,
 halt entry), never on the prediction, so the prediction adds no loop and is
 exclusive with them. Nothing is predicted while fetch is stopped (halt
 request or drain). The static prediction adds no state: the slot bit is its
-only record.
+only record. `n2d_if` raises `predict_redirect_Q101H` for such a slot and
+`n2d_ctrl` redirects only on it, so a slot whose fetch prediction stands is
+predicted taken without a redirect.
 
 ### Return-address stack
 
@@ -207,33 +211,58 @@ entries: Q102H checks every predicted return (see
 [control transfer](#control-transfer)), so an overwritten, stale or cleared
 entry costs one mispredict and nothing else.
 
-### Branch target buffer
+### Fetch branch target buffer
 
-Forward conditional branches and JALRs other than the canonical return are
-predicted by a direct-mapped branch target buffer of `BTB_ENTRIES` entries
-(an `n2d_rv32im_core` parameter, default 16 from `BTB_ENTRIES_DEFAULT`; 0
-removes it). Each entry holds a valid bit, a partial tag of `BTB_TAG_BITS`
-(14) PC bits above the index, and a word target (`target[31:2]`). The
-lookup indexes with the Q101H slot PC (`pc[5:2]` at 16 entries), which is
-always a register (the queue head or the owed request's PC), and a hit on a
-slot whose opcode is a forward branch or such a JALR, with no fetch error,
-marks it `predicted_taken` with the stored target. The return-address stack
-has priority over the buffer, and the buffer over the static target adder.
-The entries are registers. On the FPGA, Quartus additionally copies the tag
-array into one M9K for the update-side tag read, and the lookup still reads
-the registers (see the
-[FPGA memory implementation](../fpga/MAS.md#btb-tag-storage)).
+The fetch BTB predicts at the fetch PC, so a correctly predicted transfer
+costs no refill clock. It is a direct-mapped table of `BTB_ENTRIES` entries
+(an `n2d_rv32im_core` parameter, default 256 from `BTB_ENTRIES_DEFAULT`; a
+power of two up to 256, and 0 removes it) in one `n2a_sdp_ram` (one M9K on
+the FPGA). Each 36-bit `t_btb_entry` holds a valid bit, a two-bit counter,
+a return flag, an 8-bit partial tag (`pc[17:10]` at 256 entries) and a word
+target `target[25:2]`: all code is in the 64 MiB SDRAM at address 0.
 
-`n2d_ctrl` trains the buffer only from a forward branch or non-return JALR
-that commits in Q102H without an exception (`btb_update`): taken writes the
-entry with its tag and resolved next PC; not taken invalidates the entry
-only if its tag matches, so an alias is not evicted by a branch it never
-predicted. A committed control transfer has no memory access, so nothing
-discards it after it leaves Q102H, and wrong-path and trapping instructions
-never train the buffer. The 14-bit tag covers 1 MiB of code, so two
-transfers 1 MiB apart alias; Q102H checks every predicted target, so an
-alias, a stale target or a JALR whose register changed costs one mispredict
-and nothing else.
+- **Lookup.** The RAM's registered read address is `if_d.pc`, the next fetch
+  PC, so the entry for `if_q.pc` is ready in the clock that PC is requested.
+  A hit (valid and tag equal) predicts taken when the counter is at least
+  two, or for a return entry while the return-address stack holds an entry,
+  whose top is then the target. On acceptance of a request predicted taken
+  the fetch PC becomes the target. The request's prediction, the hit and the
+  counter are recorded with the owed response and travel with the word
+  through the queue (`fetch_taken`, `btb_hit`, `btb_counter`, and the target
+  in `predicted_target`).
+- **Check in Q101H.** A fetch prediction stands when the slot has no fetch
+  error and is a JAL or branch whose `pc` + J/B immediate equals the target,
+  a return whose target equals the stack top (or any target while the stack
+  is empty), or another JALR. The slot is then `predicted_taken` and no
+  redirect is requested. Otherwise (a stale entry for a non-transfer, or an
+  alias with another direct target) the slot is predicted statically and a
+  redirect is requested in any case, to the static target or to `pc + 4`;
+  the rejected entry's `btb_hit` is cleared so it trains as a miss. A fetch
+  error is never predicted or redirected; Q102H traps.
+- **Training.** `n2d_ctrl` raises `btb_update` for every branch, JAL and
+  JALR that commits in Q102H without an exception; `n2d_if` writes the entry
+  indexed by the slot PC from the slot it is given. Taken: valid, the
+  resolved target, the return flag (exactly `JALR x0, 0(ra)`), and the
+  fetch-time counter plus one (saturating at three), or two for a new entry.
+  Not taken after a hit: the counter minus one (saturating at zero) and the
+  slot's `predicted_target`, which is the fetch target whenever the counter
+  was taken. A not-taken miss writes nothing. The RAM is read-first, so a
+  fetch whose lookup edge is the training edge still sees the old entry: the
+  second iteration of a two-instruction loop under one-cycle fetch is
+  predicted statically.
+- **Reset sweep.** RAM contents are not reset. For the first `BTB_ENTRIES`
+  clocks after reset the write port clears one entry per clock and no
+  lookup hits; training is ignored until the sweep ends. The product holds
+  the core stopped far longer (SDRAM initialization and host resume), and
+  the core DV holds `enable_i` low for the sweep.
+- **Return entries.** The stack is updated when a slot is taken into Q102H,
+  so a return fetched in the clock its call is taken still sees the old top
+  (or an empty stack) and is predicted from the stack in Q101H instead,
+  at one refill clock.
+
+Q102H checks every prediction, so an alias, a stale target or a JALR whose
+register changed costs at most a mispredict and nothing else. The 8-bit tag
+covers 256 KiB of code at 256 entries.
 
 ### Forwarding and hazards
 
@@ -501,8 +530,9 @@ instruction is taken (IFETCH_WAIT, including both redirect refill clocks), the
 Q103H memory hold (DATA_HOLD), the load-use and multiply-use hazards outside
 a hold, divider busy clocks, data admission, a committed taken branch or jump,
 a committed or Q103H trap, a serialization wait outside a hold, the halted
-state, the Q101H predicted redirect, static, return-address stack or branch
-target buffer (BRANCH_PREDICT_TAKEN), and a committed branch or jump that
+state, a slot taken into Q102H predicted taken (BRANCH_PREDICT_TAKEN), one
+whose fetch prediction stood or was rejected (FETCH_PREDICT_TAKEN,
+FETCH_PREDICT_STALE), and a committed branch or jump that
 left the fetched path, by direction or by a wrong stacked or buffered
 target (BRANCH_MISPREDICT). A two-bit `refill_q` register (`t_fetch_refill`)
 records the flush cause of each edge, a mispredict over another late redirect

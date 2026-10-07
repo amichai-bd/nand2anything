@@ -421,7 +421,7 @@ async def _check_pmon(dut) -> None:
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
                          (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
-                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 0), (130, 0),
+                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 92), (93, 93), (94, 0), (130, 0),
                          (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
@@ -574,187 +574,210 @@ async def _check_pmon_pipeline_events(dut) -> None:
     assert reads[14] >= 6, reads
 
 
+async def _count_events(dut, body: list[int], events: tuple[int, int, int, int],
+                       latency: int) -> tuple[int, ...]:
+    """Run ``body`` behind selector writes for four events (the same number
+    of instructions for every selection, so the timing is identical) and
+    return the four counter reads (x11..x14) the body ends with."""
+    csrrw = 1
+    words: list[int] = []
+    for index, event in enumerate(events):
+        words += load_immediate(1, event) + [encode_csr(0x323 + index, 1, csrrw, 0)]
+    result = await _run(dut, words + body, stop_cause=3, max_cycles=600,
+                        instruction_latency=latency)
+    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+    return reads[11], reads[12], reads[13], reads[14]
+
+
+def _read_counters() -> list[int]:
+    csrrs = 2
+    return [encode_csr(0xB03 + index, 0, csrrs, 11 + index) for index in range(4)] + [pipeline_cases.EBREAK]
+
+
+async def _check_prediction_counts(dut, name: str, body: list[int],
+                                   transfers: tuple[int, int, int],
+                                   bubbles: dict[int, tuple[int, int, int, int, int]]) -> None:
+    """Exact prediction counts for ``body`` (ending in the counter reads):
+    ``transfers`` is (BRANCH_PREDICT_TAKEN 78, BRANCH_MISPREDICT 79,
+    BRANCH_REDIRECT 9) under every latency; ``bubbles[latency]`` is
+    (IFETCH_PREDICT_BUBBLE 83, IFETCH_MISPREDICT_REFILL 84,
+    IFETCH_REDIRECT_REFILL 85, FETCH_PREDICT_TAKEN 92, FETCH_PREDICT_STALE
+    93). The IFETCH_WAIT causes sum to IFETCH_WAIT (3); under one-cycle
+    responses there is no supply wait, so IFETCH_WAIT is exactly the refill
+    clocks, and under three-cycle responses some supply waits remain."""
+    for latency, expected in bubbles.items():
+        predicted, mispredicted, taken, ifetch_wait = await _count_events(
+            dut, body, (78, 79, 9, 3), latency)
+        assert (predicted, mispredicted, taken) == transfers, (name, latency, predicted,
+                                                                mispredicted, taken)
+        causes = await _count_events(dut, body, (83, 84, 85, 86), latency)
+        fetch = await _count_events(dut, body, (92, 93, 78, 79), latency)
+        cocotb.log.info("%s latency=%d IFETCH_WAIT=%d causes=%s fetch_taken/stale=%s",
+                        name, latency, ifetch_wait, causes, fetch[:2])
+        assert causes[:3] + fetch[:2] == expected, (name, latency, causes, fetch)
+        assert fetch[2:] == (predicted, mispredicted), (name, latency, fetch)
+        assert sum(causes) == ifetch_wait, (name, latency, causes, ifetch_wait)
+        assert (causes[3] == 0) == (latency == 1), (name, latency, causes)
+
+
 async def _check_pmon_prediction_events(dut) -> None:
-    """BRANCH_PREDICT_TAKEN (78), BRANCH_MISPREDICT (79), BRANCH_REDIRECT (9)
-    and IFETCH_WAIT (3) over a program with a predicted loop, a forward
-    taken branch, a JAL and a never-taken backward branch: exact occurrence
-    counts, and under one-cycle responses exactly one refill clock per
-    correct prediction and two per mispredict."""
-    csrrw, csrrs = 1, 2
-
-    def write(csr: int, value: int) -> list[int]:
-        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
-
+    """A three-iteration two-instruction loop, a forward taken branch, a
+    JAL and a never-taken backward branch. Static prediction covers the
+    first loop iteration and the JAL; the loop's second fetch of its branch
+    under one-cycle responses comes on the edge its first commit trains the
+    fetch BTB, which the read-first table does not show yet, so only the
+    third iteration is predicted at fetch (and falls through); under
+    three-cycle responses the second already is."""
     nop = encode_i(0, 0, 0, 0)
     body = [
         encode_i(3, 0, 0, 2),                 # x2 = 3
         encode_i(-1, 2, 0, 2),                # loop: x2 -= 1
-        encode_b(-4, 0, 2, 1),                # bne x2, x0, loop: predicted, taken twice
+        encode_b(-4, 0, 2, 1),                # bne x2, x0, loop: taken twice
         encode_b(8, 0, 0, 0),                 # beq x0, x0, +8: forward taken, not predicted
         nop,                                  # skipped
         encode_j(8, 0),                       # jal +8: predicted, taken
         nop,                                  # skipped
         encode_b(-8, 0, 2, 1),                # bne x2, x0, -8: predicted, never taken
-        encode_csr(0xB03, 0, csrrs, 11),
-        encode_csr(0xB04, 0, csrrs, 12),
-        encode_csr(0xB05, 0, csrrs, 13),
-        encode_csr(0xB06, 0, csrrs, 14),
-        0x0010_0073,
+    ] + _read_counters()
+    # Predicted: three loop branches, the JAL and the last branch; wrong:
+    # the forward branch, the loop exit and the last branch.
+    await _check_prediction_counts(dut, "prediction", body, (5, 3, 4), {
+        1: (3, 6, 0, 1, 0),
+        3: (2, 6, 0, 2, 0),
+    })
+
+
+async def _check_pmon_fetch_btb_events(dut) -> None:
+    """Back-to-back taken JALs and a loop branch, trained on the first of
+    three iterations and predicted at fetch (no refill clock) on the
+    others; the loop exit is the only mispredict."""
+    nop = encode_i(0, 0, 0, 0)
+    body = [
+        encode_i(3, 0, 0, 2),                 # x2 = 3
+        encode_j(4, 0),                       # loop: jal x0, +4
+        encode_j(4, 0),                       # jal x0, +4
+        encode_i(-1, 2, 0, 2),                # x2 -= 1
+        nop,
+        nop,
+        encode_b(-20, 0, 2, 1),               # bne x2, x0, loop
+    ] + _read_counters()
+    # Iteration one: three static predictions (one refill clock each);
+    # iterations two and three: six JALs and two branches predicted at
+    # fetch, the last branch falling through (two refill clocks).
+    await _check_prediction_counts(dut, "fetch_btb", body, (9, 1, 8), {
+        1: (3, 2, 0, 6, 0),
+        3: (3, 2, 0, 6, 0),
+    })
+
+
+async def _check_pmon_stale_btb_events(dut) -> None:
+    """A trained forward branch and a non-transfer word 256 KiB later share
+    the fetch BTB index and partial tag: the alias is predicted at fetch,
+    rejected in Q101H (FETCH_PREDICT_STALE) and refetched sequentially, at
+    one refill clock, retiring only the architectural path."""
+    nop = encode_i(0, 0, 0, 0)
+    alias = 0x40000
+    main = [
+        encode_i(2, 0, 0, 2),                 # 0: x2 = 2 (after the selectors)
+        encode_b(8, 0, 0, 0),                 # 1: loop: beq x0, x0, +8 (trained)
+        nop,                                  # 2: skipped
+        encode_i(-1, 2, 0, 2),                # 3: x2 -= 1
+        nop,                                  # 4
+        nop,                                  # 5
+        encode_b(-20, 0, 2, 1),               # 6: bne x2, x0, loop
     ]
-    predicted, correct, mispredicted, taken = 5, 3, 3, 4
-    for latency in (1, 3):
-        words = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3) + body
-        result = await _run(dut, words, stop_trap=True, max_cycles=400,
-                            instruction_latency=latency)
-        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-        assert reads[11] == predicted and reads[12] == mispredicted and reads[13] == taken, reads
-        if latency == 1:
-            assert reads[14] == correct + 2 * mispredicted, reads
-        await _check_ifetch_causes(dut, write, body, latency, reads[14], correct, mispredicted)
-
-
-async def _check_ifetch_causes(dut, write, body: list[int], latency: int, ifetch_wait: int,
-                               correct: int, mispredicted: int, redirects: int = 0) -> None:
-    """Rerun ``body`` (same timing, the four selectors swapped) counting the
-    IFETCH_WAIT causes 83..86: exactly one refill clock per correct
-    prediction, two per mispredict and two per other late redirect; every
-    further fetch clock is a supply wait; together they are IFETCH_WAIT."""
-    words = write(0x323, 83) + write(0x324, 84) + write(0x325, 85) + write(0x326, 86) + body
-    result = await _run(dut, words, stop_cause=3, max_cycles=500, instruction_latency=latency)
-    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-    causes = (reads[11], reads[12], reads[13], reads[14])
-    cocotb.log.info("IFETCH_WAIT causes latency=%d predict/mispredict/redirect/supply=%s of %d",
-                    latency, causes, ifetch_wait)
-    assert causes[:3] == (correct, 2 * mispredicted, 2 * redirects), (latency, causes)
-    assert sum(causes) == ifetch_wait, (latency, causes, ifetch_wait)
-    if latency == 1:
-        assert causes[3] == 0, causes
-    else:
-        assert causes[3] > 0, causes
+    selectors = 4 * 2  # four load_immediate + csrrw pairs precede the body
+    branch_word = selectors + 1
+    jump_word = selectors + len(main)
+    body = main + [encode_j(alias - 4 * jump_word + 4 * branch_word, 0)]
+    alias_word = branch_word + alias // 4
+    back_word = selectors + len(body)
+    body += _read_counters()
+    words_needed = alias_word + 2 - selectors
+    body += [nop] * (words_needed - len(body))
+    body[alias_word - selectors] = encode_i(5, 3, 0, 3)          # alias: x3 += 5
+    body[alias_word - selectors + 1] = encode_j(4 * back_word - 4 * (alias_word + 1), 0)
+    # Predicted: the beq (fetch, second pass), the bne (static, then fetch,
+    # falling through) and the two JALs; wrong: the first beq and the exit.
+    await _check_prediction_counts(dut, "stale_btb", body, (5, 2, 5), {
+        1: (4, 4, 0, 2, 1),
+    })
 
 
 async def _check_pmon_trap_refill_events(dut) -> None:
     """An ECALL and its MRET are late redirects: two IFETCH_REDIRECT_REFILL
-    (85) clocks each under one-cycle responses, never a mispredict."""
+    (85) clocks each, never a mispredict; the only transfer, a JAL, is
+    predicted statically once."""
     csrrw, csrrs = 1, 2
-
-    def write(csr: int, value: int) -> list[int]:
-        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
-
     nop = encode_i(0, 0, 0, 0)
-
-    def body_at(base: int) -> list[int]:
-        # Words: li x5 (padded to two), csrrw, ecall, j, then the handler,
-        # which advances mepc past the ECALL and returns to the JAL.
-        li_handler = load_immediate(5, 4 * (base + 5))
-        return li_handler + [nop] * (2 - len(li_handler)) + [
-            encode_csr(0x305, 5, csrrw, 0),   # mtvec = handler
-            0x0000_0073,                      # ecall
-            encode_j(4 * 5, 0),               # after MRET: jump to the reads
-            encode_csr(0x341, 0, csrrs, 6),   # handler: x6 = mepc
-            encode_i(4, 6, 0, 6),             # x6 += 4
-            encode_csr(0x341, 6, csrrw, 0),   # mepc = x6
-            0x3020_0073,                      # mret
-            nop,
-            encode_csr(0xB03, 0, csrrs, 11),
-            encode_csr(0xB04, 0, csrrs, 12),
-            encode_csr(0xB05, 0, csrrs, 13),
-            encode_csr(0xB06, 0, csrrs, 14),
-            0x0010_0073,
-        ]
-
-    for latency in (1, 3):
-        selectors = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3)
-        body = body_at(len(selectors))
-        result = await _run(dut, selectors + body, stop_cause=3, max_cycles=500,
-                            instruction_latency=latency)
-        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-        # The JAL is the only predicted transfer; ECALL/MRET are not branches.
-        assert reads[11] == 1 and reads[12] == 0 and reads[13] == 1, reads
-        await _check_ifetch_causes(dut, write, body, latency, reads[14], correct=1,
-                                   mispredicted=0, redirects=2)
+    selectors = 4 * 2
+    # Words: li x5 (padded to two), csrrw, ecall, j, then the handler,
+    # which advances mepc past the ECALL and returns to the JAL.
+    li_handler = load_immediate(5, 4 * (selectors + 5))
+    body = li_handler + [nop] * (2 - len(li_handler)) + [
+        encode_csr(0x305, 5, csrrw, 0),       # mtvec = handler
+        0x0000_0073,                          # ecall
+        encode_j(4 * 5, 0),                   # after MRET: jump to the reads
+        encode_csr(0x341, 0, csrrs, 6),       # handler: x6 = mepc
+        encode_i(4, 6, 0, 6),                 # x6 += 4
+        encode_csr(0x341, 6, csrrw, 0),       # mepc = x6
+        0x3020_0073,                          # mret
+        nop,
+    ] + _read_counters()
+    await _check_prediction_counts(dut, "trap_refill", body, (1, 0, 1), {
+        1: (1, 0, 4, 0, 0),
+        3: (1, 0, 4, 0, 0),
+    })
 
 
 async def _check_pmon_return_events(dut) -> None:
-    """A loop calling a leaf that only returns: every call (JAL) and, from
-    the return-address stack, every return is predicted, so the loop exit
-    is the only mispredict. Exact BRANCH_PREDICT_TAKEN (78),
-    BRANCH_MISPREDICT (79) and BRANCH_REDIRECT (9) counts, and under
-    one-cycle responses exactly one refill clock per correct prediction
-    and two per mispredict (IFETCH_WAIT, 3)."""
-    csrrw, csrrs = 1, 2
-
-    def write(csr: int, value: int) -> list[int]:
-        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
-
+    """A loop calling a leaf that only returns. The first iteration predicts
+    the call, the return (stack) and the loop branch statically; later
+    calls and loop branches are predicted at fetch. Each return is fetched
+    on the edge its call pushes the stack, so it is predicted statically
+    (one refill clock). The loop exit is the only mispredict."""
     body = [
         encode_i(4, 0, 0, 2),                 # x2 = 4
-        encode_j(16, 1),                      # loop: jal ra, leaf (predicted)
+        encode_j(16, 1),                      # loop: jal ra, leaf
         encode_i(-1, 2, 0, 2),                # x2 -= 1
         encode_b(-8, 0, 2, 1),                # bne x2, x0, loop: exits by mispredict
-        encode_j(8, 0),                       # jal x0, +8 (predicted)
-        pipeline_cases.RET,                   # leaf: ret (predicted from the stack)
-        encode_csr(0xB03, 0, csrrs, 11),
-        encode_csr(0xB04, 0, csrrs, 12),
-        encode_csr(0xB05, 0, csrrs, 13),
-        encode_csr(0xB06, 0, csrrs, 14),
-        0x0010_0073,
-    ]
+        encode_j(8, 0),                       # jal x0, +8
+        pipeline_cases.RET,                   # leaf: ret
+    ] + _read_counters()
     # 4 calls + 4 returns + 4 loop branches + 1 jump predicted; the last loop
     # branch falls through; every transfer but that one is taken.
-    predicted, mispredicted, taken = 13, 1, 12
-    correct = predicted - mispredicted
-    for latency in (1, 3):
-        words = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3) + body
-        result = await _run(dut, words, stop_trap=True, max_cycles=400,
-                            instruction_latency=latency)
-        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-        assert reads[11] == predicted and reads[12] == mispredicted and reads[13] == taken, reads
-        if latency == 1:
-            assert reads[14] == correct + 2 * mispredicted, reads
+    await _check_prediction_counts(dut, "return", body, (13, 1, 12), {
+        1: (7, 2, 0, 6, 0),
+        3: (7, 2, 0, 6, 0),
+    })
 
 
 async def _check_pmon_btb_events(dut) -> None:
     """A four-iteration loop around an always-taken forward branch and an
     indirect call (JALR ra, 4(x7)) to a leaf that returns: the first
-    iteration trains the BTB (two unpredicted taken transfers); later
-    iterations predict both. Exact BRANCH_PREDICT_TAKEN (78),
-    BRANCH_MISPREDICT (79), BRANCH_REDIRECT (9) and, under one-cycle
-    responses, IFETCH_WAIT (3) counts for the default 16-entry BTB."""
-    csrrw, csrrs = 1, 2
-
-    def write(csr: int, value: int) -> list[int]:
-        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
-
+    iteration's forward branch and call are unpredicted (mispredicts) and
+    train the fetch BTB; later iterations predict both, and the loop branch,
+    at fetch. Returns follow their call's push too closely to be predicted
+    at fetch and are predicted from the stack in Q101H."""
     body = [
         encode_i(4, 0, 0, 2),                 # 0: x2 = 4
         encode_u(0, 7, 0x17),                 # 1: x7 = pc of word 1
         encode_i(4 * 9 - 4 - 4, 7, 0, 7),     # 2: x7 = leaf (word 9) - 4
-        encode_b(8, 0, 0, 0),                 # 3: loop: beq x0, x0, +8 (BTB)
+        encode_b(8, 0, 0, 0),                 # 3: loop: beq x0, x0, +8
         encode_i(0, 0, 0, 0),                 # 4: skipped
-        encode_i(4, 7, 0, 1, 0x67),           # 5: jalr ra, 4(x7) (BTB, pushes)
+        encode_i(4, 7, 0, 1, 0x67),           # 5: jalr ra, 4(x7) (pushes)
         encode_i(-1, 2, 0, 2),                # 6: x2 -= 1
         encode_b(-16, 0, 2, 1),               # 7: bne x2, x0, loop: exits by mispredict
-        encode_j(8, 0),                       # 8: jal x0, +8 (static)
-        pipeline_cases.RET,                   # 9: leaf: ret (stack)
-        encode_csr(0xB03, 0, csrrs, 11),
-        encode_csr(0xB04, 0, csrrs, 12),
-        encode_csr(0xB05, 0, csrrs, 13),
-        encode_csr(0xB06, 0, csrrs, 14),
-        0x0010_0073,
-    ]
-    # Predicted: 3 + 3 BTB hits, 4 returns, 4 loop branches, 1 jump. Wrong
-    # path: the two first-iteration BTB misses and the loop exit.
-    predicted, mispredicted, taken = 15, 3, 16
-    correct = predicted - 1
-    for latency in (1, 3):
-        words = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3) + body
-        result = await _run(dut, words, stop_trap=True, max_cycles=500,
-                            instruction_latency=latency)
-        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-        assert reads[11] == predicted and reads[12] == mispredicted and reads[13] == taken, reads
-        if latency == 1:
-            assert reads[14] == correct + 2 * mispredicted, reads
+        encode_j(8, 0),                       # 8: jal x0, +8
+        pipeline_cases.RET,                   # 9: leaf: ret
+    ] + _read_counters()
+    # Predicted: 4 returns, 4 loop branches, 3 + 3 fetch-predicted forward
+    # branches and calls, 1 jump. Wrong path: the two first-iteration
+    # transfers and the loop exit.
+    await _check_prediction_counts(dut, "btb", body, (15, 3, 16), {
+        1: (6, 6, 0, 9, 0),
+        3: (6, 6, 0, 9, 0),
+    })
 
 
 def _configure_window(elf_path: Path) -> tuple[int, int]:
@@ -840,6 +863,8 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_pmon_accessor(dut)
     await _check_pmon_pipeline_events(dut)
     await _check_pmon_prediction_events(dut)
+    await _check_pmon_fetch_btb_events(dut)
+    await _check_pmon_stale_btb_events(dut)
     await _check_pmon_trap_refill_events(dut)
     await _check_pmon_return_events(dut)
     await _check_pmon_btb_events(dut)

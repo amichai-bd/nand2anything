@@ -124,13 +124,25 @@ def _initial_inputs(dut) -> None:
     dut.pmon_platform_events_i.value = 0
 
 
-async def reset_core(dut) -> None:
+# Clocks after reset in which the fetch BTB's reset sweep clears its
+# default 256 entries (core/HAS.md). Products hold the core stopped far
+# longer (SDRAM initialization and host resume), so runs start after it.
+BTB_SWEEP_CYCLES = 256
+
+
+async def reset_core(dut, settle_cycles: int = BTB_SWEEP_CYCLES) -> None:
+    """Reset, then hold enable_i low for ``settle_cycles`` clocks so the
+    program starts with the fetch BTB swept, as in the product."""
     dut.rst_i.value = 1
     _initial_inputs(dut)
+    dut.enable_i.value = int(settle_cycles == 0)
     await RisingEdge(dut.clk_i)
     await RisingEdge(dut.clk_i)
     await FallingEdge(dut.clk_i)
     dut.rst_i.value = 0
+    for _ in range(settle_cycles):
+        await FallingEdge(dut.clk_i)
+    dut.enable_i.value = 1
     await Timer(1, unit="ns")
 
 

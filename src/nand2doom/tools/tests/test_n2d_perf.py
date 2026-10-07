@@ -182,6 +182,16 @@ class N2dPerfTests(unittest.TestCase):
         self.assertEqual(len(errors), 2)  # the gameplay interval and the total
         self.assertTrue(all("dmiss_wait split sums to 39, class is 40" in e for e in errors))
 
+    def test_fetch_supply_wait_prefers_the_exact_event(self) -> None:
+        # With the fetch BTB a taken transfer may cost no refill clock, so
+        # the exact IFETCH_SUPPLY_WAIT replaces the two-per-redirect estimate.
+        events = {"IFETCH_WAIT": 100, "BRANCH_REDIRECT": 60, "IFETCH_SUPPLY_WAIT": 30}
+        self.assertEqual(n2d_perf.fetch_supply_wait(events), 30)
+        del events["IFETCH_SUPPLY_WAIT"]
+        self.assertEqual(n2d_perf.fetch_supply_wait(events), 0)       # clamped 100 - 120
+        events["BRANCH_REDIRECT"] = 20
+        self.assertEqual(n2d_perf.fetch_supply_wait(events), 60)
+
     def test_report_without_pmon_lines_has_no_stack(self) -> None:
         summary = n2d_perf.summarize(n2d_perf.parse_report(REPORT))
         self.assertNotIn("pmon_total", summary)

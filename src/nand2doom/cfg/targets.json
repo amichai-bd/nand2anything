@@ -1132,6 +1132,7 @@
       "top": "n2d_rv32im_core",
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/nand2doom/rtl/core/n2d_core_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
         "src/nand2doom/rtl/core/n2d_pmon.sv",
@@ -1186,6 +1187,7 @@
       "top": "n2d_rv32im_core",
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/nand2doom/rtl/core/n2d_core_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
         "src/nand2doom/rtl/core/n2d_pmon.sv",
@@ -1212,6 +1214,7 @@
       "top": "n2d_rv32im_core",
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/nand2doom/rtl/core/n2d_core_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
         "src/nand2doom/rtl/core/n2d_pmon.sv",

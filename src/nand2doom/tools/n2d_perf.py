@@ -93,7 +93,7 @@ PMON_EVENTS = {
     82: "DCACHE_PREFETCH_DROP", 83: "IFETCH_PREDICT_BUBBLE", 84: "IFETCH_MISPREDICT_REFILL",
     85: "IFETCH_REDIRECT_REFILL", 86: "IFETCH_SUPPLY_WAIT", 87: "MEM_OWNER_FETCH",
     88: "MEM_OWNER_DATA_READ", 89: "MEM_OWNER_DATA_PREFETCH", 90: "MEM_OWNER_DATA_WRITE",
-    91: "MEM_OWNER_DEBUG",
+    91: "MEM_OWNER_DEBUG", 92: "FETCH_PREDICT_TAKEN", 93: "FETCH_PREDICT_STALE",
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
 # the unattributed remainder.
@@ -246,6 +246,16 @@ def stall_split(classes: dict[str, int], split: dict[str, int]) -> dict:
     return report
 
 
+def fetch_supply_wait(events: dict[str, int]) -> int:
+    """IFETCH_WAIT clocks spent on fetch supply (I-cache misses and fills):
+    the exact IFETCH_SUPPLY_WAIT when reported, else IFETCH_WAIT less two
+    refill clocks per taken transfer, which holds only for reports from
+    cores before the fetch BTB."""
+    if "IFETCH_SUPPLY_WAIT" in events:
+        return events["IFETCH_SUPPLY_WAIT"]
+    return max(0, events.get("IFETCH_WAIT", 0) - 2 * events.get("BRANCH_REDIRECT", 0))
+
+
 def cycle_breakdown(events: dict[str, int], classes: dict[str, int],
                     split: dict[str, int] | None = None) -> dict:
     """IPC first, then the exclusive cycle classes as percentages of all
@@ -272,10 +282,7 @@ def cycle_breakdown(events: dict[str, int], classes: dict[str, int],
     stack["dcache_hit_ratio"] = ratio(d_read + d_write - d_miss, d_read + d_write)
     stack["dcache_read_hit_ratio"] = ratio(d_read - events.get("DCACHE_READ_MISS", 0), d_read)
     stack["dcache_write_hit_ratio"] = ratio(d_write - events.get("DCACHE_WRITE_MISS", 0), d_write)
-    # IFETCH_WAIT also holds the two refill clocks of every taken branch or
-    # jump; the remainder is charged to I-cache misses.
-    fetch_miss_wait = max(0, events.get("IFETCH_WAIT", 0) - 2 * events.get("BRANCH_REDIRECT", 0))
-    stack["imiss_penalty_cycles"] = ratio(fetch_miss_wait, i_miss, 2)
+    stack["imiss_penalty_cycles"] = ratio(fetch_supply_wait(events), i_miss, 2)
     stack["dmiss_penalty_cycles"] = ratio(classes.get("dmiss_wait", 0), d_miss, 2)
     stack["dcache_writebacks_per_miss"] = ratio(events.get("DCACHE_WRITEBACK", 0), d_miss, 3)
     stack["line_read_latency_cycles"] = ratio(
