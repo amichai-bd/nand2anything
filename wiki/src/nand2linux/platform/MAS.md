@@ -1363,7 +1363,10 @@ first of:
    (the starvation guard); among several, the fixed order is write, D fill,
    auxiliary, I fetch;
 2. a write while the buffer drains: draining starts when the buffer holds
-   `MC_WB_URGENT` (2) entries and continues until it is empty;
+   `MC_WB_URGENT` (2) entries and continues until it is empty. The start mark
+   is 2, not 3, because `wr_ready` already drops at three entries. A drain
+   that started there would stall dirty evictions and bypass stores on every
+   trigger;
 3. a demand read: the D-fill candidate with demand set, the auxiliary slot
    (a serial host or bypass read) or the I-fetch candidate with demand set,
    rotating with equal priority;
