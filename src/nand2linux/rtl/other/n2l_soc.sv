@@ -1053,7 +1053,11 @@ module n2l_soc #(
     // request (and the MC sees ready) only after SDRAM_MC_PIPE MC cycles
     logic ctrl_req_ready, mc_pipe_ok;
     logic [2:0] mc_pipe_age, next_mc_pipe_age;
-    assign mc_pipe_ok = (mc_pipe_age >= 3'(SDRAM_MC_PIPE));
+    if (SDRAM_MC_PIPE == 0) begin : g_mc_pipe_off
+        assign mc_pipe_ok = 1'b1;
+    end else begin : g_mc_pipe_on
+        assign mc_pipe_ok = (mc_pipe_age >= 3'(SDRAM_MC_PIPE));
+    end
     assign next_mc_pipe_age = (engine_req_valid && !(ctrl_req_valid && ctrl_req_ready)) ?
         ((mc_pipe_age == 3'h7) ? mc_pipe_age : mc_pipe_age + 3'd1) : 3'd0;
     `N2A_DFF_RST(mc_pipe_age, next_mc_pipe_age, mc_clk, sdram_rst_func)
