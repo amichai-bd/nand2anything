@@ -16,8 +16,9 @@
 //    miss allocates through the TQ merge buffer (write-back, write-allocate).
 // 6. Dirty evictions leave through the posted line-write channel; fills come
 //    back through the line-read channel (one outstanding: ready_Q102H waits).
-// 7. The I-cache refill and host reads look through the D-cache with a
-//    non-allocating probe (write-back coherence for code and for DV).
+// 7. Host reads look through the D-cache with a non-allocating probe
+//    (write-back coherence for DV); I-cache refills read RAM directly, their
+//    coherence with stores is fence.i's clean (item 8).
 // 8. fence.i cleans the cache (clean_start): once nothing older is in
 //    flight it sweeps the sets with CACHE_CLEAN_LU lookups, back to back
 //    while write-buffer credit remains, writing each modified line back and
@@ -68,13 +69,6 @@ module n2l_dcache #(
     output logic [n2l_pkg::RV_XLEN-1:0]       rd_word_Q105H,
     output logic                             mem_hold_Q105H,
     output logic                             pte_retry_Q105H,
-
-    // I-cache refill probe (rv_icache): a line looked up without allocation
-    input  n2l_pkg::t_mem_line_req            iprobe_req,
-    output logic                             iprobe_accepted,
-    output logic                             iprobe_rsp_valid,
-    output logic                             iprobe_rsp_hit,
-    output logic [n2l_pkg::CACHE_LINE_W-1:0]  iprobe_rsp_line,
 
     // Host-port RAM reads (n2l_bus): coherent through the cache
     input  n2l_pkg::t_mem_word_req            host_rd_req,
@@ -176,7 +170,6 @@ module n2l_dcache #(
     // Issue arbiter (one lookup per cycle into the cache)
     logic core_issue;
     logic warm_issue;
-    logic iprobe_issue;
     logic host_issue;
     logic bypass;
 
@@ -253,7 +246,6 @@ module n2l_dcache #(
     logic                                 warm_fill_rsp;
 
     // Probe and host bookkeeping
-    logic iprobe_pending_Q1H;
     logic host_pending_Q1H;
     logic host_ram_read_Q1H;      // probe miss: the host word comes from RAM
     logic host_ram_wait_Q1H;      // that RAM line read is outstanding (latency > 0)
@@ -338,8 +330,6 @@ module n2l_dcache #(
     logic [n2l_pkg::RV_XLEN-1:0] write_hit_count;
     logic [n2l_pkg::RV_XLEN-1:0] write_miss_count;
     logic [n2l_pkg::RV_XLEN-1:0] evict_count;
-    logic [n2l_pkg::RV_XLEN-1:0] iprobe_hit_count;
-    logic [n2l_pkg::RV_XLEN-1:0] iprobe_miss_count;
     logic [n2l_pkg::RV_XLEN-1:0] host_read_count;
     logic [n2l_pkg::RV_XLEN-1:0] hold_cycle_count;
 
@@ -423,7 +413,7 @@ module n2l_dcache #(
     // This completion predicate does not change lookup busy/ready or gate
     // admitted requests: the MC must capture the final eviction normally.
     assign pipe_drained = !busy_access && (tq_free_count == ($bits(tq_free_count))'(n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY)) &&
-                     !iprobe_pending_Q1H && !host_pending_Q1H && !fill_outstanding_Q1H &&
+                     !host_pending_Q1H && !fill_outstanding_Q1H &&
                      !iss_valid_Q2H && !iss_valid_Q3H && !fill_installing_Q3H && !evict_request &&
                      !cache2core_rsp.valid && !write_complete && !forwarded_hold_valid;
     assign drained = pipe_drained && !clean_busy;
@@ -501,8 +491,8 @@ module n2l_dcache #(
     //----------------------------------------------------------
 
     // The core's access first (it was promised by ready_Q102H), then an
-    // atomic warm-up, then the I-cache probe, then a host read; the latter
-    // three leave an entry for the core (three free) and one probe at a time
+    // atomic warm-up, then a host read; the latter two leave an entry for the
+    // core (three free) and one host read at a time
     assign core_issue   = !bypass && acc_valid && !mem_hold_Q105H;
     // (nothing issues while a core read misses or is held: the TQ would
     // cancel a lookup behind a read miss)
@@ -511,23 +501,15 @@ module n2l_dcache #(
     assign warm_issue   = !ordinary_ram_pending && !bypass && !clean_busy && lookup_valid_Q102H && lookup_atomic_Q102H && lookup_is_ram && !warm_match &&
                           !warm_pending_Q1H && !core_issue && cache_ready && (tq_free_count >= 3) &&
                           !fill_outstanding_Q1H && !fm_buf_valid_Q1H && !fill_request && !miss_now_Q3H && !mem_hold_Q105H;
-    // (never while a fill is outstanding, buffered, or pending: a store's
-    // bytes may wait in a merge buffer for that fill and a probe of the same
-    // line would report the pre-store RAM line)
-    // (a probe still drains during the clean's DRAIN: an older fetch owner
-    // may wait on it)
-    assign iprobe_issue = !ordinary_ram_pending && !bypass && !clean_sweeping && iprobe_req.valid && !iprobe_pending_Q1H && !core_issue && !warm_issue &&
-                          cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
-                          !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == '0);
     // (a host probe is non-allocating: issued while a store miss's fill is
     // outstanding, buffered, pending, or about to be requested it would miss
     // and read the memory's stale line while the store's bytes wait in the
     // merge buffer; serialized behind every pending fill, so a host read
     // after a retired store observes it at any latency; found by the
     // riscv-tests signature read-back on the SDRAM backend; only flops
-    // and pipe state in the term, like iprobe_issue)
+    // and pipe state in the term)
     assign host_issue   = !ordinary_ram_pending && !bypass && !clean_busy && host_rd_req.rd_en && !host_pending_Q1H && !core_issue && !warm_issue &&
-                          !iprobe_issue && cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
+                          cache_ready && (tq_free_count >= 3) && !mem_hold_Q105H &&
                           !fill_outstanding_Q1H && !fm_buf_valid_Q1H && (fill_pending_count_Q1H == '0) &&
                           !fill_request && !miss_now_Q3H;
 
@@ -547,12 +529,6 @@ module n2l_dcache #(
             core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_WARM;
             core2cache_req.opcode  = n2l_cache_pkg::CACHE_RD_OP;
             core2cache_req.address = {lookup_line, 4'b0000};
-        end else if (iprobe_issue) begin
-            core2cache_req.valid   = 1'b1;
-            core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_IPROBE;
-            core2cache_req.opcode  = n2l_cache_pkg::CACHE_RD_OP;
-            core2cache_req.address = {iprobe_req.line_addr, 4'b0000};
-            core2cache_req.probe   = 1'b1;
         end else if (host_issue) begin
             core2cache_req.valid   = 1'b1;
             core2cache_req.tag     = n2l_cache_pkg::CACHE_REQ_HOST;
@@ -710,18 +686,8 @@ module n2l_dcache #(
                 warm_line_capture, rst, '0)
 
     //----------------------------------------------------------
-    // I-cache probe and host reads
+    // Host reads
     //----------------------------------------------------------
-
-    logic next_iprobe_pending_Q1H;
-    assign next_iprobe_pending_Q1H = iprobe_issue ? 1'b1 : (iprobe_rsp_valid ? 1'b0 : iprobe_pending_Q1H);
-    `N2A_DFF_RST(iprobe_pending_Q1H, next_iprobe_pending_Q1H, clk, rst)
-    // The probe is answered in the pipe's Q2H: a hit with the line, or a miss
-    // (nothing allocated); in bypass nothing is ever cached
-    assign iprobe_accepted = iprobe_issue || (bypass && iprobe_req.valid);
-    assign iprobe_rsp_valid = (answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_IPROBE)) || (bypass && iprobe_req.valid);
-    assign iprobe_rsp_hit   = !bypass && answered_Q3H && (iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_IPROBE) && pipe_hit_Q3H;
-    assign iprobe_rsp_line  = pipe_rd_line_Q3H;
 
     // Host read: a probe hit answers at once; a miss (or bypass) reads RAM,
     // answered in the same cycle at latency 0, else by the late line
@@ -1070,16 +1036,6 @@ module n2l_dcache #(
     `N2A_DFF_RST_EN(clean_count, next_clean_count, clk, clean_start, rst, '0)
     `N2A_DFF_RST_EN(clean_cycle_count, next_clean_cycle_count, clk, clean_busy, rst, '0)
     `N2A_DFF_RST_EN(clean_line_count, next_clean_line_count, clk, evict_request && clean_Q3H, rst, '0)
-    logic [n2l_pkg::RV_XLEN-1:0] next_iprobe_hit_count;
-    assign next_iprobe_hit_count = iprobe_hit_count + 1'b1;
-    logic count_iprobe_hit;
-    assign count_iprobe_hit = iprobe_rsp_valid && iprobe_rsp_hit;
-    `N2A_DFF_RST_EN(iprobe_hit_count, next_iprobe_hit_count, clk, count_iprobe_hit, rst, '0)
-    logic [n2l_pkg::RV_XLEN-1:0] next_iprobe_miss_count;
-    assign next_iprobe_miss_count = iprobe_miss_count + 1'b1;
-    logic count_iprobe_miss;
-    assign count_iprobe_miss = iprobe_rsp_valid && !iprobe_rsp_hit;
-    `N2A_DFF_RST_EN(iprobe_miss_count, next_iprobe_miss_count, clk, count_iprobe_miss, rst, '0)
     logic [n2l_pkg::RV_XLEN-1:0] next_host_read_count;
     assign next_host_read_count = host_read_count + 1'b1;
     `N2A_DFF_RST_EN(host_read_count, next_host_read_count, clk, host_rd_done, rst, '0)
@@ -1173,7 +1129,7 @@ module n2l_dcache #(
                        (&byp_latch_valid_Q1H) && (byp_latch_line_Q1H[0] == byp_latch_line_Q1H[1]))
     // The cache never receives a probe while a core access issues
     `N2A_ASSERT_ERROR(dcache_one_lookup_per_cycle, clk, rst,
-                 $onehot0({core_issue, warm_issue, iprobe_issue, host_issue}))
+                 $onehot0({core_issue, warm_issue, host_issue}))
 
     // Passive PMON observations; no event feeds functional control.
     always_comb begin

@@ -62,7 +62,7 @@ package n2l_cache_pkg;
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_CORE     = 3'd0;  // the core's Q103H access
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_PTE      = 3'd1;  // the walker's PTE read
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_WARM     = 3'd2;  // an atomic's warm-up lookup
-    parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_IPROBE   = 3'd3;  // the I-cache refill probe
+    // (3'd3 was the removed I-cache refill probe)
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_HOST     = 3'd4;  // a host-port read
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_DEMAND   = 3'd5;  // a demand fetch (I side)
     parameter logic [CACHE_TAG_ID_WIDTH-1:0] CACHE_REQ_PREFETCH = 3'd6;  // a next-line prefetch (I side)
