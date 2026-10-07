@@ -63,6 +63,13 @@ with the returning fills for the lookup slot. Both the quota hold and fill-slot
 refusals must occur (fixture witnesses `obs_store_quota_hold` and
 `obs_fill_waiting`).
 
+On every cancel edge, the cancelled Q2 lookup must reach no sink: no tag-array
+write, no TQ lookup or merge, no tag response and no early read-miss answer.
+Its following Q3 edge must show no hit or miss. These sinks are driven only by
+the Q2 slot the cancelled lookup owns, so unrelated older work cannot assert
+them on that edge. Removing any single cancel gate (tag write, TQ valid or the
+Q3 clear) makes `n2l_pipeline_dcache` fail.
+
 A per-access scoreboard covers every stream:
 - each access retires exactly once, in order;
 - each cancel names an access of the stream, and the cancelled set is exact

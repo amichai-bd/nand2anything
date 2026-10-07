@@ -23,7 +23,7 @@ class ObservedCache(Cache):
         self.comb_ready = False
         self.force_stall = False
         self.kills_seen = 0
-        self.kill_log, self.lookup_log = [], []
+        self.kill_log, self.lookup_log, self.kill_cycles = [], [], []
         self.fetch_metrics = FetchMetrics() if instruction else None
         self.geometry = None
         # I side: an independent tree-PLRU model per set, checked against
@@ -64,8 +64,19 @@ class ObservedCache(Cache):
             # A Q2H core lookup cancelled behind an older access's hold
             # (#304) reads no data and answers nothing; it is re-issued
             if self.pending_array and hasattr(self.d, 'obs_kill') and int(self.d.obs_kill.value):
+                # A cancelled lookup has no sink effect (platform MAS
+                # "Back-to-back admission"). Every sink below is driven only
+                # by the Q2H slot, which the cancelled lookup owns this edge,
+                # so no unrelated older work can legally assert them now.
+                sinks = dict(tag_write=row['tag_write_en'],
+                             tq_lookup=int(self.d.obs_tq_lookup.value),
+                             tag_rsp=int(self.d.obs_tag_rsp.value),
+                             early_rd_miss=int(self.d.obs_early_rd_miss.value),
+                             req_merged=int(self.d.obs_req_merged.value))
+                assert not any(sinks.values()), ('cancelled lookup reached a sink', sinks, row)
                 self.pending_array = dict(self.pending_array, address=None, killed=True)
                 self.kill_log.append(self.pending_array['lookup_address'])
+                self.kill_cycles.append(row['cycle'])
             # A core read/write lookup (CACHE_REQ_CORE; not its fill lookup)
             if row['lookup_valid'] and row['lookup_tag'] == 0 and row['lookup_op'] in (1, 2):
                 self.lookup_log.append(row['lookup_address'])
@@ -91,6 +102,10 @@ class ObservedCache(Cache):
                     assert before['data_write_line'] == previous['expected_line'], (before,previous,row)
                 else:
                     assert row['data_line'] == previous['expected_line'], (previous, row)
+            # The cancelled owner's following Q3H edge answers nothing: its
+            # Q3H slot is empty (no hit, no miss, no response word owner)
+            if previous and previous.get('killed'):
+                assert not row['hit'] and not row['miss'], ('cancelled lookup answered in Q3H', previous, row)
             self.pending_array = None
             if before['lookup_valid']:
                 expected_set = self.geometry.set_of(before['lookup_address'])

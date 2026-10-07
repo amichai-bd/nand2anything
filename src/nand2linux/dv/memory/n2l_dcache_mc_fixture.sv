@@ -29,6 +29,10 @@ module n2l_dcache_mc_fixture #(
     output logic obs_held_word_valid, // a held Q105 answer is kept in its register (#304)
     output logic obs_store_quota_hold, // a fifth distinct store miss holds Q105 (#304 witness)
     output logic obs_fill_waiting,    // a ready TQ fill waits for its lookup slot (#304 witness)
+    output logic obs_tq_lookup,       // the Q2H lookup enters the TQ (#304 cancel sink)
+    output logic obs_tag_rsp,         // the Q2H tag response is valid (#304 cancel sink)
+    output logic obs_early_rd_miss,   // the Q2H early read-miss answer (#304 cancel sink)
+    output logic obs_req_merged,      // the Q2H lookup joins a TQ entry (#304 cancel sink)
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
     output logic [31:0] obs_lookup_address,
