@@ -44,7 +44,7 @@
     "any_of": [
       {
         "rtl": "n2a_sdp_ram_portable.sv",
-        "scope": "n2a_sdp_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "scope": "n2a_sdp_ram_invalid_data_width_fixture.dut.u_enabled.g_invalid_data_width",
         "message": "n2a_sdp_ram DATA_WIDTH must be at least 1"
       }
     ],
@@ -54,7 +54,7 @@
     "any_of": [
       {
         "rtl": "n2a_sdp_ram_portable.sv",
-        "scope": "n2a_sdp_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "scope": "n2a_sdp_ram_invalid_depth_fixture.dut.u_enabled.g_invalid_depth",
         "message": "n2a_sdp_ram DEPTH must be a power of two and at least 2"
       }
     ],
@@ -64,7 +64,7 @@
     "any_of": [
       {
         "rtl": "n2a_sdp_ram_portable.sv",
-        "scope": "n2a_sdp_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "scope": "n2a_sdp_ram_invalid_addr_width_fixture.dut.u_enabled.g_invalid_addr_width",
         "message": "n2a_sdp_ram ADDR_WIDTH must equal $clog2(DEPTH)"
       }
     ],

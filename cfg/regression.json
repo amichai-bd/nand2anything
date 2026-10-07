@@ -904,55 +904,22 @@
     "registry:common_sdp_ram_invalid_depth:test": {
       "expected_fatal": {
         "file": "n2a_sdp_ram_portable.sv",
-        "hierarchy": "n2a_sdp_ram_invalid_depth_fixture.dut.g_invalid_depth",
+        "hierarchy": "n2a_sdp_ram_invalid_depth_fixture.dut.u_enabled.g_invalid_depth",
         "message": "n2a_sdp_ram DEPTH must be a power of two and at least 2"
-      },
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:common_sdp_ram_invalid_depth:test",
-        "run_id": "408f2ba17f5a46889efa570a4f8de3f1",
-        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 7.3822763249627315,
-        "result": "PASS",
-        "recipe_sha256": "c06898b088caf85a840d963a341dd151678a55b09d7437379c89e9a8ecd4ac11",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
     "registry:common_sdp_ram_invalid_addr_width:test": {
       "expected_fatal": {
         "file": "n2a_sdp_ram_portable.sv",
-        "hierarchy": "n2a_sdp_ram_invalid_addr_width_fixture.dut.g_invalid_addr_width",
+        "hierarchy": "n2a_sdp_ram_invalid_addr_width_fixture.dut.u_enabled.g_invalid_addr_width",
         "message": "n2a_sdp_ram ADDR_WIDTH must equal $clog2(DEPTH)"
-      },
-      "level": "level0",
-      "measurement": {
-        "entry": "registry:common_sdp_ram_invalid_addr_width:test",
-        "run_id": "6f1e63aa3ad74f5d831f0e92effe79fe",
-        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 6.71467718295753,
-        "result": "PASS",
-        "recipe_sha256": "7db4e0a7360fbfd91a3ecd1c007093642b166de75b8b5a5488cf4f5742f07f38",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
     "registry:common_sdp_ram_invalid_data_width:test": {
       "expected_fatal": {
         "file": "n2a_sdp_ram_portable.sv",
-        "hierarchy": "n2a_sdp_ram_invalid_data_width_fixture.dut.g_invalid_data_width",
+        "hierarchy": "n2a_sdp_ram_invalid_data_width_fixture.dut.u_enabled.g_invalid_data_width",
         "message": "n2a_sdp_ram DATA_WIDTH must be at least 1"
-      },
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:common_sdp_ram_invalid_data_width:test",
-        "run_id": "40f4d33764104fc1b0d624807366641a",
-        "profile": "native-expected-fatal-verilator5052-gcc133-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 6.7327684159972705,
-        "result": "PASS",
-        "recipe_sha256": "9ac91e66d326e2b21e9fdfae97df87b607ebf737cf949cad48093b5c1fe0da65",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
     "registry:common_sdp_ram_dc_invalid_depth:test": {
