@@ -78,7 +78,13 @@ module n2l_perf_mem (
     assign wr_cmd = cmd_valid && sdram_cmd == CMD_WRITE;
     assign blocked = sdram_req_valid && !sdram_req_ready;
 
-    localparam int NB = 43;
+    localparam int NB = 44;
+    // Data-bus beats from the pin commands: a WRITE carries its eight beats
+    // from the command cycle, a READ's eight beats are captured from
+    // READ + SDRAM_READ_CAPTURE (bus_q holds the scheduled future beats)
+    localparam logic [15:0] READ_BEATS = 16'h00FF << n2l_sdram_pkg::SDRAM_READ_CAPTURE;
+    logic [15:0] bus_q, bus_now;
+    assign bus_now = bus_q | (wr_cmd ? 16'h00FF : 16'h0000) | (rd_cmd ? READ_BEATS : 16'h0000);
     localparam string NAMES [NB] = '{
         "mc.enqueue.fetch", "mc.enqueue.data", "mc.enqueue.fill",
         "mc.grant.write", "mc.grant.fill", "mc.grant.data", "mc.grant.fetch", "mc.grant.write_urgent",
@@ -92,7 +98,7 @@ module n2l_perf_mem (
         "sdram.act.row_same", "sdram.act.row_conflict", "sdram.act.row_first",
         "sdram.turnaround.wr_to_rd", "sdram.turnaround.rd_to_wr",
         "sdram.phase.idle", "sdram.phase.timing", "sdram.phase.data", "sdram.phase.refresh",
-        "sdram.phase.other", "sdram.act.row_same_no_refresh", "sdram.data_idle_with_work"
+        "sdram.phase.other", "sdram.act.row_same_no_refresh", "sdram.data_idle_with_work", "sdram.data_beats"
     };
     logic [NB-1:0] inc;
     always_comb begin
@@ -144,10 +150,11 @@ module n2l_perf_mem (
         inc[40] = !(sdram_phase inside {PH_WAIT, PH_IDLE, PH_ACT, PH_READ, PH_WRITE, PH_RECOVERY,
                                         PH_PRE, PH_REFRESH, PH_COMPLETE});
         // An ACT reopening the bank's last row with no REFRESH in between (the
-        // row an open-row policy could have kept), and data-bus idle cycles
-        // while the memory controller holds legal work
+        // row an open-row policy could have kept), data-bus idle cycles (no
+        // beat on DQ) while the memory controller holds legal work, and beats
         inc[41] = inc[31] && !refreshed_since_act[sdram_ba];
-        inc[42] = sdram_phase != PH_READ && sdram_phase != PH_WRITE && any_work;
+        inc[42] = !bus_now[0] && any_work;
+        inc[43] = bus_now[0];
     end
     n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
 
@@ -156,11 +163,13 @@ module n2l_perf_mem (
             now <= 0;
             row_seen <= '0;
             refreshed_since_act <= '0;
+            bus_q <= '0;
             refresh_window <= 1'b0;
             op_seen <= 1'b0;
             last_was_write <= 1'b0;
         end else begin
             now <= now + 1;
+            bus_q <= bus_now >> 1;
             if (cmd_valid && sdram_cmd == CMD_REF) refreshed_since_act <= '1;
             if (act) begin
                 row_seen[sdram_ba] <= 1'b1;

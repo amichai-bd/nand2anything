@@ -68,6 +68,30 @@ class TraceReader(unittest.TestCase):
         self.assertTrue(fill['forwarded'])
         self.assertEqual(fill['done'] - fill['enqueue'], 2)
 
+    def test_same_cycle_precharge_belongs_to_the_closing_write(self):
+        # The next operation is captured in the write's PRECHARGE cycle; the
+        # monitor writes that grant before the PRECHARGE pin record
+        data = grant(120, 'write', 0, 0x2000) + cmd(121, 'act', 0, 9) + cmd(123, 'write')
+        data += enq(125, 1, 0, 0x1000, demand=True)
+        data += grant(133, 'fetch', 0, 0x1000) + cmd(133, 'pre')
+        data += cmd(134, 'act', 1, 3) + cmd(136, 'read', 1) + cmd(144, 'pre') + done(146, 1, 0, 0x1000)
+        write, fetch = trace.lifetimes(trace.decode(data))
+        self.assertEqual((write['owner'], write['precharge']), ('write', 133))
+        self.assertEqual((fetch['owner'], fetch['act'], fetch['column'], fetch['precharge'], fetch['done']),
+                         ('fetch', 134, 136, 144, 146))
+
+    def test_pre_window_requests_are_not_forwards(self):
+        # Granted before its enqueue was traced, and a response with neither
+        data = grant(10, 'fill', 2, 0x3000) + cmd(11, 'act', 0, 4) + cmd(13, 'read') + cmd(21, 'pre')
+        data += done(23, 3, 2, 0x3000) + done(30, 1, 1, 0x4000)
+        granted, unknown = trace.lifetimes(trace.decode(data))
+        self.assertTrue(granted['pre_window'])
+        self.assertEqual((granted['enqueue'], granted['grant'], granted['column'], granted['done']),
+                         (None, 10, 13, 23))
+        self.assertNotIn('forwarded', granted)
+        self.assertTrue(unknown['pre_window'])
+        self.assertNotIn('forwarded', unknown)
+
     def test_row_reuse_distance_and_refresh(self):
         data = b''.join([cmd(1, 'act', 0, 5), cmd(20, 'act', 0, 5), cmd(40, 'ref'), cmd(60, 'act', 0, 5),
                          cmd(80, 'act', 0, 6), cmd(100, 'act', 0, 5), cmd(120, 'act', 1, 5)])

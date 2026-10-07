@@ -59,7 +59,7 @@ counter. Groups and their key observations:
 | Admission | D-cache Q102 refusal cycles split by the first refusing term (pipeline credit, TQ not ready, TQ free, miss hold, store hold, fill drain, atomic warm) |
 | Backpressure boundaries | Per boundary: valid, accepted, idle-ready, blocked cycles and blocked-run histogram for CPU fetch→I-cache, CPU→D-cache, I-cache probe→D-cache, I-cache→MC fetch, D-cache→MC fill, aux data→MC, MC→SDRAM |
 | Memory controller | Enqueue per class, grants per class (urgent writes separately), full-line write-buffer forwards, posted line/word writes, merges, per-class waiting cycles, in-flight read/write, idle-with-work, refresh vs busy SDRAM refusal, queue occupancies (fetch 2, fill 5, data 1, write buffer 4, outstanding reads), per-class queue wait and end-to-end latency, read and write service |
-| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), same row with no REFRESH since the bank's previous activate, read/write turnarounds, sequencer idle/timing/data/refresh cycles, data-bus idle cycles while the memory controller holds legal work, request-to-first-data latency |
+| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), same row with no REFRESH since the bank's previous activate, read/write turnarounds, sequencer idle/timing/data/refresh cycles, DQ data beats (a WRITE's eight from its command, a READ's eight from READ + read capture) and the cycles without a beat while the memory controller holds legal work, request-to-first-data latency |
 | TLB/MMU | PMON TLB/walk events, fetch vs data walks, PTE1/PTE0/evaluation cycles, megapage vs 4 KiB leaves, faults, dropped walks, walk latency by side, PTE read misses, translation CPI share |
 | Stall causality | Chain stage of every CPU-visible memory stall cycle (below) and blocking overlap |
 | Locality | Sequential and recently re-requested line shares (32-line history), per-set miss histograms, words used per fetched line |
@@ -270,10 +270,15 @@ owns the name table.
 The fetch demand/prefetch bits are derived passively from the I-cache owner
 that issued the request. The bit's field stays when the memory controller's
 fetch queue carries its own demand tag (#268). Request lifetimes follow from
-the one-operation-at-a-time controller: the SDRAM commands between a grant and
-the next grant belong to it, a read's first data is its column command plus the
-read capture (`SDRAM_READ_CAPTURE`) and its last data seven cycles later, and a
-response without a grant is a write-buffer forward. A window replay reproduces
+the one-operation-at-a-time controller. The SDRAM commands between a grant and
+the next grant belong to it. The monitor writes a grant before a pin command of
+the same cycle, so a command in the grant's own cycle belongs to the operation
+being closed: a write's PRECHARGE when the next operation is captured in that
+PRECHARGE cycle. A read's first data is its column command plus the read
+capture (`SDRAM_READ_CAPTURE`) and its last data seven cycles later. A request
+granted or answered without a traced enqueue is marked `pre_window` with an
+unknown enqueue. A response whose enqueue was traced but which had no grant is a
+write-buffer forward. A window replay reproduces
 the I-cache demand hit and miss counts exactly. It reproduces the fetch latency
 histogram except for requests that cross the window edges, which the reader
 reports.
@@ -282,7 +287,8 @@ Trace volume is bounded by `--trace-limit` records per stream (dropped records
 are counted; a capped stream covers only the start of the window, and the
 reader reports it as truncated instead of comparing it). A Linux user_init
 window produces about 2.9 million records (46 MB) per million instructions.
-`--trace-limit` must allow that for the window, e.g. 4 000 000 for a
+Each run checks that the data beats equal eight per column command, up to the
+operations at the counting edges. `--trace-limit` must allow that volume for the window, e.g. 4 000 000 for a
 750 000-instruction Fast window; the default of 1 000 000 covers about a third
 of a million instructions. The traced and untraced wall times and peak
 simulator memory are equal within host noise (DV plan

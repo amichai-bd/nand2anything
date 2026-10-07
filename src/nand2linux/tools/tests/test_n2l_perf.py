@@ -95,6 +95,19 @@ class SummaryTest(unittest.TestCase):
         occ = report.summarize(counters(lines), NAMES)['phases']['linux_early']['occupancy']['mc.wb']
         self.assertEqual((occ['empty'], occ['partial'], occ['full'], occ['mean'], occ['max']), (0.4, 0.2, 0.4, 2.4, 4))
 
+    def test_data_beat_conservation(self):
+        def check(beats, reads, writes, from_reset):
+            raw = counters([f'C sdram.data_beats 1 {beats}', f'C sdram.cmd.read 1 {reads}',
+                            f'C sdram.cmd.write 1 {writes}'])
+            return [c for c in report.consistency(raw, from_reset)['checks'] if 'data beats' in c['check']][0]
+        self.assertTrue(check(80, 7, 3, True)['pass'])
+        self.assertTrue(check(72, 7, 3, True)['pass'])     # one operation cut at the dump
+        self.assertFalse(check(71, 7, 3, True)['pass'])
+        self.assertTrue(check(64, 7, 3, False)['pass'])    # one operation per window edge
+        self.assertFalse(check(63, 7, 3, False)['pass'])
+        self.assertFalse([c for c in report.consistency(counters(['C sdram.cmd.read 1 1']), True)['checks']
+                          if 'data beats' in c['check']])
+
     def test_merge_and_consistency(self):
         a = counters(synthetic(1, 100, 40, 30, 20))
         b = counters(synthetic(1, 100, 50, 20, 20) + ['C cpi.tracker_mismatch 0 0'])

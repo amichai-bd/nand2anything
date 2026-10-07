@@ -408,6 +408,14 @@ def consistency(raw, from_reset):
     add('cpi tracker mismatches', sum(raw.counters.get('cpi.tracker_mismatch', {}).values()), 0)
     total = lambda name: sum(raw.counters.get(name, {}).values())  # noqa: E731
     reads, writes = total('sdram.cmd.read'), total('sdram.cmd.write')
+    if 'sdram.data_beats' in raw.counters:
+        # Eight DQ beats per column command; an operation can straddle each
+        # counting edge (one at a dump cutoff from reset, one per window edge)
+        slack = 8 if from_reset else 16
+        beats = total('sdram.data_beats')
+        checks.append({'check': 'SDRAM data beats == 8 x column commands up to the operations at the '
+                                'counting edges', 'got': beats, 'expected': 8 * (reads + writes),
+                       'slack': slack, 'pass': abs(beats - 8 * (reads + writes)) <= slack})
     if from_reset and raw.rtl:
         for monitor, rtl in RTL_EQUALITIES:
             if rtl in raw.rtl:

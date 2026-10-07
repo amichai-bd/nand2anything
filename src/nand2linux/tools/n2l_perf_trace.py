@@ -71,12 +71,17 @@ def lifetimes(records, read_capture=1):
     """Memory-controller request lifetimes in arrival order.
 
     The controller serves one operation at a time, so the SDRAM commands between
-    a grant and the next grant belong to that grant. A response without a grant
-    is a write-buffer forward. Reads: first data = column + read_capture, last
-    data = first + 7; writes carry their data from the column command on.
+    a grant and the next grant belong to that grant. Within one cycle the
+    monitor writes the grant before the pin command, so a command in the grant's
+    own cycle (a write's PRECHARGE when the next operation is captured in that
+    PRECHARGE cycle) belongs to the operation being closed. Reads: first data =
+    column + read_capture, last data = first + 7; writes carry their data from
+    the column command on. A request enqueued before the stream opened has
+    `pre_window` set and no enqueue; a response with an in-window enqueue and no
+    grant is a write-buffer forward.
     """
     pending = defaultdict(list)            # (owner, req) -> open requests
-    active = None
+    active = closing = None
     done = []
     for record in records:
         kind = record['type']
@@ -96,33 +101,39 @@ def lifetimes(records, read_capture=1):
             elif pending[key]:
                 entry = pending[key][0]
             else:
-                entry = {'owner': record['owner'], 'req': record['req'], 'line': record['address']}
+                entry = {'owner': record['owner'], 'req': record['req'], 'line': record['address'],
+                         'enqueue': None, 'pre_window': True}
+                pending[key].append(entry)
             entry['grant'] = record['cycle']
-            active = entry
+            closing, active = active, entry
         elif kind == 'sdram_cmd' and active is not None:
+            target = closing if (closing is not None and record['cycle'] == active['grant']) else active
             command = record['command']
             if command == 'act':
-                active.setdefault('act', record['cycle'])
-                active.setdefault('bank', record['bank'])
-                active.setdefault('row', record['row'])
+                target.setdefault('act', record['cycle'])
+                target.setdefault('bank', record['bank'])
+                target.setdefault('row', record['row'])
             elif command in ('read', 'write'):
-                active.setdefault('column', record['cycle'])
+                target.setdefault('column', record['cycle'])
                 first = record['cycle'] + (read_capture if command == 'read' else 0)
-                active.setdefault('first_data', first)
-                active.setdefault('last_data', first + BURST_BEATS - 1)
+                target.setdefault('first_data', first)
+                target.setdefault('last_data', first + BURST_BEATS - 1)
             elif command == 'pre':
-                active.setdefault('precharge', record['cycle'])
+                target.setdefault('precharge', record['cycle'])
         elif kind == 'mc_done' and record['owner']:
             key = (record['owner'], record['req'])
             if pending[key]:
                 entry = pending[key].pop(0)
             else:
-                entry = {'owner': record['owner'], 'req': record['req'], 'line': record['address']}
+                entry = {'owner': record['owner'], 'req': record['req'], 'line': record['address'],
+                         'enqueue': None, 'pre_window': True}
             entry['done'] = record['cycle']
-            if 'grant' not in entry:
+            if 'grant' not in entry and not entry.get('pre_window'):
                 entry['forwarded'] = True
             if entry is active:
                 active = None
+            if entry is closing:
+                closing = None
             done.append(entry)
     return done
 
