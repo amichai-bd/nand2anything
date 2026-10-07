@@ -205,10 +205,10 @@ if (TELEMETRY) begin : g_trace
             // the reader reports lines cleaned and invalidations per fence
             if (`N2L_PERF_CTRL.fence_i_Q102H) begin
                 event_record(n2l_perf_pkg::EV_FENCE_I, 0, `N2L_PERF_DC.evict_count, `N2L_PERF_IC.invalidate_count);
-                fence_open = 1'b1;
+                fence_open <= 1'b1;
             end else if (fence_open && retire_valid) begin
                 event_record(n2l_perf_pkg::EV_FENCE_I, 1, `N2L_PERF_DC.evict_count, `N2L_PERF_IC.invalidate_count);
-                fence_open = 1'b0;
+                fence_open <= 1'b0;
             end
             if (perf_phase != prev_phase)
                 event_record(n2l_perf_pkg::EV_PHASE, 16'(perf_phase), 0, 32'(prev_phase));
