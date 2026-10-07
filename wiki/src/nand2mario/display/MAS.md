@@ -7,7 +7,8 @@ The tier is three small modules plus one package under
 
 - [`n2m_display_pkg`](../../../../src/nand2mario/rtl/video/n2m_display_pkg.sv):
   frame geometry, bank count and depth, the image window, the `rgb_t`
-  type, border/blank colours, the white shade and the pure helpers
+  type, the `frame_bridge_state_t`, `scanout_address_t` and
+  `scanout_pipe_t` register structs, border/blank colours, the white shade and the pure helpers
   `frame_index` (row-major index `y * 160 + x`) and `shade_rgb` (palette).
 - [`n2m_frame_bridge`](../../../../src/nand2mario/rtl/video/n2m_frame_bridge.sv):
   the pixel write port and the bank roles.
@@ -25,7 +26,7 @@ every Verilator target, Intel backend only in a Quartus source list).
 
 ## Frame bridge
 
-State is one packed struct: `write_bank`, `ready_bank`, `display_bank`
+State is one packed struct (`frame_bridge_state_t`): `write_bank`, `ready_bank`, `display_bank`
 (reset 0, 1, 2), `ready_fresh` and `display_valid` (reset 0). Per cycle:
 
 1. `complete = pixel_valid_i && x == 159 && y == 143`.
@@ -68,7 +69,7 @@ Assertions bound the bank numbers and the write index.
 `n2a_vga_timing` runs with its defaults. Let `x`, `y` be its coordinates in
 cycle `t`; `h_image = 80 <= x < 560`, `v_image = 24 <= y < 456`.
 
-Source address without a divider, one register struct:
+Source address without a divider, one register struct (`scanout_address_t`):
 
 - `column` (0..159) and `repeat_x` (0..2) are held at zero while
   `!h_image`; inside the image columns `repeat_x` counts 0, 1, 2 and the
@@ -80,7 +81,7 @@ Source address without a divider, one register struct:
 - `read_index = line_base + column`; `read_bank = display_bank_i`. The
   store is read every cycle; only image cycles are consumed.
 
-Output pipeline, two stages after the timing coordinate:
+Output pipeline (`scanout_pipe_t`), two stages after the timing coordinate:
 
 | Stage | Registered at edge `t+1` | Registered at edge `t+2` |
 | --- | --- | --- |

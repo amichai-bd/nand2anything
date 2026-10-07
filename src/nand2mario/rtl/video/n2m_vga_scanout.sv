@@ -51,25 +51,14 @@ module n2m_vga_scanout (
   logic h_image, v_image, in_image;
 
   // Source address generation.
-  typedef struct packed {
-    logic [7:0]   column;     // source x of the current image clock
-    logic [1:0]   repeat_x;   // image clocks already spent on this column
-    frame_index_t line_base;  // index of source pixel (0, source y)
-    logic [1:0]   repeat_y;   // image lines already spent on this source row
-  } address_t;
-  localparam address_t ADDRESS_RESET = '{column: '0, repeat_x: '0, line_base: '0, repeat_y: '0};
-  address_t address_q, address_d;
+  localparam scanout_address_t ADDRESS_RESET = '{column: '0, repeat_x: '0, line_base: '0, repeat_y: '0};
+  scanout_address_t address_q, address_d;
 
   // Two-stage output pipeline: the frame-store read, then the palette.
-  typedef struct packed {
-    logic in_image_q, visible_q, hsync_q, vsync_q, frame_start_q;
-    rgb_t rgb_qq;
-    logic hsync_qq, vsync_qq, frame_start_qq;
-  } pipe_t;
-  localparam pipe_t PIPE_RESET = '{in_image_q: 1'b0, visible_q: 1'b0, hsync_q: 1'b1, vsync_q: 1'b1,
-                                   frame_start_q: 1'b0, rgb_qq: BLANK_RGB, hsync_qq: 1'b1,
-                                   vsync_qq: 1'b1, frame_start_qq: 1'b0};
-  pipe_t pipe_q, pipe_d;
+  localparam scanout_pipe_t PIPE_RESET = '{in_image_q: 1'b0, visible_q: 1'b0, hsync_q: 1'b1, vsync_q: 1'b1,
+                                           frame_start_q: 1'b0, rgb_qq: BLANK_RGB, hsync_qq: 1'b1,
+                                           vsync_qq: 1'b1, frame_start_qq: 1'b0};
+  scanout_pipe_t pipe_q, pipe_d;
 
   n2a_vga_timing u_timing (
     .clk_i         (clk_i),

@@ -22,7 +22,8 @@ records. `rtl/memory/` holds the Game Boy memory map (`n2m_memory_pkg.sv`,
 dual-port RAM it stores in. `rtl/cartridge/` holds the header-selected
 ROM-only/MBC1 cartridge mapper (`n2m_cartridge_pkg.sv`, `n2m_cartridge.sv`)
 on the memory map's cartridge port and the on-chip backing store behind its
-backing port (`n2m_cartridge_backing.sv`). `rtl/timer/n2m_timer.sv`,
+backing port (`n2m_cartridge_backing.sv`). `rtl/timer/n2m_timer.sv` (with
+`n2m_timer_pkg.sv`),
 `rtl/interrupts/n2m_interrupts.sv`, `rtl/joypad/n2m_joypad.sv` and
 `rtl/serial/n2m_serial.sv` are the DIV/TIMA/TMA/TAC, IF, P1 and SB/SC
 registers on the memory map's peripheral port. `rtl/video/` holds the PPU

@@ -10,7 +10,7 @@ module with six registers (all `N2A_DFF_RST*`, synchronous reset to zero):
 | `divider_q` | 14 | Machine-cycle divider; DIV is `[13:6]`. |
 | `tima_q`, `tma_q` | 8 | Counter and modulo. |
 | `tac_q` | 3 | Enable and selection. |
-| `reload_q` | 2 (`reload_t`) | `RELOAD_IDLE`, `RELOAD_PENDING` (cycle A), `RELOAD_HOLD` (cycle B). |
+| `reload_q` | 2 (`n2m_timer_pkg::timer_reload_t`) | `RELOAD_IDLE`, `RELOAD_PENDING` (cycle A), `RELOAD_HOLD` (cycle B). |
 | `interrupt_q` | 1 | The one-cycle interrupt pulse. |
 
 Address decode, the four write strobes (`write_div`, `write_tima`,
@@ -62,7 +62,8 @@ interrupt pulse only in the cycle after a pending reload met a tick.
 
 ## Source ownership
 
-- [RTL](../../../../src/nand2mario/rtl/timer/n2m_timer.sv)
+- [RTL](../../../../src/nand2mario/rtl/timer/n2m_timer.sv) and its type
+  [package](../../../../src/nand2mario/rtl/timer/n2m_timer_pkg.sv)
 - [Python model](../../../../src/nand2mario/dv/timer/timer_model.py) and
   [focused test](../../../../src/nand2mario/dv/timer/test_timer.py)
 - Registry target `n2m_timer` in

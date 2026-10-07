@@ -41,16 +41,9 @@ module n2m_frame_bridge (
 );
   import n2m_display_pkg::*;
 
-  typedef struct packed {
-    bank_t write_bank;
-    bank_t ready_bank;
-    bank_t display_bank;
-    logic  ready_fresh;     // the ready bank holds a complete frame not yet displayed
-    logic  display_valid;   // the displayed bank holds a complete frame
-  } state_t;
-  localparam state_t STATE_RESET = '{write_bank: 2'd0, ready_bank: 2'd1, display_bank: 2'd2,
-                                     ready_fresh: 1'b0, display_valid: 1'b0};
-  state_t state_q, state_d;
+  localparam frame_bridge_state_t STATE_RESET = '{write_bank: 2'd0, ready_bank: 2'd1, display_bank: 2'd2,
+                                                  ready_fresh: 1'b0, display_valid: 1'b0};
+  frame_bridge_state_t state_q, state_d;
   logic   complete, swapped, dropped, repeated;
 
   assign complete = pixel_valid_i && (pixel_x_i == 8'(FRAME_WIDTH - 1)) &&

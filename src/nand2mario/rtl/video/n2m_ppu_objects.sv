@@ -40,16 +40,7 @@ module n2m_ppu_objects (
 );
   import n2m_ppu_pkg::*;
 
-  typedef enum logic [2:0] {
-    SCAN_IDLE   = 3'd0,
-    SCAN_Y      = 3'd1,  // Y read presented
-    SCAN_X      = 3'd2,  // Y valid, X read presented
-    SCAN_TILE   = 3'd3,  // X valid, tile read presented
-    SCAN_ATTR   = 3'd4,  // tile valid, attributes read presented
-    SCAN_DECIDE = 3'd5   // attributes valid: keep or drop the entry
-  } scan_state_t;
-
-  scan_state_t  scan_q, scan_d;
+  object_scan_state_t  scan_q, scan_d;
   logic         visible_line, scan_launch, line_end, scan_busy;
   logic [5:0]   entry_q, entry_d;
   logic [1:0]   byte_select;

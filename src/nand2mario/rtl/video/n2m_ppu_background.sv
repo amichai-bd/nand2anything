@@ -47,15 +47,7 @@ module n2m_ppu_background (
 );
   import n2m_ppu_pkg::*;
 
-  typedef enum logic [2:0] {
-    FETCH_IDLE = 3'd0,
-    FETCH_MAP  = 3'd1,  // map read presented
-    FETCH_LOW  = 3'd2,  // map byte valid, low-plane read presented
-    FETCH_HIGH = 3'd3,  // low byte valid, high-plane read presented
-    FETCH_LAST = 3'd4   // high byte valid
-  } fetch_state_t;
-
-  fetch_state_t state_q, state_d;
+  background_fetch_state_t state_q, state_d;
   logic         visible_line, fetch_busy;
   logic         background_dot, background_needed, background_launch;
   logic         window_dot, window_boundary, window_launch, fetch_launch;
