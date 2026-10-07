@@ -174,3 +174,20 @@ comments and PRs. Keep it short; the study page holds the tables.
 - **Links.** D7; [#323](https://github.com/amichai-bd/nand2anything/issues/323),
   [PR #328](https://github.com/amichai-bd/nand2anything/pull/328); study
   [#316](studies/316.md).
+
+## D9: 16-entry I/D TLBs, round-robin (2026-10-07)
+
+- **Question.** With the flush losses gone (D8), capacity misses dominate
+  translation: the 8-entry TLBs evict the kernel's 4 KiB working set, and
+  stock rv32 Linux cannot use megapages for it (D7).
+- **Decision (owner, 2026-10-07).** Grow each TLB to 16 entries, fully
+  associative, round-robin. 32/64 entries and LRU are separate decisions
+  once 16's cost is known.
+- **Expected.** Modeled +4.5% (#316 sweep, 16 entries round-robin; 32
+  entries +7.1%, LRU at most +0.7 points).
+- **Measured.** Fast and Standard weighted IPC: the record of
+  [PR #340](https://github.com/amichai-bd/nand2anything/pull/340).
+  DE2-115 timing and cost: that PR's GATE 1.
+- **Links.** [#329](https://github.com/amichai-bd/nand2anything/issues/329),
+  [PR #340](https://github.com/amichai-bd/nand2anything/pull/340); study
+  [#316](studies/316.md).
