@@ -117,7 +117,7 @@ module n2l_dcache #(
     output logic                             init_done,
     output logic                             drained,
 
-    // fence.i (wiki/src/nand2linux/ls/MAS_cache.md "fence.i clean"): the
+    // fence.i (wiki/src/nand2linux/platform/MAS.md "D-cache clean"): the
     // pulse starts the clean; it sweeps once the I-cache has no fetch in
     // flight (clean_fetch_quiet); clean_busy holds the core and the
     // I-cache's sweep until the last write-back has been posted

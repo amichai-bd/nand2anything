@@ -199,7 +199,7 @@ module n2l_soc #(
     logic [n2l_pkg::CACHE_LINE_W-1:0] iprobe_rsp_line;
     logic                         host_ram_rd_done;
     logic                         fence_i_Q102H;
-    // fence.i cleans the D-cache before the I-cache sweep (MAS_cache.md)
+    // fence.i cleans the D-cache before the I-cache sweep (platform/MAS.md)
     logic                         dclean_busy;
     logic                         icache_fetch_quiet;
     logic                         caches_enable;
