@@ -92,6 +92,25 @@ class N2dPerfTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             n2d_perf.main(["--variant", "production", "--check-pins", "--dry-run"])
 
+    def test_pin_check_rejects_injected_input(self) -> None:
+        # The pinned CRCs describe a run with no injected input, so the
+        # combination is a usage error before any build, in either flag order.
+        for flags in (["--check-pins", "--input", "0x16"],
+                      ["--input", "0x16", "--input", "0x1c", "--check-pins"]):
+            with self.subTest(flags=flags), \
+                    contextlib.redirect_stderr(io.StringIO()) as stderr, \
+                    self.assertRaises(SystemExit) as raised:
+                n2d_perf.main([*flags, "--dry-run"])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("pins require no input", stderr.getvalue())
+        # Each flag alone remains a valid plan.
+        for flags, pins, events in ((["--check-pins"], True, []),
+                                    (["--input", "0x16"], False, [0x16])):
+            with self.subTest(flags=flags), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(n2d_perf.main([*flags, "--dry-run"]), 0)
+            plan = json.loads(stdout.getvalue())
+            self.assertEqual((plan["check_pins"], plan["input"]), (pins, events))
+
     def test_pmon_and_cycle_lines(self) -> None:
         events = ("e2=100 e3=20 e4=60 e12=200 e13=2 e15=40 e16=4 e17=1 e19=1 e29=2 e30=5 "
                   "e34=70 e64=10 e65=3 e66=1 e67=6 e80=4 e81=3 e82=1 e99=7")
