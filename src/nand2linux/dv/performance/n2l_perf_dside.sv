@@ -27,6 +27,10 @@ module n2l_perf_dside #(
     input  logic [27:0] iss_line,
     input  logic refill,               // fm2cache_rd_rsp.valid
     input  logic writeback,            // evict_request
+    // fence.i clean: started, busy cycles, a clean's write-back
+    input  logic clean_start,
+    input  logic clean_busy,
+    input  logic clean_writeback,
     input  logic req_merged,
     input  logic [TQ-1:0] rd_forward,
     input  logic mem_hold,
@@ -75,7 +79,7 @@ module n2l_perf_dside #(
     assign fill_accept = fill_offer && fill_ready;
     assign blocked = !bypass && lookup_valid && lookup_is_ram && !ready_q102;
 
-    localparam int NB = 31;
+    localparam int NB = 34;
     localparam string NAMES [NB] = '{
         "dc.read_access", "dc.read_miss", "dc.pte_read", "dc.pte_read_miss",
         "dc.core_read_lookup", "dc.core_read_hit", "dc.core_read_miss",
@@ -86,7 +90,7 @@ module n2l_perf_dside #(
         "dc.admit_blocked", "dc.admit_blocked.pipeline_credit", "dc.admit_blocked.tq_not_ready",
         "dc.admit_blocked.tq_free", "dc.admit_blocked.miss_hold", "dc.admit_blocked.store_hold",
         "dc.admit_blocked.fill_drain", "dc.admit_blocked.atomic_warm", "dc.admit_blocked.other",
-        "dc.warm_miss"
+        "dc.warm_miss", "dc.clean", "dc.clean_busy", "dc.clean_writeback"
     };
     logic [NB-1:0] inc;
     always_comb begin
@@ -128,6 +132,9 @@ module n2l_perf_dside #(
         inc[21] = blocked;
         for (int r = 0; r < 8; r++) inc[22 + r] = blocked && reason == 4'(r);
         inc[30] = answered && iss_tag == TAG_WARM && pipe_miss;
+        inc[31] = clean_start;
+        inc[32] = clean_busy;
+        inc[33] = clean_writeback;
     end
     n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
 

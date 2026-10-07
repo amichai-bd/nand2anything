@@ -3,7 +3,9 @@
 // 1. n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY entries (n2l_dcache_tq_entry) tracking every
 //    accepted request from lookup to completion; misses wait for their
 //    fill in the merge buffer and re-enter the pipe as a FILL_LU.
-// 2. The pipe lookup mux: a core request wins over a ready fill.
+// 2. The pipe lookup mux: a core request wins over a ready fill; a clean
+//    (n2l_dcache's fence.i sweep) is presented only while the queue is
+//    idle and the core is held, so it never competes.
 // 3. Admission in Q2H: the pipe's registered core lookup allocates an entry
 //    or, when an entry already serves its line, merges into it (one
 //    outstanding fill per line); the chosen entry and the merge are handed
@@ -41,7 +43,9 @@ module n2l_dcache_tq (
     input  n2l_cache_pkg::t_cache_lu_req      pipe_lu_req_Q2H,
     output n2l_cache_pkg::t_cache_lu_admit    pipe_lu_admit_Q2H,
     input  n2l_cache_pkg::t_cache_early_lu_rsp pipe_early_lu_rsp_Q2H,
-    input  n2l_cache_pkg::t_cache_lu_rsp      pipe_lu_rsp_Q3H
+    input  n2l_cache_pkg::t_cache_lu_rsp      pipe_lu_rsp_Q3H,
+    // The fence.i sweep's CACHE_CLEAN_LU lookup (taken when presented)
+    input  n2l_cache_pkg::t_cache_lu_req      clean_lu_req
 );
 
     n2l_cache_pkg::t_cache_req                          core2cache_req;
@@ -307,6 +311,8 @@ module n2l_dcache_tq (
             pipe_lu_req_Q1H.tag           = tq_entry[enc_first_fill].tag;
             pipe_lu_req_Q1H.byte_en       = tq_entry[enc_first_fill].byte_en;
             pipe_lu_req_Q1H.sign_extend   = tq_entry[enc_first_fill].sign_extend;
+        end else if (clean_lu_req.valid) begin
+            pipe_lu_req_Q1H               = clean_lu_req;
         end
     end
 
@@ -316,6 +322,11 @@ module n2l_dcache_tq (
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(dcache_tq_ready_known, clk, rst, ready)
+    // A clean is a CACHE_CLEAN_LU presented only to an idle queue with no
+    // core request: it is always taken
+    `N2A_ASSERT_ERROR(dcache_tq_clean_alone, clk, rst,
+                 clean_lu_req.valid |-> ((clean_lu_req.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU) &&
+                                         !pre_core2cache_req.valid && !fill_exists && tq_idle))
     `N2A_ASSERT_ERROR(dcache_tq_install_has_owner, clk, rst,
                  (pipe_lu_rsp_Q3H.valid && (pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU)) |->
                      (tq_entry[pipe_lu_rsp_Q3H.tq_id].state == n2l_cache_pkg::CACHE_S_MB_INSTALL))

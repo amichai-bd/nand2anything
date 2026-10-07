@@ -140,8 +140,43 @@ fetch-buffer policy.
 
 Fence.i immediately suppresses delivery/insertion and stops new lookups/wanted
 prefetches. All owed probes, RAM reads, retained returns and TQ installations
-continue during drain. Only after both owners and all cache response effects
-have completed are the I-cache valid flops cleared, in one cycle (no tag sweep).
+continue during drain. The same pulse starts the D-cache clean (below). Only
+after both owners and all cache response effects have completed, and the
+D-cache clean has posted its last write-back (`dclean_busy` low), are the
+I-cache valid flops cleared, in one cycle (no tag sweep). No post-fence fetch
+can therefore reach memory before the clean's write-backs are in the MC write
+buffer, whose read merging serves every read channel, fetch included.
+
+**D-cache clean (`fence.i`).** The clean makes every earlier store visible to
+instruction fetch the ISA-standard way; the I-miss D-cache probe is kept.
+
+1. DRAIN: the core is held (`ready_Q102H` low, `busy_Q102H` high), and a new
+   host read waits for the whole clean. Everything older finishes: admitted
+   accesses, store misses waiting in a merge buffer (their fills install),
+   probes and host reads already issued. Older fetch-owner probes may still
+   issue so the I-cache can drain. DRAIN also waits for the I-cache to have no
+   fetch owner or RAM offer in flight (`fetch_quiet`), and it ends only in a
+   cycle in which nothing issues into the cache.
+2. SWEEP: one `CACHE_CLEAN_LU` lookup per cycle per set, 256 in the product
+   geometry. A clean never hits or misses. It writes back its set's first
+   dirty (valid and modified) way through the fill-victim `DIRTY_EVICT` path,
+   and only that way's modified bit clears; valid, tag and replacement state
+   are kept. When another dirty way remains (`clean_more` in Q2), the same set
+   is looked up again in the next issue slot, and the pipe's Q3-to-Q2 set
+   forwarding shows it the cleared bit. Dirty ways of one set therefore clean
+   back to back, and a fence costs one lookup per set plus one per further
+   dirty way of a set.
+3. Credit: each clean in flight reserves one write-buffer entry until the MC
+   counts its write-back. A clean issues when the dirty cleans in Q2 and Q3,
+   plus itself, fit the free entries (`wr_free`, exported by `n2l_mem_ctrl`).
+   No other cache writer is active during the sweep, so every owed write-back
+   finds its entry. A full write buffer stalls the sweep, which never drops or
+   overflows. A set whose repeat could not issue is revisited first.
+4. The sweep ends when every set has been issued and no clean is in Q2 or Q3,
+   so the last write-back has been posted. With caches disabled there is
+   nothing to clean, and DRAIN returns to idle.
+
+The D-cache counts fences, busy cycles and lines written back by the clean.
 Old responses cannot repopulate
 the buffer. Warm-reset drained likewise includes final installation and pending
 bypass service. CPU/SoC, the D-cache probe port and passive cache fixtures are
@@ -296,6 +331,8 @@ Invalidation differs per side:
 - **D-cache.** The reset tag sweep clears one set per cycle (256 cycles in the
   product geometry). It has write-port priority and suppresses admission until
   complete. The warm-reset release bound covers this sweep.
+- **D-cache on `fence.i`.** Nothing is invalidated. The clean (above) writes
+  back modified lines and keeps them valid.
 - **I-cache.** Reset and `fence.i` clear the valid flops in one cycle; its tag
   RAM is never swept. The stale tags and PLRU bits are harmless, because a way
   is valid only after a fill writes its tag. Data storage is not reset. Backend selection remains in the
