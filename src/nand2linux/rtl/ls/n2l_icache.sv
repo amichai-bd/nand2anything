@@ -6,7 +6,11 @@ module n2l_icache #(
     // I-side geometry (n2l_cache_pkg "Geometry"): physically indexed, no
     // page rule. 256 sets x 4 ways = 16 KiB by default, 64 sets = 4 KiB
     parameter int SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
-    parameter int WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH
+    parameter int WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    // Next-line prefetch lookahead: 1 asks for the line after the consumed
+    // one; 2 asks for the line after that when the next line is already
+    // retained or owned (#295)
+    parameter int PREFETCH_DISTANCE = 2
 ) (
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                             clk,
@@ -163,6 +167,15 @@ module n2l_icache #(
             owner_prefetch_match[i] = owner_Q1H[i].state != OWN_FREE && owner_Q1H[i].line == prefetch_line_sel;
         end
     end
+    // The line after the consumed one is already on its way: retained or owned
+    logic next_line_covered;
+    always_comb begin
+        next_line_covered = 1'b0;
+        for (int i = 0; i < FETCH_LINES; i++)
+            if (buf_valid_Q1H[i] && buf_line_Q1H[i] == fetch_line + 1'b1) next_line_covered = 1'b1;
+        for (int i = 0; i < 2; i++)
+            if (owner_Q1H[i].state != OWN_FREE && owner_Q1H[i].line == fetch_line + 1'b1) next_line_covered = 1'b1;
+    end
     assign buf_hit_any = |buf_hit;
     assign answered_Q3H = iss_valid_Q3H && (pipe_hit_Q3H || pipe_miss_Q3H) &&
                           pipe_lu_op_Q3H != n2l_cache_pkg::CACHE_FILL_LU;
@@ -225,7 +238,7 @@ module n2l_icache #(
     assign demand_need = fetch_lookup_Q100H && !buf_hit_any && !(|owner_match);
     assign demand_issue = !bypass && !invalidate && inv_state_Q1H == INV_IDLE && demand_need &&
                           free_owner_valid && cache_ready && (tq_free_count >= 2);
-    assign prefetch_candidate = fetch_line + 1'b1;
+    assign prefetch_candidate = fetch_line + ((PREFETCH_DISTANCE >= 2 && next_line_covered) ? 2'd2 : 2'd1);
     assign prefetch_wanted = fetch_consumed;
     assign prefetch_sel_valid = prefetch_wanted || prefetch_req_valid_Q1H;
     assign prefetch_line_sel = prefetch_wanted ? prefetch_candidate : prefetch_req_line_Q1H;
