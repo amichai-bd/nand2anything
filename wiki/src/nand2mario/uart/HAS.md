@@ -151,8 +151,11 @@ exempt from the check and is retried; a BAD_COMMAND, BAD_ARGUMENT, NOT_HELD
 or BAD_ADDRESS answer is final. It loads an image: HOLD, every 256-byte
 chunk, optionally READ every chunk back and compare, RELEASE. It uses pyserial for a board port (`--port`, optional
 dependency) or writes the request stream to a file (`--dump`) for
-inspection; `--ping` reports the status. Board use awaits the board-top
-issue; the tool is simulation-tested through its unit test and through the
+inspection; `--ping` reports the status. On the board the loader runs on
+Arduino D0/D1 at 115200 baud through a 3.3 V adapter
+([board top](../fpga/HAS.md#pins-and-electrical-interfaces)), driven by the
+board tool's `load` ([board tools](../../../tools/n2m-board/SPEC.md#operator-commands));
+the tool is simulation-tested through its unit test and through the
 benches that use its encoder.
 
 ## Consumers and verification
@@ -166,5 +169,4 @@ loads a multi-bank image through this protocol into the SDRAM backing.
 ## Out of scope here
 
 Flash or SD boot sources, a host-visible debug/peek interface into the
-console, save-RAM persistence policy, the board's UART pins and physical
-runs.
+console, save-RAM persistence policy and physical runs.

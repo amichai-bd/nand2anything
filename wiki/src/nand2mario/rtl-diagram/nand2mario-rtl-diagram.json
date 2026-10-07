@@ -258,7 +258,7 @@
    },
    {
     "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
-    "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+    "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
    },
    {
     "path": "src/nand2mario/rtl/memory/n2m_memory.sv",
@@ -441,7 +441,7 @@
     "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
    },
    {
-    "end_line": 99,
+    "end_line": 114,
     "line": 3,
     "name": "n2m_dual_port_ram",
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
@@ -562,7 +562,7 @@
    }
   ]
  },
- "inventory_sha256": "c0e55107904123ed67f172ee1a9efccc7f22e1af17b4b1fa308321f39fe254c0",
+ "inventory_sha256": "46a43af78eac1ff71cf84eae82cdf584f03a37e9620564418a5a0064b4f4df0e",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1099,9 +1099,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -1310,11 +1310,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 139.4,
+    "height": 142.1,
     "nodes": {
      "0": {
-      "h": 59.4,
-      "w": 118.81,
+      "h": 62.1,
+      "w": 124.2,
       "x": 40.0,
       "y": 40.0
      }
@@ -1322,20 +1322,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 59.4,
+      "height": 62.1,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 198.81
+    "width": 204.2
    },
    "modules": {
     "n2m_dual_port_ram": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -1351,10 +1351,10 @@
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_dual_port_ram_single",
    "sources": [
     {
-     "lines": 99,
+     "lines": 114,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
      "lines": 23,
@@ -1829,9 +1829,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -2500,10 +2500,10 @@
      "sha256": "12830bbb7d39a567aa9675630c888009bfb74aa5408fa823124bdfc7107a1c85"
     },
     {
-     "lines": 99,
+     "lines": 114,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
      "lines": 175,
@@ -2679,9 +2679,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -2984,12 +2984,12 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 295.75,
+    "height": 298.45,
     "nodes": {
      "0": {
       "h": 84.35,
       "w": 168.7,
-      "x": 366.9,
+      "x": 377.68,
       "y": 40.0
      },
      "1": {
@@ -3005,27 +3005,27 @@
       "y": 196.35
      },
      "3": {
-      "h": 59.4,
-      "w": 118.81,
+      "h": 62.1,
+      "w": 124.2,
       "x": 303.26,
       "y": 196.35
      },
      "4": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 450.07,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 455.46,
       "y": 196.35
      },
      "5": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 743.69,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 759.86,
       "y": 196.35
      },
      "6": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 596.88,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 607.66,
       "y": 196.35
      }
     },
@@ -3045,7 +3045,7 @@
       "top": 40.0
      },
      "1": {
-      "height": 59.4,
+      "height": 62.1,
       "top": 196.35
      }
     },
@@ -3081,15 +3081,15 @@
       2
      ]
     ],
-    "width": 902.5
+    "width": 924.06
    },
    "modules": {
     "n2m_dual_port_ram__D8": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -3099,10 +3099,10 @@
     },
     "n2m_dual_port_ram__D8_DB2000": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 2,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -3112,10 +3112,10 @@
     },
     "n2m_dual_port_ram__D8_DB80": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -3188,10 +3188,10 @@
      "sha256": "a766d863aa7e8aad8ed5b0677eea334a9c960adc91fb67537030638c960c93d8"
     },
     {
-     "lines": 99,
+     "lines": 114,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
      "lines": 67,
@@ -3613,10 +3613,10 @@
      "sha256": "a766d863aa7e8aad8ed5b0677eea334a9c960adc91fb67537030638c960c93d8"
     },
     {
-     "lines": 99,
+     "lines": 114,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
      "lines": 67,
@@ -3777,9 +3777,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -5262,7 +5262,7 @@
      "0": {
       "h": 97.98,
       "w": 195.97,
-      "x": 2435.36,
+      "x": 2454.22,
       "y": 40.0
      },
      "1": {
@@ -5274,7 +5274,7 @@
      "10": {
       "h": 84.35,
       "w": 168.7,
-      "x": 1417.62,
+      "x": 1428.4,
       "y": 209.98
      },
      "11": {
@@ -5290,117 +5290,117 @@
       "y": 370.12
      },
      "13": {
-      "h": 59.4,
-      "w": 118.81,
+      "h": 62.1,
+      "w": 124.2,
       "x": 1353.98,
       "y": 370.12
      },
      "14": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 1500.79,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 1506.18,
       "y": 370.12
      },
      "15": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 1794.41,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 1810.58,
       "y": 370.12
      },
      "16": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 1647.6,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 1658.38,
       "y": 370.12
      },
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 2999.5,
+      "x": 3021.06,
       "y": 209.98
      },
      "18": {
       "h": 68.93,
       "w": 137.86,
-      "x": 3225.05,
+      "x": 3252.0,
       "y": 209.98
      },
      "19": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 3161.17,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 3182.73,
       "y": 370.12
      },
      "2": {
       "h": 47.48,
       "w": 94.97,
-      "x": 2422.24,
+      "x": 2443.8,
       "y": 209.98
      },
      "20": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 3307.98,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 3334.93,
       "y": 370.12
      },
      "21": {
       "h": 88.14,
       "w": 176.29,
-      "x": 3590.94,
+      "x": 3625.98,
       "y": 209.98
      },
      "22": {
       "h": 70.36,
       "w": 140.72,
-      "x": 3454.79,
+      "x": 3487.13,
       "y": 370.12
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 3481.72,
+      "x": 3514.06,
       "y": 537.4
      },
      "24": {
       "h": 66.53,
       "w": 133.06,
-      "x": 3770.32,
+      "x": 3808.05,
       "y": 370.12
      },
      "25": {
-      "h": 59.4,
-      "w": 118.81,
-      "x": 3623.51,
+      "h": 62.1,
+      "w": 124.2,
+      "x": 3655.85,
       "y": 370.12
      },
      "26": {
       "h": 69.22,
       "w": 138.44,
-      "x": 3931.38,
+      "x": 3969.11,
       "y": 209.98
      },
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 2863.04,
+      "x": 2884.6,
       "y": 209.98
      },
      "28": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4097.82,
+      "x": 4135.55,
       "y": 209.98
      },
      "29": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4250.02,
+      "x": 4287.75,
       "y": 209.98
      },
      "3": {
       "h": 78.87,
       "w": 157.74,
-      "x": 2212.68,
+      "x": 2234.24,
       "y": 370.12
      },
      "30": {
@@ -5448,103 +5448,103 @@
      "37": {
       "h": 56.9,
       "w": 113.81,
-      "x": 4643.68,
+      "x": 4681.41,
       "y": 209.98
      },
      "38": {
       "h": 58.84,
       "w": 117.68,
-      "x": 4374.5,
+      "x": 4412.23,
       "y": 370.12
      },
      "39": {
       "h": 49.23,
       "w": 98.46,
-      "x": 4643.67,
+      "x": 4681.4,
       "y": 370.12
      },
      "4": {
       "h": 95.28,
       "w": 190.57,
-      "x": 2644.47,
+      "x": 2666.03,
       "y": 370.12
      },
      "40": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4526.75,
+      "x": 4564.48,
       "y": 537.4
      },
      "41": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4520.18,
+      "x": 4557.91,
       "y": 671.67
      },
      "42": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4651.23,
+      "x": 4688.96,
       "y": 537.4
      },
      "43": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4644.66,
+      "x": 4682.39,
       "y": 671.67
      },
      "44": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4775.71,
+      "x": 4813.44,
       "y": 537.4
      },
      "45": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4769.14,
+      "x": 4806.87,
       "y": 671.67
      },
      "46": {
       "h": 66.53,
       "w": 133.06,
-      "x": 4893.62,
+      "x": 4931.35,
       "y": 370.12
      },
      "47": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4898.05,
+      "x": 4935.78,
       "y": 537.4
      },
      "5": {
       "h": 62.27,
       "w": 124.55,
-      "x": 2677.48,
+      "x": 2699.04,
       "y": 537.4
      },
      "6": {
       "h": 50.19,
       "w": 100.38,
-      "x": 2398.42,
+      "x": 2419.98,
       "y": 370.12
      },
      "7": {
       "h": 44.84,
       "w": 89.67,
-      "x": 2526.8,
+      "x": 2548.36,
       "y": 370.12
      },
      "8": {
       "h": 40.13,
       "w": 80.26,
-      "x": 2104.42,
+      "x": 2125.98,
       "y": 370.12
      },
      "9": {
       "h": 67.6,
       "w": 135.2,
-      "x": 1941.22,
+      "x": 1962.78,
       "y": 209.98
      }
     },
@@ -5874,7 +5874,7 @@
       6
      ]
     ],
-    "width": 5066.68
+    "width": 5104.41
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6100,10 +6100,10 @@
     },
     "n2m_dual_port_ram__D8": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 2,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -6113,10 +6113,10 @@
     },
     "n2m_dual_port_ram__D8_DB2000": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 2,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -6126,10 +6126,10 @@
     },
     "n2m_dual_port_ram__D8_DB200000": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -6139,10 +6139,10 @@
     },
     "n2m_dual_port_ram__D8_DB80": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -6152,10 +6152,10 @@
     },
     "n2m_dual_port_ram__D8_DB8000": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -6575,10 +6575,10 @@
      "sha256": "a766d863aa7e8aad8ed5b0677eea334a9c960adc91fb67537030638c960c93d8"
     },
     {
-     "lines": 99,
+     "lines": 114,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
      "lines": 67,
@@ -7151,9 +7151,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -7520,9 +7520,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -7895,9 +7895,9 @@
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -8277,9 +8277,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -8663,9 +8663,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -9535,9 +9535,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -10002,9 +10002,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 99,
+     "end_line": 114,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
@@ -10293,7 +10293,7 @@
      "0": {
       "h": 88.14,
       "w": 176.29,
-      "x": 176.15,
+      "x": 178.85,
       "y": 40.0
      },
      "1": {
@@ -10311,12 +10311,12 @@
      "3": {
       "h": 66.53,
       "w": 133.06,
-      "x": 355.53,
+      "x": 360.92,
       "y": 200.14
      },
      "4": {
-      "h": 59.4,
-      "w": 118.81,
+      "h": 62.1,
+      "w": 124.2,
       "x": 208.72,
       "y": 200.14
      }
@@ -10362,7 +10362,7 @@
       2
      ]
     ],
-    "width": 528.59
+    "width": 533.98
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -10406,10 +10406,10 @@
     },
     "n2m_dual_port_ram__D8": {
      "category": "product",
-     "end_line": 99,
+     "end_line": 114,
      "instance_count": 1,
      "line": 3,
-     "loc": 97,
+     "loc": 112,
      "opaque": false,
      "orig_name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -10481,10 +10481,10 @@
      "sha256": "c4edc90e6c904a345a64db579048ee29602b8ce54dc13ccdb40aa9625e188e22"
     },
     {
-     "lines": 99,
+     "lines": 114,
      "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "role": "design",
-     "sha256": "c8c0265d626bf9b6c082e4be333af693cde345b2de6e0d772827337882cb5688"
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
      "lines": 90,
@@ -10795,7 +10795,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "f0db26074e3cfafd592d0d0d0e65e7959845195d",
+ "repository_head": "cd6fa67b15f361a720f859b48000b8b7965a6d52",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],

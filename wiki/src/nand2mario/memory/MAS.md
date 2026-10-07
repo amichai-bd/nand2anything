@@ -105,31 +105,50 @@ write port never meets a CPU OAM store access on one edge
 ## Substrate storage and ports
 
 `n2m_dual_port_ram` uses one unpacked array of `DATA_WIDTH`-bit words and only
-canonical register/memory-port forms; it owns no clocked process. Port A is
-one `N2A_MEM_WRITE_LANES` write port clocked by `clk_a_i` (enabled by
-`write_a_i && !reset_a_i`), one `N2A_DFF_RST` valid register, and one
-`N2A_DFF_EN` data register enabled by `read_a_i && !reset_a_i` whose next
-value is `write_a_i ? write_data_a_i : memory[address_a_i]`. The array read
-stays inside the register process, so the shape remains a conventional
-inferred byte-enable RAM with a same-port bypass; an assertion requires all
-lanes enabled for that collision. There is no combinational array copy or
-read-modify-write path.
+canonical register/memory-port forms; it owns no clocked process. The array is
+the conventional inferred true-dual-port template: one `N2A_MEM_WRITE_LANES`
+write port on `clk_a_i` (enabled by `write_a_i && !reset_a_i`) and two
+`N2A_MEM_READ` ports with **no read enable**, `array_a` at `address_a_i` on
+`clk_a_i` and `array_b` at `address_b_i` on port B's clock, both read-first.
+Block RAM cannot hold its output per port in true-dual-port mode (the MAX 10
+M9K has no read enable there), so an array whose read registers carry the
+contract's read enables cannot map to block RAM: Quartus then implements one
+read port as a register copy of the whole array (an 8 KiB store fitted 117,503
+logic elements and 65,546 registers). The enables, hold and bypass are
+therefore small registers beside the array:
 
-Port B is one `N2A_DFF_RST` valid register and one `N2A_MEM_READ_EN` port
-enabled by `read_b_i && !reset_b_i`, instantiated inside a generate branch on
-`clk_a_i` (single-clock) or `clk_b_i` (dual-clock). Because the A write port
-and the B read port both use nonblocking assignments, the single-clock
-mixed-port collision observes the old array word. Dual-clock same-address
-overlap is not assigned a data value; two assertions enforce the owner
-precondition on both observation clocks.
+- port A: `bypass_a_q` and `write_data_a_q` register `write_a_i` and the
+  write data every edge; `read_data_a_o` is `held_a_q` when
+  `read_valid_a_o` is low, else `write_data_a_q` when `bypass_a_q` (the
+  write-first same-port collision; an assertion requires all lanes enabled)
+  else `array_a`; `held_a_q` registers `read_data_a_o` every edge;
+- port B: `read_data_b_o` is `array_b` when `read_valid_b_o` is high, else
+  `held_b_q`, which registers `read_data_b_o` every edge on port B's clock.
+
+The output is thus the registered word of the edge that sampled the read and
+holds until a later read, exactly the substrate contract, with one 2:1 (port
+B) or 3:1 (port A) mux after the RAM output register. Quartus maps the array
+as one block RAM copy per used read port (a single-port copy for A, a
+simple-dual-port copy for B, both written by A); a port whose data output has
+no consumer is pruned with its copy. The same 8 KiB store fits 36 logic
+elements, 27 registers and 131,072 memory bits (two copies) in that probe.
+There is no combinational array copy or read-modify-write path.
+
+Port B's valid register, read and hold sit in a generate branch on `clk_a_i`
+(single-clock) or `clk_b_i` (dual-clock). Because the A write port and the B
+read port both use nonblocking assignments, the single-clock mixed-port
+collision observes the old array word. Dual-clock same-address overlap is not
+assigned a data value; two assertions enforce the owner precondition on both
+observation clocks.
 
 ## Substrate valid and reset state
 
-Each port registers its read enable into `read_valid_*_o` with synchronous
-reset priority. Reset also gates the write and read enables, so a request
-presented during reset neither writes the array nor updates the data
-register. Read data has no reset and updates only for a read. The memory array
-has neither reset nor initialization, avoiding a reset sweep that would inhibit
+Each port registers its read request into `read_valid_*_o` with synchronous
+reset priority. Reset gates the write enable, so a write presented during
+reset never reaches the array, and it clears the valid register, so the
+output selects its held word and the data does not change. Read data has no
+reset and changes only on the edge after a sampled read. The memory array has
+neither reset nor initialization, avoiding a reset sweep that would inhibit
 block-memory inference.
 
 ## Substrate elaboration checks and assertions

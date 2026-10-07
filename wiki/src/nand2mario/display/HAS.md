@@ -88,8 +88,8 @@ depth the contract requires; 23,040 entries are used): 65,536 bits declared
 per bank, 196,608 bits for the three (138,240 used). On the DE10-Lite's
 MAX 10 10M50 (182 M9K blocks, 1,677,312 bits) a 32,768 x 2 bank maps to
 8 M9Ks in the 4,096 x 2 configuration: 24 M9Ks, 13 % of the device, leaving
-158 for VRAM, WRAM, OAM, HRAM, ROM and later tiers. The fit is confirmed by
-the board issue's Quartus evidence, not here.
+158 for VRAM, WRAM, OAM, HRAM and later tiers. The fit is confirmed by the
+[board report gate](../fpga/MAS.md#timing-and-report-gate), not here.
 
 ## Consumers
 

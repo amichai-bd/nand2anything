@@ -59,6 +59,9 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     # and the DE2-115 low chip) and their pin-level board fixtures.
     'src/nand2doom/rtl/other/n2d_de10_lite.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_de10_lite_fixture.sv': ('DRAM_DQ',),
+    # nand2mario: the DE10-Lite board smoke resolves the board top's SDRAM
+    # data pins against the owned SDRAM device model.
+    'src/nand2mario/dv/fpga/n2m_de10_lite_fixture.sv': ('DRAM_DQ',),
     'src/nand2doom/rtl/other/n2d_de2_115.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_de2_115_fixture.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_sdram_board_timing.sv': ('dq',),

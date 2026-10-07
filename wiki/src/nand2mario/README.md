@@ -53,6 +53,12 @@ Current architecture indexes:
 - [UART HAS](uart/HAS.md), [UART MAS](uart/MAS.md) and [UART DV](uart/DV.md)
   define the cartridge loader protocol over the common byte PHY, the core
   hold/release and the host tool.
+- [FPGA HAS](fpga/HAS.md), [FPGA MAS](fpga/MAS.md) and [FPGA DV](fpga/DV.md)
+  define the DE10-Lite board top: PLL, reset, the SDRAM backing and UART
+  loader on the board pins, host JTAG joypad with the board-control
+  fallback, VGA and status pins, and the Quartus fit/timing gate; the
+  [board tools](../../tools/n2m-board/SPEC.md) build, program, load images
+  and send joypad keys.
 - [System HAS](system/HAS.md), [System MAS](system/MAS.md) and
   [System DV](system/DV.md) define the target composed behavior, integration
   boundaries, verification tiers, the `n2m_system` composition and its I/O
@@ -66,6 +72,7 @@ joypad (`rtl/joypad/`), the serial port (`rtl/serial/`), the SDRAM
 controller and cartridge backing (`rtl/storage/`), the UART cartridge loader
 (`rtl/uart/`) and the system top (`rtl/system/`: timebase, CPU, memory, DMA,
 cartridge with the on-chip or SDRAM backing, loader, timer, interrupt
-flags, PPU, display, joypad and serial). Each further subsystem gets its own HAS,
+flags, PPU, display, joypad and serial); the DE10-Lite board top and its
+clock, JTAG, joypad-decoder, debouncer and digit blocks live in `fpga/`. Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.

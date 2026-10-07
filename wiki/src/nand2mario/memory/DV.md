@@ -118,7 +118,13 @@ recorded even though the initial test is directed.
 - partial-byte merging followed by readback, and all-lane write-first
   same-port read/write behavior;
 - read-first port-B data on a same-edge mixed-port collision;
-- data and valid hold/update behavior; and
+- data and valid hold/update behavior, including port-A data held through
+  a write-only request to the word just read and idle edges, port-B data
+  held while port A rewrites that word, a bypassed same-port read/write
+  holding the written word afterwards, and back-to-back reads of different
+  words updating every edge (these cases also pass against the earlier
+  read-enabled implementation, so they pin the contract, not one
+  implementation); and
 - memory preservation across reset.
 
 `n2m_dual_port_ram_dual` uses a 40 ns A clock and a deliberately asynchronous

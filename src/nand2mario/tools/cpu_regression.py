@@ -47,6 +47,12 @@ PROGRAMS = {
                        variable='N2M_SYSTEM_IMAGE', action='mario-system-vga-preparation'),
     # The SDRAM boot program is expanded into an 8-bank image that the bench
     # loads over the UART into the SDRAM backing; its simulation is long.
+    # The board smoke loads the background program over the board's UART
+    # pins into the SDRAM model and runs it on the DE10-Lite top.
+    'de10_lite': dict(source='src/nand2mario/sw/system/background.asm',
+                      layout='src/nand2mario/sw/system/background_layout.json',
+                      entry='background::start', target='n2m_de10_lite',
+                      variable='N2M_SYSTEM_IMAGE', action='mario-de10-lite-preparation'),
     'system_sdram': dict(source='src/nand2mario/sw/system/sdram_boot.asm',
                          layout='src/nand2mario/sw/system/sdram_boot_layout.json', entry='sdram_boot::start',
                          target='n2m_system_sdram', variable='N2M_SYSTEM_IMAGE',

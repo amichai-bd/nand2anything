@@ -33,9 +33,9 @@ request contract; today the two stay project-owned, as the
 The device is the ISSI IS42S16320D on the DE10-Lite: 4 banks x 8192 rows x
 1024 columns x 16 bits. The controller's pins are the board's SDRAM pins
 with the data bus split into `dram_dq_o`, `dram_dq_oe_o` and `dram_dq_i`;
-the board top resolves them onto the bidirectional `DRAM_DQ` pin. Pin
-locations, I/O standards, the SDC constraints and the Quartus flow belong to
-the board-top issue.
+the [board top](../fpga/HAS.md) resolves them onto the bidirectional
+`DRAM_DQ` pin and owns pin locations, I/O standards, the SDC constraints
+and the Quartus flow.
 
 The clock relationship is the controller's contract and the simulation
 model implements exactly it: `dram_clk_o` is the inverted system clock
@@ -151,6 +151,6 @@ lineage, the MIT notice and its hash are in the
 
 ## Out of scope here
 
-Board pins, PLL phase and Quartus (board-top issue), save persistence,
+Board pins, pin clock phase and Quartus ([board top](../fpga/HAS.md)), save persistence,
 physical runs, a second SDRAM requester (frame store, audio) and common
 promotion of the controller.
