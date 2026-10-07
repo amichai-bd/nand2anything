@@ -85,8 +85,8 @@ def check(targets, read):
         assert hashlib.sha256(read(path)).hexdigest() == digest, path
     control = read(HALT_LINT)
     assert hashlib.sha256(control).hexdigest() == HALT_LINT_SHA256
-    # 200 plus three host bridge, two host window and seven cache-geometry waivers (#176, #266)
-    assert len(check_halt_lint_control(control.decode())) == 212
+    # 212 (#176, #266) less the 51 rule pairs that match nothing on any halt user (#301)
+    assert len(check_halt_lint_control(control.decode())) == 161
 
 
 class BaremetalAdmission(unittest.TestCase):

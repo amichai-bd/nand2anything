@@ -11,12 +11,12 @@ NAME = 'n2l_warm_rom_handshake'
 CONTROL = 'src/nand2linux/dv/reset/n2l_warm_rom_lint.v'
 # The control carries TIMESCALEMOD waivers for n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge
 # and n2l_hostwin (the shared host window, right after n2l_hostbridge.sv in the closure).
-CONTROL_SHA = 'a94cb315eee6661c030d10582c5b5323ebcd19c7ec5bb3f7013773427bcda68c'
+CONTROL_SHA = '8d1e48da7f59878904d19a863db6d1300d22453e5a006d521b646f78bee76dd0'
 # Inert consumer-port bindings preserve all 220 raw subjects (193 unique).
 # Only the loader fixture's unused retirement projection moves three lines.
 # The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard
 # sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
-CLOSURE_SHA = 'a1221fe1c62377a9d4d4917be431be9b8259bf7b414ca3e15e0af77a41e1995b'
+CLOSURE_SHA = 'ef583d613f26b656771e7b78546aa9b262ce7c281af737c7ab5ac722059b3976'
 EXPECTED = {
   "kind": "cocotb",
   "description": "Warm software REQUEST to actual ROM restart and real PHY RX-error/active-TX reset; explicit board clock, CL2 model only",
@@ -107,8 +107,8 @@ def check(targets, read):
     body = read(CONTROL)
     assert hashlib.sha256(body).hexdigest() == CONTROL_SHA
     rules = [shlex.split(line) for line in body.decode().splitlines() if line.startswith('lint_off')]
-    assert len(rules) == 402
-    assert len({tuple(r) for r in rules}) == 402
+    assert len(rules) == 270
+    assert len({tuple(r) for r in rules}) == 270
     for a, b in zip(rules[::2], rules[1::2]):
         assert len(a) == 7 and a[1::2] == ['-rule', '-file', '-match']
         assert a[4].startswith('src/') and b == a[:4] + ['*/' + a[4]] + a[5:]
@@ -152,7 +152,7 @@ class WarmRomLintTests(unittest.TestCase):
                         body.replace(b'SYNCASYNCNET', b'WIDTH'),
                         body.replace(b'n2l_warm_rom_fixture.u_loader.', b''),
                         body.replace(b'[112:35,33:0]', b'[112:0]'),
-                        body.replace(b'Timescale missing', b'*', 1),
+                        body.replace(b'Signal flopped', b'*', 1),  # TIMESCALEMOD pruned (#301)
                         body + b'lint_off -rule WIDTH\n',
                         b'\n'.join(body.splitlines()[:-1]) + b'\n'):
             with self.assertRaises(AssertionError):

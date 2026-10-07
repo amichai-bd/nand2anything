@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
-CONTROL_SHA = '2bcf4ec91aad79ca94c4632e0c25fb154b35aceb2d95f3ec9a9865cf42a543c8'
+CONTROL_SHA = 'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064'
 # The package pin covers the host-window/mailbox constants and predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
@@ -30,7 +30,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 640 and len(set(rules)) == 640
+    assert len(rules) == 636 and len(set(rules)) == 636
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS

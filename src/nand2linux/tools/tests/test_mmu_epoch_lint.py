@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v'
-CONTROL_SHA = '2b8341955a8a7b8a49d671978cad5eec6378abc778232571fae24436e5eee719'
+CONTROL_SHA = '5d1ab42c43a4fde4e1ad84cc33f6c5d6ca94d038f25783184dbd5bddbe072926'
 # Reset-history qualification; test_mmu_reset_history proves normalization to the inventoried
 # bytes. The 612 exact rules include 10 baseline mailbox omissions.
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
@@ -25,7 +25,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 618 and len(set(rules)) == 618
+    assert len(rules) == 616 and len(set(rules)) == 616
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS

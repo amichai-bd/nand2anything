@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_mc_g3_lint.v'
-CONTROL_SHA = '7dcd9ed3167b4e5afa9a76657c0061fe0aeee6cfbd9e975b5b0abb25d9acd351'
+CONTROL_SHA = '8ec29a156f373831b347b84015cc6e26d819bf0d921d4edc5638b0711f3205da'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': 'cdbdc7caef00db256cb91a194edf10f44343355b322889db1c1e30cada65e8a2', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '3ea9402dd59274f96034c691e487d29a2f0cfcf709580c186c2e47ec33a995c8', 'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': '86632a49403a99c5b7c25f83f217f932804216fb3355d4fe79c9b00425d2816e', 'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv': 'cda2bb19f6374fe7309eb57168ec27d00d6f2f04cbb80ed53abfae1fda4c24d7', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e9c364352cabc2ab27cf9c6484c8e827e781568a30bbe0168fa8fc02400f1429', 'src/nand2linux/dv/memory/n2l_sdram_model.sv': '6e30e886f6c8f3be21e2ccf491643fb736f6fb0cfb13c5066b59340bd82cf7fa', 'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '1037dca6547afccba09c52248fa4ed1a3914b15cab83298cdf620e54c6863d52', 'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv': 'f5f30d6f97e067e39b9ba4850af253bc369b8db7e97548301c0552be80900c9f', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
@@ -22,7 +22,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 630 and len(set(rules)) == 630
+    assert len(rules) == 626 and len(set(rules)) == 626
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS
@@ -50,7 +50,8 @@ class MCG3LintTests(unittest.TestCase):
         consumed = {'CACHE_LINE_WORDS','MC_WB_URGENT','MC_WB_PTR_W','MC_WB_CNT_W','MC_SLOT_TIMEOUT'}
         kept = [rule for rule in direct if not any("'"+name+"'" in rule[2] for name in consumed)]
         self.assertEqual(len(direct)-len(kept),10)
-        self.assertEqual(len(kept),630)
+        # #301 pruned the dead sdram_model index[31:25]/offset[0] pairs from both controls (630 -> 626)
+        self.assertEqual(len(kept),626)
         mailbox = {'N2L_MAILBOX_CAPABILITY_OFFSET', 'N2L_MAILBOX_OFFSET_OFFSET', 'N2L_MAILBOX_SHA256_OFFSET', 'N2L_MAILBOX_NAME_OFFSET', 'N2L_MAILBOX_ACK_OFFSET', 'N2L_MAILBOX_PLIC_SOURCE', 'N2L_MAILBOX_STATUS_OFFSET', 'N2L_MAILBOX_SIZE_OFFSET', 'N2L_MAILBOX_SEQ_OFFSET', 'N2L_MAILBOX_CAPABILITY_VALUE'}
         extra = {('UNUSEDPARAM',prefix+list(PINS)[0],f"*Parameter is not used: '{name}'*")
                  for name in mailbox for prefix in ('','*/')}

@@ -1016,8 +1016,9 @@ model, and one UNUSEDSIGNAL occurrence. Every identity matches an existing
 exact rule. The queue, MC and fixture introduce no uncovered diagnostic.
 An unsuppressed warning exit remains inventory evidence, not a lint pass.
 
-`n2l_mc_g3_lint.v` retains all 630 exact directives, including paired relative
-and prefixed paths and alternate supported Verilator wordings. General package
+`n2l_mc_g3_lint.v` retains 626 exact directives (#301 pruned the two
+`n2l_sdram_model` function-variable pairs that no longer occur), including paired
+relative and prefixed paths and alternate supported Verilator wordings. General package
 constants have no consumer in this small closure; the model's blocking
 command/storage operations retain their existing simulation-only justification.
 No category-wide rule or product sequential-logic waiver is added.
