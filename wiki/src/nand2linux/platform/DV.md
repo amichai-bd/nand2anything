@@ -3178,6 +3178,11 @@ pressure quickly with the same oracle. No product configuration uses them.
   | `n2l_pipeline_icache_large` | 1024 x 4 | 64 KiB, 16 KiB per way: a large physically indexed geometry is accepted |
   | `n2l_pipeline_icache_8way` | 64 x 8 | 8 KiB |
   | `n2l_pipeline_icache_64k8` | 512 x 8 | 64 KiB, the D2 product candidate |
+
+  `n2l_pipeline_icache_sequential_stream` fetches every word of 16 cold
+  consecutive lines. With the speculative credit returned at line delivery
+  (LH1), at most two lines are demand-looked-up; the rest arrive through the
+  next-line prefetch. The previous INSTALL-held credit demand-missed all 16.
 - **Non-default D way count.** `n2l_selected_cache_8way` and
   `n2l_pipeline_tq_8way` (256 sets x 8 ways) and
   `n2l_tq_forwarding_contract_8way` (64 sets x 8 ways) set

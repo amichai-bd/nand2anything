@@ -206,7 +206,11 @@ module n2l_icache #(
                 free_owner_valid = 1'b1;
                 free_owner = 1'(i);
             end
-            speculative_pending |= owner_used[i] && owner_Q1H[i].speculative;
+            // LH1: the speculative credit returns when the line is delivered
+            // (fill_lands moves the owner to INSTALL); the INSTALL owner keeps
+            // its owner record and TQ entry until its fill is written
+            speculative_pending |= owner_used[i] && owner_Q1H[i].speculative &&
+                                   owner_Q1H[i].state != OWN_INSTALL;
             probe_busy |= owner_Q1H[i].state == OWN_PROBE;
         end
     end
@@ -602,8 +606,11 @@ module n2l_icache #(
     `N2A_ASSERT_ERROR(icache_reserved_tq_bound, clk, rst, tq_free_count >= 2)
     `N2A_ASSERT_ERROR_NEVER(icache_duplicate_owner, clk, rst,
         (&owner_used) && (owner_Q1H[0].line == owner_Q1H[1].line))
+    // At most one speculative owner holds the speculative credit: a second
+    // may exist only while the first is installing its delivered line
     `N2A_ASSERT_ERROR_NEVER(icache_two_speculative_owners, clk, rst,
-        (&owner_used) && owner_Q1H[0].speculative && owner_Q1H[1].speculative)
+        (&owner_used) && owner_Q1H[0].speculative && owner_Q1H[1].speculative &&
+        (owner_Q1H[0].state != OWN_INSTALL) && (owner_Q1H[1].state != OWN_INSTALL))
     `N2A_ASSERT_ERROR_NEVER(icache_merge_without_credit, clk, rst, core2cache_req.valid && req_merged)
     `N2A_ASSERT_ERROR(icache_hit_has_owner, clk, rst,
         (answered_Q3H && pipe_hit_Q3H) |-> (owner_Q1H[iss_owner_Q3H].state == OWN_LOOKUP &&
