@@ -137,7 +137,7 @@ module n2l_dcache #(
     logic              pipe_hit_Q3H;
     logic              pipe_miss_Q3H;
     n2l_cache_pkg::t_cache_word       pipe_rd_word_Q3H;
-    n2l_cache_pkg::t_cache_cl         pipe_rd_line_Q3H;
+    n2l_cache_pkg::t_cache_cl         unused_pipe_rd_line_Q3H;  // (the I-cache probe's line, removed with #242)
     n2l_cache_pkg::t_cache_req_tag    pipe_tag_Q3H;
     n2l_cache_pkg::t_cache_lu_opcode  pipe_lu_op_Q3H;
     logic              pipe_probe_Q3H;
@@ -981,7 +981,7 @@ module n2l_dcache #(
         .pipe_hit_Q3H     (pipe_hit_Q3H),
         .pipe_miss_Q3H    (pipe_miss_Q3H),
         .pipe_rd_word_Q3H (pipe_rd_word_Q3H),
-        .pipe_rd_line_Q3H (pipe_rd_line_Q3H),
+        .pipe_rd_line_Q3H (unused_pipe_rd_line_Q3H),
         .pipe_tag_Q3H     (pipe_tag_Q3H),
         .pipe_lu_op_Q3H   (pipe_lu_op_Q3H),
         .pipe_probe_Q3H   (pipe_probe_Q3H),
