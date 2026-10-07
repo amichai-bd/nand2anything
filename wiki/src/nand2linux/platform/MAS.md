@@ -286,15 +286,16 @@ can retire. A stale or aliased prediction therefore costs a redirect, never
 correctness. The return-address stack and the branch target buffer are
 adapted from nand2doom #264 (`src/nand2doom/rtl/core/n2d_if.sv`), with a
 different stage and policy; n2l owns its copy. `BTB_ENTRIES` and `RAS_DEPTH`
-are `n2l_if` parameters (defaults `n2l_pkg::BP_BTB_ENTRIES` = 64 and
-`BP_RAS_DEPTH` = 8); 0 removes either.
+are `n2l_if` parameters (defaults 64 and 8); 0 removes either. The sizes and
+constants live in `n2l_if`, the only user; as `n2l_pkg` constants they would be
+unused in every closure that compiles the package without the fetch stage.
 
 Without a prediction a taken branch, jal or jalr resolves in Q102H and costs
 two bubbles (the killed Q101H word and the cycle the target is fetched).
 
 | Stage | Predicts | Cost when right |
 | --- | --- | --- |
-| Fetch (Q100H) | A direct-mapped BTB indexed by the virtual `pc_Q100H` word bits above the byte offset and tagged by the next `BP_BTB_TAG_BITS` (14) bits. A valid entry whose two-bit counter is at least 2 makes the next PC its stored target, or the RAS top for an entry that is a return (no prediction while the RAS is empty). | 0 bubbles |
+| Fetch (Q100H) | A direct-mapped BTB indexed by the virtual `pc_Q100H` word bits above the byte offset and tagged by the next 14 bits. A valid entry whose two-bit counter is at least 2 makes the next PC its stored target, or the RAS top for an entry that is a return (no prediction while the RAS is empty). | 0 bubbles |
 | Decode (Q101H) | A slot the BTB did not predict taken: a `jal` with a word-aligned target (`pc + imm`), or the canonical return `jalr x0, 0(ra)` while the RAS is not empty (its top). There is no static rule for conditional branches. | 1 bubble |
 
 A decode-stage prediction redirects fetch only on the edge its slot enters

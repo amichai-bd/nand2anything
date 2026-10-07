@@ -833,16 +833,16 @@ package n2l_pkg;
         logic kill;
     } t_pipeline_flow;
 
-    // Branch prediction (n2l_if "Branch prediction"; adapted from the
-    // nand2doom #264 RAS/BTB, wiki/src/nand2linux/platform/MAS.md). Defaults
-    // of the n2l_if parameters: a direct-mapped fetch-stage BTB of
-    // BP_BTB_ENTRIES entries with BP_BTB_TAG_BITS partial-tag bits and a
-    // return-address stack of BP_RAS_DEPTH entries (0 removes either)
-    localparam int BP_BTB_ENTRIES  = 64;
-    localparam int BP_BTB_TAG_BITS = 14;
-    localparam int BP_RAS_DEPTH    = 8;
-    // The canonical return (jalr x0, 0(ra)): the only return the RAS predicts
-    localparam logic [RV_INSN_W-1:0] BP_INSN_RET = 32'h0000_8067;
+    // Branch prediction (platform MAS "Branch prediction"; the RAS and BTB
+    // are adapted from nand2doom #264). Its sizes and constants are used
+    // only by n2l_if and live there: the BTB_ENTRIES (64) and RAS_DEPTH (8)
+    // parameters (0 removes either), the 14-bit partial tag, and the
+    // canonical return (jalr x0, 0(ra)), the only return the RAS predicts.
+    // As package constants they would be unused, and so Verilator
+    // UNUSEDPARAM warnings, in every closure that compiles this package
+    // without n2l_if (the memory and peripheral targets). The types below
+    // are shared by n2l_if and n2l_ctrl.
+    //
 
     // The prediction a Q101H slot carries into Q102H: fetch already follows
     // target (word address) when taken is set. call/ret classify the word

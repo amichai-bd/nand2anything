@@ -33,9 +33,9 @@ module n2l_if #(
     // `N2L_RESET_PC` (the flat RAM base) on n2l_soc
     parameter logic [n2l_pkg::RV_ADDR_W-1:0] RESET_PC = n2l_pkg::RV_RESET_PC,
     // Branch target buffer entries: 0 (disabled) or a power of two >= 2
-    parameter int BTB_ENTRIES = n2l_pkg::BP_BTB_ENTRIES,
+    parameter int BTB_ENTRIES = 64,
     // Return-address stack entries: 0 (disabled) or a power of two >= 2
-    parameter int RAS_DEPTH = n2l_pkg::BP_RAS_DEPTH
+    parameter int RAS_DEPTH = 8
 )
 (
     input  logic                 clk,
@@ -216,7 +216,7 @@ module n2l_if #(
     // A call links through ra; only the canonical return pops
     assign is_call_Q101H = (is_jal_Q101H || is_jalr_Q101H) &&
                            (instruction_Q101H[11:7] == n2l_pkg::RV_REG_IDX_W'(1));
-    assign is_ret_Q101H  = instruction_Q101H == n2l_pkg::BP_INSN_RET;
+    assign is_ret_Q101H  = instruction_Q101H == 32'h0000_8067;  // jalr x0, 0(ra)
     assign imm_j_Q101H = {{12{instruction_Q101H[31]}}, instruction_Q101H[19:12],
                           instruction_Q101H[20], instruction_Q101H[30:21], 1'b0};
     assign jal_target_Q101H = pc_Q101H + imm_j_Q101H;
@@ -299,7 +299,7 @@ module n2l_if #(
 
     //----------------------------------------------------------
     // Branch target buffer: direct mapped by the word address bits above
-    // the byte offset, tagged by the next BP_BTB_TAG_BITS bits; an entry
+    // the byte offset, tagged by the next TAG_BITS (14) bits; an entry
     // holds a word target, a two-bit counter (taken when >= 2) and whether
     // it is a return (predicted from the RAS top). Trained from Q104H: a
     // taken transfer allocates or refreshes its entry (a new entry starts
@@ -310,7 +310,7 @@ module n2l_if #(
     generate
     if (BTB_ENTRIES > 0) begin : g_btb
         localparam int BTB_INDEX_BITS = $clog2(BTB_ENTRIES);
-        localparam int TAG_BITS = n2l_pkg::BP_BTB_TAG_BITS;
+        localparam int TAG_BITS = 14;
         logic [BTB_ENTRIES-1:0] btb_valid_q, btb_valid_d;
         logic [TAG_BITS-1:0] btb_tag [BTB_ENTRIES];
         logic [WORD_W-1:0]   btb_target [BTB_ENTRIES];
