@@ -45,7 +45,7 @@ module n2l_pmon_icache_fixture #(
     output logic [2:0] queue_free,
     // Redirect-cone witness (test_pipeline_fetch_redirect CONE_FIELDS): the
     // buffer next state, its write/touch controls and the owner channel picks
-    output logic [142:0] obs_cone,
+    output logic [111:0] obs_cone,
     input  logic                             clk,
     input  logic                             rst,
     input  logic                             enable,
@@ -56,7 +56,7 @@ module n2l_pmon_icache_fixture #(
     input  logic                             fetch_rd_en_Q100H,
     input  logic                             invalidate,
 
-    // Memory side (n2l_ram fetch line channel) and the D-cache probe
+    // Memory side (n2l_ram fetch line channel)
     input logic line_req_ready,
     output logic [2:0] line_req_id,
     input logic [2:0] line_late_id,
@@ -65,11 +65,6 @@ module n2l_pmon_icache_fixture #(
     // The registered response of a latency > 0 read (no request path)
     input  logic                             line_late,
     input  logic [n2l_pkg::CACHE_LINE_W-1:0]  line_late_line,
-    output n2l_pkg::t_mem_line_req            iprobe_req,
-    input  logic                             iprobe_accepted,
-    input  logic                             iprobe_rsp_valid,
-    input  logic                             iprobe_rsp_hit,
-    input  logic [n2l_pkg::CACHE_LINE_W-1:0]  iprobe_rsp_line,
 
     output logic [n2l_pkg::RV_INSN_W-1:0]     instruction_Q101H,
     output logic                             ready_Q101H,
@@ -109,8 +104,8 @@ module n2l_pmon_icache_fixture #(
                        dut.next_buf_valid, dut.next_buf_prefetched, dut.buf_write, dut.buf_write_slot,
                        dut.buf_write_line, dut.buf_touch_valid, dut.buf_touch_slot,
                        dut.response_pick_valid, dut.response_pick, dut.fill_line,
-                       dut.probe_pick_valid, dut.probe_pick, dut.ram_pick_valid, dut.ram_pick,
-                       dut.reserved_demand, dut.iprobe_req, dut.line_req};
+                       dut.ram_pick_valid, dut.ram_pick,
+                       dut.reserved_demand, dut.line_req};
     // Observe the actual enabled RAM ports, not a downstream mux/hold.
     assign obs_tag_read_en = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_enable_i;
     assign obs_tag_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_tag.u_ram.read_address_i;

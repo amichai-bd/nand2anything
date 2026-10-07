@@ -49,28 +49,18 @@ class Cache:
         d.line_late.value = 0
         if not self.i:
             d.fill_late.value = 0
-        else:
-            d.iprobe_rsp_valid.value = 0
         for due, port, value in list(self.pending):
             if due == self.n:
-                if port == 'probe':
-                    d.iprobe_rsp_valid.value = 1
-                else:
-                    getattr(d,port+'_late').value=1
-                    getattr(d,port+'_late_line').value=value
-                    if port == 'line' and self.i:
-                        d.line_late_id.value = self.line_metadata.pop(due)
-                    if port == 'fill':
-                        ident, line = self.fill_metadata.pop(due)
-                        d.fill_late_id.value = ident
-                        d.fill_late_addr.value = line
+                getattr(d,port+'_late').value=1
+                getattr(d,port+'_late_line').value=value
+                if port == 'line' and self.i:
+                    d.line_late_id.value = self.line_metadata.pop(due)
+                if port == 'fill':
+                    ident, line = self.fill_metadata.pop(due)
+                    d.fill_late_id.value = ident
+                    d.fill_late_addr.value = line
                 self.pending.remove((due,port,value))
-        await Timer(19,unit='ns')
-        if self.i and hasattr(d, 'iprobe_accepted'):
-            d.iprobe_accepted.value = int(self.probe_accept and
-                (int(d.iprobe_req.value) >> 28) and not int(d.iprobe_rsp_valid.value) and
-                not any(port == 'probe' for _,port,_ in self.pending))
-        await Timer(1,unit='ns')
+        await Timer(20,unit='ns')
         ev=int(d.pmon_events.value)
         out={name:int(getattr(d,name).value) for name in
              (('ready_Q101H','instruction_Q101H','init_done','drained') if self.i else
@@ -110,13 +100,7 @@ class Cache:
                     if port == 'fill':
                         self.fill_metadata[due] = (int(d.fill_req_id.value), line)
                     self.pending.append((due,port,self.memory.get(line,pattern(line))))
-            if self.i:
-                accepted = (bool(int(d.iprobe_accepted.value)) if hasattr(d, 'iprobe_accepted') else
-                    (int(d.iprobe_req.value)>>28 and not int(d.iprobe_rsp_valid.value)
-                     and not any(port=='probe' for _,port,_ in self.pending)))
-                if accepted:
-                    self.pending.append((self.n+self.probe_delay,'probe',0))
-            else:
+            if not self.i:
                 wr=int(d.wr_line_req.value)
                 if wr>>156:
                     line=(wr>>128)&((1<<28)-1)
@@ -138,16 +122,14 @@ class Cache:
                     line_late=0,line_late_line=0)
         if self.i:
             common.update(line_req_ready=1,line_late_id=0,fetch_word_addr_Q100H=BASE>>2,fetch_lookup_Q100H=0,
-                fetch_rd_en_Q100H=0,invalidate=0,dclean_busy=0,iprobe_rsp_valid=0,iprobe_rsp_hit=0,iprobe_rsp_line=0)
+                fetch_rd_en_Q100H=0,invalidate=0,dclean_busy=0)
         else:
             common.update(lookup_addr_Q102H=BASE,lookup_valid_Q102H=0,
                 lookup_write_Q102H=0,lookup_pte_Q102H=0,lookup_atomic_Q102H=0,
-                ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,iprobe_req=0,host_rd_req=0,
+                ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,host_rd_req=0,
                 ram_wr_ready=1,ram_wr_free=4,fill_resp=0,fill_late=0,fill_late_line=0,
                 fill_req_ready=1,fill_late_id=0,fill_late_addr=0,
                 clean_start=0,clean_fetch_quiet=1)
-        if self.i and hasattr(d, 'iprobe_accepted'):
-            d.iprobe_accepted.value = 0
         for k,v in common.items():getattr(d,k).value=v
         await self.tick()
         await self.tick(rst=0)

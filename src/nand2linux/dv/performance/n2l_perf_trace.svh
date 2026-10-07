@@ -64,8 +64,8 @@ if (TELEMETRY) begin : g_trace
                     `N2L_PERF_IC.hit_count, `N2L_PERF_IC.miss_count, `N2L_PERF_IC.fill_count);
             $fwrite(fd, "R icache.prefetch_fill_count %0d\nR icache.prefetch_hit_count %0d\n",
                     `N2L_PERF_IC.prefetch_fill_count, `N2L_PERF_IC.prefetch_hit_count);
-            $fwrite(fd, "R icache.probe_hit_count %0d\nR icache.demand_wait_count %0d\nR icache.invalidate_count %0d\n",
-                    `N2L_PERF_IC.probe_hit_count, `N2L_PERF_IC.demand_wait_count, `N2L_PERF_IC.invalidate_count);
+            $fwrite(fd, "R icache.demand_wait_count %0d\nR icache.invalidate_count %0d\n",
+                    `N2L_PERF_IC.demand_wait_count, `N2L_PERF_IC.invalidate_count);
             $fwrite(fd, "R dcache.evict_count %0d\nR dcache.fill_count %0d\nR dcache.write_miss_count %0d\n",
                     `N2L_PERF_DC.evict_count, `N2L_PERF_DC.fill_count, `N2L_PERF_DC.write_miss_count);
             $fwrite(fd, "R mc.fetch_read_count %0d\nR mc.data_read_count %0d\nR mc.fill_read_count %0d\n",
