@@ -6652,7 +6652,8 @@
       "max_cycles": 6000,
       "public_depth": 1,
       "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6
+        "DCACHE_SET_ADRS_WIDTH": 6,
+        "DCACHE_WAY_WIDTH": 2
       },
       "timescale": "1ns/1ps"
     },
