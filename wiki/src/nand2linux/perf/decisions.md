@@ -97,6 +97,14 @@ comments and PRs. Keep it short; the study page holds the tables.
   lookup each need their own approval.
 - **Expected.** Modeled **+4.25%** after load-use exposure (BTB32 +3.73%); with
   #306 option A +6.52%, plus the early lookup +7.45%.
+- **Measured (PR #311, on top of #307, base `a0ba0fd`).**
+  - Fast at `b26a36c`: weighted IPC 0.4312 -> 0.4520 (**+4.82%**), and
+    `CPI_REDIRECT_BRANCH` 0.180 -> 0.080. The Fast and Standard record at
+    the measured source is in the [performance history](../../../perf-history/README.md).
+  - DE2-115 fit at `b26a36c`: 25 MHz at all corners, +5.521 ns at slow 85C,
+    +4,161 LE vs #307.
+  - Board at `b26a36c`: donut 2.474 FPS (#307: 2.325) and `donut_ipc`
+    ipc_milli 517 (#307: 475).
 - **Links.** [#308 gate 1](https://github.com/amichai-bd/nand2anything/issues/308#issuecomment-6036348251),
   implementation [PR #311](https://github.com/amichai-bd/nand2anything/pull/311);
   studies [#308](studies/308.md), [#306](studies/306.md).

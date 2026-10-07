@@ -154,6 +154,8 @@ module n2l_cpu #(
 
     logic                 branch_cond_met_Q102H;
     logic [n2l_pkg::RV_ADDR_W-1:0] branch_target_Q102H;
+    logic [n2l_pkg::RV_ADDR_W-1:0] control_target_Q102H;
+    n2l_pkg::t_bp_pred             bp_pred_Q101H;
 
     logic [n2l_pkg::RV_ADDR_W-1:0] pc_plus4_Q103H;
     logic [n2l_pkg::RV_XLEN-1:0]   alu_out_Q103H;
@@ -260,7 +262,8 @@ module n2l_cpu #(
         .pc_Q101H                       (pc_Q101H),
         .instruction_valid_Q101H        (instruction_valid_Q101H),
         .instruction_page_fault_Q101H   (instruction_page_fault_Q101H),
-        .instruction_access_fault_Q101H (instruction_access_fault_Q101H)
+        .instruction_access_fault_Q101H (instruction_access_fault_Q101H),
+        .bp_pred_Q101H                  (bp_pred_Q101H)
     );
 
     n2l_ctrl u_rv_ctrl (
@@ -297,6 +300,8 @@ module n2l_cpu #(
         .q103_replay_value         (replay_value_Q103H),
         .q103_retry                (dmem_retry_Q103H),
         .pc_Q102H                  (pc_Q102H),
+        .bp_pred_Q101H             (bp_pred_Q101H),
+        .control_target_Q102H      (control_target_Q102H),
         .pc_Q103H                  (pc_Q103H),
         .dmem_access_fault_Q102H   (dmem_access_fault_Q102H),
         .mmu_replay_walk_req       (replay_walk_req),
@@ -365,6 +370,7 @@ module n2l_cpu #(
         .branch_cond_met_Q102H     (branch_cond_met_Q102H),
         .branch_target_misaligned_Q102H (branch_target_misaligned_Q102H),
         .branch_target_Q102H       (branch_target_Q102H),
+        .control_target_Q102H      (control_target_Q102H),
         .dmem_addr_Q102H           (dmem_addr_Q102H),
         .dmem_vaddr_Q102H          (dmem_vaddr_Q102H),
         .exc_pending_Q103H         (exc_pending_Q103H),

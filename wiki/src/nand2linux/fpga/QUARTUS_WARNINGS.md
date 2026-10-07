@@ -374,3 +374,19 @@ exact snapshot/before/after/tool/fitted-policy tuple is pinned with
 to the working copy's own files. This is fitted mapping and static timing
 evidence; the JTAG protocol and physical keyboard behavior are separate
 qualifications.
+
+### Branch predictor fit
+
+The [branch prediction](../platform/MAS.md#branch-prediction) source adds
+exactly three Quartus `10036` subjects (object assigned a value but never
+read). Each one is a lint-only sink: Verilator `-Wall` requires every bit
+of a computed vector to be consumed or explicitly sunk, and these
+reduction or concatenation sinks have no synthesized consumer. Quartus
+removes them, and no other logic depends on them. No other `10036` subject
+is waived by this entry.
+
+| Signal | Source | Why it has no consumer |
+| --- | --- | --- |
+| `unused_decode_offsets` | `src/nand2linux/rtl/core/n2l_if.sv` line 225 | It sinks `jal_target_Q101H[0]` and `pc_plus4_Q101H[1:0]`. PCs are word aligned, so these offset bits of the decode-stage sums are known: bit 0 of `pc + imm_j` is always 0, and `pc + 4` keeps the PC's zero offset. The prediction uses only the word address `[31:2]` and bit 1 of the `jal` target (the misalignment check). |
+| `unused_untagged_pc` | `src/nand2linux/rtl/core/n2l_if.sv` line 337 (`g_btb.g_untagged`) | It sinks the virtual word-address bits above the BTB index and partial tag: `lookup_word[29:20]` of the fetch lookup and the same bits of the Q104H training PC. They are deliberately not compared. A partial-tag alias costs only a mispredict, which the Q102H target check redirects. |
+| `unused_control_target_offset` | `src/nand2linux/rtl/core/n2l_ctrl.sv` line 903 | It sinks `control_target_Q102H[1:0]`. The prediction check and the training record compare and store word targets (`[31:2]`). A misaligned resolved target never redirects or trains: it replays as a fault through `branch_target_misaligned_Q102H`, which `n2l_exe` computes from its own copy of the target. |

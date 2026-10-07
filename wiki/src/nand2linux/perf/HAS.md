@@ -56,6 +56,7 @@ counter. Groups and their key observations:
 | Exclusive CPI | One class per cycle (next section) and its causality sub-tag |
 | Retained fetch buffer | Qualified fetches, buffer hits/misses, hit-slot histogram, valid-line occupancy, insertions, evictions, evicted-before-use, words used per evicted line, redirect-target hit/miss, fetch-wait runs |
 | I-cache | Demand lookups/hits/misses, refills, D-cache probe issue/hit (always 0 since the probe was removed, #242; kept for history), far reads (sequential and recently re-requested shares), fence.i, demand blocked by owner credits or cache/TQ admission, per-set miss histogram, demand and prefetch owner lifetimes, owner and I-TQ occupancy |
+| Branch prediction | `bpred.*`: fetch-stage BTB predictions followed, decode-stage predictions, decode stale-entry refetches, resolved transfers and taken transfers, correctly predicted taken transfers, target and direction mispredicts, unpredicted taken transfers ([platform MAS](../platform/MAS.md#branch-prediction)) |
 | Instruction prefetch | Issued, cache hit, refill required, completed, inserted, consumed, promoted to demand while outstanding, evicted or invalidated unused, unused at cutoff, demand cycles behind committed speculation |
 | D-cache | Read/write lookups, hits and misses (core and PTE), misses merged into a fill in flight, refills, dirty writebacks, same-line merges, store-to-load forwards, warm and probe lookups, per-set misses, fill sequential/re-request shares, blocking read-hold and store-quota run lengths, fence.i cleans with their busy cycles and write-backs |
 | D-TQ / fill machinery | Entry occupancy 0..8, free-after-lookup, pending store lines, entries waiting for fill, fill owners, fill offer queue, entry and store-miss lifetimes, fill latency (MC acceptance to response) |
@@ -332,7 +333,7 @@ owns the name table.
 | `sdram_cmd` (17) | `{5'b0, {RAS_N, CAS_N, WE_N}[10:8], 6'b0, bank[1:0]}` | pin address (row for ACT) | 0 |
 | `cpu_resume` (18) | 0 | held line | blocked cycles |
 | `phase` (19) | new phase | 0 | previous phase |
-| `fetch_redirect` (20) | `{12'b0, refetch, trap, branch target, debug reset}` | target PC | 0 |
+| `fetch_redirect` (20) | `{11'b0, predict, refetch, trap, branch target, debug reset}` (predict: a decode-stage branch prediction or stale-BTB refetch) | target PC | 0 |
 | `ic_promote` (21) | I-cache owner | line | 0 |
 | `fence_i` (22) | 0 at the fence's refetch redirect, 1 when the refetched instruction retires | D-cache eviction count | I-cache invalidation count |
 | `tlb_ref` (23) | `{10'b0, priv[5:4], 1'b0, megapage hit, hit, side}` (side 0 I, 1 D) | virtual page (VPN << 12) | 0 |

@@ -23,6 +23,7 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_hostwin_soc',  # shared host window oracle over the halt closure
              'n2l_monitor_smoke',  # bring-up monitor over the halt closure (own control file first)
              'n2l_canonical_trap_vectors', 'n2l_canonical_baremetal', 'n2l_software_console',
+             'n2l_branch_predict',  # branch prediction oracle over the halt closure
              'n2l_canonical_m_vectors',
              'n2l_warm_consumers_response', 'n2l_warm_consumers_refresh',
              'n2l_canonical_csr_vectors',

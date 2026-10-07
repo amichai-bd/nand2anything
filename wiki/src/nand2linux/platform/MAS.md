@@ -255,6 +255,9 @@ occurs, and an assertion requires every redirect to belong to a valid
 advancing slot. The control and fetch stages implement this contract; a
 taken branch consumed during the
 drain without its redirect would retire and lose its target across the halt.
+A [branch prediction](#branch-prediction) redirect follows the same rule: a
+fetch-stage prediction is part of an ordinary fetch advance, and a decode-stage
+prediction redirects only on the edge its slot enters Q102H.
 
 Each cache has one tag RAM with one row per set, and **one (sets x ways)x128
 data RAM**. The D-cache row holds one tag/valid/modified/MRU record per way. The
@@ -273,6 +276,92 @@ clean fills and demand misses perform no data read. Writes have an independent
 port. Same-edge read/write returns OLD_DATA; the cache forwards the preceding
 Q3 write from its Q4 record into the selected Q3 line to preserve adjacent
 store byte merges and load/probe visibility.
+
+### Branch prediction
+
+The fetch stage (`n2l_if`) predicts control transfers. Every prediction is a
+hint: it only chooses the next fetch address, never instruction bytes, and is
+checked against the prediction carried with its slot before any younger word
+can retire. A stale or aliased prediction therefore costs a redirect, never
+correctness. The return-address stack and the branch target buffer are
+adapted from nand2doom #264 (`src/nand2doom/rtl/core/n2d_if.sv`), with a
+different stage and policy; n2l owns its copy. `BTB_ENTRIES` and `RAS_DEPTH`
+are `n2l_if` parameters (defaults 64 and 8); 0 removes either. The sizes and
+constants live in `n2l_if`, the only user; as `n2l_pkg` constants they would be
+unused in every closure that compiles the package without the fetch stage.
+
+Without a prediction a taken branch, jal or jalr resolves in Q102H and costs
+two bubbles (the killed Q101H word and the cycle the target is fetched).
+
+| Stage | Predicts | Cost when right |
+| --- | --- | --- |
+| Fetch (Q100H) | A direct-mapped BTB indexed by the virtual `pc_Q100H` word bits above the byte offset and tagged by the next 14 bits. A valid entry whose two-bit counter is at least 2 makes the next PC its stored target, or the RAS top for an entry that is a return (no prediction while the RAS is empty). | 0 bubbles |
+| Decode (Q101H) | A slot the BTB did not predict taken: a `jal` with a word-aligned target (`pc + imm`), or the canonical return `jalr x0, 0(ra)` while the RAS is not empty (its top). There is no static rule for conditional branches. | 1 bubble |
+
+A decode-stage prediction redirects fetch only on the edge its slot enters
+Q102H (control takes it and no older redirect applies). It drops the word
+fetched that cycle and leaves Q101H a bubble, but it does not flush the slot
+itself.
+
+Checks, in order, all against the prediction carried with the slot:
+
+1. **Not a transfer (decode).** A word the BTB predicted taken that is no
+   branch, `jal` or `jalr` (a stale entry, for example code rewritten before
+   a `fence.i`) refetches its successor (`pc + 4`) as it enters Q102H, the
+   same way as a decode prediction, and carries no prediction into Q102H.
+   Fetch and decode classify by opcode. A reserved encoding of a branch or
+   `jalr` opcode (branch funct3 2 or 3, `jalr` funct3 other than 0) therefore
+   keeps its prediction into Q102H. There it decodes illegal and takes exactly
+   one illegal-instruction trap (mepc = the word, mtval = the encoding). The
+   trap redirect squashes the predicted path and trains nothing. An assertion
+   requires every predicted-taken Q102H slot to be a branch, a jump, or such an
+   illegal word.
+   The check runs in decode, not Q102H, because a non-transfer in Q102H can be
+   any instruction: a load or store waiting for D-cache admission, a
+   multiply/divide or a held atomic. A Q102H redirect for it would have to
+   wait for those stalls, putting `dmem_stall_Q102H` (the D-cache admission
+   path) on the `next_pc` select. A branch or jump never waits for them, so
+   the Q102H checks keep today's branch-redirect gating.
+2. **Direction (Q102H).** A branch predicted taken that resolves not taken
+   redirects to its successor (`n2l_exe` steers `pc + 4` onto the branch
+   target).
+3. **Target (Q102H).** A taken transfer redirects to its resolved target
+   unless it was predicted taken with exactly that target.
+
+Q102H applies both under the existing branch-redirect gating (valid slot, no
+replay stall, no pipeline hold, no trap redirect). A misaligned resolved
+target still replays as a fault and never redirects.
+
+Training happens from Q104H, after the replay point, on the edge the slot
+retires into Q105H. A slot killed by an older replay, replayed itself, or
+trapping in Q102H trains nothing, so a re-executed call never pushes twice.
+
+- **Taken transfer:** allocates or refreshes its BTB entry. A new entry starts
+  weakly taken (2), a refresh increments the counter; target and return kind
+  are rewritten.
+- **Not-taken branch:** decrements its own entry; an alias is not evicted.
+- **Non-transfer matching an entry:** invalidates it.
+- **RAS:** a call (`jal` or `jalr` with `rd = ra`) pushes `pc + 4`, and the
+  canonical return pops. The stack is circular (a push when full overwrites
+  the oldest entry). A trap taken in Q102H empties it.
+
+The BTB is never cleared by `sfence.vma` or a satp access. Tags and targets
+are virtual and unqualified by address space; the check above makes reuse
+across processes safe, and the Linux user processes share their text
+addresses. `fence.i` does not clear it either: rewritten code is covered by
+the decode check and by Q102H.
+
+**Timing (25 MHz).**
+
+- **Fetch lookup:** reads the registered `pc_Q100H`, a 64:1 entry select and
+  a 14-bit compare in parallel with the I-TLB and retained-buffer compare,
+  and selects one more `next_pc` input after the existing fetch-advance
+  priority.
+- **Decode prediction:** reads the Q101H registers (instruction, PC, one
+  adder) and the RAS top.
+- **Q102H target check:** a 30-bit equality on the resolved target, parallel
+  to the branch condition.
+- **Training:** from registers only.
 
 ### Cache geometry
 

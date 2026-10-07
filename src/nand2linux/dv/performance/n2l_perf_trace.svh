@@ -209,11 +209,13 @@ if (TELEMETRY) begin : g_trace
                              32'(sdram_pin_address), 0);
             if (prev_hold && !`N2L_PERF_CTRL.pipe_hold)
                 event_record(n2l_perf_pkg::EV_CPU_RESUME, 0, {`N2L_PERF_DC.hold_line_Q1H, 4'd0}, hold_len);
-            // Fetch redirect: id = {refetch, trap, branch target, debug reset},
-            // address = the redirect target PC
+            // Fetch redirect: id = {predict, refetch, trap, branch target,
+            // debug reset}, address = the redirect target PC (predict: a
+            // decode-stage branch prediction or stale-entry refetch)
             if (`N2L_PERF_IF.fetch_redirect_Q100H)
                 event_record(n2l_perf_pkg::EV_FETCH_REDIRECT,
-                             {12'd0, `N2L_PERF_CTRL.refetch_redirect_Q102H, `N2L_PERF_IF.ctrl.trap_redirect_Q102H,
+                             {11'd0, `N2L_PERF_IF.predict_redirect_Q100H,
+                              `N2L_PERF_CTRL.refetch_redirect_Q102H, `N2L_PERF_IF.ctrl.trap_redirect_Q102H,
                               `N2L_PERF_IF.ctrl.sel_next_pc_branch_target_Q102H, `N2L_PERF_IF.debug_pc_rst},
                              `N2L_PERF_IF.next_pc_Q100H, 0);
             // A speculative (prefetch) I-cache owner promoted to demand: the same
