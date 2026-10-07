@@ -1276,9 +1276,9 @@ module n2l_ctrl
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(n2l_ctrl_branch_taken_known, clk, rst, branch_taken_Q102H)
-    // Decode refetched every predicted-taken word that is no transfer
-    `N2A_ASSERT_ERROR(n2l_ctrl_predicted_slot_is_transfer, clk, rst,
-                 (ctrl_valid_Q102H && bp_pred_Q102H.taken) |-> (is_branch_Q102H || is_jump_Q102H))
+    // A predicted-taken slot is a transfer, or an illegal branch/jalr encoding that traps
+    `N2A_ASSERT_ERROR(n2l_ctrl_predicted_slot_is_transfer, clk, rst, (ctrl_valid_Q102H && bp_pred_Q102H.taken) |->
+                 (is_branch_Q102H || is_jump_Q102H || dec_ctrl_Q102H.illegal_instruction))
     `N2A_ASSERT_ERROR_KNOWN(n2l_ctrl_retire_valid_known, clk, rst, retire_valid_Q105H)
 
     // A branch redirect and a replay stall must not fight over the same slot.

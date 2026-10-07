@@ -3558,7 +3558,7 @@
       "test_module": "src.nand2linux.dv.platform.test_branch_predict",
       "testcase": "branch_predict",
       "default_seed": 85,
-      "max_cycles": 146168,
+      "max_cycles": 213096,
       "public_depth": 1,
       "timescale": "1ns/1ps"
     },

@@ -308,8 +308,14 @@ Checks, in order, all against the prediction carried with the slot:
 1. **Not a transfer (decode).** A word the BTB predicted taken that is no
    branch, `jal` or `jalr` (a stale entry, for example code rewritten before
    a `fence.i`) refetches its successor (`pc + 4`) as it enters Q102H, the
-   same way as a decode prediction, and carries no prediction into Q102H. An
-   assertion requires every predicted-taken Q102H slot to be a branch or jump.
+   same way as a decode prediction, and carries no prediction into Q102H.
+   Fetch and decode classify by opcode. A reserved encoding of a branch or
+   `jalr` opcode (branch funct3 2 or 3, `jalr` funct3 other than 0) therefore
+   keeps its prediction into Q102H. There it decodes illegal and takes exactly
+   one illegal-instruction trap (mepc = the word, mtval = the encoding). The
+   trap redirect squashes the predicted path and trains nothing. An assertion
+   requires every predicted-taken Q102H slot to be a branch, a jump, or such an
+   illegal word.
    The check runs in decode, not Q102H, because a non-transfer in Q102H can be
    any instruction: a load or store waiting for D-cache admission, a
    multiply/divide or a held atomic. A Q102H redirect for it would have to

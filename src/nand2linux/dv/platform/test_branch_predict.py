@@ -65,7 +65,7 @@ async def branch_predict(dut):
             record.update(retirements=len(records), traps=sum(r['trap'] for r in records),
                           cycles=used, witness=check_witness(case, records, cycles), passed=True)
             total += used
-        assert total < MAX_CYCLES and all(r['passed'] for r in results) and len(results) == 8
+        assert total < MAX_CYCLES and all(r['passed'] for r in results) and len(results) == len(cases())
         dut._log.info('BRANCH_PREDICT PASS seed=%d cases=%d cycles=%d', SEED, len(results), total)
     finally:
         Path('branch-predict.json').write_text(json.dumps(dict(seed=SEED, max_cycles=MAX_CYCLES,

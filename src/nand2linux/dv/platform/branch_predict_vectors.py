@@ -28,6 +28,8 @@ HANDLER, DATA, INVALID = CODE + 0x800, CODE + 0x3000, 0x40000000
 ALIAS_DISTANCE = 1 << (2 + 6 + 14)
 SEED, STARTUP, HALT = 85, 6500, 220
 SATP, SFENCE, RET, ECALL, MRET, FENCE_I = 0x180, 0x12000073, 0x00008067, 0x73, 0x30200073, 0x100f
+# A reserved branch encoding (funct3 = 2): branch opcode, illegal instruction
+ILLEGAL_BRANCH = 0x00002063
 RA, SP, T0, T1, T2, S0, S1, A0, A1 = 1, 2, 5, 6, 7, 8, 9, 10, 11
 
 
@@ -254,6 +256,45 @@ def smc_case():
     return finish(a, 'smc-fence-i')
 
 
+def stale_case(name, replacement, traps=0):
+    """Train 'beq x0, x0, t1' at one PC, then rewrite that word (store +
+    fence.i) and run it again: the BTB entry of that PC is still VALID when
+    the new word executes, so the stale prediction must be recovered.
+    replacement: 'target' (beq x0, x0, t2: a stale different target), or an
+    instruction word (a non-transfer, or the reserved branch encoding
+    0x00002063 that traps as illegal)."""
+    a = Asm(); prologue(a)
+    a.addi(S0, 0, 2)                            # two phases of 8 iterations
+    a.label('phase')
+    a.addi(S1, 0, 8)
+    a.label('loop')
+    a.label('patched'); a.b(0, 0, 0, 't1')      # beq x0, x0, t1 (rewritten once)
+    a.addi(A0, A0, 100)                         # fall-through of a rewritten word
+    a.jal(0, 'next')
+    a.label('t1'); a.addi(A1, A1, 1); a.jal(0, 'next')
+    a.label('t2'); a.addi(A1, A1, 7)
+    a.label('next')
+    a.addi(S1, S1, -1)
+    a.b(1, S1, 0, 'loop')
+    a.addi(S0, S0, -1)
+    a.b(0, S0, 0, 'stop')
+    a.la(T0, 'patched')
+    if replacement == 'target':
+        a.li_beq_always(T1, 'patched', 't2')
+    else:
+        a.li(T1, replacement)
+    a.emit(encode_s(0, T1, T0, 2), FENCE_I)     # sw t1, 0(t0); fence.i
+    a.jal(0, 'phase')
+    end(a)
+    if traps:
+        # Resume after the trapping word; mcause in x31 and mtval in x30
+        # (s1 is the counter); the reference checks each read value
+        a.pad_to(HANDLER)
+        a.emit(CSR(0x342, 0, 2, 31), CSR(0x343, 0, 2, 30), CSR(0x341, 0, 2, T2), encode_i(4, T2, 0, T2),
+               CSR(0x341, T2, 1, 0), MRET)
+    return finish(a, name, traps=traps)
+
+
 def satp_case():
     """satp writes and sfence.vma inside a trained loop (M mode, Bare): the
     refetches do not clear the BTB."""
@@ -300,6 +341,9 @@ def trap_case():
 def cases():
     built = [make() for make in (loop_case, direction_case, calls_case, jalr_case, alias_case,
                                  smc_case, satp_case, trap_case)]
+    built += [stale_case('stale-btb-different-target', 'target'),
+              stale_case('stale-btb-non-transfer', encode_i(1, A0, 0, A0)),
+              stale_case('stale-btb-illegal-branch-encoding', ILLEGAL_BRANCH, traps=8)]
     for case in built:
         words = sum(len(w) for _, w in case['segments'])
         case['execution'] = 8000 + 40 * words
@@ -322,6 +366,20 @@ class PredictMachine(Machine):
         self.csr[SATP] = 0
 
     def step(self):
+        insn = self.memory[self.pc // 4] if self.base <= self.pc < self.base + self.size else 0
+        if ((insn & 0x7f) == 0x63 and ((insn >> 12) & 7) in (2, 3)) or \
+                ((insn & 0x7f) == 0x67 and ((insn >> 12) & 7) != 0):
+            # The base Machine does not decode reserved branch/jalr encodings:
+            # step an all-zero word (illegal, cause 2) and restore the word
+            # as the instruction and trap value
+            self.memory[self.pc // 4] = 0
+            try:
+                event = super().step()
+            finally:
+                self.memory[event.pc // 4] = insn
+            assert event.trap and event.cause == 2
+            self.csr[0x343] = insn
+            return dataclasses.replace(event, instruction=insn, trap_value=insn)
         if self.base <= self.pc < self.base + self.size and self.memory[self.pc // 4] == SFENCE:
             self.memory[self.pc // 4] = FENCE_I     # same retirement effects: none
             try:
