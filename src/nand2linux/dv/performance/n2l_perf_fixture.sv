@@ -386,7 +386,9 @@ module n2l_perf_fixture #(
             .valid_Q100H(`N2L_PERF_IF.valid_Q100H),
             .fetch_advance_Q100H(`N2L_PERF_IF.fetch_advance_Q100H),
             .fetch_redirect_Q100H(`N2L_PERF_IF.fetch_redirect_Q100H),
-            .redirect_Q100H(`N2L_PERF_IF.redirect_Q100H),
+            // A decode-stage branch prediction redirects fetch without a
+            // Q102H redirect: its bubble is a branch redirect bubble
+            .redirect_Q100H(`N2L_PERF_IF.redirect_Q100H || `N2L_PERF_IF.predict_redirect_Q100H),
             .fetch_xlate_ready_Q100H(`N2L_PERF_IF.fetch_xlate_Q100H.ready),
             .imem_ready_Q101H(`N2L_PERF_IF.imem_ready_Q101H),
             .debug_halt_req(`N2L_PERF_CTRL.debug_halt_req),
@@ -405,7 +407,7 @@ module n2l_perf_fixture #(
             .debug_halt_ack(`N2L_PERF_CTRL.debug_halt_ack),
             .store_quota_hold(`N2L_PERF_DC.store_quota_miss || `N2L_PERF_DC.store_hold_wait),
             .flush_Q101H(`N2L_PERF_CTRL.flush_Q101H),
-            .branch_taken_Q102H(`N2L_PERF_CTRL.branch_taken_Q102H),
+            .branch_taken_Q102H(`N2L_PERF_CTRL.branch_taken_Q102H || `N2L_PERF_IF.predict_redirect_Q100H),
             .refetch_redirect_Q102H(`N2L_PERF_CTRL.refetch_redirect_Q102H),
             .trap_redirect_Q102H(`N2L_PERF_CTRL.trap_redirect_Q102H),
             .replay_flush(`N2L_PERF_CTRL.replay_flush),
@@ -531,6 +533,37 @@ module n2l_perf_fixture #(
             .fill_late_id(`N2L_PERF_DC.fill_late_id),
             .admit_reason(d_admit_reason)
         );
+
+        // Branch prediction (#308): fetch-stage BTB predictions followed,
+        // decode-stage predictions and stale-entry refetches, and the Q102H
+        // outcome of every resolved transfer
+        localparam int BPN = 9;
+        localparam string BPNAMES [BPN] = '{
+            "bpred.fetch_predict", "bpred.decode_predict", "bpred.decode_stale_refetch",
+            "bpred.transfer", "bpred.transfer_taken", "bpred.predicted_correct",
+            "bpred.mispredict_target", "bpred.mispredict_direction", "bpred.unpredicted_taken"};
+        logic [BPN-1:0] bp_inc;
+        logic bp_resolve, bp_raw_taken, bp_pred_taken;
+        always_comb begin
+            bp_resolve = `N2L_PERF_CTRL.ctrl_valid_Q102H && `N2L_PERF_CTRL.advance_Q102H &&
+                         !`N2L_PERF_CTRL.replay_flush && !`N2L_PERF_CTRL.trap_redirect_Q102H &&
+                         (`N2L_PERF_CTRL.is_branch_Q102H || `N2L_PERF_CTRL.is_jump_Q102H);
+            bp_raw_taken = (`N2L_PERF_CTRL.is_branch_Q102H && `N2L_PERF_CTRL.branch_cond_met_Q102H) ||
+                           `N2L_PERF_CTRL.is_jump_Q102H;
+            bp_pred_taken = `N2L_PERF_CTRL.bp_pred_Q102H.taken;
+            bp_inc = '0;
+            bp_inc[0] = `N2L_PERF_IF.fetch_advance_Q100H && `N2L_PERF_IF.btb_taken_Q100H;
+            bp_inc[1] = `N2L_PERF_IF.predict_redirect_Q100H && `N2L_PERF_IF.decode_predict_Q101H;
+            bp_inc[2] = `N2L_PERF_IF.predict_redirect_Q100H && `N2L_PERF_IF.btb_stale_Q101H;
+            bp_inc[3] = bp_resolve;
+            bp_inc[4] = bp_resolve && bp_raw_taken;
+            bp_inc[5] = bp_resolve && bp_raw_taken && `N2L_PERF_CTRL.predict_hit_Q102H;
+            bp_inc[6] = bp_resolve && bp_raw_taken && bp_pred_taken && !`N2L_PERF_CTRL.predict_hit_Q102H;
+            bp_inc[7] = bp_resolve && !bp_raw_taken && bp_pred_taken;
+            bp_inc[8] = bp_resolve && bp_raw_taken && !bp_pred_taken;
+        end
+        n2l_perf_bank #(.N(BPN), .NAMES(BPNAMES)) u_bp (.clk, .en, .phase(perf_phase), .inc(bp_inc),
+                                                       .dump(dump_write), .fd);
 
         n2l_perf_mem u_mem (
             .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,

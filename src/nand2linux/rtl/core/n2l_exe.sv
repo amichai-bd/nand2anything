@@ -45,6 +45,7 @@ module n2l_exe
     // redirect; the slot carries cause 0 to Q103H (rv_ctrl replays it)
     output logic                 branch_target_misaligned_Q102H,
     output logic [n2l_pkg::RV_ADDR_W-1:0] branch_target_Q102H,
+    output logic [n2l_pkg::RV_ADDR_W-1:0] control_target_Q102H,
     // Address the platform checks and the data cache warms in Q102H: the
     // walker's PTE address during a walk, otherwise the held slot's
     // registered translation (the atomic unit uses it too)
@@ -217,12 +218,17 @@ module n2l_exe
     end
 
     // Branch/JAL use PC+imm; JALR uses (rs1+imm) with bit0 cleared per the
-    // ISA; a refetch slot (fence.i, sfence.vma, satp access) targets its own
-    // successor so control can kill the already fetched Q101H word
-    assign branch_target_Q102H = ctrl.refetch_Q102H
-        ? pc_plus4_Q102H : ctrl.is_jalr_Q102H
+    // ISA (control_target_Q102H: rv_ctrl checks a predicted target against
+    // it and trains the predictor with it). The redirect target is the
+    // successor instead for a refetch slot (fence.i, sfence.vma, satp
+    // access), so control can kill the already fetched Q101H word, and for
+    // a branch fetch predicted taken that resolves not taken
+    assign control_target_Q102H = ctrl.is_jalr_Q102H
         ? ((fwd_rs1_data_Q102H + imm_Q102H) & {{(n2l_pkg::RV_ADDR_W-1){1'b1}}, 1'b0})
         : (pc_Q102H + imm_Q102H);
+    assign branch_target_Q102H = (ctrl.refetch_Q102H ||
+                                  (ctrl.predicted_taken_Q102H && !branch_cond_met_Q102H))
+        ? pc_plus4_Q102H : control_target_Q102H;
     assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
     assign dmem_vaddr_Q102H    = alu_out_Q102H;
     assign dmem_wr_data_Q102H  = fwd_rs2_data_Q102H;

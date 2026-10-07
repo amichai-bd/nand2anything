@@ -91,6 +91,10 @@ module n2l_ctrl
     input  logic [n2l_pkg::RV_XLEN-1:0] q103_replay_cause,
     input  logic [n2l_pkg::RV_XLEN-1:0] q103_replay_value,
     input  logic [n2l_pkg::RV_ADDR_W-1:0] pc_Q102H,
+    // Branch prediction: the Q101H slot's prediction (n2l_if) and the
+    // resolved transfer target of the Q102H slot (n2l_exe)
+    input  n2l_pkg::t_bp_pred             bp_pred_Q101H,
+    input  logic [n2l_pkg::RV_ADDR_W-1:0] control_target_Q102H,
     input  logic [n2l_pkg::RV_ADDR_W-1:0] pc_Q103H,
     // The platform data check (registered here for a held lr/sc/amo)
     input  logic                 dmem_access_fault_Q102H,
@@ -248,6 +252,10 @@ module n2l_ctrl
     logic refetch_slot_Q102H;
     logic wfi_stall_Q102H;
     logic branch_taken_Q102H;
+    logic transfer_taken_Q102H;
+    logic predict_hit_Q102H;
+    logic predict_not_taken_redirect_Q102H;
+    n2l_pkg::t_bp_pred bp_pred_Q102H, next_bp_pred_Q102H;
     logic refetch_redirect_Q102H;
     logic pipe_data_access_Q102H;
     logic pipe_data_access_Q103H;
@@ -872,10 +880,28 @@ module n2l_ctrl
     // slot (acknowledged debug halt, data-cache miss hold) does not redirect:
     // the fetch applies a redirect even while new fetches are stopped, so a
     // frozen slot redirects exactly once, when it advances after the hold
-    assign branch_taken_Q102H =
+    assign transfer_taken_Q102H =
         ctrl_valid_Q102H && !replay_stall_Q102H && !pipe_hold && !csr_resp_Q102H.redirect &&
         !branch_target_misaligned_Q102H &&
         ((is_branch_Q102H && branch_cond_met_Q102H) || is_jump_Q102H);
+    // Branch prediction check (n2l_if "Branch prediction"), against the
+    // prediction carried with the slot: fetch already follows a taken
+    // transfer whose predicted target is its resolved target, so it needs no
+    // redirect; a taken transfer predicted otherwise redirects to its
+    // target, and a branch predicted taken that resolves not taken redirects
+    // to its successor (n2l_exe steers pc + 4 onto branch_target). A
+    // predicted-taken word that is no transfer never reaches Q102H (decode
+    // refetches its successor). branch_taken_Q102H is the branch redirect.
+    assign predict_hit_Q102H = bp_pred_Q102H.taken &&
+        (bp_pred_Q102H.target == control_target_Q102H[n2l_pkg::RV_ADDR_W-1:2]);
+    assign predict_not_taken_redirect_Q102H =
+        ctrl_valid_Q102H && !replay_stall_Q102H && !pipe_hold && !csr_resp_Q102H.redirect &&
+        bp_pred_Q102H.taken && is_branch_Q102H && !branch_cond_met_Q102H;
+    assign branch_taken_Q102H = (transfer_taken_Q102H && !predict_hit_Q102H) ||
+                                predict_not_taken_redirect_Q102H;
+    // Targets are word aligned (a misaligned one replays as a fault)
+    logic [1:0] unused_control_target_offset;
+    assign unused_control_target_offset = control_target_Q102H[1:0];
 
     // fence.i, sfence.vma, and a satp access refetch their successor: the
     // Q101H word was read before an older store in Q103H landed, or was
@@ -905,6 +931,10 @@ module n2l_ctrl
                            (!pipe_hold && !replay_stall_Q102H && !muldiv_stall_Q102H &&
                             !mmu_stall_Q102H && !dmem_stall_Q102H && !atomic_stall_Q102H &&
                             !wfi_stall_Q102H && !walk_hold_Q102H);
+
+    // The prediction travels with its slot into Q102H
+    assign next_bp_pred_Q102H = (flush_Q101H || !ctrl_valid_Q101H) ? '0 : bp_pred_Q101H;
+    `N2A_DFF_RST_EN(bp_pred_Q102H, next_bp_pred_Q102H, clk, advance_Q102H, rst, '0)
 
     // Insert a bubble on flush (Q102H) and on stall (Q103H)
     assign next_dec_ctrl_Q102H   = flush_Q101H ? '0 : dec_ctrl_Q101H;
@@ -947,6 +977,26 @@ module n2l_ctrl
     logic next_ctrl_valid_Q104H;
     assign next_ctrl_valid_Q104H = ctrl_valid_Q103H && !q103_replay && !q103_retry;
     `N2A_DFF_RST_EN(ctrl_valid_Q104H, next_ctrl_valid_Q104H, clk, pipe_advance, rst, 1'b0)
+
+    // Predictor training record: formed as the slot leaves Q102H (a slot
+    // that traps there trains nothing), dropped with a replayed or killed
+    // Q103H slot, and presented to n2l_if on the edge the slot leaves Q104H
+    n2l_pkg::t_bp_train bp_train_Q103H, bp_train_Q104H, next_bp_train_Q103H, next_bp_train_Q104H;
+    always_comb begin
+        next_bp_train_Q103H = '0;
+        next_bp_train_Q103H.valid  = next_ctrl_valid_Q103H && !trap_redirect_Q102H;
+        next_bp_train_Q103H.pc     = pc_Q102H[n2l_pkg::RV_ADDR_W-1:2];
+        next_bp_train_Q103H.target = control_target_Q102H[n2l_pkg::RV_ADDR_W-1:2];
+        next_bp_train_Q103H.cti    = is_branch_Q102H || is_jump_Q102H;
+        next_bp_train_Q103H.taken  = (is_branch_Q102H && branch_cond_met_Q102H) || is_jump_Q102H;
+        next_bp_train_Q103H.call   = bp_pred_Q102H.call;
+        next_bp_train_Q103H.ret    = bp_pred_Q102H.ret;
+        next_bp_train_Q104H = bp_train_Q103H;
+        next_bp_train_Q104H.valid = bp_train_Q103H.valid && next_ctrl_valid_Q104H;
+    end
+    `N2A_DFF_RST_EN(bp_train_Q103H, next_bp_train_Q103H, clk, pipe_advance, rst, '0)
+    `N2A_DFF_RST_EN(bp_train_Q104H, next_bp_train_Q104H, clk, pipe_advance, rst, '0)
+
 
     // Replay marker and record. The marker kills the younger slots and
     // refetches the replayed PC in the next cycle; the record serves the
@@ -1016,6 +1066,14 @@ module n2l_ctrl
     // The replay refetch is older than anything in Q102H and wins
     assign if_ctrl.trap_redirect_Q102H             = trap_redirect_Q102H || replay_flush;
     assign if_ctrl.redirect_pc_Q102H               = replay_flush ? hint_pc : csr_resp_Q102H.redirect_pc;
+    // Train on the edge the Q104H slot retires into Q105H; a trap empties
+    // the return-address stack (the trapping slot or a discarded one may
+    // have been predicted from it)
+    always_comb begin
+        if_ctrl.bp_train = bp_train_Q104H;
+        if_ctrl.bp_train.valid = bp_train_Q104H.valid && ctrl_valid_Q104H && pipe_advance;
+    end
+    assign if_ctrl.ras_clear = trap_Q102H;
     //----------------------------------------------------------
     // Execute-stage control
     //----------------------------------------------------------
@@ -1080,6 +1138,7 @@ module n2l_ctrl
     assign exe_ctrl_Q102H.hint_cause_Q102H          = hint_cause;
     assign exe_ctrl_Q102H.hint_value_Q102H          = hint_value;
     assign exe_ctrl_Q102H.kill_Q102H                = replay_flush;
+    assign exe_ctrl_Q102H.predicted_taken_Q102H     = bp_pred_Q102H.taken;
 
     //----------------------------------------------------------
     // Memory-stage control
@@ -1217,6 +1276,9 @@ module n2l_ctrl
     //----------------------------------------------------------
 
     `N2A_ASSERT_ERROR_KNOWN(n2l_ctrl_branch_taken_known, clk, rst, branch_taken_Q102H)
+    // Decode refetched every predicted-taken word that is no transfer
+    `N2A_ASSERT_ERROR(n2l_ctrl_predicted_slot_is_transfer, clk, rst,
+                 (ctrl_valid_Q102H && bp_pred_Q102H.taken) |-> (is_branch_Q102H || is_jump_Q102H))
     `N2A_ASSERT_ERROR_KNOWN(n2l_ctrl_retire_valid_known, clk, rst, retire_valid_Q105H)
 
     // A branch redirect and a replay stall must not fight over the same slot.

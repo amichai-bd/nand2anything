@@ -833,6 +833,40 @@ package n2l_pkg;
         logic kill;
     } t_pipeline_flow;
 
+    // Branch prediction (n2l_if "Branch prediction"; adapted from the
+    // nand2doom #264 RAS/BTB, wiki/src/nand2linux/platform/MAS.md). Defaults
+    // of the n2l_if parameters: a direct-mapped fetch-stage BTB of
+    // BP_BTB_ENTRIES entries with BP_BTB_TAG_BITS partial-tag bits and a
+    // return-address stack of BP_RAS_DEPTH entries (0 removes either)
+    localparam int BP_BTB_ENTRIES  = 64;
+    localparam int BP_BTB_TAG_BITS = 14;
+    localparam int BP_RAS_DEPTH    = 8;
+    // The canonical return (jalr x0, 0(ra)): the only return the RAS predicts
+    localparam logic [RV_INSN_W-1:0] BP_INSN_RET = 32'h0000_8067;
+
+    // The prediction a Q101H slot carries into Q102H: fetch already follows
+    // target (word address) when taken is set. call/ret classify the word
+    // for the RAS (a jal/jalr linking through ra; the canonical return)
+    typedef struct packed {
+        logic                 taken;
+        logic [RV_ADDR_W-3:0] target;
+        logic                 call;
+        logic                 ret;
+    } t_bp_pred;
+
+    // The training record of a Q104H slot (n2l_ctrl, after the replay point):
+    // valid on the edge the slot advances to Q105H; cti is a branch, jal or
+    // jalr and taken its resolved direction; target is its resolved target
+    typedef struct packed {
+        logic                 valid;
+        logic [RV_ADDR_W-3:0] pc;
+        logic [RV_ADDR_W-3:0] target;
+        logic                 cti;
+        logic                 taken;
+        logic                 call;
+        logic                 ret;
+    } t_bp_train;
+
     // The branch target is computed by a dedicated execute-stage adder, not by the
     // ALU, so the select names the value it actually steers into the fetch PC.
     typedef struct packed {
@@ -841,6 +875,9 @@ package n2l_pkg;
         logic sel_next_pc_branch_target_Q102H;
         logic trap_redirect_Q102H;
         logic [RV_ADDR_W-1:0] redirect_pc_Q102H;
+        // Predictor training (Q104H) and the RAS clear of a trap
+        t_bp_train bp_train;
+        logic ras_clear;
     } t_if_ctrl;
 
     typedef struct packed {
@@ -972,6 +1009,9 @@ package n2l_pkg;
         // The slot is killed by an older instruction's replay: a multi-cycle
         // multiply/divide it started is abandoned
         logic                    kill_Q102H;
+        // Fetch followed a predicted-taken target for this slot: when it
+        // resolves not taken, the branch target is its successor (pc + 4)
+        logic                    predicted_taken_Q102H;
     } t_exe_ctrl;
 
     typedef struct packed {

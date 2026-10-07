@@ -26,7 +26,7 @@ EVENT_TYPES = ('none', 'ibuf_miss', 'ic_hit', 'ic_miss', 'ic_refill', 'pf_issue'
 RECORD_BYTES = 16
 OWNERS = {1: 'fetch', 2: 'data', 3: 'fill'}
 SDRAM_COMMANDS = {0: 'mrs', 1: 'ref', 2: 'pre', 3: 'act', 4: 'write', 5: 'read', 6: 'bst', 7: 'nop'}
-REDIRECT_CAUSES = ('debug', 'branch', 'trap', 'refetch')
+REDIRECT_CAUSES = ('debug', 'branch', 'trap', 'refetch', 'predict')
 BURST_BEATS = 8
 
 
