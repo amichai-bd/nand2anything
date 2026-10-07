@@ -877,7 +877,7 @@ module n2l_soc #(
 
     // Memory controller: the same channels onto one SDRAM operation at a time
     logic unused_mc_data_ready;
-    n2l_mem_ctrl u_n2l_mem_ctrl (
+    n2l_mem_ctrl #(.SLOT_TIMEOUT(n2l_sdram_pkg::MC_SLOT_TIMEOUT * (MC_FAST ? SDRAM_RATIO : 1))) u_n2l_mem_ctrl (
         .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
         .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
         .fill_promote_valid(d_fill_promote && mc_in_en), .fill_promote_line(d_fill_promote_line),

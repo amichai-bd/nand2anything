@@ -25,7 +25,10 @@
 
 `include "src/common/rtl/macros.vh"
 
-module n2l_mem_ctrl (
+module n2l_mem_ctrl #(
+    // #312 study: the dropped-request bound in this module's clock cycles
+    parameter int SLOT_TIMEOUT = n2l_sdram_pkg::MC_SLOT_TIMEOUT
+) (
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                            clk,
     input  logic                            rst,
@@ -556,7 +559,7 @@ module n2l_mem_ctrl (
     `N2A_ASSERT_ERROR(mem_ctrl_one_owner, clk, rst, $onehot0({fetch_late, data_late, fill_late}))
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_unsolicited_response, clk, rst,
                        sdram_resp_valid && !(inflight_Q1H && !inflight_write_Q1H))
-    `N2A_ASSERT_ERROR(mem_ctrl_request_dropped, clk, rst, slot_age_Q1H < 32'(n2l_sdram_pkg::MC_SLOT_TIMEOUT))
+    `N2A_ASSERT_ERROR(mem_ctrl_request_dropped, clk, rst, slot_age_Q1H < 32'(SLOT_TIMEOUT))
     // A popped write is in the device before any later read is issued
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_read_after_popped_write, clk, rst,
                        accept && !pick_write && inflight_Q1H && !(read_done || write_done))
