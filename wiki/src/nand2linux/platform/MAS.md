@@ -546,6 +546,11 @@ minimum cycle counts remain unchanged, including power-up 5000 cycles
 
 ### SDRAM device clock and read capture
 
+This section and the [SDRAM command sequencer](#sdram-command-sequencer) are
+the current 25 MHz contract. The owner-approved
+[100 MHz memory clock domain](memory-clock-domain.md) target replaces them
+through its implementation issues.
+
 The controller launches every command on the SoC clock edge and the device
 registers it on its own clock, the board PLL's c1 output, which must lag the
 SoC clock by exactly half a period (180 degrees): 20000 ps at the DE2-115's
