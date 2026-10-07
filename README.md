@@ -1,4 +1,114 @@
-yup
+# nand2anything
+
+**Build the computer. Run the game. Boot Linux.**
+
+nand2anything explores complete computer systems in SystemVerilog: a Hack
+computer running Tetris, Game Boy-compatible hardware, a RISC-V Doom platform,
+and a Linux-capable RV32IMA system. A RISC-V processor mesh is the next
+architectural destination, not an implemented product.
+
+The mission is AI-assisted hardware engineering with real verification and FPGA
+bring-up: the human sets direction, agents implement and independently review,
+and evidence separates what is simulated from what has run on a board.
+Owner-authored designs and upstream software retain their authorship and licenses.
+
+[Project architectures](wiki/project/architecture.md) ·
+[Screen showcase](wiki/showcase/README.md) ·
+[Simulation quick-start](#simulation-quick-start) ·
+[Documentation](wiki/README.md)
+
+## From RTL to a running game
+
+![Doom with Freedoom artwork: a coherent framebuffer readback from a physical DE10-Lite](wiki/showcase/doom/frame-005.png)
+
+**Real hardware, reconstructed pixels:** this Doom frame was read over UART
+from a running DE10-Lite on September 18, 2026. It is a coherent framebuffer
+snapshot, not a photograph, simulation, or FPS measurement. See the
+[capture evidence and sampled animation](wiki/showcase/doom/README.md),
+[exact build provenance](wiki/showcase/doom/provenance.json), and
+[Freedoom artwork notice](wiki/showcase/doom/FREEDOOM-COPYING.txt).
+
+## Pick a destination
+
+These projects have different architectures and different levels of maturity.
+They are not five configurations of one CPU, and the name does not require
+every gate to be built literally from NAND primitives.
+
+| Project | What it builds | Current checkpoint and limits |
+| --- | --- | --- |
+| [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack compiler → VM translator → assembler, minimal Jack OS, and Tetris. | Emulator and RTL simulation coverage; a revision-qualified [DE2-115 physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md). Physical keyboard input remains unproven. |
+| [nand2mario](src/nand2mario/README.md) | Game Boy-compatible LR35902 CPU, cartridge banking, PPU, DMA, timer, joypad, SDRAM, and VGA. Not RISC-V. | Original-program and subsystem simulation, including UART-loaded SDRAM cartridge boot. Board integration exists; composed gameplay and physical-board acceptance are not established. |
+| [nand2doom](src/nand2doom/README.md) | Cached RV32IM machine-mode platform, SDRAM, indexed framebuffer/VGA, and bare-metal Doom. No MMU or Linux. | Integrated simulation and [physical display evidence](wiki/showcase/doom/README.md) for recorded builds, not a blanket current-head hardware or performance claim. |
+| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | Recorded [physical Linux boot and console captures](wiki/showcase/nand2linux/README.md). Those captures are from the earlier DE10-Lite deployment; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. |
+| [nand2fabric](wiki/src/nand2fabric/README.md) | Multiple RISC-V processors communicating through a router mesh. | Architectural destination only: no implemented mesh or distributed-computation result is claimed. |
+
+The [canonical architecture overview](wiki/project/architecture.md) owns the
+full status, board profiles, and remaining acceptance boundaries. Historical
+captures demonstrate their recorded revisions, not an automatic qualification
+of today's source.
+
+## How the pieces fit
+
+- **Hardware:** project-owned CPU, memory, peripheral, and board RTL lives in
+  `src/<project>/`. [Common RTL](src/common/README.md) supplies reusable memory,
+  reset/CDC, UART, VGA timing, and RISC-V building blocks where contracts match.
+- **Verification:** Python models and tests drive **Verilator**, the supported
+  RTL simulator. Tests range from individual blocks to composed systems;
+  simulation does not require Quartus or an FPGA.
+- **Software:** each machine has its own software boundary, from Jack and
+  original Game Boy test programs to cross-compiled Doom and pinned Linux
+  inputs. These are not interchangeable firmware images.
+- **Physical builds:** Intel Quartus flows target Terasic boards with
+  project-specific constraints. The default system clock is 25 MHz, with
+  explicit exceptions owned by the [board profiles](wiki/project/architecture.md#clocks-and-board-profiles).
+  Synthesis, timing, and physical operation are separate verification gates.
+
+[`src/nand2playground/`](src/nand2playground/README.md) holds isolated experiments
+such as UART-to-SDRAM DMA and a chip-to-chip GPIO bridge. It is not a sixth
+product destination or evidence that those experiments are integrated.
+
+## Simulation quick-start
+
+**No board, Quartus, commercial ROM, or cross-compiler is needed for this
+example.** Start with the Hack ALU: a small RTL test that checks all 64 control
+combinations across 64 directed operand pairs.
+
+Prerequisites: Python 3.12+, a C++ compiler and Make, Verilator **5.052** on
+`PATH`, and **cocotb 2.1.0** installed for the Python interpreter you use.
+Follow the [host setup guide](wiki/bkm/bkm_host.md) for supported Ubuntu/WSL2
+and native Arch/Omarchy installation steps; the DV dependency pin is in
+[`tools/build/requirements-dv.txt`](tools/build/requirements-dv.txt).
+
+Clone the repository, then run from its root:
+
+```bash
+git clone https://github.com/amichai-bd/nand2anything.git
+cd nand2anything
+
+# Discover targets, then inspect the command without building anything.
+python3 tools/build/build.py list
+python3 tools/build/build.py plan hack_alu
+
+# Compile and run the RTL test.
+python3 tools/build/build.py test hack_alu
+```
+
+A successful run exits with status 0 and records the passing cocotb test in
+the test log and XML results. Build/test logs and
+`test/results.xml` are written below `workdir/cocotb/hack_alu/`; generated output
+stays under ignored `workdir/`. This checks the ALU, not a complete computer or
+a physical board. If Verilator is not on `PATH`, the `plan` and `test` commands
+accept `--verilator /path/to/verilator`.
+
+Next, try the bounded CPU/RAM program smoke:
+
+```bash
+python3 tools/build/build.py test hack_program_smoke
+```
+
+For a visual next step, follow the [Tetris software and simulation commands](src/nand2tetris/README.md).
+For target selection, seeds, waveforms, and larger platform flows, see the
+[build tool specification](wiki/tools/build/SPEC.md).
 
 ## Host setup
 
@@ -9,3 +119,24 @@ native Arch/Omarchy), follow the
 ```bash
 python3 tools/host/host_check.py check
 ```
+
+This is a full host-readiness check: it also checks tools for synthesis and
+larger software flows that the ALU example does not need. Follow its diagnostics
+for your intended workflow; no board programming is part of the quick-start.
+
+## Explore and contribute
+
+- [Wiki index](wiki/README.md): architecture, specifications, verification plans,
+  and engineering methodology.
+- [Tools index](tools/README.md): build, debug, capture, and project-specific
+  software entry points.
+- [Repository layout](wiki/project/root-layout.md): where source, configuration,
+  documentation, and generated output belong.
+- [Open issues](https://github.com/amichai-bd/nand2anything/issues): scoped work
+  and unresolved decisions.
+- [Contributor/agent contract](AGENTS.md): issue-based changes, isolated
+  worktrees, proportionate validation, and independent review.
+
+Use original or properly licensed software and assets. In particular,
+Game Boy compatibility is not permission to redistribute commercial ROMs;
+Doom, Linux, and other upstream inputs keep their own licenses and notices.
