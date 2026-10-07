@@ -12,6 +12,8 @@ from pathlib import Path
 
 from src.nand2linux.tools.perf_models import bp_addendum
 from src.nand2linux.tools.perf_models import bpmodel
+from src.nand2linux.tools.perf_models import fetch_buffer as m
+from src.nand2linux.tools.perf_models import fetch_buffer_study as study
 
 try:  # the #235 I-fetch model needs numpy, which tools/build/requirements-dv.txt does not pin
     from src.nand2linux.tools.perf_models import ifetch_model
@@ -132,6 +134,111 @@ class IFetchModelTest(unittest.TestCase):
             second = ifetch_model.simulate(win, cfg, fit=fit.copy())
             self.assertEqual(first, second)
             self.assertGreaterEqual(first['ipc'], base['ipc'] * 0.99)
+
+
+def fetch_row(c,flags=0,line=10,phase=1,birth=0,charge=0,cls=6,sub=0,insert=0,target=0,last=0):
+    return (c,phase,flags,line,0,line<<4,target<<2,insert,birth,charge,(cls<<8)|sub,last)
+
+
+def fetch_savings(rows,**opts):return sum(m.evaluate(rows,**opts)['saved'].values())
+
+
+class FetchBufferModel(unittest.TestCase):
+    def test_capacity_without_lookahead(self):
+        rows=[fetch_row(i,m.INSERT,phase=15,insert=i) for i in range(1,6)]
+        rows += [fetch_row(10,m.BIRTH,line=4,birth=1),fetch_row(15,line=4,charge=1)]
+        self.assertEqual(fetch_savings(rows),0)
+        self.assertEqual(fetch_savings(rows,depth=8),1)
+
+    def test_registered_target_needs_three_cycle_lead(self):
+        rows=[fetch_row(10,m.PC_CHANGE|m.TAKEN|m.XLATE,target=11),
+              fetch_row(12,m.BIRTH,line=11,birth=1),
+              fetch_row(13,m.INSERT,line=11,insert=11),fetch_row(17,line=11,charge=1)]
+        self.assertEqual(fetch_savings(rows,target=True),0)
+        self.assertEqual(fetch_savings(rows,target=True,target_register=0),1)
+
+    def test_sequential_ahead_preserves_lookup_latency(self):
+        rows=[fetch_row(10,m.DEMAND|m.XLATE),fetch_row(12,m.BIRTH,line=11,birth=1),
+              fetch_row(13,m.BIRTH,line=11,birth=2),fetch_row(14,m.INSERT,insert=11),
+              fetch_row(17,charge=1),fetch_row(18,charge=2)]
+        self.assertEqual(fetch_savings(rows,ahead=True),1)
+
+    def test_invalid_or_faulted_source_does_not_offer_target(self):
+        rows=[fetch_row(10,m.PC_CHANGE|m.TAKEN|m.XLATE|m.FETCH_INVALID,target=11),
+              fetch_row(13,m.BIRTH,line=11,birth=1),fetch_row(14,m.INSERT,insert=11),fetch_row(18,charge=1)]
+        self.assertEqual(fetch_savings(rows,target=True),0)
+
+    def test_refill_is_not_assumed_to_hit_early(self):
+        rows=[fetch_row(10,m.DEMAND|m.XLATE),fetch_row(13,m.BIRTH,line=11,birth=1),
+              fetch_row(14,m.INSERT|m.FILL,insert=11),fetch_row(18,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True),0)
+
+    def test_page_crossing_is_not_prefetched(self):
+        rows=[fetch_row(10,m.DEMAND|m.XLATE,line=255),
+              fetch_row(13,m.BIRTH,line=256,birth=1),fetch_row(14,m.INSERT,insert=256),
+              fetch_row(18,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True),0)
+
+    def test_fence_clears_both_residency_and_offers(self):
+        rows=[fetch_row(10,m.DEMAND|m.XLATE),fetch_row(11,m.INVALIDATE),
+              fetch_row(13,m.BIRTH,line=11,birth=1),fetch_row(14,m.INSERT,insert=11),fetch_row(18,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True,depth=8),0)
+
+    def test_combined_gain_is_a_union(self):
+        rows=[fetch_row(10,m.PC_CHANGE|m.TAKEN|m.XLATE|m.DEMAND,target=11),
+              fetch_row(13,m.BIRTH,line=11,birth=1),fetch_row(14,m.INSERT,insert=11),fetch_row(18,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True,target=True),1)
+
+    def test_unbounded_old_target_is_not_retained(self):
+        rows=[fetch_row(10,m.PC_CHANGE|m.TAKEN|m.XLATE,target=11),
+              fetch_row(12,m.PC_CHANGE|m.TAKEN|m.XLATE,line=20,target=21),
+              fetch_row(20,m.BIRTH,line=11,birth=1),fetch_row(21,m.INSERT,insert=11),fetch_row(25,charge=1)]
+        self.assertEqual(fetch_savings(rows,target=True),0)
+
+    def test_parallel_pair_requires_second_lookup_but_keeps_two_cycle_latency(self):
+        rows=[fetch_row(10,m.DEMAND|m.XLATE),fetch_row(12,m.BIRTH,line=11,birth=1),
+              fetch_row(13,m.INSERT,insert=11),fetch_row(17,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True),0)
+        self.assertEqual(fetch_savings(rows,wide=True),1)
+
+    def test_paired_prefetch_uses_native_request_line(self):
+        rows=[fetch_row(10,m.PREFETCH,line=100),fetch_row(12,m.BIRTH,line=12,birth=1),
+              fetch_row(13,m.INSERT,insert=12),fetch_row(17,charge=1)]
+        self.assertEqual(fetch_savings(rows,wide=True),0)
+        self.assertEqual(fetch_savings(rows,wide=True,prefetch_lines={10:11},pair_prefetch=True),1)
+
+    def test_sequential_rotation_preserves_independent_target_offer(self):
+        rows=[fetch_row(10,m.DEMAND|m.PC_CHANGE|m.TAKEN|m.XLATE,target=11),
+              fetch_row(14,m.CONSUME|m.XLATE,line=20),
+              fetch_row(20,m.BIRTH,line=11,birth=1),fetch_row(21,m.INSERT,insert=11),
+              fetch_row(25,charge=1)]
+        self.assertEqual(fetch_savings(rows,ahead=True),0)
+        self.assertEqual(fetch_savings(rows,ahead=True,target=True),1)
+
+    def test_quad_oracle_has_earlier_address_but_requires_direct_opcode(self):
+        branch=list(fetch_row(3,m.PC_CHANGE|m.TAKEN|m.XLATE,target=12))
+        branch[4]=3; branch[5]+=12
+        word1=list(fetch_row(1,m.PC_CHANGE|m.XLATE));word1[4]=1;word1[5]+=4
+        word2=list(fetch_row(2,m.PC_CHANGE|m.XLATE));word2[4]=2;word2[5]+=8
+        rows=[fetch_row(0,m.PC_CHANGE|m.XLATE),tuple(word1),tuple(word2),tuple(branch),
+              fetch_row(4,m.BIRTH,line=12,birth=1),fetch_row(6,m.INSERT,insert=12),
+              fetch_row(9,charge=1)]
+        self.assertEqual(fetch_savings(rows,target=True),0)
+        self.assertEqual(fetch_savings(rows,target=True,target_preview=True,opcodes={172:0x63}),1)
+        self.assertEqual(fetch_savings(rows,target=True,target_preview=True,opcodes={172:RET}),0)
+
+    def test_phase_weighting_uses_only_covered_phases(self):
+        summary = {'weighted_total': {'phases': ['linux_early', 'mm_init']},
+                   'phase_weights': {'linux_early': 1, 'mm_init': 9, 'shell': 90},
+                   'phases': {'linux_early': {'instret': 100}, 'mm_init': {'instret': 1000}}}
+        self.assertAlmostEqual(study.weighted_cpi(summary, lambda phase: 100 if phase == 1 else 0), 0.1)
+
+    def test_orphan_charge_and_truncated_stream_fail(self):
+        with self.assertRaises(ValueError):m.evaluate([fetch_row(10,charge=1)])
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'trace';p.write_bytes(b'\0')
+            with self.assertRaises(ValueError):m.read_records(p)
+
 
 
 if __name__ == '__main__':
