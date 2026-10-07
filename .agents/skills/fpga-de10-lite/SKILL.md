@@ -26,5 +26,8 @@ wrapper mistakes early.
 Before programming, confirm the exact DE10-Lite device, image, cable, pinout,
 voltage assumptions, and standing authorization. Serialize board use. Report
 synthesis, timing, programming, and observed behavior as distinct evidence.
+For a nand2linux PR, put the fit and board numbers in its performance-history
+record ([fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers)),
+not in local files.
 Observe the board's LEDs, 7-segment displays, and VGA monitor through the
 [board webcam](../board-webcam/SKILL.md).

@@ -164,6 +164,10 @@ nand2linux PR under the
 a missing record or a failing `n2l_perf.py validate-records --pr <N> --head
 <reviewed head>` is a finding. That check proves the record's measured source
 is an ancestor of the head, with only `wiki/perf-history/` changes after it.
+When the PR's acceptance cites a DE2-115 fit or board run, a record without
+the matching `quartus` or `board` section
+([fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers)),
+or PR text whose numbers differ from it, is a finding.
 For a nand2doom PR that changes RTL or the Quartus source list, rerun the
 Quartus front-end check on both boards
 (`src/nand2doom/tools/quartus.py --board de10_lite|de2_115 --elaborate-only`,

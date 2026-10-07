@@ -76,6 +76,8 @@ class SchemaTests(unittest.TestCase):
             (lambda d: d["links"].update(related=["304"]), "$.links.related"),
             (lambda d: d["links"].update(perf_history="wiki/perf-history/n2l/records/r.json"),
              "$.metrics.perf: must be omitted"),
+            (lambda d: (d["links"].update(perf_history="wiki/perf-history/n2l/records/r.json"),
+                        d["metrics"].pop("perf")), "$.metrics.quartus: must be omitted"),
         ]
         for mutate, fragment in cases:
             with self.subTest(fragment=fragment):
@@ -94,32 +96,38 @@ class BudgetTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_within_budget_passes(self):
-        directory = write(self.root / "pr-330", VALID, {"notes.md": 100 * 1024})
+        directory = write(self.root / "pr-330", VALID, {"notes.md": 30 * 1024})
         lines, failures = evidence.check([directory])
         self.assertEqual(failures, [])
         self.assertTrue(lines[0].startswith("PASS pr-330"))
 
     def test_over_budget_fails(self):
-        directory = write(self.root / "pr-330", VALID, {"run.log": 300 * 1024})
+        directory = write(self.root / "pr-330", VALID, {"run.log": 60 * 1024})
         lines, failures = evidence.check([directory])
         self.assertTrue(lines[0].startswith("FAIL pr-330"))
         self.assertEqual(len(failures), 1)
         self.assertIn("pr 330", failures[0])
 
     def test_budget_sums_directories_of_one_pr(self):
-        a = write(self.root / "330-a", VALID, {"a.json": 160 * 1024})
-        b = write(self.root / "330-b", VALID, {"b.json": 160 * 1024})
+        a = write(self.root / "330-a", VALID, {"a.json": 30 * 1024})
+        b = write(self.root / "330-b", VALID, {"b.json": 30 * 1024})
         _lines, failures = evidence.check([a, b])
         self.assertEqual(len(failures), 1)
         self.assertIn("330-a, 330-b", failures[0])
 
+    def test_more_than_one_file_beside_evidence_fails(self):
+        directory = write(self.root / "pr-330", VALID, {"summary.md": 100, "run.log": 100})
+        lines, failures = evidence.check([directory])
+        self.assertTrue(lines[0].startswith("FAIL pr-330"))
+        self.assertEqual(failures, ["pr-330: 2 files beside evidence.json (at most 1): run.log, summary.md"])
+
     def test_naming_one_directory_checks_its_whole_group(self):
         issue = copy.deepcopy(VALID)
-        write(self.root / "issue316", issue, {"a.json": 160 * 1024})
-        named = write(self.root / "pr-330", VALID, {"b.json": 160 * 1024})
+        write(self.root / "issue316", issue, {"a.json": 30 * 1024})
+        named = write(self.root / "pr-330", VALID, {"b.json": 30 * 1024})
         other = copy.deepcopy(VALID)
         other.update(pr=331)
-        write(self.root / "pr-331", other, {"c.json": 250 * 1024})
+        write(self.root / "pr-331", other, {"c.json": 40 * 1024})
         argv = ["check", str(named)]
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
@@ -161,7 +169,9 @@ class HistoryTests(unittest.TestCase):
 
     def test_rows_are_ordered_and_read_linked_records(self):
         record = {"tiers": [{"tier": "fast", "head": {"metrics": {"weighted": {"ipc": 0.5}}},
-                             "base": {"metrics": {"weighted": {"ipc": 0.4}}}}]}
+                             "base": {"metrics": {"weighted": {"ipc": 0.4}}}}],
+                  "quartus": {"board": "de2_115", "le": 57293, "slack_ns": {"slow_1200mv_85c": 4.652}},
+                  "board": {"donut_fps": 2.24, "donut_ipc_milli": 466, "boot_s": None}}
         (self.root / "wiki/perf-history/n2l/records").mkdir(parents=True)
         (self.root / "wiki/perf-history/n2l/records/r.json").write_text(json.dumps(record))
         newer = copy.deepcopy(VALID)
@@ -178,6 +188,10 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual([r["pr"] for r in rows], [300, 330])
         self.assertEqual((rows[1]["perf.fast.base_ipc"], rows[1]["perf.fast.head_ipc"]), (0.4, 0.5))
         self.assertEqual(rows[0]["perf.fast.head_ipc"], 0.44)
+        rows = evidence.history_rows(dirs[:1], ["quartus.de2_115.le", "quartus.de2_115.slack_ns.slow_1200mv_85c",
+                                                "board.donut_fps", "board.donut_ipc"], root=self.root)
+        self.assertEqual([rows[0][c] for c in ("quartus.de2_115.le", "quartus.de2_115.slack_ns.slow_1200mv_85c",
+                                                "board.donut_fps", "board.donut_ipc")], [57293, 4.652, 2.24, 0.466])
 
     def test_invalid_documents_are_skipped_and_markdown_renders(self):
         dirs = [write(self.root / "ok", VALID), write(self.root / "bad", {"schema": "x"})]

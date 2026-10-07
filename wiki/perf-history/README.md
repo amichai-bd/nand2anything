@@ -2,9 +2,12 @@
 
 Every performance-relevant pull request leaves one small, machine-readable
 record here, so performance accumulates over the project's history and can be
-parsed into graphs or browsed later. Each record ties short-tier simulation
-results to the exact PR and commits, with a one-to-three-sentence summary of
-what in the PR may affect performance.
+parsed into graphs or browsed later. Each record ties the PR's numbers to the
+exact PR and commits: short-tier simulation IPC, the FPGA fit (utilization,
+slack, Fmax) and the board run (donut FPS and IPC, load and boot time), with a
+one-to-three-sentence summary of what in the PR may affect performance. The
+record is the single committed home of these numbers; PR text and local
+evidence link it rather than copy it.
 
 ```text
 wiki/perf-history/
@@ -25,7 +28,8 @@ record was made and the zero-padded PR number. Names therefore sort
 chronologically. There is no shared index file, so concurrent PRs never
 conflict; readers list `records/`. The authoritative format is
 [`n2l/schema/record.schema.json`](n2l/schema/record.schema.json)
-(`schema_version` 1). In short:
+(`schema_version` 2; version 1 records, which hold only `tiers`, remain
+valid and are upgraded when a fit or board section is added). In short:
 
 | Field | Content |
 | --- | --- |
@@ -34,16 +38,21 @@ conflict; readers list `records/`. The authoritative format is
 | `commits` | `measured` (the measured source: the last PR commit without the record), `base` (the measured base, or null), `merge` (when known, else null) |
 | `date` | UTC `YYYY-MM-DD`, the same date as the file name |
 | `perf_tldr` | 1-3 sentences on what in the PR may affect performance |
-| `tiers[]` | exactly one `fast` entry, optionally followed by one `standard` entry |
+| `tiers[]` | exactly one `fast` entry, optionally followed by one `standard` entry; empty only in a version 2 record that carries `quartus` or `board`, whose `commits.measured` is then that section's commit |
 | `tiers[].head` | the run at the measured commit: identity (commit, clean tree, simulator, seed, cache profile, tier, phase table, memory-image hash, workload hash, host label, wall time, passed) and metrics |
 | `tiers[].head.metrics` | `weighted` (IPC, CPI, CPI-group shares over the phase weights), `total` (cycles, instret, IPC, CPI, exclusive CPI-stack group and class shares, misses per kilo-instruction) and `phases.<name>` (cycles, instret, IPC, CPI) |
 | `tiers[].base`, `tiers[].delta` | the base run's identity, weighted IPC and per-phase cycles/instret/IPC, and the relative base-to-head IPC and cycle differences; null without a base run |
+| `quartus` (v2, optional) | the DE2-115 fit: `measured` (the fitted commit), `board`, `version`, `le`, `regs`, `m9k`, `memory_bits`, `slack_ns` (worst setup slack over clocks per corner `slow_1200mv_85c`, `slow_1200mv_0c`, `fast_1200mv_0c`), `fmax_mhz` (Slow 85C restricted Fmax of the 25 MHz system clock, PLL `clk[0]`), `new_warnings` (against the base fit) |
+| `board` (v2, optional) | the physical run: `measured` (the commit of the programmed SOF), `sof_sha256`, `load_s` (headless image load plus SDRAM verify), `boot_s` (Linux reset to shell prompt), `donut_fps`, `donut_ipc_milli` (donut IPC x 1000) |
 
 Every metric is copied from the run's `summary.json`
 ([performance-analysis HAS](../src/nand2linux/perf/HAS.md)); the only
 computed values are the relative differences and 4-significant-digit
-rounding. Phases with no retired instructions in a window tier are omitted. A
-record is under 10 KB and holds no logs or binaries.
+rounding. Phases with no retired instructions in a window tier are omitted.
+`quartus` is parsed from the fit's `output_files/` (fit and timing summaries,
+plus M9K and Fmax from the fit and timing reports); `board` values are copied
+from the board run's output. A value that was not measured is null, never
+estimated. A record is under 10 KB and holds no logs or binaries.
 
 ## The rule (nand2linux PRs)
 
@@ -93,7 +102,48 @@ always ([agent-flow](../../.agents/skills/agent-flow/SKILL.md)) and runs that
 check. A later push that changes anything else moves the measured source, so
 the PR re-runs Fast and replaces its record.
 
+### Fit and board numbers
+
+A nand2linux PR whose acceptance includes a DE2-115 Quartus fit or a board
+run records those numbers in the same record before it merges. This is the
+only place they are kept; the PR text quotes the headline and links the record.
+
+- **Fit** (whoever runs Quartus, usually the build host): after a successful
+  fit, from the project's `output_files/`:
+
+  ```text
+  python3 src/nand2linux/tools/n2l_perf.py record-hw --pr <N> \
+    --quartus <output_files dir> --quartus-measured <fitted commit, 40 hex> [--new-warnings <n>]
+  ```
+
+- **Board** (the board-host crewmate, after programming and the donut run):
+
+  ```text
+  python3 src/nand2linux/tools/n2l_perf.py record-hw --pr <N> --board-measured <SOF commit, 40 hex> \
+    --sof-sha256 <hash> --load-s <s> [--boot-s <s>] --donut-fps <fps> --donut-ipc-milli <ipc x 1000>
+  ```
+
+  The board host does not keep these numbers in local files. It commits the
+  record change on the PR branch (a record-only commit), or sends the exact
+  command line to the PR author, who runs it.
+
+`record-hw` adds or replaces only the `quartus` or `board` section and
+upgrades the record to version 2; for a PR without a Fast record (no
+simulated-SoC change) it creates a record with empty `tiers`, given `--title`
+and `--tldr`. Each section names its own measured commit, which may be the
+PR's authoritative fit or board build rather than its head (for example a
+stack tip with identical RTL); say which in the PR. These are
+`wiki/perf-history/`-only changes, so they never move the Fast measured
+source.
+
 ## Reading the history
+
+`python3 src/nand2linux/tools/n2l_perf.py history [--format markdown|csv]`
+prints one row per record in name order: PR, date, Fast base and head IPC,
+Standard head IPC, donut FPS and IPC, load and boot seconds, LE, M9K, Slow
+85C setup slack and Fmax. Missing values print `-` (or an empty CSV cell).
+
+
 
 `python3 src/nand2linux/tools/n2l_perf.py validate-records` checks every
 committed record: the schema, the file name against the record's date and PR,

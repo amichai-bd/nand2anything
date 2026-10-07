@@ -1,5 +1,5 @@
 {
-"schema_version":1,
+"schema_version":2,
 "project":"n2l",
 "provenance":"pr",
 "pr":{
@@ -249,5 +249,29 @@
 }
 }
 }
-]
+],
+"quartus":{
+"measured":"4f901712f71166ddb21647e1c7553f823f1bb1e7",
+"board":"de2_115",
+"version":"25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+"le":57293,
+"regs":24478,
+"m9k":190,
+"memory_bits":1526784,
+"slack_ns":{
+"slow_1200mv_85c":4.652,
+"slow_1200mv_0c":7.255,
+"fast_1200mv_0c":9.102
+},
+"fmax_mhz":28.29,
+"new_warnings":1
+},
+"board":{
+"measured":"4f901712f71166ddb21647e1c7553f823f1bb1e7",
+"sof_sha256":null,
+"load_s":114.3,
+"boot_s":null,
+"donut_fps":2.24,
+"donut_ipc_milli":466
+}
 }

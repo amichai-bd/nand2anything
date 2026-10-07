@@ -11,6 +11,8 @@
   summarize RUN          rebuild summary.json from a run directory
   compare A B            A/B report of two runs of the same work
   record                 per-PR performance history record (wiki/perf-history)
+  record-hw --pr N       add a PR's Quartus fit and/or board numbers to its record
+  history                print the cross-PR history table of the committed records
   validate-records       check every committed history record
   convergence --long L --standard S --fast F [--ab-long ...]
                          Fast/Standard/Long representativeness report
@@ -820,6 +822,50 @@ def cmd_record(args):
     return 0
 
 
+def cmd_record_hw(args):
+    quartus = board = None
+    if args.quartus:
+        if not args.quartus_measured:
+            raise SystemExit('error: --quartus needs --quartus-measured (the fitted commit)')
+        quartus = history.parse_quartus(args.quartus, args.quartus_measured, revision=args.revision,
+                                        new_warnings=args.new_warnings)
+    if args.board_measured:
+        board = history.board_section(args.board_measured, sof_sha256=args.sof_sha256, load_s=args.load_s,
+                                      boot_s=args.boot_s,
+                                      donut_fps=args.donut_fps, donut_ipc_milli=args.donut_ipc_milli)
+    if quartus is None and board is None:
+        raise SystemExit('error: give --quartus DIR and/or --board-measured SHA')
+    mine = sorted(Path(args.records).glob(f'*-pr{args.pr:04d}.json'))
+    if len(mine) > 1:
+        raise SystemExit(f'error: {len(mine)} records for PR {args.pr}')
+    if mine:
+        record = history.with_hardware(json.loads(mine[0].read_text()), quartus=quartus, board=board)
+        out = mine[0]
+    else:
+        if not (args.title and args.tldr):
+            raise SystemExit(f'error: PR {args.pr} has no record; give --title and --tldr to create one')
+        record = history.build_record(pr=args.pr, title=args.title, tldr=args.tldr, tiers=[], host=args.host,
+                                      date=args.date or time.strftime('%Y-%m-%d', time.gmtime()),
+                                      merge=args.merge, provenance=args.provenance, quartus=quartus, board=board)
+        out = Path(args.records) / history.record_name(record)
+    errors = history.schema_errors(record) + history.record_problems(record)
+    if errors:
+        raise SystemExit('error: record fails validation:\n' + '\n'.join(errors))
+    text = history.dumps(record)
+    if len(text.encode()) > history.MAX_BYTES:
+        raise SystemExit(f'error: record is {len(text.encode())} bytes (limit {history.MAX_BYTES})')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text)
+    print(f'{out} ({len(text.encode())} bytes)')
+    print(history.render_history([r for r in history.history_rows(out.parent) if r['pr'] == args.pr]), end='')
+    return 0
+
+
+def cmd_history(args):
+    print(history.render_history(history.history_rows(args.records), args.format), end='')
+    return 0
+
+
 def cmd_validate_records(args):
     problems = history.validate_history(args.records)
     if args.pr is not None:
@@ -926,6 +972,30 @@ def create_parser():
     rec.add_argument('--provenance', choices=('pr', 'retroactive'), default='pr')
     rec.add_argument('--records', default=str(history.RECORDS))
     rec.set_defaults(func=cmd_record)
+    hw = sub.add_parser('record-hw', help="add a PR's Quartus fit and/or board numbers to its record")
+    hw.add_argument('--pr', type=int, required=True)
+    hw.add_argument('--quartus', help='Quartus output_files directory of the fit (fit/sta summaries and reports)')
+    hw.add_argument('--quartus-measured', help='full SHA of the fitted commit')
+    hw.add_argument('--revision', default='n2l_de2_115', help='Quartus revision (report file prefix)')
+    hw.add_argument('--new-warnings', type=int, help='Quartus warnings new against the base fit')
+    hw.add_argument('--board-measured', help='full SHA of the commit the board run used')
+    hw.add_argument('--sof-sha256', help='sha256 of the programmed SOF')
+    hw.add_argument('--load-s', type=float, help='image load plus verify seconds')
+    hw.add_argument('--boot-s', type=float, help='Linux boot seconds (reset to shell prompt)')
+    hw.add_argument('--donut-fps', type=float)
+    hw.add_argument('--donut-ipc-milli', type=int, help='donut IPC x 1000')
+    hw.add_argument('--title', help='new record only: PR title')
+    hw.add_argument('--tldr', help='new record only: what in the PR may affect performance')
+    hw.add_argument('--merge', help='new record only: merge SHA')
+    hw.add_argument('--date', help='new record only: UTC date YYYY-MM-DD (default today)')
+    hw.add_argument('--host', default=platform.node() or 'unknown')
+    hw.add_argument('--provenance', choices=('pr', 'retroactive'), default='pr')
+    hw.add_argument('--records', default=str(history.RECORDS))
+    hw.set_defaults(func=cmd_record_hw)
+    hist = sub.add_parser('history', help='print the cross-PR history table of the committed records')
+    hist.add_argument('--format', choices=('markdown', 'csv'), default='markdown')
+    hist.add_argument('--records', default=str(history.RECORDS))
+    hist.set_defaults(func=cmd_history)
     val = sub.add_parser('validate-records', help='check every committed history record')
     val.add_argument('--records', default=str(history.RECORDS))
     val.add_argument('--pr', type=int, help="also check this PR's record against the measured-source rule")
