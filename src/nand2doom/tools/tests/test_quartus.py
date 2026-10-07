@@ -369,6 +369,103 @@ class QuartusTests(unittest.TestCase):
                 quartus.verify_reports(self.output, config)
             path.write_text(originals[path])
 
+    def elaboration(self, config, log="", status="Successful - Wed Oct  7 07:54:33 2026"):
+        """A sanitized analysis-and-elaboration output tree for one board."""
+        reports = self.output / "output_files"
+        reports.mkdir(parents=True, exist_ok=True)
+        (reports / f'{config["project"]}.map.summary').write_text(
+            f"Analysis & Elaboration Status : {status}\nTop-level Entity Name : {config['top']}\n")
+        (reports / f'{config["project"]}.map.rpt').write_text(CONNECTIVITY)
+        (self.output / "elaborate.log").write_text(log)
+
+    def test_elaborate_only_runs_only_analysis_and_elaboration_per_board(self):
+        for board, seconds in (("de10_lite", 1800), ("de2_115", 5400)):
+            with self.subTest(board=board):
+                config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+                with patch.object(quartus, "ROOT", self.root), \
+                        patch.object(quartus, "load_config", return_value=config), \
+                        patch.object(quartus, "stage") as stage, patch.object(quartus, "run") as run, \
+                        patch.object(quartus, "verify_elaboration",
+                                     return_value={"reviewed_warnings": []}) as verify, \
+                        patch.object(quartus, "verify_reports") as full, \
+                        patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(quartus.main(["--board", board, "--elaborate-only"]), 0)
+                output = self.root / "workdir" / "quartus" / f'{config["project"]}-elaborate'
+                self.assertEqual(stage.call_args.args[1], output)
+                self.assertEqual([call.args for call in run.call_args_list],
+                                 [(["/tools/quartus_map", config["project"], "--analysis_and_elaboration"],
+                                   output, "elaborate.log", seconds)])
+                verify.assert_called_once_with(output, config)
+                full.assert_not_called()
+
+    def test_elaborate_only_skips_explicitly_without_quartus(self):
+        stderr = io.StringIO()
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "stage") as stage, \
+                patch.object(quartus, "load_config", return_value=self.config), \
+                patch.object(quartus.shutil, "which", return_value=None), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            self.assertEqual(quartus.main(["--elaborate-only"]), 77)
+            # The full gate never skips: a missing tool is a failure there.
+            self.assertEqual(quartus.main([]), 1)
+        stage.assert_not_called()
+        self.assertIn("SKIPPED: Quartus not found", stderr.getvalue())
+        self.assertFalse((self.root / "workdir").exists())
+
+    def test_elaborate_only_output_stays_below_workdir(self):
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "stage") as stage, \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(quartus.main(["--elaborate-only", "--output", str(self.root / "elsewhere")]), 1)
+        stage.assert_not_called()
+
+    def test_elaboration_gate_accepts_success_and_reviewed_warnings_on_both_boards(self):
+        reviewed = ('Warning (10036): Verilog HDL or VHDL warning at n2d_wb.sv(40): object "unused_wb" '
+                    'assigned a value but never read File: /x/src/nand2doom/rtl/core/n2d_wb.sv Line: 40')
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            self.elaboration(config, f"Info (1): ok\n{reviewed}\n{AGGREGATE}\n")
+            with self.subTest(board=board):
+                result = quartus.verify_elaboration(self.output, config)
+                self.assertEqual(result["reviewed_warnings"], sorted([reviewed, AGGREGATE]))
+                self.assertEqual(len(result["connectivity_warnings"]), 21)
+                self.assertTrue((self.output / "evidence.json").is_file())
+
+    def test_elaboration_gate_rejects_errors_failure_and_unreviewed_warnings(self):
+        config = self.config
+        # The two Quartus Std rejections that reached main at eecd1a6 (#271).
+        cases = (("Error (10170): Verilog HDL syntax error at n2d_if.sv(260) near text: \"if\";  "
+                  "expecting \"endmodule\".\n", "Successful", "elaboration errors"),
+                 ("Error (10170): Verilog HDL syntax error at n2d_dcache.sv(84) near text: \"$error\";  "
+                  "expecting \"end\".\n", "Successful", "elaboration errors"),
+                 ("", "Failed - Wed Oct  7 07:54:33 2026", "did not succeed"),
+                 ("Warning (10230): Verilog HDL assignment warning at n2d_dcache.sv(90): truncated value\n" + AGGREGATE,
+                  "Successful", "unreviewed Quartus warnings"),
+                 ("Critical Warning (12345): something\n" + AGGREGATE, "Successful", "unreviewed Quartus warnings"),
+                 (AGGREGATE + "\n" + AGGREGATE + "\n", "Successful", "connectivity"))
+        for log, status, message in cases:
+            self.elaboration(config, log, status)
+            with self.subTest(log=log, status=status), self.assertRaisesRegex(RuntimeError, message):
+                quartus.verify_elaboration(self.output, config)
+        for name in ("map.summary", "map.rpt"):
+            self.elaboration(config)
+            (self.output / "output_files" / f'{config["project"]}.{name}').unlink()
+            with self.subTest(missing=name), self.assertRaisesRegex(RuntimeError, "missing analysis"):
+                quartus.verify_elaboration(self.output, config)
+
+    def test_elaboration_failure_reports_the_quartus_error_lines(self):
+        def failing(command, output, log, timeout):
+            (output / log).write_text("Info (1): start\n  Error (10170): syntax error at n2d_if.sv(260)\n")
+            raise RuntimeError(f"Quartus exited 3; see {output / log}")
+        stderr = io.StringIO()
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "load_config", return_value=self.config), \
+                patch.object(quartus, "stage", side_effect=lambda root, output, config: output.mkdir(parents=True)), \
+                patch.object(quartus, "run", side_effect=failing), \
+                patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            self.assertEqual(quartus.main(["--elaborate-only"]), 1)
+        self.assertIn("Quartus exited 3", stderr.getvalue())
+        self.assertIn("Error (10170): syntax error at n2d_if.sv(260)", stderr.getvalue())
+
     def test_plan_writes_nothing_and_needs_no_tool(self):
         with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
             with contextlib.redirect_stdout(io.StringIO()):

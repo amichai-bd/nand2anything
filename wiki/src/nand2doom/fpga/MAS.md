@@ -261,6 +261,14 @@ widths from a generate-local parameter: Quartus sizes such a packed struct
 without it, so generate-local state uses plain sized signals. Parameter
 legality checks use `N2A_ASSERT_INITIAL`, not an elaboration `$error` inside
 a generate block. Enum membership uses equivalent equality/OR expressions.
+Verilator accepts constructs that break these rules, so every nand2doom RTL
+change runs the fast Quartus front-end check on both boards:
+`quartus.py --board de10_lite|de2_115 --elaborate-only` (analysis and
+elaboration only, about 25 s and 0.8 GB peak each). It applies the same
+reviewed-warning list as the full build and is registered as the level1
+regression entries `check:doom:quartus-elaborate:de10-lite` and
+`check:doom:quartus-elaborate:de2-115`. It is front-end acceptance, not
+fitting or timing evidence.
 Simulation assertions remain enabled. Intel `SYNCHRONIZER_IDENTIFICATION
 FORCED` is the supported synchronizer attribute; unrecognized `ASYNC_REG`
 is omitted.
