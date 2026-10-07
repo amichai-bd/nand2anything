@@ -84,10 +84,19 @@ def check(samples, records, words, names, effects):
             assert current['decode_valid'] and current['decode_pc'] == previous['fetch_pc'], (previous,current)
             buffered_edges += 1
     assert buffered_edges
-    # Every waited presentation is a device access that later executes
+    # Every waited presentation is a device access that later executes,
+    # raising no device strobe while it waits
     for s in waited:
         assert s['core_address'] >= UART and s['core_address'] < UART+0x100, s
+        assert not s['uart_read'] and not s['uart_pop'], ('device strobe while waiting', s)
         assert any(a['slot_pc'] == s['slot_pc'] and a['cycle'] > s['cycle'] for a in accepted), s
+    # Positive retry witness: the first UART read directly behind the cold
+    # miss is presented while that miss is unresolved, waits exactly once and
+    # executes exactly once (its single pop is checked above)
+    first = names['uart_first']
+    assert [s['slot_pc'] for s in waited] == [first], ('MMIO retry behind an unresolved RAM access', waited)
+    assert len([a for a in accepted if a['slot_pc'] == first]) == 1, accepted
+    assert len([s for s in pops if s['slot_pc'] == first]) == 1, pops
     return dict(initiation_intervals=intervals, device_waits=[s['cycle'] for s in waited],
         admission_blocked_cycles=sum(not s['data_ready'] for s in samples
             if any(s['execute_pc'] == effect['pc'] and effect['address'] != UART for effect in effects)),

@@ -26,6 +26,8 @@ module n2l_pmon_dcache_fixture #(
     output logic obs_lookup_valid, obs_lookup_probe,
     output logic obs_kill,            // the Q2H core lookup is cancelled (#304)
     output logic obs_held_word_valid, // a held Q105 answer is kept in its register (#304)
+    output logic obs_store_quota_hold, // a fifth distinct store miss holds Q105 (#304 witness)
+    output logic obs_fill_waiting,    // a ready TQ fill waits for its lookup slot (#304 witness)
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
     output logic [31:0] obs_lookup_address,
@@ -124,6 +126,8 @@ module n2l_pmon_dcache_fixture #(
     assign obs_lookup_valid = dut.u_rv_cache_top.pipe_lu_req_Q1H.valid;
     assign obs_kill = dut.lu_kill_Q2H;
     assign obs_held_word_valid = dut.forwarded_hold_valid;
+    assign obs_store_quota_hold = dut.store_quota_miss || dut.store_hold;
+    assign obs_fill_waiting = dut.fill_waiting;
     assign obs_lookup_address = dut.u_rv_cache_top.pipe_lu_req_Q1H.address;
     assign obs_lookup_op = dut.u_rv_cache_top.pipe_lu_req_Q1H.lu_op;
     assign obs_lookup_tag = dut.u_rv_cache_top.pipe_lu_req_Q1H.tag;
