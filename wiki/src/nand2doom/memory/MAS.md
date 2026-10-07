@@ -110,14 +110,15 @@ checks that no tag is present in two ways of a set. LOOKUP captures the selected
 victim line, tag and dirty ownership. REFILL_REQUEST waits if that dirty victim
 needs an occupied slot or if its requested line matches the buffered victim;
 otherwise it refills first. Only a successful install transfers a dirty
-victim to the one-line write buffer. Clean and invalid victims need no slot. A successful refill installs the line; a pending store is merged
-before installation and marks it dirty. A refill or required drain error completes
+victim to the one-line write buffer. Clean and invalid victims need no slot.
+A successful refill installs the line; a pending store is merged before
+installation and marks it dirty. A refill or required drain error completes
 the CPU operation with error and never installs the new tag. A presented data
 request is never withdrawn; a simulation assertion checks that an unaccepted
 request and its payload stay stable.
 
-Maintenance first drains the write buffer, then begins with one RAM-read cycle, then visits every way of each
-set in ascending way and set order. The next set is prefetched as the last way retires, keeping
+Maintenance first drains the write buffer, then reads the first set and
+visits every way of each set in ascending way and set order. The next set is prefetched as the last way retires, keeping
 the clean scan at one entry per cycle. Clean entries
 are invalidated immediately. Dirty entries issue one full-line write and are
 invalidated only after its successful response. An error terminates the walk,

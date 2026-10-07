@@ -113,7 +113,7 @@ class N2dPerfTests(unittest.TestCase):
 
     def test_pmon_and_cycle_lines(self) -> None:
         events = ("e2=100 e3=20 e4=60 e12=200 e13=2 e15=40 e16=4 e17=1 e19=1 e29=2 e30=5 "
-                  "e34=70 e64=10 e65=3 e66=1 e67=6 e80=4 e81=3 e82=1 e99=7")
+                  "e34=70 e64=10 e65=3 e66=1 e67=6 e80=4 e81=3 e82=1 e94=14 e95=4 e99=7")
         classes = ("retire=100 divide=10 uncached_wait=6 dmiss_wait=54 load_use=100 "
                    "mul_use=100 data_admission=0 serialize=5 ifetch_wait=20 halted=0 other=5")
         frame_classes = classes.replace("retire=100", "retire=50")
@@ -123,6 +123,8 @@ class N2dPerfTests(unittest.TestCase):
                   + f"pmon scope=total index=0 {events}\ncycles scope=total index=0 {classes}\n")
         result = n2d_perf.parse_report(report)
         total = result["pmon"]["total"]
+        self.assertEqual(total["events"]["DCACHE_WRITE_BUFFER_PENDING"], 14)
+        self.assertEqual(total["events"]["DCACHE_WRITE_BUFFER_WAIT"], 4)
         self.assertEqual(total["events"]["INSTRET"], 100)
         self.assertEqual(total["events"]["EVENT_99"], 7)
         self.assertEqual(total["cycles"]["other"], 5)

@@ -5278,10 +5278,30 @@
       }
     },
     "registry:n2d_dcache_write_buffer:test": {
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_dcache_write_buffer:test",
+        "run_id": "19c2c28fb65a4e83b3584ee0f1cbc58b",
+        "elapsed": 13.632880163000664,
+        "result": "PASS",
+        "recipe_sha256": "76ea543fbb7e733839fbe30e2828fdd93ab62f894c7da9101292707306f1950d",
+        "revision": "947c738dcdd1ebcd2f927f23033ea1876b45a573",
+        "profile": "n2d-wb-cocotb210-verilator5052-clean-v1",
+        "cache": "clean"
+      }
     },
     "registry:n2d_dcache_write_buffer_2way:test": {
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_dcache_write_buffer_2way:test",
+        "run_id": "05c32ac8e06e4aae957062cf798e1e4e",
+        "elapsed": 13.220511342999089,
+        "result": "PASS",
+        "recipe_sha256": "13b1bf8ce296a06025802e6f86418e3337b3408f628c341f4362c0910cb5fa56",
+        "revision": "947c738dcdd1ebcd2f927f23033ea1876b45a573",
+        "profile": "n2d-wb-cocotb210-verilator5052-clean-v1",
+        "cache": "clean"
+      }
     }
   }
 }
