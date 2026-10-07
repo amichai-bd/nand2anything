@@ -238,7 +238,7 @@ module n2l_icache #(
     assign demand_need = fetch_lookup_Q100H && !buf_hit_any && !(|owner_match);
     assign demand_issue = !bypass && !invalidate && inv_state_Q1H == INV_IDLE && demand_need &&
                           free_owner_valid && cache_ready && (tq_free_count >= 2);
-    assign prefetch_candidate = fetch_line + ((PREFETCH_DISTANCE >= 2 && next_line_covered) ? 2'd2 : 2'd1);
+    assign prefetch_candidate = fetch_line + n2l_pkg::CACHE_LINE_ADDR_W'((PREFETCH_DISTANCE >= 2 && next_line_covered) ? 2 : 1);
     assign prefetch_wanted = fetch_consumed;
     assign prefetch_sel_valid = prefetch_wanted || prefetch_req_valid_Q1H;
     assign prefetch_line_sel = prefetch_wanted ? prefetch_candidate : prefetch_req_line_Q1H;
