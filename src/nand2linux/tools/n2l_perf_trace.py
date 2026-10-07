@@ -219,7 +219,12 @@ def compare_counters(result, raw):
     """Compare a replay with the same job's counters (n2l_perf_report.Raw): the
     I-cache demand hit/miss events against ic.demand_hit/ic.demand_miss (exact)
     and the fetch latency histogram bin by bin, allowing the requests that cross
-    the window edges."""
+    the window edges. A stream capped by --trace-limit (dropped records) covers
+    only part of the window and is reported as truncated, never compared."""
+    written, dropped = raw.streams.get('events', (None, 0))
+    if dropped:
+        return {'truncated': True, 'records_written': written, 'records_dropped': dropped,
+                'exact': False, 'within_edges': False, 'ic_exact': False}
     phases = raw.phases()
     ic_hits = sum(raw.counters['ic.demand_hit'].values())
     ic_misses = sum(raw.counters['ic.demand_miss'].values())
@@ -230,7 +235,7 @@ def compare_counters(result, raw):
     edge = result['responses_without_enqueue']
     diff = sum(abs(lat.get(k, 0) - result['fetch_latency'].get(k, 0))
                for k in set(lat) | set(result['fetch_latency']))
-    return {'ic_hits_counters': ic_hits, 'ic_misses_counters': ic_misses,
+    return {'truncated': False, 'ic_hits_counters': ic_hits, 'ic_misses_counters': ic_misses,
             'ic_exact': (ic_hits, ic_misses) == (result['ic_hits'], result['ic_misses']),
             'latency_samples_counters': sum(lat.values()),
             'latency_samples_trace': sum(result['fetch_latency'].values()),

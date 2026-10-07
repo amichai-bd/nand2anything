@@ -103,6 +103,12 @@ class TraceReader(unittest.TestCase):
         self.assertTrue(check['within_edges'] and not check['exact'])
         raw = report.parse_counters('C ic.demand_hit 3 3\nC ic.demand_miss 3 2\nH mc.latency.fetch 3 14 2\n')
         self.assertFalse(trace.compare_counters(result, raw)['ic_exact'])
+        # A stream capped by --trace-limit is reported as truncated, not compared
+        raw = report.parse_counters('C ic.demand_hit 3 3\nC ic.demand_miss 3 1\nH mc.latency.fetch 3 14 2\n'
+                                    'T events 10 5\n')
+        check = trace.compare_counters(result, raw)
+        self.assertTrue(check['truncated'] and not check['within_edges'])
+        self.assertEqual(check['records_dropped'], 5)
 
     def test_report_miss_lifetimes_sees_fill_grants(self):
         data = record(10, 'dc_miss', 0, 0x4000) + enq(12, 3, 1, 0x4000) + grant(13, 'fill', 1, 0x4000)
