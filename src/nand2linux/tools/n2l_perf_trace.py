@@ -74,7 +74,9 @@ def lifetimes(records, read_capture=1):
     a grant and the next grant belong to that grant. Within one cycle the
     monitor writes the grant before the pin command, so a command in the grant's
     own cycle (a write's PRECHARGE when the next operation is captured in that
-    PRECHARGE cycle) belongs to the operation being closed. Reads: first data =
+    PRECHARGE cycle) belongs to the operation being closed, never to the new
+    one; when the closed operation predates the stream, it is listed as an
+    `unattributed` edge command. Reads: first data =
     column + read_capture, last data = first + 7; writes carry their data from
     the column command on. A request enqueued before the stream opened has
     `pre_window` set and no enqueue; a response with an in-window enqueue and no
@@ -107,7 +109,13 @@ def lifetimes(records, read_capture=1):
             entry['grant'] = record['cycle']
             closing, active = active, entry
         elif kind == 'sdram_cmd' and active is not None:
-            target = closing if (closing is not None and record['cycle'] == active['grant']) else active
+            target = active
+            if record['cycle'] == active['grant']:
+                target = closing
+                if target is None:
+                    done.append({'owner': 'unattributed', 'command': record['command'],
+                                 'cycle': record['cycle'], 'bank': record['bank']})
+                    continue
             command = record['command']
             if command == 'act':
                 target.setdefault('act', record['cycle'])

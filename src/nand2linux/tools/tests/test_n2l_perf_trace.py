@@ -80,6 +80,16 @@ class TraceReader(unittest.TestCase):
         self.assertEqual((fetch['owner'], fetch['act'], fetch['column'], fetch['precharge'], fetch['done']),
                          ('fetch', 134, 136, 144, 146))
 
+    def test_grant_cycle_command_never_goes_to_the_new_operation(self):
+        # Review repro: the closed operation predates the stream (no closing op)
+        data = enq(21, 1, 0, 0x1000, demand=True) + grant(22, 'fetch', 0, 0x1000) + cmd(22, 'pre')
+        data += cmd(24, 'act', 0, 5) + cmd(26, 'read') + cmd(34, 'pre') + done(36, 1, 0, 0x1000)
+        spans = trace.lifetimes(trace.decode(data))
+        edge = [s for s in spans if s['owner'] == 'unattributed']
+        fetch = [s for s in spans if s['owner'] == 'fetch'][0]
+        self.assertEqual([(e['command'], e['cycle']) for e in edge], [('pre', 22)])
+        self.assertEqual((fetch['act'], fetch['column'], fetch['precharge'], fetch['done']), (24, 26, 34, 36))
+
     def test_pre_window_requests_are_not_forwards(self):
         # Granted before its enqueue was traced, and a response with neither
         data = grant(10, 'fill', 2, 0x3000) + cmd(11, 'act', 0, 4) + cmd(13, 'read') + cmd(21, 'pre')

@@ -274,8 +274,9 @@ fetch queue carries its own demand tag (#268). Request lifetimes follow from
 the one-operation-at-a-time controller. The SDRAM commands between a grant and
 the next grant belong to it. The monitor writes a grant before a pin command of
 the same cycle, so a command in the grant's own cycle belongs to the operation
-being closed: a write's PRECHARGE when the next operation is captured in that
-PRECHARGE cycle. A read's first data is its column command plus the read
+being closed, never to the new one: a write's PRECHARGE when the next operation
+is captured in that PRECHARGE cycle. When the closed operation predates the
+stream, the command is listed as an unattributed edge command. A read's first data is its column command plus the read
 capture (`SDRAM_READ_CAPTURE`) and its last data seven cycles later. A request
 granted or answered without a traced enqueue is marked `pre_window` with an
 unknown enqueue. A response whose enqueue was traced but which had no grant is a
