@@ -104,7 +104,11 @@ class LinuxPathsTests(unittest.TestCase):
                 with self.subTest(registry=registry, target=name):
                     if (registry, name) in CACHED_UNIT_LINT_TARGETS:
                         self.assertEqual(target.sources[0], CACHED_UNIT_LINT)
-                        self.assertEqual(target.sources[1], 'src/nand2linux/rtl/core/n2l_pkg.sv')
+                        first = 1
+                        if name in PMON_CACHED_UNIT_TARGETS:
+                            self.assertEqual(target.sources[1], PMON_CACHE_LINT)
+                            first = 2
+                        self.assertEqual(target.sources[first], 'src/nand2linux/rtl/core/n2l_pkg.sv')
                         self.assertEqual(target.sources.count(CACHED_UNIT_LINT), 1)
                     else:
                         self.assertNotIn(CACHED_UNIT_LINT, target.sources)
@@ -596,6 +600,19 @@ G5_TARGET_NAMES = (
     'n2l_vga_enable_after7',
     'n2l_vga_reset_reacquire',
 )
+# Cached unit targets that list the cache-monitor control second, between the unit control and
+# n2l_pkg (exactly these; any other cached unit target keeps n2l_pkg second). Each needs both
+# controls: the unit control alone covers its 16 n2l_sdram_pkg UNUSEDPARAM diagnostics, the
+# cache-monitor control alone covers 10 D-cache composition diagnostics, 310 are covered by both
+# (strict inventory at 1ce8014, 0 uncovered).
+PMON_CACHE_LINT = 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v'
+PMON_CACHED_UNIT_TARGETS = {
+    # all three compose n2l_dcache_mc_fixture: the D-cache (cache-monitor waivers) over the
+    # queued MC and its n2l_sdram_pkg (unit-control waivers)
+    'n2l_dcache_mc_composed': 'issue 175 D-cache and MC ownership and byte scoreboard (#176)',
+    'n2l_dcache_mc_full_wb': 'issue 175 full MC write buffer and dirty replacement (#176)',
+    'n2l_dcache_fence_clean': 'issue 241 fence.i D-cache clean through the MC (#280)',
+}
 CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                  ('n2l_vga_ram_contract', 'n2l_boot_rom_contract', 'n2l_boot_rom_record',
                                   'n2l_boot_rom_plusarg',
@@ -617,7 +634,8 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   # strict inventory (#203)
                                   'n2l_mc_bounded_read_classes', 'n2l_mc_full_writeback_forward',
                                   'n2l_mc_mixed_classes', 'n2l_mc_partial_write_order',
-                                  'n2l_mc_queued_owners') + G5_TARGET_NAMES)
+                                  'n2l_mc_queued_owners') + G5_TARGET_NAMES
+                                  + tuple(PMON_CACHED_UNIT_TARGETS))
 CACHED_UNIT_LINT_TARGET_NAMES = tuple(t for _, t in CACHED_UNIT_LINT_TARGETS)
 # Two exact -file patterns per exemption: the repository-relative path the native
 # compile passes, and the slash-bound absolute suffix the cocotb driver passes.
