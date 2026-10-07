@@ -454,11 +454,12 @@ module n2d_dcache #(
     logic prefetch_present;
     assign prefetch_present = prefetch_inflight && !regs_q.prefetch_accepted;
     logic select_prefetch;
-    // The candidate stays internal until demand has drained and an idle
-    // edge lets the next CPU request take priority. Once offered, it holds.
+    // The candidate stays internal until demand has completed. A hit or
+    // response may finish on this edge, but any new CPU request wins.
+    // Once offered, the line request holds until accepted.
     assign select_prefetch = regs_q.prefetch_valid && !regs_q.prefetch_presented &&
-        regs_q.state == STATE_IDLE && !cpu_request_valid_i &&
-        !regs_q.cpu_response_valid && !maintenance_valid_i &&
+        (regs_q.state == STATE_IDLE || lookup_hit) && !cpu_request_valid_i &&
+        !maintenance_valid_i &&
         !regs_q.write_buffer_valid && !regs_q.write_buffer_active;
     logic demand_request;
     assign demand_request = !prefetch_inflight && !regs_q.write_buffer_active &&
