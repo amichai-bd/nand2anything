@@ -25,7 +25,7 @@ NETS = ('clint_req_o', 'vga_req_o', 'host_ram_req_o', 'host_clint_req_o',
         'host_vga_req_o', 'warm_reset_req_o', 'host_warm_reset_req_o')
 # The uncontrolled Verilator inventory of this closure has 314 exact subjects; the control
 # waives exactly those, including the two reset/assertion subjects of the controlled run.
-CLOSURE_SHA = 'c18b53fd3e480f19f018dd4b9467755d8fbbbf5199b3546f46db47668f363d66'
+CLOSURE_SHA = 'be51b5efc301d0bf2f7bd148c2e989bddc4827085b30bb18613c45b30d9f342a'
 
 
 def check_closure(sources, reader):
