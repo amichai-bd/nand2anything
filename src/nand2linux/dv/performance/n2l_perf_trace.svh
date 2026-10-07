@@ -88,6 +88,7 @@ if (TELEMETRY) begin : g_trace
     logic [1:0] ic_used_q, ic_demand_q;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ic_line_q [2];
     logic fence_open;
+    logic [31:0] fence_target;
     initial begin
         efd = 0; rfd = 0; events_written = 0; events_dropped = 0; retires_written = 0; retires_dropped = 0;
         fence_open = 1'b0;
@@ -204,13 +205,15 @@ if (TELEMETRY) begin : g_trace
                 if (`N2L_PERF_IC.owner_used[i] && `N2L_PERF_IC.owner_Q1H[i].demand && ic_used_q[i] && !ic_demand_q[i] &&
                     `N2L_PERF_IC.owner_Q1H[i].speculative && `N2L_PERF_IC.owner_Q1H[i].line == ic_line_q[i])
                     event_record(n2l_perf_pkg::EV_IC_PROMOTE, 16'(i), {`N2L_PERF_IC.owner_Q1H[i].line, 4'd0}, 0);
-            // fence.i: id 0 at the fence, id 1 at the next retirement; address and
-            // aux carry the D-cache eviction and I-cache invalidation counts, so
-            // the reader reports lines cleaned and invalidations per fence
+            // fence.i: id 0 at the fence (its refetch redirect), id 1 when the
+            // refetched instruction (the redirect target) retires; address and aux
+            // carry the D-cache eviction and I-cache invalidation counts, so the
+            // reader reports the span, lines cleaned and invalidations per fence
             if (`N2L_PERF_CTRL.fence_i_Q102H) begin
                 event_record(n2l_perf_pkg::EV_FENCE_I, 0, `N2L_PERF_DC.evict_count, `N2L_PERF_IC.invalidate_count);
                 fence_open <= 1'b1;
-            end else if (fence_open && retire_valid) begin
+                fence_target <= `N2L_PERF_IF.next_pc_Q100H;
+            end else if (fence_open && retire_valid && retire.pc == fence_target) begin
                 event_record(n2l_perf_pkg::EV_FENCE_I, 1, `N2L_PERF_DC.evict_count, `N2L_PERF_IC.invalidate_count);
                 fence_open <= 1'b0;
             end

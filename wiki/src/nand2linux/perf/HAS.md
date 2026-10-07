@@ -265,7 +265,7 @@ owns the name table.
 | `phase` (19) | new phase | 0 | previous phase |
 | `fetch_redirect` (20) | `{12'b0, refetch, trap, branch target, debug reset}` | target PC | 0 |
 | `ic_promote` (21) | I-cache owner | line | 0 |
-| `fence_i` (22) | 0 at the fence, 1 at the next retirement | D-cache eviction count | I-cache invalidation count |
+| `fence_i` (22) | 0 at the fence's refetch redirect, 1 when the refetched instruction retires | D-cache eviction count | I-cache invalidation count |
 
 The fetch demand/prefetch bits are derived passively from the I-cache owner
 that issued the request. The bit's field stays when the memory controller's
@@ -279,8 +279,14 @@ histogram except for requests that cross the window edges, which the reader
 reports.
 
 Trace volume is bounded by `--trace-limit` records per stream (dropped records
-are counted). Its measured size and runtime cost per million instructions are
-recorded in the [DV plan](DV.md#per-request-trace).
+are counted; a capped stream covers only the start of the window, and the
+reader reports it as truncated instead of comparing it). A Linux user_init
+window produces about 2.9 million records (46 MB) per million instructions.
+`--trace-limit` must allow that for the window, e.g. 4 000 000 for a
+750 000-instruction Fast window; the default of 1 000 000 covers about a third
+of a million instructions. The traced and untraced wall times and peak
+simulator memory are equal within host noise (DV plan
+[per-request trace](DV.md#per-request-trace)).
 
 ## Comparison and convergence
 

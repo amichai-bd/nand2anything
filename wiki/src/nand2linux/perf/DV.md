@@ -78,7 +78,13 @@ One single-phase Fast window is run twice from the same snapshot, with
 counter must be identical. `n2l_perf_trace.py <job>` on the traced job must
 reproduce `ic.demand_hit`/`ic.demand_miss` exactly and `mc.latency.fetch`
 within the reported edge requests. The run records the trace size per million
-instructions and the traced/untraced wall ratio.
+instructions and the traced/untraced wall ratio. Reference result, two user_init
+windows of about 750 000 instructions:
+- signatures and counters are identical traced and untraced;
+- the replay matches I-cache demand hits/misses and the full fetch latency
+  histogram exactly (61 459 and 67 506 samples, no edge requests);
+- about 2.13 to 2.18 million records (34 MB) per window;
+- about 35 s per window either way, with 111 MB peak simulator memory.
 
 ## Reproduction
 
