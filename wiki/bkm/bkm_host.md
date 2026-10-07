@@ -39,6 +39,7 @@ remediation all point at them first.
 | Quartus Prime Lite 25.1std | `~/intelFPGA_lite/25.1/quartus` | A native Linux install, also on WSL2. It is the nand2tetris default `QUARTUS_BIN` and the nand2linux console default. |
 | Verilator 5.052 | `~/tools/verilator-5.052` (source build) | On Arch, the distribution package is acceptable when it reports exactly 5.052. |
 | DTC 1.7.2 | `~/tools/dtc-1.7.2` (source build) on Ubuntu; `/usr/bin/dtc` on Arch | Pass it to the nand2linux boot build with `--dtc`. |
+| Clang/LLD 18.1.8 | `~/tools/llvm-18.1.8` | Exact upstream Ubuntu 18.04 binaries; [user-space install](#clang-and-lld). |
 | Windows Quartus (WSL2 fallback only) | `/mnt/c/altera_lite/25.1std/quartus` through `quartus-shims` | Use it only when a native install is impossible. Some flows differ: see #178. |
 
 The shell profile (`~/.bashrc`) holds one marked block. Keep exactly one copy
@@ -65,7 +66,7 @@ Tiers: **core** is required for simulation and the level0 merge gate.
 The host check fails on a missing core item and on a missing or wrong
 Quartus (`quartus`, `quartus-sh`). It warns on the other synth items
 (`quartus-bin`, `quartus-rootdir`) and on missing software items. It checks every core, synth and software row except clang/lld,
-whose binary hash pin is host-specific.
+whose separate binary hash checks are owned by the VGA-helper regression.
 
 | Tool | Pinned version | Tier | Needed by | Ubuntu 24.04 / WSL2 | Arch / Omarchy |
 | --- | --- | --- | --- | --- | --- |
@@ -79,7 +80,7 @@ whose binary hash pin is host-specific.
 | Quartus Prime Lite | 25.1std.0 Build 1129 with MAX 10 and Cyclone IV device files | synth | every Quartus flow; `quartus_pgm`/`jtagconfig` for boards | [native install](#quartus) | [native install](#quartus) |
 | RISC-V GCC, binutils (`gcc objcopy nm readelf objdump` under `riscv64-unknown-elf-`) | GCC 13.2.0, binutils 2.42 | software | nand2linux boot/monitor/loader, nand2doom images | `sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf` (exactly 13.2.0/2.42) | [Ubuntu packages through distrobox](#risc-v-toolchain-on-arch) |
 | DTC | 1.7.2 | software | nand2linux boot device tree | [source build](#dtc) (apt has 1.7.0) | `sudo pacman -S --needed dtc` |
-| clang-18, ld.lld-18 | pinned by binary SHA-256 in `src/nand2linux/tools/vga_helper_regression.py` | software | nand2linux VGA-helper and host-relay regressions | `sudo apt install clang-18 lld-18` | set `N2L_CLANG`/`N2L_LLD` to a matching build; the hash pin is host-specific |
+| clang-18, ld.lld-18 | 18.1.8, pinned by binary SHA-256 in `src/nand2linux/tools/vga_helper_regression.py` | software | nand2linux VGA-helper and host-relay regressions | [user-space install](#clang-and-lld) (apt's 18.1.3 does not match) | same exact binary pins |
 | cpio, patch | — | software | nand2linux Buildroot image (`linux_software.py`) | `sudo apt install cpio patch` | `sudo pacman -S --needed cpio patch` |
 | pyserial | 3.5 | board | live UART tools | `sudo apt install python3-serial`; WSL2 COM ports use a native Windows Python with pyserial (`--windows-python`) | `sudo pacman -S --needed python-pyserial` |
 | ffmpeg, v4l-utils | — | board | board webcam skill | `sudo apt install ffmpeg v4l-utils` | `sudo pacman -S --needed ffmpeg v4l-utils` |
@@ -91,6 +92,19 @@ Pure-Python flows need nothing else. These are the nand2tetris and nand2mario
 software tools, and the Doom picolibc extraction.
 
 ## Procedures
+
+### Linux vendor inputs in worktrees
+
+`git lfs fetch` populates the clone's shared LFS store. Linux input verification
+and staging resolve canonical pointers to that store and check each object's
+manifest size and SHA256, so a new worktree can retain its small pointer files.
+They do not download or rewrite inputs. This avoids duplicating the archives
+in every issue or review worktree. See the
+[vendor contract](../tools/n2l-vendor/SPEC.md).
+
+If another tool needs materialized files, run
+`git lfs checkout src/nand2linux/sw/third_party` in that worktree after fetching.
+This copies local objects into the worktree without network access.
 
 ### Verilator
 
@@ -105,6 +119,63 @@ make -j$(nproc) && make install
 
 Build prerequisites are `autoconf flex bison help2man perl` plus the
 compiler. On Ubuntu, also install `libfl-dev zlib1g-dev`.
+
+### Clang and LLD
+
+The existing binary pins match the upstream **LLVM 18.1.8 Ubuntu 18.04
+x86_64** release. Version equality alone does not satisfy them. The archive
+SHA256 is published by its builder in the
+[LLVM release thread](https://discourse.llvm.org/t/18-1-8-has-been-tagged/79726).
+The Ubuntu 18.04 `libtinfo5` package supplies its missing `libtinfo.so.5` on
+Ubuntu 24.04; its SHA256 is from the
+[Ubuntu bionic-updates package index](https://archive.ubuntu.com/ubuntu/dists/bionic-updates/main/binary-amd64/Packages.xz).
+Both installs stay beneath the user's tools directory and require no sudo.
+
+From an issue worktree, use a fresh output directory:
+
+```bash
+set -euo pipefail
+mkdir -p workdir/llvm-18.1.8 "$HOME/tools/llvm-18.1.8"
+curl -fL --connect-timeout 20 --max-time 600 \
+  https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/clang%2Bllvm-18.1.8-x86_64-linux-gnu-ubuntu-18.04.tar.xz \
+  -o workdir/llvm-18.1.8/release.tar.xz
+echo '54ec30358afcc9fb8aa74307db3046f5187f9fb89fb37064cdde906e062ebf36  workdir/llvm-18.1.8/release.tar.xz' | sha256sum -c -
+tar -xJf workdir/llvm-18.1.8/release.tar.xz \
+  -C "$HOME/tools/llvm-18.1.8" --strip-components=1 --wildcards \
+  '*/bin/clang-18' '*/bin/lld' '*/lib/clang/18/include/*' '*/lib/clang/18/lib/*'
+curl -fL --connect-timeout 20 --max-time 60 \
+  https://archive.ubuntu.com/ubuntu/pool/main/n/ncurses/libtinfo5_6.1-1ubuntu1.18.04.1_amd64.deb \
+  -o workdir/llvm-18.1.8/libtinfo5.deb
+echo 'f7a59966bba0f997dd1bee0994c43cd563026a81e791cacc6540a2a8c9a49e53  workdir/llvm-18.1.8/libtinfo5.deb' | sha256sum -c -
+dpkg-deb -x workdir/llvm-18.1.8/libtinfo5.deb "$HOME/tools/llvm-18.1.8/compat"
+ln -s lld "$HOME/tools/llvm-18.1.8/bin/ld.lld"
+cat > "$HOME/tools/llvm-18.1.8/env.sh" <<'EOF'
+export N2L_CLANG="$HOME/tools/llvm-18.1.8/bin/clang-18"
+export N2L_LLD="$HOME/tools/llvm-18.1.8/bin/ld.lld"
+export LD_LIBRARY_PATH="$HOME/tools/llvm-18.1.8/compat/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+EOF
+source "$HOME/tools/llvm-18.1.8/env.sh"
+sha256sum "$N2L_CLANG" "$N2L_LLD"
+"$N2L_CLANG" --version
+"$N2L_LLD" --version
+```
+
+Stop on any failed download or checksum; do not execute unverified binaries.
+Compare the executable hashes with the unchanged
+[VGA helper pins](../../src/nand2linux/sw/vga_text/README.md#pinned-local-toolchain-and-bounded-command).
+Keep the `ld.lld` invocation name: LLD chooses its driver from `argv[0]`.
+The selected headers and sanitizer runtimes support the sanitized host-relay
+tests; compilation still obeys the host budget. After verifying the install,
+delete the two downloaded archives. Opt in by sourcing `env.sh` only in the
+nand2linux command's shell; do not add these exports to the shared shell
+profile. For example, after the host-budget gate:
+
+```bash
+setsid --wait timeout -k 30 1800 bash -c \
+  'source "$HOME/tools/llvm-18.1.8/env.sh"; exec python3 tools/build/regress.py run --level level1 --area linux --jobs 1'
+```
+
+This leaves other projects' compiler selection and library environment intact.
 
 ### Quartus
 

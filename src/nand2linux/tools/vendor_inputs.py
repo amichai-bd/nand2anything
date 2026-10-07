@@ -13,6 +13,39 @@ import linux_software as software
 VENDOR = software.PROJECT / 'sw/third_party'
 
 
+def lfs_media(root):
+    result = subprocess.run(['git', '-C', str(root), 'lfs', 'env'],
+                            capture_output=True, text=True, timeout=10)
+    media = next((line.removeprefix('LocalMediaDir=') for line in result.stdout.splitlines()
+                  if line.startswith('LocalMediaDir=')), None)
+    if result.returncode or not media or not Path(media).is_absolute():
+        raise ValueError('cannot locate shared LFS store; run git lfs install and git lfs fetch')
+    return Path(media).resolve()
+
+
+def source_path(root, row):
+    """Resolve a checked-out input or its exact pointer in Git's shared LFS store."""
+    path = root / row['file']
+    if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError('vendor source escapes project')
+    if not path.is_file() or path.stat().st_size > 1024:
+        return path
+    pointer = re.fullmatch(
+        rb'version https://git-lfs.github.com/spec/v1\n'
+        rb'oid sha256:([0-9a-f]{64})\nsize ([0-9]+)\n', path.read_bytes())
+    if pointer is None:
+        return path
+    digest, size = pointer.groups()
+    digest = digest.decode('ascii')
+    if digest != row['sha256'] or int(size) != row['bytes']:
+        raise ValueError('LFS pointer differs from vendor manifest')
+    store = lfs_media(root)
+    source = store / digest[:2] / digest[2:4] / digest
+    if any(p.is_symlink() for p in (source, source.parent, source.parent.parent)):
+        raise ValueError('shared LFS source escapes store')
+    return source
+
+
 def verify(root=VENDOR):
     manifest = json.loads((root / 'manifest.json').read_text())
     if manifest.get('schema') != 1 or not manifest.get('files'):
@@ -26,11 +59,11 @@ def verify(root=VENDOR):
         if row['output'] in seen:
             raise ValueError('duplicate output')
         seen.add(row['output'])
-        path = root / row['file']
-        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-            raise ValueError('vendor source escapes project')
+        path = source_path(root, row)
         if not path.is_file() or path.stat().st_size != row['bytes'] or software.sha(path) != row['sha256']:
-            raise ValueError(f'vendor bytes missing or changed: {row["file"]}; run git lfs pull')
+            raise ValueError(f'vendor bytes missing or changed: {row["file"]}; '
+                             'run git lfs fetch to populate the shared store; '
+                             'git lfs checkout src/nand2linux/sw/third_party optionally materializes this worktree')
         if row['kind'] == 'git-bundle':
             name = row['output'].removesuffix('-source')
             if name not in ('buildroot', 'opensbi') or row['output'] != name + '-source':
@@ -80,7 +113,7 @@ def stage(output):
     cfg = software.config()
     output.mkdir(parents=True)
     for row in manifest['files']:
-        source = VENDOR / row['file']
+        source = source_path(VENDOR, row)
         target = output / row['output']
         if row['kind'] == 'git-bundle':
             software.run(['git', 'clone', '--no-checkout', str(source), str(target)], timeout=180,
