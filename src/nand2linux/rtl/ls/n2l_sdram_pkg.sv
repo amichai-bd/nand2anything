@@ -1,9 +1,9 @@
 // nand2linux SDRAM stack package (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. The SDR SDRAM timing profile of the board part (ISSI IS42S16320D,
-//    64 MB, 16-bit): conservative 25 MHz / CL2 / BL8 timings, kept as cycle
+//    64 MB mapped, 32-bit): conservative 25 MHz / CL2 / BL4 timings, kept as cycle
 //    counts (run at 25 MHz).
-// 2. The 26-bit device geometry: bank[25:24], row[23:11], column[10:1].
+// 2. The 26-bit device geometry: bank[25:24], row[23:12] (pin A12=0), column[11:2].
 // 3. The command, phase, and state records of n2l_sdram_ctrl.
 // 4. The write-buffer depth and records of n2l_mem_ctrl.
 //----------------------------------------------------------
@@ -31,21 +31,22 @@ package n2l_sdram_pkg;
     // its edge CL - 1 later, so the controller's edge CL - 1 cycles after the
     // command samples it (CL captures the burst shifted by one beat).
     localparam int SDRAM_READ_CAPTURE     = SDRAM_CAS_LATENCY - 1;
-    localparam int SDRAM_BURST_BEATS      = 8;
+    localparam int SDRAM_BURST_BEATS      = 4;
     localparam int SDRAM_TRP              = 2;
     localparam int SDRAM_TRCD             = 2;
     localparam int SDRAM_TRC              = 3;
     localparam int SDRAM_TWR              = 2;
     localparam int SDRAM_TMRD             = 2;
-    // Mode register: CL2, sequential, burst length 8
-    localparam logic [12:0] SDRAM_MODE_VALUE = 13'h023;
+    // Mode register: CL2, sequential, burst length 4
+    localparam logic [12:0] SDRAM_MODE_VALUE = 13'h022;
 
-    // Geometry: 4 banks x 8192 rows x 1024 columns x 16 bits = 64 MiB
+    // Geometry: 4 banks x 4096 mapped rows x 1024 columns x 32 bits = 64 MiB;
+    // the devices have 8192 rows, but their row pin A12 stays zero
     localparam int SDRAM_ADDR_W = 26;
     localparam int SDRAM_BANK_W = 2;
-    localparam int SDRAM_ROW_W  = 13;
+    localparam int SDRAM_ROW_W  = 12;
     localparam int SDRAM_COL_W  = 10;
-    localparam int SDRAM_DATA_W = 16;
+    localparam int SDRAM_DATA_W = 32;
     localparam int SDRAM_LINE_W = SDRAM_DATA_W * SDRAM_BURST_BEATS;   // 128
     localparam int SDRAM_MASK_W = SDRAM_LINE_W / 8;                    // 16 bytes
     localparam int SDRAM_HALF_ADDR_W = SDRAM_ADDR_W - 1;               // halfword index

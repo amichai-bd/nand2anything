@@ -72,8 +72,9 @@ module n2l_software_console_fixture (
     output int          sdram_event_offset,
     // Read-only copies of the public SoC/device wires, for G2 burst witnesses.
     output logic [12:0] sdram_pin_address,
-    output logic [1:0] sdram_pin_bank, sdram_pin_mask,
-    output logic [15:0] sdram_pin_data,
+    output logic [1:0] sdram_pin_bank,
+    output logic [3:0] sdram_pin_mask,
+    output logic [31:0] sdram_pin_data,
     output logic [2:0] sdram_pin_command,
     output logic sdram_pin_clock, sdram_pin_cke, sdram_pin_cs_n
 );

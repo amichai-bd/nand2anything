@@ -9,7 +9,7 @@ module n2l_boot_sdram_board_fixture (
     input  logic [127:0] request_data,
     input  logic [15:0]  request_mask,
     input  logic         device_drive,
-    input  logic [15:0]  device_data,
+    input  logic [31:0]  device_data,
     output logic         request_ready,
     output logic         response_valid,
     output logic [127:0] response_data,
@@ -27,9 +27,9 @@ module n2l_boot_sdram_board_fixture (
     output logic         dram_cke,
     output logic         dram_cs_n,
     output logic         dram_clk,
-    output logic         dram_dqml,
-    output logic         dram_dqmh,
-    output logic [15:0]  dram_data
+
+    output logic [3:0]   dram_dqm,
+    output logic [31:0]  dram_data
 );
     logic ctrl_req_valid, ctrl_req_write, ctrl_req_ready, ctrl_resp_valid;
     logic [25:0] ctrl_req_address;
@@ -97,8 +97,7 @@ module n2l_boot_sdram_board_fixture (
         .dram_cke      (dram_cke),
         .dram_cs_n     (dram_cs_n),
         .dram_clk      (dram_clk),
-        .dram_dqml     (dram_dqml),
-        .dram_dqmh     (dram_dqmh),
+        .dram_dqm     (dram_dqm),
         .dram_data     (dram_data)
     );
 endmodule

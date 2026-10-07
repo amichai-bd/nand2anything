@@ -12,19 +12,20 @@ module n2l_sdram_board_fixture #(
     input logic [127:0] request_data,
     input logic [15:0] request_mask,
     input logic device_drive,
-    input logic [15:0] device_data,
+    input logic [31:0] device_data,
     output logic request_ready, response_valid, idle, initialized,
     output logic [127:0] response_data,
     output logic [31:0] refresh_count,
     output logic [12:0] dram_addr,
     output logic [1:0] dram_bank,
     output logic dram_ras_n, dram_cas_n, dram_we_n, dram_cke, dram_cs_n,
-    output logic dram_clk, dram_dqml, dram_dqmh,
-    output logic [15:0] dram_data
+    output logic dram_clk,
+    output logic [3:0] dram_dqm,
+    output logic [31:0] dram_data
 );
-    tri [15:0] dram_dq;
+    tri [31:0] dram_dq;
     logic unused_memory_safe, unused_reinit_done, unused_engine_ready;
-    assign dram_dq = device_drive ? device_data : 16'bz;
+    assign dram_dq = device_drive ? device_data : 32'bz;
     assign dram_data = dram_dq;
     n2l_sdram_ctrl #(
         .REFRESH_INTERVAL(REFRESH_INTERVAL), .REFRESH_DEADLINE(REFRESH_DEADLINE), .READ_CAPTURE(CAPTURE)
@@ -40,6 +41,6 @@ module n2l_sdram_board_fixture #(
         .refresh_count(refresh_count), .DRAM_ADDR(dram_addr), .DRAM_BA(dram_bank),
         .DRAM_RAS_N(dram_ras_n), .DRAM_CAS_N(dram_cas_n), .DRAM_WE_N(dram_we_n),
         .DRAM_CKE(dram_cke), .DRAM_CS_N(dram_cs_n), .DRAM_CLK(dram_clk),
-        .DRAM_DQML(dram_dqml), .DRAM_DQMH(dram_dqmh), .DRAM_DQ(dram_dq)
+        .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq)
     );
 endmodule

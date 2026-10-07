@@ -74,7 +74,7 @@ module n2l_boot_dma_board_fixture (
     output logic         diag_resp_valid,
     output logic [127:0] diag_resp_data,
     input  logic         device_drive,
-    input  logic [15:0]  device_data,
+    input  logic [31:0]  device_data,
     output logic [1:0]   credits,
     output logic         writes_drained,
     output logic         accepted_valid,
@@ -107,9 +107,9 @@ module n2l_boot_dma_board_fixture (
     output logic         dram_cke,
     output logic         dram_cs_n,
     output logic         dram_clk,
-    output logic         dram_dqml,
-    output logic         dram_dqmh,
-    output logic [15:0]  dram_data
+
+    output logic [3:0]   dram_dqm,
+    output logic [31:0]  dram_data
 );
     logic board_req_valid, board_req_write, board_req_ready;
     logic [25:0] board_req_address;
@@ -157,7 +157,7 @@ module n2l_boot_dma_board_fixture (
         .dram_ras_n(dram_ras_n), .dram_cas_n(dram_cas_n),
         .dram_we_n(dram_we_n), .dram_cke(dram_cke),
         .dram_cs_n(dram_cs_n), .dram_clk(dram_clk),
-        .dram_dqml(dram_dqml), .dram_dqmh(dram_dqmh),
+        .dram_dqm(dram_dqm),
         .dram_data(dram_data)
     );
 endmodule

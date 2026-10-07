@@ -48,7 +48,7 @@ class Driver:
             assert int(d.dram_cke.value) == 1 and int(d.dram_cs_n.value) == 0
             data = self.model.pins(self.cycle, cmd, int(d.dram_addr.value),
                                    int(d.dram_bank.value), int(d.dram_data.value),
-                                   int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+                                   int(d.dram_dqm.value))
             # Four ns after device edge, well before next controller edge.
             await Timer(3, unit='ns')
             d.device_data.value = data
@@ -123,7 +123,7 @@ async def campaign(dut, capture):
         for _ in range(300):
             await driver.step()
         assert len(driver.model.refresh) >= 3
-        assert driver.model.write_beats == driver.model.write_commands * 8
+        assert driver.model.write_beats == driver.model.write_commands * 4
         assert len(driver.responses) == driver.model.read_commands
         assert not driver.model.reads and driver.model.write is None
     assert matches == mismatches == 1

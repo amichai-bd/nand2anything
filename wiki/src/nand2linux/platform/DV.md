@@ -442,10 +442,10 @@ unchanged canonical controller with a resolved DQ fixture and independent
 Python device, not the SV model `n2l_sdram_model`. Both targets use
 12.5MHz/80ns, refresh interval62/deadline97, seed102, 20,000 aggregate cycles,
 2ms simulated-time and60s wall caps. The package power-up remains5000 cycles:
-400us at this clock, not200us. Mode remains CL2/sequential BL8 (0x023).
+400us at this clock, not200us. Mode remains CL2/sequential BL4 (0x022).
 
 The first device halfword is driven4ns after device edge n+CL-1; seven distinct
-successive halfwords follow, with0xdead poison outside the burst. The alternate
+successive 32-bit words follow, with0xdeaddead poison outside the burst. The alternate
 schedule drives first data after n+CL. Each controller capture offset must
 match exactly its corresponding schedule and demonstrably mismatch the other.
 Capture1 is the board configuration; capture2 is a deliberate negative-control
@@ -591,7 +591,7 @@ fixture models its handshake; actual SDRAM/controller timing and backing
 memory still require a separate composed board test.
 
 `n2l_boot_dma_board` runs at the 12.5 MHz board profile through the boot
-owner mux and existing controller into an independent BL8/CL2 public-pin Python device, including
+owner mux and existing controller into an independent BL4/CL2 public-pin Python device, including
 initialization and refresh. It transfers a 4096-byte frame and a 19-byte
 tail, holds commit until each real write drains, then reads all 258 stored
 16-byte lines back through the controller and compares exact bytes. The
@@ -1250,8 +1250,8 @@ captures public request/ready immediately before each controller rising edge
 and observes commands/DQ after the actual device edge (controller falling
 edge). Its [oracle](../../../../src/nand2linux/dv/memory/sdram_g3_oracle.py)
 uses accepted request bytes and masks, never model storage or controller state.
-It requires the full5000-cycle power-up, PRECHARGE ALL/eight REFRESH/MODE0x023,
-all four banks and row/column boundaries, unique eight-halfword lines, all16
+It requires the full5000-cycle power-up, PRECHARGE ALL/eight REFRESH/MODE0x022,
+all four banks and row/column boundaries, unique four-word lines, all16
 individual byte enables plus zero/full/alternating masks, captured payloads
 while busy, and exactly one response per read and none per write. Every line
 is initialized by actual writes before masked readback. This20-mask matrix
@@ -1262,7 +1262,7 @@ spacing from public pins alone: every column command exactly tRCD (2) after
 its ACT, a read's PRECHARGE ALL exactly at READ + BL (inside the burst), a
 write's exactly tWR after its last beat, every ACT at least tRP after the
 preceding PRECHARGE, and every response exactly READ + (CL - 1) + BL; chained
-ACTs follow a read by 12 cycles and a write by 13. A periodic
+ACTs follow a read by 8 cycles and a write by 9. A periodic
 refresh earlier than the interval is accepted only from interval - 32 and
 only in a cycle with no request presented. The continuous-valid stream
 therefore also proves capture in a read's response cycle and a write's
@@ -1280,7 +1280,7 @@ The same driver steps a shadow of the independent board device
 ([`sdram_board_device.Device(delay=1)`](../../../../src/nand2linux/dv/memory/sdram_board_device.py),
 the [board-profile boundary](#g3-board-profile-capture-boundary)'s schedule)
 with the pins it observes after every device edge. Wherever that device drives
-a read beat, the resolved DQ must carry the same halfword at the same device
+a read beat, the resolved DQ must carry the same 32-bit word at the same device
 edge; at every other edge outside a write burst DQ must be released. This is the
 directed proof that the model's beat 0 leaves at device edge n + CL - 1, the
 part's edge ([read capture](MAS.md#sdram-device-clock-and-read-capture)): a
@@ -1737,7 +1737,7 @@ of one of the four dirty candidate lines of that set (the victim depends on
 the replacement state and is recorded); it holds beyond the seven cycles,
 bounded, until both are seen. A recorded WRITE is the model accepting the
 burst's column command: it proves the eviction's service was initiated
-inside the window, not that all eight beats completed or that the memory
+inside the window, not that all four beats completed or that the memory
 was drained; the gate proves overlap and architectural effects, not
 whole-memory drain completion. Windows are disjoint on the oracle's samples:
 the command sampled in the request cycle was registered before the request
@@ -1928,7 +1928,7 @@ readiness are not an executed behavioral acceptance result.
 The fixture exposes read-only copies of actual SoC SDRAM pins. The independent
 [`event oracle`](../../../../src/nand2linux/dv/platform/g2_events.py) reconstructs
 bank/row/column and checks every column-event index; dirty completion requires
-all eight16-bit beats, both byte masks and subsequent PRECHARGE, not just a
+all four32-bit beats, all four byte masks and subsequent PRECHARGE, not just a
 WRITE command. The two
 [`programs`](../../../../src/nand2linux/dv/platform/g2_programs.py) require:
 
@@ -1938,12 +1938,12 @@ WRITE command. The two
   exact effective address and unshifted access-size mask, not just a matching
   payload. Retire mask is1/3/15 for byte/half/word and store data is raw rs2;
   the LS adapter shifts mask/data onto word lanes separately. Actual lane
-  merging is checked through load results and all eight SDRAM DQ/DQM beats.
+  merging is checked through load results and all four SDRAM DQ/DQM beats.
 - Four dirty same-set lines and a fifth allocation, an observed candidate
-  victim's exact BL8 data, and external refill before its correct re-read.
+  victim's exact BL4 data, and external refill before its correct re-read.
   The posted write buffer may drain after the allocation load retires: each
   candidate witness is bounded after the fourth store and before its own
-  named reload retirement. All eight data/DQM0 beats must complete, followed
+  named reload retirement. All four data/DQM beats must complete, followed
   by PRECHARGE and a same-line external READ before that checked reload.
   At least one such witness is mandatory; all observed qualifying bursts are
   checked and retained. This does not impose drain-before-allocation ordering.
@@ -3528,3 +3528,23 @@ Warm reset with a pending store fill is covered by
 `n2l_warm_reset_soc_stalls` (reset [DV](../reset/DV.md)): its dirty-eviction
 phase requires an accepted, unreturned D fill owner and a queued MC writeback
 at the actual request acceptance.
+
+## x32 SDRAM interface coverage
+
+The fixed 25 MHz x32 controller uses CL2/BL4, four DQM lanes, bank byte bits
+`[25:24]`, row `[23:12]` (device A12 zero), column `[11:2]`, and byte lane
+`[1:0]`. The G3 directed controller and composed MC pin oracle independently
+check boundary columns/rows in every bank, distinct 32-bit beat placement,
+all sixteen individual byte enables and alternating/full/zero masks. The
+Python board-pin device observes four 32-bit beats with four masks; its
+physically timed phase targets retain the correct half-period and delayed
+phase/capture negative controls. Host oracle mutation checks retain beat,
+mask, geometry and early-precharge rejection.
+
+The model's halfword storage/backdoor and boot images remain compatible.
+Boot-DMA pin, stored-image digest, queued MC, warm-reset and Linux-shell
+oracles cover the widened compositions. The performance monitor derives bus
+occupancy beats from `SDRAM_BURST_BEATS`, which is also part of the report's
+source identity. Fast and Standard A/B compare IPC and fetch/fill latency at
+the committed source; Quartus closure and physical boot/digest/donut evidence
+remain separate acceptance gates.

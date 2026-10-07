@@ -11,11 +11,11 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '3ea9402dd59274f96034c691e487d29a2f0cfcf709580c186c2e47ec33a995c8', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e9c364352cabc2ab27cf9c6484c8e827e781568a30bbe0168fa8fc02400f1429', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '351c562d95e04d51031622270f829d34345cdc146a346f00c1710f79be526a3d', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd483aa61eccf9a229a8f1f6097b7848d3daeb488139db1fb136276ef7231cc2a', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8126f871df34a86c729f7287cf211df4386ffebad1d3351483594e472838c0d1', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f9787a2091c9e2b2d6dd27906cd7c15df77a55d72aa2229e1e4c100bcb7f6387', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
     'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
-    'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv': '8ab80a31ea895fd2321892e90d28f332ecf98d2b1de91fb4630a5b7c87f800f1',
+    'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv': '62e84a1e7b2e27befeca78e0d50f5d6fa50b2d9c9ef8b10b3b5c760ad9049cb3',
 }
 
 def check_control(text):

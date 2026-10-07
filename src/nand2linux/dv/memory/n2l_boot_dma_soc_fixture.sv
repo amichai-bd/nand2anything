@@ -48,8 +48,9 @@ module n2l_boot_dma_soc_fixture #(
     logic [12:0] dram_addr;
     logic [1:0] dram_ba;
     logic dram_cas_n, dram_cke, dram_clk, dram_cs_n;
-    logic dram_dqml, dram_ras_n, dram_dqmh, dram_we_n;
-    tri [15:0] dram_dq;
+    logic dram_ras_n, dram_we_n;
+    logic [3:0] dram_dqm;
+    tri [31:0] dram_dq;
     n2l_pkg::t_retire retire;
     logic unused_debug_ack, unused_uart_tx, unused_console_tx_valid;
     logic [7:0] unused_console_tx_byte;
@@ -175,9 +176,8 @@ module n2l_boot_dma_soc_fixture #(
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
         .DRAM_DQ            (dram_dq),
-        .DRAM_DQML          (dram_dqml),
+        .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
-        .DRAM_DQMH          (dram_dqmh),
         .DRAM_WE_N          (dram_we_n),
         .sdram_initialized  (sdram_initialized),
         .rst_func           (rst_func),
@@ -198,8 +198,7 @@ module n2l_boot_dma_soc_fixture #(
         .we_n             (dram_we_n),
         .cke              (dram_cke),
         .cs_n             (dram_cs_n),
-        .dqml             (dram_dqml),
-        .dqmh             (dram_dqmh),
+        .dqm             (dram_dqm),
         .dq               (dram_dq),
         .refreshes        (model_refreshes),
         .reads            (model_reads),

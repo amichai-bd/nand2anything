@@ -128,7 +128,7 @@ async def perf_directed(dut):
             words, stop, _symbols = compile_program(source, names, strict_log=directory / 'compiler.log')
             phase = PHASE[label]
             raw, pins = await run_program(dut, words, stop, 30_000, phase, DATA_LINES[label])
-            check = consistency(raw, from_reset=False)
+            check = consistency(raw, from_reset=False, burst_beats=4)
             assert check['pass'], [c for c in check['checks'] if not c['pass']]
             check_pins(raw, pins, phase)
             if label == 'cache':

@@ -1,10 +1,10 @@
-"""Independent board-pin BL8 device; no controller state or storage backdoor.
+"""Independent board-pin BL4 device; no controller state or storage backdoor.
 
 Mode remains CL2. Delay1 means first beat after device edge n+CL-1;
 delay2 is the delayed-device counterexample, not board timing.
 """
 NOP, READ, WRITE, ACT, PRE, REF, MRS = 7, 5, 4, 3, 2, 1, 0
-POISON = 0xdead
+POISON = 0xdeaddead
 
 
 class Device:
@@ -47,8 +47,8 @@ class Device:
             self.act = cycle
         elif command in (READ, WRITE):
             assert self.row is not None and self.row[0] == bank
-            assert cycle - self.act >= 2 and address % 8 == 0 and address < 1024
-            keys = [(bank, self.row[1], address + i) for i in range(8)]
+            assert cycle - self.act >= 2 and address % 4 == 0 and address < 1024
+            keys = [(bank, self.row[1], address + i) for i in range(4)]
             if command == READ:
                 assert not self.reads
                 for i, key in enumerate(keys):
@@ -64,7 +64,7 @@ class Device:
             # burst (its last beat is valid CL - 1 cycles after it); earlier
             # would. The scheduled beats keep coming.
             assert address & 0x400 and self.write is None
-            assert cycle - self.last_read >= 8, ('precharge truncates read burst', cycle, self.last_read)
+            assert cycle - self.last_read >= 4, ('precharge truncates read burst', cycle, self.last_read)
             assert cycle - self.last_write >= 2
             self.row = None
             self.last_pre = cycle
@@ -76,23 +76,23 @@ class Device:
                 self.refresh.append(cycle)
             self.last_ref = cycle
         elif command == MRS:
-            assert address == 0x23 and bank == 0 and self.row is None
+            assert address == 0x22 and bank == 0 and self.row is None
             self.mode = cycle
         if self.write is not None:
             keys, i = self.write
             value = self.memory.get(keys[i], 0)
-            for lane in range(2):
+            for lane in range(4):
                 if not (mask >> lane & 1):
                     value = (value & ~(255 << (lane * 8))) | (data & (255 << (lane * 8)))
             self.memory[keys[i]] = value
             self.write_beats += 1
             self.last_write = cycle
-            self.write = None if i == 7 else (keys, i + 1)
+            self.write = None if i == 3 else (keys, i + 1)
         return driven
 
 
 def captured(pattern, delay, capture):
     """Host-only discriminating schedule check, not RTL behavior proof."""
-    beats = [(pattern >> (16 * i)) & 0xffff for i in range(8)]
-    return sum((beats[n - delay] if 0 <= n - delay < 8 else POISON) << (16 * i)
-               for i, n in enumerate(range(capture, capture + 8)))
+    beats = [(pattern >> (32 * i)) & 0xffffffff for i in range(4)]
+    return sum((beats[n - delay] if 0 <= n - delay < 4 else POISON) << (32 * i)
+               for i, n in enumerate(range(capture, capture + 4)))

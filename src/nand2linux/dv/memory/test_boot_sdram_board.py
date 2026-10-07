@@ -61,7 +61,7 @@ async def boot_sdram_pin_cold_abort(dut):
     await driver.reset(1)
     first = pattern(31)
 
-    # Reset after an accepted write, before its eight beats complete. The
+    # Reset after an accepted write, before its four beats complete. The
     # controller and owner both lose that epoch; no stale response escapes.
     await driver.reset(1)
     abort_write = Operation(0x140, True, pattern(33))

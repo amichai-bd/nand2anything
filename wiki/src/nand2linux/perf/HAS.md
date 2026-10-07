@@ -63,7 +63,7 @@ counter. Groups and their key observations:
 | Admission | D-cache Q102 refusal cycles split by the first refusing term (pipeline credit, meaning the [back-to-back admission](../platform/MAS.md#back-to-back-admission) term, then TQ not ready, TQ free, miss hold, store hold, fill drain, atomic warm) |
 | Backpressure boundaries | Per boundary: valid, accepted, idle-ready, blocked cycles and blocked-run histogram for CPU fetch→I-cache, CPU→D-cache, I-cache probe→D-cache (retired by #242, kept at 0), I-cache→MC fetch, D-cache→MC fill, aux data→MC, MC→SDRAM |
 | Memory controller | Enqueue per class, grants per class (urgent writes separately), full-line write-buffer forwards, posted line/word writes, merges, per-class waiting cycles, in-flight read/write, idle-with-work, refresh vs busy SDRAM refusal, queue occupancies (fetch 2, fill 5, data 1, write buffer 4, outstanding reads), per-class queue wait and end-to-end latency, read and write service |
-| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), same row with no REFRESH since the bank's previous activate, read/write turnarounds, sequencer idle/timing/data/refresh cycles, DQ data beats (a WRITE's eight from its command, a READ's eight from READ + read capture) and the cycles without a beat while the memory controller holds legal work, request-to-first-data latency |
+| SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), same row with no REFRESH since the bank's previous activate, read/write turnarounds, sequencer idle/timing/data/refresh cycles, DQ data beats (a WRITE's BL beats from its command, a READ's BL beats from READ + read capture; BL is the recorded SDRAM_BURST_BEATS) and the cycles without a beat while the memory controller holds legal work, request-to-first-data latency |
 | TLB/MMU | PMON TLB/walk events, fetch vs data walks, PTE1/PTE0/evaluation cycles, megapage vs 4 KiB leaves, faults, dropped walks, walk latency by side, PTE read misses, translation CPI share; the translation causes below (walker-state split of every XLATE cycle, misses by cause and privilege, walk outcomes, flushes by form and the entries they drop) |
 | Stall causality | Chain stage of every CPU-visible memory stall cycle (below) and blocking overlap |
 | Locality | Sequential and recently re-requested line shares (32-line history), per-set miss histograms, words used per fetched line |
@@ -279,8 +279,11 @@ writes), retirements plus trap records equal the retirement count, and MC grants
 SDRAM ACTIVATEs and column commands agree except for the one operation the
 controller serves at a time, which a dump cutoff may catch granted but not yet
 activated or activated but not yet column-commanded (reported as
-`in_flight_at_dump`). SDRAM data beats must equal eight per column command, up
-to the operations at the counting edges. A run with the translation monitor
+`in_flight_at_dump`). SDRAM data beats must equal the recorded `identity.sdram_timing.SDRAM_BURST_BEATS` per column command, up
+to one operation at a reset-run cutoff or one operation per window edge.
+The edge allowance scales with the recorded burst length; BL4 does not
+inherit the larger BL8 allowance. Offline trace lifetime analysis reads the
+same run identity; a standalone trace without it requires `--burst-beats`. A run with the translation monitor
 also checks, per phase, that each `xlate.<class>.*`, `xlate.priv.<class>.*`
 and `fe.<admit|l1>.*` split sums exactly to its class, and per job that each
 side's accepted walks equal its fills, faults and drops up to one walk in

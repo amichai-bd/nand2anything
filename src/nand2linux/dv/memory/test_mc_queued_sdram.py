@@ -83,7 +83,7 @@ async def queued_sdram(d):
             cycle += 1
             command = value('dram_ras_n')*4+value('dram_cas_n')*2+value('dram_we_n')
             pins.pins(cycle,command,value('dram_addr'),value('dram_bank'),
-                      value('dram_data'),value('dram_dqml'),value('dram_dqmh'))
+                      value('dram_data'),value('dram_dqm'))
             if command == REFRESH and pins.mode_cycle is not None and expected:
                 loaded_refreshes += 1
             assert cycle < 20000
@@ -122,6 +122,12 @@ async def queued_sdram(d):
             await step(post=address)
             await drain()
         for iteration in range(16):
+            # Start the eight-owner burst shortly before the earliest idle
+            # refresh. With BL4, starting every batch just after drain could
+            # put all refreshes in empty intervals and miss loaded coverage.
+            # Use only the observed REFRESH edge, never controller age/state.
+            while cycle - pins.last_refresh < 112:
+                await step()
             begin = len(responses)
             physical_begin = len(physical)
             for ident in range(5):

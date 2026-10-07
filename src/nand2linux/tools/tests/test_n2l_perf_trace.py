@@ -40,6 +40,13 @@ def read_op(start, owner, req, line, bank, row, demand=False):
 
 
 class TraceReader(unittest.TestCase):
+    def test_recorded_bl4_lifetime_has_four_data_cycles(self):
+        data = b''.join(read_op(10, 'fetch', 1, 0x80001230, 0, 0))
+        bl4 = trace.lifetimes(trace.decode(data), burst_beats=4)[0]
+        bl8 = trace.lifetimes(trace.decode(data), burst_beats=8)[0]
+        self.assertEqual(bl4['last_data'] - bl4['first_data'], 3)
+        self.assertEqual(bl8['last_data'] - bl8['first_data'], 7)
+
     def test_decode_fields_and_record_size(self):
         data = b''.join([enq(10, 1, 1, 0x80001230, demand=True), grant(11, 'fetch', 1, 0x80001230),
                          cmd(12, 'act', 2, 0x155), record(13, 'fetch_redirect', 0b0110, 0x80000100)])

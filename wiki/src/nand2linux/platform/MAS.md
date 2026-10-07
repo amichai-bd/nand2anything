@@ -619,12 +619,21 @@ the SoC clock over 12.5 MHz (`CLK_SCALE`: 2 on the DE2-115, 1 in the
 
 ### SDRAM command sequencer
 
-`n2l_sdram_ctrl` executes one 16-byte line operation at a time on the x16
-IS42S16320D with a closed row: every operation activates its row and ends
+`n2l_sdram_ctrl` executes one 16-byte line operation at a time on the x32 bus of the two
+IS42S16320D parts with a closed row: every operation activates its row and ends
 with PRECHARGE ALL, so every bank is closed whenever the engine is IDLE,
 refreshes, parks or reinitializes. `n2l_sdram_pkg` owns the profile (CL2,
-BL8, tRCD 2, tRP 2, tWR 2, tRC 3, refresh interval 160 and deadline 195 at
-25 MHz) and the geometry (bank `[25:24]`, row `[23:11]`, column `[10:1]`).
+BL4, tRCD 2, tRP 2, tWR 2, tRC 3, refresh interval 160 and deadline 195 at
+25 MHz) and the geometry (bank `[25:24]`, row `[23:12]` with row pin A12 held zero, column `[11:2]`).
+Each beat carries four little-endian bytes. `DRAM_DQ[31:0]` and
+`DRAM_DQM[3:0]` are the physical data/mask interface; one DQM bit masks one
+byte during writes. A beat b uses line bits `[32b +: 32]` and byte-mask bits
+`[4b +: 4]`. Before initialization all lanes are masked; reads unmask all
+four lanes. Mode is CL2/sequential/BL4 (`13'h022`). The 64 MiB byte map is
+unchanged: bank `[25:24]`, 4096 mapped rows `[23:12]`, 1024 word columns
+`[11:2]` and byte lane `[1:0]`. Row A12 is always zero, so the second
+64 MiB of the two parts is not exposed. The DV model keeps its halfword
+backdoor and snapshot storage layout behind each two-halfword physical beat.
 Commands are decoded from registered state only; no request input reaches a
 command pin in the same cycle.
 
@@ -634,7 +643,7 @@ command pin in the same cycle.
 | ACTIVATE | ACT of the row | WAIT, then READ or WRITE exactly tRCD after ACT |
 | READ | READ at count 0; PRECHARGE ALL at count BL; beats captured at counts `READ_CAPTURE .. READ_CAPTURE + BL - 1` | COMPLETE |
 | COMPLETE | `response_valid` with the line; capture point | request: ACTIVATE; else IDLE |
-| WRITE | WRITE with beat 0, beats 1..7 with their DQM masks | RECOVERY |
+| WRITE | WRITE with beat 0, beats 1..3 with their four DQM masks | RECOVERY |
 | RECOVERY | none | PRECHARGE exactly tWR after the last beat |
 | PRECHARGE | PRECHARGE ALL; the write is in the device; capture point | WAIT, then ACTIVATE (request captured) or IDLE, tRP after the precharge |
 
@@ -656,18 +665,18 @@ phase) for the boot-DMA owner, which admits a request only with nothing
 pending and so always starts from IDLE.
 
 With cycle 0 the capture and `READ_CAPTURE` = CL - 1 (simulation and boards,
-see the read-capture section above), a read gives ACT 1, READ 3, PRECHARGE 11,
-beats 4..11, response 12 (the memory controller's late register makes the line
-visible at 13), next capture 12 and its ACT 13, so 12 cycles per line. A write
-gives ACT 1, WRITE 3, beats 3..10, PRECHARGE 12, next ACT 14, so 13 cycles.
+see the read-capture section above), a read gives ACT 1, READ 3, PRECHARGE 7,
+beats 4..7, response 8 (the memory controller's late register makes the line
+visible at 9), next capture 8 and its ACT 9, so 8 cycles per line. A write
+gives ACT 1, WRITE 3, beats 3..6, PRECHARGE 8, next ACT 10, so 9 cycles.
 Mixed reads and writes cost no turnaround because each operation closes its
 row and owns the data bus alone.
 
 Refresh is mandatory once the age reaches `REFRESH_INTERVAL`: no capture
 point is offered, and IDLE issues REFRESH (then tRC) before anything else. A
 capture is accepted at age `REFRESH_INTERVAL - 1` at the latest, and the
-longest operation returns to IDLE 14 cycles later, so the REFRESH command is
-issued by age `REFRESH_INTERVAL + 15` (175), inside the 195-cycle deadline that
+longest operation returns to IDLE 10 cycles later, so the REFRESH command is
+issued by age `REFRESH_INTERVAL + 11` (171), inside the 195-cycle deadline that
 the controller asserts. An IDLE engine with no request also refreshes from
 age `REFRESH_INTERVAL - SDRAM_REFRESH_EARLY_MARGIN` (128), so a periodic
 refresh rarely has to be forced in front of a request.

@@ -3,10 +3,11 @@
 // 1. Decode the command pins at every device clock edge (DRAM_CLK = ~clk of
 //    the controller) and check the protocol: power-up length, tRP, tRCD,
 //    tRC, tWR, tRAS, the refresh interval, the mode word, closed/open banks,
-//    8-aligned columns, no overlapping bursts.
-// 2. Serve CL2 BL8 read bursts (beat 0 after device edge n + CL - 1) from a halfword storage (with written bits) over the whole
-//    64 MiB (index = (bank << 23) | (row << 10) | column = byte offset >> 1)
-//    and apply masked write bursts (DQML/DQMH per beat, JEDEC write mask).
+//    4-aligned columns, no overlapping bursts.
+// 2. Serve CL2 BL4 read bursts (beat 0 after device edge n + CL - 1) from a halfword storage (with written bits) over the whole
+//    64 MiB (word index = (bank << 22) | (row << 10) | column;
+//    each x32 beat addresses two halfwords at byte offset >> 1)
+//    and apply masked write bursts (DQM[3:0] per beat, JEDEC write mask).
 // 3. Return a poison halfword for never-written locations (the two halves
 //    of the flat RAM's UNWRITTEN_WORD) or $fatal on them (ALLOW_UNWRITTEN).
 // 4. Expose the backdoor the DV harness loads images through.
@@ -41,9 +42,8 @@ module n2l_sdram_model #(
     input  logic        we_n,
     input  logic        cke,
     input  logic        cs_n,
-    input  logic        dqml,
-    input  logic        dqmh,
-    inout  tri   [15:0] dq,
+    input  logic [3:0]  dqm,
+    inout  tri   [31:0] dq,
     output int          refreshes,
     output int          reads,
     output int          writes,
@@ -88,7 +88,7 @@ module n2l_sdram_model #(
         written[key[n2l_sdram_pkg::SDRAM_HALF_ADDR_W-1:5]][key[4:0]] = 1'b1;
     endfunction
 
-    logic [15:0] device_data;
+    logic [31:0] device_data;
     logic        device_drive;
     logic [12:0] open_row      [0:3];
     bit          bank_open     [0:3];
@@ -106,7 +106,7 @@ module n2l_sdram_model #(
     bit          initialized;
     int          truncating_precharges;
 
-    assign dq = device_drive ? device_data : 16'hzzzz;
+    assign dq = device_drive ? device_data : 32'hzzzzzzzz;
 
     // N2L_RTL_EXCEPTION: ram - simulation-only device model state (no reset
     // pin on the part; the counters start at time 0).
@@ -214,7 +214,7 @@ module n2l_sdram_model #(
     // Device
     //----------------------------------------------------------
 
-    // Independent pin-level subset: CL2/BL8, explicit precharge, four banks.
+    // Independent pin-level subset: CL2/BL4, explicit precharge, four banks.
     // Timing bounds come from the ISSI datasheet, not from the controller's
     // constants (only the profile record is shared through the package).
     // N2L_RTL_EXCEPTION: ram - simulation-only behavioral device process
@@ -228,7 +228,8 @@ module n2l_sdram_model #(
                 $fatal(1, "n2l_sdram_model: refresh interval exceeded");
             // A write burst in progress takes this edge's beat (masked bytes kept)
             if (write_remaining != 0) begin
-                write_half(burst_base + write_index, dq, dqml, dqmh, "write beat");
+                write_half(burst_base + 2 * write_index, dq[15:0], dqm[0], dqm[1], "write beat low");
+                write_half(burst_base + 2 * write_index + 1, dq[31:16], dqm[2], dqm[3], "write beat high");
                 write_index++;
                 write_remaining--;
                 last_write = cycle;
@@ -277,6 +278,7 @@ module n2l_sdram_model #(
                     if (!initialized || bank_open[bank] ||
                         (cycle - last_precharge[bank] < 1) || (cycle - last_refresh < 2))
                         $fatal(1, "n2l_sdram_model: invalid ACT timing/state");
+                    if (addr[12]) $fatal(1, "n2l_sdram_model: row exceeds 64 MiB map");
                     bank_open[bank]     = 1'b1;
                     open_row[bank]      = addr;
                     last_activate[bank] = cycle;
@@ -284,17 +286,18 @@ module n2l_sdram_model #(
                 // WRITE / READ
                 3'b100, 3'b101: begin
                     if (!initialized || !bank_open[bank] ||
-                        (cycle - last_activate[bank] < 1) || addr[10] || (addr[2:0] != 3'b0))
+                        (cycle - last_activate[bank] < 1) || addr[10] || (addr[1:0] != 2'b0))
                         $fatal(1, "n2l_sdram_model: invalid column command");
                     if (read_remaining != 0 || write_remaining != 0)
                         $fatal(1, "n2l_sdram_model: overlapping burst");
-                    burst_base = (int'(bank) << 23) | (int'(open_row[bank]) << 10) | int'(addr[9:0]);
+                    burst_base = (int'(bank) << 23) | (int'(open_row[bank][11:0]) << 11) | (int'(addr[9:0]) << 1);
                     event_count++;
                     event_write  = (command == 3'b100);
                     event_offset = burst_base * 2;
                     if (command == 3'b100) begin
                         // Beat 0 of the write is on the pins with the command
-                        write_half(burst_base, dq, dqml, dqmh, "first write");
+                        write_half(burst_base, dq[15:0], dqm[0], dqm[1], "first write low");
+                        write_half(burst_base + 1, dq[31:16], dqm[2], dqm[3], "first write high");
                         write_index     = 1;
                         write_remaining = n2l_sdram_pkg::SDRAM_BURST_BEATS - 1;
                         last_write      = cycle;
@@ -313,11 +316,12 @@ module n2l_sdram_model #(
             // Read beats leave at this edge (beat 0 at READ + READ_LAUNCH); the
             // controller samples them half a cycle later on its own rising edge
             if ((read_remaining != 0) && (cycle >= read_due)) begin
-                if (!is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + read_index))) begin
+                if (!is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + 2 * read_index)) ||
+                    !is_written(n2l_sdram_pkg::SDRAM_HALF_ADDR_W'(burst_base + 2 * read_index + 1))) begin
                     if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");
                     unwritten_reads++;
                 end
-                device_data  <= read_half(burst_base + read_index);
+                device_data  <= {read_half(burst_base + 2 * read_index + 1), read_half(burst_base + 2 * read_index)};
                 device_drive <= 1'b1;
                 read_index++;
                 read_remaining--;

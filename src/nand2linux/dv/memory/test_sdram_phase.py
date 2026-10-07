@@ -61,7 +61,7 @@ class Driver:
         self.cycle += 1
         return self.model.pins(self.cycle, cmd, int(d.dram_addr.value),
                                int(d.dram_bank.value), int(d.dram_data.value),
-                               int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+                               int(d.dram_dqm.value))
 
     async def step(self, op=None, valid=False, reset=False):
         """Exactly one controller period: starts 1 ns after rising edge k
@@ -200,7 +200,7 @@ async def campaign(dut, shift_ps, expect_match):
     for _ in range(3 * driver.model.refresh_deadline + 100):
         await driver.step()
     assert len(driver.model.refresh) >= 3
-    assert driver.model.write_beats == driver.model.write_commands * 8
+    assert driver.model.write_beats == driver.model.write_commands * 4
     assert len(driver.responses) == driver.model.read_commands
     assert not driver.model.reads and driver.model.write is None
     driver.check_timing()

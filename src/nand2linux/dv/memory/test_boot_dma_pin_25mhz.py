@@ -49,7 +49,7 @@ class PinDriver25(PinDriver):
             data = self.device.pins(
                 self.model_cycle, command, int(d.dram_addr.value),
                 int(d.dram_bank.value), int(d.dram_data.value),
-                int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+                int(d.dram_dqm.value))
             await Timer(3, unit='ns')
             d.device_data.value = data
             await Timer(1, unit='ns')

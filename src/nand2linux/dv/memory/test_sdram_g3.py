@@ -24,7 +24,7 @@ from src.nand2linux.dv.memory.sdram_g3_oracle import (
 # (legal) and a read precharged at READ + BL - 1 (truncating); reset after.
 PROBE_READ_OK, PROBE_READ_CUT, PROBE_END = 5135, 5148, 5160
 PROBE = {5100: (PRECHARGE, 0x400), **{5103 + 3 * k: (REFRESH, 0) for k in range(8)},
-         5130: (MODE, 0x023), 5133: (ACT, 5), PROBE_READ_OK: (READ, 0),
+         5130: (MODE, 0x022), 5133: (ACT, 5), PROBE_READ_OK: (READ, 0),
          PROBE_READ_OK + BL: (PRECHARGE, 0x400), 5146: (ACT, 5), PROBE_READ_CUT: (READ, 0),
          PROBE_READ_CUT + BL - 1: (PRECHARGE, 0x400)}
 
@@ -87,14 +87,14 @@ class Driver:
                        int(d.dram_cas_n.value) * 2 + int(d.dram_we_n.value))
             self.oracle.pins(self.cycle, command, int(d.dram_addr.value),
                              int(d.dram_bank.value), int(d.dram_data.value),
-                             int(d.dram_dqml.value), int(d.dram_dqmh.value))
+                             int(d.dram_dqm.value))
             # The board device's beat for this device edge, then its step on
             # the same pins; a model beat one edge early or late carries
             # another halfword of the line (all eight are distinct)
             expected = self.board.reads.get(self.cycle)
             self.board.pins(self.cycle, command, int(d.dram_addr.value),
                             int(d.dram_bank.value), int(d.dram_data.value),
-                            int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+                            int(d.dram_dqm.value))
             if expected is not None:
                 assert int(d.dram_data.value) == expected, (
                     'read beat edge differs from the board device', self.cycle,
@@ -171,7 +171,7 @@ async def canonical_sdram_directed(dut):
         if await drive.step(stream[index], valid=True):
             index += 1
     # Chained operations (captured at a read's response or a write's
-    # precharge) start READ_PERIOD (12) or WRITE_PERIOD (13) cycles after the
+    # precharge) start READ_PERIOD (8) or WRITE_PERIOD (9) cycles after the
     # previous ACT; a refresh only ever adds to a gap
     gaps = [b - a for a, b in zip(drive.oracle.act_cycles[first_act:], drive.oracle.act_cycles[first_act + 1:])]
     periods = [WRITE_PERIOD if op.write else READ_PERIOD for op in stream[:-1]]
@@ -194,7 +194,7 @@ async def canonical_sdram_directed(dut):
     # The shadow board device saw every column command and checked every beat
     assert drive.board.read_commands == drive.oracle.accepted_reads
     assert drive.board.write_commands == drive.oracle.accepted_writes
-    assert drive.read_beats == 8 * drive.oracle.accepted_reads
+    assert drive.read_beats == BL * drive.oracle.accepted_reads
     # Probe: beats leave at device edges READ + 1 .. READ + BL; a PRECHARGE at
     # READ + BL is legal, one at READ + BL - 1 truncates (the rule keys on the
     # READ edge, not on the launch edge)

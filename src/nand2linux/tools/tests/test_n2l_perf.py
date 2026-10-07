@@ -108,6 +108,30 @@ class SummaryTest(unittest.TestCase):
         self.assertFalse([c for c in report.consistency(counters(['C sdram.cmd.read 1 1']), True)['checks']
                           if 'data beats' in c['check']])
 
+    def test_bl4_conservation_and_boundary_allowance(self):
+        def check(beats, from_reset=False):
+            raw = counters(['C sdram.cmd.read 1 10', f'C sdram.data_beats 1 {beats}'])
+            return next(c for c in report.consistency(raw, from_reset, burst_beats=4)['checks']
+                        if 'data beats' in c['check'])
+        self.assertEqual(check(40)['expected'], 40)
+        self.assertEqual(check(40)['slack'], 8)
+        self.assertTrue(check(32)['pass'])
+        self.assertFalse(check(31)['pass'])
+        self.assertTrue(check(36, True)['pass'])
+        self.assertFalse(check(35, True)['pass'])
+        self.assertFalse(check(80)['pass'])  # BL8 telemetry cannot pass BL4 identity.
+        for invalid in (0, 1, 16, None):
+            with self.assertRaises(ValueError):
+                report.consistency(counters([]), False, burst_beats=invalid)
+
+    def test_bl4_utilization_uses_run_identity(self):
+        raw = counters(synthetic(1, 100, 50, 30, 10) +
+                       ['C sdram.cmd.read 1 10', 'C sdram.cmd.write 1 5'])
+        summary = report.summarize(raw, NAMES,
+                                  identity={'sdram_timing': {'SDRAM_BURST_BEATS': 4}})
+        self.assertEqual(summary['total']['memory']['sdram_data_bus_utilization'], 0.6)
+        self.assertEqual(summary['phases']['linux_early']['memory']['sdram_data_bus_utilization'], 0.6)
+
     def test_merge_and_consistency(self):
         a = counters(synthetic(1, 100, 40, 30, 20))
         b = counters(synthetic(1, 100, 50, 20, 20) + ['C cpi.tracker_mismatch 0 0'])

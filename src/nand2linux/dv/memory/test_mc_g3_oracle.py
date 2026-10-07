@@ -44,7 +44,7 @@ class ContractTests(unittest.TestCase):
         names = ('clk mc_reset line_req word_req request_valid request_ready request_write request_address '
                  'request_data request_mask response_valid response_data idle initialized wr_ready '
                  'pmon_events resp_same_cycle dram_ras_n dram_cas_n dram_we_n dram_cke dram_cs_n dram_addr '
-                 'dram_bank dram_data dram_dqml dram_dqmh').split()
+                 'dram_bank dram_data dram_dqm').split()
         names += [c+s for c in CHANNELS for s in ('_req', '_resp', '_late', '_line')]
         dut = SimpleNamespace(**{n: Signal(n) for n in names})
         d = driver.Driver(dut)
@@ -174,10 +174,9 @@ class ContractTests(unittest.TestCase):
             'src/nand2linux/dv/memory/n2l_sdram_model.sv',
             'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv',
             'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv'])
-        # Current canonical45db child: warm-engine inputs explicitly tied low;
-        # unchanged by this MC-only fixture extension. Not lint requalification.
+        # Current x32 child: warm-engine inputs explicitly tied low.
         self.assertEqual(hashlib.sha256((root/t['sources'][-2]).read_bytes()).hexdigest(),
-                         '1037dca6547afccba09c52248fa4ed1a3914b15cab83298cdf620e54c6863d52')
+                         '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77')
         self.assertEqual(t['public_depth'], 1)
 
     def test_reset_requires_pending_unaccepted_read_and_buffer(self):

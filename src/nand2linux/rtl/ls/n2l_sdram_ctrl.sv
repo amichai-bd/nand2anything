@@ -1,7 +1,7 @@
 // nand2linux SDR SDRAM controller (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
 // 1. Power-up initialisation: the 200 us wait, PRECHARGE ALL, eight
-//    REFRESHes, the mode register (CL2, sequential, BL8).
+//    REFRESHes, the mode register (CL2, sequential, BL4).
 // 2. Periodic refresh: request_ready drops at the interval and the sequencer
 //    refreshes when it returns to IDLE (the deadline is asserted); an IDLE
 //    engine with nothing to do refreshes early (opportunistic refresh).
@@ -9,7 +9,7 @@
 //    ACTIVATE, the column command exactly tRCD later, then
 //    - READ: PRECHARGE ALL at READ + BL inside the capture window; the
 //      response (COMPLETE) follows the last captured beat;
-//    - WRITE: eight beats with per-beat DQML/DQMH masks, PRECHARGE ALL
+//    - WRITE: four beats with per-beat DQM[3:0] masks, PRECHARGE ALL
 //      exactly tWR after the last beat.
 //    The next operation is captured at IDLE, in a read's COMPLETE cycle or
 //    in a write's PRECHARGE cycle; its ACTIVATE then meets tRP exactly.
@@ -87,9 +87,8 @@ module n2l_sdram_ctrl #(
     output logic                                      DRAM_CLK,
     output logic                                      DRAM_CS_N,
     inout  tri   [n2l_sdram_pkg::SDRAM_DATA_W-1:0]    DRAM_DQ,
-    output logic                                      DRAM_DQML,
+    output logic [3:0]                                DRAM_DQM,
     output logic                                      DRAM_RAS_N,
-    output logic                                      DRAM_DQMH,
     output logic                                      DRAM_WE_N
 );
 
@@ -98,9 +97,8 @@ module n2l_sdram_ctrl #(
     n2l_sdram_pkg::t_sdram_command command;
     logic           drive_data;
     logic [n2l_sdram_pkg::SDRAM_DATA_W-1:0] write_beat;
-    logic           mask_low;
-    logic           mask_high;
-    logic [2:0]     beat_index;
+    logic [3:0]     beat_mask;
+    logic [1:0]     beat_index;
     logic           refresh_issued;
     logic           memory_safe_d;
     logic           safe_age_margin;
@@ -162,11 +160,9 @@ module n2l_sdram_ctrl #(
     assign {DRAM_RAS_N, DRAM_CAS_N, DRAM_WE_N} = command;
     // Byte masks: everything masked before initialisation; during a write
     // beat the operation's mask for that beat; unmasked otherwise (reads)
-    assign beat_index = state_Q1H.count[2:0];
-    assign mask_low   = drive_data ? !state_Q1H.mask[{beat_index, 1'b0}] : 1'b0;
-    assign mask_high  = drive_data ? !state_Q1H.mask[{beat_index, 1'b1}] : 1'b0;
-    assign DRAM_DQML  = !state_Q1H.initialized || mask_low;
-    assign DRAM_DQMH  = !state_Q1H.initialized || mask_high;
+    assign beat_index = state_Q1H.count[1:0];
+    assign beat_mask  = drive_data ? ~state_Q1H.mask[{beat_index, 2'b00} +: 4] : 4'b0000;
+    assign DRAM_DQM   = {4{!state_Q1H.initialized}} | beat_mask;
     assign DRAM_DQ    = (drive_data && !rst) ? write_beat : {n2l_sdram_pkg::SDRAM_DATA_W{1'bz}};
 
     // Refreshes after initialisation (the eight of the power-up excluded)
@@ -272,7 +268,7 @@ module n2l_sdram_ctrl #(
             // Open the row; the column command follows exactly tRCD later
             n2l_sdram_pkg::SDRAM_ACTIVATE: begin
                 command   = n2l_sdram_pkg::SDRAM_ACTIVATE_CMD;
-                DRAM_ADDR = state_Q1H.address[n2l_sdram_pkg::SDRAM_ADDR_W-n2l_sdram_pkg::SDRAM_BANK_W-1 -: n2l_sdram_pkg::SDRAM_ROW_W];
+                DRAM_ADDR[n2l_sdram_pkg::SDRAM_ROW_W-1:0] = state_Q1H.address[23:12];
                 next_state.phase      = n2l_sdram_pkg::SDRAM_WAIT;
                 next_state.after_wait = state_Q1H.write ? n2l_sdram_pkg::SDRAM_WRITE : n2l_sdram_pkg::SDRAM_READ;
                 next_state.count      = 13'(n2l_sdram_pkg::SDRAM_TRCD - 2);
@@ -282,7 +278,7 @@ module n2l_sdram_ctrl #(
             // the capture); beats land from SDRAM_READ_CAPTURE on and the
             // response follows the last one
             n2l_sdram_pkg::SDRAM_READ: begin
-                DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[n2l_sdram_pkg::SDRAM_COL_W:1];
+                DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[11:2];
                 if (state_Q1H.count == '0) command = n2l_sdram_pkg::SDRAM_READ_CMD;
                 if (state_Q1H.count == 13'(n2l_sdram_pkg::SDRAM_BURST_BEATS)) begin
                     command       = n2l_sdram_pkg::SDRAM_PRECHARGE_CMD;
@@ -297,9 +293,9 @@ module n2l_sdram_ctrl #(
                     next_state.count = state_Q1H.count + 1'b1;
                 end
             end
-            // WRITE at count 0 with beat 0; beats 1..7 follow, masks per beat
+            // WRITE at count 0 with beat 0; beats 1..3 follow, masks per beat
             n2l_sdram_pkg::SDRAM_WRITE: begin
-                DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[n2l_sdram_pkg::SDRAM_COL_W:1];
+                DRAM_ADDR[n2l_sdram_pkg::SDRAM_COL_W-1:0] = state_Q1H.address[11:2];
                 if (state_Q1H.count == '0) command = n2l_sdram_pkg::SDRAM_WRITE_CMD;
                 drive_data = 1'b1;
                 write_beat = state_Q1H.write_data[state_Q1H.count * n2l_sdram_pkg::SDRAM_DATA_W +: n2l_sdram_pkg::SDRAM_DATA_W];
@@ -430,9 +426,12 @@ module n2l_sdram_ctrl #(
                        (request_valid && request_ready) ? {request_write, request_address, request_mask} : '0)
     `N2A_ASSERT_ERROR_KNOWN(sdram_phase_known, clk, rst, state_Q1H.phase)
     // A write beat drives known data on every unmasked byte
-    `N2A_ASSERT_ERROR(sdram_write_beat_known, clk, rst,
-                 drive_data |-> (!$isunknown(write_beat[7:0]) || mask_low) &&
-                                (!$isunknown(write_beat[15:8]) || mask_high))
+`ifndef N2A_DISABLE_ASSERTIONS
+    for (genvar lane = 0; lane < 4; lane++) begin : g_write_lane
+        `N2A_ASSERT_ERROR(sdram_write_beat_known, clk, rst,
+            drive_data |-> (!$isunknown(write_beat[lane*8 +: 8]) || beat_mask[lane]))
+    end
+`endif
     // Warm reset: the commit is consumed only while parked, after a
     // sampled pending-qualified offer, never on a refresh edge or at an age
     // where a mandatory refresh is due; the offer describes the previous

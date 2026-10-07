@@ -25,8 +25,9 @@ module n2l_mc_g3_fixture (
     output logic [12:0] dram_addr,
     output logic [1:0] dram_bank,
     output logic dram_ras_n, dram_cas_n, dram_we_n, dram_cke, dram_cs_n,
-    output logic dram_clk, dram_dqml, dram_dqmh,
-    output logic [15:0] dram_data,
+    output logic dram_clk,
+    output logic [3:0] dram_dqm,
+    output logic [31:0] dram_data,
     output int model_refreshes, model_reads, model_writes, model_unwritten
 );
     logic unused_drained;
@@ -63,8 +64,7 @@ module n2l_mc_g3_fixture (
         .idle(idle), .initialized(initialized), .refresh_count(refresh_count),
         .dram_addr(dram_addr), .dram_bank(dram_bank), .dram_ras_n(dram_ras_n),
         .dram_cas_n(dram_cas_n), .dram_we_n(dram_we_n), .dram_cke(dram_cke),
-        .dram_cs_n(dram_cs_n), .dram_clk(dram_clk), .dram_dqml(dram_dqml),
-        .dram_dqmh(dram_dqmh), .dram_data(dram_data), .model_refreshes(model_refreshes),
+        .dram_cs_n(dram_cs_n), .dram_clk(dram_clk), .dram_dqm(dram_dqm), .dram_data(dram_data), .model_refreshes(model_refreshes),
         .model_reads(model_reads), .model_writes(model_writes), .model_unwritten(model_unwritten),
         .probe_enable(1'b0), .probe_addr('0), .probe_bank('0),
         .probe_ras_n(1'b1), .probe_cas_n(1'b1), .probe_we_n(1'b1),
