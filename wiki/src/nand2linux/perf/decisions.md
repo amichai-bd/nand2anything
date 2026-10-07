@@ -213,4 +213,4 @@ comments and PRs. Keep it short; the study page holds the tables.
 - **Measured.** To be added by the implementation PRs.
 - **Links.** [#312](https://github.com/amichai-bd/nand2anything/issues/312),
   [study](studies/312.md), [specification](../platform/memory-clock-domain.md),
-  PR_LINK.
+  [PR #343](https://github.com/amichai-bd/nand2anything/pull/343).
