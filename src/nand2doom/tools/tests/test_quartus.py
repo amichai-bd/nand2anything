@@ -176,7 +176,8 @@ class QuartusTests(unittest.TestCase):
     def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
-            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb")):
+            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb"),
+                                ("if", "unused_update_bits"), ("muldiv", "unused_mul_full")):
                 warning = (f'Warning (10036): Verilog HDL or VHDL warning at n2d_{module}.sv(65): '
                            f'object "{obj}" assigned a value but never read File: '
                            f'/staged/src/nand2doom/rtl/core/n2d_{module}.sv Line: 65')

@@ -246,7 +246,11 @@ hold are never waived.
 ## Tool compatibility and warnings
 
 Quartus Standard requires explicit generate blocks and separate genvars in
-this closure. Enum membership uses equivalent equality/OR expressions.
+this closure. A type declared inside a generate block must not take its
+widths from a generate-local parameter: Quartus sizes such a packed struct
+without it, so generate-local state uses plain sized signals. Parameter
+legality checks use `N2A_ASSERT_INITIAL`, not an elaboration `$error` inside
+a generate block. Enum membership uses equivalent equality/OR expressions.
 Simulation assertions remain enabled. Intel `SYNCHRONIZER_IDENTIFICATION
 FORCED` is the supported synchronizer attribute; unrecognized `ASYNC_REG`
 is omitted.
@@ -270,6 +274,8 @@ The following additional diagnostics have narrow ownership:
 | 10036, `data_request_held_held_prev` in `n2d_dcache.sv` | The flop that `N2A_ASSERT_ERROR_STABLE_WHEN` declares for the D-cache stable-request assertion. Quartus ignores the concurrent assertion, so the flop is unread and removed; it is assertion state, not design state. Other unread objects fail. |
 | 10036, `unused_base` in `n2d_exe.sv` | Reduction of the base decoder's operand indices/use flags, destination intent and immediate. The pipeline owns those fields in `n2d_dec`; EXE consumes the base ALU result instead. This reduction has no functional consumer and synthesis removes it. Only the exact object and core source file match. |
 | 10036, `unused_wb` in `n2d_wb.sv` | Local observation alias of the writeback record's `counted_at_commit` field. The core consumes the original field to prevent double counting CSR/MRET retirement; only this WB alias has no consumer and synthesis removes it. Only the exact object and core source file match. |
+| 10036, `unused_update_bits` in `n2d_if.sv` | Reduction of the BTB update PC bits above the partial tag and the PC/target byte offsets, which the buffer does not store. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
+| 10036, `unused_mul_full` in `n2d_muldiv.sv` | Reduction of the 33x33 signed product's two extension bits, which never reach a result word. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
 | 12241 | Allowed only after validating every actual map-report connectivity warning against the exact Virtual JTAG output contract below. Aggregate text/count alone never establishes safety. |
 | 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
 | 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
