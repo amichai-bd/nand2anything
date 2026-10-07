@@ -27,8 +27,11 @@ class LineResponder:
     # seeded generator instead of the fixed pattern.
     rng: random.Random | None = None
     max_latency: int = 6
+    block_writes: bool = False
 
     def _ready(self) -> bool:
+        if self.block_writes and int(self.dut.line_request_valid_o.value) and int(self.dut.line_request_write_o.value):
+            return False
         if self.pending is not None:
             return False
         if self.rng is None:

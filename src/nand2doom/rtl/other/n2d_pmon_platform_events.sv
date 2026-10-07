@@ -29,6 +29,8 @@ module n2d_pmon_platform_events (
     input  logic         data_prefetch_issue_event_i,
     input  logic         data_prefetch_useful_event_i,
     input  logic         data_prefetch_drop_event_i,
+    input  logic         data_write_buffer_pending_i,
+    input  logic         data_write_buffer_wait_i,
     input  logic [2:0]   line_request_valid_i,
     input  logic [2:0]   line_request_ready_i,
     // The D-cache line request is a next-line prefetch.
@@ -122,6 +124,8 @@ module n2d_pmon_platform_events (
         events_o[81] = data_prefetch_useful_event_i;
         events_o[82] = data_prefetch_drop_event_i;
         events_o[91:87] = accept_owner | track_q.owner;
+        events_o[94] = data_write_buffer_pending_i;
+        events_o[95] = data_write_buffer_wait_i;
     end
 
     `N2A_ASSERT_CLOCKED(clk_i, rst_i, $onehot0(line_accept))

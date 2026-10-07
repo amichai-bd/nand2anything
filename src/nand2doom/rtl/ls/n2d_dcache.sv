@@ -12,7 +12,7 @@
 // line on that same edge, so there is no read-modify-write bubble. Because a
 // request accepted on that edge reads the old RAM word, a one-entry forward
 // record substitutes the written line in the immediately following lookup.
-// A miss drops ready, writes back a dirty victim, refills, and completes
+// A miss drops ready, refills first, buffers its dirty victim, and completes
 // through a registered response, as does a request outside the SDRAM space.
 //
 // With PREFETCH_LINES set (1 or 2), every line the cache installs from
@@ -21,7 +21,7 @@
 // one line transaction: a presented prefetch holds until accepted, and a
 // demand writeback or refill waits for its response. A miss whose line is
 // buffered installs it from the buffer in the refill-request cycle instead of
-// reading memory. A demand writeback drops a buffered copy of its line, and
+// reading memory. Displacing a dirty line drops a buffered copy of its line, and
 // maintenance clears the buffer and discards a prefetch in flight.
 //
 // Per-set metadata (every way's tag, valid and dirty bits and the set's
@@ -58,6 +58,8 @@ module n2d_dcache #(
     output logic [15:0]  line_request_byte_enable_o,
     // The presented line request is a prefetch: lowest arbitration priority.
     output logic         line_request_prefetch_o,
+    // A background victim drain: also below other masters' demand traffic.
+    output logic         line_request_background_o,
     input  logic         line_response_valid_i,
     input  logic [127:0] line_response_data_i,
     input  logic         line_response_error_i,
@@ -70,7 +72,9 @@ module n2d_dcache #(
     output logic         miss_event_o,
     output logic         prefetch_issue_event_o,
     output logic         prefetch_useful_event_o,
-    output logic         prefetch_drop_event_o
+    output logic         prefetch_drop_event_o,
+    output logic         write_buffer_pending_o,
+    output logic         write_buffer_wait_o
 );
     localparam int unsigned SET_COUNT = 512;
     localparam int unsigned SET_WIDTH = 9;
@@ -97,10 +101,9 @@ module n2d_dcache #(
     typedef enum logic [3:0] {
         STATE_IDLE,
         STATE_LOOKUP,
-        STATE_WRITEBACK_REQUEST,
-        STATE_WRITEBACK_RESPONSE,
         STATE_REFILL_REQUEST,
         STATE_REFILL_RESPONSE,
+        STATE_MAINTENANCE_DRAIN,
         STATE_MAINTENANCE_READ,
         STATE_MAINTENANCE_SCAN,
         STATE_MAINTENANCE_WRITEBACK_REQUEST,
@@ -120,8 +123,8 @@ module n2d_dcache #(
         logic [31:0]           request_write_data;
         logic [3:0]            request_byte_enable;
         logic [WAY_WIDTH-1:0]  victim_way;
-        // The miss set's word, captured by LOOKUP and kept current by the
-        // writeback; the refill rewrites it with the new tag.
+        // The miss set's word, captured by LOOKUP; a successful refill
+        // rewrites it with the new tag and transfers its dirty victim.
         logic [SET_WORD_WIDTH-1:0] miss_word;
         // Post-reset metadata sweep: init_set is the next word to clear.
         logic                  init_done;
@@ -133,6 +136,17 @@ module n2d_dcache #(
         logic [SET_WIDTH-1:0]  meta_forward_set;
         logic [SET_WORD_WIDTH-1:0] meta_forward_word;
         logic [127:0]          line_buffer;
+        // One displaced dirty line. An install transfers ownership only
+        // after the refill succeeds; on refill error the array still owns it.
+        logic                  miss_dirty;
+        logic                  write_buffer_valid;
+        logic [LINE_WIDTH-1:0] write_buffer_line;
+        logic [127:0]          write_buffer_data;
+        // Once selected, the drain holds its payload through acceptance and
+        // response, even if a new demand appears. Failed drains retain data.
+        logic                  write_buffer_active;
+        logic                  write_buffer_accepted;
+        logic                  write_buffer_failed;
         logic                  forward_valid;
         logic [WAY_WIDTH-1:0]  forward_way;
         logic [SET_WIDTH-1:0]  forward_set;
@@ -175,6 +189,13 @@ module n2d_dcache #(
         meta_forward_set: '0,
         meta_forward_word: '0,
         line_buffer: '0,
+        miss_dirty: 1'b0,
+        write_buffer_valid: 1'b0,
+        write_buffer_line: '0,
+        write_buffer_data: '0,
+        write_buffer_active: 1'b0,
+        write_buffer_accepted: 1'b0,
+        write_buffer_failed: 1'b0,
         forward_valid: 1'b0,
         forward_way: '0,
         forward_set: '0,
@@ -308,16 +329,22 @@ module n2d_dcache #(
     // A buffered miss line installs in the refill-request cycle without a
     // line request; it is the same install as a refill from memory.
     logic buffer_refill;
-    assign buffer_refill = regs_q.state == STATE_REFILL_REQUEST && (buffer_match != '0);
+    logic write_buffer_block;
+    assign write_buffer_block = regs_q.write_buffer_valid &&
+        (regs_q.miss_dirty || regs_q.write_buffer_line == request_line);
+    assign buffer_refill = regs_q.state == STATE_REFILL_REQUEST &&
+        !write_buffer_block && (buffer_match != '0);
     logic refill_ok;
     assign refill_ok = (regs_q.state == STATE_REFILL_RESPONSE &&
         line_response_valid_i && !line_response_error_i) || buffer_refill;
     logic [127:0] refill_line;
     assign refill_line = buffer_refill ? regs_q.buffer_data[buffer_match_slot] :
         line_response_data_i;
-    logic writeback_ok;
-    assign writeback_ok = regs_q.state == STATE_WRITEBACK_RESPONSE &&
-        line_response_valid_i && !line_response_error_i;
+    logic write_buffer_enqueue;
+    assign write_buffer_enqueue = refill_ok && regs_q.miss_dirty;
+    logic write_buffer_response;
+    assign write_buffer_response = regs_q.write_buffer_active &&
+        regs_q.write_buffer_accepted && line_response_valid_i;
     logic maintenance_entry_dirty;
     assign maintenance_entry_dirty = set_valid[regs_q.maintenance_way] &&
         set_dirty[regs_q.maintenance_way];
@@ -345,11 +372,11 @@ module n2d_dcache #(
     end
 
     // Exactly one metadata writer per clock: the reset sweep, a hit, a
-    // successful demand writeback, an install, or a maintenance clear. Each
+    // install, or a maintenance clear. Each
     // rewrites the whole word from the current one.
     logic meta_write;
     assign meta_write = !rst_i && (!regs_q.init_done || lookup_hit ||
-        writeback_ok || refill_ok || maintenance_clear);
+        refill_ok || maintenance_clear);
     logic [SET_WIDTH-1:0] meta_write_set;
     assign meta_write_set = !regs_q.init_done ? regs_q.init_set :
         maintenance_clear ? regs_q.maintenance_set : request_set;
@@ -370,8 +397,6 @@ module n2d_dcache #(
             write_valid[regs_q.victim_way] = 1'b1;
             write_dirty[regs_q.victim_way] = regs_q.request_write;
             write_plru = touched_plru;
-        end else if (writeback_ok) begin
-            write_dirty[regs_q.victim_way] = 1'b0;
         end else begin
             {write_tag, write_valid, write_dirty, write_plru} = set_word;
             write_valid[regs_q.maintenance_way] = 1'b0;
@@ -421,24 +446,38 @@ module n2d_dcache #(
     logic prefetch_present;
     assign prefetch_present = regs_q.prefetch_valid && !regs_q.prefetch_accepted;
     logic demand_request;
-    assign demand_request = !regs_q.prefetch_valid &&
-        ((regs_q.state == STATE_WRITEBACK_REQUEST) ||
-         (regs_q.state == STATE_REFILL_REQUEST && !buffer_refill) ||
+    assign demand_request = !regs_q.prefetch_valid && !regs_q.write_buffer_active &&
+        ((regs_q.state == STATE_REFILL_REQUEST && !buffer_refill && !write_buffer_block) ||
          (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST));
     logic demand_request_ready;
     assign demand_request_ready = demand_request && line_request_ready_i;
-    assign line_request_valid_o = prefetch_present || demand_request;
+    logic write_buffer_present;
+    assign write_buffer_present = regs_q.write_buffer_active && !regs_q.write_buffer_accepted;
+    logic start_write_buffer;
+    // Unpresented demand refills win over a background drain. A full slot
+    // or same-line read instead forces a drain; maintenance drains first.
+    assign start_write_buffer = regs_q.write_buffer_valid &&
+        !regs_q.write_buffer_active && !regs_q.prefetch_valid &&
+        !demand_request &&
+        (regs_q.state == STATE_IDLE || regs_q.state == STATE_LOOKUP ||
+         regs_q.state == STATE_REFILL_REQUEST || regs_q.state == STATE_MAINTENANCE_DRAIN) &&
+        (!regs_q.write_buffer_failed || regs_q.state == STATE_MAINTENANCE_DRAIN ||
+         (regs_q.state == STATE_REFILL_REQUEST && write_buffer_block));
+    assign line_request_valid_o = prefetch_present || demand_request || write_buffer_present;
     assign line_request_prefetch_o = prefetch_present;
-    assign line_request_write_o = !prefetch_present &&
-        ((regs_q.state == STATE_WRITEBACK_REQUEST) ||
-         (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST));
-    assign line_request_address_o = prefetch_present ? {regs_q.prefetch_line, 4'b0000} :
+    assign line_request_background_o = write_buffer_present;
+    assign line_request_write_o = write_buffer_present ||
+        (!prefetch_present && regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST);
+    assign line_request_address_o = write_buffer_present ?
+        {regs_q.write_buffer_line, 4'b0000} :
+        prefetch_present ? {regs_q.prefetch_line, 4'b0000} :
         (regs_q.state == STATE_REFILL_REQUEST) ?
         {regs_q.request_address[25:4], 4'b0000} :
         (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST) ?
         {set_tag[regs_q.maintenance_way], regs_q.maintenance_set, 4'b0000} :
         {victim_tag, request_set, 4'b0000};
-    assign line_request_write_data_o = !line_request_write_o ? 128'b0 :
+    assign line_request_write_data_o = write_buffer_present ? regs_q.write_buffer_data :
+        !line_request_write_o ? 128'b0 :
         (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST) ?
         data_read_q[regs_q.maintenance_way] : regs_q.line_buffer;
     assign line_request_byte_enable_o = line_request_write_o ? 16'hffff : 16'h0000;
@@ -509,13 +548,18 @@ module n2d_dcache #(
     end
     logic start_prefetch;
     assign start_prefetch = PREFETCH && refill_ok && !maintenance_valid_i &&
-        (!regs_q.prefetch_valid || prefetch_response) && !next_line_held;
+        !regs_q.write_buffer_active && !start_write_buffer &&
+        (!regs_q.prefetch_valid || prefetch_response) && !next_line_held &&
+        !(regs_q.write_buffer_valid && regs_q.write_buffer_line == next_line) &&
+        !(write_buffer_enqueue && victim_line == next_line);
     // A completed prefetch fills the buffer unless it failed or maintenance
     // discards it. The slot is the lowest free one (including the one a
     // buffer refill frees this cycle), otherwise the round-robin slot.
     logic buffer_load;
     assign buffer_load = prefetch_response && !line_response_error_i &&
-        !regs_q.prefetch_discard && !maintenance_start;
+        !regs_q.prefetch_discard && !maintenance_start &&
+        !(regs_q.write_buffer_valid && regs_q.write_buffer_line == regs_q.prefetch_line) &&
+        !(write_buffer_enqueue && victim_line == regs_q.prefetch_line);
     logic [BUFFER_SLOTS-1:0] buffer_free;
     assign buffer_free = ~regs_q.buffer_valid | (buffer_refill ? buffer_match : '0);
     logic [SLOT_WIDTH-1:0] load_slot;
@@ -525,14 +569,14 @@ module n2d_dcache #(
             if (buffer_free[slot]) load_slot = SLOT_WIDTH'(slot);
         end
     end
-    // A successful demand writeback drops a buffered copy of the victim line:
-    // the buffer may have read it while the cache held it dirty.
+    // Dirty-victim enqueue drops any stale prefetched copy immediately;
+    // memory still contains the older bytes until the background drain.
     logic [LINE_WIDTH-1:0] victim_line;
     assign victim_line = {victim_tag, request_set};
     logic [BUFFER_SLOTS-1:0] writeback_match;
     always_comb begin
         for (int slot = 0; slot < int'(BUFFER_SLOTS); slot++) begin
-            writeback_match[slot] = writeback_ok && regs_q.buffer_valid[slot] &&
+            writeback_match[slot] = write_buffer_enqueue && regs_q.buffer_valid[slot] &&
                 regs_q.buffer_line[slot] == victim_line;
         end
     end
@@ -571,7 +615,24 @@ module n2d_dcache #(
             regs_d.init_set = regs_q.init_set + 1'b1;
             regs_d.init_done = regs_q.init_set == SET_WIDTH'(SET_COUNT - 1);
         end
-        if (writeback_ok) regs_d.miss_word = meta_write_word;
+        if (start_write_buffer) begin
+            regs_d.write_buffer_active = 1'b1;
+            regs_d.write_buffer_accepted = 1'b0;
+        end
+        if (write_buffer_present && line_request_ready_i)
+            regs_d.write_buffer_accepted = 1'b1;
+        if (write_buffer_response) begin
+            regs_d.write_buffer_active = 1'b0;
+            regs_d.write_buffer_accepted = 1'b0;
+            regs_d.write_buffer_failed = line_response_error_i;
+            if (!line_response_error_i) regs_d.write_buffer_valid = 1'b0;
+        end
+        if (write_buffer_enqueue) begin
+            regs_d.write_buffer_valid = 1'b1;
+            regs_d.write_buffer_line = victim_line;
+            regs_d.write_buffer_data = regs_q.line_buffer;
+            regs_d.write_buffer_failed = 1'b0;
+        end
 
         // Prefetch transaction: acceptance, then exactly one response.
         if (prefetch_present && line_request_ready_i) regs_d.prefetch_accepted = 1'b1;
@@ -605,12 +666,9 @@ module n2d_dcache #(
                     regs_d.victim_way = selected_victim_way;
                     regs_d.miss_word = set_word;
                     regs_d.line_buffer = lookup_line[selected_victim_way];
-                    if (set_valid[selected_victim_way] &&
-                        set_dirty[selected_victim_way]) begin
-                        regs_d.state = STATE_WRITEBACK_REQUEST;
-                    end else begin
-                        regs_d.state = STATE_REFILL_REQUEST;
-                    end
+                    regs_d.miss_dirty = set_valid[selected_victim_way] &&
+                        set_dirty[selected_victim_way];
+                    regs_d.state = STATE_REFILL_REQUEST;
                 end else begin
                     if (store_hit) begin
                         regs_d.line_buffer = merged_hit_line;
@@ -623,7 +681,7 @@ module n2d_dcache #(
                     end else if (!lookup && maintenance_start) begin
                         regs_d.maintenance_set = '0;
                         regs_d.maintenance_way = '0;
-                        regs_d.state = STATE_MAINTENANCE_READ;
+                        regs_d.state = STATE_MAINTENANCE_DRAIN;
                     end
                 end
                 if (request_accept) begin
@@ -642,25 +700,13 @@ module n2d_dcache #(
                 end
             end
 
-            STATE_WRITEBACK_REQUEST: begin
-                if (demand_request_ready) regs_d.state = STATE_WRITEBACK_RESPONSE;
-            end
-
-            STATE_WRITEBACK_RESPONSE: begin
-                if (line_response_valid_i) begin
-                    if (line_response_error_i) begin
-                        regs_d.cpu_response_data = 32'b0;
-                        regs_d.cpu_response_error = 1'b1;
-                        regs_d.cpu_response_valid = 1'b1;
-                        regs_d.state = STATE_IDLE;
-                    end else begin
-                        regs_d.state = STATE_REFILL_REQUEST;
-                    end
-                end
-            end
-
             STATE_REFILL_REQUEST: begin
-                if (buffer_refill) begin
+                if (write_buffer_response && line_response_error_i && write_buffer_block) begin
+                    regs_d.cpu_response_data = 32'b0;
+                    regs_d.cpu_response_error = 1'b1;
+                    regs_d.cpu_response_valid = 1'b1;
+                    regs_d.state = STATE_IDLE;
+                end else if (buffer_refill) begin
                     regs_d.cpu_response_data = regs_q.request_write ? 32'b0 :
                         refill_line[request_word * 32 +: 32];
                     regs_d.cpu_response_valid = 1'b1;
@@ -681,6 +727,16 @@ module n2d_dcache #(
                     end
                     regs_d.cpu_response_valid = 1'b1;
                     regs_d.state = STATE_IDLE;
+                end
+            end
+
+            STATE_MAINTENANCE_DRAIN: begin
+                if (write_buffer_response && line_response_error_i) begin
+                    regs_d.maintenance_error = 1'b1;
+                    regs_d.maintenance_done = 1'b1;
+                    regs_d.state = STATE_IDLE;
+                end else if (!regs_q.write_buffer_valid) begin
+                    regs_d.state = STATE_MAINTENANCE_READ;
                 end
             end
 
@@ -752,6 +808,8 @@ module n2d_dcache #(
     assign prefetch_issue_event_o = regs_q.prefetch_issue_event;
     assign prefetch_useful_event_o = regs_q.prefetch_useful_event;
     assign prefetch_drop_event_o = regs_q.prefetch_drop_backlog != 3'b0;
+    assign write_buffer_pending_o = regs_q.write_buffer_valid;
+    assign write_buffer_wait_o = regs_q.state == STATE_REFILL_REQUEST && write_buffer_block;
 
     // Diagnostic at the request capture: request clock, unguarded by reset,
     // $error action, always present.
@@ -764,19 +822,29 @@ module n2d_dcache #(
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i, !lookup || $onehot0(hit_ways),
         "D-cache tag present in more than one way")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
-        !(regs_q.prefetch_valid && (regs_q.state == STATE_WRITEBACK_RESPONSE ||
+        !(regs_q.prefetch_valid && (regs_q.write_buffer_active ||
           regs_q.state == STATE_REFILL_RESPONSE ||
           regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE)),
         "D-cache prefetch owed while a demand line response is owed")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
         !line_response_valid_i || prefetch_response ||
-        regs_q.state == STATE_WRITEBACK_RESPONSE ||
+        write_buffer_response ||
         regs_q.state == STATE_REFILL_RESPONSE ||
         regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE,
         "D-cache line response without an accepted transaction")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
         {1'b0, regs_q.prefetch_drop_backlog} + {1'b0, drop_count} <= 4'd7,
         "D-cache prefetch drop backlog overflow")
+    `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
+        !write_buffer_enqueue || !regs_q.write_buffer_valid,
+        "D-cache displaced dirty line overwrites a full write buffer")
+    `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
+        !regs_q.write_buffer_active || regs_q.write_buffer_valid,
+        "D-cache drain has no buffered dirty line")
+    `N2A_ASSERT_ERROR_STABLE_WHEN(line_request_held, clk_i, rst_i,
+        line_request_valid_o && !line_request_ready_i,
+        {line_request_valid_o, line_request_write_o, line_request_address_o,
+         line_request_write_data_o, line_request_byte_enable_o, line_request_prefetch_o})
     // Data requests are never withdrawn: an unaccepted request and its
     // payload stay presented until ready.
     `N2A_ASSERT_ERROR_STABLE_WHEN(data_request_held, clk_i, rst_i,

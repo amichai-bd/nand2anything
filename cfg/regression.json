@@ -5276,6 +5276,12 @@
         "recipe_sha256": "fed129604625b4f011733d991177426bc678b9a7c1a8f45c645f22fa48c840c8",
         "revision": "c8a9a734b3efd728a6e8c03056b9a72c4cb44332"
       }
+    },
+    "registry:n2d_dcache_write_buffer:test": {
+      "level": null
+    },
+    "registry:n2d_dcache_write_buffer_2way:test": {
+      "level": null
     }
   }
 }

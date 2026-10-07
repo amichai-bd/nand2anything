@@ -94,6 +94,7 @@ PMON_EVENTS = {
     85: "IFETCH_REDIRECT_REFILL", 86: "IFETCH_SUPPLY_WAIT", 87: "MEM_OWNER_FETCH",
     88: "MEM_OWNER_DATA_READ", 89: "MEM_OWNER_DATA_PREFETCH", 90: "MEM_OWNER_DATA_WRITE",
     91: "MEM_OWNER_DEBUG", 92: "FETCH_PREDICT_TAKEN", 93: "FETCH_PREDICT_STALE",
+    94: "DCACHE_WRITE_BUFFER_PENDING", 95: "DCACHE_WRITE_BUFFER_WAIT",
 }
 # Exclusive per-clock cycle classes in harness priority order; "other" is
 # the unattributed remainder.

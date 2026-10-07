@@ -31,18 +31,29 @@ def _transactions(responder: LineResponder) -> list[tuple[bool, int, int]]:
     return [(wr, addr, payload) for wr, addr, payload, _ in responder.transactions]
 
 
-def _check_transactions(responder: LineResponder, oracle: CacheModel, label: str) -> None:
-    actual = _transactions(responder)
-    expected = oracle.line_transactions
-    for index, (seen, wanted) in enumerate(zip(actual, expected)):
-        assert seen == wanted, (
-            f"{label}: line transaction {index} differs: observed=(write={seen[0]}, "
-            f"address={seen[1]:#x}, data={seen[2]:#034x}) expected=(write={wanted[0]}, "
-            f"address={wanted[1]:#x}, data={wanted[2]:#034x})"
-        )
-    assert len(actual) == len(expected), (
-        f"{label}: {len(actual)} line transactions, oracle expects {len(expected)}"
-    )
+async def _drain_buffer(dut, limit: int = 120) -> None:
+    for _ in range(limit):
+        await FallingEdge(dut.clk_i)
+        await ReadOnly()
+        if not int(dut.write_buffer_pending_o.value):
+            return
+    raise AssertionError("write buffer did not drain within test bound")
+
+
+def _by_line(transactions):
+    # Different lines may reorder; each line's operations and payloads must
+    # retain their order, and every expected operation must be present.
+    result = {}
+    for wr, addr, payload in transactions:
+        result.setdefault(addr, []).append((wr, payload))
+    return result
+
+
+async def _check_transactions(responder: LineResponder, oracle: CacheModel, label: str) -> None:
+    await _drain_buffer(responder.dut)
+    actual = _by_line(_transactions(responder))
+    expected = _by_line(oracle.line_transactions)
+    assert actual == expected, f"{label}: per-line transactions differ: {actual} != {expected}"
 
 
 SET_COUNT = 512
@@ -191,8 +202,7 @@ async def dcache_contract(dut):
         assert not error and observed == expected, (
             f"access mismatch write={write} address={address:#x} expected={expected:#010x} observed={observed:#010x}"
         )
-        actual = [(wr, addr, payload) for wr, addr, payload, _ in responder.transactions]
-        assert actual == oracle.line_transactions
+        await _check_transactions(responder, oracle, "directed access")
 
     assert oracle.access(0x0300) == 0x4433_2211
     observed, error = await cpu_access(dut, 0x0300)
@@ -212,7 +222,7 @@ async def dcache_contract(dut):
         Op(0x0308, True, 0x00CC_0000, 0b0100), Op(0x0308), Op(0x2304),
     ]
     _check_stream(oracle, await run_stream(dut, stream), "store-then-load")
-    _check_transactions(responder, oracle, "store-then-load")
+    await _check_transactions(responder, oracle, "store-then-load")
 
     # Back-to-back hits and hit-under-refill ordering: a hit is accepted on
     # the edge that samples a refill (and a dirty writeback) completion.
@@ -220,7 +230,7 @@ async def dcache_contract(dut):
     stream += [Op(0x6010), Op(0x0300), Op(0x4300), Op(0x0304),
                Op(0x2018, True, 0x0BAD_F00D, 0b1111), Op(0x2018)]
     _check_stream(oracle, await run_stream(dut, stream), "hit under refill")
-    _check_transactions(responder, oracle, "hit under refill")
+    await _check_transactions(responder, oracle, "hit under refill")
 
     # Replacement order, dirty-victim writeback and an all-ways-full set,
     # against the hand-derived trace as well as the oracle.
@@ -234,10 +244,11 @@ async def dcache_contract(dut):
             byte_enable=op.byte_enable,
             expected_cycles=1 if oracle.hits > hits_before else None)
         assert not error and observed == expected, f"PLRU trace at {op.address:#x}"
+        await _drain_buffer(dut)
         seen = [(wr, addr) for wr, addr, _ in _transactions(responder)[before:]]
-        assert seen == [(wr, _plru_line(tag)) for wr, tag in wanted], (
+        assert sorted(seen) == sorted((wr, _plru_line(tag)) for wr, tag in wanted), (
             f"PLRU trace at {op.address:#x}: line transactions {seen}")
-    _check_transactions(responder, oracle, "replacement order")
+    await _check_transactions(responder, oracle, "replacement order")
 
     # Every way of set 0x50 dirty: the maintenance walk below must write all
     # of them back, in way order, and invalidate the set.
@@ -254,7 +265,7 @@ async def dcache_contract(dut):
     oracle.maintain()
     assert not await maintain(dut)
     actual = [(wr, addr, payload) for wr, addr, payload, _ in responder.transactions]
-    assert actual == oracle.line_transactions
+    assert _by_line(actual) == _by_line(oracle.line_transactions)
     assert memory == oracle.memory, "flush did not make dirty bytes visible in line memory"
     set_50 = [addr for wr, addr, _ in actual[walk_start:] if wr and (addr >> 4) & 0x1FF == 0x50]
     assert set_50 == resident, f"dirty set 0x50 walk order {[hex(a) for a in set_50]}"
@@ -314,10 +325,10 @@ async def dcache_contract(dut):
         else:
             stream.append(Op(address))
     _check_stream(oracle, await run_stream(dut, stream, rng=rng, gap_probability=0.2), "random")
-    _check_transactions(responder, oracle, "random traffic")
+    await _check_transactions(responder, oracle, "random traffic")
     oracle.maintain()
     assert not await maintain(dut)
-    _check_transactions(responder, oracle, "maintenance after traffic")
+    await _check_transactions(responder, oracle, "maintenance after traffic")
     assert memory == oracle.memory, "maintenance after random traffic lost dirty bytes"
     service.cancel()
     cocotb.log.info("seed=%d hits=%d misses=%d line_transactions=%d", seed, oracle.hits, oracle.misses, len(responder.transactions))
@@ -354,8 +365,8 @@ async def _setword_cases(dut, rng: random.Random, responder: LineResponder,
             stream.append(Op(address))
     before = len(responder.transactions)
     _check_stream(oracle, await run_stream(dut, stream), "same-set hazards")
-    _check_transactions(responder, oracle, "same-set hazards")
-    assert _transactions(responder)[before + ways][0], "the miss did not evict a dirty line"
+    await _check_transactions(responder, oracle, "same-set hazards")
+    assert any(w for w, _, _ in _transactions(responder)[before + ways:]), "the miss did not evict a dirty line"
     evictions = sum(w for w, _, _ in _transactions(responder)[before:])
     assert evictions > 20, f"same-set stream evicted only {evictions} dirty lines"
     oracle.maintain()
@@ -367,7 +378,7 @@ async def _setword_cases(dut, rng: random.Random, responder: LineResponder,
     # a walk with every entry dirty stays within WALK_SLOT_CLOCKS per entry.
     entries = ways * SET_COUNT
     error, cycles = await _maintain_cycles(dut, limit=entries + 16)
-    assert not error and cycles == entries + 2, f"clean walk took {cycles} clocks"
+    assert not error and cycles == entries + 3, f"clean walk took {cycles} clocks"
     stream = [Op((tag << 13) | (index << 4), True, (tag << 16) | index, 0b1111)
               for tag in range(ways) for index in range(SET_COUNT)]
     _check_stream(oracle, await run_stream(dut, stream), "fill dirty")
@@ -379,7 +390,7 @@ async def _setword_cases(dut, rng: random.Random, responder: LineResponder,
     assert memory == oracle.memory, "dirty walk lost bytes"
     cocotb.log.info("halt walk: %d dirty entries in %d clocks (budget %d)",
                     entries, cycles, entries * WALK_SLOT_CLOCKS)
-    _check_transactions(responder, oracle, "dirty walk")
+    await _check_transactions(responder, oracle, "dirty walk")
 
     # Reset clears every word. A dirty resident line is forgotten (no
     # writeback); an invalidate requested during the sweep waits for it and
@@ -440,17 +451,18 @@ def _check_demand_traffic(responder: LineResponder, oracle: CacheModel, label: s
                   if pf}
     for (write, addr, _), pf in zip(_transactions(responder), responder.prefetches):
         assert not (pf and write), f"{label}: prefetch write at {addr:#x}"
-    index = 0
+    actual = _by_line(demand)
     served = 0
-    for wanted in oracle.line_transactions:
-        if index < len(demand) and demand[index] == wanted:
-            index += 1
-            continue
-        assert not wanted[0] and wanted[1] in prefetched, (
-            f"{label}: oracle transaction (write={wanted[0]}, address={wanted[1]:#x}) "
-            f"missing at demand index {index}")
-        served += 1
-    assert index == len(demand), f"{label}: {len(demand) - index} unexpected demand transactions"
+    for write, addr, payload in oracle.line_transactions:
+        observed = actual.get(addr, [])
+        if observed and observed[0] == (write, payload):
+            observed.pop(0)
+        else:
+            assert not write and addr in prefetched, (
+                f"{label}: missing demand transaction write={write} address={addr:#x}")
+            served += 1
+    assert not any(actual.values()), f"{label}: unexpected demand transactions {actual}"
+
     return served
 
 
@@ -609,3 +621,123 @@ async def dcache_prefetch_contract(dut):
     service.cancel()
     cocotb.log.info("seed=%d hits=%d misses=%d prefetches=%d useful=%d dropped=%d",
                     seed, oracle.hits, oracle.misses, issued, counts["useful"], counts["drop"])
+
+
+@cocotb.test(timeout_time=3000, timeout_unit="us")
+async def dcache_write_buffer_contract(dut):
+    """Read-first eviction, full-slot backpressure, reread ordering, drain
+    errors and retry, and maintenance while the dirty victim is stalled."""
+    cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
+    ways = int(dut.WAYS.value)
+    memory = bytearray((i * 13 + 7) & 255 for i in range(0x20000))
+    oracle = CacheModel(bytearray(memory), writable=True, ways=ways)
+    responder = LineResponder(dut, memory, latency=12)
+    service = cocotb.start_soon(responder.run())
+    await _reset_and_sweep(dut)
+
+    async def access(op: Op):
+        expected = oracle.access(op.address, write=op.write, write_data=op.write_data,
+                                 byte_enable=op.byte_enable)
+        observed, error = await cpu_access(dut, op.address, write=op.write,
+                                           write_data=op.write_data,
+                                           byte_enable=op.byte_enable, limit=160)
+        assert not error and observed == expected, f"buffer access {op.address:#x}: {observed:#x} != {expected:#x}"
+
+    for tag in range(ways):
+        await access(Op(tag << 13, True, 0xABCD_0000 | tag, 15))
+    victim = oracle.entries[0][oracle.plru_victim(0)].tag << 13
+    responder.block_writes = True
+    before = len(responder.transactions)
+    await access(Op(ways << 13))
+    assert responder.transactions[before][0:2] == (False, ways << 13), "dirty miss did not refill first"
+    assert int(dut.write_buffer_pending_o.value), "dirty victim was not retained after refill"
+    assert read_word(memory, victim) != 0xABCD_0000 | (victim >> 13), "victim already wrote memory"
+
+    # Immediate reread while the old dirty victim's write is stalled: its
+    # result must wait for publication, never read the stale backing bytes.
+    reread = cocotb.start_soon(access(Op(victim)))
+    await _settle(dut, 18)
+    assert not reread.done(), "immediate reread bypassed the stalled victim write"
+    responder.block_writes = False
+    await reread
+    await _drain_buffer(dut)
+    assert read_word(memory, victim) == 0xABCD_0000 | (victim >> 13)
+    for entry in oracle.entries[0]:
+        if entry.valid:
+            await access(Op(entry.tag << 13, True, 0xABCD_0000 | entry.tag, 15))
+    responder.block_writes = True
+    await access(Op((ways + 1) << 13))
+
+    # A second dirty miss cannot overwrite the occupied slot. Ready/valid
+    # payload stability is checked by the responder during this stall.
+    pending = cocotb.start_soon(access(Op((ways + 2) << 13)))
+    await _settle(dut, 18)
+    await ReadOnly()
+    assert int(dut.write_buffer_wait_o.value), "full buffer did not block another dirty eviction"
+    assert not pending.done(), "full-slot miss completed before its drain"
+    await FallingEdge(dut.clk_i)
+    responder.block_writes = False
+    await pending
+    await _drain_buffer(dut)
+    assert read_word(memory, victim) == 0xABCD_0000 | (victim >> 13)
+    await access(Op(victim))
+
+    # Refill failure leaves the dirty victim in its array rather than
+    # transferring ownership to a slot for a failed replacement.
+    oracle.maintain()
+    assert not await maintain(dut)
+    for tag in range(ways):
+        await access(Op(0x100 | (tag << 13), True, 0xC0DE_0000 | tag, 15))
+    victim = oracle.entries[0x10][oracle.plru_victim(0x10)].tag << 13 | 0x100
+    failing = 0x100 | (ways << 13)
+    responder.fail_read_addresses.add(failing)
+    assert (await cpu_access(dut, failing, limit=160))[1], "refill failure was hidden"
+    assert not int(dut.write_buffer_pending_o.value), "failed refill displaced a dirty array line"
+    assert (await cpu_access(dut, victim, expected_cycles=1))[0] == 0xC0DE_0000 | (victim >> 13)
+    oracle.access(victim)  # The directed hit also updates replacement order.
+    responder.fail_read_addresses.clear()
+    victim = oracle.entries[0x10][oracle.plru_victim(0x10)].tag << 13 | 0x100
+
+    # Isolate the same-line hazard from full-slot pressure: only tag zero
+    # is dirty, and touching the other clean ways makes it the next victim.
+    oracle.maintain()
+    assert not await maintain(dut)
+    for tag in range(ways):
+        await access(Op(0x300 | (tag << 13)))
+    await access(Op(0x300, True, 0xB00F_0000, 15))
+    for tag in range(1, ways):
+        await access(Op(0x300 | (tag << 13)))
+    victim = 0x300
+    failing = 0x300 | (ways << 13)
+    assert oracle.entries[0x30][oracle.plru_victim(0x30)].tag == 0
+
+    # Background error retains the displaced bytes. A same-line reread
+    # must retry/drain (and return error if that fails), never fetch stale
+    # memory. Maintenance also reports error, and a retry drains losslessly.
+    responder.fail_write_addresses.add(victim)
+    await access(Op(failing))
+    await _settle(dut, 24)
+    assert int(dut.write_buffer_pending_o.value), "failed background drain lost dirty bytes"
+    _, error = await cpu_access(dut, victim, limit=160)
+    assert error, "read of failed buffered victim returned stale memory instead of drain error"
+    assert await maintain(dut), "failed buffer drain did not fail maintenance"
+    assert int(dut.write_buffer_pending_o.value), "maintenance error lost the buffered victim"
+    responder.fail_write_addresses.clear()
+    oracle.maintain()
+    assert not await maintain(dut)
+    assert memory == oracle.memory, "retry failed to publish all dirty bytes"
+
+    # Maintenance accepted while a write is presented but unaccepted must
+    # not complete or invalidate away its only copy; it drains before scan.
+    for tag in range(ways):
+        await access(Op(0x200 | (tag << 13), True, 0x5EED_0000 | tag, 15))
+    responder.block_writes = True
+    await access(Op(0x200 | (ways << 13)))
+    pending_maintenance = cocotb.start_soon(maintain(dut))
+    await _settle(dut, 20)
+    assert not pending_maintenance.done(), "maintenance completed while buffer write was stalled"
+    responder.block_writes = False
+    assert not await pending_maintenance
+    oracle.maintain()
+    assert memory == oracle.memory, "halt/flush did not publish the stalled victim"
+    service.cancel()

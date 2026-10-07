@@ -84,16 +84,14 @@ lookup.
 
 The set's metadata word is read with the data on the accept edge and every
 change rewrites the whole word (read-modify-write): a hit updates the tree
-and, for a store, the way's dirty bit; a successful demand writeback clears
-the victim's dirty bit; an install writes the tag, valid, dirty (a merged
+and, for a store, the way's dirty bit; an install writes the tag, valid, dirty (a merged
 store) and tree; a maintenance clear drops one way's valid and dirty bits.
 At most one of them writes per clock. Because the RAM reads old data on a
 same-edge collision, a one-cycle metadata forward record (the written set and
 word) substitutes the written word whenever the set read on that edge is the
 one written. It covers back-to-back hits and stores in one set, a miss
 accepted right after a hit, and consecutive maintenance clears of one set.
-LOOKUP captures a miss's word in the miss-word register; the demand writeback
-updates it and the install rewrites it, so the miss path never re-reads the
+LOOKUP captures a miss's word in the miss-word register; the install rewrites it, so the miss path never re-reads the
 RAM. After reset the sweep writes zero to set 0 through set 511, one per
 clock; request and maintenance ready stay low for those 512 clocks, so no
 access or walk sees an uncleared word. The sweep, rather than reset, clears
@@ -108,15 +106,17 @@ pointing every node on that way's path at the other subtree. With two ways
 the tree is one bit and behaves exactly as the I-cache's replacement bit.
 Replacement state is not reset by maintenance: invalid-first refills rewrite
 every node of a set before its tree is consulted again. A simulation assertion
-checks that no tag is present in two ways of a set. A valid dirty victim is captured and written back with all sixteen
-byte enables before refill. Clean and invalid victims proceed directly to
-refill. A successful refill installs the line; a pending store is merged
-before installation and marks it dirty. A writeback or refill error completes
+checks that no tag is present in two ways of a set. LOOKUP captures the selected
+victim line, tag and dirty ownership. REFILL_REQUEST waits if that dirty victim
+needs an occupied slot or if its requested line matches the buffered victim;
+otherwise it refills first. Only a successful install transfers a dirty
+victim to the one-line write buffer. Clean and invalid victims need no slot. A successful refill installs the line; a pending store is merged
+before installation and marks it dirty. A refill or required drain error completes
 the CPU operation with error and never installs the new tag. A presented data
 request is never withdrawn; a simulation assertion checks that an unaccepted
 request and its payload stay stable.
 
-Maintenance begins with one RAM-read cycle, then visits every way of each
+Maintenance first drains the write buffer, then begins with one RAM-read cycle, then visits every way of each
 set in ascending way and set order. The next set is prefetched as the last way retires, keeping
 the clean scan at one entry per cycle. Clean entries
 are invalidated immediately. Dirty entries issue one full-line write and are
@@ -124,6 +124,34 @@ invalidated only after its successful response. An error terminates the walk,
 pulses both done and error, and preserves the failing entry. A retry therefore
 resumes a new complete scan without data loss. The walk reads each set's
 metadata word and rewrites it per cleared way, keeping its cycle count.
+
+### Dirty-victim write buffer
+
+The one-slot buffer stores a valid bit, aligned line address and 128 data bits.
+It owns displaced dirty bytes until a successful full-mask write response.
+Refill errors leave the victim valid and dirty in the array and enqueue nothing.
+A slot is reserved implicitly by the blocking dirty miss: no second CPU lookup
+can displace another line while its refill is owed. Installation asserts that
+no occupied slot is overwritten.
+
+The drain has separate presented/accepted state beside the CPU state machine.
+The victim drain has `line_request_background_o` high; the system combines
+it with the prefetch arbitration hint so other masters' demand wins. A clean
+demand refill wins over an unpresented drain; a full-slot dirty miss or
+same-line read instead forces drain. Once selected, the write cannot be
+withdrawn or changed. It serializes with presented/owed prefetches and demand
+line traffic, while hit responses and stores continue independently. A buffer
+hit refill may proceed during a drain only when it neither needs the slot nor
+reads that slot's line. A failed background drain keeps the slot, stops idle
+retries, and retries when a blocked demand or maintenance requires progress.
+If that retry fails, the blocked demand or maintenance completes with error.
+
+Maintenance accepts after the CPU transaction drains, enters a drain state,
+and starts the ordinary RAM-read/scan only after the slot is empty. A failed
+drain emits maintenance done/error without clearing the buffer or array state;
+a later maintenance request retries. An already presented prefetch is retained
+but its response is discarded, as before. Reset forgets both array metadata
+and buffered data; reset remains a destructive software boundary, not a flush.
 
 ### Next-line prefetch
 
@@ -141,10 +169,10 @@ arrays and uses no M9K.
 - **One line transaction.** The cache still owns one line transaction. A
   prefetch is presented with `line_request_prefetch_o` high and holds its
   payload until accepted, like every line request. While a prefetch is
-  presented or owed its response, a demand writeback or refill waits, so a
+  presented or owed its response, a victim drain or refill waits, so a
   miss waits at most one prefetch line service.
 - **Buffer hit.** A miss in the arrays proceeds as before (victim choice and
-  any dirty writeback). In the refill-request cycle, a buffered copy of the
+  any buffer-space or same-line drain). In the refill-request cycle, a buffered copy of the
   miss line installs exactly as a refill would, with a pending store merged
   and marked dirty, without a line request; the entry is freed and the
   registered response follows one edge later (three edges after acceptance
@@ -157,11 +185,12 @@ arrays and uses no M9K.
 - **Coherence.** Memory changes only by this cache's writebacks while the
   core runs; the debug master writes only after the halt flush. A buffered
   line may be stale only if it was read while the cache held it dirty, so a
-  successful demand writeback drops any buffered copy of its victim line;
-  the writeback cannot overlap a prefetch, so the copy is already buffered.
+  dirty-victim enqueue drops any buffered copy immediately; a prefetch
+  response matching that enqueued or still buffered dirty victim is discarded.
+  A new prefetch of a buffered dirty line is suppressed until drain.
   Store hits update only the arrays: a line in the arrays is never looked up
-  in the buffer, and leaves them only by a writeback (dirty) or unchanged
-  (clean).
+  in the prefetch buffer, and leaves them only by enqueue into the victim
+  buffer (dirty) or unchanged (clean).
 - **Maintenance.** Maintenance start clears the buffer and marks a presented
   or in-flight prefetch discarded: its response is dropped. No prefetch
   starts while maintenance is requested. A presented prefetch is still held
@@ -189,10 +218,11 @@ The conservative healthy-path calculation is:
 | Contribution | Maximum budget, clocks | Reason |
 | --- | ---: | --- |
 | CPU drain | 256 | The pipelined core drains its execute stage and one owed data operation and receives one owed fetch: worst case five 24-clock line services (an instruction refill, plus a dirty victim and refill for the owed data operation and again for the execute-stage access) and 16 clocks of pipeline stages, 136 clocks. An executing divide (34 clocks) excludes the second data access. A D-cache prefetch presented or in flight when maintenance starts adds one more line service, 160 clocks. |
+| Victim buffer drain | 24 | One full-line dirty write before the walk; response error preserves the slot. |
 | D-cache walk | 2,048 x 24 = 49,152 (two-way: 1,024 x 24 = 24,576) | One slot for each way/set, including scan, request, writeback response, and refresh. |
 | I-cache walk | 514 | 512 invalidation steps plus acceptance/completion; conservatively added although concurrent with the D-cache walk. |
 | Coordination | 16 | Request-edge detection, synchronous RAM startup and completion propagation. A Halt in the 512 clocks after reset first waits for the D-cache metadata sweep; that only arises with a clean cache, whose walk is 2,048 clocks, far below this bound. |
-| **Total** | **49,938 (two-way: 25,362)** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
+| **Total** | **49,962 (two-way: 25,386)** | Strictly below 65,536; no serial transmission time is charged to this internal wait. |
 
 The slot uses the slowest line service in the
 [SDRAM latency table](#sdram-controller): a row-miss read takes 11 clocks
@@ -241,8 +271,8 @@ round-robin pointer names the first candidate after the last completed owner.
 The chosen request handshakes directly with the downstream controller; its
 owner index is captured and all new requests are backpressured until the one
 response is routed. A request the
-D-cache marks as a prefetch (`master_request_prefetch_i`) is a candidate only
-when no master presents a demand request, so the prefetch has the lowest
+D-cache marks as a prefetch or background victim drain (`master_request_prefetch_i`) is a candidate only
+when no master presents a demand request, so that traffic has the lowest
 priority, below instruction, data and debug demand; the round-robin pointer
 still advances past it on completion. A chosen request that the controller
 stalls stays chosen until accepted, even a prefetch, so a higher-priority master that raises its request later
