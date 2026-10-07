@@ -1,4 +1,5 @@
-"""Two I owners, stalled acceptance and a younger demand returning first."""
+"""Two I owners, stalled acceptance and a younger demand returning first; the
+MC class of each offer and the promotion of an accepted prefetch (#268)."""
 import cocotb
 
 from src.nand2linux.dv.cache.test_store_misses import save
@@ -12,6 +13,7 @@ async def queued_fetch_owners(d):
             super().__init__(dut, True)
             self.offers = []
             self.returns = []
+            self.promotes = []
 
         def memory_delay(self, port, line):
             return 180 if port == 'line' and line == (BASE+16) >> 4 else 5
@@ -22,7 +24,10 @@ async def queued_fetch_owners(d):
             req = int(d.line_req.value)
             if req >> 28:
                 self.offers.append(dict(cycle=self.n, line=req & ((1 << 28)-1),
-                    ident=int(d.line_req_id.value), ready=int(d.line_req_ready.value)))
+                    ident=int(d.line_req_id.value), ready=int(d.line_req_ready.value),
+                    demand=int(d.line_req_demand.value)))
+            if int(d.line_promote_valid.value):
+                self.promotes.append((self.n, int(d.line_promote_line.value)))
             if int(d.line_late.value):
                 self.returns.append((self.n,int(d.line_late_id.value)))
 
@@ -44,6 +49,8 @@ async def queued_fetch_owners(d):
         else:
             raise AssertionError(('prefetch not accepted',b.reads))
         prefetch = next(o for o in b.offers if o['ready'] and o['line'] == (BASE+16) >> 4)
+        first = next(o for o in b.offers if o['ready'] and o['line'] == BASE >> 4)
+        assert first['demand'] == 1 and prefetch['demand'] == 0, (first, prefetch)
         before = len(b.offers)
         far = BASE+0x1000
         d.line_req_ready.value = 0
@@ -65,6 +72,18 @@ async def queued_fetch_owners(d):
         # Prefetch is still owed when the newer demand has returned and served.
         assert any(due > b.n for due,port,_ in b.pending if port == 'line')
         assert b.returns[-1][1] == held[0]['ident'], b.returns
+        assert all(o['demand'] for o in b.offers if o['line'] == far >> 4), b.offers
+        # A demand lookup of the still-owed prefetch line promotes it at the
+        # MC: exactly one promotion pulse with that line, then it is served
+        assert not b.promotes, b.promotes
+        for _ in range(250):
+            out = await b.tick(fetch_word_addr_Q100H=(BASE+16) >> 2,fetch_lookup_Q100H=1,fetch_rd_en_Q100H=1)
+            if out['ready_Q101H']:
+                assert out['instruction_Q101H'] == (BASE+16) ^ 0x13579BDF, out
+                break
+        else:
+            raise AssertionError(('promoted prefetch not served', b.promotes))
+        assert [line for _, line in b.promotes] == [(BASE+16) >> 4], b.promotes
         await b.tick(fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
         await b.drain()
         assert len([o for o in b.offers if o['ready'] and o['line'] == far >> 4]) == 1
@@ -89,6 +108,7 @@ async def queued_fetch_owners(d):
         else:
             raise AssertionError('bypass redirect did not complete')
         assert [line for _,line in b.reads[start_reads:]] == [BASE >> 4, redirected >> 4], b.reads
+        assert all(o['demand'] for o in b.offers if o['cycle'] >= b.offers[-1]['cycle'] - 8), 'bypass offer not demand'
         await b.tick(fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
         await b.drain()
         d._log.info('ICACHE_QUEUED_FETCH_OWNERS PASS cycles=%d',b.n)

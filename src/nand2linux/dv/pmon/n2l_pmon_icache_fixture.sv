@@ -59,6 +59,9 @@ module n2l_pmon_icache_fixture #(
     // Memory side (n2l_ram fetch line channel) and the D-cache probe
     input logic line_req_ready,
     output logic [2:0] line_req_id,
+    output logic line_req_demand,
+    output logic line_promote_valid,
+    output logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line_promote_line,
     input logic [2:0] line_late_id,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,

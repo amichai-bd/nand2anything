@@ -590,6 +590,10 @@ module n2l_soc #(
     logic rom_fetch_pending, next_rom_fetch_pending;
     logic [1:0] mc_fetch_pending, next_mc_fetch_pending;
     logic [2:0] i_fetch_id, i_fetch_return_id, mc_fetch_return_id, rom_fetch_id;
+    // I offer class and MC-side promotion (a boot-ROM fetch has no MC entry;
+    // its promotion matches nothing there)
+    logic i_fetch_demand, i_fetch_promote;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] i_fetch_promote_line;
     n2l_pkg::t_mem_line_req accepted_rom_fetch_req;
     // Preserve each I owner across the ROM overlay without sharing its
     // response cycle with an outstanding MC fetch group.
@@ -619,6 +623,8 @@ module n2l_soc #(
         .invalidate            (fence_i_Q102H),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
         .line_req_ready(i_fetch_ready), .line_req_id(i_fetch_id), .line_late_id(i_fetch_return_id),
+        .line_req_demand(i_fetch_demand), .line_promote_valid(i_fetch_promote),
+        .line_promote_line(i_fetch_promote_line),
         .line_req              (fetch_line_req),
         .line_resp             (fetch_line_resp),
         .line_late             (fetch_late),
@@ -814,7 +820,8 @@ module n2l_soc #(
     n2l_mem_ctrl u_n2l_mem_ctrl (
         .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
         .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
-        .fetch_req_demand(1'b1), .fetch_promote_valid(1'b0), .fetch_promote_line('0),
+        .fetch_req_demand(i_fetch_demand), .fetch_promote_valid(i_fetch_promote),
+        .fetch_promote_line(i_fetch_promote_line),
         .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
         .fetch_late_id(mc_fetch_return_id), .fill_late_id(mc_fill_return_id), .fill_late_addr(mc_fill_return_addr),
         .pmon_events (memory_pmon_events),

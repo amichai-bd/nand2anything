@@ -133,10 +133,18 @@ stalled. Both lifetime owners may wait in MC independently, and the returned
 ID selects the corresponding owner record. Once accepted, the line remains
 irrevocable until its response.
 The controller retains a stable held SDRAM transaction; class service follows
-the demand-first policy in the pending-store concurrency contract below. Each
-RAM offer carries its owner's registered demand class (`fetch_req_demand`), and
-promoting a queued prefetch owner to demand promotes its MC queue entry by
-line (`fetch_promote_valid`/`fetch_promote_line`). A demand arriving after speculative RAM capture may wait
+the demand-first policy in the pending-store concurrency contract below.
+
+- **Offer class:** each RAM offer carries its owner's registered demand bit as
+  `line_req_demand` (the MC's `fetch_req_demand`). That bit only rises while
+  the owner is used, so a held offer may move from prefetch to demand but
+  never back. The MC samples it at acceptance. A bypass offer is demand.
+- **Promotion after acceptance:** the I-cache keeps the class the MC holds
+  for each accepted owner. An owner waiting for its RAM response whose demand
+  bit is set but whose sent class is prefetch is promoted at the MC by line
+  (`line_promote_valid`/`line_promote_line`, the MC's `fetch_promote`). This
+  covers promotion after acceptance and on the acceptance edge itself. One
+  owner is promoted per cycle; the lower owner index goes first. A demand arriving after speculative RAM capture may wait
 for that transaction; this committed delay is distinct from new admission
 priority. No controller timing, cache capacity or clock changes follow from the
 fetch-buffer policy.

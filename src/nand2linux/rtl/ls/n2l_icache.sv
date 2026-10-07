@@ -23,6 +23,12 @@ module n2l_icache #(
     input  logic                             ram_resp_same_cycle,
     input logic line_req_ready,
     output logic [2:0] line_req_id,
+    // MC class of the RAM offer (demand, or prefetch) and a one-cycle
+    // promotion of a line the MC has already accepted as a prefetch
+    // (platform MAS "Retained instruction lines and refill ownership")
+    output logic line_req_demand,
+    output logic line_promote_valid,
+    output logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line_promote_line,
     input logic [2:0] line_late_id,
     output n2l_pkg::t_mem_line_req            line_req,
     input  n2l_pkg::t_mem_line_resp           line_resp,
@@ -309,6 +315,30 @@ module n2l_icache #(
         (bypass ? fetch_line : owner_Q1H[ram_pick].line);
     assign offered_ram_word = ram_offer_held ? held_ram_word : fetch_word_addr_Q100H;
     assign ram_accept = line_req.valid && line_req_ready;
+    // The offer's class is its owner's registered demand bit, which only
+    // rises while the owner is used, so a held offer may only move from
+    // prefetch to demand; the MC samples it at acceptance. Bypass is demand.
+    assign line_req_demand = bypass || owner_demand[line_req_id[0]];
+    // Class the MC holds for each accepted owner; a demand owner whose sent
+    // class is prefetch (promoted after, or on, its acceptance edge) is
+    // promoted at the MC by line, one owner per cycle
+    logic [1:0] sent_demand_Q1H, next_sent_demand;
+    logic promote_pick;
+    always_comb begin
+        line_promote_valid = 1'b0;
+        promote_pick = 1'b0;
+        for (int i = 1; i >= 0; i--) begin
+            if ((owner_Q1H[i].state == OWN_RAM) && owner_Q1H[i].demand && !sent_demand_Q1H[i]) begin
+                line_promote_valid = 1'b1;
+                promote_pick = 1'(i);
+            end
+        end
+        next_sent_demand = sent_demand_Q1H;
+        if (line_promote_valid) next_sent_demand[promote_pick] = 1'b1;
+        if (ram_accept && !bypass) next_sent_demand[line_req_id[0]] = line_req_demand;
+    end
+    assign line_promote_line = owner_Q1H[promote_pick].line;
+    `N2A_DFF_RST(sent_demand_Q1H, next_sent_demand, clk, rst)
     assign next_ram_offer_held = line_req.valid && !line_req_ready;
     assign ram_offer_capture = line_req.valid && !ram_offer_held;
     `N2A_DFF_RST(ram_offer_held, next_ram_offer_held, clk, rst)
