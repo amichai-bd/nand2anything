@@ -3613,32 +3613,6 @@
         "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
       }
     },
-    "registry:n2l_ps2_contract:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2l_ps2_contract:test",
-        "run_id": "d17f8628073d419a8465f242de753e9f",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 11.576654529955704,
-        "result": "PASS",
-        "recipe_sha256": "1618e3f8a2bba23c0e091a268fd492bd36fffd3291dfbcdc840b0ea657e2f4c7",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
-      }
-    },
-    "registry:n2l_ps2_bus_contract:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2l_ps2_bus_contract:test",
-        "run_id": "300ad2230dd2446c9921c559a4045b86",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 11.674545533023775,
-        "result": "PASS",
-        "recipe_sha256": "5b118ceeb5eeaa36db244a22631a51cd040a82a1f714127fc4d191a21a24dd08",
-        "revision": "d88fa03241027d454d93f278126d50c7ed494b5f"
-      }
-    },
     "registry:n2l_mc_g3_directed:test": {
       "level": "level1",
       "measurement": {
@@ -4527,19 +4501,6 @@
         "revision": "6a4c92ddc1cb626fc73ea226a3f5c64f278a4827"
       }
     },
-    "registry:n2l_boot_dma_pin_25mhz:test": {
-      "level": "level2",
-      "measurement": {
-        "entry": "registry:n2l_boot_dma_pin_25mhz:test",
-        "run_id": "b8698c1adf6945f9aa507f7f7b63a0db",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 30.119279081001878,
-        "result": "PASS",
-        "recipe_sha256": "e725b099c8b83c1bc07a6b5fc8189678d54e804f687e66aa714596214d41297b",
-        "revision": "020bddce90396729690914b112bfd462f9bd4fd8"
-      }
-    },
     "registry:n2l_boot_dma_rx_gap_25m:test": {
       "level": "level2",
       "measurement": {
@@ -4550,19 +4511,6 @@
         "elapsed": 61.6426206829492,
         "result": "PASS",
         "recipe_sha256": "3802ac66309711e03c8c2d8f123fd3df5805a1074e62beba2f7b33b0b4631fb8",
-        "revision": "020bddce90396729690914b112bfd462f9bd4fd8"
-      }
-    },
-    "registry:n2l_boot_uart_handoff_25mhz:test": {
-      "level": "level1",
-      "measurement": {
-        "entry": "registry:n2l_boot_uart_handoff_25mhz:test",
-        "run_id": "ae82f16473f840999c528bdb0a3768cb",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean",
-        "elapsed": 17.2366727120243,
-        "result": "PASS",
-        "recipe_sha256": "a2d219abd82c0697880816c59dd1d42585fead0c7fb55d2555607315cb065e00",
         "revision": "020bddce90396729690914b112bfd462f9bd4fd8"
       }
     },
