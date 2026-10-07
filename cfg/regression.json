@@ -1881,6 +1881,19 @@
         "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
       }
     },
+    "registry:n2d_framebuffer_vga:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_framebuffer_vga:test",
+        "run_id": "66365395d8ed48b4a50a1f3fa629a0cd",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.779135925004084,
+        "result": "PASS",
+        "recipe_sha256": "093fd4ea8692ac4dd3acdfdd01dc3387d125fba84cdd74db39b94a68c21f9a57",
+        "revision": "f4a7f22d550abd511243b2917ed48e886ce23225"
+      }
+    },
     "registry:n2d_doom_observer:test": {
       "level": "level1",
       "measurement": {
