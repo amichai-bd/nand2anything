@@ -133,8 +133,8 @@ comments and PRs. Keep it short; the study page holds the tables.
   not a win (translation CPI -10% from a smaller kernel, no IPC gain claimed)
   and only shrinks the `Image` from 21.5 MB to 5.67 MB. Megapages would need a
   kernel patch; **the owner rejected that path** the same day: n2l runs stock
-  Linux and does not patch it to fit the hardware. #322 is on hold. #323
-  stands. The stock-software options (TLB size, LRU, walker timing) are ranked
-  in the study.
+  Linux and does not patch it to fit the hardware. The owner closed #322 as
+  not planned. #323 stands. The stock-software options (TLB size, LRU, walker
+  timing) are ranked in the study.
 - **Links.** [#316](https://github.com/amichai-bd/nand2anything/issues/316);
   study [#316](studies/316.md).

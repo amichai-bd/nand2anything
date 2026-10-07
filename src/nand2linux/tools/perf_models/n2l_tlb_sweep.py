@@ -25,8 +25,8 @@ Model (one per side, I and D):
   holds the kernel image) uses 4 MiB megapage leaves. Linux 6.12 maps it with
   4 KiB pages on rv32 whatever CONFIG_STRICT_KERNEL_RWX says (riscv
   best_map_size() returns PMD_SIZE only for 64-bit), so it would need a
-  kernel patch, which the owner rejected (#316, stock Linux only); the rows
-  remain as the bound of what kernel megapages would give.
+  kernel patch, which the owner rejected (#316: stock Linux only; #322
+  closed). The rows remain as the bound of what kernel megapages would give.
 The estimate is delta-misses x the measured charged XLATE cycles per fill of
 the same run (I: XLATE_ITLB; D: DWALK + REPLAY + HELD). It is first order: it
 assumes every avoided walk saves the average walk's charged cycles and that
