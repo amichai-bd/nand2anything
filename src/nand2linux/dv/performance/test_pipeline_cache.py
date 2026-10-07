@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import cocotb
+from cocotb.triggers import Timer
 
 from src.nand2linux.dv.pmon.test_pmon_cache import BASE, Cache
 from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
@@ -19,6 +20,9 @@ class ObservedCache(Cache):
         self.cases = []
         self.oracle = ByteMemory()
         self.pending_array = None
+        self.comb_ready = False
+        self.force_stall = False
+        self.kills_seen = 0
         self.fetch_metrics = FetchMetrics() if instruction else None
         self.geometry = None
         # I side: an independent tree-PLRU model per set, checked against
@@ -56,6 +60,10 @@ class ObservedCache(Cache):
         self.edges.append(row)
         if phase == 'before' and int(self.d.init_done.value):
             assert row['tag_read_en'] == row['lookup_valid'], row
+            # A Q2H core lookup cancelled behind an older access's hold
+            # (#304) reads no data and answers nothing; it is re-issued
+            if self.pending_array and hasattr(self.d, 'obs_kill') and int(self.d.obs_kill.value):
+                self.pending_array = dict(self.pending_array, address=None, killed=True)
             expected = self.pending_array
             assert row['data_read_en'] == int(expected is not None and expected['address'] is not None), (row, expected)
             if row['data_read_en']:
@@ -91,6 +99,16 @@ class ObservedCache(Cache):
                 self.pending_array = dict(address=selected_data_address(address, before['lookup_op'], tags, self.geometry),
                     op=before['lookup_op'], expected_word=self.oracle.read(address & ~3),
                     expected_line=self.oracle.line(address), cycle=self.n)
+
+    async def settled(self):
+        # The core's ready_Q103H is !pipe_hold of the same cycle (n2l_ctrl):
+        # while a stream runs, drive it from the settled mem_hold_Q105H so a
+        # hold released by a same-cycle fill advances the pipeline (#304)
+        if self.comb_ready:
+            self.d.ready_Q103H.value = 0 if (int(self.d.mem_hold_Q105H.value) or self.force_stall) else 1
+            await Timer(1, unit='ps')
+            if hasattr(self.d, 'obs_kill'):
+                self.kills_seen += int(self.d.obs_kill.value)
 
     def check_plru(self, row):
         """A fill writes the data array in Q3, one edge after its Q2 victim
@@ -130,7 +148,7 @@ class ObservedCache(Cache):
             fetch_metrics=self.fetch_metrics.result() if self.i else None), indent=2)+'\n')
         Path(name+'-edges.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in self.edges))
 
-    async def stream_reads(self, addresses, name):
+    async def stream_reads(self, addresses, name, stalls=(), expect_kills=False):
         """Model Q103/MA2/WB identities, advancing only on public release.
 
         Keep lookups offered while refused; never issue a Q103 request that
@@ -139,19 +157,27 @@ class ObservedCache(Cache):
         """
         q103 = q104 = q105 = None
         admitted, completed, blocked = [], [], 0
+        kills, captures = 0, 0
+        self.comb_ready = True
+        self.kills_seen = 0
+        start_cycle = self.n
         index = 0
         for _ in range(512):
             address = addresses[index] if index < len(addresses) else BASE
-            hold = int(self.d.mem_hold_Q105H.value)
             request = 0 if q103 is None else (1 << 69) | ((q103 >> 2) << 36)
             cycle = self.n
+            # A Q105 hold that is not the D-cache's (a debug halt): the core
+            # holds Q103..Q105 while the cache's back-to-back lookups run on
+            self.force_stall = (cycle - start_cycle) in stalls
             out = await self.tick(lookup_valid_Q102H=index < len(addresses),
                 lookup_addr_Q102H=address, lookup_write_Q102H=0,
                 lookup_pte_Q102H=0, lookup_atomic_Q102H=0,
-                req_Q103H=request, ready_Q103H=not hold)
+                req_Q103H=request)
             if index < len(addresses) and not out['ready_Q102H']:
                 blocked += 1
-            if not out['mem_hold_Q105H']:
+            if self.force_stall and hasattr(self.d, 'obs_held_word_valid'):
+                captures += int(self.d.obs_held_word_valid.value)
+            if not out['mem_hold_Q105H'] and not self.force_stall:
                 if q105 is not None:
                     expected = self.oracle.read(q105)
                     assert out['rd_word_Q105H'] == expected, (cycle,q105,out,expected)
@@ -167,10 +193,16 @@ class ObservedCache(Cache):
                 break
         else:
             raise AssertionError(('stream completion bound',name,admitted,completed))
+        self.comb_ready = False
+        self.force_stall = False
         assert [address for _,address in completed] == addresses, (admitted,completed)
+        kills = self.kills_seen
+        if expect_kills:
+            assert kills, ('no younger lookup was cancelled behind a Q105 hold', name)
         intervals = [b[0]-a[0] for a,b in zip(admitted,admitted[1:])]
         self.cases.append(dict(name=name, admitted=admitted, completed=completed,
-                               initiation_intervals=intervals, admission_blocked_cycles=blocked))
+                               initiation_intervals=intervals, admission_blocked_cycles=blocked,
+                               stall_kills=kills, stall_captures=captures))
         await self.tick(lookup_valid_Q102H=0,req_Q103H=0,ready_Q103H=1)
         await self.drain()
         return intervals
@@ -187,9 +219,17 @@ async def pipeline_dcache(dut):
             await b.data(address)
             b.cases.append(dict(name='cold_then_warm', address=address, cycles=b.n-start))
         intervals = await b.stream_reads([BASE,BASE+16,BASE+4,BASE+20], 'independent_warm_hits')
-        assert intervals == [2,2,2], ('ordinary warm-hit admission interval',intervals)
+        # Back-to-back (II1) admission (#304): independent warm hits issue every cycle
+        assert intervals == [1,1,1], ('ordinary warm-hit admission interval',intervals)
         await b.stream_reads([BASE,BASE+0x8000,BASE+16], 'hit_miss_hit')
         await b.stream_reads([BASE+0x9000,BASE+4], 'miss_hit_release')
+        # #304: Q105 holds (load misses) land repeatedly while back-to-back
+        # warm hits are in flight: each younger in-flight lookup is cancelled
+        # and replayed, and every retired word matches the addressed-memory
+        # oracle (the only other Q105 hold, a debug halt, starts only with no
+        # memory instruction in Q102..Q105, n2l_ctrl host_memory_inflight)
+        await b.stream_reads([BASE,BASE+16,BASE+0xA000,BASE+4,BASE+20,BASE+0xB000,BASE+8,BASE+24],
+                             'b2b_hold_mix', expect_kills=True)
         # Five lines of one four-way set force a dirty victim, then revisit each.
         expected = {}
         for index in range(5):

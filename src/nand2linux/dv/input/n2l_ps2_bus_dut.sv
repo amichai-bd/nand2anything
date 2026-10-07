@@ -120,6 +120,7 @@ module n2l_ps2_bus_dut #(
     .ready_Q103H         (ready_Q103H_i),
     .mem_req_Q103H       (mem_req_Q103H),
     .mem_req_valid_Q103H (req_valid_Q103H_i),
+    .device_wait_Q103H   (1'b0),
     .ram_rd_word_Q105H   (RAM_WORD),
     .clint_rd_word_Q104H (CLINT_WORD),
     .plic_rd_word_Q104H  (plic_rd_word_Q104H),

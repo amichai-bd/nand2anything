@@ -9,7 +9,7 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 from src.nand2linux.dv.platform.linux_driver import host, initialize, load_words, retire
 from .pipeline_composed_program import BASE, HOT, COLD, UART, program, trap_program
 
-FIELDS = ('core_accept','core_write','core_address','core_data','core_mask',
+FIELDS = ('core_accept','device_wait','core_write','core_address','core_data','core_mask',
           'uart_read','uart_pop','uart_push','uart_push_byte','uart_resident',
           'uart_head_byte','execute_pc','slot_pc','ma2_pc','wb_pc','memory_hold',
           'data_ready','cache_accept','request_address','cache_write','halted',
@@ -25,7 +25,11 @@ def check(samples, records, words, names, effects):
         assert not r['trap'] and r['instruction'] == words[(r['pc']-BASE)//4], r
         if r['rf_write_en']:
             assert r['rf_rd'] == ((r['instruction'] >> 7) & 31), r
-    accepted = [s for s in samples if s['core_accept']]
+    # A device access presented in Q103H behind an unresolved older RAM
+    # access waits (no device request) and is replayed (#304): only its
+    # executed presentation is the accepted request
+    waited = [s for s in samples if s['core_accept'] and s['device_wait']]
+    accepted = [s for s in samples if s['core_accept'] and not s['device_wait']]
     assert len(accepted) == len(effects), (accepted,effects)
     for request, effect in zip(accepted,effects):
         assert not request['memory_hold'], request
@@ -50,7 +54,9 @@ def check(samples, records, words, names, effects):
     # receiver holds one byte with its FIFO disabled) and stays resident
     # until the second read: a repeated pop would have destroyed it
     assert pops[0]['cycle'] < second_push['cycle'] < pops[1]['cycle'], (pops, second_push)
-    resident_held = [s for s in samples if second_push['cycle'] < s['cycle'] < pops[1]['cycle'] and
+    # (inclusive of the popping read's own edge: with back-to-back admission,
+    # #304, the second read can pop the cycle after the push)
+    resident_held = [s for s in samples if second_push['cycle'] < s['cycle'] <= pops[1]['cycle'] and
                      s['uart_resident'] and s['uart_head_byte'] == 0xa6]
     assert resident_held, 'second sentinel never resided in the UART receiver'
     # The destructive UART read is admitted like any ordinary access (its
@@ -66,9 +72,10 @@ def check(samples, records, words, names, effects):
     for kind,count in [('hot_load',8),('hot_store',4)]:
         group = [s for s in accepted if s['slot_pc'] in [names[f'{kind}_{i}'] for i in range(count)]]
         intervals[kind] = [b['cycle']-a['cycle'] for a,b in zip(group,group[1:])]
-        assert all(value >= 2 for value in intervals[kind]), intervals
-        # At least one adjacent pair within a fetched line must witness II2.
-        assert 2 in intervals[kind], ('no early-hit credit throughput witness',kind,intervals)
+        assert all(value >= 1 for value in intervals[kind]), intervals
+        # Back-to-back admission (#304): adjacent hits within a fetched line
+        # must witness II1.
+        assert 1 in intervals[kind], ('no back-to-back throughput witness',kind,intervals)
     # Ready buffered fetch crosses one edge into actual Decode. Exclude an
     # instruction killed by a redirect; this program has none before stop.
     buffered_edges = 0
@@ -77,7 +84,11 @@ def check(samples, records, words, names, effects):
             assert current['decode_valid'] and current['decode_pc'] == previous['fetch_pc'], (previous,current)
             buffered_edges += 1
     assert buffered_edges
-    return dict(initiation_intervals=intervals,
+    # Every waited presentation is a device access that later executes
+    for s in waited:
+        assert s['core_address'] >= UART and s['core_address'] < UART+0x100, s
+        assert any(a['slot_pc'] == s['slot_pc'] and a['cycle'] > s['cycle'] for a in accepted), s
+    return dict(initiation_intervals=intervals, device_waits=[s['cycle'] for s in waited],
         admission_blocked_cycles=sum(not s['data_ready'] for s in samples
             if any(s['execute_pc'] == effect['pc'] and effect['address'] != UART for effect in effects)),
         mmio_held_cycles=len(held_mmio), uart_read_requests=len(pops), uart_consumed_bytes=len(consumed),
@@ -216,7 +227,7 @@ async def pipeline_trap(dut):
         assert loaded[0] < traps[0][0] and loaded[1]['rf_data'] == 0x66778899
         stored = next(r for _,r in records if r['pc'] == names['store'])
         assert stored['mem_write'] and stored['mem_addr'] == HOT and stored['mem_wdata'] == 0x6677889a
-        requests = [s for s in samples if s['core_accept']]
+        requests = [s for s in samples if s['core_accept'] and not s['device_wait']]
         assert [(s['slot_pc'],s['core_address'],s['core_write']) for s in requests] == [
             (names['load'],COLD,0),(names['store'],HOT,1)], requests
         assert all(not s['memory_hold'] for s in requests)

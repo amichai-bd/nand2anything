@@ -41,7 +41,7 @@ module n2l_selected_cache_fixture #(
         request.rd_indication = op == 2'b01;
     end
     n2l_cache_pipe_wrap #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH(DCACHE_WAY_WIDTH)) dut (
-        .clk(clk), .rst(rst), .clear(1'b0), .init_done(ready),
+        .clk(clk), .rst(rst), .clear(1'b0), .lu_kill_Q2H(1'b0), .init_done(ready),
         .pipe_lu_req_Q1H(request), .pipe_early_lu_rsp_Q2H(early_response),
         .pipe_lu_req_Q2H(registered_request), .pipe_lu_admit_Q2H('0),
         .pipe_lu_rsp_Q3H(response), .pipe_tag_rsp_Q2H(tag_response), .pipe_hit_Q3H(hit), .pipe_miss_Q3H(miss),

@@ -83,6 +83,10 @@ module n2l_ctrl
     // rv_ma's late verdict on the Q103H slot: replay it (a D-TLB miss or a
     // fault), whether it was a miss, and the fault's cause and mtval
     input  logic                 q103_replay,
+    // A device (MMIO) access in Q103H behind an unresolved older RAM access
+    // (back-to-back admission, #304): it is not issued and is replayed with
+    // a retry hint (no fault, no walk) once the older access has completed
+    input  logic                 q103_retry,
     input  logic                 q103_replay_miss,
     input  logic [n2l_pkg::RV_XLEN-1:0] q103_replay_cause,
     input  logic [n2l_pkg::RV_XLEN-1:0] q103_replay_value,
@@ -754,7 +758,7 @@ module n2l_ctrl
     // Q102H slot replays while that access is in Q104H. The window is a
     // decode of the Q103H physical address registered into Q104H here
     assign irq_source_access_Q103H =
-        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) && !q103_replay &&
+        (ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H) && !q103_replay && !q103_retry &&
         dmem_irq_source_window_Q103H;
     assign irq_settle_hazard_Q102H = ctrl_valid_Q102H && irq_source_access_Q104H;
 
@@ -939,7 +943,7 @@ module n2l_ctrl
     `N2A_DFF_RST_EN(dec_ctrl_Q105H, dec_ctrl_Q104H, clk, pipe_advance, rst, '0)
     // A replayed Q103H slot leaves as a bubble
     logic next_ctrl_valid_Q104H;
-    assign next_ctrl_valid_Q104H = ctrl_valid_Q103H && !q103_replay;
+    assign next_ctrl_valid_Q104H = ctrl_valid_Q103H && !q103_replay && !q103_retry;
     `N2A_DFF_RST_EN(ctrl_valid_Q104H, next_ctrl_valid_Q104H, clk, pipe_advance, rst, 1'b0)
 
     // Replay marker and record. The marker kills the younger slots and
@@ -947,7 +951,7 @@ module n2l_ctrl
     // re-execution (the first valid Q102H slot after the refetch) and is
     // consumed when that slot leaves Q102H or traps
     logic next_replay_Q104H;
-    assign next_replay_Q104H = ctrl_valid_Q103H && q103_replay;
+    assign next_replay_Q104H = ctrl_valid_Q103H && (q103_replay || q103_retry);
     `N2A_DFF_RST_EN(replay_Q104H, next_replay_Q104H, clk, pipe_advance, rst, 1'b0)
     logic hint_set;
     logic hint_consume;
@@ -966,8 +970,12 @@ module n2l_ctrl
                              (hint_consume || (mmu_replay_walk_end && !hint_walk_fault)) ? 1'b0 : hint_valid;
     `N2A_DFF_RST(hint_valid, next_hint_valid, clk, rst)
     logic next_hint_miss;
-    assign next_hint_miss = hint_set ? q103_replay_miss : (mmu_replay_walk_end ? 1'b0 : hint_miss);
+    assign next_hint_miss = hint_set ? (q103_replay_miss && !q103_retry) : (mmu_replay_walk_end ? 1'b0 : hint_miss);
     `N2A_DFF_RST(hint_miss, next_hint_miss, clk, rst)
+    // A retry hint (#304): the re-execution simply runs again
+    logic hint_retry, next_hint_retry;
+    assign next_hint_retry = hint_set ? (q103_retry && !q103_replay) : hint_retry;
+    `N2A_DFF_RST(hint_retry, next_hint_retry, clk, rst)
     `N2A_DFF_RST_EN(hint_write, ma_ctrl_Q103H.dmem_wr_en_Q103H, clk, hint_set, rst, 1'b0)
     logic [n2l_pkg::RV_XLEN-1:0] next_hint_cause;
     assign next_hint_cause = hint_set ? q103_replay_cause :
@@ -1066,7 +1074,7 @@ module n2l_ctrl
     assign exe_ctrl_Q102H.xs_slot_Q102H             = mmu_slot_Q102H;
     assign exe_ctrl_Q102H.xs_ready_Q102H            = xs_ready_Q102H;
     assign exe_ctrl_Q102H.xs_pma_fault_Q102H        = xs_pma_fault;
-    assign exe_ctrl_Q102H.hint_fault_Q102H          = hint_slot_Q102H && !hint_miss;
+    assign exe_ctrl_Q102H.hint_fault_Q102H          = hint_slot_Q102H && !hint_miss && !hint_retry;
     assign exe_ctrl_Q102H.hint_cause_Q102H          = hint_cause;
     assign exe_ctrl_Q102H.hint_value_Q102H          = hint_value;
     assign exe_ctrl_Q102H.kill_Q102H                = replay_flush;

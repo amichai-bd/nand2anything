@@ -24,6 +24,8 @@ module n2l_pmon_dcache_fixture #(
     // The configured set-index width, for the address/tag-entry oracle
     output logic [7:0] obs_set_bits, obs_way_bits,
     output logic obs_lookup_valid, obs_lookup_probe,
+    output logic obs_kill,            // the Q2H core lookup is cancelled (#304)
+    output logic obs_held_word_valid, // a held Q105 answer is kept in its register (#304)
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
     output logic [31:0] obs_lookup_address,
@@ -97,6 +99,7 @@ module n2l_pmon_dcache_fixture #(
     output logic                             init_done,
     output logic                             drained,
     // fence.i clean (n2l_soc): the fence pulse, the I-cache's quiet, busy
+    output logic                             older_unresolved_Q104H,
     input  logic                             clean_start,
     input  logic                             clean_fetch_quiet,
     output logic                             clean_busy
@@ -119,6 +122,8 @@ module n2l_pmon_dcache_fixture #(
     assign obs_data_address = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_address_i;
     assign obs_data_line = dut.u_rv_cache_top.u_rv_cache_pipe_wrap.u_rv_cache_array_data.u_ram.read_data_o;
     assign obs_lookup_valid = dut.u_rv_cache_top.pipe_lu_req_Q1H.valid;
+    assign obs_kill = dut.lu_kill_Q2H;
+    assign obs_held_word_valid = dut.forwarded_hold_valid;
     assign obs_lookup_address = dut.u_rv_cache_top.pipe_lu_req_Q1H.address;
     assign obs_lookup_op = dut.u_rv_cache_top.pipe_lu_req_Q1H.lu_op;
     assign obs_lookup_tag = dut.u_rv_cache_top.pipe_lu_req_Q1H.tag;

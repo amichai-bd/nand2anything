@@ -495,6 +495,7 @@ module n2l_icache #(
         .clk              (clk),
         .rst              (rst),
         .clear            (clear_tags),
+        .lu_kill_Q2H      (1'b0),
         .core2cache_req   (core2cache_req),
         .ready            (cache_ready),
         .tags_ready       (init_done),

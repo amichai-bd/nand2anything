@@ -25,6 +25,8 @@ module n2l_dcache_mc_fixture #(
     // The configured set-index width, for the address/tag-entry oracle
     output logic [7:0] obs_set_bits, obs_way_bits,
     output logic obs_lookup_valid, obs_lookup_probe,
+    output logic obs_kill,
+    output logic obs_held_word_valid, // a held Q105 answer is kept in its register (#304)
     output logic [1:0] obs_lookup_op,
     output logic [2:0] obs_lookup_tag,
     output logic [31:0] obs_lookup_address,
@@ -98,6 +100,7 @@ module n2l_dcache_mc_fixture #(
     output logic                             init_done,
     output logic                             drained,
     // fence.i clean (n2l_soc): the fence pulse, the I-cache's quiet, busy
+    output logic                             older_unresolved_Q104H,
     input  logic                             clean_start,
     input  logic                             clean_fetch_quiet,
     output logic                             clean_busy,

@@ -25,6 +25,11 @@ module n2l_cache_pipe #(
 ) (
     input  logic                                 clk,
     input  logic                                 rst,
+    // D side (#304): the Q2H core lookup is cancelled (an older access
+    // starts a core hold in Q3H; n2l_dcache re-issues it). Applied at the
+    // sinks only: no tag-array write, no TQ admission, no tag answer, and an
+    // invalid Q3H. Tied low on the I side.
+    input  logic                                 lu_kill_Q2H,
     // TQ interface
     input  n2l_cache_pkg::t_cache_lu_req          pipe_lu_req_Q1H,
     output n2l_cache_pkg::t_cache_early_lu_rsp    pipe_early_lu_rsp_Q2H,
@@ -192,7 +197,9 @@ module n2l_cache_pipe #(
     assign rd_line_address_Q2H = cache_pipe_lu_Q2H.data_array_address;
     // One physical logical read port: selected hit or dirty victim only
     // (a fill's victim, or the first dirty way of a clean).
-    assign rd_line_en_Q2H = !rst && pre_cache_pipe_lu_Q2H.lu_valid &&
+    // (a cancelled lookup reads nothing: the data RAM output stays the older
+    // answer's, #304)
+    assign rd_line_en_Q2H = !rst && pre_cache_pipe_lu_Q2H.lu_valid && !lu_kill_Q2H &&
                             ((is_fill_Q2H || is_clean_Q2H) ? dirty_evict_Q2H : hit_Q2H);
 
     always_comb begin
@@ -349,7 +356,7 @@ module n2l_cache_pipe #(
 
     // The tag-array write of this lookup (a probe that misses changes nothing)
     always_comb begin : tag_array_update_assignment
-        wr_data_set_Q2H.en       = pre_cache_pipe_lu_Q2H.lu_valid &&
+        wr_data_set_Q2H.en       = pre_cache_pipe_lu_Q2H.lu_valid && !lu_kill_Q2H &&
                                    !(pre_cache_pipe_lu_Q2H.probe && !hit_Q2H);
         wr_data_set_Q2H.set      = pre_cache_pipe_lu_Q2H.lu_set;
         wr_data_set_Q2H.tags     = set_ways_tags_Q2H;
@@ -379,7 +386,7 @@ module n2l_cache_pipe #(
     // The registered lookup, as the TQ admits it (its flops only)
     always_comb begin
         pipe_lu_req_Q2H               = '0;
-        pipe_lu_req_Q2H.valid         = pre_cache_pipe_lu_Q2H.lu_valid;
+        pipe_lu_req_Q2H.valid         = pre_cache_pipe_lu_Q2H.lu_valid && !lu_kill_Q2H;
         pipe_lu_req_Q2H.lu_op         = pre_cache_pipe_lu_Q2H.lu_op;
         pipe_lu_req_Q2H.tq_id         = pre_cache_pipe_lu_Q2H.lu_tq_id;
         pipe_lu_req_Q2H.address       = {pre_cache_pipe_lu_Q2H.lu_tag, pre_cache_pipe_lu_Q2H.lu_set,
@@ -440,7 +447,7 @@ module n2l_cache_pipe #(
     assign pipe_probe_Q3H = cache_pipe_lu_Q3H.probe;
 
     always_comb begin
-        pipe_tag_rsp_Q2H.valid = cache_pipe_lu_Q2H.lu_valid;
+        pipe_tag_rsp_Q2H.valid = cache_pipe_lu_Q2H.lu_valid && !lu_kill_Q2H;
         pipe_tag_rsp_Q2H.hit = cache_pipe_lu_Q2H.hit;
         pipe_tag_rsp_Q2H.tag = cache_pipe_lu_Q2H.tag;
         pipe_tag_rsp_Q2H.lu_op = cache_pipe_lu_Q2H.lu_op;
@@ -450,13 +457,24 @@ module n2l_cache_pipe #(
     end
 
     // Early answer for the TQ's cancel/reissue path (a probe never fills)
-    assign pipe_early_lu_rsp_Q2H.rd_miss       = cache_pipe_lu_Q2H.miss && (cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU) &&
+    assign pipe_early_lu_rsp_Q2H.rd_miss       = cache_pipe_lu_Q2H.miss && !lu_kill_Q2H && (cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU) &&
                                                  cache_pipe_lu_Q2H.lu_valid && !cache_pipe_lu_Q2H.probe;
     assign pipe_early_lu_rsp_Q2H.alloc_rd_fill = cache_pipe_lu_Q2H.fill_rd && cache_pipe_lu_Q2H.lu_valid;
     assign pipe_early_lu_rsp_Q2H.lu_tq_id      = cache_pipe_lu_Q2H.lu_tq_id;
     assign pipe_early_lu_rsp_Q2H.cl_address    = {cache_pipe_lu_Q2H.lu_tag, cache_pipe_lu_Q2H.lu_set};
 
-    `N2A_DFF_RST(pre_cache_pipe_lu_Q3H, cache_pipe_lu_Q2H, clk, rst)
+    // A cancelled lookup enters Q3H invalid: no answer, fill request, data
+    // write or forwarding source
+    t_pipe_bus cache_pipe_lu_Q2H_to_Q3H;
+    always_comb begin
+        cache_pipe_lu_Q2H_to_Q3H = cache_pipe_lu_Q2H;
+        if (lu_kill_Q2H) begin
+            cache_pipe_lu_Q2H_to_Q3H.lu_valid = 1'b0;
+            cache_pipe_lu_Q2H_to_Q3H.hit      = 1'b0;
+            cache_pipe_lu_Q2H_to_Q3H.miss     = 1'b0;
+        end
+    end
+    `N2A_DFF_RST(pre_cache_pipe_lu_Q3H, cache_pipe_lu_Q2H_to_Q3H, clk, rst)
     `N2A_DFF(og_set_ways_tags_Q3H, og_set_ways_tags_Q2H, clk)
     `N2A_DFF(set_ways_enc_victim_Q3H, set_ways_enc_victim_Q2H, clk)
 
@@ -583,6 +601,11 @@ module n2l_cache_pipe #(
         rd_line_en_Q2H |-> (hit_Q2H || ((is_fill_Q2H || is_clean_Q2H) && dirty_evict_Q2H)))
     // A clean is D-side only, never hits or misses, and changes only the
     // modified bit of its way: valid, tags and replacement state are kept
+    // A cancel names a D-side core read or write lookup in Q2H
+    `N2A_ASSERT_ERROR(cache_pipe_kill_core_lookup, clk, rst,
+        lu_kill_Q2H |-> (DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid &&
+                         ((pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU) ||
+                          (pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU))))
     `N2A_ASSERT_ERROR_NEVER(cache_pipe_i_side_clean, clk, rst,
         !DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid && (pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU))
     `N2A_ASSERT_ERROR(cache_pipe_clean_keeps_line, clk, rst,

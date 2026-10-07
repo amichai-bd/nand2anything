@@ -24,6 +24,7 @@ module n2l_cache_top #(
     input  logic                              clk,
     input  logic                              rst,
     input  logic                              clear,          // fence.i tag sweep (I side)
+    input  logic                              lu_kill_Q2H,    // D side: cancel the Q2H core lookup (tie 0 on the I side)
     // Requester interface
     input  n2l_cache_pkg::t_cache_req          core2cache_req,
     output logic                              ready,
@@ -123,6 +124,7 @@ module n2l_cache_top #(
         .clk                   (clk),
         .rst                   (rst),
         .clear                 (clear),
+        .lu_kill_Q2H           (lu_kill_Q2H),
         .init_done             (init_done),
         .pipe_lu_req_Q1H       (pipe_lu_req_Q1H),
         .pipe_early_lu_rsp_Q2H (pipe_early_lu_rsp_Q2H),
@@ -147,5 +149,6 @@ module n2l_cache_top #(
     // A request is only accepted while ready; a clear only while nothing is in flight
     `N2A_ASSERT_ERROR(cache_top_clear_when_idle, clk, rst, clear |-> tq_idle)
     `N2A_ASSERT_ERROR_NEVER(cache_top_i_side_clean, clk, rst, !DATA_SIDE && clean_lu_req.valid)
+    `N2A_ASSERT_ERROR_NEVER(cache_top_i_side_kill, clk, rst, !DATA_SIDE && lu_kill_Q2H)
 
 endmodule

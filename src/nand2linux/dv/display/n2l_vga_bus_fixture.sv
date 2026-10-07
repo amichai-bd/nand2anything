@@ -63,7 +63,7 @@ module n2l_vga_bus_fixture #(
         .data_atomic_Q102H(1'b0), .data_pte_Q102H(1'b0),
         .fetch_access_fault_Q101H(fetch_fault), .data_access_fault_Q102H(data_fault),
         .pte_addr_Q102H(lookup_address), .pte_access_fault_Q102H(unused_pte_fault),
-        .ready_Q103H(advance), .mem_req_Q103H(request), .mem_req_valid_Q103H(valid),
+        .ready_Q103H(advance), .mem_req_Q103H(request), .mem_req_valid_Q103H(valid), .device_wait_Q103H(1'b0),
         .ram_rd_word_Q105H(RAM_READ_WORD), .clint_rd_word_Q104H(32'h22334455),
         .plic_rd_word_Q104H(32'h33445566), .uart_rd_word_Q104H(32'h44556677),
         .vga_rd_word_Q104H(vga_response), .ps2_rd_word_Q104H(32'h55667788),

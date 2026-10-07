@@ -196,6 +196,10 @@ module n2l_soc #(
     logic                         fence_i_Q102H;
     // fence.i cleans the D-cache before the I-cache sweep (platform/MAS.md)
     logic                         dclean_busy;
+    // Back-to-back admission (#304): a Q103H device access behind an
+    // unresolved older RAM access raises no device request and replays
+    logic                         dcache_older_unresolved_Q104H;
+    logic                         dmem_device_wait_Q103H;
     logic                         icache_fetch_quiet;
     logic                         caches_enable;
     logic                         ram_resp_same_cycle;
@@ -290,6 +294,8 @@ module n2l_soc #(
     logic [n2l_pkg::RV_ADDR_W-1:0] dmem_pte_check_addr_Q102H;
     logic                         dmem_pte_access_fault_Q102H;
     n2l_pkg::t_core2mem_req        core2dmem_req_Q103H;
+    assign dmem_device_wait_Q103H = core2dmem_req_valid_Q103H && dcache_older_unresolved_Q104H &&
+                                    !n2l_pkg::bus_addr_is_ram(core2dmem_req_Q103H.address);
     logic                         core2dmem_req_valid_Q103H;
     logic                         core2dmem_ready_Q103H;
     n2l_pkg::t_core2mem_resp       mem_resp_Q105H;
@@ -483,6 +489,7 @@ module n2l_soc #(
         .dmem_busy_Q102H            (dmem_busy_Q102H),
         .mem_hold_Q105H             (mem_hold_Q105H),
         .dmem_pte_retry_Q105H       (dmem_pte_retry_Q105H),
+        .dmem_retry_Q103H           (dmem_device_wait_Q103H),
         .imem_word_addr_Q100H       (imem_word_addr_Q100H),
         .imem_rd_en_Q100H           (imem_rd_en_Q100H),
         .imem_lookup_Q100H          (imem_lookup_Q100H),
@@ -533,6 +540,7 @@ module n2l_soc #(
         .ready_Q103H         (core2dmem_ready_Q103H),
         .mem_req_Q103H       (core2dmem_req_Q103H),
         .mem_req_valid_Q103H (core2dmem_req_valid_Q103H),
+        .device_wait_Q103H   (dmem_device_wait_Q103H),
         .ram_rd_word_Q105H   (ram_rd_word_Q105H),
         .clint_rd_word_Q104H (clint_rd_word_Q104H),
         .plic_rd_word_Q104H  (plic_rd_word_Q104H),
@@ -709,6 +717,7 @@ module n2l_soc #(
         .any_valid             (dcache_any_valid),
         .init_done             (dcache_init_done),
         .drained               (dcache_drained),
+        .older_unresolved_Q104H (dcache_older_unresolved_Q104H),
         .clean_start           (fence_i_Q102H),
         .clean_fetch_quiet     (icache_fetch_quiet),
         .clean_busy            (dclean_busy)
