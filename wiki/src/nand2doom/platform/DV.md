@@ -187,9 +187,9 @@ full-width only. Canonical
 correctness uses this explicit workload; ordinary timing-faithful performance
 and the historical legacy pins remain separate.
 
-The harness also counts every supported PMON event from the core's registered per-ID event vector, `u_system.pmon_events` (see [core HAS](../core/HAS.md#performance-monitor)). It needs no firmware support and uses no core state encodings. `report.txt` gets one `pmon` line (event totals) and one `cycles` line (cycle classes) for the whole run (`scope=total`) and for each interval between consecutive bank swaps (`scope=frame` or `scope=gameplay`). These are the same intervals used for cycles per frame.
+The harness also counts every supported PMON event from the core's registered per-ID event vector, `u_system.pmon_events` (see [core HAS](../core/HAS.md#performance-monitor)). It needs no firmware support and uses no core state encodings. `report.txt` gets one `pmon` line (event totals), one `cycles` line (cycle classes) and one `split` line ([stall split](#stall-split)) for the whole run (`scope=total`) and for each interval between consecutive bank swaps (`scope=frame` or `scope=gameplay`). These are the same intervals used for cycles per frame.
 
-A final `swap` line reports the geometry, swap count, total `wait` and `spin` cycles and guard violations; the summary adds `swap_wait_cycles_per_frame` and `swap_spin_cycles_per_frame` for gameplay frames, and a guard violation is a check failure. `summary.json` leads with IPC: `overall_ipc`, `scene_ipc`, `gameplay_ipc` and `gameplay_frame_ipc` (one value per gameplay frame). It then adds `pmon_total` and `pmon_gameplay`, each with IPC, event totals, the share of cycles in each class as `cycle_percent`, the classification's `coverage_percent`, I/D hit ratios and derived latencies. The latencies are cycles per I-miss (IFETCH_WAIT less two refill clocks per BRANCH_REDIRECT) and per D-miss, line-read service cycles, and uncached wait per access. The raw totals and per-interval values are kept under `result.pmon`.
+A final `swap` line reports the geometry, swap count, total `wait` and `spin` cycles and guard violations; the summary adds `swap_wait_cycles_per_frame` and `swap_spin_cycles_per_frame` for gameplay frames, and a guard violation is a check failure. `summary.json` leads with IPC: `overall_ipc`, `scene_ipc`, `gameplay_ipc` and `gameplay_frame_ipc` (one value per gameplay frame). It then adds `pmon_total` and `pmon_gameplay`, each with IPC, event totals, the share of cycles in each class as `cycle_percent`, the classification's `coverage_percent`, the `stall_split`, I/D hit ratios and derived latencies. The latencies are cycles per I-miss (IFETCH_WAIT less two refill clocks per BRANCH_REDIRECT) and per D-miss, line-read service cycles, and uncached wait per access. The raw totals and per-interval values are kept under `result.pmon`.
 
 The classification assigns every clock to exactly one class, the first rule that matches (an exclusive CPI stack, reported as cycle shares). A clock that retires an instruction is `retire`. A clock without a retirement is attributed to the stall that removed an instruction from that retirement slot of the six-stage core: a memory-stage hold one clock earlier, an execute-stage stall two clocks earlier, or execute starved by fetch three clocks earlier. Delays are counted in samples of the registered event vector.
 
@@ -208,3 +208,24 @@ The classification assigns every clock to exactly one class, the first rule that
 | `other` | none of the above; this is the unattributed remainder |
 
 Coverage is 100% minus the `other` share. The priority resolves the event overlaps: UNCACHED_WAIT is a subset of DATA_HOLD, and a retiring clock never counts as a stall. Occurrence events such as accesses, misses, refills and line traffic, and the memory-side cycle events MEM_READ_SERVICE, MEM_BACKPRESSURE and MEM_MASTER_WAIT, overlap the core wait classes. They are reported as totals, never added into the classification. The rules use only PMON events. The unattributed remainder holds the issue clock of each divide, serialized SYSTEM commits, and traps.
+
+### Stall split
+
+The two largest gameplay stall classes are split into root causes. Every `ifetch_wait` or `dmiss_wait` clock counts in exactly one split class, read from the same delayed event sample as its parent rule. The harness writes a `split` line after each `cycles` line. `summary.json` reports each parent under `stall_split` with each class's cycles, share of all cycles and share of the parent. The self-check requires each split to sum exactly to its parent class in the total and in every interval; a mismatch is a check failure.
+
+| Class | Rule (first match) |
+| --- | --- |
+| `ifetch_predict` | IFETCH_PREDICT_BUBBLE (83): the one refill clock of a correct prediction |
+| `ifetch_mispredict` | IFETCH_MISPREDICT_REFILL (84): the two refill clocks of a mispredict |
+| `ifetch_redirect` | IFETCH_REDIRECT_REFILL (85): trap, MRET or resume refill |
+| `ifetch_miss` | IFETCH_SUPPLY_WAIT (86): fetch owed or not accepted, i.e. an I-cache miss or fill |
+| `ifetch_other` | none of these: no fetch owed or presented |
+| `dmiss_service` | MEM_OWNER_DATA_READ (88): the D-cache's own demand line read, from acceptance through the response (SDRAM activate, column and burst) |
+| `dmiss_fetch` | MEM_OWNER_FETCH (87): queued behind an I-cache line read |
+| `dmiss_prefetch` | MEM_OWNER_DATA_PREFETCH (89): queued behind the D-cache's next-line prefetch |
+| `dmiss_writeback` | MEM_OWNER_DATA_WRITE (90): queued behind a D-cache line write (victim writeback) |
+| `dmiss_debug` | MEM_OWNER_DEBUG (91): queued behind the debug master |
+| `dmiss_refresh` | MEM_BACKPRESSURE (33): the SDRAM controller refuses a request only for refresh (and initialization) |
+| `dmiss_cache` | none of these: D-cache lookup, miss-to-request and install-to-response clocks with memory idle |
+
+The framebuffer is on-chip, so no framebuffer traffic can queue a D-miss; framebuffer stores are `uncached_wait`. The fast backend has no refresh, so `dmiss_refresh` is zero there.

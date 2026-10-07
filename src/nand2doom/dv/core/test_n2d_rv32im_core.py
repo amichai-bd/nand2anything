@@ -421,7 +421,8 @@ async def _check_pmon(dut) -> None:
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
                          (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
-                         (80, 80), (82, 82), (83, 0), (130, 0), (0x8000_0002, 0)):
+                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 0), (130, 0),
+                         (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
         steps += [(write(0x323 + index, 64 + index), None), (read(0x323 + index), 64 + index)]
@@ -609,6 +610,69 @@ async def _check_pmon_prediction_events(dut) -> None:
         assert reads[11] == predicted and reads[12] == mispredicted and reads[13] == taken, reads
         if latency == 1:
             assert reads[14] == correct + 2 * mispredicted, reads
+        await _check_ifetch_causes(dut, write, body, latency, reads[14], correct, mispredicted)
+
+
+async def _check_ifetch_causes(dut, write, body: list[int], latency: int, ifetch_wait: int,
+                               correct: int, mispredicted: int, redirects: int = 0) -> None:
+    """Rerun ``body`` (same timing, the four selectors swapped) counting the
+    IFETCH_WAIT causes 83..86: exactly one refill clock per correct
+    prediction, two per mispredict and two per other late redirect; every
+    further fetch clock is a supply wait; together they are IFETCH_WAIT."""
+    words = write(0x323, 83) + write(0x324, 84) + write(0x325, 85) + write(0x326, 86) + body
+    result = await _run(dut, words, stop_cause=3, max_cycles=500, instruction_latency=latency)
+    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+    causes = (reads[11], reads[12], reads[13], reads[14])
+    cocotb.log.info("IFETCH_WAIT causes latency=%d predict/mispredict/redirect/supply=%s of %d",
+                    latency, causes, ifetch_wait)
+    assert causes[:3] == (correct, 2 * mispredicted, 2 * redirects), (latency, causes)
+    assert sum(causes) == ifetch_wait, (latency, causes, ifetch_wait)
+    if latency == 1:
+        assert causes[3] == 0, causes
+    else:
+        assert causes[3] > 0, causes
+
+
+async def _check_pmon_trap_refill_events(dut) -> None:
+    """An ECALL and its MRET are late redirects: two IFETCH_REDIRECT_REFILL
+    (85) clocks each under one-cycle responses, never a mispredict."""
+    csrrw, csrrs = 1, 2
+
+    def write(csr: int, value: int) -> list[int]:
+        return load_immediate(1, value) + [encode_csr(csr, 1, csrrw, 0)]
+
+    nop = encode_i(0, 0, 0, 0)
+
+    def body_at(base: int) -> list[int]:
+        # Words: li x5 (padded to two), csrrw, ecall, j, then the handler,
+        # which advances mepc past the ECALL and returns to the JAL.
+        li_handler = load_immediate(5, 4 * (base + 5))
+        return li_handler + [nop] * (2 - len(li_handler)) + [
+            encode_csr(0x305, 5, csrrw, 0),   # mtvec = handler
+            0x0000_0073,                      # ecall
+            encode_j(4 * 5, 0),               # after MRET: jump to the reads
+            encode_csr(0x341, 0, csrrs, 6),   # handler: x6 = mepc
+            encode_i(4, 6, 0, 6),             # x6 += 4
+            encode_csr(0x341, 6, csrrw, 0),   # mepc = x6
+            0x3020_0073,                      # mret
+            nop,
+            encode_csr(0xB03, 0, csrrs, 11),
+            encode_csr(0xB04, 0, csrrs, 12),
+            encode_csr(0xB05, 0, csrrs, 13),
+            encode_csr(0xB06, 0, csrrs, 14),
+            0x0010_0073,
+        ]
+
+    for latency in (1, 3):
+        selectors = write(0x323, 78) + write(0x324, 79) + write(0x325, 9) + write(0x326, 3)
+        body = body_at(len(selectors))
+        result = await _run(dut, selectors + body, stop_cause=3, max_cycles=500,
+                            instruction_latency=latency)
+        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+        # The JAL is the only predicted transfer; ECALL/MRET are not branches.
+        assert reads[11] == 1 and reads[12] == 0 and reads[13] == 1, reads
+        await _check_ifetch_causes(dut, write, body, latency, reads[14], correct=1,
+                                   mispredicted=0, redirects=2)
 
 
 async def _check_pmon_return_events(dut) -> None:
@@ -776,6 +840,7 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_pmon_accessor(dut)
     await _check_pmon_pipeline_events(dut)
     await _check_pmon_prediction_events(dut)
+    await _check_pmon_trap_refill_events(dut)
     await _check_pmon_return_events(dut)
     await _check_pmon_btb_events(dut)
     await _check_generated_signature(dut)

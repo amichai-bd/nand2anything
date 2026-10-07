@@ -108,13 +108,21 @@ module n2d_perf_tb;
     // PMON event totals from the core's registered per-ID event vector, and
     // the exclusive per-clock cycle classification. Both read only the event
     // vector, never core state encodings.
-    localparam int PMON_IDS [34] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
+    localparam int PMON_IDS [43] = '{1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18,
                                      19, 29, 30, 32, 33, 34, 64, 65, 66, 67, 68, 69, 77, 78, 79,
-                                     80, 81, 82};
+                                     80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91};
     localparam int CYCLE_CLASSES = 11;
     localparam string CYCLE_NAMES [CYCLE_CLASSES] = '{"retire", "divide", "uncached_wait",
         "dmiss_wait", "load_use", "mul_use", "data_admission", "serialize", "ifetch_wait",
         "halted", "other"};
+    // Root-cause split of the ifetch_wait and dmiss_wait classes: each of
+    // their clocks counts in exactly one split class (see stall_split).
+    localparam int SPLIT_CLASSES = 12;
+    localparam string SPLIT_NAMES [SPLIT_CLASSES] = '{"ifetch_predict", "ifetch_mispredict",
+        "ifetch_redirect", "ifetch_miss", "ifetch_other", "dmiss_service", "dmiss_fetch",
+        "dmiss_prefetch", "dmiss_writeback", "dmiss_debug", "dmiss_refresh", "dmiss_cache"};
+    longint unsigned split_count [SPLIT_CLASSES];
+    longint unsigned split_frame_base [SPLIT_CLASSES];
     longint unsigned pmon_count [128];
     longint unsigned pmon_frame_base [128];
     longint unsigned cycle_count [CYCLE_CLASSES];
@@ -304,6 +312,27 @@ module n2d_perf_tb;
         if (e[76]) return 9;             // DEBUG_HALTED
         return 10;
     endfunction
+
+    // Split of an ifetch_wait clock (IFETCH_WAIT cause events 83..86 three
+    // clocks earlier) or a dmiss_wait clock (the line-memory owner events
+    // 87..91, else MEM_BACKPRESSURE, one clock earlier, like DATA_HOLD).
+    function automatic int stall_split(input int cycle_class_index, input logic [127:0] d1,
+                                       input logic [127:0] d3);
+        if (cycle_class_index == 8) begin
+            if (d3[83]) return 0;        // correctly predicted transfer bubble
+            if (d3[84]) return 1;        // mispredict refill
+            if (d3[85]) return 2;        // trap, MRET or resume refill
+            if (d3[86]) return 3;        // fetch supply: I-miss or fill
+            return 4;
+        end
+        if (d1[88]) return 5;            // own demand line read in service
+        if (d1[87]) return 6;            // behind an I-cache line read
+        if (d1[89]) return 7;            // behind a D-cache prefetch
+        if (d1[90]) return 8;            // behind a D-cache line write
+        if (d1[91]) return 9;            // behind the debug master
+        if (d1[33]) return 10;           // MEM_BACKPRESSURE: SDRAM refresh
+        return 11;                       // D-cache lookup, request and install
+    endfunction
     /* verilator lint_on UNUSEDSIGNAL */
 
     task automatic report_pmon(input string scope, input int index, input bit delta);
@@ -317,6 +346,11 @@ module n2d_perf_tb;
         for (int k = 0; k < CYCLE_CLASSES; k++)
             line = {line, $sformatf(" %s=%0d", CYCLE_NAMES[k],
                 cycle_count[k] - (delta ? cycle_frame_base[k] : 0))};
+        $fdisplay(report_fd, "%s", line);
+        line = $sformatf("split scope=%s index=%0d", scope, index);
+        for (int k = 0; k < SPLIT_CLASSES; k++)
+            line = {line, $sformatf(" %s=%0d", SPLIT_NAMES[k],
+                split_count[k] - (delta ? split_frame_base[k] : 0))};
         $fdisplay(report_fd, "%s", line);
     endtask
 
@@ -347,9 +381,13 @@ module n2d_perf_tb;
             if (data_miss_event_o) dmiss++;
             begin
                 logic [127:0] events;
+                int cycle_class_index;
                 events = u_dut.u_system.pmon_events;
                 foreach (PMON_IDS[k]) if (events[PMON_IDS[k]]) pmon_count[PMON_IDS[k]]++;
-                cycle_count[cycle_class(events, events_d1, events_d2, events_d3)]++;
+                cycle_class_index = cycle_class(events, events_d1, events_d2, events_d3);
+                cycle_count[cycle_class_index]++;
+                if (cycle_class_index == 3 || cycle_class_index == 8)
+                    split_count[stall_split(cycle_class_index, events_d1, events_d3)]++;
                 events_d3 = events_d2;
                 events_d2 = events_d1;
                 events_d1 = events;
@@ -397,6 +435,7 @@ module n2d_perf_tb;
                 frame_end_seen = 1;
                 foreach (pmon_count[k]) pmon_frame_base[k] = pmon_count[k];
                 foreach (cycle_count[k]) cycle_frame_base[k] = cycle_count[k];
+                foreach (split_count[k]) split_frame_base[k] = split_count[k];
                 frame_start_cycle = cycle;
                 frame_start_retire = retired();
                 frame_ihit = ihit; frame_imiss = imiss; frame_dhit = dhit; frame_dmiss = dmiss;
