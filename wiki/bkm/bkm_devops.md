@@ -172,6 +172,27 @@ worktrees under [agent-flow cleanup](../../.agents/skills/agent-flow/SKILL.md#7-
 Keep needed evidence outside removed worktrees, in the PR or issue, and
 preserve unfinished work and the run-history store.
 
+### Retained evidence budget
+
+Proof belongs in the PR or issue text. Local copies under the main checkout's
+`workdir/evidence/<dir>/` are a small supplement, capped at **300 KB per PR or
+issue** in total (300 KiB of file content, summed over every directory naming
+that PR or issue). Each directory holds one `evidence.json` in the
+[`n2a-evidence/1` schema](evidence-schema.md). Before removing worktrees, run
+`python3 tools/evidence/evidence.py check <dir>`; it checks the schema and
+the budget of every directory naming the same PR or issue ([evidence tool](../tools/evidence/SPEC.md)).
+
+- Keep: `evidence.json`, summary JSON, comparison and verdict tables, short
+  notes, exact commands, seeds and hashes, and a few-line excerpt of a
+  failing log.
+- Do not keep: full simulation, Verilator or Quartus logs; traces and waves;
+  copied run, build or regression directories; snapshots; fit databases; or
+  any other generated tree.
+
+An artifact that exceeds the budget and is still needed for unfinished work
+is named in the PR or issue with its owner, reason and removal condition, and
+deleted when that condition is met.
+
 The owner-requested interactive RTL documentation is permitted at exactly
 `wiki/src/<project>/rtl-diagram/<project>-rtl-diagram.{html,json}`, for
 `nand2tetris`, `nand2mario`, `nand2doom`, and `nand2linux`. Generate under
