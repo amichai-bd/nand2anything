@@ -21,7 +21,8 @@ import sys
 # Record type codes (n2l_perf_pkg::t_event order; append only)
 EVENT_TYPES = ('none', 'ibuf_miss', 'ic_hit', 'ic_miss', 'ic_refill', 'pf_issue', 'pf_use', 'pf_evict_unused',
                'tlb_miss', 'walk_start', 'walk_end', 'dc_miss', 'tq_alloc', 'tq_free', 'mc_enq', 'mc_grant',
-               'mc_done', 'sdram_cmd', 'cpu_resume', 'phase', 'fetch_redirect', 'ic_promote', 'fence_i')
+               'mc_done', 'sdram_cmd', 'cpu_resume', 'phase', 'fetch_redirect', 'ic_promote', 'fence_i',
+               'tlb_ref', 'tlb_fill', 'tlb_flush')
 RECORD_BYTES = 16
 OWNERS = {1: 'fetch', 2: 'data', 3: 'fill'}
 SDRAM_COMMANDS = {0: 'mrs', 1: 'ref', 2: 'pre', 3: 'act', 4: 'write', 5: 'read', 6: 'bst', 7: 'nop'}

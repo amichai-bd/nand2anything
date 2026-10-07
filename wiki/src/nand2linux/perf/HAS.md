@@ -63,7 +63,7 @@ counter. Groups and their key observations:
 | Backpressure boundaries | Per boundary: valid, accepted, idle-ready, blocked cycles and blocked-run histogram for CPU fetch→I-cache, CPU→D-cache, I-cache probe→D-cache (retired by #242, kept at 0), I-cache→MC fetch, D-cache→MC fill, aux data→MC, MC→SDRAM |
 | Memory controller | Enqueue per class, grants per class (urgent writes separately), full-line write-buffer forwards, posted line/word writes, merges, per-class waiting cycles, in-flight read/write, idle-with-work, refresh vs busy SDRAM refusal, queue occupancies (fetch 2, fill 5, data 1, write buffer 4, outstanding reads), per-class queue wait and end-to-end latency, read and write service |
 | SDRAM | Pin command counts (NOP, READ, WRITE, ACTIVATE, PRECHARGE, REFRESH, MODE), activate bank and row histograms, row relation of each activate to the bank's previous row (same, conflict, first: the open-row opportunity of the current closed-row controller), same row with no REFRESH since the bank's previous activate, read/write turnarounds, sequencer idle/timing/data/refresh cycles, DQ data beats (a WRITE's eight from its command, a READ's eight from READ + read capture) and the cycles without a beat while the memory controller holds legal work, request-to-first-data latency |
-| TLB/MMU | PMON TLB/walk events, fetch vs data walks, PTE1/PTE0/evaluation cycles, megapage vs 4 KiB leaves, faults, dropped walks, walk latency by side, PTE read misses, translation CPI share |
+| TLB/MMU | PMON TLB/walk events, fetch vs data walks, PTE1/PTE0/evaluation cycles, megapage vs 4 KiB leaves, faults, dropped walks, walk latency by side, PTE read misses, translation CPI share; the translation causes below (walker-state split of every XLATE cycle, misses by cause and privilege, walk outcomes, flushes by form and the entries they drop) |
 | Stall causality | Chain stage of every CPU-visible memory stall cycle (below) and blocking overlap |
 | Locality | Sequential and recently re-requested line shares (32-line history), per-set miss histograms, words used per fetched line |
 
@@ -92,14 +92,72 @@ frontend, translation, dcache_miss, mem_admission, load_use, muldiv, atomic,
 redirect, serialize, idle, halted and other. PMON wait events overlap and are
 never summed; the exclusive stack is the only additive cycle partition.
 
-A bubble also carries a causality sub-tag captured when it is created: the
-chain stage of a front-end memory wait, the D-cache admission reason of an
-admission stall; a frozen D-miss uses the current stage. The chain stage of the
+A bubble also carries a 4-bit causality sub-tag captured when it is created:
+the chain stage of a front-end memory wait, the I-side admission condition of
+an `FE_ADMIT` bubble, the cache-pipe stage of an `FE_L1` bubble, the walker
+state of a translation bubble ([Translation causes](#translation-causes)) and
+the D-cache admission reason of an admission stall; a frozen D-miss uses the
+current stage. `FE_ADMIT` sub-tags (`fe.admit.*`): `issue` (the demand lookup
+is issued that cycle), `full_spec`/`full_demand` (both I-side owners busy, with
+or without a speculative owner), `cache_not_ready`, `tq`, `no_need`,
+`invalidate`, `other`. `FE_L1` sub-tags (`fe.l1.*`): the owner's lookup in Q2
+(`q2_demand`, `q2_prefetch`), the Q3 cycle that detects its miss
+(`q3_miss_demand`, `q3_miss_prefetch`), another Q3 cycle (`q3_other`) or not in
+the cache pipe (`lookup_other`). Every 4-bit code has a counter name, so each
+split sums exactly to its class per phase. The chain stage of the
 critical line is: offered but not accepted by the MC, queued in the MC behind a
 write, behind another read, behind refresh/held decision, waiting arbitration,
 in SDRAM service, or returning/installing. `chain.*` shares therefore attribute
 CPU-visible stall cycles to their downstream limiter, e.g. CPU load stalled →
 fill in SDRAM service, or CPU fetch stalled → MC queue behind a write.
+
+## Translation causes
+
+`n2l_perf_xlate` ([source](../../../../src/nand2linux/dv/performance/n2l_perf_xlate.sv))
+explains the translation group (#316). It observes `n2l_mmu`, both `n2l_tlb`
+instances and `n2l_ctrl` read-only.
+
+**Charged walker split (`xlate.<class>.<sub>`, exact).** The sub-tag of an
+`XLATE_ITLB`, `XLATE_DWALK` or `XLATE_HELD` bubble is the state of the walk it
+waits on when the bubble is created: `pte1_read`, `pte1_wait`, `pte1_check`,
+`pte1_eval`, `pte0_wait`, `pte0_check`, `pte0_eval` (`t_mmu_state`), `accept`
+(the walk is accepted that cycle), or why it has not started. For the fetch
+side (`itlb`) that is the wait before `PTE1_READ`: `busy_data_walk` (the walker
+serves the data side), `drain` (an older slot or data access is still in the
+pipe: n2l_ctrl grants a fetch walk only when no data access can reach the bus),
+`dcache_busy`, or `not_granted` (another grant term). For `dwalk` it is
+`busy_fetch_walk` or `not_started`; for `held` (lr/sc/amo) `busy_fetch_walk` or
+the held-slot state `xs_capture`, `xs_lookup`, `xs_walk_wait`, `xs_result`.
+`XLATE_REPLAY` bubbles are tagged by where the D-TLB-miss replay made them:
+`slot` (the replayed Q103 slot), `refetch` (the redirect bubble at Q101) or
+`killed` (a younger Q102/Q103 slot). `xlate.priv.<class>.<u|s|m>` splits the
+same cycles by the privilege current when they are charged. Both splits sum
+exactly to `cpi.CPI_XLATE_<class>` per phase.
+
+**Misses by cause (`xlate.miss.<i|d>.<cause>.<priv>`).** A shadow history per
+TLB records how each translation last left it: evicted by a round-robin fill
+(`capacity`), dropped by an overlapping megapage fill (`overlap`), or flushed
+by `sfence.vma`, a satp write or a satp read (`sfence`, `satp_write`,
+`satp_read`; n2l flushes both TLBs on every satp access). Each walk that fills
+is classified by its page's history (a megapage by its 4 MiB region); a page
+never present since reset or restore is `cold`. The privilege is the one the
+walk was accepted in (the effective data privilege for a data walk).
+
+**Walk outcomes.** `xlate.fault.<i|d>.<priv>` counts walks that end in a page
+or access fault; `xlate.drop.<i|d>.<flush|redirect|pte_retry>` walks dropped
+in flight. Every accepted walk (`mmu.walk.fetch`/`mmu.walk.data`) fills,
+faults or is dropped.
+
+**Flushes.** `xlate.flush.<form>` counts flushes by form (`sfence_all` x0/x0,
+`sfence_addr` rs1 only, `sfence_asid` rs2 only, `sfence_addr_asid`,
+`satp_write`, `satp_read`), `xlate.flush.<form>.lost_i/lost_d` the valid I/D
+entries they drop, and `xlate.flush.lost` the histogram of entries dropped per
+flush.
+
+The summary's per-phase `translation_causes` block holds these tables, each
+side's miss-cause shares, and the charged cycles per fill (I: `XLATE_ITLB`; D:
+`XLATE_DWALK + XLATE_REPLAY + XLATE_HELD`), the first-order cost of one avoided
+walk. `frontend_causes` holds the `fe.admit.*` and `fe.l1.*` splits.
 
 ## Phases
 
@@ -199,13 +257,16 @@ writes each run directory below the worktree `workdir/`:
 | Artifact | Content |
 | --- | --- |
 | `run.json` (`n2l-perf-run/1`) | Identity: git SHA and dirty state, simulator and Python versions, seed, profile, board composition, 25 MHz clock, cache geometry, line width, I/D TQ depths, retained lines and owners, MC queue depths and policy, SDRAM timing, firmware/kernel/DTB/memory hashes, rootfs and `vmlinux` identity, workload commands and hash, phase-table hash, tier and window selection; host CPU count; per-job return code, host wall time and raw run facts (phase stamps, captures, total cycles and retirements, UART hash, simulator wall time) |
-| `summary.json` (`n2l-perf-summary/1`) | Per phase, total and weighted total: cycles, retirements, IPC/CPI, CPI classes and groups (cycles, shares, CPI contribution), dominant and ranked stall groups, every group's rates, misses per kilo-instruction (`mpki`), occupancies (capacity, mean, max, empty/partial/full shares), backpressure shares and chain shares; histograms with bins, mean, max and p50/p95/p99; phase entries and spans; consistency checks; signatures; `run` (tier, host wall time, host facts, job count, pass) |
+| `summary.json` (`n2l-perf-summary/2`) | Per phase, total and weighted total: cycles, retirements, IPC/CPI, CPI classes and groups (cycles, shares, CPI contribution), dominant and ranked stall groups, every group's rates, misses per kilo-instruction (`mpki`), occupancies (capacity, mean, max, empty/partial/full shares), backpressure shares and chain shares, translation and front-end causes; histograms with bins, mean, max and p50/p95/p99; phase entries and spans; consistency checks; signatures; `run` (tier, host wall time, host facts, job count, pass) |
 | `jobs/*/…/perf_counters.txt` | Raw telemetry |
 | `events.bin`, `retire.bin` | Optional streams, below |
 | `snapshots/` | Long only: `snap_<n>.{state,mem,console,stub,json}` and `index.json` with phase weights |
 
 The summary schema is versioned; consumers fail on an unknown version. New
-metrics are added under new keys; an existing key keeps its meaning.
+metrics are added under new keys; an existing key keeps its meaning. Version 2
+adds `translation_causes` and `frontend_causes`; `compare`, `convergence` and
+the history record still read version 1 summaries, whose missing metrics
+compare as absent.
 
 **Consistency.** Every summary carries conservation checks: CPI classes equal
 cycles per phase, every occupancy histogram has one sample per cycle, zero
@@ -218,7 +279,11 @@ SDRAM ACTIVATEs and column commands agree except for the one operation the
 controller serves at a time, which a dump cutoff may catch granted but not yet
 activated or activated but not yet column-commanded (reported as
 `in_flight_at_dump`). SDRAM data beats must equal eight per column command, up
-to the operations at the counting edges. `summarize` recomputes every check and the run's pass from
+to the operations at the counting edges. A run with the translation monitor
+also checks, per phase, that each `xlate.<class>.*`, `xlate.priv.<class>.*`
+and `fe.<admit|l1>.*` split sums exactly to its class, and per job that each
+side's accepted walks equal its fills, faults and drops up to one walk in
+flight at each counting edge. `summarize` recomputes every check and the run's pass from
 the raw counters. A failed check fails the run.
 
 ## Optional streams
@@ -230,8 +295,8 @@ records per stream (dropped records are counted):
   retained-buffer misses, I-cache hit/miss/refill, prefetch issue/use/unused
   eviction and prefetch-to-demand promotion, fetch redirects, TLB misses, walk
   start/end, D-cache misses, TQ allocate/free, MC enqueue/grant/response, SDRAM
-  commands, CPU resume after a blocking miss, fence.i spans and phase changes
-  (schema below). The per-request trace reader
+  commands, CPU resume after a blocking miss, fence.i spans, phase changes and
+  the TLB page-reference stream with fills and flushes (schema below). The per-request trace reader
   [`n2l_perf_trace.py`](../../../../src/nand2linux/tools/n2l_perf_trace.py)
   rebuilds request lifetimes, row reuse, fence and redirect summaries and
   replays a window's I-cache hit rate and MC fetch latency histogram against
@@ -270,6 +335,16 @@ owns the name table.
 | `fetch_redirect` (20) | `{12'b0, refetch, trap, branch target, debug reset}` | target PC | 0 |
 | `ic_promote` (21) | I-cache owner | line | 0 |
 | `fence_i` (22) | 0 at the fence's refetch redirect, 1 when the refetched instruction retires | D-cache eviction count | I-cache invalidation count |
+| `tlb_ref` (23) | `{10'b0, priv[5:4], 1'b0, megapage hit, hit, side}` (side 0 I, 1 D) | virtual page (VPN << 12) | 0 |
+| `tlb_fill` (24) | `{13'b0, G, megapage, side}` | virtual page | PPN |
+| `tlb_flush` (25) | form (0 `sfence_all`, 1 `sfence_addr`, 2 `sfence_asid`, 3 `sfence_addr_asid`, 4 `satp_write`, 5 `satp_read`) | rs1 value | rs2 value |
+
+A `tlb_ref` is a counted TLB lookup (n2l_mmu's lookup events: a hit, or a
+walk's acceptance as that side's miss, with a data walk's own captured page)
+whose page differs from the side's previous recorded page, or the first after a
+flush. Repeating the most recent page cannot change an LRU or round-robin TLB,
+so the stream replays those policies exactly
+([`n2l_tlb_sweep.py`](../../../../src/nand2linux/tools/perf_models/n2l_tlb_sweep.py)).
 
 The fetch demand/prefetch bits are derived passively from the I-cache owner
 that issued the request. The bit's field stays when the memory controller's

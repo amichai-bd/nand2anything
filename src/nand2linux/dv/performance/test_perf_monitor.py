@@ -46,7 +46,8 @@ def cpi_idle(dut):
                  'q103_replay', 'q103_replay_miss', 'load_use_hazard_Q102H', 'csr_counter_hazard_Q102H',
                  'irq_settle_hazard_Q102H', 'guard_hazard_Q102H', 'muldiv_stall_Q102H', 'walk_hold_Q102H',
                  'mmu_stall_Q102H', 'atomic_stall_Q102H', 'dmem_stall_Q102H', 'wfi_stall_Q102H',
-                 'retire_trap_Q105H', 'fe_sub', 'admit_sub', 'dmiss_sub'):
+                 'retire_trap_Q105H', 'fe_sub', 'admit_sub', 'dmiss_sub', 'fe_admit_sub', 'fe_l1_sub',
+                 'itlb_sub', 'dwalk_sub', 'held_sub'):
         getattr(dut, name).value = 0
 
 
@@ -196,6 +197,8 @@ class SlotModel:
             dut.ic_owner_state0.value = 1 if fetch_cause == 'l1' else 5
             dut.ic_owner_line0.value = 5
             dut.fe_sub.value = event.get('fe_sub', 0)
+            dut.fe_l1_sub.value = event.get('fe_l1_sub', 0)
+        dut.itlb_sub.value = event.get('itlb_sub', 0)
         dut.debug_halt_req.value = int(halt)
         dut.debug_halt_ack.value = int(halt)
         dut.store_quota_hold.value = int(hold == 'quota')
@@ -204,6 +207,7 @@ class SlotModel:
         if stall:
             getattr(dut, self.STALLS[stall]).value = 1
             dut.admit_sub.value = event.get('admit_sub', 0)
+            dut.dwalk_sub.value = event.get('dwalk_sub', 0)
         if redirect:
             getattr(dut, self.REDIRECTS[redirect]).value = 1
             dut.flush_Q101H.value = 1
@@ -288,14 +292,18 @@ async def cpi_causality_subtags(dut):
     dut.en.value = 1
     seen = Counter()
     schedule = [{}] * 10 + [{'fetch': 'mem', 'fe_sub': 6}] * 3 + [{}] * 8 + \
-        [{'stall': 'admit', 'admit_sub': 3}] * 2 + [{}] * 8 + [{'hold': 'dmiss', 'dmiss_sub': 4}] * 2 + [{}] * 4
+        [{'stall': 'admit', 'admit_sub': 3}] * 2 + [{}] * 8 + [{'hold': 'dmiss', 'dmiss_sub': 4}] * 2 + [{}] * 8 + \
+        [{'fetch': 'itlb', 'itlb_sub': 9}] * 3 + [{}] * 8 + [{'fetch': 'l1', 'fe_l1_sub': 1}] * 2 + [{}] * 8 + \
+        [{'stall': 'walk', 'dwalk_sub': 6}] * 2 + [{}] * 8
     for event in schedule:
         await FallingEdge(dut.clk)
         model.drive(dut, event)
         await ReadOnly()
         seen[(int(dut.cycle_class.value), int(dut.cycle_sub.value))] += 1
-    fe_mem, mem_admit, dmiss = 5, 14, 13
+    fe_l1, fe_mem, itlb, dwalk, mem_admit, dmiss = 3, 5, 9, 10, 14, 13
     assert seen[(fe_mem, 6)] == 3 and seen[(mem_admit, 3)] == 2 and seen[(dmiss, 4)] == 2, seen
+    # The 4-bit walker and front-end sub-tags ride the same slots (#316)
+    assert seen[(itlb, 9)] == 3 and seen[(fe_l1, 1)] == 2 and seen[(dwalk, 6)] == 2, seen
 
 
 async def cpi_mismatch_detected(dut):

@@ -17,7 +17,7 @@ from independent Python counting of the same seeded stimulus:
 | --- | --- |
 | Primitives | Counters, linear and log2 histograms (bins, sums, maxima), run counters and run-length histograms, handshake valid/accept/idle/blocked, occupancy with one sample per enabled cycle and full runs, counter banks and recent-line hit/sequence outputs are exact per phase, including a stretch that changes phase every cycle and a disabled window |
 | CPI classes | A reference slot model with the n2l_ctrl enables drives directed fetch stalls (L1, memory, I-TLB), branch/trap/refetch redirects, load-use, mul/div, data-walk, admission and CSR stalls, D-miss, store-quota and halt holds; each costs its hand-derived cycles, classes sum to cycles, no other class appears, zero tracker mismatches |
-| Sub-tags | Front-end memory, admission and D-miss bubbles keep the causality sub-tag captured at creation |
+| Sub-tags | Front-end memory, FE_L1, I-TLB, data-walk, admission and D-miss bubbles keep the (4-bit) causality sub-tag captured at creation |
 | Self-check | A one-cycle slot-valid disagreement increments the mismatch count |
 
 ## Directed SoC exactness
@@ -47,7 +47,7 @@ Run by `n2l_perf.py` on the full composition:
 
 | Check | Obligation |
 | --- | --- |
-| Consistency (every run) | Per phase: CPI classes equal cycles and every occupancy histogram has one sample per cycle; zero tracker mismatches. From reset: 18 monitor totals equal the SoC's own DV counters and the SDRAM model's pin-level command counters (fetch-buffer qualified fetches, demand lookups, refills, prefetch fills and hits, fetch waits, fence.i, evictions, D refills, MC grants per class, posted line writes, merges, refreshes, reads, writes); retirements plus trap records equal the retirement count; MC grants, SDRAM ACTIVATEs and column commands are equal except for the single MC operation that a dump cutoff may catch granted but not yet activated (grants = ACT + 1 = columns + 1) or activated but not yet column-commanded (grants = ACT = columns + 1) |
+| Consistency (every run) | Per phase: CPI classes equal cycles and every occupancy histogram has one sample per cycle; each translation and front-end sub-split (`xlate.<class>.*`, `xlate.priv.<class>.*`, `fe.<admit\|l1>.*`) equals its class exactly; zero tracker mismatches. Per job: each side's accepted walks equal its fills, faults and drops up to one walk in flight per counting edge. From reset: 18 monitor totals equal the SoC's own DV counters and the SDRAM model's pin-level command counters (fetch-buffer qualified fetches, demand lookups, refills, prefetch fills and hits, fetch waits, fence.i, evictions, D refills, MC grants per class, posted line writes, merges, refreshes, reads, writes); retirements plus trap records equal the retirement count; MC grants, SDRAM ACTIVATEs and column commands are equal except for the single MC operation that a dump cutoff may catch granted but not yet activated (grants = ACT + 1 = columns + 1) or activated but not yet column-commanded (grants = ACT = columns + 1) |
 | Telemetry on/off (`equivalence`) | `TELEMETRY = 0` and `1` builds of the same boot produce identical retirement (content and cycle-timed) and SDRAM-command signatures: telemetry changes neither architectural results nor request order. With both optional streams enabled, signatures, counters and histograms are identical and the streams hold records. The on/off simulator wall ratio is the recorded telemetry overhead |
 | Snapshot continuity (every restore) | The first clean restored boundary equals the snapshot in every field except the dead machine fields and the bounded free-running counters; minstret is exactly continuous and the next PC is the snapshot PC |
 | Restore gate (`gate`) | A restored snapshot reaches the shell prompt, completes every remaining command and the unchanged shell oracle (`verify_reply` per command, `verify_transcript` over the captured console prefix plus restored output) passes; continuity as above. Gated snapshots: one kernel-phase and one user-init snapshot of the current Long run |
@@ -66,6 +66,15 @@ rejection, convergence pass/fail, event and retire decoding with miss-lifetime
 reconstruction, the restore stub layout and minstret offset, record format,
 restored-state comparison classes, snapshot identity rejection, window
 selection, Long capture specification, output-path restriction and CLI help.
+Translation causes (#316): the `translation_causes` block and cycles per fill,
+the exact-sum checks passing and failing on a one-cycle shortfall, the walk
+partition with its edge allowance (from reset and windowed), runs without the
+monitor skipping those checks, and a version 1 summary still comparing.
+[test_n2l_tlb_sweep.py](../../../../src/nand2linux/tools/tests/test_n2l_tlb_sweep.py)
+covers the TLB sweep model: trace record decoding, the RTL round-robin victim
+order (lowest invalid first), LRU, a megapage region as one entry, the full
+(RTL) and spec (selective) flush rules, and estimates relative to the RTL
+configuration with warmup excluded.
 [test_n2l_perf_trace.py](../../../../src/nand2linux/tools/tests/test_n2l_perf_trace.py)
 covers the trace reader on synthetic records: per-type field decoding and torn
 tails, read/write/forward lifetimes with capture-derived first and last data,
@@ -93,6 +102,15 @@ windows of about 750 000 instructions:
   histogram exactly (61 459 and 67 506 samples, no edge requests);
 - about 2.13 to 2.18 million records (34 MB) per window;
 - about 35 s per window either way, with 111 MB peak simulator memory.
+
+## Translation non-perturbation
+
+The translation monitor and its sub-tags are checked by one Fast run of the
+head against the base commit from the same snapshots: weighted IPC and every
+window's cycles and retirements are identical, `cpi.tracker_mismatch` is zero,
+every consistency check (including the exact-sum and walk-partition checks)
+passes, and the summed per-window simulator wall time of head over base is
+recorded as the monitor's slowdown.
 
 ## Reproduction
 

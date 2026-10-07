@@ -10,7 +10,10 @@ from __future__ import annotations
 from collections import defaultdict
 import math
 
-SUMMARY_SCHEMA = 'n2l-perf-summary/1'
+SUMMARY_SCHEMA = 'n2l-perf-summary/2'
+# /2 adds the per-phase 'translation_causes' and 'frontend_causes' blocks
+# (#316); a /1 summary (blocks absent) still reads and compares.
+READABLE_SUMMARY_SCHEMAS = ('n2l-perf-summary/1', SUMMARY_SCHEMA)
 CONVERGENCE_SCHEMA = 'n2l-perf-convergence/1'
 WARMUP_PHASE = 15
 
@@ -158,6 +161,57 @@ OCCUPANCIES = {
     'dtq.wait_fill': 8, 'dc.fill_owners': 8, 'dc.fill_offer_queue': 5, 'mc.fetch_q': 2, 'mc.fill_q': 5,
     'mc.data_slot': 1, 'mc.wb': 4, 'mc.outstanding_reads': 8,
 }
+# Translation telemetry (n2l_perf_xlate.sv): the charged sub-split of each
+# XLATE class, its privilege split, and the front-end (#306) sub-splits
+XLATE_SPLITS = {'itlb': 'CPI_XLATE_ITLB', 'dwalk': 'CPI_XLATE_DWALK', 'held': 'CPI_XLATE_HELD',
+                'replay': 'CPI_XLATE_REPLAY'}
+FRONTEND_SPLITS = {'admit': 'CPI_FE_ADMIT', 'l1': 'CPI_FE_L1'}
+TLB_SIDES = ('i', 'd')
+MISS_CAUSES = ('cold', 'capacity', 'overlap', 'sfence', 'satp_write', 'satp_read')
+PRIVS = ('u', 's', 'm')
+FLUSH_FORMS = ('sfence_all', 'sfence_addr', 'sfence_asid', 'sfence_addr_asid', 'satp_write', 'satp_read')
+DROP_REASONS = ('flush', 'redirect', 'pte_retry')
+
+
+def check_schema(summary, side):
+    if summary.get('schema') not in READABLE_SUMMARY_SCHEMAS:
+        raise ValueError(f'{side}: summary schema {summary.get("schema")!r} is not one of {READABLE_SUMMARY_SCHEMAS}')
+
+
+def _split(raw, prefix, phases):
+    """Nonzero rows of one counter family, keyed by the name after prefix."""
+    rows = {name[len(prefix):]: _sum(raw, name, phases) for name in raw.counters if name.startswith(prefix)}
+    return {k: v for k, v in sorted(rows.items()) if v}
+
+
+def translation_causes(raw, phases, classes):
+    """Where the XLATE_* cycles go and why each TLB missed (HAS.md
+    "Translation causes"). Misses are walks that filled, by the way the page
+    last left that TLB; the walk cycles per fill divide a side's charged XLATE
+    cycles by its fills (I: ITLB; D: DWALK + REPLAY + HELD)."""
+    c = lambda name: _sum(raw, name, phases)  # noqa: E731
+    out = {'charged': {k: _split(raw, f'xlate.{k}.', phases) for k in XLATE_SPLITS},
+           'charged_by_priv': {k: _split(raw, f'xlate.priv.{k}.', phases) for k in XLATE_SPLITS},
+           'misses': {}, 'miss_cause_share': {}, 'faults': {}, 'drops': {}, 'flushes': {}, 'cycles_per_fill': {}}
+    for side in TLB_SIDES:
+        table = {cause: {p: c(f'xlate.miss.{side}.{cause}.{p}') for p in PRIVS} for cause in MISS_CAUSES}
+        fills = sum(sum(row.values()) for row in table.values())
+        out['misses'][side] = dict(table, total=fills)
+        out['miss_cause_share'][side] = {cause: _ratio(sum(table[cause].values()), fills) for cause in MISS_CAUSES}
+        out['faults'][side] = {p: c(f'xlate.fault.{side}.{p}') for p in PRIVS}
+        out['drops'][side] = {r: c(f'xlate.drop.{side}.{r}') for r in DROP_REASONS}
+    for form in FLUSH_FORMS:
+        count = c(f'xlate.flush.{form}')
+        if count:
+            lost_i, lost_d = c(f'xlate.flush.{form}.lost_i'), c(f'xlate.flush.{form}.lost_d')
+            out['flushes'][form] = {'count': count, 'lost_i': lost_i, 'lost_d': lost_d,
+                                    'lost_per_flush': _ratio(lost_i + lost_d, count)}
+    data_cycles = sum(classes.get(k, 0) for k in ('CPI_XLATE_DWALK', 'CPI_XLATE_REPLAY', 'CPI_XLATE_HELD'))
+    out['cycles_per_fill'] = {'i': _ratio(classes.get('CPI_XLATE_ITLB', 0), out['misses']['i']['total']),
+                              'd': _ratio(data_cycles, out['misses']['d']['total'])}
+    return out
+
+
 HANDSHAKES = ('bp.cpu_fetch', 'bp.cpu_dcache', 'bp.icache_probe', 'bp.icache_mc_fetch', 'bp.dcache_mc_fill',
               'bp.dcache_mc_data', 'mc.sdram_req')
 
@@ -290,6 +344,8 @@ def phase_metrics(raw, phases):
         chains[kind] = {k: _ratio(v, total) for k, v in sorted(entries.items())}
         chains[kind]['cycles'] = total
     m['stall_chain'] = chains
+    m['translation_causes'] = translation_causes(raw, phases, classes)
+    m['frontend_causes'] = {k: _split(raw, f'fe.{k}.', phases) for k in FRONTEND_SPLITS}
     return m
 
 
@@ -403,12 +459,33 @@ def consistency(raw, from_reset):
         cycles = raw.counters.get('pmon.CYCLES', {}).get(phase, 0)
         classes = sum(t.get(phase, 0) for n, t in raw.counters.items() if n.startswith('cpi.CPI_'))
         add(f'cpi classes sum == cycles (phase {phase})', classes, cycles)
+        if any(n.startswith('xlate.') for n in raw.counters):
+            # Exact: the sub-tag rides the class tag, every 4-bit code is named
+            for split, cls in list(XLATE_SPLITS.items()) + [(f'priv.{k}', v) for k, v in XLATE_SPLITS.items()]:
+                parts = sum(t.get(phase, 0) for n, t in raw.counters.items() if n.startswith(f'xlate.{split}.'))
+                add(f'xlate.{split}.* == {cls} (phase {phase})', parts, raw.counters.get(f'cpi.{cls}', {}).get(phase, 0))
+            for split, cls in FRONTEND_SPLITS.items():
+                parts = sum(t.get(phase, 0) for n, t in raw.counters.items() if n.startswith(f'fe.{split}.'))
+                add(f'fe.{split}.* == {cls} (phase {phase})', parts, raw.counters.get(f'cpi.{cls}', {}).get(phase, 0))
         for name in OCCUPANCIES:
             stats = raw.hist_stats.get(f'{name}.occ', {}).get(phase)
             if stats:
                 add(f'{name} occupancy samples == cycles (phase {phase})', stats[0], cycles)
     add('cpi tracker mismatches', sum(raw.counters.get('cpi.tracker_mismatch', {}).values()), 0)
     total = lambda name: sum(raw.counters.get(name, {}).values())  # noqa: E731
+    if any(n.startswith('xlate.') for n in raw.counters):
+        # Every accepted walk fills, faults or is dropped; one walk can be in
+        # flight at each counting edge (the end of a run from reset; both
+        # edges of a window)
+        slack = 1
+        for side, start in (('i', 'mmu.walk.fetch'), ('d', 'mmu.walk.data')):
+            outcomes = sum(total(n) for n in raw.counters if n.startswith((f'xlate.miss.{side}.',
+                           f'xlate.fault.{side}.', f'xlate.drop.{side}.')))
+            started = total(start)
+            low = 0 if from_reset else -slack
+            checks.append({'check': f'{side}-side walks started == fills + faults + drops up to one walk in flight '
+                                    'at each counting edge', 'got': outcomes, 'expected': started, 'slack': slack,
+                           'pass': low <= started - outcomes <= slack})
     reads, writes = total('sdram.cmd.read'), total('sdram.cmd.write')
     if 'sdram.data_beats' in raw.counters:
         # Eight DQ beats per column command; an operation can straddle each
@@ -520,6 +597,8 @@ KEY_METRICS = (
     ('translation.itlb_miss_rate', ('translation', 'itlb_miss_rate')),
     ('translation.dtlb_miss_rate', ('translation', 'dtlb_miss_rate')),
     ('translation.cpi_share', ('translation', 'cpi_share')),
+    ('translation_causes.cycles_per_fill.i', ('translation_causes', 'cycles_per_fill', 'i')),
+    ('translation_causes.cycles_per_fill.d', ('translation_causes', 'cycles_per_fill', 'd')),
     ('memory.mc_busy', ('memory', 'mc_busy')),
     ('memory.sdram_data_bus_utilization', ('memory', 'sdram_data_bus_utilization')),
 )
@@ -539,8 +618,7 @@ def check_same_work(a, b):
     tier, windows and phase table); shared by `compare` and the per-PR
     performance-history record."""
     for side, summary in (('a', a), ('b', b)):
-        if summary.get('schema') != SUMMARY_SCHEMA:
-            raise ValueError(f'{side}: summary schema {summary.get("schema")!r} != {SUMMARY_SCHEMA}')
+        check_schema(summary, side)
     problems = []
     ida, idb = a.get('identity', {}), b.get('identity', {})
     for key in ('image', 'workload', 'tier', 'windows', 'phase_table'):
@@ -591,8 +669,7 @@ def convergence_inputs(tiers, ab=None):
     """Schema and identity of every compared run; mixing incompatible runs fails."""
     inputs = {}
     for tier, summary in tiers.items():
-        if summary.get('schema') != SUMMARY_SCHEMA:
-            raise ValueError(f'{tier}: summary schema {summary.get("schema")!r} != {SUMMARY_SCHEMA}')
+        check_schema(summary, tier)
         ident = summary.get('identity', {})
         inputs[tier] = {'schema': summary['schema'], **{k: ident.get(k) for k in COMMON_IDENTITY + RUN_IDENTITY}}
     reference = inputs['long']

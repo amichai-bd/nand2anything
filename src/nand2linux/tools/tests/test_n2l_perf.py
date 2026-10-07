@@ -139,6 +139,77 @@ class SummaryTest(unittest.TestCase):
         self.assertTrue(checks['instret + trap retirements == retire_count']['pass'])
 
 
+def xlate_lines(phase, itlb=(7, 3), dwalk=(5,), replay=(2, 2), fe_admit=(4,), walks=(3, 2)):
+    """A phase of a #316 build: the XLATE/FE classes and their exact splits,
+    and walks that each filled (cause) or faulted."""
+    lines = [f'C pmon.CYCLES {phase} 100', f'C pmon.INSTRET {phase} 40', f'C cpi.CPI_RETIRE {phase} 40',
+             f'C cpi.CPI_XLATE_ITLB {phase} {sum(itlb)}', f'C cpi.CPI_XLATE_DWALK {phase} {sum(dwalk)}',
+             f'C cpi.CPI_XLATE_REPLAY {phase} {sum(replay)}', f'C cpi.CPI_FE_ADMIT {phase} {sum(fe_admit)}']
+    lines.append(f'C cpi.CPI_LOAD_USE {phase} {100 - 40 - sum(itlb) - sum(dwalk) - sum(replay) - sum(fe_admit)}')
+    for name, parts in (('itlb', itlb), ('dwalk', dwalk), ('replay', replay)):
+        for k, value in enumerate(parts):
+            lines.append(f'C xlate.{name}.p{k} {phase} {value}')
+        lines.append(f'C xlate.priv.{name}.s {phase} {sum(parts)}')
+    lines += [f'C fe.admit.issue {phase} {sum(fe_admit)}',
+              f'C mmu.walk.fetch {phase} {walks[0]}', f'C mmu.walk.data {phase} {walks[1]}',
+              f'C xlate.miss.i.cold.s {phase} {walks[0] - 1}', f'C xlate.miss.i.sfence.u {phase} 1',
+              f'C xlate.miss.d.capacity.s {phase} {walks[1] - 1}', f'C xlate.fault.d.u {phase} 1',
+              f'C xlate.flush.sfence_all {phase} 2', f'C xlate.flush.sfence_all.lost_i {phase} 6',
+              f'C xlate.flush.sfence_all.lost_d {phase} 4']
+    return lines
+
+
+class TranslationCausesTest(unittest.TestCase):
+    def test_block_and_cycles_per_fill(self):
+        summary = report.summarize(counters(xlate_lines(1)), NAMES)
+        self.assertEqual(summary['schema'], 'n2l-perf-summary/2')
+        tc = summary['phases']['linux_early']['translation_causes']
+        self.assertEqual(tc['charged']['itlb'], {'p0': 7, 'p1': 3})
+        self.assertEqual(tc['misses']['i']['total'], 3)
+        self.assertEqual(tc['misses']['i']['sfence'], {'u': 1, 's': 0, 'm': 0})
+        self.assertAlmostEqual(tc['miss_cause_share']['i']['cold'], 2 / 3)
+        self.assertEqual(tc['faults']['d']['u'], 1)
+        self.assertEqual(tc['flushes']['sfence_all'], {'count': 2, 'lost_i': 6, 'lost_d': 4, 'lost_per_flush': 5.0})
+        self.assertAlmostEqual(tc['cycles_per_fill']['i'], 10 / 3)
+        self.assertAlmostEqual(tc['cycles_per_fill']['d'], (5 + 4) / 1)
+        self.assertEqual(summary['phases']['linux_early']['frontend_causes']['admit'], {'issue': 4})
+
+    def test_exact_sum_and_walk_partition_checks(self):
+        self.assertTrue(report.consistency(counters(xlate_lines(1)), from_reset=False)['pass'])
+        # One charged cycle missing from a split, or a walk outcome missing
+        lines = [line.replace('xlate.itlb.p1 1 3', 'xlate.itlb.p1 1 2') for line in xlate_lines(1)]
+        failed = [c['check'] for c in report.consistency(counters(lines), from_reset=False)['checks']
+                  if not c['pass']]
+        self.assertEqual(failed, ['xlate.itlb.* == CPI_XLATE_ITLB (phase 1)'])
+        lines = xlate_lines(1) + ['C mmu.walk.fetch 1 2']     # two walks with no outcome
+        failed = [c['check'] for c in report.consistency(counters(lines), from_reset=False)['checks']
+                  if not c['pass']]
+        self.assertEqual(len(failed), 1)
+        self.assertTrue(failed[0].startswith('i-side walks started'))
+        # Up to one walk in flight at each window edge; from reset only at the end
+        edge = xlate_lines(1) + ['C mmu.walk.fetch 1 1']
+        self.assertTrue(report.consistency(counters(edge), from_reset=True)['pass'])
+        early = xlate_lines(1) + ['C xlate.miss.i.cold.s 1 1']
+        self.assertTrue(report.consistency(counters(early), from_reset=False)['pass'])
+        self.assertFalse(report.consistency(counters(early), from_reset=True)['pass'])
+
+    def test_runs_without_translation_telemetry_skip_the_checks(self):
+        checks = report.consistency(counters(synthetic(1, 1000, 300, 400, 200)), from_reset=False)['checks']
+        self.assertFalse([c for c in checks if 'xlate' in c['check'] or 'walks' in c['check']])
+
+    def test_schema_1_summary_still_compares(self):
+        old = report.summarize(counters(synthetic(1, 1000, 300, 400, 200)), NAMES,
+                               identity={'image': 'i', 'workload': 'w', 'tier': 'fast', 'windows': 'x',
+                                         'phase_table': 'p'})
+        old['schema'] = 'n2l-perf-summary/1'
+        for phase in old['phases'].values():
+            del phase['translation_causes'], phase['frontend_causes']
+        new = report.summarize(counters(synthetic(1, 1000, 300, 400, 200)), NAMES, identity=old['identity'])
+        result = report.compare(old, new)
+        self.assertIsNone(result['phases']['linux_early']['translation_causes.cycles_per_fill.i']['a'])
+        self.assertEqual(result['phases']['linux_early']['ipc_direction'], 'same')
+
+
 class CompareTest(unittest.TestCase):
     def summary(self, cycles, identity=None):
         raw = counters(synthetic(1, cycles, 300, cycles - 500, 100))

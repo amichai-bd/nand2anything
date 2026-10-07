@@ -68,24 +68,37 @@ module n2l_perf_cpi #(
     input  logic wfi_stall_Q102H,
     input  logic retire_trap_Q105H,
     // Causality sub-tags captured when a bubble is created: the fetch stall
-    // chain stage of an FE_MEM bubble and the D-cache admission reason of a
-    // MEM_ADMIT bubble; a frozen pipe uses the current D-miss chain stage.
+    // chain stage of an FE_MEM bubble, the I-side admission reason of an
+    // FE_ADMIT bubble, the lookup stage of an FE_L1 bubble, the walker state
+    // of an XLATE_ITLB, XLATE_DWALK or XLATE_HELD bubble (n2l_perf_xlate) and
+    // the D-cache admission reason of a MEM_ADMIT bubble; a frozen pipe uses
+    // the current D-miss chain stage. XLATE_REPLAY bubbles are tagged here by
+    // where the replay made them (SUB_REPLAY_*).
     input  logic [2:0] fe_sub,
+    input  logic [3:0] fe_admit_sub,
+    input  logic [3:0] fe_l1_sub,
+    input  logic [3:0] itlb_sub,
+    input  logic [3:0] dwalk_sub,
+    input  logic [3:0] held_sub,
     input  logic [2:0] admit_sub,
     input  logic [2:0] dmiss_sub,
     output n2l_perf_pkg::t_cpi_class cycle_class,
-    output logic [2:0] cycle_sub
+    output logic [3:0] cycle_sub
 );
     import n2l_perf_pkg::*;
     // n2l_icache owner states (t_fetch_owner_state); codes 2 and 3 (the
     // D-cache probe states) were retired by #242
     localparam logic [2:0] OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1;
+    // XLATE_REPLAY sub-tags: the replayed Q103 slot, the refetch bubble the
+    // replay redirect inserts at Q101, and a younger Q102/Q103 slot it kills
+    localparam logic [3:0] SUB_REPLAY_SLOT = 4'd0, SUB_REPLAY_REFETCH = 4'd1, SUB_REPLAY_KILLED = 4'd2;
 
     t_cpi_class t101, t102, t103, t104, t105;
     t_cpi_class n101, n102, n103, n104, n105;
     t_cpi_class redirect_cause, flush_cause, fetch_cause, stall_cause, replay_cause, kill_cause;
     t_cpi_class t102_eff, t103_eff;
-    logic [2:0] s101, s102, s103, s104, s105, n101s, n102s, n103s, n104s, n105s, s102_eff, s103_eff;
+    logic [3:0] s101, s102, s103, s104, s105, n101s, n102s, n103s, n104s, n105s, s102_eff, s103_eff;
+    logic [3:0] kill_sub, flush_sub;
     logic ctrl_valid_Q102H, ctrl_valid_Q103H, pipe_advance;
     longint unsigned count [PHASES][CPI_CLASSES];
     longint unsigned mismatches;
@@ -98,6 +111,7 @@ module n2l_perf_cpi #(
     // was a D-TLB miss (translation) or another replay.
     assign kill_cause = hint_miss ? CPI_XLATE_REPLAY : CPI_REPLAY_OTHER;
     assign replay_cause = q103_replay_miss ? CPI_XLATE_REPLAY : CPI_REPLAY_OTHER;
+    assign kill_sub = (kill_cause == CPI_XLATE_REPLAY) ? SUB_REPLAY_KILLED : 4'd0;
 
     // Redirect priority follows n2l_ctrl: the replay refetch is oldest.
     always_comb begin
@@ -107,6 +121,7 @@ module n2l_perf_cpi #(
         else if (refetch_redirect_Q102H) redirect_cause = CPI_REDIRECT_REFETCH;
         else redirect_cause = CPI_OTHER;           // debug PC reset
         flush_cause = redirect_cause;
+        flush_sub = (replay_flush && kill_cause == CPI_XLATE_REPLAY) ? SUB_REPLAY_KILLED : 4'd0;
     end
 
     // Why the fetch did not deliver a word this cycle.
@@ -151,8 +166,8 @@ module n2l_perf_cpi #(
 
     assign t102_eff = (t102 == CPI_VALID && replay_Q104H) ? kill_cause : t102;
     assign t103_eff = (t103 == CPI_VALID && replay_Q104H) ? kill_cause : t103;
-    assign s102_eff = (t102 == CPI_VALID && replay_Q104H) ? 3'd0 : s102;
-    assign s103_eff = (t103 == CPI_VALID && replay_Q104H) ? 3'd0 : s103;
+    assign s102_eff = (t102 == CPI_VALID && replay_Q104H) ? kill_sub : s102;
+    assign s103_eff = (t103 == CPI_VALID && replay_Q104H) ? kill_sub : s103;
 
     always_comb begin
         // Q101: decode_reset (redirect) wins over the ready_Q101H enable.
@@ -160,36 +175,50 @@ module n2l_perf_cpi #(
         n101s = s101;
         if (fetch_redirect_Q100H) begin
             n101 = redirect_Q100H ? redirect_cause : CPI_OTHER;
-            n101s = 3'd0;
+            n101s = (redirect_Q100H && redirect_cause == CPI_XLATE_REPLAY) ? SUB_REPLAY_REFETCH : 4'd0;
         end else if (ready_Q101H) begin
             n101 = fetch_advance_Q100H ? CPI_VALID : fetch_cause;
-            n101s = (!fetch_advance_Q100H && fetch_cause == CPI_FE_MEM) ? fe_sub : 3'd0;
+            n101s = 4'd0;
+            if (!fetch_advance_Q100H)
+                case (fetch_cause)
+                    CPI_FE_MEM:     n101s = 4'(fe_sub);
+                    CPI_FE_ADMIT:   n101s = fe_admit_sub;
+                    CPI_FE_L1:      n101s = fe_l1_sub;
+                    CPI_XLATE_ITLB: n101s = itlb_sub;
+                    default:        n101s = 4'd0;
+                endcase
         end
         // Q102 advances on advance_Q102H; a flush kills the Q101 word.
         n102 = t102;
         n102s = s102;
         if (advance_Q102H) begin
             n102 = flush_Q101H ? flush_cause : (instruction_valid_Q101H ? CPI_VALID : t101);
-            n102s = (flush_Q101H || instruction_valid_Q101H) ? 3'd0 : s101;
+            n102s = flush_Q101H ? flush_sub : (instruction_valid_Q101H ? 4'd0 : s101);
         end
         // Q103..Q105 advance together unless the pipe is held.
         n103 = t103; n104 = t104; n105 = t105;
         n103s = s103; n104s = s104; n105s = s105;
         if (pipe_advance) begin
             n103 = next_ctrl_valid_Q103H ? CPI_VALID : (ctrl_valid_Q102H ? stall_cause : t102_eff);
-            n103s = next_ctrl_valid_Q103H ? 3'd0 :
-                    (ctrl_valid_Q102H ? ((stall_cause == CPI_MEM_ADMIT) ? admit_sub : 3'd0) : s102_eff);
+            n103s = next_ctrl_valid_Q103H ? 4'd0 : (ctrl_valid_Q102H ? 4'd0 : s102_eff);
+            if (!next_ctrl_valid_Q103H && ctrl_valid_Q102H)
+                case (stall_cause)
+                    CPI_MEM_ADMIT:   n103s = 4'(admit_sub);
+                    CPI_XLATE_DWALK: n103s = dwalk_sub;
+                    CPI_XLATE_HELD:  n103s = held_sub;
+                    default:         n103s = 4'd0;
+                endcase
             n104 = (ctrl_valid_Q103H && !q103_replay) ? CPI_VALID :
                    (ctrl_valid_Q103H ? replay_cause : t103_eff);
-            n104s = ctrl_valid_Q103H ? 3'd0 : s103_eff;
+            n104s = ctrl_valid_Q103H ? SUB_REPLAY_SLOT : s103_eff;
             n105 = ctrl_valid_Q104H ? CPI_VALID : t104;
-            n105s = ctrl_valid_Q104H ? 3'd0 : s104;
+            n105s = ctrl_valid_Q104H ? 4'd0 : s104;
         end
-        cycle_sub = 3'd0;
+        cycle_sub = 4'd0;
         if (pipe_hold) begin
             cycle_class = debug_halt_ack ? CPI_HALTED :
                           (store_quota_hold ? CPI_STORE_QUOTA : CPI_DCACHE_MISS);
-            cycle_sub = dmiss_sub;
+            cycle_sub = 4'(dmiss_sub);
         end else if (ctrl_valid_Q105H) cycle_class = retire_trap_Q105H ? CPI_TRAP_RETIRE : CPI_RETIRE;
         else begin
             cycle_class = t105;

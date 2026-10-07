@@ -40,8 +40,9 @@ module n2l_perf_unit_fixture (
     input  logic guard_hazard_Q102H, muldiv_stall_Q102H, walk_hold_Q102H, mmu_stall_Q102H,
     input  logic atomic_stall_Q102H, dmem_stall_Q102H, wfi_stall_Q102H, retire_trap_Q105H,
     input  logic [2:0] fe_sub, admit_sub, dmiss_sub,
+    input  logic [3:0] fe_admit_sub, fe_l1_sub, itlb_sub, dwalk_sub, held_sub,
     output logic [5:0] cycle_class,
-    output logic [2:0] cycle_sub,
+    output logic [3:0] cycle_sub,
     output logic [63:0] mismatches
 );
     timeunit 1ns;
@@ -102,7 +103,8 @@ module n2l_perf_unit_fixture (
         .trap_redirect_Q102H, .replay_flush, .replay_Q104H, .hint_miss, .q103_replay, .q103_replay_miss,
         .load_use_hazard_Q102H, .csr_counter_hazard_Q102H, .irq_settle_hazard_Q102H, .guard_hazard_Q102H,
         .muldiv_stall_Q102H, .walk_hold_Q102H, .mmu_stall_Q102H, .atomic_stall_Q102H, .dmem_stall_Q102H,
-        .wfi_stall_Q102H, .retire_trap_Q105H, .fe_sub, .admit_sub, .dmiss_sub,
+        .wfi_stall_Q102H, .retire_trap_Q105H, .fe_sub, .fe_admit_sub, .fe_l1_sub, .itlb_sub, .dwalk_sub,
+        .held_sub, .admit_sub, .dmiss_sub,
         .cycle_class(cls), .cycle_sub);
     assign mismatches = u_cpi.mismatches;
 endmodule

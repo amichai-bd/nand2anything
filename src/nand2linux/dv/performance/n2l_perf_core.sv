@@ -13,7 +13,7 @@ module n2l_perf_core (
     input  int   fd,
     input  n2l_pkg::t_pmon_events pmon,
     input  n2l_perf_pkg::t_cpi_class cycle_class,
-    input  logic [2:0] cycle_sub,         // causality sub-tag of this cycle's class
+    input  logic [3:0] cycle_sub,         // causality sub-tag of this cycle's class
     // retirement and traps
     input  logic retire_valid,
     input  logic retire_trap,
@@ -164,9 +164,9 @@ module n2l_perf_core (
         inc[17] = mmu_state == MMU_PTE1_EVAL && !walk_drop && !pte_leaf && !pte_pointer;
         inc[18] = mmu_state == MMU_PTE0_EVAL && !walk_drop && pte_leaf;
         inc[19] = mmu_state == MMU_PTE0_EVAL && !walk_drop && !pte_leaf;
-        for (int s = 0; s < 7; s++) inc[20 + s] = cycle_class == CPI_DCACHE_MISS && cycle_sub == 3'(s);
-        for (int s = 0; s < 7; s++) inc[27 + s] = cycle_class == CPI_FE_MEM && cycle_sub == 3'(s);
-        for (int r = 0; r < 8; r++) inc[34 + r] = cycle_class == CPI_MEM_ADMIT && cycle_sub == 3'(r);
+        for (int s = 0; s < 7; s++) inc[20 + s] = cycle_class == CPI_DCACHE_MISS && cycle_sub == 4'(s);
+        for (int s = 0; s < 7; s++) inc[27 + s] = cycle_class == CPI_FE_MEM && cycle_sub == 4'(s);
+        for (int r = 0; r < 8; r++) inc[34 + r] = cycle_class == CPI_MEM_ADMIT && cycle_sub == 4'(r);
         inc[42] = cycle_class == CPI_DCACHE_MISS && d_multi;
         inc[43] = trap_take && trap_cause[31];
         inc[44] = trap_take && !trap_cause[31];
