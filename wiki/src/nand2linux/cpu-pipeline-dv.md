@@ -194,10 +194,16 @@ The deterministic seed is 101, cycle ceiling 10000 and adapter timeout 90 second
   waits for all owed terminal responses and drain, then requires a cold refetch.
 - `committed-17` and `committed-35` reset and perform identical demand work. Only
   the already committed next-line prefetch's backend latency differs. Demand
-  enters on the edge after that commitment; its own probe must finish before
-  the older RAM return in both runs. Equal demand-ready edges and an exact
-  18-cycle increase in demand RAM admission and fetch completion establish
-  causal delay. Mere wait/prefetch overlap is insufficient.
+  enters on the edge after that commitment. Both owners may wait in the memory
+  channel independently ([refill ownership](platform/MAS.md#retained-instruction-lines-and-refill-ownership)),
+  so in both runs the demand's probe finishes, then its RAM admission follows,
+  while the older speculative read is still outstanding. That read's return
+  must land exactly at commitment + delay. Equal demand-ready edges, equal
+  demand RAM admission and fetch completion, and an exact 18-cycle shift of
+  only the speculative return show that a committed prefetch's backend latency
+  is not charged to the demand at the I-cache boundary. Any wait for the shared
+  SDRAM transaction belongs to the memory controller, which this fixture does
+  not model.
 
 An external identity ledger spans accepted cache lookup, probe handshake, RAM
 request and terminal response. It rejects duplicate owners, unowned responses

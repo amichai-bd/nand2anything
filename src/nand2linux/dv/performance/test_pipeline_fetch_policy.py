@@ -138,6 +138,14 @@ class PolicyCache(ObservedCache):
 
 
 async def causal_run(dut, delay):
+    """A committed next-line prefetch and a later demand miss.
+
+    Both lifetime owners may wait in the memory channel independently and the
+    returned ID selects the owner (platform MAS "Retained instruction lines and
+    refill ownership"), so the demand's RAM admission does not wait for the
+    older speculative return at the I-cache boundary; any shared-controller
+    wait belongs to the memory controller, which this fixture does not model.
+    """
     b = PolicyCache(dut,'committed-'+str(delay),delay)
     try:
         await b.init()
@@ -154,10 +162,11 @@ async def causal_run(dut, delay):
         latency = await b.fetch(BASE+64)
         demand_grant = next(c for c,k,l,_ in b.admissions if k == 'ram' and l == (BASE+64) >> 4)
         demand_ready = next(c for c,k,l in b.returns if k == 'probe' and l == (BASE+64) >> 4)
+        # The owed speculative return still completes, after the demand here
+        await b.quiet()
         older_return = next(c for c,k,l in b.returns if k == 'ram' and l == (BASE+16) >> 4)
         assert older_return == committed+delay, b.returns
-        assert demand_ready < older_return < demand_grant, (b.admissions,b.returns)
-        await b.quiet()
+        assert demand_ready < demand_grant < older_return, (b.admissions,b.returns)
         return dict(delay=delay,committed=committed,presented=presented,
                     demand_ready=demand_ready,older_return=older_return,
                     demand_grant=demand_grant,latency=latency)
@@ -307,6 +316,9 @@ async def fetch_policy(dut):
     fast,slow = [await causal_run(dut,delay) for delay in (17,35)]
     assert fast['committed'] == slow['committed'] and fast['presented'] == slow['presented'], (fast,slow)
     assert fast['demand_ready'] == slow['demand_ready'], (fast,slow)
-    assert slow['demand_grant']-fast['demand_grant'] == 18, (fast,slow)
-    assert slow['latency']-fast['latency'] == 18, (fast,slow)
+    # The speculative delay moves only its own return; the demand's RAM
+    # admission and fetch latency are independent of it
+    assert slow['older_return']-fast['older_return'] == 18, (fast,slow)
+    assert slow['demand_grant'] == fast['demand_grant'], (fast,slow)
+    assert slow['latency'] == fast['latency'], (fast,slow)
     Path('fetch-policy-causal.json').write_text(json.dumps(dict(fast=fast,slow=slow),indent=2)+'\n')
