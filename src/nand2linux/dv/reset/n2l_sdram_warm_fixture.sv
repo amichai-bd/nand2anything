@@ -42,9 +42,8 @@ module n2l_sdram_warm_fixture (
 
     logic [n2l_sdram_pkg::SDRAM_LINE_W-1:0] response_data_unused;
     logic        dram_clk_unused;
-    logic        dram_dqml_unused;
-    logic        dram_dqmh_unused;
-    tri   [15:0] dram_dq;
+    logic [3:0]  dram_dqm_unused;
+    tri   [31:0] dram_dq;
 
     assign refresh_interval_o = 32'(REFRESH_INTERVAL);
     assign refresh_deadline_o = 32'(REFRESH_DEADLINE);
@@ -83,14 +82,13 @@ module n2l_sdram_warm_fixture (
         .DRAM_CLK        (dram_clk_unused),
         .DRAM_CS_N       (dram_cs_n),
         .DRAM_DQ         (dram_dq),
-        .DRAM_DQML       (dram_dqml_unused),
+        .DRAM_DQM       (dram_dqm_unused),
         .DRAM_RAS_N      (dram_ras_n),
-        .DRAM_DQMH       (dram_dqmh_unused),
         .DRAM_WE_N       (dram_we_n)
     );
 
     // No burst is issued: the data payload, device clock, masks and the
     // undriven data bus carry no information here; witnessed explicitly
     logic unused_fixture_fields;
-    assign unused_fixture_fields = ^{response_data_unused, dram_clk_unused, dram_dqml_unused, dram_dqmh_unused, dram_dq};
+    assign unused_fixture_fields = ^{response_data_unused, dram_clk_unused, dram_dqm_unused, dram_dq};
 endmodule

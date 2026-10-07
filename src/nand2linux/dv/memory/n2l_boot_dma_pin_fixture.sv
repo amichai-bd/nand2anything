@@ -14,7 +14,7 @@ module n2l_boot_dma_pin_fixture #(
     input  logic         serial_rx,
     output logic         serial_tx,
     input  logic         device_drive,
-    input  logic [15:0]  device_data,
+    input  logic [31:0]  device_data,
     output logic         high_rate,
     output logic         handoff_fault,
     output logic         engine_fault,
@@ -43,9 +43,9 @@ module n2l_boot_dma_pin_fixture #(
     output logic         dram_cke,
     output logic         dram_cs_n,
     output logic         dram_clk,
-    output logic         dram_dqml,
-    output logic         dram_dqmh,
-    output logic [15:0]  dram_data
+
+    output logic [3:0]   dram_dqm,
+    output logic [31:0]  dram_data
 );
     logic [19:0] phy_bit_clks;
     logic [7:0] phy_rx_byte, phy_tx_byte, engine_rx_byte, engine_tx_byte;
@@ -155,7 +155,7 @@ module n2l_boot_dma_pin_fixture #(
         .dram_ras_n(dram_ras_n), .dram_cas_n(dram_cas_n),
         .dram_we_n(dram_we_n), .dram_cke(dram_cke),
         .dram_cs_n(dram_cs_n), .dram_clk(dram_clk),
-        .dram_dqml(dram_dqml), .dram_dqmh(dram_dqmh),
+        .dram_dqm(dram_dqm),
         .dram_data(dram_data)
     );
 endmodule

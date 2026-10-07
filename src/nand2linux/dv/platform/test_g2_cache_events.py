@@ -171,4 +171,4 @@ async def canonical_cache_events(dut):
         finally:
             os.chdir(original)
     assert len(evidence) == 2
-    dut._log.info('G2 cache events PASS: two images; byte lanes, BL8 write, MMIO, cold atomic/PTE')
+    dut._log.info('G2 cache events PASS: two images; byte lanes, BL4 write, MMIO, cold atomic/PTE')

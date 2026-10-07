@@ -57,11 +57,11 @@ class EngineSampleTiming(unittest.TestCase):
         asyncio.run(scenario())
 
     def test_reinit_device_nop_then_precharge_and_wrong_address(self):
-        samples=[dict(command=cmd,address=addr,bank=0) for cmd,addr in [(7,0),(2,1024)]+[(1,0)]*8+[(0,0x23)]]
-        decoded=[driver.reinit_command(s,0x23) for s in samples]
+        samples=[dict(command=cmd,address=addr,bank=0) for cmd,addr in [(7,0),(2,1024)]+[(1,0)]*8+[(0,0x22)]]
+        decoded=[driver.reinit_command(s,0x22) for s in samples]
         self.assertEqual([x for x in decoded if x is not None],['P']+['R']*8+['M'])
-        for sample in (dict(command=2,address=0,bank=0),dict(command=0,address=0x23,bank=1)):
-            with self.assertRaises(AssertionError):driver.reinit_command(sample,0x23)
+        for sample in (dict(command=2,address=0,bank=0),dict(command=0,address=0x22,bank=1)):
+            with self.assertRaises(AssertionError):driver.reinit_command(sample,0x22)
 
     def test_pending_boundary_precedes_direct_optional_refresh(self):
         for interval in (62, 160):

@@ -82,9 +82,10 @@ module n2l_perf_mem (
     // Data-bus beats from the pin commands: a WRITE carries its eight beats
     // from the command cycle, a READ's eight beats are captured from
     // READ + SDRAM_READ_CAPTURE (bus_q holds the scheduled future beats)
-    localparam logic [15:0] READ_BEATS = 16'h00FF << n2l_sdram_pkg::SDRAM_READ_CAPTURE;
+    localparam logic [15:0] BEATS = (16'h0001 << n2l_sdram_pkg::SDRAM_BURST_BEATS) - 16'h0001;
+    localparam logic [15:0] READ_BEATS = BEATS << n2l_sdram_pkg::SDRAM_READ_CAPTURE;
     logic [15:0] bus_q, bus_now;
-    assign bus_now = bus_q | (wr_cmd ? 16'h00FF : 16'h0000) | (rd_cmd ? READ_BEATS : 16'h0000);
+    assign bus_now = bus_q | (wr_cmd ? BEATS : 16'h0000) | (rd_cmd ? READ_BEATS : 16'h0000);
     localparam string NAMES [NB] = '{
         "mc.enqueue.fetch", "mc.enqueue.data", "mc.enqueue.fill",
         "mc.grant.write", "mc.grant.fill", "mc.grant.data", "mc.grant.fetch", "mc.grant.write_urgent",

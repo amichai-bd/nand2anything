@@ -5,15 +5,16 @@ module n2l_sdram_board_wrong_fixture (
     input logic [127:0] request_data,
     input logic [15:0] request_mask,
     input logic device_drive,
-    input logic [15:0] device_data,
+    input logic [31:0] device_data,
     output logic request_ready, response_valid, idle, initialized,
     output logic [127:0] response_data,
     output logic [31:0] refresh_count,
     output logic [12:0] dram_addr,
     output logic [1:0] dram_bank,
     output logic dram_ras_n, dram_cas_n, dram_we_n, dram_cke, dram_cs_n,
-    output logic dram_clk, dram_dqml, dram_dqmh,
-    output logic [15:0] dram_data
+    output logic dram_clk,
+    output logic [3:0] dram_dqm,
+    output logic [31:0] dram_data
 );
     n2l_sdram_board_fixture #(.CAPTURE(2)) u_fixture (
         .clk(clk), .rst(rst), .request_valid(request_valid),
@@ -25,6 +26,6 @@ module n2l_sdram_board_wrong_fixture (
         .refresh_count(refresh_count), .dram_addr(dram_addr), .dram_bank(dram_bank),
         .dram_ras_n(dram_ras_n), .dram_cas_n(dram_cas_n), .dram_we_n(dram_we_n),
         .dram_cke(dram_cke), .dram_cs_n(dram_cs_n), .dram_clk(dram_clk),
-        .dram_dqml(dram_dqml), .dram_dqmh(dram_dqmh), .dram_data(dram_data)
+        .dram_dqm(dram_dqm), .dram_data(dram_data)
     );
 endmodule

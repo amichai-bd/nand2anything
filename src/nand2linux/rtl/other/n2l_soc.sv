@@ -156,10 +156,10 @@ module n2l_soc #(
     output logic                     DRAM_CKE,
     output logic                     DRAM_CLK,
     output logic                     DRAM_CS_N,
-    inout  tri   [15:0]              DRAM_DQ,
-    output logic                     DRAM_DQML,
+    inout  tri   [31:0]              DRAM_DQ,
+    output logic [3:0]                 DRAM_DQM,
     output logic                     DRAM_RAS_N,
-    output logic                     DRAM_DQMH,
+
     output logic                     DRAM_WE_N,
     // The SDRAM controller finished its power-up sequence (board status LED)
     output logic                     sdram_initialized,
@@ -965,9 +965,8 @@ module n2l_soc #(
         .DRAM_CLK              (DRAM_CLK),
         .DRAM_CS_N             (DRAM_CS_N),
         .DRAM_DQ               (DRAM_DQ),
-        .DRAM_DQML             (DRAM_DQML),
+        .DRAM_DQM             (DRAM_DQM),
         .DRAM_RAS_N            (DRAM_RAS_N),
-        .DRAM_DQMH             (DRAM_DQMH),
         .DRAM_WE_N             (DRAM_WE_N)
     );
 

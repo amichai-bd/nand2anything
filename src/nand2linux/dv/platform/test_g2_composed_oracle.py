@@ -116,10 +116,10 @@ class Composed(unittest.TestCase):
     def test_source_binding_and_registry(self):
         root=Path(__file__).resolve().parents[4]
         pins={
-            'src/nand2linux/dv/platform/n2l_halt_fixture.sv':'a155ee3fa5ee79d7248fc368bf335b7478572ef8101f2e7d244a84866c1e3902',
-            'src/nand2linux/rtl/ls/n2l_ma.sv':'a688b40706e084350ce2a9515a892592aa983d02460cbaebe5440f487f15ff90',
-            'src/nand2linux/rtl/core/n2l_ctrl.sv':'a8cd7911d4514bc00391e5f6f7451dfa52f23d166b081f5b58f7a2165b905185',
-            'src/nand2linux/rtl/ls/n2l_dcache.sv':'b09b333cbfcbf68fbcd053c4e31625c5b7cf0c2fe8c07fe7dbe737472f8b4d7c',
+            'src/nand2linux/dv/platform/n2l_halt_fixture.sv': 'c43b6e92401bc3fa91a10e2d76355357256c3d7d5d8c610d5e0e9fceb6933f48',
+            'src/nand2linux/rtl/ls/n2l_ma.sv': 'f6280961f8f6ae4c4ae821aacbfa8e5048f7191287f609dbe772f3bc97d830db',
+            'src/nand2linux/rtl/core/n2l_ctrl.sv': '36e628dd281b448ec67bbed833950434ca05501f70aa6933020155d08b7ff3b7',
+            'src/nand2linux/rtl/ls/n2l_dcache.sv': 'b09b333cbfcbf68fbcd053c4e31625c5b7cf0c2fe8c07fe7dbe737472f8b4d7c',
         }
         for path,digest in pins.items():
             self.assertEqual(hashlib.sha256((root/path).read_bytes()).hexdigest(),digest,path)

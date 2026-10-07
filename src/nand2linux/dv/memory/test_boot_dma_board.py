@@ -52,7 +52,7 @@ class Driver:
             assert int(d.dram_cke.value) == 1 and int(d.dram_cs_n.value) == 0
             value = self.model.pins(self.cycle, cmd, int(d.dram_addr.value),
                                     int(d.dram_bank.value), int(d.dram_data.value),
-                                    int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+                                    int(d.dram_dqm.value))
             await Timer(3, unit='ns')
             d.device_data.value = value
             await Timer(1, unit='ns')
@@ -167,7 +167,7 @@ async def boot_dma_backing_sdram_roundtrip(dut):
     await driver.step()
     dut.commit_ready.value = 0
     assert (int(dut.credits.value), driver.model.write_commands,
-            driver.model.write_beats) == (2, 258, 258 * 8)
+            driver.model.write_beats) == (2, 258, 258 * 4)
 
     for line_index in range(258):
         observed = await driver.diag_read(0x200000 + line_index * 16)

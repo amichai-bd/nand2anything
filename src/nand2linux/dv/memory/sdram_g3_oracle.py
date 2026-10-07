@@ -1,6 +1,6 @@
 """Independent transaction memory and public SDRAM command scoreboard.
 
-25MHz simulation profile only: CL2/BL8, 5000 power-up, refresh160/195.
+25MHz simulation profile only: CL2/BL4, 5000 power-up, refresh160/195.
 No DUT state/counter or model storage is used to form expectations.
 """
 from collections import deque
@@ -14,7 +14,7 @@ POWERUP, INTERVAL, DEADLINE = 5000, 160, 195
 # READ + READ_CAPTURE + BL (READ_CAPTURE = CL - 1 for simulation and boards,
 # platform/MAS.md "SDRAM device clock and read capture"), early refresh only
 # from INTERVAL - EARLY_MARGIN with nothing requested.
-TRCD, TRP, TWR, BL, CL, EARLY_MARGIN = 2, 2, 2, 8, 2, 32
+TRCD, TRP, TWR, BL, CL, EARLY_MARGIN = 2, 2, 2, 4, 2, 32
 READ_CAPTURE = CL - 1
 READ_TO_RESPONSE = READ_CAPTURE + BL
 # Chained ACT spacing: a read is captured in its response cycle, the next ACT
@@ -45,12 +45,12 @@ def pattern(tag):
 
 
 def geometry(address):
-    return address // 2**24, (address % 2**24) // 2048, (address % 2048) // 2
+    return address // 2**24, (address % 2**24) // 4096, (address % 4096) // 4
 
 
 def addresses():
     return [bank * 2**24 + offset for bank in range(4)
-            for offset in (0, 0x7f0, 0x800, 0xfffff0)]
+            for offset in (0, 0xff0, 0x1000, 0xfffff0)]
 
 
 class Oracle:
@@ -99,18 +99,17 @@ class Oracle:
         assert data == wanted, ('read data', hex(data), hex(wanted))
         self.responses += 1
 
-    def _write_beat(self, data, low_mask, high_mask):
+    def _write_beat(self, data, mask):
         assert self.active is not None and self.active.write
         i = self.beat
-        want = (self.active.data >> (16 * i)) & 0xffff
-        masks = (1 - ((self.active.mask >> (2 * i)) & 1),
-                 1 - ((self.active.mask >> (2 * i + 1)) & 1))
-        assert (low_mask, high_mask) == masks, ('DQM beat', i, (low_mask, high_mask), masks)
+        want = (self.active.data >> (32 * i)) & 0xffffffff
+        masks = (~(self.active.mask >> (4 * i))) & 15
+        assert mask == masks, ('DQM beat', i, mask, masks)
         # Even masked data is deterministic for this controller's captured line.
         assert data == want, ('write data beat', i, hex(data), hex(want))
-        self.beat = None if i == 7 else i + 1
+        self.beat = None if i == 3 else i + 1
 
-    def pins(self, cycle, command, address=0, bank=0, data=0, low_mask=0, high_mask=0):
+    def pins(self, cycle, command, address=0, bank=0, data=0, mask=0):
         assert 0 < cycle <= MAX_CYCLES
         assert command in (NOP, READ, WRITE, ACT, PRECHARGE, REFRESH, MODE), command
         if self.mode_cycle is None:
@@ -124,7 +123,7 @@ class Oracle:
                 if command == REFRESH:
                     self.last_refresh = cycle
                 if command == MODE:
-                    assert (address, bank) == (0x023, 0), ('MODE', address, bank)
+                    assert (address, bank) == (0x022, 0), ('MODE', address, bank)
                     self.mode_cycle = cycle
                 self.init_commands.append(command)
             return
@@ -132,7 +131,7 @@ class Oracle:
         assert cycle - self.last_refresh <= DEADLINE, ('public pin refresh deadline', cycle, self.last_refresh)
         if self.beat is not None:
             assert command == NOP, ('write burst interrupted', command, self.beat)
-            self._write_beat(data, low_mask, high_mask)
+            self._write_beat(data, mask)
         if command == REFRESH:
             assert self.active is None and self.beat is None, 'refresh during open burst'
             if self.periodic_refreshes:
@@ -166,7 +165,7 @@ class Oracle:
             if command == WRITE:
                 self.write_columns += 1
                 self.beat = 0
-                self._write_beat(data, low_mask, high_mask)
+                self._write_beat(data, mask)
             else:
                 self.read_columns += 1
                 self.response_due.append(cycle + READ_TO_RESPONSE)

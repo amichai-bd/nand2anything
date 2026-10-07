@@ -127,8 +127,9 @@ module n2l_halt_fixture #(
     output int          sdram_event_offset,
     // Read-only copies of the public SoC/device wires, for G2 burst witnesses.
     output logic [12:0] sdram_pin_address,
-    output logic [1:0] sdram_pin_bank, sdram_pin_mask,
-    output logic [15:0] sdram_pin_data,
+    output logic [1:0] sdram_pin_bank,
+    output logic [3:0] sdram_pin_mask,
+    output logic [31:0] sdram_pin_data,
     output logic [2:0] sdram_pin_command,
     output logic sdram_pin_clock, sdram_pin_cke, sdram_pin_cs_n
 );
@@ -182,12 +183,13 @@ module n2l_halt_fixture #(
     // SDRAM pins between the SoC and the model
     logic [12:0] dram_addr;
     logic [1:0]  dram_ba;
-    logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_dqml, dram_ras_n, dram_dqmh, dram_we_n;
-    tri   [15:0] dram_dq;
+    logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_ras_n, dram_we_n;
+    logic [3:0] dram_dqm;
+    tri   [31:0] dram_dq;
 
     assign sdram_pin_address = dram_addr;
     assign sdram_pin_bank = dram_ba;
-    assign sdram_pin_mask = {dram_dqmh, dram_dqml};
+    assign sdram_pin_mask = dram_dqm;
     assign sdram_pin_data = dram_dq;
     assign sdram_pin_command = {dram_ras_n, dram_cas_n, dram_we_n};
     assign sdram_pin_clock = dram_clk;
@@ -316,9 +318,8 @@ module n2l_halt_fixture #(
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
         .DRAM_DQ            (dram_dq),
-        .DRAM_DQML          (dram_dqml),
+        .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
-        .DRAM_DQMH          (dram_dqmh),
         .DRAM_WE_N          (dram_we_n),
         .sdram_initialized  (sdram_initialized),
         .rst_func           (rst_func),
@@ -333,7 +334,7 @@ module n2l_halt_fixture #(
     n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1)) u_n2l_sdram_model (
         .rst (rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
         .ras_n (dram_ras_n), .cas_n (dram_cas_n), .we_n (dram_we_n), .cke (dram_cke), .cs_n (dram_cs_n),
-        .dqml (dram_dqml), .dqmh (dram_dqmh), .dq (dram_dq),
+        .dqm (dram_dqm), .dq (dram_dq),
         .refreshes (model_refreshes), .reads (model_reads), .writes (model_writes),
         .unwritten_reads (model_unwritten),
         .event_count (sdram_event_count), .event_write (sdram_event_write), .event_offset (sdram_event_offset)

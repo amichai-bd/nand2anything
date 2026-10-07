@@ -6,7 +6,7 @@ events here; the unit tests feed adversarial event lists.
 
 An event is (index, cycle, write, offset): the model's command count after the
 command, the oracle cycle in which it was sampled, its type and the burst's
-RAM-relative byte offset (one BL8 burst is one 16-byte line). Windows are
+RAM-relative byte offset (one BL4 burst is one 16-byte line). Windows are
 disjoint and defined on the oracle's samples:
 
   pending  count0 < index and cycle < acknowledged_at

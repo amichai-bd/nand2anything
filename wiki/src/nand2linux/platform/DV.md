@@ -1928,7 +1928,7 @@ readiness are not an executed behavioral acceptance result.
 The fixture exposes read-only copies of actual SoC SDRAM pins. The independent
 [`event oracle`](../../../../src/nand2linux/dv/platform/g2_events.py) reconstructs
 bank/row/column and checks every column-event index; dirty completion requires
-all eight16-bit beats, both byte masks and subsequent PRECHARGE, not just a
+all four32-bit beats, all four byte masks and subsequent PRECHARGE, not just a
 WRITE command. The two
 [`programs`](../../../../src/nand2linux/dv/platform/g2_programs.py) require:
 
@@ -1938,9 +1938,9 @@ WRITE command. The two
   exact effective address and unshifted access-size mask, not just a matching
   payload. Retire mask is1/3/15 for byte/half/word and store data is raw rs2;
   the LS adapter shifts mask/data onto word lanes separately. Actual lane
-  merging is checked through load results and all eight SDRAM DQ/DQM beats.
+  merging is checked through load results and all four SDRAM DQ/DQM beats.
 - Four dirty same-set lines and a fifth allocation, an observed candidate
-  victim's exact BL8 data, and external refill before its correct re-read.
+  victim's exact BL4 data, and external refill before its correct re-read.
   The posted write buffer may drain after the allocation load retires: each
   candidate witness is bounded after the fourth store and before its own
   named reload retirement. All eight data/DQM0 beats must complete, followed
@@ -3528,3 +3528,23 @@ Warm reset with a pending store fill is covered by
 `n2l_warm_reset_soc_stalls` (reset [DV](../reset/DV.md)): its dirty-eviction
 phase requires an accepted, unreturned D fill owner and a queued MC writeback
 at the actual request acceptance.
+
+## x32 SDRAM interface coverage
+
+The fixed 25 MHz x32 controller uses CL2/BL4, four DQM lanes, bank byte bits
+`[25:24]`, row `[23:12]` (device A12 zero), column `[11:2]`, and byte lane
+`[1:0]`. The G3 directed controller and composed MC pin oracle independently
+check boundary columns/rows in every bank, distinct 32-bit beat placement,
+all sixteen individual byte enables and alternating/full/zero masks. The
+Python board-pin device observes four 32-bit beats with four masks; its
+physically timed phase targets retain the correct half-period and delayed
+phase/capture negative controls. Host oracle mutation checks retain beat,
+mask, geometry and early-precharge rejection.
+
+The model's halfword storage/backdoor and boot images remain compatible.
+Boot-DMA pin, stored-image digest, queued MC, warm-reset and Linux-shell
+oracles cover the widened compositions. The performance monitor derives bus
+occupancy beats from `SDRAM_BURST_BEATS`, which is also part of the report's
+source identity. Fast and Standard A/B compare IPC and fetch/fill latency at
+the committed source; Quartus closure and physical boot/digest/donut evidence
+remain separate acceptance gates.

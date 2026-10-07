@@ -98,7 +98,7 @@ class Driver:
             assert self.value('dram_cke') and not self.value('dram_cs_n')
             command = self.value('dram_ras_n') * 4 + self.value('dram_cas_n') * 2 + self.value('dram_we_n')
             self.pins.pins(self.cycle, command, self.value('dram_addr'), self.value('dram_bank'),
-                           self.value('dram_data'), self.value('dram_dqml'), self.value('dram_dqmh'))
+                           self.value('dram_data'), self.value('dram_dqm'))
             if due_idle:
                 assert not (valid and ready) and command == REFRESH
             if command == REFRESH and self.pins.mode_cycle is not None and self.contract.pending:
@@ -249,7 +249,7 @@ async def canonical_mc_composed(dut):
     await d.drain()
     write_cycle = next(c for c, owner, address in reversed(d.contract.accepts) if owner == 'write' and address == 176)
     read_cycle = next(c for c, owner, address in reversed(d.contract.accepts) if owner == 'data' and address == 176)
-    assert read_cycle - write_cycle == 12, ('read not granted on the write completion edge', write_cycle, read_cycle)
+    assert read_cycle - write_cycle == 8, ('read not granted on the write completion edge', write_cycle, read_cycle)
     assert d.contract.responses[-1][1:] == ('data', 176, pattern(60), pattern(60))
     # Reset only MC ownership while the real SDRAM refresh withholds acceptance.
     # Controller/device keep running; no model restart or RAM retention claim.

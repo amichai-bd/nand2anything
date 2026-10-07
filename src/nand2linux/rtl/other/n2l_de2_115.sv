@@ -76,7 +76,7 @@ module n2l_de2_115 #(
     output logic        DRAM_CKE,
     output logic        DRAM_CLK,
     output logic        DRAM_CS_N,
-    inout  tri   [15:0] DRAM_DQ,
+    inout  tri   [31:0] DRAM_DQ,
     output logic [3:0]  DRAM_DQM,
     output logic        DRAM_RAS_N,
     output logic        DRAM_WE_N
@@ -117,8 +117,6 @@ module n2l_de2_115 #(
     logic [3:0]  vga_r4;
     logic [3:0]  vga_g4;
     logic [3:0]  vga_b4;
-    logic        dram_dqml;
-    logic        dram_dqmh;
     logic        pll_locked;
     logic        rst_ref;
     logic        rst;
@@ -288,9 +286,8 @@ module n2l_de2_115 #(
         .DRAM_CLK           (dram_clk_unused),
         .DRAM_CS_N          (DRAM_CS_N),
         .DRAM_DQ            (DRAM_DQ),
-        .DRAM_DQML          (dram_dqml),
+        .DRAM_DQM           (DRAM_DQM),
         .DRAM_RAS_N         (DRAM_RAS_N),
-        .DRAM_DQMH          (dram_dqmh),
         .DRAM_WE_N          (DRAM_WE_N),
         .sdram_initialized  (sdram_initialized),
         .rst_func           (rst_func),
@@ -426,13 +423,6 @@ module n2l_de2_115 #(
     assign VGA_CLK     = clk_vga_dac;
     assign VGA_BLANK_N = 1'b1;
     assign VGA_SYNC_N  = 1'b0;
-
-    //----------------------------------------------------------
-    // SDRAM byte masks: the low chip carries the 16-bit controller; the
-    // high chip is masked so it never drives the shared bus
-    //----------------------------------------------------------
-
-    assign DRAM_DQM = {2'b11, dram_dqmh, dram_dqml};
 
     //----------------------------------------------------------
     // Status LEDs

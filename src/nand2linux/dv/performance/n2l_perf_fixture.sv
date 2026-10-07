@@ -116,8 +116,9 @@ module n2l_perf_fixture #(
     int unused_sdram_event_count, unused_sdram_event_offset;
     logic unused_sdram_event_write;
     logic [12:0] sdram_pin_address;
-    logic [1:0] sdram_pin_bank, unused_sdram_pin_mask;
-    logic [15:0] unused_sdram_pin_data;
+    logic [1:0] sdram_pin_bank;
+    logic [3:0] unused_sdram_pin_mask;
+    logic [31:0] unused_sdram_pin_data;
     logic [2:0] sdram_pin_command;
     logic unused_sdram_pin_clock, unused_sdram_pin_cke, sdram_pin_cs_n;
 
