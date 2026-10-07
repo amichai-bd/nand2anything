@@ -4896,6 +4896,58 @@
         "recipe_sha256": "955d151b76f87ff90f250c22f04101c3c40fb9c521f82c52c18865d3b8651bc1",
         "revision": "76eb0f9c59d9d3eaaa01b7681ba9ed8fe426d6e4"
       }
+    },
+    "registry:n2l_boot_dma_pin_25mhz:test": {
+      "level": "level2",
+      "measurement": {
+        "entry": "registry:n2l_boot_dma_pin_25mhz:test",
+        "run_id": "a8c87b93cf814d9b85e097a821995710",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 14.37515461199655,
+        "result": "PASS",
+        "recipe_sha256": "ad07699c2d9ab2ba1a61ce9947c0a525e50219ca5d23b5084d15c22c6feeb62b",
+        "revision": "f534fe55b9d2b8886358deed954f2057e8d3c2ff"
+      }
+    },
+    "registry:n2l_boot_uart_handoff_25mhz:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_boot_uart_handoff_25mhz:test",
+        "run_id": "83618bb6005240579c7777f116b2dc7a",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 6.982774644995516,
+        "result": "PASS",
+        "recipe_sha256": "ae6f2d02363829d79523d6191967df239994132ec511a06238b771a28cb9e873",
+        "revision": "f534fe55b9d2b8886358deed954f2057e8d3c2ff"
+      }
+    },
+    "registry:n2l_ps2_bus_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_ps2_bus_contract:test",
+        "run_id": "dc554c16ee8a4b95af0936149c459156",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.972849928002688,
+        "result": "PASS",
+        "recipe_sha256": "8b13f7fd70828fb6ec01c2d2ab512855967a65d6340e07ee77ccc7bf8d444ba8",
+        "revision": "f534fe55b9d2b8886358deed954f2057e8d3c2ff"
+      }
+    },
+    "registry:n2l_ps2_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_ps2_contract:test",
+        "run_id": "d04009bd1400419589c30b0d5e6929b2",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 9.92167992299801,
+        "result": "PASS",
+        "recipe_sha256": "3f7dcdc1f6255d489e66854dfe25bdfdae1ba59c5885159a8bf6208a2efb07e1",
+        "revision": "f534fe55b9d2b8886358deed954f2057e8d3c2ff"
+      }
     }
   }
 }
