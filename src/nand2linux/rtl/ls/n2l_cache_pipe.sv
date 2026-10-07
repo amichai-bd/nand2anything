@@ -612,9 +612,11 @@ module n2l_cache_pipe #(
     `N2A_ASSERT_ERROR_NEVER(cache_pipe_i_side_dirty_evict, clk, rst,
                        !DATA_SIDE && cache2fm_req_Q3H.valid && (cache2fm_req_Q3H.opcode == n2l_cache_pkg::CACHE_DIRTY_EVICT_OP))
     // A dirty eviction carries the victim's line and precedes the fill's
-    // data-array write of the same cycle (the write lands at the edge)
+    // data-array write of the same cycle (the write lands at the edge); a
+    // clean's write-back writes no data
     `N2A_ASSERT_ERROR(cache_pipe_evict_is_fill_cycle, clk, rst,
                  (cache2fm_req_Q3H.valid && (cache2fm_req_Q3H.opcode == n2l_cache_pkg::CACHE_DIRTY_EVICT_OP)) |->
-                     (wr_data_cl_Q3H.valid && (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU)))
+                     ((wr_data_cl_Q3H.valid && (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU)) ||
+                      (!wr_data_cl_Q3H.valid && (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU))))
 
 endmodule
