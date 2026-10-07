@@ -2874,6 +2874,39 @@ are not supplied by these cases. The separate CPU PS/2/VGA consumer is owned
 by [input DV](../input/DV.md#cpu-software-consumer-n2l_software_console); it is
 not Linux-driver, raster or physical evidence.
 
+## Branch prediction
+
+`n2l_branch_predict` (on demand, not in a level) checks the
+[branch prediction](MAS.md#branch-prediction) contract on the cached SoC over
+the halt closure. It runs eight bare-metal M-mode programs
+(`branch_predict_vectors.py`).
+
+**Oracle.** Every retirement is checked in order against the `Machine`
+reference: RF, CSR, memory, trap and privilege effects. The reference is
+extended only with the M-mode satp CSR and with `sfence.vma`, which has no
+architectural effect without translation.
+
+**Cases.** Each program trains predictions, then breaks them:
+
+| Case | What it exercises |
+| --- | --- |
+| `loop-back-edge` | Trained backward branch (timing witness below) |
+| `direction` | Alternating branch: both direction-mispredict forms |
+| `calls-ras-overflow` | Recursion 12 deep (more than the 8-entry RAS), twice |
+| `jalr-target` | A `jalr` call alternating between two routines: target mispredicts |
+| `btb-alias` | A transfer at the same BTB index with another tag, and a never-taken branch exactly 4 MiB away with the same index and partial tag |
+| `smc-fence-i` | A trained taken branch rewritten into an `addi`, then into a branch to another target, each with `fence.i` and no BTB clear: the decode stale-entry refetch and a stale target |
+| `satp-sfence-loop` | satp writes and `sfence.vma` inside a trained loop: no BTB clear |
+| `trap-and-faulting-predicted-target` | A `jalr` that first trains the BTB with an unmapped target (one fetch access fault), then jumps validly so the stale prediction fetches the unmapped page on the wrong path and must not trap; plus an `ecall` per iteration (7 traps in all) |
+
+**Timing witness.** In `loop-back-edge`, every back edge after the eighth
+retires in the cycle right after its branch: a fetch-stage prediction costs
+no bubble.
+
+**Performance.** The predictor's effect is measured by the #221 tiers; the
+`bpred.*` counters count fetch and decode predictions, stale-entry refetches,
+and resolved transfers by outcome.
+
 ## Interrupt acceptance
 
 The [acceptance rule](MAS.md#interrupt-acceptance) has two simulation targets

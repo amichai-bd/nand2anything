@@ -445,6 +445,7 @@ HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_canonical_baremetal'),
                       (HALT_LINT_REGISTRY, 'n2l_canonical_m_vectors'))
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_canonical_csr_vectors'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_canonical_trap_vectors'),)
+HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_branch_predict'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_canonical_compiled_checkpoint'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_atomic_encoding_vectors'),)
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_software_console'),)
