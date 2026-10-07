@@ -85,6 +85,11 @@ Available entry points:
   [PRD](../wiki/tools/jtag/PRD.md) and [SPEC](../wiki/tools/jtag/SPEC.md) own
   the contract. Library only; the nand2linux and nand2tetris consoles call it.
 
+- [`evidence/evidence.py`](evidence/evidence.py) checks retained evidence
+  under `workdir/evidence/` against the 300 KB budget and the
+  `n2a-evidence/1` schema, and prints cross-PR history tables (for example
+  Fast IPC by PR); read-only. Its [PRD](../wiki/tools/evidence/PRD.md) and
+  [SPEC](../wiki/tools/evidence/SPEC.md) own the contract.
 - [`build/build.py`](build/build.py) provides deterministic list, plan,
   compile, native Verilator smoke, and pinned Python/cocotb test actions. Its
   [PRD](../wiki/tools/build/PRD.md) and

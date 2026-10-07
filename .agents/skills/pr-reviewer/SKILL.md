@@ -132,7 +132,8 @@ report, and assign a different reviewer.
   a failing local regression), then merge per agent-flow step 6 or prompt the
   reviewer to re-run its merge gates.
 
-Close the session after its handoff is read and evidence is retained. Exit
+Close the session after its handoff is read and evidence is retained, within
+the [retained evidence budget](../../../wiki/bkm/bkm_devops.md#retained-evidence-budget). Exit
 Codex with a `/quit` prompt, confirm the pane foreground is the shell, then
 close only this tab and remove the review worktree:
 

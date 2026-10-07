@@ -204,7 +204,9 @@ commit message alone is not content proof.
 Summarize needed commands/results, review verdict, integration proof, and
 limitations in the PR or issue outside every worktree being
 removed. Preserve any artifacts still needed for review, recovery, or unfinished
-work at an identified retained location. A pointer to a log about to be deleted
+work at an identified retained location, within the
+[retained evidence budget](../../../wiki/bkm/bkm_devops.md#retained-evidence-budget)
+(summaries, not logs or run directories). A pointer to a log about to be deleted
 is not retained evidence.
 
 Inventory exact author/reviewer worktrees, branches, and obsolete generated
