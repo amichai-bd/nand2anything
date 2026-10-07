@@ -231,6 +231,7 @@ configuration code. Every other upstream warning remains fatal.
 ```text
 python3 src/nand2doom/tools/quartus.py --plan [--board de2_115]
 python3 src/nand2doom/tools/quartus.py --board de2_115 --quartus /path/to/quartus_sh
+python3 src/nand2doom/tools/quartus.py --board de2_115 --elaborate-only [--output DIR]
 ```
 
 The separate standard-library companion reads `src/nand2doom/cfg/n2d_quartus.json`
@@ -261,6 +262,14 @@ the bulk staging scalar is explicitly single-port, synchronous 4096x8/four
 M9Ks, with the same required OLD_DATA/Single Clock checks. No unaccounted
 fitted memory is accepted. The board settings cap Quartus workers at two.
 Quartus databases and SOF/POF remain generated output.
+`--elaborate-only` stages the same project into `workdir/quartus/<board
+project>-elaborate/` (or `--output`, which must stay below `workdir/`) and
+runs only `quartus_map PROJECT --analysis_and_elaboration` from the
+`quartus_sh` directory. It passes only when the map summary reports success,
+the log has no error, and every warning matches the board's reviewed list
+(connectivity rows included); a failure prints the Quartus error lines. It
+makes no fit, timing or image claim. Without Quartus it prints `SKIPPED` and
+exits 77 instead of passing; the full build still fails then.
 The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids a Quartus
 allocator interposition failure; it does not change synthesis.
 Each hardware invocation is bounded separately by the selected board's

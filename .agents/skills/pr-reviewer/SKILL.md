@@ -163,6 +163,12 @@ nand2linux PR under the
 a missing record or a failing `n2l_perf.py validate-records --pr <N> --head
 <reviewed head>` is a finding. That check proves the record's measured source
 is an ancestor of the head, with only `wiki/perf-history/` changes after it.
+For a nand2doom PR that changes RTL or the Quartus source list, rerun the
+Quartus front-end check on both boards
+(`src/nand2doom/tools/quartus.py --board de10_lite|de2_115 --elaborate-only`,
+the `check:doom:quartus-elaborate:*` level1 entries). Verilator acceptance alone
+does not prove Quartus Std accepts the RTL; a failure is a finding, and a
+skip because Quartus is absent must be stated, not reported as a pass.
 
 Do not edit, commit to, or push the implementation branch. Report findings in
 severity order with paths and concrete reasoning. Finish with exactly one

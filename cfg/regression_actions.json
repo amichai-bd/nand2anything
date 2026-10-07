@@ -1079,6 +1079,60 @@
       ]
     },
     {
+      "id": "check:doom:quartus-elaborate:de10-lite",
+      "area": "doom",
+      "purpose": "Quartus Std analysis and elaboration of the nand2doom de10_lite board closure with the reviewed-warning gate; no fit, timing or image.",
+      "argv": [
+        "python3",
+        "-B",
+        "src/nand2doom/tools/quartus.py",
+        "--board",
+        "de10_lite",
+        "--elaborate-only",
+        "--output",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate"
+      ],
+      "timeout_seconds": 300,
+      "source": "src/nand2doom/tools/quartus.py",
+      "physical": false,
+      "inputs": [
+        "src/nand2doom/cfg/n2d_quartus.json"
+      ],
+      "tools": {
+        "QUARTUS_SH": "quartus_sh"
+      }
+    },
+    {
+      "id": "check:doom:quartus-elaborate:de2-115",
+      "area": "doom",
+      "purpose": "Quartus Std analysis and elaboration of the nand2doom de2_115 board closure with the reviewed-warning gate; no fit, timing or image.",
+      "argv": [
+        "python3",
+        "-B",
+        "src/nand2doom/tools/quartus.py",
+        "--board",
+        "de2_115",
+        "--elaborate-only",
+        "--output",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate"
+      ],
+      "timeout_seconds": 300,
+      "source": "src/nand2doom/tools/quartus.py",
+      "physical": false,
+      "inputs": [
+        "src/nand2doom/cfg/n2d_quartus.json"
+      ],
+      "tools": {
+        "QUARTUS_SH": "quartus_sh"
+      }
+    },
+    {
       "id": "check:diagram-freshness:linux",
       "area": "linux",
       "purpose": "Verify published nand2linux RTL diagrams match their recorded source closure; does not regenerate or publish.",
