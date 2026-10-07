@@ -1,7 +1,7 @@
 {
 "schema_version":1,
 "project":"n2l",
-"provenance":"pr",
+"provenance":"retroactive",
 "pr":{
 "number":253,
 "title":"n2l: SDRAM controller cleanup (R1 of #236): exact tRCD, in-burst read precharge, respond before tRP, capture in the completion cycle, early refresh",
@@ -12,7 +12,7 @@
 "base":null,
 "merge":"9b72f028a71027135c04b8a8576e4374867bbf71"
 },
-"date":"2026-10-07",
+"date":"2026-10-06",
 "perf_tldr":"SDRAM line operation 18 -> 13 cycles and read latency 18 -> 14 (exact tRCD, read precharge inside the burst, response before tRP, capture in the completion cycle, early refresh). PR #253's Fast A/B against base 1c16c3d measured weighted IPC +15.3% (Standard +15.4%); the base run is not part of this record.",
 "tiers":[
 {

@@ -162,6 +162,34 @@ class MeasuredSourceTests(unittest.TestCase):
             # A commit that is not an ancestor is refused
             self.assertTrue(history.measured_source_problems(record(head='f' * 40), cwd=repo))
 
+    def test_retroactive_record_validates_against_its_own_merge(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.git(repo, 'init', '-q', '-b', 'main')
+            (Path(repo) / 'rtl.sv').write_text('module a; endmodule\n')
+            self.git(repo, 'add', '-A')
+            self.git(repo, 'commit', '-qm', 'base')
+            self.git(repo, 'checkout', '-qb', 'feature')
+            (Path(repo) / 'rtl.sv').write_text('module b; endmodule\n')
+            self.git(repo, 'commit', '-qam', 'work')
+            measured = self.git(repo, 'rev-parse', 'HEAD')
+            self.git(repo, 'checkout', '-q', 'main')
+            self.git(repo, 'merge', '-q', '--squash', 'feature')
+            self.git(repo, 'commit', '-qm', 'n2l: feature (#253)')
+            merge = self.git(repo, 'rev-parse', 'HEAD')
+            retro = history.build_record(pr=253, title='t', tldr='x', date='2026-10-06', host='wsl2',
+                                         tiers=[(summary(measured), None)], merge=merge, provenance='retroactive')
+            self.assertEqual(history.schema_errors(retro), [])
+            self.assertEqual(history.retroactive_problems(retro, 'main', cwd=repo), [])
+            # The same measurement as a live record fails: its head is not on main
+            live = dict(retro, provenance='pr')
+            self.assertTrue(history.measured_source_problems(live, 'main', cwd=repo))
+            # Another PR's merge, a missing merge, or an unknown head are refused
+            self.assertTrue(history.retroactive_problems(dict(retro, pr=dict(retro['pr'], number=254)), 'main', cwd=repo))
+            self.assertTrue(history.retroactive_problems(
+                dict(retro, commits=dict(retro['commits'], measured='f' * 40)), 'main', cwd=repo))
+            no_merge = dict(retro, commits=dict(retro['commits'], merge=None))
+            self.assertTrue(history.schema_errors(no_merge))
+
 
 if __name__ == '__main__':
     unittest.main()

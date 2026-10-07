@@ -820,7 +820,11 @@ def cmd_validate_records(args):
             problems.append(f'PR {args.pr}: expected one record, found {len(mine)}')
         for path in mine:
             record = json.loads(path.read_text())
-            problems += [f'{path.name}: {e}' for e in history.measured_source_problems(record, args.head)]
+            if record.get('provenance') == 'retroactive':
+                # A backfilled record checks against its own PR's merge and head
+                problems += [f'{path.name}: {e}' for e in history.retroactive_problems(record, args.main)]
+            else:
+                problems += [f'{path.name}: {e}' for e in history.measured_source_problems(record, args.head)]
     for problem in problems:
         print(problem, file=sys.stderr)
     count = len([p for p in Path(args.records).glob('*') if not p.name.startswith('.')])
@@ -916,6 +920,7 @@ def create_parser():
     val.add_argument('--records', default=str(history.RECORDS))
     val.add_argument('--pr', type=int, help="also check this PR's record against the measured-source rule")
     val.add_argument('--head', default='HEAD', help='the reviewed head for --pr (default HEAD)')
+    val.add_argument('--main', default='origin/main', help='branch a retroactive record\'s merge must be on')
     val.set_defaults(func=cmd_validate_records)
     return parser
 

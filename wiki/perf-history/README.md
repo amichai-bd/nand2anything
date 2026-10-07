@@ -29,7 +29,7 @@ conflict; readers list `records/`. The authoritative format is
 
 | Field | Content |
 | --- | --- |
-| `schema_version`, `project`, `provenance` | `1`, `"n2l"`, `"pr"` (or `"retroactive"` for a backfilled PR) |
+| `schema_version`, `project`, `provenance` | `1`, `"n2l"`, `"pr"` (committed by the measured PR) or `"retroactive"` (an already-merged PR, [retroactive records](n2l/retroactive/README.md)) |
 | `pr` | number, title, URL |
 | `commits` | `measured` (the measured source: the last PR commit without the record), `base` (the measured base, or null), `merge` (when known, else null) |
 | `date` | UTC `YYYY-MM-DD`, the same date as the file name |
@@ -85,7 +85,8 @@ Standard run), a base run of different work (the `compare` same-work guard:
 schema, memory image, workload, tier, windows, phase table, plus the cache
 profile), a schema violation and an oversized record. `validate-records`
 checks every committed record; with `--pr <N>` it also checks that PR's record
-against the reviewed head (default `HEAD`). The measured source must be an
+against the reviewed head (default `HEAD`). A retroactive record is checked
+against its own PR's merge commit and head instead. The measured source must be an
 ancestor of it, and `git diff <measured> <head>` may touch only
 `wiki/perf-history/`. The reviewer reviews and regresses the exact head as
 always ([agent-flow](../../.agents/skills/agent-flow/SKILL.md)) and runs that

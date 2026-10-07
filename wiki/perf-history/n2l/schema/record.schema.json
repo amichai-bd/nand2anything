@@ -60,6 +60,8 @@
    }
   }
  },
+ "if": {"properties": {"provenance": {"const": "retroactive"}}},
+ "then": {"properties": {"commits": {"properties": {"merge": {"$ref": "#/$defs/sha"}}}}},
  "$defs": {
   "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
   "number_map": {"type": "object", "additionalProperties": {"type": ["number", "null"]}},

@@ -192,6 +192,26 @@ def measured_source_problems(record, head='HEAD', cwd=ROOT):
     return [f'{p} changed after the measured commit {measured[:12]}' for p in others]
 
 
+def retroactive_problems(record, main='origin/main', cwd=ROOT):
+    """A retroactive record validates against its own PR: the merge commit is
+    on `main` and names the PR (squash subject ends with "(#N)"), and the
+    measured commit is that PR's head (present locally, e.g. after
+    `git fetch origin pull/N/head`)."""
+    commits, number = record.get('commits', {}), record.get('pr', {}).get('number')
+    merge, measured = commits.get('merge'), commits.get('measured')
+    if not merge:
+        return ['a retroactive record names its merge commit']
+    problems = []
+    if _git('merge-base', '--is-ancestor', merge, main, cwd=cwd).returncode != 0:
+        problems.append(f'merge commit {merge} is not on {main}')
+    subject = _git('log', '-1', '--format=%s', merge, cwd=cwd).stdout.strip()
+    if not subject.endswith(f'(#{number})'):
+        problems.append(f'merge commit {merge[:12]} is not PR #{number} ({subject!r})')
+    if _git('cat-file', '-e', f'{measured}^{{commit}}', cwd=cwd).returncode != 0:
+        problems.append(f'measured head {measured} is not available (git fetch origin pull/{number}/head)')
+    return problems
+
+
 def validate_history(directory=RECORDS, schema=None):
     """Return a list of problems with the committed records (empty when valid)."""
     problems = []
