@@ -273,23 +273,32 @@ def _package_spans(text: str) -> list[tuple[int, int]]:
 def typedef_names(text: str) -> list[tuple[int, str]]:
     """(index, declared name) of every typedef in comment/string-stripped text.
 
-    The name is the last identifier before the typedef's terminating `;` at
-    brace/parenthesis depth zero, ignoring trailing unpacked dimensions.
+    The declarator is the text up to the typedef's `;` at bracket depth zero.
+    Its name is the last identifier at depth zero across `[]`, `()` and `{}`:
+    struct/enum bodies, packed and unpacked dimensions, and anything nested in
+    them (`$bits(...)`, `LUT[...]`, `$clog2(...)`) are skipped whole.
     """
     found = []
     for match in re.finditer(r'\btypedef\b', text):
-        depth, i = 0, match.end()
+        depth, i, name = 0, match.end(), ''
         while i < len(text):
-            if text[i] in '{(':
+            c = text[i]
+            if c in '[({':
                 depth += 1
-            elif text[i] in '})':
-                depth -= 1
-            elif text[i] == ';' and depth == 0:
+            elif c in '])}':
+                depth = max(depth - 1, 0)
+            elif c == ';' and depth == 0:
                 break
+            elif c.isalpha() or c == '_':
+                j = i
+                while j < len(text) and (text[j].isalnum() or text[j] in '_$'):
+                    j += 1
+                if depth == 0 and text[i - 1] != '$':
+                    name = text[i:j]
+                i = j
+                continue
             i += 1
-        body = re.sub(r'(?:\[[^\[\]]*\]\s*)+$', '', text[match.end():i].rstrip()).rstrip()
-        names = re.findall(r'[A-Za-z_][\w$]*', body)
-        found.append((match.start(), names[-1] if names else ''))
+        found.append((match.start(), name))
     return found
 
 

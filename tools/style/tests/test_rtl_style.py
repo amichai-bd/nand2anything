@@ -137,6 +137,26 @@ class ProductRuleTests(unittest.TestCase):
         self.assertEqual(['module-typedef'], rules(listed, PRODUCT))         # same name, other file
         self.assertEqual([], rules(unlisted, DV, 'dv'))                      # DV fixtures are not product RTL
 
+    def test_typedef_name_ignores_nested_dimensions(self):
+        cases = {
+            'typedef logic brand_new_t [LUT[$bits(state_t)]];': 'brand_new_t',
+            'typedef logic state_t [LUT[0]];': 'state_t',
+            'typedef logic [W-1:0] word_t [$clog2(DEPTH)][2];': 'word_t',
+            'typedef logic [$bits(other_t)-1:0] packed_t;': 'packed_t',
+            'typedef struct packed { logic [A[1]:0] f; inner_t g; } outer_t;': 'outer_t',
+            'typedef enum logic [$clog2(N)-1:0] {S0 = (1), S1} fsm_t;': 'fsm_t',
+            "typedef n2l_pkg::t_word scoped_t [{W, 2'b0}];": 'scoped_t',
+        }
+        for text, name in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual([name], [n for _, n in rtl_style.typedef_names(text)])
+        # The review repros against an inventoried name in a real listed file.
+        path = 'src/common/rtl/n2a_ps2_rx.sv'
+        self.assertIn('state_t', rtl_style.TYPEDEF_INVENTORY[path])
+        self.assertEqual(['module-typedef'],
+                         rules('module m; typedef logic brand_new_t [LUT[$bits(state_t)]]; endmodule', path))
+        self.assertEqual([], rules('module m; typedef logic state_t [LUT[0]]; endmodule', path))
+
     def test_typedef_inventory_only_shrinks(self):
         # Pinned on main at the rule's introduction (#272). Migration PRs lower
         # these numbers; any increase is a new module-local typedef.
