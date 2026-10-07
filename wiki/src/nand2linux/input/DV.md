@@ -298,9 +298,9 @@ vectors. `n2l_jtag_soc_lint.v` is included only in targets containing the produc
 SoC, immediately after the endpoint source; standalone endpoint tests remain
 strict without this companion.
 
-The companion admits `TIMESCALEMOD` only for `n2a_reset_sync` and
-`n2a_jtag_keyboard`. Both are edge-driven RTL without delay expressions; the
-existing fixture owns simulation time units. It also admits the full
+The companion carries no `TIMESCALEMOD` rule: every target that lists it sets
+the 1ns/1ps timescale, so those diagnostics no longer occur (the dead
+`n2a_reset_sync`/`n2a_jtag_keyboard` pairs were pruned in #301). It admits the full
 `SYNCASYNCNET` message for the two named JTAG reset vectors in each of eleven
 explicit fixture hierarchies. It has no wildcard net or diagnostic-class waiver.
 The common reset vector shifts bit0 into bit1; bit1 asserts local reset

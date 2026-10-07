@@ -347,6 +347,9 @@ The uncontrolled strict inventory contains218 warning occurrences/191 unique
 category/file/full-message subjects. Its rc1 remains inventory evidence, not
 lint or behavior acceptance. `n2l_warm_rom_lint.v` admits only those191 subjects
 through382 relative/slash-bounded absolute-path directives for this target.
+(#301 pruned every rule pair that no longer matches a diagnostic of this target:
+`TIMESCALEMOD`, now that it sets its timescale, and subjects that no longer exist;
+the control now holds 270 directives.)
 Compared with the prior217-subject loader inventory,216 occurrences are exact
 matches; the reset subject changes hierarchy and one fixture projection appears:
 
@@ -611,7 +614,10 @@ Only `n2l_warm_reset_soc` and `n2l_warm_reset_soc_stalls` add
 The ordered 50 HDL files, common macro headers, top, visibility and 25 MHz
 clock are bound by `test_warm_soc_admission.py`; both declared seeds remain88.
 Strict uncontrolled inventory has225 warning occurrences:219 retain existing
-exact halt dispositions; six new identities have these narrow rationales:
+exact halt dispositions; six new identities have these narrow rationales
+(#301: only the `SYNCASYNCNET` subject still occurs on these targets; the
+`TIMESCALEMOD` rules, now that both targets set their timescale, and the
+`ext_irq_sources[2:1]` rule, no longer reported, were pruned):
 
 - TIMESCALEMOD in `n2a_cdc_bit_sync.sv`, `n2a_ps2_rx.sv`, `n2l_ps2.sv` and
   `n2l_warm_reset.sv`: explicit clock edges and integer cycle bounds, with no
