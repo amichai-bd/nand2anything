@@ -309,13 +309,16 @@ timing pressure, so their 35 MHz register Fmax understates the logic: at 50
 MHz the fitter reaches 47 to 48 MHz on the same RTL.
 
 At Slow 85 C every worst system-clock path is one of two long combinational
-cones, with 20 to 25 logic levels and 28.3 to 28.7 ns of data delay at 25 MHz.
-67% to 72% of that is routing. Of the 2,000 worst endpoints at 25 MHz, all
-but one start in Q102H or the I-cache request register:
+cones, with 18 to 25 logic levels and 27.7 to 28.7 ns of data delay at 25 MHz.
+On the 30 worst paths, 67% to 72% of that is routing. Of the 2,000 worst
+endpoints at 25 MHz, all but one start in Q102H or the I-cache request
+register. A cone's figures below are its own worst path from the per-feature
+report, because a one-path-per-endpoint list hides the slower cone where both
+reach the same register:
 
 | Cause | Chain | DE10-Lite, 25 MHz fit | DE2-115, 25 MHz fit | 50 MHz what-if (DE10-Lite / DE2-115) |
 | --- | --- | ---: | ---: | ---: |
-| A. Q102H operand to fetch request | `slot_Q102H.instruction`, rs1 forwarding, effective-address adder, system MMIO decode (framebuffer, video, keyboard), `data_request_ready`, `advance_Q102H`, late flush, RAS pop/push, IF `request_accept`, to `u_icache` `request_address`, IF `pc`/`outstanding_pc`, PMON `pending`, `minstret`, divider, BTB/RAS arrays, keyboard FIFO and debug engine | 11.334 ns, 25 levels (PMON `pending`); 11.683 ns, 22 levels (I-cache request) | 13.098 ns, 20 levels | -0.927 / -1.216 ns |
+| A. Q102H operand to fetch request | `slot_Q102H.instruction`, rs1 forwarding, effective-address adder, system MMIO decode (framebuffer, video, keyboard), `data_request_ready`, `advance_Q102H`, late flush, RAS pop/push, IF `request_accept`, to `u_icache` `request_address`, IF `pc`/`outstanding_pc`, PMON `pending`, `minstret`, divider, BTB/RAS arrays, keyboard FIFO and debug engine | 11.334 ns, 25 levels (PMON `pending`); 11.683 ns, 22 levels (I-cache request) | 12.533 ns, 18 levels (I-cache request); 13.098 ns, 20 levels (PMON `pending`) | -0.927 / -1.216 ns |
 | B. I-cache hit to fetch request | `u_icache` `request_address` (M9K read), way compare and `selected_hit_way`, bypassed `cpu_response_data`, IF return/branch predecode (`head_return`, `predicted_taken`), queue valid, `request_accept`, back to `request_address`, `pc` and `outstanding_pc` | 11.723 ns, 22 levels | 11.289 ns, 24 levels | -0.066 / 0.449 ns |
 | C. SDRAM DQ read capture | `DRAM_DQ` input (7 ns external delay after inverted `DRAM_CLK`) to `u_sdram` `read_data`, a half-cycle relationship | 4.806 ns | 5.601 ns | -4.353 / -2.319 ns |
 | D. SDRAM command and data outputs | `u_sdram` `state`/`beat` decode to `DRAM_ADDR`/`DRAM_WE_N`/`DRAM_CAS_N`/`DRAM_DQ`, half cycle to `sdram_clock` | 9.831 ns | 5.911 ns | 1.528 / -1.016 ns |

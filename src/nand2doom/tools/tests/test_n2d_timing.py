@@ -143,7 +143,7 @@ class TimingTests(unittest.TestCase):
             width = width or cells
             self.assertEqual(width, cells, line)
 
-    def test_mas_tables_render_hierarchy_cells(self):
+    def test_mas_tables_render_code_cells(self):
         if MarkdownIt is None:
             self.skipTest("markdown-it-py is not installed")
         mas = (ROOT / "wiki/src/nand2doom/fpga/MAS.md").read_text()
