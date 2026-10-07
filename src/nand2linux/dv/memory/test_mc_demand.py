@@ -244,6 +244,37 @@ async def promotion_on_removal_edge(d):
     h.save('mc-demand-removal-edge')
 
 
+async def old_prefetch_bounded(d):
+    """One I owner holds a prefetch while the other owner keeps being
+    recycled for demand fetches (and D demand keeps the device busy). The
+    prefetch is still served within the queue's oldest-entry limit plus the
+    class guard and a few operations."""
+    h = Harness(d)
+    await h.reset()
+    await busy_with(h, BASE + 0x3ff, 10)
+    await h.offer(('fetch', 0, BASE + 0x400, False))
+    queued = h.cycle
+    sent = 0
+    for _ in range(500):
+        offers = []
+        if ('fetch', 1) not in h.expected:
+            offers.append(('fetch', 1, BASE + 0x500 + sent, True))
+        free = next((i for i in range(2, 6) if ('fill', i) not in h.expected), None)
+        if free is not None:
+            offers.append(('fill', free, BASE + 0x600 + h.cycle, True))
+        accepted = await h.tick(offers)
+        if ('fetch', 1) in accepted:
+            sent += 1
+        if any(line == BASE + 0x400 for _, _, line in h.grants):
+            break
+    served = next((c for c, _, line in h.grants if line == BASE + 0x400), None)
+    bound = 2 * GUARD + 8 * (h.latency + 2) + 8
+    assert served is not None and served - queued <= bound, ('old prefetch starved', served, queued, sent)
+    assert sent >= 5, ('demand owner was not recycled over the prefetch', sent)
+    await h.settle()
+    h.save('mc-demand-old-prefetch')
+
+
 async def continuous_demand_bounds(d):
     """Continuous I and D demand: a lone buffered write (below the drain
     mark) and a store fill are each served within the starvation guard plus
@@ -301,7 +332,8 @@ async def continuous_demand_bounds(d):
 async def demand_first_contract(d):
     # One target testcase; each scenario starts from reset
     for scenario in (demand_never_waits_behind_prefetch, held_choice_advances_its_own_cursor,
-                     fetch_promotion, promotion_on_removal_edge, continuous_demand_bounds):
+                     fetch_promotion, promotion_on_removal_edge, old_prefetch_bounded,
+                     continuous_demand_bounds):
         d._log.info('MC_DEMAND scenario %s', scenario.__name__)
         await scenario(d)
     d._log.info('MC_DEMAND_FIRST PASS')

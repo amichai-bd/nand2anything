@@ -93,6 +93,9 @@ module n2l_mem_ctrl #(
     input  logic [31:0]                               sdram_refresh_count
 );
 
+    // Starvation guard: a class head (and an I-fetch queue entry) waiting
+    // this many cycles is served first (platform MAS)
+    localparam int MC_AGE_LIMIT = 64;
     localparam int LINE_ADDR_W = n2l_pkg::CACHE_LINE_ADDR_W;
     localparam int LINE_W      = n2l_pkg::CACHE_LINE_W;
 
@@ -164,8 +167,11 @@ module n2l_mem_ctrl #(
     logic [2:0] unused_fill_count;
     assign take_fetch = (accept && pick_fetch) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH));
     assign take_fill = (accept && pick_fill) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FILL));
-    // I fetches: demand strictly first (a prefetch never hides a demand)
-    n2l_mc_read_queue #(.DEPTH(FETCH_QUEUE_DEPTH), .DEMAND_RUN_LIMIT(0)) u_fetch_queue (
+    // I fetches: demand strictly first (a prefetch never hides a demand),
+    // except that an entry waiting MC_AGE_LIMIT cycles becomes the candidate,
+    // so a prefetch is bounded even while recycled demand owners keep arriving
+    n2l_mc_read_queue #(.DEPTH(FETCH_QUEUE_DEPTH), .DEMAND_RUN_LIMIT(0),
+                        .OLDEST_AGE_LIMIT(MC_AGE_LIMIT)) u_fetch_queue (
         .clk(clk), .rst(rst), .enqueue_valid(fetch_line_req.valid), .enqueue_ready(fetch_req_ready),
         .enqueue_line(fetch_line_req.line_addr), .enqueue_owner(fetch_req_id), .enqueue_demand(fetch_req_demand),
         .promote_valid(fetch_promote_valid), .promote_line(fetch_promote_line),
@@ -327,7 +333,6 @@ module n2l_mem_ctrl #(
     //   4. background reads: store fills and I prefetches, rotating;
     //   5. writes.
     // Class kinds: 0 write, 1 fill, 2 data (auxiliary), 3 fetch.
-    localparam int MC_AGE_LIMIT = 64;
     localparam int MC_AGE_W     = 8;
     logic [1:0] demand_cursor_Q1H, background_cursor_Q1H;
     logic [1:0] next_demand_cursor, next_background_cursor;

@@ -10,6 +10,9 @@ module n2l_mc_read_queue #(
     // is the candidate (D store-fill progress); 0: demand is always first
     // (I prefetches never hide a demand)
     parameter int DEMAND_RUN_LIMIT = 2,
+    // The oldest entry (index 0, arrival order) becomes the candidate once it
+    // has waited this many cycles, bounding every individual entry; 0: off
+    parameter int OLDEST_AGE_LIMIT = 0,
     parameter int OWNER_W = 3,
     parameter int LINE_ADDR_W = 28
 ) (
@@ -89,7 +92,17 @@ module n2l_mc_read_queue #(
         end
     end
     assign candidate_valid = count != '0;
-    assign selected_index = (demand_found && ((DEMAND_RUN_LIMIT == 0) ||
+    // Age of the oldest entry: cycles since it reached index 0 (reset when
+    // the queue is empty or index 0 is taken)
+    localparam int OLD_W = 8;
+    logic [OLD_W-1:0] oldest_age, next_oldest_age;
+    logic oldest_aged;
+    assign oldest_aged = (OLDEST_AGE_LIMIT != 0) && (count != '0) &&
+                         (32'(oldest_age) >= 32'(OLDEST_AGE_LIMIT));
+    assign next_oldest_age = ((count == '0) || (take_valid && (take_index == '0))) ? '0 :
+                             ((oldest_age != '1) ? oldest_age + 1'b1 : oldest_age);
+    assign selected_index = oldest_aged ? '0 :
+        (demand_found && ((DEMAND_RUN_LIMIT == 0) ||
                               (32'(demand_run) < 32'(DEMAND_RUN_LIMIT)) || !store_found)) ?
         demand_index : store_index;
     assign take_demand = entries[take_index].demand ||
@@ -128,9 +141,12 @@ module n2l_mc_read_queue #(
     `N2A_DFF_ARRAY_RST_EN(entries, next_entries, clk, change, rst)
     `N2A_DFF_RST(count, next_count, clk, rst)
     `N2A_DFF_RST(demand_run, next_demand_run, clk, rst)
+    `N2A_DFF_RST(oldest_age, next_oldest_age, clk, rst)
     `N2A_ASSERT_PARAM(mc_read_queue_depth, DEPTH >= 2, "MC read queue requires at least two slots")
     `N2A_ASSERT_PARAM(mc_read_queue_demand_limit, DEMAND_RUN_LIMIT >= 0,
         "MC read queue DEMAND_RUN_LIMIT is a grant count (0: no limit)")
+    `N2A_ASSERT_PARAM(mc_read_queue_oldest_limit, (OLDEST_AGE_LIMIT >= 0) && (OLDEST_AGE_LIMIT < 255),
+        "MC read queue OLDEST_AGE_LIMIT is a cycle count below the 8-bit age (0: off)")
     `N2A_ASSERT_ERROR(mc_read_queue_count, clk, rst, count <= ($bits(count))'(DEPTH))
     `N2A_ASSERT_ERROR(mc_read_queue_take_owned, clk, rst, take_valid |-> take_found)
     `N2A_ASSERT_ERROR_NEVER(mc_read_queue_duplicate_owner, clk, rst, push && duplicate_owner)

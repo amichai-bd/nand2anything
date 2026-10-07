@@ -1383,8 +1383,13 @@ progress; the run counter saturates at the limit). The D-fill class ranks as
 demand while its queue holds any demand entry, so the quota-selected store
 fill is served at demand priority. A D demand behind it therefore never waits
 at background priority under continuous I demand. The I-fetch queue has no such limit: a queued demand is always its
-candidate, so an I prefetch never hides a demand. A prefetch waits only while
-demands keep arriving, and the I-cache's owner credits bound that. A previously presented request is immutable until accepted;
+candidate, so a young I prefetch never hides a demand. The queue does bound
+every individual entry. Once its oldest entry (arrival order) has waited
+`MC_AGE_LIMIT` cycles, that entry becomes the candidate
+(`OLDEST_AGE_LIMIT`). The class guard then serves it within its own bound.
+So a prefetch whose owner is held cannot starve while the other I owner is
+recycled for demand fetches, and the I owner credit always returns. The D-fill
+queue leaves this off (`OLDEST_AGE_LIMIT` 0); its quota bounds store fills. A previously presented request is immutable until accepted;
 arbitration never replaces it while SDRAM is not ready. A grant may coincide
 with the completion of the operation in flight (a read's response cycle or a
 write's precharge cycle, the controller's capture points). A buffered-line
