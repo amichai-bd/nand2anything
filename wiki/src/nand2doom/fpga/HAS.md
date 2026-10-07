@@ -117,7 +117,12 @@ The [play command](../../../tools/n2d-play/SPEC.md) automates the bring-up
 sequence; each step is also available on its own:
 
 1. `jtagconfig` lists exactly one cable, `USB-Blaster [1-1]`, whose chain is
-   the one device `020F70DD` (EP4CE115).
+   the one device `020F70DD` (EP4CE115). `quartus_stp` names that device
+   after its install's part list for the IDCODE, for example
+   `@1: EP4CE115 (0x020F70DD)` or `@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)`,
+   so the JTAG keyboard tools
+   [resolve the name by IDCODE](../../../tools/n2d-jtag-keyboard/SPEC.md#device-resolution)
+   rather than assume one.
 2. `quartus_pgm -c "USB-Blaster [1-1]" -m jtag -o "p;n2d_de2_115.sof@1"`
    configures the FPGA from the
    [Quartus build](../../../tools/build/SPEC.md#quartus-hardware-build). The
