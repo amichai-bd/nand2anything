@@ -244,6 +244,7 @@ module n2l_ctrl
     logic dmem_wait_Q102H;
     logic dmem_stall_Q102H;
     logic satp_access_Q102H;
+    logic satp_write_Q102H;
     logic refetch_slot_Q102H;
     logic wfi_stall_Q102H;
     logic branch_taken_Q102H;
@@ -452,8 +453,8 @@ module n2l_ctrl
     // wfi waits in Q102H until an interrupt is pending and enabled in mie
     // (or none could ever be), then retires as a NOP
     assign is_wfi_Q101H    = instruction_Q101H == n2l_pkg::RV_INSN_WFI;
-    // sfence.vma (rs1/rs2 are operands, rd must be zero) flushes the cached
-    // fetch translation and refetches its successor; rv_csr checks TVM
+    // sfence.vma (rs1/rs2 are operands, rd must be zero) invalidates the
+    // cached translations and refetches its successor; rv_csr checks TVM
     // and the privilege
     assign is_sfence_vma_Q101H =
         (instruction_Q101H & n2l_pkg::RV_INSN_SFENCE_VMA_MASK) == n2l_pkg::RV_INSN_SFENCE_VMA_MATCH;
@@ -533,12 +534,13 @@ module n2l_ctrl
     assign dec_ctrl_Q101H.rs2    = instruction_Q101H[24:20];
     assign dec_ctrl_Q101H.opcode = opcode_Q101H;
 
-    // JALR and loads/stores/ALU/branch/atomics read rs1; only
+    // JALR and loads/stores/ALU/branch/atomics read rs1, and sfence.vma
+    // its address (the rs2 ASID value is ignored: ASIDLEN = 0); only
     // R-type/branch/store/atomics need rs2
     assign dec_ctrl_Q101H.uses_rs1 =
         is_r_type_Q101H || is_i_type_Q101H || is_branch_Q101H ||
         is_load_Q101H || is_store_Q101H || is_jalr_Q101H || is_atomic_Q101H ||
-        (is_csr_Q101H && !funct3_Q101H[2]);
+        (is_csr_Q101H && !funct3_Q101H[2]) || is_sfence_vma_Q101H;
     assign dec_ctrl_Q101H.uses_rs2 =
         is_r_type_Q101H || is_branch_Q101H || is_store_Q101H || is_atomic_Q101H;
 
@@ -703,7 +705,7 @@ module n2l_ctrl
                              (mmu_data_walk_Q102H || (hint_slot_Q102H && hint_miss));
     assign mmu_data_walk_Q102H = mmu_busy_Q102H && !mmu_fetch_walk_Q102H;
     // A satp read or write (legal or not: an illegal one traps instead) and
-    // sfence.vma flush both TLBs and refetch their successor
+    // sfence.vma refetch their successor
     assign satp_access_Q102H = dec_ctrl_Q102H.csr_en &&
                                (dec_ctrl_Q102H.csr_addr == n2l_pkg::CSR_SATP);
     assign refetch_slot_Q102H = dec_ctrl_Q102H.is_fence_i || dec_ctrl_Q102H.is_sfence_vma ||
@@ -877,7 +879,7 @@ module n2l_ctrl
 
     // fence.i, sfence.vma, and a satp access refetch their successor: the
     // Q101H word was read before an older store in Q103H landed, or was
-    // translated through the I-TLB before this slot flushed it
+    // translated through the I-TLB before this slot invalidated it
     // or changed satp, so it is killed and fetched again from pc+4 (rv_exe
     // steers pc_plus4 onto branch_target for this slot). A slot that traps
     // (TVM, U-mode) redirects to the handler instead
@@ -1175,14 +1177,26 @@ module n2l_ctrl
     // walker state flop)
     assign mmu_pte_retry_Q102H = (mmu_check_valid_Q102H && !dmem_ready_Q102H) ||
                                  (dmem_pte_retry_Q105H && mmu_busy_Q102H);
-    // sfence.vma and a satp access flush both TLBs the cycle they reach
-    // Q102H with final operands. The trapping case (TVM, U mode) flushes too:
-    // a flush is architecturally invisible, and the term must not depend on
-    // csr_resp_Q102H.redirect, which the D-TLB answer of rv_mmu feeds
-    // through the page-fault trap (the flush gates that answer in DONE)
-    assign mmu_ctrl.flush_Q102H =
+    // sfence.vma and a satp write invalidate both TLBs the cycle they reach
+    // Q102H with final operands (MAS.md "TLB invalidation"); a satp read
+    // invalidates nothing. The form is decoded from the register indices:
+    // rs1 != x0 limits the drop to entries covering rs1, rs2 != x0 to
+    // non-global entries (ASIDLEN = 0, so the rs2 value is ignored), and a
+    // satp write drops the non-global entries. The trapping case (TVM, U
+    // mode) invalidates too: an invalidation is architecturally invisible,
+    // and the term must not depend on csr_resp_Q102H.redirect, which the
+    // D-TLB answer of rv_mmu feeds through the page-fault trap (the
+    // invalidation gates that answer in DONE)
+    assign satp_write_Q102H = satp_access_Q102H &&
+                              ((dec_ctrl_Q102H.csr_op == n2l_pkg::CSR_OP_WRITE) ||
+                               (dec_ctrl_Q102H.rs1 != n2l_pkg::RV_REG_ZERO));
+    assign mmu_ctrl.inval_Q102H =
         ctrl_valid_Q102H && !replay_stall_Q102H && !pipe_hold &&
-        (dec_ctrl_Q102H.is_sfence_vma || satp_access_Q102H);
+        (dec_ctrl_Q102H.is_sfence_vma || satp_write_Q102H);
+    assign mmu_ctrl.inval_by_addr_Q102H   = dec_ctrl_Q102H.is_sfence_vma &&
+                                            (dec_ctrl_Q102H.rs1 != n2l_pkg::RV_REG_ZERO);
+    assign mmu_ctrl.inval_nonglobal_Q102H = !dec_ctrl_Q102H.is_sfence_vma ||
+                                            (dec_ctrl_Q102H.rs2 != n2l_pkg::RV_REG_ZERO);
 
     //----------------------------------------------------------
     // Writeback-stage control
@@ -1219,19 +1233,22 @@ module n2l_ctrl
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_no_competing_redirects, clk, rst,
                        branch_taken_Q102H && trap_redirect_Q102H)
     // A refetch slot is neither a branch nor a trap, so its redirect never
-    // competes; a translation flush always kills the Q101H word (the refetch
-    // of an executing sfence.vma/satp, or the trap redirect of one that traps)
+    // competes; a TLB invalidation always kills the Q101H word (the refetch
+    // of an executing sfence.vma/satp write, or the trap redirect of one that
+    // traps)
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_refetch_redirect_alone, clk, rst,
                        refetch_redirect_Q102H &&
                        (branch_taken_Q102H || trap_redirect_Q102H))
-    `N2A_ASSERT_ERROR(n2l_ctrl_flush_is_refetch, clk, rst,
-                 mmu_ctrl.flush_Q102H |-> ((refetch_redirect_Q102H || trap_redirect_Q102H) && flush_Q101H))
+    `N2A_ASSERT_ERROR(n2l_ctrl_inval_is_refetch, clk, rst,
+                 mmu_ctrl.inval_Q102H |-> ((refetch_redirect_Q102H || trap_redirect_Q102H) && flush_Q101H))
     // sfence.vma and a satp access that execute always refetch their
-    // successor, so no word translated before them survives in Q101H
+    // successor, so no word translated before them survives in Q101H; the
+    // fence and a satp write also invalidate
     `N2A_ASSERT_ERROR(n2l_ctrl_sfence_refetches, clk, rst,
                  (ctrl_valid_Q102H && (dec_ctrl_Q102H.is_sfence_vma || satp_access_Q102H) &&
                   !replay_stall_Q102H && !csr_resp_Q102H.redirect && !pipe_hold) |->
-                     (refetch_redirect_Q102H && mmu_ctrl.flush_Q102H))
+                     (refetch_redirect_Q102H &&
+                      (mmu_ctrl.inval_Q102H == (dec_ctrl_Q102H.is_sfence_vma || satp_write_Q102H))))
     // The word younger than a trap/mret redirect never becomes a valid Q102H
     // slot: the flushed Q101H bubble is what arrives in Q102H next cycle
     `N2A_ASSERT_ERROR(n2l_ctrl_trap_kills_younger, clk, rst,
@@ -1299,10 +1316,10 @@ module n2l_ctrl
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_irq_before_lines_settle, clk, rst,
                        irq_take_Q102H && (q103_unverified || irq_source_access_Q104H))
     // Nothing irrevocable happens in Q102H while an older Q103H access is
-    // unverified: no CSR write, xRET, trap, TLB flush or fence.i
+    // unverified: no CSR write, xRET, trap, TLB invalidation or fence.i
     `N2A_ASSERT_ERROR_NEVER(n2l_ctrl_no_irrevocable_behind_unverified, clk, rst,
                        q103_unverified &&
-                       (trap_redirect_Q102H || mmu_ctrl.flush_Q102H || fence_i_Q102H ||
+                       (trap_redirect_Q102H || mmu_ctrl.inval_Q102H || fence_i_Q102H ||
                         (ctrl_valid_Q102H && dec_ctrl_Q102H.csr_en && !replay_stall_Q102H)))
     // A replay kills its younger slots and refetches the replayed PC; the
     // re-execution is exactly that PC

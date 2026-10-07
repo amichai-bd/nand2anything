@@ -322,6 +322,35 @@ limits. Complete samples, retirement records and the literal image are retained
 even on failure. It establishes simulation behavior, not physical MMU timing.
 
 
+## sfence.vma forms
+
+`n2l_pipeline_sfence_forms` uses the same composed CPU/cache/SDRAM target,
+with seed 323 and a 40000-cycle/120-second bound. Its literal program
+(`dv/performance/sfence_forms_program.py`) runs S-mode code through a
+global identity megapage. It reads a non-global 4 KiB data page and a
+non-global data megapage, so their translations are cached, then remaps
+each with an S-mode PTE store, executes one fence form, and reads again:
+
+1. `sfence.vma t0, x0` with `t0` loaded by the instruction right before
+   it, so the load-use replay must cover the fence's address operand;
+2. `sfence.vma x0, t1`;
+3. `sfence.vma s0, t1`;
+4. `sfence.vma x0, x0`;
+5. `sfence.vma t5, x0` with `t5` inside the megapage but on another
+   4 KiB page than the one read.
+
+Every reload must return the new frame's word. The oracle checks:
+
+- the eight signature stores, in order;
+- the five PTE stores;
+- the six retired fences (the M-mode setup fence and the five above);
+- the absence of any trap.
+
+A fence that left the cached translation, or invalidated another page,
+fails on the reload. Retention of the entries a fence keeps is not
+architecturally visible; the TLB unit scoreboard
+([platform DV](platform/DV.md#selective-tlb-invalidation)) covers it.
+
 ## Dirty line and outstanding fence boundary
 
 `n2l_pipeline_dirty_fence` uses the same composed CPU/cache/SDRAM target and

@@ -17,7 +17,7 @@ CONTROL_SHA = 'd2fc0770a89e94db829762b77ede3071497b8fcbc9c8d01a42a3742a3fc705e8'
 # CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
 # sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
 # diagnostic controls keep their exact target membership.
-CLOSURE_SHA = 'e6d1eb3443f00640273f8e09228ceb4b80f0c2774d81ba138e7786daaf383cb7'
+CLOSURE_SHA = 'c071a8a05db4ec0533634f31a9672425e0f423d98782902b256dfa0354990c3f'
 COMPANION = 'src/nand2linux/dv/fpga/n2l_loader_current_lint.v'
 COMPANION_SHA = '8dbea9eb4e0ebc7d1de8f4097eb9aba85c6b2911c2a59f9230e0c092dcfed154'
 # Kept import-free so the regression recipe stays `unittest discover`; test_jtag_soc_lint owns
@@ -40,7 +40,7 @@ BOOT_PINS = {
 }
 PIN_ROM_TARGET_SHA = '746192f4bcd8b8b6b004e2b5b900396fe2f36e4338731afc3e00f7444eb08c9d'
 # The terminal sequence guard changes the product engine/receiver/epoch closure.
-PIN_ROM_CLOSURE_SHA = 'f116a49f59c61ba7ba670e4716ac6f18d34e028c7d1ca8620430eaef25a23592'
+PIN_ROM_CLOSURE_SHA = '2b3cabe3a306d06b77a37eefeb1f2e5e88283b75bb2d7bde6a727225a09fbc80'
 PIN_ROM_PINS = {
     'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv':
         '50c007dcefd29e94d8af51ebfa51d89790fc12fa079a39ddb2ab5cd747250730',
@@ -48,7 +48,7 @@ PIN_ROM_PINS = {
         'a8220ea777fbc5e2ff4038ee56c16230bf2248f16595552c2db3c7c12948bb14',
 }
 ROM_UART_TARGET_SHA = '7a36dbad49a13590fc5b62f000b83965177ed6a7677b939728b7dcf52d2d09d4'
-ROM_UART_CLOSURE_SHA = '7e56b0836babfa51dc27ab858a5e93acd00c5ffef3553ece0c7a315d3209c969'
+ROM_UART_CLOSURE_SHA = '4e14188653d0582a05e8753d6a01f441d5be5a72d8202993abfa749a178cb437'
 ROM_UART_PINS = {
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv':
         '8c7bfb3cc1f28b38baff480eaf74f64704d5cb2e490f467a54fc2c0805d7778e',
@@ -90,10 +90,10 @@ def inventoried_bytes(path, data):
     # normalized. Bind its complete bytes first: no arbitrary reset edit passes.
     history = {
         'src/nand2linux/rtl/ls/n2l_tlb.sv': (
-            '8ad686d880511c0f14fda4498df2fd70a11170e161fecbbd57ebbfcc8a9deb62',
+            '4ec6f0e8369c554c995e7e6f1816afbb31e479da9a77a4e75ff01e05bf4e91db',
             ('fill_lands',)),
         'src/nand2linux/rtl/ls/n2l_mmu.sv': (
-            'be4977b774cb06235ee0f5490f4b1aabe2e4bfed267c0a957602dc764161f8f9',
+            '9a2bc7e5545c3220bd3638340170649792a864c20ec82d42de70bf7904876df4',
             ('dtlb_fill_Q102H', 'itlb_fill_Q100H')),
     }
     if path in history:

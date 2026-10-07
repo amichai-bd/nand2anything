@@ -188,6 +188,7 @@ module n2l_cpu #(
     logic                         atomic_result_valid_Q102H;
 
     logic [n2l_pkg::RV_XLEN-1:0] csr_wr_data_Q102H;
+    logic [n2l_pkg::SV32_VPN_W-1:0] inval_vpn_Q102H;
     logic [n2l_pkg::RV_XLEN-1:0] csr_rd_data_Q103H;
     logic [n2l_pkg::RV_XLEN-1:0] dmem_wr_data_Q102H;
     logic [n2l_pkg::RV_XLEN-1:0] dmem_wr_data_Q103H;
@@ -376,6 +377,7 @@ module n2l_cpu #(
         .csr_req_Q102H             (csr_req_Q102H),
         .csr_trap_req_Q102H        (csr_trap_req_Q102H),
         .csr_wr_data_Q102H         (csr_wr_data_Q102H),
+        .inval_vpn_Q102H           (inval_vpn_Q102H),
         .csr_trace_Q103H           (csr_trace_Q103H),
         .csr_rd_data_Q103H         (csr_rd_data_Q103H),
         .dmem_wr_data_Q102H        (dmem_wr_data_Q102H),
@@ -419,6 +421,7 @@ module n2l_cpu #(
         .clk                     (clk),
         .rst                     (rst),
         .mmu_ctrl                (mmu_ctrl),
+        .inval_vpn_Q102H         (inval_vpn_Q102H),
         .mmu_data_req_valid_Q102H (mmu_data_req_valid_Q102H),
         .mmu_fetch_req_valid_Q100H (mmu_fetch_req_valid_Q100H),
         .mmu_pte_retry_Q102H     (mmu_pte_retry_Q102H),

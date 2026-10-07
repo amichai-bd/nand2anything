@@ -540,8 +540,8 @@ package n2l_pkg;
     // sfence.vma (Volume II "Supervisor Memory-Management Fence
     // Instruction"): SYSTEM, funct3 = 000, funct7 = 0001001, rd = 0; rs1
     // (address) and rs2 (ASID) are operands, so only the other fields are
-    // compared. The fence flushes both TLBs and refetches its
-    // successor (see `is_sfence_vma`)
+    // compared. The fence invalidates both TLBs (selectively, by the
+    // register indices) and refetches its successor (see `is_sfence_vma`)
     parameter logic [31:0] RV_INSN_SFENCE_VMA_MASK  = 32'hfe00_707f;
     parameter logic [31:0] RV_INSN_SFENCE_VMA_MATCH = 32'h1200_0073;
 
@@ -894,7 +894,7 @@ package n2l_pkg;
         // wfi waits in Q102H for an enabled pending interrupt and is never
         // the interrupted instruction itself (the trap lands on its successor)
         logic                    is_wfi;
-        // sfence.vma flushes both TLBs and refetches its successor;
+        // sfence.vma invalidates both TLBs and refetches its successor;
         // rv_csr checks its privilege
         logic                    is_sfence_vma;
     } t_dec_ctrl;
@@ -1023,7 +1023,10 @@ package n2l_pkg;
     // MXR), and the cycle the slot leaves Q102H (the walker returns to idle
     // with it). Fetch side: the Q100H fetch missed the I-TLB and the walker
     // may serve it (no data access in Q102H/Q103H, so the Q103H bus slot
-    // stays free), and the sfence.vma/satp flush of both TLBs.
+    // stays free), and the sfence.vma/satp-write invalidation of both TLBs
+    // (`inval_Q102H`, with its form: `inval_by_addr_Q102H` for rs1 != x0,
+    // `inval_nonglobal_Q102H` for rs2 != x0 or a satp write; MAS.md "TLB
+    // invalidation").
     // The three walker controls that depend on the data cache's same-cycle
     // handshake (`data_req_valid_Q102H`, `fetch_req_valid_Q100H` on
     // `dmem_busy_Q102H`; `pte_retry_Q102H` on `dmem_ready_Q102H`) travel as
@@ -1039,7 +1042,9 @@ package n2l_pkg;
         // held-slot translation neither captures nor steps
         logic                    hold_Q102H;
         logic                    advance_Q102H;
-        logic                    flush_Q102H;
+        logic                    inval_Q102H;
+        logic                    inval_by_addr_Q102H;
+        logic                    inval_nonglobal_Q102H;
     } t_mmu_ctrl;
 
     // Fetch translation (rv_mmu -> rv_if), combinational on the Q100H
@@ -1067,6 +1072,18 @@ package n2l_pkg;
         logic                    megapage;
         logic [7:0]              pte_flags;
     } t_tlb_entry;
+
+    // Selective invalidation of one rv_tlb (MAS.md "TLB invalidation"),
+    // registered by rv_mmu at the edge of the sfence.vma / satp write and
+    // applied at the next edge. ASIDLEN = 0, so no ASID is compared: `valid`
+    // drops entries this cycle, `by_addr` only those covering `vpn` (the
+    // lookup predicate), `nonglobal_only` only those with G = 0.
+    typedef struct packed {
+        logic                    valid;
+        logic                    by_addr;
+        logic                    nonglobal_only;
+        logic [SV32_VPN_W-1:0]   vpn;
+    } t_tlb_inval;
 
     // rv_tlb lookup answer, combinational on the lookup VPN: `match` names a
     // valid entry for the page, `ppn` is the physical page number of the

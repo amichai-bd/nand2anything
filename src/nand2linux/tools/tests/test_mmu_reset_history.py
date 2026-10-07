@@ -13,8 +13,8 @@ class ResetHistory(unittest.TestCase):
 
     def test_exact_current_sources_with_reset_predicates_normalized(self):
         for file,signals,digest in (
-            ('n2l_tlb.sv',('fill_lands',), '669f24cd73b88af8227121b9f81911eaed23ec7e1df0414bb6ea6371ab856d75'),
-            ('n2l_mmu.sv',('dtlb_fill_Q102H','itlb_fill_Q100H'), '20a0b9c50d985205c99a4c7872c8e099cc4d3e9650ef69f0ac7b7c649ef2f2e6')):
+            ('n2l_tlb.sv',('fill_lands',), 'cab43c9b976fba2953c5d6553ec357e898f12d43b76e848833f438cf1356d3b4'),
+            ('n2l_mmu.sv',('dtlb_fill_Q102H','itlb_fill_Q100H'), '2940f82bb9dd2dcf05fee3457e00c0ad537249d9f05ba87776f73b561d43a126')):
             text=(ROOT/'src/nand2linux/rtl/ls'/file).read_text()
             self.assertEqual(sum(text.count(f'$past(!rst && {s})') for s in signals),2)
             for signal in signals:text=text.replace(f'$past(!rst && {signal})',f'$past({signal})')

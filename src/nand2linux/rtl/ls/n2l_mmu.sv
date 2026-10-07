@@ -34,9 +34,14 @@
 //    slot's registered answer. A fetch walk fills the I-TLB (the held PC
 //    hits it in the next cycle), or records the fault for that PC until the
 //    fetch is consumed or the PC is redirected.
-// 5. sfence.vma and satp accesses flush both TLBs and drop a walk in flight
-//    (its context predates the fence; the held request walks again); a PC
-//    redirect drops a fetch walk in flight (its translation was speculative).
+// 5. sfence.vma and a satp write drop a walk in flight (its context
+//    predates the fence; the held request walks again) and invalidate both
+//    TLBs selectively (MAS.md "TLB invalidation"): the request is registered
+//    at their Q102H edge (tlb_inval_Q103H, so the forwarded rs1 feeds only
+//    flops) and lands at the next edge; in that cycle both TLBs answer a
+//    miss and no walk starts, so the refetched successor never hits an
+//    entry the request drops. A PC redirect drops a fetch walk in flight
+//    (its translation was speculative).
 //----------------------------------------------------------
 // Volume II, "Virtual Address Translation Process", steps 1-10, with the
 // Svade behaviour of step 9 (a page fault for pte.A = 0 or a store to
@@ -59,8 +64,11 @@ module n2l_mmu
     input  logic                         rst,
     // rv_ctrl: data slot present / walk request (levels while the slot is
     // held), its write flag, the slot's advance, the fetch walk grant, and
-    // the flush of both TLBs
+    // the invalidation of both TLBs with its form
     input  n2l_pkg::t_mmu_ctrl            mmu_ctrl,
+    // Page number of the Q102H slot's forwarded rs1 (rv_exe), the address
+    // of an sfence.vma rs1 != x0
+    input  logic [n2l_pkg::SV32_VPN_W-1:0] inval_vpn_Q102H,
     input  logic                         mmu_data_req_valid_Q102H,
     input  logic                         mmu_fetch_req_valid_Q100H,
     input  logic                         mmu_pte_retry_Q102H,
@@ -208,6 +216,12 @@ module n2l_mmu
     n2l_pkg::t_tlb_result                 itlb_Q100H;
     n2l_pkg::t_tlb_result                 dtlb_Q102H;
     n2l_pkg::t_tlb_entry                  fill_entry_Q102H;
+    // Registered invalidation request (both TLBs) and its next state
+    logic                                tlb_inval_valid_Q103H;
+    logic [1:0]                          tlb_inval_form_Q103H;
+    logic [1:0]                          next_tlb_inval_form_Q103H;
+    logic [n2l_pkg::SV32_VPN_W-1:0]       tlb_inval_vpn_Q103H;
+    n2l_pkg::t_tlb_inval                  tlb_inval_Q103H;
     logic                                itlb_fill_Q100H;
     logic                                dtlb_fill_Q102H;
     logic                                itlb_lookup_event_Q100H;
@@ -241,8 +255,10 @@ module n2l_mmu
     assign replay_walk_start_Q102H = replay_walk_req && (xs_state_Q102H != XS_WALK);
     assign data_walk_start_Q102H = (mmu_data_req_valid_Q102H && (xs_state_Q102H == XS_WALK)) ||
                                    replay_walk_start_Q102H;
-    // A walk never starts in a flush cycle: satp may change at its edge
-    assign mmu_start_Q102H = (mmu_state_Q102H == n2l_pkg::MMU_IDLE) && !mmu_ctrl.flush_Q102H &&
+    // A walk never starts in an invalidation cycle (satp may change at its
+    // edge) nor in the next one, while the registered request lands
+    assign mmu_start_Q102H = (mmu_state_Q102H == n2l_pkg::MMU_IDLE) && !mmu_ctrl.inval_Q102H &&
+                             !tlb_inval_Q103H.valid &&
                              (data_walk_start_Q102H || fetch_request_Q102H);
     assign pte1_read_Q102H  = mmu_state_Q102H == n2l_pkg::MMU_PTE1_READ;
     assign pte1_check_Q102H = mmu_state_Q102H == n2l_pkg::MMU_PTE1_CHECK;
@@ -250,7 +266,7 @@ module n2l_mmu
     assign pte1_eval_Q102H  = mmu_state_Q102H == n2l_pkg::MMU_PTE1_EVAL;
     assign pte0_eval_Q102H  = mmu_state_Q102H == n2l_pkg::MMU_PTE0_EVAL;
     assign fetch_walk_Q102H = (mmu_state_Q102H != n2l_pkg::MMU_IDLE) && captured_fetch_Q102H;
-    // A redirected PC drops the fetch walk in flight, and a flush drops any
+    // A redirected PC drops the fetch walk in flight, and an invalidation drops any
     // walk in flight (its root and PTEs predate the fence: no fill, no
     // result): the PTE loads have no side effect and their responses are
     // ignored
@@ -260,15 +276,15 @@ module n2l_mmu
     // rv_ctrl sees the cache idle, and its PTE reads then hit
     assign walk_drop_Q102H  = fetch_kill_Q102H ||
                               ((mmu_state_Q102H != n2l_pkg::MMU_IDLE) &&
-                               (mmu_ctrl.flush_Q102H || mmu_pte_retry_Q102H));
-    // The PTE issue withdraws for a flush or a refused check (the cache would
+                               (mmu_ctrl.inval_Q102H || mmu_pte_retry_Q102H));
+    // The PTE issue withdraws for an invalidation or a refused check (the cache would
     // not accept the read) but not for a redirect kill: a killed fetch walk
     // may still issue its PTE read this cycle (harmless, its response is
     // ignored, the bus slot is the walker's own), so the bus request never
     // depends on the redirect and the request record stays out of the
     // interrupt loop (Verilator UNOPTFLAT)
     assign issue_withdraw_Q102H = (mmu_state_Q102H != n2l_pkg::MMU_IDLE) &&
-                                  (mmu_ctrl.flush_Q102H || mmu_pte_retry_Q102H);
+                                  (mmu_ctrl.inval_Q102H || mmu_pte_retry_Q102H);
     // Next state: every fault and every leaf ends the walk; only a valid,
     // reachable pointer PTE goes one level down. Every walk ends straight
     // into IDLE (a fetch walk's result is consumed by the fill or the fault
@@ -526,7 +542,8 @@ module n2l_mmu
     // walk never fills, so a matching entry is always a translation a walk
     // would produce again ("Supervisor Memory-Management Fence Instruction":
     // the caches hold only translations software must fence before
-    // changing); a flush in any walk cycle drops the walk, so no fill lands
+    // changing); an invalidation in any walk cycle drops the walk, so no
+    // fill lands from a walk that read a PTE before the fence
     assign fill_entry_Q102H.vpn       = captured_vaddr_Q102H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
     assign fill_entry_Q102H.ppn       = pte_ppn_Q106H[n2l_pkg::SV32_PPN_UNREACHABLE_LSB-1:0];
     assign fill_entry_Q102H.megapage  = pte1_eval_Q102H;
@@ -559,12 +576,25 @@ module n2l_mmu
         : vaddr_Q103H[n2l_pkg::RV_ADDR_W-1:n2l_pkg::SV32_PAGE_SHIFT];
     assign dtlb_lookup_write_Q102H = (xs_state_Q102H == XS_LOOKUP) ? xs_write_Q102H : write_Q103H;
 
+    // Invalidation request, registered at the sfence.vma / satp write edge
+    // and applied by both TLBs at the next one (MAS.md "TLB invalidation"):
+    // only `valid` resets; the form and the page number are plain flops, so
+    // the forwarded rs1 feeds flops only
+    assign next_tlb_inval_form_Q103H = {mmu_ctrl.inval_by_addr_Q102H, mmu_ctrl.inval_nonglobal_Q102H};
+    `N2A_DFF_RST(tlb_inval_valid_Q103H, mmu_ctrl.inval_Q102H, clk, rst)
+    `N2A_DFF(tlb_inval_form_Q103H, next_tlb_inval_form_Q103H, clk)
+    `N2A_DFF(tlb_inval_vpn_Q103H, inval_vpn_Q102H, clk)
+    assign tlb_inval_Q103H.valid          = tlb_inval_valid_Q103H;
+    assign tlb_inval_Q103H.by_addr        = tlb_inval_form_Q103H[1];
+    assign tlb_inval_Q103H.nonglobal_only = tlb_inval_form_Q103H[0];
+    assign tlb_inval_Q103H.vpn            = tlb_inval_vpn_Q103H;
+
     n2l_tlb #(
         .ENTRIES (n2l_pkg::TLB_ENTRIES)
     ) u_rv_tlb_fetch (
         .clk          (clk),
         .rst          (rst),
-        .flush        (mmu_ctrl.flush_Q102H),
+        .inval        (tlb_inval_Q103H),
         .lookup_vpn   (itlb_lookup_vpn_Q100H),
         .lookup_event (itlb_lookup_event_Q100H),
         .fill_valid   (itlb_fill_Q100H),
@@ -577,7 +607,7 @@ module n2l_mmu
     ) u_rv_tlb_data (
         .clk          (clk),
         .rst          (rst),
-        .flush        (mmu_ctrl.flush_Q102H),
+        .inval        (tlb_inval_Q103H),
         .lookup_vpn   (dtlb_lookup_vpn_Q102H),
         .lookup_event (dtlb_lookup_event_Q102H),
         .fill_valid   (dtlb_fill_Q102H),
@@ -610,11 +640,11 @@ module n2l_mmu
     // Pending fetch fault: recorded with the PC the walk faulted for, presented
     // while that PC is still the fetch, cleared when the faulting fetch enters
     // the pipeline (it retires as the trap), when the PC is redirected, or by
-    // a flush (the handler that repaired the PTE fenced)
+    // an invalidation (the handler that repaired the PTE fenced)
     assign fetch_fault_set_Q100H = fetch_walk_ends_Q102H && next_fault_Q102H;
     assign next_fetch_fault_valid_Q100H =
         fetch_fault_set_Q100H ? 1'b1 :
-        (fetch_advance_Q100H || fetch_redirect_Q100H || mmu_ctrl.flush_Q102H) ? 1'b0 :
+        (fetch_advance_Q100H || fetch_redirect_Q100H || mmu_ctrl.inval_Q102H) ? 1'b0 :
                                                                                 fetch_fault_valid_Q100H;
     `N2A_DFF_RST(fetch_fault_valid_Q100H, next_fetch_fault_valid_Q100H, clk, rst)
     `N2A_DFF_RST_EN(fetch_fault_vaddr_Q100H, captured_vaddr_Q102H, clk, fetch_fault_set_Q100H, rst, '0)
@@ -700,7 +730,7 @@ module n2l_mmu
     // bound assertions): counted per retry, cleared when a walk ends or is
     // dropped for any other reason
     assign next_pte_retry_count_Q102H =
-        (walk_ends_Q102H || fetch_kill_Q102H || ((mmu_state_Q102H != n2l_pkg::MMU_IDLE) && mmu_ctrl.flush_Q102H))
+        (walk_ends_Q102H || fetch_kill_Q102H || ((mmu_state_Q102H != n2l_pkg::MMU_IDLE) && mmu_ctrl.inval_Q102H))
             ? 2'd0 :
         (mmu_pte_retry_Q102H && mmu_Q102H.busy && (pte_retry_count_Q102H != 2'd3))
             ? pte_retry_count_Q102H + 2'd1 : pte_retry_count_Q102H;
@@ -764,12 +794,25 @@ module n2l_mmu
                      (mmu_state_Q102H == n2l_pkg::MMU_IDLE))
     `N2A_ASSERT_ERROR(mmu_pte_retry_bounded, clk, rst,
                  mmu_pte_retry_Q102H |-> (pte_retry_count_Q102H < 2'd2))
-    // A flush drops the walk in flight and starts none: the walker is idle
-    // in the next cycle, and no fill landed in the flush cycle
-    `N2A_ASSERT_ERROR(mmu_flush_drops_walk, clk, rst,
-                 $past(mmu_ctrl.flush_Q102H) |-> (mmu_state_Q102H == n2l_pkg::MMU_IDLE))
-    `N2A_ASSERT_ERROR_NEVER(mmu_fill_in_flush_cycle, clk, rst,
-                       mmu_ctrl.flush_Q102H && (itlb_fill_Q100H || dtlb_fill_Q102H))
+    // An invalidation drops the walk in flight and starts none: the walker
+    // is idle in the next cycle, and no fill lands in the request cycle or
+    // in the cycle its registered form is applied, nor does a walk start
+    // there (the walk race of MAS.md "TLB invalidation")
+    `N2A_ASSERT_ERROR(mmu_inval_drops_walk, clk, rst,
+                 $past(mmu_ctrl.inval_Q102H) |-> (mmu_state_Q102H == n2l_pkg::MMU_IDLE))
+    `N2A_ASSERT_ERROR_NEVER(mmu_fill_in_inval_cycle, clk, rst,
+                       (mmu_ctrl.inval_Q102H || tlb_inval_Q103H.valid) &&
+                       (itlb_fill_Q100H || dtlb_fill_Q102H))
+    `N2A_ASSERT_ERROR_NEVER(mmu_walk_start_while_inval_pending, clk, rst,
+                       tlb_inval_Q103H.valid && mmu_start_Q102H)
+    // The registered request is applied before any younger D-TLB lookup:
+    // its cycle has no held-slot lookup and no Q103H access issue (Q103H
+    // holds the fence itself), and no second request follows it (the fence
+    // refetches its successor)
+    `N2A_ASSERT_ERROR_NEVER(mmu_no_dtlb_lookup_while_inval_pending, clk, rst,
+                       tlb_inval_Q103H.valid && ((xs_state_Q102H == XS_LOOKUP) || lookup_event_Q103H))
+    `N2A_ASSERT_ERROR_NEVER(mmu_inval_back_to_back, clk, rst,
+                       tlb_inval_Q103H.valid && mmu_ctrl.inval_Q102H)
     // The held-slot answer is the data side's only: never during a fetch
     // walk, at most one fault, held unchanged until the slot leaves, and a
     // translation keeps the page offset of the captured address.
@@ -817,7 +860,8 @@ module n2l_mmu
                        fetch_Q100H.page_fault && fetch_Q100H.access_fault)
     // A fetch walk that translated fills the I-TLB, so the PC it walked for
     // matches in the next cycle; a walk that faulted answers that PC with its
-    // fault instead; a flush empties both TLBs; a walk fills only its side.
+    // fault instead; the cycle an invalidation lands answers no lookup; a
+    // walk fills only its side.
     `N2A_ASSERT_ERROR(mmu_fetch_fill_hits, clk, rst,
                  ($past(itlb_fill_Q100H) && (fetch_vaddr_Q100H == captured_vaddr_Q102H)) |->
                      itlb_Q100H.match)
@@ -825,11 +869,11 @@ module n2l_mmu
     `N2A_ASSERT_ERROR(mmu_fill_names_requester, clk, rst,
                  (itlb_fill_Q100H |-> captured_fetch_Q102H) and (dtlb_fill_Q102H |-> !captured_fetch_Q102H))
     `N2A_ASSERT_ERROR(mmu_fetch_fault_answers_pc, clk, rst,
-                 ($past(fetch_fault_set_Q100H && !fetch_redirect_Q100H && !mmu_ctrl.flush_Q102H) &&
+                 ($past(fetch_fault_set_Q100H && !fetch_redirect_Q100H && !mmu_ctrl.inval_Q102H) &&
                   (fetch_vaddr_Q100H == captured_vaddr_Q102H) && csr_mmu_Q102H.fetch_enable) |->
                      (fetch_Q100H.page_fault || fetch_Q100H.access_fault))
-    `N2A_ASSERT_ERROR(mmu_flush_empties_tlbs, clk, rst,
-                 $past(mmu_ctrl.flush_Q102H) |-> (!itlb_Q100H.match && !dtlb_Q102H.match))
+    `N2A_ASSERT_ERROR(mmu_inval_masks_tlbs, clk, rst,
+                 tlb_inval_Q103H.valid |-> (!itlb_Q100H.match && !dtlb_Q102H.match))
     // A walk is only requested for a translated fetch that neither hits nor
     // has a recorded fault.
     `N2A_ASSERT_ERROR(mmu_fetch_request_needs_miss, clk, rst,
@@ -837,17 +881,17 @@ module n2l_mmu
 
     // Passive PMON observations; no event feeds functional control.
     // Keep a logical miss pending across PTE-cache retry/restarted walks.
-    // Context flush/redirect or consuming the access ends that observation.
+    // Invalidation/redirect or consuming the access ends that observation.
     logic pmon_fetch_pending, pmon_data_pending;
     logic next_pmon_fetch_pending, next_pmon_data_pending;
-    assign next_pmon_fetch_pending = (mmu_ctrl.flush_Q102H || fetch_redirect_Q100H || fetch_advance_Q100H)
+    assign next_pmon_fetch_pending = (mmu_ctrl.inval_Q102H || fetch_redirect_Q100H || fetch_advance_Q100H)
         ? 1'b0 : (pmon_events.itlb_miss || pmon_fetch_pending);
     // A data miss stays pending until its access is answered: the replayed
     // access's own D-TLB issue in Q103H (or its walk's fault), or the held
     // lr/sc/amo leaving, so the walk-filled entry is not a second hit and a
     // restarted walk is not a second miss
     assign next_pmon_data_pending =
-        (mmu_ctrl.flush_Q102H || lookup_event_Q103H ||
+        (mmu_ctrl.inval_Q102H || lookup_event_Q103H ||
          (replay_walk_end && (next_page_fault_Q102H || next_access_fault_Q102H)) ||
          ((xs_state_Q102H != XS_IDLE) && (!mmu_ctrl.data_slot_Q102H ||
                                           ((xs_state_Q102H == XS_RESULT) && mmu_ctrl.advance_Q102H))))

@@ -19,6 +19,7 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_g2_composed', 'n2l_reset_reservation', 'n2l_warm_rom_handshake',
              'n2l_pipeline_composed', 'n2l_pipeline_trap',
              'n2l_pipeline_warm_permission', 'n2l_pipeline_dirty_fence',
+             'n2l_pipeline_sfence_forms',
              'n2l_hostwin_soc',  # shared host window oracle over the halt closure
              'n2l_monitor_smoke',  # bring-up monitor over the halt closure (own control file first)
              'n2l_canonical_trap_vectors', 'n2l_canonical_baremetal', 'n2l_software_console',
