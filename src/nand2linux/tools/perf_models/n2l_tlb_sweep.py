@@ -20,6 +20,11 @@ Model (one per side, I and D):
   both TLBs). `selective` follows the privileged spec instead: satp accesses
   do not flush; sfence.vma with rs1 != x0 drops only that page's entries;
   with rs2 != x0 only non-global entries (G from the fill records).
+- `as_run` keeps the run's own leaf sizes. `kernel_mega` models a kernel
+  built with CONFIG_STRICT_KERNEL_RWX=n: every page of the kernel linear map
+  (PAGE_OFFSET 0xC0000000 over the 64 MiB of RAM, which holds the kernel
+  image) is a 4 MiB megapage leaf, as the RWX=y kernel maps it only until
+  mark_rodata splits it.
 The estimate is delta-misses x the measured charged XLATE cycles per fill of
 the same run (I: XLATE_ITLB; D: DWALK + REPLAY + HELD). It is first order: it
 assumes every avoided walk saves the average walk's charged cycles and that
@@ -48,6 +53,9 @@ FORMS = ('sfence_all', 'sfence_addr', 'sfence_asid', 'sfence_addr_asid', 'satp_w
 DEFAULT_ENTRIES = (8, 16, 32, 64)
 POLICIES = ('rr', 'lru')
 FLUSHES = ('full', 'selective')
+MAPPINGS = ('as_run', 'kernel_mega')
+# Kernel linear map of the pinned image (Sv32 PAGE_OFFSET, 64 MiB of RAM)
+KERNEL_LINEAR_VPNS = (0xC0000000 >> 12, (0xC0000000 + (64 << 20)) >> 12)
 PAGE_SHIFT = 12
 VPN0_BITS = 10
 
@@ -131,7 +139,9 @@ class ModelTlb:
             self.drop(key)
 
 
-def page_key(vpn, mega):
+def page_key(vpn, mega, kernel_mega=False):
+    if kernel_mega and KERNEL_LINEAR_VPNS[0] <= vpn < KERNEL_LINEAR_VPNS[1]:
+        return ('M', vpn >> VPN0_BITS)
     return ('M', vpn >> VPN0_BITS) if (vpn >> VPN0_BITS) in mega else ('P', vpn)
 
 
@@ -154,7 +164,7 @@ def flush(tlbs, form, rs1, rs2, rule, glob):
             tlb.drop(key)
 
 
-def replay(streams, entries, policy, rule):
+def replay(streams, entries, policy, rule, mapping='as_run'):
     """Misses per side and phase of one configuration over several job streams
     (each job restarts from an empty TLB, like a restored snapshot window)."""
     misses = {side: {} for side in SIDES}
@@ -164,7 +174,7 @@ def replay(streams, entries, policy, rule):
         for rec in stream:
             if rec[0] == 'ref':
                 _, side, vpn, phase = rec[:4]
-                if not tlbs[side].lookup(page_key(vpn, mega)):
+                if not tlbs[side].lookup(page_key(vpn, mega, mapping == 'kernel_mega')):
                     misses[side][phase] = misses[side].get(phase, 0) + 1
             elif rec[0] == 'flush':
                 flush(tlbs, rec[1], rec[2], rec[3], rule, glob)
@@ -184,22 +194,22 @@ def measured(table):
     return sum(v for phase, v in table.items() if phase != WARMUP_PHASE)
 
 
-def sweep(streams, costs, instret, cpi, entries=DEFAULT_ENTRIES, policies=POLICIES, flushes=FLUSHES):
+def sweep(streams, costs, instret, cpi, entries=DEFAULT_ENTRIES, policies=POLICIES, flushes=FLUSHES,
+          mappings=MAPPINGS):
     """costs: {'i': cycles per fill, 'd': ...}; instret, cpi: the measured
     (non-warmup) totals of the same run. Rows are relative to the RTL
     configuration (8 entries, rr, full) as modeled, so the model's own error
     on the RTL configuration cancels."""
     rows = []
     reference = None
-    for flush_rule in flushes:
-        for policy in policies:
-            for size in entries:
-                misses = replay(streams, size, policy, flush_rule)
-                row = {'entries': size, 'policy': policy, 'flush': flush_rule,
-                       'misses': {side: measured(misses[side]) for side in SIDES}}
-                if (size, policy, flush_rule) == (8, 'rr', 'full'):
-                    reference = row
-                rows.append(row)
+    for mapping in mappings:
+        for flush_rule in flushes:
+            for policy in policies:
+                for size in entries:
+                    row = replay_row(streams, size, policy, flush_rule, mapping)
+                    if (size, policy, flush_rule, mapping) == (8, 'rr', 'full', 'as_run'):
+                        reference = row
+                    rows.append(row)
     if reference is None:
         reference = replay_row(streams, 8, 'rr', 'full')
     for row in rows:
@@ -210,9 +220,9 @@ def sweep(streams, costs, instret, cpi, entries=DEFAULT_ENTRIES, policies=POLICI
     return {'reference': reference, 'rows': rows}
 
 
-def replay_row(streams, size, policy, rule):
-    misses = replay(streams, size, policy, rule)
-    return {'entries': size, 'policy': policy, 'flush': rule,
+def replay_row(streams, size, policy, rule, mapping='as_run'):
+    misses = replay(streams, size, policy, rule, mapping)
+    return {'entries': size, 'policy': policy, 'flush': rule, 'mapping': mapping,
             'misses': {side: measured(misses[side]) for side in SIDES}}
 
 
@@ -248,9 +258,9 @@ def main(argv=None):
     print(f"validation (8 rr full): model misses {result['reference']['misses']} vs trace fills "
           f"{result['validation']['real_fills']} vs counters {result['validation']['counter_fills']}")
     print(f"cycles per fill I {costs['i']:.2f} D {costs['d']:.2f}; instret {instret}; CPI {cpi:.4f}")
-    print(f"{'flush':9} {'policy':6} {'N':>3} {'I mpki':>8} {'D mpki':>8} {'dCPI':>8} {'IPC':>7}")
+    print(f"{'mapping':11} {'flush':9} {'policy':6} {'N':>3} {'I mpki':>8} {'D mpki':>8} {'dCPI':>8} {'IPC':>7}")
     for row in result['rows']:
-        print(f"{row['flush']:9} {row['policy']:6} {row['entries']:>3} {row['mpki']['i']:8.3f} "
+        print(f"{row['mapping']:11} {row['flush']:9} {row['policy']:6} {row['entries']:>3} {row['mpki']['i']:8.3f} "
               f"{row['mpki']['d']:8.3f} {row['delta_cpi']:8.4f} {100 * row['ipc_gain']:6.2f}%")
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=2) + '\n')

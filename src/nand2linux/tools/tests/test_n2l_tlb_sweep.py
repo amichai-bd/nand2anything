@@ -45,6 +45,11 @@ class ModelTest(unittest.TestCase):
         misses = sweep.replay([stream], 8, 'rr', 'full')
         self.assertEqual(misses['d'], {1: 1})
 
+    def test_kernel_mega_mapping_covers_the_linear_map(self):
+        kernel = [ref('d', 0xC0000 + k) for k in range(16)] + [ref('d', 0x10000 + k) for k in range(2)]
+        self.assertEqual(sweep.replay([kernel], 8, 'rr', 'full', 'as_run')['d'][1], 18)
+        self.assertEqual(sweep.replay([kernel], 8, 'rr', 'full', 'kernel_mega')['d'][1], 3)
+
     def test_flush_rules(self):
         stream = [('fill', 'd', 0x10, 1, False, True), ref('d', 0x10), ref('d', 0x11),
                   ('flush', 'satp_write', 0, 0, 1), ref('d', 0x10), ref('d', 0x11),
@@ -59,7 +64,7 @@ class ModelTest(unittest.TestCase):
     def test_sweep_is_relative_to_the_rtl_configuration(self):
         stream = [ref('i', p, phase=ph) for ph in (15, 1) for p in [1, 2, 3] * 3]
         result = sweep.sweep([stream], {'i': 10.0, 'd': 5.0}, instret=1000, cpi=2.0, entries=(2, 8),
-                             policies=('rr',), flushes=('full',))
+                             policies=('rr',), flushes=('full',), mappings=('as_run',))
         rows = {r['entries']: r for r in result['rows']}
         self.assertEqual(rows[8]['delta_cpi'], 0.0)
         self.assertEqual(rows[2]['misses']['i'], 9)      # warmup misses never count
