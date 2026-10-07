@@ -4950,10 +4950,32 @@
       }
     },
     "check:doom:quartus-elaborate:de10-lite": {
-      "heavy": true
+      "heavy": true,
+      "level": "level1",
+      "measurement": {
+        "entry": "check:doom:quartus-elaborate:de10-lite",
+        "run_id": "f5c4992497624ea3bd3ae559bcbbc899",
+        "profile": "quartus251std-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 21.951228384998103,
+        "result": "PASS",
+        "recipe_sha256": "48863e2aaf5bdf30cc0e602af813d9812eb5e98561d96f3546bbf621216a3f2a",
+        "revision": "b678d4a5cef3be367e72bb4111fb84bbbd034190"
+      }
     },
     "check:doom:quartus-elaborate:de2-115": {
-      "heavy": true
+      "heavy": true,
+      "level": "level1",
+      "measurement": {
+        "entry": "check:doom:quartus-elaborate:de2-115",
+        "run_id": "f64ea9f57a754683ad806ce919b489b4",
+        "profile": "quartus251std-python312-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 24.07819603000098,
+        "result": "PASS",
+        "recipe_sha256": "d49c7cb16fadb985de8abf8508f1b92d7d3adc5ebd45078fc3e6c18f8c819f0b",
+        "revision": "b678d4a5cef3be367e72bb4111fb84bbbd034190"
+      }
     }
   }
 }
