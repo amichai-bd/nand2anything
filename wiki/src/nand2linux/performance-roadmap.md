@@ -56,6 +56,8 @@ result. Board PMON intervals remain the physical counterpart. Every
 performance-relevant PR also commits a per-PR record to the
 [performance history](../../perf-history/README.md), so the measured trajectory
 accumulates with the code.
+Owner decisions, their studies (including rejected options) and their
+measured outcomes are in the [performance decision log](perf/decisions.md).
 
 ## First measurement foundation: CSR performance monitor
 

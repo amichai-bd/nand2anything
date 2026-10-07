@@ -257,6 +257,11 @@ unredistributable tool output.
   the tool. Avoid historical delivery notes in current specifications.
 - Keep HTML presentations in `wiki/presentations/` and list them in its `README.md`.
 - Track deferred work in issues, not ownerless TODO prose.
+- Record run evidence in the wiki before the PR merges: performance-history
+  records in [`wiki/perf-history/`](wiki/perf-history/README.md), and n2l
+  performance studies and decisions in
+  [`wiki/src/nand2linux/perf/`](wiki/src/nand2linux/perf/decisions.md).
+  `agent-flow` owns the procedure.
 
 ## Skills
 

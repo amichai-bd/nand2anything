@@ -86,6 +86,26 @@ owns this rule and its single skip rule. A later push that changes anything
 else re-runs Fast and replaces the record. Review and regression still cover
 the exact PR head.
 
+A nand2linux performance study (an attribution split, an offline model or a
+design gate that ends in an owner decision) records its result in the wiki,
+not only in `workdir/` or issue comments:
+
+1. Write `wiki/src/nand2linux/perf/studies/<issue>.md`: the question, the
+   measured cause table, every option with its gain, including rejected
+   options and why, the decision, and links to the issue comments and PRs.
+   No raw logs.
+2. Add or update the owner's decision in the
+   [decision log](../../../wiki/src/nand2linux/perf/decisions.md), which owns
+   the entry format.
+3. Commit the study's small analysis model, if any, under
+   `src/nand2linux/tools/perf_models/` with a deterministic unit test on
+   synthetic input; never commit raw traces.
+
+Land these in the PR that delivers the decision, or in a documentation PR
+for a study without one, before that PR merges or the study issue closes.
+When a later PR measures a decided change, it adds the measured outcome to the
+decision entry.
+
 ## 4. Commit, push, and open a draft PR
 
 Review the diff and confirm only issue-owned changes are present. Commit with
