@@ -269,21 +269,99 @@ setup 2.329 ns, read hold 23.873 ns, write setup 7.862 ns and write hold
 leaves through the L14 fabric route described above.
 
 The overall worst setup paths are SDRAM pin paths with a half-cycle
-relationship to the inverted forwarded clock. The full-cycle system-clock
-paths at the slow 85 C corner, by owning feature:
+relationship to the inverted forwarded clock. The current system-clock path
+analysis is the [timing baseline](#timing-baseline-and-50-mhz-analysis).
 
-| Path class | DE2-115 | DE2-115 levels | DE10-Lite |
-| --- | ---: | ---: | ---: |
-| D-cache lookup: per-set valid/dirty/PLRU metadata, hit and victim select to `regs_q.state` | 8.848 ns | 31 | 15.880 ns |
-| Q102H rs1 forwarding, effective address, MMIO ready, Q102H advance, fetch accept to I-cache request capture | 11.677 ns | 24 | 9.903 ns |
-| Q102H store data into the framebuffer palette response | | | 8.642 ns |
-| Q102H resolution to the RAS top/count and entries | 12.763 ns | | 10.111 ns |
-| Q102H resolution to the BTB update | 13.303 ns | | 10.872 ns |
-| D-cache next-line prefetch install | 23.331 ns | | 25.550 ns |
-| RV32M multiply, operand register to product register | 28.606 ns | | 28.439 ns |
+### Timing baseline and 50 MHz analysis
 
-No path through the multiplier is among the 400 worst system-clock paths on
-either board.
+Source `4fc59c7` (nand2doom and common RTL identical to `1ce8014`), Quartus
+Prime 25.1std.0 Build 1129 Lite Edition, native WSL Linux, fitter seed 1.
+The 25 MHz builds are the `quartus.py --board BOARD` hardware build, which
+passes the full gate. DE10-Lite uses 25,615 LEs (51%), 1,919 LABs (62%) and
+171 of 182 M9Ks; DE2-115 uses 27,886 LEs (24%), 2,113 LABs (30%) and 317 of
+432 M9Ks. The 50 MHz rows are the scratch what-if
+(`n2d_timing.py --board BOARD --mhz 50`): the same sources, refitted
+against a 20 ns system clock. That is analysis only; the shipped constraints
+stay at 25 MHz. Rerunning either step is one command per board
+([build specification](../../../tools/build/SPEC.md#timing-analysis)).
+
+Quartus Fmax counts register-to-register paths only; it is the same
+restricted and unrestricted on every row. Setup slack is the worst per clock,
+I/O included:
+
+| Board, fit | Corner | System Fmax | System setup | `sdram_clock` setup | `vga_dac_clock` setup | `jtag_tck` setup |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| DE10-Lite, 25 MHz | Slow 85 C | 34.88 MHz | 4.806 ns | 9.831 ns | | 27.449 ns |
+| DE10-Lite, 25 MHz | Slow 0 C | 37.60 MHz | 5.447 ns | 10.396 ns | | 28.266 ns |
+| DE10-Lite, 25 MHz | Fast 0 C | 63.91 MHz | 8.688 ns | 13.689 ns | | 33.538 ns |
+| DE2-115, 25 MHz | Slow 85 C | 34.83 MHz | 5.601 ns | 5.911 ns | 9.587 ns | 26.242 ns |
+| DE2-115, 25 MHz | Slow 0 C | 38.04 MHz | 6.267 ns | 6.947 ns | 10.279 ns | 27.330 ns |
+| DE2-115, 25 MHz | Fast 0 C | 64.81 MHz | 8.467 ns | 11.041 ns | 14.511 ns | 32.375 ns |
+| DE10-Lite, 50 MHz what-if | Slow 85 C | 47.79 MHz | -4.353 ns | 1.528 ns | | 28.850 ns |
+| DE10-Lite, 50 MHz what-if | Slow 0 C | 52.02 MHz | -3.737 ns | 1.917 ns | | 29.550 ns |
+| DE10-Lite, 50 MHz what-if | Fast 0 C | 68.98 MHz | -0.842 ns | 4.222 ns | | 34.231 ns |
+| DE2-115, 50 MHz what-if | Slow 85 C | 47.13 MHz | -2.319 ns | -1.016 ns | 2.320 ns | 27.273 ns |
+| DE2-115, 50 MHz what-if | Slow 0 C | 51.45 MHz | -1.855 ns | -0.272 ns | 2.846 ns | 28.258 ns |
+| DE2-115, 50 MHz what-if | Fast 0 C | 69.21 MHz | -0.381 ns | 2.737 ns | 5.740 ns | 32.944 ns |
+
+`jtag_tck` is a 100 ns clock (Fmax 21 to 32 MHz). The 25 MHz builds had no
+timing pressure, so their 35 MHz register Fmax understates the logic: at 50
+MHz the fitter reaches 47 to 48 MHz on the same RTL.
+
+At Slow 85 C every worst system-clock path is one of two long combinational
+cones, with 20 to 25 logic levels and 28.3 to 28.7 ns of data delay at 25 MHz.
+67% to 72% of that is routing. Of the 2,000 worst endpoints at 25 MHz, all
+but one start in Q102H or the I-cache request register:
+
+| Cause | Chain | DE10-Lite, 25 MHz fit | DE2-115, 25 MHz fit | 50 MHz what-if (DE10-Lite / DE2-115) |
+| --- | --- | ---: | ---: | ---: |
+| A. Q102H operand to fetch request | `slot_Q102H.instruction`, rs1 forwarding, effective-address adder, system MMIO decode (framebuffer, video, keyboard), `data_request_ready`, `advance_Q102H`, late flush, RAS pop/push, IF `request_accept`, to `u_icache` `request_address`, IF `pc`/`outstanding_pc`, PMON `pending`, `minstret`, divider, BTB/RAS arrays, keyboard FIFO and debug engine | 11.334 ns, 25 levels (PMON `pending`); 11.683 ns, 22 levels (I-cache request) | 13.098 ns, 20 levels | -0.927 / -1.216 ns |
+| B. I-cache hit to fetch request | `u_icache` `request_address` (M9K read), way compare and `selected_hit_way`, bypassed `cpu_response_data`, IF return/branch predecode (`head_return`, `predicted_taken`), queue valid, `request_accept`, back to `request_address`, `pc` and `outstanding_pc` | 11.723 ns, 22 levels | 11.289 ns, 24 levels | -0.066 / 0.449 ns |
+| C. SDRAM DQ read capture | `DRAM_DQ` input (7 ns external delay after inverted `DRAM_CLK`) to `u_sdram` `read_data`, a half-cycle relationship | 4.806 ns | 5.601 ns | -4.353 / -2.319 ns |
+| D. SDRAM command and data outputs | `u_sdram` `state`/`beat` decode to `DRAM_ADDR`/`DRAM_WE_N`/`DRAM_CAS_N`/`DRAM_DQ`, half cycle to `sdram_clock` | 9.831 ns | 5.911 ns | 1.528 / -1.016 ns |
+
+Under cause A, independent features sit near zero at 50 MHz. D-cache
+prefetch-buffer match to the arbiter and the SDRAM command decode had 14.062
+and 15.674 ns at 25 MHz, and 0.385 / 0.819 ns at 50 MHz. Q102H to the
+framebuffer scan-RAM write enable had 14.365 and 16.560 ns, then 0.626 /
+0.788 ns. The palette to `VGA_G` slow output had 0.384 ns on DE10-Lite. The
+RV32M product register to the cause-A cone had 0.059 / 0.042 ns. The
+multiplier itself (operand to product, 3 levels, 9.2 to 9.4 ns) has 28 ns
+of slack at 25 MHz.
+
+The cause-C and cause-D paths do not scale with the register Fmax. Their
+arrival is fixed after the inverted launch edge at mid-cycle. Requiring
+slack of at least zero gives a period limit of `2 x (half-period - slack)`:
+
+| Board | Register Fmax (25 MHz fit / 50 MHz fit) | DQ capture limit (25 / 50) | SDRAM output limit (25 / 50) | Implied maximum system clock |
+| --- | ---: | ---: | ---: | ---: |
+| DE10-Lite | 34.9 / 47.8 MHz | 32.9 / 34.8 MHz | 49.2 / 59.0 MHz | 32.9 MHz as built; about 35 MHz with refitting; DQ capture limits it |
+| DE2-115 | 34.8 / 47.1 MHz | 34.7 / 40.6 MHz | 35.5 / 45.4 MHz | 34.7 MHz as built; about 40 MHz with refitting; DQ capture limits it, then the core and SDRAM outputs |
+
+Reaching 50 MHz (20 ns) therefore needs four changes, all owned by
+[#77](https://github.com/amichai-bd/nand2anything/issues/77) unless noted:
+
+1. SDRAM clocking (causes C and D). The inverted-clock, half-cycle scheme
+   cannot close: DQ capture lands 12.3 to 14.4 ns after the launch edge,
+   against a 10 ns half period. Use a phase-shifted PLL output for `DRAM_CLK`, and capture
+   DQ in a full cycle or on a phase-tuned capture clock. Register commands,
+   address and write data in I/O registers. On DE10-Lite `DRAM_CLK` still
+   leaves L14 through fabric.
+2. Cause A: register the data address and MMIO decode, so that
+   `data_request_ready` no longer reaches `advance_Q102H` and the fetch
+   request combinationally. This is the split cache timing of
+   [#124](https://github.com/amichai-bd/nand2anything/issues/124): a
+   registered address and a late hit verdict.
+3. Cause B: break the I-cache response to fetch request loop. Use a
+   registered fetch address with a late verdict (#124), or predict from the
+   queue head only, without the bypass, as the
+   [core MAS](../core/MAS.md) already names.
+4. The near-zero 50 MHz paths listed under cause A, the 10 ns LED/VGA output
+   budgets, and the retuned constants listed in #77.
+
+The cause-A and cause-B fixes need 1 to 1.3 ns more at Slow 85 C on top of
+the 50 MHz refit, 5% to 6% of the period. That still leaves the near-zero paths above with
+no margin.
 
 ### Asynchronous inputs and slow outputs
 

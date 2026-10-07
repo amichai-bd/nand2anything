@@ -303,7 +303,9 @@ inputs as the hardware build under `workdir/timing/PROJECT_<MHz>mhz/`, runs
 corner, Fmax per clock, worst setup/hold/recovery/removal slack and TNS per clock domain, and the
 worst setup paths with one path per endpoint. A clock other than 25 MHz adds a
 scratch override after `derive_pll_clocks` in the staged SDC copy, redefining
-the PLL system clock period; the fitter then optimizes against that period.
+the PLL system clock period from the derived clock's own PLL input pin
+(`get_clock_info -master_clock_pin`, unescaped); the fitter then optimizes
+against that period.
 The shipped SDC and QSF are never modified. Results are `timing.json` and a
 `timing.md` table whose path rows are classified by source/destination
 hierarchy and mapped to the owning roadmap work item. `--sta-only` reruns the

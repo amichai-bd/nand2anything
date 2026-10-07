@@ -67,6 +67,10 @@ class TimingTests(unittest.TestCase):
         self.assertTrue(text.endswith(SDC.split("derive_pll_clocks\n")[1]))
         self.assertIn("-multiply_by 50 -divide_by 50", text)
         self.assertEqual(1, text.count("create_generated_clock -name $what_if_name"))
+        # The PLL input pin comes from the derived clock, unescaped: an escaped
+        # get_pins pattern matched nothing and Quartus silently kept 25 MHz.
+        self.assertIn("-source [get_pins [get_clock_info -master_clock_pin $what_if_clock]]", text)
+        self.assertNotIn("\\[", text.split("derive_pll_clocks\n")[1].split("# JTAG")[0])
         # The shipped file itself is never the what-if.
         self.assertNotIn("what_if", SDC)
 
@@ -144,9 +148,10 @@ class TimingTests(unittest.TestCase):
             self.skipTest("markdown-it-py is not installed")
         mas = (ROOT / "wiki/src/nand2doom/fpga/MAS.md").read_text()
         rendered = MarkdownIt().enable("table").render(mas)
-        self.assertIn("<td><code>u_core|regs_q.instruction[23]</code> through <code>Mult2</code> to "
-                      "<code>u_register_file|registers_q</code></td>\n"
-                      "<td>RV32M multiply result to register write</td>", rendered)
+        self.assertIn("<td>C. SDRAM DQ read capture</td>\n"
+                      "<td><code>DRAM_DQ</code> input (7 ns external delay after inverted "
+                      "<code>DRAM_CLK</code>) to <code>u_sdram</code> <code>read_data</code>, "
+                      "a half-cycle relationship</td>", rendered)
 
     def test_sta_only_refuses_a_clock_other_than_the_analyzed_one(self):
         workdir = ROOT / "workdir"
