@@ -1,4 +1,4 @@
-"""Actual accepted dirty-D probe and fence with owed I-cache terminal effects."""
+"""A dirty D line, fence.i (D-cache clean), then fetch refills the new code from RAM; fence with owed I-cache terminal effects."""
 import json
 from pathlib import Path
 
@@ -15,16 +15,14 @@ async def dirty_probe_fence(dut):
     words,names,replacement,expected_line = dirty_fence_program()
     await initialize(dut)
     await load_words(dut,words)
-    fields = ('instruction_invalidate','probe_valid','probe_accepted','probe_line',
-              'probe_response','probe_hit','probe_data','ic_accept','ic_accept_line',
+    fields = ('instruction_invalidate','ic_accept','ic_accept_line',
               'ic_accept_tag','ic_terminal','ic_terminal_line','ic_hit_terminal','ic_hit_line',
               'ic_drained','ic_owners_drained','ic_invalidating','ic_clear_tags','ic_buffer_write','ic_array_write',
               'ic_array_address','ic_array_data','ic_far_request','ic_far_line',
               'dc_writeback','dc_writeback_line','core_accept','core_write',
               'core_address','core_data','core_mask','slot_pc')
-    rows,records,probes = [],[],[]
+    rows,records = [],[]
     owners = {}
-    probe_owner = None
     stopped = False
     try:
         for cycle in range(59900):
@@ -37,14 +35,6 @@ async def dirty_probe_fence(dut):
             if r['ic_accept']:
                 assert r['ic_accept_line'] not in owners and len(owners)<2, r
                 owners[r['ic_accept_line']] = r['ic_accept_tag']
-            if r['probe_accepted']:
-                assert r['probe_valid'] and probe_owner is None, r
-                probe_owner = (cycle,r['probe_line'])
-            if r['probe_response']:
-                assert probe_owner is not None, r
-                probes.append(dict(accepted=probe_owner[0],line=probe_owner[1],
-                                   response=cycle,hit=r['probe_hit'],data=r['probe_data']))
-                probe_owner = None
             if r['ic_drained'] or r['ic_owners_drained']:
                 assert not r['owners_before'] and not r['ic_array_write'] and not r['ic_terminal'], r
                 if r['ic_drained']:assert not r['ic_accept'], r
@@ -81,20 +71,18 @@ async def dirty_probe_fence(dut):
         assert [(r['core_address'],r['core_data'],r['core_mask']) for r in accepted] == expected_stores, accepted
         assert all(r['core_write'] for r in accepted)
         target = names['target'] >> 4
-        dirty = [p for p in probes if p['line'] == target]
-        assert len(dirty)==1 and dirty[0]['hit'] and dirty[0]['data']==expected_line, dirty
         target_retire = next(c for c,r in records if r['pc'] == names['target'])
-        assert accepted[0]['cycle'] < dirty[0]['accepted'] < dirty[0]['response'] < target_retire, (accepted,dirty,records)
-        # The modified word differs from the loaded far-memory image. fence.i
-        # cleans the D-cache (#241): the dirty line is written back exactly
-        # once, before the post-fence probe, and stays valid, so the probe
-        # still hits it.
+        # The modified word differs from the loaded far-memory image. There is
+        # no D-cache probe (#242): fence.i cleans the D-cache (#241), writing
+        # the dirty line back exactly once, and only then does the I-cache's
+        # refill of that line read RAM; the line it installs carries the store
         assert words[(names['target']-BASE)//4] != replacement
         cleaned = [r['cycle'] for r in rows if r['dc_writeback'] and r['dc_writeback_line']==target]
-        assert len(cleaned) == 1 and cleaned[0] < dirty[0]['accepted'], (cleaned, dirty)
-        assert not any(r['ic_far_request'] and r['ic_far_line']==target for r in rows)
+        assert len(cleaned) == 1 and accepted[0]['cycle'] < cleaned[0], (cleaned, accepted)
+        refills = [r['cycle'] for r in rows if r['ic_far_request'] and r['ic_far_line']==target]
+        assert refills and min(refills) > cleaned[0], ('fetch refill before the clean', refills, cleaned)
         writes = [r for r in rows if r['ic_array_write'] and r['ic_array_data']==expected_line]
-        assert writes and min(r['cycle'] for r in writes) > dirty[0]['response'], writes
+        assert writes and cleaned[0] < min(r['cycle'] for r in writes) < target_retire, (writes, cleaned)
         fences = [r for r in rows if r['instruction_invalidate']]
         assert len(fences)==1, fences
         fence = fences[0]
@@ -129,10 +117,10 @@ async def dirty_probe_fence(dut):
         assert effects, 'fence did not cover an owed fill array effect'
         eventual_idle = next(r['cycle'] for r in rows if r['cycle'] >= resumed and r['ic_drained'])
         Path('dirty-probe-fence-result.json').write_text(json.dumps(dict(
-            probe=dirty[0],fence=fence['cycle'],owed=owed,
+            cleaned=cleaned[0],refill=min(refills),fence=fence['cycle'],owed=owed,
             terminal_cycles=[r['cycle'] for r in terminal],
             array_effect_cycles=[r['cycle'] for r in effects],sweep=sweep['cycle'],
             invalidation_ends=resumed,drained=eventual_idle,target_retire=target_retire),indent=2)+'\n')
     finally:
         Path('dirty-probe-fence.json').write_text(json.dumps(dict(
-            rows=rows,records=records,probes=probes,names=names,words=words),indent=2)+'\n')
+            rows=rows,records=records,names=names,words=words),indent=2)+'\n')
