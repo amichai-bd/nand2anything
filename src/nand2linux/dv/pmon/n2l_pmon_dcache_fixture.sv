@@ -101,7 +101,11 @@ module n2l_pmon_dcache_fixture #(
     // complete; nothing admitted, issuing, filling, buffered, probing or
     // serving a host read remains (a producers_stopped term)
     output logic                             init_done,
-    output logic                             drained
+    output logic                             drained,
+    // fence.i clean (n2l_soc): the fence pulse, the I-cache's quiet, busy
+    input  logic                             clean_start,
+    input  logic                             clean_fetch_quiet,
+    output logic                             clean_busy
 );
     n2l_dcache #(.SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH(DCACHE_WAY_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
     assign obs_set_bits = 8'(DCACHE_SET_ADRS_WIDTH);

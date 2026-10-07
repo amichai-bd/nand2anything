@@ -78,7 +78,10 @@ module n2l_pmon_icache_fixture #(
     // complete; no lookup issuing or pending, no fill outstanding/buffered,
     // no fence.i sweep running (a producers_stopped term)
     output logic                             init_done,
-    output logic                             drained
+    output logic                             drained,
+    // fence.i D-cache clean handshake (n2l_soc)
+    input  logic                             dclean_busy,
+    output logic                             fetch_quiet
 );
     n2l_icache #(.SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH(ICACHE_WAY_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
     assign obs_set_bits = 8'(ICACHE_SET_ADRS_WIDTH);

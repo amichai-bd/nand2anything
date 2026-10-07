@@ -11,6 +11,10 @@ from src.nand2linux.dv.cache.test_store_misses import issue, finish
 from src.nand2linux.dv.pmon.test_pmon_cache import BASE, pattern
 
 
+SET_BITS, WAY_BITS = 6, 2  # the targets' DCACHE_SET_ADRS_WIDTH, product ways
+SWEEP_LOOKUPS = 1 << (SET_BITS + WAY_BITS)
+
+
 class MemorySystem:
     def __init__(self, d):
         self.d = d
@@ -25,6 +29,8 @@ class MemorySystem:
         self.operations = []
         self.max_owners = 0
         self.delay = 7
+        self.clean_lookups = []
+        self.clean_stalls = 0
 
     def byte(self, address):
         return (pattern(address >> 4) >> (8*(address & 15))) & 255
@@ -55,6 +61,13 @@ class MemorySystem:
         out = {name: int(getattr(d,name).value) for name in
                ('ready_Q102H','rd_word_Q105H','mem_hold_Q105H','pte_retry_Q105H','init_done','drained','mc_drained')}
         self.trace.append(dict(cycle=self.n, **out))
+        # fence.i clean: every CACHE_CLEAN_LU lookup, and sweep cycles
+        # stalled on write-back credit (between a sweep's first and last)
+        if int(d.obs_lookup_valid.value) and int(d.obs_lookup_op.value) == 0:
+            self.clean_lookups.append((self.n, int(d.obs_lookup_address.value)))
+        if (int(d.clean_busy.value) and len(self.clean_lookups) % SWEEP_LOOKUPS and
+                not int(d.ram_wr_ready.value)):
+            self.clean_stalls += 1
         if not int(d.rst.value):
             if self.accepted:
                 assert not out['drained'] and not out['mc_drained'], (
@@ -101,7 +114,8 @@ class MemorySystem:
         for name,value in dict(clk=0,rst=1,enable=1,lookup_addr_Q102H=BASE,
             lookup_valid_Q102H=0,lookup_write_Q102H=0,lookup_pte_Q102H=0,lookup_atomic_Q102H=0,
             ready_Q103H=1,req_Q103H=0,read_byte_en_Q103H=15,iprobe_req=0,host_rd_req=0,
-            sdram_req_ready=0,sdram_resp_valid=0,sdram_resp_data=0,sdram_idle=1,pressure_write=0).items():
+            sdram_req_ready=0,sdram_resp_valid=0,sdram_resp_data=0,sdram_idle=1,pressure_write=0,
+            clean_start=0,clean_fetch_quiet=1).items():
             getattr(self.d,name).value=value
         await self.tick()
         await self.tick(rst=0)
@@ -215,3 +229,97 @@ async def full_wb_dirty_load(d):
     finally:
         (Path(os.environ['COCOTB_RESULTS_RELATIVE_TO'])/'full-wb-dirty-load.json').write_text(
             json.dumps(dict(operations=b.operations,fills=b.fills,trace=list(b.trace)),indent=2)+'\n')
+
+
+async def fence(b, bound=3000):
+    """Pulse fence.i's clean; return (first, last) clean lookup indices."""
+    first = len(b.clean_lookups)
+    await b.tick(clean_start=1)
+    await b.tick(clean_start=0)
+    for _ in range(bound):
+        if not int(b.d.clean_busy.value):
+            return first, len(b.clean_lookups)
+        await b.tick()
+    raise AssertionError(('clean timeout', len(b.clean_lookups) - first, list(b.trace)))
+
+
+@cocotb.test()
+async def fence_clean(d):
+    """fence.i writes back exactly the dirty lines, keeps them valid, waits for
+    a pending store fill and stalls (never drops) on a full write buffer."""
+    b = MemorySystem(d)
+    try:
+        await b.init()
+        # Four dirty ways of set 0, one dirty line in sets 1..20, clean
+        # (read-only) lines in sets 21..28
+        dirty = [BASE+4096*i for i in range(4)] + [BASE+16*k for k in range(1, 21)]
+        for i, address in enumerate(dirty):
+            value = 0xC1EA0000+i
+            out = await issue(b, address, value=value)
+            b.store(address, value)
+            await finish(b, out, 200)
+            await b.drain()
+        for k in range(21, 29):
+            out = await issue(b, BASE+0x8000+16*k)
+            await finish(b, out, 200)
+            await b.drain()
+        assert not any(op['write'] for op in b.operations), 'priming must not evict'
+        # A store miss waits in its merge buffer (no device service) and the
+        # write buffer is full: the clean must drain the fill first and may
+        # not issue without credit
+        b.run_backend = False
+        pending = BASE+16*60
+        out = await issue(b, pending, value=0x5A5A5A5A)
+        b.store(pending, 0x5A5A5A5A)
+        assert not out['mem_hold_Q105H'] and len(b.accepted) == 1
+        pressure = [(BASE+0x20000+16*i) >> 4 for i in range(4)]
+        for line in pressure:
+            await b.tick(pressure_write=(1 << 156) | (line << 128) | pattern(line))
+        await b.tick(pressure_write=0)
+        assert not int(d.ram_wr_ready.value)
+        start = len(b.operations)
+        await b.tick(clean_start=1)
+        await b.tick(clean_start=0)
+        for _ in range(60):
+            await b.tick()
+            assert int(d.clean_busy.value) and not b.clean_lookups and len(b.operations) == start
+            assert not int(d.ready_Q102H.value), 'the core is held during the clean'
+        b.run_backend = True
+        for _ in range(3000):
+            if not int(d.clean_busy.value):
+                break
+            await b.tick()
+        else:
+            raise AssertionError(('clean timeout', len(b.clean_lookups), list(b.trace)))
+        sweep = b.clean_lookups
+        assert len(sweep) == SWEEP_LOOKUPS, len(sweep)
+        assert sorted(((a >> 4) & ((1 << SET_BITS)-1), a & ((1 << WAY_BITS)-1)) for _, a in sweep) == \
+            [(s, w) for s in range(1 << SET_BITS) for w in range(1 << WAY_BITS)]
+        fill_cycle = [n for n, _, line in b.fills if line == pending >> 4]
+        assert fill_cycle and fill_cycle[0] < sweep[0][0], ('clean before the pending fill', fill_cycle, sweep[0])
+        await b.drain()
+        writes = [op['address'] >> 4 for op in b.operations[start:] if op['write']]
+        expected = sorted(pressure + [a >> 4 for a in dirty] + [pending >> 4])
+        assert sorted(writes) == expected, ('write-backs', [hex(w) for w in writes])
+        assert b.clean_stalls > 0, 'the sweep never met a full write buffer'
+        for address in dirty + [pending]:
+            for i in range(16):
+                assert b.memory.get(address+i, b.byte(address+i)) == b.oracle.get(address+i, b.byte(address+i))
+        # Lines stay valid: every dirty line hits with no refill
+        fills = len(b.fills)
+        for address in dirty + [pending]:
+            out = await issue(b, address)
+            assert not out['mem_hold_Q105H'] and out['rd_word_Q105H'] == b.word(address), hex(address)
+        assert len(b.fills) == fills and not b.accepted
+        await b.drain()
+        # Modified bits cleared: a second fence writes nothing back
+        start = len(b.operations)
+        first, last = await fence(b)
+        await b.drain()
+        assert last - first == SWEEP_LOOKUPS and not b.operations[start:], b.operations[start:]
+        d._log.info('FENCE_CLEAN PASS cycles=%d writebacks=%d stalls=%d sweep_cycles=%d',
+                    b.n, len(expected) - len(pressure), b.clean_stalls, sweep[-1][0] - sweep[0][0] + 1)
+    finally:
+        (Path(os.environ['COCOTB_RESULTS_RELATIVE_TO'])/'fence-clean.json').write_text(
+            json.dumps(dict(operations=b.operations, fills=b.fills, cleans=b.clean_lookups[:8],
+                            stalls=b.clean_stalls, trace=list(b.trace)), indent=2)+'\n')

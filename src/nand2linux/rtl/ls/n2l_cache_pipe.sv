@@ -169,6 +169,8 @@ module n2l_cache_pipe #(
     logic                           hazard_detected_Q2H;
     logic                           hit_Q2H;
     logic                           is_fill_Q2H;
+    logic                           is_clean_Q2H;
+    t_ways                          clean_way_Q2H;
     logic                           is_rd_Q2H;
     logic                           is_wr_Q2H;
 
@@ -186,9 +188,10 @@ module n2l_cache_pipe #(
 
     assign rd_set_Q1H = pipe_lu_req_Q1H.address[MSB_SET:n2l_cache_pkg::CACHE_LSB_SET];
     assign rd_line_address_Q2H = cache_pipe_lu_Q2H.data_array_address;
-    // One physical logical read port: selected hit or dirty victim only.
+    // One physical logical read port: selected hit or dirty victim only
+    // (a fill's victim, or the named way of a clean).
     assign rd_line_en_Q2H = !rst && pre_cache_pipe_lu_Q2H.lu_valid &&
-                            (is_fill_Q2H ? dirty_evict_Q2H : hit_Q2H);
+                            ((is_fill_Q2H || is_clean_Q2H) ? dirty_evict_Q2H : hit_Q2H);
 
     always_comb begin
         cache_pipe_lu_Q1H = '0;
@@ -231,7 +234,7 @@ module n2l_cache_pipe #(
     always_comb begin
         for (int way = 0; way < NUM_WAYS; way++) begin
             way_tag_match_Q2H[way] = (rd_data_set_rsp_Q2H.tags[way] == pre_cache_pipe_lu_Q2H.lu_tag) &&
-                                     rd_data_set_rsp_Q2H.valid[way] && pre_cache_pipe_lu_Q2H.lu_valid;
+                                     rd_data_set_rsp_Q2H.valid[way] && pre_cache_pipe_lu_Q2H.lu_valid && !is_clean_Q2H;
         end
     end
 
@@ -240,6 +243,13 @@ module n2l_cache_pipe #(
     assign is_fill_Q2H = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_FILL_LU;
     assign is_rd_Q2H   = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_RD_LU;
     assign is_wr_Q2H   = pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_WR_LU;
+    // A clean (D side, fence.i) names its way in the offset bits and never hits
+    assign is_clean_Q2H = DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid &&
+                          (pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU);
+    always_comb begin
+        clean_way_Q2H = '0;
+        clean_way_Q2H[pre_cache_pipe_lu_Q2H.lu_offset[WAY_WIDTH-1:0]] = 1'b1;
+    end
 
     // Victim for a fill: the first invalid way, else the replacement choice.
     // D side: the first way whose MRU bit is clear (the MRU bit flip). I side:
@@ -293,7 +303,10 @@ module n2l_cache_pipe #(
         if (is_fill_Q2H)
             set_ways_victim_Q2H = any_free_way_Q2H ? first_free_way_Q2H :
                                   any_lru_way_Q2H  ? first_lru_way_Q2H  : '0;
+        if (is_clean_Q2H)
+            set_ways_victim_Q2H = clean_way_Q2H;
         // A modified victim is written back before the fill overwrites it
+        // (or, for a clean, before the line is marked unmodified)
         victim_and_modified_Q2H = rd_data_set_rsp_Q2H.valid & rd_data_set_rsp_Q2H.modified & set_ways_victim_Q2H;
         dirty_evict_Q2H         = DATA_SIDE && (|victim_and_modified_Q2H);
     end
@@ -323,6 +336,10 @@ module n2l_cache_pipe #(
             else
                 set_ways_modified_Q2H = ~set_ways_victim_Q2H & rd_data_set_rsp_Q2H.modified;
         end
+        // A clean keeps the line valid with its tag and replacement state
+        // and only clears its modified bit (the line is written back in Q3H)
+        if (is_clean_Q2H)
+            set_ways_modified_Q2H = ~set_ways_victim_Q2H & rd_data_set_rsp_Q2H.modified;
         if (DATA_SIDE && (&set_ways_mru_Q2H))
             set_ways_mru_Q2H = hit_Q2H ? way_tag_match_Q2H : set_ways_victim_Q2H;
     end
@@ -388,8 +405,8 @@ module n2l_cache_pipe #(
         cache_pipe_lu_Q2H.set_ways_victim    = set_ways_victim_Q2H;
         cache_pipe_lu_Q2H.set_ways_modified  = set_ways_modified_Q2H;
         cache_pipe_lu_Q2H.hit                = hit_Q2H;
-        cache_pipe_lu_Q2H.miss               = !hit_Q2H && pre_cache_pipe_lu_Q2H.lu_valid;
-        cache_pipe_lu_Q2H.data_array_address = is_fill_Q2H
+        cache_pipe_lu_Q2H.miss               = !hit_Q2H && pre_cache_pipe_lu_Q2H.lu_valid && !is_clean_Q2H;
+        cache_pipe_lu_Q2H.data_array_address = (is_fill_Q2H || is_clean_Q2H)
                                                ? {pre_cache_pipe_lu_Q2H.lu_set, set_ways_enc_victim_Q2H}
                                                : {pre_cache_pipe_lu_Q2H.lu_set, way_tag_enc_match_Q2H};
         cache_pipe_lu_Q2H.dirty_evict        = dirty_evict_Q2H;
@@ -425,6 +442,7 @@ module n2l_cache_pipe #(
         pipe_tag_rsp_Q2H.tag = cache_pipe_lu_Q2H.tag;
         pipe_tag_rsp_Q2H.lu_op = cache_pipe_lu_Q2H.lu_op;
         pipe_tag_rsp_Q2H.probe = cache_pipe_lu_Q2H.probe;
+        pipe_tag_rsp_Q2H.dirty_evict = cache_pipe_lu_Q2H.lu_valid && cache_pipe_lu_Q2H.dirty_evict;
     end
 
     // Early answer for the TQ's cancel/reissue path (a probe never fills)
@@ -446,7 +464,9 @@ module n2l_cache_pipe #(
         cache_pipe_lu_Q3H = pre_cache_pipe_lu_Q3H;
     end
 
-    assign pipe_lu_rsp_Q3H.valid            = cache_pipe_lu_Q3H.lu_valid;
+    // A clean answers nobody (the dcache counts its write-back)
+    assign pipe_lu_rsp_Q3H.valid            = cache_pipe_lu_Q3H.lu_valid &&
+                                              !(DATA_SIDE && (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU));
     assign pipe_lu_rsp_Q3H.lu_op            = cache_pipe_lu_Q3H.lu_op;
     assign pipe_lu_rsp_Q3H.lu_result        = (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU) ? n2l_cache_pkg::CACHE_FILL :
                                               cache_pipe_lu_Q3H.hit                      ? n2l_cache_pkg::CACHE_HIT  :
@@ -476,11 +496,14 @@ module n2l_cache_pipe #(
     assign pipe_lu_rsp_Q3H.wr_match_in_pipe = DATA_SIDE && (wr_match_in_pipe_q1_Q3H || wr_match_in_pipe_q2_Q3H);
 
     // Far memory: the dirty eviction of a fill's modified victim (its line
-    // as read with the set, before the fill overwrites it), else the fill
-    // request of a miss; a probe or a merge-buffer hit requests nothing
+    // as read with the set, before the fill overwrites it) or of a clean's
+    // modified way, else the fill request of a miss; a probe or a
+    // merge-buffer hit requests nothing
     always_comb begin
         cache2fm_req_Q3H = '0;
-        if (DATA_SIDE && cache_pipe_lu_Q3H.dirty_evict && (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU)) begin
+        if (DATA_SIDE && cache_pipe_lu_Q3H.dirty_evict &&
+            ((cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_FILL_LU) ||
+             (cache_pipe_lu_Q3H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU))) begin
             cache2fm_req_Q3H.valid   = cache_pipe_lu_Q3H.lu_valid;
             cache2fm_req_Q3H.address = {og_set_ways_tags_Q3H[set_ways_enc_victim_Q3H], cache_pipe_lu_Q3H.lu_set,
                                         {n2l_cache_pkg::CACHE_OFFSET_WIDTH{1'b0}}};
@@ -553,7 +576,18 @@ module n2l_cache_pipe #(
                  pipe_lu_admit_Q2H.valid |-> (DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid &&
                                               (pre_cache_pipe_lu_Q2H.lu_op != n2l_cache_pkg::CACHE_FILL_LU)))
     `N2A_ASSERT_ERROR(cache_pipe_read_requires_selected_line, clk, rst,
-        rd_line_en_Q2H |-> (hit_Q2H || (is_fill_Q2H && dirty_evict_Q2H)))
+        rd_line_en_Q2H |-> (hit_Q2H || ((is_fill_Q2H || is_clean_Q2H) && dirty_evict_Q2H)))
+    // A clean is D-side only, never hits or misses, and changes only the
+    // modified bit of its way: valid, tags and replacement state are kept
+    `N2A_ASSERT_ERROR_NEVER(cache_pipe_i_side_clean, clk, rst,
+        !DATA_SIDE && pre_cache_pipe_lu_Q2H.lu_valid && (pre_cache_pipe_lu_Q2H.lu_op == n2l_cache_pkg::CACHE_CLEAN_LU))
+    `N2A_ASSERT_ERROR(cache_pipe_clean_keeps_line, clk, rst,
+        is_clean_Q2H |-> (!hit_Q2H && !cache_pipe_lu_Q2H.miss &&
+                          (set_ways_valid_Q2H == rd_data_set_rsp_Q2H.valid) &&
+                          (set_ways_tags_Q2H == rd_data_set_rsp_Q2H.tags) &&
+                          (set_ways_mru_Q2H == rd_data_set_rsp_Q2H.mru) &&
+                          ((set_ways_modified_Q2H & set_ways_victim_Q2H) == '0) &&
+                          ((set_ways_modified_Q2H & ~set_ways_victim_Q2H) == (rd_data_set_rsp_Q2H.modified & ~set_ways_victim_Q2H))))
     // One way at most holds a line; a fill always finds a victim
     `N2A_ASSERT_ERROR(cache_pipe_hit_onehot0, clk, rst, $onehot0(way_tag_match_Q2H))
     `N2A_ASSERT_ERROR(cache_pipe_fill_has_victim, clk, rst,

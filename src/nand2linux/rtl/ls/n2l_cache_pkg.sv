@@ -103,10 +103,12 @@ package n2l_cache_pkg;
     } t_cache_lu_result;
 
     typedef enum logic [1:0] {
-        CACHE_NO_LU   = 2'b00,
-        CACHE_RD_LU   = 2'b01,
-        CACHE_WR_LU   = 2'b10,
-        CACHE_FILL_LU = 2'b11
+        // D side only: write back one (set, way) if modified and keep it
+        // valid (fence.i); the way is lu_offset[WAY_WIDTH-1:0]
+        CACHE_CLEAN_LU = 2'b00,
+        CACHE_RD_LU    = 2'b01,
+        CACHE_WR_LU    = 2'b10,
+        CACHE_FILL_LU  = 2'b11
     } t_cache_lu_opcode;
 
     typedef enum logic [1:0] {
@@ -191,6 +193,7 @@ package n2l_cache_pkg;
         t_cache_req_tag tag;
         t_cache_lu_opcode lu_op;
         logic probe;
+        logic dirty_evict; // a fill's or clean's modified victim is written back in Q3H
     } t_cache_tag_rsp;
 
 

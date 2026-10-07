@@ -103,6 +103,10 @@ module n2l_dcache_mc_fixture #(
     // serving a host read remains (a producers_stopped term)
     output logic                             init_done,
     output logic                             drained,
+    // fence.i clean (n2l_soc): the fence pulse, the I-cache's quiet, busy
+    input  logic                             clean_start,
+    input  logic                             clean_fetch_quiet,
+    output logic                             clean_busy,
     // DV-only traffic source establishes a legal full-WB starting state.
     // Never overlaps a cache eviction; all later service uses the real MC.
     input n2l_pkg::t_mem_line_wr pressure_write,
