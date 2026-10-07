@@ -1,13 +1,29 @@
 # Retroactive n2l records
 
-Not started; no backfilled data exists yet. A later issue will backfill
-historical nand2linux PRs. It will check out each PR's merge commit and run
-the Fast tier with the same calibration snapshots and pinned images. Each
-record is written with `n2l_perf.py record` into `../records/` as for a live
-PR, but with `"provenance": "retroactive"`. `commits.measured` is the merge
-commit and `date` is the original merge date, so the history stays in
-chronological name order.
+A retroactive record measures an already-merged nand2linux PR after the fact.
+It lives in `../records/` like a live record, with these differences:
 
-A PR whose tree cannot run the current Fast tier (it predates the #221
-telemetry or the pinned image) is not backfilled; no placeholder record is
-written for it.
+- `"provenance": "retroactive"`.
+- `commits.measured` is the PR's final head, the commit whose squash produced
+  the merge commit.
+- `commits.merge` is the merge commit on `main` (required).
+- `date` and the file name use the merge date (UTC), so the history keeps
+  chronological name order.
+- The record is written with
+  `n2l_perf.py record --provenance retroactive --measured <PR head> --merge <merge SHA> --date <merge date>`
+  from a clean Fast run at that head (`git fetch origin pull/<N>/head`).
+
+`n2l_perf.py validate-records --pr <N>` validates a retroactive record against
+its own PR, not against the PR that adds it:
+- the merge commit is on `origin/main`;
+- its squash subject ends with `(#<N>)`;
+- the measured head is available.
+
+One retroactive record exists:
+[`2026-10-06-pr0253.json`](../records/2026-10-06-pr0253.json), #240 / PR #253.
+It is the bootstrap worked example, added by #233 (PR #269), which as a
+tools-only PR records nothing itself. It was measured with a Fast run at the
+PR head 0a9d79b, which reproduces the run cited in PR #253 (weighted IPC
+0.2649). General backfill of older PRs is future work. A PR whose tree cannot
+run the current Fast tier (it predates the #221 telemetry or the pinned image)
+is not backfilled.
