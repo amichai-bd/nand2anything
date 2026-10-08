@@ -349,7 +349,9 @@ module n2l_sdram_model #(
                 publish_read({read_half(burst_base + 2 * read_index + 1), read_half(burst_base + 2 * read_index)}, 1'b1);
                 read_index++;
                 read_remaining--;
-            end else begin
+            end else if (device_drive) begin
+                // Schedule release only while the part still owns DQ. Idle
+                // edges need no redundant delayed task or publication.
                 publish_read('0, 1'b0);
             end
         end

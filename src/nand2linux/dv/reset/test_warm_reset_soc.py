@@ -125,7 +125,21 @@ async def warm_reset_composed(dut):
         for _ in range(POLLS_PER_EPOCH):
             if int(dut.rst_func.value):
                 break
-            status, _ = await host(dut, STATUS_ADDR)
+            # Recheck reset at the actual issue edge. A faster safe sequence
+            # can enter RESET_HOLD while this coroutine waits for falling clk.
+            await FallingEdge(dut.clk)
+            if int(dut.rst_func.value): break
+            dut.host_address.value = STATUS_ADDR
+            dut.host_data.value = 0
+            dut.host_mask.value = 15
+            dut.host_cmd.value = 1
+            await RisingEdge(dut.clk)
+            await ReadOnly()
+            status = int(dut.host_status.value)
+            reset_crossed = bool(int(dut.rst_func.value))
+            await FallingEdge(dut.clk)
+            dut.host_cmd.value = 0
+            if reset_crossed: break  # functional reset cancels the old bus epoch
             assert status == 2, f"epoch {epoch}: quiesced host arm answered {status}, expected ERROR"
         # functional reset must be observed and held for at least the pulse
         await wait_for("rst_func", 1, bounds["quiesce_bound"] + bounds["safe_bound"], f"epoch {epoch} reset")

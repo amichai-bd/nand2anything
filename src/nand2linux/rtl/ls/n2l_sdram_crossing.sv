@@ -116,9 +116,9 @@ module n2l_sdram_crossing (
     // exception: reset_commit is also a next-edge intent level here.
     assign ctrl_pending = commit_pending || reset_commit;
 
-    `N2A_ASSERT_ERROR_NEVER(cross_response_overrun, clk_mem, rst, response_q && read_complete)
-    `N2A_ASSERT_ERROR_NEVER(cross_completion_overrun, clk_mem, rst, done_q && complete)
-    `N2A_ASSERT_ERROR_NEVER(cross_reinit_overrun, clk_mem, rst, reinit_q && ctrl_done)
+    `N2A_ASSERT_ERROR_NEVER(cross_response_overrun, clk_mem, rst, ctrl_response && (response_q || (xdom_hold_view.response && !mem_last)))
+    `N2A_ASSERT_ERROR_NEVER(cross_completion_overrun, clk_mem, rst, complete && (done_q || (xdom_hold_view.done && !mem_last)))
+    `N2A_ASSERT_ERROR_NEVER(cross_reinit_overrun, clk_mem, rst, ctrl_done && (reinit_q || (xdom_hold_view.reinit_done && !mem_last)))
     `N2A_ASSERT_ERROR(cross_response_owner, clk_mem, rst, ctrl_response |-> (active_q && !write_q))
     `N2A_ASSERT_ERROR(cross_take_aligned, clk_mem, rst, fast_take |-> mem_last)
     `N2A_ASSERT_ERROR(cross_no_duplicate_take, clk_mem, rst, fast_take |-> (request_q.sequence_bit != seen_q))

@@ -3646,3 +3646,11 @@ The device oracle checks power-up as a datasheet minimum (200 us), not an
 exact cycle equality. The legacy programmed-profile witness separately
 requires its first PRE at5000 cycles: at12.5 MHz that conservative profile
 waits400 us, while the fast profile requires PRE at20000 fast cycles/200 us.
+
+`n2l_sdram_crossing_held_view_error` places the first completion exactly at
+an aligned hold load and the second at the next fast edge, before CPU
+consumption. The pending hold view as well as the fast accumulator must
+reject that second pulse. A pulse at the actual delivery edge can replace
+the consumed view. Nominal warm STATUS polls check reset at their issue edge;
+functional reset cancels the old bus epoch, while a poll completed entirely
+in quiesce must still return ERROR.

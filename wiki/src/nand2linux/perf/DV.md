@@ -147,3 +147,9 @@ cycles from100 CPU cycles and checks utilization/refresh/busy denominators,
 while MC busy and bytes per CPU cycle retain100 as denominator.
 Seed221 Fast and Standard compare this profile with the exact protected
 single-domain base; historical study IPC does not substitute for those runs.
+
+The SV pin model schedules delayed DQ release while it owns the bus, avoiding
+redundant transport tasks on idle device edges. The independent timed Python
+oracle covers the publication/capture window; composed boot readback and
+warm reset cover release and subsequent ownership. This simulation scheduling
+choice changes host runtime, not controller clock or workload cycle counts.

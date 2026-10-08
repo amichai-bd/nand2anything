@@ -77,7 +77,7 @@ class BoardLintTests(unittest.TestCase):
                           'n2l_sdram_fast_capture_early', 'n2l_sdram_fast_capture_late',
                           'n2l_sdram_fast_hold_negative',
                           'n2l_sdram_crossing_response_error', 'n2l_sdram_crossing_hold_error',
-                          'n2l_sdram_crossing_stale_credit'])
+                          'n2l_sdram_crossing_stale_credit', 'n2l_sdram_crossing_held_view_error'])
         for name, count in zip(names[3:], (4, 5)):
             self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:count])
         self.assertEqual(targets[names[0]]['sources'], [CONTROL, *list(PINS)[:2],

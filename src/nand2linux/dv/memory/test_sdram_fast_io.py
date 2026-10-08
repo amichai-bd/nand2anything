@@ -375,3 +375,15 @@ async def crossing_stale_credit(d):
     assert driver.model.write_commands == initial_commands + 1
     assert await driver.operation(Operation(0)) == operation.data
     d._log.info('PASS stale credit: one slow admission, stable pending payload, one physical take after readiness returns')
+
+
+@cocotb.test(timeout_time=1, timeout_unit='ms')
+async def crossing_held_view_error(d):
+    """The first pulse lands aligned; a second arrives before CPU delivery."""
+    driver = await initialized_crossing(d)
+    while driver.total % 4 != 3: await driver.step()
+    d.quiesce.value = 1
+    await driver.step()  # first completion loads the aligned hold directly
+    assert int(d.reinit_done.value) == 1
+    await driver.step()  # next fast edge must reject before slow delivery
+    raise AssertionError('held-view overrun escaped the next-edge assertion')
