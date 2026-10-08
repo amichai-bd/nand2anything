@@ -459,8 +459,7 @@ def _wall_loop_body(upstream: str) -> str:
     for name in names:
         body = re.sub(rf"\b{name}\b", "n2d_" + name, body)
     declarations = "".join(
-        f"    {'const ' if name in ('rw_stopx', 'rw_scalestep', 'topstep', 'bottomstep') else ''}"
-        f"{'int' if name in ('rw_x', 'rw_stopx') else 'fixed_t'} n2d_{name} = {name};\n"
+        f"    {'int' if name == 'rw_x' else 'fixed_t'} n2d_{name} = {name};\n"
         for name in names)
     body = body.replace("    angle_t", declarations + "    angle_t", 1)
     body = body.replace("n2d_rw_x++)", "rw_x = ++n2d_rw_x)", 1)
@@ -486,8 +485,7 @@ def _adapt_wall_loop(text: str) -> str:
         # round trip below rejects a mixed, missing or modified prepared body.
         for name in names:
             declaration = (
-                f"    {'const ' if name in ('rw_stopx', 'rw_scalestep', 'topstep', 'bottomstep') else ''}"
-                f"{'int' if name in ('rw_x', 'rw_stopx') else 'fixed_t'} n2d_{name} = {name};\n")
+                f"    {'int' if name == 'rw_x' else 'fixed_t'} n2d_{name} = {name};\n")
             source = source.replace(declaration, "", 1)
         source = source.replace("rw_x = ++n2d_rw_x)", "n2d_rw_x++)", 1)
         source = source.replace("\n\trw_scale = n2d_rw_scale;\n\ttopfrac = n2d_topfrac;\n\tbottomfrac = n2d_bottomfrac;", "", 1)

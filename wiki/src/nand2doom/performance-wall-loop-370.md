@@ -62,7 +62,27 @@ while retaining public stores. Initial lowering grows `R_StoreWallRange` from
 3,548 to 3,632 bytes and introduces stack slots: register pressure may erase
 any benefit. Inspect actual lowering and pass consumer-state/pixel equivalence
 before spending a native screen. A second candidate is permitted only inside
-this same global-traffic scope. Candidate outcomes remain pending.
+this same global-traffic scope. Both candidate screens now pass, with unchanged scene/frame CRCs. Candidate
+one (source `967f194`, eight local lifetimes) saves 3,529 useful clocks in the
+matched first frame, from 1,804,103 to 1,800,574; both end states match baseline.
+Candidate two (source `b965cca`, index plus three accumulators only) saves
+10,682 useful clocks in the matched first frame, to 1,793,421 (0.592%). Its
+function is 3,524 bytes, 24 fewer than baseline. Steps and stop remain global
+reads; smaller liveness avoids part of the first candidate's spill cost.
+
+Both retain five/four raster intervals. Candidate two's second state has
+leveltime 9 / RNG 73, versus baseline 8 / 72, while gametic 8 and maketic 11
+match; a framebuffer CRC match is insufficient to claim equal-work gain there.
+It is provisionally selected for twenty-frame cadence and final gates. The
+matched first-frame deficit remains 113,421 clocks against #349's 1.68M target.
+No third candidate or broader optimization is justified in this issue.
+
+Both fixed-time comparisons match all 38 CRC plus fourteen-state-field
+snapshots, including 24 gameplay frames, menu/automap transitions and one wipe
+initialization plus fourteen melt steps. The strict helper source is unchanged
+from the [pinned #368 witness](https://github.com/amichai-bd/nand2anything/issues/368#issuecomment-6053407578);
+its byte/halfword/word alignment controls pass. Native timing and immutable
+render oracles remain decisive, never ISS instruction/cache timing.
 
 ## Verified preceding physical result
 
