@@ -4,22 +4,22 @@
 "provenance":"pr",
 "pr":{
 "number":384,
-"title":"n2l: retain eight fetch lines with two hit-only sequential ahead slots",
+"title":"Eight retained instruction lines and two hit-only ahead offers",
 "url":"https://github.com/amichai-bd/nand2anything/pull/384"
 },
 "commits":{
-"measured":"d9d804f183222103ff4566f7e24a32c1bbff5878",
+"measured":"ea76ce29cb76ab3a69c5f1d82bf72e9a42e62c9d",
 "base":"206b4f74d24cfe5522994757aa44e694f01e5e96",
 "merge":null
 },
 "date":"2026-10-08",
-"perf_tldr":"Eight retained instruction lines plus two same-page hit-only ahead slots reduce frontend waits while preserving two-cycle lookup and demand ownership; the owner accepts the observed below-target gains. The offline reader derives retained occupancy from admitted source capacity. The additional native10037 ahead-array site at n2l_icache.sv476 is the intentional constant-enable N2A_DFF_ARRAY_RST_EN with reset priority unchanged, sourceSHA08112b636afd1851ed27e2ca567a8fed13d15ffd7a0fb8a3f75be777f7861b12; this is a precise instance disposition and no category waiver.",
+"perf_tldr":"Fixed8+2 yields +1.759922% Fast/+1.474040% Standard; owner accepts the below-target gain. Hardware actual973eeac0a913b5def452e93c16e81c6c18c0ff28+SEED2, SOF6290d6f36160946e1a878d973bd7128172a206d7bb2c38573e00a6e77fd2cfec;92raw members/QSF equivalence prove ea76 adoption. Exact10037/39099 disposition and clocks/190/400 unchanged; new-warning delta vsactual206 unknown without paired base inventory; board pending.",
 "tiers":[
 {
 "tier":"fast",
 "head":{
 "identity":{
-"git_sha":"d9d804f183222103ff4566f7e24a32c1bbff5878",
+"git_sha":"ea76ce29cb76ab3a69c5f1d82bf72e9a42e62c9d",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -31,7 +31,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"bendavidhome",
-"wall_seconds":537.7,
+"wall_seconds":481.7,
 "passed":true
 },
 "metrics":{
@@ -252,7 +252,7 @@
 "tier":"standard",
 "head":{
 "identity":{
-"git_sha":"d9d804f183222103ff4566f7e24a32c1bbff5878",
+"git_sha":"ea76ce29cb76ab3a69c5f1d82bf72e9a42e62c9d",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -264,7 +264,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"bendavidhome",
-"wall_seconds":1900.0,
+"wall_seconds":1760.0,
 "passed":true
 },
 "metrics":{
@@ -481,5 +481,21 @@
 }
 }
 }
-]
+],
+"quartus":{
+"measured":"973eeac0a913b5def452e93c16e81c6c18c0ff28",
+"board":"de2_115",
+"version":"25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+"le":67507,
+"regs":30370,
+"m9k":190,
+"memory_bits":1526784,
+"slack_ns":{
+"slow_1200mv_85c":0.725,
+"slow_1200mv_0c":1.534,
+"fast_1200mv_0c":2.859
+},
+"fmax_mhz":27.43,
+"new_warnings":null
+}
 }
