@@ -30,7 +30,7 @@ system HAS owns the RTL realization.
 | UART_TX | `0x6001`: a write transmits the low byte at 115200 baud; a read returns busy in bit 0 (always 0 in the emulator, which transmits instantly). |
 | FRAME | `0x6002`: read-only counter, +1 per 640x480 VGA frame; the emulator advances it every 210000 executed instructions (420000 cycles per frame at 25 MHz, 2 cycles per instruction). |
 | Key codes | Printable ASCII; 128 newline, 129 backspace, 130 left, 131 up, 132 right, 133 down, 134 home, 135 end, 136 page up, 137 page down, 138 insert, 139 delete, 140 escape, 141-152 F1-F12. |
-| ROM image | The common `n2a_rom` portable `$readmemh` image defined by [`rom_image.py`](../../../tools/build/rom_image.py): exactly 32768 lines of 4 lowercase hex digits; unused words are 0. |
+| ROM image | The common `n2a_rom` portable `$readmemh` image defined by [`rom_image.py`](../../../tools/build/rom_image.py): exactly 32768 lines of 4 lowercase hex digits; unused words are 0. Generated VM, assembly and hex output is encoded explicitly with LF on Linux and Windows; input source bytes and strict ROM validation are preserved. |
 
 Writes to KBD, FRAME and addresses above `0x6002` are ignored; reads above
 `0x6002` return 0. Memory addresses are A[14:0].

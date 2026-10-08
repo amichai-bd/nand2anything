@@ -212,7 +212,11 @@ def inventory(bin_dir, output):
             raise ValueError(f"unqualified native {name} version; see inventory.log")
         diagnostics = inventory_diagnostics(text)
         receipts[name] = {"path": str(path), "sha256": digest(path), "version_output": text,
-                          "seconds": seconds, "startup_diagnostics": diagnostics}
+                          "seconds": seconds, "startup_diagnostics": diagnostics,
+                          "startup_diagnostic_disposition": {
+                              "exact_message": TBB_DIAGNOSTIC, "qualified_scope": "inventory-only",
+                              "effect": "allocator replacement skipped; hardware compile not qualified",
+                              "reference": "https://github.com/uxlfoundation/oneTBB/blob/master/src/tbbmalloc_proxy/proxy.cpp"}}
     script = output / "native-device.tcl"
     script.write_bytes(
         b"load_package device\nputs [get_part_info -family EP4CE115F29C7]\nqexit -success\n")
