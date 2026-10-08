@@ -11,9 +11,9 @@ from .test_pipeline_cache import BASE
 from .test_pipeline_fetch_policy import PolicyCache
 
 # obs_cone of n2l_pmon_icache_fixture, most significant field first.
-CONE_FIELDS = (('next_buf_rank', 8), ('next_buf_valid', 4), ('next_buf_prefetched', 4),
-               ('buf_write', 1), ('buf_write_slot', 2), ('buf_write_line', 28),
-               ('buf_touch_valid', 1), ('buf_touch_slot', 2),
+CONE_FIELDS = (('next_buf_rank', 24), ('next_buf_valid', 8), ('next_buf_prefetched', 8),
+               ('buf_write', 1), ('buf_write_slot', 3), ('buf_write_line', 28),
+               ('buf_touch_valid', 1), ('buf_touch_slot', 3),
                ('response_pick_valid', 1), ('response_pick', 1), ('fill_line', 28),
                ('ram_pick_valid', 1), ('ram_pick', 1),
                ('reserved_demand', 1), ('line_req', 29))
@@ -32,15 +32,16 @@ def cone_diff(a, b):
 
 
 class BufferModel:
-    """Specified four-line fetch buffer: exact LRU, cold insertion, a deferred
+    """Specified eight-line fetch buffer: exact LRU, cold insertion, a deferred
     consumption touch and a victim guard for last edge's qualified fetch line."""
 
     def __init__(self):
         self.reset()
 
     def reset(self):
-        self.slots = [None]*4
+        self.slots = [None]*8
         self.recency = []  # most recent first
+        self.pending_consumed = set()
         self.last = None   # (line, consumed) of last edge's qualified lookup
 
     def edge(self, r):
@@ -48,6 +49,7 @@ class BufferModel:
         if r['invalidate']:
             self.reset()
             return
+        had_retained = line in self.slots
         lookup = r['fetch_lookup']
         if lookup and line in self.slots:
             assert r['fetch_ready'], ('resident line not delivered', r)
@@ -69,10 +71,16 @@ class BufferModel:
                     self.recency.remove(old)
                 self.slots[expected] = new
                 self.recency.append(new)
+            if new in self.pending_consumed:
+                self.recency.remove(new)
+                self.recency.insert(0,new)
+                self.pending_consumed.remove(new)
         if self.last and self.last[1] and self.last[0] in self.slots:
             self.recency.remove(self.last[0])
             self.recency.insert(0, self.last[0])
         consumed = bool(r['fetch_enable'] and r['fetch_ready'])
+        if consumed and not had_retained and line not in self.slots:
+            self.pending_consumed.add(line)
         self.last = (line, consumed) if lookup else None
 
 
@@ -240,14 +248,14 @@ async def cold_line_run(dut, hold):
     """A redirect consuming a cold line on the edge its slot is chosen as
     victim costs one cache refill, never wrong data or a hang."""
     b = RedirectCache(dut, 'cold-line-'+str(hold))
-    resident = [BASE+offset for offset in (0xfc0, 0xfd0, 0xfe0, 0xff0)]
-    cold, other = BASE+0xfb0, BASE+0xfa0
+    resident = [BASE+offset for offset in (0xf80, 0xf90, 0xfa0, 0xfb0, 0xfc0, 0xfd0, 0xfe0, 0xff0)]
+    cold, other = BASE+0xf70, BASE+0xf60
     try:
         await b.init()
         for address in resident:
             await b.fetch(address)
             await b.quiet()
-        assert [await b.fetch(address) for address in resident] == [1]*4
+        assert [await b.fetch(address) for address in resident] == [1]*8
         await b.quiet()
         # Admit the cold line by lookup alone: it is resident but unconsumed.
         for _ in range(128):

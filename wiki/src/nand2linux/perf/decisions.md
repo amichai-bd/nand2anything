@@ -224,7 +224,7 @@ comments and PRs. Keep it short; the study page holds the tables.
   I-cache lookup. Should that path change, or should buffering hide latency?
 - **Decision (owner, 2026-10-07).** Reject #306 option A. Keep the two-cycle
   lookup, cache geometry and 25 MHz core clock; study instruction fetch buffering
-  before any RTL. No candidate implementation has been approved.
+  before any RTL. At that decision no candidate implementation was approved.
 - **Expected (study bounds).** I-side admission is already II1 and each lookup
   already delivers the whole 128-bit line. Paired demand delivery from two
   parallel 16-byte lookups is a separate resource upgrade (+0.99% bound),
@@ -247,4 +247,17 @@ comments and PRs. Keep it short; the study page holds the tables.
   consideration, retention-only as its implementation A/B control. These
   are frozen-timing bounds, not candidate gains or a post-#362 result; the
   +2.22% ceiling offers little margin over the approximate 2% net gate.
-  No implementation has been authorized. The #354 pre-x32 record is unchanged.
+  That comparison did not itself authorize implementation. The #354 pre-x32
+  record is unchanged.
+- **Current authorization (owner, 2026-10-08).** Implement fixed eight retained
+  lines plus two registered sequential ahead slots in
+  [#374](https://github.com/amichai-bd/nand2anything/issues/374), with eight
+  retention-only as the verification/measurement control. Preserve two-cycle
+  lookup, 25 MHz CPU/cache, demand priority and original next-line memory
+  prefetch. Extra lookahead is same-page L1-hit-only with one speculative lookup;
+  a matching demand promotes before Q3 miss cancellation returns owner/TQ credit.
+  No runtime partitions, BTB target-data storage, wider delivery or software
+  change. Matched actual-source Fast/Standard and joint buffer/BTB full fit plus
+  board evidence are required; below the approximate 2% net target or material
+  phase regression returns measured evidence to the owner before acceptance.
+  Candidate execution and physical outcomes remain unmeasured.

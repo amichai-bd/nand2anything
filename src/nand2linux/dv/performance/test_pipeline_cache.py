@@ -55,6 +55,8 @@ class ObservedCache(Cache):
                        fetch_ready=int(self.d.ready_Q101H.value),
                        line_request=int(self.d.line_req.value),
                        line_response=int(self.d.line_late.value))
+            row['ahead_cancel'] = int(self.d.obs_ahead_cancel.value)
+            row['lookup_response_line'] = int(self.d.obs_lookup_response_line.value)
             if phase == 'before':
                 self.fetch_metrics.edge(row)
                 self.check_plru(row)

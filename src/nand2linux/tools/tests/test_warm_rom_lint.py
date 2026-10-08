@@ -16,7 +16,7 @@ CONTROL_SHA = '8d1e48da7f59878904d19a863db6d1300d22453e5a006d521b646f78bee76dd0'
 # Only the loader fixture's unused retirement projection moves three lines.
 # The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard
 # sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
-CLOSURE_SHA = 'b8e01794c2dfb18eb9e4e81b493e257dc17ba438e71d959dedef898f219cbe3a'
+CLOSURE_SHA = 'b5e4b63af89d9da632552b0f2c65c050f40b8598b4d27e2e2933a641902ca585'
 EXPECTED = {
   "kind": "cocotb",
   "description": "Warm software REQUEST to actual ROM restart and real PHY RX-error/active-TX reset; explicit board clock, CL2 model only",

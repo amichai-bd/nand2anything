@@ -16,7 +16,7 @@ async def dirty_probe_fence(dut):
     await initialize(dut)
     await load_words(dut,words)
     fields = ('instruction_invalidate','ic_accept','ic_accept_line',
-              'ic_accept_tag','ic_terminal','ic_terminal_line','ic_hit_terminal','ic_hit_line',
+              'ic_accept_tag','ic_accept_ahead','ic_cancel','ic_cancel_line','ic_terminal','ic_terminal_line','ic_hit_terminal','ic_hit_line',
               'ic_drained','ic_owners_drained','ic_invalidating','ic_clear_tags','ic_buffer_write','ic_array_write',
               'ic_array_address','ic_array_data','ic_far_request','ic_far_line',
               'dc_writeback','dc_writeback_line','core_accept','core_write',
@@ -34,11 +34,20 @@ async def dirty_probe_fence(dut):
             rows.append(r)
             if r['ic_accept']:
                 assert r['ic_accept_line'] not in owners and len(owners)<2, r
-                owners[r['ic_accept_line']] = r['ic_accept_tag']
+                owners[r['ic_accept_line']] = dict(tag=r['ic_accept_tag'],ahead=bool(r['ic_accept_ahead']),stage='lookup')
             if r['ic_drained'] or r['ic_owners_drained']:
                 assert not r['owners_before'] and not r['ic_array_write'] and not r['ic_terminal'], r
                 if r['ic_drained']:assert not r['ic_accept'], r
+            if r['ic_far_request']:
+                assert r['ic_far_line'] in owners, r
+                owners[r['ic_far_line']]['stage']='memory'
             completed = set()
+            if r['ic_cancel']:
+                line=r['ic_cancel_line']
+                assert line in owners and owners[line]==dict(tag=6,ahead=True,stage='lookup'),r
+                assert not (r['ic_far_request'] and r['ic_far_line']==line),r
+                assert not (r['ic_hit_terminal'] and r['ic_hit_line']==line),r
+                completed.add(line)
             if r['ic_hit_terminal']:completed.add(r['ic_hit_line'])
             if r['ic_terminal']:completed.add(r['ic_terminal_line'])
             for line in completed:
@@ -57,7 +66,7 @@ async def dirty_probe_fence(dut):
         else:
             raise AssertionError('dirty probe/fence completion bound')
         expected_pcs = (list(range(BASE,names['main_end'],4))+
-                        [names['fence'],names['fence']+4]+
+                        list(range(names['landing'],names['fence']+8,4))+
                         list(range(names['target'],names['stop']+4,4)))
         assert [r['pc'] for _,r in records] == expected_pcs, records
         for _,r in records:
@@ -87,7 +96,7 @@ async def dirty_probe_fence(dut):
         assert len(fences)==1, fences
         fence = fences[0]
         owed = {int(line):tag for line,tag in fence['owners_before'].items()}
-        assert owed and 6 in owed.values(), 'fence did not overlap an accepted speculative owner'
+        assert owed and 6 in [o['tag'] for o in owed.values()], 'fence did not overlap an accepted speculative owner'
         sweep = next(r for r in rows if r['cycle'] > fence['cycle'] and r['ic_clear_tags'])
         assert not sweep['owners_before'] and sweep['ic_owners_drained'], sweep
         resumed = next(r['cycle'] for r in rows if r['cycle'] > sweep['cycle'] and not r['ic_invalidating'])
@@ -98,11 +107,13 @@ async def dirty_probe_fence(dut):
         for line in owed:
             done = [r for r in rows if fence['cycle'] <= r['cycle'] < sweep['cycle'] and
                     ((r['ic_terminal'] and r['ic_terminal_line']==line) or
-                     (r['ic_hit_terminal'] and r['ic_hit_line']==line))]
+                     (r['ic_hit_terminal'] and r['ic_hit_line']==line) or
+                     (r['ic_cancel'] and r['ic_cancel_line']==line))]
             assert len(done)==1, ('owed owner must finish exactly once before sweep',line,done)
             r = done[0]
             terminal.append(r)
-            if not (r['ic_hit_terminal'] and r['ic_hit_line']==line):
+            if not ((r['ic_hit_terminal'] and r['ic_hit_line']==line) or
+                    (r['ic_cancel'] and r['ic_cancel_line']==line)):
                 # A fill terminal consumes its own physical full-line write on
                 # this edge. Neither another line's write nor a later write
                 # proves the owed effect. Expected bytes come from the image.

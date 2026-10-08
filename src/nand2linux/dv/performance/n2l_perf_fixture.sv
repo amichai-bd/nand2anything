@@ -435,8 +435,8 @@ module n2l_perf_fixture #(
             .cycle_class, .cycle_sub
         );
 
-        logic [3:0] ic_last_hit;
-        always_comb for (int i = 0; i < 4; i++) ic_last_hit[i] = `N2L_PERF_IC.last_hit[i];
+        logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] ic_last_hit;
+        always_comb for (int i = 0; i < n2l_cache_pkg::FETCH_RETAINED_LINES; i++) ic_last_hit[i] = `N2L_PERF_IC.last_hit[i];
         n2l_perf_ifetch #(.SET_W(ICACHE_SET_ADRS_WIDTH)) u_ifetch (
             .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .fetch_rd_en(`N2L_PERF_IC.fetch_rd_en_Q100H),
@@ -467,7 +467,13 @@ module n2l_perf_fixture #(
             .tq_free_count(`N2L_PERF_IC.tq_free_count),
             .demand_need(`N2L_PERF_IC.demand_need),
             .demand_issue(`N2L_PERF_IC.demand_issue),
-            .prefetch_issue(`N2L_PERF_IC.prefetch_issue),
+            .prefetch_issue(`N2L_PERF_IC.prefetch_issue || `N2L_PERF_IC.ahead_issue),
+            .ahead_issue(`N2L_PERF_IC.ahead_issue),
+            .ahead_hit(`N2L_PERF_IC.ahead_hit_now),
+            .ahead_cancel(`N2L_PERF_IC.ahead_cancel_Q3H),
+            .ahead_consumed(`N2L_PERF_IC.fetch_consumed && !`N2L_PERF_IC.buf_hit_any && `N2L_PERF_IC.ahead_hit_any),
+            .ahead_transfer(`N2L_PERF_IC.ahead_transfer),
+            .ahead_valid({`N2L_PERF_IC.ahead_Q1H[1].valid, `N2L_PERF_IC.ahead_Q1H[0].valid}),
             .demand_hit_now(`N2L_PERF_IC.demand_hit_now),
             .prefetch_hit_now(`N2L_PERF_IC.prefetch_hit_now),
             .demand_miss(`N2L_PERF_IC.pmon_events.icache_demand_miss),

@@ -107,7 +107,7 @@ def identity(config, images, manifest, vmlinux, profile, seed):
     cache = package_constants('src/nand2linux/rtl/ls/n2l_cache_pkg.sv',
                               ('ICACHE_SET_ADRS_WIDTH', 'ICACHE_WAY_WIDTH', 'DCACHE_SET_ADRS_WIDTH',
                                'DCACHE_WAY_WIDTH', 'CACHE_NUM_BYTES_IN_CL', 'CACHE_NUM_TQ_ENTRY',
-                               'DCACHE_NUM_TQ_ENTRY'))
+                               'DCACHE_NUM_TQ_ENTRY', 'FETCH_RETAINED_LINES'))
     sdram = package_constants('src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
                               ('SDRAM_CLOCK_HZ', 'SDRAM_REFRESH_INTERVAL', 'SDRAM_REFRESH_DEADLINE',
                                'SDRAM_CAS_LATENCY', 'SDRAM_READ_CAPTURE', 'SDRAM_BURST_BEATS', 'SDRAM_TRP', 'SDRAM_TRCD', 'SDRAM_TRC',
@@ -126,6 +126,7 @@ def identity(config, images, manifest, vmlinux, profile, seed):
                         ('SDRAM_TRC','SDRAM_FAST_TRC')):
             sdram[old]=sdram[new]
     sdram={k:v for k,v in sdram.items() if not k.startswith('SDRAM_FAST_')}
+    ahead = package_constants('src/nand2linux/rtl/ls/n2l_icache.sv', ('AHEAD_LOOKUPS',))
     line = cache['CACHE_NUM_BYTES_IN_CL']
 
     def side(name):
@@ -144,7 +145,8 @@ def identity(config, images, manifest, vmlinux, profile, seed):
         'cache': {'icache': side('ICACHE'), 'dcache': side('DCACHE'), 'line_bytes': line,
                   'icache_tq_entries': cache['CACHE_NUM_TQ_ENTRY'],
                   'dcache_tq_entries': cache['DCACHE_NUM_TQ_ENTRY'],
-                  'retained_fetch_lines': 4, 'icache_owners': 2},
+                  'retained_fetch_lines': cache['FETCH_RETAINED_LINES'],
+                  'fetch_ahead_lines': ahead['AHEAD_LOOKUPS'], 'icache_owners': 2},
         'memory_controller': {'fetch_queue': 2, 'fill_queue': 5, 'data_slot': 1,
                               'write_buffer': sdram['MC_WB_DEPTH'], 'write_urgent': sdram['MC_WB_URGENT'],
                               'policy': 'closed-row, one operation in flight, rotating write/fill/data/fetch'},

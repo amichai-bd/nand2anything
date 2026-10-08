@@ -62,13 +62,13 @@ blocking-word adapter is not a substitute.
 
 ### Retained instruction lines and refill ownership
 
-The fetch adapter retains four 16-byte physical lines across branches. A qualified
+The fetch adapter retains eight 16-byte physical lines across branches. A qualified
 buffer hit supplies Q100 for capture in Decode at the next edge. A cache hit
 still uses exactly the tag/data read edges; its Q3 full line can directly supply
 the current fetch and enter the buffer on its consuming edge. Buffer lookup does
 not bypass translation, execute permission or redirect qualification.
 
-Four unique 2-bit ranks give exact LRU among valid entries. Only accepted
+Eight unique 3-bit ranks give exact LRU among valid entries. Only accepted
 instruction consumption promotes an entry; a held PC is not repeated use.
 Refresh a matching line in place without changing its rank, else use the first
 invalid slot, else replace the oldest slot other than last edge's qualified
@@ -84,11 +84,46 @@ trap) do not reach ranks, victim choice or insertion. A redirected fetch that
 consumes a cold line on the very edge another insertion evicts it is served
 correctly that edge; its next word costs a cache refill.
 
-Only consumption requests the immediately following physical line. Completion
+Only consumption requests the immediately following physical line as an original memory-prefetch. Completion
 alone cannot create a speculative chain. A wanted line waits until admission,
 a newer consumed line replaces it, and fence.i clears it. Prefetch stays within
 the same 4 KiB page and RAM window; resident and already-owned lines are excluded.
 No new speculation is admitted while the current qualified demand waits.
+
+Two independent ahead slots hold physical tags, full 128-bit lines, a wanted
+lookup flag and a consumed-transfer flag. A registered window originates at an
+admitted demand or a line consumed on the previous edge, and offers its next
+two lines only within the same physical 4 KiB page and RAM window. Repeated
+words of one origin line do not retry dropped offers; lookup completion cannot
+create another window. Demand admission wins, then the original memory-prefetch,
+then an additional ahead lookup. Additional admission requires a currently
+qualified fetch in the registered origin/window, no new demand need, free
+owner/TQ credit and no active speculative lookup. This adds no translation
+request, BTB target lookup, delivery width or cache read stage.
+
+Ahead hits can supply the qualified instruction directly. Consumption transfers
+the complete line into retention on the following edge; a normal selected hit
+or fill insertion wins the single retention port. A conflicting consumed offer
+keeps its data/transfer flag and defers the window change until insertion.
+The consumed transfer applies its owed touch when it first enters retention,
+then any newer previous-edge retained consumption is touched last. A conflict
+defers that owed insertion/touch together; unconsumed responses still insert cold. A matching completed line is preserved when the
+window slides; unrelated unconsumed offers are discarded when its origin
+changes. Fence/reset clear both offers, transfer and pending window metadata.
+Inactive/faulted translation cannot admit extra lookups or consume data.
+
+An additional lookup retains its original `ahead` identity in the lifetime
+owner. At exactly its valid Q3 RD-lookup MISS, a qualified matching demand
+promotes first, including promotion on that answer edge. A promoted owner
+continues ordinary miss service. Otherwise the I-only boolean
+`i_lookup_cancel_Q3H` names the current answering extra lookup: it returns that
+owner and the matching I-TQ entry once, and suppresses its far-fill request.
+It cannot name a HIT, FILL/install, merged `mb_hit_cancel` answer, original
+memory-prefetch or unrelated queued entry. Cancellation is restricted to LOOKUP;
+once a promoted request is presented/held at MC, it remains irrevocable.
+An original wanted memory-prefetch matching an extra lookup stays pending; if
+the extra misses and is dropped, it can retry under the original policy.
+The D adapter and direct D-cache/TQ composition tie cancellation inactive.
 
 Two fixed owner records reserve capacity at lookup admission, before hit/miss
 classification. Each retains line, original speculative identity, effective

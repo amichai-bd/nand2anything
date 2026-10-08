@@ -19,6 +19,7 @@
 module n2l_icache_tq (
     input  logic                              clk,
     input  logic                              rst,
+    input  logic                              lookup_cancel_Q3H,
     input  n2l_cache_pkg::t_cache_req          pre_core2cache_req,
     output logic                              ready,
     output logic                              tq_idle,
@@ -166,6 +167,11 @@ module n2l_icache_tq (
                 end
                 default: next_tq_state[i] = tq_state[i];
             endcase
+            // Cancel refers only to this Q3 extra miss, never an accepted
+            // memory transaction or another entry. Promotion is resolved by
+            // the adapter before asserting this handshake.
+            if (lookup_cancel_Q3H && pipe_lu_rsp_Q3H.tq_id == n2l_cache_pkg::t_cache_tq_id'(i))
+                next_tq_state[i] = n2l_cache_pkg::CACHE_S_IDLE;
             // A second read of the line in flight joins the entry
             if (rd_req_hit_mb[i])
                 en_tq_rd_context[i] = 1'b1;
@@ -257,6 +263,10 @@ module n2l_icache_tq (
     // Assertions
     //----------------------------------------------------------
 
+    `N2A_ASSERT_ERROR(icache_tq_cancel_answering_miss, clk, rst,
+        lookup_cancel_Q3H |-> (pipe_lu_rsp_Q3H.valid &&
+            pipe_lu_rsp_Q3H.lu_op == n2l_cache_pkg::CACHE_RD_LU &&
+            pipe_lu_rsp_Q3H.lu_result == n2l_cache_pkg::CACHE_MISS && !pipe_lu_rsp_Q3H.mb_hit_cancel))
     `N2A_ASSERT_ERROR_KNOWN(icache_tq_ready_known, clk, rst, ready)
     // A request is only ever presented while ready (rv_cache_top gates it)
     `N2A_ASSERT_ERROR_NEVER(icache_tq_request_when_full, clk, rst, pre_core2cache_req.valid && tq_full)

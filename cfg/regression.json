@@ -5360,6 +5360,24 @@
         "recipe_sha256": "f20b908380ffde56f13e56e7d4bd5ef485a32907e3a91a2baedbf20daeca06dc",
         "revision": "8cde5814e4126a8f0be931bf9c3888fe563e586b"
       }
+    },
+    "registry:n2l_icache_cancel_hit_negative:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.n2l_fetch_negative",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 1260,
+      "inputs": [
+        "src/nand2linux/tools/n2l_fetch_negative.py"
+      ],
+      "artifacts": [
+        "qualification.json",
+        "compile.out",
+        "test.out"
+      ]
     }
   }
 }

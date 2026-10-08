@@ -25,6 +25,7 @@ module n2l_cache_top #(
     input  logic                              rst,
     input  logic                              clear,          // fence.i tag sweep (I side)
     input  logic                              lu_kill_Q2H,    // D side: cancel the Q2H core lookup (tie 0 on the I side)
+    input  logic                              i_lookup_cancel_Q3H, // I-only extra miss: release answering TQ entry
     // Requester interface
     input  n2l_cache_pkg::t_cache_req          core2cache_req,
     output logic                              ready,
@@ -53,6 +54,7 @@ module n2l_cache_top #(
     input  n2l_cache_pkg::t_cache_lu_req       clean_lu_req
 );
 
+    n2l_cache_pkg::t_cache_fm_req       pipe_fm_req_Q3H;
     n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q1H;
     n2l_cache_pkg::t_cache_early_lu_rsp pipe_early_lu_rsp_Q2H;
     n2l_cache_pkg::t_cache_lu_req       pipe_lu_req_Q2H;
@@ -104,6 +106,7 @@ module n2l_cache_top #(
             assign fill_waiting = 1'b0;
             assign pipe_lu_req_Q2H_unused = ^{pipe_lu_req_Q2H, install_ready, clean_lu_req};
             n2l_icache_tq u_rv_icache_tq (
+                .lookup_cancel_Q3H      (i_lookup_cancel_Q3H),
                 .clk                   (clk),
                 .rst                   (rst),
                 .pre_core2cache_req    (accepted_request),
@@ -139,9 +142,14 @@ module n2l_cache_top #(
         .pipe_tag_Q3H          (pipe_tag_Q3H),
         .pipe_lu_op_Q3H        (pipe_lu_op_Q3H),
         .pipe_probe_Q3H        (pipe_probe_Q3H),
-        .cache2fm_req_Q3H      (cache2fm_req_Q3H)
+        .cache2fm_req_Q3H      (pipe_fm_req_Q3H)
     );
 
+    `N2A_ASSERT_ERROR_NEVER(cache_top_d_side_i_cancel, clk, rst, DATA_SIDE && i_lookup_cancel_Q3H)
+    always_comb begin
+        cache2fm_req_Q3H = pipe_fm_req_Q3H;
+        cache2fm_req_Q3H.valid = pipe_fm_req_Q3H.valid && !i_lookup_cancel_Q3H;
+    end
     // The I side is read-only (an assertion, not simulation-only code)
     `N2A_ASSERT_ERROR_NEVER(cache_top_i_side_write, clk, rst,
                        !DATA_SIDE && core2cache_req.valid && (core2cache_req.opcode == n2l_cache_pkg::CACHE_WR_OP))

@@ -1028,6 +1028,7 @@ module n2l_dcache #(
     //----------------------------------------------------------
 
     n2l_cache_top #(.DATA_SIDE (1'b1), .SET_ADRS_WIDTH (SET_ADRS_WIDTH), .WAY_WIDTH (WAY_WIDTH)) u_rv_cache_top (
+        .i_lookup_cancel_Q3H (1'b0),
         .clk              (clk),
         .rst              (rst),
         .clear            (1'b0),

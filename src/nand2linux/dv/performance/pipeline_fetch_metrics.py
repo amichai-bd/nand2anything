@@ -61,6 +61,8 @@ class FetchMetrics:
                 if slot['prefetch'] and not slot['used']:
                     slot['used'] = True
                     self.counts['used_prefetch_residencies'] += 1
+        if row.get('ahead_cancel'):
+            self.pending.pop(row['lookup_response_line'], None)
         # Public hit/fill completion terminates the transaction even if its
         # buffer insertion loses arbitration. A residency is a separate life.
         for kind in ('hit', 'fill'):

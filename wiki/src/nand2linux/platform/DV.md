@@ -3322,12 +3322,12 @@ drain through Q105; ordinary/special-owner transitions; older hit/younger miss
 admission; held fill release; destructive MMIO reads with held context; real
 Decode flush/fault/translation timing; and halt/reset without duplicate retire.
 
-### Four-line fetch-buffer and admission verification
+### Eight-line fetch-buffer and admission verification
 
 Use public accepted cache requests and qualified fetch addresses to track owner
 identities independently. Observe the RAM `line_req.valid` capture (a lookup
 miss goes straight to RAM; there is no D-cache probe), then associate each
-response with its retained owner. Cover four retained loop lines, a fifth-line LRU victim, current-line
+response with its retained owner. Cover eight retained loop lines, a ninth-line LRU victim, current-line
 protection under hold, simultaneous fill/use, consumption-only one-ahead progress,
 page/RAM limits, demand promotion before and on admission, and fence during every
 owed state. Compare matched workloads that differ only in response delay of an
@@ -3336,6 +3336,40 @@ wait overlap separately. Check reservation before tag lookup, transfer on miss,
 exactly-once return and final array-effect drain. Existing selected-array tests
 continue to own two-read-edge service and full-line OLD_DATA forwarding. These
 are simulation obligations; no physical memory packing/power claim follows.
+
+`n2l_pipeline_fetch_ahead` uses the real I adapter/cache/TQ and addressed byte
+memory. It warms both future L1 lines, independently evicts their retained
+residency, and requires two one-cycle ahead deliveries with no repeated demand
+lookup. Cold extra misses must release each owner/TQ credit, make no additional
+MC read and permit a different demand. Matching demand at Q2, at Q3 MISS and
+after the cancelled answer distinguishes promotion from re-admission, with
+exact data, line counts and full drain. Page-end/RAM-end, wrong-path redirect,
+fence during extra lookup and a returning normal fill competing with a consumed
+ahead transfer all require concrete witnesses. The consumed transfer must
+survive arbitration, then remain a retained hit after another redirect. Seed101, 10000 clocks and 90s adapter
+bound apply; these are simulation witnesses, not measured Linux gain.
+
+`n2l_icache_cancel` drives the public I cache/TQ cancellation input directly.
+One older miss remains owed while a second answer is cancelled; only the
+second credit returns. A merged older-line lookup preserves its existing
+entry, the late fill returns the full independently addressed line, and a
+subsequent lookup reuses the released credit. `n2l_icache_cancel_hit_negative`
+deliberately cancels a real L1 HIT and must fail only the canonical
+`icache_tq_cancel_answering_miss` assertion. Generic failure or timeout cannot
+qualify this negative. The narrow `n2l_fetch_negative.py` adapter retains the
+canonical `$error` severity and requires its exact file, hierarchy, message and
+matching `$stop` line, a successful compile, intentional test failure and no
+warnings/other RTL diagnostics or owned process leftovers. Its unit mutation
+checks reject mismatched names/lines, unrelated errors, warnings, `$fatal`,
+compile failure, successful test and timeout/cancellation. The shared expected
+`$fatal` classifier is unchanged. Existing D-cache/TQ tests retain inactive I cancellation.
+The composed dirty-code/fence test includes two no-op instructions before the
+fence in its cold landing line, allowing an original consumption-triggered
+memory-prefetch to remain owed when the fence reaches Execute. It still
+requires an actual speculative owner and its own terminal full-line array
+write before the sweep; extra cancelled misses cannot substitute for that
+witness. Its owner ledger separately tracks hit-only cancellation without
+removing an unrelated owner or accepting duplicate completion.
 
 ## Pending-store concurrency verification (issue 175)
 
