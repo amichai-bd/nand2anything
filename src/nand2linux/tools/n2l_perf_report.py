@@ -146,6 +146,8 @@ def _sum(raw, name, phases):
 def _occupancy(raw, name, phases, capacity):
     hist = hist_summary(raw, f'{name}.occ', phases)
     samples = hist['samples']
+    if samples and capacity is None:
+        raise ValueError('retained occupancy requires source-bound cache.retained_fetch_lines')
     counts = {int(k): v for k, v in hist['counts'].items()}
     return {
         'capacity': capacity, 'mean': hist['mean'], 'max': hist['max'],
@@ -157,10 +159,28 @@ def _occupancy(raw, name, phases, capacity):
 
 
 OCCUPANCIES = {
-    'ifetch.buf_lines': 4, 'ic.owners': 2, 'ic.tq': 4, 'dtq.entries': 8, 'dtq.pending_store_lines': 8,
+    'ifetch.buf_lines': None, 'ic.owners': 2, 'ic.tq': 4, 'dtq.entries': 8, 'dtq.pending_store_lines': 8,
     'dtq.wait_fill': 8, 'dc.fill_owners': 8, 'dc.fill_offer_queue': 5, 'mc.fetch_q': 2, 'mc.fill_q': 5,
     'mc.data_slot': 1, 'mc.wb': 4, 'mc.outstanding_reads': 8,
 }
+def retained_capacity(raw, identity):
+    """Bind retained occupancy to source identity, including historical four.
+
+    Counter-only synthetic/legacy input without this probe may leave capacity
+    unknown. A real probe requires its admitted source fact; histogram maxima
+    and a four-line default cannot identify a modern run's capacity.
+    """
+    cache = (identity or {}).get('cache', {})
+    capacity = cache.get('retained_fetch_lines') if isinstance(cache, dict) else None
+    if capacity is None:
+        if 'ifetch.buf_lines.occ' in raw.hist_kind or raw.hist.get('ifetch.buf_lines.occ'):
+            raise ValueError('retained occupancy requires source-bound cache.retained_fetch_lines')
+        return None
+    if type(capacity) is not int or capacity <= 0:
+        raise ValueError('cache.retained_fetch_lines must be a positive integer source fact')
+    return capacity
+
+
 # Translation telemetry (n2l_perf_xlate.sv): the charged sub-split of each
 # XLATE class, its privilege split, and the front-end (#306) sub-splits
 XLATE_SPLITS = {'itlb': 'CPI_XLATE_ITLB', 'dwalk': 'CPI_XLATE_DWALK', 'held': 'CPI_XLATE_HELD',
@@ -216,7 +236,7 @@ HANDSHAKES = ('bp.cpu_fetch', 'bp.cpu_dcache', 'bp.icache_probe', 'bp.icache_mc_
               'bp.dcache_mc_data', 'mc.sdram_req')
 
 
-def phase_metrics(raw, phases, burst_beats=8):
+def phase_metrics(raw, phases, burst_beats=8, retained_lines=None):
     """Scalar metrics of a set of phase banks (one phase, or a whole run)."""
     c = lambda name: _sum(raw, name, phases)  # noqa: E731
     cycles = c('pmon.CYCLES')
@@ -327,7 +347,8 @@ def phase_metrics(raw, phases, burst_beats=8):
         'walk_attempt': mpki(c('pmon.WALK_ATTEMPT')),
         'sdram_line_transfer': mpki(c('sdram.cmd.read') + c('sdram.cmd.write')),
     }
-    m['occupancy'] = {name: _occupancy(raw, name, phases, cap) for name, cap in OCCUPANCIES.items()}
+    capacities = dict(OCCUPANCIES, **{'ifetch.buf_lines': retained_lines})
+    m['occupancy'] = {name: _occupancy(raw, name, phases, cap) for name, cap in capacities.items()}
     m['backpressure'] = {}
     for name in HANDSHAKES:
         valid = c(f'{name}.valid')
@@ -366,12 +387,13 @@ def summarize(raw, phase_names, run_facts=None, identity=None, weights=None):
     weights (phase name -> instruction share) turns the window phases into a
     weighted whole-run estimate (CPI is the instruction-weighted mean)."""
     measured = [p for p in raw.phases() if p != WARMUP_PHASE]
+    retained_lines = retained_capacity(raw, identity)
     burst_beats = (identity or {}).get('sdram_timing', {}).get('SDRAM_BURST_BEATS', 8)
     summary = {'schema': SUMMARY_SCHEMA, 'identity': identity or {}, 'run': run_facts or {},
                'phases': {}, 'phase_entry': {}, 'histograms': {}}
     for phase in raw.phases():
         name = phase_names.get(phase, f'phase{phase}')
-        summary['phases'][name] = phase_metrics(raw, [phase], burst_beats)
+        summary['phases'][name] = phase_metrics(raw, [phase], burst_beats, retained_lines)
         if phase in raw.phase_entry:
             summary['phase_entry'][name] = {'cycle': raw.phase_entry[phase][0],
                                             'instret': raw.phase_entry[phase][1]}
@@ -381,7 +403,7 @@ def summarize(raw, phase_names, run_facts=None, identity=None, weights=None):
     for k, (cycle, phase) in enumerate(entries):
         end = entries[k + 1][0] if k + 1 < len(entries) else raw.rtl.get('cycles')
         summary['phase_entry'][phase_names.get(phase, f'phase{phase}')]['end_cycle'] = end
-    summary['total'] = phase_metrics(raw, measured, burst_beats)
+    summary['total'] = phase_metrics(raw, measured, burst_beats, retained_lines)
     for hist in sorted(set(HISTOGRAMS) | set(raw.hist_kind)):
         if hist.endswith('.occ') or hist.endswith('.len') and hist not in HISTOGRAMS:
             continue

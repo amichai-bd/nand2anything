@@ -188,3 +188,16 @@ source/workload/input identities and per-run architectural, timed retirement
 and SDRAM signatures. Report weighted and per-phase IPC/CPI, ahead issue/hit/
 drop/use/transfer and actual MC/SDRAM traffic, including regressions and cost.
 The frozen-timing study bound is not an execution measurement or acceptance.
+
+
+### Source-bound retained occupancy reader
+
+`test_perf_retained_occupancy.py` provides native counter/statistics rows independent
+of the RTL collector: five occupied lines with source capacity8 must be partial,
+4–7 partial and8+ full, zero empty, and warmup excluded from the measured total.
+A historical capacity4 keeps its boundary/full interpretation; schema1 summaries
+remain readable. Missing, zero, negative, boolean, string or noninteger source
+capacity with the retained probe is rejected. A maximum observed bin never
+selects capacity; input without the probe may only report unknown capacity.
+Reparsing retained native evidence writes a separately pinned derived summary,
+leaving original run/build identity and raw artifact hashes untouched.

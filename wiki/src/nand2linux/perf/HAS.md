@@ -80,7 +80,12 @@ The fixed two-slot extra-ahead mechanism additionally reports `ahead.lookup`,
 `ahead.hit`, `ahead.drop_miss`, `ahead.consumed`, `ahead.to_retained` and
 `ahead.lines` occupancy. These separate hit-only issue/drop cost from unchanged
 MC traffic, and direct ahead deliveries from retained residency. Retained slot
-histograms/occupancy cover all eight product entries. Historical four-entry
+histograms/occupancy cover all eight product entries. The offline reader binds retained
+occupancy capacity to `identity.cache.retained_fetch_lines`: 4 for a recorded
+historical source and 8 for the current product/control. Observed retained
+occupancy without a positive integer source capacity is refused; a histogram
+maximum cannot supply that identity. Counter-only input without the retained
+probe leaves its capacity unknown. Historical four-entry
 runs keep their recorded geometry; candidate execution is measured independently.
 
 ## Exclusive CPI stack
