@@ -4923,7 +4923,19 @@
         "revision": "76eb0f9c59d9d3eaaa01b7681ba9ed8fe426d6e4"
       }
     },
-    "registry:n2l_boot_dma_pin_25mhz:test": {},
+    "registry:n2l_boot_dma_pin_25mhz:test": {
+      "level": "level2",
+      "measurement": {
+        "entry": "registry:n2l_boot_dma_pin_25mhz:test",
+        "run_id": "c2daec8898914666ba09a373a81f2043",
+        "cache": "clean",
+        "elapsed": 20.494301977996656,
+        "result": "PASS",
+        "recipe_sha256": "caa81cba917ac13e643e88270f4ef3fbd3129804f7a0eda8e426f30a5801bd56",
+        "revision": "09de996ec0263dbd6d13833800181fbca11c34e4",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1"
+      }
+    },
     "registry:n2l_boot_uart_handoff_25mhz:test": {
       "level": "level1",
       "measurement": {
