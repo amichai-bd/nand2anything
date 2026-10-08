@@ -478,7 +478,8 @@ def _adapt_wall_loop(text: str) -> str:
         raise RuntimeError("pinned r_segs.c wall-loop seam changed")
     source = match.group()
     if WALL_LOOP_MARKER in text:
-        if text.count(WALL_LOOP_MARKER) != 1:
+        if (text.count(WALL_LOOP_MARKER) != 1
+                or WALL_LOOP_MARKER + "\n" + match.group() not in text):
             raise RuntimeError("partial or modified r_segs.c wall-loop rewrite")
         names = ["rw_x", "rw_stopx", "rw_scale", "rw_scalestep",
                  "topfrac", "topstep", "bottomfrac", "bottomstep"]

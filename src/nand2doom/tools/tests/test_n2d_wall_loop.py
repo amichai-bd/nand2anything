@@ -158,6 +158,8 @@ class WallLoopTests(unittest.TestCase):
         for invalid in (text.replace("rw_scale += rw_scalestep", "rw_scale -= rw_scalestep"),
                         adapted.replace("rw_scale = n2d_rw_scale;", ""),
                         adapted + n2d_doom.WALL_LOOP_MARKER,
+                        adapted.replace(n2d_doom.WALL_LOOP_MARKER + "\n", "", 1)
+                        + n2d_doom.WALL_LOOP_MARKER,
                         adapted.replace("n2d_topstep = topstep", "n2d_topstep = bottomstep")):
             with self.assertRaises(RuntimeError):
                 n2d_doom._adapt_wall_loop(invalid)
