@@ -160,7 +160,7 @@ class WallLoopTests(unittest.TestCase):
                         adapted + n2d_doom.WALL_LOOP_MARKER,
                         adapted.replace(n2d_doom.WALL_LOOP_MARKER + "\n", "", 1)
                         + n2d_doom.WALL_LOOP_MARKER,
-                        adapted.replace("n2d_topstep = topstep", "n2d_topstep = bottomstep")):
+                        adapted.replace("n2d_topfrac = topfrac", "n2d_topfrac = bottomfrac")):
             with self.assertRaises(RuntimeError):
                 n2d_doom._adapt_wall_loop(invalid)
         self.assertEqual(hashlib.sha256(body.encode()).hexdigest(), n2d_doom.WALL_LOOP_UPSTREAM_SHA256)

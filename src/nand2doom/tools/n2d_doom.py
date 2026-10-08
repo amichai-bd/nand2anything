@@ -450,11 +450,11 @@ def _adapt_draw_loops(text: str) -> str:
 # call boundary; stepping values are owned by r_segs.c throughout this call.
 WALL_LOOP_MARKER = "/* n2d: wall-loop locals */"
 WALL_LOOP_UPSTREAM_SHA256 = "3d89e7f4f777991af21da4dc842b4715b99848965916b6b6e13b2405fef0d767"
+WALL_LOOP_LOCALS = ("rw_x", "rw_scale", "topfrac", "bottomfrac")
 
 
 def _wall_loop_body(upstream: str) -> str:
-    names = ["rw_x", "rw_stopx", "rw_scale", "rw_scalestep",
-             "topfrac", "topstep", "bottomfrac", "bottomstep"]
+    names = WALL_LOOP_LOCALS
     body = upstream
     for name in names:
         body = re.sub(rf"\b{name}\b", "n2d_" + name, body)
@@ -464,7 +464,7 @@ def _wall_loop_body(upstream: str) -> str:
         for name in names)
     body = body.replace("    angle_t", declarations + "    angle_t", 1)
     body = body.replace("n2d_rw_x++)", "rw_x = ++n2d_rw_x)", 1)
-    end = "\tn2d_bottomfrac += n2d_bottomstep;"
+    end = "\tn2d_bottomfrac += bottomstep;"
     assert body.count(end) == 1
     body = body.replace(end, end + "\n\trw_scale = n2d_rw_scale;\n\ttopfrac = n2d_topfrac;\n\tbottomfrac = n2d_bottomfrac;")
     return WALL_LOOP_MARKER + "\n" + body
@@ -481,8 +481,7 @@ def _adapt_wall_loop(text: str) -> str:
         if (text.count(WALL_LOOP_MARKER) != 1
                 or WALL_LOOP_MARKER + "\n" + match.group() not in text):
             raise RuntimeError("partial or modified r_segs.c wall-loop rewrite")
-        names = ["rw_x", "rw_stopx", "rw_scale", "rw_scalestep",
-                 "topfrac", "topstep", "bottomfrac", "bottomstep"]
+        names = WALL_LOOP_LOCALS
         # Reverse only the exact inserted declarations/publications; the final
         # round trip below rejects a mixed, missing or modified prepared body.
         for name in names:
