@@ -100,3 +100,22 @@ physical summary SHA-256 is
 `8267853f8750b7c809f3f7a28c52d69802b96d5da92288e4ef405fb65236c608`;
 its complete limitations/provenance are retained in compact delivery evidence.
 #349 and physical 14+ FPS remain open.
+
+## Sustained cadence and final identity
+
+The selected twenty-frame production extension passes with errors [] and
+exactly the preceding #369 cadence: eleven five-raster and nine four-raster
+intervals, sequence 5,4,5,4,5,4,5,4,5,4,5,4,5,5,4,5,4,5,4,5. Mean interval is
+1,911,000 clocks, 13.08215594 simulated FPS at 25 MHz. There is no observed
+sustained FPS improvement. The smaller state-qualified first-frame work cost
+is retained as a modest optimization, not progress claimed as target success.
+Physical 14+ FPS and #349 remain unmet; no follow-up implementation is inferred.
+
+Final builder removes obsolete declaration-generation branches from candidate
+one without changing any generated execution byte. Screened firmware SHA-256
+`d7f17df86df2dfb6d691c2fbb3af3eb9c8e652b9c82c16f04c71b901d0acff7b`,
+final firmware `fd0ffbfafa87d51d731f08c7307ae9559890a1bcd856a41810c43ed91f781cbc`,
+both 399,416 bytes. They match exactly outside read-only capture identity
+[237208,237240), and each identity matches its manifest. This qualifies the
+screened twenty-frame execution proof; a final-identity native two-frame gate
+is run separately. No timing or correctness gate is weakened or repinned.

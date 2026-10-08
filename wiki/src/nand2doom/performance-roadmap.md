@@ -61,6 +61,17 @@ with eleven five-raster and nine four-raster frames. #349 remains unmet.
 The separately coordinated reviewed-main physical baseline is about 11.903 FPS
 in three 120-second windows; no candidate physical FPS is claimed.
 
+## Wall-loop global traffic
+
+The [#370 wall-loop study](performance-wall-loop-370.md) audits pinned
+callbacks and preserves every consumer-visible global publication while
+keeping the index and three accumulators local. Two native candidates show
+3,529 and 10,682 fewer useful clocks in the state-matched first frame; the
+second is selected. Its twenty-frame production cadence remains eleven
+five-raster plus nine four-raster frames, 13.08216 simulated FPS, with no
+observed sustained FPS improvement. The separately verified #369 physical
+baseline is about 13.129 submitted FPS, still below 14+. #349 remains unmet.
+
 ## Historical measured baseline
 
 The historical design measured is the six-stage pipelined `n2d_rv32im_core`
