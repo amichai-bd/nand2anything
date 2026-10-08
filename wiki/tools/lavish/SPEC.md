@@ -36,6 +36,12 @@ interactive in 0.1.84 and need no extra attribute. This follows inspection of
 the CLI `playbook input` and packaged SDK click classification; it does not
 require a feedback listener or page JavaScript.
 
+External HTTPS anchors use `target="_blank"` and `rel="noopener noreferrer"`
+to open outside Lavish's artifact iframe. GitHub rejects framed navigation;
+`data-lavish-action` alone does not change the browsing context. Internal
+section and skip anchors have no external target and stay in the artifact.
+The issue-local validator checks both rules for every anchor.
+
 ## Retained session from integrated main
 
 Firstmate starts the retained session after reviewed content is integrated
