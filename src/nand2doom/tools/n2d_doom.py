@@ -332,7 +332,7 @@ void R_DrawColumn (void)
     fracstep = dc_iscale;
     frac = dc_texturemid + (dc_yl-centery)*fracstep;
     count++;
-    int head = count & 3;
+    int head = count & 7;
     while (head-- > 0)
     {
 	*dest = colormap[source[(frac>>FRACBITS)&127]];
@@ -340,18 +340,26 @@ void R_DrawColumn (void)
 	frac += fracstep;
 	count--;
     }
-    while (count >= 4)
+    while (count >= 8)
     {
 	byte a = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
 	byte b = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
 	byte c = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
 	byte d = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte e = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte f = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte g = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte h = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
 	dest[0*SCREENWIDTH] = a;
 	dest[1*SCREENWIDTH] = b;
 	dest[2*SCREENWIDTH] = c;
 	dest[3*SCREENWIDTH] = d;
-	dest += 4*SCREENWIDTH;
-	count -= 4;
+	dest[4*SCREENWIDTH] = e;
+	dest[5*SCREENWIDTH] = f;
+	dest[6*SCREENWIDTH] = g;
+	dest[7*SCREENWIDTH] = h;
+	dest += 8*SCREENWIDTH;
+	count -= 8;
     }
 
 }
@@ -374,25 +382,33 @@ void R_DrawSpan (void)
     dest = ylookup[ds_y] + columnofs[ds_x1];
     count = ds_x2 - ds_x1 + 1;
 #define N2D_SPOT(p) ((((p) >> 4) & 0x0fc0) | ((p) >> 26))
-    int head = count & 3;
+    int head = count & 7;
     while (head-- > 0)
     {
 	*dest++ = colormap[source[N2D_SPOT(position)]];
 	position += step;
 	count--;
     }
-    while (count >= 4)
+    while (count >= 8)
     {
 	byte a = colormap[source[N2D_SPOT(position)]]; position += step;
 	byte b = colormap[source[N2D_SPOT(position)]]; position += step;
 	byte c = colormap[source[N2D_SPOT(position)]]; position += step;
 	byte d = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte e = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte f = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte g = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte h = colormap[source[N2D_SPOT(position)]]; position += step;
 	dest[0] = a;
 	dest[1] = b;
 	dest[2] = c;
 	dest[3] = d;
-	dest += 4;
-	count -= 4;
+	dest[4] = e;
+	dest[5] = f;
+	dest[6] = g;
+	dest[7] = h;
+	dest += 8;
+	count -= 8;
     }
 
 #undef N2D_SPOT
