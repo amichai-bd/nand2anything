@@ -446,6 +446,60 @@ def _adapt_draw_loops(text: str) -> str:
     return text
 
 
+# Wall-loop locals: callbacks retain the original published globals at every
+# call boundary; stepping values are owned by r_segs.c throughout this call.
+WALL_LOOP_MARKER = "/* n2d: wall-loop locals */"
+WALL_LOOP_UPSTREAM_SHA256 = "3d89e7f4f777991af21da4dc842b4715b99848965916b6b6e13b2405fef0d767"
+WALL_LOOP_LOCALS = ("rw_x", "rw_scale", "topfrac", "bottomfrac")
+
+
+def _wall_loop_body(upstream: str) -> str:
+    names = WALL_LOOP_LOCALS
+    body = upstream
+    for name in names:
+        body = re.sub(rf"\b{name}\b", "n2d_" + name, body)
+    declarations = "".join(
+        f"    {'int' if name == 'rw_x' else 'fixed_t'} n2d_{name} = {name};\n"
+        for name in names)
+    body = body.replace("    angle_t", declarations + "    angle_t", 1)
+    body = body.replace("n2d_rw_x++)", "rw_x = ++n2d_rw_x)", 1)
+    end = "\tn2d_bottomfrac += bottomstep;"
+    assert body.count(end) == 1
+    body = body.replace(end, end + "\n\trw_scale = n2d_rw_scale;\n\ttopfrac = n2d_topfrac;\n\tbottomfrac = n2d_bottomfrac;")
+    return WALL_LOOP_MARKER + "\n" + body
+
+
+def _adapt_wall_loop(text: str) -> str:
+    """Replace only the pinned wall loop, preserving its public globals."""
+    pattern = r"^void R_RenderSegLoop \(void\)\n\{\n.*?\n\}\n"
+    match = re.search(pattern, text, flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        raise RuntimeError("pinned r_segs.c wall-loop seam changed")
+    source = match.group()
+    if WALL_LOOP_MARKER in text:
+        if (text.count(WALL_LOOP_MARKER) != 1
+                or WALL_LOOP_MARKER + "\n" + match.group() not in text):
+            raise RuntimeError("partial or modified r_segs.c wall-loop rewrite")
+        names = WALL_LOOP_LOCALS
+        # Reverse only the exact inserted declarations/publications; the final
+        # round trip below rejects a mixed, missing or modified prepared body.
+        for name in names:
+            declaration = (
+                f"    {'int' if name == 'rw_x' else 'fixed_t'} n2d_{name} = {name};\n")
+            source = source.replace(declaration, "", 1)
+        source = source.replace("rw_x = ++n2d_rw_x)", "n2d_rw_x++)", 1)
+        source = source.replace("\n\trw_scale = n2d_rw_scale;\n\ttopfrac = n2d_topfrac;\n\tbottomfrac = n2d_bottomfrac;", "", 1)
+        for name in names:
+            source = re.sub(rf"\bn2d_{name}\b", name, source)
+        if (hashlib.sha256(source.encode()).hexdigest() != WALL_LOOP_UPSTREAM_SHA256
+                or WALL_LOOP_MARKER + "\n" + match.group() != _wall_loop_body(source)):
+            raise RuntimeError("partial or modified r_segs.c wall-loop rewrite")
+        return text
+    if hashlib.sha256(source.encode()).hexdigest() != WALL_LOOP_UPSTREAM_SHA256:
+        raise RuntimeError("pinned r_segs.c wall-loop seam changed")
+    return text[:match.start()] + _wall_loop_body(source) + text[match.end():]
+
+
 # Lazy visplane fill (software/MAS.md). Upstream sets all 320 top[] bytes of
 # every new visplane to 0xff (unused). Only top[minx..maxx] is ever read, so
 # these bodies mark just the columns a plane gains when it is created or grows;
@@ -759,6 +813,8 @@ void I_PrintBanner"""
 
     draw = engine_dir / "r_draw.c"
     draw.write_text(_adapt_draw_loops(draw.read_text(encoding="utf-8")), encoding="utf-8")
+    segs = engine_dir / "r_segs.c"
+    segs.write_text(_adapt_wall_loop(segs.read_text(encoding="utf-8")), encoding="utf-8")
     plane = engine_dir / "r_plane.c"
     plane.write_text(_adapt_visplanes(plane.read_text(encoding="utf-8")), encoding="utf-8")
 

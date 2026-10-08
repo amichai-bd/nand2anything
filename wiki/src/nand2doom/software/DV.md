@@ -381,6 +381,26 @@ also pass the unchanged state-qualified render-verification oracle.
 Production comparisons qualify the actual start/end game state before
 claiming equal-work savings; matching framebuffer CRC alone is insufficient.
 
+## Wall-loop consumer-state equivalence
+
+`test_n2d_wall_loop.py` compares the active, unchanged pinned upstream loop
+against the adaptation. A seed-370 host fixture covers 2,048 combinations of
+texture tiers, masked columns, plane marking, clipped/empty columns, signed
+steps, right-edge spans and zero/negative iteration counts. It compares every
+texture-lookup/draw callback's wall and draw globals, clipping/plane/masked
+state, final globals and framebuffer bytes. Omitting index or scale publication
+must fail. Prepared-source tests reject changed upstream, missing publication,
+wrong initializer, duplicate and misplaced markers and prove idempotence.
+
+The fixture observes the callback boundary, rather than assuming a callback
+can never read global state. Production callback ownership is separately
+audited against pinned source. Existing valid-input drawer oracles stay
+unchanged; no unsafe upstream empty-span execution is added.
+Full acceptance also requires 24 fixed-time scripted gameplay frames plus
+scene, wipe, menu and automap with matching CRC and all state fields, strict
+alignment controls, immutable full/half native render oracles, state-qualified
+production two-frame measurement and a selected twenty-frame extension.
+
 ## Persistence and visplane equivalence
 
 [Status-bar-only persistence](MAS.md#status-bar-only-persistence) and the

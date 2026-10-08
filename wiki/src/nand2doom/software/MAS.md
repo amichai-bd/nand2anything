@@ -158,6 +158,28 @@ variants use the same source adaptation, with their existing compiler profiles.
 The measured selection and rejected alternatives belong to the
 [#368 study](../performance-drawers-368.md).
 
+## Wall-loop global contract
+
+The hash-pinned `R_RenderSegLoop` adaptation keeps the wall index and three
+accumulators (`rw_scale`, `topfrac`, `bottomfrac`) local across iterations.
+Their original signed types and arithmetic are preserved; step/stop globals
+remain read as before to limit register pressure. The loop publishes scale
+and fractions at each original column-end update, and `rw_x` on increment.
+`pixhigh`/`pixlow` retain their original pre-callback publications. Texture
+lookup, column callbacks and the caller therefore observe the same public
+state; zero-iteration calls leave globals unchanged.
+
+The pinned engine's texture/cache/zone closure and column drawers do not
+modify these wall controls. Every consumer of those globals remains in
+`r_segs.c`. No global write may be deferred across an observable consumer
+boundary, and no arbitrary callback mutation or unrestricted alias assumption
+is introduced. The adaptation requires the exact upstream function hash;
+prepared bodies must round-trip to that source and match the exact generated
+body with one adjacent marker. Partial or modified prepared bodies fail closed.
+Prior drawer and visplane adaptations remain independently pinned.
+The [#370 study](../performance-wall-loop-370.md) owns measurements and the
+callback/global audit supporting this bounded optimization.
+
 Startup copies and clears one byte at a time, so linker symbols need not hide
 padding or impose word-sized section ends. The validation link deliberately
 ends initialized data and BSS at odd addresses. One-byte guard sections follow
