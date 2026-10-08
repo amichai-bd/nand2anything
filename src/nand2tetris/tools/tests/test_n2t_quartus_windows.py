@@ -80,6 +80,20 @@ class PlannerAndStaging(unittest.TestCase):
                     self.assertRaises(ValueError):
                 n.inventory(self.path, self.path)
 
+    def test_rom_inputs_cannot_claim_an_unrelated_or_dirty_commit(self):
+        source = self.path / "input.hex"
+        source.write_bytes(b"declared ROM fixture")
+        args = [source]
+        with mock.patch.object(n.subprocess, "check_output", return_value=b"different Git blob"), \
+                self.assertRaisesRegex(ValueError, "differs from Git HEAD"):
+            n.source_receipt(q, args)
+        self.assertEqual([source], args, "source selection mutated by receipt collection")
+        with tempfile.TemporaryDirectory() as external:
+            source = Path(external) / "external.hex"
+            source.write_bytes(b"external input")
+            with self.assertRaisesRegex(ValueError, "declared repository"):
+                n.source_receipt(q, [source])
+
     @unittest.skipUnless(os.name == "nt", "actual native Windows resource admission")
     def test_budget_failure_cannot_start_tools(self):
         with mock.patch.object(n, "capacity", side_effect=ValueError("resource gate")), \

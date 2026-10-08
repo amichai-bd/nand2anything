@@ -238,7 +238,7 @@ project_close
 def source_receipt(q, sources):
     """Bind ROM source and Python generators to the same declared commit."""
     if len(sources) == 1 and sources[0].suffix == ".hex":
-        inputs = sources
+        inputs = list(sources)
     else:
         inputs = [path for group in q.n2t_build.collect(sources).values() for path in group]
     inputs += list((q.ROOT / "src/nand2tetris/tools").glob("*.py"))
