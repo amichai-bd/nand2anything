@@ -1,5 +1,10 @@
 # nand2linux
 
+The [phone-friendly field guide](../../presentations/n2l-explorer.html) links
+architecture, performance evidence, LOC/source files and delivery. Its dated
+snapshot is navigation, not live telemetry; [Lavish access](../../tools/lavish/SPEC.md)
+owns private serving and optional review feedback.
+
 The destination is our RISC-V FPGA platform booting OpenSBI/Linux and real
 software, with MMU/TLBs, caches, memory controller/SDRAM, dedicated text/ASCII-font
 VGA, UART, PS/2 keyboard and host GUI/TUI control, debugging and testing.
