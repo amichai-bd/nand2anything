@@ -98,6 +98,10 @@ class Bench:
         d.pixel_shade_i.value = 0
         d.pixel_x_i.value = 0
         d.pixel_y_i.value = 0
+        # The snapshot ports stay idle here (the snapshot target owns them).
+        d.snapshot_pin_i.value = 0
+        d.snapshot_release_i.value = 0
+        d.snapshot_request_i.value = 0
         for _ in range(3):
             await RisingEdge(d.clk_i)
         await FallingEdge(d.clk_i)

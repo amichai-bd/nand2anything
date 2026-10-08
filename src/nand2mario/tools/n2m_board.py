@@ -4,6 +4,7 @@
     python3 src/nand2mario/tools/n2m_board.py compile [--plan]
     python3 src/nand2mario/tools/n2m_board.py program [--sof PATH] [--cable 'USB-Blaster [1-1]'] [--yes]
     python3 src/nand2mario/tools/n2m_board.py load IMAGE [--port /dev/ttyUSB0] [--yes]
+    python3 src/nand2mario/tools/n2m_board.py snapshot [--port /dev/ttyUSB0] [--out PATH] [--yes]
     python3 src/nand2mario/tools/n2m_board.py joypad start a --hold 0.2
     python3 src/nand2mario/tools/n2m_board.py joypad --mode press right
     ... joypad --cable 'USB-Blaster [1-1]' --device '@1: 10M50DA(.|ES)/10M50DC (0x031050DD)' --yes start
@@ -12,7 +13,9 @@
 quartus_pgm command for the built SOF and runs it only with --yes. `load`
 sends a cartridge image through the UART loader host (cart_loader.py) at the
 board's 115200 baud: without --yes it writes the request frames to a dump
-under workdir and opens no port. `joypad`
+under workdir and opens no port. `snapshot` reads back the displayed frame
+through frame_snapshot.py capture; without --yes it writes the planned
+request frames under workdir and opens no port. `joypad`
 translates button names to the Set-2 keys the board decodes (arrows, X, Z,
 Space, Enter) and delivers them through the common JTAG keyboard transport
 (tools/jtag/n2a_jtag_keyboard.py); without --yes it prints the plan and
@@ -168,6 +171,31 @@ def run_load(args, *, loader=None):
     return code, result
 
 
+def run_snapshot(args, *, snapshot_tool=None):
+    """Dry run by default: the capture sequence's request frames are written
+    below workdir/ and nothing is opened. With --yes the capture tool pins,
+    reads and releases the displayed frame over --port into --out."""
+    if snapshot_tool is None:
+        from src.nand2mario.tools import frame_snapshot as snapshot_tool
+    out = (ROOT / args.out).resolve()
+    if not out.is_relative_to(ROOT / "workdir"):
+        raise ValueError("the snapshot output must live below workdir")
+    if args.yes:
+        if not args.port:
+            raise ValueError("a snapshot needs the exact --port of the 3.3 V adapter; nothing sent")
+        code = snapshot_tool.main(["capture", "--port", args.port, "--baud", str(args.baud), "--out", str(out)])
+        return code, {"port": args.port, "baud": args.baud, "out": str(out), "status": "ok" if code == 0 else "error"}
+    plan_file = (ROOT / args.plan_file).resolve()
+    if not plan_file.is_relative_to(ROOT / "workdir"):
+        raise ValueError("the dry-run plan file must live below workdir")
+    frames = snapshot_tool.plan_frames()
+    plan_file.parent.mkdir(parents=True, exist_ok=True)
+    plan_file.write_bytes(b"".join(frames))
+    return 0, {"frames": len(frames), "bytes": sum(len(frame) for frame in frames), "plan_file": str(plan_file),
+               "baud": args.baud,
+               "dry_run": "no port opened; add --yes with --port to pin, read and release the displayed frame"}
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="n2m_board.py", description=__doc__.split("\n\n", 1)[0])
     sub = p.add_subparsers(dest="action", required=True)
@@ -188,6 +216,14 @@ def parser() -> argparse.ArgumentParser:
                     help="dry-run frame dump below workdir (default workdir/n2m_board/load_frames.bin)")
     lo.add_argument("--no-verify", action="store_true", help="skip the readback comparison")
     lo.add_argument("--yes", action="store_true", help="open the port and load; without it only the dump is written")
+    sn = sub.add_parser("snapshot", help="read back the displayed frame over the UART loader (dry run without --yes)")
+    sn.add_argument("--port", help="serial device of the 3.3 V USB-to-UART adapter (pyserial)")
+    sn.add_argument("--baud", type=int, default=115200, help="board loader rate (default 115200)")
+    sn.add_argument("--out", default="workdir/n2m_board/snapshot",
+                    help="capture stem below workdir, .bin and .json (default workdir/n2m_board/snapshot)")
+    sn.add_argument("--plan-file", default="workdir/n2m_board/snapshot_frames.bin",
+                    help="dry-run request frames below workdir (default workdir/n2m_board/snapshot_frames.bin)")
+    sn.add_argument("--yes", action="store_true", help="open the port and capture; without it only the plan is written")
     j = sub.add_parser("joypad", help="buttons: " + ", ".join(BUTTON_KEYS))
     j.add_argument("names", nargs="+", metavar="BUTTON")
     j.add_argument("--mode", choices=("tap", "press", "release"), default="tap",
@@ -218,6 +254,8 @@ def main(argv=None, *, jtag=None, runner=subprocess.run) -> int:
             code, result = run_program(args, runner=runner)
         elif args.action == "load":
             code, result = run_load(args)
+        elif args.action == "snapshot":
+            code, result = run_snapshot(args)
         else:
             code, result = run_joypad(args, jtag=jtag)
     except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:

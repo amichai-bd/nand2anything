@@ -45,6 +45,11 @@ PROGRAMS = {
                        layout='src/nand2mario/sw/system/background_layout.json',
                        entry='background::start', target='n2m_system_vga',
                        variable='N2M_SYSTEM_IMAGE', action='mario-system-vga-preparation'),
+    # The animated snapshot program, read back over the UART loader.
+    'system_snapshot': dict(source='src/nand2mario/sw/system/snapshot.asm',
+                            layout='src/nand2mario/sw/system/snapshot_layout.json',
+                            entry='snapshot::start', target='n2m_system_snapshot',
+                            variable='N2M_SYSTEM_IMAGE', action='mario-system-snapshot-preparation'),
     # The SDRAM boot program is expanded into an 8-bank image that the bench
     # loads over the UART into the SDRAM backing; its simulation is long.
     # The board smoke loads the background program over the board's UART

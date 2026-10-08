@@ -22,6 +22,9 @@ module n2m_vga_scanout (
   output n2m_display_pkg::bank_t         read_bank_o,
   output n2m_display_pkg::frame_index_t  read_index_o,
   input  n2m_display_pkg::shade_t        read_shade_i,
+  // High in a cycle whose store read the scanout consumes (the image
+  // window); in any other cycle another reader may take the read port.
+  output logic                           read_busy_o,
   // Raster origin (0, 0) of the timing, unregistered, for the frame bridge.
   output logic                           vga_frame_start_o,
   // Output-aligned VGA signals: RGB 4:4:4, active-low syncs and the pulse
@@ -111,6 +114,7 @@ module n2m_vga_scanout (
 
   assign read_bank_o = display_bank_i;
   assign read_index_o = address_q.line_base + frame_index_t'(address_q.column);
+  assign read_busy_o = in_image;
 
   // The display bank and validity change only at the raster origin, hundreds
   // of clocks away from any image read, so the stage-2 choice may sample

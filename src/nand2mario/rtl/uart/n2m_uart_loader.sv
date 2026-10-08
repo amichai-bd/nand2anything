@@ -4,7 +4,8 @@
 // UART cartridge loader: the host side of the nand2mario cartridge slot. It
 // receives checksummed frames over the common 8-N-1 byte PHY, holds and
 // releases the console core's reset, writes image bytes into the cartridge
-// backing through the load port and reads them back, and answers every
+// backing through the load port and reads them back, pins and reads back
+// the displayed frame through the display's snapshot port, and answers every
 // frame with one checksummed response (wiki/src/nand2mario/uart/HAS.md).
 // A WRITE payload is buffered and committed only after its CRC verified, so
 // a corrupted frame changes nothing. Frames are stop-and-wait: bytes that
@@ -38,7 +39,16 @@ module n2m_uart_loader #(
   input  logic                                   load_ready_i,
   input  n2m_cartridge_pkg::backing_response_t   load_response_i,
   // High while a load-port request is presented or awaits its response.
-  output logic                                   load_busy_o
+  output logic                                   load_busy_o,
+  // Display frame snapshot: pin/release requests, the pin and display-valid
+  // levels, and the snapshot byte port (one outstanding request).
+  output logic                                   snapshot_pin_o,
+  output logic                                   snapshot_release_o,
+  input  logic                                   snapshot_pinned_i,
+  input  logic                                   snapshot_available_i,
+  output n2m_snapshot_pkg::snapshot_request_t     snapshot_request_o,
+  input  logic                                   snapshot_ready_i,
+  input  n2m_snapshot_pkg::snapshot_response_t    snapshot_response_i
 );
   import n2m_cartridge_pkg::*;
   import n2m_loader_pkg::*;
@@ -76,6 +86,8 @@ module n2m_uart_loader #(
   logic [7:0]  header_byte;
   logic [20:0] byte_address;
   logic        load_accept, tx_accept;
+  logic        snap_read, snap_accept, snap_lost;
+  logic [12:0] snap_offset;
 
   // The PHY busy levels are not consumed: the frame parser follows the byte
   // pulses and the transmitter handshake.
@@ -141,20 +153,36 @@ module n2m_uart_loader #(
   assign executing = !(state_q == IDLE) && !receiving;
   assign timed_out = receiving && (timeout_count_q == TIMEOUT_WIDTH'(RX_TIMEOUT_CLOCKS));
   assign hold_o = hold_q;
+  assign snap_read = cmd_q == CMD_SNAP_READ;
   assign load_busy_o = (state_q == COMMIT_REQUEST) || (state_q == COMMIT_WAIT) ||
-                       (state_q == RESPOND_READ_REQUEST) || (state_q == RESPOND_READ_WAIT);
+                       (((state_q == RESPOND_READ_REQUEST) || (state_q == RESPOND_READ_WAIT)) && !snap_read);
   assign load_accept = load_request_o.valid && load_ready_i;
+  // Snapshot reads: the record offset is the address field plus the byte
+  // index. A pin that vanished under a request (the display reset with the
+  // core) will never be answered: the byte is taken as zero instead.
+  assign snap_offset = addr_q[12:0] + 13'(index_q);
+  assign snapshot_request_o.valid = (state_q == RESPOND_READ_REQUEST) && snap_read && snapshot_pinned_i;
+  assign snapshot_request_o.offset = snap_offset;
+  assign snap_accept = snapshot_request_o.valid && snapshot_ready_i;
+  assign snap_lost = snap_read && !snapshot_pinned_i;
+  assign snapshot_pin_o = (state_q == DECIDE) && (status_code == STATUS_OK) && (cmd_q == CMD_SNAP_PIN);
+  assign snapshot_release_o = (state_q == DECIDE) && (status_code == STATUS_OK) && (cmd_q == CMD_SNAP_RELEASE);
   assign tx_accept = tx_pending_q && tx_ready;
 
   // Status decided once the whole frame is in: the CRC first, then the
-  // command, its arguments, the hold requirement and the address range.
+  // command, its arguments, the hold requirement, the pin, the address range
+  // and finally whether a frame is there to pin.
   always_comb begin
     status_code = STATUS_OK;
     if (!crc_match_q) status_code = STATUS_BAD_CRC;
     else if (!is_known_command(cmd_q)) status_code = STATUS_BAD_COMMAND;
     else if (!needs_address(cmd_q) && ((addr_q != 24'd0) || (len_q != 8'd0))) status_code = STATUS_BAD_ARGUMENT;
-    else if (needs_address(cmd_q) && !hold_q) status_code = STATUS_NOT_HELD;
-    else if (needs_address(cmd_q) && !address_valid(addr_q, len_q)) status_code = STATUS_BAD_ADDRESS;
+    else if (needs_hold(cmd_q) && !hold_q) status_code = STATUS_NOT_HELD;
+    else if (snap_read && !snapshot_pinned_i) status_code = STATUS_NOT_PINNED;
+    else if (needs_hold(cmd_q) && !address_valid(addr_q, len_q)) status_code = STATUS_BAD_ADDRESS;
+    else if (snap_read && !n2m_snapshot_pkg::snapshot_range_valid(addr_q, len_q))
+      status_code = STATUS_BAD_ADDRESS;
+    else if ((cmd_q == CMD_SNAP_PIN) && !snapshot_pinned_i && !snapshot_available_i) status_code = STATUS_NO_FRAME;
   end
 
   // Response header bytes in order.
@@ -174,7 +202,7 @@ module n2m_uart_loader #(
   // address field's RAM bit.
   assign byte_address = addr_q[20:0] + 21'(index_q);
   always_comb begin
-    load_request_o.valid = (state_q == COMMIT_REQUEST) || (state_q == RESPOND_READ_REQUEST);
+    load_request_o.valid = (state_q == COMMIT_REQUEST) || ((state_q == RESPOND_READ_REQUEST) && !snap_read);
     load_request_o.write = state_q == COMMIT_REQUEST;
     load_request_o.ram = addr_q[ADDRESS_RAM_BIT];
     load_request_o.address = byte_address;
@@ -278,14 +306,29 @@ module n2m_uart_loader #(
         resp_index_d = resp_index_q + 3'd1;
         if (resp_index_q == 3'(RESPONSE_HEADER_BYTES - 1)) begin
           index_d = '0;
-          state_d = ((status_q[2:0] == STATUS_OK) && (cmd_q == CMD_READ)) ?
+          state_d = ((status_q[2:0] == STATUS_OK) && reads_payload(cmd_q)) ?
                     RESPOND_READ_REQUEST : RESPOND_CRC_LO;
         end
       end
-      RESPOND_READ_REQUEST: if (load_accept) state_d = RESPOND_READ_WAIT;
-      RESPOND_READ_WAIT: if (load_response_i.valid) begin
-        read_byte_d = load_response_i.read_data;
-        state_d = RESPOND_READ_BYTE;
+      RESPOND_READ_REQUEST: begin
+        if (snap_lost) begin
+          read_byte_d = 8'h00;
+          state_d = RESPOND_READ_BYTE;
+        end else if (load_accept || snap_accept) begin
+          state_d = RESPOND_READ_WAIT;
+        end
+      end
+      RESPOND_READ_WAIT: begin
+        if (snap_read && snapshot_response_i.valid) begin
+          read_byte_d = snapshot_response_i.data;
+          state_d = RESPOND_READ_BYTE;
+        end else if (snap_lost) begin
+          read_byte_d = 8'h00;
+          state_d = RESPOND_READ_BYTE;
+        end else if (!snap_read && load_response_i.valid) begin
+          read_byte_d = load_response_i.read_data;
+          state_d = RESPOND_READ_BYTE;
+        end
       end
       RESPOND_READ_BYTE: if (!tx_pending_q) begin
         tx_byte_d = read_byte_q;
@@ -339,11 +382,17 @@ module n2m_uart_loader #(
 
   `N2A_ASSERT(load_response_requested, clk_i, reset_i,
       !load_response_i.valid || (state_q == COMMIT_WAIT) || (state_q == RESPOND_READ_WAIT))
+  `N2A_ASSERT(snapshot_response_requested, clk_i, reset_i,
+      !snapshot_response_i.valid || ((state_q == RESPOND_READ_WAIT) && snap_read))
   `N2A_ASSERT(commit_data_valid, clk_i, reset_i,
       !$rose(state_q == COMMIT_REQUEST) || buffer_valid)
   `N2A_ASSERT(load_response_known, clk_i, reset_i,
       !load_response_i.valid || !$isunknown(load_response_i))
   `N2A_ASSERT_KNOWN(load_ready_known, clk_i, reset_i, load_ready_i)
+  `N2A_ASSERT_KNOWN(snapshot_levels_known, clk_i, reset_i,
+      {snapshot_pinned_i, snapshot_available_i, snapshot_ready_i, snapshot_response_i.valid})
+  `N2A_ASSERT(snapshot_response_known, clk_i, reset_i,
+      !snapshot_response_i.valid || !$isunknown(snapshot_response_i))
   `N2A_ASSERT_KNOWN(uart_rx_known, clk_i, reset_i, uart_rx_i)
 endmodule
 /* verilator lint_on SYNCASYNCNET */

@@ -546,6 +546,50 @@ The regression entries `registry:n2m_system_preload:test` and
 `src/nand2mario/tools/system_regression.py --program system_preload` and
 `--program system_sdram_preload` in fresh output directories.
 
+## `n2m_system` frame snapshot
+
+The `n2m_system_snapshot` cocotb target runs `n2m_system` (on-chip backing,
+32 KiB / 8 KiB, loader at 8 clocks per bit) under
+[`test_system_snapshot.py`](../../../../src/nand2mario/dv/system/test_system_snapshot.py)
+with the owned [`snapshot.asm`](../../../../src/nand2mario/sw/system/snapshot.asm):
+the background program's tiles and diagonal map, the LCD turned on, and a
+VBlank handler that adds 3 to SCX and 1 to SCY every frame, so consecutive
+frames differ. The image is written through the direct preload port during
+reset; the bench is the UART host on `uart_rx_i`/`uart_tx_o` (an
+edge-triggered bit-level receiver) and sends the
+[capture tool's](../../../tools/n2m-board/SPEC.md#frame-snapshot) exact
+request sequence (`frame_snapshot.plan_frames`), decoding each record with
+the tool's `parse_record`.
+
+The PPU frame oracle is the public pixel stream: every completed frame is
+recorded under its completion number since the core reset, which is the
+frame ID the display assigns. Sequence and checks:
+
+0. Power-up garbage in every store and the three frame banks; the image
+   preloaded; reset released.
+1. Before the first frame: SNAP_PIN answers NO_FRAME and SNAP_READ
+   NOT_PINNED; then the bench waits for `display_valid_o`.
+2. Three snapshots, one PPU completion apart at least. Each: every
+   response OK, the 5,768-byte record and the closing header with equal
+   identity, the on-screen flag set at the pin and at the end, the decoded
+   shades equal pixel for pixel to the PPU frame of the record's ID, and no
+   `frame_swapped_o` pulse between the pin and the closing release (the
+   display is frozen while pinned). During the first pin, before any read,
+   one whole VGA output frame is captured and equals the decoded frame
+   scaled 3x and centred, clock by clock; the same comparison with one
+   changed source pixel must fail (negative control).
+3. The IDs strictly increase and the three pictures differ.
+4. SNAP_PIN, then HOLD: the core reset clears the pin, so SNAP_READ answers
+   NOT_PINNED and SNAP_PIN NO_FRAME; RELEASE.
+
+Bounds: 9,000,000 system edges and the builder's 900-second wall timeout;
+the run is about 4.6 million edges and about a minute (each snapshot is
+about 750,000 edges because a simulated byte time of 80 clocks is far
+shorter than the pixel-byte read at the board's 2,170-clock byte time).
+The regression entry `registry:n2m_system_snapshot:test` assembles the
+program through `src/nand2mario/tools/system_regression.py --program
+system_snapshot` in a fresh output directory.
+
 ## Limits
 
 These tiers prove CPU execution out of RTL memory with the real timebase, the
@@ -555,9 +599,10 @@ background layer of one static frame through CPU-written VRAM with one
 VBlank interrupt, the complete picture (window, objects, OAM DMA from the
 VBlank handler) of a second static frame, MBC1 ROM/RAM banking through the
 mapper and the on-chip backing with code executing from switched banks,
-the background frame on the VGA pins through the display tier, and the UART
+the background frame on the VGA pins through the display tier, the UART
 load of a multi-bank image into the SDRAM backing with the console booting
-from it at full speed. They do not exercise STAT interrupts end to end (covered by the
+from it at full speed, and the UART readback of displayed frames of a
+running program. They do not exercise STAT interrupts end to end (covered by the
 [video DV plan](../video/DV.md)), the bank policy under frame drops,
 repeats and LCD off (covered by the [display DV plan](../display/DV.md)),
 mid-frame register changes, UART forwarding of the serial port, audio, STOP

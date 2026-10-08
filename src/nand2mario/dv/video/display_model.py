@@ -4,7 +4,8 @@ Written from the display HAS, not from the RTL: the frame-bridge bank
 policy (complete, swap at the raster origin, drop, repeat, LCD-off blank),
 the 3x scaled and centered 640x480 image with the grey palette and the
 black border, the VGA sync levels of the common 640x480 timing and the
-analysis of a captured output frame. Nothing here reads RTL state.
+analysis of a captured output frame, and the frame-snapshot record and pin
+policy. Nothing here reads RTL state.
 """
 import struct
 import zlib
@@ -116,6 +117,71 @@ class FrameBridgeModel:
             self.repeats += 1
             return 'repeat'
         return None
+
+
+# Frame snapshot record (display HAS, frame snapshot).
+SNAPSHOT_MAGIC = b'NM'
+SNAPSHOT_VERSION = 1
+SNAPSHOT_HEADER_BYTES = 8
+SNAPSHOT_RECORD_BYTES = SNAPSHOT_HEADER_BYTES + FRAME_PIXELS // 4     # 5768
+
+
+def snapshot_header(frame_id, bank, on_screen=True):
+    return SNAPSHOT_MAGIC + bytes([SNAPSHOT_VERSION, (on_screen << 7) | bank]) + frame_id.to_bytes(4, 'little')
+
+
+def snapshot_record(frame, frame_id, bank, on_screen=True):
+    """The 5,768-byte record of a pinned ``frame`` (144 rows of 160 shades):
+    header, then four row-major shades per byte, pixel 4m+j in bits [2j+1:2j]."""
+    shades = [shade for row in frame for shade in row]
+    pixels = bytes(sum(shades[4 * m + j] << (2 * j) for j in range(4)) for m in range(FRAME_PIXELS // 4))
+    return snapshot_header(frame_id, bank, on_screen) + pixels
+
+
+class SnapshotBridgeModel(FrameBridgeModel):
+    """The bank policy with frame IDs and the snapshot pin. Frames are
+    numbered by completion (the first is 1, LCD-off completions included);
+    while pinned an origin that would swap repeats instead and the fresh
+    frame stays fresh. ``pin``/``release`` are applied before a same-cycle
+    origin, as the HAS orders them."""
+
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+        self.ready_id = None
+        self.displayed_id = None   # ID of the frame in the displayed bank (kept when blanked)
+        self.valid = False
+        self.pinned = False
+
+    def complete(self, frame, lcd_on=True):
+        self.count += 1
+        super().complete(frame, lcd_on)
+        self.ready_id = self.count if lcd_on else None
+
+    def pin(self):
+        if self.valid:
+            self.pinned = True
+
+    def release(self):
+        self.pinned = False
+
+    def origin(self, lcd_on=True):
+        if not lcd_on:
+            self.ready = None
+            self.valid = False
+            return 'blank'
+        if self.ready is not None and not self.pinned:
+            self.displayed, self.ready = self.ready, None
+            self.displayed_id, self.valid = self.ready_id, True
+            self.swaps += 1
+            return 'swap'
+        if self.valid:
+            self.repeats += 1
+            return 'repeat'
+        return None
+
+    def reset(self):
+        self.__init__()
 
 
 def write_rgb_png(path, rows):

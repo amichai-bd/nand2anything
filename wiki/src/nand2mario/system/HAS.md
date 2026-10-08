@@ -42,7 +42,9 @@ wrappers; later subsystems attach inside this module. Today it composes:
   to 2 MiB and 32 KiB from the on-chip `n2m_cartridge_backing` or the
   SDRAM `n2m_sdram_backing` ([below](#cartridge-backing));
 - `n2m_uart_loader`, the UART cartridge loader ([uart HAS](../uart/HAS.md)),
-  on the backing's load port and the core reset ([below](#reset-domains));
+  on the backing's load port and the core reset ([below](#reset-domains)),
+  and on the display's [frame snapshot](../display/HAS.md#frame-snapshot)
+  ports, so a host reads back the displayed frame while the core runs;
 - `n2m_timer`, the DIV/TIMA/TMA/TAC registers ([timer HAS](../timer/HAS.md)),
   counting the same machine-cycle enable and reset by the CPU's
   `divider_reset_o` on STOP entry;
@@ -114,7 +116,9 @@ and a HOLD from the host puts it back into reset while the loader fills the
 backing; RELEASE lets it boot the loaded image from `$0100`. The loader is
 never reset by the hold it requests. After `reset_i` the loader does not
 hold, so without a host the console runs whatever the backing holds, as
-before.
+before. Because the display is in the core domain, every core reset clears
+a snapshot pin and restarts the frame IDs; the loader's snapshot commands
+answer NO_FRAME and NOT_PINNED meanwhile.
 
 ## Cartridge backing
 
@@ -197,7 +201,11 @@ releases the core, the program runs from SDRAM through the mapper at the
 unstretched cadence to an exact signature, and the cartridge RAM is read
 back over the UART. The
 [direct preload test](DV.md#n2m_system-direct-preload) shares one load port
-between the direct preload path and the loader. The board tier is the
+between the direct preload path and the loader. The
+[snapshot test](DV.md#n2m_system-frame-snapshot) is the readout tier: an
+owned animated program runs while the host pins and reads three distinct
+displayed frames over the UART, each equal to the PPU frame of its ID, one
+also equal to the VGA output during the pin. The board tier is the
 [DE10-Lite board top](../fpga/HAS.md): `n2m_de10_lite` wraps this system
 with the SDRAM backing and loader on the board pins, the PLL, reset, host
 JTAG joypad, board controls, VGA pins and status display, verified by its

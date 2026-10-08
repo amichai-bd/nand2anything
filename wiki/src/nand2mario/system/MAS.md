@@ -107,6 +107,15 @@ owned Verilator model where simulation needs the behavior.
 - `u_display` VGA pins, `pixel_start_o`, the swap/drop/repeat pulses and
   `display_valid_o` → outputs; `frame_complete_o` is left unconnected
   (observed through the focused display target).
+- Snapshot: `u_loader.snapshot_pin_o`/`snapshot_release_o`/
+  `snapshot_request_o` → `u_display.snapshot_pin_i`/`snapshot_release_i`/
+  `snapshot_request_i`; `u_display.snapshot_pinned_o`/`display_valid_o`/
+  `snapshot_ready_o`/`snapshot_response_o` → `u_loader.snapshot_pinned_i`/
+  `snapshot_available_i`/`snapshot_ready_i`/`snapshot_response_i`. The
+  loader (system reset) talks to the display (core reset) directly: both
+  sides are in one clock domain, the display's levels are registered, and
+  the loader's escape on a dropped pin covers a core reset under a request
+  ([uart MAS](../uart/MAS.md#state-machine)).
 - `buttons_i` → `u_joypad.buttons_i`; `u_joypad.selected_active_o` →
   `u_cpu.joyp_selected_active_i`; `u_joypad.wake_o` → `u_cpu.wake_i`.
 - `u_serial.tx_valid_o`/`tx_data_o` → `serial_tx_valid_o`/`serial_tx_data_o`.
@@ -157,6 +166,8 @@ fact.
   [image expander](../../../../src/nand2mario/tools/mbc1_image.py)
 - [VGA frame test](../../../../src/nand2mario/dv/system/test_system_vga.py)
   (the same program)
+- [Snapshot test](../../../../src/nand2mario/dv/system/test_system_snapshot.py)
+  and [its program](../../../../src/nand2mario/sw/system/snapshot.asm)
 - [Direct preload test](../../../../src/nand2mario/dv/system/test_system_preload.py)
   (the SDRAM boot program on the on-chip backing)
 - [SDRAM boot test](../../../../src/nand2mario/dv/system/test_system_sdram.py),
