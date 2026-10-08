@@ -142,17 +142,21 @@ extracted `r_draw.c` (the `#if 0` unrolled upstream variants stay untouched)
 with a body that:
 
 - copies the source and colormap pointers into locals once per column or span;
-- computes four texels, then stores them, while four or more pixels remain,
-  and finishes the remainder one pixel at a time.
+- consumes the zero-to-three-pixel remainder first, then computes four texels
+  and stores them in the original pixel order;
+- encodes column position and step as unsigned modulo-32-bit values shifted
+  left nine, so `frac >> 25` equals the prior `(signed_frac >> 16) & 127`.
+  Addition and initialization use unsigned modular arithmetic, preserving
+  negative steps and the 128-texel wrap without one AND per pixel.
 
-The per-pixel arithmetic (`(frac>>FRACBITS)&127` for columns, the packed
-6.10 `position` and its `spot` for spans), the pixel order and the
-`RANGECHECK` errors are unchanged, so every pixel is bit-identical. The seam
-locates each active upstream body and requires its pinned SHA-256 before
-replacing it; it is idempotent, and a partial or modified rewrite fails the
-build. All firmware variants share the prepared source, so `r_draw.o` is the
-same object in production and the deterministic builds. The rewrite removes
-about 132,000 instructions from a gameplay frame (7%).
+Span packed 6.10 position arithmetic, framebuffer byte stores and
+`RANGECHECK` errors are preserved. Nonpositive counts produce no writes under
+the maintained port's contract. The adaptation verifies each pinned upstream
+body before replacement, and upgrades only the exact previous maintained
+bodies; a partial or modified prepared rewrite fails closed. All firmware
+variants use the same source adaptation, with their existing compiler profiles.
+The measured selection and rejected alternatives belong to the
+[#368 study](../performance-drawers-368.md).
 
 Startup copies and clears one byte at a time, so linker symbols need not hide
 padding or impose word-sized section ends. The validation link deliberately

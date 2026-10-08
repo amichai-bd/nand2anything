@@ -125,8 +125,10 @@ int main(void) {
 # do/while span (whose invalid-count I_Error never returns), the existing port
 # writes no pixels for a nonpositive count. Check that boundary separately
 # from the positive-count upstream equivalence test above.
+# Independent scalar form of prior main: nonpositive counts write no bytes.
+# Pinned upstream do/while spans are tested only with valid nonempty inputs.
 DRAW_SCALAR_REFERENCE = """
-static void upstream_R_DrawColumn(void) {
+static void maintained_R_DrawColumn(void) {
     int count = dc_yh - dc_yl + 1;
     for (int i = 0; i < count; i++) {
         uint32_t frac = (uint32_t)dc_texturemid +
@@ -134,7 +136,7 @@ static void upstream_R_DrawColumn(void) {
         ylookup[dc_yl + i][columnofs[dc_x]] = dc_colormap[dc_source[(frac >> 16) & 127]];
     }
 }
-static void upstream_R_DrawSpan(void) {
+static void maintained_R_DrawSpan(void) {
     int count = ds_x2 - ds_x1 + 1;
     uint32_t initial = (((uint32_t)ds_xfrac << 10) & 0xffff0000u) |
                        (((uint32_t)ds_yfrac >> 6) & 0xffffu);
@@ -171,7 +173,7 @@ int main(void) {
         dc_x = SCREENWIDTH - 4 + alignment; dc_yl = count > 0 ? SCREENHEIGHT - count : 0;
         dc_yh = dc_yl + count - 1;
         dc_texturemid = (fixed_t)values[f]; dc_iscale = (fixed_t)values[step];
-        target(0); upstream_R_DrawColumn(); target(1); R_DrawColumn();
+        target(0); maintained_R_DrawColumn(); target(1); R_DrawColumn();
         if (memcmp(&screens[0], &screens[1], sizeof screens[0])) {
             printf("column boundary differs f=%u step=%u count=%d alignment=%d\\n", f, step, count, alignment);
             return 1;
@@ -181,7 +183,7 @@ int main(void) {
         ds_x1 = count > 0 ? ((SCREENWIDTH - count) & ~3) + alignment : SCREENWIDTH - 1; ds_x2 = ds_x1 + count - 1;
         ds_xfrac = (fixed_t)values[f]; ds_yfrac = (fixed_t)~values[f];
         ds_xstep = (fixed_t)values[step]; ds_ystep = (fixed_t)~values[step];
-        target(0); upstream_R_DrawSpan(); target(1); R_DrawSpan();
+        target(0); maintained_R_DrawSpan(); target(1); R_DrawSpan();
         if (memcmp(&screens[0], &screens[1], sizeof screens[0])) {
             printf("span boundary differs f=%u step=%u count=%d alignment=%d\\n", f, step, count, alignment);
             return 1;

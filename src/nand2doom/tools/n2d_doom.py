@@ -310,8 +310,9 @@ def _adapt_direct_video(text: str) -> str:
 
 # Register-resident drawers (software/MAS.md). Upstream reloads dc_source,
 # dc_colormap (ds_*) from globals after every byte store, which may alias them.
-# These bodies hold them in locals and unroll 4x; per-pixel arithmetic, the
-# pixel order and RANGECHECK are unchanged, so the output is bit-identical.
+# These bodies hold them in locals, consume the remainder first and unroll 4x.
+# Columns encode the original 23 relevant bits modulo32, shifted by nine;
+# every texture index and framebuffer byte stays identical.
 DRAW_LOOPS_MARKER = "/* n2d: register-resident drawer */"
 DRAW_COLUMN = DRAW_LOOPS_MARKER + """
 void R_DrawColumn (void)
@@ -417,7 +418,24 @@ def _adapt_draw_loops(text: str) -> str:
     if text.count(DRAW_LOOPS_MARKER) == 2 and DRAW_COLUMN in text and DRAW_SPAN in text:
         return text
     if DRAW_LOOPS_MARKER in text:
-        raise RuntimeError("partial or modified r_draw.c drawer rewrite")
+        # Upgrade only the two exact maintained bodies from the previous port.
+        # A partially edited prepared tree still fails closed.
+        previous = {
+            "R_DrawColumn": "d825136c4e6f083fcc9df381a2862a0abba14502d31f08262f581e338bc4fe7e",
+            "R_DrawSpan": "666e64214f46cf2b2695688ece4561cdd1611991b013b3e3e137a96ad66629e1",
+        }
+        matches = {}
+        for name, digest in previous.items():
+            match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
+                              text, flags=re.MULTILINE | re.DOTALL)
+            if (text.count(DRAW_LOOPS_MARKER) != 2 or match is None
+                    or hashlib.sha256(match.group().encode()).hexdigest() != digest
+                    or DRAW_LOOPS_MARKER + "\n" + match.group() not in text):
+                raise RuntimeError("partial or modified r_draw.c drawer rewrite")
+            matches[name] = match.group()
+        for name, (_, body) in DRAW_LOOPS_UPSTREAM.items():
+            text = text.replace(DRAW_LOOPS_MARKER + "\n" + matches[name], body, 1)
+        return text
     for name, (digest, body) in DRAW_LOOPS_UPSTREAM.items():
         # The first match is the active definition; later ones sit in #if 0.
         match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
