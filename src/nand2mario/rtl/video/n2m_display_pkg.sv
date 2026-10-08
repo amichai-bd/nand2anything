@@ -3,8 +3,9 @@
 // nand2mario display facts owned by the display tier: the DMG frame geometry
 // the frame store holds, the three-bank frame store size, the 3x scaled and
 // centered image window inside the 640x480 VGA raster, the DMG shade palette
-// on 4:4:4 RGB, the border and blanking colours and the pure frame-index
-// helper shared by the frame bridge and the scanout.
+// on 4:4:4 RGB, the border and blanking colours, the bridge, scanout and
+// snapshot-reader register structs and the pure frame-index and palette
+// helpers. The snapshot record and its port types are n2m_snapshot_pkg.
 package n2m_display_pkg;
   // Source frame: one DMG LCD image of two-bit shades.
   localparam int unsigned FRAME_WIDTH  = 160;
@@ -41,12 +42,27 @@ package n2m_display_pkg;
   // Frame bridge bank ownership: the banks being written, holding the newest
   // complete frame and being displayed, and the ready/display validity.
   typedef struct packed {
-    bank_t write_bank;
-    bank_t ready_bank;
-    bank_t display_bank;
-    logic  ready_fresh;     // the ready bank holds a complete frame not yet displayed
-    logic  display_valid;   // the displayed bank holds a complete frame
+    bank_t     write_bank;
+    bank_t     ready_bank;
+    bank_t     display_bank;
+    logic      ready_fresh;     // the ready bank holds a complete frame not yet displayed
+    logic      display_valid;   // the displayed bank holds a complete frame
+    logic      pinned;          // a snapshot holds the displayed bank
+    n2m_snapshot_pkg::frame_id_t frame_count;   // ID of the newest completion (completions since reset)
+    n2m_snapshot_pkg::frame_id_t display_id;    // ID of the frame in the displayed bank
   } frame_bridge_state_t;
+
+  // Snapshot reader: one request in progress, its four frame-store reads
+  // and the response register.
+  typedef struct packed {
+    logic               busy;       // a pixel byte is being assembled
+    logic [2:0]         issued;     // frame-store reads presented (0..4)
+    logic [2:0]         captured;   // shades captured (0..4)
+    logic               capture;    // the store's output this cycle is ours
+    frame_index_t       index;      // first pixel of the byte's quad
+    logic [7:0]         data;       // shades assembled so far
+    n2m_snapshot_pkg::snapshot_response_t response;
+  } frame_snapshot_state_t;
 
   // Scanout source address generation.
   typedef struct packed {

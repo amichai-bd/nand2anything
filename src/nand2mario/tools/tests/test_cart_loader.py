@@ -122,6 +122,30 @@ class CartLoaderTests(unittest.TestCase):
         self.assertEqual((error.code, error.framing, error.overrun, error.payload), (loader.STATUS_BAD_CRC, True, True, b''))
         self.assertIn('bad-crc flags=--f-o', error.describe())
 
+    def test_snapshot_commands_and_codes(self):
+        self.assertEqual((loader.CMD_SNAP_PIN, loader.CMD_SNAP_RELEASE, loader.CMD_SNAP_READ), (6, 7, 8))
+        self.assertEqual((loader.STATUS_NO_FRAME, loader.STATUS_NOT_PINNED), (6, 7))
+        self.assertEqual(loader.SNAPSHOT_RECORD_BYTES, 8 + 160 * 144 // 4)
+        frame = loader.encode_request(loader.CMD_SNAP_READ, 5512, length=256)
+        self.assertEqual(frame[1:6], bytes([0x08, 0x88, 0x15, 0x00, 0xFF]))
+        header = bytes([0xA5, 0x40, loader.CMD_SNAP_READ, 0, 0, 0, 7])
+        self.assertEqual(loader.response_total_length(header), 7 + 8 + 2)
+        self.assertEqual(loader.response_total_length(header[:1] + bytes([0x40 | loader.STATUS_NOT_PINNED]) + header[2:]), 9)
+        self.assertEqual(loader.response_total_length(bytes([0xA5, 0x40, loader.CMD_SNAP_PIN, 0, 0, 0, 0])), 9)
+        # NO_FRAME and NOT_PINNED are final: a retry cannot change them.
+        for code in (loader.STATUS_NO_FRAME, loader.STATUS_NOT_PINNED):
+            device = FakeDevice()
+            body = bytes([0x40 | code, loader.CMD_SNAP_PIN, 0, 0, 0, 0])
+            device.write = lambda frame, body=body, device=device: (device.requests.append(frame), device.inject(
+                FakeDevice.frame_for(body[0], body[1], body[2:])))
+            with self.assertRaises(loader.LoaderError):
+                loader.Session(device, retry_pause=0).snap_pin()
+            self.assertEqual(len(device.requests), 1, 'not retried')
+        # The dump transport fabricates a SNAP_READ payload of the asked length.
+        with tempfile.TemporaryDirectory() as temporary:
+            dump = loader.DumpTransport(Path(temporary) / 'frames.bin')
+            self.assertEqual(loader.Session(dump).snap_read(0, 8), bytes(8))
+
     def test_chunks(self):
         pieces = loader.chunks(bytes(range(256)) * 2 + b'\x7f')
         self.assertEqual([(offset, len(data)) for offset, data in pieces], [(0, 256), (256, 256), (512, 1)])

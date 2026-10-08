@@ -8,7 +8,9 @@ pure functions here are shared by the simulation benches; `Session` drives
 any byte transport (a pyserial port on the board, a fake in tests) with
 stop-and-wait retries, and the command line loads an image file into the
 cartridge backing while the console is held in reset, optionally reading it
-back for verification, then releases the console.
+back for verification, then releases the console. The session also runs the
+frame-snapshot sequence (SNAP_RELEASE, SNAP_PIN, the record in SNAP_READ
+chunks, the header again, SNAP_RELEASE); frame_snapshot.py is its command.
 """
 import argparse
 from dataclasses import dataclass
@@ -19,10 +21,21 @@ import time
 SYNC = 0xA5
 CRC_INIT, CRC_POLY = 0xFFFF, 0x1021
 CMD_PING, CMD_HOLD, CMD_RELEASE, CMD_WRITE, CMD_READ = 0x01, 0x02, 0x03, 0x04, 0x05
-COMMANDS = {'ping': CMD_PING, 'hold': CMD_HOLD, 'release': CMD_RELEASE, 'write': CMD_WRITE, 'read': CMD_READ}
-STATUS_OK, STATUS_BAD_CRC, STATUS_BAD_COMMAND, STATUS_BAD_ARGUMENT, STATUS_NOT_HELD, STATUS_BAD_ADDRESS = range(6)
+CMD_SNAP_PIN, CMD_SNAP_RELEASE, CMD_SNAP_READ = 0x06, 0x07, 0x08
+COMMANDS = {'ping': CMD_PING, 'hold': CMD_HOLD, 'release': CMD_RELEASE, 'write': CMD_WRITE, 'read': CMD_READ,
+            'snap-pin': CMD_SNAP_PIN, 'snap-release': CMD_SNAP_RELEASE, 'snap-read': CMD_SNAP_READ}
+(STATUS_OK, STATUS_BAD_CRC, STATUS_BAD_COMMAND, STATUS_BAD_ARGUMENT, STATUS_NOT_HELD, STATUS_BAD_ADDRESS,
+ STATUS_NO_FRAME, STATUS_NOT_PINNED) = range(8)
 STATUS_NAMES = {STATUS_OK: 'ok', STATUS_BAD_CRC: 'bad-crc', STATUS_BAD_COMMAND: 'bad-command',
-                STATUS_BAD_ARGUMENT: 'bad-argument', STATUS_NOT_HELD: 'not-held', STATUS_BAD_ADDRESS: 'bad-address'}
+                STATUS_BAD_ARGUMENT: 'bad-argument', STATUS_NOT_HELD: 'not-held', STATUS_BAD_ADDRESS: 'bad-address',
+                STATUS_NO_FRAME: 'no-frame', STATUS_NOT_PINNED: 'not-pinned'}
+# Answers that a retry cannot change.
+FINAL_CODES = (STATUS_BAD_COMMAND, STATUS_BAD_ARGUMENT, STATUS_NOT_HELD, STATUS_BAD_ADDRESS, STATUS_NO_FRAME,
+               STATUS_NOT_PINNED)
+PAYLOAD_COMMANDS = (CMD_READ, CMD_SNAP_READ)
+# Frame snapshot record (wiki/src/nand2mario/display/HAS.md, frame snapshot).
+SNAPSHOT_HEADER_BYTES = 8
+SNAPSHOT_RECORD_BYTES = SNAPSHOT_HEADER_BYTES + 160 * 144 // 4      # 5768
 ADDRESS_RAM_BIT = 21
 ROM_BYTES, RAM_BYTES = 1 << 21, 1 << 15
 MAX_PAYLOAD = 256
@@ -123,7 +136,7 @@ def response_total_length(header):
     if len(header) < HEADER_BYTES or header[0] != SYNC:
         raise ValueError('response header must start with SYNC')
     status, command, length = header[1], header[2], header[6] + 1
-    payload = length if (status & 0x07) == STATUS_OK and command == CMD_READ else 0
+    payload = length if (status & 0x07) == STATUS_OK and command in PAYLOAD_COMMANDS else 0
     return HEADER_BYTES + payload + CRC_BYTES
 
 
@@ -230,7 +243,7 @@ class Session:
             if response.ok:
                 return response
             last = response.describe()
-            if response.code in (STATUS_BAD_COMMAND, STATUS_BAD_ARGUMENT, STATUS_NOT_HELD, STATUS_BAD_ADDRESS):
+            if response.code in FINAL_CODES:
                 break
             self.log(f'retry {attempt + 1}: {last}')
             self.drain()
@@ -253,6 +266,61 @@ class Session:
         if len(response.payload) != length:
             raise LoaderError('short READ payload')
         return response.payload
+
+    def snap_pin(self):
+        return self.command(CMD_SNAP_PIN)
+
+    def snap_release(self):
+        return self.command(CMD_SNAP_RELEASE)
+
+    def snap_read(self, offset, length):
+        if not (0 <= offset and 1 <= length <= MAX_PAYLOAD and offset + length <= SNAPSHOT_RECORD_BYTES):
+            raise ValueError('a SNAP_READ range must lie inside the 5768-byte record')
+        response = self.command(CMD_SNAP_READ, offset, length=length)
+        if len(response.payload) != length:
+            raise LoaderError('short SNAP_READ payload')
+        return response.payload
+
+    def snapshot(self, deadline=None, clock=time.monotonic):
+        """Pin the displayed frame, read its whole record and the header
+        again, release. Returns (record, closing header). A final status, a
+        header that changed between the first and the closing read (the pin
+        was lost, so the bank may have been recycled) or the optional
+        `deadline` (a `clock()` value, checked between frames) raises
+        LoaderError; the pin is never re-taken on the caller's behalf. The
+        closing SNAP_RELEASE is attempted once even after a failure; a
+        failed release is reported in the error (the next session's leading
+        release clears the pin)."""
+        def check_deadline():
+            if deadline is not None and clock() > deadline:
+                raise LoaderError('snapshot deadline expired')
+
+        self.snap_release()
+        failure = None
+        record = closing = None
+        try:
+            check_deadline()
+            self.snap_pin()
+            parts = []
+            for offset in range(0, SNAPSHOT_RECORD_BYTES, MAX_PAYLOAD):
+                check_deadline()
+                parts.append(self.snap_read(offset, min(MAX_PAYLOAD, SNAPSHOT_RECORD_BYTES - offset)))
+            record = b''.join(parts)
+            check_deadline()
+            closing = self.snap_read(0, SNAPSHOT_HEADER_BYTES)
+            if record[:2] != b'NM' or closing[:3] != record[:3] or closing[3] & 0x7F != record[3] & 0x7F \
+                    or closing[4:] != record[4:SNAPSHOT_HEADER_BYTES]:
+                raise LoaderError(f'snapshot identity changed during the read: {record[:8].hex()} then {closing.hex()}')
+        except LoaderError as error:
+            failure = error
+        try:
+            self.snap_release()
+        except LoaderError as error:
+            message = f'SNAP_RELEASE failed ({error}); the pin may remain until the next snapshot releases it'
+            raise LoaderError(f'{failure}; {message}' if failure else message) from error
+        if failure is not None:
+            raise failure
+        return record, closing
 
     def load_image(self, image, verify=True, release=True):
         """Hold the console, write every chunk, optionally read every chunk
@@ -285,7 +353,7 @@ class DumpTransport:
         self.frames.append(bytes(frame))
         command = frame[1]
         body = bytes([0x80, command]) + bytes(frame[2:6])
-        if command == CMD_READ:
+        if command in PAYLOAD_COMMANDS:
             body += bytes(frame[5] + 1)
         crc = crc16(body)
         self.pending = bytes([SYNC]) + body + bytes([crc & 0xFF, crc >> 8])

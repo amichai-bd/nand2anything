@@ -219,8 +219,40 @@ class BoardToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             n2m_board.run_load(Args(image=str(image), port=None, baud=115200, dump="x", no_verify=False, yes=True))
 
+    def test_snapshot_dry_run_writes_plan_only(self):
+        from src.nand2mario.tools import frame_snapshot
+        with tempfile.TemporaryDirectory(dir=ROOT / "workdir") as temporary:
+            plan = Path(temporary) / "plan.bin"
+            args = Args(port=None, baud=115200, out="workdir/n2m_board/snapshot",
+                        plan_file=str(plan.relative_to(ROOT)), yes=False)
+            code, result = n2m_board.run_snapshot(args)
+            self.assertEqual(0, code)
+            self.assertIn("dry_run", result)
+            self.assertEqual(plan.read_bytes(), b"".join(frame_snapshot.plan_frames()))
+            self.assertEqual(27, result["frames"])
+        with self.assertRaises(ValueError):
+            n2m_board.run_snapshot(Args(port=None, baud=115200, out="workdir/x", plan_file="x", yes=False))
+        with self.assertRaises(ValueError):
+            n2m_board.run_snapshot(Args(port=None, baud=115200, out="workdir/x", plan_file="workdir/p", yes=True))
+        with self.assertRaises(ValueError):
+            n2m_board.run_snapshot(Args(port="/dev/x", baud=115200, out="/tmp/x", plan_file="workdir/p", yes=True))
+
+        class Tool:
+            calls = []
+
+            @staticmethod
+            def main(argv):
+                Tool.calls.append(argv)
+                return 1
+
+        code, result = n2m_board.run_snapshot(Args(port="/dev/ttyUSB9", baud=115200, out="workdir/n2m_board/s",
+                                                   plan_file="workdir/p", yes=True), snapshot_tool=Tool)
+        self.assertEqual((1, "error"), (code, result["status"]))
+        self.assertEqual(["capture", "--port", "/dev/ttyUSB9", "--baud", "115200", "--out",
+                          str((ROOT / "workdir/n2m_board/s").resolve())], Tool.calls[0])
+
     def test_cli_help(self):
-        for action in ("compile", "program", "load", "joypad"):
+        for action in ("compile", "program", "load", "snapshot", "joypad"):
             with self.subTest(action=action), contextlib.redirect_stdout(io.StringIO()), \
                     self.assertRaises(SystemExit) as exit_:
                 n2m_board.main([action, "--help"])

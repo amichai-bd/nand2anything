@@ -97,7 +97,7 @@
         },
         "system": {
           "kind": "simulation",
-          "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store and VGA scanout on the common raster timing and RAM).",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_system"
@@ -151,7 +151,7 @@
         },
         "display": {
           "kind": "simulation",
-          "summary": "Display tier elaborated alone from the n2m_display target: the frame bridge, the three-bank frame store on the common simple-dual-port RAM and the VGA scanout on the common raster timing.",
+          "summary": "Display tier elaborated alone from the n2m_display target: the frame bridge with the snapshot pin and frame IDs, the three-bank frame store on the common simple-dual-port RAM, the VGA scanout on the common raster timing and the snapshot byte reader sharing the store's read port.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_display"
@@ -169,7 +169,7 @@
         },
         "uart": {
           "kind": "simulation",
-          "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM.",
+          "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_uart_loader"

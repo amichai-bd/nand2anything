@@ -1,8 +1,9 @@
 // Simulation-only composition for the n2m_uart_loader target: the loader
 // with a host-side pair of common UART PHYs so the bench exchanges bytes,
 // and a line override so the bench can also drive the receive line bit by
-// bit (framing errors, line noise). The loader's load port is exposed so the
-// bench plays a stalling backing.
+// bit (framing errors, line noise). The loader's load port and snapshot
+// ports are exposed so the bench plays a stalling backing and the display's
+// snapshot side.
 `default_nettype none
 
 module n2m_uart_loader_fixture #(
@@ -27,7 +28,14 @@ module n2m_uart_loader_fixture #(
   output n2m_cartridge_pkg::backing_request_t    load_request_o,
   input  logic                                   load_ready_i,
   input  n2m_cartridge_pkg::backing_response_t   load_response_i,
-  output logic                                   load_busy_o
+  output logic                                   load_busy_o,
+  output logic                                   snapshot_pin_o,
+  output logic                                   snapshot_release_o,
+  input  logic                                   snapshot_pinned_i,
+  input  logic                                   snapshot_available_i,
+  output n2m_snapshot_pkg::snapshot_request_t     snapshot_request_o,
+  input  logic                                   snapshot_ready_i,
+  input  n2m_snapshot_pkg::snapshot_response_t    snapshot_response_i
 );
   logic host_line, loader_line, loader_rx;
 
@@ -68,6 +76,13 @@ module n2m_uart_loader_fixture #(
     .load_request_o        (load_request_o),
     .load_ready_i          (load_ready_i),
     .load_response_i       (load_response_i),
-    .load_busy_o           (load_busy_o)
+    .load_busy_o           (load_busy_o),
+    .snapshot_pin_o        (snapshot_pin_o),
+    .snapshot_release_o    (snapshot_release_o),
+    .snapshot_pinned_i     (snapshot_pinned_i),
+    .snapshot_available_i  (snapshot_available_i),
+    .snapshot_request_o    (snapshot_request_o),
+    .snapshot_ready_i      (snapshot_ready_i),
+    .snapshot_response_i   (snapshot_response_i)
   );
 endmodule

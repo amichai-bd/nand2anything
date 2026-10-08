@@ -23,6 +23,11 @@ package n2m_loader_pkg;
   localparam logic [7:0] CMD_RELEASE = 8'h03;
   localparam logic [7:0] CMD_WRITE   = 8'h04;
   localparam logic [7:0] CMD_READ    = 8'h05;
+  // Frame snapshot (display HAS): pin the displayed frame, release it, read
+  // its record; none needs the hold.
+  localparam logic [7:0] CMD_SNAP_PIN     = 8'h06;
+  localparam logic [7:0] CMD_SNAP_RELEASE = 8'h07;
+  localparam logic [7:0] CMD_SNAP_READ    = 8'h08;
 
   // Address field: bits [20:0] the byte offset, bit 21 selects cartridge RAM
   // (offset below 32 KiB) instead of ROM, bits [23:22] must be zero.
@@ -43,6 +48,8 @@ package n2m_loader_pkg;
   localparam logic [2:0] STATUS_BAD_ARGUMENT = 3'd3;
   localparam logic [2:0] STATUS_NOT_HELD     = 3'd4;
   localparam logic [2:0] STATUS_BAD_ADDRESS  = 3'd5;
+  localparam logic [2:0] STATUS_NO_FRAME     = 3'd6;
+  localparam logic [2:0] STATUS_NOT_PINNED   = 3'd7;
   /* verilator lint_on UNUSEDPARAM */
 
   // Loader frame/commit/response sequencer states (n2m_uart_loader MAS).
@@ -65,7 +72,8 @@ package n2m_loader_pkg;
 
   function automatic logic is_known_command(input logic [7:0] command);
     return (command == CMD_PING) || (command == CMD_HOLD) || (command == CMD_RELEASE) ||
-           (command == CMD_WRITE) || (command == CMD_READ);
+           (command == CMD_WRITE) || (command == CMD_READ) || (command == CMD_SNAP_PIN) ||
+           (command == CMD_SNAP_RELEASE) || (command == CMD_SNAP_READ);
   endfunction
 
   function automatic logic has_payload(input logic [7:0] command);
@@ -73,7 +81,17 @@ package n2m_loader_pkg;
   endfunction
 
   function automatic logic needs_address(input logic [7:0] command);
+    return (command == CMD_WRITE) || (command == CMD_READ) || (command == CMD_SNAP_READ);
+  endfunction
+
+  // Commands on the cartridge backing, which need the core held.
+  function automatic logic needs_hold(input logic [7:0] command);
     return (command == CMD_WRITE) || (command == CMD_READ);
+  endfunction
+
+  // Commands whose OK response carries `length` payload bytes.
+  function automatic logic reads_payload(input logic [7:0] command);
+    return (command == CMD_READ) || (command == CMD_SNAP_READ);
   endfunction
 
   // The whole range must lie inside the selected space: reserved address

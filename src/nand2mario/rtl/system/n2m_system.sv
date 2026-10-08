@@ -15,7 +15,8 @@
 // memory's DMA write port; the PPU reads VRAM and OAM through the memory
 // map and blocks CPU VRAM/OAM access by mode; its pixel stream leaves on the
 // outputs and feeds the display tier, whose frame bridge stores complete
-// frames and whose scanout drives the 3x scaled 640x480 VGA output.
+// frames and whose scanout drives the 3x scaled 640x480 VGA output; the
+// loader can pin the displayed frame and read it back over the UART.
 //
 // The cartridge backing is the on-chip store sized by parameter or, with
 // CART_SDRAM set, the DE10-Lite SDRAM behind the adapted controller. The
@@ -138,6 +139,11 @@ module n2m_system #(
   logic                                load_outstanding_q, load_outstanding_d, direct_valid;
   logic                                load_ready, loader_ready, loader_hold, loader_busy;
   logic                                load_accept, header_write;
+  // Frame snapshot between the loader (system reset) and the display (core
+  // reset), in one clock domain.
+  logic                                snapshot_pin, snapshot_release, snapshot_pinned, snapshot_ready;
+  n2m_snapshot_pkg::snapshot_request_t  snapshot_request;
+  n2m_snapshot_pkg::snapshot_response_t snapshot_response;
   logic                                lcd_enable;
 
   // Core reset: the console runs only when the system reset is released, the
@@ -350,7 +356,14 @@ module n2m_system #(
     .load_request_o        (loader_request),
     .load_ready_i          (loader_ready),
     .load_response_i       (loader_response),
-    .load_busy_o           (loader_busy)
+    .load_busy_o           (loader_busy),
+    .snapshot_pin_o        (snapshot_pin),
+    .snapshot_release_o    (snapshot_release),
+    .snapshot_pinned_i     (snapshot_pinned),
+    .snapshot_available_i  (display_valid_o),
+    .snapshot_request_o    (snapshot_request),
+    .snapshot_ready_i      (snapshot_ready),
+    .snapshot_response_i   (snapshot_response)
   );
 
   n2m_timer u_timer (
@@ -458,7 +471,13 @@ module n2m_system #(
     .frame_swapped_o  (frame_swapped_o),
     .frame_dropped_o  (frame_dropped_o),
     .frame_repeated_o (frame_repeated_o),
-    .display_valid_o  (display_valid_o)
+    .display_valid_o  (display_valid_o),
+    .snapshot_pin_i      (snapshot_pin),
+    .snapshot_release_i  (snapshot_release),
+    .snapshot_pinned_o   (snapshot_pinned),
+    .snapshot_request_i  (snapshot_request),
+    .snapshot_ready_o    (snapshot_ready),
+    .snapshot_response_o (snapshot_response)
   );
   /* verilator lint_on PINCONNECTEMPTY */
 

@@ -4,11 +4,16 @@ The bench is the host: it sends request frames byte by byte through the
 fixture's UART transmitter and collects the response through the fixture's
 receiver, while a bench coroutine plays the cartridge backing's load port
 with randomized ready and response delays over a byte store the model shares.
-Directed scenarios cover every command and status code, the hold level, the
-buffered commit (a corrupted WRITE changes nothing), readback, line noise,
-framing errors, the receive timeout and overrun with their sticky flags, and
-a reload without reset; a randomized phase mixes valid and invalid frames
-and asserts its own coverage.
+A second coroutine plays the display's snapshot side: the display-valid and
+pin levels, the pin/release pulses and the snapshot byte port with
+randomized ready and response delays over a seeded record. Directed
+scenarios cover every command and status code, the hold level, the buffered
+commit (a corrupted WRITE changes nothing), readback, line noise, framing
+errors, the receive timeout and overrun with their sticky flags, a reload
+without reset, and the snapshot commands (pin with and without a frame,
+idempotence, the whole record, range ends, a pin lost under a payload);
+a randomized phase mixes valid and invalid frames and asserts its own
+coverage.
 """
 import os
 import random
@@ -17,11 +22,12 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, First, ReadOnly, RisingEdge, Timer
 
-from ...tools.cart_loader import (CMD_HOLD, CMD_PING, CMD_READ, CMD_RELEASE, CMD_WRITE, RAM_BYTES, ROM_BYTES,
-                                  STATUS_BAD_ADDRESS, STATUS_BAD_ARGUMENT, STATUS_BAD_COMMAND, STATUS_BAD_CRC,
-                                  STATUS_NOT_HELD, STATUS_OK, address_field, decode_response, encode_request,
-                                  response_total_length)
-from .loader_model import LoaderModel
+from ...tools.cart_loader import (CMD_HOLD, CMD_PING, CMD_READ, CMD_RELEASE, CMD_SNAP_PIN, CMD_SNAP_READ,
+                                  CMD_SNAP_RELEASE, CMD_WRITE, RAM_BYTES, ROM_BYTES, STATUS_BAD_ADDRESS,
+                                  STATUS_BAD_ARGUMENT, STATUS_BAD_COMMAND, STATUS_BAD_CRC, STATUS_NO_FRAME,
+                                  STATUS_NOT_HELD, STATUS_NOT_PINNED, STATUS_OK, address_field, crc16,
+                                  decode_response, encode_request, response_total_length)
+from .loader_model import SNAPSHOT_RECORD_BYTES, LoaderModel
 
 CLOCK_PERIOD_NS = 40
 CLKS_PER_BIT, RX_TIMEOUT_CLOCKS = 8, 4000     # the registry's parameters for this target
@@ -64,6 +70,15 @@ class Bench:
         self.ops = []               # accepted load-port operations
         self.stalled = 0
         self.slow = False
+        # Display side of the snapshot, played by `display_player`.
+        self.record = bytes(random.Random(seed ^ 0x3C3C).randrange(256) for _ in range(SNAPSHOT_RECORD_BYTES))
+        self.model.record = self.record
+        self.available = False
+        self.pinned = False
+        self.pins = self.releases = 0
+        self.snap_reads = 0
+        self.snap_stalled = 0
+        self.drop_after = None      # lose the pin at this accepted snapshot request, never answering it
 
     def idle(self):
         d = self.dut
@@ -74,6 +89,15 @@ class Bench:
         d.backing_initialized_i.value = 1
         d.load_ready_i.value = 0
         d.load_response_i.value = 0
+        d.snapshot_pinned_i.value = 0
+        d.snapshot_available_i.value = 0
+        d.snapshot_ready_i.value = 0
+        d.snapshot_response_i.value = 0
+
+    def set_available(self, available):
+        """Whether the display shows a complete frame (applies to the model too)."""
+        self.available = available
+        self.model.available = available
 
     async def ticker(self):
         while True:
@@ -122,6 +146,55 @@ class Bench:
                 ready_delay = 3 if self.slow else self.rng.randint(0, 3)
             elif request['valid']:
                 self.stalled += 1
+                ready_delay -= 1
+
+    async def display_player(self):
+        """Play the display: the pin follows the loader's pulses (a pin needs
+        a displayed frame), the byte port answers from the record with
+        randomized ready (0-3 edges) and response (0-5 edges) delays, a
+        request while not pinned is answered with zero, and `drop_after`
+        simulates a display reset under a request: the pin vanishes and that
+        request is never answered."""
+        d = self.dut
+        ready_delay = 0
+        pending = None                      # [edges left, byte]
+        while True:
+            await FallingEdge(d.clk_i)
+            ready_now = ready_delay == 0
+            d.snapshot_ready_i.value = int(ready_now)
+            d.snapshot_response_i.value = (1 << 8 | pending[1]) if pending and pending[0] == 0 else 0
+            d.snapshot_pinned_i.value = int(self.pinned)
+            d.snapshot_available_i.value = int(self.available)
+            await ReadOnly()
+            request = int(d.snapshot_request_o.value)
+            pin, release = int(d.snapshot_pin_o.value), int(d.snapshot_release_o.value)
+            await RisingEdge(d.clk_i)
+            if pending is not None:
+                pending = None if pending[0] == 0 else [pending[0] - 1, pending[1]]
+            assert not (pin and release), 'pin and release together'
+            if release:
+                self.releases += 1
+                self.pinned = False
+            if pin:
+                assert self.available or self.pinned, 'a pin request without a displayed frame'
+                self.pins += 1
+                self.pinned = True
+            if request >> 13 & 1 and ready_now:
+                assert pending is None, 'a second snapshot request while one is outstanding'
+                assert self.pinned, 'a snapshot request while not pinned'
+                offset = request & 0x1FFF
+                self.snap_reads += 1
+                if self.drop_after is not None and self.drop_after == 0:
+                    self.drop_after = None
+                    self.pinned = False
+                    self.model.pinned = False
+                    continue
+                if self.drop_after is not None:
+                    self.drop_after -= 1
+                pending = [self.rng.randint(0, 5), self.record[offset]]
+                ready_delay = self.rng.randint(0, 3)
+            elif request >> 13 & 1:
+                self.snap_stalled += 1
                 ready_delay -= 1
 
     async def send_byte(self, byte):
@@ -179,6 +252,7 @@ class Bench:
         response = await self.expect_response(expected, BYTE_CLOCKS * (payload + 8) + 12 * len(frame) + 4000)
         if settle:
             await ClockCycles(self.dut.clk_i, 4)
+        assert self.pinned == self.model.pinned, ('pin level', self.pinned, self.model.pinned, frame[:6].hex())
         ops = self.ops[before:]
         assert ops == expected_ops, (frame[:6].hex(), ops[:4], expected_ops[:4], len(ops), len(expected_ops))
         return response
@@ -190,11 +264,18 @@ class Bench:
         return [(0, int(ram), offset + i, self.store.read(int(ram), offset + i)) for i in range(length)]
 
 
+def with_payload(response, payload):
+    """A response frame with its payload replaced and the CRC recomputed."""
+    body = response[1:7] + payload
+    crc = crc16(body)
+    return bytes([SYNC]) + body + bytes([crc & 0xFF, crc >> 8])
+
+
 def corrupt(frame, index):
     return frame[:index] + bytes([frame[index] ^ 0x40]) + frame[index + 1:]
 
 
-@cocotb.test(timeout_time=200, timeout_unit='ms')
+@cocotb.test(timeout_time=400, timeout_unit='ms')
 async def loader_contract(dut):
     seed = int(os.environ['DV_SEED'])
     assert int(os.environ['DV_CLOCK_HZ']) == 25_000_000
@@ -210,6 +291,7 @@ async def loader_contract(dut):
     cocotb.start_soon(b.ticker())
     cocotb.start_soon(b.receiver())
     cocotb.start_soon(b.backing_player())
+    cocotb.start_soon(b.display_player())
     await ClockCycles(dut.clk_i, 4)
     rng = b.rng
 
@@ -268,7 +350,7 @@ async def loader_contract(dut):
     assert response.ok, 'the corrupted writes left the bytes untouched (garbage still there)'
     response = await b.exchange(corrupt(encode_request(CMD_RELEASE), 7), [])
     assert response.code == STATUS_BAD_CRC and response.held and int(dut.hold_o.value) == 1, 'a corrupted RELEASE does not release'
-    for command in (0x00, 0x06, 0x7F, 0xFF):
+    for command in (0x00, 0x09, 0x7F, 0xFF):
         response = await b.exchange(encode_request(command), [])
         assert (response.code, response.command) == (STATUS_BAD_COMMAND, command)
     assert (await b.exchange(encode_request(CMD_PING, length=4), [])).code == STATUS_BAD_ARGUMENT
@@ -346,6 +428,61 @@ async def loader_contract(dut):
     response = await b.exchange(encode_request(CMD_READ, address_field(0x147), length=3), b.read_ops(0x147, 3))
     assert response.payload == b'\x01\x02\x03'
 
+    # Frame snapshot. No frame displayed: SNAP_PIN answers NO_FRAME and pins
+    # nothing, SNAP_READ NOT_PINNED, SNAP_RELEASE is harmless. Arguments on
+    # the control commands are rejected; a corrupted SNAP_PIN pins nothing.
+    assert int(dut.hold_o.value) == 1, 'the snapshot commands work while the core is held'
+    assert (await b.exchange(encode_request(CMD_SNAP_PIN), [])).code == STATUS_NO_FRAME
+    assert (await b.exchange(encode_request(CMD_SNAP_READ, 0, length=8), [])).code == STATUS_NOT_PINNED
+    assert (await b.exchange(encode_request(CMD_SNAP_RELEASE), [])).ok
+    b.set_available(True)
+    assert (await b.exchange(encode_request(CMD_SNAP_PIN, address=1), [])).code == STATUS_BAD_ARGUMENT
+    assert (await b.exchange(encode_request(CMD_SNAP_RELEASE, length=2), [])).code == STATUS_BAD_ARGUMENT
+    assert (await b.exchange(corrupt(encode_request(CMD_SNAP_PIN), 3), [])).code == STATUS_BAD_CRC
+    assert b.pins == 0 and not b.pinned
+    # Pin, idempotent pin (also once the display went blank), the whole
+    # record in 256-byte chunks, both range ends.
+    assert (await b.exchange(encode_request(CMD_SNAP_PIN), [])).ok and b.pinned and b.pins == 1
+    b.set_available(False)
+    assert (await b.exchange(encode_request(CMD_SNAP_PIN), [])).ok and b.pinned, 'a held pin is kept'
+    record = b''
+    for offset in range(0, SNAPSHOT_RECORD_BYTES, 256):
+        length = min(256, SNAPSHOT_RECORD_BYTES - offset)
+        record += (await b.exchange(encode_request(CMD_SNAP_READ, offset, length=length), [])).payload
+    assert record == b.record, 'the whole record over SNAP_READ'
+    assert (await b.exchange(encode_request(CMD_SNAP_READ, SNAPSHOT_RECORD_BYTES - 1), [])).payload == b.record[-1:]
+    for address, length in ((SNAPSHOT_RECORD_BYTES - 1, 2), (SNAPSHOT_RECORD_BYTES, 1), (SNAPSHOT_RECORD_BYTES - 255, 256),
+                            (1 << 23, 1), (1 << 21, 1)):
+        response = await b.exchange(encode_request(CMD_SNAP_READ, address, length=length), [])
+        assert response.code == STATUS_BAD_ADDRESS, (hex(address), length, response.describe())
+    # A pin lost under a payload (the display reset with the core): the bytes
+    # already answered are the record's, the rest are zero, the status said
+    # OK; afterwards the loader answers NOT_PINNED. Once with the request
+    # outstanding (the wait escape), once more on the next request.
+    for drop_after in (37, 0):
+        b.set_available(True)
+        assert (await b.exchange(encode_request(CMD_SNAP_PIN), [])).ok and b.pinned
+        frame = encode_request(CMD_SNAP_READ, 1000, length=200)
+        expected = b.model.respond(frame)
+        b.model.pinned = True
+        expected = with_payload(expected, b.record[1000:1000 + drop_after] + bytes(200 - drop_after))
+        b.drop_after = drop_after
+        await b.send(frame)
+        response = await b.expect_response(expected, BYTE_CLOCKS * 230 + 4000)
+        assert response.ok and not b.pinned and b.drop_after is None
+        b.model.pinned = False
+        assert (await b.exchange(encode_request(CMD_SNAP_READ, 0, length=8), [])).code == STATUS_NOT_PINNED
+    # SNAP_READ and the pin do not need the hold; RELEASE of the pin.
+    assert (await b.exchange(encode_request(CMD_RELEASE), [])).ok and int(dut.hold_o.value) == 0
+    b.set_available(True)
+    assert (await b.exchange(encode_request(CMD_SNAP_PIN), [])).ok
+    response = await b.exchange(encode_request(CMD_SNAP_READ, 0, length=8), [])
+    assert response.payload == b.record[:8]
+    releases = b.releases
+    assert (await b.exchange(encode_request(CMD_SNAP_RELEASE), [])).ok and not b.pinned and b.releases == releases + 1
+    assert (await b.exchange(encode_request(CMD_HOLD), [])).held
+    cocotb.log.info('snapshot commands verified: %d snapshot reads, %d stalled edges', b.snap_reads, b.snap_stalled)
+
     # Negative control for the bench itself: the comparison rejects a
     # response that differs in one byte.
     try:
@@ -357,13 +494,16 @@ async def loader_contract(dut):
 
     # Randomized phase: valid and invalid frames with their predicted
     # responses and backing operations; coverage asserted below.
-    codes = {code: 0 for code in (STATUS_OK, STATUS_BAD_CRC, STATUS_BAD_COMMAND, STATUS_BAD_ARGUMENT, STATUS_NOT_HELD, STATUS_BAD_ADDRESS)}
-    ok_writes = ok_reads = 0
+    codes = {code: 0 for code in range(8)}
+    ok_writes = ok_reads = ok_snap_reads = 0
     lengths, spaces = set(), set()
     stalled_before = b.stalled
-    for _ in range(160):
-        kind = rng.choices(('write', 'read', 'badcrc', 'badcmd', 'badarg', 'badaddr', 'hold', 'release'),
-                           weights=(28, 24, 8, 5, 5, 8, 8, 8))[0]
+    for _ in range(300):
+        kind = rng.choices(('write', 'read', 'badcrc', 'badcmd', 'badarg', 'badaddr', 'hold', 'release',
+                            'snappin', 'snaprelease', 'snapread', 'snapbad', 'snapunpinned'),
+                           weights=(28, 24, 8, 5, 5, 8, 8, 8, 16, 8, 14, 4, 8))[0]
+        if rng.random() < 0.15:
+            b.set_available(not b.available)
         ram = rng.random() < 0.3
         space = RAM_BYTES if ram else ROM_BYTES
         length = rng.choice((1, 2, rng.randint(1, 256), 255, 256))
@@ -378,9 +518,10 @@ async def loader_contract(dut):
             frame = encode_request(CMD_WRITE, address_field(offset, ram), data)
             frame = corrupt(frame, rng.randrange(6, len(frame)))
         elif kind == 'badcmd':
-            frame = encode_request(rng.choice((0, 6, 7, 0x80, 0xFF)), rng.randrange(1 << 24), length=rng.randint(1, 256))
+            frame = encode_request(rng.choice((0, 9, 0x7F, 0x80, 0xFF)), rng.randrange(1 << 24), length=rng.randint(1, 256))
         elif kind == 'badarg':
-            frame = encode_request(rng.choice((CMD_PING, CMD_HOLD, CMD_RELEASE)), rng.choice((0, rng.randrange(1, 1 << 24))),
+            frame = encode_request(rng.choice((CMD_PING, CMD_HOLD, CMD_RELEASE, CMD_SNAP_PIN, CMD_SNAP_RELEASE)),
+                                   rng.choice((0, rng.randrange(1, 1 << 24))),
                                    length=rng.choice((1, rng.randint(2, 256))))
             if frame[2:6] == bytes(4):
                 frame = encode_request(CMD_PING, length=2)
@@ -390,6 +531,39 @@ async def loader_contract(dut):
             address = rng.choice((space - length + 1 + rng.randrange(0, 4) | (ram << 21), rng.randrange(1 << 22, 1 << 24)))
             command = rng.choice((CMD_READ, CMD_WRITE))
             frame = encode_request(command, address, bytes(length) if command == CMD_WRITE else b'', length=length)
+        elif kind == 'snappin':
+            # Whether a frame is displayed is the pin's real input. Half the
+            # pins find nothing to pin (released first, display blank).
+            if rng.random() < 0.5:
+                if b.model.pinned:
+                    response = await b.exchange(encode_request(CMD_SNAP_RELEASE), settle=False)
+                    codes[response.code] += 1
+                b.set_available(False)
+            else:
+                b.set_available(True)
+            frame = encode_request(CMD_SNAP_PIN)
+        elif kind == 'snaprelease':
+            frame = encode_request(CMD_SNAP_RELEASE)
+        elif kind == 'snapread':
+            if not b.model.pinned and rng.random() < 0.8:
+                # Mostly read a pinned frame: pin one first (its own frame).
+                b.set_available(True)
+                response = await b.exchange(encode_request(CMD_SNAP_PIN), settle=False)
+                codes[response.code] += 1
+            snap_length = rng.choice((1, 8, rng.randint(1, 256), 256))
+            frame = encode_request(CMD_SNAP_READ, rng.choice((0, SNAPSHOT_RECORD_BYTES - snap_length,
+                                                              rng.randrange(SNAPSHOT_RECORD_BYTES - snap_length + 1))),
+                                   length=snap_length)
+        elif kind == 'snapunpinned':
+            # A read after the release: NOT_PINNED.
+            if b.model.pinned:
+                response = await b.exchange(encode_request(CMD_SNAP_RELEASE), settle=False)
+                codes[response.code] += 1
+            frame = encode_request(CMD_SNAP_READ, rng.randrange(SNAPSHOT_RECORD_BYTES - 7), length=8)
+        elif kind == 'snapbad':
+            snap_length = rng.randint(1, 256)
+            frame = encode_request(CMD_SNAP_READ, rng.choice((SNAPSHOT_RECORD_BYTES - snap_length + 1 + rng.randrange(4),
+                                                              rng.randrange(1 << 14, 1 << 24))), length=snap_length)
         elif kind == 'hold':
             frame = encode_request(CMD_HOLD)
         else:
@@ -404,9 +578,12 @@ async def loader_contract(dut):
         if response.ok and response.command == CMD_READ:
             ok_reads += 1
             lengths.add(response.length)
-    assert ok_writes >= 15 and ok_reads >= 12, (ok_writes, ok_reads)
+        if response.ok and response.command == CMD_SNAP_READ:
+            ok_snap_reads += 1
+    assert ok_writes >= 15 and ok_reads >= 12 and ok_snap_reads >= 8, (ok_writes, ok_reads, ok_snap_reads)
     assert min(codes.values()) >= 3, codes
     assert {1, 256} <= lengths and spaces == {True, False}, (lengths, spaces)
     assert b.stalled - stalled_before >= 50, 'the backing player stalled the loader'
-    cocotb.log.info('UART loader checks passed seed=%d clocks=%d codes=%s ok_writes=%d ok_reads=%d',
-                    seed, b.clock, codes, ok_writes, ok_reads)
+    assert b.snap_stalled >= 20, 'the display player stalled the snapshot reads'
+    cocotb.log.info('UART loader checks passed seed=%d clocks=%d codes=%s ok_writes=%d ok_reads=%d ok_snap_reads=%d',
+                    seed, b.clock, codes, ok_writes, ok_reads, ok_snap_reads)

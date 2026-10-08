@@ -5,7 +5,9 @@ Two standard-library commands own the nand2mario DE10-Lite host flow:
 gates the image, and [`n2m_board.py`](../../../src/nand2mario/tools/n2m_board.py)
 is the operator surface for compile, program and joypad input. The board
 contract they serve is the [FPGA HAS](../../src/nand2mario/fpga/HAS.md).
-The UART image loader joins this surface with the SDRAM configuration.
+The UART image loader joins this surface with the SDRAM configuration, and
+[`frame_snapshot.py`](../../../src/nand2mario/tools/frame_snapshot.py)
+captures and decodes [frame snapshots](#frame-snapshot).
 
 ## Quartus build
 
@@ -53,6 +55,7 @@ SOF stay below `workdir/quartus/n2m_de10_lite/` and are never committed.
 python3 src/nand2mario/tools/n2m_board.py compile [--plan] [--quartus PATH]
 python3 src/nand2mario/tools/n2m_board.py program [--sof PATH] [--cable NAME] [--quartus-bin DIR] [--yes]
 python3 src/nand2mario/tools/n2m_board.py load IMAGE [--port DEVICE] [--baud 115200] [--dump PATH] [--no-verify] [--yes]
+python3 src/nand2mario/tools/n2m_board.py snapshot [--port DEVICE] [--baud 115200] [--out PATH] [--plan-file PATH] [--yes]
 python3 src/nand2mario/tools/n2m_board.py joypad BUTTON... [--mode tap|press|release] [--hold S] \
     [--cable NAME --device NAME] [--yes]
 ```
@@ -75,6 +78,14 @@ python3 src/nand2mario/tools/n2m_board.py joypad BUTTON... [--mode tap|press|rel
   3.3 V USB-to-UART adapter on Arduino D0/D1 and loads at `--baud` (default
   115200, the board rate). The board must be programmed first, and every
   programming or KEY0 reset needs a fresh load.
+- `snapshot` reads back the displayed frame through `frame_snapshot.py
+  capture` (below). Without `--yes` it writes the exact request frames of
+  the capture sequence to `--plan-file` (default
+  `workdir/n2m_board/snapshot_frames.bin`, below `workdir/`), prints the
+  plan and opens no port. With `--yes` it requires the exact `--port` and
+  captures into `--out` (default `workdir/n2m_board/snapshot`, below
+  `workdir/`); the board must be programmed and a program loaded and
+  running.
 - `joypad` names buttons (`right left up down a b select start`, any case)
   and maps them through the shared JTAG translation to the keys the board
   decodes (arrows, X, Z, Space, Enter). `tap` (default) makes every button in
@@ -89,11 +100,84 @@ Exit 0 is success; 1 a programmer failure, a JTAG transfer error, an expired
 delivery bound or an unconfirmed close (no replay; button state may be
 uncertain); 2 a refusal before any device effect (unknown button, missing
 cable/device, SOF, port or image, an SOF or dump outside `workdir/`).
-A failed load exits 1 with the loader's error.
+A failed load or snapshot exits 1 with the loader's error.
+
+## Frame snapshot
+
+```text
+python3 src/nand2mario/tools/frame_snapshot.py plan [--out PATH]
+python3 src/nand2mario/tools/frame_snapshot.py capture --port DEVICE [--baud 115200] [--out PATH] [--deadline S]
+python3 src/nand2mario/tools/frame_snapshot.py decode DUMP [--manifest JSON] [--png PATH] [--vga-png PATH]
+python3 src/nand2mario/tools/frame_snapshot.py gif DUMP... --durations-ms MS... --out PATH [--vga]
+```
+
+The record, its identity and the pin semantics are the
+[display HAS](../../src/nand2mario/display/HAS.md#frame-snapshot); the
+commands are the [uart HAS](../../src/nand2mario/uart/HAS.md#frame-snapshot).
+The tool uses only the standard library (pyserial for `capture`), and every
+output path must lie below the repository's `workdir/`.
+
+- `plan` prints the capture sequence (SNAP_RELEASE, SNAP_PIN, 23 SNAP_READ
+  chunks of the 5,768-byte record, the header again, SNAP_RELEASE) and,
+  with `--out`, writes its request frames; it opens nothing.
+- `capture` opens `--port` (8-N-1, default 115200 baud) and runs that
+  sequence through `cart_loader.Session` within `--deadline` seconds
+  (default 30; a recommendation, checked between frames). It writes the
+  record to `<out>.bin` and a manifest `<out>.json`: schema
+  `n2m-frame-snapshot/1`, a `kind` naming the data a raw 160x144 frame-store
+  readback over the UART loader, the record length and SHA-256, the frame
+  ID, bank and format version, the on-screen flags of the first and the
+  closing header (`on_screen_at_pin`, `on_screen_at_end`), the port, baud, UTC start and end and the
+  elapsed seconds. Transport retries are the session's bounded,
+  idempotent ones; a NO_FRAME or NOT_PINNED answer, a malformed header, a
+  final header that differs from the first, or the deadline fails the
+  capture without re-pinning, writes no record and still attempts one
+  SNAP_RELEASE; a failed release is reported (the next capture's leading
+  release clears the pin).
+- `decode` validates a record: exactly 5,768 bytes, the magic and version,
+  a bank of 0 to 2, a frame ID of at least 1, and with `--manifest` the
+  manifest's schema, length, SHA-256, frame ID and bank. It writes a raw
+  160x144 RGB PNG (`--png`) and, optionally, a 640x480 reconstruction
+  (`--vga-png`) with the display's 3x scaling, the window at (80, 24), the
+  black border and the palette (shade 0 to 3 as grey `$FF`, `$AA`, `$55`,
+  `$00`). Each PNG carries `tEXt` Title, Description and Source fields that
+  name the frame ID and bank and state that the image is decoded from a
+  frame-store readback (the reconstruction "not an electrical raster
+  capture"). A record whose on-screen flag is low (or, with `--manifest`,
+  whose `on_screen_at_end` is false) is still decoded, but its Description
+  says the frame was the last displayed before an LCD-off blank and not on
+  screen at readout. It prints the frame ID, bank, on-screen flag, SHA-256
+  and the shade histogram.
+- `gif` composes validated records, in strictly increasing frame-ID order,
+  into one looping GIF (raw 160x144, or 640x480 with `--vga`) with one
+  explicit duration per frame (10 to 60,000 ms, multiples of 10) and a
+  comment block stating that the frames are sampled snapshots and the
+  durations editorial, not a real-time rate.
+
+Runbook guidance for captions: every pin freezes the visible VGA picture on
+the pinned frame for the read (about 0.55 s at 115200 baud) while the game
+keeps running and its frames are dropped unseen; frame-ID gaps between
+captures count the frames produced in between. A capture series is a
+sampled, paused view: captions state the frame IDs and the sampling, never a
+frame rate or real-time play.
+
+Exit 0 is success; 1 a failed capture or an invalid record or manifest; 2 a
+refusal before any device effect (an output outside `workdir/`, missing
+pyserial, bad arguments). Records, manifests and images are generated
+output below `workdir/` and are never committed; publication is governed by
+the [output policy](../../bkm/bkm_devops.md#output-and-evidence).
 
 ## Verification
 
 [`test_n2m_board.py`](../../../src/nand2mario/tools/tests/test_n2m_board.py)
-covers manifest validation and structure, staging, confinement and both
-commands' dry runs and refusals ([FPGA DV](../../src/nand2mario/fpga/DV.md#structural-and-tool-checks)).
+covers manifest validation and structure, staging, confinement and the
+commands' dry runs and refusals, including the snapshot plan ([FPGA DV](../../src/nand2mario/fpga/DV.md#structural-and-tool-checks)).
 The RTL joypad path is the [board smoke](../../src/nand2mario/fpga/DV.md#board-smoke-n2m_de10_lite).
+[`test_frame_snapshot.py`](../../../src/nand2mario/tools/tests/test_frame_snapshot.py)
+covers the record codec, the decoder's validation (truncated, padded,
+corrupted magic, version, bank and ID, manifest hash and identity
+mismatches), the palette and the reconstruction against an independent
+pixel oracle, PNG and GIF structure, the capture sequence against a fake
+loader (success, NO_FRAME, a lost pin, a changed identity, the deadline,
+the release after failure) and the path confinement. The RTL path is the
+[system snapshot test](../../src/nand2mario/system/DV.md#n2m_system-frame-snapshot).

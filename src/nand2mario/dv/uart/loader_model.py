@@ -1,15 +1,19 @@
 """Independent Python model of the nand2mario UART cartridge loader protocol,
 written from the uart HAS, never from the RTL. Given the exact bytes of a
 request frame it predicts the response frame and the loader's state change
-(hold level, backing writes), including every error class and the sticky
-status flags; the bench adds framing errors, timeouts and overruns through
-`event`. The host tool's CRC is a protocol fact shared with the encoder; its
+(hold level, backing writes, the snapshot pin), including every error class
+and the sticky status flags; the bench adds framing errors, timeouts and
+overruns through `event` and sets whether the display shows a frame
+(`available`) and the pinned frame's record. The host tool's CRC is a protocol fact shared with the encoder; its
 check value is pinned by the tool's unit test."""
-from ...tools.cart_loader import (CMD_HOLD, CMD_READ, CMD_RELEASE, CMD_WRITE, CMD_PING, SYNC, ADDRESS_RAM_BIT,
-                                  RAM_BYTES, ROM_BYTES, STATUS_BAD_ADDRESS, STATUS_BAD_ARGUMENT,
-                                  STATUS_BAD_COMMAND, STATUS_BAD_CRC, STATUS_NOT_HELD, STATUS_OK, crc16)
+from ...tools.cart_loader import (CMD_HOLD, CMD_READ, CMD_RELEASE, CMD_WRITE, CMD_PING, CMD_SNAP_PIN,
+                                  CMD_SNAP_READ, CMD_SNAP_RELEASE, SYNC, ADDRESS_RAM_BIT, RAM_BYTES, ROM_BYTES,
+                                  STATUS_BAD_ADDRESS, STATUS_BAD_ARGUMENT, STATUS_BAD_COMMAND, STATUS_BAD_CRC,
+                                  STATUS_NO_FRAME, STATUS_NOT_HELD, STATUS_NOT_PINNED, STATUS_OK, crc16)
 
-KNOWN = {CMD_PING, CMD_HOLD, CMD_RELEASE, CMD_WRITE, CMD_READ}
+KNOWN = {CMD_PING, CMD_HOLD, CMD_RELEASE, CMD_WRITE, CMD_READ, CMD_SNAP_PIN, CMD_SNAP_RELEASE, CMD_SNAP_READ}
+CONTROL = {CMD_PING, CMD_HOLD, CMD_RELEASE, CMD_SNAP_PIN, CMD_SNAP_RELEASE}
+SNAPSHOT_RECORD_BYTES = 5768      # display HAS, frame snapshot
 
 
 class LoaderModel:
@@ -20,6 +24,11 @@ class LoaderModel:
         self.initialized = initialized
         self.held = False
         self.framing = self.timeout = self.overrun = False
+        # Display side of the snapshot: whether a complete frame is shown,
+        # the pin, and the record the pinned frame reads as.
+        self.available = False
+        self.pinned = False
+        self.record = bytes(SNAPSHOT_RECORD_BYTES)
         # Backing operations the last answered frame implies: (write, ram,
         # offset, byte) in load-port order.
         self.last_ops = []
@@ -52,12 +61,18 @@ class LoaderModel:
             code = STATUS_BAD_CRC
         elif command not in KNOWN:
             code = STATUS_BAD_COMMAND
-        elif command in (CMD_PING, CMD_HOLD, CMD_RELEASE) and (address or body[4]):
+        elif command in CONTROL and (address or body[4]):
             code = STATUS_BAD_ARGUMENT
         elif command in (CMD_WRITE, CMD_READ) and not self.held:
             code = STATUS_NOT_HELD
+        elif command == CMD_SNAP_READ and not self.pinned:
+            code = STATUS_NOT_PINNED
         elif command in (CMD_WRITE, CMD_READ) and not self.address_valid(address, length):
             code = STATUS_BAD_ADDRESS
+        elif command == CMD_SNAP_READ and address + length > SNAPSHOT_RECORD_BYTES:
+            code = STATUS_BAD_ADDRESS
+        elif command == CMD_SNAP_PIN and not self.pinned and not self.available:
+            code = STATUS_NO_FRAME
         else:
             code = STATUS_OK
         ram, offset = address >> ADDRESS_RAM_BIT & 1, address & (ROM_BYTES - 1)
@@ -75,6 +90,12 @@ class LoaderModel:
             elif command == CMD_READ:
                 data = bytes(self.store.read(ram, offset + index) for index in range(length))
                 self.last_ops = [(0, ram, offset + index, byte) for index, byte in enumerate(data)]
+            elif command == CMD_SNAP_PIN:
+                self.pinned = True
+            elif command == CMD_SNAP_RELEASE:
+                self.pinned = False
+            elif command == CMD_SNAP_READ:
+                data = self.record[address:address + length]
         response_body = bytes([self.status_byte(code), command, body[1], body[2], body[3], body[4]]) + data
         self.framing = self.timeout = self.overrun = False
         response_crc = crc16(response_body)

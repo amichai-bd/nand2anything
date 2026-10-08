@@ -5,8 +5,9 @@
 - The Python [protocol model](../../../../src/nand2mario/dv/uart/loader_model.py)
   is written from [HAS.md](HAS.md): given the exact bytes of a request frame
   and the loader's state (held, initialized, the sticky flags the bench
-  raised through `event`) it predicts the response frame and the backing
-  operations the frame implies (writes committed, bytes read, in load-port
+  raised through `event`, whether the display shows a frame, the pin and
+  the pinned record) it predicts the response frame, the pin and the
+  backing operations the frame implies (writes committed, bytes read, in load-port
   order). It shares the CRC function with the host tool as a protocol fact;
   that function is pinned to the standard check value by the tool's unit
   test, so the model and the RTL cannot share a CRC mistake.
@@ -20,7 +21,10 @@
   queued PING reply that HOLD must not accept, and the stale-frame bound;
   each recovers or fails with a loader error, never a false success. Each of
   these tests fails on the session before this recovery existed. The dump
-  transport and command line are covered too.
+  transport and command line are covered too, and the snapshot command
+  codes, the SNAP_READ response length and NO_FRAME/NOT_PINNED as final
+  answers. The snapshot client sequence is covered by the
+  [frame-snapshot tool test](../../../tools/n2m-board/SPEC.md#verification).
 
 ## `n2m_uart_loader`
 
@@ -34,9 +38,15 @@ registry default; the random phase prints and accepts any seed. The bench
 is the host (bytes through the fixture's transmitter and receiver) and plays
 the backing on the load port with randomized ready (0-3 edges) and response
 (1-4 edges) delays over a byte store filled with seeded garbage on first
-read. Every exchange checks the exact response bytes against the model and
-the accepted load-port operations against the model's implied list (so a
-rejected frame commits nothing).
+read. A second player is the display's snapshot side: it drives the
+display-valid and pin levels, follows the loader's pin and release pulses
+(a pin requires a displayed frame or an existing pin; never both pulses
+together) and serves the snapshot byte port from a seeded 5,768-byte record
+with randomized ready (0-3 edges) and response (0-5 edges) delays,
+asserting one outstanding request and no request while unpinned. Every
+exchange checks the exact response bytes against the model, the accepted
+load-port operations against the model's implied list (so a rejected frame
+commits nothing) and the player's pin level against the model's.
 
 Directed checks, in order:
 
@@ -63,16 +73,33 @@ Directed checks, in order:
   and reads back.
 - RELEASE drops `hold_o` and is idempotent; a reload without reset (HOLD
   again, rewrite the header area) reads back the new bytes.
+- Snapshot, with the core held: SNAP_PIN with nothing displayed answers
+  NO_FRAME and raises no pin pulse; SNAP_READ NOT_PINNED; SNAP_RELEASE is
+  harmless. BAD_ARGUMENT for SNAP_PIN with an address and SNAP_RELEASE with
+  a length; a corrupted SNAP_PIN answers BAD_CRC and pins nothing. SNAP_PIN
+  pins; a second SNAP_PIN after the display went blank keeps the pin. The
+  whole record in 23 SNAP_READ frames equals the player's record; the last
+  byte is reachable; BAD_ADDRESS for ranges ending past 5,768, starting at
+  5,768, and with high address bits. A pin lost under a 200-byte payload
+  (the player drops the pin when it accepts request 38, never answering,
+  and once at the first request): the response is OK with the record's
+  bytes up to the loss and zeros after, and the next SNAP_READ answers
+  NOT_PINNED. With the hold released, SNAP_PIN, SNAP_READ and SNAP_RELEASE
+  still work and the release pulses once.
 - Bench negative control: the response comparison rejects a frame differing
   in one byte.
-- Randomized phase of 160 frames mixing valid writes and reads (lengths 1,
+- Randomized phase of 300 frames mixing valid writes and reads (lengths 1,
   2, 255, 256 and random; ROM and RAM; range starts at 0, the store end and
   random), corrupted payload/CRC bytes, unknown commands, argument-bearing
-  PING/HOLD/RELEASE, out-of-range addresses, and HOLD/RELEASE toggles, each
-  predicted by the model; `hold_o` equals the model's hold after every
-  frame. Coverage asserted: at least 15 accepted writes and 12 accepted
-  reads, every status code at least 3 times, lengths 1 and 256, both stores,
-  at least 50 edges on which the backing stalled the loader.
+  PING/HOLD/RELEASE/SNAP_PIN/SNAP_RELEASE, out-of-range addresses,
+  HOLD/RELEASE toggles, SNAP_PIN (half of them with nothing to pin: released
+  first, display blank), SNAP_RELEASE, SNAP_READ of random in-range lengths (mostly after
+  a pin), SNAP_READ after a release and out-of-range SNAP_READs, each predicted by the model; `hold_o`
+  and the pin equal the model's after every frame. Coverage asserted: at
+  least 15 accepted writes, 12 accepted reads and 8 accepted snapshot reads,
+  every one of the eight status codes at least 3 times, lengths 1 and 256,
+  both stores, at least 50 edges on which the backing stalled the loader and
+  20 on which the snapshot port stalled it.
 
 Run:
 
@@ -89,6 +116,10 @@ drives the loader through the host tool's encoder: PING before and after
 the SDRAM initialized, HOLD, 512 WRITE frames, a corrupted rewrite that
 changes nothing, sampled READ verification, RELEASE, and after the program
 halts a second HOLD with cartridge RAM READs.
+
+The [`n2m_system` frame snapshot test](../system/DV.md#n2m_system-frame-snapshot)
+runs the snapshot commands against the real display, including the
+NO_FRAME before the first frame and the pin cleared by a HOLD.
 
 ## Limits
 

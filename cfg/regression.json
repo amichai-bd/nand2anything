@@ -4310,8 +4310,7 @@
         "result": "PASS",
         "recipe_sha256": "ccd7bd3f9de344c86444f6a000d347fa4221e6efa6cf1f9a51beaa5f8fff83f8",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
     },
     "registry:n2m_memory:test": {
       "level": "level0",
@@ -4446,8 +4445,7 @@
         "result": "PASS",
         "recipe_sha256": "39a85d65691d5fc0936e4b5bf9abe2ad3a759d9b4281c833d5bb2ea85e78560d",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
     },
     "registry:n2m_ppu:test": {
       "level": "level1",
@@ -4654,8 +4652,7 @@
         "result": "PASS",
         "recipe_sha256": "51e0584d7dc94951615b01931d0dd523621e472e32320084f4077c5c57cbbe73",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
     },
     "registry:n2m_cartridge:test": {
       "level": "level0",
@@ -4751,8 +4748,7 @@
         "result": "PASS",
         "recipe_sha256": "55232b8c75bb58f4ccc2c5cd5d75f500808456384f503d6361e87d628744ea5f",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
     },
     "registry:n2m_ppu_objects:test": {
       "level": "level1",
@@ -4835,11 +4831,30 @@
         "result": "PASS",
         "recipe_sha256": "42287c31bbc63feae939d3339e073267818121f8fd459f3cb2bfe03fe759d0c8",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
+    },
+    "registry:n2m_system_snapshot:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "system_snapshot",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 1000,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/snapshot.asm",
+        "src/nand2mario/sw/system/snapshot_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ]
     },
     "registry:n2m_display:test": {
-      "level": "level1",
       "measurement": {
         "entry": "registry:n2m_display:test",
         "run_id": "177ba3559aa24b4cbb41e79bb15e5536",
@@ -5070,8 +5085,7 @@
         "result": "PASS",
         "recipe_sha256": "ef541928d33db2458f8935b0ea5aa0a17fcef82682f409219f74f08c267b3abb",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level2"
+      }
     },
     "check:diagram-build:mario:storage": {
       "level": "level0",
@@ -5139,7 +5153,6 @@
       }
     },
     "registry:n2m_uart_loader:test": {
-      "level": "level1",
       "measurement": {
         "entry": "registry:n2m_uart_loader:test",
         "run_id": "41ab58f9c30545458878baaa46ecbe87",
@@ -5182,8 +5195,7 @@
         "result": "PASS",
         "recipe_sha256": "420207b1eb22b29a8e665d54f1a1dd1bae7c41e1ccf267904ac35f4d4d168262",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
     },
     "registry:n2m_system_sdram_preload:test": {
       "argv": [
@@ -5216,8 +5228,7 @@
         "result": "PASS",
         "recipe_sha256": "581651f634f742335460bcc45b5d60e0867b43e1afe2f9515eb6a29787d34668",
         "revision": "350bc431cda80261fdc2aa92cbfa65eacf973eb3"
-      },
-      "level": "level1"
+      }
     },
     "registry:n2m_de10_lite:test": {
       "argv": [
@@ -5239,7 +5250,6 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
       "measurement": {
         "entry": "registry:n2m_de10_lite:test",
         "run_id": "f66120186bf64418adcd2502224f4645",

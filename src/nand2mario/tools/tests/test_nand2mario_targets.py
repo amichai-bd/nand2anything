@@ -56,8 +56,13 @@ class ProjectTargetTests(unittest.TestCase):
                          display.sources[:2])
         self.assertEqual("src/nand2mario/rtl/video/n2m_display.sv", display.sources[-1])
         display_video = [s for s in display.sources if s.startswith("src/nand2mario/rtl/video/")]
-        self.assertEqual(5, len(display_video))
-        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects", "n2m_system_vga"):
+        self.assertEqual(7, len(display_video))
+        snapshot = targets["n2m_display_snapshot"]
+        self.assertEqual((display.top, display.sources), (snapshot.top, snapshot.sources))
+        self.assertEqual(("src.nand2mario.dv.video.test_display_snapshot", "display_snapshot"),
+                         (snapshot.test_module, snapshot.testcase))
+        for name in ("n2m_system", "n2m_system_background", "n2m_system_objects", "n2m_system_vga",
+                     "n2m_system_snapshot"):
             with self.subTest(target=name):
                 target = targets[name]
                 self.assertEqual("n2m_system", target.top)
@@ -73,6 +78,9 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertEqual("src.nand2mario.dv.system.test_system_vga", targets["n2m_system_vga"].test_module)
         self.assertEqual("system_vga_frame", targets["n2m_system_vga"].testcase)
         self.assertEqual(targets["n2m_system_background"].sources, targets["n2m_system_vga"].sources)
+        self.assertEqual(targets["n2m_system_vga"].sources, targets["n2m_system_snapshot"].sources)
+        self.assertEqual(("src.nand2mario.dv.system.test_system_snapshot", "system_frame_snapshot"),
+                         (targets["n2m_system_snapshot"].test_module, targets["n2m_system_snapshot"].testcase))
 
     def test_interfaces_and_ram_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
