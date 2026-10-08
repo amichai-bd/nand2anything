@@ -54,6 +54,15 @@ class PlannerAndStaging(unittest.TestCase):
         self.assertNotIn(b"\r", mif.read_bytes())
         self.assertEqual(record["rom"]["mif_sha256"], n.digest(mif))
 
+    def test_real_default_tetris_rom_stages_without_translating_input(self):
+        output = self.path / "actual Tetris"
+        rom = q.build_rom(list(q.DEFAULT_SOURCES), output)
+        self.assertNotIn(b"\r", rom.read_bytes())
+        for path in (output / "program").iterdir():
+            self.assertNotIn(b"\r", path.read_bytes(), path.name)
+        record = q.stage(output, rom)
+        self.assertEqual(n.digest(output / q.FPGA / q.ROM_MIF), record["rom"]["mif_sha256"])
+
     def test_dry_run_does_not_write_or_execute(self):
         output = self.path / "planned"
         stdout = io.StringIO()

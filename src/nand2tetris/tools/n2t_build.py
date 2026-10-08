@@ -77,7 +77,7 @@ def build(sources: list[Path], output: Path | str, bootstrap: bool = True) -> di
             units = []
             for path in groups[".jack"]:
                 vm = jack_compiler.compile_jack(path.read_text(encoding="utf-8"), path.name)
-                (out / (path.stem + ".vm")).write_text(vm, encoding="utf-8")
+                (out / (path.stem + ".vm")).write_bytes(vm.encode("utf-8"))
                 units.append((path.stem, vm))
             for path in groups[".vm"]:
                 units.append((path.stem, path.read_text(encoding="utf-8")))
@@ -88,8 +88,8 @@ def build(sources: list[Path], output: Path | str, bootstrap: bool = True) -> di
         words = hack_asm.assemble(asm)
     except (jack_compiler.JackError, hack_vm.VmError, hack_asm.AsmError) as error:
         raise BuildError(str(error)) from None
-    (out / "program.asm").write_text(asm, encoding="utf-8")
-    (out / "rom.hex").write_text(rom_hex_text(words), encoding="ascii")
+    (out / "program.asm").write_bytes(asm.encode("utf-8"))
+    (out / "rom.hex").write_bytes(rom_hex_text(words).encode("ascii"))
     return {"output": out, "rom": out / "rom.hex", "asm": out / "program.asm", "words": len(words)}
 
 

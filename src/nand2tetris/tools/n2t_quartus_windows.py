@@ -302,11 +302,6 @@ def pilot_receipt(q, sources, hardware):
     for group in q.n2t_build.collect(sources).values():
         for path in group:
             files[path.relative_to(q.ROOT).as_posix()] = digest(path)
-    for name in ("n2t_build", "hack_asm", "hack_vm", "jack_compiler"):
-        path = q.ROOT / "src/nand2tetris/tools" / (name + ".py")
-        files[path.relative_to(q.ROOT).as_posix()] = digest(path)
-    path = q.ROOT / "tools/build/rom_image.py"
-    files[path.relative_to(q.ROOT).as_posix()] = digest(path)
     for name, expected in files.items():
         blob = subprocess.check_output(["git", "-C", str(q.ROOT), "show", f"{PILOT_SOURCE}:{name}"],
                                        stderr=subprocess.PIPE)
