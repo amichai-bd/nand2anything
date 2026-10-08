@@ -34,6 +34,12 @@ and simulation must not depend on Quartus-generated simulation libraries or
 Questa. Use a synthesizable model or explicit wrapper boundary for a vendor
 primitive.
 
+Prefer heavy Quartus synthesis, fitting and timing analysis on the faster
+WSL2 desktop, with Omarchy primarily handling programming/loading, UART and
+webcam interaction. The [host BKM](bkm_host.md#scope) owns this preference,
+allowed board-host compute and the verified SOF/evidence handoff. Verify the
+transferred SOF hash and target before separately authorized board use.
+
 ## Acceptance ladder
 
 FPGA evidence is reported as distinct stages:

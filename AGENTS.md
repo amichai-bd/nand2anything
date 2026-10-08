@@ -224,6 +224,11 @@ Evidence demonstrates behavior, not merely command success.
    acceptance. Quartus success does not replace Verilator behavior.
 
 Treat warnings as failures unless the owning spec documents why they are safe.
+Prefer the faster WSL2 desktop for heavy Quartus synthesis, fitting and timing
+analysis. Omarchy primarily owns FPGA programming/loading, UART and webcam
+interaction; smaller simulations and Quartus builds there remain allowed when
+resources and scheduling make them useful. The [host BKM](wiki/bkm/bkm_host.md#scope)
+owns routing and the verified SOF handoff between build and board hosts.
 There is no heavy lock on the WSL build host: agents do not acquire or wait on
 `/tmp/n2l-heavy.lock` or any other WSL-only serialization lock for
 simulations, regressions, builds or Quartus there; such work runs in parallel.
