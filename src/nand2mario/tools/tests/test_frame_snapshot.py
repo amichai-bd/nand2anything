@@ -332,6 +332,19 @@ class SessionTests(unittest.TestCase):
                 self.assertEqual(self.commands(device)[-1], loader.CMD_SNAP_RELEASE)
                 self.assertFalse(device.pinned, 'the display is not left frozen')
                 self.assertEqual(self.commands(device).count(loader.CMD_SNAP_RELEASE), 2)
+        # A read-side transport error (the port's read raises mid-response).
+        class ReadFault(SnapshotDevice):
+            def read(self, count):
+                if self.snap_reads == 3 and self.pinned and self.pending:
+                    self.pending = b''
+                    raise OSError('read failed on the port')
+                return super().read(count)
+
+        device = ReadFault(self.record)
+        with self.assertRaisesRegex(loader.LoaderError, "transport error: OSError.*read failed.*the pin was released"):
+            self.snapshot(device)
+        self.assertFalse(device.pinned)
+        self.assertEqual(self.commands(device)[-1], loader.CMD_SNAP_RELEASE)
         # The closing release itself fails: a clear error, the pin reported.
         for release_error in (None, OSError('port vanished')):
             with self.subTest(release_error=release_error):

@@ -95,8 +95,9 @@ contents (DMG shades), not an electrical capture of the VGA pins.
   are produced and dropped unseen. A sequence of snapshots is therefore a
   sampled, paused view, never a real-time recording. The producer side is unchanged: completions still exchange
   the writing and ready banks and a completion that replaces a fresh ready
-  frame still drops it, so a pin adds one drop per further completion
-  (about 30 per second of pin). The LCD-off rules still apply: an origin with
+  frame still drops it, so once a fresh frame is held every further
+  completion is a drop: one per PPU frame, about 59.7 per second of pin
+  (about 30 during a 0.55 s read). The LCD-off rules still apply: an origin with
   the LCD off blanks the window (`display_valid_o` low) without unpinning;
   the pinned bank and its ID stay readable. The snapshot is defined as the
   **last complete frame displayed before the pin**; whether it is still on
