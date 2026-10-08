@@ -8,18 +8,18 @@
 "url":"https://github.com/amichai-bd/nand2anything/pull/367"
 },
 "commits":{
-"measured":"4f7b087bc2e63e5723064f41152a40f2850166fa",
+"measured":"741b63a6862e74d32798c51bfc1102424946aeb2",
 "base":"549e48a76b68ab4e793ee8a7e84ea80d79500228",
 "merge":null
 },
 "date":"2026-10-08",
-"perf_tldr":"Run the x32 SDRAM controller and IO at 100 MHz through a registered 4:1 crossing while MC, CPU and caches remain at 25 MHz. Fast weighted IPC improves 6.54% over the protected main base; software, cache profile and memory map remain unchanged.",
+"perf_tldr":"Controller/IO100MHz and device100MHz/-3ns; MC/CPU/cache/peripherals25MHz and software12.5MHz units unchanged. Seed221 Fast IPC+6.54%; board digest/5shellchecks PASS, stock HUD392.0ms/299samples; IPC300frames/2000551001cycles/1047191757instret/perf_ok1/errno0/rejected0. Actual09 pad-to-D[1.453,3.594]ns/FF[1.565,3.834]ns, DQhold+.457ns, outward[1.4,4.0]ns conservatively+.740setup/+.400hold; boot hostcommitwritecompletion->prompt has USB batching uncertainty.",
 "tiers":[
 {
 "tier":"fast",
 "head":{
 "identity":{
-"git_sha":"4f7b087bc2e63e5723064f41152a40f2850166fa",
+"git_sha":"741b63a6862e74d32798c51bfc1102424946aeb2",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -31,7 +31,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"WSL",
-"wall_seconds":533.1,
+"wall_seconds":512.0,
 "passed":true
 },
 "metrics":{
@@ -252,7 +252,7 @@
 "tier":"standard",
 "head":{
 "identity":{
-"git_sha":"4f7b087bc2e63e5723064f41152a40f2850166fa",
+"git_sha":"741b63a6862e74d32798c51bfc1102424946aeb2",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -264,7 +264,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"WSL",
-"wall_seconds":1786.0,
+"wall_seconds":1698.0,
 "passed":true
 },
 "metrics":{
@@ -481,5 +481,29 @@
 }
 }
 }
-]
+],
+"quartus":{
+"measured":"09de996ec0263dbd6d13833800181fbca11c34e4",
+"board":"de2_115",
+"version":"25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+"le":63890,
+"regs":29347,
+"m9k":190,
+"memory_bits":1526784,
+"slack_ns":{
+"slow_1200mv_85c":0.398,
+"slow_1200mv_0c":1.232,
+"fast_1200mv_0c":2.859
+},
+"fmax_mhz":27.16,
+"new_warnings":1
+},
+"board":{
+"measured":"09de996ec0263dbd6d13833800181fbca11c34e4",
+"sof_sha256":"e0870de27f53158fc4529ebc881b3848f4da68350d9b397c3e25e8b662db01e3",
+"load_s":115.4,
+"boot_s":4.075,
+"donut_fps":2.551,
+"donut_ipc_milli":523
+}
 }
