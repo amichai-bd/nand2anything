@@ -34,6 +34,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 | [#316](studies/316.md) | Translation (TLB reach, flushes, walker) | D5, D7 |
 | [#312](studies/312.md) | SDRAM and memory-controller clock domain | D6 |
 | [#354](studies/354.md) | Fetch-buffer capacity and registered fetch-ahead | D10 |
+| [#371](studies/371.md) | Eight retained vs fixed 8+2 after controller100 / MC25 | D10 |
 
 ## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
 
@@ -237,3 +238,13 @@ comments and PRs. Keep it short; the study page holds the tables.
   FE_ADMIT 0.07533 CPI, FE_L1 0.09655 CPI. No candidate RTL, synthesis or physical result exists.
 - **Links.** [#354](https://github.com/amichai-bd/nand2anything/issues/354),
   study [#354](studies/354.md), superseded option [#306](studies/306.md).
+
+- **Owner follow-up (2026-10-08).** Compare eight retained lines alone with
+  fixed 8+2 now, independently of #362. [Study #371](studies/371.md), clean
+  delivered main `a75895c` (x32/controller100, MC25), measures baseline IPC
+  0.559601 and projects +1.14% retention8 versus +2.22% fixed 8+2; the extra
+  ahead mechanism covers 0.01874 CPI. Recommendation: fixed 8+2 for owner
+  consideration, retention-only as its implementation A/B control. These
+  are frozen-timing bounds, not candidate gains or a post-#362 result; the
+  +2.22% ceiling offers little margin over the approximate 2% net gate.
+  No implementation has been authorized. The #354 pre-x32 record is unchanged.
