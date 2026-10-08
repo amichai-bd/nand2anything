@@ -225,4 +225,3 @@ class ActualClosureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'host source changed'):
                 session.dma_load(prepared,plan,confirmation=plan['confirmation'],loader_ready=True)
         self.assertEqual(session.tx.getvalue(),b'');self.assertEqual(device.timeline,[]);self.assertFalse(prepared.candidate._used)
-
