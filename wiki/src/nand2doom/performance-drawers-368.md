@@ -150,6 +150,27 @@ no traps or errors: eleven five-raster and nine four-raster frames, in order
 13.08216 simulated FPS at 25 MHz, gameplay IPC 0.8049. The repeated first frame
 retains the measured state-qualified saving; later differing tic schedules
 are cadence observations, not equal-work savings. This falls short of 14 FPS
-and #349. Native oracle and final scoped regression remain acceptance gates.
+and #349. Final-identity production two-frame timing, spins, retirement and states reproduce
+those screened values exactly. Final production firmware SHA-256 is
+`da512254bfb83c9a7d4312fc0b8bc6fc8f53fb8f445d1e72e4da931ed843e15c`;
+the frozen screened image is
+`fb54c27e8d65a27c3ab19a3ebbc24ffe8d9477679b70f5e9c184ac23eb8532b4`.
+Both are 399,440 bytes and match byte-for-byte outside the manifest-derived
+32-byte read-only capture identity at [237232,237264). The builder upgrade
+changes source identity, not drawer execution. This qualifies reuse of the
+frozen twenty-frame cadence proof, independently checked by the firstmate.
+
+The unchanged native full-geometry render-verification oracle passes with
+zero errors. Final scoped level0 head/base both report 17 PASS and one known
+#192 Python-3.12 zstd skip. Changed drawer tool tests report 31 PASS plus that
+skip; all six profiler tests pass. A broader 335-test discovery run exposes
+four pre-existing Quartus test failures; all four reproduce on base 2c4606d
+(42 Quartus tests), with unchanged test/tool sources. These are BTB-tag node
+inference, DE2 resource total, used-port geometry rejection, and fitter M9K
+headroom expectations. They are not suppressed or modified in this software
+issue. Half-geometry oracle qualification is recorded in delivery evidence.
+
+The fixed-time helper source, preparation script and strict alignment controls
+are pinned durably in [issue evidence](https://github.com/amichai-bd/nand2anything/issues/368#issuecomment-6053407578).
 The separate next wall-loop observation is deferred beyond this issue; no
 wider optimization scope is inferred from these results.
