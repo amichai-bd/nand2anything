@@ -4,7 +4,7 @@
     python3 src/nand2mario/tools/frame_snapshot.py plan [--out PATH]
     python3 src/nand2mario/tools/frame_snapshot.py capture --port DEVICE [--baud 115200] [--out PATH] [--deadline S]
     python3 src/nand2mario/tools/frame_snapshot.py decode DUMP [--manifest JSON] [--png PATH] [--vga-png PATH]
-    python3 src/nand2mario/tools/frame_snapshot.py gif DUMP... --durations-ms MS... --out PATH [--vga]
+    python3 src/nand2mario/tools/frame_snapshot.py gif DUMP... --durations-ms MS... --out PATH [--vga] [--manifests JSON...]
 
 A snapshot record (wiki/src/nand2mario/display/HAS.md, frame snapshot) is the
 displayed 160x144 frame read back from the frame store: an eight-byte header
@@ -90,6 +90,26 @@ def check_manifest(snapshot: Snapshot, manifest: dict) -> None:
     for key, value in expected.items():
         if manifest.get(key) != value:
             raise ValueError(f'manifest {key} is {manifest.get(key)!r}, record says {value!r}')
+
+
+def apply_manifest(snapshot: Snapshot, manifest: dict | None):
+    """Check a capture manifest against its record and fold the closing
+    header's on-screen status in: a frame that was not on screen at the end
+    of the read is reported as off screen. Returns (snapshot, on_screen_at_end)."""
+    if manifest is None:
+        return snapshot, None
+    check_manifest(snapshot, manifest)
+    at_end = manifest.get('on_screen_at_end')
+    if at_end not in (None, True, False):
+        raise ValueError(f'manifest on_screen_at_end is {at_end!r}, not a boolean')
+    if at_end is False:
+        snapshot = Snapshot(snapshot.frame_id, snapshot.bank, False, snapshot.shades, snapshot.sha256)
+    return snapshot, at_end
+
+
+def screen_note(snapshot: Snapshot) -> str:
+    return (f'frame {snapshot.frame_id}: on screen and frozen there while read' if snapshot.on_screen else
+            f'frame {snapshot.frame_id}: the last frame displayed before an LCD-off blank, not on screen at readout')
 
 
 def raw_indices(snapshot: Snapshot) -> list:
@@ -265,6 +285,7 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument('--durations-ms', type=int, nargs='+', required=True, help='one sampled duration per record')
     g.add_argument('--out', required=True, help='GIF below workdir/')
     g.add_argument('--vga', action='store_true', help='640x480 reconstruction frames instead of raw 160x144')
+    g.add_argument('--manifests', nargs='+', help='one capture manifest per record, checked and folded into the labels')
     return p
 
 
@@ -311,17 +332,11 @@ def main(argv=None, *, root: Path = ROOT, open_serial=None) -> int:
             targets = [(output_path(name, root), rows, vga)
                        for name, rows, vga in ((args.png, raw_indices, False), (args.vga_png, vga_indices, True)) if name]
             try:
-                snapshot = parse_record(Path(args.dump).read_bytes())
-                on_screen_at_end = None
-                if args.manifest:
-                    manifest = json.loads(Path(args.manifest).read_text())
-                    check_manifest(snapshot, manifest)
-                    on_screen_at_end = manifest.get('on_screen_at_end')
+                manifest = json.loads(Path(args.manifest).read_text()) if args.manifest else None
+                snapshot, on_screen_at_end = apply_manifest(parse_record(Path(args.dump).read_bytes()), manifest)
             except ValueError as error:
                 print(f'frame_snapshot: invalid record: {error}', file=sys.stderr)
                 return 1
-            if on_screen_at_end is False:
-                snapshot = Snapshot(snapshot.frame_id, snapshot.bank, False, snapshot.shades, snapshot.sha256)
             result = describe(snapshot, on_screen_at_end)
             for path, rows, vga in targets:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -338,8 +353,13 @@ def main(argv=None, *, root: Path = ROOT, open_serial=None) -> int:
         for duration in args.durations_ms:
             if not 10 <= duration <= 60000 or duration % 10:
                 raise ValueError('durations are multiples of 10 ms in 10..60000')
+        if args.manifests is not None and len(args.manifests) != len(args.dumps):
+            raise ValueError('give exactly one --manifests file per record')
         try:
-            snapshots = [parse_record(Path(name).read_bytes()) for name in args.dumps]
+            manifests = ([json.loads(Path(name).read_text()) for name in args.manifests] if args.manifests
+                         else [None] * len(args.dumps))
+            snapshots = [apply_manifest(parse_record(Path(name).read_bytes()), manifest)[0]
+                         for name, manifest in zip(args.dumps, manifests)]
         except ValueError as error:
             print(f'frame_snapshot: invalid record: {error}', file=sys.stderr)
             return 1
@@ -349,11 +369,12 @@ def main(argv=None, *, root: Path = ROOT, open_serial=None) -> int:
             return 1
         frames = [(vga_indices if args.vga else raw_indices)(s) for s in snapshots]
         comment = (f'nand2mario sampled frame-store snapshots, frame IDs {ids}; durations {args.durations_ms} ms are '
-                   'editorial, not a real-time rate; the display was frozen on each frame while it was read'
+                   'editorial, not a real-time rate; ' + '; '.join(screen_note(s) for s in snapshots)
                    + ('; 640x480 reconstruction, not an electrical raster capture' if args.vga else ''))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(gif_bytes(frames, args.durations_ms, comment))
         print(json.dumps({'gif': str(path), 'frames': len(frames), 'frame_ids': ids,
+                          'on_screen': [s.on_screen for s in snapshots],
                           'durations_ms': args.durations_ms, 'bytes': path.stat().st_size}, indent=2))
         return 0
     except (PermissionError, ValueError, OSError) as error:

@@ -108,7 +108,7 @@ A failed load or snapshot exits 1 with the loader's error.
 python3 src/nand2mario/tools/frame_snapshot.py plan [--out PATH]
 python3 src/nand2mario/tools/frame_snapshot.py capture --port DEVICE [--baud 115200] [--out PATH] [--deadline S]
 python3 src/nand2mario/tools/frame_snapshot.py decode DUMP [--manifest JSON] [--png PATH] [--vga-png PATH]
-python3 src/nand2mario/tools/frame_snapshot.py gif DUMP... --durations-ms MS... --out PATH [--vga]
+python3 src/nand2mario/tools/frame_snapshot.py gif DUMP... --durations-ms MS... --out PATH [--vga] [--manifests JSON...]
 ```
 
 The record, its identity and the pin semantics are the
@@ -122,7 +122,10 @@ output path must lie below the repository's `workdir/`.
   with `--out`, writes its request frames; it opens nothing.
 - `capture` opens `--port` (8-N-1, default 115200 baud) and runs that
   sequence through `cart_loader.Session` within `--deadline` seconds
-  (default 30; a recommendation, checked between frames). It writes the
+  (default 30; a recommendation). The port has a 1 s read and write
+  timeout; during the capture the deadline is checked before every command
+  attempt and caps each port read and write to the time left (at least
+  50 ms), so a blocked write raises a write timeout instead of hanging. It writes the
   record to `<out>.bin` and a manifest `<out>.json`: schema
   `n2m-frame-snapshot/1`, a `kind` naming the data a raw 160x144 frame-store
   readback over the UART loader, the record length and SHA-256, the frame
@@ -130,10 +133,12 @@ output path must lie below the repository's `workdir/`.
   closing header (`on_screen_at_pin`, `on_screen_at_end`), the port, baud, UTC start and end and the
   elapsed seconds. Transport retries are the session's bounded,
   idempotent ones; a NO_FRAME or NOT_PINNED answer, a malformed header, a
-  final header that differs from the first, or the deadline fails the
-  capture without re-pinning, writes no record and still attempts one
-  SNAP_RELEASE; a failed release is reported (the next capture's leading
-  release clears the pin).
+  final header that differs from the first, a transport error or write
+  timeout, or the deadline fails the capture without re-pinning and writes
+  no record (an interrupt is re-raised). On every one of these paths one
+  SNAP_RELEASE is attempted with a 0.5 s I/O bound outside the deadline, and
+  the error says whether the pin was released or may remain (the next
+  capture's leading release clears it).
 - `decode` validates a record: exactly 5,768 bytes, the magic and version,
   a bank of 0 to 2, a frame ID of at least 1, and with `--manifest` the
   manifest's schema, length, SHA-256, frame ID and bank. It writes a raw
@@ -152,7 +157,11 @@ output path must lie below the repository's `workdir/`.
   into one looping GIF (raw 160x144, or 640x480 with `--vga`) with one
   explicit duration per frame (10 to 60,000 ms, multiples of 10) and a
   comment block stating that the frames are sampled snapshots and the
-  durations editorial, not a real-time rate.
+  durations editorial, not a real-time rate, plus one note per frame from
+  its own on-screen flag: on screen and frozen while read, or the last frame
+  displayed before an LCD-off blank, not on screen at readout. With
+  `--manifests` (one per record) each manifest is checked against its
+  record and a false `on_screen_at_end` marks that frame off screen.
 
 Runbook guidance for captions: every pin freezes the visible VGA picture on
 the pinned frame for the read (about 0.55 s at 115200 baud) while the game
@@ -179,5 +188,10 @@ corrupted magic, version, bank and ID, manifest hash and identity
 mismatches), the palette and the reconstruction against an independent
 pixel oracle, PNG and GIF structure, the capture sequence against a fake
 loader (success, NO_FRAME, a lost pin, a changed identity, the deadline,
-the release after failure) and the path confinement. The RTL path is the
+and the release on every failure path: final status, transport OSError,
+interrupt, unconfirmed release), the I/O bounds (a mock port whose blocked
+write raises only when a finite write timeout is set, per-attempt bounds
+following the deadline, `open_serial` setting both timeouts), the GIF
+labels following each record's flag and manifests, and the path
+confinement. The RTL path is the
 [system snapshot test](../../src/nand2mario/system/DV.md#n2m_system-frame-snapshot).

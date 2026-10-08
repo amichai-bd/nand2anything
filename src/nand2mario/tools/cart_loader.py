@@ -47,6 +47,13 @@ DEFAULT_BAUD = 115200
 RESYNC_LIMIT = 2 * (HEADER_BYTES + MAX_PAYLOAD + CRC_BYTES)
 STALE_FRAME_LIMIT = 4
 DRAIN_LIMIT = 64 * 1024
+# Serial I/O bounds: each read and each write of the port is bounded (a
+# blocked write never hangs a session); during a snapshot both shrink to the
+# time left before its deadline, and the closing release gets its own short
+# bound even after the deadline.
+IO_TIMEOUT = 1.0
+MIN_IO_TIMEOUT = 0.05
+RELEASE_IO_TIMEOUT = 0.5
 
 
 def crc16(data, crc=CRC_INIT):
@@ -172,6 +179,26 @@ class Session:
         self.retries = retries
         self.retry_pause = retry_pause
         self.log = log or (lambda message: None)
+        self.deadline = None            # (deadline, clock) while a snapshot runs
+
+    def bound_io(self, seconds):
+        """Bound the transport's per-read and per-write waits (pyserial's
+        `timeout` and `write_timeout`) when it has them."""
+        for name in ('timeout', 'write_timeout'):
+            if hasattr(self.transport, name):
+                setattr(self.transport, name, max(MIN_IO_TIMEOUT, min(IO_TIMEOUT, seconds)))
+
+    def check_deadline(self):
+        """Raise once the snapshot deadline passed; otherwise shrink the I/O
+        bounds to the time left, so no single wait overruns it by more than
+        MIN_IO_TIMEOUT."""
+        if self.deadline is None:
+            return
+        deadline, clock = self.deadline
+        remaining = deadline - clock()
+        if remaining <= 0:
+            raise LoaderError('snapshot deadline expired')
+        self.bound_io(remaining)
 
     def drain(self):
         """Discard whatever input is queued (stale or misframed bytes) so the
@@ -232,6 +259,7 @@ class Session:
         frame = encode_request(command, address, payload, length)
         last = None
         for attempt in range(self.retries + 1):
+            self.check_deadline()
             try:
                 response = self.exchange(frame)
             except LoaderError as error:
@@ -285,42 +313,61 @@ class Session:
         """Pin the displayed frame, read its whole record and the header
         again, release. Returns (record, closing header). A final status, a
         header that changed between the first and the closing read (the pin
-        was lost, so the bank may have been recycled) or the optional
-        `deadline` (a `clock()` value, checked between frames) raises
-        LoaderError; the pin is never re-taken on the caller's behalf. The
-        closing SNAP_RELEASE is attempted once even after a failure; a
-        failed release is reported in the error (the next session's leading
-        release clears the pin)."""
-        def check_deadline():
-            if deadline is not None and clock() > deadline:
-                raise LoaderError('snapshot deadline expired')
+        was lost, so the bank may have been recycled), a transport error
+        (including a pyserial write timeout) or the optional `deadline` (a
+        `clock()` value) raises LoaderError; the pin is never re-taken on the
+        caller's behalf. The deadline is checked before every attempt of
+        every command and bounds each port read and write to the time left.
 
+        Once the pin may have been taken, the closing SNAP_RELEASE is
+        attempted on every exit path, including an interrupt: a pinned
+        display stays frozen until released. The release is one bounded
+        command with its own short I/O bound, outside the deadline. If it
+        cannot be confirmed the error says so (the next session's leading
+        release clears the pin); an interrupt is re-raised with that note."""
         self.snap_release()
-        failure = None
-        record = closing = None
+        self.deadline = None if deadline is None else (deadline, clock)
         try:
-            check_deadline()
+            self.check_deadline()
             self.snap_pin()
             parts = []
             for offset in range(0, SNAPSHOT_RECORD_BYTES, MAX_PAYLOAD):
-                check_deadline()
                 parts.append(self.snap_read(offset, min(MAX_PAYLOAD, SNAPSHOT_RECORD_BYTES - offset)))
             record = b''.join(parts)
-            check_deadline()
             closing = self.snap_read(0, SNAPSHOT_HEADER_BYTES)
             if record[:2] != b'NM' or closing[:3] != record[:3] or closing[3] & 0x7F != record[3] & 0x7F \
                     or closing[4:] != record[4:SNAPSHOT_HEADER_BYTES]:
                 raise LoaderError(f'snapshot identity changed during the read: {record[:8].hex()} then {closing.hex()}')
-        except LoaderError as error:
-            failure = error
+        except BaseException as failure:
+            unconfirmed = self._release_after(failure)
+            if not isinstance(failure, Exception):
+                if unconfirmed is not None:
+                    failure.add_note(unconfirmed)
+                raise
+            message = str(failure) if isinstance(failure, LoaderError) else f'transport error: {failure!r}'
+            if unconfirmed is None:
+                if isinstance(failure, LoaderError):
+                    raise
+                raise LoaderError(f'{message}; the pin was released') from failure
+            raise LoaderError(f'{message}; {unconfirmed}') from failure
+        unconfirmed = self._release_after(None)
+        if unconfirmed is not None:
+            raise LoaderError(unconfirmed)
+        return record, closing
+
+    def _release_after(self, failure):
+        """One closing SNAP_RELEASE outside the deadline, with short I/O
+        bounds; None when confirmed, else the message that the pin may remain."""
+        self.deadline = None
+        self.bound_io(RELEASE_IO_TIMEOUT)
         try:
             self.snap_release()
-        except LoaderError as error:
-            message = f'SNAP_RELEASE failed ({error}); the pin may remain until the next snapshot releases it'
-            raise LoaderError(f'{failure}; {message}' if failure else message) from error
-        if failure is not None:
-            raise failure
-        return record, closing
+            return None
+        except (LoaderError, OSError) as error:
+            reason = f'SNAP_RELEASE {"after the failure " if failure is not None else ""}was not confirmed ({error!r})'
+            return f'{reason}; the pin may remain (display frozen) until the next snapshot releases it'
+        finally:
+            self.bound_io(IO_TIMEOUT)
 
     def load_image(self, image, verify=True, release=True):
         """Hold the console, write every chunk, optionally read every chunk
@@ -371,7 +418,9 @@ def open_serial(port, baud):
         import serial
     except ImportError as error:
         raise LoaderError('live serial requires optional pyserial; install pyserial in the host Python environment') from error
-    return serial.Serial(port, baud, timeout=1.0)
+    # Both directions bounded: a write that cannot drain (a stuck adapter)
+    # raises SerialTimeoutException, an OSError, instead of blocking forever.
+    return serial.Serial(port, baud, timeout=IO_TIMEOUT, write_timeout=IO_TIMEOUT)
 
 
 def main(argv=None):

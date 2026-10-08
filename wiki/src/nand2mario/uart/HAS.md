@@ -207,8 +207,14 @@ a pin an aborted earlier session may have left), SNAP_PIN, the record in
 snapshot command is idempotent, so the bounded transport retries above
 apply; NO_FRAME and NOT_PINNED are final answers. A header that is
 malformed or differs from the first one fails the snapshot (the client
-never re-pins on its own), and the final SNAP_RELEASE is attempted once even
-after a failure. [`frame_snapshot.py`](../../../../src/nand2mario/tools/frame_snapshot.py)
+never re-pins on its own). Once the pin may have been taken, the final
+SNAP_RELEASE is attempted on every exit path (a final status, a transport
+error, a write timeout, the deadline, an interrupt) as one bounded command
+with its own short I/O bound, and an unconfirmed release is reported (the
+next session's leading release clears the pin). The serial port is opened
+with both a read and a write timeout, and during a snapshot the deadline is
+checked before every attempt and caps every port read and write to the time
+left, so a blocked adapter cannot hang the client. [`frame_snapshot.py`](../../../../src/nand2mario/tools/frame_snapshot.py)
 is the capture and offline decode command
 ([board tools](../../../tools/n2m-board/SPEC.md#frame-snapshot)).
 

@@ -11,7 +11,9 @@ import json
 from pathlib import Path
 import random
 import struct
+import sys
 import tempfile
+import types
 import unittest
 import zlib
 
@@ -140,6 +142,8 @@ class SnapshotDevice(FakeDevice):
         self.snap_reads = 0
         self.releases = 0
         self.fail_release_from = None   # the n-th SNAP_RELEASE onward goes unanswered
+        self.release_error = None       # ...or raises this from the transport instead
+        self.read_error = None          # (n, exception): the n-th SNAP_READ write raises it
 
     def write(self, frame):
         command = frame[1]
@@ -162,9 +166,13 @@ class SnapshotDevice(FakeDevice):
             elif command == loader.CMD_SNAP_RELEASE:
                 self.releases += 1
                 if self.fail_release_from is not None and self.releases >= self.fail_release_from:
+                    if self.release_error is not None:
+                        raise self.release_error
                     return None
                 self.pinned = False
             else:
+                if self.read_error is not None and self.snap_reads + 1 == self.read_error[0]:
+                    raise self.read_error[1]
                 data = self.record[address:address + length]
                 self.snap_reads += 1
                 if self.lose_pin_after is not None and self.snap_reads >= self.lose_pin_after:
@@ -310,6 +318,122 @@ class SessionTests(unittest.TestCase):
             loader.Session(device, retries=1, retry_pause=0).snapshot()
         self.assertTrue(device.pinned)
 
+    def test_release_on_transport_error_and_interrupt(self):
+        # A transport OSError mid-read becomes a loader error after the pin
+        # was released; an interrupt is re-raised after the release.
+        for error, raised in ((OSError('port vanished'), loader.LoaderError), (KeyboardInterrupt(), KeyboardInterrupt)):
+            with self.subTest(error=type(error).__name__):
+                device = SnapshotDevice(self.record)
+                device.read_error = (5, error)
+                with self.assertRaises(raised) as context:
+                    self.snapshot(device)
+                if raised is loader.LoaderError:
+                    self.assertRegex(str(context.exception), "transport error: OSError.*the pin was released")
+                self.assertEqual(self.commands(device)[-1], loader.CMD_SNAP_RELEASE)
+                self.assertFalse(device.pinned, 'the display is not left frozen')
+                self.assertEqual(self.commands(device).count(loader.CMD_SNAP_RELEASE), 2)
+        # The closing release itself fails: a clear error, the pin reported.
+        for release_error in (None, OSError('port vanished')):
+            with self.subTest(release_error=release_error):
+                device = SnapshotDevice(self.record)
+                device.read_error = (5, OSError('read failed'))
+                device.fail_release_from, device.release_error = 2, release_error
+                with self.assertRaisesRegex(loader.LoaderError, 'read failed.*not confirmed.*the pin may remain'):
+                    loader.Session(device, retries=1, retry_pause=0).snapshot()
+                self.assertTrue(device.pinned)
+        device = SnapshotDevice(self.record)
+        device.read_error = (5, KeyboardInterrupt())
+        device.fail_release_from = 2
+        with self.assertRaises(KeyboardInterrupt) as raised:
+            loader.Session(device, retries=1, retry_pause=0).snapshot()
+        self.assertIn('the pin may remain', ' '.join(getattr(raised.exception, '__notes__', [])))
+
+    def test_blocked_write_is_bounded_and_released(self):
+        """A pyserial-like port whose write cannot drain: with a finite
+        write_timeout it raises a write timeout (an OSError) after that bound;
+        an unbounded write would hang, which this mock refuses."""
+        class WriteTimeout(OSError):        # pyserial's SerialTimeoutException is an OSError
+            pass
+
+        class BlockingPort(SnapshotDevice):
+            def __init__(self, record, block_from, block_release=False):
+                super().__init__(record)
+                self.timeout = self.write_timeout = None    # as opened without bounds
+                self.block_from, self.block_release = block_from, block_release
+                self.write_bounds = []
+
+            def write(self, frame):
+                blocked = (frame[1] == loader.CMD_SNAP_READ and self.snap_reads + 1 >= self.block_from) or \
+                          (frame[1] == loader.CMD_SNAP_RELEASE and self.block_release and self.pinned)
+                if blocked:
+                    if self.write_timeout is None:
+                        raise AssertionError('an unbounded write would block forever')
+                    self.write_bounds.append(self.write_timeout)
+                    raise WriteTimeout('Write timeout')
+                return super().write(frame)
+
+        clock = Clock()
+        device = BlockingPort(self.record, block_from=4)
+        with self.assertRaisesRegex(loader.LoaderError, "transport error: WriteTimeout.*the pin was released"):
+            loader.Session(device, retry_pause=0).snapshot(deadline=0.3, clock=clock)
+        self.assertEqual(device.write_bounds, [0.3])
+        self.assertFalse(device.pinned)
+        self.assertEqual(self.commands(device)[-1], loader.CMD_SNAP_RELEASE)
+        self.assertEqual((device.timeout, device.write_timeout), (loader.IO_TIMEOUT, loader.IO_TIMEOUT))
+        # The closing release is blocked too: bounded by its own short write
+        # timeout and reported as not confirmed.
+        device = BlockingPort(self.record, block_from=4, block_release=True)
+        with self.assertRaisesRegex(loader.LoaderError, 'WriteTimeout.*not confirmed.*the pin may remain'):
+            loader.Session(device, retry_pause=0).snapshot(deadline=30.0, clock=Clock())
+        self.assertEqual(device.write_bounds, [loader.IO_TIMEOUT, loader.RELEASE_IO_TIMEOUT])
+        self.assertTrue(device.pinned)
+
+    def test_deadline_bounds_every_attempt(self):
+        """The I/O bounds follow the time left, and an attempt after the
+        deadline is refused even inside one command's retries."""
+        class Port(SnapshotDevice):
+            def __init__(self, record):
+                super().__init__(record)
+                self.timeout = self.write_timeout = loader.IO_TIMEOUT
+                self.seen = []
+
+            def write(self, frame):
+                self.seen.append((frame[1], self.timeout, self.write_timeout))
+                if frame[1] == loader.CMD_SNAP_READ:
+                    self.drop_next = True       # every read reply is lost: retries
+                return super().write(frame)
+
+        clock = Clock(step=0.1)
+        device = Port(self.record)
+        with self.assertRaisesRegex(loader.LoaderError, '^snapshot deadline expired$'):
+            loader.Session(device, retries=50, retry_pause=0).snapshot(deadline=0.75, clock=clock)
+        reads = [bounds for command, *bounds in device.seen if command == loader.CMD_SNAP_READ]
+        # One clock tick per check: the snapshot's own at 0.1 s, the pin at
+        # 0.2 s, read attempts at 0.3 .. 0.7 s, each bounded by the time
+        # left; the check at 0.8 s ends the retries.
+        self.assertEqual(len(reads), 5, reads)
+        for (timeout, write_timeout), now in zip(reads, (0.3, 0.4, 0.5, 0.6, 0.7)):
+            self.assertAlmostEqual(timeout, 0.75 - now)
+            self.assertAlmostEqual(write_timeout, 0.75 - now)
+        self.assertEqual(self.commands(device)[-1], loader.CMD_SNAP_RELEASE)
+        self.assertFalse(device.pinned)
+
+    def test_open_serial_bounds_both_directions(self):
+        opened = {}
+        fake = types.ModuleType('serial')
+        fake.Serial = lambda port, baud, **kwargs: opened.update(port=port, baud=baud, **kwargs) or 'port'
+        saved = sys.modules.get('serial')
+        sys.modules['serial'] = fake
+        try:
+            self.assertEqual(loader.open_serial('/dev/x', 115200), 'port')
+        finally:
+            if saved is None:
+                del sys.modules['serial']
+            else:
+                sys.modules['serial'] = saved
+        self.assertEqual(opened, {'port': '/dev/x', 'baud': 115200, 'timeout': loader.IO_TIMEOUT,
+                                  'write_timeout': loader.IO_TIMEOUT})
+
     def test_transport_retry_of_a_lost_reply(self):
         device = SnapshotDevice(self.record)
         session = loader.Session(device, retry_pause=0)
@@ -407,6 +531,44 @@ class CommandLineTests(unittest.TestCase):
                                        '--out', str(gif))[0], 1)
         self.assertEqual(self.run_main('gif', str(records[0]), '--durations-ms', '15', '--out', str(gif))[0], 2)
         self.assertEqual(self.run_main('gif', str(records[0]), '--durations-ms', '10', '20', '--out', str(gif))[0], 2)
+
+    def test_gif_labels_follow_the_records_and_manifests(self):
+        frames = {}
+        for frame_id, on_screen in ((3, True), (6, False), (9, True)):
+            path = self.dir / f'g{frame_id}.bin'
+            path.write_bytes(pack(random_frame(self.rng), frame_id, 0, on_screen=on_screen))
+            frames[frame_id] = path
+        gif = self.dir / 'labels.gif'
+        code, out, _ = self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
+                                     '--out', str(gif))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)['on_screen'], [True, False, True])
+        comment = gif_decode(gif.read_bytes())[5]
+        self.assertIn('frame 3: on screen and frozen there while read', comment)
+        self.assertIn('frame 6: the last frame displayed before an LCD-off blank, not on screen at readout', comment)
+        self.assertIn('frame 9: on screen', comment)
+        self.assertNotIn('frame 6: on screen', comment)
+        # Manifests: a closing header off screen relabels the frame; a
+        # manifest that does not match its record is rejected.
+        manifests = []
+        for frame_id, path in frames.items():
+            snapshot = fs.parse_record(path.read_bytes())
+            manifest = self.dir / f'g{frame_id}.json'
+            manifest.write_text(json.dumps({'schema': fs.SCHEMA, 'record_bytes': 5768, 'sha256': snapshot.sha256,
+                                            'frame_id': frame_id, 'bank': 0, 'format_version': 1,
+                                            'on_screen_at_end': frame_id != 9}))
+            manifests.append(str(manifest))
+        code, out, _ = self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
+                                     '--out', str(gif), '--manifests', *manifests)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)['on_screen'], [True, False, False])
+        comment = gif_decode(gif.read_bytes())[5]
+        self.assertIn('frame 9: the last frame displayed before an LCD-off blank', comment)
+        Path(manifests[0]).write_text(json.dumps({'schema': fs.SCHEMA, 'sha256': '0' * 64}))
+        self.assertEqual(self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
+                                       '--out', str(gif), '--manifests', *manifests)[0], 1)
+        self.assertEqual(self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
+                                       '--out', str(gif), '--manifests', manifests[1])[0], 2)
 
     def test_help(self):
         for action in ('plan', 'capture', 'decode', 'gif'):
