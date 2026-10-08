@@ -152,11 +152,11 @@ async def page_redirect_fence(d):
     return evidence
 
 
-async def insertion_conflict(d, second=False, reverse=False):
-    b=AheadCache(d,'insertion-conflict-'+str(second)+'-'+str(reverse),delay=41)
+async def insertion_conflict(d, second=False, reverse=False, newer_retained=False, selected_hit=False):
+    b=AheadCache(d,'insertion-conflict-'+str(second)+'-'+str(reverse)+'-'+str(newer_retained)+'-'+str(selected_hit),delay=41)
     try:
         await b.init()
-        for address in (BASE+16,BASE+32):
+        for address in ((BASE+16,BASE+32,BASE+48) if selected_hit else (BASE+16,BASE+32)):
             await b.lookup_only(address)
             await b.quiet()
         for i in range(8):
@@ -174,8 +174,27 @@ async def insertion_conflict(d, second=False, reverse=False):
         assert await b.fetch(BASE+first)==1 # consumes on A's external return edge
         if second:
             assert await b.fetch(BASE+other)==1 # normal fill still owns insertion
-        await b.tick(fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
+        if newer_retained:
+            # Both ahead consumptions are owed while a full eight-slot buffer
+            # receives A's normal fill. Consume a retained line on the first
+            # transfer edge; its newer touch must win on the second transfer.
+            assert second
+            assert await b.fetch(BASE+0x3ff0) == 1
+        else:
+            await b.tick(fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
         await b.quiet()
+        if newer_retained:
+            assert b.retention_model.recency[:3] == [(BASE+0x3ff0)>>4, (BASE+other)>>4, (BASE+first)>>4], b.retention_model.recency
+        if selected_hit:
+            # Consuming A+32 admits the original wanted A+48 memory-prefetch.
+            # Its warmed L1 hit (not an extra offer) must own insertion while
+            # at least one earlier consumption remains owed. No RTL force.
+            answers=[r for r in b.edges if r['phase']=='before' and
+                     r.get('owed_consumed_before') and r['normal_response'] and
+                     r['lookup_response_valid'] and r['hit'] and
+                     r['lookup_response_line']==(BASE+48)>>4 and
+                     r['buffer_write'] and r['buffer_line']==(BASE+48)>>4]
+            assert answers, 'no selected-hit versus owed-transfer witness'
         conflict=[r for r in b.edges if r['phase']=='before' and r['cycle']==due+1]
         assert len(conflict)==1 and conflict[0]['buffer_write'] and conflict[0]['buffer_line']==BASE>>4,conflict
         retained=[r for r in b.edges if r['phase']=='before' and r['cycle']>due+1 and
@@ -194,7 +213,7 @@ async def insertion_conflict(d, second=False, reverse=False):
             assert latency==1, ('consumed ahead line not retained',offset,latency,b.admissions[before:])
         assert not any(k=='lookup' and l in required and t==5 for _,k,l,t in b.admissions[before:])
         await b.quiet()
-        return dict(return_cycle=due,second=second,reverse=reverse,conflict=conflict,retained=retained,transferred=sorted(transferred),extra=b.extra,reads=b.reads)
+        return dict(return_cycle=due,second=second,reverse=reverse,newer_retained=newer_retained,selected_hit=selected_hit,conflict=conflict,retained=retained,transferred=sorted(transferred),extra=b.extra,reads=b.reads)
     finally:b.save_policy()
 
 
@@ -207,5 +226,9 @@ async def fetch_ahead(d):
     promotions = [await miss_cancel(d,gap) for gap in (0,1,2)]
     boundaries=await page_redirect_fence(d)
     conflict=[await insertion_conflict(d),await insertion_conflict(d,second=True),
-              await insertion_conflict(d,second=True,reverse=True)]
+              await insertion_conflict(d,second=True,reverse=True),
+              await insertion_conflict(d,second=True,newer_retained=True),
+              await insertion_conflict(d,second=True,reverse=True,newer_retained=True),
+              await insertion_conflict(d,second=True,selected_hit=True),
+              await insertion_conflict(d,second=True,reverse=True,selected_hit=True)]
     Path('fetch-ahead-summary.json').write_text(json.dumps(dict(hit=hit,cancel=cancel,promotions=promotions,boundaries=boundaries,conflict=conflict),indent=2)+'\n')

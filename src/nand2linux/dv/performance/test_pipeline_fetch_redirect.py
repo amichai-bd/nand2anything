@@ -9,6 +9,7 @@ from cocotb.triggers import Timer
 
 from .test_pipeline_cache import BASE
 from .test_pipeline_fetch_policy import PolicyCache
+from .pipeline_fetch_retention import BufferModel
 
 # obs_cone of n2l_pmon_icache_fixture, most significant field first.
 CONE_FIELDS = (('next_buf_rank', 24), ('next_buf_valid', 8), ('next_buf_prefetched', 8),
@@ -31,63 +32,10 @@ def cone_diff(a, b):
     return names
 
 
-class BufferModel:
-    """Specified eight-line fetch buffer: exact LRU, cold insertion, a deferred
-    consumption touch and a victim guard for last edge's qualified fetch line."""
-
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self.slots = [None]*8
-        self.recency = []  # most recent first
-        self.pending_consumed = set()
-        self.last = None   # (line, consumed) of last edge's qualified lookup
-
-    def edge(self, r):
-        line = r['fetch_address'] >> 4
-        if r['invalidate']:
-            self.reset()
-            return
-        had_retained = line in self.slots
-        lookup = r['fetch_lookup']
-        if lookup and line in self.slots:
-            assert r['fetch_ready'], ('resident line not delivered', r)
-        if r['buffer_write']:
-            new = r['buffer_line']
-            if new in self.slots:
-                expected = self.slots.index(new)
-            elif None in self.slots:
-                expected = self.slots.index(None)
-            else:
-                guard = self.last[0] if self.last else None
-                victim = [held for held in self.recency if held != guard][-1]
-                expected = self.slots.index(victim)
-            assert r['buffer_slot'] == expected, ('LRU victim', r, self.slots, self.recency, self.last)
-            expected = r['buffer_slot']
-            old = self.slots[expected]
-            if old != new:
-                if old is not None:
-                    self.recency.remove(old)
-                self.slots[expected] = new
-                self.recency.append(new)
-            if new in self.pending_consumed:
-                self.recency.remove(new)
-                self.recency.insert(0,new)
-                self.pending_consumed.remove(new)
-        if self.last and self.last[1] and self.last[0] in self.slots:
-            self.recency.remove(self.last[0])
-            self.recency.insert(0, self.last[0])
-        consumed = bool(r['fetch_enable'] and r['fetch_ready'])
-        if consumed and not had_retained and line not in self.slots:
-            self.pending_consumed.add(line)
-        self.last = (line, consumed) if lookup else None
-
-
 class RedirectCache(PolicyCache):
     def __init__(self, dut, label, cone=False, **kw):
         super().__init__(dut, label, **kw)
-        self.model = BufferModel()
+        self.model = self.retention_model
         self.cone = cone
         self.rng = random.Random(cocotb.RANDOM_SEED)
         self.sensitive = {}
@@ -97,13 +45,9 @@ class RedirectCache(PolicyCache):
         self.slot_lines = {}  # pre-edge slot ownership, for victim witnesses
 
     def observe_edge(self, phase):
-        super().observe_edge(phase)
-        if int(self.d.rst.value):
-            self.model.reset()
-            return
-        if phase == 'before':
+        if phase == 'before' and not int(self.d.rst.value):
             self.slot_lines[self.n] = dict(enumerate(self.model.slots))
-            self.model.edge(self.edges[-1])
+        super().observe_edge(phase)
 
     async def settled(self):
         """Perturb fetch/invalidate inputs between edges; the cone must not move."""

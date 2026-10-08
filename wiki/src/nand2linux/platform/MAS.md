@@ -78,6 +78,16 @@ rank gap, insert, then apply the touch of the line consumed on the previous
 edge last. Invalidate wins over insertion/touch and clears the pending touch.
 The unused-prefetch marker clears with that touch; a duplicate refresh preserves it.
 
+Victim eligibility is compared from registered ranks in parallel, preserving
+first-slot priority for equal ranks and excluding the previous qualified lookup.
+Cold population uses a balanced fixed-eight sum. Insertion, the older owed
+transfer touch, and the newer previous-edge consumption each read an immutable
+rank snapshot; every slot updates in parallel within that snapshot. These are
+combinational intermediate values, with the existing rank registers and edge
+unchanged. A stage cannot read a selected rank from an array that its own
+iterations are modifying. No additional lookup, delivery or ownership stage is
+introduced.
+
 The buffer's next state uses only registered state and cache/fill responses:
 the current fetch address, lookup and read enable (late, after a redirect or
 trap) do not reach ranks, victim choice or insertion. A redirected fetch that

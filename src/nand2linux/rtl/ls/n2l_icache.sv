@@ -105,6 +105,15 @@ module n2l_icache #(
     n2l_cache_pkg::t_cache_cl next_buf_data [0:FETCH_LINES-1];
     logic [SLOT_W-1:0] buf_rank_Q1H [0:FETCH_LINES-1];
     logic [SLOT_W-1:0] next_buf_rank [0:FETCH_LINES-1];
+    logic [SLOT_W-1:0] inserted_rank [0:FETCH_LINES-1];
+    logic [SLOT_W-1:0] transferred_rank [0:FETCH_LINES-1];
+    logic [FETCH_LINES-1:0] victim_candidate;
+    logic [FETCH_LINES-1:0] victim_older [0:FETCH_LINES-1];
+    logic [FETCH_LINES-1:0] insert_other_valid;
+    logic [1:0] insert_pair_count [0:3];
+    logic [2:0] insert_quad_count [0:1];
+    logic [SLOT_W-1:0] insert_cold_rank, insert_selected_rank;
+    logic [SLOT_W-1:0] transfer_selected_rank, touch_selected_rank;
     logic [FETCH_LINES-1:0] buf_hit;
     logic buf_hit_any;
     logic [SLOT_W-1:0] buf_hit_slot;
@@ -485,6 +494,20 @@ module n2l_icache #(
             last_hit[i] = last_lookup_Q1H && buf_valid_Q1H[i] && buf_line_Q1H[i] == last_fetch_line_Q1H;
         end
     end
+    // Compare registered ranks in parallel. Ties keep the original first-slot
+    // priority; the previous lookup is excluded before selecting the oldest.
+    for (genvar i = 0; i < FETCH_LINES; i++) begin : gen_victim
+        for (genvar j = 0; j < FETCH_LINES; j++) begin : gen_compare
+            if (i == j) begin : gen_self
+                assign victim_older[i][j] = 1'b1;
+            end else if (i < j) begin : gen_later
+                assign victim_older[i][j] = last_hit[j] || buf_rank_Q1H[i] >= buf_rank_Q1H[j];
+            end else begin : gen_earlier
+                assign victim_older[i][j] = last_hit[j] || buf_rank_Q1H[i] > buf_rank_Q1H[j];
+            end
+        end
+        assign victim_candidate[i] = !last_hit[i] && (&victim_older[i]);
+    end
     always_comb begin
         retention_response = (answered_Q3H && pipe_hit_Q3H && !ahead_hit_now) || fill_lands;
         buf_write = !bypass && inv_state_Q1H == INV_IDLE && (retention_response || ahead_transfer_valid);
@@ -513,8 +536,7 @@ module n2l_icache #(
             end
             if (!buf_write_slot_valid) begin
                 for (int i = 0; i < FETCH_LINES; i++) begin
-                    if (!last_hit[i] &&
-                        (!buf_write_slot_valid || buf_rank_Q1H[i] > buf_rank_Q1H[buf_write_slot])) begin
+                    if (victim_candidate[i]) begin
                         buf_write_slot = SLOT_W'(i);
                         buf_write_slot_valid = 1'b1;
                     end
@@ -524,41 +546,56 @@ module n2l_icache #(
         buf_write = buf_write && buf_write_slot_valid;
     end
     assign ahead_transfer = buf_write && !retention_response && ahead_transfer_valid;
+    // Cold insertion counts only the other valid slots, using a balanced
+    // fixed-eight sum rather than an accumulator at a dynamic array index.
+    for (genvar i = 0; i < FETCH_LINES; i++) begin : gen_insert_count
+        assign insert_other_valid[i] = buf_valid_Q1H[i] && buf_write_slot != SLOT_W'(i);
+    end
+    for (genvar i = 0; i < 4; i++) begin : gen_insert_pair
+        assign insert_pair_count[i] = 2'(insert_other_valid[2*i]) + 2'(insert_other_valid[2*i+1]);
+    end
+    for (genvar i = 0; i < 2; i++) begin : gen_insert_quad
+        assign insert_quad_count[i] = 3'(insert_pair_count[2*i]) + 3'(insert_pair_count[2*i+1]);
+    end
+    assign insert_cold_rank = insert_quad_count[0] + insert_quad_count[1];
+    assign insert_selected_rank = buf_rank_Q1H[buf_write_slot];
     always_comb begin
         next_buf_valid = buf_valid_Q1H;
         next_buf_prefetched = buf_prefetched_Q1H;
         for (int i = 0; i < FETCH_LINES; i++) begin
             next_buf_line[i] = buf_line_Q1H[i];
             next_buf_data[i] = buf_data_Q1H[i];
-            next_buf_rank[i] = buf_rank_Q1H[i];
-        end
-        if (buf_write) begin
-            next_buf_line[buf_write_slot] = buf_write_line;
-            next_buf_data[buf_write_slot] = buf_write_data;
-            if (!buf_write_match) begin
-                next_buf_valid[buf_write_slot] = 1'b1;
-                next_buf_prefetched[buf_write_slot] = buf_write_prefetched;
-                next_buf_rank[buf_write_slot] = '0;
-                for (int i = 0; i < FETCH_LINES; i++) begin
-                    if (i != int'(buf_write_slot) && buf_valid_Q1H[i]) begin
-                        next_buf_rank[buf_write_slot] = next_buf_rank[buf_write_slot] + 1'b1;
-                        if (buf_valid_Q1H[buf_write_slot] && buf_rank_Q1H[i] > buf_rank_Q1H[buf_write_slot])
-                            next_buf_rank[i] = buf_rank_Q1H[i] - 1'b1;
-                    end
+            if (buf_write && buf_write_slot == SLOT_W'(i)) begin
+                next_buf_line[i] = buf_write_line;
+                next_buf_data[i] = buf_write_data;
+                if (!buf_write_match) begin
+                    next_buf_valid[i] = 1'b1;
+                    next_buf_prefetched[i] = buf_write_prefetched;
                 end
             end
-        end
-        // A transfer was consumed in the ahead area. If a normal response
-        // delayed its insertion, apply that owed touch now, then the newer
-        // previous-edge retained consumption below. Unconsumed responses
-        // still insert cold and current fetch inputs never reach this cone.
-        if (ahead_transfer) begin
-            for (int i = 0; i < FETCH_LINES; i++) begin
-                if (i != int'(buf_write_slot) && next_buf_valid[i] &&
-                    next_buf_rank[i] < next_buf_rank[buf_write_slot])
-                    next_buf_rank[i] = next_buf_rank[i] + 1'b1;
+            // All slots read the same immutable pre-insertion ranks.
+            inserted_rank[i] = buf_rank_Q1H[i];
+            if (buf_write && !buf_write_match) begin
+                if (buf_write_slot == SLOT_W'(i)) inserted_rank[i] = insert_cold_rank;
+                else if (buf_valid_Q1H[i] && buf_valid_Q1H[buf_write_slot] &&
+                         buf_rank_Q1H[i] > insert_selected_rank)
+                    inserted_rank[i] = buf_rank_Q1H[i] - 1'b1;
             end
-            next_buf_rank[buf_write_slot] = '0;
+        end
+        if (buf_touch_valid) next_buf_prefetched[buf_touch_slot] = 1'b0;
+    end
+    assign transfer_selected_rank = inserted_rank[buf_write_slot];
+    always_comb begin
+        // An owed consumption touches after its own insertion, before the
+        // newer previous-edge consumption. No iteration reads an array that
+        // another iteration in this stage has modified.
+        for (int i = 0; i < FETCH_LINES; i++) begin
+            transferred_rank[i] = inserted_rank[i];
+            if (ahead_transfer) begin
+                if (buf_write_slot == SLOT_W'(i)) transferred_rank[i] = '0;
+                else if (next_buf_valid[i] && inserted_rank[i] < transfer_selected_rank)
+                    transferred_rank[i] = inserted_rank[i] + 1'b1;
+            end
         end
         buf_touch_valid = 1'b0;
         buf_touch_slot = '0;
@@ -568,22 +605,24 @@ module n2l_icache #(
                 buf_touch_slot = SLOT_W'(i);
             end
         end
-        // An ahead line consumed last edge may first enter retention here.
-        // Its delayed consumption touch applies after insertion just as for
-        // an already retained line, without consulting the current fetch.
         if (ahead_transfer && last_consumed_Q1H && last_fetch_line_Q1H == buf_write_line) begin
             buf_touch_valid = 1'b1;
             buf_touch_slot = buf_write_slot;
         end
-        if (buf_touch_valid) begin
-            for (int i = 0; i < FETCH_LINES; i++) begin
-                if (i != int'(buf_touch_slot) && next_buf_valid[i] && next_buf_rank[i] < next_buf_rank[buf_touch_slot])
-                    next_buf_rank[i] = next_buf_rank[i] + 1'b1;
+    end
+    assign touch_selected_rank = transferred_rank[buf_touch_slot];
+    always_comb begin
+        for (int i = 0; i < FETCH_LINES; i++) begin
+            next_buf_rank[i] = transferred_rank[i];
+            if (buf_touch_valid) begin
+                if (buf_touch_slot == SLOT_W'(i)) next_buf_rank[i] = '0;
+                else if (next_buf_valid[i] && transferred_rank[i] < touch_selected_rank)
+                    next_buf_rank[i] = transferred_rank[i] + 1'b1;
             end
-            next_buf_rank[buf_touch_slot] = '0;
-            next_buf_prefetched[buf_touch_slot] = 1'b0;
         end
     end
+    // A touch consumes the marker even when it follows an owed ahead touch.
+    // Kept with the insertion owner to give each next-state vector one writer.
     logic buffer_reset;
     assign buffer_reset = rst || invalidate;
     assign next_last_lookup_Q1H = !bypass && fetch_lookup_Q100H && inv_state_Q1H == INV_IDLE;

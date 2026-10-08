@@ -426,11 +426,17 @@ async def pipeline_icache_set_pressure(dut):
         # Congruent lines: one way's span apart. Each is followed by an idle
         # edge so the retained buffer's next-line prefetch targets the next
         # set, never this one.
-        lines = [BASE + k * geometry.way_bytes for k in range(geometry.ways + 1)]
+        # Exceed both the four-way L1 and the fixed eight retained lines;
+        # otherwise retention could hide all real L1 eviction traffic.
+        lines = [BASE + k * geometry.way_bytes for k in range(max(geometry.ways, 8) + 1)]
         assert len({geometry.set_of(a) for a in lines}) == 1, (geometry, lines)
         target = {a >> 4 for a in lines}
         before = len(b.reads)
         cold = await fetch(lines[0])
+        await quiet()
+        retained_reads = len(b.reads)
+        retained_latency = await fetch(lines[0])
+        assert retained_latency == 1 and len(b.reads) == retained_reads, 'cold fill was not retained'
         await quiet()
         orders = [lines, lines[::-1], lines[0::2] + lines[1::2]]
         for order in orders:
@@ -454,7 +460,7 @@ async def pipeline_icache_set_pressure(dut):
         again = Counter(line for _, line in b.reads[start:] if line in target)
         assert set(again) == target, ('a line survived the invalidate', again)
         assert after <= cold + 4, ('invalidate costs more than one cycle', cold, after, geometry)
-        b.cases.append(dict(name='set_pressure', geometry=repr(geometry), cold_latency=cold,
+        b.cases.append(dict(name='set_pressure', geometry=repr(geometry), cold_latency=cold, retained_latency=retained_latency,
                             post_invalidate_latency=after, plru_fills=b.plru_fills,
                             lines=[hex(a) for a in lines], refills={hex(k << 4): v for k, v in refills.items()}))
     finally:

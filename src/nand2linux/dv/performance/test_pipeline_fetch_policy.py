@@ -6,6 +6,7 @@ from pathlib import Path
 import cocotb
 
 from .test_pipeline_cache import BASE, ObservedCache
+from .pipeline_fetch_retention import BufferModel
 
 
 class PolicyCache(ObservedCache):
@@ -17,6 +18,7 @@ class PolicyCache(ObservedCache):
         self.ram_owners = {}
         self.admissions = []
         self.returns = []
+        self.retention_model = BufferModel()
 
     def memory_delay(self, port, line):
         # Only the committed first next-line prefetch changes latency between
@@ -25,13 +27,23 @@ class PolicyCache(ObservedCache):
 
     def observe_edge(self, phase):
         super().observe_edge(phase)
-        if int(self.d.rst.value) or phase != 'before':
+        if int(self.d.rst.value):
+            self.retention_model.reset()
+            return
+        if phase != 'before':
             return
         r = self.edges[-1]
         r.update({name: int(getattr(self.d, 'obs_'+name).value) for name in
                   ('lookup_response_valid','lookup_response_line','fill_response_valid',
                    'fill_response_line','far_request','far_line','ahead_issue','ahead_cancel','fill_lands','fill_line')})
         r['fetch_lookup'] = int(self.d.fetch_lookup_Q100H.value)
+        r['rank_cone'] = int(self.d.obs_cone.value)
+        r['cache_enabled'] = bool(int(self.d.enable.value))
+        answering = self.owners.get(r['lookup_response_line'], {})
+        r['normal_response'] = bool(r['fill_lands'] or
+            r['lookup_response_valid'] and r['hit'] and not answering.get('ahead', False))
+        r['owed_consumed_before'] = list(self.retention_model.pending_consumed)
+        self.retention_model.edge(r)
         fetch_line = r['fetch_address'] >> 4
         assert len(self.owners) <= 2, (r,self.owners)
         # At most one speculative owner holds the credit (LH1: an installing,

@@ -3742,3 +3742,40 @@ reject that second pulse. A pulse at the actual delivery edge can replace
 the consumed view. Nominal warm STATUS polls check reset at their issue edge;
 functional reset cancels the old bus epoch, while a poll completed entirely
 in quiesce must still return ERROR.
+
+### Fixed8+2 retained rank and consumer verification
+
+The independent line-identity `BufferModel` in
+[`pipeline_fetch_retention.py`](../../../../src/nand2linux/dv/performance/pipeline_fetch_retention.py)
+owns the recency oracle used by the policy, ahead and redirect tests. It keeps
+an ordered list of line identities and a FIFO of owed consumed offers, without
+using RTL ranks or touch controls to calculate expected recency. Each observed
+insertion must choose the first invalid slot or exact eligible LRU victim;
+the existing redirect probe checks every valid next-state rank against list
+position. Public instruction data, demand traffic and owner/TQ credit checks
+remain separate. Pure oracle negatives reject a wrong victim, first-invalid tie
+priority, reordered owed transfer, cold-as-MRU ranks and missing validity.
+
+The full eight-slot ahead scenarios consume both offers in each order while a normal
+fill owns insertion, then consume a retained line on the first transfer edge.
+A warmed third next line also makes the original memory-prefetch answer as an
+L1 hit while an earlier consumption remains owed; that selected hit owns
+insertion, and each owed transfer must still complete.
+The newer retained touch must win after the second owed transfer; all consumed
+lines must remain available after a context redirect without a new demand.
+Selected answers, Q2/Q3/after-answer promotion, cancellation, fence/reset and
+context tests retain their existing independent data and ownership oracles.
+The small and large set-pressure targets use nine unique congruent lines to
+exceed both fixed-eight retention and L1 associativity. They explicitly require
+a one-edge retained reuse before pressure, real repeated refill traffic under
+pressure, every public PLRU victim/data assertion, and full post-fence refill.
+
+The loader W receive-overflow stress uses the public integer PHY at four clocks
+per bit with the unchanged 12.5 MHz consumer clock. `n2l_uart_exact_2m` additionally
+qualifies all 256 byte values across four start phases at that integer rate,
+checking exact received bytes and zero framing errors. The W header remains
+spaced; payload, CRC, queued G, actual W/RX observed-OE phase, architectural
+sticky-store/terminal path, no queued G execution and no framing error remain
+strict. The original five-clock stimulus can fail to cause OE when fetch service
+is faster; absence of OE establishes no after-OE behavior. Original five-clock
+and corrected four-clock receipts are distinct inputs, never equivalence evidence.

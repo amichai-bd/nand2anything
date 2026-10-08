@@ -4479,7 +4479,7 @@
     },
     "n2l_pipeline_fetch_policy": {
       "kind": "cocotb",
-      "description": "Four-line fetch reuse, LRU, demand priority and controlled admitted-prefetch latency",
+      "description": "Eight-line fetch reuse, LRU, demand priority and controlled admitted-prefetch latency",
       "top": "n2l_pmon_icache_fixture",
       "sources": [
         "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
