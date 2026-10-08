@@ -10,10 +10,20 @@ the two supported host kinds:
 | WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
 
-Herdr reaches both hosts (`herdr --machine <label> ...`), so route work by role:
-compute-heavy jobs to the build host, and every physical action (programming,
-UART, webcam evidence) to a session on the board host. A build host never
-claims physical evidence. A nand2linux board session records its numbers in
+Herdr reaches both hosts (`herdr --machine <label> ...`), so prefer the faster
+WSL2 desktop for heavy synthesis, fitting, timing analysis, long simulations
+and regressions. Omarchy primarily owns FPGA programming/loading, UART and
+webcam interaction. Smaller simulations and Quartus builds on Omarchy remain
+allowed when resources and scheduling make them useful; this is a routing
+preference, not a synthesis ban. Let an already progressing fit finish rather
+than restarting it solely to move hosts.
+
+Transfer the SOF with its SHA-256, exact source and staged-input manifest,
+Quartus version, and timing/warning evidence. The board-host agent verifies
+the received bytes and target identity before separately authorized
+programming. Record the actual build host/source independently of physical
+observations; a build host never claims physical evidence. A nand2linux board
+session records its numbers in
 the PR's performance-history record
 ([fit and board numbers](../perf-history/README.md#fit-and-board-numbers)),
 not in board-host files.

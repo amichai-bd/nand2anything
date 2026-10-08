@@ -164,7 +164,11 @@ it is not mid-task for its own firstmate. Each machine keeps its own clone,
 worktrees, `workdir/` and host locks; GitHub branches, PRs and issues are the
 only state they share. Route work by the host roles in the
 [host setup BKM](../../../wiki/bkm/bkm_host.md#scope): compute to the build
-host, and physical actions to an agent on the board host.
+host, and physical actions to an agent on the board host. Prefer heavy Quartus
+synthesis, fitting and timing analysis on WSL2; transfer the SOF with verified
+source/input/tool identity and timing/warning evidence for Omarchy programming.
+Smaller simulations and useful Quartus builds on Omarchy remain allowed;
+preserve an already progressing fit rather than restarting it solely to move.
 
 ## Close safely
 
