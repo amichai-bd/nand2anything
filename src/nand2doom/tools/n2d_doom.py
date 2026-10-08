@@ -377,7 +377,7 @@ void R_DrawSpan (void)
     step = ((ds_xstep << 10) & 0xffff0000) | ((ds_ystep >> 6)  & 0x0000ffff);
     dest = ylookup[ds_y] + columnofs[ds_x1];
     count = ds_x2 - ds_x1 + 1;
-#define N2D_SPOT(p) ((unsigned int)(((unsigned long long)((p) & 0xfc00fc00u) * 0x10000040u) >> 32) & 0xfffu)
+#define N2D_SPOT(p) ((unsigned int)(((unsigned long long)((p) & 0xfffffc00u) * 0x10000040u) >> 32) & 0xfffu)
     int head = count & 3;
     while (head-- > 0)
     {
