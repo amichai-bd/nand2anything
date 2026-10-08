@@ -47,7 +47,8 @@ class ShapeTests(unittest.TestCase):
 
     def test_schema_build_does_not_alias_clock_policy(self):
         with patch.object(candidate, '_files', return_value={'x': {}}), \
-                patch.object(candidate, '_read', return_value=b'fixture'):
+                patch.object(candidate, '_read', return_value=b'fixture'), \
+                patch.object(candidate, 'host_sources', return_value=candidate.HOST_SEEDS):
             p = candidate.build('unused', profile_id='test', hardware_source_head='a'*40,
                                 host_source_head='b'*40)
         p['clocks']['cpu_hz'] = 12_500_000

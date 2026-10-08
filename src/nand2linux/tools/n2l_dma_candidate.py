@@ -6,6 +6,7 @@ It proves retained byte linkage, not historical execution origin or live state.
 """
 from dataclasses import dataclass, field
 import argparse
+import ast
 import csv
 import hashlib
 import json
@@ -21,7 +22,7 @@ from . import (linux_software, n2l_boot, n2l_console_binding, n2l1,
                n2l_console_dma as dma, n2l_runtime_dtb, n2l_workbench, n2l_quartus)
 
 ROOT = Path(__file__).resolve().parents[3]
-SCHEMA = 'n2l.dma-candidate.v1'
+SCHEMA = 'n2l.dma-candidate.v2'
 CLOCKS = {'cpu_hz': 25_000_000, 'controller_hz': 100_000_000,
           'device_hz': 100_000_000, 'device_phase_ps': -3000,
           'pixel_hz': 25_000_000, 'dac_hz': 25_000_000, 'dac_phase_ps': 20000}
@@ -33,15 +34,21 @@ ARTIFACTS = {'firmware': 'software/opensbi/fw_jump.bin', 'kernel': 'software/bui
              'font_source': 'software/buildroot/font_8x16.c',
              'vmlinux': 'software/buildroot/vmlinux', 'helper': 'helper/vga_capture.elf',
              'sof': OUT+'/n2l_de2_115.sof'}
-HOST_SOURCES = tuple('src/nand2linux/tools/'+name+'.py' for name in (
+HOST_SEEDS = tuple('src/nand2linux/tools/'+name+'.py' for name in (
     'n2l_dma_candidate', 'n2l_console_dma', 'n2l_dma_codec', 'n2l_dma_transfer',
     'n2l_boot', 'n2l_console', 'n2l1', 'n2l_console_binding', 'n2l_workbench',
-    'linux_software', 'n2l_runtime_dtb', 'n2l_quartus', 'n2l_console_quartus')) + (
+    'linux_software', 'n2l_runtime_dtb', 'n2l_quartus', 'n2l_console_quartus',
+    'n2l_candidate_slot', 'n2l_capture_media', 'n2l_workbench_session',
+    'n2l_bootstrap_receiver', 'n2l_headless', 'n2l_guest_guard')) + (
     'tools/build/rom_image.py', 'src/nand2linux/dv/platform/shell_image.py',
     'src/nand2linux/sw/vga_text/vga_capture.c',
+    'src/nand2linux/sw/vga_text/text_window.h',
+    'src/nand2linux/sw/include/n2l/memory_map.h',
     'src/nand2linux/cfg/platform.json', 'src/nand2linux/cfg/software.json',
     'src/nand2linux/cfg/memory_map.yaml', 'src/nand2linux/cfg/memory_map_pin.json',
     'src/nand2linux/cfg/cached/source_manifest.json', 'src/nand2linux/cfg/de2_115.json')
+IGNORED_SOURCES = ('workdir/candidate357v2/capture-slot.py',
+                   'workdir/candidate357v2/strict_raw_capture.py')
 LIMITATIONS = ['retained native178 warnings/source dispositions; old raw warning inventory retired',
               'maintained producer cache; original GCC13.4 compiler binary unavailable',
               'no device identity, physical acceptance or board authority']
@@ -69,9 +76,7 @@ def _json(raw):
 
 
 def _read(path, cap=256 << 20):
-    path = Path(path).absolute()
-    if any(p.is_symlink() for p in (path, *path.parents)):
-        raise ValueError('symlink candidate input')
+    path = lexical_path(path)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, 'rb') as stream:
         info = os.fstat(stream.fileno())
@@ -81,6 +86,58 @@ def _read(path, cap=256 << 20):
     if len(data) > cap:
         raise ValueError('candidate input exceeded bound')
     return data
+
+
+def lexical_path(path):
+    """Inspect supplied facts before making an absolute path; never resolve links."""
+    path = Path(path)
+    if '..' in path.parts:
+        raise ValueError('parent traversal candidate input')
+    path = path.absolute()
+    if any(p.is_symlink() for p in (path, *path.parents)):
+        raise ValueError('symlink candidate input')
+    return path
+
+
+def host_sources():
+    """Complete repository Python import closure, including imports inside functions.
+
+    External libraries are outside this repository closure. The sole dynamic
+    driver/parser paths are fixed separately in IGNORED_SOURCES. No caller list
+    or cached PASS decides which local imports are checked.
+    """
+    found, pending = set(HOST_SEEDS), list(HOST_SEEDS)+list(IGNORED_SOURCES)
+    def include(module):
+        bits = module.split('.')
+        for n in range(1, len(bits)+1):
+            package = '/'.join(bits[:n])+'/__init__.py'
+            if (ROOT/package).is_file() and package not in found:
+                found.add(package); pending.append(package)
+        for name in (module.replace('.', '/')+'.py', module.replace('.', '/')+'/__init__.py'):
+            if (ROOT/name).is_file() and name not in found:
+                found.add(name); pending.append(name)
+    while pending:
+        name = pending.pop()
+        if not name.endswith('.py'):
+            continue
+        package = name.split('/')[:-1]
+        try:
+            tree = ast.parse(_read(ROOT/name), filename=name)
+        except (SyntaxError, UnicodeError) as exc:
+            raise ValueError('invalid operational repository source: '+name) from exc
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    include(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                base = package[:len(package)-node.level+1] if node.level else []
+                if node.module:
+                    base += node.module.split('.')
+                include('.'.join(base))
+                for alias in node.names:
+                    if alias.name != '*':
+                        include('.'.join(base+[alias.name]))
+    return tuple(sorted(found))
 
 
 def _sha(raw):
@@ -100,7 +157,7 @@ def _entry(path):
 
 
 def _files(root):
-    root = Path(root).absolute()
+    root = lexical_path(root)
     if root.is_symlink() or not root.is_dir():
         raise ValueError('missing candidate binding directory')
     paths = list(root.rglob('*'))
@@ -313,7 +370,7 @@ def verify(profile_path, approved_sha256, root):
         raise ValueError('externally reviewed exact candidate profile SHA required')
     p = _json(raw)
     _keys(p, ('schema', 'id', 'protocol', 'hardware_source_head', 'host_source_head',
-              'clocks', 'software_timebase_hz', 'uart', 'layout_sha256', 'files', 'host_sources', 'artifacts', 'limitations'))
+              'clocks', 'software_timebase_hz', 'uart', 'layout_sha256', 'files', 'host_sources', 'ignored_sources', 'artifacts', 'limitations'))
     if (p['schema'] != SCHEMA or not isinstance(p['id'], str) or not re.fullmatch('[a-z0-9-]{1,64}', p['id']) or
             p['protocol'] != 'N2DMA-v1' or p['clocks'] != CLOCKS or
             p['software_timebase_hz'] != 12_500_000 or p['uart'] != UART):
@@ -322,10 +379,18 @@ def verify(profile_path, approved_sha256, root):
         raise ValueError('candidate evidence limitations must remain explicit')
     if p['layout_sha256'] != _sha(_read(n2l_boot.MAP)):
         raise ValueError('candidate layout changed')
-    _keys(p['host_sources'], HOST_SOURCES)
+    _keys(p['ignored_sources'], IGNORED_SOURCES)
+    for name, entry in p['ignored_sources'].items():
+        _keys(entry, ('bytes', 'sha256'))
+        if _entry(ROOT/name) != entry:
+            raise ValueError('candidate ignored operational source changed: '+name)
+    if type(p['host_sources']) is not dict:
+        raise ValueError('operational repository source manifest required')
     for name, h in p['host_sources'].items():
-        if _sha(_read(ROOT/name)) != h:
+        source = _path(ROOT, name)
+        if not isinstance(h, str) or not re.fullmatch('[0-9a-f]{64}', h) or _sha(_read(source)) != h:
             raise ValueError('candidate host source changed: '+name)
+    _keys(p['host_sources'], host_sources())
     _source_blobs(p['host_source_head'], p['host_sources'])
     _keys(p['artifacts'], ARTIFACTS)
     if p['artifacts'] != ARTIFACTS:
@@ -380,6 +445,8 @@ class Admission:
     approved_sha256: str
     root: str
     seconds: float
+    slot_path: str | None = None
+    slot_sha256: str | None = None
     _used: bool = field(default=False, init=False, repr=False)
     _lock: object = field(default_factory=threading.Lock, init=False, repr=False)
 
@@ -393,6 +460,7 @@ class Admission:
 def read_plan(profile_path, approved_sha256, root, *, loader_ready, seconds):
     if loader_ready is not True or type(seconds) not in (int, float) or not math.isfinite(seconds) or not 0 < seconds <= dma.WHOLE_SECONDS:
         raise ValueError('explicit loader-ready and bounded candidate seconds required')
+    lexical_path(profile_path); lexical_path(root)
     p = verify(profile_path, approved_sha256, root)
     images = {k: _read(Path(root)/ARTIFACTS[k]) for k in dma.wire.ROLE_IDS}
     dma.wire.encode_manifest(images)
@@ -419,7 +487,11 @@ def revalidate(prepared, plan):
     a = prepared.candidate
     if not isinstance(a, Admission):
         raise ValueError('candidate admission object required')
-    fresh, canonical = read_plan(a.profile_path, a.approved_sha256, a.root, loader_ready=True, seconds=a.seconds)
+    if a.slot_path is not None:
+        from .n2l_candidate_slot import qualified_plan
+        _, fresh, canonical = qualified_plan(a.slot_path, a.slot_sha256)
+    else:
+        fresh, canonical = read_plan(a.profile_path, a.approved_sha256, a.root, loader_ready=True, seconds=a.seconds)
     if plan != canonical or prepared.images != fresh.images or prepared.source_sha256 != fresh.source_sha256:
         raise ValueError('candidate binding/plan/prepared image changed')
 
@@ -433,7 +505,8 @@ def build(root, *, profile_id, hardware_source_head, host_source_head):
          'hardware_source_head': hardware_source_head, 'host_source_head': host_source_head,
          'clocks': dict(CLOCKS), 'software_timebase_hz': 12_500_000, 'uart': dict(UART),
          'layout_sha256': _sha(_read(n2l_boot.MAP)), 'files': _files(root),
-         'host_sources': {name: _sha(_read(ROOT/name)) for name in HOST_SOURCES},
+         'host_sources': {name: _sha(_read(ROOT/name)) for name in host_sources()},
+         'ignored_sources': {name: _entry(ROOT/name) for name in IGNORED_SOURCES},
          'artifacts': dict(ARTIFACTS),
          'limitations': list(LIMITATIONS)}
     # Caller writes this prospective profile, then the ordinary verifier runs.

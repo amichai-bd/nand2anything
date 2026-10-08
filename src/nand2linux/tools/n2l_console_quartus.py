@@ -17,6 +17,7 @@ disconnected first and the Programmed chip stays "last known" until the Linux pr
 from __future__ import annotations
 import hashlib
 import json
+import math
 import os
 import re
 import signal
@@ -456,12 +457,30 @@ def verify_target(found, *, cable, board, idcode, position=1):
 
 
 def program(step, *, sof, cable, board, idcode, quartus_bin=QUARTUS_BIN, position=1, distro='Ubuntu', root=None,
-            output=None, timeout=PROGRAM_TIMEOUT_S):
+            output=None, timeout=PROGRAM_TIMEOUT_S, admission=None):
     """Exactly one `quartus_pgm -c CABLE -m jtag -o p;SOF@POS`; success needs exit 0 and the tool's own
     success line. Refused before any tool runs unless the SOF is the selected board's project and the
     confirmed device (`idcode`) is that board's FPGA; then a fresh `jtagconfig` must show that same
     cable, device and IDCODE before the programmer runs. Resets the CPU: the caller confirms and
-    disconnects the UART first."""
+    disconnects the UART first. `timeout` is one prospective phase budget,
+    including fresh detection and programming; a late success is rejected."""
+    if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError('finite positive program phase timeout required')
+    started = last = time.monotonic()
+    if not math.isfinite(started):
+        raise ValueError('invalid monotonic program clock')
+    deadline = started + timeout
+    if not math.isfinite(deadline):
+        raise ValueError("invalid program deadline")
+    def remaining():
+        nonlocal last
+        now = time.monotonic()
+        if not math.isfinite(now) or now < last:
+            raise RuntimeError('program monotonic clock rollback/invalid')
+        last = now
+        if now >= deadline:
+            raise RuntimeError('program phase timeout; no retry')
+        return deadline-now
     check_device(board, idcode)
     sof = check_sof(board, sof)
     if not sof.is_file():
@@ -469,21 +488,34 @@ def program(step, *, sof, cable, board, idcode, quartus_bin=QUARTUS_BIN, positio
     exe = tools(quartus_bin)['quartus_pgm']
     if not cable:
         raise ValueError('detect the cable first (FPGA chip)')
+    if admission is not None:
+        admission()  # candidate source/driver identity, before the first device command
+    remaining()
     # The confirmed identity may be stale (board swapped, cable replugged): re-establish it now.
-    verify_target(detect_fpga(quartus_bin, note=step.note), cable=cable, board=board, idcode=idcode, position=position)
+    verify_target(detect_fpga(quartus_bin, timeout=min(DETECT_TIMEOUT_S, remaining()), note=step.note),
+                  cable=cable, board=board, idcode=idcode, position=position)
+    remaining()
     out = Path(output) if output else run_dir()
     out.mkdir(parents=True, exist_ok=False)
     digest = sha256(sof)
     target = windows_path(sof, distro) if exe.suffix == '.exe' else str(sof.resolve())   # native tools take the Linux path
     argv = [str(exe), '-c', str(cable), '-m', 'jtag', '-o', f'p;{target}@{int(position)}']
     step.note('program: ' + ' '.join(argv[1:]))
-    started = time.monotonic()
-    rc, lines = _run(argv, cwd=str(exe.parent), timeout=timeout, note=step.note, cancel=step.cancel)
+    rc, lines = _run(argv, cwd=str(exe.parent), timeout=remaining(), note=step.note, cancel=step.cancel)
     (out / 'program.log').write_text('\n'.join(lines) + '\n')
-    ok = rc == 0 and any(marker in line for line in lines for marker in PROGRAM_OK)
-    result = {'status': 'ok' if ok else 'failed', 'rc': rc, 'seconds': round(time.monotonic() - started, 1),
+    error = None
+    try:
+        remaining()
+    except RuntimeError as exc:
+        error = str(exc)
+    ok = error is None and rc == 0 and any(marker in line for line in lines for marker in PROGRAM_OK)
+    result = {'status': 'ok' if ok else 'failed', 'rc': rc, 'seconds': round(last - started, 1),
+              'phase_start_monotonic': started, 'phase_end_monotonic': last,
+              'phase_deadline_monotonic': deadline, 'error': error,
               'sof': str(sof), 'sof_sha256': digest, 'board': board, 'idcode': normal_idcode(idcode), 'cable': cable, 'position': int(position), 'log': str(out / 'program.log')}
     (out / 'result.json').write_text(json.dumps(result, indent=1) + '\n')
     if not ok:
+        if error:
+            raise RuntimeError(error+'; see '+str(out / 'program.log'))
         raise RuntimeError(f'quartus_pgm exited {rc} without a success line; see {out / "program.log"}')
     return result

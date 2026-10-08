@@ -173,7 +173,7 @@ final-image capture are separate acceptance gates, not inferred from these synth
 
 The #357 DE2-115 image has BOOT_DMA_ENABLE=1: its active boot transport is
 **N2DMA-v1 at 2 Mbaud**, not the ROM's retained N2L1/500 kbaud provenance.
-The n2l_dma_candidate tool supplies an explicit n2l.dma-candidate.v1 profile
+The n2l_dma_candidate tool supplies an explicit n2l.dma-candidate.v2 profile
 for this interface. It changes neither wire format, geometry, stored-SDRAM
 digest, nor once-only release. Production DMA and N2L1 admission stay unchanged;
 a candidate never activates a registry entry or uses production=False.
@@ -189,8 +189,8 @@ files, traversal, duplicate/unknown JSON keys and altered source commits are
 refused. No console result, old FAIL, replay or PASS-label adapter is manufactured.
 
 ~~~sh
-python3 -m src.nand2linux.tools.n2l_dma_candidate build   --profile workdir/candidate357/profile.json   --binding-root workdir/candidate357/binding --id n2l-357-capture   --hardware-source-head FITTED_SHA --host-source-head TOOL_CHECKPOINT_SHA
-python3 -m src.nand2linux.tools.n2l_dma_candidate plan   --profile workdir/candidate357/profile.json --approved-sha256 REVIEWED_SHA256   --binding-root workdir/candidate357/binding --loader-ready --seconds 500
+python3 -m src.nand2linux.tools.n2l_dma_candidate build   --profile workdir/candidate357v2/profile.json   --binding-root workdir/candidate357v2/binding --id n2l-357-capture   --hardware-source-head FITTED_SHA --host-source-head TOOL_CHECKPOINT_SHA
+python3 -m src.nand2linux.tools.n2l_dma_candidate plan   --profile workdir/candidate357v2/profile.json --approved-sha256 REVIEWED_SHA256   --binding-root workdir/candidate357v2/binding --loader-ready --seconds 500
 ~~~
 
 Both commands are offline. Builder self-validation is prospective validation,
@@ -218,7 +218,7 @@ and retired raw-comparison limitation, and the maintained kernel cache's
 unavailable original GCC13.4 compiler-binary limitation.
 
 The candidate read_plan with explicit profile, reviewed SHA, binding,
-loader_ready=True and seconds=500 returns the existing DMA Prepared/plan.
+loader_ready=True and seconds=500.0 returns the existing DMA Prepared/plan.
 Session.dma_load revalidates the entire binding and canonical plan under its
 existing sole-owner lock before the first wire operation, then consumes that
 prepared candidate once. Binding or stale-confirmation rejection writes
@@ -232,3 +232,63 @@ Each artifact still has one strict <30 s acquisition/exit/prompt/metadata/
 raw-retrieval deadline and the helper's internal 2 s bound; no retry or restore
 is implicit. Loaded-image/font and physical capture acceptance still follow
 the preceding sections.
+
+
+### Guarded candidate slot and operational closure
+
+The profile also binds the complete operational repository Python import
+closure, including function-local imports, from the maintained admission,
+Session, programmer, ownership, headless, upload receiver and decoder tools.
+Repository sources are compared both with lexical working files and their
+exact host-source git blobs. The two fixed ignored driver/parser files are
+bound by length and SHA256 in `ignored_sources`; they are not git artifacts.
+Do not run an ignored script as the entry point. The maintained
+`src/nand2linux/tools/n2l_candidate_slot.py` checks these identities before
+importing it. Modified decoder, receiver, ownership, driver or parser bytes
+invalidate admission before any program, open or wire operation.
+
+An externally reviewed `n2l.capture-slot.v1` manifest has exactly `schema`,
+`profile_sha256`, `ignored_sources`, `arguments` and `preconditions`.
+Arguments explicitly specify profile, binding root, approved profile SHA,
+base DMA confirmation, port, cable, IDCODE, fresh nonce/output and900s bound.
+Preconditions record the external sole-owner, quiet-writer, no-queued-input
+and safe-foreground assumptions/evidence. This is qualification, never an
+implicit physical reservation. `qualified_plan` adds the exact slot-manifest
+SHA and lexical path to the confirmed plan and frozen admission. The normal
+Session in-lock recheck reloads the actual slot/profile and complete closure.
+Changing a manifest, path, artifact or source invalidates the confirmation.
+Retain the supplied path facts: reject parent traversal and symlink components
+before normalization, and repeat those checks at admission. Resolving a link
+to matching bytes does not qualify its forbidden spelling.
+
+~~~sh
+python3 -m src.nand2linux.tools.n2l_candidate_slot --slot-manifest workdir/candidate357v2/slot.json --approved-slot-sha256 REVIEWED_SLOT_SHA256
+~~~
+
+Default behavior validates and prints the offline driver preview, opening
+nothing. Execution additionally needs the exact preview confirmation,
+separately assigned slot ID and renewed voltage/device/ownership checks;
+`--execute` cannot grant that authority. The 900s prospective slot includes
+one absolute30s PROGRAM phase across fresh detection and programming, with
+child limits capped by remaining time. Exact/late completion, rollback and
+nonfinite time/budget reject; neither detection nor programming is repeated.
+A close failure writes its receipt and propagates a nonzero outcome. If the
+operation already failed, preserve that original exception and the close
+failure separately. Never infer closed UART, idle guest or free resources from
+an unsuccessful close; no recovery or restore is attempted.
+
+Slot and each acquisition attempt record UTC observations bracketed by host
+monotonic readings at start/end, including partial/failing attempts. All
+bounds use monotonic time. Guest helper ticks are a separate CLOCK_MONOTONIC
+domain, with no synchronized UTC conversion claimed. Receipts retain those
+limits, observed Session mode/pending bytes/foreground/busy state, checked
+process/job observations and external quiet-writer assumptions. Unquiet or
+queued state refuses capture without interrupting another foreground.
+Matching sequential pairs do not establish atomicity or exclude ABA/tearing.
+Resource release still needs a separate host inspection after Session close.
+
+`test_n2l_candidate_slot` covers the real canonical aggregate programmer,
+source/path drift before import/program/open and at real Session admission,
+and the complete two-capture synthetic driver flow including unresolved close,
+original-error preservation, partial UTC spans and queued-input refusal.
+Synthetic fixtures never qualify target acquisition or publication.

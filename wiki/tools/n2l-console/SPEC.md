@@ -3789,7 +3789,7 @@ are not bridge-readable. A board receipt pairs the probe with checked
 
 ### Explicit N2DMA candidate admission
 
-A hash-pinned local n2l.dma-candidate.v1 profile can qualify a genuine successful
+A hash-pinned local n2l.dma-candidate.v2 profile can qualify a genuine successful
 native fit without pretending it is a console-synth or N2L1 replay record.
 The [capture qualification contract](../n2l-capture/SPEC.md#explicit-candidate-image-qualification)
 owns its fields, source/report/producer checks, actual 25/100/100 MHz clock
@@ -3799,3 +3799,14 @@ runs inside the existing ownership lock before wire work. There is no default
 candidate, global profile override, production=False workaround, new wire
 transport, or relaxation of production/N2L1 guards. An offline profile or plan
 grants no physical action or loaded-image identity.
+
+
+The explicit candidate also binds a reviewed slot manifest and the ignored
+operational driver/parser plus their repository source closure. Use the guarded
+candidate-slot entry point: it validates before importing the driver and the
+existing Session admission rechecks the slot/profile/closure under ownership.
+Candidate programming uses the canonical programmer's single prospective
+phase timeout across detection and programming, never two independently renewed
+budgets. Failed close propagates nonzero and preserves unresolved ownership.
+UTC/monotonic spans, external quiet-writer assumptions and actual Session
+preconditions follow the owning capture contract; they confer no physical slot.
