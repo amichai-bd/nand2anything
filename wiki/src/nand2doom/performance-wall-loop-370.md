@@ -119,3 +119,22 @@ both 399,416 bytes. They match exactly outside read-only capture identity
 [237208,237240), and each identity matches its manifest. This qualifies the
 screened twenty-frame execution proof; a final-identity native two-frame gate
 is run separately. No timing or correctness gate is weakened or repinned.
+
+## Final correctness and regression gates
+
+Final-image native production frames and all states exactly reproduce the
+screened candidate. Both full/half immutable native render-verification
+oracles pass with errors [], preserving original expected pixels, VGA, state
+and compiled call witnesses. All three focused wall tests pass (2,048 cases,
+consumer-state mutations and strict prepared-source seam checks). Prior
+40,000 valid-input drawer pixel comparisons and other optimizations remain
+unchanged and passing.
+
+Full scoped tool discovery reports 338 tests: 333 pass, four identical known
+Quartus failures and one #192 Python-3.12 zstd skip; exact base reports
+335 tests with the same four failures and skip. The failures remain BTB tag
+exact-node inference, DE2 resource total, used-port geometry and M9K headroom.
+They are neither suppressed nor modified. Head/base level0 each has 17 PASS
+and the known drawer-suite skip; focused discovery supplies its actual
+coverage, including the unchanged pinned input. Diagram build/freshness and
+validation-image checks pass. No new Quartus build or physical action occurs.
