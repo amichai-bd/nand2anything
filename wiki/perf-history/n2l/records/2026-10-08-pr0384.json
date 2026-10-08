@@ -8,18 +8,18 @@
 "url":"https://github.com/amichai-bd/nand2anything/pull/384"
 },
 "commits":{
-"measured":"ea76ce29cb76ab3a69c5f1d82bf72e9a42e62c9d",
+"measured":"ce492fc61ec5a1ddf3f100906f126c95f38f69bd",
 "base":"206b4f74d24cfe5522994757aa44e694f01e5e96",
 "merge":null
 },
 "date":"2026-10-08",
-"perf_tldr":"Fixed8+2 yields +1.759922% Fast/+1.474040% Standard; owner accepts the below-target gain. Hardware actual973eeac0a913b5def452e93c16e81c6c18c0ff28+SEED2, SOF6290d6f36160946e1a878d973bd7128172a206d7bb2c38573e00a6e77fd2cfec;92raw members/QSF equivalence prove ea76 adoption. Exact10037/39099 disposition and clocks/190/400 unchanged; new-warning delta vsactual206 unknown without paired base inventory; board pending.",
+"perf_tldr":"Fixed8+2 yields +1.759922% Fast/+1.474040% Standard; owner accepts the below-target gain. Fresh clean ce492 runs use the complete-guarded actual ea76 build. Hardware actual973eeac0a913b5def452e93c16e81c6c18c0ff28+SEED2, SOF6290d6f36160946e1a878d973bd7128172a206d7bb2c38573e00a6e77fd2cfec;93-stage/QSF provenance proves ce492 adoption. Exact10037/39099 qualified, clocks/190/400 unchanged; new-warning delta vsactual206 unknown without paired base inventory. Board pending.",
 "tiers":[
 {
 "tier":"fast",
 "head":{
 "identity":{
-"git_sha":"ea76ce29cb76ab3a69c5f1d82bf72e9a42e62c9d",
+"git_sha":"ce492fc61ec5a1ddf3f100906f126c95f38f69bd",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -31,7 +31,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"bendavidhome",
-"wall_seconds":481.7,
+"wall_seconds":687.9,
 "passed":true
 },
 "metrics":{
@@ -252,7 +252,7 @@
 "tier":"standard",
 "head":{
 "identity":{
-"git_sha":"ea76ce29cb76ab3a69c5f1d82bf72e9a42e62c9d",
+"git_sha":"ce492fc61ec5a1ddf3f100906f126c95f38f69bd",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -264,7 +264,7 @@
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
 "host":"bendavidhome",
-"wall_seconds":1760.0,
+"wall_seconds":2904.0,
 "passed":true
 },
 "metrics":{
