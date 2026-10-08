@@ -116,7 +116,20 @@ class UARTDiagnosticLintExtension(unittest.TestCase):
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         self.assertEqual(len(CONTROL_TARGETS), 9)
         self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 73)
+        # #361 adds these exact controller-only consumers; original controls
+        # remain byte-identical and the fast admission guard binds their closure.
+        from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST
+        check_fast(targets, lambda path: (ROOT/path).read_bytes(),
+                   json.loads(MANIFEST.read_text()))
+        fast_board_consumers = (
+            'n2l_sdram_fast_io', 'n2l_sdram_fast_crossing', 'n2l_boot_dma_fast_pin',
+            'n2l_sdram_fast_capture_early', 'n2l_sdram_fast_capture_late',
+            'n2l_sdram_fast_hold_negative', 'n2l_sdram_crossing_response_error',
+            'n2l_sdram_crossing_hold_error', 'n2l_sdram_crossing_stale_credit',
+            'n2l_sdram_crossing_held_view_error')
         for control, expected in CONTROL_TARGETS.items():
+            if control == 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v':
+                expected += fast_board_consumers
             actual = tuple(name for name, target in targets.items()
                            if control in target.get('sources', []))
             self.assertEqual(actual, expected, control)
