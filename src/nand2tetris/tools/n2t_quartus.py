@@ -380,6 +380,7 @@ def main(argv=None) -> int:
                         help="native trial: one finite bound per vendor invocation; no retry")
     parser.add_argument("--check-tools", action="store_true",
                         help="native trial: bounded version/device inventory only")
+    parser.add_argument("--source-checkpoint", help="native build: explicit agreed product commit (40 hex digits)")
     args = parser.parse_args(argv)
     if args.native_windows:
         from src.nand2tetris.tools import n2t_quartus_windows as native
@@ -387,11 +388,13 @@ def main(argv=None) -> int:
             return native.main(args, sys.modules[__name__])
         except (OSError, ValueError, QuartusError) as error:
             print(f"n2t_quartus: {error}", file=sys.stderr)
+            for note in getattr(error, "__notes__", ()):
+                print(f"n2t_quartus: {note}", file=sys.stderr)
             return 2
     if os.name == "nt":
         parser.error("Windows requires --native-windows (compute-only trial)")
-    if args.check_tools or args.quartus_bin:
-        parser.error("--check-tools/--quartus-bin require --native-windows")
+    if args.check_tools or args.quartus_bin or args.source_checkpoint:
+        parser.error("--check-tools/--quartus-bin/--source-checkpoint require --native-windows")
     if args.dry_run:
         for command in commands(args.action):
             print(" ".join(command))

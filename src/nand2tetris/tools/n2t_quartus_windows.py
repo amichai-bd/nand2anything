@@ -19,7 +19,6 @@ import time
 TOOLS = ("quartus_sh", "quartus_map", "quartus_fit", "quartus_sta", "quartus_asm", "quartus_cdb")
 PIN = "Version 25.1std.0 Build 1129"
 VERSION_LINE = PIN + " 10/21/2025 SC Lite Edition"
-PILOT_SOURCE = "fc7507562136f704d1824a10f631e70b33933065"
 DEVICE = "EP4CE115F29C7"
 TBB_DIAGNOSTIC = ("TBBmalloc: skip allocation functions replacement in ucrtbase.dll: "
                   "unknown prologue for function _msize")
@@ -127,14 +126,39 @@ def worker(argv):
     return rc
 
 
+def recovery_gate():
+    return Path(tempfile.gettempdir()) / "n2t-quartus-native-recovery.json"
+
+
+def transaction_path():
+    return Path(tempfile.gettempdir()) / "n2t-quartus-native.lock"
+
+
 def run(argv, cwd, log, timeout):
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be finite and positive")
     started = time.monotonic()
     helper = [sys.executable, str(Path(__file__).resolve()), "--worker", *map(str, argv)]
-    proc = subprocess.Popen(helper, cwd=cwd, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    gate = recovery_gate()
+    ownership = {"state": "OWNED", "parent_pid": os.getpid(), "worker_pid": None,
+                 "argv": helper, "log": str(Path(log).resolve()),
+                 "deadline_epoch": time.time() + timeout,
+                 "worker_source_sha256": digest(__file__),
+                 "reap_responsibility": "firstmate must resolve this exact owned worker before native admission"}
+    # Persist before launch; a parent crash must not reopen native admission.
+    with gate.open("x", encoding="utf-8") as stream:
+        json.dump(ownership, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    proc = None
+    primary = None
+    terminal = False
+    failures = []
     try:
+        proc = subprocess.Popen(helper, cwd=cwd, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        ownership["worker_pid"] = proc.pid
+        write_json(gate, ownership)
         try:
             text, _ = proc.communicate(timeout=timeout)
             rc = proc.returncode
@@ -142,20 +166,51 @@ def run(argv, cwd, log, timeout):
             proc.kill()  # Worker death closes its Job, including all compiler descendants.
             text, _ = proc.communicate(timeout=15)
             rc = 124
+    except BaseException as error:
+        primary = error
     finally:
-        # Includes interrupted/failed communicate(), not only deadline expiry.
-        original_error = sys.exception()
+        if proc is None:
+            terminal = True  # No worker was created.
+        else:
+            # Kill failure does not relinquish bounded reap responsibility.
+            try:
+                if proc.poll() is None:
+                    proc.kill()
+            except BaseException as error:
+                failures.append(error)
+            try:
+                proc.wait(timeout=15)
+                terminal = proc.poll() is not None
+            except BaseException as error:
+                failures.append(error)
+            try:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+            except BaseException as error:
+                failures.append(error)
+        if primary is None and failures:
+            primary = failures[0]
+        if not terminal:
+            if primary is None:
+                primary = OSError("owned worker terminal state unverified")
+            ownership.update(state="UNCERTAIN", cleanup_errors=[str(e) for e in failures],
+                             terminal_verified=False)
+            primary.add_note("owned worker terminal state unverified; native admission CLOSED by " + str(gate))
+            primary.native_cleanup = ownership
+        for secondary in failures:
+            if secondary is not primary:
+                primary.add_note("secondary native cleanup failure: " + repr(secondary))
         try:
-            if proc.poll() is None:
-                proc.kill()
-            proc.wait(timeout=15)
-        except BaseException as cleanup_error:
-            if original_error is None:
+            if terminal:
+                gate.unlink()
+            else:
+                write_json(gate, ownership)
+        except OSError as error:
+            if primary is None:
                 raise
-            original_error.add_note("owned worker terminal state unverified: " + str(cleanup_error))
-        finally:
-            if proc.stdout is not None:
-                proc.stdout.close()
+            primary.add_note("native ownership receipt/gate update failed: " + str(error))
+    if primary is not None:
+        raise primary
     decoded = text.decode("utf-8", errors="replace")
     with Path(log).open("ab") as stream:
         stream.write(("$ " + subprocess.list2cmdline(helper) + "\n").encode("utf-8") + text)
@@ -169,8 +224,10 @@ def run(argv, cwd, log, timeout):
 @contextmanager
 def transaction():
     import msvcrt
-    path = Path(tempfile.gettempdir()) / "n2t-quartus-native.lock"
-    with path.open("a+b") as stream:
+    path = transaction_path()
+    stream = path.open("a+b")
+    acquired = False
+    try:
         stream.seek(0)
         if not stream.read(1):
             stream.write(b"0")
@@ -178,13 +235,33 @@ def transaction():
         stream.seek(0)
         try:
             msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            acquired = True
         except OSError as error:
             raise ValueError(f"native Quartus transaction busy: {path}; no retry") from error
+        if recovery_gate().exists():
+            raise ValueError(f"native ownership unresolved: {recovery_gate()}; admission CLOSED; no retry")
+        yield str(path)
+    finally:
+        primary = sys.exception()
+        failures = []
         try:
-            yield str(path)
-        finally:
-            stream.seek(0)
-            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            if acquired:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        except BaseException as error:
+            failures.append(error)
+        try:
+            stream.close()
+        except BaseException as error:
+            failures.append(error)
+        if primary is not None:
+            for error in failures:
+                primary.add_note("secondary native transaction teardown failure: " + repr(error))
+        elif failures:
+            primary = failures[0]
+            for error in failures[1:]:
+                primary.add_note("secondary native transaction teardown failure: " + repr(error))
+            raise primary
 
 
 def allocator_diagnostics(text):
@@ -200,6 +277,16 @@ def inventory_diagnostics(text):
            for line in text.splitlines()):
         raise ValueError("unexplained native inventory warning/error")
     return diagnostics
+
+
+def worker_identity():
+    root = Path(__file__).resolve().parents[3]
+    head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    dirty = subprocess.check_output(["git", "-C", str(root), "status", "--porcelain",
+                                     "--untracked-files=no"], text=True)
+    return {"git_sha": head, "dirty": bool(dirty), "dirty_status": dirty,
+            "source_sha256": digest(__file__), "python": sys.executable,
+            "python_sha256": digest(sys.executable)}
 
 
 def inventory(bin_dir, output):
@@ -224,7 +311,8 @@ def inventory(bin_dir, output):
     inventory_diagnostics(text)
     if rc or "{Cyclone IV E}" not in text:
         raise ValueError("required native Cyclone IV E part not recognized")
-    write_json(output / "tools.json", {"tools": receipts, "device": DEVICE, "device_query": text})
+    write_json(output / "tools.json", {"tools": receipts, "device": DEVICE, "device_query": text,
+                                      "worker": worker_identity()})
     return found, receipts
 
 
@@ -298,8 +386,10 @@ def source_receipt(q, sources):
     return record
 
 
-def pilot_receipt(q, sources, hardware):
+def pilot_receipt(q, sources, hardware, checkpoint):
     """Keep the agreed product checkpoint distinct from the evolving runner."""
+    if not checkpoint or not re.fullmatch(r"[0-9a-f]{40}", checkpoint):
+        raise ValueError("native build requires an explicit 40-digit --source-checkpoint")
     if {path.resolve() for path in sources} != {path.resolve() for path in q.DEFAULT_SOURCES}:
         raise ValueError("native pilot supports only the agreed default Tetris/OS sources")
     files = dict(hardware)
@@ -307,11 +397,11 @@ def pilot_receipt(q, sources, hardware):
         for path in group:
             files[path.relative_to(q.ROOT).as_posix()] = digest(path)
     for name, expected in files.items():
-        blob = subprocess.check_output(["git", "-C", str(q.ROOT), "show", f"{PILOT_SOURCE}:{name}"],
+        blob = subprocess.check_output(["git", "-C", str(q.ROOT), "show", f"{checkpoint}:{name}"],
                                        stderr=subprocess.PIPE)
         if hashlib.sha256(blob).hexdigest() != expected:
             raise ValueError("native pilot input differs from approved checkpoint: " + name)
-    return {"source_sha": PILOT_SOURCE, "files": files}
+    return {"source_sha": checkpoint, "files": files}
 
 
 def validate(project_dir, q, log_text):
@@ -390,6 +480,7 @@ def main(args, q):
         raise ValueError("native trial supports build only; update/program are Linux board-host actions")
     bin_dir = args.quartus_bin or Path(os.environ.get("QUARTUS_BIN", "C:/altera_lite/25.1std/quartus/bin64"))
     planned = plan(bin_dir, q.PROJECT, args.timeout_seconds)
+    planned["source_checkpoint"] = args.source_checkpoint
     if args.dry_run:
         print(json.dumps(planned, indent=2))
         return 0
@@ -415,9 +506,11 @@ def main(args, q):
         if hashlib.sha256(blob).hexdigest() != expected:
             raise ValueError("source differs from its declared Git commit: " + name)
     worker_sha = subprocess.check_output(["git", "-C", str(q.ROOT), "rev-parse", "HEAD"], text=True).strip()
-    pilot = pilot_receipt(q, sources, stage["files"])
+    pilot = pilot_receipt(q, sources, stage["files"], args.source_checkpoint)
     compiled_sha = pilot["source_sha"]
-    stage.update(source_sha=compiled_sha, worker_git_sha=worker_sha, pilot_inputs=pilot["files"],
+    dirty = subprocess.check_output(["git", "-C", str(q.ROOT), "status", "--porcelain", "--untracked-files=no"], text=True)
+    stage.update(source_sha=compiled_sha, worker_git_sha=worker_sha, worker_dirty=bool(dirty),
+                 worker_dirty_status=dirty, pilot_inputs=pilot["files"],
                  host_budget=budget, plan=planned, program_inputs=generators,
                  python={"version": sys.version, "path": sys.executable, "sha256": digest(sys.executable)},
                  worker_sha256=digest(__file__))
@@ -444,6 +537,7 @@ def main(args, q):
                 raise ValueError("compiler changed staged ROM image")
             result = validate(project_dir, q, log_text)
             result.update(source_sha=compiled_sha, worker_git_sha=worker_sha,
+                          worker_dirty=bool(dirty), worker_dirty_status=dirty,
                           tools=receipts, lock=lock, physical_evidence=False,
                           qualification="trial-only", source_manifest=str(output / "stage.json"))
             write_json(project_dir / "compile.json", result)
@@ -451,6 +545,9 @@ def main(args, q):
         sof = project_dir / "output_files" / f"{q.PROJECT}.sof"
         record = {"state": "BLOCKED", "reason": str(error) or type(error).__name__,
                   "source_sha": compiled_sha, "worker_git_sha": worker_sha, "sof_sha256": None}
+        record.update(worker_dirty=bool(dirty), worker_dirty_status=dirty)
+        record["error_notes"] = list(getattr(error, "__notes__", ()))
+        record["native_cleanup"] = getattr(error, "native_cleanup", None)
         try:
             if sof.is_file():
                 record["sof_sha256"] = digest(sof)

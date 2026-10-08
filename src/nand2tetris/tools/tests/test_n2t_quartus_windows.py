@@ -15,6 +15,7 @@ from unittest import mock
 from src.nand2tetris.tools import n2t_quartus as q
 from src.nand2tetris.tools import n2t_quartus_windows as n
 import rom_image
+PILOT = "fc7507562136f704d1824a10f631e70b33933065"
 
 
 class PlannerAndStaging(unittest.TestCase):
@@ -24,6 +25,8 @@ class PlannerAndStaging(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="space in path ", dir=parent)
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name)
+        self.enterContext(mock.patch.object(n, "recovery_gate", return_value=self.path / "recovery.json"))
+        self.enterContext(mock.patch.object(n, "transaction_path", return_value=self.path / "transaction.lock"))
 
     def test_plan_is_argv_not_shell_and_has_no_physical_action(self):
         bin_dir = self.path / "Quartus tools with spaces"
@@ -104,11 +107,12 @@ class PlannerAndStaging(unittest.TestCase):
 
     def test_interrupted_communication_always_kills_and_reaps_worker(self):
         for fault in (KeyboardInterrupt(), OSError("pipe read failed")):
-            process = mock.Mock()
+            process = mock.Mock(pid=12345)
             process.stdout = io.BytesIO()
             process.poll.return_value = None
             process.communicate.side_effect = fault
             process.wait.return_value = -9
+            process.kill.side_effect = lambda: setattr(process.poll, "return_value", -9)
             with mock.patch.object(n.subprocess, "Popen", return_value=process), \
                     self.assertRaises(type(fault)):
                 n.run([str(self.path / "quartus_sh.exe"), "--version"], self.path,
@@ -118,7 +122,7 @@ class PlannerAndStaging(unittest.TestCase):
             self.assertTrue(process.stdout.closed)
 
     def test_timeout_returns_terminal_failure_without_retry(self):
-        process = mock.Mock()
+        process = mock.Mock(pid=12345)
         process.stdout = io.BytesIO()
         process.poll.return_value = -9
         process.communicate.side_effect = [subprocess.TimeoutExpired("worker", 2), (b"partial", None)]
@@ -133,7 +137,7 @@ class PlannerAndStaging(unittest.TestCase):
         self.assertIn("no automatic retry", (self.path / "timeout.log").read_text())
 
     def test_cleanup_error_does_not_hide_original_interruption(self):
-        process = mock.Mock(stdout=io.BytesIO())
+        process = mock.Mock(pid=12345, stdout=io.BytesIO())
         fault = KeyboardInterrupt()
         process.poll.return_value = None
         process.communicate.side_effect = fault
@@ -142,20 +146,89 @@ class PlannerAndStaging(unittest.TestCase):
                 self.assertRaises(KeyboardInterrupt) as caught:
             n.run([str(self.path / "quartus_sh.exe")], self.path, self.path / "interrupt.log", 2)
         self.assertIs(fault, caught.exception)
-        self.assertIn("terminal state unverified", fault.__notes__[0])
+        self.assertTrue(any("terminal state unverified" in note for note in fault.__notes__))
+
+    def test_kill_failure_reaps_boundedly_and_closes_future_admission(self):
+        process = mock.Mock(pid=12345, stdout=io.BytesIO())
+        original = OSError("original pipe failure")
+        process.poll.return_value = None
+        process.communicate.side_effect = original
+        process.kill.side_effect = OSError("kill denied")
+        process.wait.side_effect = subprocess.TimeoutExpired("owned worker", 15)
+        with mock.patch.object(n.subprocess, "Popen", return_value=process), \
+                self.assertRaises(OSError) as caught:
+            n.run([str(self.path / "quartus_sh.exe")], self.path, self.path / "live.log", 2)
+        self.assertIs(original, caught.exception)
+        process.wait.assert_called_once_with(timeout=15)
+        gate = json.loads(n.recovery_gate().read_text())
+        self.assertEqual("UNCERTAIN", gate["state"])
+        self.assertEqual(12345, gate["worker_pid"])
+        self.assertIn("kill denied", str(gate["cleanup_errors"]))
+        with mock.patch.object(n.subprocess, "Popen", side_effect=AssertionError("must not launch")), \
+                self.assertRaises(FileExistsError):
+            n.run([str(self.path / "quartus_sh.exe")], self.path, self.path / "next.log", 2)
+
+    def test_stdout_close_preserves_primary_and_secondary_details(self):
+        process = mock.Mock(pid=12345)
+        original = OSError("original pipe failure")
+        process.poll.return_value = -9
+        process.communicate.side_effect = original
+        process.stdout.close.side_effect = OSError("secondary close failed")
+        with mock.patch.object(n.subprocess, "Popen", return_value=process), \
+                self.assertRaises(OSError) as caught:
+            n.run([str(self.path / "quartus_sh.exe")], self.path, self.path / "close.log", 2)
+        self.assertIs(original, caught.exception)
+        self.assertIn("secondary close failed", str(original.__notes__))
+        self.assertFalse(n.recovery_gate().exists(), "verified terminal worker retained gate")
+
+    def test_transaction_teardown_keeps_primary_exception(self):
+        primary = OSError("original owned-worker failure")
+        api = SimpleNamespace(LK_NBLCK=1, LK_UNLCK=2,
+                              locking=mock.Mock(side_effect=[None, OSError("unlock failed")]))
+        with mock.patch.dict(sys.modules, {"msvcrt": api}), self.assertRaises(OSError) as caught:
+            with n.transaction():
+                raise primary
+        self.assertIs(primary, caught.exception)
+        self.assertIn("unlock failed", str(primary.__notes__))
+
+    @unittest.skipUnless(os.name == "nt", "actual native lock and persistent admission gate")
+    def test_uncertain_worker_blocks_next_production_transaction(self):
+        process = mock.Mock(pid=12345, stdout=io.BytesIO())
+        primary = OSError("primary read failure")
+        process.poll.return_value = None
+        process.communicate.side_effect = primary
+        process.kill.side_effect = OSError("kill denied")
+        process.wait.side_effect = subprocess.TimeoutExpired("worker", 15)
+        with mock.patch.object(n.subprocess, "Popen", return_value=process), \
+                self.assertRaises(OSError) as caught:
+            with n.transaction():
+                n.run([str(self.path / "quartus_sh.exe")], self.path, self.path / "uncertain.log", 2)
+        self.assertIs(primary, caught.exception)
+        with self.assertRaisesRegex(ValueError, "admission CLOSED"):
+            with n.transaction():
+                self.fail("new transaction admitted unresolved worker")
+        stderr = io.StringIO()
+        with mock.patch.object(n, "main", side_effect=primary), contextlib.redirect_stderr(stderr):
+            self.assertEqual(2, q.main(["build", "--native-windows", "-o", str(self.path / "cli")]))
+        self.assertIn("terminal state unverified", stderr.getvalue())
+        self.assertIn("kill denied", stderr.getvalue())
 
     def test_pilot_rejects_changed_inputs_or_other_programs(self):
         with self.assertRaisesRegex(ValueError, "default Tetris"):
-            n.pilot_receipt(q, [self.path / "other.hex"], {})
+            n.pilot_receipt(q, [self.path / "other.hex"], {}, PILOT)
         with mock.patch.object(n.subprocess, "check_output", return_value=b"wrong approved blob"), \
                 self.assertRaisesRegex(ValueError, "approved checkpoint"):
-            n.pilot_receipt(q, list(q.DEFAULT_SOURCES), {q.project_files()[0]: "different hash"})
+            n.pilot_receipt(q, list(q.DEFAULT_SOURCES), {q.project_files()[0]: "different hash"}, PILOT)
+        with self.assertRaisesRegex(ValueError, "source-checkpoint"):
+            n.pilot_receipt(q, list(q.DEFAULT_SOURCES), {}, None)
 
     def test_late_read_failures_retain_sof_identity_and_original_error(self):
         for fault in (FileNotFoundError("staged source disappeared"), OSError("report read failed")):
+            fault.add_note("owned worker terminal state unverified; admission CLOSED")
+            fault.native_cleanup = {"state": "UNCERTAIN", "worker_pid": 12345}
             output = self.path / type(fault).__name__
             args = SimpleNamespace(action="build", quartus_bin=self.path, timeout_seconds=2,
-                                   dry_run=False, output=output, check_tools=False, sources=[])
+                                   dry_run=False, output=output, check_tools=False, sources=[], source_checkpoint=PILOT)
             def fake_rom(sources, out):
                 out.mkdir()
                 rom = out / "rom.hex"
@@ -175,7 +248,7 @@ class PlannerAndStaging(unittest.TestCase):
             with mock.patch.object(n, "os", SimpleNamespace(name="nt", environ={})), \
                     mock.patch.object(n, "capacity", return_value={}), \
                     mock.patch.object(n, "source_receipt", return_value={}), \
-                    mock.patch.object(n, "pilot_receipt", return_value={"source_sha": n.PILOT_SOURCE, "files": {}}), \
+                    mock.patch.object(n, "pilot_receipt", return_value={"source_sha": PILOT, "files": {}}), \
                     mock.patch.object(n.subprocess, "check_output", return_value="synthetic-worker-head"), \
                     mock.patch.object(q, "build_rom", side_effect=fake_rom), \
                     mock.patch.object(q, "stage", side_effect=fake_stage), \
@@ -188,6 +261,8 @@ class PlannerAndStaging(unittest.TestCase):
             self.assertIs(fault, caught.exception)
             receipt = json.loads((output / "native-validation.json").read_text())
             self.assertEqual("BLOCKED", receipt["state"])
+            self.assertEqual(fault.__notes__, receipt["error_notes"])
+            self.assertEqual(fault.native_cleanup, receipt["native_cleanup"])
             sof = output / q.FPGA / "output_files" / f"{q.PROJECT}.sof"
             self.assertEqual(n.digest(sof), receipt["sof_sha256"])
             self.assertFalse((output / q.FPGA / "compile.json").exists())
