@@ -411,9 +411,14 @@ qualified new ROM, exact loader controls and unchanged public retirement fixture
 Each is separately bounded at seed85,12.5MHz,6Mcycles/300s. Source registration
 is not execution: both require independently reviewed, authorized behavior.
 
-The W case explicitly selects matched B5 stress baud through the public protocol
-(not the deployed board115200/500k profile), spaces every header byte by2000
-clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Positive
+The W case explicitly selects the independently qualified four-clock simulation
+stress at12.5MHz through the public protocol (not the deployed board115200/500k
+profile). The public `test_uart_2m` qualification covers256 unique byte values
+distributed over four start phases, with exact received bytes and zero framing
+errors; it is not256 bytes at every phase. The separate B5/B6 framing targets
+and their5/6-only oracle remain scoped to25MHz. W spaces every header byte by2000
+clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Original
+five-clock receipts remain historical inputs, distinct from the corrected stress. Positive
 OE must occur in a pinned W payload `rx_byte` call, not header/CRC/status handling.
 No rollback is required for stores completed before observed OE. Success is the
 positive architectural LSR OE -> sticky store -> terminal park witness; an absent
@@ -3772,7 +3777,7 @@ pressure, every public PLRU victim/data assertion, and full post-fence refill.
 
 The loader W receive-overflow stress uses the public integer PHY at four clocks
 per bit with the unchanged 12.5 MHz consumer clock. `n2l_uart_exact_2m` additionally
-qualifies all 256 byte values across four start phases at that integer rate,
+qualifies 256 unique byte values distributed over four start phases at that integer rate,
 checking exact received bytes and zero framing errors. The W header remains
 spaced; payload, CRC, queued G, actual W/RX observed-OE phase, architectural
 sticky-store/terminal path, no queued G execution and no framing error remain
