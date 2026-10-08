@@ -17,16 +17,63 @@ Owner-authored designs and upstream software retain their authorship and license
 [Simulation quick-start](#simulation-quick-start) ·
 [Documentation](wiki/README.md)
 
-## From RTL to a running game
+## Screens from the machines
 
-![Doom with Freedoom artwork: a coherent framebuffer readback from a physical DE10-Lite](wiki/showcase/doom/frame-005.png)
+### Doom · physical framebuffer readback
 
-**Real hardware, reconstructed pixels:** this Doom frame was read over UART
-from a running DE10-Lite on September 18, 2026. It is a coherent framebuffer
-snapshot, not a photograph, simulation, or FPS measurement. See the
-[capture evidence and sampled animation](wiki/showcase/doom/README.md),
-[exact build provenance](wiki/showcase/doom/provenance.json), and
-[Freedoom artwork notice](wiki/showcase/doom/FREEDOOM-COPYING.txt).
+<a href="wiki/showcase/doom/README.md"><img src="wiki/showcase/doom/sampled.gif" width="320" alt="Three sampled Doom framebuffer captures from the physical DE10-Lite, showing Freedoom rooms after Right input"></a>
+
+[Static PNG](wiki/showcase/doom/frame-005.png) ·
+[Capture recipe and evidence](wiki/showcase/doom/README.md#reconstructing-the-media) ·
+[Recorded build](wiki/showcase/doom/provenance.json) ·
+[Freedoom notice](wiki/showcase/doom/FREEDOOM-COPYING.txt)
+
+Three coherent UART framebuffer snapshots from the **DE10-Lite, September 18,
+2026**. The loop uses 1000 ms editorial samples; capture pauses execution.
+It is hardware memory readback, not a photograph or measured real-time FPS.
+
+### Linux · physical character/font-memory readback
+
+<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/linux-vga-text-sampled.gif" width="640" alt="Two sampled Linux console screens reconstructed from actual DE10-Lite character and font memory, including a root directory listing"></a>
+
+[Static PNG](wiki/showcase/nand2linux/linux-vga-text.png) ·
+[Capture evidence and recipe](wiki/showcase/nand2linux/README.md) ·
+[Recorded build](wiki/showcase/nand2linux/linux-vga-text-provenance.json) ·
+[Linux font notice](wiki/showcase/nand2linux/LINUX-FONT-NOTICE.md)
+
+Two historical **DE10-Lite** samples use the actual captured glyphs and controls:
+sequential memory-derived digital reconstruction, **not an atomic raster or
+photograph**. The loop uses 1000 ms editorial samples, not measured FPS.
+These are recorded-build captures; Linux's current supported board is
+[DE2-115](wiki/project/architecture.md#nand2linux-board).
+
+### Tetris · emulator screen-memory simulation
+
+<a href="wiki/showcase/tetris/README.md"><img src="wiki/showcase/tetris/sampled.gif" width="512" alt="Three Hack emulator screen-memory samples of the original Tetris program: spawn, gravity drop and left move"></a>
+
+[Static PNG](wiki/showcase/tetris/frame-001.png) ·
+[Capture recipe and evidence](wiki/showcase/tetris/README.md#reconstructing-the-media) ·
+[Recorded source and provenance](wiki/showcase/tetris/provenance.json) ·
+[Original software and notices](src/nand2tetris/README.md)
+
+Three **Hack emulator simulation** samples of the original Jack Tetris program,
+rendered from its 1-bit screen memory. The loop uses 1000 ms editorial samples,
+not real-time FPS, Verilator raster capture or physical FPGA readback.
+The separately recorded [physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md)
+is a different evidence class.
+
+### Mario · hardware capture pending
+
+The Game Boy platform's verified screen-readout work is tracked in
+[#356](https://github.com/amichai-bd/nand2anything/issues/356).
+A real PNG/GIF pair will join this gallery when acquisition and independent
+review are complete. See the [current project checkpoint](src/nand2mario/README.md).
+
+Each demonstration identifies its recorded revision in the linked provenance;
+it does not automatically qualify today's source. The
+[screen showcase](wiki/showcase/README.md) owns acquisition limits and notices.
+Fresh hardware captures and the completed four-project gallery remain tracked
+in [#358](https://github.com/amichai-bd/nand2anything/issues/358).
 
 ## Pick a destination
 
