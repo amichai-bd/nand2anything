@@ -176,6 +176,7 @@ class PlannerAndStaging(unittest.TestCase):
                     mock.patch.object(n, "capacity", return_value={}), \
                     mock.patch.object(n, "source_receipt", return_value={}), \
                     mock.patch.object(n, "pilot_receipt", return_value={"source_sha": n.PILOT_SOURCE, "files": {}}), \
+                    mock.patch.object(n.subprocess, "check_output", return_value="synthetic-worker-head"), \
                     mock.patch.object(q, "build_rom", side_effect=fake_rom), \
                     mock.patch.object(q, "stage", side_effect=fake_stage), \
                     mock.patch.object(n, "transaction", return_value=contextlib.nullcontext("fixture lock")), \
