@@ -323,31 +323,37 @@ void R_DrawColumn (void)
     fixed_t frac, fracstep;
 
     if (count < 0)
-\treturn;
+	return;
 #ifdef RANGECHECK
     if ((unsigned)dc_x >= SCREENWIDTH || dc_yl < 0 || dc_yh >= SCREENHEIGHT)
-\tI_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
+	I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
 #endif
     dest = ylookup[dc_yl] + columnofs[dc_x];
     fracstep = dc_iscale;
     frac = dc_texturemid + (dc_yl-centery)*fracstep;
     count++;
+    int head = count & 3;
+    while (head-- > 0)
+    {
+	*dest = colormap[source[(frac>>FRACBITS)&127]];
+	dest += SCREENWIDTH;
+	frac += fracstep;
+	count--;
+    }
     while (count >= 4)
     {
-\tbyte a = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
-\tbyte b = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
-\tbyte c = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
-\tbyte d = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
-\tdest[0] = a; dest[SCREENWIDTH] = b; dest[2*SCREENWIDTH] = c; dest[3*SCREENWIDTH] = d;
-\tdest += 4*SCREENWIDTH;
-\tcount -= 4;
+	byte a = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte b = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte c = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	byte d = colormap[source[(frac>>FRACBITS)&127]]; frac += fracstep;
+	dest[0*SCREENWIDTH] = a;
+	dest[1*SCREENWIDTH] = b;
+	dest[2*SCREENWIDTH] = c;
+	dest[3*SCREENWIDTH] = d;
+	dest += 4*SCREENWIDTH;
+	count -= 4;
     }
-    while (count-- > 0)
-    {
-\t*dest = colormap[source[(frac>>FRACBITS)&127]];
-\tdest += SCREENWIDTH;
-\tfrac += fracstep;
-    }
+
 }
 """
 DRAW_SPAN = DRAW_LOOPS_MARKER + """
@@ -361,28 +367,34 @@ void R_DrawSpan (void)
 
 #ifdef RANGECHECK
     if (ds_x2 < ds_x1 || ds_x1<0 || ds_x2>=SCREENWIDTH || (unsigned)ds_y>SCREENHEIGHT)
-\tI_Error( "R_DrawSpan: %i to %i at %i", ds_x1,ds_x2,ds_y);
+	I_Error( "R_DrawSpan: %i to %i at %i", ds_x1,ds_x2,ds_y);
 #endif
     position = ((ds_xfrac << 10) & 0xffff0000) | ((ds_yfrac >> 6)  & 0x0000ffff);
     step = ((ds_xstep << 10) & 0xffff0000) | ((ds_ystep >> 6)  & 0x0000ffff);
     dest = ylookup[ds_y] + columnofs[ds_x1];
     count = ds_x2 - ds_x1 + 1;
 #define N2D_SPOT(p) ((((p) >> 4) & 0x0fc0) | ((p) >> 26))
+    int head = count & 3;
+    while (head-- > 0)
+    {
+	*dest++ = colormap[source[N2D_SPOT(position)]];
+	position += step;
+	count--;
+    }
     while (count >= 4)
     {
-\tbyte a = colormap[source[N2D_SPOT(position)]]; position += step;
-\tbyte b = colormap[source[N2D_SPOT(position)]]; position += step;
-\tbyte c = colormap[source[N2D_SPOT(position)]]; position += step;
-\tbyte d = colormap[source[N2D_SPOT(position)]]; position += step;
-\tdest[0] = a; dest[1] = b; dest[2] = c; dest[3] = d;
-\tdest += 4;
-\tcount -= 4;
+	byte a = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte b = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte c = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte d = colormap[source[N2D_SPOT(position)]]; position += step;
+	dest[0] = a;
+	dest[1] = b;
+	dest[2] = c;
+	dest[3] = d;
+	dest += 4;
+	count -= 4;
     }
-    while (count-- > 0)
-    {
-\t*dest++ = colormap[source[N2D_SPOT(position)]];
-\tposition += step;
-    }
+
 #undef N2D_SPOT
 }
 """
