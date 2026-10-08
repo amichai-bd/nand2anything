@@ -181,12 +181,20 @@ class Session:
         self.log = log or (lambda message: None)
         self.deadline = None            # (deadline, clock) while a snapshot runs
 
-    def bound_io(self, seconds):
+    def bound_io(self, seconds, problems=None):
         """Bound the transport's per-read and per-write waits (pyserial's
-        `timeout` and `write_timeout`) when it has them."""
+        `timeout` and `write_timeout`) when it has them. A pyserial setter
+        reconfigures the port and can raise OSError (a disconnected adapter):
+        with a `problems` list the failure is recorded there instead of
+        raised, so cleanup can go on."""
         for name in ('timeout', 'write_timeout'):
             if hasattr(self.transport, name):
-                setattr(self.transport, name, max(MIN_IO_TIMEOUT, min(IO_TIMEOUT, seconds)))
+                try:
+                    setattr(self.transport, name, max(MIN_IO_TIMEOUT, min(IO_TIMEOUT, seconds)))
+                except OSError as error:
+                    if problems is None:
+                        raise
+                    problems.append(f'setting {name} failed ({error!r})')
 
     def check_deadline(self):
         """Raise once the snapshot deadline passed; otherwise shrink the I/O
@@ -339,35 +347,44 @@ class Session:
                     or closing[4:] != record[4:SNAPSHOT_HEADER_BYTES]:
                 raise LoaderError(f'snapshot identity changed during the read: {record[:8].hex()} then {closing.hex()}')
         except BaseException as failure:
-            unconfirmed = self._release_after(failure)
+            # The cleanup never raises: the original failure stays the error
+            # and the release outcome (and any port reconfiguration failure)
+            # is added to it.
+            unconfirmed, problems = self._release_after(failure)
+            outcome = unconfirmed or 'the pin was released'
+            if problems:
+                outcome += '; cleanup: ' + '; '.join(problems)
             if not isinstance(failure, Exception):
-                if unconfirmed is not None:
-                    failure.add_note(unconfirmed)
+                if unconfirmed is not None or problems:
+                    failure.add_note(outcome)
+                raise
+            if isinstance(failure, LoaderError) and unconfirmed is None and not problems:
                 raise
             message = str(failure) if isinstance(failure, LoaderError) else f'transport error: {failure!r}'
-            if unconfirmed is None:
-                if isinstance(failure, LoaderError):
-                    raise
-                raise LoaderError(f'{message}; the pin was released') from failure
-            raise LoaderError(f'{message}; {unconfirmed}') from failure
-        unconfirmed = self._release_after(None)
+            raise LoaderError(f'{message}; {outcome}') from failure
+        unconfirmed, problems = self._release_after(None)
         if unconfirmed is not None:
-            raise LoaderError(unconfirmed)
+            raise LoaderError(unconfirmed + ('; cleanup: ' + '; '.join(problems) if problems else ''))
+        for problem in problems:
+            self.log(f'after the confirmed release: {problem}')
         return record, closing
 
     def _release_after(self, failure):
         """One closing SNAP_RELEASE outside the deadline, with short I/O
-        bounds; None when confirmed, else the message that the pin may remain."""
+        bounds. Never raises an Exception: returns (None when the release was
+        confirmed, else the message that the pin may remain; the list of I/O
+        bound setter failures, which never skip the release attempt)."""
         self.deadline = None
-        self.bound_io(RELEASE_IO_TIMEOUT)
+        problems = []
+        self.bound_io(RELEASE_IO_TIMEOUT, problems)
+        unconfirmed = None
         try:
             self.snap_release()
-            return None
         except (LoaderError, OSError) as error:
             reason = f'SNAP_RELEASE {"after the failure " if failure is not None else ""}was not confirmed ({error!r})'
-            return f'{reason}; the pin may remain (display frozen) until the next snapshot releases it'
-        finally:
-            self.bound_io(IO_TIMEOUT)
+            unconfirmed = f'{reason}; the pin may remain (display frozen) until the next snapshot releases it'
+        self.bound_io(IO_TIMEOUT, problems)
+        return unconfirmed, problems
 
     def load_image(self, image, verify=True, release=True):
         """Hold the console, write every chunk, optionally read every chunk

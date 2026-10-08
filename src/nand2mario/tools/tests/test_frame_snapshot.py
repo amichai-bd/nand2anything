@@ -361,6 +361,47 @@ class SessionTests(unittest.TestCase):
             loader.Session(device, retries=1, retry_pause=0).snapshot()
         self.assertIn('the pin may remain', ' '.join(getattr(raised.exception, '__notes__', [])))
 
+    def test_cleanup_survives_port_reconfiguration_failure(self):
+        """After a transport failure the adapter refuses reconfiguration (a
+        pyserial timeout setter raises OSError on a disconnected port): the
+        release is still attempted, the original error stays the error and
+        the setter failures and the release outcome are attached."""
+        class Disconnecting(SnapshotDevice):
+            def __init__(self, record, release_fails=False):
+                super().__init__(record)
+                self.timeout = self.write_timeout = loader.IO_TIMEOUT
+                self.release_fails = release_fails
+
+            def __setattr__(self, name, value):
+                if name in ('timeout', 'write_timeout') and getattr(self, 'disconnected', False):
+                    raise OSError('adapter settings unavailable')
+                super().__setattr__(name, value)
+
+            def write(self, frame):
+                if frame[1] == loader.CMD_SNAP_READ:
+                    self.disconnected = True
+                    raise OSError('original read transport failure')
+                if frame[1] == loader.CMD_SNAP_RELEASE and self.release_fails and getattr(self, 'disconnected', False):
+                    raise OSError('write on a disconnected port')
+                return super().write(frame)
+
+        device = Disconnecting(self.record)
+        with self.assertRaises(loader.LoaderError) as raised:
+            loader.Session(device, retry_pause=0).snapshot(deadline=100.0, clock=lambda: 0.0)
+        message = str(raised.exception)
+        self.assertRegex(message, r"transport error: OSError\('original read transport failure'\); the pin was released"
+                                  r"; cleanup: setting timeout failed .*adapter settings unavailable")
+        self.assertIsInstance(raised.exception.__cause__, OSError)
+        # The failing SNAP_READ never reached the device; the release did.
+        self.assertEqual(self.commands(device), [loader.CMD_SNAP_RELEASE, loader.CMD_SNAP_PIN, loader.CMD_SNAP_RELEASE])
+        self.assertEqual(device.releases, 2)
+        self.assertFalse(device.pinned)
+        device = Disconnecting(self.record, release_fails=True)
+        with self.assertRaisesRegex(loader.LoaderError, "original read transport failure.*not confirmed.*"
+                                                        "the pin may remain.*cleanup: setting timeout failed"):
+            loader.Session(device, retries=1, retry_pause=0).snapshot(deadline=100.0, clock=lambda: 0.0)
+        self.assertTrue(device.pinned)
+
     def test_blocked_write_is_bounded_and_released(self):
         """A pyserial-like port whose write cannot drain: with a finite
         write_timeout it raises a write timeout (an OSError) after that bound;
@@ -555,12 +596,14 @@ class CommandLineTests(unittest.TestCase):
         code, out, _ = self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
                                      '--out', str(gif))
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out)['on_screen'], [True, False, True])
+        result = json.loads(out)
+        self.assertEqual((result['on_screen'], result['on_screen_at_end']), ([True, False, True], [None, None, None]))
         comment = gif_decode(gif.read_bytes())[5]
-        self.assertIn('frame 3: on screen and frozen there while read', comment)
+        # Without closing status an on-screen pin is not claimed frozen on screen.
+        self.assertNotIn('frozen there while read', comment)
+        self.assertIn('frame 3: on screen when pinned; whether it stayed on screen for the read is unknown', comment)
         self.assertIn('frame 6: the last frame displayed before an LCD-off blank, not on screen at readout', comment)
-        self.assertIn('frame 9: on screen', comment)
-        self.assertNotIn('frame 6: on screen', comment)
+        self.assertIn('frame 9: on screen when pinned; whether it stayed on screen for the read is unknown', comment)
         # Manifests: a closing header off screen relabels the frame; a
         # manifest that does not match its record is rejected.
         manifests = []
@@ -569,14 +612,41 @@ class CommandLineTests(unittest.TestCase):
             manifest = self.dir / f'g{frame_id}.json'
             manifest.write_text(json.dumps({'schema': fs.SCHEMA, 'record_bytes': 5768, 'sha256': snapshot.sha256,
                                             'frame_id': frame_id, 'bank': 0, 'format_version': 1,
-                                            'on_screen_at_end': frame_id != 9}))
+                                            'on_screen_at_end': frame_id == 3}))
             manifests.append(str(manifest))
         code, out, _ = self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
                                      '--out', str(gif), '--manifests', *manifests)
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out)['on_screen'], [True, False, False])
+        result = json.loads(out)
+        self.assertEqual((result['on_screen'], result['on_screen_at_end']), ([True, False, False], [True, False, False]))
         comment = gif_decode(gif.read_bytes())[5]
+        self.assertIn('frame 3: on screen and frozen there while read', comment)
         self.assertIn('frame 9: the last frame displayed before an LCD-off blank', comment)
+        # A manifest without the closing status: unknown, not on screen.
+        snapshot = fs.parse_record(frames[3].read_bytes())
+        partial = self.dir / 'partial.json'
+        partial.write_text(json.dumps({'schema': fs.SCHEMA, 'record_bytes': 5768, 'sha256': snapshot.sha256,
+                                       'frame_id': 3, 'bank': 0, 'format_version': 1}))
+        code, out, _ = self.run_main('gif', str(frames[3]), '--durations-ms', '100', '--out', str(gif),
+                                     '--manifests', str(partial))
+        self.assertEqual((code, json.loads(out)['on_screen_at_end']), (0, [None]))
+        self.assertIn('frame 3: on screen when pinned; whether it stayed on screen for the read is unknown',
+                      gif_decode(gif.read_bytes())[5])
+        # The same three-state label on a decoded PNG.
+        code, _, _ = self.run_main('decode', str(frames[3]), '--manifest', str(partial), '--png', str(self.dir / 'p.png'))
+        self.assertEqual(code, 0)
+        self.assertIn('is unknown', png_decode((self.dir / 'p.png').read_bytes())[3]['Description'])
+        # A manifest claiming on screen at the end for a record off screen at
+        # the pin is impossible and rejected.
+        snapshot6 = fs.parse_record(frames[6].read_bytes())
+        bad = self.dir / 'bad6.json'
+        bad.write_text(json.dumps({'schema': fs.SCHEMA, 'record_bytes': 5768, 'sha256': snapshot6.sha256,
+                                   'frame_id': 6, 'bank': 0, 'format_version': 1, 'on_screen_at_end': True}))
+        self.assertEqual(self.run_main('gif', str(frames[6]), '--durations-ms', '100', '--out', str(gif),
+                                       '--manifests', str(bad))[0], 1)
+        # A manifest file that does not exist is refused before any output.
+        self.assertEqual(self.run_main('gif', str(frames[3]), '--durations-ms', '100', '--out', str(gif),
+                                       '--manifests', str(self.dir / 'absent.json'))[0], 2)
         Path(manifests[0]).write_text(json.dumps({'schema': fs.SCHEMA, 'sha256': '0' * 64}))
         self.assertEqual(self.run_main('gif', *map(str, frames.values()), '--durations-ms', '100', '100', '100',
                                        '--out', str(gif), '--manifests', *manifests)[0], 1)

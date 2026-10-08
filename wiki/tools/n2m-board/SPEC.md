@@ -138,7 +138,10 @@ output path must lie below the repository's `workdir/`.
   no record (an interrupt is re-raised). On every one of these paths one
   SNAP_RELEASE is attempted with a 0.5 s I/O bound outside the deadline, and
   the error says whether the pin was released or may remain (the next
-  capture's leading release clears it).
+  capture's leading release clears it). The cleanup itself never raises: a
+  port that refuses reconfiguration (a timeout setter failing on a
+  disconnected adapter) does not skip the release attempt or replace the
+  original error; the setter failures are appended to it.
 - `decode` validates a record: exactly 5,768 bytes, the magic and version,
   a bank of 0 to 2, a frame ID of at least 1, and with `--manifest` the
   manifest's schema, length, SHA-256, frame ID and bank. It writes a raw
@@ -148,20 +151,26 @@ output path must lie below the repository's `workdir/`.
   `$00`). Each PNG carries `tEXt` Title, Description and Source fields that
   name the frame ID and bank and state that the image is decoded from a
   frame-store readback (the reconstruction "not an electrical raster
-  capture"). A record whose on-screen flag is low (or, with `--manifest`,
-  whose `on_screen_at_end` is false) is still decoded, but its Description
-  says the frame was the last displayed before an LCD-off blank and not on
-  screen at readout. It prints the frame ID, bank, on-screen flag, SHA-256
+  capture"). The Description states where the frame was during its read,
+  in one of three ways: off screen (the record's flag is low, or the
+  manifest's `on_screen_at_end` is false: the last frame displayed before an
+  LCD-off blank, not on screen at readout); on screen and frozen there while
+  read (flag high and `on_screen_at_end` true); or on screen when pinned
+  with the rest unknown (flag high but no manifest or no `on_screen_at_end`,
+  since only the closing header shows whether it stayed on screen). A
+  manifest claiming on screen at the end for a record off screen at the pin
+  is rejected (only a swap revalidates the display, and none happens while
+  pinned). It prints the frame ID, bank, on-screen flag, SHA-256
   and the shade histogram.
 - `gif` composes validated records, in strictly increasing frame-ID order,
   into one looping GIF (raw 160x144, or 640x480 with `--vga`) with one
   explicit duration per frame (10 to 60,000 ms, multiples of 10) and a
   comment block stating that the frames are sampled snapshots and the
-  durations editorial, not a real-time rate, plus one note per frame from
-  its own on-screen flag: on screen and frozen while read, or the last frame
-  displayed before an LCD-off blank, not on screen at readout. With
-  `--manifests` (one per record) each manifest is checked against its
-  record and a false `on_screen_at_end` marks that frame off screen.
+  durations editorial, not a real-time rate, plus one note per frame in the
+  same three states as `decode`. `--manifests` (one per record) supplies
+  the closing status; each manifest is checked against its record, and the
+  printed result lists `on_screen` and `on_screen_at_end` (null when
+  unknown) per frame.
 
 Runbook guidance for captions: every pin freezes the visible VGA picture on
 the pinned frame for the read (about 0.55 s at 115200 baud) while the game
@@ -189,9 +198,11 @@ mismatches), the palette and the reconstruction against an independent
 pixel oracle, PNG and GIF structure, the capture sequence against a fake
 loader (success, NO_FRAME, a lost pin, a changed identity, the deadline,
 and the release on every failure path: final status, transport OSError,
-interrupt, unconfirmed release), the I/O bounds (a mock port whose blocked
+interrupt, unconfirmed release, a port whose timeout setters fail after the
+error), the I/O bounds (a mock port whose blocked
 write raises only when a finite write timeout is set, per-attempt bounds
-following the deadline, `open_serial` setting both timeouts), the GIF
-labels following each record's flag and manifests, and the path
+following the deadline, `open_serial` setting both timeouts), the
+three-state GIF and PNG labels (omitted manifest, manifest without the
+closing status, closing status false or true, an impossible manifest), and the path
 confinement. The RTL path is the
 [system snapshot test](../../src/nand2mario/system/DV.md#n2m_system-frame-snapshot).
