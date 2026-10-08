@@ -537,12 +537,11 @@ owned until physical completion. Forwarding waits behind any in-flight device
 operation, but can proceed alongside a held, unaccepted write.
 Its drain indication stays low until that registered response is delivered.
 This bounds the combinational path from SDRAM and write-buffer forwarding into
-the CPU/cache response path; it adds one read-response cycle. The board
-derives its refresh from `SOC_CLK_HZ` (deadline `SOC_CLK_HZ / 128000`,
-interval 35 cycles earlier): the package's 160/195 on the 25 MHz DE2-115,
-with read capture CL-1. Other reference
-minimum cycle counts remain unchanged, including power-up 5000 cycles
-(400 us at 12.5 MHz, 200 us at 25 MHz).
+the CPU/cache response path; it adds one read-response cycle. The production
+controller uses the 100 MHz profile: refresh interval 640, deadline 781,
+power-up 20000 cycles (200 us), and CL+1 input capture. The
+[device-clock and capture contract](#sdram-device-clock-and-read-capture)
+owns this profile and the separately named legacy 25 MHz direct-pin profile.
 
 ### SDRAM device clock and read capture
 

@@ -3612,7 +3612,11 @@ bounds; this proof does not independently declare the board gate accepted.
 
 `n2l_boot_dma_fast_pin` runs the full serial manifest, CRC, stored-image
 readback and release over the physical pin oracle, including the upper-chip
-masked tail. `n2l_boot_dma_fast_soc` covers DMA read/write, first CPU retire,
+masked tail. Its device-edge-relative earliest transition is external1700 ps
+plus shared `PAD_MIN_PS` (3100 ps); latest validity is external7000 ps plus
+shared `PAD_MAX_PS` (11000 ps). The independent controller pin oracle uses
+these same propagation bounds relative to its controller edge; device startup
+phase is a separate quantity. `n2l_boot_dma_fast_soc` covers DMA read/write, first CPU retire,
 warm reload, late engine readiness, and held drain witness. Warm host writes
 are issued only after platform readiness, as required by the supervisor;
 a stream of new instruction lines provides pending traffic after the cache
@@ -3621,8 +3625,9 @@ initialization sweeps. Legacy clock-profile campaigns remain separate.
 The simulation-only SV device uses an automatic task frame for every delayed
 beat. Its fast input delay exceeds the 10 ns beat period, so shared delayed
 NBA temporaries cannot carry the transport values: each scheduled beat must
-retain its own value until publication. Python pin timing remains independent
-of that composed model.
+retain its own value until publication. Its 12 ns publication delay is a
+digital functional stress, not the fitted physical propagation envelope.
+Python pin timing remains independent of that composed model.
 
 ### Exact reset/SVA diagnostic admission
 

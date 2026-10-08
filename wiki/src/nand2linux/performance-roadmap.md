@@ -22,8 +22,10 @@ counter definitions, and measurement interval. A simulation speedup is not a
 board speedup. Owner priority plus a resource estimate can select an
 implementation target; measured behavior determines whether it succeeded.
 
-The DE2-115, the only nand2linux board, uses a 25 MHz CPU/SoC/SDRAM-controller
-domain with 25 MHz pixels; see the [platform HAS](platform/HAS.md). Existing `mcycle` and
+The DE2-115, the only nand2linux board, uses a 25 MHz CPU/MC/cache/peripheral
+domain, 100 MHz SDRAM controller/IO and 100 MHz device clock nominally -3 ns
+relative to the controller, with 25 MHz pixels; see the
+[platform HAS](platform/HAS.md) and [DE2-115 clock table](fpga/DE2-115.md#board-facts). Existing `mcycle` and
 `minstret` permit basic IPC measurement. The selected
 [N2DMA production profile](../../tools/n2l-console/SPEC.md) is 2 Mbaud-only:
 it identifies and transfers at exact 2 Mbaud, scans stored SDRAM and releases the

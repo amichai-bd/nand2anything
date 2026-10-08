@@ -19,7 +19,11 @@ device-tree-reserved boot window.
 
 `n2l_perf_fixture` ([source](../../../../src/nand2linux/dv/performance/n2l_perf_fixture.sv))
 wraps the unchanged `n2l_halt_fixture` closure: `n2l_soc` with caches over the
-pin-level SDRAM model at 25 MHz, boot ROM overlay disabled, image preloaded.
+pin-level SDRAM model, boot ROM overlay disabled, image preloaded. CPU/MC,
+caches and peripherals run at 25 MHz; SDRAM controller/IO run at 100 MHz and
+the device clock runs at 100 MHz nominally -3 ns relative to the controller.
+The [platform HAS](../platform/HAS.md) and
+[DE2-115 clock table](../fpga/DE2-115.md#board-facts) own the clock contract.
 It adds passive monitors, a phase register, signatures, the snapshot capture
 and restore loader, and the optional streams. `TELEMETRY = 0` builds the same
 closure without any monitor (registry target `n2l_perf_linux_off`); the

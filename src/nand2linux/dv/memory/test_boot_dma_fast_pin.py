@@ -1,6 +1,7 @@
 """Full boot-loader protocol over the real4:1 crossing and timed x32 pins."""
 import cocotb
 from cocotb.triggers import Timer
+from src.nand2linux.dv.memory.sdram_io_window import PAD_MIN_PS, PAD_MAX_PS
 from src.nand2linux.dv.memory.sdram_board_device import Device, POISON, WRITE
 from src.nand2linux.dv.memory.test_boot_dma_pin_25mhz import PinDriver25, boot_dma_pin_campaign
 
@@ -21,15 +22,19 @@ class FastPinDriver(PinDriver25):
             await Timer(10000,unit='ps')
 
     async def publish(self,value):
-        # Same explicitly bounded I/O-input propagation envelope as the
-        # fast-controller oracle: earliest transition+3.7, latest valid+12ns.
-        await Timer(3700,unit='ps')
+        # Device-edge-relative ISSI/board bounds plus fitted pad-to-D bounds;
+        # earliest transition +3.1 ns, latest valid +11 ns. Terminal FF and
+        # clock terms are qualified separately by the input-budget audit.
+        earliest = 1700 + PAD_MIN_PS
+        latest = 7000 + PAD_MAX_PS
+        await Timer(earliest,unit='ps')
         self.d.device_data.value=POISON
-        await Timer(8300,unit='ps')
+        await Timer(latest-earliest,unit='ps')
         self.d.device_data.value=value
 
     async def device_edges(self):
         # Device edge12+10k is7ns after the preceding memory edge.
+        # This startup phase is not the data propagation maximum.
         await Timer(12000,unit='ps')
         while True:
             if int(self.d.dram_cke.value) and not int(self.d.dram_cs_n.value):
