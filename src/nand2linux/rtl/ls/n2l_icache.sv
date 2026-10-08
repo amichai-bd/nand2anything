@@ -496,18 +496,21 @@ module n2l_icache #(
     end
     // Compare registered ranks in parallel. Ties keep the original first-slot
     // priority; the previous lookup is excluded before selecting the oldest.
-    for (genvar i = 0; i < FETCH_LINES; i++) begin : gen_victim
-        for (genvar j = 0; j < FETCH_LINES; j++) begin : gen_compare
-            if (i == j) begin : gen_self
-                assign victim_older[i][j] = 1'b1;
-            end else if (i < j) begin : gen_later
-                assign victim_older[i][j] = last_hit[j] || buf_rank_Q1H[i] >= buf_rank_Q1H[j];
-            end else begin : gen_earlier
-                assign victim_older[i][j] = last_hit[j] || buf_rank_Q1H[i] > buf_rank_Q1H[j];
+    generate
+        genvar victim_i, victim_j, insert_i;
+        for (victim_i = 0; victim_i < FETCH_LINES; victim_i++) begin : gen_victim
+            for (victim_j = 0; victim_j < FETCH_LINES; victim_j++) begin : gen_compare
+                if (victim_i == victim_j) begin : gen_self
+                    assign victim_older[victim_i][victim_j] = 1'b1;
+                end else if (victim_i < victim_j) begin : gen_later
+                    assign victim_older[victim_i][victim_j] = last_hit[victim_j] || buf_rank_Q1H[victim_i] >= buf_rank_Q1H[victim_j];
+                end else begin : gen_earlier
+                    assign victim_older[victim_i][victim_j] = last_hit[victim_j] || buf_rank_Q1H[victim_i] > buf_rank_Q1H[victim_j];
+                end
             end
+            assign victim_candidate[victim_i] = !last_hit[victim_i] && (&victim_older[victim_i]);
         end
-        assign victim_candidate[i] = !last_hit[i] && (&victim_older[i]);
-    end
+    endgenerate
     always_comb begin
         retention_response = (answered_Q3H && pipe_hit_Q3H && !ahead_hit_now) || fill_lands;
         buf_write = !bypass && inv_state_Q1H == INV_IDLE && (retention_response || ahead_transfer_valid);
@@ -548,15 +551,17 @@ module n2l_icache #(
     assign ahead_transfer = buf_write && !retention_response && ahead_transfer_valid;
     // Cold insertion counts only the other valid slots, using a balanced
     // fixed-eight sum rather than an accumulator at a dynamic array index.
-    for (genvar i = 0; i < FETCH_LINES; i++) begin : gen_insert_count
-        assign insert_other_valid[i] = buf_valid_Q1H[i] && buf_write_slot != SLOT_W'(i);
-    end
-    for (genvar i = 0; i < 4; i++) begin : gen_insert_pair
-        assign insert_pair_count[i] = 2'(insert_other_valid[2*i]) + 2'(insert_other_valid[2*i+1]);
-    end
-    for (genvar i = 0; i < 2; i++) begin : gen_insert_quad
-        assign insert_quad_count[i] = 3'(insert_pair_count[2*i]) + 3'(insert_pair_count[2*i+1]);
-    end
+    generate
+        for (insert_i = 0; insert_i < FETCH_LINES; insert_i++) begin : gen_insert_count
+            assign insert_other_valid[insert_i] = buf_valid_Q1H[insert_i] && buf_write_slot != SLOT_W'(insert_i);
+        end
+        for (insert_i = 0; insert_i < 4; insert_i++) begin : gen_insert_pair
+            assign insert_pair_count[insert_i] = 2'(insert_other_valid[2*insert_i]) + 2'(insert_other_valid[2*insert_i+1]);
+        end
+        for (insert_i = 0; insert_i < 2; insert_i++) begin : gen_insert_quad
+            assign insert_quad_count[insert_i] = 3'(insert_pair_count[2*insert_i]) + 3'(insert_pair_count[2*insert_i+1]);
+        end
+    endgenerate
     assign insert_cold_rank = insert_quad_count[0] + insert_quad_count[1];
     assign insert_selected_rank = buf_rank_Q1H[buf_write_slot];
     always_comb begin
