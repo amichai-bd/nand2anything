@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -74,11 +75,112 @@ class PlannerAndStaging(unittest.TestCase):
     def test_inventory_rejects_wrong_version_and_unknown_startup_diagnostic(self):
         for tool in n.TOOLS:
             (self.path / (tool + ".exe")).write_bytes(b"fake executable fixture")
-        cases = ["Version 24.1", n.PIN + "\nTBBmalloc: unknown new diagnostic"]
+        cases = ["Version 24.1", n.VERSION_LINE.replace("1129", "11290"),
+                 n.VERSION_LINE.replace("SC Lite", "Pro"), n.VERSION_LINE + "\n" + n.VERSION_LINE,
+                 n.VERSION_LINE + "\n  TBBmalloc: unknown new diagnostic",
+                 n.VERSION_LINE + "\nWarning (123): unknown"]
         for text in cases:
             with mock.patch.object(n, "run", return_value=(0, 0.0, text)), \
                     self.assertRaises(ValueError):
                 n.inventory(self.path, self.path)
+
+    def test_device_query_rejects_a_new_diagnostic(self):
+        for tool in n.TOOLS:
+            (self.path / (tool + ".exe")).write_bytes(b"fake executable fixture")
+        for diagnostic in ("  TBBmalloc: new device diagnostic", "Warning (123): unexpected query warning"):
+            outputs = [(0, 0.0, n.VERSION_LINE)] * len(n.TOOLS)
+            outputs += [(0, 0.0, "{Cyclone IV E}\n" + diagnostic)]
+            with mock.patch.object(n, "run", side_effect=outputs), self.assertRaises(ValueError):
+                n.inventory(self.path, self.path)
+
+    def test_interrupted_communication_always_kills_and_reaps_worker(self):
+        for fault in (KeyboardInterrupt(), OSError("pipe read failed")):
+            process = mock.Mock()
+            process.stdout = io.BytesIO()
+            process.poll.return_value = None
+            process.communicate.side_effect = fault
+            process.wait.return_value = -9
+            with mock.patch.object(n.subprocess, "Popen", return_value=process), \
+                    self.assertRaises(type(fault)):
+                n.run([str(self.path / "quartus_sh.exe"), "--version"], self.path,
+                      self.path / "interrupted.log", 2)
+            process.kill.assert_called_once()
+            process.wait.assert_called_once_with(timeout=15)
+            self.assertTrue(process.stdout.closed)
+
+    def test_timeout_returns_terminal_failure_without_retry(self):
+        process = mock.Mock()
+        process.stdout = io.BytesIO()
+        process.poll.return_value = -9
+        process.communicate.side_effect = [subprocess.TimeoutExpired("worker", 2), (b"partial", None)]
+        process.wait.return_value = -9
+        with mock.patch.object(n.subprocess, "Popen", return_value=process) as launch:
+            rc, _, _ = n.run([str(self.path / "quartus_sh.exe")], self.path,
+                             self.path / "timeout.log", 2)
+        self.assertEqual(124, rc)
+        launch.assert_called_once()
+        process.kill.assert_called_once()
+        process.wait.assert_called_once_with(timeout=15)
+        self.assertIn("no automatic retry", (self.path / "timeout.log").read_text())
+
+    def test_cleanup_error_does_not_hide_original_interruption(self):
+        process = mock.Mock(stdout=io.BytesIO())
+        fault = KeyboardInterrupt()
+        process.poll.return_value = None
+        process.communicate.side_effect = fault
+        process.wait.side_effect = subprocess.TimeoutExpired("worker reap", 15)
+        with mock.patch.object(n.subprocess, "Popen", return_value=process), \
+                self.assertRaises(KeyboardInterrupt) as caught:
+            n.run([str(self.path / "quartus_sh.exe")], self.path, self.path / "interrupt.log", 2)
+        self.assertIs(fault, caught.exception)
+        self.assertIn("terminal state unverified", fault.__notes__[0])
+
+    def test_pilot_rejects_changed_inputs_or_other_programs(self):
+        with self.assertRaisesRegex(ValueError, "default Tetris"):
+            n.pilot_receipt(q, [self.path / "other.hex"], {})
+        with mock.patch.object(n.subprocess, "check_output", return_value=b"wrong approved blob"), \
+                self.assertRaisesRegex(ValueError, "approved checkpoint"):
+            n.pilot_receipt(q, list(q.DEFAULT_SOURCES), {q.project_files()[0]: "different hash"})
+
+    def test_late_read_failures_retain_sof_identity_and_original_error(self):
+        for fault in (FileNotFoundError("staged source disappeared"), OSError("report read failed")):
+            output = self.path / type(fault).__name__
+            args = SimpleNamespace(action="build", quartus_bin=self.path, timeout_seconds=2,
+                                   dry_run=False, output=output, check_tools=False, sources=[])
+            def fake_rom(sources, out):
+                out.mkdir()
+                rom = out / "rom.hex"
+                rom.write_bytes(b"rom")
+                return rom
+            def fake_stage(out, rom):
+                project = out / q.FPGA
+                project.mkdir(parents=True)
+                (project / q.ROM_MIF).write_bytes(b"mif")
+                return {"files": {}, "rom": {"mif_sha256": n.digest(project / q.ROM_MIF)}}
+            def fake_run(command, project, log, timeout):
+                reports = project / "output_files"
+                reports.mkdir(exist_ok=True)
+                (reports / f"{q.PROJECT}.sof").write_bytes(b"synthetic SOF fixture, not valid hardware")
+                log.write_text("synthetic compile fixture")
+                return 0, 0.0, "fixture"
+            with mock.patch.object(n, "os", SimpleNamespace(name="nt", environ={})), \
+                    mock.patch.object(n, "capacity", return_value={}), \
+                    mock.patch.object(n, "source_receipt", return_value={}), \
+                    mock.patch.object(n, "pilot_receipt", return_value={"source_sha": n.PILOT_SOURCE, "files": {}}), \
+                    mock.patch.object(q, "build_rom", side_effect=fake_rom), \
+                    mock.patch.object(q, "stage", side_effect=fake_stage), \
+                    mock.patch.object(n, "transaction", return_value=contextlib.nullcontext("fixture lock")), \
+                    mock.patch.object(n, "inventory", return_value=({}, {})), \
+                    mock.patch.object(n, "run", side_effect=fake_run), \
+                    mock.patch.object(n, "validate", side_effect=fault), \
+                    self.assertRaises(type(fault)) as caught:
+                n.main(args, q)
+            self.assertIs(fault, caught.exception)
+            receipt = json.loads((output / "native-validation.json").read_text())
+            self.assertEqual("BLOCKED", receipt["state"])
+            sof = output / q.FPGA / "output_files" / f"{q.PROJECT}.sof"
+            self.assertEqual(n.digest(sof), receipt["sof_sha256"])
+            self.assertFalse((output / q.FPGA / "compile.json").exists())
 
     def test_rom_inputs_cannot_claim_an_unrelated_or_dirty_commit(self):
         source = self.path / "input.hex"

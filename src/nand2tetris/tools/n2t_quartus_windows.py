@@ -18,6 +18,8 @@ import time
 
 TOOLS = ("quartus_sh", "quartus_map", "quartus_fit", "quartus_sta", "quartus_asm", "quartus_cdb")
 PIN = "Version 25.1std.0 Build 1129"
+VERSION_LINE = PIN + " 10/21/2025 SC Lite Edition"
+PILOT_SOURCE = "fc7507562136f704d1824a10f631e70b33933065"
 DEVICE = "EP4CE115F29C7"
 TBB_DIAGNOSTIC = ("TBBmalloc: skip allocation functions replacement in ucrtbase.dll: "
                   "unknown prologue for function _msize")
@@ -133,12 +135,27 @@ def run(argv, cwd, log, timeout):
     proc = subprocess.Popen(helper, cwd=cwd, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
-        text, _ = proc.communicate(timeout=timeout)
-        rc = proc.returncode
-    except subprocess.TimeoutExpired:
-        proc.kill()  # Worker death closes its Job, including all compiler descendants.
-        text, _ = proc.communicate(timeout=15)
-        rc = 124
+        try:
+            text, _ = proc.communicate(timeout=timeout)
+            rc = proc.returncode
+        except subprocess.TimeoutExpired:
+            proc.kill()  # Worker death closes its Job, including all compiler descendants.
+            text, _ = proc.communicate(timeout=15)
+            rc = 124
+    finally:
+        # Includes interrupted/failed communicate(), not only deadline expiry.
+        original_error = sys.exception()
+        try:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=15)
+        except BaseException as cleanup_error:
+            if original_error is None:
+                raise
+            original_error.add_note("owned worker terminal state unverified: " + str(cleanup_error))
+        finally:
+            if proc.stdout is not None:
+                proc.stdout.close()
     decoded = text.decode("utf-8", errors="replace")
     with Path(log).open("ab") as stream:
         stream.write(("$ " + subprocess.list2cmdline(helper) + "\n").encode("utf-8") + text)
@@ -170,22 +187,37 @@ def transaction():
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+def allocator_diagnostics(text):
+    diagnostics = [line.strip() for line in text.splitlines() if line.strip().startswith("TBBmalloc:")]
+    if any(line != TBB_DIAGNOSTIC for line in diagnostics):
+        raise ValueError("unreviewed native allocator diagnostic")
+    return diagnostics
+
+
+def inventory_diagnostics(text):
+    diagnostics = allocator_diagnostics(text)
+    if any(line.strip().startswith(("Warning (", "Critical Warning (", "Error ("))
+           for line in text.splitlines()):
+        raise ValueError("unexplained native inventory warning/error")
+    return diagnostics
+
+
 def inventory(bin_dir, output):
     found = tools(bin_dir)
     receipts = {}
     for name, path in found.items():
         rc, seconds, text = run([str(path), "--version"], output, output / "inventory.log", 30)
-        if rc or PIN not in text:
+        versions = [line.strip() for line in text.splitlines() if line.strip().startswith("Version ")]
+        if rc or versions != [VERSION_LINE]:
             raise ValueError(f"unqualified native {name} version; see inventory.log")
-        diagnostics = [line for line in text.splitlines() if line.startswith("TBBmalloc:")]
-        if any(line != TBB_DIAGNOSTIC for line in diagnostics):
-            raise ValueError("unreviewed native allocator diagnostic")
+        diagnostics = inventory_diagnostics(text)
         receipts[name] = {"path": str(path), "sha256": digest(path), "version_output": text,
                           "seconds": seconds, "startup_diagnostics": diagnostics}
     script = output / "native-device.tcl"
     script.write_bytes(
         b"load_package device\nputs [get_part_info -family EP4CE115F29C7]\nqexit -success\n")
     rc, _, text = run([str(found["quartus_sh"]), "-t", str(script)], output, output / "inventory.log", 30)
+    inventory_diagnostics(text)
     if rc or "{Cyclone IV E}" not in text:
         raise ValueError("required native Cyclone IV E part not recognized")
     write_json(output / "tools.json", {"tools": receipts, "device": DEVICE, "device_query": text})
@@ -262,6 +294,27 @@ def source_receipt(q, sources):
     return record
 
 
+def pilot_receipt(q, sources, hardware):
+    """Keep the agreed product checkpoint distinct from the evolving runner."""
+    if {path.resolve() for path in sources} != {path.resolve() for path in q.DEFAULT_SOURCES}:
+        raise ValueError("native pilot supports only the agreed default Tetris/OS sources")
+    files = dict(hardware)
+    for group in q.n2t_build.collect(sources).values():
+        for path in group:
+            files[path.relative_to(q.ROOT).as_posix()] = digest(path)
+    for name in ("n2t_build", "hack_asm", "hack_vm", "jack_compiler"):
+        path = q.ROOT / "src/nand2tetris/tools" / (name + ".py")
+        files[path.relative_to(q.ROOT).as_posix()] = digest(path)
+    path = q.ROOT / "tools/build/rom_image.py"
+    files[path.relative_to(q.ROOT).as_posix()] = digest(path)
+    for name, expected in files.items():
+        blob = subprocess.check_output(["git", "-C", str(q.ROOT), "show", f"{PILOT_SOURCE}:{name}"],
+                                       stderr=subprocess.PIPE)
+        if hashlib.sha256(blob).hexdigest() != expected:
+            raise ValueError("native pilot input differs from approved checkpoint: " + name)
+    return {"source_sha": PILOT_SOURCE, "files": files}
+
+
 def validate(project_dir, q, log_text):
     reports = project_dir / "output_files"
     hashes = {}
@@ -328,8 +381,7 @@ def validate(project_dir, q, log_text):
                      if line.strip().startswith(("Warning (", "Critical Warning ("))]
     if warning_lines:
         raise ValueError("native warning dispositions require exact-line qualification; reports retained")
-    if any(line.startswith("TBBmalloc:") and line != TBB_DIAGNOSTIC for line in log_text.splitlines()):
-        raise ValueError("unreviewed native allocator diagnostic")
+    allocator_diagnostics(log_text)
     result.update(report_sha256=hashes, corners=sorted(available), clocks=clocks)
     return result
 
@@ -363,39 +415,53 @@ def main(args, q):
         blob = subprocess.check_output(["git", "-C", str(q.ROOT), "show", f"HEAD:{name}"])
         if hashlib.sha256(blob).hexdigest() != expected:
             raise ValueError("source differs from its declared Git commit: " + name)
-    compiled_sha = subprocess.check_output(["git", "-C", str(q.ROOT), "rev-parse", "HEAD"], text=True).strip()
-    stage.update(source_sha=compiled_sha, host_budget=budget, plan=planned, program_inputs=generators,
+    worker_sha = subprocess.check_output(["git", "-C", str(q.ROOT), "rev-parse", "HEAD"], text=True).strip()
+    pilot = pilot_receipt(q, sources, stage["files"])
+    compiled_sha = pilot["source_sha"]
+    stage.update(source_sha=compiled_sha, worker_git_sha=worker_sha, pilot_inputs=pilot["files"],
+                 host_budget=budget, plan=planned, program_inputs=generators,
                  python={"version": sys.version, "path": sys.executable, "sha256": digest(sys.executable)},
                  worker_sha256=digest(__file__))
     write_json(output / "stage.json", stage)
     project_dir = output / q.FPGA
     (project_dir / "native-audit.tcl").write_bytes(audit_script(q.PROJECT).encode("ascii"))
-    with transaction() as lock:
-        found, receipts = inventory(bin_dir, output)
-        executions = []
-        for command, log_name in zip(planned["commands"], ("compile.log", "native-audit.log")):
-            rc, seconds, text = run(command, project_dir, project_dir / log_name, args.timeout_seconds)
-            executions.append({"argv": command, "returncode": rc, "seconds": seconds, "log": log_name})
-            write_json(output / "native-executions.json", {"source_sha": compiled_sha, "commands": executions})
-            if rc:
-                raise ValueError(f"native {log_name} exited {rc}; no retry; reports retained")
-        log_text = "\n".join((project_dir / name).read_text(errors="replace")
-                             for name in ("compile.log", "native-audit.log"))
-        try:
+    try:
+        with transaction() as lock:
+            found, receipts = inventory(bin_dir, output)
+            executions = []
+            for command, log_name in zip(planned["commands"], ("compile.log", "native-audit.log")):
+                rc, seconds, text = run(command, project_dir, project_dir / log_name, args.timeout_seconds)
+                executions.append({"argv": command, "returncode": rc, "seconds": seconds, "log": log_name})
+                write_json(output / "native-executions.json", {"source_sha": compiled_sha,
+                           "worker_git_sha": worker_sha, "commands": executions})
+                if rc:
+                    raise ValueError(f"native {log_name} exited {rc}; no retry; reports retained")
+            log_text = "\n".join((project_dir / name).read_text(errors="replace")
+                                 for name in ("compile.log", "native-audit.log"))
             for name, expected in stage["files"].items():
                 if digest(output / name) != expected:
                     raise ValueError("compiler changed staged source: " + name)
             if digest(project_dir / q.ROM_MIF) != stage["rom"]["mif_sha256"]:
                 raise ValueError("compiler changed staged ROM image")
             result = validate(project_dir, q, log_text)
-        except ValueError as error:
-            sof = project_dir / "output_files" / f"{q.PROJECT}.sof"
-            write_json(output / "native-validation.json", {"state": "BLOCKED", "reason": str(error),
-                       "source_sha": compiled_sha, "sof_sha256": digest(sof) if sof.is_file() else None})
-            raise
-        result.update(source_sha=compiled_sha, tools=receipts, lock=lock, physical_evidence=False,
-                      qualification="trial-only", source_manifest=str(output / "stage.json"))
-        write_json(project_dir / "compile.json", result)
+            result.update(source_sha=compiled_sha, worker_git_sha=worker_sha,
+                          tools=receipts, lock=lock, physical_evidence=False,
+                          qualification="trial-only", source_manifest=str(output / "stage.json"))
+            write_json(project_dir / "compile.json", result)
+    except (ValueError, OSError, KeyboardInterrupt) as error:
+        sof = project_dir / "output_files" / f"{q.PROJECT}.sof"
+        record = {"state": "BLOCKED", "reason": str(error) or type(error).__name__,
+                  "source_sha": compiled_sha, "worker_git_sha": worker_sha, "sof_sha256": None}
+        try:
+            if sof.is_file():
+                record["sof_sha256"] = digest(sof)
+        except OSError as hash_error:
+            record["sof_read_error"] = str(hash_error)
+        try:
+            write_json(output / "native-validation.json", record)
+        except OSError as receipt_error:
+            error.add_note("cannot retain failure receipt: " + str(receipt_error))
+        raise
     print(json.dumps(result, indent=2))
     return 0
 
