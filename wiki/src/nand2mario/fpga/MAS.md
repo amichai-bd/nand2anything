@@ -166,7 +166,9 @@ The worst system-clock setup path is existing PPU logic, not board logic:
 `n2m_ppu_timing`'s dot counter through `n2m_ppu_mix` to its registered
 pixel shade in one 40 ns cycle. On the first SDRAM board fit it met with
 0.213 ns of slack at Slow 1200 mV 85 C (restricted Fmax 25.13 MHz), so any
-growth of that path can break 25 MHz closure. The board does not change
+growth of that path can break 25 MHz closure. The frame-snapshot fit (same
+path, unchanged logic, different placement) met with 0.883 ns (25.56 MHz);
+the margin moves with placement, not only with the path's logic. The board does not change
 the PPU; the margin is tracked in
 [issue #332](https://github.com/amichai-bd/nand2anything/issues/332).
 
