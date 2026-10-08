@@ -41,7 +41,7 @@ class Device:
             sequence = [PRE] + [REF] * 8 + [MRS]
             assert command == sequence[len(self.init)], ('init', self.init, command)
             if not self.init:
-                assert cycle == self.powerup_cycles, ('powerup cycles', cycle)
+                assert cycle >= self.powerup_cycles, ('powerup minimum cycles', cycle)
             self.init.append(command)
         if self.mode is not None:
             assert cycle - self.last_ref <= self.refresh_deadline, ('refresh deadline', cycle, self.last_ref)

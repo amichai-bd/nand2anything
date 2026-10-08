@@ -3641,3 +3641,8 @@ qualifiers or hold enables, inject a bypass/new source, move the MC clock,
 broaden source collections or add forbidden hold/clock-wide exceptions.
 This structural check does not replace TimeQuest recovery/hold/setup or
 actual post-fit register membership/IOE placement reports.
+
+The device oracle checks power-up as a datasheet minimum (200 us), not an
+exact cycle equality. The legacy programmed-profile witness separately
+requires its first PRE at5000 cycles: at12.5 MHz that conservative profile
+waits400 us, while the fast profile requires PRE at20000 fast cycles/200 us.

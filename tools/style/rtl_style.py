@@ -44,6 +44,7 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     # The G3 fixture also holds the probe model instance's own DQ bus.
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': ('dram_dq', 'probe_unused_dq'),
     'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': ('dram_dq',),
+    'src/nand2linux/dv/memory/n2l_sdram_fast_fixture.sv': ('dram_dq',),
     'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv': ('dram_dq',),
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv': ('dram_dq',),
     'src/nand2linux/dv/fpga/n2l_loader_fixture.sv': ('dram_dq',),
