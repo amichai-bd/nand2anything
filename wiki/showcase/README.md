@@ -71,8 +71,12 @@ ordinary local font fallback. They are not generated capture evidence.
 
 The [DevOps output policy](../bkm/bkm_devops.md#output-and-evidence) permits
 these eight curated PNG/GIF placeholder derivatives alongside their SVG
-sources, plus the four explicitly named [Doom capture assets](doom/README.md)
+sources, plus the eight explicitly named [Doom memory-readback assets](doom/README.md)
 and the [Tetris emulator-simulation assets](tetris/README.md).
+Doom retains its historical set and exactly the dated `2026-10-08` set of
+`frame-{041,081,126}.png` and `sampled.gif`, each at most 256 KiB and together
+at most 384 KiB (324,257 bytes). Both sets preserve historical README references
+and fresh source attribution; this grants no general dated-media exception.
 It additionally permits only the `doom/webcam-vga.png` photograph
 and its provenance, under the separate authorization and limits documented there.
 For Linux it permits only `nand2linux/linux-vga-camera-004.png` and

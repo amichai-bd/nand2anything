@@ -1,0 +1,321 @@
+{
+  "schema": "n2d-curated-memory-readback/1",
+  "issue": 355,
+  "acquisition_date_utc": "2026-10-08",
+  "evidence_kind": "physical FPGA coherent framebuffer/palette memory readback; not a photograph or raster measurement",
+  "source_commit": "206b4f74d24cfe5522994757aa44e694f01e5e96",
+  "board": {
+    "profile": "de2_115",
+    "configured_part": "EP4CE115F29C7",
+    "idcode": "0x020F70DD",
+    "quartus_listed_device_alias": "10CL120(Y|Z)/EP3C120/..",
+    "clock_hz": 25000000,
+    "uart_baud": 3000000
+  },
+  "capture_identity": "69b9be216b42d67c1f0f7db8d0c4a12e91ecb83c0519f1abe936bf15fa3b8114",
+  "mailbox": {
+    "address": 641280,
+    "hex": "0x9c900",
+    "bytes": 1120,
+    "words": 280,
+    "header_bytes": 96,
+    "request_address": "0x9c90c",
+    "palette_address": "0x9c960",
+    "palette_bytes": 1024
+  },
+  "identity_address": "0x39e98",
+  "artifacts_sha256": {
+    "manifest.json": "b0f1e5facf7412c8900591d44c4033321ef8a8cb38699dfc3725ed7d536a077c",
+    "n2d_doom.bin": "fd0ffbfafa87d51d731f08c7307ae9559890a1bcd856a41810c43ed91f781cbc",
+    "n2d_doom.elf": "0757c26089e7faaaeea9c1d2e785e04f9dd4d01081a9989174bb13b601cb2c2a",
+    "freedoom1.wad": "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d",
+    "validated.sof": "eafe3b7519bc31606ca932dab7cb14da168f83428598b61f3e8bfe8322f4935e"
+  },
+  "firmware_inputs": {
+    "compiler": "riscv64-unknown-elf-gcc (13.2.0-11ubuntu1+12) 13.2.0",
+    "compiler_options": {
+      "engine_flags": [
+        "-O2",
+        "-flto=1"
+      ],
+      "engine_lto": true,
+      "engine_opt": "O2",
+      "link_flags": [
+        "-O2",
+        "-flto=1",
+        "-flto-partition=one"
+      ],
+      "platform_flags": [
+        "-Os",
+        "-fno-lto"
+      ]
+    },
+    "engine_archive": "1bd3f7f26220494159a38d71f2847ec81b58d6bbd7c7c8d81b08993018001148",
+    "engine_tree": "dde24fe37f1ec30bd17b164af6b0ef0402fcbc22c06041abf91f302122d984d4",
+    "libc": {
+      "lib/picolibc/riscv64-unknown-elf/include/": "cd4d0ba9175675b6cf8c62f527502304cd0bc0c58a89e685360877c17f96ee1d",
+      "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libc.a": "91a855bfce24342c2dce4bf5ad3f6a4f7bd573b4e29686bdb8fc84d54d491f53",
+      "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libdummyhost.a": "49e93f26a014367e3b57b6ac0c78aa257e04777e4b26c2df6cd1f22ec5a5c914",
+      "lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32/libm.a": "8448849dbd49b2d6da85f2ead81e06b07de7a230e48fea4804f80fe498a6a673",
+      "share/doc/picolibc-riscv64-unknown-elf/copyright": "73879138376be7ab8ccdb4eb116f11d215ff70210ca2ab5183b2b6a7276e52a5"
+    },
+    "sources": {
+      "src/nand2doom/sw/doom/README.md": "04b967b9f3a25d3e988cca6a110375f5e7ae1072761ba327a79ef78f3b48881b",
+      "src/nand2doom/sw/doom/capture.c": "fd65f12aaf547d9064daac18d19ce9b4e3a440598e4773617f53f60131f55235",
+      "src/nand2doom/sw/doom/capture.h": "13826d1636e1d3217266ae41d95ae5f5f9c3cd8f59a9bebe587347ea4e4b54b5",
+      "src/nand2doom/sw/doom/clock.c": "7dba090667c135c97fe528a77e563dce9849ade1a19742f179e3730e1ef4fa95",
+      "src/nand2doom/sw/doom/clock.h": "fa0832b5de35d9fc08d5dcafc730f5ff02ee63e2bfdc440ea92147fefe14f9de",
+      "src/nand2doom/sw/doom/crt0.S": "217c6a68c105c87848503fff1bd8508ce5ff9c6919a52d6dc41fd3a0b65ae0c8",
+      "src/nand2doom/sw/doom/fast_memory.c": "540864355840df644457580e1517218a4f6022ef14064329fa9d1eef781c5f22",
+      "src/nand2doom/sw/doom/keymap.h": "658832d08b93b105663a130af9273a4d818851b2b1f66f23e6efdd13ab9a31dd",
+      "src/nand2doom/sw/doom/n2d_doom.ld": "5ea14e79594d9e3c34db3b61aa6531230f7bede11ca058a1c3cc2feeb6c3dcf5",
+      "src/nand2doom/sw/doom/platform.c": "c88c28c9cc52882c200a22bff32d0ded98da5b3b3414e22d10411002801853ae",
+      "src/nand2doom/sw/doom/syscalls.c": "e06e3d421172c439ec5376b78278411208632887939007a4686bacca2c284ce3",
+      "src/nand2doom/sw/doom/w_file_stdc.c": "5ce203b7c071c78a0335c7d650a332f0fc37e13c2093167af614ffaad939b5b8",
+      "src/nand2doom/tools/n2d_doom.py": "f42cdc1109b1c03e9271e1f981df8cc842ae78f10a83017bc718a9e67322cf06"
+    },
+    "wad": "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d"
+  },
+  "tool_source_sha256": {
+    "src/nand2doom/tools/n2d_capture.py": "5c24c642b7b51ddca165e9d7f468b85469b69b29e3b4c247b626d84d507c39be",
+    "src/nand2doom/tools/n2d_uart.py": "992f027f7cb59016f14d753d776e5f1cdb2b95c85628ce32713a88d35d399204",
+    "src/nand2doom/tools/n2d_frame_decode.py": "11b0f8fe0f655dda22c50ead196fac2207cc4513be43d83b91e38ab1e6af4743",
+    "src/nand2doom/tools/n2d_play.py": "73d9ba3a108ca281798cd2989b054c03a5e9497a0092b995daa098852104d304",
+    "src/nand2doom/tools/n2d_control.py": "6ca404bddc5b511e69369ff21afb9c289136c366552ca127a328fb1c74212544",
+    "src/nand2doom/tools/n2d_jtag_keyboard.py": "e73d2b61bf59607cafe19a91093001bbd6ae54ba4e52136e6fa053c19cc22909",
+    "tools/jtag/n2a_jtag_keyboard.py": "456fcfe790f05b3c77de1a87a775966f4628c55aa0650e044dffec775dfca1e4",
+    "wiki/tools/n2d-capture/SPEC.md": "c4c38d08f52ef60e6acf43d251fc05773995aaddc6e793a12eb7868d5a998b3f",
+    "src/nand2doom/cfg/targets.json": "ae44ea3ce8f191d67589645386fbee88c0cc375870e34c6390e1296ae75a822b",
+    "src/nand2doom/cfg/n2d_quartus.json": "54e23485e3cacd5a8ad2f32600eea18b36940b94844417c00da2505d8d7ab23a",
+    "src/nand2doom/cfg/uart.json": "7c331e2a0fa96a50b2cc5ab67952f84d003dd94e7a92119710a56bce2ea44955"
+  },
+  "tools": {
+    "python": "3.12.3",
+    "pillow": "10.2.0",
+    "cocotb": "2.1.0",
+    "gcc": "riscv64-unknown-elf-gcc (13.2.0-11ubuntu1+12) 13.2.0",
+    "binutils": "GNU nm (2.42-1ubuntu1+6) 2.42",
+    "verilator": "Verilator 5.052 2026-09-05 rev v5.052"
+  },
+  "sof_reuse": {
+    "source": "206b4f74d24cfe5522994757aa44e694f01e5e96",
+    "count": 46,
+    "mismatches": [],
+    "sof_sha256": "eafe3b7519bc31606ca932dab7cb14da168f83428598b61f3e8bfe8322f4935e",
+    "board_config_exact_match": true,
+    "gate_source_matches_fit_source": "2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d",
+    "fit_gate_sha256": "d35a4fe2477d1a5ede7db7489221458b50e3379d5e0799faebfb587783ed94df",
+    "inputs_manifest_sha256": "2014fd39b3cb8ac3f6b4d96509bebc14ced28f9229098866c2f9b517b59cb33a",
+    "fit_evidence_sha256": "3a3b3bb554a3129afeaccb97f61407edd0cbd96a4a1000cbd520f982a76d5c69",
+    "reuse": "qualified local artifact, not evidence of currently loaded board identity",
+    "original_fit_summary": {
+      "minimum_slack_ns": 0.149,
+      "logic_elements": 27765,
+      "m9k": 317,
+      "reviewed_warning_count": 96,
+      "qualification": "Original project-owned fit gate PASS; unchanged approved unused signals/vendor-JTAG and board-interface exceptions. Not a new fit or physical timing measurement."
+    }
+  },
+  "qualification": {
+    "host_capture_helper_decoder": "46 PASS",
+    "host_control_jtag": "57 PASS",
+    "native_capture": "PASS seed68,36.37s",
+    "native_capture_system": "PASS seed68,643.12s",
+    "current_production": "PASS",
+    "capture_dry_run": "PASS nonopening/no output directory",
+    "sof_reuse": "PASS46inputs/exactconfig/gatesource"
+  },
+  "native_system_gate": {
+    "result": "PASS",
+    "seed": 68,
+    "duration_s": 643.12,
+    "test_log_sha256": "7cbb7206a00c79a554f931de8269667586cf87cacfad9573381cb37066496b56",
+    "firstmate_readback": "two17block snapshots/publicVGA/releaseclock PASS"
+  },
+  "frames": [
+    {
+      "sequence": 1,
+      "frame": 41,
+      "capture_json_sha256": "f78694be3f8a388e3cc17d8492906a09e42b80b3f70dfadbc57aa53008b9767c",
+      "indices_sha256": "656b49b356d8f5920142ab2a5f4e759b520e234960e485d3222228446a28a335",
+      "palette_sha256": "d2ceef9a2b269fa4b0610e4abdd4c6e3d6a7fba32a692f1e2797f2ce9ac69778",
+      "rgb_sha256": "31014a9f3b1bd5cb9a159235009a5e71058f5bdbd21333894e8531471511fe1d",
+      "png": "frame-041.png",
+      "png_sha256": "8e4d0c2154fd145688fbb54828ba8e9fbbab373b3d66c12e67fa1dd8c983b9f8",
+      "png_bytes": 24810,
+      "timestamp_utc": "2026-10-08T07:49:59Z",
+      "capture_seconds": 1.77926723100245,
+      "generation_before": 2,
+      "generation_ready": 18698,
+      "generation_after": 18699
+    },
+    {
+      "sequence": 2,
+      "frame": 81,
+      "capture_json_sha256": "8afc967f5ebf288d1a189c16d21bb8fb808182d7c003f7a6d8aae30ad8f40dcf",
+      "indices_sha256": "09d42575865b70261d6463b4d0349bc3d86b048d72a795f5711eb9b4ba9623d2",
+      "palette_sha256": "d2ceef9a2b269fa4b0610e4abdd4c6e3d6a7fba32a692f1e2797f2ce9ac69778",
+      "rgb_sha256": "48135dea5b896781ea2244742e1e42fcf6969bbe592e35567ceeda313ddb2255",
+      "png": "frame-081.png",
+      "png_sha256": "dfbf83a3d0570f88c4b138954ffc15f81bb7db8a2c401c70eb1686fdb0a0c3da",
+      "png_bytes": 26338,
+      "timestamp_utc": "2026-10-08T07:50:02Z",
+      "capture_seconds": 0.5109547560568899,
+      "generation_before": 18738,
+      "generation_ready": 34600,
+      "generation_after": 34602
+    },
+    {
+      "sequence": 3,
+      "frame": 126,
+      "capture_json_sha256": "577a493cd26801b11fe7c0191549e6ae6d5d3887d7196264d7828ce70e221bca",
+      "indices_sha256": "1d6f6d623ba00b831642330cf35851e47d9f90847db9fc3d0c7f82af139f75d7",
+      "palette_sha256": "d2ceef9a2b269fa4b0610e4abdd4c6e3d6a7fba32a692f1e2797f2ce9ac69778",
+      "rgb_sha256": "71d1f9fee1f92acd5723cc10cb7d6d525ce054e04f3f73ea390877c08db9f2b2",
+      "png": "frame-126.png",
+      "png_sha256": "97cc0be843f56ccb60332a5fd42110b26f02a8678881fee34c9850f268badb2f",
+      "png_bytes": 24277,
+      "timestamp_utc": "2026-10-08T07:50:05Z",
+      "capture_seconds": 0.509859228041023,
+      "generation_before": 34646,
+      "generation_ready": 72559,
+      "generation_after": 72562
+    }
+  ],
+  "gif": {
+    "sha256": "7c3a858f6ec81ab9f0b08c1e978a55f2d03a14f57acc376c69efc35f4cdc1a7d",
+    "bytes": 83862,
+    "frames": 3,
+    "duration_ms": [
+      1000,
+      1000,
+      1000
+    ],
+    "loop": 0
+  },
+  "validation": {
+    "method": "independent LE integer/RGB444 arithmetic + Pillow decode; no decoder helper reused",
+    "pairwise_changed_pixels": {
+      "1-2": 42700,
+      "2-3": 42057,
+      "1-3": 41242
+    },
+    "visual_privacy_inspection": {
+      "result": "PASS",
+      "viewed_all_three": true,
+      "distinct_views": "initial room, first right turn toward wall, second right turn toward side alcove",
+      "privacy": "Only Freedoom scene/HUD pixels; no readable private material or identifiable person; HUD face is artwork",
+      "no_alteration": "No interpolation, crop, recolor or generated pixels"
+    },
+    "raw_reconstruction_from_png": {
+      "result": "PASS",
+      "method": "P-mode bytes reproduce indices; all256 PLTE RGB entries divided by17 and packed RGB444 LE reproduce palette",
+      "purpose": "Exact raw pixels remain reproducible from committed lossless PNGs after ignored raw-dump cleanup"
+    }
+  },
+  "budget": {
+    "fresh_bytes": 159287,
+    "historical_bytes": 164970,
+    "combined_bytes": 324257,
+    "each_set_limit_bytes": 262144,
+    "combined_limit_bytes": 393216,
+    "webcam_separate_limit_bytes": 262144
+  },
+  "session": {
+    "fresh_program_and_full_verified_load": true,
+    "loaded_bytes": 29194492,
+    "skipped_bytes": 0,
+    "firmware_crc32": "0x1535663a",
+    "wad_crc32": "0xa4aa1ea9",
+    "load_completed_utc": "2026-10-08T07:49:56.656Z",
+    "running_ping_before_capture": true,
+    "capture_sequences": [
+      1,
+      2,
+      3
+    ],
+    "completed_gameplay_frames": [
+      41,
+      81,
+      126
+    ],
+    "video_counters": [
+      25785,
+      26593,
+      27333
+    ],
+    "all_pending_swap_bits_clear": true,
+    "bulk_blocks_per_capture": 17,
+    "bulk_lengths_per_capture": [
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      2560,
+      1024
+    ],
+    "all_capture_statuses": "success",
+    "all_release_and_handle_close": "success",
+    "protocol": "N2B2",
+    "capabilities": [
+      843199054,
+      4096,
+      3
+    ],
+    "final_halt_utc": "2026-10-08T07:50:05.742Z",
+    "final_ping_halted": true,
+    "operator_resources_released": true,
+    "final_state": "HALTED; no implicit restore/resume",
+    "reservation": "explicit fifteen-minute replacement and final-HALTED agreement"
+  },
+  "input": {
+    "mechanism": "n2d_jtag_keyboard.py key Turn right --mode tap --hold 0.35; two commands",
+    "make": "E0 74",
+    "break": "E0 F0 74",
+    "requested_hold_seconds": 0.35,
+    "requested_neutral_after_each_seconds": 0.5,
+    "actual_make_to_break_hold_seconds": null,
+    "whole_command_seconds": [
+      1.82,
+      1.57
+    ],
+    "both_status": "ok; five bytes sent; handle closed",
+    "receiver_source_sha256": "4f571ce9038c43fdd1532f91c05ab519118c8b497063c63a8f2860f64ba62028"
+  },
+  "clock_history": {
+    "fresh_exclusive_start_attested": true,
+    "entry_sample_age_limit_seconds": 10,
+    "whole_operation_deadline_seconds": 120,
+    "new_command_cutoff_seconds": 105,
+    "generation_deadline_seconds": 15,
+    "ready_deadline_seconds": 30,
+    "observed_service_before_ready_after_release": true,
+    "limitation": "Conditional on fresh exclusive load/resume and continuous service; final Halt ends the running interval. No indefinite later Resume is qualified."
+  },
+  "retention": {
+    "operator_raw_and_inputs": "Held through independent review; private paths and raw dumps are not published. Capture report SHA256 values are recorded per frame.",
+    "exact_raw_pixels": "Reconstruct indices and RGB444 palette from indexed PNG bytes and all256 PLTE entries; verify recorded hashes. See README."
+  },
+  "limitations": [
+    "Requested key hold is not an actual measured make-to-break interval; whole command includes transport overhead.",
+    "GIF durations are editorial; frame gaps and capture timing do not measure FPS.",
+    "No physical VGA electrical/sync or current-main source claim.",
+    "Historical gallery attribution is unchanged."
+  ],
+  "license": {
+    "artwork": "Freedoom0.13.0; copyright2001\u20132024 Contributors to the Freedoom project",
+    "notice": "../FREEDOOM-COPYING.txt",
+    "commercial_assets": false
+  }
+}

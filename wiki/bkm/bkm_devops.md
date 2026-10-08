@@ -107,11 +107,20 @@ The [showcase recipe](../showcase/README.md#reproducing-placeholder-formats)
 owns their source, rendering, frame and size constraints. Render under
 `workdir/` first and promote only those reviewed files.
 
-The Doom showcase additionally permits exactly `wiki/showcase/doom/frame-{005,009,013}.png`
-and `wiki/showcase/doom/sampled.gif`: three lossless physical-framebuffer stills
-and their sampled animation, accompanied by sanitized provenance and the
-Freedoom redistribution notice. The [Doom capture entry](../showcase/doom/README.md)
-owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
+The Doom showcase permits exactly two memory-readback sets:
+`wiki/showcase/doom/frame-{005,009,013}.png` and
+`wiki/showcase/doom/sampled.gif`, plus
+`wiki/showcase/doom/2026-10-08/frame-{041,081,126}.png` and
+`wiki/showcase/doom/2026-10-08/sampled.gif`. Each set contains three lossless
+physical-framebuffer stills and their sampled animation, with sanitized
+provenance and the Freedoom redistribution notice. Each set must remain at or
+below 256 KiB; their combined memory-readback media must remain at or below
+384 KiB (currently 324,257 bytes). Retaining both sets preserves reviewed
+historical README references and captions while attributing the fresh samples
+to their actual source revision. This is a finite exception for these eight
+files, not permission for additional dated galleries or generated assets.
+The [Doom capture entry](../showcase/doom/README.md) owns decoding, ordering,
+durations and hashes, including the [fresh set](../showcase/doom/2026-10-08/README.md).
 It also permits exactly `wiki/showcase/doom/webcam-vga.png`, the
 owner-authorized 640x360, single-frame photograph, unchanged and below
 256 KiB, with `webcam-provenance.json` and the separate qualitative caption in
