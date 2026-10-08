@@ -3786,3 +3786,16 @@ The core-only UART diagnostic words (`0x10000008`, `0x1000000c`,
 [platform HAS](../../src/nand2linux/platform/HAS.md#uart-receive-diagnostics))
 are not bridge-readable. A board receipt pairs the probe with checked
 `console.command.exec` reads before and after.
+
+### Explicit N2DMA candidate admission
+
+A hash-pinned local n2l.dma-candidate.v1 profile can qualify a genuine successful
+native fit without pretending it is a console-synth or N2L1 replay record.
+The [capture qualification contract](../n2l-capture/SPEC.md#explicit-candidate-image-qualification)
+owns its fields, source/report/producer checks, actual 25/100/100 MHz clock
+identity, external profile-SHA review and single-use prepared transaction.
+The candidate read_plan feeds existing Session.dma_load; its binding recheck
+runs inside the existing ownership lock before wire work. There is no default
+candidate, global profile override, production=False workaround, new wire
+transport, or relaxation of production/N2L1 guards. An offline profile or plan
+grants no physical action or loaded-image identity.

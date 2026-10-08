@@ -62,6 +62,7 @@ def production_profile():
 class Prepared:
     images: dict[str, bytes]
     source_sha256: dict[str, str]
+    candidate: object = None
 
 
 def read_plan(arguments, *, production=True):
@@ -213,6 +214,9 @@ def execute(session, prepared, plan, *, confirmation, loader_ready):
             confirmation != plan.get('confirmation') or loader_ready is not True or
             plan.get('op') not in ('dma-load', 'dma-probe')):
         raise ValueError('exact DMA plan and external loader-ready admission required')
+    if prepared.candidate is not None or 'candidate_binding' in plan:
+        from . import n2l_dma_candidate
+        n2l_dma_candidate.revalidate(prepared, plan)
     probe = plan.get('probe')
     if (plan['op'] == 'dma-load' and probe is not None) or (
             plan['op'] == 'dma-probe' and probe not in ('bad_crc_retry', 'wrong_digest')):
@@ -275,4 +279,10 @@ def execute(session, prepared, plan, *, confirmation, loader_ready):
         return dict(plan, **result, mode='boot-pending', entry_sent=True,
                     boot_bytes=boot_bytes, boot_prompt=prompt)
 
+    if prepared.candidate is not None:
+        def admission():
+            # Under the existing Session ownership lock, before any wire work.
+            n2l_dma_candidate.revalidate(prepared, plan)
+            prepared.candidate.claim()
+        return session._operation(body, admission=admission, invalidate_bridge=True)
     return session._operation(body, invalidate_bridge=True)

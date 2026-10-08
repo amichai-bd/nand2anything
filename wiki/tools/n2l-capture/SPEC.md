@@ -168,3 +168,67 @@ all rows/bits, the bottom-right cell and all 16 IRGB foreground/background color
 high-bit masking, first-cell reuse and first-row reuse mutants are rejected.
 No target ELF is executed. Physical raster qualification and real
 final-image capture are separate acceptance gates, not inferred from these synthetic tests.
+
+## Explicit candidate image qualification
+
+The #357 DE2-115 image has BOOT_DMA_ENABLE=1: its active boot transport is
+**N2DMA-v1 at 2 Mbaud**, not the ROM's retained N2L1/500 kbaud provenance.
+The n2l_dma_candidate tool supplies an explicit n2l.dma-candidate.v1 profile
+for this interface. It changes neither wire format, geometry, stored-SDRAM
+digest, nor once-only release. Production DMA and N2L1 admission stay unchanged;
+a candidate never activates a registry entry or uses production=False.
+
+Build a prospective local profile from a confined binding view containing
+byte copies of the genuine native fit receipt, original stage/ROM and reports,
+software producers/artifacts, runtime DTB producer, and capture helper/source.
+Keep the original fit untouched. The view uses the fit's stage/, software/
+and runtime-dtb/ relative paths, plus helper/vga_capture.elf and
+helper/vga_capture.c. Include fit-receipt.json and compile.log.
+Every regular file is pinned by length/hash. Added files, symlinks, special
+files, traversal, duplicate/unknown JSON keys and altered source commits are
+refused. No console result, old FAIL, replay or PASS-label adapter is manufactured.
+
+~~~sh
+python3 -m src.nand2linux.tools.n2l_dma_candidate build   --profile workdir/candidate357/profile.json   --binding-root workdir/candidate357/binding --id n2l-357-capture   --hardware-source-head FITTED_SHA --host-source-head TOOL_CHECKPOINT_SHA
+python3 -m src.nand2linux.tools.n2l_dma_candidate plan   --profile workdir/candidate357/profile.json --approved-sha256 REVIEWED_SHA256   --binding-root workdir/candidate357/binding --loader-ready --seconds 500
+~~~
+
+Both commands are offline. Builder self-validation is prospective validation,
+not external approval. Physical use requires independent review of the exact
+profile SHA, original evidence and source checkpoint, and a separately assigned
+slot. The verifier proves byte linkage/internal consistency, not historical
+execution origin, live programming or device authority.
+
+Admission checks the native receipt against its original compile log,
+fit/STA summaries, source/SDC/QSF closure and exact ROM packing. It validates
+actual PLL frequencies/phases, nonnegative native timing, all original 384 DQ
+transitions against accepted pad/terminal/clock bounds with next-beat hold
+unrelaxed, zero unconstrained/illegal paths and retained data/OE/reset reports.
+Original reports are bound rather than a caller-supplied derived PASS.
+CPU is **25 MHz**, controller/device **100 MHz**, device phase **−3000 ps**;
+pixel/DAC are 25 MHz, DAC phase +20000 ps. Software's **12.5 MHz** CLINT
+timebase is separate. The production profile's old clock_hz field is not the
+actual hardware clock identity.
+
+Maintained software cache validators, actual artifact lengths/hashes,
+runtime 2 Mbaud DTB policy, font source/reference and static musl helper
+profile remain mandatory. Rootfs, font and helper are provenance/artifacts,
+not extra DMA segments. Preserve the native 178-warning/source-disposition
+and retired raw-comparison limitation, and the maintained kernel cache's
+unavailable original GCC13.4 compiler-binary limitation.
+
+The candidate read_plan with explicit profile, reviewed SHA, binding,
+loader_ready=True and seconds=500 returns the existing DMA Prepared/plan.
+Session.dma_load revalidates the entire binding and canonical plan under its
+existing sole-owner lock before the first wire operation, then consumes that
+prepared candidate once. Binding or stale-confirmation rejection writes
+nothing; partial/late transfer and digest failure are terminal, and a used
+candidate cannot be replayed through another Session. The existing codec/
+transfer sends CPU release only after the stored-SDRAM digest succeeds.
+
+The separately reviewed driver retains one 900 s slot deadline and one
+Session for load, verified boot/shell, helper upload and both captures.
+Each artifact still has one strict <30 s acquisition/exit/prompt/metadata/
+raw-retrieval deadline and the helper's internal 2 s bound; no retry or restore
+is implicit. Loaded-image/font and physical capture acceptance still follow
+the preceding sections.
