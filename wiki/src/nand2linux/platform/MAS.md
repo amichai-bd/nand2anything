@@ -88,7 +88,10 @@ Only consumption requests the immediately following physical line as an original
 alone cannot create a speculative chain. A wanted line waits until admission,
 a newer consumed line replaces it, and fence.i clears it. Prefetch stays within
 the same 4 KiB page and RAM window; resident and already-owned lines are excluded.
-No new speculation is admitted while the current qualified demand waits.
+A new unresolved qualified demand has admission priority. Original
+memory-prefetch admission waits while that demand is not ready. Once a demand
+already owns its lookup/RAM reservation, a hit-only ahead lookup may overlap
+its backend wait on the other owner; it cannot start speculative MC traffic.
 
 Two independent ahead slots hold physical tags, full 128-bit lines, a wanted
 lookup flag and a consumed-transfer flag. A registered window originates at an
@@ -103,8 +106,10 @@ request, BTB target lookup, delivery width or cache read stage.
 
 Ahead hits can supply the qualified instruction directly. Consumption transfers
 the complete line into retention on the following edge; a normal selected hit
-or fill insertion wins the single retention port. A conflicting consumed offer
-keeps its data/transfer flag and defers the window change until insertion.
+or fill insertion wins the single retention port. Every conflicting consumed offer
+keeps its data/transfer flag and owed touch until its own insertion. Window
+replacement waits until all consumed slots have inserted; successful insertion
+of the other slot cannot discard it. Older consumption transfers/touches first.
 The consumed transfer applies its owed touch when it first enters retention,
 then any newer previous-edge retained consumption is touched last. A conflict
 defers that owed insertion/touch together; unconsumed responses still insert cold. A matching completed line is preserved when the

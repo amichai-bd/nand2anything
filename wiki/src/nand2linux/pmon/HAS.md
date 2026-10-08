@@ -125,7 +125,7 @@ interval managed by Linux, not application-only IPC or transaction ownership.
 Whole-CPU mode is separate. Do not equate per-task misses with refill totals.
 
 ICACHE_QUEUE_BLOCKED retains its fewer-than-two-free-TQ-entry meaning. The
-four-line fetch adapter reserves at most two lifetime owners for a four-entry
+fetch adapter with eight retained lines and two ahead slots reserves at most two lifetime owners for a four-entry
 I-TQ, so legal admission always leaves at least two TQ entries free and event27
 is zero. Refusal because both owner records are reserved is a distinct condition,
 observed by DV from owner occupancy and public request/admission edges. It does

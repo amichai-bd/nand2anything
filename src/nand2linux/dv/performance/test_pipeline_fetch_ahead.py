@@ -152,8 +152,8 @@ async def page_redirect_fence(d):
     return evidence
 
 
-async def insertion_conflict(d):
-    b=AheadCache(d,'insertion-conflict',delay=41)
+async def insertion_conflict(d, second=False, reverse=False):
+    b=AheadCache(d,'insertion-conflict-'+str(second)+'-'+str(reverse),delay=41)
     try:
         await b.init()
         for address in (BASE+16,BASE+32):
@@ -170,22 +170,31 @@ async def insertion_conflict(d):
         else:raise AssertionError(('no ahead/fill overlap',b.extra,b.pending))
         due=next(due for due,port,_ in b.pending if port=='line')
         while b.n<due:await b.tick()
-        assert await b.fetch(BASE+16)==1 # consumes on A's external return edge
+        first,other=(32,16) if reverse else (16,32)
+        assert await b.fetch(BASE+first)==1 # consumes on A's external return edge
+        if second:
+            assert await b.fetch(BASE+other)==1 # normal fill still owns insertion
         await b.tick(fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
         await b.quiet()
         conflict=[r for r in b.edges if r['phase']=='before' and r['cycle']==due+1]
         assert len(conflict)==1 and conflict[0]['buffer_write'] and conflict[0]['buffer_line']==BASE>>4,conflict
         retained=[r for r in b.edges if r['phase']=='before' and r['cycle']>due+1 and
-                  r['buffer_write'] and r['buffer_line']==(BASE+16)>>4]
+                  r['buffer_write'] and r['buffer_line']==(BASE+first)>>4]
         assert retained,'consumed ahead line lost its pending transfer'
+        transferred={r['buffer_line'] for r in b.edges if r['phase']=='before' and
+                     r['cycle']>due+1 and r['buffer_write']}
+        required={(BASE+first)>>4} | ({(BASE+other)>>4} if second else set())
+        assert required <= transferred, ('each consumed slot owes insertion',required,transferred)
         # End-of-page redirects slide/cancel all unconsumed offers. Retained
         # A+16 must still give its correct instruction without another lookup.
         await b.fetch(BASE+0x8ff0)
         before=len(b.admissions)
-        assert await b.fetch(BASE+16)==1
-        assert not any(k=='lookup' and l==(BASE+16)>>4 and t==5 for _,k,l,t in b.admissions[before:])
+        for offset in ((other,first) if second else (first,)):
+            latency=await b.fetch(BASE+offset)
+            assert latency==1, ('consumed ahead line not retained',offset,latency,b.admissions[before:])
+        assert not any(k=='lookup' and l in required and t==5 for _,k,l,t in b.admissions[before:])
         await b.quiet()
-        return dict(return_cycle=due,conflict=conflict,retained=retained,extra=b.extra,reads=b.reads)
+        return dict(return_cycle=due,second=second,reverse=reverse,conflict=conflict,retained=retained,transferred=sorted(transferred),extra=b.extra,reads=b.reads)
     finally:b.save_policy()
 
 
@@ -197,5 +206,6 @@ async def fetch_ahead(d):
     # observe the cancelled extra identity followed by normal demand service.
     promotions = [await miss_cancel(d,gap) for gap in (0,1,2)]
     boundaries=await page_redirect_fence(d)
-    conflict=await insertion_conflict(d)
+    conflict=[await insertion_conflict(d),await insertion_conflict(d,second=True),
+              await insertion_conflict(d,second=True,reverse=True)]
     Path('fetch-ahead-summary.json').write_text(json.dumps(dict(hit=hit,cancel=cancel,promotions=promotions,boundaries=boundaries,conflict=conflict),indent=2)+'\n')

@@ -224,7 +224,7 @@ The deterministic seed is 101, cycle ceiling 10000 and adapter timeout 90 second
   requires seven one-cycle prefetched deliveries, seven used prefetch residencies
   and exactly nine unique line reads, rejecting a completion-driven fetch chain.
 - `capacity` reuses eight retained lines across redirects, then inserts a ninth.
-  Explicit access order makes FD0 the expected LRU victim; the other seven old
+  Explicit access order makes F90 the expected LRU victim; the other seven old
   lines must still deliver in one cycle. Invalidation must force a new line read.
 - `held-line` holds the oldest resident line with lookup qualified and read
   enable low while an already admitted ninth line inserts. The held line must
@@ -289,8 +289,8 @@ lookup of a modeled resident line must be delivered in that cycle.
   admission edge, never later until the demand's RAM grant. At least one gap
   must exercise that edge. Its demand latency may exceed the worst latency
   behind committed speculation by at most one probe delay.
-- `cold-line-1` to `cold-line-24` make four lines resident, admit `BASE+0xfb0`
-  without consuming it, start a demand for `BASE+0xfa0`, then redirect to the
+- `cold-line-1` to `cold-line-24` make eight lines resident, admit `BASE+0xf70`
+  without consuming it, start a demand for `BASE+0xf60`, then redirect to the
   cold line and consume its four words. At least one hold length must consume
   the cold line on the edge its slot is the victim of the other line's
   insertion. Data must stay exact, the next word must cost a cache refill, and

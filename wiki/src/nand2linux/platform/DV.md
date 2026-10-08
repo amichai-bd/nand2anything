@@ -3345,8 +3345,11 @@ MC read and permit a different demand. Matching demand at Q2, at Q3 MISS and
 after the cancelled answer distinguishes promotion from re-admission, with
 exact data, line counts and full drain. Page-end/RAM-end, wrong-path redirect,
 fence during extra lookup and a returning normal fill competing with a consumed
-ahead transfer all require concrete witnesses. The consumed transfer must
-survive arbitration, then remain a retained hit after another redirect. Seed101, 10000 clocks and 90s adapter
+ahead transfer all require concrete witnesses. Each consumed slot must survive arbitration independently, including two
+back-to-back ahead consumptions during a normal fill, in either slot order.
+Both transfers must insert and remain one-cycle retained hits after a window
+change/redirect; the same counterexample rejects the prior single-transfer
+window guard. Seed101, 10000 clocks and 90s adapter
 bound apply; these are simulation witnesses, not measured Linux gain.
 
 `n2l_icache_cancel` drives the public I cache/TQ cancellation input directly.
@@ -3361,14 +3364,23 @@ canonical `$error` severity and requires its exact file, hierarchy, message and
 matching `$stop` line, a successful compile, intentional test failure and no
 warnings/other RTL diagnostics or owned process leftovers. Its unit mutation
 checks reject mismatched names/lines, unrelated errors, warnings, `$fatal`,
-compile failure, successful test and timeout/cancellation. The shared expected
+compile failure, successful test, startup/refusal code2, signals and timeout/cancellation.
+Each invocation uses a fresh child build/test directory and replaces its
+qualification result with false before any producer starts. Only compile0 /
+intentional test1 with this invocation's canonical witness may qualify. The
+permanent startup control preserves a stale canonical log, actually compiles
+and invokes an unknown test target, and requires refusal2 with no current
+witness and rejected qualification. The shared expected
 `$fatal` classifier is unchanged. Existing D-cache/TQ tests retain inactive I cancellation.
 The composed dirty-code/fence test includes two no-op instructions before the
 fence in its cold landing line, allowing an original consumption-triggered
 memory-prefetch to remain owed when the fence reaches Execute. It still
-requires an actual speculative owner and its own terminal full-line array
-write before the sweep; extra cancelled misses cannot substitute for that
-witness. Its owner ledger separately tracks hit-only cancellation without
+requires an original tag6/ahead-false speculative owner and that same owner's
+terminal full-line array write within the fence-to-sweep window; a cancelled
+extra plus an unrelated demand fill cannot substitute for that witness.
+Nested owner fields are copied at each observed edge so subsequent lifecycle
+updates cannot change the recorded fence-time classification. Permanent
+oracle negatives reject that substitution and mismatched/out-of-window effects. Its owner ledger separately tracks hit-only cancellation without
 removing an unrelated owner or accepting duplicate completion.
 
 ## Pending-store concurrency verification (issue 175)

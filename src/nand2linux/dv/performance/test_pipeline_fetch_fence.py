@@ -1,5 +1,6 @@
 """A dirty D line, fence.i (D-cache clean), then fetch refills the new code from RAM; fence with owed I-cache terminal effects."""
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import cocotb
@@ -8,6 +9,17 @@ from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
 from src.nand2linux.dv.cache.cache_geometry import CacheGeometry
 from src.nand2linux.dv.platform.linux_driver import initialize, load_words, retire
 from .pipeline_fetch_fence_program import BASE, dirty_fence_program
+
+
+def require_original_prefetch_effect(owed,effects,fence_cycle,sweep_cycle):
+    original={line for line,owner in owed.items() if owner['tag']==6 and not owner['ahead']}
+    assert original, 'fence lacks an original speculative memory-prefetch owner'
+    matched=[r for r in effects if fence_cycle <= r['cycle'] < sweep_cycle and
+             r['ic_terminal'] and r['ic_terminal_line'] in original and r['ic_array_write'] and
+             not (r['ic_cancel'] and r['ic_cancel_line']==r['ic_terminal_line']) and
+             not (r['ic_hit_terminal'] and r['ic_hit_line']==r['ic_terminal_line'])]
+    assert matched, 'fence lacks its original speculative owner full-line array effect'
+    return matched
 
 
 @cocotb.test(timeout_time=2400, timeout_unit='us')
@@ -30,7 +42,7 @@ async def dirty_probe_fence(dut):
             await Timer(1,unit='ns')
             await ReadOnly()
             r = dict(cycle=cycle,**{name:int(getattr(dut,name).value) for name in fields})
-            r['owners_before'] = dict(owners)
+            r['owners_before'] = deepcopy(owners)
             rows.append(r)
             if r['ic_accept']:
                 assert r['ic_accept_line'] not in owners and len(owners)<2, r
@@ -96,7 +108,7 @@ async def dirty_probe_fence(dut):
         assert len(fences)==1, fences
         fence = fences[0]
         owed = {int(line):tag for line,tag in fence['owners_before'].items()}
-        assert owed and 6 in [o['tag'] for o in owed.values()], 'fence did not overlap an accepted speculative owner'
+        assert any(o['tag']==6 and not o['ahead'] for o in owed.values()), 'fence did not overlap an original speculative memory-prefetch owner'
         sweep = next(r for r in rows if r['cycle'] > fence['cycle'] and r['ic_clear_tags'])
         assert not sweep['owners_before'] and sweep['ic_owners_drained'], sweep
         resumed = next(r['cycle'] for r in rows if r['cycle'] > sweep['cycle'] and not r['ic_invalidating'])
@@ -125,12 +137,13 @@ async def dirty_probe_fence(dut):
                 assert r['ic_array_data'] == expected, (line,r,expected)
                 assert not r['ic_owners_drained'] and not r['ic_drained'], r
                 effects.append(r)
-        assert effects, 'fence did not cover an owed fill array effect'
+        original_effects=require_original_prefetch_effect(owed,effects,fence['cycle'],sweep['cycle'])
         eventual_idle = next(r['cycle'] for r in rows if r['cycle'] >= resumed and r['ic_drained'])
         Path('dirty-probe-fence-result.json').write_text(json.dumps(dict(
             cleaned=cleaned[0],refill=min(refills),fence=fence['cycle'],owed=owed,
             terminal_cycles=[r['cycle'] for r in terminal],
-            array_effect_cycles=[r['cycle'] for r in effects],sweep=sweep['cycle'],
+            array_effect_cycles=[r['cycle'] for r in effects],
+            original_prefetch_effect_lines=[r['ic_terminal_line'] for r in original_effects],sweep=sweep['cycle'],
             invalidation_ends=resumed,drained=eventual_idle,target_retire=target_retire),indent=2)+'\n')
     finally:
         Path('dirty-probe-fence.json').write_text(json.dumps(dict(

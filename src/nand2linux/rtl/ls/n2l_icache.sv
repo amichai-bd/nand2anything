@@ -131,6 +131,8 @@ module n2l_icache #(
     logic ahead_issue, ahead_pick_valid, ahead_pick;
     logic ahead_hit_any, ahead_hit_slot, ahead_hit_now, ahead_cancel_Q3H;
     logic ahead_transfer_valid, ahead_transfer_slot;
+    logic ahead_transfer_first_Q1H, next_ahead_transfer_first;
+    logic [1:0] ahead_owed, ahead_transfer_done, ahead_transfers_remaining;
     logic [1:0] ahead_hit, ahead_resident, ahead_owned;
     logic ahead_origin_valid_Q1H, next_ahead_origin_valid;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ahead_origin_Q1H, next_ahead_origin;
@@ -195,14 +197,20 @@ module n2l_icache #(
                 ahead_pick_valid = 1'b1;
                 ahead_pick = 1'(i);
             end
-            if (ahead_Q1H[i].valid && (ahead_Q1H[i].transfer ||
-                (last_consumed_Q1H && last_fetch_line_Q1H == ahead_Q1H[i].line)) &&
-                !ahead_transfer_valid) begin
-                ahead_transfer_valid = 1'b1;
-                ahead_transfer_slot = 1'(i);
-            end
+            ahead_owed[i] = ahead_Q1H[i].valid && (ahead_Q1H[i].transfer ||
+                (last_consumed_Q1H && last_fetch_line_Q1H == ahead_Q1H[i].line));
         end
+        ahead_transfer_valid = |ahead_owed;
+        // The older consumption inserts/touches first. A newer consumed slot
+        // cannot replace it merely because its fixed slot index is smaller.
+        ahead_transfer_slot = ahead_owed[ahead_transfer_first_Q1H] ?
+            ahead_transfer_first_Q1H : (ahead_owed[1] ? 1'b1 : 1'b0);
     end
+    assign ahead_transfer_done = ahead_transfer ? (2'b01 << ahead_transfer_slot) : 2'b00;
+    assign ahead_transfers_remaining = ahead_owed & ~ahead_transfer_done;
+    assign next_ahead_transfer_first = ahead_transfer && (|ahead_transfers_remaining) ?
+        !ahead_transfer_slot : ahead_transfer_slot;
+    `N2A_DFF_RST(ahead_transfer_first_Q1H, next_ahead_transfer_first, clk, buffer_reset)
     assign ahead_hit_any = |ahead_hit;
     assign ahead_hit_now = answered_Q3H && pipe_hit_Q3H && owner_Q1H[iss_owner_Q3H].ahead;
     assign ahead_cancel_Q3H = answered_Q3H && pipe_miss_Q3H &&
@@ -408,7 +416,7 @@ module n2l_icache #(
         last_consumed_Q1H ? last_fetch_line_Q1H : ahead_context_line_Q1H;
     assign ahead_context_change = ahead_origin_capture &&
         (!ahead_origin_valid_Q1H || ahead_origin_line != ahead_origin_Q1H) &&
-        (!ahead_transfer_valid || ahead_transfer);
+        !(|ahead_transfers_remaining);
     assign next_ahead_context_pending = ahead_origin_capture &&
         (!ahead_origin_valid_Q1H || ahead_origin_line != ahead_origin_Q1H) && !ahead_context_change;
     assign next_ahead_context_line = ahead_origin_line;
@@ -455,7 +463,14 @@ module n2l_icache #(
                     next_ahead[i].wanted = 1'b0;
                 end
             end
-            if (bypass || invalidate || inv_state_Q1H != INV_IDLE) next_ahead[i] = '0;
+            // An unconsumed offer may be cancelled by cache bypass; each
+            // consumed transfer remains owed until its own insertion, fence
+            // or reset, including when the other slot inserts first.
+            if (bypass) begin
+                next_ahead[i].wanted = 1'b0;
+                if (!next_ahead[i].transfer) next_ahead[i].valid = 1'b0;
+            end
+            if (invalidate || inv_state_Q1H != INV_IDLE) next_ahead[i] = '0;
         end
     end
     `N2A_DFF_ARRAY_RST_EN(ahead_Q1H, next_ahead, clk, 1'b1, rst)

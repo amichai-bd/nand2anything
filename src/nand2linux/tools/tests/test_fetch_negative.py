@@ -17,5 +17,5 @@ class InvalidCancelQualification(unittest.TestCase):
                        text.replace('n2l_icache_tq.sv','other.sv'),text.replace('%Error','%Fatal'),
                        text+'%Warning-WIDTH: another\n',text+'%Error: another\n'):
             self.assertFalse(qualifies(mutant,0,1))
-        for comp,test in ((1,1),(0,0),(0,75),(0,124),(0,130)):
+        for comp,test in ((1,1),(0,0),(0,2),(0,75),(0,124),(0,130),(0,-9),(0,-15),(0,255)):
             self.assertFalse(qualifies(text,comp,test))

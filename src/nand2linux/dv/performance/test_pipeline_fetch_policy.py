@@ -218,8 +218,8 @@ async def held_line_run(dut):
         for address in lines:
             await b.fetch(address)
             await b.quiet()
-        # Explicit consumption order makes FC0 oldest. Admit FB0, but do not
-        # consume it; then hold FC0 qualified while the distinct line inserts.
+        # Explicit consumption order makes F80 oldest. Admit F70, but do not
+        # consume it; then hold F80 qualified while the distinct line inserts.
         for address in lines:
             assert await b.fetch(address) == 1
         incoming = BASE+0xf70
@@ -229,7 +229,7 @@ async def held_line_run(dut):
             if any(k == 'ram' and line == incoming >> 4 for _,k,line,_ in b.admissions):
                 break
         else:
-            raise AssertionError('no fifth-line RAM admission')
+            raise AssertionError('no ninth-line RAM admission')
         start = b.n
         quiet = 0
         for _ in range(256):
@@ -246,12 +246,12 @@ async def held_line_run(dut):
         assert insertions, 'no insertion while the LRU line was held'
         assert all(r['fetch_lookup'] and not r['fetch_enable'] and
                    r['fetch_address'] == lines[0] for r in insertions)
-        # Qualified lookup cannot itself make FC0 recent, but must protect it
-        # from this insertion. FD0 is the oldest eligible victim instead.
-        # Consume FC0 last: its legitimate one-ahead FD0 prefetch must not
+        # Qualified lookup cannot itself make F80 recent, but must protect it
+        # from this insertion. F90 is the oldest eligible victim instead.
+        # Consume F80 last: its legitimate one-ahead F90 prefetch must not
         # complete before the immediate victim observation.
         assert [await b.fetch(address) for address in (*lines[2:],lines[0])] == [1]*7
-        assert await b.fetch(lines[1]) > 1, 'held-line protection did not evict eligible FD0'
+        assert await b.fetch(lines[1]) > 1, 'held-line protection did not evict eligible F90'
         await b.quiet()
     finally:
         b.save_policy()
@@ -282,11 +282,11 @@ async def fetch_policy(dut):
             await b.quiet()
         for _ in range(3):
             assert [await b.fetch(address) for address in lines] == [1]*8
-        assert await b.fetch(lines[0]) == 1  # FD0 is now the exact oldest line
+        assert await b.fetch(lines[0]) == 1  # F90 is now the exact oldest line
         await b.fetch(BASE+0xf70)
         await b.quiet()
         assert [await b.fetch(address) for address in (*lines[2:],lines[0])] == [1]*7
-        assert await b.fetch(lines[1]) > 1, 'fifth distinct line did not evict the LRU FD0'
+        assert await b.fetch(lines[1]) > 1, 'ninth distinct line did not evict the LRU F90'
         await b.quiet()
         reads = len(b.reads)
         await b.tick(invalidate=1,fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)
