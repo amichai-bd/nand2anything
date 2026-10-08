@@ -49,12 +49,14 @@ The default system clock is **25 MHz**. Different clocks require an explicit
 owning specification and validation; see the [FPGA BKM](../bkm/bkm_fpga.md).
 Mario's [Game Boy-rate enables](../src/nand2mario/core/HAS.md#initial-timebase-interface)
 stay inside that domain. Doom's [board wrapper](../src/nand2doom/fpga/HAS.md)
-owns SDRAM phase. Canonical Linux runs its CPU, CLINT and memory controller
-at **25 MHz** with a 180-degree SDRAM device clock and **25 MHz** pixels on the
-DE2-115; its software-visible timebase (CLINT `mtime`, 16550 divisor) keeps
-12.5 MHz units, which the board top scales by `CLK_SCALE`. The
-[platform owner](../src/nand2linux/platform/HAS.md) and the
-[DE2-115 board page](../src/nand2linux/fpga/DE2-115.md) own these facts.
+owns SDRAM phase. Canonical Linux runs its CPU, memory controller, caches
+and peripherals at **25 MHz**, its SDRAM controller and IO at **100 MHz**, and
+its SDRAM device clock at **100 MHz**, nominally **-3 ns** relative to the
+controller clock. Pixels remain **25 MHz** on the DE2-115; software-visible
+time (CLINT `mtime`, 16550 divisor) keeps 12.5 MHz units, scaled by `CLK_SCALE`.
+The [platform owner](../src/nand2linux/platform/HAS.md) and
+[DE2-115 clock table](../src/nand2linux/fpga/DE2-115.md#board-facts)
+own the clock domains and phase contract.
 Intermediate boot profiles do not redefine other destinations.
 
 ### nand2linux board
