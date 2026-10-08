@@ -121,6 +121,80 @@ int main(void) {
 }
 """
 
+# Independent scalar contract for modulo32 coordinates. Unlike the upstream
+# do/while span (whose invalid-count I_Error never returns), the existing port
+# writes no pixels for a nonpositive count. Check that boundary separately
+# from the positive-count upstream equivalence test above.
+# Independent scalar form of prior main: nonpositive counts write no bytes.
+# Pinned upstream do/while spans are tested only with valid nonempty inputs.
+DRAW_SCALAR_REFERENCE = """
+static void maintained_R_DrawColumn(void) {
+    int count = dc_yh - dc_yl + 1;
+    for (int i = 0; i < count; i++) {
+        uint32_t frac = (uint32_t)dc_texturemid +
+            ((uint32_t)(dc_yl + i) - (uint32_t)centery) * (uint32_t)dc_iscale;
+        ylookup[dc_yl + i][columnofs[dc_x]] = dc_colormap[dc_source[(frac >> 16) & 127]];
+    }
+}
+static void maintained_R_DrawSpan(void) {
+    int count = ds_x2 - ds_x1 + 1;
+    uint32_t initial = (((uint32_t)ds_xfrac << 10) & 0xffff0000u) |
+                       (((uint32_t)ds_yfrac >> 6) & 0xffffu);
+    uint32_t step = (((uint32_t)ds_xstep << 10) & 0xffff0000u) |
+                    (((uint32_t)ds_ystep >> 6) & 0xffffu);
+    for (int i = 0; i < count; i++) {
+        uint32_t position = initial + (uint32_t)i * step;
+        unsigned spot = ((position >> 4) & 0xfc0u) | (position >> 26);
+        ylookup[ds_y][columnofs[ds_x1] + i] = ds_colormap[ds_source[spot]];
+    }
+}
+"""
+DRAW_BOUNDARY_MAIN = """
+typedef struct { byte before[16], pixels[SCREENWIDTH * SCREENHEIGHT], after[16]; } guarded_screen;
+static guarded_screen screens[2];
+static const uint32_t values[] = {0, 1, 0xffff, 0x10000, 0x7fffff,
+                                  0x800000, 0x7fffffff, 0x80000000, 0xffffffff};
+static void target(int which) {
+    for (int y = 0; y < SCREENHEIGHT; y++) ylookup[y] = screens[which].pixels + y * SCREENWIDTH;
+}
+int main(void) {
+    byte map[256], texture[256], flat[4096];
+    for (int i = 0; i < 256; i++) { map[i] = (byte)(i ^ 0xa5); texture[i] = (byte)(i * 17 + 3); }
+    for (int i = 0; i < 4096; i++) flat[i] = (byte)(i * 13 + (i >> 8));
+    dc_source = texture; ds_source = flat; dc_colormap = ds_colormap = map;
+    for (int x = 0; x < SCREENWIDTH; x++) columnofs[x] = x;
+    centery = 100;
+    int cases = 0;
+    for (unsigned f = 0; f < sizeof values / sizeof values[0]; f++)
+    for (unsigned step = 0; step < sizeof values / sizeof values[0]; step++)
+    for (int count = -3; count <= 17; count++)
+    for (int alignment = 0; alignment < 4; alignment++) {
+        memset(screens, 0x69, sizeof screens);
+        dc_x = SCREENWIDTH - 4 + alignment; dc_yl = count > 0 ? SCREENHEIGHT - count : 0;
+        dc_yh = dc_yl + count - 1;
+        dc_texturemid = (fixed_t)values[f]; dc_iscale = (fixed_t)values[step];
+        target(0); maintained_R_DrawColumn(); target(1); R_DrawColumn();
+        if (memcmp(&screens[0], &screens[1], sizeof screens[0])) {
+            printf("column boundary differs f=%u step=%u count=%d alignment=%d\\n", f, step, count, alignment);
+            return 1;
+        }
+        memset(screens, 0x69, sizeof screens);
+        ds_y = SCREENHEIGHT - 1;
+        ds_x1 = count > 0 ? ((SCREENWIDTH - count) & ~3) + alignment : SCREENWIDTH - 1; ds_x2 = ds_x1 + count - 1;
+        ds_xfrac = (fixed_t)values[f]; ds_yfrac = (fixed_t)~values[f];
+        ds_xstep = (fixed_t)values[step]; ds_ystep = (fixed_t)~values[step];
+        target(0); maintained_R_DrawSpan(); target(1); R_DrawSpan();
+        if (memcmp(&screens[0], &screens[1], sizeof screens[0])) {
+            printf("span boundary differs f=%u step=%u count=%d alignment=%d\\n", f, step, count, alignment);
+            return 1;
+        }
+        cases++;
+    }
+    printf("boundary cases=%d identical\\n", cases);
+    return 0;
+}
+"""
+
 # Host harness: one random visplane workload (frames of R_FindPlane,
 # R_CheckPlane and seg-loop top[] writes) through the upstream and the lazily
 # filling bodies. Plane selection, ranges and every top[] byte a reader can see
@@ -558,6 +632,21 @@ class N2dDoomToolTests(unittest.TestCase):
                                     timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("columns=20000 spans=20000 identical", result.stdout)
+
+    def test_drawer_empty_remainder_and_wrap_boundaries(self) -> None:
+        compiler = shutil.which("cc") or shutil.which("gcc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
+        program = (DRAW_HARNESS_PRELUDE + DRAW_SCALAR_REFERENCE + n2d_doom.DRAW_COLUMN
+                   + n2d_doom.DRAW_SPAN + DRAW_BOUNDARY_MAIN)
+        with tempfile.TemporaryDirectory() as directory:
+            source, binary = Path(directory) / "draw.c", Path(directory) / "draw"
+            source.write_text(program)
+            subprocess.run([compiler, "-O2", "-fwrapv", "-Wall", "-Werror", "-o",
+                            str(binary), str(source)], check=True, timeout=60)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("boundary cases=6804 identical", result.stdout)
 
     def test_status_bar_persistence_keeps_full_copy_cases(self) -> None:
         hook = n2d_doom.DISPLAY_ACQUIRE

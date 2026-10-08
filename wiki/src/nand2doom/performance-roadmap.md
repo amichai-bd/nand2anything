@@ -49,6 +49,18 @@ scheduling screens, matched deterministic gain, production state qualification
 and the unmet four-raster goal tracked by
 [#349](https://github.com/amichai-bd/nand2anything/issues/349).
 
+## Measured drawer follow-up
+
+The [#368 drawer study](performance-drawers-368.md) selects remainder-first
+4x loops and bit-equivalent unsigned column coordinates. Fresh useful-work
+accounting subtracts polling time, rather than request-to-flip waits that
+include concurrent game work. The selected two-frame screen reaches five then
+four rasters, but the second game state differs from baseline. Twenty-frame
+production cadence averages 1,911,000 cycles/frame (13.08216 simulated FPS),
+with eleven five-raster and nine four-raster frames. #349 remains unmet.
+The separately coordinated reviewed-main physical baseline is about 11.903 FPS
+in three 120-second windows; no candidate physical FPS is claimed.
+
 ## Historical measured baseline
 
 The historical design measured is the six-stage pipelined `n2d_rv32im_core`

@@ -22,9 +22,11 @@ The deterministic image SHA-256 is
 Each design renders game tics/leveltime 6 and 8, maketic 8 and 10,
 PRNG index 55, RNG indices 70 and 72, and framebuffer CRCs
 `53dfbd59` and `1f829633`. Both intervals are 2,100,000 clocks.
-Busy work is interval minus the recorded swap wait, not PMON stall subtraction.
+The original busy proxy is interval minus request-to-flip time. It is not
+useful-work time: game logic can overlap the pending swap. The #368 fresh
+profile below corrects that interpretation using actual polling time.
 
-| Policy | Wait frame 1 / 2 | Busy frame 1 / 2 | Mean busy gain vs base |
+| Policy | Wait frame 1 / 2 | Original proxy frame 1 / 2 | Mean proxy reduction vs base |
 | --- | --- | --- | --- |
 | #347 base | 254,300 / 332,696 | 1,845,700 / 1,767,304 | — |
 | IDLE-only | 260,726 / 338,814 | 1,839,274 / 1,761,186 | 6,272 (0.347%) |
@@ -54,7 +56,7 @@ All runs pass the harness and first-scene oracle. Each production gameplay
 interval remains **2,100,000 clocks: five rasters, 11.905 FPS at 25 MHz**.
 The #349 goal of four rasters with margin is **not met**.
 
-| Policy | End game tics | Wait frame 1 / 2 | Busy frame 1 / 2 | Busy above 1,680,000 frame 1 / 2 |
+| Policy | End game tics | Wait frame 1 / 2 | Original proxy frame 1 / 2 | Original proxy above 1,680,000 frame 1 / 2 |
 | --- | --- | --- | --- | --- |
 | #347 base | 9 / 12 | 396,706 / 393,249 | 1,703,294 / 1,706,751 | 23,294 / 26,751 |
 | IDLE-only | 8 / 11 | 292,415 / 401,954 | 1,807,585 / 1,698,046 | 127,585 / 18,046 |
@@ -96,3 +98,27 @@ python3 src/nand2doom/tools/n2d_perf.py --backend sdram --variant deterministic 
 RTL at later review commits is qualified by identical synthesis/performance
 source dependencies to the selected screen, together with final regression,
 render oracle, diagram and both-board Quartus validation recorded in the PR.
+
+## Useful-work correction from #368
+
+The fresh production profile at `2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d`
+reproduces the selected #348 firmware and RTL. `wait` is swap-request-to-flip
+latency, which includes game work running while a bank swap is pending;
+`spin` is polling-start-to-flip time. The previous gaps of 100,059 / 17,620
+were therefore optimistic proxies, not useful-work deficits.
+
+The fresh poll times are 259,875 / 318,725 clocks. Subtracting them from the
+two 2,100,000-clock intervals gives **1,840,125 / 1,781,275 useful clocks**,
+with deficits of **160,125 / 101,275** against 1,680,000. The retirement-interval
+profile independently labels polling as 259,878 / 318,733 clocks (3 / 8
+boundary clocks of difference). It adds Resume's 130,574 clocks when matching
+absolute trace timestamps to relative report windows; frame retirement counts
+reconcile within one edge. Polling and useful copying inside the same acquire
+function remain separate.
+
+This correction does not change the measured five-raster frame times or the
+#348 selection. The deterministic matched polling-time reduction is 7,479
+clocks/frame, close to the original 7,481 request-time proxy. Production
+comparisons remain qualified by their different game states. The
+[#368 software study](performance-drawers-368.md) owns subsequent useful-work
+profiling; neither request-time proxy nor stall subtraction establishes #349.

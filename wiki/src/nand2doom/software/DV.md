@@ -358,25 +358,28 @@ at the completed-scene seam cannot bypass front-to-back preparation.
 
 ## Register-resident drawer equivalence
 
-The [drawer rewrite](MAS.md#register-resident-drawers) must not change a
-pixel. `test_n2d_doom.py` covers it at two levels, both from the pinned engine
-archive (skipped only when the LFS object is absent):
+The [drawer rewrite](MAS.md#register-resident-drawers) must preserve every
+pixel and game state. `test_n2d_doom.py` checks the pinned active upstream
+seams, idempotence, and rejection of modified or partial rewrites.
 
-- the seam replaces exactly the two active bodies, is idempotent, and rejects
-  a changed upstream body or a partial rewrite;
-- a host C harness compiles the upstream and rewritten drawers side by side
-  and draws 20,000 seeded random columns and 20,000 random spans (counts below
-  zero, wrapping `frac`, negative and large steps, every remainder length)
-  into two screens that must stay byte-identical. Swapping two stores or
-  narrowing one texel mask fails it.
+The existing host harness compares 20,000 seeded columns and 20,000 valid,
+nonempty spans directly against pinned upstream. Upstream span do/while
+semantics assume nonempty input: empty or negative spans must never be passed
+to that oracle. A separate independent scalar form of the prior maintained
+main contract checks 6,804 boundary cases, including nonpositive counts with
+no writes, all remainder lengths, right/bottom edges, guard bytes, negative
+and large steps, and modulo-32-bit wrapping coordinates. Changing the column
+encoding shift or removing the empty-span guard must fail this test.
 
-Whole-frame equivalence compares the unpatched and patched render-verification
-images over the same input script under a fixed time base: the melt wipe after
-`-warp 1 1`, the first scene, and 45 gameplay frames with walking, turning,
-the automap and the menu. Every framebuffer CRC must match. Deterministic time
-derives from retired instructions, so this comparison holds game time fixed
-per frame; the native harness then confirms the scene oracles on the patched
-production image.
+Whole-frame equivalence uses an instruction-independent fixed time base:
+compare at least 20 gameplay frames plus scene, melt wipe, menu and automap.
+Require matching tic, level time, random indices, fuzz position, mode/view
+state and framebuffer CRC, with ELF-resolved wipe call witnesses. Scratch ISS
+results qualify software state/pixels only, never RTL timing or admissibility;
+strict load/store alignment controls are required. The native harness must
+also pass the unchanged state-qualified render-verification oracle.
+Production comparisons qualify the actual start/end game state before
+claiming equal-work savings; matching framebuffer CRC alone is insufficient.
 
 ## Persistence and visplane equivalence
 
