@@ -1,17 +1,19 @@
 """100 MHz pin oracle with a bounded I/O propagation envelope.
 
 This checks digital capture against BOTH extremes, not physical closure.
-External ISSI/board input delay is [1.7,7.0] ns. The simulated internal
-input-path envelope is [2,5] ns: earliest next-beat change at +3.7 ns
-and latest beat validity at +12 ns from device launch. At the -3 ns
-phase these leave 0.7 ns hold and 1 ns setup at the selected edge.
-Actual register timing/skew and this envelope require exact-fit STA.
+External ISSI/board input delay remains [1.7,7.0] ns. The outward
+pad-to-D envelope [1.4,4.0] ns covers all fitted09de996 input transitions.
+At nominal -3 ns, data is valid by READ+28 ns and the next beat may change
+at +30.1 ns. Terminal-register and clock terms are checked separately in
+sdram_io_window: conservative setup/hold margins are 0.740/0.400 ns.
+The ideal-clock digital campaign and exact-fit STA remain separate evidence.
 """
 import os
 import cocotb
 from cocotb.triggers import Timer
 from src.nand2linux.dv.memory.sdram_board_device import Device, POISON, WRITE, READ
 from src.nand2linux.dv.memory.sdram_g3_oracle import Operation, addresses, pattern
+from src.nand2linux.dv.memory.sdram_io_window import PAD_MIN_PS, PAD_MAX_PS
 
 
 class Driver:
@@ -44,11 +46,17 @@ class Driver:
                             ('request_mask', op.mask)):
             getattr(d, name).value = int(value)
         # Starts 100 ps after the controller rising edge. Earliest change
-        # of the previous beat: device edge -3 ns + input min 1.7 + IO min 2.
-        await Timer(700 - self.start_offset_ps, unit='ps')
+        # of the previous beat: -3ns + external1.7ns + pad minimum1.4ns.
+        earliest = -3000 + 1700 + PAD_MIN_PS
+        # An off-edge reset may arrive after this transition; its asynchronous
+        # safe-output checks already invalidated the old read window.
+        assert earliest >= self.start_offset_ps or reset
+        poison_at = max(earliest, self.start_offset_ps)
+        if poison_at > self.start_offset_ps:
+            await Timer(poison_at - self.start_offset_ps, unit='ps')
         self.start_offset_ps = 100
         d.device_data.value = POISON
-        await Timer(4300, unit='ps')
+        await Timer(5000 - poison_at, unit='ps')
         d.clk.value = 0
         await Timer(2000, unit='ps')
         # Device accepts the command 7 ns after the physical register launch.
@@ -67,18 +75,18 @@ class Driver:
         else:
             old_launch = POISON
             d.device_drive.value = 1
-        await Timer(2000, unit='ps')
-        # Previous device edge was -3 ns; its latest data arrival is +12 ns,
-        # so this beat reaches the I/O-register D input at +9 ns.
+        latest = -3000 + 7000 + PAD_MAX_PS
+        await Timer(latest - 7000, unit='ps')
+        # Previous launch was -3ns; external7ns + pad4ns arrives at +8ns.
         d.device_data.value = old_launch
         if self.hold_before_capture:
             # Internal minimum1ns makes next beat's earliest transition
             # -3+1.7+1=-0.3ns before capture; maximum arrival stays unchanged.
-            await Timer(700, unit='ps')
+            await Timer(7000 + 1700 + 1000 - latest, unit='ps')
             d.device_data.value = POISON
             await Timer(200, unit='ps')
         else:
-            await Timer(900, unit='ps')
+            await Timer(9900 - latest, unit='ps')
         aligned = not self.crossing or ((self.total + 1) % 4 == 0)
         accepted = valid and not reset and aligned and bool(int(d.request_ready.value))
         if self.crossing and aligned:

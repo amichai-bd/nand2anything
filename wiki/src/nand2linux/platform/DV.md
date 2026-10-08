@@ -3561,17 +3561,54 @@ views, warm intent at optional-refresh age, REINIT, and off-edge cold assertion
 while a READ is in flight. It checks immediate safe IO/OE, no stale response,
 CPU-synchronized release and phase startup before a new transaction.
 
-`sdram_io_window.py` checks both latest valid data (max access, board and
-internal propagation plus setup) and earliest next-beat change (min hold,
-board and internal propagation plus capture hold). The assumed external
-[1.7, 7] ns and internal [2, 5] ns envelope gives latest beat-zero arrival
-at READ launch +29 ns and earliest beat-one transition at +30.7 ns.
-Capture is +30 ns; line transfer is +40 ns. Early capture, late/wrong-beat
-capture, insufficient minimum propagation, wrong phase and excessive maximum
-propagation must fail. The Python pin campaign schedules these transitions
-independently; poisoned-before-valid alone does not establish hold safety.
-Fit/STA must prove the actual IO paths satisfy both sides of this envelope
-and the SDC's unrelaxed next-beat hold check.
+`sdram_io_window.py` keeps the external ISSI/board [1.7,7.0] ns budget
+separate from pad-to-D [1.4,4.0] ns propagation. These outward bounds cover
+all 384 input transitions of fitted `09de996` (32 DQ pins, rise/fall, three
+corners, setup/hold). Measured pad-to-D is [1.453,3.594] ns; FF-inclusive
+TimeQuest data delay is [1.565,3.834] ns. The earlier assumed [2,5] ns
+interval is superseded, not relabeled as measured evidence.
+
+Beat zero is valid by READ +28 ns and beat one can change at READ +30.1 ns;
+nominal capture remains +30 ns and line transfer +40 ns. Terminal FF timing
+and clock-network/skew/uncertainty terms are checked separately: setup
+terminal upper 0.250 ns, hold terminal lower 0.110 ns, signed setup clock
+correction lower -1.010 ns and hold correction lower +0.190 ns. Their combined
+setup guard is 1.260 ns and signed hold guard is -0.300 ns. Thus conservative
+setup/hold margins are 0.740/0.400 ns, without any hold multicycle. Positive
+terminal hold timing is not pad propagation; the signed hold guard accounts
+for the actual timing-check aperture and clock relationship.
+
+Reproduce the fit-envelope qualification with:
+
+```sh
+python3 -B -m src.nand2linux.tools.n2l_sdram_input_budget \
+  --dq workdir/n2l-361-gate1/dq-delays.json \
+  --timing workdir/n2l-361-gate1/timing-audit.json \
+  --measured 09de996ec0263dbd6d13833800181fbca11c34e4 \
+  --out workdir/evidence/fitted-input-envelope-proof.json
+python3 -B -m unittest src.nand2linux.dv.memory.test_sdram_io_window \
+  src.nand2linux.tools.tests.test_sdram_input_budget
+```
+
+The checker visits every pin/transition/corner/check, requires unchanged
+13 ns setup and true next-beat 3 ns hold relationships, and verifies separate
+pad, terminal and clock bounds. It rejects missing transitions, source/clock
+drift, inconsistent terminal decomposition, hold relaxation, timing failure
+and unconstrained paths. Register/clock corrections are derived from actual
+STA slack and the independently reported data delay; their observed ranges
+are setup[-1.001,-0.662] ns and hold[0.192,0.281] ns. They include skew,
+uncertainty and pessimism removal rather than being added to the pad path.
+Keeping the old max 5 ns would give conservative setup -0.260 ns and cannot
+qualify; max 4 ns retains 0.406 ns over measured propagation maximum.
+
+The Python pin campaign independently schedules latest validity and earliest
+next-beat transition. Early capture, late/wrong-beat capture, insufficient
+minimum propagation, wrong phase and excessive maximum propagation must
+fail. At min 1.4 ns the next transition is 100 ps after nominal capture; the
+cold assertion case suspends that obsolete read window only while reset is
+asserted, preserving the exact clock phase and safe-output checks. Poison
+before valid alone is insufficient. Future physical fits must requalify the
+bounds; this proof does not independently declare the board gate accepted.
 
 `n2l_boot_dma_fast_pin` runs the full serial manifest, CRC, stored-image
 readback and release over the physical pin oracle, including the upper-chip

@@ -267,12 +267,15 @@ rule 6; request and payload registers still obey rule 2.
 - Capture at +30 ns also needs the **next beat's minimum hold**. The -7
   datasheet gives tAC max 5.4 ns (the 6 ns access budget is conservative)
   and tOH min 2.7 ns. Beat one launches at +27 ns. With the documented
-  external minimum 1.7 ns and an assumed internal minimum 2 ns, its earliest
-  transition at the input register is +30.7 ns; setup uses external maximum
-  7 ns and assumed internal maximum 5 ns, yielding latest beat-zero arrival
-  +29 ns. These are DV budgets, not measured placement facts. Full fit must
-  establish both bounds and retain v9's next-beat +3 ns hold relationship,
-  with no DQ hold multicycle. See the
+  external minimum 1.7 ns and outward pad-to-D minimum 1.4 ns, its earliest
+  transition is+30.1 ns. External maximum 7 ns plus pad maximum 4 ns gives
+  latest beat-zero arrival+28 ns. These bounds cover fitted `09de996` pad-to-D
+  extrema [1.453,3.594] ns; the former assumed [2,5] ns budget is superseded.
+  Terminal FF and clock/skew/uncertainty terms remain separate, as derived in
+  the [owning MAS](MAS.md#sdram-device-clock-and-read-capture): conservative
+  setup/hold margins 0.740/0.400 ns; actual unrelaxed DQ hold minimum +0.457 ns.
+  Future fits must establish these bounds and retain v9's next-beat+3 ns
+  hold relationship, with no DQ hold multicycle. See the
   [ISSI datasheet](https://www.issi.com/WW/pdf/42-45R-S_86400D-16320D-32160D.pdf).
 - A board bench check repeats the #222 stored-image digest verification
   before the target is accepted.

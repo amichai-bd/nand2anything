@@ -575,9 +575,27 @@ Its input setup multicycle selects the intended 13 ns launch-to-capture
 relationship, only to DQ input registers. **No input hold multicycle** is
 permitted: the next beat is launched 3 ns before capture. Actual fit must
 prove the input-path minimum delay and all setup/hold corners. The independent
-[digital window oracle](DV.md#100-mhz-controller-and-crossing) tests an
-explicit internal [2,5] ns envelope, including unsafe-envelope and early/late
-mutants. That assumed envelope is not measured pad timing.
+[digital window oracle](DV.md#100-mhz-controller-and-crossing) uses outward
+pad-to-D bounds [1.4,4.0] ns qualified against all 384 rising/falling input
+transitions of fitted source `09de996`. Actual pad-to-D extrema are
+[1.453,3.594] ns; FF-inclusive TimeQuest data delays are [1.565,3.834] ns.
+These quantities must not be conflated. The former assumed [2,5] ns interval
+excluded the measured fast-corner minimum and is no longer the acceptance
+budget. Keeping max 5 ns would also fail the conservative setup calculation
+once terminal FF and clock terms are included.
+
+The terminal setup arc is bounded above by 0.250 ns; the positive terminal
+hold arc is bounded below by 0.110 ns. Signed clock-network/uncertainty
+corrections are bounded below by -1.010 ns for setup and +0.190 ns for hold.
+The corrections include actual launch/latch clock skew, uncertainty and
+pessimism removal; they are separate from external [1.7,7.0] ns and pad
+propagation. The hold arc is a timing-check term, not additional pad delay:
+its positive TimeQuest contribution reduces the required D-input hold.
+The conservative margins are13-7-4-0.250-1.010=0.740 ns setup and
+1.7+1.4+0.110-3+0.190=0.400 ns hold. Actual fitted unrelaxed DQ hold minimum
+is +0.457 ns. Future fits must requalify these clock/register bounds; they
+are not generic FPGA guarantees. RTL, PLL, QSF and SDC remain identical to
+the actual fitted `09de996` source.
 
 A whole-period/in-phase device shift registers a newly launched command one
 period later. It is an invalid production phase. The board forwards c2 to
