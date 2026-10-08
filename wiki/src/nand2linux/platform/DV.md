@@ -3548,3 +3548,96 @@ occupancy beats from `SDRAM_BURST_BEATS`, which is also part of the report's
 source identity. Fast and Standard A/B compare IPC and fetch/fill latency at
 the committed source; Quartus closure and physical boot/digest/donut evidence
 remain separate acceptance gates.
+
+## 100 MHz controller and IO verification
+
+Issue #361 retains the 25 MHz MC, boot owner, CPU, cache/TQ and peripheral
+contracts. The independent Python device derives -7 timing bounds in
+nanoseconds and checks actual pins at the device acceptance edge, rather
+than inferring commands from controller state. `n2l_sdram_fast_io` covers
+all banks, row/column boundaries and all sixteen line byte lanes under load
+and refresh. `n2l_sdram_fast_crossing` adds registered 4:1 request/credit/hold
+views, warm intent at optional-refresh age, REINIT, and off-edge cold assertion
+while a READ is in flight. It checks immediate safe IO/OE, no stale response,
+CPU-synchronized release and phase startup before a new transaction.
+
+`sdram_io_window.py` checks both latest valid data (max access, board and
+internal propagation plus setup) and earliest next-beat change (min hold,
+board and internal propagation plus capture hold). The assumed external
+[1.7, 7] ns and internal [2, 5] ns envelope gives latest beat-zero arrival
+at READ launch +29 ns and earliest beat-one transition at +30.7 ns.
+Capture is +30 ns; line transfer is +40 ns. Early capture, late/wrong-beat
+capture, insufficient minimum propagation, wrong phase and excessive maximum
+propagation must fail. The Python pin campaign schedules these transitions
+independently; poisoned-before-valid alone does not establish hold safety.
+Fit/STA must prove the actual IO paths satisfy both sides of this envelope
+and the SDC's unrelaxed next-beat hold check.
+
+`n2l_boot_dma_fast_pin` runs the full serial manifest, CRC, stored-image
+readback and release over the physical pin oracle, including the upper-chip
+masked tail. `n2l_boot_dma_fast_soc` covers DMA read/write, first CPU retire,
+warm reload, late engine readiness, and held drain witness. Warm host writes
+are issued only after platform readiness, as required by the supervisor;
+a stream of new instruction lines provides pending traffic after the cache
+initialization sweeps. Legacy clock-profile campaigns remain separate.
+
+The simulation-only SV device uses an automatic task frame for every delayed
+beat. Its fast input delay exceeds the 10 ns beat period, so shared delayed
+NBA temporaries cannot carry the transport values: each scheduled beat must
+retain its own value until publication. Python pin timing remains independent
+of that composed model.
+
+### Exact reset/SVA diagnostic admission
+
+`n2l_sdram_fast_lint.v` is dedicated to #361. It admits only the exact
+SYNCASYNCNET subjects and declaration paths recorded in its source. Relative
+and absolute-path spellings name the same declarations. Existing controls
+remain unchanged. Controller/IO/crossing state asserts reset asynchronously;
+concurrent assertions observe that same reset in `disable iff`, preserving
+the canonical assertion inclusion, sampling and severity. CPU release is
+synchronized; the related fast domain retains the next-edge release timing
+check. Fixture protocol/model uses of the external reset are synchronous
+observations, while its release synchronizer asserts asynchronously.
+
+Strict inventories are collected for every affected composition without the
+new admission control, alongside controlled compile results. A controlled
+compile is a qualified PASS with its admitted warning inventory; it is not
+an uncontrolled zero-warning PASS. Admission guards bind control bytes,
+source closure and target parameters, and reject a different reset subject,
+changed declaration path, broadened match or unqualified composition.
+
+`n2l_sdram_fast_capture_early` and `_late` run the unchanged physical pin
+oracle against CAPTURE2/4 RTL profiles and require incorrect beat data. The
+`n2l_sdram_fast_hold_negative` campaign keeps CAPTURE3 and maximum arrival
+unchanged while reducing internal minimum propagation to1 ns: next-beat
+change is0.3 ns before capture and the oracle rejects the line. These negative
+budgets do not claim the placed hardware has that propagation.
+
+The fast fixture's DV-only peer faults exercise an unowned response and two
+reinit completions before aligned delivery. They deliberately trip the
+unchanged `cross_response_owner` and `cross_reinit_overrun` concurrent
+assertions. `n2l_memory_negative.py` accepts only the exact named $error/stop
+pair with successful compilation and the observed nonzero test status;
+warning, timeout, build failure or a different error cannot qualify. It
+preserves severity and remains separate from the shared expected-$fatal
+oracle. `n2l_sdram_crossing_stale_credit` withdraws fast peer readiness after
+credit publication, proving one mailbox admission, stable retained payload,
+no second credit, and one physical operation after readiness returns.
+
+For structural checks, run the host compile gate before the bounded command:
+
+```sh
+setsid --wait timeout --signal=TERM --kill-after=10s 90s python3 -B src/nand2linux/tools/n2l_memory_crossing.py --elaborate --netlist workdir/memory-netlist.json --out workdir/memory-crossings.json
+python3 -B -m unittest src.nand2linux.tools.tests.test_memory_crossing src.nand2linux.tools.tests.test_memory_negative src.nand2linux.tools.tests.test_sdram_fast_lint
+```
+
+The flattened AST lists every conservative product register pair, excluding
+DV observation registers. It verifies registered request/next-edge sources,
+request qualification through controller state capture and IO decode,
+aligned hold writes, all fast-to-slow sources, CPU-domain MC state and exact
+nonempty SDC collection membership. Request taint uses a least fixed point
+so a dependency cycle cannot hide a raw request. Negative checks remove
+qualifiers or hold enables, inject a bypass/new source, move the MC clock,
+broaden source collections or add forbidden hold/clock-wide exceptions.
+This structural check does not replace TimeQuest recovery/hold/setup or
+actual post-fit register membership/IOE placement reports.

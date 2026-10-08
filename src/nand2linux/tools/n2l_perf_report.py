@@ -300,6 +300,7 @@ def phase_metrics(raw, phases, burst_beats=8):
     }
     reads = c('sdram.cmd.read')
     writes = c('sdram.cmd.write')
+    controller_cycles = sum(c(f'sdram.phase.{k}') for k in ('idle','timing','data','refresh','other')) or cycles
     m['memory'] = {
         'mc_grants': {k: c(f'mc.grant.{k}') for k in ('fetch', 'fill', 'data', 'write')},
         'mc_forwards': {k: c(f'mc.forward.{k}') for k in ('fetch', 'fill', 'data')},
@@ -307,9 +308,10 @@ def phase_metrics(raw, phases, burst_beats=8):
         'mc_idle_with_work': _ratio(c('mc.idle_with_work'), cycles),
         'sdram_commands': {k: c(f'sdram.cmd.{k}') for k in ('read', 'write', 'activate', 'precharge', 'refresh')},
         'sdram_row_relation': {k: c(f'sdram.act.{k}') for k in ('row_same', 'row_conflict', 'row_first')},
-        'sdram_data_bus_utilization': _ratio(burst_beats * (reads + writes), cycles),
-        'sdram_busy': _ratio(c('sdram.busy.cycles'), cycles),
-        'sdram_refresh_share': _ratio(c('sdram.phase.refresh'), cycles),
+        'sdram_controller_cycles': controller_cycles,
+        'sdram_data_bus_utilization': _ratio(burst_beats * (reads + writes), controller_cycles),
+        'sdram_busy': _ratio(c('sdram.busy.cycles'), controller_cycles),
+        'sdram_refresh_share': _ratio(c('sdram.phase.refresh'), controller_cycles),
         'sdram_blocked_refresh_cycles': c('mc.sdram_blocked.refresh'),
         'sdram_blocked_busy_cycles': c('mc.sdram_blocked.busy'),
         'line_bytes_per_cycle': _ratio(16 * (reads + writes), cycles),

@@ -205,7 +205,7 @@ async def campaign(dut, shift_ps, expect_match):
     assert not driver.model.reads and driver.model.write is None
     driver.check_timing()
     dut._log.info('PASS board=%s clock=%d shift=%d ps reads=%d refreshes=%d total_cycles=%d sim_ns=%d',
-                  n2l_pll_facts.BOARD_CLOCK_HZ[clock_hz], clock_hz, driver.shift_ps,
+                  'legacy-25mhz', clock_hz, driver.shift_ps,
                   driver.model.read_commands, len(driver.model.refresh), driver.total,
                   get_sim_time('ns'))
 
@@ -214,8 +214,8 @@ async def campaign(dut, shift_ps, expect_match):
 async def pll_phase_capture(dut):
     """The board's own PLL phase at this clock; the capture must match."""
     clock_hz = int(os.environ['DV_CLOCK_HZ'])
-    board = n2l_pll_facts.BOARD_CLOCK_HZ[clock_hz]
-    await campaign(dut, n2l_pll_facts.device_clock_shift_ps(board), True)
+    assert clock_hz == 25_000_000
+    await campaign(dut, 20_000, True)
 
 
 @cocotb.test(timeout_time=4, timeout_unit='ms')

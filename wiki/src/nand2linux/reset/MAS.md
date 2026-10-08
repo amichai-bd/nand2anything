@@ -106,23 +106,41 @@ third SAFE_WAIT cycle, so bound 1 can never commit and bound 2 always faults
 Every bound is a parameter; the module defaults (2048 / 256 / 16 / 8192 / 8192)
 only let the block elaborate standalone and the DV fixture uses 8 / 8 / 4 /
 16 / 16. `n2l_soc` derives the composed values as `localparam`s from the
-pinned constants and its refresh/capture parameters, so both timing profiles
-are covered by the same expressions
-([`derive_bounds`](../../../../src/nand2linux/dv/reset/warm_reset_block_model.py)
-mirrors them and the unit tests check both profiles):
+pinned constants and its refresh/capture parameters. The MC and supervisor
+remain in CPU cycles. The controller's fast work is rounded up to CPU cycles,
+with registered crossing and handoff allowance; the offer itself uses the
+fast age and `age+2+2*4<R` margin. `derive_bounds(FAST_PROFILE)` independently
+checks the 4:1 composition. Legacy DV watchdog profiles retain the historical
+BL8 conservative envelope, exceeding the implemented #239 BL4 bounds;
+they do not describe the current geometry or engine service time.
 
-| Term | Expression | 25 MHz (160/195, capture 1) | 12.5 MHz (62/97, capture 1) |
+| Term | Legacy25 x32 | Legacy12.5 x32 | Controller100 / CPU25 |
 | --- | --- | --- | --- |
-| `T_op` | `max(1+tRCD+(capture+8)+1+tRP+1, 1+tRCD+8+tWR+1+tRP+1) + 2` | 19 | 19 |
-| `N_read`, `N_write` | `3+2+2+1+(D_TQ+1)+I_TQ+(5+2+1)`, `3+2+2+(D_TQ+1)+WB+1` (D_TQ = 8, I_TQ = 4, WB = 4) | 29, 21 | 29, 21 |
-| `T_ops` | `(N_read + N_write) x T_op` | 950 | 950 |
-| `N_refresh` | `ceil((2I + T_ops + D) / (I - (1+tRC)))`, a post-fixed-point bound of `T = T_ops + (1+tRC)(1 + ceil((T+D)/I))` | 10 | 21 |
-| `T_drain` | `T_ops + (1+tRC) x N_refresh` (dominates the exact fixed point 986 / 1030) | 990 | 1034 |
-| `QUIESCE_BOUND` | `2 x T_drain` | 1980 | 2068 |
-| `SAFE_BOUND` | `2 x (T_op + 2(1+tRC) + 4)` (finish the operation in flight, at most two refreshes, offer, commit) | 62 | 62 |
+| `T_read`, `T_write` (engine cycles) | 12,13 | 12,13 | 14,13 |
+| `T_op` (CPU cycles) | 15 | 15 | `ceil(max(14,13)/4)+5 = 9` |
+| `N_read`, `N_write` | 29,21 | 29,21 | 29,21 |
+| `T_ops` | 750 | 750 | 450 |
+| `T_refresh` (CPU cycles) | 4 | 4 | `ceil((1+7)/4) = 2` |
+| `I`, `D` (CPU interval/deadline) | 160,195 | 62,97 | 160,196 |
+| `N_refresh = ceil((2I+T_ops+D)/(I-T_refresh))` | 9 | 17 | 7 |
+| `T_drain` | 786 | 818 | 464 |
+| `QUIESCE_BOUND = 2*T_drain` | 1572 | 1636 | 928 |
+| `SAFE_BOUND = 2*(T_op+2*T_refresh+4)` | 54 | 54 | 34 |
 | `RESET_PULSE` | 16 | 16 | 16 |
-| `REINIT_BOUND` | `2 x (T_reinit + RESET_PULSE)`, `T_reinit = 1+tRP+8(1+tRC)+1+tMRD = 38` | 108 | 108 |
-| `READY_BOUND` | `2 x (2^DCACHE_SET_ADRS_WIDTH + 8)` (the D-cache tag sweep, one set per cycle, plus the engine's IDLE; the I-cache clears its valid flops in one cycle and has no sweep; [cache geometry](../platform/MAS.md#cache-geometry)) | 528 (256 sets; 144 with 64) | 528 (256 sets; 144 with 64) |
+| `T_reinit` (CPU cycles) | 38 | 38 | `ceil(70/4)+2 = 20` |
+| `REINIT_BOUND = 2*(T_reinit+16)` | 108 | 108 | 72 |
+| `READY_BOUND = 2*(D-cache sets+8)` | 528 | 528 | 528 |
+
+The fast operation allowance includes one slow request-registration period,
+aligned held delivery, MC completion and a conservative handoff reserve.
+Quiesce/pending and commit intent have explicit registered CPU sources and
+retain 10 ns paths. Commit consumption is aligned; dropping pending at the
+slow decision edge does not cancel the commit's effective pending intent.
+Only the aligned hold supplies safe/ready/REINIT to the supervisor. A cold
+assertion aborts mailbox/IO activity asynchronously; synchronized release
+restores phase before work. Warm reset never asserts that cold boundary.
+The exact reset/SVA diagnostic disposition is owned by
+[platform MAS](../platform/MAS.md#reset-assertion-and-simulation-diagnostic-contract).
 
 The MC read allowance explicitly counts five pending D fills, two I fetches
 and one auxiliary slot. Active and returned cache reads retain their cache

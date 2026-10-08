@@ -111,11 +111,21 @@ def identity(config, images, manifest, vmlinux, profile, seed):
     sdram = package_constants('src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
                               ('SDRAM_CLOCK_HZ', 'SDRAM_REFRESH_INTERVAL', 'SDRAM_REFRESH_DEADLINE',
                                'SDRAM_CAS_LATENCY', 'SDRAM_READ_CAPTURE', 'SDRAM_BURST_BEATS', 'SDRAM_TRP', 'SDRAM_TRCD', 'SDRAM_TRC',
-                               'SDRAM_TWR', 'MC_WB_DEPTH', 'MC_WB_URGENT'))
+                               'SDRAM_TWR', 'MC_WB_DEPTH', 'MC_WB_URGENT', 'SDRAM_FAST_CLOCK_HZ',
+                               'SDRAM_FAST_REFRESH_INTERVAL', 'SDRAM_FAST_REFRESH_DEADLINE',
+                               'SDRAM_FAST_READ_CAPTURE', 'SDRAM_FAST_TRC'))
     prof = config['profiles'][profile]
     # Each side's geometry: the profile target's parameter overrides, else the
     # package defaults (n2l_cache_pkg "Geometry")
     overrides = json.loads((ROOT / REGISTRY).read_text())['targets'][prof['target']].get('parameters', {})
+    if overrides.get('SDRAM_FAST', 0):
+        for old,new in (('SDRAM_CLOCK_HZ','SDRAM_FAST_CLOCK_HZ'),
+                        ('SDRAM_REFRESH_INTERVAL','SDRAM_FAST_REFRESH_INTERVAL'),
+                        ('SDRAM_REFRESH_DEADLINE','SDRAM_FAST_REFRESH_DEADLINE'),
+                        ('SDRAM_READ_CAPTURE','SDRAM_FAST_READ_CAPTURE'),
+                        ('SDRAM_TRC','SDRAM_FAST_TRC')):
+            sdram[old]=sdram[new]
+    sdram={k:v for k,v in sdram.items() if not k.startswith('SDRAM_FAST_')}
     line = cache['CACHE_NUM_BYTES_IN_CL']
 
     def side(name):

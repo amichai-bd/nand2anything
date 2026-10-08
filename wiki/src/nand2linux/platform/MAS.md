@@ -546,48 +546,110 @@ minimum cycle counts remain unchanged, including power-up 5000 cycles
 
 ### SDRAM device clock and read capture
 
-This section and the [SDRAM command sequencer](#sdram-command-sequencer) are
-the current 25 MHz contract. The owner-approved
-[100 MHz memory clock domain](memory-clock-domain.md) target replaces them
-through its implementation issues.
+The production DE2-115 selects the 100 MHz `FAST_IO` controller profile.
+The 25 MHz direct-pin profile remains explicit verification coverage, with
+its delivered CL-1 capture and half-period device edge. It is not the
+production board PHY. The common halfword model backdoor/image identity,
+x32 geometry and all software-visible rates remain unchanged.
 
-The controller launches every command on the SoC clock edge and the device
-registers it on its own clock, the board PLL's c1 output, which must lag the
-SoC clock by exactly half a period (180 degrees): 20000 ps at the DE2-115's
-25 MHz. An `altpll` phase shift is a
-picosecond count, so it is re-derived whenever that output's divider changes;
-`src/nand2linux/tools/n2l_pll_facts.py` reads the periods and shifts from the
-PLL source and its unit test pins c1 (and the c3 DAC clock) to
-half their period.
+The PLL generates CPU/MC c0 at 25 MHz, controller c1 at 100 MHz/0, device
+c2 at 100 MHz/-3000 ps, pixel c3 at 25 MHz/0 and DAC c4 at 25 MHz/20000 ps.
+`n2l_pll_facts.py` derives these source facts. CPU and memory clocks form
+one synchronous group; the pixel/DAC group remains separate.
 
-With period T and the READ launched at controller edge C0, the device
-registers it at C0 + T/2 (device edge n). The IS42S16320D launches CL2 beat 0
-tAC (6 ns max) after device edge n + 1 and holds it tOH (2.5 ns min) after
-edge n + 2, so beat 0 is valid on DQ from C0 + 1.5T + tAC to
-C0 + 2.5T + tOH and beat k follows one period later. The controller samples
-beat 0 at C0 + 2T, i.e. `READ_CAPTURE` = CL - 1 counts after the command,
-with T/2 - tAC of setup and T/2 + tOH of hold margin at any period (14/22 ns
-at 25 MHz, 34/42 ns at 12.5 MHz). The capture offset therefore does not
-change with the clock; only the phase shift does.
+Commands, address, bank, masks, DQ output and output-enable are decoded from
+**next state** and captured in output I/O registers, so registration adds no
+command cycle. DQ has a separate input I/O register. The 32-bit captured
+word then transfers into the line register at the following memory edge.
+For physical READ launch C0, the device accepts at C0+7 ns; CL2 beat0 launches
+at C0+17 ns. The selected input capture is C0+30 ns (CL+1), with subsequent
+beats at +40/+50/+60 ns and line transfers at +40/+50/+60/+70 ns.
+`response_valid` rises after the last line transfer. Capture timing requires
+both maximum access/setup and earliest next-beat/hold, including board skew,
+internal I/O propagation, register requirements and clock skew/uncertainty.
+It cannot be established from tAC alone.
 
-A device clock in phase with the controller (a whole-period shift) registers
-every command one period later, because the command changes after the
-coincident edge, and moves the beat-0 window to C0 + 2T + tAC .. C0 + 3T + tOH,
-past the C0 + 2T capture: every read returns a released bus while writes,
-whose data travel with their command, still land. Capturing one period later
-with that clock would leave only tOH of hold margin and is not a board
-configuration.
+The ISSI -7 table specifies tAC2 max5.4 ns and tOH2 min2.7 ns. The SDC keeps
+conservative external max7.0 ns (6.0+1.0) and min1.7 ns (2.7-1.0).
+Its input setup multicycle selects the intended 13 ns launch-to-capture
+relationship, only to DQ input registers. **No input hold multicycle** is
+permitted: the next beat is launched 3 ns before capture. Actual fit must
+prove the input-path minimum delay and all setup/hold corners. The independent
+[digital window oracle](DV.md#100-mhz-controller-and-crossing) tests an
+explicit internal [2,5] ns envelope, including unsafe-envelope and early/late
+mutants. That assumed envelope is not measured pad timing.
 
-One capture rule holds for simulation and boards:
-`n2l_sdram_pkg::SDRAM_READ_CAPTURE` = CL - 1, the `n2l_sdram_ctrl` and
-`n2l_soc` default and the value every composed fixture and the DE2-115 top
-use. The cycle-level simulation model `n2l_sdram_model` drives beat k with no
-delay at device edge n + 1 + k, the earliest edge after which the part
-launches it, so the controller samples it half a period later exactly as on
-the board; it does not model tAC/tOH, whose margins the physically timed
-board-capture targets in the [DV plan](DV.md#physically-timed-board-clock-capture-boundary)
-simulate. Capture CL appears only in the documented negative-control fixture
-`n2l_sdram_board_wrong_fixture`.
+A whole-period/in-phase device shift registers a newly launched command one
+period later. It is an invalid production phase. The board forwards c2 to
+`DRAM_CLK`; the controller's legacy `~clk` output is unused there. Simulation
+fixtures generate related clocks themselves and never load vendor PLL models.
+
+### 100 MHz controller-side crossing
+
+`n2l_sdram_crossing` sits after the boot-DMA owner mux and before the command
+engine. The MC, its queues/write buffer/arbitration/late registers and the
+boot owner all stay in `clk_cpu`; there is no cache-to-MC crossing in this
+step. The boundary handles one registered line operation at a time.
+
+- CPU acceptance captures valid, sequence bit, write, 26-bit address,
+  128-bit data and 16-bit mask in `request_q`. They remain stable until
+  completion. A sequence bit prevents a held valid from being taken twice.
+- The fast take uses only registered `mem_last` and occurs at an aligned
+  edge when the controller is ready. Refresh can delay it without losing the
+  mailbox request. Request multicycles name only `request_q` sources.
+- A read completes on the engine response; a write on its ready/idle
+  completion boundary. Fast events and read data accumulate until an aligned
+  edge loads `xdom_hold_view`. The CPU consumes that view at the next CPU
+  edge. A second completion/response/reinit pulse before delivery is an error.
+- Credits describe the free one-entry mailbox conservatively. Slow pending
+  suppresses stale free credit until the completion view arrives; a new
+  request may replace the completed request at that CPU edge. `idle` includes
+  this mailbox state, so boot-DMA cannot release before its operation drains.
+- Only hold-view registers have the fast-to-slow multicycle exception.
+  Every other memory-to-CPU path retains actual single-cycle timing.
+
+The phase toggle/copy and two-bit counter predict `mem_last` one fast cycle
+before the aligned edge. Reset counter/last are zero: after synchronized CPU
+release the first three fast edges install phases1/2/3, and the first CPU
+edge after release consumes phase3. No clock is sampled as data; no async
+FIFO or two-flop data synchronizer is used between these related clocks.
+Cold assertion is asynchronous in the fast engine, pins, mailbox and phase
+state. The board's CPU reset synchronizer releases at a CPU edge, and the
+related fast release/recovery paths retain their actual 10 ns checks.
+Fast DV compositions instantiate this real release boundary.
+
+Warm quiesce/pending are explicit next-phase decoded CPU registers, without
+an added supervisor cycle. Their paths remain 10 ns. Reset commit is
+consumed only at `mem_last`. Effective fast pending intent is
+`commit_pending || reset_commit`: the registered commit level keeps optional
+refresh deferred while its pulse awaits aligned consumption. Without this
+term, dropping pending at age>=640 can start optional REFRESH in the three
+intervening fast cycles. Mandatory refresh is never waived. With
+`R=781-(7+2)=772`, the registered safe offer requires `age+2+2*4<R`.
+The crossing checks the permission sampled from the old hold view and pending
+at the slow decision edge; fast `$past(memory_safe)` is not that history.
+The engine separately checks parked state, age and no REFRESH on consumption.
+Legacy same-clock handshake checks remain intact. REINIT completion is held
+until CPU delivery, and warm reset never lowers CKE or resets the PLL/engine.
+
+Nominal no-refresh read timing, with MC acceptance at time0:
+
+| Event | Time / edge semantics |
+| --- | --- |
+| Registered mailbox request accepted | CPU edge0 |
+| Controller take / ACT physical launch | CPU/MEM edge40 ns |
+| READ physical launch / device acceptance | 60 ns / 67 ns |
+| DQ input captures | 90,100,110,120 ns |
+| Line transfers / response level | 100,110,120,130 ns / after130 ns |
+| Fast crossing samples response | MEM edge140 ns |
+| Aligned hold-view load | CPU/MEM edge160 ns |
+| MC consumes old view, registers late response | CPU edge200 ns, late valid after it |
+| Cache TQ samples late response | CPU edge240 ns |
+
+Thus this registered composition has six CPU cycles from MC acceptance to TQ
+sampling in the nominal case. It does not inherit the provisional response9
+or four-CPU-cycle table. Refresh/backpressure adds bounded delay. Successor
+#362 must derive its own timing after moving the MC boundary.
 
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
 [input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (25 000 000 on the
@@ -623,8 +685,8 @@ the SoC clock over 12.5 MHz (`CLK_SCALE`: 2 on the DE2-115, 1 in the
 IS42S16320D parts with a closed row: every operation activates its row and ends
 with PRECHARGE ALL, so every bank is closed whenever the engine is IDLE,
 refreshes, parks or reinitializes. `n2l_sdram_pkg` owns the profile (CL2,
-BL4, tRCD 2, tRP 2, tWR 2, tRC 3, refresh interval 160 and deadline 195 at
-25 MHz) and the geometry (bank `[25:24]`, row `[23:12]` with row pin A12 held zero, column `[11:2]`).
+BL4, tRCD/tRP/tWR/tMRD2, tRC7, power-up20000, refresh640/781 and early
+margin128 at100 MHz; the legacy25 MHz profile remains explicit DV) and the geometry (bank `[25:24]`, row `[23:12]` with row pin A12 held zero, column `[11:2]`).
 Each beat carries four little-endian bytes. `DRAM_DQ[31:0]` and
 `DRAM_DQM[3:0]` are the physical data/mask interface; one DQM bit masks one
 byte during writes. A beat b uses line bits `[32b +: 32]` and byte-mask bits
@@ -634,8 +696,9 @@ unchanged: bank `[25:24]`, 4096 mapped rows `[23:12]`, 1024 word columns
 `[11:2]` and byte lane `[1:0]`. Row A12 is always zero, so the second
 64 MiB of the two parts is not exposed. The DV model keeps its halfword
 backdoor and snapshot storage layout behind each two-halfword physical beat.
-Commands are decoded from registered state only; no request input reaches a
-command pin in the same cycle.
+Fast output registers use next-state decode; ACT and column pins never expose
+a combinational request input. The registered slow mailbox supplies payloads
+only at qualified aligned takes.
 
 | Phase | Command and action | Next |
 |---|---|---|
@@ -664,7 +727,8 @@ controller is ready again or `idle`. `idle` keeps its meaning (the IDLE
 phase) for the boot-DMA owner, which admits a request only with nothing
 pending and so always starts from IDLE.
 
-With cycle 0 the capture and `READ_CAPTURE` = CL - 1 (simulation and boards,
+For the legacy25 MHz direct-pin verification profile, with cycle0 the capture
+and `READ_CAPTURE`=CL-1 (
 see the read-capture section above), a read gives ACT 1, READ 3, PRECHARGE 7,
 beats 4..7, response 8 (the memory controller's late register makes the line
 visible at 9), next capture 8 and its ACT 9, so 8 cycles per line. A write
@@ -672,13 +736,13 @@ gives ACT 1, WRITE 3, beats 3..6, PRECHARGE 8, next ACT 10, so 9 cycles.
 Mixed reads and writes cost no turnaround because each operation closes its
 row and owns the data bus alone.
 
-Refresh is mandatory once the age reaches `REFRESH_INTERVAL`: no capture
+For either profile, refresh is mandatory once the age reaches `REFRESH_INTERVAL`: no capture
 point is offered, and IDLE issues REFRESH (then tRC) before anything else. A
 capture is accepted at age `REFRESH_INTERVAL - 1` at the latest, and the
 longest operation returns to IDLE 10 cycles later, so the REFRESH command is
-issued by age `REFRESH_INTERVAL + 11` (171), inside the 195-cycle deadline that
+issued by age `REFRESH_INTERVAL + 11` (171 for legacy25,651 for fast100), inside the respective195/781-cycle deadline that
 the controller asserts. An IDLE engine with no request also refreshes from
-age `REFRESH_INTERVAL - SDRAM_REFRESH_EARLY_MARGIN` (128), so a periodic
+age `REFRESH_INTERVAL - EARLY_MARGIN` (128 for legacy25,512 for fast100), so a periodic
 refresh rarely has to be forced in front of a request.
 
 ### Data-cache transaction queue
@@ -1639,3 +1703,38 @@ SDRAM-pin-model composition, then CPU and bounded Linux simulation. No
 synthesis, FPGA fit, board timing or physical-performance evidence is implied.
 The [DV plan](DV.md#pending-store-concurrency-verification-issue-175) owns the
 requirement-to-test mapping and failure bounds; the issue owns execution history.
+
+### Reset assertion and simulation diagnostic contract
+
+The fast controller's state and IO/OE, and the crossing's phase/mailbox/hold
+registers, assert reset asynchronously. The CPU-qualified cold reset releases
+at a CPU edge; its fast-domain recovery path remains single-cycle. Warm
+reset uses quiesce, sampled permission, qualified commit and REINIT rather
+than restarting the SDRAM's cold power-up sequence. Pending intent includes
+the registered commit until aligned consumption, preventing optional refresh
+in the intervening fast cycles.
+
+The dedicated #361 Verilator control admits the exact SYNCASYNCNET identities
+below, after inspecting both reported uses. Concurrent assertion
+`disable iff` observes the reset used by async state; assertion guards,
+sampling and severity are unchanged. External fixture resets additionally
+have synchronous protocol/model observations. This disposition does not
+replace the off-edge assertion and release/phase behavior checks in the
+[DV plan](DV.md#100-mhz-controller-and-io-verification).
+
+| Declaration/identity | Asynchronous use | Synchronous observation |
+| --- | --- | --- |
+| board fixture `rst` | fast controller state and IO | controller concurrent assertion disable |
+| fast fixture `qualified_rst` | crossing and controller state | crossing concurrent assertion disable |
+| perf fixture `rst` | CPU cold-release synchronizer | fixture observation registers |
+| halt fixture `u_fixture.soc_rst` in perf top | crossing state | SoC concurrent assertion disable |
+| boot pin fixture `rst` | cold-release synchronizer | boot protocol state |
+| boot pin fixture `g_fast_memory.unused_rst` | controller state and IO | crossing concurrent assertion disable |
+| boot SoC fixture `rst` | cold-release synchronizer | device protocol observation |
+| boot SoC fixture `soc_rst` | crossing state | SoC concurrent assertion disable |
+
+The direct halt-fixture fast shell/extensions/warm compositions additionally
+admit `n2l_halt_fixture.soc_rst` (crossing async state versus SoC assertion
+disable) and `n2l_halt_fixture.rst` (release synchronizer async assertion
+versus the fixture's synchronous drain witness). Their uncontrolled
+inventories contain exactly those two new subjects and no other new warning.

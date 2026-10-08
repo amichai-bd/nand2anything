@@ -62,28 +62,33 @@ async def run_program(dut, words, stop, cycles, phase, data_lines):
     dut.perf_phase_set.value = 0
     pins = Counter()
     rows = {}
+    async def observe_pins():
+        while True:
+            await FallingEdge(dut.clk_mem)
+            await Timer(4999,unit='ps')
+            if not int(dut.perf_en.value):continue
+            packed=int(dut.sdram_pins.value)
+            if packed >> 18:continue
+            command,bank,address=(packed >> 15)&7,(packed >> 13)&3,packed&0x1fff
+            if command in COMMANDS:pins[COMMANDS[command]]+=1
+            if command==0b011:rows[bank]=address
+            elif command in (0b101,0b100):
+                # #239 geometry, independently decoded from physical pins.
+                byte=(bank<<24)|(rows[bank]<<12)|((address&0x3ff)<<2)
+                region='data' if (RAM+byte)>>4 in data_lines else 'code'
+                pins[f'{COMMANDS[command]}_{region}']+=1
+    observer=cocotb.start_soon(observe_pins())
     stopped = None
     for cycle in range(cycles):
         await FallingEdge(dut.clk)
         dut.perf_en.value = 1
         await Timer(1, unit='ns')
-        packed = int(dut.sdram_pins.value)
-        if not packed >> 18:
-            command, bank, address = (packed >> 15) & 7, (packed >> 13) & 3, packed & 0x1FFF
-            if command in COMMANDS:
-                pins[COMMANDS[command]] += 1
-            if command == 0b011:
-                rows[bank] = address
-            elif command in (0b101, 0b100):
-                # SDRAM byte address: bank[25:24], row[23:11], column[10:1].
-                byte = (bank << 24) | (rows[bank] << 11) | ((address & 0x3FF) << 1)
-                region = 'data' if (RAM + byte) >> 4 in data_lines else 'code'
-                pins[f"{COMMANDS[command]}_{region}"] += 1
         await ReadOnly()
         if stopped is None and int(dut.retire_valid.value) and retire(dut)['pc'] == stop:
             stopped = cycle
     await FallingEdge(dut.clk)
     dut.perf_en.value = 0
+    observer.cancel()
     assert stopped is not None, 'program did not reach its stop loop'
     await FallingEdge(dut.clk)
     dut.perf_dump.value = 1

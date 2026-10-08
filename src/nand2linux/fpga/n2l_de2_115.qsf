@@ -74,6 +74,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
 
 # Memory controller, SDRAM controller, boot ROM (the flat RAM and the SDRAM
 # device model are simulation-only and not listed)
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_read_queue.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mem_ctrl.sv
@@ -401,3 +402,16 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_
 # Native staging resolves these portable paths and records vendor provenance.
 set_global_assignment -name SEARCH_PATH @QUARTUS_MEGAFUNCTIONS@
 set_global_assignment -name VHDL_FILE @QUARTUS_MEGAFUNCTIONS@/sld_hub.vhd -library altera_sld
+
+# #361 controller PHY: direct pad-register connections, checked after fit.
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_ADDR[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_BA[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_DQM[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_CAS_N
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_RAS_N
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_WE_N
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_CKE
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_CS_N
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to DRAM_DQ[*]
+set_instance_assignment -name FAST_OUTPUT_ENABLE_REGISTER ON -to DRAM_DQ[*]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to DRAM_DQ[*]

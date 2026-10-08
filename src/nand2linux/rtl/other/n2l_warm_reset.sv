@@ -305,9 +305,15 @@ module n2l_warm_reset #(
     // Admission stays stopped from acceptance through readiness (RELEASE_WAIT
     // included) and in every fault
     assign quiesce_req    = phase_busy;
-    assign mem_quiesce    = (phase_q == PHASE_SAFE_WAIT) ||
-                            ((phase_q == PHASE_FAULT) && fault_mem_quiesce_q);
-    assign commit_pending = (phase_q == PHASE_SAFE_WAIT) && !reset_commit_q;
+    // Decode the next phase into explicit next-edge level registers. These
+    // preserve the phase recurrence without adding a supervisor cycle, and
+    // retain single-cycle 10 ns paths into the related memory domain.
+    logic mem_quiesce_d, commit_pending_d;
+    assign mem_quiesce_d = (phase_d == PHASE_SAFE_WAIT) ||
+                           ((phase_d == PHASE_FAULT) && fault_mem_quiesce_d);
+    assign commit_pending_d = (phase_d == PHASE_SAFE_WAIT) && !reset_commit_d;
+    `N2A_DFF_RST(mem_quiesce, mem_quiesce_d, clk, rst_cold)
+    `N2A_DFF_RST(commit_pending, commit_pending_d, clk, rst_cold)
     assign reset_commit   = reset_commit_q;
     assign rst_warm       = (phase_q == PHASE_RESET_HOLD) ||
                             ((phase_q == PHASE_FAULT) && fault_rst_warm_q);

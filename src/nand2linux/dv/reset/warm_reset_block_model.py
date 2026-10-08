@@ -277,12 +277,14 @@ class SdramProfile:
     twr: int = 2
     tmrd: int = 2
     burst_beats: int = 8
+    ratio: int = 1
 
 
 # The two profiles differ in refresh only: simulation and boards share the
 # package read capture CL - 1 (platform MAS "SDRAM device clock and read capture")
 SIM_PROFILE = SdramProfile(refresh_interval=160, refresh_deadline=195, read_capture=1)
 BOARD_PROFILE = SdramProfile(refresh_interval=62, refresh_deadline=97, read_capture=1)
+FAST_PROFILE = SdramProfile(refresh_interval=640, refresh_deadline=781, read_capture=3, trc=7, burst_beats=4, ratio=4)
 CACHE_NUM_TQ_ENTRY = 4
 DCACHE_NUM_TQ_ENTRY = 8
 # Product D-side set count (n2l_soc DCACHE_SET_ADRS_WIDTH default 8: 256
@@ -312,15 +314,19 @@ def derive_bounds(profile, dcache_num_set=DCACHE_NUM_SET):
     per-phase bounds; estimates to validate, not proven limits."""
     t_read = 1 + profile.trcd + (profile.read_capture + profile.burst_beats) + 1 + profile.trp + 1
     t_write = 1 + profile.trcd + profile.burst_beats + profile.twr + 1 + profile.trp + 1
-    t_op = max(t_read, t_write) + 2
+    ratio = profile.ratio
+    ceil_slow = lambda cycles: -(-cycles // ratio)
+    interval = profile.refresh_interval // ratio
+    deadline = ceil_slow(profile.refresh_deadline)
+    t_op = ceil_slow(max(t_read, t_write)) + (5 if ratio == 4 else 2)
     n_read = 3 + 2 + 2 + 1 + (DCACHE_NUM_TQ_ENTRY + 1) + CACHE_NUM_TQ_ENTRY + (5 + 2 + 1)
     n_write = 3 + 2 + 2 + (DCACHE_NUM_TQ_ENTRY + 1) + MC_WB_DEPTH + 1
     t_ops = (n_read + n_write) * t_op
-    t_refresh = 1 + profile.trc
-    denominator = profile.refresh_interval - t_refresh
-    n_refresh = -(-(2 * profile.refresh_interval + t_ops + profile.refresh_deadline) // denominator)
+    t_refresh = ceil_slow(1 + profile.trc)
+    denominator = interval - t_refresh
+    n_refresh = -(-(2 * interval + t_ops + deadline) // denominator)
     t_drain = t_ops + t_refresh * n_refresh
-    t_reinit = 1 + profile.trp + 8 * (1 + profile.trc) + 1 + profile.tmrd
+    t_reinit = ceil_slow(1 + profile.trp + 8 * (1 + profile.trc) + 1 + profile.tmrd) + (2 if ratio == 4 else 0)
     bounds = dict(
         t_read=t_read, t_write=t_write, t_op=t_op, n_read=n_read, n_write=n_write, t_ops=t_ops,
         t_refresh=t_refresh, n_refresh=n_refresh, t_drain=t_drain, t_reinit=t_reinit,

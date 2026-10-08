@@ -1,48 +1,27 @@
-"""The board PLL source keeps the SDRAM device clock 180 degrees behind the SoC clock.
-
-An altpll phase shift is picoseconds. 40000 ps is half of an 80 ns (12.5 MHz)
-period; at the DE2-115's 25 MHz the same number is a whole period (an
-in-phase device clock), which is the defect this test rejects.
-"""
+"""The related memory domains and independent pixel clocks of the board PLL."""
 import unittest
-
 from src.nand2linux.tools import n2l_pll_facts as facts
-
-ROOT = facts.ROOT
-DE2_115 = (ROOT / facts.PLL_SOURCES['de2_115']).read_text()
-
 
 class PllPhaseTests(unittest.TestCase):
     def test_de2_115_outputs(self):
-        outputs = facts.pll_outputs(DE2_115)
-        self.assertEqual({index: (o['hz'], o['phase_deg']) for index, o in outputs.items()},
-                         {0: (25_000_000, 0), 1: (25_000_000, 180),
-                          2: (25_000_000, 0), 3: (25_000_000, 180)})
-        self.assertEqual(facts.half_period_outputs(outputs), [1, 3])
+        outputs = facts.board_pll_outputs('de2_115')
+        self.assertEqual({i:(o['hz'],o['phase_ps']) for i,o in outputs.items()},
+            {0:(25_000_000,0),1:(100_000_000,0),2:(100_000_000,-3000),
+             3:(25_000_000,0),4:(25_000_000,20000)})
+        self.assertEqual(facts.half_period_outputs(outputs), [4])
+        self.assertEqual(outputs[1]['hz'], 4 * outputs[0]['hz'])
+        self.assertEqual(outputs[2]['period_ps'],outputs[1]['period_ps'])
+        self.assertEqual(facts.device_clock_shift_ps('de2_115'),7000)
 
-    def test_sdram_device_clock_is_half_a_period_behind_the_soc_clock(self):
-        for board, shift in (('de2_115', 20_000),):
-            with self.subTest(board=board):
-                outputs = facts.board_pll_outputs(board)
-                soc, sdram = outputs[0], outputs[facts.SDRAM_OUTPUT]
-                self.assertEqual(soc['period_ps'], sdram['period_ps'])
-                self.assertEqual(soc['phase_deg'], 0)
-                self.assertEqual(facts.device_clock_shift_ps(board), shift)
-                self.assertEqual(shift * 2, sdram['period_ps'])
-
-    def test_rejects_the_12m5_shift_at_25mhz(self):
-        # The #161 DE2-115 PLL: dividers halved, c1 phase shift left at 40000 ps
-        mutated = DE2_115.replace('.clk1_phase_shift       ("20000")', '.clk1_phase_shift       ("40000")')
-        self.assertNotEqual(mutated, DE2_115)
-        outputs = facts.pll_outputs(mutated)
-        self.assertEqual((outputs[1]['hz'], outputs[1]['phase_ps'], outputs[1]['phase_deg']),
-                         (25_000_000, 40_000, 0))
-        self.assertEqual(facts.half_period_outputs(outputs), [3])
+    def test_rejects_old_half_period_shift_and_wrong_memory_ratio(self):
+        text = (facts.ROOT/facts.PLL_SOURCES['de2_115']).read_text()
+        for name,old,new in (('phase','("-3000")','("20000")'),
+                             ('ratio','.clk1_divide_by         (1)','.clk1_divide_by         (2)')):
+            changed=text.replace(old,new)
+            self.assertNotEqual(text,changed)
+            out=facts.pll_outputs(changed)
+            self.assertFalse(out[1]['hz']==4*out[0]['hz'] and out[2]['phase_ps']==-3000)
 
     def test_missing_parameter_is_an_error(self):
-        with self.assertRaises(ValueError):
-            facts.pll_outputs(DE2_115.replace('clk1_phase_shift', 'clk1_phase_shiftx'))
-
-
-if __name__ == '__main__':
-    unittest.main()
+        text=(facts.ROOT/facts.PLL_SOURCES['de2_115']).read_text()
+        with self.assertRaises(ValueError): facts.pll_outputs(text.replace('clk2_phase_shift','missing_phase'))

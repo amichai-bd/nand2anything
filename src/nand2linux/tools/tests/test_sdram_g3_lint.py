@@ -13,9 +13,9 @@ CONTROL_SHA = 'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064'
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
     'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053',
-    'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd483aa61eccf9a229a8f1f6097b7848d3daeb488139db1fb136276ef7231cc2a',
-    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8126f871df34a86c729f7287cf211df4386ffebad1d3351483594e472838c0d1',
-    'src/nand2linux/dv/memory/n2l_sdram_model.sv': '6da9dbfc674bab810b53b2721b0d94055c373a20fe0aa0c09ae7e0ecb98456fd',
+    'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2',
+    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9',
+    'src/nand2linux/dv/memory/n2l_sdram_model.sv': '55d47f73ef452b4a37489b3754a6919aaa6c08110544f464f1316355f0653481',
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
     'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',

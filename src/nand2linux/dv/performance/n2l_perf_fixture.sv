@@ -24,9 +24,11 @@ module n2l_perf_fixture #(
     parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
     parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
     // 0 builds the identical closure without any telemetry monitor
-    parameter bit TELEMETRY = 1'b1
+    parameter bit TELEMETRY = 1'b1,
+    parameter bit SDRAM_FAST = 1'b1
 ) (
     output bit          clk,
+    output logic        clk_mem,
     input  logic        rst,
     input  logic        halt,
     output logic        halted,
@@ -122,8 +124,9 @@ module n2l_perf_fixture #(
     logic [2:0] sdram_pin_command;
     logic unused_sdram_pin_clock, unused_sdram_pin_cke, sdram_pin_cs_n;
 
+    assign clk_mem = u_fixture.clk_mem;
     assign sdram_pins = {sdram_pin_cs_n, sdram_pin_command, sdram_pin_bank, sdram_pin_address};
-    n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b0),
+    n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b0), .SDRAM_FAST(SDRAM_FAST),
         .ICACHE_SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .ICACHE_WAY_WIDTH(ICACHE_WAY_WIDTH),
         .DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH)) u_fixture (
         .clk, .rst, .dv_ps2_clk(1'b1), .dv_ps2_data(1'b1), .halt, .halted,
@@ -566,8 +569,15 @@ module n2l_perf_fixture #(
         n2l_perf_bank #(.N(BPN), .NAMES(BPNAMES)) u_bp (.clk, .en, .phase(perf_phase), .inc(bp_inc),
                                                        .dump(dump_write), .fd);
 
-        n2l_perf_mem u_mem (
-            .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
+        logic memory_last;
+        if (SDRAM_FAST) begin : g_fast_memory_observation
+            assign memory_last = u_fixture.u_n2l_soc.g_controller_crossing.u_crossing.mem_last;
+        end else begin : g_slow_memory_observation
+            assign memory_last = 1'b1;
+        end
+        n2l_perf_mem #(.MEMORY_RATIO(SDRAM_FAST ? 4 : 1),
+                       .READ_CAPTURE(SDRAM_FAST ? 3 : n2l_sdram_pkg::SDRAM_READ_CAPTURE)) u_mem (
+            .clk_mem(clk_mem), .mem_last(memory_last), .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .fetch_req_valid(`N2L_PERF_MC.fetch_line_req.valid),
             .fetch_req_ready(`N2L_PERF_MC.fetch_req_ready),
             .fetch_req_id(`N2L_PERF_MC.fetch_req_id),

@@ -730,3 +730,30 @@ reset-request acceptance edge, alongside all seeded peripheral,
 response/refresh, reset-default and pixel-phase assertions. The clock,
 search/case bounds and acceptance oracle are unchanged. Initial ROM traffic
 uses 25 clocks per bit; the post-reset explicit DLL108 check uses 108.
+
+## Controller100 / CPU25 acceptance
+
+The #361 supervisor and MC remain in the CPU domain. The independent
+`FAST_PROFILE` derives CPU bounds from BL4/CL+1 engine work and the 4:1
+registered request/hold path; `test_warm_integration_budgets` binds both
+fast composed target watchdogs to that derivation. Legacy watchdogs retain
+the earlier conservative envelope, separately from the current x32 RTL
+bounds in [reset MAS](MAS.md).
+
+`n2l_warm_reset_soc_fast` and `n2l_warm_reset_soc_stalls_fast` cover supervisor
+completion, dirty drain handoffs, LR/SC, UART and Sv32 live traffic under the
+actual fast composition. The CKE witness begins ownership after cold reset
+release first raises CKE and remains strict until the next external cold
+assertion. It does not confuse CPU-synchronized cold release latency with a
+warm loss of SDRAM ownership. The separate controller crossing campaign
+checks off-edge cold assertion, safe IO/OE and no stale completion during
+release; a retained async-reset implementation alone is not release proof.
+
+The warm commit is based on the old slow sampled safe view. Pending intent
+remains effective through the registered commit's aligned consumption,
+including ages at and above the optional-refresh interval. The timed pin
+campaign exercises this boundary, eight REFRESH commands and MODE, exactly
+one held reinit completion and memory readback. Composed boot-DMA tests add
+warm reload and injected late readiness/drain faults. Assertions and their
+reset disable sampling/severity remain unchanged; the exact #361 reset/SVA
+admission is owned by [platform DV](../platform/DV.md#exact-reset-sva-diagnostic-admission).

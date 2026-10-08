@@ -46,6 +46,7 @@
 module n2l_halt_fixture #(
     // Only the separate ROM-shell composition overrides this default.
     parameter bit BOOT_ROM_ENABLE = 1'b0,
+    parameter bit SDRAM_FAST = 1'b0,
     parameter bit DV_PS2_INPUTS = 1'b0,
     // Per-side cache geometry (n2l_soc): the product default is 16 KiB per
     // side; a set width of 6 selects the small (4 KiB) eviction-pressure
@@ -180,6 +181,33 @@ module n2l_halt_fixture #(
     initial clk = 0;
     always #20ns clk = ~clk;
 
+    logic soc_rst;
+    if (SDRAM_FAST) begin : g_memory_reset_release
+        n2l_reset_sync u_release (.clk(clk), .async_reset(rst), .rst(soc_rst));
+    end else begin : g_legacy_reset_release
+        assign soc_rst = rst;
+    end
+
+    bit clk_mem, clk_device;
+    if (SDRAM_FAST) begin : g_fast_clocks
+        // CPU rises at 20+40k ns; memory rises at 10k ns.
+        initial clk_mem = 1;
+        always #5ns clk_mem = ~clk_mem;
+        initial begin
+            clk_device = 0;
+            #7ns;
+            forever begin
+                clk_device = 1;
+                #5ns;
+                clk_device = 0;
+                #5ns;
+            end
+        end
+    end else begin : g_legacy_clocks
+        assign clk_mem = clk;
+        assign clk_device = ~clk;
+    end
+
     // SDRAM pins between the SoC and the model
     logic [12:0] dram_addr;
     logic [1:0]  dram_ba;
@@ -194,6 +222,8 @@ module n2l_halt_fixture #(
     assign sdram_pin_command = {dram_ras_n, dram_cas_n, dram_we_n};
     assign sdram_pin_clock = dram_clk;
     assign sdram_pin_cke = dram_cke;
+    logic sdram_fast_profile /* verilator public_flat_rd */;
+    assign sdram_fast_profile = SDRAM_FAST;
     assign sdram_pin_cs_n = dram_cs_n;
 
     t_host_mem_req  host_req;
@@ -254,6 +284,7 @@ module n2l_halt_fixture #(
 
     logic unused_jtag_tdo;
     n2l_soc #(
+        .SDRAM_FAST        (SDRAM_FAST),
         .BOOT_ROM_ENABLE   (BOOT_ROM_ENABLE),
         .CACHES_ENABLE     (1'b1),
         .ICACHE_SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH),
@@ -263,7 +294,8 @@ module n2l_halt_fixture #(
         .VGA_ENABLE        (1'b0)
     ) u_n2l_soc (
         .clk                (clk),
-        .rst                (rst),
+        .clk_mem(clk_mem), .clk_sdram(clk_device),
+        .rst                (soc_rst),
         .debug_halt_req     (halt),
         .debug_pc_rst       (1'b0),
         .debug_halt_ack     (halted),
@@ -331,8 +363,8 @@ module n2l_halt_fixture #(
 
     // Never-written halfwords read the poison and are counted, not fatal: the
     // instruction fetch buffer may read the line after a short program's end
-    n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1)) u_n2l_sdram_model (
-        .rst (rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
+    n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1), .CLOCK_HZ(SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_CLOCK_HZ : n2l_sdram_pkg::SDRAM_CLOCK_HZ), .IO_DELAY_PS(SDRAM_FAST ? 12000 : 0)) u_n2l_sdram_model (
+        .rst (soc_rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
         .ras_n (dram_ras_n), .cas_n (dram_cas_n), .we_n (dram_we_n), .cke (dram_cke), .cs_n (dram_cs_n),
         .dqm (dram_dqm), .dq (dram_dq),
         .refreshes (model_refreshes), .reads (model_reads), .writes (model_writes),

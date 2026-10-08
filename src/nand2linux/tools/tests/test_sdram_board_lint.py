@@ -11,7 +11,7 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd483aa61eccf9a229a8f1f6097b7848d3daeb488139db1fb136276ef7231cc2a', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8126f871df34a86c729f7287cf211df4386ffebad1d3351483594e472838c0d1', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f9787a2091c9e2b2d6dd27906cd7c15df77a55d72aa2229e1e4c100bcb7f6387', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '0b537bf45020322bc52566f6b839724271d2a971000131d01e4c4be815252e13', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
     'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
@@ -55,6 +55,8 @@ class BoardLintTests(unittest.TestCase):
 
     def test_exact_target_membership(self):
         targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
+        from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST
+        check_fast(targets, lambda path:(ROOT/path).read_bytes(), json.loads(MANIFEST.read_text()))
         names = ['n2l_boot_sdram_board', 'n2l_boot_sdram_board_abort',
                  'n2l_boot_sdram_board_read_abort',
                  'n2l_sdram_board_capture', 'n2l_sdram_board_wrong_capture',
@@ -70,7 +72,12 @@ class BoardLintTests(unittest.TestCase):
         warm_names = ['n2l_boot_dma_warm_rearm', 'n2l_boot_dma_warm_incomplete']
         terminal = 'n2l_boot_dma_pin_terminal'
         self.assertEqual([name for name, t in targets.items() if CONTROL in t.get('sources', [])],
-                         names[:10] + [terminal] + names[10:11] + warm_names + names[11:])
+                         names[:10] + [terminal] + names[10:11] + warm_names + names[11:] +
+                         ['n2l_sdram_fast_io', 'n2l_sdram_fast_crossing', 'n2l_boot_dma_fast_pin',
+                          'n2l_sdram_fast_capture_early', 'n2l_sdram_fast_capture_late',
+                          'n2l_sdram_fast_hold_negative',
+                          'n2l_sdram_crossing_response_error', 'n2l_sdram_crossing_hold_error',
+                          'n2l_sdram_crossing_stale_credit'])
         for name, count in zip(names[3:], (4, 5)):
             self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:count])
         self.assertEqual(targets[names[0]]['sources'], [CONTROL, *list(PINS)[:2],
