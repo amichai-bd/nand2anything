@@ -282,6 +282,7 @@ Read the matching skill before changing its area:
 | `.agents/skills/fpga-de10-lite/SKILL.md` | FPGA integration and physical DE10-Lite work. |
 | `.agents/skills/board-webcam/SKILL.md` | Seeing the board through the USB webcam: LEDs, 7-segment, LCD, VGA monitor; physical evidence. |
 | `.agents/skills/wiki-spec-writer/SKILL.md` | `wiki/` specifications and decisions. |
+| `.agents/skills/lavish/SKILL.md` | Portable HTML review surfaces and private phone access through Lavish. |
 | `.agents/skills/console-doctor/SKILL.md` | The Doctor crewmate the Linux console TUI starts: bundle reading, known failure modes, software-only authority, board questions. |
 
 If this contract, a skill, and an owning specification disagree, stop the
