@@ -1,14 +1,8 @@
 """Clock facts of the nand2linux board PLL, read from their altpll sources.
 
-An ``altpll`` ``clkN_phase_shift`` is a picosecond count, not an angle: a
-shift is 180 degrees only relative to that output's own period, so changing
-an output's divider silently moves its phase. The SDRAM device clock (c1)
-must stay half a period behind the SoC clock (c0) because the
-controller launches commands on c0 and samples CL2 read data two c0 periods
-after the READ edge (wiki/src/nand2linux/platform/MAS.md, SDRAM device
-clock and read capture). This module is the one place that derives the
-output periods and phases from the sources; the level0 unit test and the
-physically timed board-capture simulation both read it.
+An altpll phase is a picosecond count. The controller c1 is four times
+CPU/MC c0; device c2 is 100 MHz at -3000 ps. Pixel/DAC c3/c4 stay 25 MHz.
+Both memory clocks share the PLL VCO and are timed synchronously.
 """
 from __future__ import annotations
 
@@ -20,9 +14,10 @@ ROOT = Path(__file__).resolve().parents[3]
 PLL_SOURCES = {
     'de2_115': 'src/nand2linux/rtl/other/n2l_de2_115_pll.sv',
 }
-# altpll output index of the SDRAM device clock
-SDRAM_OUTPUT = 1
-BOARD_CLOCK_HZ = {25_000_000: 'de2_115'}
+# altpll output indices of the SDRAM device and controller clocks
+SDRAM_OUTPUT = 2
+MEMORY_OUTPUT = 1
+BOARD_CLOCK_HZ = {100_000_000: 'de2_115'}
 
 
 def _parameter(text: str, name: str) -> int:
@@ -52,7 +47,7 @@ def board_pll_outputs(board: str, root: Path = ROOT) -> dict[int, dict[str, int]
 
 
 def device_clock_shift_ps(board: str, root: Path = ROOT) -> int:
-    """Delay of the SDRAM device clock edge after the SoC clock edge, in ps."""
+    """Device edge offset modulo its controller period, in ps."""
     output = board_pll_outputs(board, root)[SDRAM_OUTPUT]
     return output['phase_ps'] % output['period_ps']
 

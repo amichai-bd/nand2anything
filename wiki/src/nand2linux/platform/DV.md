@@ -3548,3 +3548,151 @@ occupancy beats from `SDRAM_BURST_BEATS`, which is also part of the report's
 source identity. Fast and Standard A/B compare IPC and fetch/fill latency at
 the committed source; Quartus closure and physical boot/digest/donut evidence
 remain separate acceptance gates.
+
+## 100 MHz controller and IO verification
+
+Issue #361 retains the 25 MHz MC, boot owner, CPU, cache/TQ and peripheral
+contracts. The independent Python device derives -7 timing bounds in
+nanoseconds and checks actual pins at the device acceptance edge, rather
+than inferring commands from controller state. `n2l_sdram_fast_io` covers
+all banks, row/column boundaries and all sixteen line byte lanes under load
+and refresh. `n2l_sdram_fast_crossing` adds registered 4:1 request/credit/hold
+views, warm intent at optional-refresh age, REINIT, and off-edge cold assertion
+while a READ is in flight. It checks immediate safe IO/OE, no stale response,
+CPU-synchronized release and phase startup before a new transaction.
+
+`sdram_io_window.py` keeps the external ISSI/board [1.7,7.0] ns budget
+separate from pad-to-D [1.4,4.0] ns propagation. These outward bounds cover
+all 384 input transitions of fitted `09de996` (32 DQ pins, rise/fall, three
+corners, setup/hold). Measured pad-to-D is [1.453,3.594] ns; FF-inclusive
+TimeQuest data delay is [1.565,3.834] ns. The earlier assumed [2,5] ns
+interval is superseded, not relabeled as measured evidence.
+
+Beat zero is valid by READ +28 ns and beat one can change at READ +30.1 ns;
+nominal capture remains +30 ns and line transfer +40 ns. Terminal FF timing
+and clock-network/skew/uncertainty terms are checked separately: setup
+terminal upper 0.250 ns, hold terminal lower 0.110 ns, signed setup clock
+correction lower -1.010 ns and hold correction lower +0.190 ns. Their combined
+setup guard is 1.260 ns and signed hold guard is -0.300 ns. Thus conservative
+setup/hold margins are 0.740/0.400 ns, without any hold multicycle. Positive
+terminal hold timing is not pad propagation; the signed hold guard accounts
+for the actual timing-check aperture and clock relationship.
+
+Reproduce the fit-envelope qualification with:
+
+```sh
+python3 -B -m src.nand2linux.tools.n2l_sdram_input_budget \
+  --dq workdir/n2l-361-gate1/dq-delays.json \
+  --timing workdir/n2l-361-gate1/timing-audit.json \
+  --measured 09de996ec0263dbd6d13833800181fbca11c34e4 \
+  --out workdir/evidence/fitted-input-envelope-proof.json
+python3 -B -m unittest src.nand2linux.dv.memory.test_sdram_io_window \
+  src.nand2linux.tools.tests.test_sdram_input_budget
+```
+
+The checker visits every pin/transition/corner/check, requires unchanged
+13 ns setup and true next-beat 3 ns hold relationships, and verifies separate
+pad, terminal and clock bounds. It rejects missing transitions, source/clock
+drift, inconsistent terminal decomposition, hold relaxation, timing failure
+and unconstrained paths. Register/clock corrections are derived from actual
+STA slack and the independently reported data delay; their observed ranges
+are setup[-1.001,-0.662] ns and hold[0.192,0.281] ns. They include skew,
+uncertainty and pessimism removal rather than being added to the pad path.
+Keeping the old max 5 ns would give conservative setup -0.260 ns and cannot
+qualify; max 4 ns retains 0.406 ns over measured propagation maximum.
+
+The Python pin campaign independently schedules latest validity and earliest
+next-beat transition. Early capture, late/wrong-beat capture, insufficient
+minimum propagation, wrong phase and excessive maximum propagation must
+fail. At min 1.4 ns the next transition is 100 ps after nominal capture; the
+cold assertion case suspends that obsolete read window only while reset is
+asserted, preserving the exact clock phase and safe-output checks. Poison
+before valid alone is insufficient. Future physical fits must requalify the
+bounds; this proof does not independently declare the board gate accepted.
+
+`n2l_boot_dma_fast_pin` runs the full serial manifest, CRC, stored-image
+readback and release over the physical pin oracle, including the upper-chip
+masked tail. Its device-edge-relative earliest transition is external1700 ps
+plus shared `PAD_MIN_PS` (3100 ps); latest validity is external7000 ps plus
+shared `PAD_MAX_PS` (11000 ps). The independent controller pin oracle uses
+these same propagation bounds relative to its controller edge; device startup
+phase is a separate quantity. `n2l_boot_dma_fast_soc` covers DMA read/write, first CPU retire,
+warm reload, late engine readiness, and held drain witness. Warm host writes
+are issued only after platform readiness, as required by the supervisor;
+a stream of new instruction lines provides pending traffic after the cache
+initialization sweeps. Legacy clock-profile campaigns remain separate.
+
+The simulation-only SV device uses an automatic task frame for every delayed
+beat. Its fast input delay exceeds the 10 ns beat period, so shared delayed
+NBA temporaries cannot carry the transport values: each scheduled beat must
+retain its own value until publication. Its 12 ns publication delay is a
+digital functional stress, not the fitted physical propagation envelope.
+Python pin timing remains independent of that composed model.
+
+### Exact reset/SVA diagnostic admission
+
+`n2l_sdram_fast_lint.v` is dedicated to #361. It admits only the exact
+SYNCASYNCNET subjects and declaration paths recorded in its source. Relative
+and absolute-path spellings name the same declarations. Existing controls
+remain unchanged. Controller/IO/crossing state asserts reset asynchronously;
+concurrent assertions observe that same reset in `disable iff`, preserving
+the canonical assertion inclusion, sampling and severity. CPU release is
+synchronized; the related fast domain retains the next-edge release timing
+check. Fixture protocol/model uses of the external reset are synchronous
+observations, while its release synchronizer asserts asynchronously.
+
+Strict inventories are collected for every affected composition without the
+new admission control, alongside controlled compile results. A controlled
+compile is a qualified PASS with its admitted warning inventory; it is not
+an uncontrolled zero-warning PASS. Admission guards bind control bytes,
+source closure and target parameters, and reject a different reset subject,
+changed declaration path, broadened match or unqualified composition.
+
+`n2l_sdram_fast_capture_early` and `_late` run the unchanged physical pin
+oracle against CAPTURE2/4 RTL profiles and require incorrect beat data. The
+`n2l_sdram_fast_hold_negative` campaign keeps CAPTURE3 and maximum arrival
+unchanged while reducing internal minimum propagation to1 ns: next-beat
+change is0.3 ns before capture and the oracle rejects the line. These negative
+budgets do not claim the placed hardware has that propagation.
+
+The fast fixture's DV-only peer faults exercise an unowned response and two
+reinit completions before aligned delivery. They deliberately trip the
+unchanged `cross_response_owner` and `cross_reinit_overrun` concurrent
+assertions. `n2l_memory_negative.py` accepts only the exact named $error/stop
+pair with successful compilation and the observed nonzero test status;
+warning, timeout, build failure or a different error cannot qualify. It
+preserves severity and remains separate from the shared expected-$fatal
+oracle. `n2l_sdram_crossing_stale_credit` withdraws fast peer readiness after
+credit publication, proving one mailbox admission, stable retained payload,
+no second credit, and one physical operation after readiness returns.
+
+For structural checks, run the host compile gate before the bounded command:
+
+```sh
+setsid --wait timeout --signal=TERM --kill-after=10s 90s python3 -B src/nand2linux/tools/n2l_memory_crossing.py --elaborate --netlist workdir/memory-netlist.json --out workdir/memory-crossings.json
+python3 -B -m unittest src.nand2linux.tools.tests.test_memory_crossing src.nand2linux.tools.tests.test_memory_negative src.nand2linux.tools.tests.test_sdram_fast_lint
+```
+
+The flattened AST lists every conservative product register pair, excluding
+DV observation registers. It verifies registered request/next-edge sources,
+request qualification through controller state capture and IO decode,
+aligned hold writes, all fast-to-slow sources, CPU-domain MC state and exact
+nonempty SDC collection membership. Request taint uses a least fixed point
+so a dependency cycle cannot hide a raw request. Negative checks remove
+qualifiers or hold enables, inject a bypass/new source, move the MC clock,
+broaden source collections or add forbidden hold/clock-wide exceptions.
+This structural check does not replace TimeQuest recovery/hold/setup or
+actual post-fit register membership/IOE placement reports.
+
+The device oracle checks power-up as a datasheet minimum (200 us), not an
+exact cycle equality. The legacy programmed-profile witness separately
+requires its first PRE at5000 cycles: at12.5 MHz that conservative profile
+waits400 us, while the fast profile requires PRE at20000 fast cycles/200 us.
+
+`n2l_sdram_crossing_held_view_error` places the first completion exactly at
+an aligned hold load and the second at the next fast edge, before CPU
+consumption. The pending hold view as well as the fast accumulator must
+reject that second pulse. A pulse at the actual delivery edge can replace
+the consumed view. Nominal warm STATUS polls check reset at their issue edge;
+functional reset cancels the old bus epoch, while a poll completed entirely
+in quiesce must still return ERROR.

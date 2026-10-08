@@ -10,7 +10,7 @@ from cocotb.triggers import ClockCycles, FallingEdge, Timer
 @cocotb.test()
 async def boot_dma_soc_first_retire(dut):
     assert (int(os.environ['DV_CLOCK_HZ']), int(os.environ['DV_MAX_CYCLES']),
-            int(os.environ['DV_SEED'])) == (12_500_000, 30_000, 223)
+            int(os.environ['DV_SEED'])) in ((12_500_000, 30_000, 223), (25_000_000, 30_000, 223))
     dut.clk.value = 0
     dut.rst.value = 1
     dut.dma_req_valid.value = 0
@@ -26,7 +26,7 @@ async def boot_dma_soc_first_retire(dut):
     dut.warm_request.value = 0
     dut.stall_engine_ready.value = 0
     dut.stall_producers_stopped.value = 0
-    clock = cocotb.start_soon(Clock(dut.clk, 80, unit='ns').start(start_high=False))
+    clock = cocotb.start_soon(Clock(dut.clk, 10**9 // int(os.environ['DV_CLOCK_HZ']), unit='ns').start(start_high=False))
     cycles = 0
 
     async def step(count=1):
@@ -105,6 +105,12 @@ async def boot_dma_soc_first_retire(dut):
         # A real host MMIO request must drain the CPU and return SDRAM to the
         # DMA owner. The old image may not run again without a second load.
         await FallingEdge(dut.clk)
+        # The supervisor accepts only when cold_ready is true. The faster
+        # device can produce first retire before the D-cache sweep finishes;
+        # wait for platform readiness before issuing the host write.
+        while not int(dut.unused_platform_ready.value):
+            await step()
+            await FallingEdge(dut.clk)
         dut.warm_request.value = 1
         for _ in range(20):
             await step()
@@ -127,7 +133,7 @@ async def boot_dma_soc_first_retire(dut):
             if saw_warm_reset and not int(dut.warm_busy.value) and int(dut.dma_drained.value):
                 break
         else:
-            raise AssertionError('warm reset did not re-arm boot DMA')
+            raise AssertionError(f'warm reset did not re-arm boot DMA: phase={int(dut.warm_phase.value)} busy={int(dut.warm_busy.value)} rst={int(dut.rst_func.value)} run={int(dut.cpu_run.value)} drained={int(dut.dma_drained.value)} ready={int(dut.engine_ready_actual.value)} request={int(dut.cpu_request_active.value)}')
         assert saw_warm_reset
         assert int(dut.rst_func.value) == 1
 
@@ -181,6 +187,9 @@ async def boot_dma_soc_first_retire(dut):
         # Induce a late SDRAM-ready indication after a second safe commit.
         # A sticky RELEASE_WAIT fault must defeat even a later release pulse.
         await FallingEdge(dut.clk)
+        while not int(dut.unused_platform_ready.value):
+            await step()
+            await FallingEdge(dut.clk)
         dut.warm_request.value = 1
         for _ in range(20):
             await step()
@@ -251,6 +260,25 @@ async def boot_dma_soc_first_retire(dut):
         dut.dma_req_valid.value = 0
         while not int(dut.dma_drained.value):
             await step()
+        # Keep fetching new lines beyond the cache initialization sweep.
+        # A single-line loop reaches its first miss before cold_ready in the
+        # fast profile, when the supervisor intentionally refuses requests.
+        if int(os.environ['DV_CLOCK_HZ']) == 25_000_000:
+            nop_line = sum(0x13 << (32 * i) for i in range(4))
+            for address in range(0, 1024, 16):
+                await FallingEdge(dut.clk)
+                dut.dma_req_valid.value = 1
+                dut.dma_req_write.value = 1
+                dut.dma_req_address.value = address
+                dut.dma_req_data.value = nop_line
+                await Timer(1, unit='ns')
+                while not int(dut.dma_req_ready.value):
+                    await step()
+                await step()
+                await FallingEdge(dut.clk)
+                dut.dma_req_valid.value = 0
+                while not int(dut.dma_drained.value):
+                    await step()
         await FallingEdge(dut.clk)
         dut.verified_release.value = 1
         await step()
@@ -259,7 +287,7 @@ async def boot_dma_soc_first_retire(dut):
         for _ in range(400):
             await FallingEdge(dut.clk)
             await Timer(1, unit='ns')
-            if int(dut.cpu_request_active.value):
+            if int(dut.cpu_request_active.value) and int(dut.unused_platform_ready.value):
                 break
         else:
             raise AssertionError('no CPU fetch was pending for warm request')

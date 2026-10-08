@@ -150,6 +150,7 @@ module n2l_boot_dma_rom_uart_fixture (
         .SDRAM_REFRESH_DEADLINE_CYCLES(97),
         .SDRAM_READ_CAPTURE_CYCLES    (n2l_sdram_pkg::SDRAM_READ_CAPTURE)
     ) u_soc (
+        .clk_mem(clk), .clk_sdram(1'b0),
         .clk                (clk),
         .rst                (rst),
         .debug_halt_req     (1'b0),

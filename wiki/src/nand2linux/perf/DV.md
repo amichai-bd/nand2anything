@@ -137,6 +137,31 @@ The `n2l_perf_linux*` registry targets need a run specification
 (`N2L_PERF_SPEC`) and the pinned images, like the shell gates; they are run
 through `n2l_perf.py`, not as standalone regression entries.
 
+## Controller100 / MC25 profile
+
+The directed independent pin observer runs on the fast device acceptance
+edge and scoreboards all four lanes and the implemented #239 geometry.
+It compares fast-domain command counts with the passive memory monitor;
+MC/CPI checks retain CPU cycles. A unit case distinguishes400 controller
+cycles from100 CPU cycles and checks utilization/refresh/busy denominators,
+while MC busy and bytes per CPU cycle retain100 as denominator.
+Seed221 Fast and Standard compare this profile with the exact protected
+single-domain base; historical study IPC does not substitute for those runs.
+
+The SV pin model schedules delayed DQ release while it owns the bus, avoiding
+redundant transport tasks on idle device edges. The independent timed Python
+oracle covers the publication/capture window; composed boot readback and
+warm reset cover release and subsequent ownership. This simulation scheduling
+choice changes host runtime, not controller clock or workload cycle counts.
+
+The SV model's 12 ns publication delay is a digital functional stress case;
+it does not establish the measured pad-to-D or earliest next-beat envelope.
+Physical capture qualification uses the separate Python pin campaign and
+[all-corner register/clock budget](../platform/DV.md#100-mhz-controller-and-crossing).
+The full stock-shell result remains functional evidence at its launched
+source identity when these oracle/documentation corrections leave its actual
+compiled closure and Python stimulus unchanged.
+
 
 ## Fetch-buffer study validation
 

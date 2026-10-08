@@ -4,7 +4,8 @@
 // CLK_SCALE = 2, SDRAM refresh 160/195).
 module n2l_boot_dma_pin_fixture #(
     parameter int EXACT_2M_QUARTERS = 25,
-    parameter int CLK_SCALE = 1
+    parameter int CLK_SCALE = 1,
+    parameter bit FAST_MEMORY = 1'b0
 ) (
     input  logic         clk,
     input  logic         rst,
@@ -47,6 +48,16 @@ module n2l_boot_dma_pin_fixture #(
     output logic [3:0]   dram_dqm,
     output logic [31:0]  dram_data
 );
+    timeunit 1ns;
+    timeprecision 1ps;
+    bit mem_clk;
+    if (FAST_MEMORY) begin : g_mem_clock
+        // PinDriver25 CPU edges are 15+40k ns, aligned with 5+10k ns.
+        initial mem_clk = 0;
+        always #5ns mem_clk = ~mem_clk;
+    end else begin : g_legacy_clock
+        assign mem_clk = clk;
+    end
     logic [19:0] phy_bit_clks;
     logic [7:0] phy_rx_byte, phy_tx_byte, engine_rx_byte, engine_tx_byte;
     logic phy_rx_valid, phy_rx_busy, phy_tx_valid, phy_tx_ready;
@@ -140,6 +151,24 @@ module n2l_boot_dma_pin_fixture #(
         .ctrl_resp_valid(ctrl_resp_valid), .ctrl_resp_data(ctrl_resp_data),
         .ctrl_idle(sdram_idle), .ctrl_initialized(initialized)
     );
+    generate
+    if (FAST_MEMORY) begin : g_fast_memory
+        logic unused_safe, unused_done, unused_ready, unused_rst, unused_last, unused_drive;
+        n2l_sdram_fast_fixture u_board (
+            .clk(mem_clk), .clk_cpu(clk), .rst(rst),
+            .request_valid(ctrl_req_valid), .request_write(ctrl_req_write),
+            .request_address(ctrl_req_address), .request_data(ctrl_req_data), .request_mask(ctrl_req_mask),
+            .request_ready(ctrl_req_ready), .response_valid(ctrl_resp_valid), .response_data(ctrl_resp_data),
+            .idle(sdram_idle), .initialized(initialized), .refresh_count(refresh_count),
+            .quiesce(1'b0), .commit_pending(1'b0), .reset_commit(1'b0),
+            .memory_safe(unused_safe), .reinit_done(unused_done), .engine_ready(unused_ready),
+            .qualified_rst(unused_rst), .mem_last(unused_last), .io_drive(unused_drive),
+            .device_drive(device_drive), .device_data(device_data),
+            .dram_addr(dram_addr), .dram_bank(dram_bank), .dram_ras_n(dram_ras_n),
+            .dram_cas_n(dram_cas_n), .dram_we_n(dram_we_n), .dram_cke(dram_cke),
+            .dram_cs_n(dram_cs_n), .dram_clk(dram_clk), .dram_dqm(dram_dqm), .dram_data(dram_data)
+        );
+    end else begin : g_legacy_memory
     n2l_sdram_board_fixture #(
         .REFRESH_INTERVAL(12_500_000 * CLK_SCALE / 128000 - 35),
         .REFRESH_DEADLINE(12_500_000 * CLK_SCALE / 128000)
@@ -157,5 +186,7 @@ module n2l_boot_dma_pin_fixture #(
         .dram_cs_n(dram_cs_n), .dram_clk(dram_clk),
         .dram_dqm(dram_dqm),
         .dram_data(dram_data)
-    );
+    );    end
+    endgenerate
+
 endmodule

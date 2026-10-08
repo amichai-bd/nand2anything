@@ -7,12 +7,17 @@ It is implemented by the follow-up issues
 [listed below](#implementation-issues). Until they land, the current hardware
 is described by:
 
-- the single 25 MHz domain of the [platform HAS](HAS.md);
+- the implemented clock domains of the [platform HAS](HAS.md);
 - the [SDRAM device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)
   and [SDRAM command sequencer](MAS.md#sdram-command-sequencer) sections;
 - the [DE2-115 clock table](../fpga/DE2-115.md#board-facts).
 
 Each implementation issue moves its part of this page into those owners.
+Issue [#361](https://github.com/amichai-bd/nand2anything/issues/361) implements
+only step (b): the MC and boot owner mux remain at 25 MHz and the crossing
+is between that mux and the SDRAM controller. Moving the MC and crossing
+to the cache boundary is exclusively
+[#362](https://github.com/amichai-bd/nand2anything/issues/362).
 
 The target moves the memory controller (`n2l_mem_ctrl`), the SDRAM controller
 (`n2l_sdram_ctrl`) and its I/O into a 100 MHz clock domain `clk_mem`. It uses
@@ -28,11 +33,11 @@ SDRAM device interface:
 
 - The IS42S16320D's latencies are fixed in nanoseconds. A 16-byte line is a
   fixed number of bus beats.
-- At 25 MHz a line read costs 12 `clk_cpu` cycles in the controller:
+- In the historical 25 MHz x16 study base, a line read cost12 `clk_cpu` cycles in the controller:
   - 3 cycles of take, ACTIVATE and tRCD;
   - 1 cycle of CAS;
   - 8 cycles of x16 data beats.
-- MC queueing and the late return add 3.5 cycles for a fetch and 19.4 cycles
+- In that study base, MC queueing and the late return added3.5 cycles for a fetch and19.4 cycles
   for a D-fill (mean).
 - Memory-bound CPI (`FE_MEM` + `DCACHE_MISS` + `STORE_QUOTA` + `XLATE_DWALK`)
   is 0.542 of 2.445 on the Fast tier. CPU-visible fetch and D-miss stalls
@@ -187,38 +192,45 @@ rule 6; request and payload registers still obey rule 2.
 | Parameter | Device bound | 25 MHz today | 100 MHz target |
 | --- | --- | --- | --- |
 | CL | 2 (-7 at tCK >= 10 ns) | 2 | 2 |
-| tRCD | 20 ns | 2 | 2 |
-| tRP | 20 ns | 2 | 2 |
-| tRC (ACT/REF to ACT/REF) | 70 ns | 3 | 7 |
-| tRAS | 42 ns | met by the sequence | met: READ at ACT + 2, PRECHARGE at READ + 4 = ACT + 6 |
-| tWR | 2 tCK | 2 | 2 |
+| tRCD | 15 ns (-7); 20 ns conservative profile | 2 | 2 |
+| tRP | 15 ns (-7); 20 ns conservative profile | 2 | 2 |
+| tRC (ACT/REF to ACT/REF) | 60 ns (-7); 70 ns conservative profile | 3 | 7 |
+| tRAS | 37 ns (-7) | met by the sequence | met: READ at ACT + 2, PRECHARGE at READ + 4 = ACT + 6 |
+| tWR | 14 ns (-7); 2 tCK conservative profile | 2 | 2 |
 | tMRD | 2 tCK | 2 | 2 |
-| Burst | 16-byte line | BL8 x16 | BL4 x32 |
+| Burst | 16-byte line | BL4 x32 (#239) | BL4 x32 |
 | Power-up wait | 200 us | 5000 | 20000 |
 | Refresh interval / deadline | 8192 rows / 64 ms (7.8125 us) | 160 / 195 | 640 / 781 |
 | Early-refresh margin | | 32 | 128 |
 
 - The sequencer phase count widens to 16 bits and the refresh age to 11 bits.
-- The read timeline in `clk_mem` cycles, from the take at a `mem_last` edge:
-  - ACT 1, READ 3;
-  - beats latched in the I/O registers at 5..8;
-  - response 9;
-  - MC late register 10;
-  - loaded into the aligned-edge hold and delivered to the TQ one `clk_cpu`
-    edge later: 4 `clk_cpu` cycles from take to TQ, against 13 today.
+- The registered read timeline separates physical launch from acceptance and
+  input capture from line transfer. The provisional study labels assumed
+  take-relative READ3, which gives IO6..9 and line7..10 with CL+1. The product's
+  next-state output register actually launches ACT on the qualified controller
+  take edge and READ two fast edges later. From that actual take, IO captures
+  are5..8 and line transfers6..9. These labels describe different origins;
+  they do not authorize an earlier physical capture.
+  With physical READ launch C0, the device accepts at +7 ns and IO capture
+  remains +30/+40/+50/+60 ns, followed by line transfer at +40/+50/+60/+70 ns.
+  The former response9/four-CPU-cycle claim is superseded by actual registered
+  response and hold sampling in the [owning MAS timeline](MAS.md#100-mhz-controller-side-crossing).
+  A no-refresh pin trace proves five CPU cycles from the slow mailbox
+  acceptance to its held response delivery in step(b), where MC remains slow.
+  Historical study latency and IPC retain their original source identities.
 - A write gives ACT 1, WRITE 3, beats 3..6 and PRECHARGE 8, with the next ACT
   at 10.
 
 ## 32-bit bus
 
-- Both IS42S16320D parts are already wired. Today `DQM[3:2]` are held high
+- Both IS42S16320D parts and all four DQM lanes are used by #239
   ([board facts](../fpga/DE2-115.md#board-facts)).
 - With 32 bits, a line is BL4. The mode register's BL field becomes 4
   (`13'h022`). `DQM[3:0]` are per beat, from the line mask (beat b covers
   bytes 4b..4b+3).
 - The map stays 64 MB; 128 MB exposure is a separate decision. The column
-  becomes word-addressed: bank `[25:24]`, row `[23:11]`, column `[10:2]`
-  (#239 owns the exact placement). The closed-row policy makes the mapping
+  becomes word-addressed: bank `[25:24]`, row `[23:12]` (A12=0), column `[11:2]`,
+  preserving the implemented #239 placement rather than the provisional split. The closed-row policy makes the mapping
   timing-neutral.
 - The DV model keeps halfword storage behind the x32 beat, so the image and
   snapshot backdoor is unchanged.
@@ -252,6 +264,19 @@ rule 6; request and payload registers still obey rule 2.
     READ command. The simulation pin model and the
     [physically timed capture targets](DV.md#physically-timed-board-clock-capture-boundary)
     place the device edge 3 ns ahead of `clk_mem` to match.
+- Capture at +30 ns also needs the **next beat's minimum hold**. The -7
+  datasheet gives tAC max 5.4 ns (the 6 ns access budget is conservative)
+  and tOH min 2.7 ns. Beat one launches at +27 ns. With the documented
+  external minimum 1.7 ns and outward pad-to-D minimum 1.4 ns, its earliest
+  transition is+30.1 ns. External maximum 7 ns plus pad maximum 4 ns gives
+  latest beat-zero arrival+28 ns. These bounds cover fitted `09de996` pad-to-D
+  extrema [1.453,3.594] ns; the former assumed [2,5] ns budget is superseded.
+  Terminal FF and clock/skew/uncertainty terms remain separate, as derived in
+  the [owning MAS](MAS.md#sdram-device-clock-and-read-capture): conservative
+  setup/hold margins 0.740/0.400 ns; actual unrelaxed DQ hold minimum +0.457 ns.
+  Future fits must establish these bounds and retain v9's next-beat+3 ns
+  hold relationship, with no DQ hold multicycle. See the
+  [ISSI datasheet](https://www.issi.com/WW/pdf/42-45R-S_86400D-16320D-32160D.pdf).
 - A board bench check repeats the #222 stored-image digest verification
   before the target is accepted.
 - **Common contract:** the I/O scheme (phase-shifted device clock, I/O
@@ -389,11 +414,12 @@ set_output_delay -clock sdram_clk -min -1.8 [DRAM outputs]
 set_input_delay  -clock sdram_clk -max 7.0  [get_ports {DRAM_DQ[*]}]
 set_input_delay  -clock sdram_clk -min 1.7  [get_ports {DRAM_DQ[*]}]
 # Read capture one full cycle after the next clk_mem edge
-set_multicycle_path -setup -end 2 -from [get_clocks sdram_clk] -to [get_clocks clk_mem]
+set captures [get_registers {*u_n2l_sdram_ctrl*g_fast_io*dq_input_q*}]
+set_multicycle_path -setup -end 2 -from [get_clocks sdram_clk] -to $captures
 # No DQ hold multicycle: DQ changes every 10 ns. Check against the next
 # beat (+7 ns launch, +10 ns capture): the true +3 ns hold relationship.
-# Slow to fast: only mem_last-qualified TQ request/payload source registers
-set qualified [get_registers {fetch_q* data_q* fill_q* fetch_id_q* fill_id_q* fill_demand_q promote_q promote_line_q* wr_q* wr_line_q*}]
+# Step(b): only the registered MC-to-controller mailbox source
+set qualified [get_registers {*u_crossing*request_q*}]
 set_multicycle_path -setup -end 4 -from $qualified -to [get_clocks clk_mem]
 set_multicycle_path -hold  -end 3 -from $qualified -to [get_clocks clk_mem]
 # Phase toggle/counter, reset release, quiesce and commit_pending stay at 10 ns.
@@ -404,9 +430,9 @@ set_multicycle_path -hold  -start 3 -from [get_registers {*xdom_hold_view*}] -to
 
 - `clk_cpu`, `clk_mem` and `sdram_clk` form one synchronous group. The pixel
   and DAC clocks stay asynchronous to it.
-- The slow-to-fast multicycle names only the `mem_last`-qualified TQ
-  request/payload source registers used by the study. The implementation
-  maps this collection to its actual TQ registers and checks membership;
+- The step(b) slow-to-fast multicycle names only the registered controller
+  mailbox source. Step(c) must map the new cache-to-MC source collection and
+  independently qualify membership after moving that boundary;
   phase toggle/counter, reset release, `quiesce` and `commit_pending` are
   excluded and keep their single-cycle checks.
 - The fast-to-slow multicycle is restricted by name to the hold and credit
@@ -430,7 +456,7 @@ set_multicycle_path -hold  -start 3 -from [get_registers {*xdom_hold_view*}] -to
 | Refresh | Deadline assertion at 781 `clk_mem` cycles; refresh never starved by back-to-back operations |
 | Warm reset | The reset DV plan's REINIT, safe-offer and injected-stall tests with the 4:1 crossing |
 | Boot path | Boot-DMA load and stored-image verification at x32 through the crossing |
-| Performance | Fast tier against the single-domain base; Standard for each implementation step. The perf monitor counts SDRAM pins and MC events on `clk_mem` and keeps latencies in `clk_cpu` cycles. |
+| Performance | Fast tier against the single-domain base; Standard for each implementation step. The perf monitor counts SDRAM pins on `clk_mem`; MC events remain on `clk_cpu` in step(b), as do latency histograms. |
 | Board | TimeQuest closure at the release criteria, then the stored-image digest and the Linux shell boot on the DE2-115 |
 
 ## Evidence
@@ -458,7 +484,7 @@ holds every configuration, the attribution tables and the run identities.
 Created when #312 merges, each one bounded outcome:
 
 1. **(a) [#239](https://github.com/amichai-bd/nand2anything/issues/239) 32-bit SDRAM bus at 25 MHz.** x32 controller and pin model, DQM[3:0], BL4, the address split, board pins, boot path. Measured alone (configuration A): +8.0% Fast IPC.
-2. **(b) 100 MHz SDRAM controller and PHY.**
+2. **(b) [#361](https://github.com/amichai-bd/nand2anything/issues/361) 100 MHz SDRAM controller and PHY.**
    - PLL c1/c2;
    - phase-shifted `DRAM_CLK` and I/O registers;
    - the 10 ns profile and wider counters;
@@ -467,7 +493,7 @@ Created when #312 merges, each one bounded outcome:
    - Quartus closure and the bench capture check.
 
    Measured as S100_io: +17.7% Fast IPC with an ideal crossing.
-3. **(c) MC in the 100 MHz domain.**
+3. **(c) [#362](https://github.com/amichai-bd/nand2anything/issues/362) MC in the 100 MHz domain.**
    - move `n2l_mem_ctrl` (and the boot-DMA owner mux) into `clk_mem`;
    - move the crossing to the cache-to-MC boundary with the registered holds and credits above;
    - the five MC timing changes of [Timing closure](#timing-closure-what-must-close-at-10-ns);

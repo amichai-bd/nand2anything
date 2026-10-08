@@ -131,6 +131,8 @@ class LinuxPathsTests(unittest.TestCase):
                         self.assertEqual(target.sources[first_hdl], 'src/nand2linux/rtl/other/n2l_reset_sync.sv')
                         self.assertEqual(target.sources.count(HALT_LINT), 1)
                         self.assertNotIn(CACHED_UNIT_LINT, target.sources)
+                    elif name in FAST_HALT_TARGET_NAMES:
+                        check_fast_target_admission(name, target)
                     elif name in PERF_TARGET_NAMES:
                         from src.nand2linux.tools.tests.test_perf_lint import check_performance
                         check_performance(targets, lambda p: (ROOT/p).read_bytes())
@@ -419,6 +421,7 @@ CACHED_QSF_ONLY = (
     'src/nand2linux/rtl/other/n2l_de2_115.sv',
     'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
     'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
+    'src/nand2linux/rtl/ls/n2l_sdram_crossing.sv',
     *('src/nand2linux/rtl/ls/' + name + '.sv' for name in (
         'n2l_boot_dma_manifest_check', 'n2l_boot_dma_epoch',
         'n2l_boot_dma_manifest_rx', 'n2l_boot_dma_dispatch',
@@ -461,6 +464,9 @@ HALT_LINT_TARGET_NAMES = tuple(t for _, t in HALT_LINT_TARGETS)
 # control (and the 4 KiB profile's control), then the halt closure and the perf monitors
 PERF_SOC_LINT = 'src/nand2linux/dv/performance/n2l_perf_lint.v'
 PERF_SOC_4K_LINT = 'src/nand2linux/dv/performance/n2l_perf_4k_lint.v'
+FAST_HALT_TARGET_NAMES = ('n2l_linux_extensions_fast', 'n2l_linux_shell_fast',
+                          'n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast')
+FAST_MEMORY_CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_fast_lint.v'
 PERF_SOC_TARGET_NAMES = ('n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed')
 PERF_SOC_SOURCES = tuple('src/nand2linux/dv/performance/' + name + '.sv' for name in (
     'n2l_perf_pkg', 'n2l_perf_count', 'n2l_perf_hist', 'n2l_perf_burst', 'n2l_perf_handshake',
@@ -473,7 +479,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = 'f1daf5c7681ed776d6b4bfbf08e684fabbe1d8c628c9060785f491889c0e4ddd'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = '04a85e0a006357bf24407121d3b3940d1ea19a179b5af255d41984e2ae2d39c9'
+WARM_SOC_CLOSURE_SHA256 = '24f8cf2c3227204cf40aa8a468800284874fe91810e11003493c624fb3278aa7'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -503,12 +509,25 @@ def check_halt_peer_contract(name, target, halt):
         halt.top, halt.clock_hz, seed, halt.public_depth), name
 
 
+def check_fast_target_admission(name, target):
+    # Preserve the existing controls; dedicated #361 guard binds the exact
+    # new consumer configurations and complete HDL/header/control closure.
+    from src.nand2linux.tools.tests.test_sdram_fast_lint import check, MANIFEST
+    raw = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
+    check(raw, lambda path:(ROOT/path).read_bytes(), json.loads(MANIFEST.read_text()))
+    expected = build.load_targets(ROOT/'src/nand2linux/cfg/targets.json', ROOT)[name]
+    assert target == expected, name
+
+
 def check_perf_soc_admission(name, target, halt):
     """Exact control order and closure of a performance-analysis SoC target."""
     assert name in PERF_SOC_TARGET_NAMES, name
-    controls = [HALT_LINT, PERF_SOC_LINT] + ([PERF_SOC_4K_LINT] if name == 'n2l_perf_linux_4k' else [])
-    assert list(target.sources) == controls + list(halt.sources[1:]) + list(PERF_SOC_SOURCES), name
-    assert (target.top, target.clock_hz, target.public_depth) == ('n2l_perf_fixture', 25000000, 1), name
+    controls = [HALT_LINT, PERF_SOC_LINT, FAST_MEMORY_CONTROL] + ([PERF_SOC_4K_LINT] if name == 'n2l_perf_linux_4k' else [])
+    hdl = list(halt.sources[1:])
+    hdl.insert(hdl.index('src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv'),
+               'src/nand2linux/rtl/ls/n2l_sdram_crossing.sv')
+    assert list(target.sources) == controls + hdl + list(PERF_SOC_SOURCES), name
+    check_fast_target_admission(name, target)
 
 
 def check_warm_soc_admission(targets, read_bytes):
@@ -516,6 +535,9 @@ def check_warm_soc_admission(targets, read_bytes):
     assert hashlib.sha256(read_bytes(WARM_SOC_LINT)).hexdigest() == WARM_SOC_LINT_SHA256
     assert hashlib.sha256(read_bytes(HALT_LINT)).hexdigest() == HALT_LINT_SHA256
     for name, target in targets.items():
+        if name in ('n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast'):
+            check_fast_target_admission(name, target)
+            continue
         if name not in WARM_HALT_TARGET_NAMES:
             assert WARM_SOC_LINT not in target.sources, name
             continue
@@ -536,7 +558,7 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = '439a91f35564f21d5ff38c2e113014433ca8e5bb047fe36aa34ab1e70aa5ee8c'
+ROM_LINT_CLOSURE_SHA256 = 'd54bf19f172bd50b669ad493c0f2c0b001ec7d85b8c84812cb5b0cc3d27a5020'
 HALT_LINT_SHA256 = 'd51543fc564e5816b34a80d20024444fa4308d6b12a7a98282a669672353af14'
 HALT_LINT_BODY_SHA256 = '1373e61cce9844bc595ba376754c43a430e3c104006a0bd273608608c0698993'
 HALT_LINT_RULES, HALT_LINT_LINES = 161, 322

@@ -4927,13 +4927,13 @@
       "level": "level2",
       "measurement": {
         "entry": "registry:n2l_boot_dma_pin_25mhz:test",
-        "run_id": "a8c87b93cf814d9b85e097a821995710",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "c2daec8898914666ba09a373a81f2043",
         "cache": "clean",
-        "elapsed": 14.37515461199655,
+        "elapsed": 20.494301977996656,
         "result": "PASS",
-        "recipe_sha256": "ad07699c2d9ab2ba1a61ce9947c0a525e50219ca5d23b5084d15c22c6feeb62b",
-        "revision": "f534fe55b9d2b8886358deed954f2057e8d3c2ff"
+        "recipe_sha256": "caa81cba917ac13e643e88270f4ef3fbd3129804f7a0eda8e426f30a5801bd56",
+        "revision": "09de996ec0263dbd6d13833800181fbca11c34e4",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1"
       }
     },
     "registry:n2l_boot_uart_handoff_25mhz:test": {

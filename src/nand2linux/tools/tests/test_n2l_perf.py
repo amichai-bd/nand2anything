@@ -68,6 +68,19 @@ class HistogramTest(unittest.TestCase):
 
 
 class SummaryTest(unittest.TestCase):
+    def test_fast_memory_denominators_keep_mc_in_cpu_cycles(self):
+        extra = ['C sdram.phase.idle 1 200', 'C sdram.phase.timing 1 80',
+                 'C sdram.phase.data 1 80', 'C sdram.phase.refresh 1 40',
+                 'C sdram.cmd.read 1 10', 'C sdram.cmd.write 1 5',
+                 'C sdram.busy.cycles 1 200', 'C mc.busy.cycles 1 50']
+        memory = report.summarize(counters(synthetic(1,100,40,20,10,extra)),NAMES,identity={'sdram_timing':{'SDRAM_BURST_BEATS':4}})['phases']['linux_early']['memory']
+        self.assertEqual(memory['sdram_controller_cycles'],400)
+        self.assertAlmostEqual(memory['sdram_data_bus_utilization'],15*4/400)
+        self.assertAlmostEqual(memory['sdram_busy'],0.5)
+        self.assertAlmostEqual(memory['sdram_refresh_share'],0.1)
+        self.assertAlmostEqual(memory['mc_busy'],0.5)
+        self.assertAlmostEqual(memory['line_bytes_per_cycle'],15*16/100)
+
     def test_cpi_stack_groups_and_dominant(self):
         raw = counters(synthetic(1, 1000, 300, 400, 200) + synthetic(15, 50, 10, 30, 10))
         summary = report.summarize(raw, NAMES)

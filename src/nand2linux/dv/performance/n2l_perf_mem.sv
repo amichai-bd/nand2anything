@@ -2,8 +2,11 @@
 // (wiki/src/nand2linux/perf/HAS.md groups 7-8). Read-only observation of
 // n2l_mem_ctrl, the n2l_sdram_ctrl sequencer phase and the public SDRAM pins.
 
-module n2l_perf_mem (
-    input  logic clk,
+module n2l_perf_mem #(
+    parameter int MEMORY_RATIO = 1,
+    parameter int READ_CAPTURE = n2l_sdram_pkg::SDRAM_READ_CAPTURE
+) (
+    input  logic clk, clk_mem, mem_last,
     input  logic rst,
     input  logic en,
     input  logic [n2l_perf_pkg::PHASE_W-1:0] phase,
@@ -83,7 +86,7 @@ module n2l_perf_mem (
     // from the command cycle, a READ's eight beats are captured from
     // READ + SDRAM_READ_CAPTURE (bus_q holds the scheduled future beats)
     localparam logic [15:0] BEATS = (16'h0001 << n2l_sdram_pkg::SDRAM_BURST_BEATS) - 16'h0001;
-    localparam logic [15:0] READ_BEATS = BEATS << n2l_sdram_pkg::SDRAM_READ_CAPTURE;
+    localparam logic [15:0] READ_BEATS = BEATS << READ_CAPTURE;
     logic [15:0] bus_q, bus_now;
     assign bus_now = bus_q | (wr_cmd ? BEATS : 16'h0000) | (rd_cmd ? READ_BEATS : 16'h0000);
     localparam string NAMES [NB] = '{
@@ -157,11 +160,25 @@ module n2l_perf_mem (
         inc[42] = !bus_now[0] && any_work;
         inc[43] = bus_now[0];
     end
-    n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
+    logic dump_mem;
+    assign dump_mem = dump && mem_last;
+    n2l_perf_bank #(.N(24), .NAMES(NAMES[0:23])) u_mc_bank (
+        .clk, .en, .phase, .inc(inc[23:0]), .dump, .fd);
+    n2l_perf_bank #(.N(NB-24), .NAMES(NAMES[24:43])) u_pin_bank (
+        .clk(clk_mem), .en, .phase, .inc(inc[43:24]), .dump(dump_mem), .fd);
 
+    // Slow-domain timestamps stay in CPU cycles; command/beat tracking uses
+    // the controller clock so no subcycle command is missed.
     always @(posedge clk) begin
+        if (rst) now <= 0;
+        else now <= now + 1;
+        if (accept) accept_at <= now;
+        if (fetch_req_valid && fetch_req_ready) fetch_enq[fetch_req_id] <= now;
+        if (fill_req_valid && fill_req_ready) fill_enq[fill_req_id] <= now;
+        if (data_req_valid && data_req_ready) data_enq <= now;
+    end
+    always @(posedge clk_mem) begin
         if (rst) begin
-            now <= 0;
             row_seen <= '0;
             refreshed_since_act <= '0;
             bus_q <= '0;
@@ -169,7 +186,6 @@ module n2l_perf_mem (
             op_seen <= 1'b0;
             last_was_write <= 1'b0;
         end else begin
-            now <= now + 1;
             bus_q <= bus_now >> 1;
             if (cmd_valid && sdram_cmd == CMD_REF) refreshed_since_act <= '1;
             if (act) begin
@@ -181,14 +197,9 @@ module n2l_perf_mem (
                 op_seen <= 1'b1;
                 last_was_write <= wr_cmd;
             end
-            // A refresh's tRC wait returns to IDLE (or SAFE_HOLD)
             if (sdram_phase == PH_REFRESH) refresh_window <= 1'b1;
             else if (sdram_phase != PH_WAIT) refresh_window <= 1'b0;
         end
-        if (accept) accept_at <= now;
-        if (fetch_req_valid && fetch_req_ready) fetch_enq[fetch_req_id] <= now;
-        if (fill_req_valid && fill_req_ready) fill_enq[fill_req_id] <= now;
-        if (data_req_valid && data_req_ready) data_enq <= now;
     end
 
     n2l_perf_occupancy #(.NAME("mc.fetch_q"), .CAPACITY(2)) u_fq (
@@ -211,17 +222,17 @@ module n2l_perf_mem (
     n2l_perf_burst #(.NAME("mc.held")) u_held (
         .clk, .en, .phase, .cond(held), .dump, .fd, .run_length(unused_run_c));
     n2l_perf_burst #(.NAME("sdram.busy")) u_sbusy (
-        .clk, .en, .phase, .cond(sdram_phase != PH_IDLE), .dump, .fd, .run_length(unused_run_d));
+        .clk(clk_mem), .en, .phase, .cond(sdram_phase != PH_IDLE), .dump(dump_mem), .fd, .run_length(unused_run_d));
     n2l_perf_hist #(.NAME("sdram.act_bank"), .BINS(4), .LOG2(1'b0)) u_bank_hist (
-        .clk, .en, .phase, .valid(act), .value(32'(sdram_ba)), .dump, .fd);
+        .clk(clk_mem), .en, .phase, .valid(act), .value(32'(sdram_ba)), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("sdram.act_row_log2"), .BINS(15), .LOG2(1'b1)) u_row_hist (
-        .clk, .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump, .fd);
+        .clk(clk_mem), .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump(dump_mem), .fd);
 
     // Service latencies: MC acceptance to the controller's capture of the
     // first read beat (READ command + the package read capture), to read
     // completion, and write completion.
     n2l_perf_hist #(.NAME("sdram.read_first_data"), .BINS(66), .LOG2(1'b0)) u_first (
-        .clk, .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'(n2l_sdram_pkg::SDRAM_READ_CAPTURE)), .dump, .fd);
+        .clk(clk_mem), .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'((READ_CAPTURE + MEMORY_RATIO - 1) / MEMORY_RATIO)), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("mc.read_service"), .BINS(66), .LOG2(1'b0)) u_rsvc (
         .clk, .en, .phase, .valid(read_done), .value(now - accept_at), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.write_service"), .BINS(66), .LOG2(1'b0)) u_wsvc (

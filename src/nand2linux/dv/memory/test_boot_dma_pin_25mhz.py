@@ -119,8 +119,7 @@ class PinDriver25(PinDriver):
         return bytes(data)
 
 
-@cocotb.test(timeout_time=12, timeout_unit='ms')
-async def boot_dma_pin_verified_handoff_25mhz(dut):
+async def boot_dma_pin_campaign(dut, driver_type=PinDriver25):
     assert (int(os.environ['DV_CLOCK_HZ']), int(os.environ['DV_MAX_CYCLES']),
             int(os.environ['DV_SEED'])) == (25_000_000, 200_000, 307)
     dut.clk.value = 0
@@ -129,7 +128,7 @@ async def boot_dma_pin_verified_handoff_25mhz(dut):
     dut.serial_rx.value = 1
     dut.device_drive.value = 1
     dut.device_data.value = POISON
-    driver = PinDriver25(dut)
+    driver = driver_type(dut)
     driver.max_cycles = 200_000
     for _ in range(4):
         await driver.step(reset=True)
@@ -180,3 +179,8 @@ async def boot_dma_pin_verified_handoff_25mhz(dut):
     assert int(dut.refresh_count.value) > 0
     dut._log.info('25 MHz pin-level boot DMA PASS cycles=%d refreshes=%d',
                   driver.cycles, int(dut.refresh_count.value))
+
+
+@cocotb.test(timeout_time=12, timeout_unit='ms')
+async def boot_dma_pin_verified_handoff_25mhz(dut):
+    await boot_dma_pin_campaign(dut)

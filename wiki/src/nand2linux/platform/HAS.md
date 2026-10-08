@@ -22,19 +22,23 @@ its capacity and utilization are already exhausted, and the planned
 nand2linux logic will not fit it
 ([project architecture](../../../project/architecture.md#nand2linux-board)).
 
-The DE2-115 runs the repository's 25 MHz for the CPU/CLINT/controller clock
-(the [memory clock domain](memory-clock-domain.md) specifies the approved
-100 MHz SDRAM and memory-controller target, not yet implemented),
-the SDRAM clock (shifted 180 degrees, 20 ns) and the pixel clock. The
-software-visible timebase stays in 12.5 MHz units: the board top's
-`CLK_SCALE` (2) keeps the 16550 baud, the 12.5 MHz CLINT timebase and the
-boot-DMA wall-clock limits, so the device tree and the qualified Linux image
-are unchanged ([DE2-115 board](../fpga/DE2-115.md)). The SDRAM clock shift is
-a picosecond PLL parameter that must equal half the SDRAM clock period
-([device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)). The board composition enables
-caches, SDRAM and the boot ROM and ties off the external DV host inputs.
-The SoC has no selectable flat-RAM or packet-host implementation; see
-[canonical composition](MAS.md#canonical-composition).
+The source composition keeps the CPU, memory controller, caches/TQs,
+MMU/TLB and peripherals at 25 MHz. The x32 SDRAM controller and I/O run at
+100 MHz through the synchronous controller-side crossing; the approved
+[memory-clock target](memory-clock-domain.md) moves the MC only in successor
+[#362](https://github.com/amichai-bd/nand2anything/issues/362). Pixel/DAC
+remain 25 MHz. Exact-source synthesis/timing and board qualification remain
+separate from this source contract and are recorded in
+[performance history](../../../perf-history/README.md).
+
+The software-visible timebase remains 12.5 MHz: board `CLK_SCALE=2`
+retains UART baud, CLINT time and boot-DMA limits. The PLL controller clock
+is exactly four times the CPU clock with aligned rising edges; its device
+clock has the same frequency at nominal -3000 ps. The
+[MAS](MAS.md#100-mhz-controller-side-crossing) owns the registered mailbox,
+I/O capture and reset timing. The board enables caches, SDRAM and the boot
+ROM and ties off external DV host inputs. The SoC has no selectable flat-RAM
+or packet-host implementation; see [composition](MAS.md#canonical-composition).
 Font preload,
 N2L2 and cache performance comparisons are not dependencies.
 

@@ -47,7 +47,10 @@ CSR_META = dict(META, description='Canonical CSR forms, counter epochs and imple
 
 def check(targets, read):
     assert {n for n,t in targets.items() if HALT_LINT in t['sources']} == (
-        set(HALT_LINT_TARGET_NAMES) | PERF_TARGET_NAMES | set(PERF_SOC_TARGET_NAMES))
+        set(HALT_LINT_TARGET_NAMES) | PERF_TARGET_NAMES | set(PERF_SOC_TARGET_NAMES) |
+        {'n2l_linux_shell_fast','n2l_linux_extensions_fast','n2l_warm_reset_soc_fast','n2l_warm_reset_soc_stalls_fast'})
+    from .test_sdram_fast_lint import check as check_fast, MANIFEST
+    check_fast(targets,read,json.loads(MANIFEST.read_text()))
     # CPU-only consumers retain their separate exact performance closure.
     for name in PERF_TARGET_NAMES:
         assert targets[name]['sources'] == PERF_SOURCES

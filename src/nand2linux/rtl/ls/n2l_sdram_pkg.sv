@@ -40,6 +40,16 @@ package n2l_sdram_pkg;
     // Mode register: CL2, sequential, burst length 4
     localparam logic [12:0] SDRAM_MODE_VALUE = 13'h022;
 
+    // The approved device-interface exception to the 25 MHz system clock.
+    // Flat constants retain Quartus constant-expression compatibility.
+    localparam int SDRAM_FAST_CLOCK_HZ = 100000000;
+    localparam int SDRAM_FAST_POWERUP_CYCLES = 20000;
+    localparam int SDRAM_FAST_REFRESH_INTERVAL = 640;
+    localparam int SDRAM_FAST_REFRESH_DEADLINE = 781;
+    localparam int SDRAM_FAST_EARLY_MARGIN = 128;
+    localparam int SDRAM_FAST_TRC = 7;
+    localparam int SDRAM_FAST_READ_CAPTURE = SDRAM_CAS_LATENCY + 1;
+
     // Geometry: 4 banks x 4096 mapped rows x 1024 columns x 32 bits = 64 MiB;
     // the devices have 8192 rows, but their row pin A12 stays zero
     localparam int SDRAM_ADDR_W = 26;
@@ -75,8 +85,8 @@ package n2l_sdram_pkg;
     typedef struct packed {
         t_sdram_phase             phase;
         t_sdram_phase             after_wait;
-        logic [12:0]              count;
-        logic [7:0]               refresh_age;
+        logic [15:0]              count;
+        logic [10:0]              refresh_age;
         logic [3:0]               init_refreshes;
         logic                     initialized;
         // Warm reset: parked in SAFE_HOLD (a refresh returns there), the
@@ -91,6 +101,86 @@ package n2l_sdram_pkg;
         logic [SDRAM_LINE_W-1:0]  write_data;
         logic [SDRAM_LINE_W-1:0]  read_data;
     } t_sdram_state;
+
+    typedef struct packed {
+        logic valid, sequence_bit, write;
+        logic [25:0] address;
+        logic [127:0] data;
+        logic [15:0] mask;
+    } t_sdram_cross_request;
+
+    typedef struct packed {
+        logic credit, done, response, reinit_done, idle, initialized, safe, ready;
+        logic [127:0] line;
+        logic [31:0] refresh_count;
+    } t_sdram_cross_view;
+
+    // Physical outputs decoded from the state installed at this edge. The
+    // 100 MHz profile flops this record into the output I/O elements.
+    typedef struct packed {
+        logic [12:0] address;
+        logic [1:0] bank;
+        t_sdram_command command;
+        logic [3:0] mask;
+        logic [31:0] data;
+        logic drive;
+    } t_sdram_pins;
+
+    function automatic t_sdram_pins sdram_decode_pins(
+        input t_sdram_phase phase,
+        input logic [15:0] count,
+        input logic [10:0] refresh_age,
+        input logic initialized,
+        input logic [SDRAM_ADDR_W-1:2] address,
+        input logic [SDRAM_LINE_W-1:0] write_data,
+        input logic [SDRAM_MASK_W-1:0] mask,
+        input logic pending,
+        input logic commit,
+        input int interval_cycles,
+        input int safe_threshold
+    );
+        t_sdram_pins pins;
+        pins = '0;
+        pins.command = SDRAM_NOP_CMD;
+        pins.bank = address[SDRAM_ADDR_W-1 -: SDRAM_BANK_W];
+        pins.mask = initialized ? 4'b0000 : 4'b1111;
+        case (phase)
+            SDRAM_INIT_PRECHARGE, SDRAM_PRECHARGE: begin
+                pins.command = SDRAM_PRECHARGE_CMD;
+                pins.address[10] = 1'b1;
+            end
+            SDRAM_INIT_REFRESH, SDRAM_REFRESH: pins.command = SDRAM_REFRESH_CMD;
+            SDRAM_MODE: begin
+                pins.command = SDRAM_MODE_CMD;
+                pins.address = SDRAM_MODE_VALUE;
+                pins.bank = '0;
+            end
+            SDRAM_ACTIVATE: pins.command = SDRAM_ACTIVATE_CMD;
+            SDRAM_READ: begin
+                pins.address[SDRAM_COL_W-1:0] = address[11:2];
+                if (count == '0) pins.command = SDRAM_READ_CMD;
+                if (count == 16'(SDRAM_BURST_BEATS)) begin
+                    pins.command = SDRAM_PRECHARGE_CMD;
+                    pins.address[10] = 1'b1;
+                end
+            end
+            SDRAM_WRITE: begin
+                pins.address[SDRAM_COL_W-1:0] = address[11:2];
+                if (count == '0) pins.command = SDRAM_WRITE_CMD;
+                pins.drive = 1'b1;
+                pins.data = write_data[{count[1:0], 5'b00000} +: 32];
+                pins.mask = ~mask[{count[1:0], 2'b00} +: 4];
+            end
+            SDRAM_SAFE_HOLD: begin
+                if (!commit && ((int'(refresh_age) >= safe_threshold) ||
+                    ((int'(refresh_age) >= interval_cycles) && !pending)))
+                    pins.command = SDRAM_REFRESH_CMD;
+            end
+            default: begin end
+        endcase
+        if (phase == SDRAM_ACTIVATE) pins.address[SDRAM_ROW_W-1:0] = address[23:12];
+        return pins;
+    endfunction
 
     //----------------------------------------------------------
     // Memory controller (n2l_mem_ctrl)

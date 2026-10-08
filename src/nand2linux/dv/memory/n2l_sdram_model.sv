@@ -30,7 +30,11 @@ module n2l_sdram_model #(
     // 1: a PRECHARGE that truncates a read burst is fatal; 0: it is only
     // counted in `truncating_precharges` (the G3 fixture's probe instance,
     // which proves the rule at the pins without ending the simulation)
-    parameter bit          FATAL_TRUNCATE  = 1'b1
+    parameter bit          FATAL_TRUNCATE  = 1'b1,
+    parameter int CLOCK_HZ = 25_000_000,
+    // Fast fixtures model a bounded pad-to-IO-register propagation; the
+    // independent Python pin oracle separately tests its min/max envelope.
+    parameter int IO_DELAY_PS = 0
 )
 (
     input  logic        rst,
@@ -57,8 +61,12 @@ module n2l_sdram_model #(
     output int          event_offset
 );
 
-    localparam int POWERUP_MIN     = n2l_sdram_pkg::SDRAM_POWERUP_CYCLES;
-    localparam int REFRESH_MAX     = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE;
+    localparam int POWERUP_MIN = CLOCK_HZ / 5000;
+    localparam int REFRESH_MAX = CLOCK_HZ / 128000;
+    localparam int TRC_MIN = (60 * (CLOCK_HZ / 1000000) + 999) / 1000;
+    localparam int TRP_MIN = (15 * (CLOCK_HZ / 1000000) + 999) / 1000;
+    localparam int TRAS_MIN = CLOCK_HZ == 100_000_000 ? 4 : 2;
+    localparam int TWR_MIN = (14 * (CLOCK_HZ / 1000000) + 999) / 1000;
     localparam int MODE_REFRESHES  = 8;
     // Device edges from the READ edge to the edge beat 0 leaves at. The
     // IS42S16320D at CL2 launches beat 0 after edge n + CL - 1 (plus tAC) and
@@ -90,6 +98,23 @@ module n2l_sdram_model #(
 
     logic [31:0] device_data;
     logic        device_drive;
+    // Capture each beat in an automatic task frame before scheduling it.
+    // A delayed NBA whose RHS is a shared compiler temporary can be overwritten
+    // by the next 10 ns beat while this 12 ns input-path delay is outstanding.
+    task automatic publish_read(input logic [31:0] beat, input logic drive);
+        if (IO_DELAY_PS == 0) begin
+            device_data <= beat;
+            device_drive <= drive;
+        end else begin
+            fork
+                begin
+                    #(IO_DELAY_PS * 1ps);
+                    device_data <= beat;
+                    device_drive <= drive;
+                end
+            join_none
+        end
+    endtask
     logic [12:0] open_row      [0:3];
     bit          bank_open     [0:3];
     int          last_activate [0:3];
@@ -238,7 +263,7 @@ module n2l_sdram_model #(
                 // PRECHARGE (one bank or all)
                 3'b010: begin
                     if (cycle < POWERUP_MIN) $fatal(1, "n2l_sdram_model: powerup too short");
-                    if (write_remaining != 0 || cycle - last_write < 1)
+                    if (write_remaining != 0 || cycle - last_write < TWR_MIN)
                         $fatal(1, "n2l_sdram_model: early write precharge");
                     // JEDEC: a PRECHARGE before READ + BL truncates the burst
                     // (one at READ + BL lets the remaining beats finish)
@@ -250,7 +275,7 @@ module n2l_sdram_model #(
                     end
                     for (int b = 0; b < 4; b++) begin
                         if (addr[10] || (b == int'(bank))) begin
-                            if (bank_open[b] && (cycle - last_activate[b] < 2))
+                            if (bank_open[b] && (cycle - last_activate[b] < TRAS_MIN))
                                 $fatal(1, "n2l_sdram_model: tRAS");
                             bank_open[b]      = 1'b0;
                             last_precharge[b] = cycle;
@@ -260,10 +285,10 @@ module n2l_sdram_model #(
                 // REFRESH
                 3'b001: begin
                     for (int b = 0; b < 4; b++) begin
-                        if (bank_open[b] || (cycle - last_precharge[b] < 1))
+                        if (bank_open[b] || (cycle - last_precharge[b] < TRP_MIN))
                             $fatal(1, "n2l_sdram_model: refresh with open bank/tRP");
                     end
-                    if (cycle - last_refresh < 2) $fatal(1, "n2l_sdram_model: tRC");
+                    if (cycle - last_refresh < TRC_MIN) $fatal(1, "n2l_sdram_model: tRC");
                     last_refresh = cycle;
                     refreshes++;
                 end
@@ -276,7 +301,7 @@ module n2l_sdram_model #(
                 // ACTIVATE
                 3'b011: begin
                     if (!initialized || bank_open[bank] ||
-                        (cycle - last_precharge[bank] < 1) || (cycle - last_refresh < 2))
+                        (cycle - last_precharge[bank] < TRP_MIN) || (cycle - last_refresh < TRC_MIN))
                         $fatal(1, "n2l_sdram_model: invalid ACT timing/state");
                     if (addr[12]) $fatal(1, "n2l_sdram_model: row exceeds 64 MiB map");
                     bank_open[bank]     = 1'b1;
@@ -286,7 +311,7 @@ module n2l_sdram_model #(
                 // WRITE / READ
                 3'b100, 3'b101: begin
                     if (!initialized || !bank_open[bank] ||
-                        (cycle - last_activate[bank] < 1) || addr[10] || (addr[1:0] != 2'b0))
+                        (cycle - last_activate[bank] < TRP_MIN) || addr[10] || (addr[1:0] != 2'b0))
                         $fatal(1, "n2l_sdram_model: invalid column command");
                     if (read_remaining != 0 || write_remaining != 0)
                         $fatal(1, "n2l_sdram_model: overlapping burst");
@@ -321,12 +346,13 @@ module n2l_sdram_model #(
                     if (!ALLOW_UNWRITTEN) $fatal(1, "n2l_sdram_model: unwritten read");
                     unwritten_reads++;
                 end
-                device_data  <= {read_half(burst_base + 2 * read_index + 1), read_half(burst_base + 2 * read_index)};
-                device_drive <= 1'b1;
+                publish_read({read_half(burst_base + 2 * read_index + 1), read_half(burst_base + 2 * read_index)}, 1'b1);
                 read_index++;
                 read_remaining--;
-            end else begin
-                device_drive <= 1'b0;
+            end else if (device_drive) begin
+                // Schedule release only while the part still owns DQ. Idle
+                // edges need no redundant delayed task or publication.
+                publish_read('0, 1'b0);
             end
         end
     end

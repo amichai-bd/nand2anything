@@ -4,14 +4,12 @@
 // The only nand2linux board top (wiki/project/architecture.md): the SoC,
 // console PHY, boot-DMA path, JTAG keyboard endpoint and status logic.
 // 1. Clock: the 50 MHz CLOCK_50 into a Cyclone IV E PLL (n2l_de2_115_pll)
-//    at 25 MHz: 25 MHz SoC clock, 25 MHz 180-degree
-//    SDRAM device clock, 25 MHz pixel clock, plus a 180-degree pixel clock
-//    for the ADV7123 VGA_CLK. KEY[0] is the reset button. Every rate
-//    software and the host see is in 12.5 MHz units (CLK_SCALE below).
-// 2. SDRAM: the board's two IS42S16320 chips share address/command pins on a
-//    32-bit bus. Only the low chip (DQ[15:0], DQM[1:0]) is used, so the
-//    controller and the 64 MB memory map are unchanged; DQM[3:2] are held
-//    high (the high chip never drives DQ[31:16], which stay unassigned).
+//    supplies CPU/MC25, controller100, device100/-3ns, pixel25 and
+//    pixel DAC25/180deg clocks. KEY[0] is reset; software time units
+//    remain12.5MHz through CLK_SCALE below.
+// 2. SDRAM: both IS42S16320D parts form the x32 bus, all four byte lanes,
+//    CL2/BL4, unchanged64MiB map: bank25:24/row23:12/A12=0/column11:2.
+//    The controller-side4:1 crossing keeps MC and boot ownership at25MHz.
 // 3. Console UART on JP5 GPIO[0] (RX, from the host cable's TXD) and
 //    GPIO[1] (TX, to the cable's RXD), 3.3 V.
 // 4. PS/2: the on-board PS/2 connector feeds n2l_soc's receive-only window.
@@ -94,23 +92,13 @@ module n2l_de2_115 #(
     localparam bit UART_EXACT_2M_DIVISOR6 = 1'b1;
     // Quarter-clocks per exact 2 Mbaud bit: 50 = 12.5 clocks (12, 13, 12, 13)
     localparam int UART_EXACT_2M_QUARTERS = SOC_CLK_HZ / 500_000;
-    // 8192 rows in 64 ms: a REFRESH at most every SOC_CLK_HZ / 128000 clocks;
-    // the interval leaves the package profile's 35-cycle margin for the
-    // operation in flight (25 MHz: 195/160; 12.5 MHz: 97/62)
-    localparam int REFRESH_DEADLINE_CYCLES = SOC_CLK_HZ / 128000;
-    localparam int REFRESH_INTERVAL_CYCLES = REFRESH_DEADLINE_CYCLES - 35;
-    // The IS42S16320D drives the first read beat tAC after device edge
-    // n + CL - 1 (valid by edge n + CL, JEDEC). With the device clock half a
-    // period (20 ns, PLL c1) behind this clock, that beat is on DQ from
-    // 1.5 periods + tAC to 2.5 periods + tOH after the READ edge at any
-    // period, so the controller samples it CL - 1 beats after the READ
-    // command (two periods after the edge). A device
-    // clock in phase with this one would move the beat one period later and
-    // past this capture (the #222 defect). The cycle-level simulation model
-    // drives beat 0 at the same device edge, so simulation uses this capture.
-    localparam int READ_CAPTURE_CYCLES = n2l_sdram_pkg::SDRAM_CAS_LATENCY - 1;
+    // Controller-domain cycles: independent of every software-visible rate.
+    localparam int REFRESH_DEADLINE_CYCLES = n2l_sdram_pkg::SDRAM_FAST_REFRESH_DEADLINE;
+    localparam int REFRESH_INTERVAL_CYCLES = n2l_sdram_pkg::SDRAM_FAST_REFRESH_INTERVAL;
+    localparam int READ_CAPTURE_CYCLES = n2l_sdram_pkg::SDRAM_FAST_READ_CAPTURE;
 
     logic        clk;
+    logic        clk_mem;
     logic        clk_sdram;
     logic        clk_vga;
     logic        clk_vga_dac;
@@ -185,6 +173,7 @@ module n2l_de2_115 #(
         .ref_clk_50MHz (CLOCK_50),
         .areset        (rst_ref),
         .clk_soc       (clk),
+        .clk_mem       (clk_mem),
         .clk_sdram     (clk_sdram),
         .clk_vga       (clk_vga),
         .clk_vga_dac   (clk_vga_dac),
@@ -212,6 +201,7 @@ module n2l_de2_115 #(
         .update_ir_o(jtag_update_ir));
 
     n2l_soc #(
+        .SDRAM_FAST                 (1'b1),
         .UART16550_SIM_FAST_TX      (1'b0),
         .UART16550_DIVISOR_PRESCALE (CLK_SCALE),
         .UART_EXACT_2M_DIVISOR6     (UART_EXACT_2M_DIVISOR6),
@@ -232,6 +222,7 @@ module n2l_de2_115 #(
         .SOC_CLK_HZ                 (SOC_CLK_HZ)
     ) u_n2l_soc (
         .clk                (clk),
+        .clk_mem(clk_mem), .clk_sdram(clk_sdram),
         .rst                (rst),
         .debug_halt_req     (1'b0),
         .debug_pc_rst       (1'b0),

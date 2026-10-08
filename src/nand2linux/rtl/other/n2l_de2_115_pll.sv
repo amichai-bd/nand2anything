@@ -1,29 +1,15 @@
 // nand2linux DE2-115 PLL (wiki/src/nand2linux/fpga/DE2-115.md)
 //----------------------------------------------------------
-// One Cyclone IV E altpll from the 50 MHz CLOCK_50 oscillator. The SoC runs
-// at 25 MHz, twice the 12.5 MHz timebase unit; the board top
-// scales the 16550 prescale, the CLINT timebase divide and the boot-DMA
-// limits so software, the device tree and the host see the same rates:
-//   c0  25 MHz, 0 degrees     the SoC clock (n2l_soc, the 16550, the SDRAM
-//                             controller)
-//   c1  25 MHz, 180 degrees   the SDRAM device clock on DRAM_CLK: the device
-//                             samples half a cycle (20 ns) after the
-//                             controller's edge
-//   c2  25 MHz, 0 degrees     the VGA pixel clock of n2l_soc's raster
-//   c3  25 MHz, 180 degrees   the ADV7123 DAC clock on VGA_CLK: the DAC
-//                             latches RGB half a pixel after the raster's edge
-// An altpll phase shift is a picosecond count, not an angle: 180 degrees of
-// a 25 MHz output is 20000 ps (40000 ps would be a whole period).
-// src/nand2linux/tools/n2l_pll_facts.py derives the phases from this file; its unit test pins
-// c1 and c3 to half their period, and the board-capture simulation places
-// the device edge where this file puts it (platform/DV.md).
-// Vendor primitive: this file is board-only, never simulated.
-//----------------------------------------------------------
+// Related clocks from one VCO: c0 CPU/MC 25 MHz, c1 controller 100 MHz
+// aligned with c0, c2 device 100 MHz at -3000 ps. Independent pixel and DAC
+// consumers retain c3 25 MHz/0 and c4 25 MHz/20000 ps. The pin phase and
+// ratios are checked by n2l_pll_facts; vendor PLL is never simulated.
 
 module n2l_de2_115_pll (
     input  logic ref_clk_50MHz,
     input  logic areset,
     output logic clk_soc,
+    output logic clk_mem,
     output logic clk_sdram,
     output logic clk_vga,
     output logic clk_vga_dac,
@@ -44,23 +30,27 @@ module n2l_de2_115_pll (
         .clk0_divide_by         (2),
         .clk0_duty_cycle        (50),
         .clk0_phase_shift       ("0"),
-        .clk1_multiply_by       (1),
-        .clk1_divide_by         (2),
+        .clk1_multiply_by       (2),
+        .clk1_divide_by         (1),
         .clk1_duty_cycle        (50),
-        .clk1_phase_shift       ("20000"),
-        .clk2_multiply_by       (1),
-        .clk2_divide_by         (2),
+        .clk1_phase_shift       ("0"),
+        .clk2_multiply_by       (2),
+        .clk2_divide_by         (1),
         .clk2_duty_cycle        (50),
-        .clk2_phase_shift       ("0"),
+        .clk2_phase_shift       ("-3000"),
         .clk3_multiply_by       (1),
         .clk3_divide_by         (2),
         .clk3_duty_cycle        (50),
-        .clk3_phase_shift       ("20000"),
+        .clk3_phase_shift       ("0"),
+        .clk4_multiply_by       (1),
+        .clk4_divide_by         (2),
+        .clk4_duty_cycle        (50),
+        .clk4_phase_shift       ("20000"),
         .port_clk0              ("PORT_USED"),
         .port_clk1              ("PORT_USED"),
         .port_clk2              ("PORT_USED"),
         .port_clk3              ("PORT_USED"),
-        .port_clk4              ("PORT_UNUSED"),
+        .port_clk4              ("PORT_USED"),
         .port_locked            ("PORT_USED"),
         .port_areset            ("PORT_USED"),
         .port_inclk0            ("PORT_USED"),
@@ -78,8 +68,9 @@ module n2l_de2_115_pll (
     );
 
     assign clk_soc     = pll_clocks[0];
-    assign clk_sdram   = pll_clocks[1];
-    assign clk_vga     = pll_clocks[2];
-    assign clk_vga_dac = pll_clocks[3];
+    assign clk_mem     = pll_clocks[1];
+    assign clk_sdram   = pll_clocks[2];
+    assign clk_vga     = pll_clocks[3];
+    assign clk_vga_dac = pll_clocks[4];
 
 endmodule

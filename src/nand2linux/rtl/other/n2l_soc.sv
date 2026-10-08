@@ -55,13 +55,14 @@ module n2l_soc #(
     // Untyped boot image name forwarded to the cached boot ROM's common ROM;
     // the board top passes the staged vendor image name through it
     parameter      BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
-    // SDRAM refresh scheduling in SoC clocks (the package's 25 MHz profile by
+    parameter bit SDRAM_FAST = 1'b0,
+    // SDRAM refresh scheduling in controller clocks (the package's 25 MHz profile by
     // default; the board scales them to its clock)
-    parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
-    parameter int  SDRAM_REFRESH_DEADLINE_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
+    parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_INTERVAL : n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
+    parameter int  SDRAM_REFRESH_DEADLINE_CYCLES = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_DEADLINE : n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
     // The SDRAM read-capture beat (the package's CL - 1, the same for the
     // simulation model and the real part)
-    parameter int  SDRAM_READ_CAPTURE_CYCLES     = n2l_sdram_pkg::SDRAM_READ_CAPTURE,
+    parameter int  SDRAM_READ_CAPTURE_CYCLES     = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_READ_CAPTURE : n2l_sdram_pkg::SDRAM_READ_CAPTURE,
     // VGA text console scan-out (MAS_vga.md): 0 keeps the window's
     // registers and RAMs and ties the display lanes off (no pixel-domain
     // logic); the default drives the 640x480 raster from vga_pix_clk
@@ -76,6 +77,7 @@ module n2l_soc #(
 (
     input  logic                     clk,
     input  logic                     rst,
+    input  logic                     clk_mem, clk_sdram,
 
     input  logic                     debug_halt_req,
     input  logic                     debug_pc_rst,
@@ -394,12 +396,16 @@ module n2l_soc #(
     // to validate with injected-stall tests, not proven limits.
     //----------------------------------------------------------
 
+    localparam int WARM_RATIO = SDRAM_FAST ? 4 : 1;
+    localparam int WARM_TRC = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_TRC : n2l_sdram_pkg::SDRAM_TRC;
+    localparam int WARM_INTERVAL = SDRAM_REFRESH_INTERVAL_CYCLES / WARM_RATIO;
+    localparam int WARM_DEADLINE = (SDRAM_REFRESH_DEADLINE_CYCLES + WARM_RATIO - 1) / WARM_RATIO;
     localparam int WARM_T_READ    = 1 + n2l_sdram_pkg::SDRAM_TRCD + (SDRAM_READ_CAPTURE_CYCLES + n2l_sdram_pkg::SDRAM_BURST_BEATS) +
                                     1 + n2l_sdram_pkg::SDRAM_TRP + 1;
     localparam int WARM_T_WRITE   = 1 + n2l_sdram_pkg::SDRAM_TRCD + n2l_sdram_pkg::SDRAM_BURST_BEATS + n2l_sdram_pkg::SDRAM_TWR +
                                     1 + n2l_sdram_pkg::SDRAM_TRP + 1;
     // One accepted operation plus the MC handoff
-    localparam int WARM_T_OP      = ((WARM_T_READ > WARM_T_WRITE) ? WARM_T_READ : WARM_T_WRITE) + 2;
+    localparam int WARM_T_OP      = (((WARM_T_READ > WARM_T_WRITE) ? WARM_T_READ : WARM_T_WRITE) + WARM_RATIO - 1) / WARM_RATIO + (SDRAM_FAST ? 5 : 2);
     // Admitted work at the stop (v5 §2 rows): three data stages, two PTE reads
     // of a data walk, two of a fetch walk, one fetch, D-cache TQ fill owners
     // plus one conservative transient, I-cache TQ fills, MC D5/I2/aux1 slots;
@@ -408,15 +414,15 @@ module n2l_soc #(
     localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + (5 + 2 + 1);
     localparam int WARM_N_WRITE   = 3 + 2 + 2 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_sdram_pkg::MC_WB_DEPTH + 1;
     localparam int WARM_T_OPS     = (WARM_N_READ + WARM_N_WRITE) * WARM_T_OP;
-    localparam int WARM_T_REFRESH = 1 + n2l_sdram_pkg::SDRAM_TRC;
+    localparam int WARM_T_REFRESH = (1 + WARM_TRC + WARM_RATIO - 1) / WARM_RATIO;
     // Post-fixed-point bound of T = T_ops + T_ref x (1 + ceil((T + D) / I)):
     // n <= (2I + T_ops + D) / (I - T_ref), rounded up
-    localparam int WARM_N_REFRESH = (2 * SDRAM_REFRESH_INTERVAL_CYCLES + WARM_T_OPS + SDRAM_REFRESH_DEADLINE_CYCLES +
-                                     (SDRAM_REFRESH_INTERVAL_CYCLES - WARM_T_REFRESH) - 1) /
-                                    (SDRAM_REFRESH_INTERVAL_CYCLES - WARM_T_REFRESH);
+    localparam int WARM_N_REFRESH = (2 * WARM_INTERVAL + WARM_T_OPS + WARM_DEADLINE +
+                                     (WARM_INTERVAL - WARM_T_REFRESH) - 1) /
+                                    (WARM_INTERVAL - WARM_T_REFRESH);
     localparam int WARM_T_DRAIN   = WARM_T_OPS + WARM_T_REFRESH * WARM_N_REFRESH;
     // REINIT: PRECHARGE ALL, tRP, eight REFRESH/tRC, MODE, tMRD
-    localparam int WARM_T_REINIT  = 1 + n2l_sdram_pkg::SDRAM_TRP + 8 * (1 + n2l_sdram_pkg::SDRAM_TRC) + 1 + n2l_sdram_pkg::SDRAM_TMRD;
+    localparam int WARM_T_REINIT  = (1 + n2l_sdram_pkg::SDRAM_TRP + 8 * (1 + WARM_TRC) + 1 + n2l_sdram_pkg::SDRAM_TMRD + WARM_RATIO - 1) / WARM_RATIO + (SDRAM_FAST ? 2 : 0);
     localparam int WARM_RESET_PULSE = 16;
     localparam int WARM_BOUND_K   = 2;
     localparam int WARM_QUIESCE_BOUND = WARM_BOUND_K * WARM_T_DRAIN;
@@ -934,35 +940,88 @@ module n2l_soc #(
     // pins is the harness's n2l_sdram_model or the board's IS42S16320D. On
     // the board the top drives DRAM_CLK from the PLL's phase-shifted output
     // and leaves this DRAM_CLK (= ~clk) unconnected (fpga/DE2-115.md).
+    logic controller_clk, controller_clk_unused;
+    logic ctrl_valid, ctrl_write, ctrl_ready, ctrl_response, ctrl_idle, ctrl_initialized;
+    logic [25:0] ctrl_address;
+    logic [127:0] ctrl_data, ctrl_line;
+    logic [15:0] ctrl_mask;
+    logic [31:0] ctrl_refresh_count;
+    logic ctrl_commit, ctrl_pending, ctrl_safe, ctrl_done, ctrl_engine_ready;
+    generate
+    if (SDRAM_FAST) begin : g_controller_crossing
+        logic unused_mem_last;
+        assign controller_clk = clk_mem;
+        assign DRAM_CLK = clk_sdram;
+        n2l_sdram_crossing u_crossing (
+            .clk_cpu(clk), .clk_mem(clk_mem), .rst(sdram_rst),
+            .request_valid(engine_req_valid), .request_write(engine_req_write),
+            .request_address(engine_req_address), .request_data(engine_req_data),
+            .request_mask(engine_req_mask), .request_ready(engine_req_ready),
+            .response_valid(sdram_resp_valid), .response_data(sdram_resp_data),
+            .idle(sdram_idle), .initialized(sdram_initialized), .refresh_count(sdram_refresh_count),
+            .quiesce(warm_mem_quiesce), .commit_pending(warm_commit_pending), .reset_commit(warm_reset_commit),
+            .memory_safe(warm_memory_safe), .reinit_done(warm_reinit_done), .engine_ready(sdram_engine_ready),
+            .ctrl_valid(ctrl_valid), .ctrl_write(ctrl_write), .ctrl_address(ctrl_address),
+            .ctrl_data(ctrl_data), .ctrl_mask(ctrl_mask), .ctrl_ready(ctrl_ready),
+            .ctrl_response(ctrl_response), .ctrl_line(ctrl_line), .ctrl_idle(ctrl_idle),
+            .ctrl_initialized(ctrl_initialized), .ctrl_refresh_count(ctrl_refresh_count),
+            .ctrl_safe(ctrl_safe), .ctrl_done(ctrl_done), .ctrl_engine_ready(ctrl_engine_ready),
+            .ctrl_commit(ctrl_commit), .ctrl_pending(ctrl_pending), .mem_last(unused_mem_last)
+        );
+    end else begin : g_controller_one_clock
+        logic unused_fast_clocks;
+        assign unused_fast_clocks = clk_mem ^ clk_sdram;
+        assign controller_clk = clk;
+        assign DRAM_CLK = controller_clk_unused;
+        assign ctrl_valid = engine_req_valid;
+        assign ctrl_write = engine_req_write;
+        assign ctrl_address = engine_req_address;
+        assign ctrl_data = engine_req_data;
+        assign ctrl_mask = engine_req_mask;
+        assign engine_req_ready = ctrl_ready;
+        assign sdram_resp_valid = ctrl_response;
+        assign sdram_resp_data = ctrl_line;
+        assign sdram_idle = ctrl_idle;
+        assign sdram_initialized = ctrl_initialized;
+        assign sdram_refresh_count = ctrl_refresh_count;
+        assign warm_memory_safe = ctrl_safe;
+        assign warm_reinit_done = ctrl_done;
+        assign sdram_engine_ready = ctrl_engine_ready;
+        assign ctrl_commit = warm_reset_commit;
+        assign ctrl_pending = warm_commit_pending;
+    end
+    endgenerate
+
     n2l_sdram_ctrl #(
+        .FAST_IO               (SDRAM_FAST),
         .REFRESH_INTERVAL      (SDRAM_REFRESH_INTERVAL_CYCLES),
         .REFRESH_DEADLINE      (SDRAM_REFRESH_DEADLINE_CYCLES),
         .READ_CAPTURE          (SDRAM_READ_CAPTURE_CYCLES)
     ) u_n2l_sdram_ctrl (
-        .clk                   (clk),
+        .clk                   (controller_clk),
         .rst                   (sdram_rst),
-        .request_valid         (engine_req_valid),
-        .request_write         (engine_req_write),
-        .request_address       (engine_req_address),
-        .request_data          (engine_req_data),
-        .request_mask          (engine_req_mask),
-        .request_ready         (engine_req_ready),
-        .response_valid        (sdram_resp_valid),
-        .response_data         (sdram_resp_data),
-        .idle                  (sdram_idle),
-        .initialized           (sdram_initialized),
-        .refresh_count         (sdram_refresh_count),
+        .request_valid         (ctrl_valid),
+        .request_write         (ctrl_write),
+        .request_address       (ctrl_address),
+        .request_data          (ctrl_data),
+        .request_mask          (ctrl_mask),
+        .request_ready         (ctrl_ready),
+        .response_valid        (ctrl_response),
+        .response_data         (ctrl_line),
+        .idle                  (ctrl_idle),
+        .initialized           (ctrl_initialized),
+        .refresh_count         (ctrl_refresh_count),
         .mem_quiesce           (warm_mem_quiesce),
-        .commit_pending        (warm_commit_pending),
-        .reset_commit          (warm_reset_commit),
-        .memory_safe           (warm_memory_safe),
-        .reinit_done           (warm_reinit_done),
-        .engine_ready          (sdram_engine_ready),
+        .commit_pending        (ctrl_pending),
+        .reset_commit          (ctrl_commit),
+        .memory_safe           (ctrl_safe),
+        .reinit_done           (ctrl_done),
+        .engine_ready          (ctrl_engine_ready),
         .DRAM_ADDR             (DRAM_ADDR),
         .DRAM_BA               (DRAM_BA),
         .DRAM_CAS_N            (DRAM_CAS_N),
         .DRAM_CKE              (DRAM_CKE),
-        .DRAM_CLK              (DRAM_CLK),
+        .DRAM_CLK              (controller_clk_unused),
         .DRAM_CS_N             (DRAM_CS_N),
         .DRAM_DQ               (DRAM_DQ),
         .DRAM_DQM             (DRAM_DQM),

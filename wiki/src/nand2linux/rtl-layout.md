@@ -82,10 +82,12 @@ conditional, or an ordinary `wire`, with the exceptions listed below.
 
 ### Board clock backend
 
-The DE2-115 board, the only nand2linux board, uses `n2l_de2_115_pll` (25 MHz
-SoC/SDRAM) with 25 MHz VGA and the specified 200 MHz UART reference
-parameter. Simulation targets keep their
-explicit 25 MHz contracts. The public `n2l_reset_sync` qualification proves
+The DE2-115 board, the only nand2linux board, uses `n2l_de2_115_pll`: CPU/MC/caches/peripherals
+25 MHz, SDRAM controller/IO 100 MHz and device 100 MHz nominally -3 ns relative
+to the controller, with 25 MHz VGA and the specified 200 MHz UART reference
+parameter. The [platform HAS](platform/HAS.md) and
+[DE2-115 clock table](fpga/DE2-115.md#board-facts) own these domains.
+Simulation targets explicitly select the fast or legacy clock profile. The public `n2l_reset_sync` qualification proves
 digital asynchronous assertion/two-edge release, not analog PLL or physical
 reset behavior.
 
