@@ -153,3 +153,16 @@ redundant transport tasks on idle device edges. The independent timed Python
 oracle covers the publication/capture window; composed boot readback and
 warm reset cover release and subsequent ownership. This simulation scheduling
 choice changes host runtime, not controller clock or workload cycle counts.
+
+
+## Fetch-buffer study validation
+
+The optional [#354 probe and model](studies/354.md#method-calibration-and-limits)
+validate exact native counter/signature equality, charged FE origin counts and
+a zero-mismatch four-line replay before scoring candidates. The deterministic
+`src/nand2linux/tools/tests/test_perf_models.py` cases cover retained capacity,
+registered lead time, invalid-fetch/miss/page/fence guards, paired delivery,
+independent offer lifetimes, overlapping gains, bounded target and direct-only
+oracle preview
+residency, invalid traces and phase weighting. They validate model assumptions,
+not candidate RTL or physical performance.
