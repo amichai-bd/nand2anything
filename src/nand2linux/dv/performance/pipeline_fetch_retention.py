@@ -70,4 +70,3 @@ class BufferModel:
                 if held is not None:
                     actual = (ranks >> (3*(7-i))) & 7
                     assert actual == self.recency.index(held), ('retained LRU rank', i, held, actual, self.recency, r)
-
