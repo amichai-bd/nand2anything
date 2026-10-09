@@ -477,7 +477,18 @@
       ],
       "artifacts": [
         "software/program.gb"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_cpu:test",
+        "run_id": "b84fe554786e4651a7e7d9575851be69",
+        "elapsed": 19.337976840994088,
+        "result": "PASS",
+        "recipe_sha256": "cc12a6905c8bec4e49862d925e758a9df1a8444e94865e43bd87792a227a1106",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
     },
     "python:src/nand2linux/tools/tests/test_n2l_live_relay.py": {
       "workers": 8,
@@ -650,6 +661,17 @@
             "message": "N2A assertion failed"
           }
         ]
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_dual_port_ram_dual_collision_fail:test",
+        "run_id": "8dbb2889ec754909b2993bd0892efa87",
+        "elapsed": 13.223088038997957,
+        "result": "PASS",
+        "recipe_sha256": "9ca9c76bd0c555fcb9dbe3987bd1eb003a2b0ab235997be1cc314bfa3a512cef",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
       }
     },
     "registry:n2m_partial_read_write_fail:test": {
@@ -657,6 +679,17 @@
         "file": "n2m_dual_port_ram.sv",
         "hierarchy": "n2m_dual_port_ram_single_fixture.dut.a_read_write_all_lanes",
         "message": "N2A assertion failed"
+      },
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_partial_read_write_fail:test",
+        "run_id": "5cc2008d209e4ced9c03486be1236084",
+        "elapsed": 9.467784159991425,
+        "result": "PASS",
+        "recipe_sha256": "1538279c2797e109df304a1007ef38381abee606b5ad9810e1ec52ec38947231",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
       }
     },
     "registry:common_assertion_fail:test": {
@@ -5378,6 +5411,84 @@
         "compile.out",
         "test.out"
       ]
+    },
+    "registry:n2m_dual_port_ram_dual:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_dual_port_ram_dual:test",
+        "run_id": "0da84021fe3b4cedaa30b38e3cb7038d",
+        "elapsed": 9.877188735990785,
+        "result": "PASS",
+        "recipe_sha256": "6f5c3d4ea9261ea3e68f89029d3fda82db09375879e9214ecd87d4955c94155a",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
+    },
+    "registry:n2m_timebase:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_timebase:test",
+        "run_id": "1a546e544b0a4e75bdd12435b9c4b4cf",
+        "elapsed": 11.532175091997487,
+        "result": "PASS",
+        "recipe_sha256": "d1ec39e86bea4dea2aaca970c95072bf68bda14df5c0239cda09b31b084557dc",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cpu_regression.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_cpu_regression.py",
+        "run_id": "88859ac304a84f09b92159aace912b9e",
+        "elapsed": 0.4039848609827459,
+        "result": "PASS",
+        "recipe_sha256": "0888d9e03f38a5d35b1c8481809c9508b25e07fc7d33c1e52a7ae1d261a5ebab",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
+    },
+    "registry:n2m_interfaces:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_interfaces:test",
+        "run_id": "89c3f5f29c97411ca22faed540705dee",
+        "elapsed": 7.76233756399597,
+        "result": "PASS",
+        "recipe_sha256": "adcc2c3990ae072096ec32e3ab956f807b8649fe283b28bf64348d98862267c7",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
+    },
+    "registry:n2m_cpu_alu:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_cpu_alu:test",
+        "run_id": "e3c8745a80894e4ca01c23dabdc26160",
+        "elapsed": 9.897375360014848,
+        "result": "PASS",
+        "recipe_sha256": "52f3dfac670f46703abf76c41f9c0b8d880b6ea1dbdb39f4ae132e72b55bc754",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
+    },
+    "registry:n2m_dual_port_ram_reset:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_dual_port_ram_reset:test",
+        "run_id": "f7235800d88a45009dae0e8f86a87221",
+        "elapsed": 11.429407902993262,
+        "result": "PASS",
+        "recipe_sha256": "087e9b6175688e9bce58c4e929b644267a94d10518b60b1c67763f005aa46924",
+        "revision": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "profile": "n2m-python312-cocotb210-verilator5052-gcc133-wsl2-serial-v1",
+        "cache": "clean"
+      }
     }
   }
 }

@@ -92,9 +92,18 @@ workdir and executed through the same CPU target. Tests use seed 42, finite
 cycle and wall bounds, 25 MHz edges and warning-fatal Verilator assertions.
 Existing ALU, interface and timebase targets remain compatibility checks.
 
-Build the original image using the [software commands](../../../tools/n2m-sw/SPEC.md),
-then run `N2M_CPU_IMAGE=workdir/nand2mario/cpu/software/program.gb python3 tools/build/build.py test n2m_cpu` in the supported cocotb
-environment. The project registry fixes seed 42, a 1,000,000-system-edge bound
+Run the registered preparation wrapper in the supported cocotb environment:
+
+```sh
+python3 tools/build/regress.py run --entry registry:n2m_cpu:test --jobs 1
+```
+
+This builds the original smoke image in a fresh output directory before setting
+`N2M_CPU_IMAGE` for the CPU test, and retains the complete image's size and hash.
+A standalone `build.py test n2m_cpu` without that image is not a valid CPU run.
+For manual preparation, use the [software commands](../../../tools/n2m-sw/SPEC.md)
+and explicitly set `N2M_CPU_IMAGE` to the resulting `program.gb`.
+The project registry fixes seed 42, a 1,000,000-system-edge bound
 and a 120-second build/test timeout. Typical directed execution uses separated
 machine enables for speed; the original image also runs with 24-edge spacing.
 The standalone timebase target proves the exact fractional 23/24 cadence.

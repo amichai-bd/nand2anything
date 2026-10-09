@@ -156,9 +156,15 @@ Run:
 python3 tools/build/build.py test n2m_dual_port_ram_single
 python3 tools/build/build.py test n2m_dual_port_ram_dual
 python3 tools/build/build.py test n2m_dual_port_ram_reset
-python3 tools/build/build.py test n2m_dual_port_ram_dual_collision_fail # expected failure
-python3 tools/build/build.py test n2m_partial_read_write_fail # expected failure
+python3 tools/build/regress.py run --entry registry:n2m_dual_port_ram_dual_collision_fail:test --jobs 1
+python3 tools/build/regress.py run --entry registry:n2m_partial_read_write_fail:test --jobs 1
 ```
+
+The regression commands accept a negative test only after a warning-clean
+compile and the exact expected RTL fatal declared in
+[`cfg/regression.json`](../../../../cfg/regression.json). The raw builder
+failure remains recorded; the regression oracle reports PASS for that expected
+rejection. An unrelated failure or a timeout does not pass.
 
 ## Limits
 

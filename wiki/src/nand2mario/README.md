@@ -76,3 +76,21 @@ flags, PPU, display, joypad and serial); the DE10-Lite board top and its
 clock, JTAG, joypad-decoder, debouncer and digit blocks live in `fpga/`. Each further subsystem gets its own HAS,
 MAS, and DV plan with its implementation. Those documents own behavior; the source lineage owns
 reference lineage and reuse action.
+
+## Local regression
+
+Preview and run the complete registered nonphysical Mario selection:
+
+```sh
+python3 tools/build/regress.py plan --area mario --level all-tests --jobs 2
+python3 tools/build/regress.py run --area mario --level all-tests --jobs 2
+```
+
+[`cfg/regression.json`](../../../cfg/regression.json) owns the measured level
+assignments. `all-tests` refuses pending classifications, includes the CPU image
+preparation wrapper and exact expected-fatal RAM checks, and retains per-entry
+results and group timing under `workdir/regression/`. Group budget overruns are
+reported separately from correctness; entry measurements do not establish a
+whole-level wall time. The [build specification](../../tools/build/SPEC.md#execution-and-bounded-calibration)
+owns selection and evidence rules. These commands provide local software and
+simulation evidence; physical board acceptance remains a separate gate.
