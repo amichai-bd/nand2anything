@@ -6,7 +6,7 @@ module n2l_perf_mem #(
     parameter int MEMORY_RATIO = 1,
     parameter int READ_CAPTURE = n2l_sdram_pkg::SDRAM_READ_CAPTURE
 ) (
-    input  logic clk, clk_mem, clk_mc, mem_last,
+    input  logic clk, clk_mem, clk_mc, mem_last, ctrl_mc_last,
     input  logic rst,
     input  logic en,
     input  logic [n2l_perf_pkg::PHASE_W-1:0] phase,
@@ -160,8 +160,11 @@ module n2l_perf_mem #(
         inc[42] = !bus_now[0] && any_work;
         inc[43] = bus_now[0];
     end
-    logic dump_mem;
+    logic dump_mem, dump_pin;
     assign dump_mem = dump && mem_last;
+    // MC50's CPU-aligned level spans two controller100 edges. The existing
+    // controller phase qualifier selects one, without changing count sampling.
+    assign dump_pin = dump_mem && ctrl_mc_last;
     // Transaction events are exact fast-edge counts. Duration/occupancy banks
     // sample CPU edges, so fast MC residency never multiplies CPU cycle units.
     n2l_perf_bank #(.N(14), .NAMES(NAMES[0:13])) u_mc_events (
@@ -169,7 +172,7 @@ module n2l_perf_mem #(
     n2l_perf_bank #(.N(10), .NAMES(NAMES[14:23])) u_mc_cycles (
         .clk, .en, .phase, .inc(inc[23:14]), .dump, .fd);
     n2l_perf_bank #(.N(NB-24), .NAMES(NAMES[24:43])) u_pin_bank (
-        .clk(clk_mem), .en, .phase, .inc(inc[43:24]), .dump(dump_mem), .fd);
+        .clk(clk_mem), .en, .phase, .inc(inc[43:24]), .dump(dump_pin), .fd);
 
     // Slow-domain timestamps stay in CPU cycles; command/beat tracking uses
     // the controller clock so no subcycle command is missed.
@@ -247,35 +250,35 @@ module n2l_perf_mem #(
     n2l_perf_burst #(.NAME("mc.held")) u_held (
         .clk, .en, .phase, .cond(held), .dump, .fd, .run_length(unused_run_c));
     n2l_perf_burst #(.NAME("sdram.busy")) u_sbusy (
-        .clk(clk_mem), .en, .phase, .cond(sdram_phase != PH_IDLE), .dump(dump_mem), .fd, .run_length(unused_run_d));
+        .clk(clk_mem), .en, .phase, .cond(sdram_phase != PH_IDLE), .dump(dump_pin), .fd, .run_length(unused_run_d));
     n2l_perf_hist #(.NAME("sdram.act_bank"), .BINS(4), .LOG2(1'b0)) u_bank_hist (
-        .clk(clk_mem), .en, .phase, .valid(act), .value(32'(sdram_ba)), .dump(dump_mem), .fd);
+        .clk(clk_mem), .en, .phase, .valid(act), .value(32'(sdram_ba)), .dump(dump_pin), .fd);
     n2l_perf_hist #(.NAME("sdram.act_row_log2"), .BINS(15), .LOG2(1'b1)) u_row_hist (
-        .clk(clk_mem), .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump(dump_mem), .fd);
+        .clk(clk_mem), .en, .phase, .valid(act), .value(32'(sdram_addr)), .dump(dump_pin), .fd);
 
     // Service latencies: MC acceptance to the controller's capture of the
     // first read beat (READ command + the package read capture), to read
     // completion, and write completion.
     n2l_perf_hist #(.NAME("sdram.read_first_data"), .BINS(66), .LOG2(1'b0)) u_first (
-        .clk(clk_mem), .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'((READ_CAPTURE + MEMORY_RATIO - 1) / MEMORY_RATIO)), .dump(dump_mem), .fd);
+        .clk(clk_mem), .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'((READ_CAPTURE + MEMORY_RATIO - 1) / MEMORY_RATIO)), .dump(dump_pin), .fd);
     n2l_perf_hist #(.NAME("mc.read_service"), .BINS(66), .LOG2(1'b0)) u_rsvc (
-        .clk(clk_mc), .en, .phase, .valid(read_done), .value(now - accept_at), .dump, .fd);
+        .clk(clk_mc), .en, .phase, .valid(read_done), .value(now - accept_at), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("mc.write_service"), .BINS(66), .LOG2(1'b0)) u_wsvc (
-        .clk(clk_mc), .en, .phase, .valid(write_done), .value(now - accept_at), .dump, .fd);
+        .clk(clk_mc), .en, .phase, .valid(write_done), .value(now - accept_at), .dump(dump_mem), .fd);
     // Queue wait (enqueue to grant or forward) and end-to-end latency (enqueue
     // to the registered late response) per traffic class.
     n2l_perf_hist #(.NAME("mc.queue_wait.fetch"), .BINS(130), .LOG2(1'b0)) u_qw_f (
         .clk(clk_mc), .en, .phase,
         .valid((accept && pick_fetch) || (forward_valid && forward_owner == OWN_FETCH)),
-        .value(now - fetch_enq[forward_valid ? forward_id : pick_id]), .dump, .fd);
+        .value(now - fetch_enq[forward_valid ? forward_id : pick_id]), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("mc.queue_wait.fill"), .BINS(130), .LOG2(1'b0)) u_qw_d (
         .clk(clk_mc), .en, .phase,
         .valid((accept && pick_fill) || (forward_valid && forward_owner == OWN_FILL)),
-        .value(now - fill_enq[forward_valid ? forward_id : pick_id]), .dump, .fd);
+        .value(now - fill_enq[forward_valid ? forward_id : pick_id]), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("mc.queue_wait.data"), .BINS(130), .LOG2(1'b0)) u_qw_a (
         .clk(clk_mc), .en, .phase,
         .valid((accept && pick_data) || (forward_valid && forward_owner == OWN_DATA)),
-        .value(now - data_enq), .dump, .fd);
+        .value(now - data_enq), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("mc.latency.fetch"), .BINS(130), .LOG2(1'b0)) u_lat_f (
         .clk, .en, .phase, .valid(fetch_late), .value(now - fetch_enq[fetch_late_id]), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.latency.fill"), .BINS(130), .LOG2(1'b0)) u_lat_d (

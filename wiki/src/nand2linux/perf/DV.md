@@ -247,3 +247,31 @@ The virtual-source test exercises real instruction fetch and serial host RAM
 read traffic with these observations, in addition to host MMIO and halt/reset
 checks. This focused test does not substitute for fill/promotion/posted-write,
 held-offer and reset/ownership boundary coverage.
+
+### MC50 telemetry dump edge
+
+The MC event bank retains `dump && mem_last`. Controller100 counters, busy
+bursts and ACT/read-first histograms additionally require the existing
+controller-to-MC phase qualifier, selecting one controller edge in the20ns
+MC qualifier window. MC50 read/write-service and queue-wait histograms use
+that existing MC dump qualifier; CPU end-to-end histograms keep their original
+CPU dump. Event sampling, CPU-cycle durations/timestamps and counter values
+are unchanged. The dump regression compares a `ctrl_mc_last=1` old-pin-gate
+mutant with the corrected monitor: two versus one canonical pin row per CPU
+window, with identical MC/CPU rows and values, actual learned2:1 phases,
+nonzero clock offset and off-edge cold reset. Duplicate lines are substantive
+because the parser adds repeated counter/histogram names.
+
+This isolated monitor unit consumes the full platform/SDRAM packages through
+unchanged `n2l_unit_lint.v`: unused constants belong to other package consumers.
+Its only additional diagnostic identities are `u_cpu_phase.rst` and
+`u_ctrl_phase.rst` in `n2l_perf_mem_dump_fixture`, scoped to `n2l_memory_phase.sv`.
+Cold reset asynchronously clears their canonical registers and disables the
+concurrent ERROR phase checks; inclusion, sampling and severity stay unchanged.
+The initial exact warning inventory is retained with the run receipt.
+
+The one additional unused constant is `CPI_CLASSES` in `n2l_perf_pkg.sv`,
+consumed by CPU CPI monitors rather than this memory observer. Its control
+matches that exact file and parameter. The unit target is `n2l_perf_mem_dump`;
+existing target profiles/configuration remain unchanged. The negative gate is
+an actual `ctrl_mc_last=1` monitor instance, not a rewritten counter oracle.

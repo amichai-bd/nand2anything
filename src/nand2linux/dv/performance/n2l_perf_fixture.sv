@@ -635,15 +635,17 @@ module n2l_perf_fixture #(
         n2l_perf_bank #(.N(BPN), .NAMES(BPNAMES)) u_bp (.clk, .en, .phase(perf_phase), .inc(bp_inc),
                                                        .dump(dump_write), .fd);
 
-        logic memory_last;
+        logic memory_last, controller_mc_last;
         if (SDRAM_FAST) begin : g_fast_memory_observation
             assign memory_last = u_fixture.u_n2l_soc.g_controller_crossing.u_crossing.mem_last;
+            assign controller_mc_last = u_fixture.u_n2l_soc.candidate_ctrl_last;
         end else begin : g_slow_memory_observation
             assign memory_last = 1'b1;
+            assign controller_mc_last = 1'b1;
         end
         n2l_perf_mem #(.MEMORY_RATIO(SDRAM_FAST ? 4 : 1),
                        .READ_CAPTURE(SDRAM_FAST ? 3 : n2l_sdram_pkg::SDRAM_READ_CAPTURE)) u_mem (
-            .clk_mem(clk_mem), .clk_mc(`N2L_PERF_MC.clk), .mem_last(memory_last), .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
+            .clk_mem(clk_mem), .clk_mc(`N2L_PERF_MC.clk), .mem_last(memory_last), .ctrl_mc_last(controller_mc_last), .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .fetch_req_valid(`N2L_PERF_MC.fetch_line_req.valid),
             .fetch_req_ready(`N2L_PERF_MC.fetch_req_ready),
             .fetch_req_id(`N2L_PERF_MC.fetch_req_id),

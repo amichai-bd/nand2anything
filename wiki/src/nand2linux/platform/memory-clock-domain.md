@@ -160,7 +160,7 @@ next-edge budgets; no multicycle/false-path exception is added for either bank.
 | CPU25 response bank -> CPU25 consumer; MC50 credit/status -> CPU25 | Consume old publication at the common edge |40ns for CPU-to-CPU response; default related-edge timing for MC status, no multicycle |
 | Registered MC50/owner request cone -> aligned controller100 operation capture | Shared MC/physical take; no early snapshot |20ns only for proved MC50 source pairs; intervening controller100 ready/phase/age/initialized selector leaves retain10ns |
 | Controller100 MC-aligned response/status bits -> MC50 consumer | Consume old aligned publication |Default related-edge setup/hold; no response/status multicycle |
-| Registered memory_safe, phase, reset, ownership, quiesce, pending, epoch and functional controls | Actual next destination edge |10ns at controller100;20ns at MC50; no request/view exception |
+| Registered memory_safe, phase, reset, ownership, quiesce, pending, epoch and functional controls | Actual next destination edge |Default next-edge timing: MC50-only sources may have20ns; every controller100-origin/mixed cone remains10ns, including MC50 destinations; no multicycle/false path |
 | Controller/IO register -> controller/IO register | Every100MHz edge |10ns, existing profile |
 | SDRAM DQ/device paths | Existing100MHz next-beat relationship |Unchanged PAD[1.4,4.0] decomposition, no DQ hold relaxation |
 
