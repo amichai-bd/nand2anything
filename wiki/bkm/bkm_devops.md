@@ -63,8 +63,10 @@ new host and whenever a flow fails before it reaches the design.
 ## Regression evidence
 
 There is no hosted CI. The merge gate is the independent reviewer verdict plus
-local regression evidence recorded in the PR by the author and rerun
-proportionately by the reviewer at the reviewed head. `gh pr checks` normally
+local regression evidence executed and recorded in the PR by the author at the reviewed head.
+The reviewer audits the code, test selection and author evidence, and does not
+rerun regression, simulations or other tests. Missing or insufficient evidence
+is a review finding for the author to resolve, not a request for reviewer execution. `gh pr checks` normally
 reports no checks.
 
 The shared entry point is `python3 tools/build/regress.py`, whose exclusive
